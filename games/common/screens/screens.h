@@ -1367,8 +1367,6 @@ public:
     /// Whether the ship's hull is worn to nothing and it is breaking up: the fight takes no more
     /// orders, and the cockpit is left when the burst has been seen.
     bool exploding() const { return dying_ >= 0; }
-    /// The bursts shown of the ship as it breaks up.
-    const burst_effects& death_bursts() const { return death_burst_; }
     /// How many game frames the breaking up is shown for.
     static constexpr int death_frames = 48;
     int hits_taken() const { return hits_; }
@@ -1482,6 +1480,12 @@ protected:
     virtual void move_flown() = 0;
     /// What the game's clock does between frames, and the sounds it asked for.
     void run_clock(screen_context& ctx);
+    /// Each tick of the fight's clock (whether a frame runs in it or not), and the end of the step
+    /// of each update.
+    virtual void clock_ticks() {}
+    virtual void stepped() {}
+    /// What the console says as the ship docks at body `body` of the fight.
+    virtual std::string docked_line(int /*body*/) const { return assets_.docked; }
     screen_action step(screen_context& ctx);
     screen_action drive_hit_step(screen_context& ctx);
     /// What a change of view sounds like: silence, then the engines of what is flown if it is moving.
@@ -1500,6 +1504,14 @@ protected:
     /// What the panel's instruments show now.
     cockpit_compositor::panel_readings panel_readings() const;
     void draw_scene(screen_context& ctx);
+    /// The view as this picture shows it (all of the screen's picture but its palette): the view
+    /// flown from, unless the world shows it otherwise.
+    virtual void draw_view(screen_context& ctx) { draw_flown_view(ctx); }
+    /// The cockpit (or the craft's panel) with the view flown from and what is over it.
+    void draw_flown_view(screen_context& ctx);
+    /// The layout's own mark on the target goes under the sight (the original games' bracket goes
+    /// over it).
+    virtual bool mark_under_sight() const { return false; }
     void apply_palettes(screen_context& ctx);
     void draw_missile_scene(screen_context& ctx);
     /// The view out of a craft that points as `look` says.
@@ -1573,7 +1585,12 @@ protected:
     virtual void wingman_tug_frame() {}
     /// The ship's top speed follows what the engines give.
     void apply_engines();
-    int speed_percent() const; ///< the game's top speed as a percent of the engines' power
+    /// The game's top speed as a percent of the engines' power.
+    virtual int speed_percent() const = 0;
+    /// Told that the ship's parts turn it at `percent` of its own rate, and drive it at `percent`
+    /// of its engines' push (a world that moves the ship by them).
+    virtual void turn_percent_set(int /*percent*/) {}
+    virtual void drive_percent_set(int /*percent*/) {}
     /// A speed in the engines' power (the slider's units) at a percent, to the nearest.
     static int in_power(long long speed, int percent);
     void recharge_weapons(int ticks);
@@ -1601,7 +1618,15 @@ protected:
     int thrust_throttle_ = 0; ///< the throttle the engines' note last followed (thrust only)
     /// Whether the ship is flown by thrust: a fight in the wide world with thrust in its numbers
     /// (the throttle is then a setting of the engines, not the ship's speed).
-    bool thrust_fight() const;
+    virtual bool thrust_fight() const { return false; }
+    /// Whether the world's blows shake the picture on both axes (`take_impact`, `start_shake`).
+    virtual bool world_blows_shake() const { return false; }
+    /// Whether the ship has an attitude hold to switch (a world with a hold in its numbers).
+    virtual bool has_attitude_hold() const { return false; }
+    /// How much the thrusters are used now (thousandths; 0 in a world with none).
+    virtual int thruster_use() const { return 0; }
+    /// The view flown from is seen from an eye that is free of the ship (it does not shake).
+    virtual bool seen_from_free_eye() const { return false; }
     int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
     /// A blow of the wide world: the shake it starts (never one that is weaker than what is left
@@ -1612,7 +1637,10 @@ protected:
     /// what is left of the one under way is as large.
     void start_shake(int amplitude, int sign_x, int sign_y);
     /// A direction felt in the ship's own axes, in the axes of the view that is looked out of.
-    std::array<std::int32_t, 3> felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const;
+    virtual std::array<std::int32_t, 3>
+    felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const {
+        return ship_axes;
+    }
     /// What is left of the shake a blow in the wide world gave: `left` frames of `total`, from
     /// an amplitude of `amplitude` pixels; the signs follow the side the blow came from and `step`
     /// counts the frames so that the pattern moves on without any random number.
@@ -1787,9 +1815,15 @@ protected:
     /// The console's lines for a hit that has just worn the hull.
     void tell_of_the_hull();
     void begin_explosion();
+    /// What the world adds as the ship begins to break up (its bursts, and a view of it).
+    virtual void explosion_begins() {}
+    /// A frame of the bursts of the ship breaking up (`dying_` frames since it began).
+    virtual void death_bursts_step() {}
     screen_action death_step(screen_context& ctx);
     void death_frame();
-    void draw_death(render::renderer& r, const space3d::view_window& window) const;
+    /// The bursts of the ship breaking up, over the view in `window`.
+    virtual void draw_death(render::renderer& /*r*/, const space3d::view_window& /*window*/) const {
+    }
     std::unique_ptr<screen> probe_next_, probe_chart_;
     std::shared_ptr<std::unique_ptr<screen>> loaded_ = std::make_shared<std::unique_ptr<screen>>(); ///< the screen the probe found to open
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for

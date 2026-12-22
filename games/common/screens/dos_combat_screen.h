@@ -28,6 +28,8 @@ public:
 
 private:
     combat::world& dos_world();
+    /// (The original games' ships go at their engines' power.)
+    int speed_percent() const override { return 100; }
     controls::flight_situation situation() const override;
     void steer() override;
     void move_flown() override;

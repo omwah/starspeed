@@ -153,10 +153,6 @@ combat_screen::combat_screen(assets a, core::shared_rng chance, fight_maker make
 
 void combat_screen::start() {
     armed_ = static_cast<bool>(assets_.on_hostilities);
-    blow_view_.set_effects(assets_.effects);
-    blow_view_.set_art(assets_.sprites);
-    burst_view_.set_effects(assets_.effects);
-    burst_view_.set_art(assets_.sprites);
     if (assets_.cockpit && (assets_.cockpit->width != assets_.layout.space.width ||
                             assets_.cockpit->height != assets_.layout.space.height ||
                             assets_.cockpit->pixels.size() != compositor_.picture().size())) {
@@ -532,20 +528,6 @@ void combat_screen::tell_of_the_hull() {
     }
 }
 
-namespace {
-/// The bursts of a ship breaking up, as the eye sees them: from which frame each is, and where its
-/// middle is in thousandths of the ship's radius (right, ahead, up).
-struct death_place {
-    int from, right, ahead, up;
-};
-constexpr std::array<death_place, 4> death_places{
-    {{1, 0, 3200, 0}, {7, -2300, 4200, 500}, {12, 2100, 3600, -400}, {17, 200, 2600, 200}}};
-/// The same bursts for a ship seen from outside (a cinematic view): about the wreck itself, in the
-/// ship's own axes.
-constexpr std::array<death_place, 4> death_places_outside{
-    {{1, 0, 0, 0}, {7, -600, 300, 500}, {12, 600, -300, -400}, {17, 100, 600, 200}}};
-} // namespace
-
 void combat_screen::begin_explosion() {
     dying_ = 0;
     // (A craft's link dies with the ship: the end is seen from the ship, or from its turret.)
@@ -563,15 +545,12 @@ void combat_screen::begin_explosion() {
     system_name_clock_ = 0;
     // (Nothing is told of the fight any more: the game it belonged to is over.)
     assets_.on_hostilities = {};
-    death_burst_ = burst_view_;
-    death_burst_.clear();
     impact_shake_.left = impact_shake_.total = death_frames / 2;
     impact_shake_.amplitude = std::max(24, 2 * assets_.world_numbers.shake_most);
     impact_shake_.step = 0;
     impact_shake_.sign_x = impact_shake_.sign_y = 1;
     view_stale_ = true;
-    // The loss is shown from outside where the game has a view for it.
-    begin_shot({cinematic_event::destroyed, -1});
+    explosion_begins();
 }
 
 void combat_screen::death_frame() {
@@ -583,28 +562,7 @@ void combat_screen::death_frame() {
     refresh_lights();
     if (impact_shake_.left > 0)
         --impact_shake_.left, ++impact_shake_.step;
-    const auto* const wide = sim_->wide();
-    const int radius = wide ? std::max<int>(1, wide->world_ref().bodies[0].radius) : 1;
-    std::vector<burst_effects::blast> blasts;
-    // (Seen from outside the ship the bursts are about the wreck; from the cockpit, before the
-    // eye.)
-    const auto& places = cinematic_now_ >= 0 ? death_places_outside : death_places;
-    for (std::size_t i = 0; i < places.size(); ++i) {
-        const auto& p = places[i];
-        if (dying_ < p.from)
-            continue;
-        const auto fine = [radius](int per_mille) {
-            return static_cast<std::int32_t>(std::int64_t{radius} * per_mille / 1000 * 256);
-        };
-        blasts.push_back({static_cast<int>(i),
-                          death_frames - dying_,
-                          {fine(p.right), fine(p.ahead), fine(p.up)},
-                          {},
-                          radius});
-        if (dying_ == p.from && i > 0)
-            cues_.push_back(explosion_sound);
-    }
-    death_burst_.step(blasts);
+    death_bursts_step();
 }
 
 screen_action combat_screen::death_step(screen_context& ctx) {
@@ -636,14 +594,6 @@ screen_action combat_screen::death_step(screen_context& ctx) {
     return screen_action::pop();
 }
 
-void combat_screen::draw_death(render::renderer& r, const space3d::view_window& window) const {
-    if (dying_ < 0 || !assets_.math)
-        return;
-    // (The bursts are placed before the eye, whichever way it looks.)
-    death_burst_.draw(r, {}, flight::matrix_from_angles(*assets_.math, 0, 0, 0), window,
-                      assets_.layout.square_models);
-}
-
 // The probe's time is up: a system in reach opens, one with a species answers unless fighting has begun, and
 // otherwise what it found is said.
 void combat_screen::probe_arrives() {
@@ -671,24 +621,13 @@ int combat_screen::in_power(long long speed, int percent) {
     return static_cast<int>((speed * 100 + percent / 2) / percent);
 }
 
-int combat_screen::speed_percent() const {
-    const auto* const wide = sim_->wide();
-    return wide ? wide->world_ref().numbers().player_speed_percent : 100;
-}
-
-bool combat_screen::thrust_fight() const {
-    const auto* const wide = sim_->wide();
-    return wide && wide->world_ref().numbers().thrust_accel > 0;
-}
-
 void combat_screen::apply_engines() {
     // (The radar's range goes with the fittings too.)
     radar_.set_reach(ship_->radar_reach());
     // (Parts above their count turn a ship of the wide world faster.)
     if (const int turn = ship_->turn_percent(); turn != turn_percent_) {
         turn_percent_ = turn;
-        if (auto* const wide = sim_->wide())
-            wide->world_ref().set_player_turn_percent(turn);
+        turn_percent_set(turn);
     }
     const int power = ship_->power_capacity();
     const int drive = ship_->drive_percent();
@@ -696,8 +635,7 @@ void combat_screen::apply_engines() {
         return;
     engines_ = power;
     drive_percent_ = drive;
-    if (auto* const wide = sim_->wide())
-        wide->world_ref().player_drive_percent = drive;
+    drive_percent_set(drive);
     // (A game can give its ship a top speed above or below what its power is.)
     const int engines_top = static_cast<int>(std::min<long long>(
         static_cast<long long>(power) * speed_percent() * drive / 10000, 32767));
@@ -1173,7 +1111,7 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
         klaxon_voice_ = ctx.start_voice(cues::klaxon);
     }
     throttle_.target = coming_in_speed;
-    if (sim_->wide() && sim_->wide()->world_ref().numbers().thrust_accel > 0)
+    if (thrust_fight())
         sim_->set_top_speed(0, std::max<std::int32_t>(sim_->at(0).top_speed, throttle_.target));
     sim_->set_speed(0, throttle_.target);
     run_clock(ctx);
@@ -1363,7 +1301,7 @@ void combat_screen::frame() {
     // as a hit on the ship, followed at once by `rammed`: that hit is not shaken for a second time
     // as a hit by a beam is, and a beam's hit in the same frame as a ram shakes by the larger of
     // the two, once.
-    const bool blows_shake = sim_->wide() && assets_.world_numbers.shake_frames > 0;
+    const bool blows_shake = world_blows_shake();
     const bool ram_this_frame =
         blows_shake && sim_->viewpoint() == 0 &&
         std::any_of(sim_->events().begin(), sim_->events().end(),
@@ -1463,12 +1401,7 @@ void combat_screen::frame() {
                 tell_docking(1, e.value);
             // The ship is at a docking place of the system's scenery: said where the pack words it
             // (the body's own words, if it has them, before the pack's).
-            std::string said = assets_.docked;
-            for (std::size_t k = 0;
-                 k < scenery_index_.size() && k < assets_.scenery_bodies.items.size(); ++k)
-                if (scenery_index_[k] == e.value && assets_.scenery_bodies.items[k].dock &&
-                    !assets_.scenery_bodies.items[k].dock->docked.empty())
-                    said = assets_.scenery_bodies.items[k].dock->docked;
+            std::string said = docked_line(e.value);
             if (!said.empty()) {
                 banner_ = said;
                 banner_clock_ = 3 * 15;
@@ -1873,7 +1806,7 @@ screen_action combat_screen::update(screen_context& ctx) {
         hum_the_drive(ctx);
     const bool humming = drive_hum_begun_;
     auto action = step(ctx);
-    outside_clock_.step(outside_tick_); // (after the frame of this tick, if one ran)
+    stepped(); // (after the frame of this tick, if one ran)
     tell_of_hostilities();
     // The rush's end, or its being left, is the hum's end; its fall is heard after what was playing
     // has been stopped. (A page opened over the cockpit leaves the ship in the drive.)
@@ -1963,7 +1896,7 @@ screen_action combat_screen::step(screen_context& ctx) {
                            : std::min(coming_in_speed, 10 + 7 * (assets_.drive_frames - drive_left_)));
         // (The drive is not the engines: in a fight with thrust its top speed goes with it, or the
         // engines would hold the ship to theirs and the stars' streaks would shorten past it.)
-        if (sim_->wide() && sim_->wide()->world_ref().numbers().thrust_accel > 0)
+        if (thrust_fight())
             sim_->set_top_speed(0, std::max<std::int32_t>(sim_->at(0).top_speed, throttle_.target));
         sim_->set_speed(0, throttle_.target);
         run_clock(ctx);
@@ -2292,8 +2225,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         // The attitude hold (only a fight in the wide world with a hold in its numbers has one to
         // switch).
         if (asked.toggle_hold)
-            if (const auto* const wide = sim_->wide();
-                wide && wide->world_ref().numbers().hold_torque > 0) {
+            if (has_attitude_hold()) {
                 hold_on_ = !hold_on_;
                 const auto& words = hold_on_ ? assets_.hold_on : assets_.hold_off;
                 banner_ = !words.empty() ? words
@@ -2315,11 +2247,7 @@ screen_action combat_screen::step(screen_context& ctx) {
             assets_.on_toggle();
     }
     // The thrusters' dial: its needle rises with their use at once and eases back after a release.
-    {
-        const auto* const wide = sim_->wide();
-        const int use = wide ? wide->world_ref().thruster_use() : 0;
-        thrust_needle_ = std::max(use, thrust_needle_ - thrust_needle_fall);
-    }
+    thrust_needle_ = std::max(thruster_use(), thrust_needle_ - thrust_needle_fall);
     // The main gun fires while the key is held; the cannon (a heavier gun that cannot hurt big
     // ships) fires one barrel after another.
     // (The game's clock misses one simulation tick in seven: the waits count the ticks it makes.)
@@ -2390,7 +2318,7 @@ void combat_screen::run_clock(screen_context& ctx) {
     // (The clock of the views from outside counts the ticks of the fight's clock, not the game's:
     // a tick in which the fight's clock stands (a warning, a meeting, a blow in the drive, a page
     // over the cockpit) moves nothing, and the frames after it come as they would have.)
-    ++outside_tick_;
+    clock_ticks();
     // The game's clock misses one simulation tick in seven.
     if (++clock_skip_ >= ticks_per_skip)
         clock_skip_ = 0;
@@ -3497,7 +3425,7 @@ std::pair<int, int> combat_screen::impact_shake_offset() const {
         return {0, 0};
     // (A jolt of the ship is felt in its cockpit: a view from a free eye outside it does not
     // shake.)
-    if (sim_->wide() && sim_->wide()->eye_is_free(sim_->viewpoint()))
+    if (seen_from_free_eye())
         return {0, 0};
     // The amplitude falls in a straight line to nothing over the blow's frames.
     // (The pattern is `cockpit_compositor::shake_offset`'s: nothing in it is random, and the
@@ -3570,13 +3498,6 @@ std::string combat_screen::message_line() const {
     if (view_clock_ > 0 && !warning_ && !ends_with_banner_)
         return view_line_;
     return banner_clock_ > 0 ? banner_ : std::string();
-}
-
-std::array<std::int32_t, 3>
-combat_screen::felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const {
-    if (sim_->wide() && sim_->viewpoint() == 0)
-        return sim_->wide()->in_view(ship_axes);
-    return ship_axes;
 }
 
 void combat_screen::start_shake(int amplitude, int sign_x, int sign_y) {
@@ -3654,7 +3575,6 @@ void combat_screen::draw_doors() {
 
 void combat_screen::draw_scene(screen_context& ctx) {
     auto& r = ctx.renderer;
-    const auto& l = assets_.layout;
     // A page that was over this cockpit may have left colours of its own (the star chart colours
     // its star in entries the enemy's ships use): the cockpit puts all of its colours back.
     if (std::exchange(covered_, false))
@@ -3665,23 +3585,12 @@ void combat_screen::draw_scene(screen_context& ctx) {
         draw_cinematic_scene(ctx);
         return;
     }
-    // In a picture between the ticks (a window that draws on the display's clock) the view flown
-    // from is drawn on the render clock, as a view from outside is: every body, the one flown from
-    // among them, part of the way between its places at two frames, a frame and a tick late, with
-    // what is seen kept to its parts of a unit, so that the eye and what it sees move together and
-    // evenly. At a tick it is drawn as the fight stands. (Put back as it was when the picture is
-    // made.)
-    const auto when = flown_view_place(ctx);
-    const bool on_clock = when.has_value();
-    std::optional<smoothed_places::scope> on_the_clock;
-    if (on_clock) {
-        on_the_clock.emplace(sim_->wide()->world_ref(), smoothed_, *when, true);
-        // (How far the reading is behind the newest frame, for the dust's glide.)
-        dust_behind_ = std::max<std::int64_t>(
-            0, (smoothed_.frames() - when->from) * render_clock::one - when->part);
-    }
-    const drawing_flag clocked(drawing_on_clock_, on_clock);
-    const drawing_flag between(drawing_between_, on_clock);
+    draw_view(ctx);
+}
+
+void combat_screen::draw_flown_view(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    const auto& l = assets_.layout;
     if (assets_.cockpit && assets_.missile_panel && (sim_->viewpoint() != 0 || flash_clock_ > 0)) {
         draw_missile_scene(ctx);
         return;
@@ -3775,7 +3684,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
             draw_flight_path(r, window, *path, l.flight_path);
         // (A layout's own mark goes under the sight, so that the sight's box is whole where the
         // two cross; the original games' bracket goes over it.)
-        const bool under = sim_->wide() && assets_.layout.target_mark.shown;
+        const bool under = mark_under_sight();
         if (!under)
             sight();
         draw_target_bracket(r, window, w.w / 2, w.h / 2);

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -24,6 +25,8 @@ public:
     std::optional<flight_path_place> flight_path_now() const override;
     void tell_docking(int what, int body) const override;
     bool hostile_near() const override;
+    /// The bursts shown of the ship as it breaks up.
+    const burst_effects& death_bursts() const { return death_burst_; }
 
     /// Where a view from outside draws body `index` now: a body that moved in the frame is drawn
     /// that much of the way from where it stood at the frame before (see `smoothed_places`); any
@@ -102,6 +105,24 @@ private:
     bool world_on_clock() const override;
     void note_frame_begins() override;
     void note_frame_ran() override;
+    int speed_percent() const override;
+    bool thrust_fight() const override;
+    void turn_percent_set(int percent) override;
+    void drive_percent_set(int percent) override;
+    bool world_blows_shake() const override;
+    bool has_attitude_hold() const override;
+    int thruster_use() const override;
+    bool seen_from_free_eye() const override;
+    std::array<std::int32_t, 3>
+    felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const override;
+    bool mark_under_sight() const override;
+    void clock_ticks() override;
+    void stepped() override;
+    std::string docked_line(int body) const override;
+    void explosion_begins() override;
+    void death_bursts_step() override;
+    void draw_death(render::renderer& r, const space3d::view_window& window) const override;
+    void draw_view(screen_context& ctx) override;
     /// Whether the blows are shown now: the fight keeps them, the pack has effects, and the
     /// player has not switched them off in the settings.
     bool hit_effects_shown() const;

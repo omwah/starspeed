@@ -20,6 +20,30 @@ namespace starspeed::games::screens {
 namespace {
 constexpr int ticks_per_frame = combat_ticks_per_frame;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
+/// The sound of a thing blown apart, by the number the fight makes it with.
+constexpr int explosion_sound = 9;
+/// A flag of the screen set for as long as a picture is being drawn, and cleared after it.
+struct drawing_flag {
+    bool& flag;
+    drawing_flag(bool& f, bool on) : flag(f) { flag = flag || on; }
+    ~drawing_flag() { flag = false; }
+    drawing_flag(const drawing_flag&) = delete;
+    drawing_flag& operator=(const drawing_flag&) = delete;
+};
+} // namespace
+
+namespace {
+/// The bursts of a ship breaking up, as the eye sees them: from which frame each is, and where its
+/// middle is in thousandths of the ship's radius (right, ahead, up).
+struct death_place {
+    int from, right, ahead, up;
+};
+constexpr std::array<death_place, 4> death_places{
+    {{1, 0, 3200, 0}, {7, -2300, 4200, 500}, {12, 2100, 3600, -400}, {17, 200, 2600, 200}}};
+/// The same bursts for a ship seen from outside (a cinematic view): about the wreck itself, in the
+/// ship's own axes.
+constexpr std::array<death_place, 4> death_places_outside{
+    {{1, 0, 0, 0}, {7, -600, 300, 500}, {12, 600, -300, -400}, {17, 100, 600, 200}}};
 } // namespace
 
 std::unique_ptr<combat::fight_sim> wide_combat_screen::make_fight(const assets& a, core::rng* rng) {
@@ -31,7 +55,137 @@ std::unique_ptr<combat::fight_sim> wide_combat_screen::make_fight(const assets& 
 wide_combat_screen::wide_combat_screen(assets a, core::shared_rng chance)
     : combat_screen(std::move(a), std::move(chance), make_fight),
       wide_view_(*painter_, compositor_) {
+    blow_view_.set_effects(assets_.effects);
+    blow_view_.set_art(assets_.sprites);
+    burst_view_.set_effects(assets_.effects);
+    burst_view_.set_art(assets_.sprites);
     start();
+}
+
+int wide_combat_screen::speed_percent() const {
+    return sim_->wide()->world_ref().numbers().player_speed_percent;
+}
+
+bool wide_combat_screen::thrust_fight() const {
+    return sim_->wide()->world_ref().numbers().thrust_accel > 0;
+}
+
+void wide_combat_screen::turn_percent_set(int percent) {
+    sim_->wide()->world_ref().set_player_turn_percent(percent);
+}
+
+void wide_combat_screen::drive_percent_set(int percent) {
+    sim_->wide()->world_ref().player_drive_percent = percent;
+}
+
+bool wide_combat_screen::world_blows_shake() const {
+    return assets_.world_numbers.shake_frames > 0;
+}
+
+bool wide_combat_screen::has_attitude_hold() const {
+    return sim_->wide()->world_ref().numbers().hold_torque > 0;
+}
+
+int wide_combat_screen::thruster_use() const {
+    return sim_->wide()->world_ref().thruster_use();
+}
+
+bool wide_combat_screen::seen_from_free_eye() const {
+    return sim_->wide()->eye_is_free(sim_->viewpoint());
+}
+
+std::array<std::int32_t, 3>
+wide_combat_screen::felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const {
+    if (sim_->viewpoint() == 0)
+        return sim_->wide()->in_view(ship_axes);
+    return ship_axes;
+}
+
+bool wide_combat_screen::mark_under_sight() const {
+    return assets_.layout.target_mark.shown;
+}
+
+void wide_combat_screen::clock_ticks() {
+    // (The clock of the views from outside counts the ticks of the fight's clock, not the game's:
+    // a tick in which the fight's clock stands (a warning, a meeting, a blow in the drive, a page
+    // over the cockpit) moves nothing, and the frames after it come as they would have.)
+    ++outside_tick_;
+}
+
+void wide_combat_screen::stepped() {
+    outside_clock_.step(outside_tick_);
+}
+
+std::string wide_combat_screen::docked_line(int body) const {
+    // (The body's own words, if it has them, before the pack's.)
+    std::string said = assets_.docked;
+    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
+         ++k)
+        if (scenery_index_[k] == body && assets_.scenery_bodies.items[k].dock &&
+            !assets_.scenery_bodies.items[k].dock->docked.empty())
+            said = assets_.scenery_bodies.items[k].dock->docked;
+    return said;
+}
+
+void wide_combat_screen::explosion_begins() {
+    death_burst_ = burst_view_;
+    death_burst_.clear();
+    // The loss is shown from outside where the game has a view for it.
+    begin_shot({cinematic_event::destroyed, -1});
+}
+
+void wide_combat_screen::death_bursts_step() {
+    const auto* const wide = sim_->wide();
+    const int radius = wide ? std::max<int>(1, wide->world_ref().bodies[0].radius) : 1;
+    std::vector<burst_effects::blast> blasts;
+    // (Seen from outside the ship the bursts are about the wreck; from the cockpit, before the
+    // eye.)
+    const auto& places = cinematic_now_ >= 0 ? death_places_outside : death_places;
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        const auto& p = places[i];
+        if (dying_ < p.from)
+            continue;
+        const auto fine = [radius](int per_mille) {
+            return static_cast<std::int32_t>(std::int64_t{radius} * per_mille / 1000 * 256);
+        };
+        blasts.push_back({static_cast<int>(i),
+                          death_frames - dying_,
+                          {fine(p.right), fine(p.ahead), fine(p.up)},
+                          {},
+                          radius});
+        if (dying_ == p.from && i > 0)
+            cues_.push_back(explosion_sound);
+    }
+    death_burst_.step(blasts);
+}
+
+void wide_combat_screen::draw_death(render::renderer& r, const space3d::view_window& window) const {
+    if (dying_ < 0 || !assets_.math)
+        return;
+    // (The bursts are placed before the eye, whichever way it looks.)
+    death_burst_.draw(r, {}, flight::matrix_from_angles(*assets_.math, 0, 0, 0), window,
+                      assets_.layout.square_models);
+}
+
+void wide_combat_screen::draw_view(screen_context& ctx) {
+    // In a picture between the ticks (a window that draws on the display's clock) the view flown
+    // from is drawn on the render clock, as a view from outside is: every body, the one flown from
+    // among them, part of the way between its places at two frames, a frame and a tick late, with
+    // what is seen kept to its parts of a unit, so that the eye and what it sees move together and
+    // evenly. At a tick it is drawn as the fight stands. (Put back as it was when the picture is
+    // made.)
+    const auto when = flown_view_place(ctx);
+    const bool on_clock = when.has_value();
+    std::optional<smoothed_places::scope> on_the_clock;
+    if (on_clock) {
+        on_the_clock.emplace(sim_->wide()->world_ref(), smoothed_, *when, true);
+        // (How far the reading is behind the newest frame, for the dust's glide.)
+        dust_behind_ = std::max<std::int64_t>(
+            0, (smoothed_.frames() - when->from) * render_clock::one - when->part);
+    }
+    const drawing_flag clocked(drawing_on_clock_, on_clock);
+    const drawing_flag between(drawing_between_, on_clock);
+    draw_flown_view(ctx);
 }
 
 // The bodies of the system the fight is in, put in the fight's space (the pack's scenery_bodies

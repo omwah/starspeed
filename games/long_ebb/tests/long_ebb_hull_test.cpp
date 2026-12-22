@@ -9,6 +9,7 @@
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/wide_combat_screen.h"
 #include "games/common/sequence/menu_screen.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
@@ -489,7 +490,10 @@ TEST(long_ebb_hull, a_hit_is_said_the_low_hull_is_warned_of_and_at_nought_the_tu
         if (cockpit->exploding()) {
             EXPECT_EQ(aboard(*cockpit).hull, 0);
             EXPECT_EQ(cockpit->banner(), "Hull breached. The Marrow is breaking up.");
-            if (!burst && !cockpit->death_bursts().items().empty()) {
+            if (!burst && !dynamic_cast<const games::screens::wide_combat_screen&>(*cockpit)
+                               .death_bursts()
+                               .items()
+                               .empty()) {
                 game.walk->run_ticks(24);
                 keep(game.walk->picture(), "cockpit_exploding");
                 burst = true;
