@@ -2,7 +2,8 @@
 
 A fight in the wide world has places that do not wrap, so what draws it cannot take 16-bit
 offsets. The shared drawing was widened in a way that leaves the original games' pictures as they
-were, and the wide fight has its own twins of the functions that read the original's world.
+were, and the wide fight has its own screen, which answers in its own way what the original games'
+screen answers from their world.
 
 ## What was widened, and what was left alone
 
@@ -58,26 +59,34 @@ turned about makes a difference of a thousand.
 
 ## How the combat screen reaches them
 
-`combat_screen` builds a `wide_fight` when its assets' `world_numbers.world` is `wide` (they come from
-the game's `rules/fight_world.json`, see `docs/modding/experimental/fight-world.md`) and a `dos_fight`
-otherwise. What reads the original's world only has a wide twin in `combat_screen_wide.cpp`, reached by
-one line at its top (or, where the function mixes what is shared with what is not, one branch at the
-place):
+`combat_screen` (games/common/screens/screens.h) is what the cockpits of both worlds share: the frame
+loop, the player's orders, the ship, the console's lines and the cockpit's picture. The screen of each
+world derives from it and answers its hooks: `dos_combat_screen` (dos_combat_screen.h, in the original
+games' library of screens) flies a `dos_fight`, `wide_combat_screen` (wide_combat_screen.h, in the wide
+world's library of views; its flying and seeing in `combat_screen_wide.cpp`) a `wide_fight`. A game's
+rules make them through `screens::cockpit_maker`: the program's makes the wide screen when the assets'
+`world_numbers.world` is `wide` (it comes from the game's `rules/fight_world.json`, see
+`docs/modding/experimental/fight-world.md`), and the original games' screen otherwise.
 
-| Function | Wide twin |
-|---|---|
-| `steer` | `steer_wide`: the same limits, then `steer_flown`; the stars follow what was turned |
-| `move_flown` (the block `frame` had) | `move_flown_wide`: the speed toward the throttle; the world turns and moves the body |
-| `move_dust` | `move_dust_wide`: the eye's exact movement in whole units |
-| `settle_view`, `look_out` | `look_out_wide`: `look_from_wide`, `beams_wide`, `ray_shape_wide` through the body's camera |
-| `draw_objects_into` | `draw_objects_wide_into`: `seen_wide` with the body's camera; a frame drawn before it settles is shown from `clone()` |
-| `draw_sky` | `draw_sky_wide`: the projection of the body that looks |
-| `draw_radar` | `draw_radar_contacts_wide`: `draw_contact_wide` at the exact offsets from the eye |
-| `draw_target_bracket` | `draw_target_bracket_wide`: `draw_bracket_wide` |
-| `draw_target_model_into`, `settle_view` | `shown_target_wide`: `show_target_wide`, on a copy until the frame has settled |
-| `situation` | `situation_wide` |
+| Hook of the shared screen | The original games' screen | The wide screen |
+|---|---|---|
+| `steer` | the limits, then the screen's attitude | the same limits, then `steer_flown`; the stars follow what was turned |
+| `move_flown` | the speed toward the throttle on the world's object | the speed toward the throttle; the world turns and moves the body |
+| `move_dust` | the eye's movement in 16 bits | `move_dust_wide`: the eye's exact movement in whole units |
+| `take_frame_view` | `look_from`, `beam_shapes`, `ray_shape` | `look_out_wide`: `look_from_wide`, `beams_wide`, `ray_shape_wide` through the body's camera |
+| `draw_objects_into` | `seen_object`s with the screen's camera | `seen_wide` with the body's camera; a frame drawn before it settles is shown from `clone()` |
+| `draw_sky_of_world` | the screen's camera | the projection of the body that looks |
+| `draw_radar_contacts` | `draw_contact` | `draw_contact_wide` at the exact offsets from the eye |
+| `draw_target_bracket` | `draw_bracket` | the layout's mark, or `draw_bracket_wide` |
+| `target_now` | `show_target`, on a copy until the frame has settled | `show_target_wide`, the same |
+| `situation` | from the world's object | from the body |
 
-The drawing itself is not the screen's: `look_out_wide`, `draw_sky_wide`, `draw_objects_wide_into` and
+What only the wide world has (its minds, before the step: `before_step`; its scenery; its clock of the
+views between the ticks; its blows' and bursts' effects; the cinematic views and the shots that come by
+themselves; the compass, the true speed and the flight path marker) is the wide screen's, reached through
+hooks that do nothing in the original games' screen.
+
+The drawing itself is not the screen's: `look_out_wide`, `draw_sky_of_world`, `draw_objects_into` and
 `radar_marks` keep what is the screen's (which look is settled, where the dust was last moved, the mesh
 layer, the chosen target) and hand the rest to `wide_view_painter` (`games/common/screens/wide_view_painter.h`),
 which draws any `wide_fight` from the eye of any body: the sky and the dust, the bodies from the model
@@ -89,10 +98,10 @@ the painter was taken out). A window (`wide::view_window`) moves the view of its
 (0) in a fight, any body's elsewhere.
 
 What only needed a number the interface gives (`view_sound`, `engine_sound`, `streak_percent`,
-`move_stars`, the target's hull) reads it from `sim_` for both worlds.
+`move_stars`, the target's hull) is the shared screen's, which reads it from `sim_` for both worlds.
 
 The turret is flown as in the original's fight: the steering of a wide body cannot reach it (the world
-leaves parts alone), so the screen turns its own attitude and `move_flown_wide` gives the turret's body
+leaves parts alone), so the screen turns its own attitude and the wide screen's `move_flown` gives the turret's body
 that heading with `face`. The screen's `attitude_` and `missile_attitude_` are not read in the wide
 fight, except for the turret; the camera, the projection and the dust come from the bodies.
 

@@ -155,7 +155,7 @@ that clock while the picture is drawn, then back. The eye of the cockpit's view,
 so it is on the same clock as what it sees; a view from outside steps its camera once a tick from the bodies on the clock
 and draws it between its last two steps. Such a picture keeps the parts of a unit of every place (`seen_wide::part`,
 `present::draw_object::part`) for the meshes, which are placed by them at picture resolution on either painter, and sees
-the dust from where the eye is drawn. What it keeps of the frame's own look (`combat_screen::keep_frames_lights`, taken
+the dust from where the eye is drawn. What it keeps of the frame's own look (`wide_combat_screen::keep_frames_lights`, taken
 once a frame from the newest frame) is only what the frame counts down: which bodies are lit by a hit, the picture each
 blast shows, the ray, and which ships are shown as their shield's boxes. Every body is turned as it is where it is drawn
 (its attitude on the clock, as its place and the camera are; a shield kept by the body's own attitude, a ship by the
@@ -174,7 +174,7 @@ worlds and sun, the bursts of a blow and the pages stay at the ticks; so does ev
 picture hashes and goldens are untouched by the clock (the stars and the dust are placed to the nearest unit of their
 finer places at a tick too: that rule is not the clock's).
 
-An original game's cockpit (`combat_screen` in the original games' world) tells the window the frames it has made
+An original game's cockpit (`dos_combat_screen`) tells the window the frames it has made
 (`ui::screen::frames_made`); on a display at 60 Hz with vsync and a locked `refresh_grid`, the loop presents at every
 refresh and `sim::frame_cadence` (engine/sim/frame_cadence.h) says, from the refresh each picture is expected at and the
 frames made, whether a new picture is drawn or the last one, kept, is presented again, so that each frame stays 4
@@ -335,7 +335,7 @@ length's 256ths, so that at the cockpit's focal length a star moved in steps of 
 the eye's whole units (`flight::dust::advance`), and is drawn as far the other way as the eye is past the place it was
 last moved about (in 256ths of a unit, from the wide world's place of the eye); a blow's flash and a burst's parts are
 drawn at their places divided the same way. No simulated value reads them. In a pack game's fight (the wide world:
-`combat_screen::draw_sky_wide`) the whole place a star or a speck is plotted at, on every path, is its finer place
+`wide_combat_screen::draw_sky_of_world`) the whole place a star or a speck is plotted at, on every path, is its finer place
 rounded to the nearest unit (`flight::sky::project`'s and `flight::dust::project`'s `nearest`), and the finer offset
 (`fx`, `fy`) is what is left, at most half a unit; a star's line and a speck's trail keep their offsets from it, and
 the dust's finer place counts the eye's part of a unit on the software path too. So on the default and the software
