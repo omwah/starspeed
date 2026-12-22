@@ -59,6 +59,16 @@ after, its saved games in a folder of its own, its window's title and size), els
 drawn by the GPU on request, and each frame of its cockpit held to a 60 Hz display's refreshes). The launcher asks the
 policy at each point where the kinds differ, and tests the kind nowhere else.
 
+The kind of game (`hooks::game_kind`, `games/common/hooks/game_kind.h`: an original game or a pack) is decided once, as
+the host is opened (`game_host::open` for an original game, `open_pack` for a pack), and the modules see it
+(`mod_host::kind`). It picks what each side makes for the game, and nothing else tests it: the common module is given
+the makers of its kind (`games::make_side_makers(kind)`) and the scripts the parts and worlds of its kind (the common
+module's `builtin_module::scripts`). A pack flies its fights in the wide world only: its cockpits are the wide world's
+(`make_wide_cockpit_maker`), its scripts' species fly the wide world, and a pack whose `rules/fight_world.json` names
+the original games' world is refused as it loads; a pack that gives no such file flies no fight and has no cockpit
+(the cockpit maker says which world it flies, `cockpit_maker::flies`). The original games' fight, cockpit and flat
+script world are so made only for an original game.
+
 | Directory | Contents |
 |---|---|
 | `games/common/campaign` | the game both kinds share; the Settings, Pause and practice menus |
@@ -137,13 +147,24 @@ library `starspeed_game_dos16_campaign`, with `campaign::load`, which detects a 
 content), what the wide world's fights are dressed with (`screens::wide_fight_parts`: a system's bodies placed with the
 wide maths, the art of the blows) and the packs' 3D scenes and rooms (`common::scenes_and_rooms`: `campaign_scene3d.cpp`
 and `campaign_room.cpp`, in `games/wide/campaign`, are the wide library `starspeed_game_wide_campaign`, which reaches the
-campaign as its friend, with the walk of `--walk`, `games/wide/module/screen_walk.h`). The table of built-in modules gives both sides' makers
-(`games::make_side_makers`); `originals::default_rules` gives the original games' to a campaign run without modules,
-and a campaign given none has none of those parts. The scripts are split the same way: the loader (`starspeed_game_script`,
-core) is given, by the host from the modules' table, the parts of the API each side brings (`script/lua_parts.h`: the
-wide side's `ss.scene3d` and `ss.room`, in `starspeed_game_wide_script`) and the worlds a species' functions fly
-(`script/lua_species_binding.h`: the flat world of `starspeed_game_dos16_script`, the wide one of
-`starspeed_game_wide_script`); `ss.species` keeps the mod's functions, `fight` and its objects' proxies in the core and
+campaign as its friend, with the walk of `--walk`, `games/wide/module/screen_walk.h`), and the numbers of a default rule
+each side keeps its own copy of (the damage unit of the player's ship: the original games' in
+`games/dos16/combat/damage_unit.h`, the packs' in `games/wide/combat/damage_unit.h`). The table of built-in modules
+gives the makers of the game's kind (`games::make_side_makers(kind)`: for an original game the cockpits of its world,
+the opening movie and the saved games; for a pack the wide world's cockpits, the opening movie of its title models,
+the fights' dressing and the 3D scenes and rooms); `originals::default_rules` gives the original games' to a campaign
+run without modules, and a campaign given none has none of those parts. (`games::make_side_makers()` and
+`make_cockpit_maker()`, with both worlds' cockpits, are for the tests and tools that run either world without a host.)
+The cockpit itself is the core's `combat_screen` (the frame loop, input, ship, messages, pauses, meetings, the drive
+and the cockpit's picture) with a screen for each world: `dos_combat_screen` (games/dos16/screens) and
+`wide_combat_screen` (games/wide/screens). What only the wide world has (the shake and scrapes of its blows, the
+attitude hold's and the flight assist's keys, the thrusters' dial, the windows the view looks out of, the views from
+outside) is the wide screen's, reached from the shared loop through hooks at fixed points that do nothing in the
+original games' world; whether the cockpit's picture goes over the meshes is the original games' screen's. The scripts are split the same way: the loader (`starspeed_game_script`,
+core) is given, by the host from the modules' table for the game's kind, the parts of the API each side brings
+(`script/lua_parts.h`: the wide side's `ss.scene3d` and `ss.room`, in `starspeed_game_wide_script`, for a pack) and the
+world a species' functions fly (`script/lua_species_binding.h`: the flat world of `starspeed_game_dos16_script` for an
+original game, the wide one of `starspeed_game_wide_script` for a pack); `ss.species` keeps the mod's functions, `fight` and its objects' proxies in the core and
 asks the fight of the call for the rest.
 
 The subsystems have a page each: [flight](subsystems/flight.md), [combat](subsystems/combat.md),
@@ -434,7 +455,9 @@ palette in force where the layer was put in, where the original's indices would 
 layer (the opening, the flight screen, a briefing), the painter draws as the original painter. The models are drawn
 at the picture's k pixels a unit with sharper edges, within about a unit of the original's (the tests hold them to the
 original's shape and colours on the shipped models). What the cockpit draws on its own picture after the models
-(the beams, a ray, the glare, the bay's doors) goes over them, as in the original (`presentation::cockpit_over_meshes`):
+(the beams, a ray, the glare, the bay's doors) goes over them, as in the original (the original games' cockpit asks
+their presentation, `original_games_presentation::cockpit_over_meshes`, through the combat screen's
+`cockpit_over_meshes`):
 the combat screen keeps a copy of the picture as it was before them and one with every byte turned over, draws them on
 the picture and on the turned copy alike (a pixel the same on both was drawn by them), shows the picture as it was
 before them, and lays what they drew on the renderer after the layer (an indexed picture, its index 0 by a pen). The
