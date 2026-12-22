@@ -15,6 +15,7 @@
 #include "games/common/combat/dos_fight.h"
 #include "games/common/host/game_host.h"
 #include "games/common/present/original_meshes.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/space3d/computed_tables.h"
@@ -292,8 +293,10 @@ protected:
             // (As the launcher does: taken before the renderer is made, used once the executor
             // is, after the screen is made.)
             auto& drawing = r.game->presentation_service();
+            auto* const original = games::present::as_original(drawing);
+            ASSERT_NE(original, nullptr);
             if (models) {
-                ASSERT_TRUE(drawing.take_original_meshes(per_unit));
+                ASSERT_TRUE(original->take_original_meshes(per_unit));
                 drawing.use_gpu(g->painters_gpu());
             }
             r.session = std::make_unique<games::session>(
@@ -307,7 +310,7 @@ protected:
             }
             r.session->screens().push(std::move(screen));
             if (models)
-                drawing.use_original_meshes(true);
+                original->use_original_meshes(true);
         };
         run gpu_run, plain_run;
         start(gpu_run, true);

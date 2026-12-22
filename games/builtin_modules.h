@@ -1,5 +1,8 @@
 #pragma once
+#include "core/error.h"
+#include "games/common/host/run_policy.h"
 #include "games/common/module/builtin_module.h"
+#include "vfs/vfs.h"
 
 #include <memory>
 #include <span>
@@ -36,5 +39,10 @@ void load_common_module(hooks::mod_host& host);
 /// files may name as the module it runs on, besides the common one.
 std::vector<std::string_view>
 pack_module_names(std::span<const builtin_module> table = builtin_modules());
+
+/// How the run of the game in `files` goes: a pack's (a directory with a game.toml: its manifest
+/// read, naming one of `pack_module_names()` or the common module to run on, or why it cannot be)
+/// where they hold one, else an original game's.
+core::result<std::unique_ptr<host::run_policy>> run_policy_for(const vfs::vfs& files);
 
 } // namespace starspeed::games

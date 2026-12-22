@@ -210,18 +210,19 @@ TEST(original_meshes,
      the_mode_is_only_for_an_original_game_in_a_window_with_the_executor_not_recording) {
     using games::present::original_models_wanted;
     const games::present::original_models_choice asked{3, {}};
-    EXPECT_EQ(original_models_wanted(asked, true, false, false, false, false), 3);
-    EXPECT_EQ(original_models_wanted(asked, false, false, false, false, false), 0) << "no executor";
-    EXPECT_EQ(original_models_wanted(asked, true, true, false, false, false), 0) << "software";
-    EXPECT_EQ(original_models_wanted(asked, true, false, true, false, false), 0) << "a pack game";
-    EXPECT_EQ(original_models_wanted(asked, true, false, false, true, false), 0)
+    EXPECT_EQ(original_models_wanted(asked, true, false, false, false), 3);
+    EXPECT_EQ(original_models_wanted(asked, false, false, false, false), 0) << "no executor";
+    EXPECT_EQ(original_models_wanted(asked, true, true, false, false), 0) << "software";
+    EXPECT_EQ(original_models_wanted(asked, true, false, true, false), 0)
         << "no window (a replay, a walk, a shot)";
-    EXPECT_EQ(original_models_wanted(asked, true, false, false, false, true), 0) << "recording";
-    EXPECT_EQ(original_models_wanted({}, true, false, false, false, false), 0) << "not asked";
+    EXPECT_EQ(original_models_wanted(asked, true, false, false, true), 0) << "recording";
+    EXPECT_EQ(original_models_wanted({}, true, false, false, false), 0) << "not asked";
 }
 
 TEST(original_meshes, the_original_presentation_takes_the_mode_and_draws_so_only_when_told) {
-    auto drawing = games::present::make_original_presentation();
+    auto made = games::present::make_original_presentation();
+    auto* const drawing = games::present::as_original(*made);
+    ASSERT_NE(drawing, nullptr);
     // (Not taken: the original games' presentation as it always was.)
     EXPECT_FALSE(drawing->take_original_meshes(0));
     EXPECT_FALSE(drawing->draws_meshes());
@@ -249,7 +250,7 @@ TEST(original_meshes, the_original_presentation_takes_the_mode_and_draws_so_only
 
 TEST(original_meshes, a_pack_games_presentation_does_not_take_the_mode) {
     auto drawing = games::present::make_truecolour_presentation(2, {});
-    EXPECT_FALSE(drawing->take_original_meshes(4));
+    EXPECT_EQ(games::present::as_original(*drawing), nullptr);
     EXPECT_FALSE(drawing->cockpit_over_meshes());
 }
 

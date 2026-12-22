@@ -31,6 +31,17 @@ bool software_forced(bool flag, const char* environment_value);
 /// (STARSPEED_GPU_EXECUTOR) set as `software_forced` takes it.
 bool gpu_executor_wanted(bool flag, const char* environment_value);
 
+/// What `STARSPEED_GPU_MODELS` asks for, the original games' models drawn by the GPU (the
+/// launcher reads it; nothing here reads the environment): `per_unit` 0 (off) for none, empty,
+/// "0", "false", "no" or "off"; 4 for "1", "on", "true" or "yes"; a whole number 2 to 16 as it is
+/// (each in any case). Anything else is off too, with `warning` saying so. (Whether a run draws
+/// them is the original games' to say: original_meshes.h.)
+struct original_models_choice {
+    int per_unit = 0;
+    std::string warning;
+};
+original_models_choice original_models_asked(const char* value);
+
 /// Where the graphics path in force was chosen.
 enum class renderer_source { usual, settings, environment, command_line };
 

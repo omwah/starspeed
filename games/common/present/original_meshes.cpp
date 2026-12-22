@@ -4,8 +4,6 @@
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
-#include <cctype>
-#include <charconv>
 #include <cmath>
 #include <cstring>
 #include <string_view>
@@ -459,7 +457,7 @@ private:
     traced_mesh mesh_;
 };
 
-class original_mesh_presentation final : public presentation {
+class original_mesh_presentation final : public original_models_presentation {
 public:
     explicit original_mesh_presentation(int per_unit)
         : per_unit_(std::clamp(per_unit, 1, render::two_plane_renderer::max_pixels_per_unit)),
@@ -498,39 +496,13 @@ std::unique_ptr<model_painter> make_original_mesh_painter(const space3d::trig& t
     return std::make_unique<original_mesh_painter>(trig, std::move(gpu));
 }
 
-std::unique_ptr<presentation> make_original_mesh_presentation(int per_unit) {
+std::unique_ptr<original_models_presentation> make_original_mesh_presentation(int per_unit) {
     return std::make_unique<original_mesh_presentation>(per_unit);
 }
 
-original_models_choice original_models_asked(const char* value) {
-    original_models_choice out;
-    if (!value)
-        return out;
-    std::string v(value);
-    for (auto& c : v)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (v.empty() || v == "0" || v == "false" || v == "no" || v == "off")
-        return out;
-    if (v == "1" || v == "on" || v == "true" || v == "yes") {
-        out.per_unit = 4;
-        return out;
-    }
-    int n = 0;
-    const auto [end, error] = std::from_chars(v.data(), v.data() + v.size(), n);
-    if (error == std::errc{} && end == v.data() + v.size() && n >= 2 &&
-        n <= render::two_plane_renderer::max_pixels_per_unit) {
-        out.per_unit = n;
-        return out;
-    }
-    out.warning = "STARSPEED_GPU_MODELS=" + std::string(value) +
-                  " is not understood (off, on, or 2 to 16 pixels a unit); the models are drawn as "
-                  "the original draws them";
-    return out;
-}
-
 int original_models_wanted(const original_models_choice& asked, bool executor_asked, bool software,
-                           bool pack_game, bool headless, bool recording) {
-    if (pack_game || headless || recording || software || !executor_asked)
+                           bool headless, bool recording) {
+    if (headless || recording || software || !executor_asked)
         return 0;
     return asked.per_unit;
 }

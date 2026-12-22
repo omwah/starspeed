@@ -13,7 +13,6 @@
 #include "games/common/hooks/species_handlers.h"
 #include "games/common/module/builtin_module.h"
 #include "games/common/ui/ui.h"
-#include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
 
@@ -35,7 +34,9 @@ namespace starspeed::games::host {
 /// that was loaded.
 class game_host final : public hooks::host_view {
 public:
-    /// Looks at `files` (the player's game directory, with any data mods over it), which must outlive the host.
+    /// Looks at `files` (the player's game directory, with any data mods over it), which must
+    /// outlive the host, for one of the original games, which runs on its module besides the common
+    /// one. (The original games' side finds them: original_run.cpp.)
     static core::result<std::unique_ptr<game_host>> open(const vfs::vfs& files);
     /// The same for a pack in `files`, which runs on the module `game_module`, besides the common
     /// one.
@@ -46,8 +47,8 @@ public:
 
     const vfs::vfs& files() const override { return files_; }
     ext::registry& hooks() override { return services_; }
-    /// What was found in the files (nothing for a pack).
-    const import::detection& detected() const { return detected_; }
+    /// The id of the built-in module the game runs on, besides the common one.
+    const std::string& game_module() const { return game_module_; }
     /// The game's data, for what sets it before the modules load (a pack's options).
     hooks::game_data& data_to_set() { return data_; }
     ext::registry& services() { return services_; }
@@ -99,15 +100,14 @@ public:
     const std::string& why_no_campaign() const { return no_campaign_; }
 
 private:
-    game_host(const vfs::vfs& files, std::string game_module, import::detection detected = {})
-        : files_(files), detected_(std::move(detected)), game_module_(std::move(game_module)) {}
+    game_host(const vfs::vfs& files, std::string game_module)
+        : files_(files), game_module_(std::move(game_module)) {}
     core::result<void> add_data_of(const ext::found_mod& mod);
     /// Whether every trade table that a conversation (`dialog/*.json`) opens by name
     /// (`trade_special:<name>`) is one the game gives in `talk_prices.json`.
     core::result<void> check_talk_tables() const;
 
     const vfs::vfs& files_;
-    import::detection detected_;
     std::string game_module_;
     ext::registry services_;
     ext::event_bus events_;

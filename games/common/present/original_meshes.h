@@ -12,6 +12,7 @@
 /// Wherever the GPU does not draw the frame (none, lost, a frame it refuses, the software
 /// executor) the original renderer's own picture of the same models is laid on instead, exactly.
 
+#include "games/common/present/graphics_report.h"
 #include "games/common/present/presentation.h"
 #include "games/common/space3d/object_renderer.h"
 #include "render/gpu_surface.h"
@@ -67,32 +68,31 @@ struct original_mesh_gpu;
 std::unique_ptr<model_painter> make_original_mesh_painter(const space3d::trig& trig,
                                                           std::shared_ptr<original_mesh_gpu> gpu);
 
+/// A presentation of the original games' models drawn by the GPU, which can be turned to their
+/// own picture and back.
+class original_models_presentation : public presentation {
+public:
+    /// Whether the models are drawn by the GPU now (true), or the original games' picture is made.
+    virtual void use_original_meshes(bool on) = 0;
+};
+
 /// The original games' presentation with their models drawn by the GPU: the two-plane renderer at
 /// `per_unit` pixels a unit (kept to 1 to `two_plane_renderer::max_pixels_per_unit`), the painter
 /// above, meshes drawn on a layer. It does not want a GPU of its own: it draws with the one opened
 /// for the GPU executor (`use_gpu`), and as the original presentation without one. In use from
 /// the start; `use_original_meshes(false)` makes it the original games' picture again (a pixel a
 /// unit, no meshes, the original painter) until it is told true.
-std::unique_ptr<presentation> make_original_mesh_presentation(int per_unit);
+std::unique_ptr<original_models_presentation> make_original_mesh_presentation(int per_unit);
 
-/// What `STARSPEED_GPU_MODELS` asks for (the launcher reads it; nothing here reads the
-/// environment): `per_unit` 0 (off) for none, empty, "0", "false", "no" or "off"; 4 for "1",
-/// "on", "true" or "yes"; a whole number 2 to 16 as it is (each in any case). Anything else is off
-/// too, with `warning` saying so.
-struct original_models_choice {
-    int per_unit = 0;
-    std::string warning;
-};
-original_models_choice original_models_asked(const char* value);
-
-/// The pixels a unit the original games' models are drawn on the GPU at (0: not at all): what was
-/// asked for (`asked`), only for an original game (not a pack game, `pack_game`), in a run with a
-/// window (not `headless`), not recording (`recording`: a recording keeps the pointer in the
-/// picture's pixels, and a replay draws a pixel a unit), with the GPU executor asked for
-/// (`executor_asked`) on a path that is not software (`software`). The presentation then takes it
-/// (`presentation::take_original_meshes`) and draws so only once the executor is in use
-/// (`presentation::use_original_meshes`).
+/// The pixels a unit an original game's models are drawn on the GPU at (0: not at all): what was
+/// asked for (`asked`, graphics_report.h), in a run with a window (not `headless`), not recording
+/// (`recording`: a recording keeps the pointer in the picture's pixels, and a replay draws a pixel
+/// a unit), with the GPU executor asked for (`executor_asked`) on a path that is not software
+/// (`software`). The original games' presentation then takes it
+/// (`original_games_presentation::take_original_meshes`) and draws so only once the executor is in
+/// use (`original_games_presentation::use_original_meshes`). (Only an original game is asked: a
+/// pack's run never draws them.)
 int original_models_wanted(const original_models_choice& asked, bool executor_asked, bool software,
-                           bool pack_game, bool headless, bool recording);
+                           bool headless, bool recording);
 
 } // namespace starspeed::games::present

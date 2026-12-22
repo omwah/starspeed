@@ -20,6 +20,7 @@
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
 #include "games/originals/combat/original_species.h"
+#include "import/detect.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 
@@ -47,7 +48,10 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     auto host = games::host::game_host::open(files);
     ASSERT_TRUE(host) << host.error().message;
     EXPECT_EQ(&(*host)->files(), &files);
-    EXPECT_EQ((*host)->detected().build->game == import::game_id::hyperspeed, hyperspeed);
+    const auto found = import::detect_game(files);
+    ASSERT_TRUE(found);
+    EXPECT_EQ(found->build->game == import::game_id::hyperspeed, hyperspeed);
+    EXPECT_EQ((*host)->game_module(), found->build->module_id);
     EXPECT_EQ((*host)->campaign(), nullptr);
 
     // The common module, then the game's own; loading them draws nothing from the stream.
@@ -849,8 +853,11 @@ void keeps_a_journal(const char* marker) {
     ASSERT_TRUE(manifest) << manifest.error().message;
     auto host = games::host::game_host::open(files);
     ASSERT_TRUE(host) << host.error().message;
-    ASSERT_EQ((*host)->detected().build->game == import::game_id::hyperspeed,
+    const auto found = import::detect_game(files);
+    ASSERT_TRUE(found);
+    ASSERT_EQ(found->build->game == import::game_id::hyperspeed,
               std::string(marker) == "HYPER.EXE");
+    ASSERT_EQ((*host)->game_module(), found->build->module_id);
     ext::player_mods mine;
     mine.mods.push_back({*manifest, mod_dir});
     const auto loaded = (*host)->load_modules(games::builtin_modules(), mine);

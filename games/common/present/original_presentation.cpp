@@ -41,7 +41,7 @@ private:
     paint_target target_{};
 };
 
-class original_presentation final : public presentation {
+class original_presentation final : public original_games_presentation {
 public:
     std::unique_ptr<render::renderer> make_renderer() override {
         if (meshes_)
@@ -75,10 +75,15 @@ public:
     }
 
 private:
-    std::unique_ptr<presentation> meshes_; ///< the models drawn by the GPU, where taken
+    /// The models drawn by the GPU, where taken.
+    std::unique_ptr<original_models_presentation> meshes_;
 };
 
 } // namespace
+
+original_games_presentation* as_original(presentation& drawing) {
+    return dynamic_cast<original_games_presentation*>(&drawing);
+}
 
 std::unique_ptr<presentation> make_original_presentation() {
     return std::make_unique<original_presentation>();

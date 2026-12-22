@@ -1,4 +1,3 @@
 # The includes that break the layers today (see cmake/layers.cmake): "<file> -> <header>: until <what must happen>".
 # The test layers.includes fails on an include across the layers that is not here, and on a line here
 # whose include is gone (take it off).
-games/common/host/game_host.h -> engine/import/detect.h: until the original games' detection runs from a policy of their own and not from the host

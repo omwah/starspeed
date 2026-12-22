@@ -1,9 +1,11 @@
 #include "games/common/present/graphics_report.h"
 
 #include "render/raster.h"
+#include "render/two_plane_renderer.h"
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cstdio>
 #include <string>
 
@@ -396,6 +398,32 @@ std::string tick_meter::log_line() const {
                   "ticks %d/s, frames %d/s, never drawn %d/s, longest gap %.1f ms", ticks_run(),
                   frames(), never_drawn(), longest_gap_ms());
     return line;
+}
+
+original_models_choice original_models_asked(const char* value) {
+    original_models_choice out;
+    if (!value)
+        return out;
+    std::string v(value);
+    for (auto& c : v)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (v.empty() || v == "0" || v == "false" || v == "no" || v == "off")
+        return out;
+    if (v == "1" || v == "on" || v == "true" || v == "yes") {
+        out.per_unit = 4;
+        return out;
+    }
+    int n = 0;
+    const auto [end, error] = std::from_chars(v.data(), v.data() + v.size(), n);
+    if (error == std::errc{} && end == v.data() + v.size() && n >= 2 &&
+        n <= render::two_plane_renderer::max_pixels_per_unit) {
+        out.per_unit = n;
+        return out;
+    }
+    out.warning = "STARSPEED_GPU_MODELS=" + std::string(value) +
+                  " is not understood (off, on, or 2 to 16 pixels a unit); the models are drawn as "
+                  "the original draws them";
+    return out;
 }
 
 } // namespace starspeed::games::present

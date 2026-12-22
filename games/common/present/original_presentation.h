@@ -10,6 +10,22 @@
 
 namespace starspeed::games::present {
 
+/// The original games' presentation, with the optional mode of their models drawn by the GPU.
+class original_games_presentation : public presentation {
+public:
+    /// Takes the original games' models drawn by the GPU at `per_unit` pixels a unit
+    /// (original_meshes.h), asked before its renderer is made, and draws so only from when
+    /// `use_original_meshes(true)`: until then its picture is the original games'. False where
+    /// `per_unit` is not above 0.
+    virtual bool take_original_meshes(int per_unit) = 0;
+    /// Whether the models taken with `take_original_meshes` are drawn by the GPU now (the
+    /// executor is in use) or not.
+    virtual void use_original_meshes(bool on) = 0;
+};
+
+/// `drawing` as the original games' presentation, where it is one (null for any other).
+original_games_presentation* as_original(presentation& drawing);
+
 /// The original games' presentation.
 std::unique_ptr<presentation> make_original_presentation();
 

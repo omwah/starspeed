@@ -2,6 +2,9 @@
 
 #include "games/common/campaign/original_campaign.h"
 #include "games/common/campaign/wide_campaign.h"
+#include "games/common/host/original_run.h"
+#include "games/common/host/pack_run.h"
+#include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/present/original_presentation.h"
 #include "games/common/screens/dos_combat_screen.h"
@@ -94,6 +97,17 @@ std::vector<std::string_view> pack_module_names(std::span<const builtin_module> 
         if (entry.for_packs)
             names.push_back(entry.id);
     return names;
+}
+
+// (A pack, a directory with a game.toml, is a game of its own; anything else is a game of an
+// original. The cadence's test, tests/assets/cadence_loop_test.cpp, reads these lines.)
+core::result<std::unique_ptr<host::run_policy>> run_policy_for(const vfs::vfs& files) {
+    if (!pack::holds_pack(files))
+        return host::make_original_run_policy();
+    auto read = pack::read_manifest(files, pack_module_names());
+    if (!read)
+        return std::unexpected(read.error());
+    return host::make_pack_run_policy(std::move(*read));
 }
 
 } // namespace starspeed::games

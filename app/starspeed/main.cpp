@@ -27,13 +27,12 @@
 #include "games/common/hooks/front_end.h"
 #include "games/common/hooks/sound_setup.h"
 #include "games/common/host/game_host.h"
+#include "games/common/host/run_policy.h"
 #include "games/common/module/front_end_requests.h"
 #include "games/common/module/screen_walk.h"
 #include "games/common/old_names.h"
-#include "games/common/pack/pack_game.h"
 #include "games/common/preferences.h"
 #include "games/common/present/graphics_report.h"
-#include "games/common/present/original_meshes.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
 #include "games/common/room/room_screen.h"
@@ -830,72 +829,50 @@ int launch(int argc, char** argv) {
         }
         files.allow_only(*allowed);
     }
-    // The player's mods: their files shadow the game's (see docs/modding). Which game it is decides
-    // which of them load, so it is asked of the game's own files first (files that hold no game are
-    // reported below). A pack (a directory with a game.toml) is a game of its own; anything else is
-    // a game of an original.
-    std::optional<games::pack::pack_manifest> pack_manifest;
-    if (games::pack::holds_pack(files)) {
-        const auto game_modules = games::pack_module_names();
-        auto read = games::pack::read_manifest(files, game_modules);
-        if (!read) {
-            std::fprintf(stderr, "%s\n", read.error().message.c_str());
-            return 1;
-        }
-        pack_manifest = std::move(*read);
-        // (A pack keeps its saved games in a folder of its own, apart from the originals' and other
-        // packs'.)
-        if (!save_dir_given)
-            o.save_dir = o.save_dir / "packs" / pack_manifest->id;
+    // How the run goes for the kind of game it is (games/common/host/run_policy.h): a pack's (a
+    // directory with a game.toml, a game of its own) or an original game's (anything else). It is
+    // asked of the game's own files first, before the player's mods are over them.
+    auto picked = games::run_policy_for(files);
+    if (!picked) {
+        std::fprintf(stderr, "%s\n", picked.error().message.c_str());
+        return 1;
     }
+    const auto policy = std::move(*picked);
+    const games::host::tell_line tell = [](const std::string& line) {
+        std::fprintf(stderr, "%s\n", line.c_str());
+    };
+    if (!save_dir_given)
+        o.save_dir = policy->save_dir_of(o.save_dir);
+    // The player's mods: their files shadow the game's (see docs/modding). Which game it is decides
+    // which of them load (files that hold no game are reported below).
     ext::builtin_names builtins;
     for (const auto& module : games::builtin_modules())
         builtins.known.emplace_back(module.id);
-    if (pack_manifest)
-        builtins.running = {std::string(games::common_module_id),
-                            games::pack::module_of(*pack_manifest)};
-    else if (const auto game = import::detect_game(files))
-        builtins.running = {std::string(games::common_module_id), game->build->module_id};
-    else
-        builtins.running = builtins.known;
-    // A pack's own script and the mods it bundles are the game's, and are always on.
-    std::vector<fs::path> bundled;
-    std::optional<ext::found_mod> own_script;
-    if (pack_manifest) {
-        auto dirs = games::pack::bundled_mod_dirs(o.data, *pack_manifest);
-        auto script = games::pack::own_script_mod(o.data, *pack_manifest);
-        if (!dirs || !script) {
-            std::fprintf(stderr, "%s\n", (!dirs ? dirs.error() : script.error()).message.c_str());
-            return 1;
-        }
-        bundled = std::move(*dirs);
-        own_script = std::move(*script);
+    builtins.running = policy->running_modules(files, builtins.known);
+    auto bundled = policy->bundled_mods(o.data);
+    if (!bundled) {
+        std::fprintf(stderr, "%s\n", bundled.error().message.c_str());
+        return 1;
     }
     auto mods =
         ext::find_player_mods(o.mods_dir.empty() ? fs::path("mods") : o.mods_dir,
-                              prefs.enabled_mods, games::old_names::files, builtins, bundled);
+                              prefs.enabled_mods, games::old_names::files, builtins, *bundled);
     if (!mods) {
         std::fprintf(stderr, "mods: %s\n", mods.error().message.c_str());
         return 1;
     }
-    if (auto added = games::pack::add_own_script(*mods, std::move(own_script)); !added) {
-        std::fprintf(stderr, "%s\n", added.error().message.c_str());
+    if (auto found = policy->mods_found(*mods); !found) {
+        std::fprintf(stderr, "%s\n", found.error().message.c_str());
         return 1;
     }
-    // (A player's mod whose 2D scenes are still directly in scenes/ is left out, and told of.)
-    if (pack_manifest)
-        games::pack::leave_out_old_scene_mods(*mods);
     if (const auto mounted = ext::mount_player_mods(files, *mods); !mounted) {
         std::fprintf(stderr, "mods: %s\n", mounted.error().message.c_str());
         return 1;
     }
-    // (A pack, or a mod over it, whose 2D scenes are still directly in scenes/ is refused,
-    // each file told where it goes.)
-    if (pack_manifest)
-        if (const auto moved = games::pack::refuse_old_scenes(files); !moved) {
-            std::fprintf(stderr, "%s\n", moved.error().message.c_str());
-            return 1;
-        }
+    if (const auto taken = policy->mods_mounted(files); !taken) {
+        std::fprintf(stderr, "%s\n", taken.error().message.c_str());
+        return 1;
+    }
     for (const auto& mod : mods->left_out)
         std::fprintf(stderr, "mod left out: %s %s\n", mod.id.c_str(), mod.reason.c_str());
     for (const auto& mod : mods->mods)
@@ -904,84 +881,28 @@ int launch(int argc, char** argv) {
                      : mod.by_game  ? " (the game's)"
                                     : "");
     // Which game it is.
-    std::unique_ptr<games::host::game_host> game;
-    if (pack_manifest)
-        game = games::host::game_host::open_pack(files, games::pack::module_of(*pack_manifest));
-    else if (auto opened = games::host::game_host::open(files))
-        game = std::move(*opened);
-    else {
+    auto opened = policy->open_host(files);
+    if (!opened) {
         std::fprintf(stderr, "%s\n", opened.error().message.c_str());
         return 1;
     }
+    std::unique_ptr<games::host::game_host> game = std::move(*opened);
     const auto host = &game;
-    if (pack_manifest)
-        if (auto applied = games::pack::apply_pack_options((*host)->data_to_set(), *pack_manifest);
-            !applied) {
-            std::fprintf(stderr, "%s\n", applied.error().message.c_str());
-            return 1;
-        }
-    if (pack_manifest) {
-        // (A pack names its own sounds; mods' cues.json go over them as the modules load.)
-        std::vector<std::string> warnings;
-        if (auto cues = games::pack::read_pack_cues(files, (*host)->data_to_set(), warnings);
-            !cues) {
-            std::fprintf(stderr, "%s\n", cues.error().message.c_str());
-            return 1;
-        }
-        for (const auto& line : warnings)
-            std::fprintf(stderr, "warning: %s\n", line.c_str());
-        // (The numbers of the game's rules, which a game with its own rules must give whole.)
-        if (auto numbers = games::pack::read_pack_numbers(files, (*host)->data_to_set());
-            !numbers) {
-            std::fprintf(stderr, "%s\n", numbers.error().message.c_str());
-            return 1;
-        }
-        // (How the species keep their fields and what a system holds: the data the modules give
-        // is read by these, so they come before the modules load.)
-        if (auto fields = games::pack::read_pack_species_fields(files, (*host)->data_to_set());
-            !fields) {
-            std::fprintf(stderr, "%s\n", fields.error().message.c_str());
-            return 1;
-        }
-        if (auto systems = games::pack::read_pack_systems(files, (*host)->data_to_set());
-            !systems) {
-            std::fprintf(stderr, "%s\n", systems.error().message.c_str());
-            return 1;
-        }
+    if (auto given = policy->before_modules(**host, files, tell); !given) {
+        std::fprintf(stderr, "%s\n", given.error().message.c_str());
+        return 1;
     }
-    if (pack_manifest)
-        // (A pack on the pack module brings its species, clusters, encounters, prices and rules
-        // itself; they are read after the items and fields above, before any mod's.)
-        if (auto given = games::pack::read_pack_game_data(files, (*host)->data_to_set(),
-                                                          *pack_manifest);
-            !given) {
-            std::fprintf(stderr, "%s\n", given.error().message.c_str());
-            return 1;
-        }
     if (auto loaded = (*host)->load_modules(games::builtin_modules(), *mods); !loaded) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
         return 1;
     }
-    // (What the game says of how it is drawn: its own presentation, if it names one.)
-    if (pack_manifest)
-        games::pack::apply_display((*host)->services(), *pack_manifest, &files);
+    policy->after_modules(**host, files);
     for (const auto& line : (*host)->notices())
         std::fprintf(stderr, "%s\n", line.c_str());
     for (const auto& id : (*host)->skipped())
         std::fprintf(stderr, "mod %s: this build cannot run code of its kind; it is skipped\n",
                      id.c_str());
-    if (pack_manifest) {
-        if (auto loaded =
-                games::pack::load_pack(files, *pack_manifest, o.save_dir, (*host)->random());
-            loaded)
-            (*host)->keep(std::move(loaded->campaign));
-        else
-            (*host)->no_campaign(loaded.error().message);
-    } else if (auto loaded = games::common::campaign::load(files, o.save_dir, (*host)->random());
-               loaded)
-        (*host)->keep(std::move(*loaded));
-    else
-        (*host)->no_campaign(loaded.error().message);
+    policy->load_campaign(**host, files, o.save_dir);
 
     // Where the random stream starts: as asked, else as a recording to replay says, else by the
     // clock.
@@ -1053,19 +974,11 @@ int launch(int argc, char** argv) {
     // (Not while recording: a recording keeps the pointer in the picture's pixels, and its replay
     // draws a pixel a unit.)
     const bool recording = !o.record.empty();
-    const int models_per_unit = games::present::original_models_wanted(
-        models_asked, executor_asked, renderer.choice == settings::renderer_choice::software,
-        static_cast<bool>(pack_manifest), headless, recording);
-    if (models_asked.per_unit > 0 && models_per_unit == 0)
-        std::fprintf(
-            stderr, "%s\n",
-            recording && executor_asked && !headless && !pack_manifest
-                ? "graphics: STARSPEED_GPU_MODELS is not available with --record; the "
-                  "models are drawn as the original draws them"
-                : "graphics: STARSPEED_GPU_MODELS is for an original game in a window with "
-                  "--gpu-executor; the models are drawn as the original draws them");
-    [[maybe_unused]] const bool models_taken =
-        models_per_unit > 0 && drawing->take_original_meshes(models_per_unit);
+    policy->take_gpu_models(*drawing,
+                            {models_asked, executor_asked,
+                             renderer.choice == settings::renderer_choice::software, headless,
+                             recording},
+                            tell);
     games::session session(front->font(**host), std::move(bindings), front->cockpit_font(**host),
                            &*drawing);
     session.set_actions(actions);
@@ -1262,15 +1175,16 @@ int launch(int argc, char** argv) {
     if (const auto cue = game_sound->startup_cue(**host); cue && prefs.audio.sound)
         player.play(*cue);
 
-    pc.title = pack_manifest ? pack_manifest->name : "starspeed";
+    pc.title = policy->window_title();
     pc.scale = prefs.video.scale;
     // A game that names its own picture size is shown whole in a window that is a percent of it
     // (half, until the player chooses); the original games' window is a multiple of 320 x 200.
-    const bool sized_by_game = pack_manifest && pack_manifest->display;
-    const bool game_smooth = sized_by_game && pack_manifest->display->smooth;
+    const auto own_picture = policy->picture();
+    const bool sized_by_game = own_picture.has_value();
+    const bool game_smooth = sized_by_game && own_picture->smooth;
     if (sized_by_game) {
-        pc.logical_width = pack_manifest->display->width;
-        pc.logical_height = pack_manifest->display->height;
+        pc.logical_width = own_picture->width;
+        pc.logical_height = own_picture->height;
         pc.percent = prefs.video.window_percent > 0 ? prefs.video.window_percent : 50;
     }
     // (How the picture is scaled to the window: the game's own way unless the player chose one;
@@ -1316,15 +1230,7 @@ int launch(int argc, char** argv) {
     // Which executor makes the pictures: the GPU's keeps the frame's layers apart for it.
     bool on_gpu_executor = (*plat)->executor_active();
     session.describe_frames(on_gpu_executor);
-    if (models_taken) {
-        drawing->use_original_meshes(on_gpu_executor);
-        std::fprintf(
-            stderr, "graphics: the original games' models %s\n",
-            on_gpu_executor
-                ? ("drawn by the gpu, " + std::to_string(models_per_unit) + " pixels a unit")
-                      .c_str()
-                : "drawn as the original draws them: the gpu executor is not in use");
-    }
+    policy->use_gpu_models(*drawing, on_gpu_executor, tell);
     if (pc.gpu_executor) {
         std::fprintf(stderr, "graphics: %s\n", games::present::executor_words(on_gpu_executor).c_str());
         if (!on_gpu_executor)
@@ -1466,11 +1372,11 @@ int launch(int argc, char** argv) {
             refreshes.presented(ended);
         return r;
     };
-    // Each frame of an original game's cockpit is held for the same number of refreshes on a 60 Hz
-    // display with vsync, once its refreshes are known (see `sim/frame_cadence.h`): a pass then
-    // presents at every refresh, the last picture drawn again while a new frame waits for its
-    // refresh. (A pack game's fights are not held: they are drawn at the display's rate.)
-    const bool original_game = !pack_manifest;
+    // Each frame of a screen is held for the same number of refreshes on a 60 Hz display with vsync
+    // where the game's policy counts its frames (an original game's cockpit), once its refreshes
+    // are known (see `sim/frame_cadence.h`): a pass then presents at every refresh, the last
+    // picture drawn again while a new frame waits for its refresh. (A pack game's fights are not
+    // held: they are drawn at the display's rate.)
     sim::frame_cadence cadence;
     bool cadenced = false;
     content::image held; // the last picture drawn while the cadence is kept
@@ -1588,7 +1494,7 @@ int launch(int argc, char** argv) {
         refreshes.set_period(sim::refresh_or_usual(pacing));
         // (The cadence only where the display's rate is known to be 60 Hz: an unknown one, taken
         // as 60 Hz for the pacing, is not held.)
-        const auto made = original_game ? session.frames_made() : std::nullopt;
+        const auto made = policy->cadence_frames(session);
         cadenced = made && pass.visible && pacing.vsync && refreshes.locked(woke) &&
                    sim::held_refreshes(pacing.refresh_ns) > 0 &&
                    session.on_display() != not_kept_screen;

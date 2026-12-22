@@ -220,11 +220,22 @@ endif()
 add_library(starspeed_game_host STATIC common/host/game_host.cpp)
 add_library(starspeed::game_host ALIAS starspeed_game_host)
 target_include_directories(starspeed_game_host PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_host PUBLIC starspeed::core starspeed::ext starspeed::import starspeed::vfs starspeed::save starspeed::game_hooks starspeed::game_campaign)
+target_link_libraries(starspeed_game_host PUBLIC starspeed::core starspeed::ext starspeed::vfs starspeed::save starspeed::game_hooks starspeed::game_campaign starspeed::game_present)
 if(TARGET starspeed::game_script)
   target_link_libraries(starspeed_game_host PRIVATE starspeed::game_script)
   target_compile_definitions(starspeed_game_host PRIVATE STARSPEED_HAVE_LUA)
 endif()
+# How a run of an original game goes: the release found by its files, its models drawn by the GPU
+# on request, each frame of its cockpit held to a 60 Hz display's refreshes.
+add_library(starspeed_game_dos16_run STATIC common/host/original_run.cpp)
+add_library(starspeed::game_dos16_run ALIAS starspeed_game_dos16_run)
+target_include_directories(starspeed_game_dos16_run PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_dos16_run PUBLIC starspeed::game_host starspeed::game_session starspeed::game_campaign starspeed::game_dos16_campaign starspeed::game_dos16_present starspeed::import)
+# How a run of a pack goes: its manifest's module, bundled mods, data, display and saved games.
+add_library(starspeed_game_wide_run STATIC common/host/pack_run.cpp)
+add_library(starspeed::game_wide_run ALIAS starspeed_game_wide_run)
+target_include_directories(starspeed_game_wide_run PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_wide_run PUBLIC starspeed::game_host starspeed::game_session starspeed::game_campaign starspeed::game_wide_pack)
 
 # Lightspeed (1990): its module and sound.
 add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_sound.cpp lightspeed/lightspeed_module.cpp lightspeed/lightspeed_front_end.cpp)
@@ -347,7 +358,7 @@ add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_module_common starspeed::game_pack_module starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::game_long_ebb
                       starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_dos16_campaign starspeed::game_dos16_present
-                      starspeed::game_dos16_screens starspeed::game_wide_view starspeed::game_wide_campaign)
+                      starspeed::game_dos16_screens starspeed::game_wide_view starspeed::game_wide_campaign starspeed::game_dos16_run starspeed::game_wide_run)
 if(TARGET starspeed::game_wide_script)
   target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_dos16_script starspeed::game_wide_script)
   target_compile_definitions(starspeed_game_modules PRIVATE STARSPEED_HAVE_LUA)

@@ -7,15 +7,22 @@
 // waited, the cadence kept only for an original game's screen that counts its frames, with vsync,
 // the grid locked and the display at 59.5 to 60.5 Hz, and the picture drawn afresh or the one kept
 // presented again. What each refresh shows is recorded: the frame it was drawn at and its hash.
+// Whether a screen's frames are counted for the cadence is the run's policy's, as in the launcher:
+// the one the program picks for the game's files (games::run_policy_for: an original game's), or a
+// pack's (games::host::make_pack_run_policy), run as they are, not copied.
 //
 // What this does not cover: the launcher's own code (the loop is copied, and a test below checks
 // that the lines it copies are still the launcher's, word for word); a real window, its presents
 // and their timing; the GPU executor's path (a picture told in layers, which is not kept); a window
-// hidden, covered or changed; the readout. A pack is modelled by the launcher's flag alone (a
-// pack's fights count no frames either: combat_screen::frames_made is empty in the wide world).
+// hidden, covered or changed; the readout. A pack is modelled by its policy alone, over the
+// original game's fight (a pack's fights count no frames either: combat_screen::frames_made is
+// empty in the wide world).
 #include "core/fnv.h"
 #include "core/sim_clock.h"
 #include "game_data.h"
+#include "games/builtin_modules.h"
+#include "games/common/host/pack_run.h"
+#include "games/common/host/run_policy.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
 #include "sim/display_clock.h"
@@ -40,6 +47,7 @@
 #include <gtest/gtest.h>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -95,12 +103,13 @@ std::uint64_t hash_of(const content::image& p) {
     return hash.value();
 }
 
-/// The launcher's loop over `run`'s session, at 70 ticks a second, presenting to `screen`:
-/// `original_game` as the launcher sets it (false for a pack). `before_pass(k)` is called before
-/// the pass of refresh `k` (to give the game input). Returns what each of `count` refreshes showed,
+/// The launcher's loop over `run`'s session, at 70 ticks a second, presenting to `screen`, the run
+/// going as `policy` says (an original game's, or a pack's). `before_pass(k)` is called before the
+/// pass of refresh `k` (to give the game input). Returns what each of `count` refreshes showed,
 /// from the first refresh after the first present.
-std::vector<shown> loop(games::session& session, const display& screen, bool original_game,
-                        int count, const std::function<void(int)>& before_pass = {}) {
+std::vector<shown> loop(games::session& session, const display& screen,
+                        const games::host::run_policy& policy, int count,
+                        const std::function<void(int)>& before_pass = {}) {
     sim::world world{core::sim_clock{70}};
     sim::schedule schedule;
     schedule.add("screens", [&](sim::world&) { session.tick(); });
@@ -159,7 +168,7 @@ std::vector<shown> loop(games::session& session, const display& screen, bool ori
         if (!pacing.vsync)
             refreshes.reset();
         refreshes.set_period(sim::refresh_or_usual(pacing));
-        const auto made = original_game ? session.frames_made() : std::nullopt;
+        const auto made = policy.cadence_frames(session);
         cadenced = made && pass.visible && pacing.vsync && refreshes.locked(woke) &&
                    sim::held_refreshes(pacing.refresh_ns) > 0 &&
                    session.on_display() != not_kept_screen;
@@ -310,9 +319,16 @@ protected:
         auto source = vfs::directory_source::open(dir);
         ASSERT_TRUE(source);
         files.mount("game", std::move(*source));
+        // (The policy the program picks for the game's files, and a pack's.)
+        auto picked = games::run_policy_for(files);
+        ASSERT_TRUE(picked) << picked.error().message;
+        original_policy = std::move(*picked);
+        pack_policy = games::host::make_pack_run_policy({});
         ASSERT_TRUE(fight.open(files));
     }
     vfs::vfs files;
+    std::unique_ptr<games::host::run_policy> original_policy;
+    std::unique_ptr<games::host::run_policy> pack_policy;
     practice fight;
 };
 
@@ -338,7 +354,7 @@ TEST_F(cadence_loop, an_original_fight_at_sixty_hertz_holds_each_frame_four_refr
         ASSERT_TRUE(again.open(files));
         display d;
         d.phase = phase;
-        const auto s = loop(*again.game.session, d, true, 60 * 10);
+        const auto s = loop(*again.game.session, d, *original_policy, 60 * 10);
         const auto from = held_from(s);
         ASSERT_LT(from, std::size_t{60})
             << "the grid locks and the cadence is kept within a second";
@@ -361,7 +377,7 @@ TEST_F(cadence_loop, the_hold_is_kept_from_fifty_nine_and_a_half_to_sixty_and_a_
     for (const double hz : {59.6, 59.951, 60.4}) {
         practice again;
         ASSERT_TRUE(again.open(files));
-        const auto s = loop(*again.game.session, display{hz, hz}, true, 60 * 20);
+        const auto s = loop(*again.game.session, display{hz, hz}, *original_policy, 60 * 20);
         const auto from = held_from(s);
         ASSERT_LT(from, std::size_t{60}) << hz;
         const auto h = holds_of(s, from, s.size());
@@ -395,7 +411,7 @@ TEST_F(cadence_loop, outside_sixty_hertz_without_vsync_or_with_the_rate_unknown_
           one{{60.0, 60.0, false}, "no vsync"}}) {
         practice again;
         ASSERT_TRUE(again.open(files));
-        const auto s = loop(*again.game.session, d, true, 60 * 5);
+        const auto s = loop(*again.game.session, d, *original_policy, 60 * 5);
         for (const auto& r : s)
             ASSERT_FALSE(r.cadenced) << why;
     }
@@ -403,7 +419,7 @@ TEST_F(cadence_loop, outside_sixty_hertz_without_vsync_or_with_the_rate_unknown_
 
 TEST_F(cadence_loop, a_pack_is_not_held) {
     // (The launcher keeps the cadence for an original game alone; the same fight, as a pack's.)
-    const auto s = loop(*fight.game.session, display{}, false, 60 * 10);
+    const auto s = loop(*fight.game.session, display{}, *pack_policy, 60 * 10);
     for (const auto& r : s)
         ASSERT_FALSE(r.cadenced);
     // (And a pass that draws draws afresh: frames are shown as they come, 3, 4 or 5 refreshes.)
@@ -417,7 +433,7 @@ TEST_F(cadence_loop, a_pack_is_not_held) {
         ASSERT_TRUE(again.open(files));
         display d;
         d.phase = phase;
-        const auto as_pack = loop(*again.game.session, d, false, 60 * 4);
+        const auto as_pack = loop(*again.game.session, d, *pack_policy, 60 * 4);
         const auto h = holds_of(as_pack, 60, as_pack.size());
         std::printf("[ measure  ] as a pack's, phase %d ms: %s\n",
                     static_cast<int>(phase / 1'000'000), told(h).c_str());
@@ -425,7 +441,7 @@ TEST_F(cadence_loop, a_pack_is_not_held) {
         if (uneven) {
             practice original;
             ASSERT_TRUE(original.open(files));
-            const auto o = loop(*original.game.session, d, true, 60 * 4);
+            const auto o = loop(*original.game.session, d, *original_policy, 60 * 4);
             const auto held = holds_of(o, held_from(o), o.size());
             std::printf("[ measure  ] as an original's:      %s\n", told(held).c_str());
             EXPECT_EQ(held.lengths.size(), 1u) << told(held);
@@ -441,7 +457,7 @@ TEST_F(cadence_loop, another_screen_on_top_starts_the_cadence_again) {
     const auto key = [&](bool down) {
         session.feed({input::input_event::kind::button, "key:escape", down, 0, 0});
     };
-    const auto s = loop(session, display{}, true, 60 * 16, [&](int k) {
+    const auto s = loop(session, display{}, *original_policy, 60 * 16, [&](int k) {
         if (k == paused_at || k == resumed_at)
             key(true);
         if (k == paused_at + 2 || k == resumed_at + 2)
@@ -475,26 +491,42 @@ TEST_F(cadence_loop, another_screen_on_top_starts_the_cadence_again) {
 
 TEST(cadence_loop_source, the_lines_modelled_are_still_the_launchers) {
     // The loop above copies these statements of the launcher's pass; one changed there must be
-    // changed here too (compared with the spaces and line breaks taken out).
-    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) + "/app/starspeed/main.cpp",
-                     std::ios::binary);
-    ASSERT_TRUE(in);
-    std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    // changed here too (compared with the spaces and line breaks taken out). (The policies' own
+    // answers are not copied: the loop asks the policies themselves.)
     const auto squeezed = [](std::string s) {
         s.erase(std::remove_if(s.begin(), s.end(), [](unsigned char c) { return std::isspace(c); }),
                 s.end());
         return s;
     };
-    text = squeezed(text);
+    const auto source = [&](const char* file) {
+        std::ifstream in(std::string(STARSPEED_SOURCE_DIR) + "/" + file, std::ios::binary);
+        EXPECT_TRUE(in) << file;
+        return squeezed(
+            std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()});
+    };
+    const std::string text = source("app/starspeed/main.cpp");
+    // (The policy the launcher keeps the cadence by is the one the program picks for the game's
+    // files, as the fixture picks it: a pack's where they hold one, else an original game's.)
+    const std::string picker = source("games/builtin_modules.cpp");
     for (const char* line : {
-             "const bool original_game = !pack_manifest;",
+             "core::result<std::unique_ptr<host::run_policy>> run_policy_for(const vfs::vfs& "
+             "files) { if (!pack::holds_pack(files)) return host::make_original_run_policy(); "
+             "auto read = pack::read_manifest(files, pack_module_names()); if (!read) return "
+             "std::unexpected(read.error()); return host::make_pack_run_policy(std::move(*read)); "
+             "}",
+         })
+        EXPECT_NE(picker.find(squeezed(line)), std::string::npos)
+            << "not in the program's choice of policy: " << line;
+    for (const char* line : {
+             "auto picked = games::run_policy_for(files);",
+             "const auto policy = std::move(*picked);",
              "const auto advanced_to = run_to.next( woke, sim::drawn_time(refreshes, "
              "clock.between_ticks() && pacing.vsync, woke), refreshes.period());",
              "const int ticks_run = clock.pass(advanced_to);",
              "pass.moves_between_ticks = clock.between_ticks() && session.moves_between_ticks();",
              "if (!pacing.vsync) refreshes.reset(); "
              "refreshes.set_period(sim::refresh_or_usual(pacing));",
-             "const auto made = original_game ? session.frames_made() : std::nullopt;",
+             "const auto made = policy->cadence_frames(session);",
              "cadenced = made && pass.visible && pacing.vsync && refreshes.locked(woke) && "
              "sim::held_refreshes(pacing.refresh_ns) > 0 && session.on_display() != "
              "not_kept_screen;",
