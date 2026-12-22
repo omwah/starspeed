@@ -88,8 +88,23 @@ has its directories: dos16 is `games/dos16`, `games/originals`, `games/lightspee
 original games and of the Long Ebb in `games/CMakeLists.txt`), and the configure fails on a library's source outside its
 layer's directories. A library links only the core and its own layer; the core links neither side. None breaks the rule now: a link that had to would be listed there with the step
 that removes it, and the configure fails on a link that is neither allowed nor listed, or on a listed one that is gone.
-The test `layers.includes` does the same for includes, a file's layer, header or source, being its directory's, with
-its list in `cmake/layer_known_includes.txt` (empty now).
+The configure reads a library's sources and the sources it hands on (`INTERFACE_SOURCES`) alike, and fails on a source
+or a link written in a generator expression it cannot read. The test `layers.includes` does the same for includes,
+a file's layer, header, source or piece included into one (`.inc`, `.hpp` and the like), being its directory's; the
+games' own tests (`games/long_ebb/tests`) are held to their directory's layer too and may also include the top. Its
+list is `cmake/layer_known_includes.txt` (one include: the Long Ebb's test pilot aims with the flat world's `aim_at` in
+its branch for a fight not flown wide). The unit tests are built as one program for each layer
+(`starspeed_core_tests`, `starspeed_dos16_tests`, `starspeed_wide_tests`, each linking only the core and its own
+layer, and `starspeed_unit_tests` for those that need both sides or the built-in modules), so the link shows that each
+side's code needs nothing of the other; the configure checks every chain of their links
+(`starspeed_check_layered_programs`). `tools/lint.sh` fails where a directory of the layered code is not read by the
+lints that read its layer (the names of games, the original games' species, the hooks' building blocks).
+
+The campaign's class names the two sides only as friends: `original_save_codec` (the original games' saved games,
+`games/dos16/campaign/original_save.cpp`) and `wide_campaign_scenes` (the packs' 3D scenes and rooms,
+`games/wide/campaign/wide_campaign.h`), whose code reads and keeps the campaign's own state; it declares no member of
+either side. The data the program ships for each game's module (`species.json`, `clusters.json` and the rest, read by
+`shipped_game_data`) is still one table of the core's campaign, looked up by the module's name.
 
 What both worlds' fights share is in the core's `starspeed_game_combat`: the record of a thing in the flat world and the
 models' boxes (`combat/fight_object.h`), the events of a frame and what is in the sights (`fight_event.h`), the weapons
@@ -438,5 +453,5 @@ their code, and says so.
 before a cue names it (the README's *MT-32 sound*); `tools/pack` is `starspeed-pack`
 ([the pack tool](modding/experimental/pack-tool.md)).
 
-`tests/unit` needs no game files. `tests/assets` reads the player's copy and runs only when `STARSPEED_DATA` names
-it (see the [README](../README.md#tests)).
+`tests/unit` needs no game files; its tests are built into the four programs named above. `tests/assets` reads the
+player's copy and runs only when `STARSPEED_DATA` names it (see the [README](../README.md#tests)).
