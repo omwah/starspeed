@@ -1,6 +1,6 @@
 #pragma once
 // An enemy species as both worlds' fights and the campaign see it: its number, and the rules its
-// ships fly by in the original games' fight (dos_species.h), in the wide world
+// ships fly by in the original games' fight (dos_species, in world.h), in the wide world
 // (wide/wide_species.h), or in both.
 
 namespace starspeed::games::combat {

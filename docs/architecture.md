@@ -75,7 +75,7 @@ models' boxes (`combat/fight_object.h`), the events of a frame and what is in th
 and the tables and numbers a fight is given (`fight_environment.h`), the approach, the fight's interface to the screen
 (`fight_sim.h`) and the species as the campaign sees it (`enemy_species.h`). A species' rules are given for each world
 apart: the flat world's (`dos_species`, in the original games' `world.h`) and the wide world's (`wide_species`, in
-`combat/wide/wide_species.h`). The wide world and the hooks include only these; the cockpit's panel lights and the
+`combat/wide/wide_species.h`). The wide world and most of the hooks include only these (the hooks that paint wide scenes still reach the original fight world through the wide painter); the cockpit's panel lights and the
 pause menu's answer, which the hooks and the cockpit's parts name, are in `screens/cockpit_parts.h`, so neither needs
 the combat screen's header.
 
