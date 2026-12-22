@@ -14,8 +14,22 @@
 #      floating point, literals included (tools/lint_float_literals.pl).
 #   7. The program reads the 2D scenes from scenes/2d/ only: no code names a path directly in scenes/ (the folder
 #      judgement, which tells of a file left there, aside).
+#   8. Every directory of the layered code (games/common, games/dos16, games/wide, engine) is read by the rules 3 and 5,
+#      and a side's directory whose shared twin is a building block of the hooks (games/common/<x>) is held by rule 2 too:
+#      a directory added to a side cannot slip past them.
 cd "$(dirname "$0")/.." || exit 2
 status=0
+
+# (What rule 3 reads, and the building blocks of the hooks rule 2 holds.)
+shared_paths=(games/common games/dos16 games/wide engine app)
+hook_blocks=(engine games/common/combat games/dos16/combat games/dos16/space3d games/wide/combat
+             games/common/trade
+             games/common/survey games/common/world games/common/audio games/common/space3d
+             games/common/flight
+             games/common/controls games/common/ui games/common/dialog games/common/campaign/ending_report.h
+             games/common/campaign/encounters.h games/common/campaign/attacks.h games/common/campaign/rating_weights.h
+             games/common/campaign/travel.h games/common/campaign/travel.cpp
+             games/common/campaign/ending_report.cpp)
 
 # (What differs between the games is in each one's module and data.)
 hits=$(git grep -nIE '(==|!=) *"(hyper|light)speed"|starts_with\("(hyper|light)speed|build_id_? *(==|!=) *"' -- \
@@ -33,13 +47,7 @@ if [ -n "$hits" ]; then
     echo "$hits"
     status=1
 fi
-hits=$(git grep -nIE '#include *"games/common/hooks/' -- engine games/common/combat games/dos16/combat games/dos16/space3d games/wide/combat \
-           games/common/trade \
-           games/common/survey games/common/world games/common/audio games/common/space3d games/common/flight \
-           games/common/controls games/common/ui games/common/dialog games/common/campaign/ending_report.h \
-           games/common/campaign/encounters.h games/common/campaign/attacks.h games/common/campaign/rating_weights.h \
-           games/common/campaign/travel.h games/common/campaign/travel.cpp \
-           games/common/campaign/ending_report.cpp)
+hits=$(git grep -nIE '#include *"games/common/hooks/' -- "${hook_blocks[@]}")
 if [ -n "$hits" ]; then
     echo "lint: a building block of the hooks includes them:"
     echo "$hits"
@@ -47,7 +55,7 @@ if [ -n "$hits" ]; then
 fi
 
 # (The import's table of builds, and what detects them, are where a build is told by name.)
-hits=$(git ls-files -z -- games/common games/dos16 games/wide engine app ':!engine/import/detect.h' ':!engine/import/detect.cpp' \
+hits=$(git ls-files -z -- "${shared_paths[@]}" ':!engine/import/detect.h' ':!engine/import/detect.cpp' \
            ':!engine/import/manifest.cpp' ':!engine/import/CMakeLists.txt' |
            grep -zE '\.(cpp|h|txt|cmake)$' |
            xargs -0 perl -ne 's{//.*}{}; s{#.*}{} if $ARGV =~ /(txt|cmake)$/;
@@ -105,6 +113,36 @@ hits=$(git grep -nIP '"scenes/(?![23]d[/"])' -- games engine app tools ':!games/
 if [ -n "$hits" ]; then
     echo "lint: a path directly in scenes/ (the 2D scenes are in scenes/2d/):"
     echo "$hits"
+    status=1
+fi
+# (Each directory of the layered code is under what rules 3 and 5 read; a side's twin of a building block of the
+# hooks is a building block too.)
+species_paths=$(tools/lint_species.sh --paths)
+under() { # under <dir> <path>...: whether the directory is one of the paths or inside one
+    local dir=$1 path
+    shift
+    for path in "$@"; do
+        case $dir/ in "$path"/*) return 0 ;; esac
+    done
+    return 1
+}
+uncovered=""
+while IFS= read -r dir; do
+    under "$dir" "${shared_paths[@]}" || uncovered+="$dir is not read by rule 3 (shared_paths in tools/lint.sh)"$'\n'
+    # shellcheck disable=SC2086 # (the species lint's paths are one word each)
+    under "$dir" $species_paths || uncovered+="$dir is not read by rule 5 (tools/lint_species.sh)"$'\n'
+    case $dir in
+        games/dos16/* | games/wide/*)
+            twin=games/common/${dir#games/*/}
+            if under "$twin" "${hook_blocks[@]}" && ! under "$dir" "${hook_blocks[@]}"; then
+                uncovered+="$dir is the twin of the hooks' building block $twin but not held by rule 2 (hook_blocks in tools/lint.sh)"$'\n'
+            fi
+            ;;
+    esac
+done < <(git ls-files -- games/common games/dos16 games/wide engine | sed -n 's|^\(games/[^/]*/[^/]*\)/.*|\1|p; s|^\(engine/[^/]*\)/.*|\1|p' | sort -u)
+if [ -n "$uncovered" ]; then
+    echo "lint: a directory of the layered code is not read by every rule that reads its layer:"
+    printf '%s' "$uncovered"
     status=1
 fi
 exit $status

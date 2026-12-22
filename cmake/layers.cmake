@@ -85,8 +85,10 @@ function(starspeed_layer_targets_in dir out)
 endfunction()
 
 # Fails the configure where a link breaks the layers and is not known, where a known one is gone, where
-# a target of engine/ or games/ has no layer, or where a source of one sits outside its layer's directories. Writes the layer and the sources of each target
-# to `manifest` for the include test.
+# a target of engine/ or games/ has no layer, where a source of one (compiled by it or handed on as an
+# INTERFACE_SOURCE) sits outside its layer's directories, and where a link or a source is written in a
+# generator expression the check cannot read. Writes the layer and the sources of each target to
+# `manifest` for the include test.
 function(starspeed_check_layers manifest)
   set(known_pairs "")
   foreach(entry IN LISTS STARSPEED_KNOWN_LAYER_EDGES)
@@ -113,9 +115,23 @@ function(starspeed_check_layers manifest)
       continue()
     endif()
     get_target_property(dir ${target} SOURCE_DIR)
-    get_target_property(sources ${target} SOURCES)
+    # (The sources it compiles and those it hands to whoever links it, INTERFACE_SOURCES: both are held
+    # to its layer. A source written in a generator expression cannot be placed here: it is refused, so
+    # that no source passes the check unread.)
+    set(sources "")
+    foreach(property SOURCES INTERFACE_SOURCES)
+      get_target_property(listed ${target} ${property})
+      if(listed)
+        list(APPEND sources ${listed})
+      endif()
+    endforeach()
     if(sources)
+      list(REMOVE_DUPLICATES sources)
       foreach(source IN LISTS sources)
+        if(source MATCHES "\\$<")
+          string(APPEND problems "  ${name} (${layer}) has a source in a generator expression the check cannot read: ${source}\n")
+          continue()
+        endif()
         if(NOT IS_ABSOLUTE "${source}")
           set(source "${dir}/${source}")
         endif()

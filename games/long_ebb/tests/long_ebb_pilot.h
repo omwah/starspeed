@@ -10,7 +10,6 @@
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
 #include "games/dos16/combat/combat.h"
-#include "games/dos16/combat/world.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/combat/wide_fight.h"
 #include "games/wide/combat/wide_math.h"

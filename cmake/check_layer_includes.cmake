@@ -1,6 +1,8 @@
 # The test layers.includes: no file of engine/ or games/ includes a header of a layer it may not reach
 # (cmake/layers.cmake), unless the include is listed in cmake/layer_known_includes.txt.
 #   cmake -DSOURCE_DIR=<the source> -DMANIFEST=<build>/layer_sources.txt [-DKNOWN=<list>] -P cmake/check_layer_includes.cmake
+# Every file of engine/ and games/ that may include others is read (sources, headers, .inc, .hpp and the
+# like), the games' own tests (games/<game>/tests) too, which may also include the top.
 # A file's layer, header or source, is that of its directory (starspeed_layer_of_path in cmake/layers.cmake);
 # each source of the manifest the configure writes must sit in a directory of its target's layer (as the
 # configure checks too).
@@ -33,16 +35,25 @@ foreach(line IN LISTS known_lines)
   list(APPEND known "${CMAKE_MATCH_1}>${CMAKE_MATCH_2}")
 endforeach()
 
-file(GLOB_RECURSE files RELATIVE "${SOURCE_DIR}" "${SOURCE_DIR}/engine/*.h" "${SOURCE_DIR}/engine/*.cpp"
-     "${SOURCE_DIR}/games/*.h" "${SOURCE_DIR}/games/*.cpp")
+# (Every kind of file that includes others: sources, headers, and the pieces included into them.)
+set(includer_kinds cpp cc cxx c h hh hpp hxx inc ipp tcc)
+set(patterns "")
+foreach(kind IN LISTS includer_kinds)
+  list(APPEND patterns "${SOURCE_DIR}/engine/*.${kind}" "${SOURCE_DIR}/games/*.${kind}")
+endforeach()
+file(GLOB_RECURSE files RELATIVE "${SOURCE_DIR}" ${patterns})
+list(SORT files)
 set(seen "")
 foreach(file IN LISTS files)
-  if(file MATCHES "/tests/")
-    continue() # (the tests may include anything)
-  endif()
   starspeed_layer_of_path("${file}" from_layer)
   if(from_layer STREQUAL "top")
     continue()
+  endif()
+  # (A game's or a side's own tests, as games/long_ebb/tests, are held to their directory's layer, but may
+  # also include the top: a test may load the built-in modules.)
+  set(is_test FALSE)
+  if(file MATCHES "/tests/")
+    set(is_test TRUE)
   endif()
   get_filename_component(dir "${file}" DIRECTORY)
   file(STRINGS "${SOURCE_DIR}/${file}" includes REGEX "^[ \t]*#[ \t]*include[ \t]*[\"<]")
@@ -68,7 +79,7 @@ foreach(file IN LISTS files)
       continue()
     endif()
     starspeed_layer_of_path("${header}" to_layer)
-    if(to_layer STREQUAL "core" OR to_layer STREQUAL from_layer)
+    if(to_layer STREQUAL "core" OR to_layer STREQUAL from_layer OR (is_test AND to_layer STREQUAL "top"))
       continue()
     endif()
     if("${file}>${header}" IN_LIST known)

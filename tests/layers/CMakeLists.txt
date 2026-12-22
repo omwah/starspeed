@@ -2,7 +2,8 @@
 # CASE ok (a target of each layer, the core linked from both sides), forbidden (the original games' side
 # links the wide side), genex (the same link inside a generator expression), stale (a known edge no longer
 # linked), unlayered (a target with no layer), misplaced (a wide target's source in the original games'
-# directories). (includes/ is the include test's fixture.)
+# directories), interface_source (the same source handed on as an INTERFACE_SOURCE), genex_source (that
+# source inside a generator expression). (includes/ is the include test's fixture.)
 cmake_minimum_required(VERSION 3.25)
 project(starspeed_layers_fixture NONE)
 list(APPEND CMAKE_MODULE_PATH ${STARSPEED_CMAKE_DIR})

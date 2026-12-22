@@ -5,6 +5,13 @@
 # The names are in tools/lint/original_species_names.txt; a file that must keep a name is in
 # tools/lint/original_species_allowed.txt, one path a line with the reason in a comment after it.
 # Exit status 1 on a hit.
+#   tools/lint_species.sh --paths   prints the directories it reads, one a line (tools/lint.sh checks that every
+#                                     directory of the layered code is among them)
+paths=(games/common games/dos16 games/wide engine app)
+if [ "${1:-}" = --paths ]; then
+    printf '%s\n' "${paths[@]}"
+    exit 0
+fi
 here="$(cd "$(dirname "$0")" && pwd)"
 root="${1:-$here/..}"
 names="$here/lint/original_species_names.txt"
@@ -24,7 +31,7 @@ while IFS= read -r -d '' file; do
     fi
     found=$(grep -nIiP -- "$pattern" "$file" | sed "s|^|$file:|")
     [ -n "$found" ] && hits="$hits$found"$'\n'
-done < <(git ls-files -z -- games/common games/dos16 games/wide engine app)
+done < <(git ls-files -z -- "${paths[@]}")
 if [ -n "$hits" ]; then
     echo "lint: shared code names a species of an original game (move it to games/originals, or list the file in tools/lint/original_species_allowed.txt with a reason):"
     printf '%s' "$hits"
