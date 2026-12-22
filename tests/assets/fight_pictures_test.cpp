@@ -40,7 +40,7 @@ constexpr int ticks_a_part = 70;
 enum class script {
     pins,  ///< the pins' script: the cockpit, the gun, a fighter flown and given up, a chase
     views, ///< the turret's view, a guided missile, a kamikaze flown and given up, a chase
-    still, ///< nothing pressed: the ship sits as the fight goes on to its end
+    still, ///< nothing pressed: the ship sits as the fight goes on (to its end, where it ends)
 };
 
 /// A fight flown for its pictures.
@@ -53,8 +53,11 @@ struct fight {
 };
 
 /// The fights: the pins' script for a few species of each game, the views' script for a few
-/// more, and the ship left still in the fight whose enemies are destroyed without it (the fight's
-/// end, and the screen after it).
+/// more, and the ship left still: in the first game the fight of species 11, whose enemies are
+/// destroyed without it (the fight's end, and the screen after it), and in the second that of
+/// species 27, the second game's own, whose ships come into the view and stay near it. (The second
+/// game's species 11 showed the very pictures of the first game's until the screen after the
+/// fight.)
 constexpr fight fights[] = {
     {"first_pins_2", false, 2, 2, script::pins, 450},
     {"first_pins_10", false, 10, 2, script::pins, 450},
@@ -65,7 +68,7 @@ constexpr fight fights[] = {
     {"second_pins_12", true, 12, 2, script::pins, 450},
     {"second_views_9", true, 9, 2, script::views, 360},
     {"second_views_10", true, 10, 2, script::views, 360},
-    {"second_still_11", true, 11, 2, script::still, 520},
+    {"second_still_27", true, 27, 2, script::still, 520},
 };
 
 /// The text of the file of hashes.

@@ -27,8 +27,10 @@ the two must agree.
 - `tests/assets/fight_pictures_test.cpp`: the pictures of the original games' fights at every tick.
   Ten fights, five of each game: the pins' script (two species each, 450 frames), a script of the
   views (the turret's, a guided missile launched, a kamikaze flown and given up, then the chase; two
-  species each, 360 frames) and the ship left still in the fight of species 11, whose enemies are
-  destroyed without it (to the fight's end and the screen after it). The picture, its pixels and its
+  species each, 360 frames) and the ship left still, 520 frames: in Lightspeed's fight of species
+  11, whose enemies are destroyed without it (to the fight's end and the screen after it), and in
+  Hyperspeed's of species 27, one of its own, whose ships come into the view and stay near it
+  (Hyperspeed's species 11 drew Lightspeed's very pictures). The picture, its pixels and its
   palette, is drawn and hashed after every tick, not every hundred and fifty frames as the pins
   take it, and the hashes of each 70 pictures (a second of the game's clock) are folded into one.
   They are in `tests/assets/fight_pictures.txt`; a failure names the fight and the ticks whose

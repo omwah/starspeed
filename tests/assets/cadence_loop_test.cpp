@@ -229,6 +229,7 @@ std::vector<shown> loop(games::session& session, const display& screen, bool ori
 struct holds {
     std::map<int, int> lengths; ///< refreshes held: how many frames were
     int skipped = 0;            ///< frames never shown
+    int went_back = 0;          ///< times a screen's count of frames went down (never expected)
     /// Refreshes presented again (the pass drew nothing new) whose picture was not the one before.
     int not_kept = 0;
     int presented_again = 0; ///< refreshes presented again
@@ -258,8 +259,16 @@ holds holds_of(const std::vector<shown>& s, std::size_t from, std::size_t to) {
         ++out.lengths[static_cast<int>(j - i)];
         if (out.pattern.size() < 32)
             out.pattern += std::to_string(j - i);
-        if (s[j].screen == s[i].screen && s[j].frame != s[i].frame + 1)
-            out.skipped += static_cast<int>(s[j].frame - s[i].frame - 1);
+        if (s[j].screen == s[i].screen && s[j].frame != s[i].frame + 1) {
+            // (A screen's count of frames never goes down; were it to, the difference would wrap.)
+            if (s[j].frame < s[i].frame) {
+                ADD_FAILURE() << "the frames made went down from " << s[i].frame << " to "
+                              << s[j].frame << " at refresh " << j;
+                ++out.went_back;
+            } else {
+                out.skipped += static_cast<int>(s[j].frame - s[i].frame - 1);
+            }
+        }
         i = j;
     }
     return out;
@@ -502,8 +511,12 @@ TEST(cadence_loop_source, the_lines_modelled_are_still_the_launchers) {
              "(held_ready) held = frame;",
              "if (pacing.vsync && sim::present_waited(began, ended, refreshes.period())) "
              "refreshes.presented(ended);",
+             // (The whole wait, every argument: the model passes its own clock, `now`, where
+             // the launcher reads `now_ns()`.)
+             "wait_for(sim::wait_until( pacing, draws, pass.moves_between_ticks, now_ns(), "
              "sim::next_tick_wall(refreshes, clock.between_ticks() && pacing.vsync, woke, "
-             "advanced_to,",
+             "advanced_to, static_cast<std::uint64_t>(simulation.until_next_tick().count())), "
+             "last_drawn_ns));",
          })
         EXPECT_NE(text.find(squeezed(line)), std::string::npos) << "not in the launcher: " << line;
 }
