@@ -99,7 +99,7 @@ TEST(matrix, transposing_twice_returns_the_matrix) {
 // ------------------------------------------------------------------------------ object renderer
 
 #include "formats/original/model.h"
-#include "games/common/space3d/object_renderer.h"
+#include "games/dos16/space3d/object_renderer.h"
 
 namespace {
 

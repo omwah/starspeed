@@ -1,6 +1,6 @@
 #include "games/originals/combat/didin.h"
 
-#include "games/common/combat/species_kit.h"
+#include "games/dos16/combat/species_kit.h"
 
 namespace starspeed::games::combat {
 

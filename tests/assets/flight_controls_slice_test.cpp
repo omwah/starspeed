@@ -2,12 +2,12 @@
 // it asks, the fight's rules still decide.
 #include "game_data.h"
 #include "games/common/campaign/campaign.h"
-#include "games/common/combat/dos_fight.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
+#include "games/dos16/combat/dos_fight.h"
 #include "original_campaign.h"
 #include "settings/settings_file.h"
 #include "temp_root.h"

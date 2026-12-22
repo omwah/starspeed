@@ -1,7 +1,7 @@
 #include "games/common/campaign/ship_mirror.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/combat/species_makers.h"
-#include "games/common/combat/world.h"
+#include "games/dos16/combat/world.h"
 #include "games/originals/combat/acari.h"
 #include "games/originals/combat/athdal.h"
 #include "games/originals/combat/automata.h"

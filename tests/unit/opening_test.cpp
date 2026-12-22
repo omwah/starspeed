@@ -1,10 +1,9 @@
 #include "core/rng.h"
 #include "games/common/flight/flight_math.h"
-#include "games/common/opening/space_scene.h"
-
-#include <gtest/gtest.h>
+#include "games/dos16/opening/space_scene.h"
 
 #include <cmath>
+#include <gtest/gtest.h>
 #include <numbers>
 #include <vector>
 

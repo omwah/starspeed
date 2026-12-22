@@ -1,9 +1,9 @@
-#include "games/common/combat/combat.h"
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/trig.h"
+#include "games/dos16/combat/combat.h"
 
 #include <algorithm>
 #include <array>

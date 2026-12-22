@@ -4,10 +4,10 @@
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/combat/wide/wide_fight.h"
-#include "games/common/combat/world.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_handlers.h"
 #include "games/common/pack/pack_game.h"
+#include "games/dos16/combat/world.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

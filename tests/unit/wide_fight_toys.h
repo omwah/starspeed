@@ -3,12 +3,12 @@
 // them ram), a small, quick one that circles and fires, the same ships for the original games'
 // world, the tables a fight needs and the orders the player's ship is given each frame.
 
-#include "games/common/combat/combat.h"
-#include "games/common/combat/dos_fight.h"
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/flight/projection.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/trig.h"
+#include "games/dos16/combat/combat.h"
+#include "games/dos16/combat/dos_fight.h"
 
 #include <cstddef>
 #include <cstdint>

@@ -1,8 +1,8 @@
 // Screens that measure a font themselves measure a font finer than a unit in units: a font drawn
 // three times as fine lays out as the same font a pixel to a unit.
 #include "games/common/campaign/ending_screen.h"
-#include "games/common/supply/original_ending_layout.h"
 #include "games/common/ui/quit_prompt.h"
+#include "games/dos16/supply/original_ending_layout.h"
 #include "render/two_plane_renderer.h"
 
 #include <gtest/gtest.h>

@@ -14,8 +14,8 @@
 #include "games/common/screens/credits_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/slide_screen.h"
-#include "games/common/supply/original_content.h"
 #include "games/common/ui/quit_prompt.h"
+#include "games/dos16/supply/original_content.h"
 #include "games/hyperspeed/briefing_screen.h"
 #include "import/detect.h"
 

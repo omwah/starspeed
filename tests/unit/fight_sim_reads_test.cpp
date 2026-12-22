@@ -4,12 +4,12 @@
 #include "cockpit_test_assets.h"
 #include "core/rng.h"
 #include "games/builtin_modules.h"
-#include "games/common/combat/dos_fight.h"
-#include "games/common/combat/fight_hash.h"
 #include "games/common/combat/fight_sim.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/screens.h"
 #include "games/common/ui/ui.h"
+#include "games/dos16/combat/dos_fight.h"
+#include "games/dos16/combat/fight_hash.h"
 #include "render/indexed_renderer.h"
 
 #include <array>

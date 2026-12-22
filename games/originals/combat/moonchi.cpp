@@ -1,6 +1,6 @@
 #include "games/originals/combat/moonchi.h"
 
-#include "games/common/combat/species_kit.h"
+#include "games/dos16/combat/species_kit.h"
 
 namespace starspeed::games::combat {
 

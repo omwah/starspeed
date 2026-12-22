@@ -10,7 +10,6 @@
 #include "games/builtin_modules.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/wide_fight.h"
-#include "games/common/present/original_presentation.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/cockpit_compositor.h"
@@ -20,6 +19,7 @@
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/supply/cinematic_layout_json.h"
 #include "games/common/ui/ui.h"
+#include "games/dos16/present/original_presentation.h"
 #include "render/indexed_renderer.h"
 #include "wide_fight_toys.h"
 

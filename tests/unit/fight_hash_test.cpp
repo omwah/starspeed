@@ -1,7 +1,7 @@
 // The hash of a fight's state: equal for equal fights, moved by any field of any live object and by
 // the fight's own counters, blind to what is past the live objects.
-#include "games/common/combat/fight_hash.h"
-#include "games/common/combat/world.h"
+#include "games/dos16/combat/fight_hash.h"
+#include "games/dos16/combat/world.h"
 
 #include <cstdint>
 #include <gtest/gtest.h>

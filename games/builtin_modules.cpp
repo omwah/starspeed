@@ -1,24 +1,24 @@
 #include "games/builtin_modules.h"
 
-#include "games/common/campaign/original_campaign.h"
 #include "games/common/campaign/wide_campaign.h"
-#include "games/common/host/original_run.h"
 #include "games/common/host/pack_run.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_module.h"
-#include "games/common/present/original_presentation.h"
-#include "games/common/screens/dos_combat_screen.h"
-#include "games/common/screens/opening_screen.h"
 #include "games/common/screens/wide_combat_screen.h"
 #include "games/common/screens/wide_fight_parts_maker.h"
+#include "games/dos16/campaign/original_campaign.h"
+#include "games/dos16/host/original_run.h"
+#include "games/dos16/present/original_presentation.h"
+#include "games/dos16/screens/dos_combat_screen.h"
+#include "games/dos16/screens/opening_screen.h"
 #include "games/hyperspeed/hyperspeed_module.h"
 #include "games/lightspeed/lightspeed_module.h"
 #include "games/long_ebb/long_ebb_module.h"
 #ifdef STARSPEED_HAVE_LUA
-#include "games/common/script/lua_flat_fight.h"
 #include "games/common/script/lua_room.h"
 #include "games/common/script/lua_scene3d.h"
 #include "games/common/script/lua_wide_fight.h"
+#include "games/dos16/script/lua_flat_fight.h"
 #endif
 
 namespace starspeed::games {

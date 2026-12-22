@@ -2,12 +2,12 @@
 // A cockpit made in code, for tests that need no game's files: the angle tables worked out in
 // code, no models, pictures of the layout's size made of a pattern, and one enemy ship ahead.
 
-#include "games/common/combat/combat.h"
-#include "games/common/combat/world.h"
-#include "games/common/present/original_presentation.h"
 #include "games/common/screens/screens.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/ui/ui.h"
+#include "games/dos16/combat/combat.h"
+#include "games/dos16/combat/world.h"
+#include "games/dos16/present/original_presentation.h"
 
 #include <cstddef>
 #include <cstdint>

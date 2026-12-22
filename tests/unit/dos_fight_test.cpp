@@ -1,9 +1,9 @@
 // The fight behind an interface: the original games' world driven through `dos_fight` goes the same
 // way, frame for frame, as the world driven directly in the order the combat screen has always
 // used.
-#include "games/common/combat/dos_fight.h"
-#include "games/common/combat/fight_hash.h"
 #include "games/common/combat/fight_sim.h"
+#include "games/dos16/combat/dos_fight.h"
+#include "games/dos16/combat/fight_hash.h"
 
 #include <array>
 #include <cmath>

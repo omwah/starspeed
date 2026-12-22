@@ -1,6 +1,6 @@
 #include "games/originals/combat/original_species.h"
 
-#include "games/common/supply/embedded_ship_stats.h"
+#include "games/dos16/supply/embedded_ship_stats.h"
 #include "games/originals/combat/acari.h"
 #include "games/originals/combat/archzeveult.h"
 #include "games/originals/combat/athdal.h"

@@ -9,11 +9,11 @@
 // have the fight's objects written to stderr.
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
-#include "games/common/combat/combat.h"
-#include "games/common/combat/world.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
+#include "games/dos16/combat/combat.h"
+#include "games/dos16/combat/world.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 

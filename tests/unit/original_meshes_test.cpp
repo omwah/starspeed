@@ -4,10 +4,10 @@
 // or a layer drawn on the processor) the original's own picture is what is laid on.
 #include "formats/original/model.h"
 #include "games/common/present/mesh_painter.h"
-#include "games/common/present/original_meshes.h"
-#include "games/common/present/original_presentation.h"
 #include "games/common/space3d/computed_tables.h"
-#include "games/common/space3d/object_renderer.h"
+#include "games/dos16/present/original_meshes.h"
+#include "games/dos16/present/original_presentation.h"
+#include "games/dos16/space3d/object_renderer.h"
 #include "render/frame.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"

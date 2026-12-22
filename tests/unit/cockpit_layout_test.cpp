@@ -2,7 +2,6 @@
 // moved record puts it, and a cockpit at 1280 x 720 on both renderers, steered as at 320 x 200.
 #include "cockpit_test_assets.h"
 #include "games/builtin_modules.h"
-#include "games/common/combat/dos_fight.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
@@ -16,6 +15,7 @@
 #include "games/common/screens/wide_marks.h"
 #include "games/common/screens/window_backdrop.h"
 #include "games/common/session.h"
+#include "games/dos16/combat/dos_fight.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 

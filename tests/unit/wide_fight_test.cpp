@@ -6,8 +6,8 @@
 #include "games/common/flight/sky.h"
 #include "games/common/screens/fight_view_wide.h"
 #include "games/common/space3d/computed_tables.h"
-#include "games/common/space3d/object_renderer.h"
 #include "games/common/space3d/trig.h"
+#include "games/dos16/space3d/object_renderer.h"
 
 #include <algorithm>
 #include <array>

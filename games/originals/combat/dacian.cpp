@@ -1,7 +1,7 @@
 #include "games/originals/combat/dacian.h"
 
-#include "games/common/combat/species_kit.h"
 #include "games/common/flight/attitude.h"
+#include "games/dos16/combat/species_kit.h"
 
 namespace starspeed::games::combat {
 

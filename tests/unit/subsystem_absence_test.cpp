@@ -10,7 +10,7 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_manifest.h"
 #include "games/common/pack/withheld_screens.h"
-#include "games/common/present/original_presentation.h"
+#include "games/dos16/present/original_presentation.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

@@ -1,8 +1,8 @@
-#include "games/common/combat/combat.h"
 #include "games/common/combat/wide/contact.h"
 #include "games/common/combat/wide/manifold.h"
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/supply/hit_boxes_json.h"
+#include "games/dos16/combat/combat.h"
 
 #include <array>
 #include <cstdint>

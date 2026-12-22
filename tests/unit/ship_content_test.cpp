@@ -1,6 +1,5 @@
 // What a pack gives of the tables a fight is made from: the boxes shots are tested against, as
 // lists.
-#include "games/common/combat/combat.h"
 #include "games/common/combat/ship_stats.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/withheld_screens.h"
@@ -11,6 +10,7 @@
 #include "games/common/supply/starting_goods_json.h"
 #include "games/common/supply/viewer_json.h"
 #include "games/common/trade/item_table.h"
+#include "games/dos16/combat/combat.h"
 #include "unit/mesh_scenes.h"
 #include "vfs/vfs.h"
 

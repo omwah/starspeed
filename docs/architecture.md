@@ -377,7 +377,7 @@ unit drawn after them in the colour they left there is taken as theirs); and the
 palette. The tests compare every other pixel byte for byte, and the brushes' own by what they draw: on the units'
 middles the same as the software's, finer the light moved by the fraction and kept, a streak along its line.
 
-The original games' models can be drawn by the GPU too, as an optional mode (games/common/present/original_meshes.h).
+The original games' models can be drawn by the GPU too, as an optional mode (games/dos16/present/original_meshes.h).
 Only the launcher reads `STARSPEED_GPU_MODELS` (`original_models_asked`, graphics_report.h: off for none, empty, 0, false, no or off; four
 pixels a unit for 1, on, true or yes; 2 to 16 as given; anything else off, with a warning), and the run policy takes the
 mode only for an original game (a pack's says it is an original game's) in a window with the GPU executor asked for on a path that is not software, and not while recording (`--record`: a

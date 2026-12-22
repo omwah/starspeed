@@ -5,7 +5,7 @@ a fight through: the table of objects (`count`, `at`), the orders (`set_speed`, 
 one frame (`step`, given what the ship brings in as a `frame_input`), the events of the frame and
 the blows that landed. A simulation other than the original games' can be put behind it.
 
-`dos_fight` (`games/common/combat/dos_fight.h`) is the one that exists for the original games'
+`dos_fight` (`games/dos16/combat/dos_fight.h`) is the one that exists for the original games'
 fights: it holds a `world` and forwards every call to it, in the order the combat screen has always
 made them (the ship's fields come in, the approach, the beat, every object moves, every ship thinks,
 the frame ends).

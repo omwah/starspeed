@@ -1,9 +1,9 @@
 #include "games/hyperspeed/briefing_screen.h"
 
 #include "games/common/audio/cue_names.h"
-#include "games/common/present/original_presentation.h"
 #include "games/common/screens/dissolve_into.h"
 #include "games/common/ui/ui.h"
+#include "games/dos16/present/original_presentation.h"
 
 #include <algorithm>
 #include <utility>

@@ -6,13 +6,13 @@
 // fight up move the bodies of the wide world (the game's fights are flown there).
 //
 // Set EBB_PACING_TRACE to `from:to:every` (in ticks) to have the fight's objects written to stderr.
-#include "games/common/combat/combat.h"
 #include "games/common/combat/fight_sim.h"
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/combat/wide/wide_math.h"
-#include "games/common/combat/world.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
+#include "games/dos16/combat/combat.h"
+#include "games/dos16/combat/world.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 
 #include <algorithm>

@@ -1,6 +1,6 @@
-#include "games/common/combat/combat.h"
 #include "games/common/combat/wide/contact.h"
 #include "games/common/combat/wide/wide_math.h"
+#include "games/dos16/combat/combat.h"
 
 #include <algorithm>
 #include <array>

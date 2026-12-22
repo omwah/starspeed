@@ -2,7 +2,7 @@
 
 A pin freezes how a fight goes, and for the original games' fights how it looks. A fixed script of
 keys is flown in a practice fight, and every thirty frames the state of the fight's objects is hashed
-(`combat::hash_of` in `games/common/combat/fight_hash.h` for a fight in the original games' world,
+(`combat::hash_of` in `games/dos16/combat/fight_hash.h` for a fight in the original games' world,
 the fight's own `hash()` for one in the wide world, as The Long Ebb's are). For the original games'
 fights the picture is hashed too, every hundred and fifty frames; The Long Ebb's pins hold the
 objects only, so a repaint or a remodel moves none of them (the script is told not to take the

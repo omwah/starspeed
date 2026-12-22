@@ -8,13 +8,13 @@
 // has none after the bar, and the bar is left out). A fight that ends before the script does has
 // zeros for the rest. The objects of a fight in the original games' world are
 // hashed as that world's; a fight in another world is hashed by its own `hash()`.
-#include "games/common/combat/combat.h"
-#include "games/common/combat/dos_fight.h"
-#include "games/common/combat/fight_hash.h"
 #include "games/common/combat/fight_sim.h"
-#include "games/common/combat/world.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
+#include "games/dos16/combat/combat.h"
+#include "games/dos16/combat/dos_fight.h"
+#include "games/dos16/combat/fight_hash.h"
+#include "games/dos16/combat/world.h"
 #include "input/recording.h"
 
 #include <cstddef>
