@@ -46,42 +46,6 @@ std::string lower(std::string text) {
 
 } // namespace
 
-std::optional<std::string> campaign::system_name_of(int index) {
-    if (index < 0)
-        return std::nullopt;
-    // (The game's own systems, or, with none begun, those of the cluster it would begin in.)
-    const auto systems = systems_in_file_order(world_);
-    if (!systems.empty()) {
-        if (static_cast<std::size_t>(index) >= systems.size())
-            return std::nullopt;
-        return world_.get<star_system_info>(systems[static_cast<std::size_t>(index)]).name;
-    }
-    const auto found = content_->cluster(current_cluster_);
-    if (!found || !*found || static_cast<std::size_t>(index) >= (**found).systems.size())
-        return std::nullopt;
-    return (**found).systems[static_cast<std::size_t>(index)].name;
-}
-
-std::optional<bool> campaign::system_visited_of(int index) {
-    const auto systems = systems_in_file_order(world_);
-    if (index < 0 || static_cast<std::size_t>(index) >= systems.size())
-        return std::nullopt;
-    // (The byte the conversations' `system.<n>.visited` reads and writes.)
-    return world_.get<star_system_info>(systems[static_cast<std::size_t>(index)]).trailer[1] != 0;
-}
-
-std::optional<int> campaign::ship_system_index() {
-    const auto systems = systems_in_file_order(world_);
-    for (const auto p : world_.view<player_tag, location>()) {
-        const auto at = world_.get<location>(p).system;
-        for (std::size_t i = 0; i < systems.size(); ++i)
-            if (systems[i] == at)
-                return static_cast<int>(i);
-        return -1;
-    }
-    return std::nullopt;
-}
-
 core::result<screens::system_look> campaign::system_for_scene(const scene3d::system_record& system,
                                                               std::optional<std::int64_t> trigger) {
     using at_kind = scene3d::system_record::at_kind;
@@ -165,13 +129,7 @@ core::result<screens::system_look> campaign::system_for_scene(const scene3d::sys
     return system_look_of(name, system.turned);
 }
 
-const hooks::scene3d_scripts* campaign::scene3d_scripts() const {
-    return services_ && services_->has<hooks::scene3d_scripts>()
-               ? &*ext::service_ref<hooks::scene3d_scripts>(*services_)
-               : nullptr;
-}
-
-bool campaign::has_scene_model(std::string_view model) const {
+bool campaign::scene_model_found(std::string_view model) const {
     const auto colon = model.find(':');
     if (colon == std::string_view::npos)
         return false;
@@ -184,21 +142,8 @@ bool campaign::has_scene_model(std::string_view model) const {
     return table.find(model.substr(0, colon), model.substr(colon + 1)).has_value();
 }
 
-std::unique_ptr<ui::screen> campaign::make_scene3d(std::string_view name,
-                                                   const std::string& arguments,
-                                                   std::string& why) {
-    if (!services_ || !services_->has<hooks::scene3d_scripts>()) {
-        why = "this program runs no scripts, and so no 3D scenes";
-        return nullptr;
-    }
-    auto script = ext::service_ref<hooks::scene3d_scripts>(*services_)->play(name, arguments, why);
-    if (!script)
-        return nullptr;
-    return make_scene3d(std::move(script), why);
-}
-
-std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scene_script> script,
-                                                   std::string& why) {
+std::unique_ptr<ui::screen>
+campaign::scene3d_screen_of(std::shared_ptr<scene3d::scene_script> script, std::string& why) {
     const std::string& name = script->name();
     if (data().fight_world.world != combat::fight_world::kind::wide) {
         why = "3D scenes are played in the wide world, and the game's fights are not "

@@ -500,6 +500,10 @@ void provide_side_makers(ext::context& context, side_makers makers) {
         context.provide<screens::opening_maker>(std::move(makers.openings));
     if (makers.saves)
         context.provide<original_saves>(std::move(makers.saves));
+    if (makers.wide_parts)
+        context.provide<screens::wide_fight_parts>(std::move(makers.wide_parts));
+    if (makers.scenes)
+        context.provide<scenes_and_rooms>(std::move(makers.scenes));
 }
 
 inherited_rule_stop set_inherited_rule_stop(inherited_rule_stop stop) {

@@ -1,27 +1,10 @@
 # The includes that break the layers today (see cmake/layers.cmake): "<file> -> <header>: until <what must happen>".
 # The test layers.includes fails on an include across the layers that is not here, and on a line here
 # whose include is gone (take it off).
-games/common/campaign/campaign_room.cpp -> games/common/room/room_screen.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/campaign/campaign_save.cpp -> games/common/room/room_director.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/campaign/campaign_scene3d.cpp -> games/common/scene3d/scene3d_screen.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/campaign/campaign_scene3d.cpp -> games/common/scene3d/scene3d_set.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/campaign/campaign_scene3d.cpp -> games/common/screens/cockpit_layout_json.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/campaign/campaign_scene3d.cpp -> games/common/screens/system_look.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/campaign/campaign_screens.cpp -> games/common/combat/wide/wide_math.h: until a system's scenery is placed by the wide fight's own maker with the wide maths
-games/common/campaign/campaign_screens.cpp -> games/common/screens/blow_art.h: until a pack's effects' art is read by the packs' side
-games/common/campaign/campaign_screens.cpp -> games/common/screens/scenery_models.h: until a system's scenery is placed by the wide fight's own maker
-games/common/campaign/campaign_screens.cpp -> games/common/screens/scenery_sun.h: until a system's scenery is placed by the wide fight's own maker
-games/common/campaign/campaign_screens.cpp -> games/common/screens/system_look.h: until a system's scenery is placed by the wide fight's own maker
-games/common/campaign/campaign_talk.cpp -> games/common/room/room_state.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/hooks/room_scripts.h -> games/common/room/room_script.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/hooks/scene3d_scripts.h -> games/common/scene3d/scene3d_script.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/host/game_host.cpp -> games/common/pack/pack_module.h: until a pack is opened through a provider the packs' side registers
 games/common/host/game_host.h -> engine/import/detect.h: until the original games' detection runs from a policy of their own and not from the host
-games/common/module/front_end_requests.cpp -> games/common/pack/withheld_screens.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/module/front_end_requests.cpp -> games/common/room/room_screen.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/module/front_end_requests.cpp -> games/common/room/room_set.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/module/front_end_requests.cpp -> games/common/scene3d/scene3d_screen.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/module/front_end_requests.cpp -> games/common/scene3d/scene3d_set.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/script/lua_room.cpp -> games/common/room/room_state.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/script/lua_room.cpp -> games/common/supply/boxes_layout_json.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/script/lua_scene3d.cpp -> games/common/scene3d/scene3d_set.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers

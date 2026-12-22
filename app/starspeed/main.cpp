@@ -28,6 +28,7 @@
 #include "games/common/hooks/sound_setup.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/front_end_requests.h"
+#include "games/common/module/screen_walk.h"
 #include "games/common/old_names.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/preferences.h"

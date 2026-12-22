@@ -1,9 +1,11 @@
 // The campaign's rooms: the screen of a room a script registered, with its set file read, its
 // backdrop and its objects' sprites taken from the game's files.
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/wide_campaign.h"
 #include "games/common/campaign/talks_subsystem.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/preferences.h"
+#include "games/common/room/room_director.h"
 #include "games/common/room/room_screen.h"
 
 #include <map>
@@ -43,40 +45,62 @@ std::uint32_t room_seed(std::int64_t script, std::int64_t set, std::int64_t ente
     return static_cast<std::uint32_t>(mixed ^ (mixed >> 32));
 }
 
+/// The depth of `value`'s arrays and objects inside each other, counted to `most` + 1 at most.
+int depth_of(const nlohmann::json& value, int most) {
+    if (!value.is_structured())
+        return 0;
+    if (most < 0)
+        return 1;
+    int deepest = 0;
+    for (const auto& item : value)
+        deepest = std::max(deepest, depth_of(item, most - 1));
+    return deepest + 1;
+}
+
 } // namespace
 
-std::string campaign::room_save_refusal() const {
-    const auto no = [this] {
-        const auto words = page_refusal();
-        return words.empty() ? std::string("not here") : words;
+core::result<saved_room> read_saved_room(const nlohmann::json& in) {
+    const auto bad = [](const std::string& why) -> core::result<saved_room> {
+        return core::fail(core::errc::invalid, why);
     };
-    if (!data().saving.declared || !data().saving.allows("room") || *rooms_open_ != 1 ||
-        room_shown_->unsaved)
-        return no();
-    // (What the checkpoint under the room is made with, the system the ship is at, leaves out a
-    // journey under way (a meeting, a warning, the drive) and what a cockpit holds: a fight, a
-    // fleet near or closing, the drive's rush. A load would come back without them.)
-    if (travelling().journey().active)
-        return no();
-    if (const auto shown = cockpits().cockpit_shown().lock())
-        if (const auto* const cockpit = *shown;
-            cockpit && (cockpit->may_fight() || cockpit->driving() || cockpit->coming_in()))
-            return no();
-    return {};
-}
-
-const hooks::room_scripts* campaign::room_scripts() const {
-    return services_ && services_->has<hooks::room_scripts>()
-               ? &*ext::service_ref<hooks::room_scripts>(*services_)
-               : nullptr;
-}
-
-std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std::string& arguments,
-                                                std::string& why, const room_entering& how) {
-    if (!services_ || !services_->has<hooks::room_scripts>()) {
-        why = "this program runs no scripts, and so no rooms";
-        return nullptr;
+    if (!in.is_object())
+        return bad("it must be an object of \"name\", \"args\" and \"state\"");
+    // (Its depth first: what is too deep is not written out to be measured.)
+    if (depth_of(in, room::ceilings::saved_depth + 2) > room::ceilings::saved_depth + 2)
+        return bad("its tables go more than " + std::to_string(room::ceilings::saved_depth) +
+                   " deep (a technical ceiling)");
+    if (in.dump().size() > room::ceilings::saved_bytes)
+        return bad("it comes to more than " + std::to_string(room::ceilings::saved_bytes >> 20) +
+                   " MiB (a technical ceiling of a room in a saved game)");
+    for (const auto& [key, value] : in.items())
+        if (key != "name" && key != "args" && key != "state")
+            return bad("there is nothing called '" + key.substr(0, 32) + "'");
+    saved_room out;
+    const auto name = in.find("name");
+    if (name == in.end() || !name->is_string() || !room::room_name(name->get<std::string>()))
+        return bad("\"name\" must be the name of a room");
+    out.name = name->get<std::string>();
+    if (const auto args = in.find("args"); args != in.end()) {
+        if (!args->is_object() && !args->is_array())
+            return bad("\"args\" must be a table of plain values");
+        if (depth_of(*args, room::ceilings::saved_depth) > room::ceilings::saved_depth)
+            return bad("\"args\": its tables go more than " +
+                       std::to_string(room::ceilings::saved_depth) + " deep (a technical ceiling)");
+        out.args = args->dump();
     }
+    const auto state = in.find("state");
+    if (state == in.end())
+        return bad("\"state\" is needed");
+    auto kept = room::kept_from_json(*state);
+    if (!kept)
+        return bad("\"state\": " + kept.error().message);
+    out.state = std::make_shared<const room::kept_room>(std::move(*kept));
+    return out;
+}
+
+std::unique_ptr<ui::screen> campaign::room_screen_of(std::string_view name,
+                                                     const std::string& arguments,
+                                                     std::string& why, const room_entering& how) {
     auto script = ext::service_ref<hooks::room_scripts>(*services_)->play(name, arguments, why);
     if (!script)
         return nullptr;
@@ -257,49 +281,6 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
     a.answers = room_answers_;
     a.done = room_done_;
     return std::make_unique<room::screen>(std::move(a));
-}
-
-} // namespace starspeed::games::common
-
-namespace starspeed::games::common {
-
-std::unique_ptr<ui::screen>
-campaign::make_room_talk(int species, std::shared_ptr<screens::talk_presenter> presenter,
-                         std::string& why) {
-    // (As a script's talk.open has it: the talk with the species at the system the ship is at.)
-    if (!mod_variables()) {
-        why = "no game is being played";
-        return nullptr;
-    }
-    const entt::entity here = ship_system();
-    if (here == entt::null) {
-        why = "the ship is at no system";
-        return nullptr;
-    }
-    if (!has_talk_with(species)) {
-        why = "the game has no talk with species " + std::to_string(species) + " in this cluster";
-        return nullptr;
-    }
-    if (*talks_part().talks_open > 0) {
-        why = "a talk is open already (the room was entered from it): a room opens no talk over "
-              "another";
-        return nullptr;
-    }
-    auto made =
-        make_conversation(species, world_.get<star_system_info>(here).kind == 2 ? 2 : 1, false);
-    auto* const talk = dynamic_cast<screens::conversation_screen*>(made.get());
-    if (!talk) {
-        why = "no one answers";
-        return nullptr;
-    }
-    // (No saving from a talk in a room, as from the room; shown in the room, it leaves the
-    // room's tune as it is.)
-    talk->set_file_dialog({}, {});
-    if (presenter) {
-        talk->set_presenter(std::move(presenter));
-        talk->set_tunes(0, 0);
-    }
-    return made;
 }
 
 } // namespace starspeed::games::common

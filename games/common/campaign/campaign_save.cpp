@@ -2,7 +2,6 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/save_description.h"
 #include "games/common/old_names.h"
-#include "games/common/room/room_director.h"
 
 namespace starspeed::games::common {
 
@@ -18,58 +17,7 @@ std::string printable(std::string text) {
     return text;
 }
 
-/// The depth of `value`'s arrays and objects inside each other, counted to `most` + 1 at most.
-int depth_of(const nlohmann::json& value, int most) {
-    if (!value.is_structured())
-        return 0;
-    if (most < 0)
-        return 1;
-    int deepest = 0;
-    for (const auto& item : value)
-        deepest = std::max(deepest, depth_of(item, most - 1));
-    return deepest + 1;
-}
-
 } // namespace
-
-core::result<saved_room> read_saved_room(const nlohmann::json& in) {
-    const auto bad = [](const std::string& why) -> core::result<saved_room> {
-        return core::fail(core::errc::invalid, why);
-    };
-    if (!in.is_object())
-        return bad("it must be an object of \"name\", \"args\" and \"state\"");
-    // (Its depth first: what is too deep is not written out to be measured.)
-    if (depth_of(in, room::ceilings::saved_depth + 2) > room::ceilings::saved_depth + 2)
-        return bad("its tables go more than " + std::to_string(room::ceilings::saved_depth) +
-                   " deep (a technical ceiling)");
-    if (in.dump().size() > room::ceilings::saved_bytes)
-        return bad("it comes to more than " + std::to_string(room::ceilings::saved_bytes >> 20) +
-                   " MiB (a technical ceiling of a room in a saved game)");
-    for (const auto& [key, value] : in.items())
-        if (key != "name" && key != "args" && key != "state")
-            return bad("there is nothing called '" + key.substr(0, 32) + "'");
-    saved_room out;
-    const auto name = in.find("name");
-    if (name == in.end() || !name->is_string() || !room::room_name(name->get<std::string>()))
-        return bad("\"name\" must be the name of a room");
-    out.name = name->get<std::string>();
-    if (const auto args = in.find("args"); args != in.end()) {
-        if (!args->is_object() && !args->is_array())
-            return bad("\"args\" must be a table of plain values");
-        if (depth_of(*args, room::ceilings::saved_depth) > room::ceilings::saved_depth)
-            return bad("\"args\": its tables go more than " +
-                       std::to_string(room::ceilings::saved_depth) + " deep (a technical ceiling)");
-        out.args = args->dump();
-    }
-    const auto state = in.find("state");
-    if (state == in.end())
-        return bad("\"state\" is needed");
-    auto kept = room::kept_from_json(*state);
-    if (!kept)
-        return bad("\"state\": " + kept.error().message);
-    out.state = std::make_shared<const room::kept_room>(std::move(*kept));
-    return out;
-}
 
 // The saved games the dialog lists: the names (as the file's own), newest first, at most forty.
 // A saved game of the original (a *.SAV file in the same folder) is listed and read as well.
@@ -150,7 +98,7 @@ core::result<void> campaign::save_from(std::string_view screen, const hooks::scr
                 return fail(errc::invalid, "the room saved in is not known");
             }
             // (Judged as a load judges it: what a load would refuse is not saved.)
-            if (auto judged = read_saved_room(*room); !judged) {
+            if (auto judged = read_room_saved(*room); !judged) {
                 pending_resume_.reset();
                 return fail(errc::invalid,
                             "the room cannot be saved: " + judged.error().message);
@@ -508,7 +456,7 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             if (!data().saving.allows("room") || data().saving.resume_for("room") != resume->screen)
                 return bad("\"room\": this game does not resume a room over \"" + resume->screen +
                            "\" (its rules/saving.json)");
-            auto read = read_saved_room(*room);
+            auto read = read_room_saved(*room);
             if (!read)
                 return bad("\"room\": " + read.error().message);
             resume_room = std::move(*read);

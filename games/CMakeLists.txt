@@ -60,7 +60,7 @@ target_link_libraries(starspeed_game_dos16_screens PUBLIC starspeed::game_screen
 
 # The wide world's views: its fight view and painter, the cockpit of its fights, the cinematic camera, the scenery, the
 # blows' and bursts' effects.
-add_library(starspeed_game_wide_view STATIC common/screens/wide_combat_screen.cpp common/screens/combat_screen_wide.cpp common/screens/wide_marks.cpp common/screens/fight_view_wide.cpp common/screens/cinematic_camera.cpp common/screens/smoothed_places.cpp common/screens/render_clock.cpp common/screens/view_banner.cpp common/screens/wide_view_painter.cpp
+add_library(starspeed_game_wide_view STATIC common/screens/wide_combat_screen.cpp common/screens/combat_screen_wide.cpp common/screens/wide_marks.cpp common/screens/wide_fight_parts_maker.cpp common/screens/fight_view_wide.cpp common/screens/cinematic_camera.cpp common/screens/smoothed_places.cpp common/screens/render_clock.cpp common/screens/view_banner.cpp common/screens/wide_view_painter.cpp
   common/screens/scenery_sun.cpp common/screens/scenery_models.cpp common/screens/system_look.cpp common/screens/hit_effects.cpp common/screens/burst_effects.cpp common/screens/drive_burn.cpp common/screens/blow_art.cpp)
 add_library(starspeed::game_wide_view ALIAS starspeed_game_wide_view)
 target_include_directories(starspeed_game_wide_view PUBLIC ${PROJECT_SOURCE_DIR})
@@ -162,14 +162,11 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp common/
     common/campaign/screen_parts.cpp
     common/campaign/pause_menu.cpp
     common/campaign/practice_menus.cpp
-    common/campaign/campaign_scene3d.cpp
-    common/campaign/campaign_room.cpp)
+    common/campaign/campaign_scene_requests.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)
 target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_combat_screen starspeed::game_session
                       starspeed::game_campaign_text starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks)
-# (Known edges to the wide side: the campaign runs the packs' scenes and rooms.)
-target_link_libraries(starspeed_game_campaign PRIVATE starspeed::game_wide_scenes starspeed::game_wide_layouts starspeed::game_wide_view starspeed::game_combat_wide)
 target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 
 # What the original games' side gives the campaign: a campaign loaded from an original's files, and the
@@ -178,6 +175,14 @@ add_library(starspeed_game_dos16_campaign STATIC common/campaign/original_campai
 add_library(starspeed::game_dos16_campaign ALIAS starspeed_game_dos16_campaign)
 target_include_directories(starspeed_game_dos16_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_dos16_campaign PUBLIC starspeed::game_campaign starspeed::game_dos16_content starspeed::import starspeed::formats)
+
+# What the wide side gives the campaign: the packs' 3D scenes and rooms (and the walk, which plays them).
+add_library(starspeed_game_wide_campaign STATIC common/campaign/campaign_scene3d.cpp common/campaign/campaign_room.cpp common/campaign/wide_campaign.cpp
+    common/module/screen_walk.cpp)
+add_library(starspeed::game_wide_campaign ALIAS starspeed_game_wide_campaign)
+target_include_directories(starspeed_game_wide_campaign PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_wide_campaign PUBLIC starspeed::game_campaign starspeed::game_module_common starspeed::game_wide_pack starspeed::game_wide_scenes starspeed::game_wide_layouts starspeed::game_wide_view starspeed::game_combat_wide)
+target_link_libraries(starspeed_game_wide_campaign PRIVATE nlohmann_json::nlohmann_json)
 
 # What code outside the campaign sees of it (headers).
 add_library(starspeed_game_hooks INTERFACE)
@@ -306,8 +311,6 @@ add_library(starspeed_game_module_common STATIC common/module/common_module.cpp 
 add_library(starspeed::game_module_common ALIAS starspeed_game_module_common)
 target_include_directories(starspeed_game_module_common PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_module_common PUBLIC starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign)
-# (Known edges to the packs' side: the front end opens rooms and scenes, and asks what a pack withholds.)
-target_link_libraries(starspeed_game_module_common PRIVATE starspeed::game_wide_pack starspeed::game_wide_scenes)
 
 # A pack's game: its content and rules read from its files, and the screens it withholds.
 add_library(starspeed_game_wide_pack STATIC common/pack/pack_content.cpp common/pack/pack_game.cpp common/pack/withheld_screens.cpp)
@@ -335,7 +338,7 @@ add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_module_common starspeed::game_pack_module starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::game_long_ebb
                       starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_dos16_campaign starspeed::game_dos16_present
-                      starspeed::game_dos16_screens starspeed::game_wide_view)
+                      starspeed::game_dos16_screens starspeed::game_wide_view starspeed::game_wide_campaign)
 
 # The wide world: whole-number maths (exact roots, a sine table, an arctangent, Q30 rotation matrices), contacts and the world itself.
 add_library(starspeed_game_combat_wide STATIC common/combat/wide/wide_math.cpp common/combat/wide/contact.cpp common/combat/wide/gyro.cpp common/combat/wide/wide_impulse.cpp common/combat/wide/wide_gravity.cpp common/combat/wide/wide_tug.cpp common/combat/wide/manifold.cpp common/combat/wide/wide_world.cpp common/combat/wide/wide_fight.cpp)

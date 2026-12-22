@@ -5,7 +5,6 @@
 #include "games/common/campaign/world_vars.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_layout.h"
-#include "games/common/room/room_state.h"
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
@@ -554,18 +553,12 @@ std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string
     // The room the talk is shown in (or over), changed: a variable of its, or an object.
     if (!result.handled && call.name == "room_state") {
         result = {true, {}, {}};
-        auto action = room::read_room_state(call.arg);
-        if (!action)
-            std::fprintf(stderr, "a conversation's action %s\n", action.error().message.c_str());
-        else if (!room_shown_->room)
+        if (const auto* const rooms = scenes_and_rooms_held())
+            rooms->room_state(*this, call.arg, call.vars);
+        else
             std::fprintf(stderr,
                          "a conversation's action room_state:%s does nothing: no room is shown\n",
                          call.arg.c_str());
-        else if (auto done = room::apply_room_state(*action, *room_shown_->room, room_shown_->name,
-                                                    call.vars);
-                 !done)
-            std::fprintf(stderr, "a conversation's action room_state:%s does nothing: %s\n",
-                         call.arg.c_str(), done.error().message.c_str());
     }
     if (!result.handled && talks_part().unknown_actions.insert(call.name).second)
         std::fprintf(stderr, "a conversation asks for an action nothing knows: %s\n",

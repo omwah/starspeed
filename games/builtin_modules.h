@@ -16,7 +16,8 @@ std::span<const builtin_module> builtin_modules();
 std::unique_ptr<screens::cockpit_maker> make_cockpit_maker();
 
 /// What both sides of the program make for a game: the cockpits of both worlds
-/// (`make_cockpit_maker`), and the original games' opening movie and saved games.
+/// (`make_cockpit_maker`), the original games' opening movie and saved games, and what the wide
+/// world's fights are dressed with, and the packs' 3D scenes and rooms.
 common::side_makers make_side_makers();
 
 /// The common module as the program loads it: drawn with the original games' presentation, which

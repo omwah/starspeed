@@ -75,4 +75,11 @@ struct wide_sky_bodies {
     std::vector<item> items;
 };
 
+/// A star system's bodies, as a flight there has them (both empty: the system shows none): see
+/// system_look.h.
+struct system_look {
+    wide_scenery_bodies bodies;
+    wide_sky_bodies sky;
+};
+
 } // namespace starspeed::games::screens

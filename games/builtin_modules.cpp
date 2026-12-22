@@ -1,10 +1,12 @@
 #include "games/builtin_modules.h"
 
 #include "games/common/campaign/original_campaign.h"
+#include "games/common/campaign/wide_campaign.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/present/original_presentation.h"
 #include "games/common/screens/dos_combat_screen.h"
 #include "games/common/screens/opening_screen.h"
+#include "games/common/screens/wide_fight_parts_maker.h"
 #include "games/common/screens/wide_combat_screen.h"
 #include "games/hyperspeed/hyperspeed_module.h"
 #include "games/lightspeed/lightspeed_module.h"
@@ -35,6 +37,8 @@ common::side_makers make_side_makers() {
     made.cockpits = make_cockpit_maker();
     made.openings = screens::make_original_opening_maker();
     made.saves = common::make_original_saves();
+    made.wide_parts = screens::make_wide_fight_parts();
+    made.scenes = common::make_wide_scenes_and_rooms();
     return made;
 }
 

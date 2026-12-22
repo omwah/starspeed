@@ -5,6 +5,7 @@
 #include "assets/frame_check.h"
 #include "content/convert.h"
 #include "games/common/module/front_end_requests.h"
+#include "games/common/module/screen_walk.h"
 #include "games/common/room/room_screen.h"
 #include "input/recording.h"
 #include "long_ebb_run.h"

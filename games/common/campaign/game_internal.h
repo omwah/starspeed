@@ -41,9 +41,6 @@ struct saved_room {
     std::string args;
     std::shared_ptr<const room::kept_room> state;
 };
-/// Reads a saved game's room, which may be damaged or hostile: everything is checked and the
-/// technical ceilings held; why not, naming the place.
-core::result<saved_room> read_saved_room(const nlohmann::json& in);
 
 namespace detail {
 /// The variable a species' conversation keeps its treaty in: the byte of the species' record (the

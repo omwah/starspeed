@@ -6,17 +6,12 @@
 // for its fight and by a 3D scene for its own world.
 
 #include "games/common/combat/wide/wide_world.h"
+#include "games/common/screens/scenery_bodies.h"
 #include "games/common/screens/wide_view_painter.h"
 
 #include <vector>
 
 namespace starspeed::games::screens {
-
-/// A star system's bodies, as a flight there has them (both empty: the system shows none).
-struct system_look {
-    wide_scenery_bodies bodies;
-    wide_sky_bodies sky;
-};
 
 /// Where a system's bodies were put: the index of each of `wide_scenery_bodies::items` among the
 /// world's bodies, and the place of each of `wide_sky_bodies::items` in its sky (-1: not put).

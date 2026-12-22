@@ -12,6 +12,7 @@
 #include "games/common/campaign/ending_subsystem.h"
 #include "games/common/campaign/ending_text.h"
 #include "games/common/campaign/original_saves.h"
+#include "games/common/campaign/scenes_and_rooms.h"
 #include "games/common/campaign/fights_subsystem.h"
 #include "games/common/campaign/mining_subsystem.h"
 #include "games/common/campaign/ship_subsystem.h"
@@ -106,10 +107,12 @@ struct room_entering {
 /// screens built from it. This is the first slice of the game: the title menu, the star
 /// chart of each cluster, system pages, a sample conversation, and saving and loading.
 class original_save_codec;
+class wide_campaign_scenes;
 
 class campaign {
     friend class campaign_view_adapter;
-    friend class original_save_codec; // (the original games' side: their saved games)
+    friend class original_save_codec;  // (the original games' side: their saved games)
+    friend class wide_campaign_scenes; // (the wide side: the packs' 3D scenes and rooms)
 
 public:
     /// The title menu's viewer of the ships; null if its data is not there.
@@ -269,11 +272,6 @@ public:
     /// The place of the system the ship is at in the cluster's file (from 0), -1 where it is at
     /// none; none with no game (`starspeed.ship_system`).
     std::optional<int> ship_system_index();
-    /// The star system a 3D scene's set names (`at`: a name, a cluster and a place in it, `here`,
-    /// `bound`, or `trigger`, the system `trigger` gives, the scene's `args.system`), as a flight
-    /// there shows it, with the set's `turned`: an error with words where there is no such system.
-    core::result<screens::system_look> system_for_scene(const scene3d::system_record& system,
-                                                        std::optional<std::int64_t> trigger);
     /// Where a line for each call of a 3D scene's script goes (`--log`; none: nowhere).
     void set_scene3d_log(std::function<void(const std::string&)> log) {
         scene3d_log_ = std::move(log);
@@ -661,6 +659,20 @@ public:
                    ? &*ext::service_ref<screens::opening_maker>(*services_)
                    : nullptr;
     }
+    /// What the wide world's fights are dressed with (null: the game's rules hold none).
+    const screens::wide_fight_parts* wide_fight_parts() const {
+        return services_ && services_->has<screens::wide_fight_parts>()
+                   ? &*ext::service_ref<screens::wide_fight_parts>(*services_)
+                   : nullptr;
+    }
+    /// What makes the packs' 3D scenes and rooms (null: the game's rules hold none).
+    const scenes_and_rooms* scenes_and_rooms_held() const {
+        return services_ && services_->has<scenes_and_rooms>()
+                   ? &*ext::service_ref<scenes_and_rooms>(*services_)
+                   : nullptr;
+    }
+    /// A saved game's room, judged by the maker of the rooms (`read_saved_room`); none: refused.
+    core::result<saved_room> read_room_saved(const nlohmann::json& in) const;
     /// The codec of the original games' saved games (null: the game's rules hold none).
     const original_saves* original_saves_held() const {
         return services_ && services_->has<original_saves>()
@@ -670,6 +682,20 @@ public:
 
 private:
     campaign();
+    /// The code of the 3D scenes and rooms themselves, defined by the wide side (campaign_scene3d.cpp,
+    /// campaign_room.cpp, in its library of the campaign) and reached only through the maker it
+    /// gives (`scenes_and_rooms`, made by `wide_campaign_scenes`): a 3D scene's screen, whether a
+    /// model is the game's, the star system a 3D scene's set names (`at`: a name, a cluster and a
+    /// place in it, `here`, `bound`, or `trigger`, the system `trigger` gives, the scene's
+    /// `args.system`) as a flight there shows it with the set's `turned` (an error with words
+    /// where there is no such system), and a room's screen.
+    std::unique_ptr<ui::screen> scene3d_screen_of(std::shared_ptr<scene3d::scene_script> script,
+                                                  std::string& why);
+    bool scene_model_found(std::string_view model) const;
+    core::result<screens::system_look> system_for_scene(const scene3d::system_record& system,
+                                                        std::optional<std::int64_t> trigger);
+    std::unique_ptr<ui::screen> room_screen_of(std::string_view name, const std::string& arguments,
+                                               std::string& why, const room_entering& how);
     /// The campaign's subsystems, each by its type (they are all there until a game may leave some
     /// out).
     chart_subsystem& chart_part() const { return subsystems_.get<chart_subsystem>(); }

@@ -6,6 +6,7 @@
 // room, Dobb's trade over the room, the save in the room and the load back into it.
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/wide_campaign.h"
 #include "games/common/room/room_director.h"
 #include "games/common/room/room_screen.h"
 #include "games/common/room/room_set.h"
