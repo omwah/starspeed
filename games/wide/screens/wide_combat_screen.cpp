@@ -92,6 +92,102 @@ bool wide_combat_screen::has_attitude_hold() const {
     return sim_->wide()->world_ref().numbers().hold_torque > 0;
 }
 
+void wide_combat_screen::toggle_hold() {
+    if (has_attitude_hold()) {
+        hold_on_ = !hold_on_;
+        const auto& words = hold_on_ ? assets_.hold_on : assets_.hold_off;
+        banner_ = !words.empty() ? words : hold_on_ ? "Attitude hold on" : "Attitude hold off";
+        banner_clock_ = 3 * 15;
+    }
+}
+
+void wide_combat_screen::toggle_assist() {
+    if (thrust_fight()) {
+        assist_on_ = !assist_on_;
+        const auto& words = assist_on_ ? assets_.assist_on : assets_.assist_off;
+        banner_ = !words.empty() ? words : assist_on_ ? "Flight assist on" : "Flight assist off";
+        banner_clock_ = 3 * 15;
+    }
+}
+
+void wide_combat_screen::ease_thrust_needle() {
+    // (Thousandths of the dial its needle falls in a frame once the use is less: it rises with the
+    // use at once and eases back after a release.)
+    constexpr int thrust_needle_fall = 50;
+    thrust_needle_ = std::max(thruster_use(), thrust_needle_ - thrust_needle_fall);
+}
+
+void wide_combat_screen::shake_ages() {
+    if (impact_shake_.left > 0)
+        --impact_shake_.left, ++impact_shake_.step;
+}
+
+void wide_combat_screen::scrape_ages() {
+    if (scrape_gap_ > 0)
+        --scrape_gap_;
+}
+
+void wide_combat_screen::explosion_shake() {
+    impact_shake_.left = impact_shake_.total = death_frames / 2;
+    impact_shake_.amplitude = std::max(24, 2 * assets_.world_numbers.shake_most);
+    impact_shake_.step = 0;
+    impact_shake_.sign_x = impact_shake_.sign_y = 1;
+}
+
+std::pair<int, int> wide_combat_screen::impact_shake_offset() const {
+    const auto& s = impact_shake_;
+    if (s.left <= 0 || s.total <= 0)
+        return {0, 0};
+    // (A jolt of the ship is felt in its cockpit: a view from a free eye outside it does not
+    // shake.)
+    if (seen_from_free_eye())
+        return {0, 0};
+    // The amplitude falls in a straight line to nothing over the blow's frames.
+    // (The pattern is `cockpit_compositor::shake_offset`'s: nothing in it is random, and the
+    // fight's generator is not used.)
+    const int size = s.amplitude * s.left / s.total;
+    return cockpit_compositor::shake_offset(s.step, size, s.sign_x, s.sign_y);
+}
+
+void wide_combat_screen::take_impact(int bits, const combat::impact* blow) {
+    const auto& n = assets_.world_numbers;
+    const int strength = bits & 0xFF;
+    const bool scrape = (bits & 0x100) != 0;
+    const bool announced = (bits & 0x400) != 0;
+    // A scrape sounds at most once in eight frames for as long as it lasts (a sound of -1 is none).
+    if (scrape && n.scrape_sound >= 0 && scrape_gap_ == 0) {
+        cues_.push_back(n.scrape_sound);
+        scrape_gap_ = 8;
+    }
+    // A scrape along a hull is felt in the sound only; a blow shakes the picture. So is a contact
+    // the world did not announce (a hull that is pushed against goes on touching every frame), and
+    // a closing slower than the speed below which a ram costs nothing.
+    if (n.shake_frames <= 0 || !announced || (scrape && strength == 0))
+        return;
+    if (blow && blow->strength < n.damage_floor_speed)
+        return;
+    // The first jolt goes away from the blow: a blow from the right throws the view to the left,
+    // one from above throws it down (with no side to it the pattern starts one way).
+    // (In the view's own axes: out of the aft window a blow from the ship's right comes from the
+    // view's left.)
+    const auto from = blow ? felt_in_view(blow->direction) : std::array<std::int32_t, 3>{};
+    start_shake(n.shake_least + (n.shake_most - n.shake_least) * strength / 255,
+                blow && from[0] > 0 ? -1 : 1, blow && from[2] > 0 ? 1 : -1);
+}
+
+void wide_combat_screen::start_shake(int amplitude, int sign_x, int sign_y) {
+    const auto& n = assets_.world_numbers;
+    auto& s = impact_shake_;
+    // What is left of a shake under way is not cut short by a weaker blow.
+    if (s.left > 0 && s.amplitude * s.left / std::max(1, s.total) >= amplitude)
+        return;
+    s.left = s.total = n.shake_frames;
+    s.amplitude = amplitude;
+    s.step = 0;
+    s.sign_x = sign_x;
+    s.sign_y = sign_y;
+}
+
 int wide_combat_screen::thruster_use() const {
     return sim_->wide()->world_ref().thruster_use();
 }

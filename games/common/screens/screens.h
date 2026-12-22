@@ -1348,8 +1348,8 @@ public:
     /// How many game frames the fight has run.
     int frames() const { return frames_; }
     /// How far the picture is moved now by a blow in the wide world, in pixels to the right and
-    /// down ((0, 0): not moved).
-    std::pair<int, int> impact_shake_offset() const;
+    /// down ((0, 0): not moved; always so in a world whose blows do not shake it).
+    virtual std::pair<int, int> impact_shake_offset() const { return {0, 0}; }
     /// The ship of the original games, as the fight holds it. A ship of another shape has none:
     /// asking for it throws `std::logic_error` (ask `ship_model`).
     const combat::ship_systems& ship() const {
@@ -1555,46 +1555,47 @@ protected:
     virtual void steer() = 0;
     int engines_ = -1; ///< what `apply_engines` last gave
     int drive_percent_ = 100, turn_percent_ = 100; ///< and the percents it gave them at
-    /// The player has the ship's attitude hold on (it is, at the start of each fight; Alt-H turns
-    /// it off and on again for the rest of the fight, and it is not saved).
-    bool hold_on_ = true;
-    /// The player has the flight assist on (it is, at the start of each fight; Alt-B turns it off
-    /// and on again for the rest of the fight, and it is not saved).
-    bool assist_on_ = true;
+    /// The attitude hold's key (Alt-H) and the flight assist's (Alt-B): a world with a hold or a
+    /// flight assist switches it and says so.
+    virtual void toggle_hold() {}
+    virtual void toggle_assist() {}
+    /// Whether the ship is flown by thrust with the flight assist off (the throttle is then the
+    /// engines' setting, and the ship's speed along its nose is not it).
+    virtual bool assist_off() const { return false; }
     int thrust_throttle_ = 0; ///< the throttle the engines' note last followed (thrust only)
     /// Whether the ship is flown by thrust: a fight in the wide world with thrust in its numbers
     /// (the throttle is then a setting of the engines, not the ship's speed).
     virtual bool thrust_fight() const { return false; }
     /// Whether the world's blows shake the picture on both axes (`take_impact`, `start_shake`).
     virtual bool world_blows_shake() const { return false; }
-    /// Whether the ship has an attitude hold to switch (a world with a hold in its numbers).
-    virtual bool has_attitude_hold() const { return false; }
     /// How much the thrusters are used now (thousandths; 0 in a world with none).
     virtual int thruster_use() const { return 0; }
+    /// The thrusters' dial: its needle follows their use (a frame of it; a world with thrusters),
+    /// and what it shows (thousandths; 0 in a world with none).
+    virtual void ease_thrust_needle() {}
+    virtual int thrust_needle() const { return 0; }
     /// The view flown from is seen from an eye that is free of the ship (it does not shake).
     virtual bool seen_from_free_eye() const { return false; }
     int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
-    /// A blow of the wide world: the shake it starts (never one that is weaker than what is left
-    /// of the one under way, and none for a contact the world did not announce or a closing under
-    /// the damage floor) and the sound of a scrape.
-    void take_impact(int bits, const combat::impact* blow);
-    /// Starts a shake of `amplitude` pixels whose first jolt goes the way the signs say, unless
-    /// what is left of the one under way is as large.
-    void start_shake(int amplitude, int sign_x, int sign_y);
+    /// A blow of a world that keeps them (the wide one): the shake it starts and the sound of a
+    /// scrape. (Nothing in a world with none.)
+    virtual void take_impact(int bits, const combat::impact* blow) { (void)bits, (void)blow; }
+    /// Starts a shake of `amplitude` pixels on both axes whose first jolt goes the way the signs
+    /// say (a world whose blows shake so: `world_blows_shake`).
+    virtual void start_shake(int amplitude, int sign_x, int sign_y) {
+        (void)amplitude, (void)sign_x, (void)sign_y;
+    }
+    /// What is left of that shake goes a frame on; the gap until a scrape sounds again does too.
+    virtual void shake_ages() {}
+    virtual void scrape_ages() {}
+    /// The ship breaking up shakes the picture (a world whose blows shake it).
+    virtual void explosion_shake() {}
     /// A direction felt in the ship's own axes, in the axes of the view that is looked out of.
     virtual std::array<std::int32_t, 3>
     felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const {
         return ship_axes;
     }
-    /// What is left of the shake a blow in the wide world gave: `left` frames of `total`, from
-    /// an amplitude of `amplitude` pixels; the signs follow the side the blow came from and `step`
-    /// counts the frames so that the pattern moves on without any random number.
-    struct impact_shake {
-        int left = 0, total = 0, amplitude = 0, step = 0, sign_x = 1, sign_y = 1;
-    };
-    impact_shake impact_shake_;
-    int scrape_gap_ = 0; ///< frames until a scrape may sound again
     /// Puts the view's label over the view, starting at (`x`, `y`) of the space: nothing in a game
     /// without it, where the player has it off, or in a craft's view. `big` is the game's own
     /// font.
@@ -1918,11 +1919,11 @@ protected:
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
-    int thrust_needle_ = 0; ///< what the thrusters' dial shows: it rises with the use, eases back
     clock_reading clock_now() const { return assets_.clock ? assets_.clock() : clock_reading{}; }
     std::vector<int> bar_values_;   ///< what the panel's bars read this frame (kept to reuse)
     std::vector<int> bar_overs_;    ///< and what is laid over them
-    int window_now_ = -1; ///< the window the view looks out of (-1: from the layout's eye)
+    /// The window the view looks out of (-1: from the layout's eye; a world with windows).
+    virtual int window_shown() const { return -1; }
     /// Called as a frame of the fight is about to run, and after it.
     virtual void note_frame_begins() {}
     virtual void note_frame_ran() {}

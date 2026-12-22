@@ -69,8 +69,6 @@ constexpr int explosion_sound = 9;
 // that is the pace here (a frame is 4 ticks of the game's clock; its clock skips one simulation
 // tick in seven, as the original's does on a 70 Hz display).
 constexpr int ticks_per_frame = combat_ticks_per_frame;
-/// How much of the thrusters' dial (thousandths) its needle falls in a frame once the use is less.
-constexpr int thrust_needle_fall = 50;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 // (The gun's delay, and the waits for the blasters and for launching a weapon, are counted in ticks
 // of the game's own 60 Hz clock, as the original counts them: 13 seconds for the bare gun.)
@@ -532,10 +530,7 @@ void combat_screen::begin_explosion() {
     system_name_clock_ = 0;
     // (Nothing is told of the fight any more: the game it belonged to is over.)
     assets_.on_hostilities = {};
-    impact_shake_.left = impact_shake_.total = death_frames / 2;
-    impact_shake_.amplitude = std::max(24, 2 * assets_.world_numbers.shake_most);
-    impact_shake_.step = 0;
-    impact_shake_.sign_x = impact_shake_.sign_y = 1;
+    explosion_shake();
     view_stale_ = true;
     explosion_begins();
 }
@@ -547,8 +542,7 @@ void combat_screen::death_frame() {
     if (assets_.cockpit)
         glow_.step();
     refresh_lights();
-    if (impact_shake_.left > 0)
-        --impact_shake_.left, ++impact_shake_.step;
+    shake_ages();
     death_bursts_step();
 }
 
@@ -1269,10 +1263,8 @@ void combat_screen::frame() {
     if (system_name_clock_ > 0)
         --system_name_clock_;
     // What a blow of the wide world gave is on its way out, a frame at a time.
-    if (impact_shake_.left > 0)
-        --impact_shake_.left, ++impact_shake_.step;
-    if (scrape_gap_ > 0)
-        --scrape_gap_;
+    shake_ages();
+    scrape_ages();
     // The wide world's blows shake the picture on both axes (`take_impact`). A ram's cost is told
     // as a hit on the ship, followed at once by `rammed`: that hit is not shaken for a second time
     // as a hit by a beam is, and a beam's hit in the same frame as a ram shakes by the larger of
@@ -2184,29 +2176,15 @@ screen_action combat_screen::step(screen_context& ctx) {
         // The attitude hold (only a fight in the wide world with a hold in its numbers has one to
         // switch).
         if (asked.toggle_hold)
-            if (has_attitude_hold()) {
-                hold_on_ = !hold_on_;
-                const auto& words = hold_on_ ? assets_.hold_on : assets_.hold_off;
-                banner_ = !words.empty() ? words
-                          : hold_on_     ? "Attitude hold on"
-                                         : "Attitude hold off";
-                banner_clock_ = 3 * 15;
-            }
+            toggle_hold();
         // The flight assist (a fight in the wide world with thrust in its numbers has it).
         if (asked.toggle_assist)
-            if (thrust_fight()) {
-                assist_on_ = !assist_on_;
-                const auto& words = assist_on_ ? assets_.assist_on : assets_.assist_off;
-                banner_ = !words.empty() ? words
-                          : assist_on_   ? "Flight assist on"
-                                         : "Flight assist off";
-                banner_clock_ = 3 * 15;
-            }
+            toggle_assist();
         if ((asked.lower_detail || asked.toggle_airplane) && assets_.on_toggle)
             assets_.on_toggle();
     }
     // The thrusters' dial: its needle rises with their use at once and eases back after a release.
-    thrust_needle_ = std::max(thruster_use(), thrust_needle_ - thrust_needle_fall);
+    ease_thrust_needle();
     // The main gun fires while the key is held; the cannon (a heavier gun that cannot hurt big
     // ships) fires one barrel after another.
     // (The game's clock misses one simulation tick in seven: the waits count the ticks it makes.)
@@ -2576,7 +2554,7 @@ void combat_screen::leave_missile(bool heard) {
     // (A ship flown by thrust keeps the throttle it had: with the assist off that is the engines'
     // setting, and the ship's speed along its nose is not it. A ship its fighter's mind has had
     // keeps it too: the speed it has is the mind's doing.)
-    if (!std::exchange(tug_taken_, false) && (!thrust_fight() || assist_on_))
+    if (!std::exchange(tug_taken_, false) && !assist_off())
         throttle_.target = static_cast<std::int16_t>(sim_->at(0).speed);
     thrust_throttle_ = throttle_.target; // (the engines' note picks up from the throttle as it is)
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
@@ -2903,14 +2881,14 @@ std::optional<throttle_reading> combat_screen::throttle_now() const {
         driving() || coming_in_ > 0 || (passing_ > 0 && !meeting_))
         return std::nullopt;
     return throttle_reading{std::max(0, in_power(throttle_.target, speed_percent())),
-                            thrust_fight() && !assist_on_ && !meeting_};
+                            assist_off() && !meeting_};
 }
 
 instrument_readings combat_screen::instruments() const {
     instrument_readings now;
     now.compass = compass_reading_now();
     now.clock = clock_now();
-    now.thrust_use = thrust_needle_;
+    now.thrust_use = thrust_needle();
     now.ship = ship_.systems();
     now.model = &*ship_;
     now.missiles = carried_craft();
@@ -2948,66 +2926,12 @@ void combat_screen::draw(screen_context& ctx) {
         shake_screen(ctx.renderer, blink_.scroll());
 }
 
-std::pair<int, int> combat_screen::impact_shake_offset() const {
-    const auto& s = impact_shake_;
-    if (s.left <= 0 || s.total <= 0)
-        return {0, 0};
-    // (A jolt of the ship is felt in its cockpit: a view from a free eye outside it does not
-    // shake.)
-    if (seen_from_free_eye())
-        return {0, 0};
-    // The amplitude falls in a straight line to nothing over the blow's frames.
-    // (The pattern is `cockpit_compositor::shake_offset`'s: nothing in it is random, and the
-    // fight's generator is not used.)
-    const int size = s.amplitude * s.left / s.total;
-    return cockpit_compositor::shake_offset(s.step, size, s.sign_x, s.sign_y);
-}
-
-void combat_screen::take_impact(int bits, const combat::impact* blow) {
-    const auto& n = assets_.world_numbers;
-    const int strength = bits & 0xFF;
-    const bool scrape = (bits & 0x100) != 0;
-    const bool announced = (bits & 0x400) != 0;
-    // A scrape sounds at most once in eight frames for as long as it lasts (a sound of -1 is none).
-    if (scrape && n.scrape_sound >= 0 && scrape_gap_ == 0) {
-        cues_.push_back(n.scrape_sound);
-        scrape_gap_ = 8;
-    }
-    // A scrape along a hull is felt in the sound only; a blow shakes the picture. So is a contact
-    // the world did not announce (a hull that is pushed against goes on touching every frame), and
-    // a closing slower than the speed below which a ram costs nothing.
-    if (n.shake_frames <= 0 || !announced || (scrape && strength == 0))
-        return;
-    if (blow && blow->strength < n.damage_floor_speed)
-        return;
-    // The first jolt goes away from the blow: a blow from the right throws the view to the left,
-    // one from above throws it down (with no side to it the pattern starts one way).
-    // (In the view's own axes: out of the aft window a blow from the ship's right comes from the
-    // view's left.)
-    const auto from = blow ? felt_in_view(blow->direction) : std::array<std::int32_t, 3>{};
-    start_shake(n.shake_least + (n.shake_most - n.shake_least) * strength / 255,
-                blow && from[0] > 0 ? -1 : 1, blow && from[2] > 0 ? 1 : -1);
-}
-
 // What the cockpit's message line shows: the line that is up, and over it for a moment the name of
 // the window the view has gone to, but not over a warning's, nor the line a fight ends with.
 std::string combat_screen::message_line() const {
     if (view_clock_ > 0 && !warning_ && !ends_with_banner_)
         return view_line_;
     return banner_clock_ > 0 ? banner_ : std::string();
-}
-
-void combat_screen::start_shake(int amplitude, int sign_x, int sign_y) {
-    const auto& n = assets_.world_numbers;
-    auto& s = impact_shake_;
-    // What is left of a shake under way is not cut short by a weaker blow.
-    if (s.left > 0 && s.amplitude * s.left / std::max(1, s.total) >= amplitude)
-        return;
-    s.left = s.total = n.shake_frames;
-    s.amplitude = amplitude;
-    s.step = 0;
-    s.sign_x = sign_x;
-    s.sign_y = sign_y;
 }
 
 void combat_screen::shake_screen(render::renderer& r, int pixels) {
@@ -3097,7 +3021,7 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
         // The bars of the ship's power, shields, plating and stores, where the layout has them.
         if (assets_.layout.bar_count > 0) {
             bar_readings(assets_.layout, *ship_, readings.fuel, bar_values_, readings.speed,
-                         clock_now().day, thrust_needle_);
+                         clock_now().day, thrust_needle());
             bar_overs(assets_.layout, *ship_, bar_overs_);
             compositor_.draw_bars(bar_values_, bar_overs_);
         }
@@ -3105,14 +3029,14 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
             indicator_values_.assign(static_cast<std::size_t>(assets_.layout.indicator_count), 0);
             for (int i = 0; i < assets_.layout.indicator_count; ++i)
                 indicator_values_[static_cast<std::size_t>(i)] =
-                    assets_.layout.indicators[static_cast<std::size_t>(i)].index == window_now_;
+                    assets_.layout.indicators[static_cast<std::size_t>(i)].index == window_shown();
             compositor_.draw_indicators(indicator_values_);
         }
         if (assets_.layout.dial_count > 0)
             compositor_.draw_dials(assets_.dial_sheets,
                                    dial_states(assets_.layout, &*ship_, readings.fuel,
                                                readings.speed, compass_reading_now(), clock_now(),
-                                               thrust_needle_));
+                                               thrust_needle()));
         // The stars, before the ships.
         if (sky_on())
             draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, view_focal());
@@ -3200,7 +3124,7 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
             const auto compass = compass_reading_now();
             const auto clock = clock_now();
             const auto states =
-                dial_states(assets_.layout, &*ship_, 0, 0, compass, clock, thrust_needle_);
+                dial_states(assets_.layout, &*ship_, 0, 0, compass, clock, thrust_needle());
             const auto& font =
                 assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
             for (int i = 0; i < assets_.layout.dial_count; ++i) {

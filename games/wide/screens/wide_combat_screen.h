@@ -199,8 +199,37 @@ private:
     void turn_percent_set(int percent) override;
     void drive_percent_set(int percent) override;
     bool world_blows_shake() const override;
-    bool has_attitude_hold() const override;
+    /// Whether the ship has an attitude hold to switch (a hold in the world's numbers).
+    bool has_attitude_hold() const;
     int thruster_use() const override;
+    void toggle_hold() override;
+    void toggle_assist() override;
+    bool assist_off() const override { return thrust_fight() && !assist_on_; }
+    void ease_thrust_needle() override;
+    int thrust_needle() const override { return thrust_needle_; }
+    int window_shown() const override { return window_now_; }
+    std::pair<int, int> impact_shake_offset() const override;
+    void take_impact(int bits, const combat::impact* blow) override;
+    void start_shake(int amplitude, int sign_x, int sign_y) override;
+    void shake_ages() override;
+    void scrape_ages() override;
+    void explosion_shake() override;
+    /// The player has the ship's attitude hold on (it is, at the start of each fight; Alt-H turns
+    /// it off and on again for the rest of the fight, and it is not saved).
+    bool hold_on_ = true;
+    /// The player has the flight assist on (it is, at the start of each fight; Alt-B turns it off
+    /// and on again for the rest of the fight, and it is not saved).
+    bool assist_on_ = true;
+    int thrust_needle_ = 0; ///< what the thrusters' dial shows: it rises with the use, eases back
+    int window_now_ = -1;   ///< the window the view looks out of (-1: from the layout's eye)
+    /// What is left of the shake a blow gave: `left` frames of `total`, from an amplitude of
+    /// `amplitude` pixels; the signs follow the side the blow came from and `step` counts the
+    /// frames so that the pattern moves on without any random number.
+    struct impact_shake {
+        int left = 0, total = 0, amplitude = 0, step = 0, sign_x = 1, sign_y = 1;
+    };
+    impact_shake impact_shake_;
+    int scrape_gap_ = 0; ///< frames until a scrape may sound again
     bool seen_from_free_eye() const override;
     std::array<std::int32_t, 3>
     felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const override;
