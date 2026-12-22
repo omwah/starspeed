@@ -46,6 +46,14 @@ game's own, before any mod. The modules register the rules, each game's start, s
 control layers; the launcher asks the host's services for them. The headers a module sees are in
 `games/common/hooks`, and are not settled.
 
+How a run goes for each kind of game is a run policy (`games/common/host/run_policy.h`), picked once as the game's
+files are found (`games::run_policy_for`): a pack's where they hold a game.toml (`host/pack_run.cpp`, the wide side:
+the module its manifest names, the mods it bundles and its own script, its data before the modules load and its display
+after, its saved games in a folder of its own, its window's title and size), else an original game's
+(`host/original_run.cpp`, the dos16 side: the release found by its files, `game_host::open` defined there, its models
+drawn by the GPU on request, and each frame of its cockpit held to a 60 Hz display's refreshes). The launcher asks the
+policy at each point where the kinds differ, and tests the kind nowhere else.
+
 | Directory | Contents |
 |---|---|
 | `games/common/campaign` | the game both titles share; the Settings, Pause and practice menus |
@@ -65,10 +73,9 @@ The libraries of `engine/` and `games/` each have a layer, given in `cmake/layer
 game run on), dos16 (the original games and what only they use: their fight's world in `starspeed_game_dos16_combat`,
 their content from their files, their fight view and opening screen, the import) and wide (the wide world, its views,
 the packs' files, scenes and rooms, the pack module and the Long Ebb's). A library links only the core and its own
-layer; the core links neither side. The links that still break the rule (the host detects which original game a
-directory holds) are listed there with the step that removes each, and the configure fails on a link that is neither
-allowed nor listed, or on a listed one that is gone. The test `layers.includes` does the same for includes, with its
-list in `cmake/layer_known_includes.txt`.
+layer; the core links neither side. None breaks the rule now: a link that had to would be listed there with the step
+that removes it, and the configure fails on a link that is neither allowed nor listed, or on a listed one that is gone.
+The test `layers.includes` does the same for includes, with its list in `cmake/layer_known_includes.txt` (empty now).
 
 What both worlds' fights share is in the core's `starspeed_game_combat`: the record of a thing in the flat world and the
 models' boxes (`combat/fight_object.h`), the events of a frame and what is in the sights (`fight_event.h`), the weapons
@@ -192,7 +199,8 @@ picture hashes and goldens are untouched by the clock (the stars and the dust ar
 finer places at a tick too: that rule is not the clock's).
 
 An original game's cockpit (`dos_combat_screen`) tells the window the frames it has made
-(`ui::screen::frames_made`); on a display at 60 Hz with vsync and a locked `refresh_grid`, the loop presents at every
+(`ui::screen::frames_made`), which the original games' run policy gives the loop (`run_policy::cadence_frames`; a
+pack's gives none, and its frames are shown as they come); on a display at 60 Hz with vsync and a locked `refresh_grid`, the loop presents at every
 refresh and `sim::frame_cadence` (engine/sim/frame_cadence.h) says, from the refresh each picture is expected at and the
 frames made, whether a new picture is drawn or the last one, kept, is presented again, so that each frame stays 4
 refreshes (another screen on top starts the cadence again). The rate must be the display's own: one the platform does
@@ -370,13 +378,13 @@ palette. The tests compare every other pixel byte for byte, and the brushes' own
 middles the same as the software's, finer the light moved by the fraction and kept, a streak along its line.
 
 The original games' models can be drawn by the GPU too, as an optional mode (games/common/present/original_meshes.h).
-Only the launcher reads `STARSPEED_GPU_MODELS` (`original_models_asked`: off for none, empty, 0, false, no or off; four
-pixels a unit for 1, on, true or yes; 2 to 16 as given; anything else off, with a warning), and it takes the mode only
-for an original game (never a pack game) in a window with the GPU executor asked for on a path that is not software, and not while recording (`--record`: a
+Only the launcher reads `STARSPEED_GPU_MODELS` (`original_models_asked`, graphics_report.h: off for none, empty, 0, false, no or off; four
+pixels a unit for 1, on, true or yes; 2 to 16 as given; anything else off, with a warning), and the run policy takes the
+mode only for an original game (a pack's says it is an original game's) in a window with the GPU executor asked for on a path that is not software, and not while recording (`--record`: a
 recording keeps the pointer in the picture's pixels, and its replay draws a pixel a unit) (`original_models_wanted`). The original games' presentation then takes it before its renderer is made
-(`presentation::take_original_meshes`): the two-plane renderer, whose index plane at k pixels a unit is the indexed
+(`original_games_presentation::take_original_meshes`, original_presentation.h): the two-plane renderer, whose index plane at k pixels a unit is the indexed
 renderer's picture a block of k by k pixels a pixel, and a painter that puts the models in a layer of meshes. It draws so
-only once the executor is in use (`presentation::use_original_meshes`, told when the window is made); until then, and
+only once the executor is in use (`original_games_presentation::use_original_meshes`, told by the policy when the window is made); until then, and
 for good where the executor could not be had, it is a pixel a unit with no meshes, the original games' picture. The original's renderer still
 works out each model as it draws it (`object_renderer::trace`: the level of detail, the plain version, the parts' and
 conditions' animation values, the faces in sight and their order, from the BSP tree or the list, the colour of each
