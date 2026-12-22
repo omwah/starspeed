@@ -285,3 +285,20 @@ target_link_libraries(starspeed_pack_walk_tests PRIVATE starspeed::core GTest::g
 add_dependencies(starspeed_pack_walk_tests starspeed)
 starspeed_copy_runtime_dlls(starspeed_pack_walk_tests)
 gtest_discover_tests(starspeed_pack_walk_tests)
+
+# The layers of the libraries (cmake/layers.cmake): no file includes a header of a layer it may not reach,
+# and the configure-time check of the links fails where it should.
+add_test(NAME layers.includes COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+         -DMANIFEST=${PROJECT_BINARY_DIR}/layer_sources.txt -P ${PROJECT_SOURCE_DIR}/cmake/check_layer_includes.cmake)
+foreach(case ok forbidden stale unlayered)
+  add_test(NAME layers.links_${case}
+           COMMAND ${CMAKE_COMMAND} -S ${CMAKE_CURRENT_SOURCE_DIR}/layers -B ${CMAKE_CURRENT_BINARY_DIR}/layers_${case}
+                   -G ${CMAKE_GENERATOR} -DCASE=${case} -DSTARSPEED_CMAKE_DIR=${PROJECT_SOURCE_DIR}/cmake)
+endforeach()
+set_tests_properties(layers.links_ok PROPERTIES PASS_REGULAR_EXPRESSION "layers fixture: passed")
+set_tests_properties(layers.links_forbidden PROPERTIES
+  PASS_REGULAR_EXPRESSION "game_dos16 \\(dos16\\) links game_wide \\(wide\\)" FAIL_REGULAR_EXPRESSION "layers fixture: passed")
+set_tests_properties(layers.links_stale PROPERTIES
+  PASS_REGULAR_EXPRESSION "the known edge game_core -> game_dos16 is no longer linked" FAIL_REGULAR_EXPRESSION "layers fixture: passed")
+set_tests_properties(layers.links_unlayered PROPERTIES
+  PASS_REGULAR_EXPRESSION "starspeed_game_new has no layer" FAIL_REGULAR_EXPRESSION "layers fixture: passed")

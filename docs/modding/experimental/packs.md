@@ -216,7 +216,8 @@ and what a hit does to the ship's systems. It has no files, programs or network 
 
 To add a module, the module's sources are written and two files of the program are changed:
 `games/builtin_modules.cpp` (one more entry in its table, with `for_packs` true so that a pack may name it) and
-`games/CMakeLists.txt` (the module's sources in the `starspeed_game_modules` library). The program is then built again.
+`games/CMakeLists.txt` (a library of the module's sources, as `starspeed_game_long_ebb`, linked by `starspeed_game_modules`
+and given the wide layer in `cmake/layers.cmake`). The program is then built again.
 That makes the game part of the program, not a game outside it. A game that is to stay outside the program must stay
 within files and a script.
 

@@ -331,3 +331,7 @@ target_include_directories(starspeed_game_combat_wide PUBLIC ${PROJECT_SOURCE_DI
 target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)
 # (Known edge to the original games' side: the wide world uses the flat world's object helpers.)
 target_link_libraries(starspeed_game_combat_wide PRIVATE starspeed::game_dos16_combat)
+
+# The layers of the libraries checked (cmake/layers.cmake), and each target's sources written for the include test.
+include(layers)
+starspeed_check_layers(${PROJECT_BINARY_DIR}/layer_sources.txt)

@@ -61,6 +61,15 @@ control layers; the launcher asks the host's services for them. The headers a mo
 | `games/common/world`, `audio` | the world's components and variables; the sound driver's description |
 | `games/lightspeed`, `games/hyperspeed` | each game's import manifest, sound description and conversation graphs |
 
+The libraries of `engine/` and `games/` each have a layer, given in `cmake/layers.cmake`: the core (what both kinds of
+game run on), dos16 (the original games and what only they use: their fight's world in `starspeed_game_dos16_combat`,
+their content from their files, their fight view and opening screen, the import) and wide (the wide world, its views,
+the packs' files, scenes and rooms, the pack module and the Long Ebb's). A library links only the core and its own
+layer; the core links neither side. The links that still break the rule (the combat screen is one class for both
+worlds, the campaign loads the original games and runs the packs' scenes) are listed there with the step that removes
+each, and the configure fails on a link that is neither allowed nor listed, or on a listed one that is gone. The test
+`layers.includes` does the same for includes, with its list in `cmake/layer_known_includes.txt`.
+
 The subsystems have a page each: [flight](subsystems/flight.md), [combat](subsystems/combat.md),
 [3D](subsystems/space3d.md), [conversations](subsystems/conversation.md), [trade](subsystems/trade.md),
 [survey and mining](subsystems/survey.md).
