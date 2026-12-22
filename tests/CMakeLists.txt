@@ -293,7 +293,7 @@ gtest_discover_tests(starspeed_pack_walk_tests)
 # and the configure-time check of the links fails where it should.
 add_test(NAME layers.includes COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
          -DMANIFEST=${PROJECT_BINARY_DIR}/layer_sources.txt -P ${PROJECT_SOURCE_DIR}/cmake/check_layer_includes.cmake)
-foreach(case ok forbidden genex stale unlayered)
+foreach(case ok forbidden genex stale unlayered misplaced)
   add_test(NAME layers.links_${case}
            COMMAND ${CMAKE_COMMAND} -S ${CMAKE_CURRENT_SOURCE_DIR}/layers -B ${CMAKE_CURRENT_BINARY_DIR}/layers_${case}
                    -G ${CMAKE_GENERATOR} -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
@@ -316,3 +316,6 @@ set_tests_properties(layers.links_stale PROPERTIES
   PASS_REGULAR_EXPRESSION "the known edge game_core -> game_dos16 is no longer linked" FAIL_REGULAR_EXPRESSION "layers fixture: passed")
 set_tests_properties(layers.links_unlayered PROPERTIES
   PASS_REGULAR_EXPRESSION "starspeed_game_new has no layer" FAIL_REGULAR_EXPRESSION "layers fixture: passed")
+set_tests_properties(layers.links_misplaced PROPERTIES
+  PASS_REGULAR_EXPRESSION "games/dos16/misplaced\\.h of game_wide_parts \\(wide\\) sits in a directory of the dos16 layer"
+  FAIL_REGULAR_EXPRESSION "layers fixture: passed")

@@ -1,40 +1,25 @@
 # The test layers.includes: no file of engine/ or games/ includes a header of a layer it may not reach
 # (cmake/layers.cmake), unless the include is listed in cmake/layer_known_includes.txt.
 #   cmake -DSOURCE_DIR=<the source> -DMANIFEST=<build>/layer_sources.txt [-DKNOWN=<list>] -P cmake/check_layer_includes.cmake
-# A file's layer is its target's (from the manifest the configure writes); a header's is the layer of the
-# source beside it of the same name, else that of its directory: games/wide/combat, pack, scene3d,
-# room and games/long_ebb are the wide side's, games/originals, lightspeed, hyperspeed, games/common/opening,
-# games/common/supply/original_* and engine/import the original games'; the rest is the core's.
+# A file's layer, header or source, is that of its directory (starspeed_layer_of_path in cmake/layers.cmake);
+# each source of the manifest the configure writes must sit in a directory of its target's layer (as the
+# configure checks too).
+include("${CMAKE_CURRENT_LIST_DIR}/layers.cmake")
 if(NOT KNOWN)
   set(KNOWN "${SOURCE_DIR}/cmake/layer_known_includes.txt")
 endif()
+set(problems "")
 file(STRINGS "${MANIFEST}" manifest_lines)
 foreach(line IN LISTS manifest_lines)
   string(REPLACE " " ";" fields "${line}")
   list(GET fields 0 layer)
+  list(GET fields 1 target)
   list(GET fields 2 file)
-  string(MAKE_C_IDENTIFIER "${file}" key)
-  set(layer_${key} ${layer})
-  if(file MATCHES "^(.*)\\.cpp$")
-    string(MAKE_C_IDENTIFIER "${CMAKE_MATCH_1}.h" header_key)
-    if(NOT DEFINED layer_${header_key})
-      set(layer_${header_key} ${layer})
-    endif()
+  starspeed_layer_of_path("${file}" file_layer)
+  if(NOT file_layer STREQUAL layer)
+    string(APPEND problems "  ${file} of ${target} (${layer}) sits in a directory of the ${file_layer} layer\n")
   endif()
 endforeach()
-
-function(layer_of file out)
-  string(MAKE_C_IDENTIFIER "${file}" key)
-  if(DEFINED layer_${key})
-    set(${out} ${layer_${key}} PARENT_SCOPE)
-  elseif(file MATCHES "^games/(wide/|common/(combat/wide|pack|scene3d|room)/|long_ebb/)")
-    set(${out} wide PARENT_SCOPE)
-  elseif(file MATCHES "^(games/(dos16|originals|lightspeed|hyperspeed)/|engine/import/)")
-    set(${out} dos16 PARENT_SCOPE)
-  else()
-    set(${out} core PARENT_SCOPE)
-  endif()
-endfunction()
 
 set(known "")
 file(STRINGS "${KNOWN}" known_lines)
@@ -50,13 +35,12 @@ endforeach()
 
 file(GLOB_RECURSE files RELATIVE "${SOURCE_DIR}" "${SOURCE_DIR}/engine/*.h" "${SOURCE_DIR}/engine/*.cpp"
      "${SOURCE_DIR}/games/*.h" "${SOURCE_DIR}/games/*.cpp")
-set(problems "")
 set(seen "")
 foreach(file IN LISTS files)
   if(file MATCHES "/tests/")
     continue() # (the tests may include anything)
   endif()
-  layer_of("${file}" from_layer)
+  starspeed_layer_of_path("${file}" from_layer)
   if(from_layer STREQUAL "top")
     continue()
   endif()
@@ -83,7 +67,7 @@ foreach(file IN LISTS files)
     if(NOT header MATCHES "^(engine|games)/")
       continue()
     endif()
-    layer_of("${header}" to_layer)
+    starspeed_layer_of_path("${header}" to_layer)
     if(to_layer STREQUAL "core" OR to_layer STREQUAL from_layer)
       continue()
     endif()

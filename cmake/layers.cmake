@@ -7,7 +7,10 @@
 #          are not layered and may link anything)
 #
 # A target may link targets of its own layer and of the core; dos16 and wide never link each other, and
-# the core links neither. The links that break the rule today are listed in STARSPEED_KNOWN_LAYER_EDGES,
+# the core links neither. Each layer has its directories (starspeed_layer_of_path), and every source of a
+# target sits in a directory of the target's layer: games/dos16, games/originals, games/lightspeed,
+# games/hyperspeed and engine/import are the original games' side, games/wide and games/long_ebb the
+# wide side's, games/builtin_modules.* the top, and the rest of engine/ and games/ the core. The links that break the rule today are listed in STARSPEED_KNOWN_LAYER_EDGES,
 # each with what must happen for it to go: a link not allowed and not listed fails the
 # configure, and so does a listed one that is no longer there (take it off the list). Each target of
 # engine/ and games/ must be given a layer here. The includes are checked by the test layers.includes
@@ -30,6 +33,19 @@ set(STARSPEED_LAYER_top
 
 # The links that break the layers today, each "<from> -> <to>: until <what must happen>" (none now).
 set(STARSPEED_KNOWN_LAYER_EDGES)
+
+# The layer of a file of the source tree (a path from its root) by its directory.
+function(starspeed_layer_of_path file out)
+  if(file MATCHES "^games/builtin_modules\\.")
+    set(${out} top PARENT_SCOPE)
+  elseif(file MATCHES "^(games/(dos16|originals|lightspeed|hyperspeed)/|engine/import/)")
+    set(${out} dos16 PARENT_SCOPE)
+  elseif(file MATCHES "^games/(wide|long_ebb)/")
+    set(${out} wide PARENT_SCOPE)
+  else()
+    set(${out} core PARENT_SCOPE)
+  endif()
+endfunction()
 
 function(starspeed_layer_of name out)
   foreach(layer core dos16 wide top)
@@ -68,8 +84,8 @@ function(starspeed_layer_targets_in dir out)
   set(${out} ${found} PARENT_SCOPE)
 endfunction()
 
-# Fails the configure where a link breaks the layers and is not known, where a known one is gone, or
-# where a target of engine/ or games/ has no layer. Writes the layer and the sources of each target
+# Fails the configure where a link breaks the layers and is not known, where a known one is gone, where
+# a target of engine/ or games/ has no layer, or where a source of one sits outside its layer's directories. Writes the layer and the sources of each target
 # to `manifest` for the include test.
 function(starspeed_check_layers manifest)
   set(known_pairs "")
@@ -106,6 +122,10 @@ function(starspeed_check_layers manifest)
         file(RELATIVE_PATH source "${PROJECT_SOURCE_DIR}" "${source}")
         if(source MATCHES "^(engine|games)/")
           string(APPEND manifest_text "${layer} ${name} ${source}\n")
+          starspeed_layer_of_path("${source}" source_layer)
+          if(NOT source_layer STREQUAL layer)
+            string(APPEND problems "  ${source} of ${name} (${layer}) sits in a directory of the ${source_layer} layer: move it to its layer's directories\n")
+          endif()
         endif()
       endforeach()
     endif()
