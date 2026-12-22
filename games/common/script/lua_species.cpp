@@ -155,7 +155,7 @@ public:
     lua_mod& mod;
     std::weak_ptr<const void> there;
     lua_species_key key;
-    sound_numbers sounds; ///< what `fight.sound` finds a name's effect with
+    sound_numbers sounds;                 ///< what `fight.sound` finds a name's effect with
     std::vector<const lua_world*> worlds; ///< those its functions fly
     int think = LUA_NOREF, spawn = LUA_NOREF;
     int base = 0;                                      ///< the `base` of the call now running
@@ -186,8 +186,8 @@ lua_fight& fight_of(lua_State* l, const std::weak_ptr<binding>& weak) {
 /// The names of `fight`'s values and functions in both worlds, in the order of their enums.
 constexpr const char* fight_value_names[] = {"count", "phase", "level", "size"};
 constexpr const char* fight_function_names[] = {
-    "object", "aim_at", "gap_to_player", "paths_cross", "flee",  "retarget_nearest",
-    "bumped", "fire_bolt", "allocate",   "remove",      "sound"};
+    "object", "aim_at",    "gap_to_player", "paths_cross", "flee", "retarget_nearest",
+    "bumped", "fire_bolt", "allocate",      "remove",      "sound"};
 
 void binding::make(const std::shared_ptr<binding>& self) {
     lua_mod& mod = self->mod;
@@ -231,11 +231,11 @@ void binding::make(const std::shared_ptr<binding>& self) {
     lua_createtable(l, 0, static_cast<int>(std::size(fight_function_names)));
     const int functions = lua_gettop(l);
     for (std::size_t f = 0; f < std::size(fight_function_names); ++f) {
-        const int ref = mod.make_function([weak, which = static_cast<fight_function>(f),
-                                           objects_ref](lua_State* s) {
-            auto& in = fight_of(s, weak);
-            return in.call(s, which, objects_ref, weak.lock()->sounds);
-        });
+        const int ref = mod.make_function(
+            [weak, which = static_cast<fight_function>(f), objects_ref](lua_State* s) {
+                auto& in = fight_of(s, weak);
+                return in.call(s, which, objects_ref, weak.lock()->sounds);
+            });
         lua_rawgeti(l, LUA_REGISTRYINDEX, ref);
         lua_setfield(l, functions, fight_function_names[f]);
         luaL_unref(l, LUA_REGISTRYINDEX, ref);
@@ -248,13 +248,13 @@ void binding::make(const std::shared_ptr<binding>& self) {
         lua_createtable(l, 0, static_cast<int>(own.size()));
         const int world_functions = lua_gettop(l);
         for (const auto& function : own) {
-            const int ref = mod.make_function([weak, world, call = function.call,
-                                               objects_ref](lua_State* s) {
-                const auto self = weak.lock();
-                if (self && self->now && &self->now->world() != world)
-                    return luaL_error(s, "%s", world->only_here());
-                return call(s, fight_of(s, weak), objects_ref);
-            });
+            const int ref =
+                mod.make_function([weak, world, call = function.call, objects_ref](lua_State* s) {
+                    const auto self = weak.lock();
+                    if (self && self->now && &self->now->world() != world)
+                        return luaL_error(s, "%s", world->only_here());
+                    return call(s, fight_of(s, weak), objects_ref);
+                });
             lua_rawgeti(l, LUA_REGISTRYINDEX, ref);
             lua_setfield(l, world_functions, function.name);
             luaL_unref(l, LUA_REGISTRYINDEX, ref);
@@ -458,12 +458,9 @@ void write_object_field(lua_State* l, int value_at, combat::object& o, int name_
 void push_aim(lua_State* l, std::int64_t dx, std::int64_t dy, std::int64_t dz,
               std::int64_t yaw_error, std::int64_t pitch_error, std::int64_t gap) {
     lua_createtable(l, 0, 6);
-    const std::pair<const char*, std::int64_t> values[] = {{"dx", dx},
-                                                           {"dy", dy},
-                                                           {"dz", dz},
-                                                           {"yaw_error", yaw_error},
-                                                           {"pitch_error", pitch_error},
-                                                           {"gap", gap}};
+    const std::pair<const char*, std::int64_t> values[] = {
+        {"dx", dx},  {"dy", dy}, {"dz", dz}, {"yaw_error", yaw_error}, {"pitch_error", pitch_error},
+        {"gap", gap}};
     for (const auto& [name, value] : values) {
         lua_pushinteger(l, value);
         lua_setfield(l, -2, name);
@@ -506,8 +503,8 @@ void lay_species(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> 
         if (!lua_isfunction(l, -1))
             luaL_error(l, "'%s' is not a function", name);
     }
-    auto made = std::make_shared<binding>(mod, std::move(there), std::move(key), std::move(sounds),
-                                          worlds);
+    auto made =
+        std::make_shared<binding>(mod, std::move(there), std::move(key), std::move(sounds), worlds);
     const auto keep = [&](const char* name) {
         lua_pushstring(l, name);
         if (lua_rawget(l, table) == LUA_TNIL) {

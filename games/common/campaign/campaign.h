@@ -11,10 +11,10 @@
 #include "games/common/campaign/ending_screen.h"
 #include "games/common/campaign/ending_subsystem.h"
 #include "games/common/campaign/ending_text.h"
-#include "games/common/campaign/original_saves.h"
-#include "games/common/campaign/scenes_and_rooms.h"
 #include "games/common/campaign/fights_subsystem.h"
 #include "games/common/campaign/mining_subsystem.h"
+#include "games/common/campaign/original_saves.h"
+#include "games/common/campaign/scenes_and_rooms.h"
 #include "games/common/campaign/ship_subsystem.h"
 #include "games/common/campaign/subsystem.h"
 #include "games/common/campaign/subsystem_services.h"
@@ -133,9 +133,10 @@ public:
     std::unique_ptr<ui::screen> make_view_clusters();
     /// Whether the first menu has the port's own lines and sub-menus (as it does when there are settings to change).
     bool has_port_menus() const { return preferences_ != nullptr; }
-    /// Reads the game's data from `files` (which must hold a supported Lightspeed release). `chance` is the stream
-    /// of random numbers the game draws from. (Defined by the original games' side, with their content:
-    /// original_campaign.cpp, which a program that loads them links.)
+    /// Reads the game's data from `files` (which must hold a supported Lightspeed release).
+    /// `chance` is the stream of random numbers the game draws from. (Defined by the original
+    /// games' side, with their content: original_campaign.cpp, which a program that loads them
+    /// links.)
     static core::result<std::unique_ptr<campaign>>
     load(const vfs::vfs& files, const std::filesystem::path& save_dir, core::shared_rng chance = {});
     /// What a game is started from, apart from the files its mods change.
@@ -487,11 +488,11 @@ public:
                                                  hooks::port_pages::screen_sink sink = nullptr);
     core::result<std::unique_ptr<ui::screen>> load_game();
     /// Takes a saved game of the original (`*.SAV`): the cluster, where the ship is, its systems,
-    /// hold, fuel, missiles and score, the species' records and the prices. Returns the chart screen,
-    /// as loading does.
-    /// Writes the game as a saved game of the original (version 1 for Lightspeed, 3 for Hyperspeed). What an imported
-    /// one held that this game does not use is written out again.
-    /// (Both through the codec the game's rules hold, `original_saves`: none, and the game has none.)
+    /// hold, fuel, missiles and score, the species' records and the prices. Returns the chart
+    /// screen, as loading does. Writes the game as a saved game of the original (version 1 for
+    /// Lightspeed, 3 for Hyperspeed). What an imported one held that this game does not use is
+    /// written out again. (Both through the codec the game's rules hold, `original_saves`: none,
+    /// and the game has none.)
     core::result<void> export_original_save(const std::filesystem::path& file);
     core::result<std::unique_ptr<ui::screen>> import_original_save(const std::filesystem::path& file);
     /// A game saved by this program, as `load_from` reads it (the screen it resumes at unmarked).
@@ -653,7 +654,8 @@ public:
     present::presentation& presentation_service() const {
         return *ext::service_ref<present::presentation>(*services_);
     }
-    /// What makes the opening movie and the arrival at the home base (null: the game's rules hold none).
+    /// What makes the opening movie and the arrival at the home base (null: the game's rules hold
+    /// none).
     const screens::opening_maker* opening_maker() const {
         return services_ && services_->has<screens::opening_maker>()
                    ? &*ext::service_ref<screens::opening_maker>(*services_)
@@ -682,13 +684,13 @@ public:
 
 private:
     campaign();
-    /// The code of the 3D scenes and rooms themselves, defined by the wide side (campaign_scene3d.cpp,
-    /// campaign_room.cpp, in its library of the campaign) and reached only through the maker it
-    /// gives (`scenes_and_rooms`, made by `wide_campaign_scenes`): a 3D scene's screen, whether a
-    /// model is the game's, the star system a 3D scene's set names (`at`: a name, a cluster and a
-    /// place in it, `here`, `bound`, or `trigger`, the system `trigger` gives, the scene's
-    /// `args.system`) as a flight there shows it with the set's `turned` (an error with words
-    /// where there is no such system), and a room's screen.
+    /// The code of the 3D scenes and rooms themselves, defined by the wide side
+    /// (campaign_scene3d.cpp, campaign_room.cpp, in its library of the campaign) and reached only
+    /// through the maker it gives (`scenes_and_rooms`, made by `wide_campaign_scenes`): a 3D
+    /// scene's screen, whether a model is the game's, the star system a 3D scene's set names (`at`:
+    /// a name, a cluster and a place in it, `here`, `bound`, or `trigger`, the system `trigger`
+    /// gives, the scene's `args.system`) as a flight there shows it with the set's `turned` (an
+    /// error with words where there is no such system), and a room's screen.
     std::unique_ptr<ui::screen> scene3d_screen_of(std::shared_ptr<scene3d::scene_script> script,
                                                   std::string& why);
     bool scene_model_found(std::string_view model) const;

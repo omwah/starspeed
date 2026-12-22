@@ -3,7 +3,6 @@
 /// one: a playing is the scene's story, ready to run on the scene's screen. Provided by the scripts'
 /// loader where the program runs scripts; a game without it has no 3D scenes.
 
-
 #include <memory>
 #include <optional>
 #include <string>

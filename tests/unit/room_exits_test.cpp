@@ -16,9 +16,9 @@
 #include "games/common/sequence/sequence.h"
 #include "games/common/sequence/sequence_screen.h"
 #include "games/common/supply/sprite_json.h"
-#include "save/save.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "input/recording.h"
+#include "save/save.h"
 #include "temp_root.h"
 
 #include <cstdint>

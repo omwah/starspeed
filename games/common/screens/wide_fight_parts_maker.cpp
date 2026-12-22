@@ -246,12 +246,12 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
 
 class wide_parts final : public wide_fight_parts {
 public:
-    system_look look_of_system(const supply::content_source& content,
-                               const supply::cockpit_content::scenery_look& look,
-                               const std::string& name,
-                               const supply::cockpit_content::scenery_look::models_look::place& place,
-                               const std::array<int, 3>& direction,
-                               const std::map<std::string, int, std::less<>>& turned) const override {
+    system_look
+    look_of_system(const supply::content_source& content,
+                   const supply::cockpit_content::scenery_look& look, const std::string& name,
+                   const supply::cockpit_content::scenery_look::models_look::place& place,
+                   const std::array<int, 3>& direction,
+                   const std::map<std::string, int, std::less<>>& turned) const override {
         system_look out;
         // (The sun stands beside the world on the side the world's light comes from, by whole
         // numbers alone.)
@@ -264,14 +264,14 @@ public:
         }
         const auto ark = look.second.places.find(name);
         const auto sky = look.sky.places.find(name);
-        give_scenery_bodies(out, content, look, place,
-                            ark != look.second.places.end() ? &ark->second : nullptr,
-                            sky != look.sky.places.end() ? &sky->second : nullptr, direction,
-                            sun_toward, turned);
+        give_scenery_bodies(
+            out, content, look, place, ark != look.second.places.end() ? &ark->second : nullptr,
+            sky != look.sky.places.end() ? &sky->second : nullptr, direction, sun_toward, turned);
         return out;
     }
 
-    std::shared_ptr<const blow_art> read_blow_art(std::string_view cuts, const content::image& picture,
+    std::shared_ptr<const blow_art> read_blow_art(std::string_view cuts,
+                                                  const content::image& picture,
                                                   const combat::fight_effects& effects,
                                                   std::string& wrong,
                                                   std::vector<std::string>& lacks) const override {

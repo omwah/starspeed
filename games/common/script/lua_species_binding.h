@@ -61,7 +61,8 @@ public:
     /// Does `fight.<which>` with its arguments on the stack; what it returns. `objects` is the
     /// registry's reference to the table of the objects' proxies, `sounds` what finds a sound's
     /// effect by its name.
-    virtual int call(lua_State* l, fight_function which, int objects, const sound_numbers& sounds) = 0;
+    virtual int call(lua_State* l, fight_function which, int objects,
+                     const sound_numbers& sounds) = 0;
     /// Pushes the value of `fight`'s that only its world has called `name`: false where it has
     /// none.
     virtual bool push_own_value(lua_State* l, std::string_view name) const = 0;

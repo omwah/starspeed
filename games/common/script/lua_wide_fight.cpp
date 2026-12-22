@@ -81,7 +81,8 @@ public:
 
     // What `fight`'s functions do in a fight of the wide world: the same as in the flat world,
     // with the wide world's exact numbers.
-    int call(lua_State* s, fight_function which, int objects, const sound_numbers& sounds) override {
+    int call(lua_State* s, fight_function which, int objects,
+             const sound_numbers& sounds) override {
         auto& w = w_;
         switch (which) {
         case fight_function::object: {

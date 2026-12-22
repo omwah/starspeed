@@ -1,7 +1,8 @@
 // A campaign loaded from the files of a release of an original game.
+#include "games/common/campaign/original_campaign.h"
+
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_data_files.h"
-#include "games/common/campaign/original_campaign.h"
 #include "games/common/supply/original_content.h"
 #include "import/detect.h"
 

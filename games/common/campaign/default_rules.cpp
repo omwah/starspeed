@@ -516,8 +516,7 @@ inherited_rule_stop set_inherited_rule_stop(inherited_rule_stop stop) {
 void provide_default_rules(ext::context& context,
                            std::shared_ptr<const combat::species_makers> makers,
                            std::shared_ptr<const hooks::species_handlers> handlers, bool own_rules,
-                           std::unique_ptr<present::presentation> drawing,
-                           side_makers sides) {
+                           std::unique_ptr<present::presentation> drawing, side_makers sides) {
     if (drawing)
         context.provide<present::presentation>(std::move(drawing));
     provide_side_makers(context, std::move(sides));

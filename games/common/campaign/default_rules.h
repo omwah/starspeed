@@ -1,6 +1,7 @@
 #pragma once
 #include "ext/context.h"
 #include "ext/registry.h"
+#include "games/common/campaign/side_makers.h"
 #include "games/common/hooks/combat_rules.h"
 #include "games/common/hooks/ending_rules.h"
 #include "games/common/hooks/fight_rules.h"
@@ -14,7 +15,6 @@
 #include "games/common/hooks/travel_rules.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/present/presentation.h"
-#include "games/common/campaign/side_makers.h"
 
 #include <functional>
 #include <memory>
@@ -61,7 +61,6 @@ std::shared_ptr<ext::registry>
 default_rules(const std::function<void(ext::context&)>& more = {},
               std::shared_ptr<hooks::species_handlers> handlers = {},
               std::shared_ptr<const combat::species_makers> makers = {}, bool own_rules = false,
-              std::unique_ptr<present::presentation> drawing = nullptr,
-              side_makers sides = {});
+              std::unique_ptr<present::presentation> drawing = nullptr, side_makers sides = {});
 
 } // namespace starspeed::games::common

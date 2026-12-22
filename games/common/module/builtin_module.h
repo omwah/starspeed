@@ -1,7 +1,7 @@
 #pragma once
+#include "games/common/campaign/side_makers.h"
 #include "games/common/hooks/mod_host.h"
 #include "games/common/present/presentation.h"
-#include "games/common/campaign/side_makers.h"
 
 #include <memory>
 #include <span>

@@ -3,7 +3,6 @@
 /// a playing is the room's script, ready to run on the room's screen. Provided by the scripts'
 /// loader where the program runs scripts; a game without it has no rooms.
 
-
 #include <memory>
 #include <optional>
 #include <string>

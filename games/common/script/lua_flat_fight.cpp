@@ -49,7 +49,8 @@ public:
     }
     bool push_own_value(lua_State*, std::string_view) const override { return false; }
 
-    int call(lua_State* s, fight_function which, int objects, const sound_numbers& sounds) override {
+    int call(lua_State* s, fight_function which, int objects,
+             const sound_numbers& sounds) override {
         auto& w = w_;
         switch (which) {
         case fight_function::object: {

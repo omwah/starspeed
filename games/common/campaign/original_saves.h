@@ -19,8 +19,8 @@ public:
     /// Writes the game `game` is playing to `file` as the original's saved game.
     virtual core::result<void> write(campaign& game, const std::filesystem::path& file) const = 0;
     /// Takes the original's saved game in `file` into `game`; the screen it resumes at.
-    virtual core::result<std::unique_ptr<ui::screen>> read(campaign& game,
-                                                           const std::filesystem::path& file) const = 0;
+    virtual core::result<std::unique_ptr<ui::screen>>
+    read(campaign& game, const std::filesystem::path& file) const = 0;
 };
 
 } // namespace starspeed::games::common

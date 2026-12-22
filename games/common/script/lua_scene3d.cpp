@@ -2094,13 +2094,15 @@ namespace {
 class scene3d_part final : public lua_part {
 public:
     explicit scene3d_part(const lua_part_sources& sources)
-        : state_(make_scene3d_state(*sources.runtime, sources.requests, sources.data, sources.variables,
-                       sources.there)) {}
+        : state_(make_scene3d_state(*sources.runtime, sources.requests, sources.data,
+                                    sources.variables, sources.there)) {}
     void give(lua_mod& mod, const std::function<void(std::string_view)>& unsettled) override {
         give_scene3d(state_, mod, unsettled);
     }
     void forget(const lua_mod& mod) override { forget_scenes(*state_, mod); }
-    std::unique_ptr<hooks::scene3d_scripts> scenes3d() const override { return scene3d_service(state_); }
+    std::unique_ptr<hooks::scene3d_scripts> scenes3d() const override {
+        return scene3d_service(state_);
+    }
 
 private:
     std::shared_ptr<lua_scene3d> state_;

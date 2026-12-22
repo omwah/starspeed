@@ -35,7 +35,8 @@ struct opening_parts {
     std::shared_ptr<const content::image> logo_picture;
     /// The animation that draws the title in (ces7.pan); null: none.
     std::shared_ptr<const formats::pan_file> title_animation;
-    /// The animation of the bay that follows the movie (refit.pan, with its own picture); null: none.
+    /// The animation of the bay that follows the movie (refit.pan, with its own picture); null:
+    /// none.
     std::shared_ptr<const formats::pan_file> bay_animation;
     /// The cockpit the bay's doors are seen from (a whole screen with its own palette), the
     /// animation of the doors over it (out1.pan), and the cockpit's glow and blinking colours.
@@ -52,7 +53,7 @@ struct opening_parts {
 /// How the opening was left, for what follows it.
 struct opening_outcome {
     bool title_skipped = false; ///< a key during the title: nothing follows
-    bool key_waiting = false;   ///< a key while the cockpit's part played: it is still to be answered
+    bool key_waiting = false; ///< a key while the cockpit's part played: it is still to be answered
 };
 
 /// Makes the opening movie, or with `arrival` the ship's arrival at the home base (the movie's last

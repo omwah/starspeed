@@ -1,5 +1,5 @@
-// The wide side's maker of the packs' 3D scenes and rooms: the campaign's own code of them, which it
-// reaches as the campaign's friend.
+// The wide side's maker of the packs' 3D scenes and rooms: the campaign's own code of them, which
+// it reaches as the campaign's friend.
 #include "games/common/campaign/wide_campaign.h"
 
 #include "games/common/room/room_state.h"

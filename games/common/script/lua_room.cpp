@@ -1617,8 +1617,8 @@ namespace {
 class room_part final : public lua_part {
 public:
     explicit room_part(const lua_part_sources& sources)
-        : state_(make_room_state(*sources.runtime, sources.requests, sources.data, sources.variables,
-                       sources.there)) {}
+        : state_(make_room_state(*sources.runtime, sources.requests, sources.data,
+                                 sources.variables, sources.there)) {}
     void give(lua_mod& mod, const std::function<void(std::string_view)>& unsettled) override {
         give_rooms(state_, mod, unsettled);
     }

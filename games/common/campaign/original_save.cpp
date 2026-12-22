@@ -11,8 +11,8 @@ namespace starspeed::games::common {
 class original_save_codec final : public original_saves {
 public:
     core::result<void> write(campaign& c, const std::filesystem::path& file) const override;
-    core::result<std::unique_ptr<ui::screen>> read(campaign& c,
-                                                   const std::filesystem::path& file) const override;
+    core::result<std::unique_ptr<ui::screen>>
+    read(campaign& c, const std::filesystem::path& file) const override;
 };
 
 std::unique_ptr<original_saves> make_original_saves() {
@@ -117,7 +117,8 @@ std::string kept_byte(std::size_t block, std::size_t byte) {
     return "sav." + std::to_string(block) + "." + std::to_string(byte);
 }
 
-core::result<void> original_save_codec::write(campaign& c, const std::filesystem::path& file) const {
+core::result<void> original_save_codec::write(campaign& c,
+                                              const std::filesystem::path& file) const {
     using F = formats::original_save;
     if (!c.has_original_saves() || !c.ships().player_model().systems())
         return fail(errc::unsupported, "this game has no saved game of an original");
@@ -219,7 +220,7 @@ core::result<void> original_save_codec::write(campaign& c, const std::filesystem
         put(F::second_unknown, {static_cast<std::uint16_t>(c.travelling().space_position()[1])});
         put(F::third_unknown, {static_cast<std::uint16_t>(c.travelling().space_position()[2])});
         for (const auto& l : loose_fields_of(c.data().layout)) // (what the species' conversations
-                                                             // have kept replaces the new game's)
+                                                               // have kept replaces the new game's)
             if (record_bytes.has(l.names[0]))
                 for (unsigned i = 0; i < l.names.size() && !l.names[i].empty(); ++i)
                     saved.blocks[l.field].bytes[i] =
@@ -373,7 +374,8 @@ original_save_codec::read(campaign& c, const std::filesystem::path& file) const 
     // The ship, as the original keeps it.
     const auto ship = saved->ship_bytes();
     for (std::size_t k = 0; k < c.ships().player_ship().flash.size(); ++k)
-        c.ships().player_ship().flash[k] = static_cast<std::int16_t>(saved->word(F::eight_words, k));
+        c.ships().player_ship().flash[k] =
+            static_cast<std::int16_t>(saved->word(F::eight_words, k));
     std::copy(ship.begin(), ship.end(), c.ships().player_ship().raw.begin());
     for (std::size_t k = 0; k < c.ships().player_ship().kind_counts.size(); ++k)
         c.ships().player_ship().kind_counts[k] = saved->byte(F::kind_counts, k);

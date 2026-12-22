@@ -2,8 +2,8 @@
 // A part of the scripts' API that a side of the program gives, beside what every game's scripts
 // have: the wide side gives the packs' 3D scenes (`ss.scene3d`, lua_scene3d.h) and rooms
 // (`ss.room`, lua_room.h). The loader makes each part once, from what all mods' parts share, in the
-// order the top level gives them (`lua_sources::parts`), gives each mod each part's functions in that
-// order, and asks them for the scenes and rooms the scripts registered.
+// order the top level gives them (`lua_sources::parts`), gives each mod each part's functions in
+// that order, and asks them for the scenes and rooms the scripts registered.
 
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/game_data.h"

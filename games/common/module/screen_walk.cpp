@@ -1,5 +1,5 @@
-// The walk: every screen of a game asked for with no window, and the packs' 3D scenes and rooms played
-// to their ends.
+// The walk: every screen of a game asked for with no window, and the packs' 3D scenes and rooms
+// played to their ends.
 #include "games/common/module/screen_walk.h"
 
 #include "games/common/campaign/campaign.h"
@@ -49,10 +49,11 @@ public:
             return;
         }
         if (name == "cockpit")
-            not_made(label, "not made: the game gave no cockpit (a game with 'fights' needs the "
-                            "species its empty cockpit is made with, `fights.cockpit` in game.json, "
-                            "the ship's rules and a table of launched craft, and what the error "
-                            "stream says may say which is missing)");
+            not_made(label,
+                     "not made: the game gave no cockpit (a game with 'fights' needs the "
+                     "species its empty cockpit is made with, `fights.cockpit` in game.json, "
+                     "the ship's rules and a table of launched craft, and what the error "
+                     "stream says may say which is missing)");
         else
             not_made(label, "not made: the game gave no screen (what it says on the error stream "
                             "may say why)");
@@ -427,11 +428,12 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
                         room::set_path(*options->set)))
                     for (const auto& e : set->entries)
                         entries.push_back(e.id);
-        // The budget: each entry its own playings, and the room as a whole a ceiling over all of them. From each
-        // entry every object is acted on once first, its choices at their defaults, so that what the room does from
-        // that entry is met for each object before any branch is played; then the branches of the other answers of
-        // the choices met, for each object whose branches no earlier entry has walked (a talk that loops is the
-        // same answer tree from every entry: it is walked once).
+        // The budget: each entry its own playings, and the room as a whole a ceiling over all of
+        // them. From each entry every object is acted on once first, its choices at their defaults,
+        // so that what the room does from that entry is met for each object before any branch is
+        // played; then the branches of the other answers of the choices met, for each object whose
+        // branches no earlier entry has walked (a talk that loops is the same answer tree from
+        // every entry: it is walked once).
         int total = 0, clicks = 0;
         bool room_ceiling = false;
         std::vector<std::string> cut_short; // (the entries whose playings ran out)
@@ -463,8 +465,8 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
                 return (from.empty() ? std::string() : from + ", ") + "acting on '" + object + "'" +
                        (said.empty() ? "" : ", answered " + said) + ": " + played.wrong;
             };
-            // (The other answers of the choices a playing met past those it was given: a branch for each, kept
-            // only while it can be played under the ceilings.)
+            // (The other answers of the choices a playing met past those it was given: a branch for
+            // each, kept only while it can be played under the ceilings.)
             const auto branch_out = [&](const std::vector<int>& answers, const room_playing& played,
                                         std::deque<std::vector<int>>& branches) {
                 for (std::size_t k = answers.size(); k < played.choices.size(); ++k)
@@ -472,7 +474,8 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
                         if (other == played.choices[k].taken)
                             continue;
                         if (branches.size() >= static_cast<std::size_t>(std::max(0, room_left()))) {
-                            if (total + static_cast<int>(branches.size()) >= walk_room_total_playings)
+                            if (total + static_cast<int>(branches.size()) >=
+                                walk_room_total_playings)
                                 room_ceiling = true;
                             else
                                 entry_ceiling = true;
@@ -585,8 +588,9 @@ walk_report walk_screens(campaign& engine, int cluster, const screen_probe& prob
         const auto& row = *engine.price_row_of(species);
         const auto zero = [](auto p) { return p == 0; };
         if (std::ranges::all_of(row.sells, zero) && std::ranges::all_of(row.buys, zero)) {
-            walk.report.lines.push_back("walk: " + species_label("trade", species) +
-                                        ": no page (its row of prices has none: it trades nothing)");
+            walk.report.lines.push_back(
+                "walk: " + species_label("trade", species) +
+                ": no page (its row of prices has none: it trades nothing)");
             continue;
         }
         walk.ask(species_label("trade", species), "trade", args);

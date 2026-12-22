@@ -56,8 +56,7 @@ const hooks::scene3d_scripts* campaign::scene3d_scripts() const {
 }
 
 std::unique_ptr<ui::screen> campaign::make_scene3d(std::string_view name,
-                                                   const std::string& arguments,
-                                                   std::string& why) {
+                                                   const std::string& arguments, std::string& why) {
     if (!services_ || !services_->has<hooks::scene3d_scripts>()) {
         why = "this program runs no scripts, and so no 3D scenes";
         return nullptr;

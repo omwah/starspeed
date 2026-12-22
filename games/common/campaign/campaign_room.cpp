@@ -1,8 +1,8 @@
 // The campaign's rooms: the screen of a room a script registered, with its set file read, its
 // backdrop and its objects' sprites taken from the game's files.
 #include "games/common/campaign/game_internal.h"
-#include "games/common/campaign/wide_campaign.h"
 #include "games/common/campaign/talks_subsystem.h"
+#include "games/common/campaign/wide_campaign.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/preferences.h"
 #include "games/common/room/room_director.h"
@@ -99,8 +99,8 @@ core::result<saved_room> read_saved_room(const nlohmann::json& in) {
 }
 
 std::unique_ptr<ui::screen> campaign::room_screen_of(std::string_view name,
-                                                     const std::string& arguments,
-                                                     std::string& why, const room_entering& how) {
+                                                     const std::string& arguments, std::string& why,
+                                                     const room_entering& how) {
     auto script = ext::service_ref<hooks::room_scripts>(*services_)->play(name, arguments, why);
     if (!script)
         return nullptr;

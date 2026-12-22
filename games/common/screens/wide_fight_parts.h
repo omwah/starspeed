@@ -36,11 +36,10 @@ public:
     /// The blows' art of `effects`, cut from `picture` by the cuts `cuts` (the text of its
     /// .cuts.json); null with `wrong` set where the cuts cannot be read. `lacks` is what the cuts
     /// have none of that `effects` asks for.
-    virtual std::shared_ptr<const blow_art> read_blow_art(std::string_view cuts,
-                                                          const content::image& picture,
-                                                          const combat::fight_effects& effects,
-                                                          std::string& wrong,
-                                                          std::vector<std::string>& lacks) const = 0;
+    virtual std::shared_ptr<const blow_art>
+    read_blow_art(std::string_view cuts, const content::image& picture,
+                  const combat::fight_effects& effects, std::string& wrong,
+                  std::vector<std::string>& lacks) const = 0;
 };
 
 } // namespace starspeed::games::screens
