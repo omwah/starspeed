@@ -175,9 +175,14 @@ private:
     shown_target target_now(bool settled) override;
 
     void place_scenery_bodies() override;
-    void gunner_frame() override;
-    void wingman_frame() override;
-    void wingman_tug_frame() override;
+    void before_step(combat::frame_input& in) override;
+    /// A frame of the turret working by itself (`gunner_reach`, with the ship's mind part).
+    void gunner_frame();
+    /// A frame of a fighter craft flying by itself (`wingman_range`, with the ship's mind part).
+    void wingman_frame();
+    /// A frame of that mind holding the ship while the player flies a fighter
+    /// (`wingman_tug_look`).
+    void wingman_tug_frame();
     void track_forward_view() override;
     void next_window() override;
     void sync_window() override;

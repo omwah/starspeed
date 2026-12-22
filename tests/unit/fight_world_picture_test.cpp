@@ -18,6 +18,7 @@
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/wide_marks.h"
 #include "games/common/ui/ui.h"
 #include "render/indexed_renderer.h"
 

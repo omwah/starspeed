@@ -1526,14 +1526,9 @@ protected:
     /// bolt made by `bolt(slot, heavy)`. True when a bolt was made.
     bool fire_volley(const combat::turret_barrels& turret, int& gun,
                      const std::function<void(int, bool)>& bolt);
-    /// A frame of the turret working by itself (`gunner_reach`, with the ship's mind part): only in
-    /// a world that has such minds (the wide one).
-    virtual void gunner_frame() {}
-    /// A frame of a fighter craft flying by itself (`wingman_range`, with the ship's mind part).
-    virtual void wingman_frame() {}
-    /// A frame of that mind holding the ship while the player flies a fighter
-    /// (`wingman_tug_look`).
-    virtual void wingman_tug_frame() {}
+    /// What the world does in a frame just before the fight's step, given what the step is told
+    /// (`in`, which it may add to): a world with minds of the ship's runs them here.
+    virtual void before_step(combat::frame_input& /*in*/) {}
     /// The ship's top speed follows what the engines give.
     void apply_engines();
     /// The game's top speed as a percent of the engines' power.

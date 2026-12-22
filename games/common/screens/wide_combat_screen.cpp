@@ -7,6 +7,7 @@
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/flight/projection.h"
 #include "games/common/screens/system_look.h"
+#include "games/common/screens/wide_marks.h"
 
 #include <algorithm>
 #include <array>
@@ -350,6 +351,22 @@ void wide_combat_screen::tell_docking(int what, int body) const {
             assets_.on_docking(what, assets_.scenery_bodies.items[k].id);
             return;
         }
+}
+
+void wide_combat_screen::before_step(combat::frame_input& in) {
+    auto& world = sim_->wide()->world_ref();
+    if (thrust_fight()) {
+        // (The engines are at work, or the ship is moving any way at all: its speed along the
+        // nose is only what goes forward.)
+        const auto v = world.velocity_of(world.bodies[0]);
+        in.power = in.power || throttle_.target > 0 || v.x != 0 || v.y != 0 || v.z != 0;
+    }
+    world.hold_player = hold_on_;
+    // (The minds in this order, before the step: the turret's, the fighter's, the fighter's hold of
+    // the ship.)
+    gunner_frame();
+    wingman_frame();
+    wingman_tug_frame();
 }
 
 void wide_combat_screen::gunner_frame() {

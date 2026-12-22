@@ -13,6 +13,7 @@
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/wide_marks.h"
 #include "games/common/screens/window_backdrop.h"
 #include "games/common/session.h"
 #include "render/indexed_renderer.h"

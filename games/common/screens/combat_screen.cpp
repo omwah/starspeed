@@ -1,7 +1,6 @@
 #include "core/frame_stages.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/combat/fight_shape.h"
-#include "games/common/combat/wide/wide_fight.h"
 #include "games/common/controls/original_flight_controls.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
@@ -1258,18 +1257,7 @@ void combat_screen::frame() {
         in.shield_back_extra = ship_->shield_back_extra();
         in.fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
         in.power = sim_->at(0).speed != 0;
-        if (thrust_fight()) {
-            // (The engines are at work, or the ship is moving any way at all: its speed along the
-            // nose is only what goes forward.)
-            const auto& world = sim_->wide()->world_ref();
-            const auto v = world.velocity_of(world.bodies[0]);
-            in.power = in.power || throttle_.target > 0 || v.x != 0 || v.y != 0 || v.z != 0;
-        }
-        if (auto* const wide = sim_->wide())
-            wide->world_ref().hold_player = hold_on_;
-        gunner_frame();
-        wingman_frame();
-        wingman_tug_frame();
+        before_step(in);
         sim_->step(in, assets_.species.get());
         // When the target is gone (or its place has gone to something else) the next is chosen.
         if (target_ >= 0) {

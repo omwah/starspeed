@@ -10,6 +10,7 @@
 #include "games/common/screens/dust_between.h"
 #include "games/common/screens/scenery_models.h"
 #include "games/common/screens/wide_combat_screen.h"
+#include "games/common/screens/wide_marks.h"
 
 #include <algorithm>
 #include <array>

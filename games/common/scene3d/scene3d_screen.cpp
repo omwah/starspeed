@@ -8,6 +8,7 @@
 #include "games/common/screens/cinematic_camera.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/fight_view_wide.h"
+#include "games/common/screens/wide_marks.h"
 #include "games/common/space3d/view.h"
 #include "render/renderer.h"
 

@@ -26,8 +26,6 @@ games/common/module/front_end_requests.cpp -> games/common/room/room_screen.h: u
 games/common/module/front_end_requests.cpp -> games/common/room/room_set.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/module/front_end_requests.cpp -> games/common/scene3d/scene3d_screen.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/module/front_end_requests.cpp -> games/common/scene3d/scene3d_set.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/screens/cockpit_instruments.cpp -> games/common/combat/wide/wide_math.h: until the combat screen is split into a part for each world
-games/common/screens/combat_screen.cpp -> games/common/combat/wide/wide_fight.h: until the frame's lines of the wide world are the wide screen's
 games/common/script/lua_room.cpp -> games/common/room/room_state.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/script/lua_room.cpp -> games/common/supply/boxes_layout_json.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/script/lua_scene3d.cpp -> games/common/scene3d/scene3d_set.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
