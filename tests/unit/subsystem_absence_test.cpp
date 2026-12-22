@@ -7,10 +7,10 @@
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/save_description.h"
 #include "games/common/campaign/subsystem.h"
-#include "games/common/pack/pack_game.h"
-#include "games/common/pack/pack_manifest.h"
-#include "games/common/pack/withheld_screens.h"
 #include "games/dos16/present/original_presentation.h"
+#include "games/wide/pack/pack_game.h"
+#include "games/wide/pack/pack_manifest.h"
+#include "games/wide/pack/withheld_screens.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

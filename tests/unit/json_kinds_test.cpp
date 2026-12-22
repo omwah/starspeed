@@ -1,7 +1,7 @@
 // The folder classifier's table of the pack's JSON files: held to the schemas, each kind told by a
 // small file of its own, and every JSON file of the repo's packs and mods judged as of the kind
 // read where it lies (the 2D scenes still in the old `scenes/` folder going to `scenes/2d/`).
-#include "games/common/pack/json_kinds.h"
+#include "games/wide/pack/json_kinds.h"
 
 #include <algorithm>
 #include <filesystem>

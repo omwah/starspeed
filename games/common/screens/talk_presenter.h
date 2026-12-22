@@ -2,7 +2,7 @@
 // A talk shown somewhere other than its own page: the conversation (games/common/screens/screens.h,
 // `conversation_screen`) runs its graph as ever (its states, actions, effects and what it tells),
 // and hands what a node shows to a presenter instead of drawing the translator or the plain page,
-// taking the offer the player chose from it. A room is one (games/common/room/room_screen.h): the
+// taking the offer the player chose from it. A room is one (games/wide/room/room_screen.h): the
 // node's words over the object that speaks, its offers in the strip at the bottom.
 
 #include <optional>

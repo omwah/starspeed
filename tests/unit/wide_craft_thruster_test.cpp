@@ -3,8 +3,8 @@
 // craft's velocity along its own sideways, up and nose axes, ease in over `thruster_ramp` frames,
 // keep their speed as a burst that `thruster_settle` fades once they are let go, and add spin about
 // its nose. The tug's thrusters are not touched, and without the numbers nothing changes.
-#include "games/common/combat/wide/wide_math.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/wide_math.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <cstdint>
 #include <cstdlib>

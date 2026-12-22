@@ -5,12 +5,12 @@
 // then small-trade's lamp wheel and a copy of it whose rules' plate opens Pell's talk, through
 // their real screens.
 #include "games/common/campaign/campaign.h"
-#include "games/common/room/room_director.h"
-#include "games/common/room/room_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/screens.h"
-#include "games/common/supply/sprite_json.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/room/room_director.h"
+#include "games/wide/room/room_screen.h"
+#include "games/wide/supply/sprite_json.h"
 #include "input/recording.h"
 #include "temp_root.h"
 

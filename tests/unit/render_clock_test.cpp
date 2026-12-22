@@ -2,7 +2,7 @@
 // about one behind the newest. A body that moves the same way in every frame is drawn moving
 // evenly whatever the frames' lengths (4, 5 and 5 ticks), at any display rate; the clock never goes
 // back, never runs past the newest frame, and finds its place again after a pause or a stall.
-#include "games/common/screens/render_clock.h"
+#include "games/wide/screens/render_clock.h"
 
 #include <algorithm>
 #include <cmath>

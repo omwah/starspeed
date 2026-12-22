@@ -1,7 +1,7 @@
 // A conversation's words in JSON: the reader, a pack that gives them, and the form a game's own
 // words folder already holds.
-#include "games/common/pack/pack_content.h"
-#include "games/common/supply/dialogue_json.h"
+#include "games/wide/pack/pack_content.h"
+#include "games/wide/supply/dialogue_json.h"
 #include "vfs/vfs.h"
 
 #include <fstream>

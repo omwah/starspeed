@@ -1,8 +1,8 @@
-// The camera of a cinematic view (games/common/screens/cinematic_camera.h): where the free eye is
+// The camera of a cinematic view (games/wide/screens/cinematic_camera.h): where the free eye is
 // and which way it looks at each tick, for each motion. The expected numbers are worked out here
 // from the formulas of each motion, written out on their own (by hand, or in the test's own
 // arithmetic with simple axes), and not taken from what the camera gives.
-#include "games/common/screens/cinematic_camera.h"
+#include "games/wide/screens/cinematic_camera.h"
 
 #include <algorithm>
 #include <array>

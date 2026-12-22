@@ -4,8 +4,8 @@
 #include "games/builtin_modules.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/builtin_module.h"
-#include "games/common/pack/pack_game.h"
 #include "games/common/ui/ui.h"
+#include "games/wide/pack/pack_game.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

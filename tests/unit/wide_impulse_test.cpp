@@ -2,8 +2,8 @@
 // momentum at the place it struck (momentum kept, a spin from a hit off the middle, nothing when
 // the pack gives no mass), firing gives the shooter the equal and opposite recoil, and a blast
 // pushes by distance and nothing beyond its reach.
-#include "games/common/combat/wide/contact.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/contact.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <algorithm>
 #include <array>

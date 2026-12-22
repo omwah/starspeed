@@ -1,7 +1,7 @@
 // The model a launched craft is drawn as and tested with: a kind of craft that names its model has
 // it (and so its hit boxes); one that does not has the fight's own choice, as before.
-#include "games/common/combat/wide/contact.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/contact.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <array>
 #include <cstdint>

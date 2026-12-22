@@ -1,8 +1,8 @@
 // The wide world's turret: a part that looks for the player's missiles and craft in its reach and
 // cone and wears one down at a time, as the flat world's turret does, with the numbers of its own
 // fields; off (the pack gives no `turret_damage`) it does nothing and the fight is as it was.
-#include "games/common/combat/wide/contact.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/contact.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <array>
 #include <cstdint>

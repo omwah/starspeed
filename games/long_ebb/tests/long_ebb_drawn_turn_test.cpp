@@ -8,15 +8,15 @@
 // so that a turning ship shook against the camera and the sky.) Loops as the game's loop does at
 // 60 pictures a second: ticks at 70 a second, a picture after each refresh's ticks at the part of
 // the next tick gone by.
-#include "games/common/combat/wide/wide_fight.h"
 #include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/screens.h"
-#include "games/common/screens/wide_combat_screen.h"
 #include "games/common/session.h"
-#include "games/common/supply/cinematic_layout_json.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/combat/wide_fight.h"
+#include "games/wide/screens/wide_combat_screen.h"
+#include "games/wide/supply/cinematic_layout_json.h"
 
 #include <algorithm>
 #include <cmath>

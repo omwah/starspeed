@@ -1,8 +1,8 @@
 // The wide fight's craft: the leash that turns a craft that strays too far back toward the ship
 // (and says so, once), and the recall that flies a launched craft back into its own bay and takes
 // it aboard there, never from a distance.
-#include "games/common/combat/wide/contact.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/contact.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <algorithm>
 #include <array>

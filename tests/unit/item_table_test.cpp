@@ -3,10 +3,10 @@
 // gives it is read strictly.
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_data_files.h"
-#include "games/common/pack/pack_game.h"
 #include "games/common/trade/item_table.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
+#include "games/wide/pack/pack_game.h"
 #include "save/save.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"

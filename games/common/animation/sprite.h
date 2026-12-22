@@ -6,7 +6,7 @@
 // whole numbers only, so that a sprite plays the same on every machine and in every replay.
 //
 // What the files say is in docs/modding/experimental/sprites.md; the reader is
-// games/common/supply/sprite_json.h.
+// games/wide/supply/sprite_json.h.
 
 #include "content/content.h"
 

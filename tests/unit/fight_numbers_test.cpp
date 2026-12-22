@@ -4,8 +4,8 @@
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/combat/fight_numbers.h"
 #include "games/common/hooks/game_data.h"
-#include "games/common/pack/pack_game.h"
 #include "games/dos16/combat/world.h"
+#include "games/wide/pack/pack_game.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

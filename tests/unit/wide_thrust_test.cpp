@@ -5,8 +5,8 @@
 // it does not turn its velocity. The thrust goes with the working power cells, nothing is added to
 // a fight with no thrust, and the other ships fly as they did, but for a ship whose script has it
 // fly by thrust (`thrust_flight`), which flies as the player's does with the assist on.
-#include "games/common/combat/wide/wide_math.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/wide_math.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <cstdint>
 #include <cstdlib>

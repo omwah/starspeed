@@ -1,10 +1,10 @@
 // The bodies of a system drawn as models: the attitude a body is given (its axes in the world,
 // turned about its own axis, seen through the ship's camera, in real numbers and in the fight's
 // whole numbers), how it is lit, and the pack keys that ask for it.
-#include "games/common/combat/wide/wide_math.h"
 #include "games/common/flight/flight_math.h"
-#include "games/common/screens/scenery_models.h"
-#include "games/common/supply/cockpit_content_json.h"
+#include "games/wide/combat/wide_math.h"
+#include "games/wide/screens/scenery_models.h"
+#include "games/wide/supply/cockpit_content_json.h"
 #include "unit/mesh_scenes.h"
 
 #include <algorithm>

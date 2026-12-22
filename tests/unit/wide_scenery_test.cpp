@@ -2,8 +2,8 @@
 // place and a size, solid to ships and craft as a sphere they slide along, and nothing else: no
 // hit points, never a target or something the ships' thinking sees, not struck by shots, not
 // removed when the fight ends. A pack that allows none has the fight it had.
-#include "games/common/combat/wide/wide_math.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/wide_math.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <algorithm>
 #include <cstddef>

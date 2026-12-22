@@ -16,7 +16,6 @@
 #include "games/common/hooks/travel_rules.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/host/game_host.h"
-#include "games/common/pack/pack_game.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/screens.h"
@@ -28,12 +27,12 @@
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_rules.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/pack/pack_game.h"
 #include "render/indexed_renderer.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
 #include <array>
-#include <random>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -44,6 +43,7 @@
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <random>
 #include <regex>
 #include <set>
 #include <sstream>

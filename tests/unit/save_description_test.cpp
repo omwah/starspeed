@@ -6,11 +6,11 @@
 #include "games/common/campaign/save_description.h"
 #include "games/common/campaign/subsystem_services.h"
 #include "games/common/hooks/game_data.h"
-#include "games/common/pack/pack_game.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/world/system_layout.h"
 #include "games/common/world/world_save.h"
+#include "games/wide/pack/pack_game.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

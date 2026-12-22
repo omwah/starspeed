@@ -1,8 +1,8 @@
 // Gravity in the wide world (the pack's `gravity_constant`): bodies of scenery that have a mass pull
 // the ships, craft and shots near them by Newton's law, the part of the velocity below a fine unit
 // is kept so that a tiny pull adds up, and a pack that gives no constant has the fight it had.
-#include "games/common/combat/wide/wide_math.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/wide_math.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <algorithm>
 #include <cmath>

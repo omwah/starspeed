@@ -1,15 +1,15 @@
 // The conversation's translator display laid out by its record: every part drawn and hit where the
 // record puts it, at 320 by 200 and at 1280 by 720, and the record's JSON form.
 #include "formats/modern/png.h"
-#include "games/common/pack/pack_content.h"
-#include "games/common/pack/withheld_screens.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/supply/talk_content.h"
-#include "games/common/supply/talk_layout_json.h"
 #include "games/common/ui/ui.h"
 #include "games/dos16/present/original_presentation.h"
+#include "games/wide/pack/pack_content.h"
+#include "games/wide/pack/withheld_screens.h"
+#include "games/wide/supply/talk_layout_json.h"
 #include "render/two_plane_renderer.h"
 #include "vfs/vfs.h"
 

@@ -1,6 +1,6 @@
 # The wide world's tables
 
-`games/common/combat/wide/wide_tables.inc` holds the tables of the wide world's whole-number maths
+`games/wide/combat/wide_tables.inc` holds the tables of the wide world's whole-number maths
 (`wide_math.h`): the sine of a quarter turn, the angles of the arctangent steps and the curvature
 constant of the sine's interpolation. It is written by a script, not by hand:
 

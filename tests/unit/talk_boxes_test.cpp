@@ -1,9 +1,9 @@
 // The talk page's boxes on their own (words, answers, a menu's lines), and the boxes a pack lays
 // out for its 3D scenes in `layouts/boxes.json`.
-#include "games/common/pack/pack_content.h"
 #include "games/common/screens/default_pages.h"
-#include "games/common/supply/boxes_layout_json.h"
 #include "games/common/ui/talk_boxes.h"
+#include "games/wide/pack/pack_content.h"
+#include "games/wide/supply/boxes_layout_json.h"
 #include "render/indexed_renderer.h"
 #include "vfs/vfs.h"
 

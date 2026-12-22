@@ -1,6 +1,6 @@
 # The wide world's contacts
 
-`games/common/combat/wide/contact.h` is the library that says how two bodies of the wide world touch.
+`games/wide/combat/contact.h` is the library that says how two bodies of the wide world touch.
 It is whole numbers only (the floating-point lint of `tools/lint.sh` covers it), so every compiler and
 machine comes out with the same numbers. It has no state and no random numbers.
 

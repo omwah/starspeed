@@ -8,13 +8,13 @@
 // Harbour, docks the ship at the ark and slides the doors apart over its cockpit, the same each
 // time.
 #include "games/common/campaign/game_internal.h"
-#include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/script/lua_mod_loader.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/scene3d/scene3d_screen.h"
 
 #include <algorithm>
 #include <cstdint>

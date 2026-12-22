@@ -8,7 +8,7 @@
 // that nothing is read or computed out of range.
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/hooks/game_data.h"
-#include "games/common/supply/hit_boxes_json.h"
+#include "games/wide/supply/hit_boxes_json.h"
 #include "wide_fight_crowd.h"
 
 #include <algorithm>

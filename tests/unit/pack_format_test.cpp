@@ -1,6 +1,6 @@
 // A pack may say which pack format it needs: a program that reads only lower formats refuses it
 // for that reason first, and a new pack says the format it was made for.
-#include "games/common/pack/pack_manifest.h"
+#include "games/wide/pack/pack_manifest.h"
 #include "pack/pack_tool.h"
 #include "temp_root.h"
 

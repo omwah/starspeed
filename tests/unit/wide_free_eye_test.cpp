@@ -4,9 +4,9 @@
 // of is drawn from outside without a flash of its own being counted down, the ray makes the same
 // two draws of chance, and the geometry is what it says (the eye looks at what it was aimed at, and
 // places itself along a body's own axes).
-#include "games/common/combat/wide/wide_fight.h"
 #include "games/common/flight/projection.h"
-#include "games/common/screens/fight_view_wide.h"
+#include "games/wide/combat/wide_fight.h"
+#include "games/wide/screens/fight_view_wide.h"
 #include "wide_fight_toys.h"
 
 #include <algorithm>

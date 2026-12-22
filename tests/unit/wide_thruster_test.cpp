@@ -4,8 +4,8 @@
 // ship's mass, and its spin about the nose by the torque the pack gives. The push goes with the
 // working power cells as the main drive's does, stops at the thrusters' own top speed, and with the
 // flight assist on leaves alone the axis it works on. Without the numbers nothing changes.
-#include "games/common/combat/wide/wide_math.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/wide_math.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <cstdint>
 #include <cstdlib>

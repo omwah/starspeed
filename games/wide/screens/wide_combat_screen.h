@@ -1,0 +1,355 @@
+#pragma once
+
+#include "games/common/screens/screens.h"
+#include "games/wide/combat/wide_fight.h"
+#include "games/wide/screens/blow_art.h"
+#include "games/wide/screens/burst_effects.h"
+#include "games/wide/screens/cinematic_camera.h"
+#include "games/wide/screens/fight_view_wide.h"
+#include "games/wide/screens/hit_effects.h"
+#include "games/wide/screens/render_clock.h"
+#include "games/wide/screens/smoothed_places.h"
+#include "games/wide/screens/view_banner.h"
+#include "games/wide/screens/wide_view_painter.h"
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+/// The cockpit of a fight flown in the wide world (`combat::wide_fight`): what that world adds to
+/// the cockpit (its minds, its scenery, its clock between the ticks, its blows) and how it is seen.
+class wide_combat_screen final : public combat_screen {
+public:
+    /// (Throws `std::logic_error` where the species met has no rules for a wide fight.)
+    explicit wide_combat_screen(assets a, core::shared_rng chance = {});
+
+    compass_reading compass_reading_now() const override;
+    std::optional<flight_path_place> flight_path_now() const override;
+    void tell_docking(int what, int body) const override;
+    /// A hostile ship is within the radar's longest range (what keeps the shots away).
+    bool hostile_near() const;
+    // ---- the cinematic views ---------------------------------------------------------------
+    //
+    // A cinematic view is a camera outside what is flown (`cinematic_layout`): the screen puts the
+    // wide fight's free eye where the view's camera is, each tick, and draws the world from there
+    // over the whole screen with the view's field of view and nothing else (no cockpit, sight,
+    // label, readout or message). It is drawing only: the fight and its hash are as they are
+    // without it. A view the pilot picks (`next_cinematic`, the cinematic key) leaves the flying
+    // and fighting keys unheard when it is a look-only view (its `mode` `look`, or `player` with
+    // the player's choice `look`); a view shown by itself (`show_cinematic` with `automatic`) is
+    // ended by the first flying or fighting key, which also acts. The turret's, the craft's and the
+    // window keys (Space, V) end the view and then do what they always do; so does a change of what
+    // is flown (a craft launched, lost or recalled) and everything that takes the cockpit over (the
+    // drive, a meeting, the pod). The pause menu, the chart and the other pages go over the view
+    // and leave it as it was.
+
+    /// The views the cinematic key goes through from what is flown now, as indices into the
+    /// layout's views, in the file's order: the views with `cycle` that are for the ship (when it
+    /// is flown) or for the craft flown. Empty where the game has no views, the player has them
+    /// off, the fight is not in the wide world or has no cockpit picture, or the turret is looked
+    /// from.
+    std::vector<int> cinematic_cycle() const override;
+    /// The view shown now (an index into the layout's views), or -1: the ordinary view.
+    int cinematic_shown() const override { return cinematic_now_; }
+    /// The view shown was begun by `show_cinematic` with `automatic`.
+    bool cinematic_automatic() const override { return cinematic_now_ >= 0 && cinematic_auto_; }
+    /// A look-only view is shown: the flying and fighting keys do nothing.
+    bool cinematic_looks_only() const override;
+    /// Shows the view `index`, if it can be shown now (it is for what is flown, the fight allows
+    /// views, the player has not turned them off, nothing has taken the cockpit over, the ship is
+    /// not breaking up). `automatic` is a shot that comes by itself: a flying key ends it, and it
+    /// is not shown when the player has turned automatic shots off. Returns whether it is shown.
+    bool show_cinematic(int index, bool automatic = false) override;
+    /// Back to the ordinary view (or what was flown). Does nothing where none is shown.
+    void end_cinematic() override;
+    /// What the cinematic key does: the first view of the cycle, then each next, then the ordinary
+    /// view again after the last (and nothing where the cycle is empty).
+    void next_cinematic() override;
+    /// The eye of the camera of the view shown (none when no view is).
+    std::optional<combat::wide::free_eye> cinematic_eye() const;
+    /// The name flashed over the view that has just come up (see `view_banner`).
+    const view_banner& view_name_banner() const { return view_banner_; }
+    /// A view from outside the ship is shown, or the cockpit's view of a wide fight (the ship's,
+    /// a craft's or the turret's): it is drawn at the display's rate, between the ticks, on the
+    /// render clock (see `world_on_clock`).
+    bool moves_between_ticks() const override;
+
+    // ---- the automatic shots ---------------------------------------------------------------
+    //
+    // A view's `auto` names the events that show it by itself: a craft launched (`launch`) or
+    // taken back in (`recall_home`), the ship out of the drive in a system (`arrive`), docked
+    // (`docked`) or lost (`destroyed`; `dock_approach` is read and kept, and nothing shows it
+    // yet). An event noted in a tick is answered at the end of that tick: the first view whose
+    // `auto` names it and that is for what is flown shows for its seconds (whole seconds of the
+    // game's tick rate; `docked`: as long as the ship stays docked), and then the view the pilot
+    // had comes back (or the ordinary view). Only with the player's `automatic` choice on and the
+    // views not off. Not while a hostile ship is within the radar's longest range (a loss is
+    // shown whatever is near), not while another shot is shown (a loss replaces it), and one the
+    // pilot picked is only covered, and comes back. It is drawing only: the fight and its hash
+    // are the same with and without.
+
+    /// `what` has happened (`body`: the scenery body a docking is at, where it matters).
+    void note_cinematic_event(cinematic_event what, int body = -1) override;
+    /// What the automatic shot shown is for (none: none is shown, or one begun by
+    /// `show_cinematic`).
+    std::optional<cinematic_event> cinematic_shot_event() const override;
+
+    /// The bursts shown of the ship as it breaks up.
+    const burst_effects& death_bursts() const { return death_burst_; }
+
+    /// Where a view from outside draws body `index` now: a body that moved in the frame is drawn
+    /// that much of the way from where it stood at the frame before (see `smoothed_places`); any
+    /// other where it stands. The cockpit's own view (and a craft's or the turret's) draws it so
+    /// too in a picture drawn between the ticks (`part` under 65536: a window that draws on the
+    /// display's clock), and where it stands at a tick. None for a number outside the table.
+    /// `part` is how far into the tick after the last the picture is drawn, in 65536ths (see
+    /// `ui::screen_context::sub_tick`; 65536, the default: at the last tick).
+    std::optional<combat::wide::vec> drawn_at(int index,
+                                              std::int32_t part = render_clock::one) const;
+    /// The same for the way body `index` is turned (its `facing`).
+    std::optional<combat::wide::mat> drawn_attitude(int index,
+                                                    std::int32_t part = render_clock::one) const;
+    /// Where body `index` is drawn in the next picture drawn with `ctx`, whatever the view: under
+    /// a page (the screen not updated in the game's last tick) too.
+    std::optional<combat::wide::vec> drawn_in_picture(int index, const screen_context& ctx) const;
+    const std::vector<flight::sky::mark>& drawn_stars() const override {
+        return wide_view_.drawn_stars();
+    }
+    const std::vector<flight::dust::speck>& drawn_dust() const override {
+        return wide_view_.drawn_dust();
+    }
+    /// What the last view drew (the bodies, the sky and the scenery), each as it was placed and
+    /// turned (for tests).
+    const std::vector<seen_wide>& drawn_things() const { return wide_view_.drawn_things(); }
+    /// What the radar marks seen from `eye` (the bodies of the fight's table but the viewer's own,
+    /// and where the radar marks bodies, those of the system), as `draw_radar` puts them on the
+    /// field.
+    std::vector<flight::radar::contact_wide> radar_marks(int eye) const;
+
+private:
+    /// What this game frame shows from the eye: taken when the frame has run (see
+    /// `look_from_wide`).
+    struct view_of_frame {
+        int eye = -1;
+        std::vector<seen_wide> wide_seen;
+        std::vector<beam_shape> beams;
+        bool glare = false; ///< a ray did its harm: the whole view flares
+        std::optional<beam_shape> ray;
+    };
+    view_of_frame view_;
+    // How the wide world is flown and seen (in combat_screen_wide.cpp).
+    controls::flight_situation situation() const override;
+    /// Gives the wide view's painter what it draws the fight with.
+    void bind_view() override;
+    void steer() override;
+    void move_flown() override;
+    void move_dust(bool glide) override;
+    /// The same with trails `trail_of` over `trail_per` frames long (a camera moving at every tick
+    /// moves it so).
+    void move_dust_wide(bool glide, int trail_of, int trail_per);
+    void draw_sky_of_world(const flight::attitude& look, flight::dust& dust, int left, int top,
+                           int w, int h, int focal) override;
+    /// `advance` false looks without counting anything down in the fight (see `look_from_wide`).
+    view_of_frame look_out_wide(combat::wide_fight& fight, const scene_eye& eye, bool rays,
+                                bool advance = true);
+    void keep_frames_lights(view_of_frame& now) const;
+    void draw_objects_into(std::uint8_t* pixels, int stride, int eye, const flight::attitude& look,
+                           const space3d::view_window& window) override;
+    void draw_radar_contacts(flight::radar_canvas& canvas, int eye) override;
+    void draw_target_bracket(render::renderer& r, const render::view& window, int cx,
+                             int cy) override;
+    void draw_turret_mark(render::renderer& r, const render::view& window,
+                          const space3d::view_window& scene, int focal) override;
+    /// The layout's own mark (or arrow) on the chosen target, as the view of `eye` through
+    /// `scene` with the focal length `focal` has it, drawn in `window`.
+    void draw_target_mark_wide(render::renderer& r, const render::view& window, int eye,
+                               const space3d::view_window& scene, int focal);
+    std::array<std::int32_t, 3> target_from_view_wide(int eye) const;
+    std::optional<present::seen_extent> target_extent_wide(int eye,
+                                                           const space3d::view_window& scene) const;
+    shown_target target_now(bool settled) override;
+
+    void place_scenery_bodies() override;
+    void before_step(combat::frame_input& in) override;
+    /// A frame of the turret working by itself (`gunner_reach`, with the ship's mind part).
+    void gunner_frame();
+    /// A frame of a fighter craft flying by itself (`wingman_range`, with the ship's mind part).
+    void wingman_frame();
+    /// A frame of that mind holding the ship while the player flies a fighter
+    /// (`wingman_tug_look`).
+    void wingman_tug_frame();
+    void track_forward_view() override;
+    void next_window() override;
+    void sync_window() override;
+    void show_strikes() override;
+    void draw_hit_effects(render::renderer& r, int eye,
+                          const space3d::view_window& window) override;
+    void draw_view_label(render::renderer& r, const content::font& big, int x, int y) override;
+    std::optional<true_speed_reading> true_speed_now() const override;
+    void note_frame_begins() override;
+    void note_frame_ran() override;
+    int speed_percent() const override;
+    bool thrust_fight() const override;
+    void turn_percent_set(int percent) override;
+    void drive_percent_set(int percent) override;
+    bool world_blows_shake() const override;
+    bool has_attitude_hold() const override;
+    int thruster_use() const override;
+    bool seen_from_free_eye() const override;
+    std::array<std::int32_t, 3>
+    felt_in_view(const std::array<std::int32_t, 3>& ship_axes) const override;
+    bool mark_under_sight() const override;
+    void clock_ticks() override;
+    void stepped() override;
+    std::string docked_line(int body) const override;
+    void explosion_begins() override;
+    void death_bursts_step() override;
+    void draw_death(render::renderer& r, const space3d::view_window& window) const override;
+    void draw_view(screen_context& ctx) override;
+    /// Whether the blows are shown now: the fight keeps them, the pack has effects, and the
+    /// player has not switched them off in the settings.
+    bool hit_effects_shown() const;
+    /// The fight: in the wide world, which the species met must fly.
+    static std::unique_ptr<combat::fight_sim> make_fight(const assets& a, core::rng* rng);
+    /// Draws the view of the fight (with `painter_` and `compositor_`).
+    wide_view_painter wide_view_;
+    int frame_view_eye() const override { return view_.eye; }
+    void take_frame_view(const scene_eye& from) override;
+    /// What the objects are drawn from has changed between two frames (a cinematic view began or
+    /// ended, or the window was changed): they are drawn from a look at the fight that counts
+    /// nothing down, until the next frame takes `view_` again. (`view_stale_` is for a frame that
+    /// has run: it takes the look at once.)
+    bool view_from_copy_ = false;
+    std::optional<scene_eye> outside_eye() const override;
+    void time_was_covered() override;
+    void update_begins() override;
+    void step_outside_views() override;
+    void left_or_covered() override;
+    bool loss_shot_shown() const override;
+    // The cinematic views (see `show_cinematic`).
+    int cinematic_now_ = -1;         ///< the view shown (an index into the layout's views), or -1
+    bool cinematic_auto_ = false;    ///< it came by itself
+    bool cinematic_fresh_ = false;   ///< it was begun in this tick: its first place is set
+    bool cinematic_covered_ = false; ///< time went by under a page or the pause since the step
+    bool cinematic_stepped_ = false; ///< the camera was stepped in the last update
+    int cinematic_viewer_ = 0;       ///< the body it is of (what was flown when it began)
+    int cinematic_ticks_ = 0;        ///< ticks it has run (the pause and other pages stop them)
+    /// The eye has moved since the view's objects were last taken from the fight: they are drawn
+    /// from a look that changes nothing of the fight.
+    bool cinematic_moved_ = false;
+    std::vector<cinematic_camera> cinematic_cameras_; ///< one for each of the layout's views
+    // The views from outside draw the bodies between the fight's frames, on a steady clock about a
+    // frame behind the newest (see `smoothed_places` and `render_clock`). The clock is read once
+    // each update; its ticks are those of the fight's clock (`run_clock`), and a picture between
+    // the ticks is drawn between the last two readings.
+    smoothed_places smoothed_;
+    render_clock outside_clock_;
+    std::int64_t outside_tick_ = 0; ///< the ticks the fight's clock has run
+    /// Where the views from outside draw the bodies: at the clock's reading `part` 65536ths of the
+    /// way from the tick before the last to the last (65536: at the last).
+    render_clock::place outside_place(std::int32_t part = render_clock::one) const;
+    /// Whether the view flown from (the cockpit's, a craft's or the turret's) is drawn on the
+    /// render clock in a picture between the ticks: a wide fight whose clock has a reading, and
+    /// the ship not breaking up. At a tick (a run with no window, a shot, a test) it is drawn as
+    /// the fight stands, as the original draws it.
+    bool world_on_clock() const;
+    /// How far into the tick after the last a picture is drawn: the context's `sub_tick` where
+    /// this screen was updated in the game's last tick, else 65536 (one under a page is drawn as
+    /// it stands).
+    std::int32_t picture_part(const screen_context& ctx) const;
+    /// Where on the render clock the view flown from is drawn in a picture with `ctx`: none at a
+    /// tick (it is drawn as the fight stands) or where it is not on the clock.
+    std::optional<render_clock::place> flown_view_place(const screen_context& ctx) const;
+    /// While a picture of the view flown from is drawn on the render clock (the world's bodies
+    /// are at their places on it): the view is looked at afresh, as a view from outside is.
+    bool drawing_on_clock_ = false;
+    /// While a picture is drawn between the ticks: the places of what is seen keep their parts of
+    /// a unit (`seen_wide::part`), and the dust is seen from where the eye is drawn.
+    bool drawing_between_ = false;
+    /// The views are possible in this fight at all (a layout with views, the wide world, a cockpit
+    /// picture, the player has not turned them off).
+    bool cinematic_possible() const;
+    /// The cockpit is taken over by something that has no place for a camera outside (the drive, a
+    /// meeting, the pod, a craft's hit).
+    bool cinematic_blocked() const;
+    /// Whether the view `v` is for what is flown now.
+    bool cinematic_fits(const cinematic_view& v) const;
+    /// Whether the flying keys of the view shown are ignored (see `cinematic_looks_only`).
+    bool cinematic_mode_look(const cinematic_view& v) const;
+    /// Works the view's camera out for this tick and puts the free eye there.
+    void step_cinematic();
+    /// Sets (or not) the blow the viewer's own body shows, from what struck it.
+    void flash_cinematic_viewer(int victim, bool shield) override;
+    /// The picture of the view shown: the whole screen, the world only.
+    void draw_cinematic_scene(screen_context& ctx);
+    /// The view's name in the top right corner, over the picture, while its banner is up.
+    void draw_view_banner(screen_context& ctx);
+    /// Puts the banner of the view `index` up (where the layout shows banners).
+    void show_view_banner(int index);
+    view_banner view_banner_; ///< a display only: the fight does not know of it
+    /// The window the view is drawn in: the whole screen, with the view's field of view.
+    space3d::view_window cinematic_window() const;
+    /// A flying key or order (the throttle, a launch, a turn) was given: it ends a shot that came
+    /// by itself.
+    void note_flying() override;
+    /// The same for a turn asked for (the mouse and the stick ask in small steps): it ends a shot
+    /// when what was asked since the shot began comes to more than a little.
+    void note_turned(const flight::asked_turn& asked);
+    std::array<int, 3> cinematic_turned_{}; ///< yaw, pitch and roll asked since a shot began
+    /// What an event of the fight did to the shots (see `note_cinematic_event`).
+    struct cinematic_note {
+        cinematic_event what;
+        int body;
+    };
+    std::vector<cinematic_note> cinematic_notes_; ///< noted this tick, not yet answered
+    int cinematic_before_ = -1;    ///< the view the pilot had under the shot shown, or -1
+    int cinematic_limit_ = 0;      ///< ticks the shot lasts (0: while the event lasts)
+    bool cinematic_timed_ = false; ///< the shot shown is of an event (it has a time or a state)
+    cinematic_event cinematic_event_ = cinematic_event::launch;
+    int cinematic_event_body_ = -1; ///< where the docking is
+    bool cinematic_loss_ = false;   ///< the shot shown is of the loss of the ship
+    /// Shows view `index` (see `show_cinematic`); `loss` allows it while the ship breaks up.
+    bool begin_cinematic(int index, bool automatic, bool loss);
+    /// Answers the events noted this tick, and ends a shot that is over.
+    void answer_cinematic_events();
+    /// Shows the first view of `n.what` that fits, if the shots may begin now.
+    bool begin_shot(const cinematic_note& n);
+    /// The shot shown is over (its time is up, or the event is over).
+    bool shot_over() const;
+    /// Ends the shot shown and brings back the view the pilot had under it.
+    void end_automatic();
+
+    int window_synced_ = -1; ///< the window the dust has followed
+
+    /// The index in the fight of each of `assets_.scenery_bodies.items` (-1: not placed).
+    std::vector<int> scenery_index_;
+    /// The place in the fight's sky of each of `assets_.scenery_sky.items` (-1: not placed).
+    std::vector<int> sky_index_;
+
+    std::array<int, 3> dust_glided_{}; ///< what the speed glided it by besides, at that move
+    int dust_pace_ = 100;              ///< and the drive's pace of it, in per cent
+    /// In a picture of the view flown from on the render clock, how far its reading is behind the
+    /// newest frame, in 65536ths of a frame (the part of the last glide not yet gone).
+    std::int64_t dust_behind_ = 0;
+
+    /// The frame (`frames_`) the forward view came on at, for the fade of its label (-1: the view
+    /// looks elsewhere, at the turret or a craft). Drawing only: nothing of the fight reads it.
+    int fore_since_ = -1, fore_window_ = -1;
+
+    /// What the blows of the frame show (wide fights with `hit_effects` and a pack's
+    /// `rules/fight_effects.json`) and the shake they give.
+    hit_effects blow_view_;
+    /// What the bodies destroyed show where they were, when the pack's effects say so
+    /// (`destroyed`): drawn in place of the models of a blast, and only drawn.
+    burst_effects burst_view_;
+
+    /// The bursts of the ship breaking up.
+    burst_effects death_burst_;
+};
+
+} // namespace starspeed::games::screens

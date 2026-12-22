@@ -5,12 +5,12 @@
 // walk-behinds); the set file's walking keys and their refusals; and small-trade's captain walking
 // in the lamp wheel's room through its real screens, and a script's actor.
 #include "games/common/campaign/campaign.h"
-#include "games/common/room/room_director.h"
-#include "games/common/room/room_screen.h"
-#include "games/common/room/room_set.h"
-#include "games/common/room/walkable.h"
-#include "games/common/supply/sprite_json.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/room/room_director.h"
+#include "games/wide/room/room_screen.h"
+#include "games/wide/room/room_set.h"
+#include "games/wide/room/walkable.h"
+#include "games/wide/supply/sprite_json.h"
 #include "input/recording.h"
 #include "temp_root.h"
 

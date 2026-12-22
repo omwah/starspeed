@@ -1,7 +1,7 @@
 // `starspeed-pack new`: the smallest game that starts.
 #include "content/content.h"
 #include "formats/modern/png.h"
-#include "games/common/pack/pack_manifest.h"
+#include "games/wide/pack/pack_manifest.h"
 #include "pack/pack_tool.h"
 
 #include <cctype>

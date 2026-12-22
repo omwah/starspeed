@@ -2,8 +2,8 @@
 // momentum, drift that carries on until the ship thrusts, shots that cannot pass through a thin
 // ship, and the original's rules of a fight (the approach, the demand, the salvage, the weapons)
 // kept as they are.
-#include "games/common/combat/wide/wide_world.h"
 #include "games/dos16/combat/world.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <algorithm>
 #include <array>

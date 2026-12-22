@@ -1,7 +1,7 @@
 // The cinematic views of a game's fights, read from a pack's `layouts/cinematic.json`: the record
 // a file gives, every refusal and warning, the schema and the docs page against the reader.
 #include "games/common/screens/cinematic_layout.h"
-#include "games/common/supply/cinematic_layout_json.h"
+#include "games/wide/supply/cinematic_layout_json.h"
 
 #include <algorithm>
 #include <fstream>

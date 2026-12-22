@@ -8,11 +8,11 @@
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/encounters.h"
 #include "games/common/hooks/game_data.h"
-#include "games/common/pack/pack_game.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
+#include "games/wide/pack/pack_game.h"
 
 #include <algorithm>
 #include <cstddef>

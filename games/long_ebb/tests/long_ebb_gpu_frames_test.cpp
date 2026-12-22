@@ -11,9 +11,9 @@
 // the example packs' recordings (a picture every 8th tick of the first 1000).
 #include "formats/modern/png.h"
 #include "games/common/hooks/screen_catalog.h"
-#include "games/common/screens/burst_effects.h"
-#include "games/common/screens/hit_effects.h"
 #include "games/common/screens/screens.h"
+#include "games/wide/screens/burst_effects.h"
+#include "games/wide/screens/hit_effects.h"
 #include "gpu_frame_check.h"
 #include "long_ebb_frames.h"
 #include "render/two_plane_renderer.h"

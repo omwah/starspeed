@@ -1,7 +1,7 @@
 // The provenance check: every file a pack ships is in a ledger with its hash, its licence and
 // what made it.
 #include "core/sha256.h"
-#include "games/common/pack/pack_manifest.h"
+#include "games/wide/pack/pack_manifest.h"
 #include "pack/pack_tool.h"
 
 #include <algorithm>

@@ -1,13 +1,13 @@
 // The wide fight behind the interface and what is seen of it: the table read as copies, the camera
 // from the attitude, the things in view at any distance, the beams, and a fight run through
 // `fight_sim` alone.
-#include "games/common/combat/wide/wide_fight.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/sky.h"
-#include "games/common/screens/fight_view_wide.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/trig.h"
 #include "games/dos16/space3d/object_renderer.h"
+#include "games/wide/combat/wide_fight.h"
+#include "games/wide/screens/fight_view_wide.h"
 
 #include <algorithm>
 #include <array>

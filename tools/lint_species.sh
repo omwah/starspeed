@@ -24,7 +24,7 @@ while IFS= read -r -d '' file; do
     fi
     found=$(grep -nIiP -- "$pattern" "$file" | sed "s|^|$file:|")
     [ -n "$found" ] && hits="$hits$found"$'\n'
-done < <(git ls-files -z -- games/common engine app)
+done < <(git ls-files -z -- games/common games/dos16 games/wide engine app)
 if [ -n "$hits" ]; then
     echo "lint: shared code names a species of an original game (move it to games/originals, or list the file in tools/lint/original_species_allowed.txt with a reason):"
     printf '%s' "$hits"

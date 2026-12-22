@@ -2,8 +2,8 @@
 // `scenery` that say where the world and its sun lie, the keys of the flat discs the bodies were
 // once drawn as (passed over, so that an older record still loads), and the whole-number rule that
 // puts the sun beside the world in the sky.
-#include "games/common/screens/scenery_sun.h"
-#include "games/common/supply/cockpit_content_json.h"
+#include "games/wide/screens/scenery_sun.h"
+#include "games/wide/supply/cockpit_content_json.h"
 
 #include <algorithm>
 #include <array>

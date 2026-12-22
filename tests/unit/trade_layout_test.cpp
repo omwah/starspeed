@@ -1,7 +1,5 @@
 // The trading page laid out by its record: the record's reader, a page whose every element is
 // moved, and a page at 1280x720 drawn, steered and hit at its own places.
-#include "games/common/pack/pack_content.h"
-#include "games/common/pack/withheld_screens.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/trade_page.h"
 #include "games/common/screens/trade_page_record.h"
@@ -9,6 +7,8 @@
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
+#include "games/wide/pack/pack_content.h"
+#include "games/wide/pack/withheld_screens.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 #include "vfs/vfs.h"

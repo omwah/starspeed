@@ -9,12 +9,12 @@
 // scenes were made is marked, as it loads, with what it has done already.
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign_view_adapter.h"
-#include "games/common/scene3d/scene3d_screen.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/trade/trade_components.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/scene3d/scene3d_screen.h"
 
 #include <algorithm>
 #include <cstdlib>

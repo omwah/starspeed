@@ -3,7 +3,7 @@
 // darker to its tail; it flickers through its phases in turn and is the same mesh for the same
 // level and phase; a glow that is not the throttle's burns whole at any level, and none burns at a
 // level of 0.
-#include "games/common/screens/drive_burn.h"
+#include "games/wide/screens/drive_burn.h"
 
 #include <algorithm>
 #include <array>

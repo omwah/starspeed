@@ -10,7 +10,6 @@
 #include "content/content.h"
 #include "formats/modern/png.h"
 #include "formats/modern/png_read.h"
-#include "games/common/combat/wide/wide_fight.h"
 #include "games/common/flight/projection.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
@@ -18,6 +17,7 @@
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/combat/wide_fight.h"
 
 #include <algorithm>
 #include <array>

@@ -1,0 +1,925 @@
+// The screen of a room (see the header).
+#include "games/wide/room/room_screen.h"
+
+#include "games/common/audio/cue_names.h"
+#include "games/common/screens/screens.h"
+#include "games/common/screens/sprite_draw.h"
+#include "games/common/ui/ui.h"
+#include "render/renderer.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <set>
+#include <span>
+#include <utility>
+
+namespace starspeed::games::room {
+
+namespace {
+
+/// How long the room's sounds take to fade as it is left.
+constexpr double end_fade_seconds = 0.1;
+/// The game's clock.
+constexpr int ticks_per_second = 70;
+
+/// The most lines of words a box shows at once (more are paged).
+constexpr int most_lines = 4;
+
+} // namespace
+
+// ---- a talk shown in the room -------------------------------------------------------------------
+
+/// The room as a talk's presenter: the node's words over the object that speaks for the talk (it
+/// talks as long as their letters take), and its offers in the strip.
+class screen::presenter final : public screens::talk_presenter {
+public:
+    presenter(director& d, int object) : d_(d), object_(object) {}
+
+    void show(const std::string& speaker, const std::string& words,
+              const std::vector<std::string>& offers) override {
+        choice_up up;
+        up.answers = offers;
+        for (std::size_t i = 0; i < offers.size(); ++i)
+            up.numbers.push_back(static_cast<int>(i) + 1);
+        up.talk = true;
+        if (const auto* own = d_.setup().boxes.find("strip");
+            own && own->kind == ui::box_kind::answers)
+            up.look = *own;
+        std::optional<line> said;
+        if (!words.empty() && object_ >= 0 && object_ < d_.count()) {
+            said.emplace();
+            said->object = object_;
+            said->text = words;
+            said->speaker = speaker;
+            if (const auto* own = d_.setup().boxes.find("speech");
+                own && own->kind == ui::box_kind::words)
+                said->look = *own;
+            const auto& o = d_.at(object_);
+            if (d_.is_actor(object_))
+                said->tag = d_.costume_tag(object_, "talk");
+            else if (o.figure && o.figure->sheet().tag_index("talk") >= 0)
+                said->tag = "talk";
+            said->talk_until = d_.tick() + speaking_ticks(screens::spoken_letters(words));
+        }
+        // (Past the ceiling of words, the offers come up alone.)
+        auto made = d_.put_choice(up, said);
+        if (!made)
+            made = d_.put_choice(std::move(up), std::nullopt);
+        serial_ = made ? *made : 0;
+    }
+
+    std::optional<int> taken() override {
+        if (const auto number = d_.take_answer(serial_))
+            return *number - 1;
+        return std::nullopt;
+    }
+
+    /// The talk is over: its words and its offers go.
+    void end() {
+        if (d_.choice() && d_.choice()->serial == serial_)
+            d_.drop_choice();
+    }
+
+private:
+    director& d_;
+    int object_ = -1;
+    int serial_ = 0;
+};
+
+screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script->name()) {
+    // The walk-behinds: the backdrop's pixels inside each polygon (a pixel by its middle), clear
+    // outside it, cut once.
+    const auto& back = assets_.backdrop;
+    for (const auto& wb : assets_.room->walk_behinds()) {
+        cut made;
+        if (back && back->valid() && !wb.points.empty()) {
+            int left = back->width, top = back->height, right = 0, bottom = 0;
+            for (const auto& [x, y] : wb.points) {
+                left = std::min(left, x), top = std::min(top, y);
+                right = std::max(right, x + 1), bottom = std::max(bottom, y + 1);
+            }
+            left = std::max(left, 0), top = std::max(top, 0);
+            right = std::min(right, back->width), bottom = std::min(bottom, back->height);
+            if (right > left && bottom > top) {
+                auto& p = made.picture;
+                p.width = right - left, p.height = bottom - top;
+                p.format = back->format;
+                p.pal = back->pal, p.pal_first = back->pal_first, p.pal_last = back->pal_last;
+                const auto bpp = static_cast<std::size_t>(back->bytes_per_pixel());
+                p.pixels.assign(static_cast<std::size_t>(p.width) * p.height * bpp, 0);
+                // (Row by row, the runs inside the polygon, kept to the backdrop.)
+                for (int y = top; y < bottom; ++y)
+                    for (const auto& [from, to] : polygon_row(wb.points, y)) {
+                        const auto a = static_cast<std::size_t>(std::max<std::int64_t>(from, left));
+                        const auto b = static_cast<std::size_t>(std::min<std::int64_t>(to, right));
+                        if (a >= b)
+                            continue;
+                        const auto row = static_cast<std::size_t>(y);
+                        const auto from_at =
+                            (row * static_cast<std::size_t>(back->width) + a) * bpp;
+                        const auto to_at = ((row - static_cast<std::size_t>(top)) *
+                                                static_cast<std::size_t>(p.width) +
+                                            (a - static_cast<std::size_t>(left))) *
+                                           bpp;
+                        std::copy_n(back->pixels.data() + from_at, (b - a) * bpp,
+                                    p.pixels.data() + to_at);
+                    }
+                made.x = left, made.y = top;
+            }
+        }
+        behinds_.push_back(std::move(made));
+    }
+}
+
+screen::~screen() {
+    // (A room that goes with its game, never left, drops its threads and stops its sounds.)
+    if (!over_) {
+        assets_.script->drop();
+        stop_voices(sound_);
+    }
+    // (A talk shown in it goes with it, telling nothing: as a screen that goes with its game,
+    // what it would tell may be gone already.)
+}
+
+void screen::end_talk() {
+    if (presenter_)
+        presenter_->end();
+    presenter_.reset();
+    // (A talk left before its end, as the room is left, tells where it was left, then ends as a
+    // talk does: its species met, its standings held, talk_closed. One that has ended did so.)
+    auto talk = std::move(talk_);
+    for (auto& told : std::exchange(talk_tells_.closed, {}))
+        told();
+    if (auto* const conversation = dynamic_cast<screens::conversation_screen*>(talk.get()))
+        conversation->leave_unfinished();
+    talk.reset();
+    assets_.room->talk_ended(talk_serial_);
+}
+
+bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
+                        std::unique_ptr<ui::screen>& page) {
+    std::string why;
+    talk_serial_ = asked.serial;
+    if (!assets_.talk) {
+        failure_ = "r.talk: this program shows no talks in rooms";
+        return false;
+    }
+    if (assets_.talks_as_menus && assets_.talks_as_menus()) {
+        // (On the talk's own page over the room: its thread goes on as the room comes back.)
+        page = assets_.talk(asked.species, nullptr, why);
+        if (!page) {
+            failure_ = "r.talk(\"" + asked.name + "\"): " + why;
+            return false;
+        }
+        talk_page_ = true;
+        return true;
+    }
+    presenter_ = std::make_shared<presenter>(*assets_.room, asked.object);
+    talk_ = assets_.talk(asked.species, presenter_, why);
+    if (!talk_) {
+        presenter_.reset();
+        failure_ = "r.talk(\"" + asked.name + "\"): " + why;
+        return false;
+    }
+    // (What is told of the talk as it is shown and as it goes is told here, not by the screens'
+    // stack, which never holds it.)
+    talk_tells_ = talk_->take_shown_tells();
+    auto opened = std::exchange(talk_tells_.opened, {});
+    std::ranges::stable_sort(opened,
+                             [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (auto& [order, told] : opened)
+        told();
+    return true;
+}
+
+bool screen::start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& page) {
+    if (!assets_.trade) {
+        failure_ = "r.trade: this program opens no trade pages over rooms";
+        return false;
+    }
+    std::string why;
+    page = assets_.trade(asked.species, why);
+    if (!page) {
+        failure_ = "r.trade (species " + std::to_string(asked.species) + "): " + why;
+        return false;
+    }
+    trade_page_ = true;
+    trade_serial_ = asked.serial;
+    trader_ = asked.object;
+    deals_before_ = assets_.deals ? assets_.deals() : 0;
+    return true;
+}
+
+// ---- words and choices --------------------------------------------------------------------------
+
+const content::font& screen::font_of(const ui::screen_context& ctx, const std::string& name) {
+    if (name.empty() || !assets_.font)
+        return ctx.font;
+    auto at = fonts_.find(name);
+    if (at == fonts_.end())
+        at = fonts_.emplace(name, assets_.font(name)).first;
+    return at->second ? *at->second : ctx.font;
+}
+
+screen::box_base screen::base_of(const content::font& font) const {
+    // (The measures of the default talk page for the font, in the room's units.)
+    box_base b;
+    const auto& space = assets_.room->setup().space;
+    b.text = std::max(1, font.rows_in_units());
+    const int gap = space.height >= 300 ? std::max(2, b.text / 4) : 1;
+    b.row = b.text + gap;
+    b.margin = std::max(6, space.height / 40);
+    b.pad = std::max(3, b.row / 3);
+    b.button_h = b.row + 4;
+    b.step = b.button_h + 2;
+    return b;
+}
+
+const screen::shaped& screen::shape_of(const render::renderer& r, const content::font& font,
+                                       const ui::theme& colours, const line& said) const {
+    if (const auto at = shapes_.find(said.id); at != shapes_.end())
+        return at->second;
+    // (Measured and wrapped once, as the words come up: they do not change.)
+    const auto& space = assets_.room->setup().space;
+    const auto b = base_of(font);
+    shaped made;
+    auto& look = made.look;
+    look.pad = b.pad, look.row = b.row, look.text = b.text;
+    look.colour = colours.text, look.speaker_colour = colours.highlight;
+    look.pages_colour = colours.dim;
+    look.panel = colours.panel, look.frame = colours.frame;
+    look.speaker = !said.speaker.empty();
+    look = ui::apply(look, said.look);
+    // (As wide as its longest line needs, up to its `w` or two fifths of the room; as tall as its
+    // lines, four at most, and the page count where there are more; never more than the room.)
+    const int widest =
+        std::min(space.width, said.look.w ? *said.look.w
+                                          : std::min(space.width - 2 * b.margin,
+                                                     std::max(space.width * 2 / 5, 160)));
+    const int frame = 2 * look.pad + 2;
+    made.lines = ui::wrap_text(r, font, said.text, std::max(1, widest - frame));
+    int need = look.speaker ? r.text_width(font, said.speaker) : 0;
+    for (const auto& one : made.lines)
+        need = std::max(need, r.text_width(font, one));
+    made.w = std::clamp(need + frame + 1, frame + 1, std::max(frame + 1, widest));
+    const int shown = std::clamp(static_cast<int>(made.lines.size()), 1, most_lines);
+    made.h = 2 * look.pad + (look.speaker ? look.row : 0) + shown * look.row;
+    if (static_cast<int>(made.lines.size()) > most_lines)
+        made.h += look.text;
+    if (said.look.h)
+        made.h = *said.look.h;
+    made.w = std::max(1, std::min(made.w, space.width));
+    made.h = std::max(1, std::min(made.h, space.height));
+    look.area = {0, 0, made.w, made.h};
+    made.pages = ui::words_box::pages_of(look, made.lines.size());
+    return shapes_.emplace(said.id, std::move(made)).first->second;
+}
+
+ui::words_box_look screen::speech_look(const render::renderer& r, const content::font& font,
+                                       const ui::theme& colours, const line& said) const {
+    const auto& d = *assets_.room;
+    const auto& space = d.setup().space;
+    const auto& made = shape_of(r, font, colours, said);
+    auto look = made.look;
+    // (Over the place its object says it from, or that it is said at: its foot a little above it,
+    // kept in the room.)
+    std::pair<int, int> at{space.width / 2, space.height / 2};
+    if (said.at)
+        at = *said.at;
+    else if (said.object >= 0 && said.object < d.count())
+        at = d.speaker_place(said.object);
+    int x = said.look.x ? *said.look.x : at.first - made.w / 2;
+    int y = said.look.y ? *said.look.y : at.second - made.h - base_of(font).pad;
+    x = std::clamp(x, 0, std::max(0, space.width - made.w));
+    y = std::clamp(y, 0, std::max(0, space.height - made.h));
+    look.area = {x, y, made.w, made.h};
+    return look;
+}
+
+ui::answer_list_look screen::strip_look(const content::font& font, const ui::theme& colours,
+                                        const choice_up& up) const {
+    const auto& space = assets_.room->setup().space;
+    const auto b = base_of(font);
+    ui::answer_list_look look;
+    look.x = b.margin, look.w = space.width - 2 * b.margin;
+    look.rows = std::clamp(static_cast<int>(up.answers.size()), 1, most_lines);
+    look.button_h = b.button_h, look.step = b.step, look.pad = b.pad, look.text = b.text;
+    look.gap = b.margin;
+    look.colour = colours.text, look.dim = colours.dim;
+    look.highlight = colours.highlight, look.highlight_text = colours.highlight_text;
+    look.button = colours.button, look.frame = colours.frame;
+    look = ui::apply(look, up.look);
+    look.rows = std::max(1, look.rows);
+    if (!up.look.y)
+        look.y = space.height - b.margin - look.height();
+    return look;
+}
+
+void screen::show_choice() {
+    const auto& up = assets_.room->choice();
+    if (!up || up->serial == strip_shown_)
+        return;
+    strip_shown_ = up->serial;
+    std::vector<ui::menu::item> items;
+    for (const auto& words : up->answers)
+        items.push_back({words, true});
+    strip_.set_items(std::move(items));
+    // (The default answer is the one chosen as it comes up; a talk's first offer.)
+    strip_.select(std::max(0, up->shown_as(up->fallback)));
+}
+
+void screen::answer_choice(ui::screen_context& ctx) {
+    auto& d = *assets_.room;
+    show_choice();
+    const auto up = *d.choice();
+    const auto& in = ctx.input;
+    const auto number_of = [&](int shown) {
+        return shown >= 0 && static_cast<std::size_t>(shown) < up.numbers.size()
+                   ? up.numbers[static_cast<std::size_t>(shown)]
+                   : up.fallback;
+    };
+    // (A leave key that does not leave the room takes a script's choice's default.)
+    if (in.pressed("room.leave") && up.fallback >= 1) {
+        d.answer(up.fallback);
+        return;
+    }
+    const auto& font = font_of(ctx, up.look.font);
+    int chosen = -1;
+    if (strip_.point(in, strip_look(font, ctx.colors, up), chosen)) {
+        if (chosen >= 0)
+            d.answer(number_of(chosen));
+        return;
+    }
+    // (Tab and a pad's shoulders go through the answers too, round from the last to the first.)
+    const int count = static_cast<int>(strip_.items().size());
+    if (count > 0 && (in.pressed("room.next") || in.pressed("room.previous"))) {
+        const bool back = in.pressed("room.previous") || in.code_down("key:left_shift") ||
+                          in.code_down("key:right_shift");
+        strip_.select((strip_.selected() + (back ? count - 1 : 1)) % count);
+        return;
+    }
+    if (strip_.handle(in) == ui::menu::result::chosen)
+        d.answer(number_of(strip_.selected()));
+}
+
+bool screen::failed(room_script::state s) {
+    if (s != room_script::state::failed)
+        return false;
+    if (failure_.empty())
+        failure_ = assets_.script->error();
+    if (failure_.empty())
+        failure_ = "its script failed";
+    return true;
+}
+
+void screen::stop_voices(audio::cue_player* sound) {
+    if (sound)
+        for (const auto& [handle, voice] : voices_)
+            sound->stop_voice(voice, end_fade_seconds);
+    voices_.clear();
+}
+
+ui::screen_action screen::finish(ui::screen_context& ctx) {
+    over_ = true;
+    // (A save held for the room's rest is let go as the room is left: nothing is saved.)
+    save_held_ = false;
+    auto& d = *assets_.room;
+    if (talk_)
+        end_talk();
+    // (Left by the player or by `r.leave`, its `on_leave` runs; an error runs nothing.)
+    if (failure_.empty())
+        assets_.script->left(d);
+    else
+        assets_.script->drop();
+    if (failure_.empty() && !assets_.script->error().empty())
+        failure_ = assets_.script->error();
+    for (const auto& order : d.take_sounds())
+        if (order.what == sound_order::kind::music)
+            ctx.play(order.cue == "stop" ? cues::silence : std::string_view(order.cue));
+    stop_voices(sound_ ? sound_ : ctx.sound);
+    if (assets_.script->options().music_stops_after)
+        ctx.play(cues::silence);
+    if (found_palette_)
+        ctx.renderer.set_palette(0,
+                                 std::span<const content::rgb>(found_palette_->colors.data(), 256));
+    if (assets_.left)
+        assets_.left();
+    if (assets_.done)
+        assets_.done(*this);
+    // (Left for another room, by an exit or `r.go_to`: it takes this one's place. One left at
+    // its first tick counts on from those before it, up to the technical ceiling.)
+    if (failure_.empty() && d.going() && assets_.go) {
+        const int chain = d.tick() == 0 ? assets_.chain + 1 : 0;
+        std::string why;
+        if (chain > ceilings::goes_at_once)
+            why = std::to_string(ceilings::goes_at_once) +
+                  " rooms have been gone through one after another, each at its first tick (a "
+                  "technical ceiling)";
+        else if (auto next = assets_.go(*d.going(), chain, why))
+            return ui::screen_action::replace(std::move(next));
+        std::fprintf(stderr, "the room '%s' goes on to the room '%s', which is not entered: %s\n",
+                     assets_.script->name().c_str(), d.going()->room.c_str(), why.c_str());
+    }
+    return ui::screen_action::pop();
+}
+
+void screen::play_sounds(ui::screen_context& ctx) {
+    for (auto& order : assets_.room->take_sounds()) {
+        switch (order.what) {
+        case sound_order::kind::start:
+            if (order.cue.empty())
+                break;
+            if (const auto voice = ctx.start_voice(order.cue); voice != 0) {
+                voices_[order.handle] = voice;
+                sound_ = ctx.sound;
+            }
+            break;
+        case sound_order::kind::stop:
+            if (const auto at = voices_.find(order.handle); at != voices_.end()) {
+                ctx.stop_voice(at->second,
+                               static_cast<double>(order.fade_ticks) / ticks_per_second);
+                voices_.erase(at);
+            }
+            break;
+        case sound_order::kind::music:
+            ctx.play(order.cue == "stop" ? cues::silence : std::string_view(order.cue));
+            break;
+        }
+    }
+    // (A voice that has ended by itself is let go.)
+    for (auto at = voices_.begin(); at != voices_.end();)
+        at = ctx.sound && !ctx.voice_playing(at->second) ? voices_.erase(at) : std::next(at);
+}
+
+void screen::drop_pending() {
+    if (pending_walk_ != 0)
+        static_cast<void>(assets_.room->take_walk_end(pending_walk_));
+    pending_walk_ = 0;
+    pending_act_ = -1;
+}
+
+int screen::walking_player() const {
+    // (A hidden player's actor is walked by no click.)
+    const auto& d = *assets_.room;
+    const int player = d.player();
+    return player >= 0 && d.walks() && d.at(player).record.shown ? player : -1;
+}
+
+void screen::walk_player(int x, int y) {
+    auto& d = *assets_.room;
+    const int player = walking_player();
+    if (player < 0)
+        return;
+    // (Past the ceiling of walks in a tick, the click goes nowhere.)
+    if (d.walk(player, x, y, false))
+        drop_pending();
+}
+
+void screen::act(int index) {
+    auto& d = *assets_.room;
+    if (index < 0 || index >= d.count() || !d.pointable(index))
+        return;
+    const int player = walking_player();
+    const auto& to = d.at(index).record.walk_to;
+    if (player >= 0 && to) {
+        // (A walk refused, past a ceiling of walks in a tick, does nothing: neither the walk
+        // nor the act.)
+        auto walk = d.walk(player, to->first, to->second, true);
+        if (!walk)
+            return;
+        drop_pending();
+        pending_act_ = index;
+        pending_walk_ = *walk;
+        // (Where it stands there already, it is acted on at once.)
+        if (!d.walk_up(*walk))
+            arrive();
+        return;
+    }
+    act_now(index);
+}
+
+void screen::arrive() {
+    auto& d = *assets_.room;
+    const int index = pending_act_;
+    const auto how = d.take_walk_end(pending_walk_);
+    pending_act_ = -1;
+    pending_walk_ = 0;
+    if (how == walk_end::short_of && index >= 0 && index < d.count())
+        short_of_.push_back(d.at(index).record.id);
+    if (!how || *how == walk_end::stopped || index < 0 || index >= d.count() || !d.pointable(index))
+        return;
+    // (The actor turns to it: the way its `facing` says, or toward the middle of its area.)
+    if (const int player = d.player(); player >= 0) {
+        if (const auto& way = d.at(index).record.walk_facing)
+            d.face(player, *way);
+        else if (const auto b = d.bounds(index))
+            d.face_toward(player, b->x + b->w / 2, b->y + b->h / 2);
+    }
+    act_now(index);
+}
+
+void screen::act_now(int index) {
+    auto& d = *assets_.room;
+    if (index < 0 || index >= d.count() || !d.pointable(index))
+        return;
+    if (assets_.clicked)
+        assets_.clicked(d.at(index).record.id);
+    // (An exit leaves the room, back or on to another: its `on_click` is not run.)
+    if (const auto& exit = d.at(index).record.exit) {
+        if (exit->leave)
+            d.leave();
+        else
+            d.go_to({exit->room, exit->entry, {}});
+        return;
+    }
+    bool taken = false;
+    static_cast<void>(failed(assets_.script->click(d, index, taken)));
+}
+
+bool screen::act_on(int index) {
+    if (!waits_for_player() || index < 0 || index >= assets_.room->count() ||
+        !assets_.room->pointable(index))
+        return false;
+    pointed_ = index;
+    by_keys_ = true;
+    act(index);
+    return true;
+}
+
+void screen::click_at(int x, int y) {
+    auto& d = *assets_.room;
+    pointed_ = d.hit(x, y);
+    by_keys_ = false;
+    if (pointed_ >= 0)
+        act(pointed_);
+    else
+        walk_player(x, y);
+}
+
+void screen::answer_alone() {
+    auto& d = *assets_.room;
+    const auto& up = *d.choice();
+    if (up.numbers.empty())
+        return;
+    int taken = up.fallback >= 0 ? up.fallback : up.numbers.front();
+    if (answers_used_ < assets_.answers->size()) {
+        const int asked = (*assets_.answers)[answers_used_++];
+        if (up.shown_as(asked) >= 0)
+            taken = asked;
+    }
+    met_.push_back({taken, up.numbers});
+    d.answer(taken);
+}
+
+void screen::point(ui::screen_context& ctx) {
+    auto& d = *assets_.room;
+    const auto& in = ctx.input;
+    const auto order = d.key_order();
+    // The pointer points at what is under it: tried again at every tick (what is under it moves,
+    // hides, shows and changes too), unless the keys chose since it last moved.
+    if (in.pointer_dx() != 0 || in.pointer_dy() != 0)
+        by_keys_ = false;
+    if (!by_keys_)
+        pointed_ = d.hit(in.pointer_x(), in.pointer_y());
+    // The keys go from one thing to the next (Shift with Tab: back).
+    int way = 0;
+    if (in.pressed("room.next"))
+        way = in.code_down("key:left_shift") || in.code_down("key:right_shift") ? -1 : 1;
+    else if (in.pressed("room.previous") || in.pressed("ui.left") || in.pressed("ui.up"))
+        way = -1;
+    else if (in.pressed("ui.right") || in.pressed("ui.down"))
+        way = 1;
+    if (way != 0 && !order.empty()) {
+        const auto at = std::ranges::find(order, pointed_);
+        if (at == order.end()) {
+            pointed_ = way > 0 ? order.front() : order.back();
+        } else {
+            const auto n = static_cast<long long>(order.size());
+            const long long next = ((at - order.begin()) + way + n) % n;
+            pointed_ = order[static_cast<std::size_t>(next)];
+        }
+        by_keys_ = true;
+    }
+    if (!in.pressed("room.act"))
+        return;
+    if (in.code_pressed("mouse:left")) {
+        // (A click acts on what is under the pointer; where nothing is, it walks the player's
+        // actor there, in a room with one.)
+        pointed_ = d.hit(in.pointer_x(), in.pointer_y());
+        by_keys_ = false;
+        if (pointed_ >= 0)
+            act(pointed_);
+        else
+            walk_player(in.pointer_x(), in.pointer_y());
+    } else if (pointed_ >= 0 && d.pointable(pointed_)) {
+        act(pointed_);
+    } else if (!order.empty()) {
+        // (With nothing chosen, the key chooses the first.)
+        pointed_ = order.front();
+        by_keys_ = true;
+    }
+}
+
+bool screen::at_rest() const {
+    const auto& d = *assets_.room;
+    return begun_ && !over_ && !assets_.script->blocking() && !d.choice() && !talk_ &&
+           !talk_page_ && !trade_page_ && !d.talking() && !d.leaving() && pending_act_ < 0;
+}
+
+nlohmann::json screen::kept() const {
+    nlohmann::json args = nlohmann::json::object();
+    if (!assets_.arguments.empty())
+        args = nlohmann::json::parse(assets_.arguments, nullptr, false);
+    if (args.is_discarded())
+        args = nlohmann::json::object();
+    return {{"name", assets_.script->name()},
+            {"args", std::move(args)},
+            {"state", kept_json(assets_.room->kept())}};
+}
+
+std::optional<ui::screen_action> screen::file_keys(ui::screen_context& ctx) {
+    if (!assets_.files)
+        return std::nullopt;
+    if (*loaded_)
+        return ui::screen_action::restart(std::move(*loaded_));
+    const auto& in = ctx.input;
+    const bool alt = in.down("flight.alt");
+    bool saving = alt && in.pressed("flight.guided_missile");
+    const bool loading = !saving && alt && in.pressed("flight.load");
+    // (A save asked for while a handler blocks is held, and taken as the room comes to rest.)
+    if (saving && !at_rest()) {
+        save_held_ = true;
+        return std::nullopt;
+    }
+    if (!saving && !loading && save_held_ && at_rest())
+        saving = true;
+    if (!saving && !loading)
+        return std::nullopt;
+    // (The load key, or the save taken, lets a held save go.)
+    save_held_ = false;
+    std::string refusal;
+    if (auto dialog =
+            assets_.files(saving, saving ? kept() : nlohmann::json(), loaded_, refusal))
+        return ui::screen_action::push(std::move(dialog));
+    // (Refused: the game's words say why, over the room, for three seconds.)
+    if (!refusal.empty()) {
+        auto& d = *assets_.room;
+        if (refused_ != 0)
+            d.clear_caption(refused_);
+        caption said;
+        said.text = refusal;
+        said.x = d.setup().space.width / 2;
+        said.y = 8;
+        said.align = sequence::align::centre;
+        said.until = d.tick() + 3 * ticks_per_second;
+        if (auto made = d.add_caption(std::move(said)))
+            refused_ = *made;
+    }
+    return std::nullopt;
+}
+
+ui::screen_action screen::update(ui::screen_context& ctx) {
+    if (over_)
+        return ui::screen_action::pop();
+    auto& d = *assets_.room;
+    auto& script = *assets_.script;
+    // (The save and load keys, where the game has them: the room, as it stands at rest, is kept.)
+    if (begun_)
+        if (auto opened = file_keys(ctx))
+            return std::move(*opened);
+    if (!begun_) {
+        begun_ = true;
+        if (assets_.entered)
+            assets_.entered();
+        const auto& music = script.options().music;
+        if (music == "silence")
+            ctx.play(cues::silence);
+        else if (music != "keep")
+            ctx.play(music);
+        if (failed(script.begin(d)))
+            return finish(ctx);
+    } else {
+        if (ctx.input.pressed("room.leave") && script.options().leave_by_key)
+            return finish(ctx);
+        // (A talk on its own page has ended as the room comes back.)
+        if (std::exchange(talk_page_, false))
+            d.talk_ended(talk_serial_);
+        // (The trade page has closed as the room comes back: its trader is told, then the thread
+        // that asked for it goes on with the deals made.)
+        if (std::exchange(trade_page_, false)) {
+            const auto made = assets_.deals ? assets_.deals() - deals_before_ : 0;
+            const int deals = static_cast<int>(std::min<std::uint64_t>(made, 2147483647));
+            if (trader_ >= 0 && failed(script.traded(d, trader_, "close", deals)))
+                return finish(ctx);
+            d.trade_ended(trade_serial_, deals);
+        }
+        if (failed(script.run(d)))
+            return finish(ctx);
+    }
+    if (!d.leaving()) {
+        if (d.choice() && assets_.answers) {
+            answer_alone();
+        } else if (d.choice()) {
+            answer_choice(ctx);
+        } else if (script.blocking() && assets_.answers) {
+            d.skip_lines();
+        } else if (script.blocking()) {
+            // (The speech-skip key ends the words a handler that blocks waits on.)
+            if (ctx.input.pressed("room.act"))
+                d.skip_lines();
+        } else if (!clicks_.empty() && pending_act_ < 0) {
+            const auto [x, y] = clicks_.front();
+            clicks_.erase(clicks_.begin());
+            click_at(x, y);
+        } else {
+            point(ctx);
+        }
+        // (Left and Right turn the pages of words that have more than one: while a handler
+        // blocks, as they go through the objects otherwise.)
+        if (script.blocking())
+            for (const auto& said : d.lines()) {
+                auto& box = pages_[said.id];
+                box.handle(ctx.input);
+                const auto& made =
+                    shape_of(ctx.renderer, font_of(ctx, said.look.font), ctx.colors, said);
+                box.hold(made.pages);
+            }
+    }
+    // A talk a script asked for: shown in the room, or on its own page over it.
+    std::unique_ptr<ui::screen> page;
+    if (auto asked = d.take_talk(); asked && !d.leaving())
+        if (!start_talk(ctx, *asked, page))
+            return finish(ctx);
+    // A trade page a script asked for: over the room.
+    if (auto asked = d.take_trade(); asked && !d.leaving() && !page) {
+        if (!start_trade(*asked, page))
+            return finish(ctx);
+        if (trader_ >= 0 && failed(script.traded(d, trader_, "open", 0)))
+            return finish(ctx);
+    }
+    if (talk_) {
+        auto next = talk_->update(ctx);
+        switch (next.what) {
+        case ui::screen_action::kind::none:
+            break;
+        case ui::screen_action::kind::push:
+        case ui::screen_action::kind::replace:
+            if (next.what == ui::screen_action::kind::replace)
+                end_talk();
+            // (A room is not entered from a talk in a room: the talk goes on without it.)
+            if (dynamic_cast<screen*>(next.next.get())) {
+                std::fprintf(stderr,
+                             "a talk in the room '%s' names a room: a room is not "
+                             "entered from a talk in a room\n",
+                             assets_.script->name().c_str());
+                break;
+            }
+            page = std::move(next.next);
+            break;
+        case ui::screen_action::kind::pop:
+            end_talk();
+            break;
+        case ui::screen_action::kind::quit:
+        case ui::screen_action::kind::restart:
+            // (A game loaded or the program left from the talk: the room goes with the rest.)
+            return next;
+        }
+    }
+    if (!failure_.empty())
+        return finish(ctx);
+    if (failure_.empty() && !d.fault().empty())
+        failure_ = d.fault();
+    if (!failure_.empty())
+        return finish(ctx);
+    if (pointed_ >= 0 && (pointed_ >= d.count() || !d.pointable(pointed_)))
+        pointed_ = -1;
+    // The names the frames fire: those of the tags begun at this tick, then, the sprites a tick
+    // on, those of the frames that come up at the next.
+    for (int part = 0; part < 2 && !d.leaving(); ++part) {
+        if (part == 1) {
+            d.step();
+            // (The player's actor has come to what it was sent to act on.)
+            if (pending_walk_ != 0 && !d.walk_up(pending_walk_) && !script.blocking())
+                arrive();
+            if (!failure_.empty())
+                return finish(ctx);
+        }
+        if (const auto events = d.take_events(); !events.empty())
+            if (failed(script.frame_events(d, events)))
+                return finish(ctx);
+        if (!d.fault().empty()) {
+            failure_ = d.fault();
+            return finish(ctx);
+        }
+    }
+    for (const auto& [choice, answer] : d.take_answers_told())
+        if (assets_.chose)
+            assets_.chose(choice, answer);
+    show_choice();
+    // (What is kept of words that have gone goes with them.)
+    if (pages_.size() > d.lines().size() || shapes_.size() > d.lines().size()) {
+        std::set<std::int64_t> up;
+        for (const auto& said : d.lines())
+            up.insert(said.id);
+        std::erase_if(pages_, [&up](const auto& kept) { return !up.contains(kept.first); });
+        std::erase_if(shapes_, [&up](const auto& kept) { return !up.contains(kept.first); });
+    }
+    play_sounds(ctx);
+    if (d.leaving())
+        return finish(ctx);
+    if (page)
+        return ui::screen_action::push(std::move(page));
+    return ui::screen_action::none();
+}
+
+void screen::draw(ui::screen_context& ctx) {
+    auto& r = ctx.renderer;
+    const auto& d = *assets_.room;
+    if (!found_palette_)
+        found_palette_ = r.palette();
+    r.clear(0, static_cast<render::color_index>(assets_.colour & 0xFF));
+    // The colours: the backdrop's, or else those of the first sprite that has them; the toolkit's
+    // over 240 to 255 (the names and the frame are drawn in them).
+    if (assets_.backdrop) {
+        ui::install_image_palette(r, *assets_.backdrop);
+    } else {
+        for (int i = 0; i < d.count(); ++i)
+            if (const auto& sheet = d.at(i).sheet; sheet && sheet->palette) {
+                content::image colours_of;
+                colours_of.pal = sheet->palette;
+                colours_of.pal_first = sheet->pal_first, colours_of.pal_last = sheet->pal_last;
+                ui::install_image_palette(r, colours_of);
+                break;
+            }
+    }
+    ui::install_ui_palette(r);
+    if (assets_.backdrop)
+        r.draw_sprite({}, 0, 0, *assets_.backdrop);
+    for (const auto& item : d.draw_list()) {
+        if (item.behind >= 0) {
+            const auto& wb = behinds_[static_cast<std::size_t>(item.behind)];
+            if (wb.picture.width > 0)
+                r.draw_sprite({}, wb.x, wb.y, wb.picture);
+            continue;
+        }
+        const auto& o = d.at(item.object);
+        if (!o.record.shown || !o.figure)
+            continue;
+        // (An actor at its scale, about its feet.)
+        if (const int percent = d.scale_of(item.object); percent != 100)
+            o.figure->draw(r, {}, o.record.x, o.record.y, 0, 0, {percent, 100});
+        else
+            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y);
+    }
+    for (const auto& c : d.captions()) {
+        render::text_style style;
+        style.fg = static_cast<render::color_index>(c.colour & 0xFF);
+        int x = c.x;
+        const int width = r.text_width(ctx.font, c.text);
+        if (c.align == sequence::align::centre)
+            x -= width / 2;
+        else if (c.align == sequence::align::right)
+            x -= width;
+        r.draw_text({}, ctx.font, style, x, c.y, c.text);
+    }
+    // The words said, each in its box over who says it, and a choice's answers in the strip.
+    for (const auto& said : d.lines()) {
+        const auto& font = font_of(ctx, said.look.font);
+        pages_[said.id].draw_lines(r, font, speech_look(r, font, ctx.colors, said), said.speaker,
+                                   &shape_of(r, font, ctx.colors, said).lines);
+    }
+    if (const auto& up = d.choice()) {
+        show_choice();
+        const auto& font = font_of(ctx, up->look.font);
+        strip_.draw(r, font, strip_look(font, ctx.colors, *up));
+    }
+    // What is pointed at: its name over it, and a frame about it where the keys chose it.
+    if (assets_.script->blocking() || pointed_ < 0 || pointed_ >= d.count() ||
+        !d.pointable(pointed_))
+        return;
+    const auto b = d.bounds(pointed_);
+    if (!b)
+        return;
+    const auto& colours = ctx.colors;
+    if (by_keys_)
+        ui::draw_frame(r, {}, {b->x - 1, b->y - 1, b->w + 2, b->h + 2}, colours.highlight);
+    const auto& space = d.setup().space;
+    const std::string& text = *d.at(pointed_).record.name;
+    if (silent_name(text))
+        return; // pointable, but with no tip to show: no box
+    const int w = r.text_width(ctx.font, text) + 12;
+    const int h = ctx.line_height + 4;
+    int x = b->x + b->w / 2 - w / 2;
+    int y = b->y - h - 2;
+    if (y < 0)
+        y = b->y + b->h + 2;
+    x = std::clamp(x, 0, std::max(0, space.width - w));
+    y = std::clamp(y, 0, std::max(0, space.height - h));
+    r.fill_rect({}, {colours.background, render::color_op::replace}, {x, y, w, h});
+    ui::draw_frame(r, {}, {x, y, w, h}, colours.frame);
+    render::text_style style;
+    style.fg = colours.text;
+    r.draw_text({}, ctx.font, style, x + 6, y + 2, text);
+}
+
+} // namespace starspeed::games::room

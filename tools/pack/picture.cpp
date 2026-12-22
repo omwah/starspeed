@@ -3,7 +3,7 @@
 #include "content/content.h"
 #include "formats/modern/png.h"
 #include "formats/modern/png_read.h"
-#include "games/common/supply/pack_palette.h"
+#include "games/wide/supply/pack_palette.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 

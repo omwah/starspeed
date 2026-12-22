@@ -5,16 +5,16 @@
 #include "games/builtin_modules.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/combat/enemy_species.h"
-#include "games/common/combat/wide/wide_world.h"
 #include "games/common/hooks/fight_rules.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/mod_host.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/script/lua_mod_loader.h"
 #include "games/common/script/lua_species.h"
-#include "games/common/script/lua_wide_fields.h"
 #include "games/dos16/combat/world.h"
 #include "games/originals/combat/original_species.h"
+#include "games/wide/combat/wide_world.h"
+#include "games/wide/script/lua_wide_fields.h"
 #include "temp_root.h"
 
 #include <algorithm>

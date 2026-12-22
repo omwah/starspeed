@@ -1,2 +1,2 @@
 // The same, in quotes.
-#include "games/common/combat/wide/w.h"
+#include "games/wide/combat/w.h"

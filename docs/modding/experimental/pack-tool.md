@@ -390,7 +390,7 @@ pack (or a mod over it) that has one, telling each file where it goes:
 
 ### How a file is judged
 
-Two things are known of each kind of pack JSON file (the table is `games/common/pack/json_kinds.cpp`; for a kind with a
+Two things are known of each kind of pack JSON file (the table is `games/wide/pack/json_kinds.cpp`; for a kind with a
 [schema](../schemas/) its keys are the schema's, and a test holds them to it):
 
 - **where the program reads it**: a path (`menus.json`, `rules/saving.json`, `layouts/cockpit.json`), or a folder by

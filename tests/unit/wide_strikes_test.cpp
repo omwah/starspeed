@@ -2,8 +2,8 @@
 // strikes a body is kept as a `strike` (where, what it did, how hard) when the pack asks
 // (`hit_effects`), the record is not part of the fight's hash, and a blow that does harm may push
 // the ship a little (`hit_nudge`). With the numbers at 0 nothing is kept and nothing is pushed.
-#include "games/common/combat/wide/contact.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/contact.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <array>
 #include <cstdint>

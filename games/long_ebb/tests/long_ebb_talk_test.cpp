@@ -16,14 +16,14 @@
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
-#include "games/common/supply/dialogue_json.h"
-#include "games/common/supply/flipbook_scene.h"
-#include "games/common/supply/sprite_json.h"
-#include "games/common/supply/talk_layout_json.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_talk.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/supply/dialogue_json.h"
+#include "games/wide/supply/flipbook_scene.h"
+#include "games/wide/supply/sprite_json.h"
+#include "games/wide/supply/talk_layout_json.h"
 
 #include <algorithm>
 #include <array>

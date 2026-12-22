@@ -1,6 +1,5 @@
 // The pages drawn in the cockpit's window and the quit prompt: what their layout record moves.
 #include "games/common/flight/flight_math.h"
-#include "games/common/pack/window_layout_json.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/file_dialog.h"
@@ -9,6 +8,7 @@
 #include "games/common/session.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/ui/quit_prompt.h"
+#include "games/wide/pack/window_layout_json.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 

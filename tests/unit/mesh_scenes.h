@@ -3,9 +3,9 @@
 /// view through the identity camera, and a picture to paint on.
 
 #include "games/common/flight/projection.h"
-#include "games/common/present/mesh_painter.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/trig.h"
+#include "games/wide/present/mesh_painter.h"
 
 #include <array>
 #include <cstddef>

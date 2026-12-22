@@ -3,11 +3,11 @@
 // step from one to the next), a mesh placed by them, and the dust seen from an eye drawn where the
 // specks were not last moved to. At a tick nothing changes: the parts are 0, a mesh with none is
 // placed exactly as before, and dust with no shift is seen as it is.
-#include "games/common/combat/wide/wide_fight.h"
 #include "games/common/flight/sky.h"
-#include "games/common/present/mesh_painter.h"
-#include "games/common/screens/dust_between.h"
-#include "games/common/screens/fight_view_wide.h"
+#include "games/wide/combat/wide_fight.h"
+#include "games/wide/present/mesh_painter.h"
+#include "games/wide/screens/dust_between.h"
+#include "games/wide/screens/fight_view_wide.h"
 #include "unit/mesh_scenes.h"
 #include "wide_fight_toys.h"
 

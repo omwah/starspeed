@@ -4,11 +4,11 @@
 // cadence_loop_test.cpp.)
 #include "games/builtin_modules.h"
 #include "games/common/host/game_host.h"
-#include "games/common/host/pack_run.h"
 #include "games/common/module/builtin_module.h"
-#include "games/common/present/mesh_painter.h"
 #include "games/dos16/host/original_run.h"
 #include "games/dos16/present/original_presentation.h"
+#include "games/wide/host/pack_run.h"
+#include "games/wide/present/mesh_painter.h"
 
 #include <gtest/gtest.h>
 #include <string>

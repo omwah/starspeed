@@ -13,22 +13,22 @@
 #include "games/common/campaign/encounters.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/travel_subsystem.h"
-#include "games/common/trade/trade_components.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/travel_rules.h"
-#include "games/common/pack/pack_game.h"
 #include "games/common/replay.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
-#include "games/common/supply/cockpit_content_json.h"
-#include "games/common/supply/flipbook_scene.h"
 #include "games/common/trade/item_table.h"
+#include "games/common/trade/trade_components.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_story.h"
 #include "games/long_ebb/long_ebb_talk.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/pack/pack_game.h"
+#include "games/wide/supply/cockpit_content_json.h"
+#include "games/wide/supply/flipbook_scene.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -38,9 +38,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <gtest/gtest.h>
 #include <iterator>
-#include <functional>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>

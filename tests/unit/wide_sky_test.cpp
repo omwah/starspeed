@@ -2,8 +2,8 @@
 // a world, a sun as large as a sun, a hundred million units off), which pull ships by the same law
 // as the scenery does, from where they truly are, are not solid, and are only seen by direction and
 // size. A pack that allows none has the fight it had.
-#include "games/common/combat/wide/wide_math.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/wide_math.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <cstddef>
 #include <cstdint>

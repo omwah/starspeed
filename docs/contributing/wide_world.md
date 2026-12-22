@@ -1,13 +1,13 @@
 # The wide world: bodies, motion, bumps and shots
 
-`games/common/combat/wide/wide_world.{h,cpp}` is the second world a fight can be flown in. The original
+`games/wide/combat/wide_world.{h,cpp}` is the second world a fight can be flown in. The original
 games' fights keep to `combat::world` (16-bit places, a ship that moves only along its nose, a dead
 stop or a throw back when it runs into something). The wide world is for a game that gives its own
 rules: places that cannot wrap, an attitude that can point anywhere, velocities that carry on, and
 bodies that are solid. Nothing of the original games' world was changed to make it: the wide world is
 new code, and a pack opts in to it with `rules/fight_world.json` (see `docs/modding/experimental/fight-world.md`).
 
-It is whole numbers only, like the rest of `games/common/combat/wide` (the floating-point lint of
+It is whole numbers only, like the rest of `games/wide/combat` (the floating-point lint of
 `tools/lint.sh` covers it), so a fight comes out the same on every compiler and machine.
 
 ## What a body is
@@ -146,7 +146,7 @@ the same order, and the tests of `tests/unit/wide_world_test.cpp` that mirror `c
 the same expectations on the wide world.
 
 A species flies the wide world through its wide rules: `enemy_species::wide()` gives a
-`wide_species` (`games/common/combat/wide/wide_species.h`: `spawn_wide`, `think_wide` and
+`wide_species` (`games/wide/combat/wide_species.h`: `spawn_wide`, `think_wide` and
 `before_remove_wide`), and `flies_wide` says whether it flies there. A species of the wide world only
 derives from `wide_enemy_species`. The original games' species have the flat world's rules only
 (`dos_species` in `world.h`, through `dos_enemy_species`): `wide()` is null, and a wide fight against

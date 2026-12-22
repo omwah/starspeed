@@ -1,8 +1,8 @@
 // A scene of frames shown in turn: the reader, the animation it makes and a pack that gives one.
 #include "formats/modern/png.h"
-#include "games/common/pack/pack_content.h"
 #include "games/common/screens/animated_scene.h"
-#include "games/common/supply/flipbook_scene.h"
+#include "games/wide/pack/pack_content.h"
+#include "games/wide/supply/flipbook_scene.h"
 #include "vfs/vfs.h"
 
 #include <cstdint>

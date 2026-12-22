@@ -12,14 +12,14 @@
 #include "formats/original/model.h"
 #include "games/builtin_modules.h"
 #include "games/common/combat/fight_world.h"
-#include "games/common/combat/wide/wide_fight.h"
-#include "games/common/present/mesh_painter.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/screens.h"
-#include "games/common/screens/wide_marks.h"
 #include "games/common/ui/ui.h"
 #include "games/dos16/combat/world.h"
+#include "games/wide/combat/wide_fight.h"
+#include "games/wide/present/mesh_painter.h"
+#include "games/wide/screens/wide_marks.h"
 #include "render/indexed_renderer.h"
 
 #include <algorithm>

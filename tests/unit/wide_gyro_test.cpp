@@ -3,8 +3,8 @@
 // they were over thousands of frames, a spin about the middle axis flips over and over while one
 // about the longest or the shortest axis turns steadily, the angular momentum keeps its direction
 // in the world, and with the number at 0 a spin stays as it was.
-#include "games/common/combat/wide/gyro.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/gyro.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <algorithm>
 #include <array>

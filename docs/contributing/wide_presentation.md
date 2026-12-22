@@ -32,7 +32,7 @@ a mistake and is undone.
 
 ## What a wide fight can say that a flat one cannot
 
-`combat::wide_fight` (`games/common/combat/wide/wide_fight.h`) forwards every `fight_sim` call to a
+`combat::wide_fight` (`games/wide/combat/wide_fight.h`) forwards every `fight_sim` call to a
 `wide::wide_world`. Besides these it has:
 
  - `look(eye)`, `camera(eye)` and `projection(eye)`: the angles and matrices a screen draws with,
@@ -88,7 +88,7 @@ hooks that do nothing in the original games' screen.
 
 The drawing itself is not the screen's: `look_out_wide`, `draw_sky_of_world`, `draw_objects_into` and
 `radar_marks` keep what is the screen's (which look is settled, where the dust was last moved, the mesh
-layer, the chosen target) and hand the rest to `wide_view_painter` (`games/common/screens/wide_view_painter.h`),
+layer, the chosen target) and hand the rest to `wide_view_painter` (`games/wide/screens/wide_view_painter.h`),
 which draws any `wide_fight` from the eye of any body: the sky and the dust, the bodies from the model
 catalogue at the high byte of their model number, the shields as their boxes, the scenery's and the sky's
 meshes, the beams, the ray and the glare, and the radar's marks. It changes nothing of the world but what a

@@ -314,7 +314,7 @@ Nothing in a painter or a shader. With the stage of `tools/bodies3d.md` not done
 | Where | Change |
 |---|---|
 | `games/common/supply/cockpit_content.h`, `scenery_look` | the world's `light`; for the sun: `folder`, `body_radius`, `offset_degrees`, the `offsets` by name, `turn_seconds`, and whether there is one |
-| `games/common/supply/cockpit_content_json.cpp`, `read_scenery_world` and the list of `scenery`'s keys | read `world` and `sun` as above |
+| `games/wide/supply/cockpit_content_json.cpp`, `read_scenery_world` and the list of `scenery`'s keys | read `world` and `sun` as above |
 | `docs/modding/schemas/cockpit_content.schema.json`, `docs/modding/experimental/ship-content.md` | the keys, and that a system may show two discs |
 | `games/common/screens/screens.h`, `combat_screen::assets` | beside `scenery` and `scenery_view`: `scenery_sun` (a picture), its `body_radius` and its direction |
 | `games/common/campaign/campaign_screens.cpp`, where `a.scenery` is set | load `pictures/<sun.folder>/<name>.png`, take the offset for the name, work out `s` |

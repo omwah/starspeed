@@ -10,15 +10,15 @@
 // keys play it the same way each time. Its scene "drive_out" draws the same pictures each time, the
 // stars rushing and the tug over them.
 #include "formats/modern/gltf_read.h"
-#include "games/common/present/mesh_painter.h"
-#include "games/common/scene3d/scene3d_screen.h"
-#include "games/common/screens/drive_burn.h"
 #include "games/common/script/lua_mod_loader.h"
-#include "games/common/supply/cinematic_layout_json.h"
-#include "games/common/supply/mesh_content.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/present/mesh_painter.h"
+#include "games/wide/scene3d/scene3d_screen.h"
+#include "games/wide/screens/drive_burn.h"
+#include "games/wide/supply/cinematic_layout_json.h"
+#include "games/wide/supply/mesh_content.h"
 
 #include <algorithm>
 #include <cstdint>

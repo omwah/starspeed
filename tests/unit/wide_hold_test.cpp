@@ -3,7 +3,7 @@
 // stopped, a spin aim is reached and held, a torque of 0 leaves everything as it was, the torque
 // goes with the ship's mass and the player's power and switch, only ships are held, a ram's tumble
 // ends, and neither the order of the bodies nor a second run changes what is worked out.
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <algorithm>
 #include <array>

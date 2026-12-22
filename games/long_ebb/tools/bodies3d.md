@@ -45,14 +45,14 @@ Read from the code; where a thing was not run, it says so under "Not verified" a
 
 **A model far away is drawn as a real mesh, with no change to the painters, if it is placed with care.** The path is
 the ships': a set's list `models/<set>.json` names glTF files, the pack's mesh source reads a set the first time a
-`model_ref` names it (`pack_meshes::find` in `games/common/pack/pack_game.cpp`, any set name), and a painter draws a
+`model_ref` names it (`pack_meshes::find` in `games/wide/pack/pack_game.cpp`, any set name), and a painter draws a
 `draw_object` (a model, a place from the camera in whole units, an orientation) in a `view3d`.
 
 | Thing | What the code does | Where |
 |---|---|---|
 | File | glTF 2 (`.glb`), triangles only; positions, normals, one texture coordinate set, the material's base colour and base colour picture, its emissive factor (a lamp) and the colour run in its `extras` (`colours`). Vertex colours are not read | `engine/formats/modern/gltf_read.cpp` |
-| Size limits | 1,000,000 triangles and 4,000,000 points a file; 128 meshes a set; a list's `scale` at most 1000 and `radius` at most 32767. The pack's own rule is under 2,000 triangles | `gltf_read.cpp`, `games/common/supply/mesh_content.cpp` |
-| Place | `draw_object::x, y, z` are 32 bits and the sums are taken in 64, so a place 400,000 units off is held exactly | `place_mesh` in `games/common/present/mesh_painter.cpp` |
+| Size limits | 1,000,000 triangles and 4,000,000 points a file; 128 meshes a set; a list's `scale` at most 1000 and `radius` at most 32767. The pack's own rule is under 2,000 triangles | `gltf_read.cpp`, `games/wide/supply/mesh_content.cpp` |
+| Place | `draw_object::x, y, z` are 32 bits and the sums are taken in 64, so a place 400,000 units off is held exactly | `place_mesh` in `games/wide/present/mesh_painter.cpp` |
 | Nearest and farthest | A depth is the distance times 32767 (at the usual zoom). Nothing nearer than 65,536 of that (2 units) is drawn. The GPU cuts everything beyond 2,147,483,648 of it, which is **65,538 units**; the software painter has no far limit | `near_depth`, `far_depth`, the clip matrix in `place_mesh` |
 | Depth's grain | Depths are 32-bit floats (`D32_FLOAT` on the GPU, 16 bits if the device has no such format). The grain is about distance squared over 3.6e10 units: 0.03 units at 1,000, 2 at 8,000, 75 at 50,000, 4,800 at 400,000. So a body 5,000 across its radius drawn at 400,000 units has its front and back in the same two depth steps, and its faces are sorted by the order they are drawn in | `fill_triangle`, `engine/platform/sdl_gpu.cpp` |
 | Size on the picture | A mesh is projected at **half** the view's focal length: a radius R at distance D is `focal / 2 * R / D` across (the unit test `a_views_focal_length_sets_plain_perspective_at_any_angle_off_axis` holds this). The disc is `body_radius * focal / distance`, so with the pack's numbers (5,000 at 50,000, focal 832) the disc's radius is 83 and a mesh of the same radius at the same distance would be 41.6 | `mesh_placement::on_picture`, `combat_screen::draw_scenery` |
@@ -61,7 +61,7 @@ the ships': a set's list `models/<set>.json` names glTF files, the pack's mesh s
 | Light | There is a lighting model, one light for a whole pass: `view3d::light` (a direction, not a place; the cockpit leaves it at `{-36, 36, 36}`), turned into each object's own axes by the object's orientation only. A face shows its base colour times `0.35 + 0.65 * max(0, n . l)`, never over 1. The software painter takes one normal for a triangle (flat); the GPU takes the points' normals, so a model with one normal a face is flat there too. With `view3d::shaded` false a face shows its base colour. A material with a colour run shows the run's entry for how far the face is turned to the light instead, as it stands (stage 2) | `place_mesh`, `paint_flat`, `engine/platform/shaders/mesh.vert` |
 | Colour | True colour (the meshes go on an RGBA layer over the cockpit's indexed picture, under the sight). A material without a colour run has no second colour for an unlit face: it is drawn at 35 %. One with a run is drawn in the run's colours only, which for these models are palette entries; an emissive one shows its colour and has a glow | `combat_screen::use_mesh_layer` |
 | Pictures on a model | The GPU painter draws a base colour picture; the software painter ignores it. The pack's models have none | `paint_flat` |
-| The wide world | Places are whole numbers of 1/256 unit in 32 bits, so a body can stand up to 8,388,607 units from the middle: a thing at 50,000 or 400,000 could be a body of the fight. It should not be: it would be bumped, shot and shown on the radar, and the far-off body has no parallax. It is scenery, placed from the eye | `games/common/combat/wide/body.h` |
+| The wide world | Places are whole numbers of 1/256 unit in 32 bits, so a body can stand up to 8,388,607 units from the middle: a thing at 50,000 or 400,000 could be a body of the fight. It should not be: it would be bumped, shot and shown on the radar, and the far-off body has no parallax. It is scenery, placed from the eye | `games/wide/combat/body.h` |
 
 So, with the pack's numbers:
 
@@ -82,7 +82,7 @@ the next list.
 
 | # | Gap | File, function | Change |
 |---|---|---|---|
-| 1 | Scenery is only ever a picture | `games/common/supply/cockpit_content_json.cpp` `read_scenery_world`; `cockpit_content.h` `scenery_look`; `docs/modding/schemas/cockpit_content.schema.json` | read `scenery.models` (below) |
+| 1 | Scenery is only ever a picture | `games/wide/supply/cockpit_content_json.cpp` `read_scenery_world`; `cockpit_content.h` `scenery_look`; `docs/modding/schemas/cockpit_content.schema.json` | read `scenery.models` (below) |
 | 2 | The fight's screen is given a picture, not a model | `games/common/screens/screens.h` `combat_screen::assets`; `games/common/campaign/campaign_screens.cpp` (where `a.scenery` is set) | give the place's model, its still model, axis, light and turn time |
 | 3 | Nothing draws a model as scenery | `games/common/screens/combat_screen.cpp` `draw_scenery` | a pass of the painter before the ships' (below) |
 | 4 | The ships' pass clears the mesh layer | `combat_screen::draw_objects_into`, `draw_objects_wide_into` (`use_mesh_layer(target, true)`) | not afresh when the scenery's pass has drawn |
@@ -325,7 +325,7 @@ turn is the same on every run; it goes on while the body is drawn at all, the ar
 | Where | Change |
 |---|---|
 | `games/common/supply/cockpit_content.h`, `scenery_look` | add `model_set`, and by place: `model`, `still`, `axis`, `light`, `lit_from_eye`, `turn_seconds` |
-| `games/common/supply/cockpit_content_json.cpp`, `read_scenery_world` | read `models` as above; a key that is not named, a value of the wrong kind or out of range stops the launcher naming the file and the place in it, as the other keys do. It does not check that the set or the mesh exists |
+| `games/wide/supply/cockpit_content_json.cpp`, `read_scenery_world` | read `models` as above; a key that is not named, a value of the wrong kind or out of range stops the launcher naming the file and the place in it, as the other keys do. It does not check that the set or the mesh exists |
 | `docs/modding/schemas/cockpit_content.schema.json`, `docs/modding/experimental/ship-content.md` | the keys; the sentence that reserves `models/system_<n>.glb` goes |
 | `games/common/screens/screens.h`, `combat_screen::assets` | beside `scenery`: `scenery_model` and `scenery_still` (a `present::model_ref` each, the set's name and the mesh's number, -1 for none), `scenery_radius_units` (the list's `radius`), and in `scenery_placing`: `axis`, `light`, `lit_from_eye`, `turn_frames` |
 | `games/common/campaign/campaign_screens.cpp`, where `a.scenery` is set | look the place up in `models`, find the mesh's number and radius in the set's list (`content_source::meshes`), turn `axis` and `light` into the world's axes from the body's direction, and fill the above. The picture is still loaded |
@@ -347,7 +347,7 @@ part without one does, and not the run's first.
 |---|---|
 | `engine/formats/modern/gltf_read.h`, `gltf_mesh` | `std::vector<std::array<std::uint8_t, 3>> ramp`: the material's `extras.colours` (1 to 8 rows of three numbers 0 to 255; anything else: empty) |
 | `engine/formats/modern/gltf_read.cpp`, `read_model` | read it from the material's `extras` |
-| `games/common/present/mesh_painter.h`, `mesh_model::part`; `make_mesh_model` | carry `ramp` |
+| `games/wide/present/mesh_painter.h`, `mesh_model::part`; `make_mesh_model` | carry `ramp` |
 | `mesh_painter.cpp`, `paint_flat` | for a part with a ramp of N: `t` is `towards` as it is worked out now (before the ambient part); N = 1, or the view unlit: `ramp[0]`; `t <= 0`: `ramp[0]`; else `ramp[1 + min(N - 2, floor(t * (N - 1)))]`; the colour is written as it stands. A part with no ramp is drawn as now |
 | `engine/render/gpu_surface.h`, `gpu_draw`; `gpu_painter::draw`; `engine/platform/shaders/mesh.vert`, `mesh.frag`; `engine/platform/sdl_gpu.cpp` | the run and its length in the draw's uniforms; the vertex shader passes `dot(normal, light)` on unclamped (flat, since a face's points share a normal), the fragment shader picks the entry by the same rule. Shaders are rebuilt (`tools/shaders`) |
 | `mesh_painter.cpp`, `shape_of` (what an uploaded model is checked against) | mix the ramp in |

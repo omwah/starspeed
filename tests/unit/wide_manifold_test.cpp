@@ -3,8 +3,8 @@
 // resting body keeps still where one point would tip it; an off-centre hit still turns a body; the
 // boxes of a model weigh what the model gives them, and a body that loses a box has the mass, the
 // centre of mass and the radii of gyration of the boxes left.
-#include "games/common/combat/wide/manifold.h"
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/manifold.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <algorithm>
 #include <array>

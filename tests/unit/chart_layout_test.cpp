@@ -1,10 +1,10 @@
 // The star chart laid out by its layout record: read from a pack's `layouts/chart.json`, every
 // element drawn where the record puts it, and the chart at 1280 by 720.
 #include "games/common/campaign/campaign.h"
-#include "games/common/pack/pack_game.h"
-#include "games/common/screens/cockpit_layout_json.h"
 #include "games/common/sequence/front_json.h"
-#include "games/common/supply/chart_layout_json.h"
+#include "games/wide/pack/pack_game.h"
+#include "games/wide/screens/cockpit_layout_json.h"
+#include "games/wide/supply/chart_layout_json.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 #include "temp_root.h"

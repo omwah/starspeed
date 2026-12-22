@@ -4,9 +4,9 @@
 // body's textbook answer worked out in long doubles (the library itself is whole numbers), and the
 // laws that a bump keeps: linear and angular momentum, no energy made, the mirror result when the
 // two bodies change places.
-#include "games/common/combat/wide/contact.h"
-#include "games/common/combat/wide/wide_math.h"
 #include "games/dos16/combat/combat.h"
+#include "games/wide/combat/contact.h"
+#include "games/wide/combat/wide_math.h"
 
 #include <algorithm>
 #include <array>

@@ -8,12 +8,12 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/ship_model.h"
-#include "games/common/combat/wide/wide_world.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <algorithm>
 #include <cmath>

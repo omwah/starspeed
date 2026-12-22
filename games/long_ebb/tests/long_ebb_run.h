@@ -12,7 +12,6 @@
 #include "games/common/hooks/front_end.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/host/game_host.h"
-#include "games/common/pack/pack_game.h"
 #include "games/common/preferences.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
@@ -21,6 +20,7 @@
 #include "games/common/session.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_module.h"
+#include "games/wide/pack/pack_game.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

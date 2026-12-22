@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes games/common/combat/wide/wide_tables.inc: the tables of the wide world's whole-number maths.
+"""Writes games/wide/combat/wide_tables.inc: the tables of the wide world's whole-number maths.
 
     python3 tools/wide_tables.py            # writes the tables
     python3 tools/wide_tables.py --check    # exits 1 if the file differs from what this would write
@@ -26,7 +26,7 @@ getcontext().prec = DIGITS + 10
 EPS = Decimal(10) ** -(DIGITS + 5)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TARGET = os.path.join(os.path.dirname(HERE), "games", "common", "combat", "wide", "wide_tables.inc")
+TARGET = os.path.join(os.path.dirname(HERE), "games", "wide", "combat", "wide_tables.inc")
 
 QUARTER_STEPS = 4096
 CORDIC_STEPS = 32

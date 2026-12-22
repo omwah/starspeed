@@ -4,7 +4,7 @@
 #include "ext/registry.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/save_sections.h"
-#include "games/common/pack/pack_game.h"
+#include "games/wide/pack/pack_game.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

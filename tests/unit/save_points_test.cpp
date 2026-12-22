@@ -5,7 +5,7 @@
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/save_points.h"
-#include "games/common/pack/pack_game.h"
+#include "games/wide/pack/pack_game.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

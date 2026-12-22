@@ -5,9 +5,9 @@
 // exit (the key taken, the lantern's shutter chosen), the tide clock wound and chiming, the save in a room and the
 // load back into it; and the same pictures and state in every replay.
 #include "games/common/campaign/campaign.h"
-#include "games/common/room/room_director.h"
-#include "games/common/room/room_screen.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/room/room_director.h"
+#include "games/wide/room/room_screen.h"
 #include "input/recording.h"
 #include "temp_root.h"
 

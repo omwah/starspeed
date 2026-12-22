@@ -1,9 +1,9 @@
 // `starspeed-pack folders`: finds the JSON files of a pack that lie in the wrong folder, by what
 // they hold, and with --fix moves each to the one place it belongs (with Git where the pack is in
 // a Git work tree), changing the paths of the pack's ledgers to match. The judgement of one file
-// is games/common/pack/json_kinds.h's.
-#include "games/common/pack/json_kinds.h"
-#include "games/common/pack/pack_manifest.h"
+// is games/wide/pack/json_kinds.h's.
+#include "games/wide/pack/json_kinds.h"
+#include "games/wide/pack/pack_manifest.h"
 #include "pack/pack_tool.h"
 
 #include <algorithm>

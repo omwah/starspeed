@@ -7,10 +7,10 @@
 #include "games/common/campaign/travel.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_layout.h"
-#include "games/common/pack/pack_game.h"
 #include "games/common/world/species_ids.h"
 #include "games/common/world/world_fields.h"
 #include "games/originals/originals.h"
+#include "games/wide/pack/pack_game.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

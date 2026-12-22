@@ -9,8 +9,8 @@
 #include "formats/modern/aseprite_read.h"
 #include "formats/modern/png_read.h"
 #include "games/common/animation/sprite.h"
-#include "games/common/supply/sprite_ase.h"
-#include "games/common/supply/sprite_json.h"
+#include "games/wide/supply/sprite_ase.h"
+#include "games/wide/supply/sprite_json.h"
 
 #include <algorithm>
 #include <chrono>

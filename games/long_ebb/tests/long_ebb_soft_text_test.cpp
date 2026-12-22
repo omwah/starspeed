@@ -3,9 +3,9 @@
 // face blends its edges on a truecolour picture, unless the game says soft_text = false.
 #include "content/content.h"
 #include "formats/modern/png_read.h"
-#include "games/common/pack/font_atlas.h"
-#include "games/common/pack/pack_manifest.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/pack/font_atlas.h"
+#include "games/wide/pack/pack_manifest.h"
 #include "render/two_plane_renderer.h"
 
 #include <array>

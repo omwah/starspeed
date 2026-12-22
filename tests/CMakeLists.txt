@@ -307,7 +307,7 @@ add_test(NAME layers.includes_fixture COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CM
          -DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/layers/includes/manifest.txt -DKNOWN=${CMAKE_CURRENT_SOURCE_DIR}/layers/includes/known.txt
          -P ${PROJECT_SOURCE_DIR}/cmake/check_layer_includes.cmake)
 set_tests_properties(layers.includes_fixture PROPERTIES
-  PASS_REGULAR_EXPRESSION "games/originals/a\\.cpp \\(dos16\\) includes games/common/combat/wide/w\\.h.*games/originals/b\\.cpp \\(dos16\\) includes games/common/combat/wide/w\\.h"
+  PASS_REGULAR_EXPRESSION "games/originals/a\\.cpp \\(dos16\\) includes games/wide/combat/w\\.h.*games/originals/b\\.cpp \\(dos16\\) includes games/wide/combat/w\\.h"
   FAIL_REGULAR_EXPRESSION "includes checked")
 set_tests_properties(layers.links_ok PROPERTIES PASS_REGULAR_EXPRESSION "layers fixture: passed")
 set_tests_properties(layers.links_forbidden PROPERTIES

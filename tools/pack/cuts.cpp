@@ -4,7 +4,7 @@
 #include "formats/modern/png.h"
 #include "formats/modern/png_read.h"
 #include "games/common/screens/trade_page_record.h"
-#include "games/common/supply/talk_layout_json.h"
+#include "games/wide/supply/talk_layout_json.h"
 #include "pack/pack_tool.h"
 #include "render/renderer.h"
 #include "vfs/vfs.h"

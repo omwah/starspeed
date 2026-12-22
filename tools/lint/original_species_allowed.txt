@@ -1,7 +1,7 @@
 # Files of the shared code that may name a species of the original games, one path a line, the reason after the `#`.
 # None joins this list for convenience: what a file does for the originals' species belongs in games/originals.
-games/dos16/supply/original_content.cpp   # the content source of the originals' files: it reads their tables by name
+games/dos16/supply/original_content.cpp    # the content source of the originals' files: it reads their tables by name
 games/common/supply/words_json.cpp         # the words file's keys, which the schemas in docs/modding/schemas document
 games/common/supply/world_names.h          # (the same keys, as fields)
-games/common/pack/json_kinds.cpp           # (the same keys, in the folder classifier's table of the schemas' keys)
+games/wide/pack/json_kinds.cpp             # (the same keys, in the folder classifier's table of the schemas' keys)
 games/common/screens/screens.cpp           # "HUMAN" is the word for the player's own species (in both games), which a test pins

@@ -9,10 +9,10 @@
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/screens.h"
-#include "games/common/screens/wide_combat_screen.h"
 #include "games/common/sequence/menu_screen.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
+#include "games/wide/screens/wide_combat_screen.h"
 
 #include <algorithm>
 #include <array>

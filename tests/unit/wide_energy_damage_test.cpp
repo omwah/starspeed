@@ -3,8 +3,8 @@
 // less, and the energy the formula counts is the energy the bump took out, worked out independently
 // from the velocities and spins before and after. The floor, the cap and a pair that is not closing
 // are held as they are by speed.
-#include "games/common/combat/wide/contact.h"
-#include "games/common/combat/wide/wide_math.h"
+#include "games/wide/combat/contact.h"
+#include "games/wide/combat/wide_math.h"
 
 #include <algorithm>
 #include <cstdint>

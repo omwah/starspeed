@@ -4,7 +4,7 @@
 // ones), the example store room's round trip, the preview's bytes and pixels, the check's warning
 // of a map its set file is no longer imported from, and the command line.
 #include "formats/modern/png_read.h"
-#include "games/common/room/room_set.h"
+#include "games/wide/room/room_set.h"
 #include "pack/pack_tool.h"
 #include "pack_picture_files.h"
 #include "temp_root.h"

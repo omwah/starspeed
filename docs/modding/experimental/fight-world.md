@@ -1046,4 +1046,4 @@ Inside a body's own radius `R` (a body of scenery's `radius`, a ship's) the pull
 body's middle. A pull is held to 65536 fine units a frame, each frame; with `gravity_reach` a body farther than that many
 units from another does not feel it, which bounds the work of a crowded fight (the work is the number of pulling bodies
 times the number of bodies that feel it, at most 80 times 64). The arithmetic is whole numbers throughout; the bounds are
-in `games/common/combat/wide/wide_gravity.cpp`.
+in `games/wide/combat/wide_gravity.cpp`.

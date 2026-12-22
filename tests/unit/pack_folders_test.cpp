@@ -1,7 +1,7 @@
 // `starspeed-pack folders`: what it tells of files in the wrong folder, what --fix moves (and with
 // what, and what it will not), the ledgers it changes, the folders it leaves alone, Git renames,
 // and its exit codes.
-#include "games/common/pack/pack_game.h"
+#include "games/wide/pack/pack_game.h"
 #include "pack/pack_tool.h"
 #include "temp_root.h"
 

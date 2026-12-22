@@ -2,7 +2,7 @@
 # (cmake/layers.cmake), unless the include is listed in cmake/layer_known_includes.txt.
 #   cmake -DSOURCE_DIR=<the source> -DMANIFEST=<build>/layer_sources.txt [-DKNOWN=<list>] -P cmake/check_layer_includes.cmake
 # A file's layer is its target's (from the manifest the configure writes); a header's is the layer of the
-# source beside it of the same name, else that of its directory: games/common/combat/wide, pack, scene3d,
+# source beside it of the same name, else that of its directory: games/wide/combat, pack, scene3d,
 # room and games/long_ebb are the wide side's, games/originals, lightspeed, hyperspeed, games/common/opening,
 # games/common/supply/original_* and engine/import the original games'; the rest is the core's.
 if(NOT KNOWN)

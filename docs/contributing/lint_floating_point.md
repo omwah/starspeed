@@ -1,8 +1,8 @@
 # The wide simulation uses no floating point
 
 Check 6 of `tools/lint.sh` keeps floating point out of the wide simulation, so that it comes out the
-same on every compiler and machine. It covers `games/common/combat/wide`,
-`games/common/flight/wide` and `games/common/script/lua_wide_fields.*`, and reports:
+same on every compiler and machine. It covers `games/wide/combat`,
+`games/common/flight/wide` and `games/wide/script/lua_wide_fields.*`, and reports:
 
 - the words `float` and `double`, the headers `<cmath>` and `<math.h>`, and calls such as
   `std::sqrt`, `std::sin` or `std::round`;

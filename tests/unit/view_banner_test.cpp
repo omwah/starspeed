@@ -1,7 +1,7 @@
-// The name banner (games/common/screens/view_banner.h): a label for a time, counted in the ticks
+// The name banner (games/wide/screens/view_banner.h): a label for a time, counted in the ticks
 // it is stepped through, drawn at the top right of a picture. It knows nothing of the views.
 #include "cockpit_test_assets.h"
-#include "games/common/screens/view_banner.h"
+#include "games/wide/screens/view_banner.h"
 #include "render/indexed_renderer.h"
 
 #include <algorithm>

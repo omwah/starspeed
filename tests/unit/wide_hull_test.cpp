@@ -2,9 +2,9 @@
 // without boxes keeps ships out of its sphere as before; with them it keeps them out of the boxes
 // (bumped at a box, passed through a gap the sphere would have shut) and a docking place on it
 // says when the ship has docked.
-#include "games/common/combat/wide/wide_math.h"
-#include "games/common/combat/wide/wide_world.h"
-#include "games/common/supply/cockpit_content_json.h"
+#include "games/wide/combat/wide_math.h"
+#include "games/wide/combat/wide_world.h"
+#include "games/wide/supply/cockpit_content_json.h"
 
 #include <algorithm>
 #include <cstddef>

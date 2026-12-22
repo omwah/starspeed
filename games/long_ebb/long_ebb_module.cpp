@@ -2,8 +2,8 @@
 
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/hooks/mod_host.h"
-#include "games/common/pack/pack_module.h"
 #include "games/long_ebb/long_ebb_rules.h"
+#include "games/wide/pack/pack_module.h"
 
 #include <array>
 #include <stdexcept>

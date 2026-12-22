@@ -2,7 +2,7 @@
 // `spin_about_centre`): the centre of mass keeps its straight line, the attitude is the one the
 // origin's pivot gives, a turn that is asked for pivots about the origin unless the pack says
 // otherwise, and a body whose centre of mass is its origin is not moved at all.
-#include "games/common/combat/wide/wide_world.h"
+#include "games/wide/combat/wide_world.h"
 
 #include <algorithm>
 #include <array>
