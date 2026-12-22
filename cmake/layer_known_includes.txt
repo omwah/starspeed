@@ -1,14 +1,8 @@
 # The includes that break the layers today (see cmake/layers.cmake): "<file> -> <header>: until <what must happen>".
 # The test layers.includes fails on an include across the layers that is not here, and on a line here
 # whose include is gone (take it off).
-games/common/hooks/room_scripts.h -> games/common/room/room_script.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/hooks/scene3d_scripts.h -> games/common/scene3d/scene3d_script.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/host/game_host.cpp -> games/common/pack/pack_module.h: until a pack is opened through a provider the packs' side registers
 games/common/host/game_host.h -> engine/import/detect.h: until the original games' detection runs from a policy of their own and not from the host
-games/common/script/lua_room.cpp -> games/common/room/room_state.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/script/lua_room.cpp -> games/common/supply/boxes_layout_json.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/script/lua_scene3d.cpp -> games/common/scene3d/scene3d_set.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/script/lua_scene3d.cpp -> games/common/supply/boxes_layout_json.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/script/lua_species.cpp -> games/common/combat/combat.h: until Lua species of each world are made by that world's side
 games/common/script/lua_species.cpp -> games/common/combat/wide/wide_world.h: until Lua species of each world are made by that world's side
 games/common/script/lua_species.cpp -> games/common/combat/world.h: until Lua species of each world are made by that world's side

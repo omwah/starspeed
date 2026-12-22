@@ -11,6 +11,10 @@ namespace starspeed::games {
 /// Every built-in module there is: the common one, then each game's.
 std::span<const builtin_module> builtin_modules();
 
+/// The parts of the scripts' API the program's sides give (the wide side's 3D scenes and rooms),
+/// which come with the common module: none where the program runs no scripts.
+std::span<const script_part_maker> builtin_script_parts();
+
 /// What makes the cockpits of the fights of both worlds: the wide one's where a fight's assets ask
 /// for it (`combat::fight_world::kind::wide`), the original games' otherwise.
 std::unique_ptr<screens::cockpit_maker> make_cockpit_maker();

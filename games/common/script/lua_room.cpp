@@ -1,6 +1,7 @@
 // A Lua mod's rooms (see the header).
 #include "games/common/script/lua_room.h"
 
+#include "games/common/room/room_script.h"
 #include "games/common/room/room_state.h"
 #include "games/common/script/lua_args.h"
 #include "games/common/script/lua_store.h"
@@ -1610,6 +1611,27 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
         st->requests->ask(std::move(request));
         return 0;
     });
+}
+
+namespace {
+class room_part final : public lua_part {
+public:
+    explicit room_part(const lua_part_sources& sources)
+        : state_(make_room_state(*sources.runtime, sources.requests, sources.data, sources.variables,
+                       sources.there)) {}
+    void give(lua_mod& mod, const std::function<void(std::string_view)>& unsettled) override {
+        give_rooms(state_, mod, unsettled);
+    }
+    void forget(const lua_mod& mod) override { forget_rooms(*state_, mod); }
+    std::unique_ptr<hooks::room_scripts> rooms() const override { return room_service(state_); }
+
+private:
+    std::shared_ptr<lua_rooms> state_;
+};
+} // namespace
+
+std::unique_ptr<lua_part> make_lua_room_part(const lua_part_sources& sources) {
+    return std::make_unique<room_part>(sources);
 }
 
 } // namespace starspeed::games::script

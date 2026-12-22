@@ -198,13 +198,17 @@ if(TARGET starspeed::script)
   add_library(starspeed_game_script STATIC common/script/lua_hooks.cpp common/script/lua_mod_loader.cpp
               common/script/lua_pages.cpp common/script/lua_species.cpp
               common/script/lua_store.cpp common/script/lua_wide_fields.cpp
-              common/script/lua_scene3d.cpp common/script/lua_room.cpp
               ${CMAKE_CURRENT_BINARY_DIR}/embedded_scripts.cpp)
   add_library(starspeed::game_script ALIAS starspeed_game_script)
   target_include_directories(starspeed_game_script PUBLIC ${PROJECT_SOURCE_DIR})
   target_link_libraries(starspeed_game_script PUBLIC starspeed::script starspeed::game_hooks starspeed::game_campaign nlohmann_json::nlohmann_json PRIVATE starspeed::lua)
-  # (Known edges to both sides: Lua species of either world, the scenes' and rooms' scripts.)
-  target_link_libraries(starspeed_game_script PRIVATE starspeed::game_dos16_combat starspeed::game_combat_wide starspeed::game_wide_scenes starspeed::game_wide_layouts)
+  # (Known edges to both sides: Lua species of either world.)
+  target_link_libraries(starspeed_game_script PRIVATE starspeed::game_dos16_combat starspeed::game_combat_wide)
+  # The parts of the scripts' API the wide side gives: the packs' 3D scenes and rooms.
+  add_library(starspeed_game_wide_script STATIC common/script/lua_scene3d.cpp common/script/lua_room.cpp)
+  add_library(starspeed::game_wide_script ALIAS starspeed_game_wide_script)
+  target_include_directories(starspeed_game_wide_script PUBLIC ${PROJECT_SOURCE_DIR})
+  target_link_libraries(starspeed_game_wide_script PUBLIC starspeed::game_script starspeed::game_wide_scenes starspeed::game_wide_layouts PRIVATE starspeed::lua)
 endif()
 
 # What a run is made of outside the screens.
@@ -339,6 +343,10 @@ target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_module_common starspeed::game_pack_module starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::game_long_ebb
                       starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_dos16_campaign starspeed::game_dos16_present
                       starspeed::game_dos16_screens starspeed::game_wide_view starspeed::game_wide_campaign)
+if(TARGET starspeed::game_wide_script)
+  target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_wide_script)
+  target_compile_definitions(starspeed_game_modules PRIVATE STARSPEED_HAVE_LUA)
+endif()
 
 # The wide world: whole-number maths (exact roots, a sine table, an arctangent, Q30 rotation matrices), contacts and the world itself.
 add_library(starspeed_game_combat_wide STATIC common/combat/wide/wide_math.cpp common/combat/wide/contact.cpp common/combat/wide/gyro.cpp common/combat/wide/wide_impulse.cpp common/combat/wide/wide_gravity.cpp common/combat/wide/wide_tug.cpp common/combat/wide/manifold.cpp common/combat/wide/wide_world.cpp common/combat/wide/wide_fight.cpp)

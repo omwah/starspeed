@@ -25,6 +25,7 @@
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/script_requests.h"
+#include "games/common/script/lua_parts.h"
 #include "script/lua_runtime.h"
 
 #include <cstdint>
@@ -58,5 +59,8 @@ void forget_rooms(lua_rooms& state, const starspeed::script::lua_mod& mod);
 
 /// The rooms registered, as the game finds them.
 std::unique_ptr<hooks::room_scripts> room_service(std::shared_ptr<lua_rooms> state);
+
+/// The part of the scripts' API that gives them (lua_parts.h): the wide side's.
+std::unique_ptr<lua_part> make_lua_room_part(const lua_part_sources& sources);
 
 } // namespace starspeed::games::script

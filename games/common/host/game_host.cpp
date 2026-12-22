@@ -211,6 +211,9 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.data = &data_;
     sources.game_module = game_module_;
     sources.requests = requests_;
+    for (const auto& module : table)
+        for (const auto make : module.script_parts)
+            sources.parts.push_back(make);
     const auto lua = std::make_shared<script::lua_mod_loader>(std::move(sources), mods.mods);
     loader_.register_kind(lua);
     mod_states_ = lua;
@@ -249,8 +252,10 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
 #ifdef STARSPEED_HAVE_LUA
     lua->finish(); // (`ss.game` now shows the data as the data mods leave it)
     // (The 3D scenes the scripts registered, which the game plays by name.)
-    services_.provide<hooks::scene3d_scripts>("starspeed.scripts", lua->scenes3d());
-    services_.provide<hooks::room_scripts>("starspeed.scripts", lua->rooms());
+    if (auto scenes = lua->scenes3d())
+        services_.provide<hooks::scene3d_scripts>("starspeed.scripts", std::move(scenes));
+    if (auto rooms = lua->rooms())
+        services_.provide<hooks::room_scripts>("starspeed.scripts", std::move(rooms));
 #endif
     for (const auto& id : loader_.player_loaded())
         for (const auto& mod : mods.mods)

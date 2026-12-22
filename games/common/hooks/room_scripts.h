@@ -3,7 +3,6 @@
 /// a playing is the room's script, ready to run on the room's screen. Provided by the scripts'
 /// loader where the program runs scripts; a game without it has no rooms.
 
-#include "games/common/room/room_script.h"
 
 #include <memory>
 #include <optional>
@@ -11,7 +10,14 @@
 #include <string_view>
 #include <vector>
 
+namespace starspeed::games::room {
+struct room_options;
+class room_script;
+} // namespace starspeed::games::room
+
 namespace starspeed::games::hooks {
+
+/// (What a room is and how it is played are the wide side's: room/room_script.h.)
 
 class room_scripts {
 public:

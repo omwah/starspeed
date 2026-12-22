@@ -25,6 +25,7 @@
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/hooks/script_requests.h"
+#include "games/common/script/lua_parts.h"
 #include "script/lua_runtime.h"
 
 #include <cstdint>
@@ -56,5 +57,8 @@ void forget_scenes(lua_scene3d& state, const starspeed::script::lua_mod& mod);
 
 /// The scenes registered, as the game finds them.
 std::unique_ptr<hooks::scene3d_scripts> scene3d_service(std::shared_ptr<lua_scene3d> state);
+
+/// The part of the scripts' API that gives them (lua_parts.h): the wide side's.
+std::unique_ptr<lua_part> make_lua_scene3d_part(const lua_part_sources& sources);
 
 } // namespace starspeed::games::script

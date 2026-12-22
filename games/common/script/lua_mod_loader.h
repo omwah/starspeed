@@ -8,8 +8,8 @@
 ///   whole name, a number or a text, with `ss.vars.set_any(name, value)` and
 ///   `ss.vars.add_any(name, amount)` (experimental);
 /// - `ss.scene3d(name, opts, fn)` and `ss.play_scene3d(name, args, opts)`: 3D scenes
-///   (lua_scene3d.h);
-/// - `ss.room(name, opts, fn)` and `ss.room_open(name, args)`: rooms (lua_room.h);
+///   (lua_scene3d.h), and `ss.room(name, opts, fn)` and `ss.room_open(name, args)`: rooms
+///   (lua_room.h), where the top level gives the loader the wide side's parts (lua_parts.h);
 /// - `ss.on(event, fn)`: `fn(e)` hears an event (hooks/events.h); an event that can be called off
 /// is, if `fn` sets
 ///   `e.cancelled`. A handler of what is told while a fight is on (`fight_started`, and any event
@@ -59,6 +59,7 @@
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/hooks/script_requests.h"
+#include "games/common/script/lua_parts.h"
 #include "games/common/world/text_variables.h"
 #include "script/lua_runtime.h"
 
@@ -76,8 +77,6 @@ namespace starspeed::games::script {
 
 struct lua_pages;
 struct lua_named_events;
-struct lua_scene3d;
-struct lua_rooms;
 
 /// What the loader needs of the program.
 struct lua_sources {
@@ -116,6 +115,9 @@ struct lua_sources {
     std::function<void(std::string_view mod, std::string_view line)> log;
     /// Where the scripts' requests are queued (none given: a queue of the loader's own).
     std::shared_ptr<hooks::script_requests> requests;
+    /// The parts of the API the sides of the program give (lua_parts.h: the wide side's 3D scenes
+    /// and rooms), in the order each mod is given them (none: the scripts have none).
+    std::vector<lua_part_maker> parts;
 };
 
 /// The names of the events a mod can hear (`ss.on`).
@@ -149,9 +151,11 @@ public:
     starspeed::script::lua_runtime& runtime() { return runtime_; }
     /// Where the scripts' requests are queued.
     const std::shared_ptr<hooks::script_requests>& requests() const { return sources_.requests; }
-    /// The 3D scenes the scripts register (`ss.scene3d`), as the game finds them by name.
+    /// The 3D scenes the scripts register (`ss.scene3d`), as the game finds them by name (null:
+    /// no part the loader was given registers them).
     std::unique_ptr<hooks::scene3d_scripts> scenes3d() const;
-    /// The rooms the scripts register (`ss.room`), as the game finds them by name.
+    /// The rooms the scripts register (`ss.room`), as the game finds them by name (null: no part
+    /// the loader was given registers them).
     std::unique_ptr<hooks::room_scripts> rooms() const;
 
     /// The scripts' own events queued in one tick past which the rest of that tick's are dropped (a
@@ -184,8 +188,7 @@ private:
     hooks::mod_host* registering_ = nullptr; ///< what the mod now loading registers through
     starspeed::script::lua_runtime runtime_;
     std::shared_ptr<lua_named_events> named_;
-    std::shared_ptr<lua_scene3d> scenes3d_;
-    std::shared_ptr<lua_rooms> rooms_;
+    std::vector<std::unique_ptr<lua_part>> parts_; ///< made from `lua_sources::parts`, in order
     /// The game's own script: it writes any of the game's variables, not only its own.
     std::set<std::string, std::less<>> own_scripts_;
     std::shared_ptr<const void> there_ = std::make_shared<char>(); ///< gone when the loader is

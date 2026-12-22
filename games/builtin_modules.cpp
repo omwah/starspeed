@@ -11,10 +11,20 @@
 #include "games/hyperspeed/hyperspeed_module.h"
 #include "games/lightspeed/lightspeed_module.h"
 #include "games/long_ebb/long_ebb_module.h"
+#ifdef STARSPEED_HAVE_LUA
+#include "games/common/script/lua_room.h"
+#include "games/common/script/lua_scene3d.h"
+#endif
 
 namespace starspeed::games {
 
 namespace {
+#ifdef STARSPEED_HAVE_LUA
+/// The parts of the scripts' API the wide side gives: the 3D scenes, then the rooms.
+constexpr script_part_maker wide_script_parts[] = {script::make_lua_scene3d_part,
+                                                   script::make_lua_room_part};
+#endif
+
 /// The cockpits of both worlds: the wide one's where the fight's assets ask for it, the original
 /// games' otherwise.
 class both_worlds_cockpits final : public screens::cockpit_maker {
@@ -46,9 +56,17 @@ void load_common_module(hooks::mod_host& host) {
     common::load_module(host, present::make_original_presentation(), make_side_makers());
 }
 
+std::span<const script_part_maker> builtin_script_parts() {
+#ifdef STARSPEED_HAVE_LUA
+    return wide_script_parts;
+#else
+    return {};
+#endif
+}
+
 std::span<const builtin_module> builtin_modules() {
-    static constexpr builtin_module modules[] = {
-        {common_module_id, load_common_module},
+    static const builtin_module modules[] = {
+        {common_module_id, load_common_module, false, builtin_script_parts()},
         {pack::pack_module_id, pack::load_module},
         {lightspeed::module_id, lightspeed::load_module},
         {hyperspeed::module_id, hyperspeed::load_module},

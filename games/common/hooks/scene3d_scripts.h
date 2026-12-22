@@ -3,7 +3,6 @@
 /// one: a playing is the scene's story, ready to run on the scene's screen. Provided by the scripts'
 /// loader where the program runs scripts; a game without it has no 3D scenes.
 
-#include "games/common/scene3d/scene3d_script.h"
 
 #include <memory>
 #include <optional>
@@ -11,7 +10,14 @@
 #include <string_view>
 #include <vector>
 
+namespace starspeed::games::scene3d {
+struct scene_options;
+class scene_script;
+} // namespace starspeed::games::scene3d
+
 namespace starspeed::games::hooks {
+
+/// (What a scene is and how it is played are the wide side's: scene3d/scene3d_script.h.)
 
 class scene3d_scripts {
 public:

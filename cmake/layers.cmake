@@ -24,7 +24,7 @@ set(STARSPEED_LAYER_dos16
   import
   game_dos16_combat game_dos16_screens game_dos16_content game_dos16_campaign game_dos16_present game_opening game_originals game_lightspeed game_hyperspeed)
 set(STARSPEED_LAYER_wide
-  game_combat_wide game_wide_view game_wide_present game_wide_layouts game_wide_scenes game_wide_campaign game_wide_pack game_pack_module game_long_ebb)
+  game_combat_wide game_wide_view game_wide_present game_wide_layouts game_wide_scenes game_wide_campaign game_wide_script game_wide_pack game_pack_module game_long_ebb)
 set(STARSPEED_LAYER_top
   game_modules)
 
@@ -32,8 +32,6 @@ set(STARSPEED_LAYER_top
 set(STARSPEED_KNOWN_LAYER_EDGES
   "game_script -> game_dos16_combat: until Lua species of each world are made by that world's side"
   "game_script -> game_combat_wide: until Lua species of each world are made by that world's side"
-  "game_script -> game_wide_scenes: until the scenes' and rooms' scripts are registered by the packs' side"
-  "game_script -> game_wide_layouts: until the scenes' and rooms' scripts are registered by the packs' side"
   "game_host -> import: until the original games' detection runs from a policy of their own and not from the host")
 
 function(starspeed_layer_of name out)

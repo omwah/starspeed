@@ -1,4 +1,5 @@
 // Loading mods written in Lua, and what they are given of the game.
+#include "games/builtin_modules.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/species_makers.h"
@@ -152,6 +153,8 @@ protected:
         sources.log = [this](std::string_view mod, std::string_view line) {
             log_.push_back(std::string(mod) + ": " + std::string(line));
         };
+        sources.parts.assign(starspeed::games::builtin_script_parts().begin(),
+                             starspeed::games::builtin_script_parts().end());
         loader_ = std::make_shared<lua_mod_loader>(std::move(sources), mods);
         modules_.register_kind(loader_);
         std::vector<ext::mod_manifest> manifests;
@@ -3411,6 +3414,8 @@ TEST_F(lua_mods, take_a_scene_name_freed_by_a_mod_that_failed_before_them) {
     };
     sources.data = &data_;
     sources.log = [this](std::string_view, std::string_view line) { log_.emplace_back(line); };
+    sources.parts.assign(starspeed::games::builtin_script_parts().begin(),
+                         starspeed::games::builtin_script_parts().end());
     loader_ = std::make_shared<lua_mod_loader>(std::move(sources),
                                                std::vector<ext::found_mod>{broken, fixed});
     // (Each loaded by itself, as the loader is asked to by the modules' loader.)

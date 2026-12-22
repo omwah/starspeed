@@ -2,6 +2,7 @@
 // with the wide world's exact numbers and its own fields (drift, the speed chased, mass, bank),
 // writes out of range refused with the field named, and a fight flown by a mod's functions that
 // comes out the same every time.
+#include "games/builtin_modules.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/wide/wide_world.h"
@@ -187,6 +188,8 @@ protected:
         sources.data = &data_;
         sources.game_module = "starspeed.some-game";
         sources.log = [this](std::string_view, std::string_view line) { log_.emplace_back(line); };
+        sources.parts.assign(starspeed::games::builtin_script_parts().begin(),
+                             starspeed::games::builtin_script_parts().end());
         loader_ =
             std::make_shared<lua_mod_loader>(std::move(sources), std::vector<ext::found_mod>{mod});
         modules_.register_kind(loader_);
