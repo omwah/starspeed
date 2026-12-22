@@ -5,6 +5,7 @@
 #include "games/common/flight/projection.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/dos16/combat/dos_fight.h"
+#include "games/dos16/present/original_presentation.h"
 
 #include <algorithm>
 #include <array>
@@ -40,6 +41,12 @@ const combat::world& dos_combat_screen::world() const {
 
 combat::world& dos_combat_screen::dos_world() {
     return sim_->dos()->world_ref();
+}
+
+bool dos_combat_screen::cockpit_over_meshes() const {
+    auto* const drawing = assets_.player.presentation;
+    const auto* const original = drawing ? present::as_original(*drawing) : nullptr;
+    return original && original->cockpit_over_meshes();
 }
 
 std::optional<std::uint64_t> dos_combat_screen::frames_made() const {

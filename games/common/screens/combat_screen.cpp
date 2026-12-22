@@ -2483,7 +2483,7 @@ void combat_screen::keep_after_models(const present::paint_target& target) {
     // (Only on the cockpit's own picture, where the models went on the layer.)
     const auto* const drawing = assets_.player.presentation;
     after_models_kept_ = false;
-    if (!drawing || !drawing->cockpit_over_meshes() || !target.layer ||
+    if (!drawing || !cockpit_over_meshes() || !target.layer ||
         target.pixels != compositor_.picture().data())
         return;
     const auto& picture = compositor_.picture();

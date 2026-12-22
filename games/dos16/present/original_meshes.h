@@ -74,6 +74,9 @@ class original_models_presentation : public presentation {
 public:
     /// Whether the models are drawn by the GPU now (true), or the original games' picture is made.
     virtual void use_original_meshes(bool on) = 0;
+    /// Whether what a cockpit draws after the models goes over their layer of meshes (while they
+    /// are drawn by the GPU).
+    virtual bool cockpit_over_meshes() const = 0;
 };
 
 /// The original games' presentation with their models drawn by the GPU: the two-plane renderer at

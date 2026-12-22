@@ -1,6 +1,7 @@
 #pragma once
-// What a fight in either world is given from outside: the player's launchable weapons, the tables
-// and numbers it runs on, and the damage unit of the player's ship.
+// What a fight in either world is given from outside: the player's launchable weapons and the
+// tables and numbers it runs on. (The damage unit of the player's ship is the game's rules':
+// `hooks::combat_rules::damage_unit`.)
 #include "core/bytes.h"
 #include "core/rng.h"
 #include "games/common/combat/fight_numbers.h"
@@ -18,11 +19,6 @@
 #include <span>
 
 namespace starspeed::games::combat {
-
-/// How much damage breaks one point of the player's ship (see `world::damage_unit`): in the first
-/// cluster it starts at 192 and comes down to 64 as the expedition's time (`score`) goes by; from
-/// the second cluster on it is 64.
-std::int16_t player_damage_unit(int cluster, std::int64_t score);
 
 /// The player's launchable weapons (the original's three types), as the program's table has
 /// them: what each does when it hits, what rides on it, how guided it is and how fast it

@@ -27,7 +27,7 @@ target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::g
 add_library(starspeed_game_dos16_screens STATIC screens/fight_view.cpp screens/dos_combat_screen.cpp screens/opening_screen.cpp)
 add_library(starspeed::game_dos16_screens ALIAS starspeed_game_dos16_screens)
 target_include_directories(starspeed_game_dos16_screens PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_dos16_screens PUBLIC starspeed::game_screens starspeed::game_combat_screen starspeed::game_opening starspeed::game_dos16_combat)
+target_link_libraries(starspeed_game_dos16_screens PUBLIC starspeed::game_screens starspeed::game_combat_screen starspeed::game_opening starspeed::game_dos16_combat starspeed::game_dos16_present)
 
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_ship_stats.cpp "games/dos16/supply/embedded_ship_stats.h"
   starspeed::games::supply::embedded_ship_stats ship_stats=${PROJECT_SOURCE_DIR}/games/originals/combat/ship_stats.json)

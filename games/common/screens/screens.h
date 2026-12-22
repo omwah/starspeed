@@ -841,7 +841,7 @@ public:
         std::array<int, combat::weapon_stats::types> launch_items{-1, -1, -1};
         /// The number of the item of the ship's spares a probe is (-1: none): a launch spends one.
         int probe_item = -1;
-        int damage_unit = 0xC0; ///< damage to a point of the ship (see `combat::player_damage_unit`)
+        int damage_unit = 0xC0; ///< damage to a point of the ship (the game's combat rules)
         /// How the species answers being approached (none: the original's answer).
         combat::fight_traits traits; ///< what the fight asks about the species met
         std::optional<combat::approach_rules> approach_rules_given;
@@ -1894,16 +1894,21 @@ protected:
     render::mesh_layer mesh_layer_;
     bool mesh_layer_ready_ = false;
     /// What is drawn on the cockpit's picture after the models, kept apart to go over their layer
-    /// of meshes where the presentation asks for it (`cockpit_over_meshes`): the picture as it was
-    /// before (`under_models_`), the same with every byte turned over, drawn on alike (a pixel the
-    /// same on both was drawn after the models), and what was drawn, laid on after the layer.
+    /// of meshes where the world's screen asks for it (`cockpit_over_meshes`): the picture as it
+    /// was before (`under_models_`), the same with every byte turned over, drawn on alike (a pixel
+    /// the same on both was drawn after the models), and what was drawn, laid on after the layer.
     std::vector<std::uint8_t> under_models_, after_models_turned_;
     content::image after_models_;
     std::vector<std::uint8_t> after_models_drawn_;
     bool after_models_kept_ = false;
-    /// Starts keeping what is drawn after the models apart (see above), where the presentation
-    /// asks for it and the models went on the layer.
+    /// Starts keeping what is drawn after the models apart (see above), where the world's screen
+    /// asks for it (`cockpit_over_meshes`) and the models went on the layer.
     void keep_after_models(const present::paint_target& target);
+    /// Whether what the cockpit draws on its own picture after the models (the beams, a ray, the
+    /// glare, the bay's doors) goes over its layer of meshes, as the original games draw it (their
+    /// screen: while their models are drawn by the GPU); else it is under the meshes, with the
+    /// rest of that picture (the pack games' way).
+    virtual bool cockpit_over_meshes() const { return false; }
     /// Takes what was drawn after the models off the picture (it is shown as it was under them).
     void split_after_models();
     /// Lays what was drawn after the models on `r`, over the layer of meshes.

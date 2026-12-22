@@ -6,7 +6,6 @@
 #include "games/common/campaign/species_vars_of.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/campaign/world_vars.h"
-#include "games/common/combat/fight_environment.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/menu_lines.h"
@@ -131,11 +130,12 @@ public:
 
 class original_combat_rules final : public hooks::combat_rules, public original_rule {
 public:
-    explicit original_combat_rules(bool own_rules = false)
-        : original_rule("combat_rules", own_rules) {}
+    using damage_rule = std::int16_t (*)(int cluster, std::int64_t score);
+    original_combat_rules(bool own_rules, damage_rule damage)
+        : original_rule("combat_rules", own_rules), damage_(damage) {}
     std::int16_t damage_unit(int cluster, std::int64_t score) const override {
         reached();
-        return combat::player_damage_unit(cluster, score);
+        return damage_ ? damage_(cluster, score) : std::int16_t{0xC0};
     }
     int hit_amount(hooks::species_number, int amount) const override {
         reached();
@@ -151,6 +151,9 @@ public:
         reached();
         return standard;
     }
+
+private:
+    damage_rule damage_; ///< the side's numbers (side_makers.h)
 };
 
 /// The program's own arithmetic for a ship of a game's own shape: simple rules that read how many
@@ -519,10 +522,12 @@ void provide_default_rules(ext::context& context,
                            std::unique_ptr<present::presentation> drawing, side_makers sides) {
     if (drawing)
         context.provide<present::presentation>(std::move(drawing));
+    const auto damage_unit = sides.damage_unit;
     provide_side_makers(context, std::move(sides));
     context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>(own_rules));
     context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>(own_rules));
-    context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>(own_rules));
+    context.provide<hooks::combat_rules>(
+        std::make_unique<original_combat_rules>(own_rules, damage_unit));
     context.provide<hooks::mining_rules>(std::make_unique<original_mining_rules>(own_rules));
     context.provide<hooks::ending_rules>(std::make_unique<original_ending_rules>(own_rules));
     context.provide<hooks::game_pages>(std::make_unique<original_game_pages>(own_rules));

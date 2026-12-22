@@ -251,7 +251,6 @@ TEST(original_meshes, the_original_presentation_takes_the_mode_and_draws_so_only
 TEST(original_meshes, a_pack_games_presentation_does_not_take_the_mode) {
     auto drawing = games::present::make_truecolour_presentation(2, {});
     EXPECT_EQ(games::present::as_original(*drawing), nullptr);
-    EXPECT_FALSE(drawing->cockpit_over_meshes());
 }
 
 TEST(original_meshes, the_presentation_draws_meshes_at_its_pixels_a_unit_and_wants_no_gpu) {

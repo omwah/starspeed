@@ -21,6 +21,11 @@ public:
     /// Whether the models taken with `take_original_meshes` are drawn by the GPU now (the
     /// executor is in use) or not.
     virtual void use_original_meshes(bool on) = 0;
+    /// Whether what a cockpit draws on its own picture after the models (the beams, a ray, the
+    /// glare, the bay's doors) goes over its layer of meshes, as the original games draw it: only
+    /// while their models are drawn by the GPU. (A pack's presentation draws that picture under
+    /// the meshes.)
+    virtual bool cockpit_over_meshes() const = 0;
 };
 
 /// `drawing` as the original games' presentation, where it is one (null for any other).

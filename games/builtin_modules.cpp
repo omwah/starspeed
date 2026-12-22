@@ -1,6 +1,7 @@
 #include "games/builtin_modules.h"
 
 #include "games/dos16/campaign/original_campaign.h"
+#include "games/dos16/combat/damage_unit.h"
 #include "games/dos16/host/original_run.h"
 #include "games/dos16/present/original_presentation.h"
 #include "games/dos16/screens/dos_combat_screen.h"
@@ -9,6 +10,7 @@
 #include "games/lightspeed/lightspeed_module.h"
 #include "games/long_ebb/long_ebb_module.h"
 #include "games/wide/campaign/wide_campaign.h"
+#include "games/wide/combat/damage_unit.h"
 #include "games/wide/host/pack_run.h"
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_module.h"
@@ -69,6 +71,7 @@ common::side_makers make_side_makers() {
     made.saves = common::make_original_saves();
     made.wide_parts = screens::make_wide_fight_parts();
     made.scenes = common::make_wide_scenes_and_rooms();
+    made.damage_unit = combat::player_damage_unit;
     return made;
 }
 
@@ -78,6 +81,7 @@ common::side_makers make_side_makers(hooks::game_kind kind) {
         made.cockpits = screens::make_dos_cockpit_maker();
         made.openings = screens::make_original_opening_maker();
         made.saves = common::make_original_saves();
+        made.damage_unit = combat::player_damage_unit;
         return made;
     }
     made.cockpits = screens::make_wide_cockpit_maker();
@@ -86,6 +90,7 @@ common::side_makers make_side_makers(hooks::game_kind kind) {
     made.openings = screens::make_original_opening_maker();
     made.wide_parts = screens::make_wide_fight_parts();
     made.scenes = common::make_wide_scenes_and_rooms();
+    made.damage_unit = combat::wide::pack_damage_unit;
     return made;
 }
 
