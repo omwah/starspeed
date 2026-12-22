@@ -1,0 +1,2 @@
+dos16 game_dos16 games/originals/a.cpp
+dos16 game_dos16 games/originals/b.cpp

@@ -8,7 +8,7 @@
 #
 # A target may link targets of its own layer and of the core; dos16 and wide never link each other, and
 # the core links neither. The links that break the rule today are listed in STARSPEED_KNOWN_LAYER_EDGES,
-# each with the phase of the split that removes it: a link not allowed and not listed fails the
+# each with what must happen for it to go: a link not allowed and not listed fails the
 # configure, and so does a listed one that is no longer there (take it off the list). Each target of
 # engine/ and games/ must be given a layer here. The includes are checked by the test layers.includes
 # (cmake/check_layer_includes.cmake).
@@ -28,30 +28,30 @@ set(STARSPEED_LAYER_wide
 set(STARSPEED_LAYER_top
   game_modules)
 
-# The links that break the layers today: "<from> -> <to>: <phase>, <why>".
+# The links that break the layers today: "<from> -> <to>: until <what must happen>".
 set(STARSPEED_KNOWN_LAYER_EDGES
-  "game_screens -> game_combat_wide: P4, the cockpit's instruments have wide twins in a shared file"
-  "game_combat_screen -> game_dos16_screens: P4, the combat screen is one class for both worlds"
-  "game_combat_screen -> game_dos16_combat: P4, the combat screen is one class for both worlds"
-  "game_combat_screen -> game_wide_view: P4, the combat screen is one class for both worlds"
-  "game_combat_screen -> game_combat_wide: P4, the combat screen is one class for both worlds"
-  "game_wide_view -> game_dos16_screens: P4, the wide painter draws with the original fight view's helpers"
-  "game_combat_wide -> game_dos16_combat: P2, the wide world uses the flat world's object type and helpers"
-  "game_campaign -> import: P5, the campaign detects and loads the original games (campaign::load)"
-  "game_campaign -> game_dos16_content: P5, the campaign makes the original games' content (campaign::load)"
-  "game_campaign -> game_dos16_screens: P5, the campaign makes the original games' opening screen"
-  "game_campaign -> game_dos16_combat: P2, the campaign reads the flat world's types (world.h)"
-  "game_campaign -> game_wide_scenes: P5, the campaign runs the packs' scenes and rooms (campaign_scene3d, campaign_room)"
-  "game_campaign -> game_wide_layouts: P5, the campaign reads a pack's cockpit and chart layouts"
-  "game_campaign -> game_wide_view: P5, the campaign places a system's scenery bodies"
-  "game_campaign -> game_combat_wide: P5, the campaign places scenery with the wide maths"
-  "game_script -> game_dos16_combat: P2, Lua species of the flat world"
-  "game_script -> game_combat_wide: P5, Lua species of the wide world"
-  "game_script -> game_wide_scenes: P5, the scenes' and rooms' scripts"
-  "game_script -> game_wide_layouts: P5, the scenes' and rooms' scripts read their layouts"
-  "game_host -> import: P6, the host tells which original game a directory holds"
-  "game_module_common -> game_wide_pack: P5, the front end asks what a pack withholds"
-  "game_module_common -> game_wide_scenes: P5, the front end opens rooms and scenes")
+  "game_screens -> game_combat_wide: until the cockpit's instruments' wide twins leave the shared file"
+  "game_combat_screen -> game_dos16_screens: until the combat screen is split into a part for each world"
+  "game_combat_screen -> game_dos16_combat: until the combat screen is split into a part for each world"
+  "game_combat_screen -> game_wide_view: until the combat screen is split into a part for each world"
+  "game_combat_screen -> game_combat_wide: until the combat screen is split into a part for each world"
+  "game_wide_view -> game_dos16_screens: until the wide painter no longer draws with the original fight view's helpers"
+  "game_combat_wide -> game_dos16_combat: until the flat world's object type and helpers move into the shared fight code"
+  "game_campaign -> import: until the original games are loaded through a loader they register (campaign::load)"
+  "game_campaign -> game_dos16_content: until the original games' content is made by a loader they register (campaign::load)"
+  "game_campaign -> game_dos16_screens: until the original games' opening screen is made by a factory they register"
+  "game_campaign -> game_dos16_combat: until the flat world's types (world.h) move into the shared fight code"
+  "game_campaign -> game_wide_scenes: until the packs' scenes and rooms (campaign_scene3d, campaign_room) are run through providers the packs' side registers"
+  "game_campaign -> game_wide_layouts: until a pack's cockpit and chart layouts are read by the packs' side"
+  "game_campaign -> game_wide_view: until a system's scenery bodies are placed by the wide fight's own maker"
+  "game_campaign -> game_combat_wide: until scenery is placed by the wide fight's own maker"
+  "game_script -> game_dos16_combat: until the flat world's types move into the shared fight code"
+  "game_script -> game_combat_wide: until Lua species of each world are made by that world's side"
+  "game_script -> game_wide_scenes: until the scenes' and rooms' scripts are registered by the packs' side"
+  "game_script -> game_wide_layouts: until the scenes' and rooms' scripts are registered by the packs' side"
+  "game_host -> import: until the original games' detection runs from a policy of their own and not from the host"
+  "game_module_common -> game_wide_pack: until the front end asks the packs' side what a pack withholds through a provider"
+  "game_module_common -> game_wide_scenes: until the front end opens rooms and scenes through providers the packs' side registers")
 
 function(starspeed_layer_of name out)
   foreach(layer core dos16 wide top)
@@ -97,7 +97,7 @@ function(starspeed_check_layers manifest)
   set(known_pairs "")
   foreach(entry IN LISTS STARSPEED_KNOWN_LAYER_EDGES)
     if(NOT entry MATCHES "^([a-z0-9_]+) -> ([a-z0-9_]+): (.+)$")
-      message(FATAL_ERROR "layers: a known edge is not written \"<from> -> <to>: <phase>, <why>\": ${entry}")
+      message(FATAL_ERROR "layers: a known edge is not written \"<from> -> <to>: until <what must happen>\": ${entry}")
     endif()
     list(APPEND known_pairs "${CMAKE_MATCH_1}>${CMAKE_MATCH_2}")
   endforeach()
@@ -147,6 +147,12 @@ function(starspeed_check_layers manifest)
     endif()
     list(REMOVE_DUPLICATES links)
     foreach(item IN LISTS links)
+      # (A link inside a generator expression other than $<LINK_ONLY:...> cannot be read here: it is refused,
+      # so that no link passes the check unread.)
+      if(item MATCHES "\\$<" AND NOT item MATCHES "^\\$<LINK_ONLY:[^$<>]+>$")
+        string(APPEND problems "  ${name} (${layer}) links through a generator expression the check cannot read: ${item}\n")
+        continue()
+      endif()
       starspeed_layer_short("${item}" to)
       if(NOT to OR to STREQUAL name)
         continue()

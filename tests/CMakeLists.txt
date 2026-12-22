@@ -293,11 +293,22 @@ gtest_discover_tests(starspeed_pack_walk_tests)
 # and the configure-time check of the links fails where it should.
 add_test(NAME layers.includes COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
          -DMANIFEST=${PROJECT_BINARY_DIR}/layer_sources.txt -P ${PROJECT_SOURCE_DIR}/cmake/check_layer_includes.cmake)
-foreach(case ok forbidden stale unlayered)
+foreach(case ok forbidden genex stale unlayered)
   add_test(NAME layers.links_${case}
            COMMAND ${CMAKE_COMMAND} -S ${CMAKE_CURRENT_SOURCE_DIR}/layers -B ${CMAKE_CURRENT_BINARY_DIR}/layers_${case}
-                   -G ${CMAKE_GENERATOR} -DCASE=${case} -DSTARSPEED_CMAKE_DIR=${PROJECT_SOURCE_DIR}/cmake)
+                   -G ${CMAKE_GENERATOR} -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
+                   -DCASE=${case} -DSTARSPEED_CMAKE_DIR=${PROJECT_SOURCE_DIR}/cmake)
 endforeach()
+set_tests_properties(layers.links_genex PROPERTIES
+  PASS_REGULAR_EXPRESSION "game_dos16 \\(dos16\\) links through a generator expression the check cannot read" FAIL_REGULAR_EXPRESSION "layers fixture: passed")
+# (The include test on its fixture: an include of the wide side from the original games' side, in angle
+# brackets and in quotes, fails it.)
+add_test(NAME layers.includes_fixture COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/layers/includes
+         -DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/layers/includes/manifest.txt -DKNOWN=${CMAKE_CURRENT_SOURCE_DIR}/layers/includes/known.txt
+         -P ${PROJECT_SOURCE_DIR}/cmake/check_layer_includes.cmake)
+set_tests_properties(layers.includes_fixture PROPERTIES
+  PASS_REGULAR_EXPRESSION "games/originals/a\\.cpp \\(dos16\\) includes games/common/combat/wide/w\\.h.*games/originals/b\\.cpp \\(dos16\\) includes games/common/combat/wide/w\\.h"
+  FAIL_REGULAR_EXPRESSION "includes checked")
 set_tests_properties(layers.links_ok PROPERTIES PASS_REGULAR_EXPRESSION "layers fixture: passed")
 set_tests_properties(layers.links_forbidden PROPERTIES
   PASS_REGULAR_EXPRESSION "game_dos16 \\(dos16\\) links game_wide \\(wide\\)" FAIL_REGULAR_EXPRESSION "layers fixture: passed")
