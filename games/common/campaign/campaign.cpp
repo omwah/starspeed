@@ -5,32 +5,9 @@
 #include "games/common/controls/catalog.h"
 #include "games/common/old_names.h"
 #include "games/common/preferences.h"
-#include "games/common/supply/original_content.h"
 #include "games/common/world/species_ids.h"
 
 namespace starspeed::games::common {
-
-core::result<std::unique_ptr<campaign>> campaign::load(const vfs::vfs& files,
-                                                       const std::filesystem::path& save_dir,
-                                                       core::shared_rng chance) {
-    auto detected = import::detect_game(files);
-    if (!detected)
-        return std::unexpected(detected.error());
-    // (Both games run on this engine, each fed from its own program file, models and data.)
-    if (detected->build->module_id.empty())
-        return fail(errc::unsupported,
-                    "the pack for " + detected->build->description + " is not written yet");
-    auto shipped = shipped_game_data(detected->build->module_id);
-    if (!shipped)
-        return std::unexpected(shipped.error());
-    // The game's words and tables.
-    auto made = supply::read_original_content(files, *detected);
-    if (!made)
-        return std::unexpected(made.error());
-    return load_with(files, save_dir,
-                     {detected->build->id, std::move(*shipped), std::move(*made), {}, {}},
-                     std::move(chance));
-}
 
 /// Registers the campaign's subsystems in their fixed order and attaches each.
 campaign::campaign() {

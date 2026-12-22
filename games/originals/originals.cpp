@@ -2,11 +2,13 @@
 
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/default_rules.h"
+#include "games/common/campaign/original_campaign.h"
 #include "games/common/campaign/species.h"
 #include "games/common/campaign/species_vars_of.h"
 #include "games/common/campaign/world_vars.h"
 #include "games/common/present/original_presentation.h"
 #include "games/common/screens/dos_combat_screen.h"
+#include "games/common/screens/opening_screen.h"
 #include "games/common/supply/embedded_ship_stats.h"
 #include "games/common/world/world_fields.h"
 #include "games/originals/combat/original_species.h"
@@ -84,10 +86,14 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
     }
     handlers->add_talk_extras(talk_extras());
     add_story_events(*handlers);
+    common::side_makers sides;
+    sides.cockpits = screens::make_dos_cockpit_maker();
+    sides.openings = screens::make_original_opening_maker();
+    sides.saves = common::make_original_saves();
     return common::default_rules(
         more, std::move(handlers),
         std::make_shared<const combat::species_makers>(combat::original_species_makers()), false,
-        present::make_original_presentation(), screens::make_dos_cockpit_maker());
+        present::make_original_presentation(), std::move(sides));
 }
 
 } // namespace starspeed::games::originals

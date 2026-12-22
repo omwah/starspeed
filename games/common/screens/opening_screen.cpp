@@ -317,4 +317,44 @@ void opening_screen::draw(ui::screen_context& ctx) {
     r.draw_sprite({}, 0, 0, shot);
 }
 
+namespace {
+class original_openings final : public opening_maker {
+public:
+    made make(opening_parts parts, core::shared_rng chance, bool arrival) const override {
+        opening_screen::assets a;
+        a.models = std::move(parts.models);
+        a.trig = std::move(parts.trig);
+        a.math = std::move(parts.math);
+        a.star_tables = std::move(parts.star_tables);
+        a.later_rounding = parts.later_rounding;
+        a.presentation = parts.presentation;
+        a.palette = parts.palette;
+        if (const auto& logo = parts.logo_picture) {
+            // (The title is cut from the picture's top: a row of pixels in from the left, 21 down.)
+            a.logo.width = 0x127, a.logo.height = 0x24;
+            a.logo.pixels.resize(static_cast<std::size_t>(a.logo.width * a.logo.height));
+            for (int y = 0; y < a.logo.height; ++y)
+                for (int x = 0; x < a.logo.width; ++x)
+                    a.logo.pixels[static_cast<std::size_t>(y * a.logo.width + x)] =
+                        logo->pixels[static_cast<std::size_t>((0x15 + y) * logo->width + 1 + x)];
+        }
+        a.title_animation = std::move(parts.title_animation);
+        a.bay_animation = std::move(parts.bay_animation);
+        a.cockpit = std::move(parts.cockpit);
+        a.doors_animation = std::move(parts.doors_animation);
+        a.credits_animation = std::move(parts.credits_animation);
+        a.bay_sounds = parts.bay_sounds;
+        a.glow_shades = parts.glow_shades;
+        a.blink_tables = std::move(parts.blink_tables);
+        auto screen = std::make_unique<opening_screen>(std::move(a), std::move(chance), arrival);
+        auto left = screen->result();
+        return {std::move(screen), std::move(left)};
+    }
+};
+} // namespace
+
+std::unique_ptr<opening_maker> make_original_opening_maker() {
+    return std::make_unique<original_openings>();
+}
+
 } // namespace starspeed::games::screens

@@ -1758,7 +1758,7 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
     const auto logo = content_->picture("title.logo");
     if (!models || !logo || !logo->pal)
         return nullptr;
-    screens::opening_screen::assets a;
+    screens::opening_parts a;
     a.models = models;
     a.trig = ship_part().ship_assets->trig;
     a.presentation = &presentation_service();
@@ -1773,16 +1773,14 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
     a.credits_animation = content_->animation("title.credits");
     a.glow_shades = fights_part().glow_shades;
     a.blink_tables = fights_part().blink_tables;
-    // The title is cut from the picture's top (a row of pixels in from the left, 21 down).
-    a.logo.width = 0x127, a.logo.height = 0x24;
-    a.logo.pixels.resize(static_cast<std::size_t>(a.logo.width * a.logo.height));
-    for (int y = 0; y < a.logo.height; ++y)
-        for (int x = 0; x < a.logo.width; ++x)
-            a.logo.pixels[static_cast<std::size_t>(y * a.logo.width + x)] =
-                logo->pixels[static_cast<std::size_t>((0x15 + y) * logo->width + 1 + x)];
-    auto movie = std::make_unique<screens::opening_screen>(std::move(a), rng_);
+    a.logo_picture = logo; // (the title is cut from it)
+    const auto* const openings = opening_maker();
+    if (!openings)
+        return nullptr;
+    auto made = openings->make(std::move(a), rng_, false);
+    auto movie = std::move(made.screen);
+    const auto left = std::move(made.left);
     // The credits follow, in the cockpit as the bay's doors open, unless the title was cut short.
-    auto left = movie->result();
     return std::make_unique<then_screen>(std::move(movie), [this, left]() -> std::unique_ptr<ui::screen> {
         if (left->title_skipped)
             return nullptr;
@@ -1864,7 +1862,10 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     auto cockpit = load_cockpit();
     if (!models || !cockpit || !cockpit->pal)
         return nullptr;
-    screens::opening_screen::assets a;
+    const auto* const openings = opening_maker();
+    if (!openings)
+        return nullptr;
+    screens::opening_parts a;
     a.models = models;
     a.trig = ship_part().ship_assets->trig;
     a.presentation = &presentation_service();
@@ -1882,7 +1883,7 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     a.blink_tables = fights_part().blink_tables;
     a.bay_sounds = true;
     // (A number of its own, if one is asked for: the caller's picture, apart from the game's stream.)
-    return std::make_unique<screens::opening_screen>(std::move(a), chance ? core::shared_rng(*chance) : rng_, true);
+    return openings->make(std::move(a), chance ? core::shared_rng(*chance) : rng_, true).screen;
 }
 
 } // namespace starspeed::games::common

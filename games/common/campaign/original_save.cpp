@@ -1,10 +1,23 @@
 // The saved game of the original, read and written: the codec of the `.SAV` file.
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/original_campaign.h"
 
 #include <array>
 #include <span>
 
 namespace starspeed::games::common {
+
+/// The codec (a friend of the campaign: it reads and sets what the game holds).
+class original_save_codec final : public original_saves {
+public:
+    core::result<void> write(campaign& c, const std::filesystem::path& file) const override;
+    core::result<std::unique_ptr<ui::screen>> read(campaign& c,
+                                                   const std::filesystem::path& file) const override;
+};
+
+std::unique_ptr<original_saves> make_original_saves() {
+    return std::make_unique<original_save_codec>();
+}
 
 // The engine room's slots as a new game of the first game has them (16 bytes a slot: the slot's
 // place on the panel and what sits there), in the five blocks of the saved game, as hexadecimal.
@@ -104,18 +117,18 @@ std::string kept_byte(std::size_t block, std::size_t byte) {
     return "sav." + std::to_string(block) + "." + std::to_string(byte);
 }
 
-core::result<void> campaign::export_original_save(const std::filesystem::path& file) {
+core::result<void> original_save_codec::write(campaign& c, const std::filesystem::path& file) const {
     using F = formats::original_save;
-    if (!has_original_saves() || !ships().player_model().systems())
+    if (!c.has_original_saves() || !c.ships().player_model().systems())
         return fail(errc::unsupported, "this game has no saved game of an original");
     if (std::filesystem::exists(file))
         return fail(errc::invalid, "a saved game of the original is not written over");
-    if (!absent_mod_states_.empty() || (mod_states_ && mod_states_->holds_state()))
+    if (!c.absent_mod_states_.empty() || (c.mod_states_ && c.mod_states_->holds_state()))
         std::fprintf(
             stderr,
             "warning: a saved game of the original cannot hold what mods keep; it is left out\n");
-    const bool hs = data().program.save_layout == 3;
-    auto found = content_->cluster(current_cluster_);
+    const bool hs = c.data().program.save_layout == 3;
+    auto found = c.content_->cluster(c.current_cluster_);
     if (!found)
         return fail(errc::not_found, "no cluster to save");
     auto& cluster = *found;
@@ -123,39 +136,39 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         return std::unexpected(cluster.error());
     auto saved = formats::blank_sav(hs ? 3 : 1);
     saved.cluster = *cluster;
-    const auto player = ensure_player(world_);
-    const auto in_file_order = systems_in_file_order(world_);
-    const auto where = world_.get<location>(player).system;
+    const auto player = ensure_player(c.world_);
+    const auto in_file_order = systems_in_file_order(c.world_);
+    const auto where = c.world_.get<location>(player).system;
     std::size_t here = 0;
     for (std::size_t i = 0; i < in_file_order.size(); ++i)
         if (in_file_order[i] == where)
             here = i;
     saved.blocks[F::current_system].bytes[0] = static_cast<std::uint8_t>(here);
     {
-        const auto& kept_vars = world_.get<variables>(player).values;
+        const auto& kept_vars = c.world_.get<variables>(player).values;
         const auto kept = kept_vars.find(world_var::chart_selected);
         const bool chosen = kept != kept_vars.end() && kept->second > 0 &&
                             static_cast<std::size_t>(kept->second) <= in_file_order.size();
         saved.blocks[F::destination].bytes[0] =
             static_cast<std::uint8_t>(chosen ? static_cast<std::size_t>(kept->second) - 1 : here);
     }
-    const auto& cargo = world_.get<trade::ship_cargo>(player);
+    const auto& cargo = c.world_.get<trade::ship_cargo>(player);
     formats::set_sav_word(saved, F::fuel, 0, static_cast<std::uint16_t>(cargo.fuel));
     formats::set_sav_word(saved, F::missiles, 0, static_cast<std::uint16_t>(cargo.missiles));
     for (std::size_t r = 0; r < cargo.goods.resources.size(); ++r)
         formats::set_sav_word(saved, F::resource_counts, r,
                               static_cast<std::uint16_t>(cargo.goods.resources[r]));
-    auto& vars = world_.get<variables>(player).values;
+    auto& vars = c.world_.get<variables>(player).values;
     formats::set_sav_dword(saved, F::score, static_cast<std::uint32_t>(vars["score.total"]));
     formats::set_sav_word(saved, F::congratulated, 0,
                           static_cast<std::uint16_t>(vars[world_var::congratulated]));
-    for (std::size_t k = 0; k < ships().player_ship().spares.size(); ++k)
+    for (std::size_t k = 0; k < c.ships().player_ship().spares.size(); ++k)
         formats::set_sav_word(saved, F::spares, k,
-                              static_cast<std::uint16_t>(ships().player_ship().spares[k]));
-    for (std::size_t k = 0; k < ships().player_ship().kind_counts.size(); ++k)
+                              static_cast<std::uint16_t>(c.ships().player_ship().spares[k]));
+    for (std::size_t k = 0; k < c.ships().player_ship().kind_counts.size(); ++k)
         saved.blocks[F::kind_counts].bytes[k] =
-            static_cast<std::uint8_t>(ships().player_ship().kind_counts[k]);
-    species_bytes record_bytes(vars, this->data().program.fight_counts_in_rows);
+            static_cast<std::uint8_t>(c.ships().player_ship().kind_counts[k]);
+    species_bytes record_bytes(vars, c.data().program.fight_counts_in_rows);
     const std::size_t species_count = hs ? 29 : 17;
     for (std::size_t r = 0; r < species_count; ++r)
         for (unsigned i = 0; i < 29; ++i)
@@ -166,14 +179,14 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         for (unsigned i = 0; i < 23; ++i)
             saved.blocks[F::species_records_b].bytes[r * 23 + i] = static_cast<std::uint8_t>(
                 record_bytes.get(record_bytes.counter(static_cast<int>(r) + 2, i)));
-    for (std::size_t k = 0; k < ships().player_ship().flash.size(); ++k)
+    for (std::size_t k = 0; k < c.ships().player_ship().flash.size(); ++k)
         formats::set_sav_word(saved, F::eight_words, k,
-                              static_cast<std::uint16_t>(ships().player_ship().flash[k]));
-    for (std::size_t row = 0; row < trading().prices().size() && row < species_count; ++row) {
+                              static_cast<std::uint16_t>(c.ships().player_ship().flash[k]));
+    for (std::size_t row = 0; row < c.trading().prices().size() && row < species_count; ++row) {
         auto& b = saved.blocks[F::prices].bytes;
-        std::copy(trading().prices()[row].sells.begin(), trading().prices()[row].sells.end(),
+        std::copy(c.trading().prices()[row].sells.begin(), c.trading().prices()[row].sells.end(),
                   b.begin() + row * 46);
-        std::copy(trading().prices()[row].buys.begin(), trading().prices()[row].buys.end(),
+        std::copy(c.trading().prices()[row].buys.begin(), c.trading().prices()[row].buys.end(),
                   b.begin() + row * 46 + 23);
     }
     // The ship, in the groups the original keeps it in (with the spare byte after the third and
@@ -182,7 +195,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
     for (std::size_t g = F::ship_group_0; g <= F::ship_group_4; ++g) {
         auto& b = saved.blocks[g].bytes;
         for (auto& v : b)
-            v = at < ships().player_ship().raw.size() ? ships().player_ship().raw[at++] : 0;
+            v = at < c.ships().player_ship().raw.size() ? c.ships().player_ship().raw[at++] : 0;
         if (g == F::ship_group_2 || g == F::ship_group_3)
             ++at;
     }
@@ -193,19 +206,19 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
             for (const auto w : words)
                 formats::set_sav_word(saved, f, k++, w);
         };
-        const auto* hold = world_.try_get<survey::mining_hold>(player);
+        const auto* hold = c.world_.try_get<survey::mining_hold>(player);
         put(F::engine_class,
             {static_cast<std::uint16_t>(hold ? hold->pods
-                                             : data().numbers.starting_pods)}); // (mining pods)
+                                             : c.data().numbers.starting_pods)}); // (mining pods)
         put(F::stage, {16});
         put(F::unknown_e, {2});
         put(F::unknown_f, {3});
         put(F::triple, {0, 5, 10});
-        put(F::last_system_state, {static_cast<std::uint16_t>(current_cluster_)});
-        put(F::first_unknown, {static_cast<std::uint16_t>(travelling().space_position()[0])});
-        put(F::second_unknown, {static_cast<std::uint16_t>(travelling().space_position()[1])});
-        put(F::third_unknown, {static_cast<std::uint16_t>(travelling().space_position()[2])});
-        for (const auto& l : loose_fields_of(data().layout)) // (what the species' conversations
+        put(F::last_system_state, {static_cast<std::uint16_t>(c.current_cluster_)});
+        put(F::first_unknown, {static_cast<std::uint16_t>(c.travelling().space_position()[0])});
+        put(F::second_unknown, {static_cast<std::uint16_t>(c.travelling().space_position()[1])});
+        put(F::third_unknown, {static_cast<std::uint16_t>(c.travelling().space_position()[2])});
+        for (const auto& l : loose_fields_of(c.data().layout)) // (what the species' conversations
                                                              // have kept replaces the new game's)
             if (record_bytes.has(l.names[0]))
                 for (unsigned i = 0; i < l.names.size() && !l.names[i].empty(); ++i)
@@ -243,7 +256,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
             }
         }
     }
-    for (const auto& [field, name] : score_marks_of(data().layout))
+    for (const auto& [field, name] : score_marks_of(c.data().layout))
         formats::set_sav_dword(saved, field, static_cast<std::uint32_t>(vars[name]));
     for (const auto b : kept_blocks(saved.version))
         for (std::size_t i = 0; i < saved.blocks[b].bytes.size(); ++i)
@@ -261,9 +274,9 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
 }
 
 core::result<std::unique_ptr<ui::screen>>
-campaign::import_original_save(const std::filesystem::path& file) {
-    const untold_scope quiet(untold_); // (as any load: see `load_from`)
-    if (!has_original_saves() || !ships().player_model().systems())
+original_save_codec::read(campaign& c, const std::filesystem::path& file) const {
+    const untold_scope quiet(c.untold_); // (as any load: see `load_from`)
+    if (!c.has_original_saves() || !c.ships().player_model().systems())
         return fail(errc::unsupported, "this game has no saved game of an original");
     std::ifstream in(file, std::ios::binary);
     if (!in)
@@ -279,7 +292,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     int cluster_index = 0;
     std::size_t most = saved->cluster.systems.size() / 2; // (over half of them, to be that cluster)
     for (const int candidate : {1, 2, 3, 4}) {
-        const auto found = content_->cluster(candidate);
+        const auto found = c.content_->cluster(candidate);
         if (!found || !*found || (*found)->systems.size() != saved->cluster.systems.size())
             continue;
         std::size_t same = 0;
@@ -297,29 +310,29 @@ campaign::import_original_save(const std::filesystem::path& file) {
     if (here >= saved->cluster.systems.size())
         return fail(errc::bad_format, "saved game: the ship is at a system the cluster lacks");
 
-    forget_game();
-    world_.clear();
-    const auto systems = spawn_cluster(world_, saved->cluster);
-    const auto player = ensure_player(world_, systems[here]);
+    c.forget_game();
+    c.world_.clear();
+    const auto systems = spawn_cluster(c.world_, saved->cluster);
+    const auto player = ensure_player(c.world_, systems[here]);
     trade::ship_cargo cargo;
     cargo.fuel = saved->word(F::fuel);
     cargo.missiles = saved->word(F::missiles);
     for (std::size_t item = 0; item < cargo.goods.components.size(); ++item)
         cargo.goods.components[item] =
-            static_cast<std::int16_t>(saved->word(F::spares, ship_part().spare_cell[item]));
+            static_cast<std::int16_t>(saved->word(F::spares, c.ship_part().spare_cell[item]));
     for (std::size_t r = 0; r < cargo.goods.resources.size(); ++r)
         cargo.goods.resources[r] = static_cast<std::int16_t>(saved->word(F::resource_counts, r));
-    world_.emplace_or_replace<trade::ship_cargo>(player, cargo);
+    c.world_.emplace_or_replace<trade::ship_cargo>(player, cargo);
     survey::mining_hold hold;
     hold.pods = saved->word(F::engine_class); // (the mining pods)
-    world_.emplace_or_replace<survey::mining_hold>(player, hold);
-    auto& vars = world_.get<variables>(player).values;
+    c.world_.emplace_or_replace<survey::mining_hold>(player, hold);
+    auto& vars = c.world_.get<variables>(player).values;
     if (const auto to = saved->byte(F::destination); to < systems.size())
         vars[world_var::chart_selected] = to + 1;
     // (What the ship has scored since it last added up is added now: here the score is one number.)
     vars["score.total"] = static_cast<std::int64_t>(saved->dword(F::score)) +
                           static_cast<std::int16_t>(saved->word(F::score_pending));
-    for (const auto& [field, name] : score_marks_of(data().layout))
+    for (const auto& [field, name] : score_marks_of(c.data().layout))
         vars[name] = static_cast<std::int32_t>(saved->dword(field));
     for (const auto b : kept_blocks(saved->version))
         for (std::size_t i = 0; i < saved->blocks[b].bytes.size(); ++i)
@@ -327,7 +340,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     vars[world_var::congratulated] = saved->word(F::congratulated) != 0 ? 1 : 0;
     // The species' records: 29 bytes for each of species 2 to 18, which the species' conversations
     // read (the treaty is the eighth).
-    species_bytes record_bytes(vars, data().program.fight_counts_in_rows);
+    species_bytes record_bytes(vars, c.data().program.fight_counts_in_rows);
     const std::size_t species_count =
         saved->version == 3 ? 29 : 17; // (Hyperspeed has more species)
     for (std::size_t r = 0; r < species_count; ++r)
@@ -347,7 +360,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
         for (unsigned i = 0; i < 23; ++i)
             record_bytes.set(record_bytes.counter(static_cast<int>(r) + 2, i),
                              saved->byte(F::species_records_b, r * 23 + i));
-    for (const auto& l : loose_fields_of(data().layout))
+    for (const auto& l : loose_fields_of(c.data().layout))
         for (unsigned i = 0; i < l.names.size() && !l.names[i].empty(); ++i)
             record_bytes.set(l.names[i], saved->byte(l.field, i));
     if (saved->version == 3) // (what the saved games of the first cluster have been given: every
@@ -359,34 +372,34 @@ campaign::import_original_save(const std::filesystem::path& file) {
         }
     // The ship, as the original keeps it.
     const auto ship = saved->ship_bytes();
-    for (std::size_t k = 0; k < ships().player_ship().flash.size(); ++k)
-        ships().player_ship().flash[k] = static_cast<std::int16_t>(saved->word(F::eight_words, k));
-    std::copy(ship.begin(), ship.end(), ships().player_ship().raw.begin());
-    for (std::size_t k = 0; k < ships().player_ship().kind_counts.size(); ++k)
-        ships().player_ship().kind_counts[k] = saved->byte(F::kind_counts, k);
-    for (std::size_t k = 0; k < ships().player_ship().spares.size(); ++k)
-        ships().player_ship().spares[k] = static_cast<std::int16_t>(saved->word(F::spares, k));
+    for (std::size_t k = 0; k < c.ships().player_ship().flash.size(); ++k)
+        c.ships().player_ship().flash[k] = static_cast<std::int16_t>(saved->word(F::eight_words, k));
+    std::copy(ship.begin(), ship.end(), c.ships().player_ship().raw.begin());
+    for (std::size_t k = 0; k < c.ships().player_ship().kind_counts.size(); ++k)
+        c.ships().player_ship().kind_counts[k] = saved->byte(F::kind_counts, k);
+    for (std::size_t k = 0; k < c.ships().player_ship().spares.size(); ++k)
+        c.ships().player_ship().spares[k] = static_cast<std::int16_t>(saved->word(F::spares, k));
     // What each species charges and pays.
-    for (std::size_t row = 0; row < trading().prices().size() && row < species_count; ++row) {
+    for (std::size_t row = 0; row < c.trading().prices().size() && row < species_count; ++row) {
         const auto& b = saved->blocks[F::prices].bytes;
         if (auto parsed = trade::price_row::from_bytes(
                 std::span<const std::uint8_t>(b).subspan(row * 46, 46)))
-            trading().prices()[row] = *parsed;
+            c.trading().prices()[row] = *parsed;
     }
     // The ship's place in space: at its system, or off it (between systems, or as a new game
     // starts).
     {
         constexpr F::field place[] = {F::first_unknown, F::second_unknown, F::third_unknown};
         for (std::size_t i = 0; i < 3; ++i)
-            travelling().space_position()[i] = static_cast<std::int16_t>(saved->word(place[i]));
-        const auto& at = world_.get<star_system_info>(systems[here]);
-        travelling().ship_adrift() =
-            travelling().space_position() != std::array<std::int16_t, 3>{at.x, at.y, at.z};
+            c.travelling().space_position()[i] = static_cast<std::int16_t>(saved->word(place[i]));
+        const auto& at = c.world_.get<star_system_info>(systems[here]);
+        c.travelling().ship_adrift() =
+            c.travelling().space_position() != std::array<std::int16_t, 3>{at.x, at.y, at.z};
     }
-    current_cluster_ = cluster_index;
-    ticks_ = 0;
-    publish(hooks::game_loaded{});
-    auto cockpit = make_loaded_cockpit();
+    c.current_cluster_ = cluster_index;
+    c.ticks_ = 0;
+    c.publish(hooks::game_loaded{});
+    auto cockpit = c.make_loaded_cockpit();
     if (cockpit) // (told as the screen the game resumes at as it opens)
         cockpit->mark_opened_by_load();
     return cockpit;

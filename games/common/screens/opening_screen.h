@@ -12,6 +12,7 @@
 #include "games/common/opening/space_view.h"
 #include "games/common/screens/animated_scene.h"
 #include "games/common/screens/dissolve.h"
+#include "games/common/screens/opening_maker.h"
 #include "games/common/ui/screen.h"
 
 #include <array>
@@ -56,10 +57,7 @@ public:
         flight::palette_blink::tables blink_tables;
     };
     /// How the opening was left, for what follows it.
-    struct outcome {
-        bool title_skipped = false; ///< a key during the title: nothing follows
-        bool key_waiting = false;   ///< a key while the cockpit's part played: it is still to be answered
-    };
+    using outcome = opening_outcome;
     std::shared_ptr<const outcome> result() const { return result_; }
 
     /// `seed` starts the stars (the original seeds its generator from the clock).
@@ -118,5 +116,8 @@ private:
     int glow_clock_ = 0;
     bool cockpit_shown_ = false; ///< (the first two ticks are black)
 };
+
+/// The maker of the original games' opening movie and arrival (this screen), for a game's rules.
+std::unique_ptr<opening_maker> make_original_opening_maker();
 
 } // namespace starspeed::games::screens

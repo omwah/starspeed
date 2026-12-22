@@ -11,6 +11,7 @@
 #include "games/common/campaign/ending_screen.h"
 #include "games/common/campaign/ending_subsystem.h"
 #include "games/common/campaign/ending_text.h"
+#include "games/common/campaign/original_saves.h"
 #include "games/common/campaign/fights_subsystem.h"
 #include "games/common/campaign/mining_subsystem.h"
 #include "games/common/campaign/ship_subsystem.h"
@@ -42,13 +43,13 @@
 #include "games/common/screens/default_pages.h"
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/file_dialog.h"
+#include "games/common/screens/opening_maker.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
 #include "games/common/screens/trade_page.h"
 #include "games/common/supply/content_source.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
-#include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
 
@@ -104,8 +105,11 @@ struct room_entering {
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
 /// screens built from it. This is the first slice of the game: the title menu, the star
 /// chart of each cluster, system pages, a sample conversation, and saving and loading.
+class original_save_codec;
+
 class campaign {
     friend class campaign_view_adapter;
+    friend class original_save_codec; // (the original games' side: their saved games)
 
 public:
     /// The title menu's viewer of the ships; null if its data is not there.
@@ -127,7 +131,8 @@ public:
     /// Whether the first menu has the port's own lines and sub-menus (as it does when there are settings to change).
     bool has_port_menus() const { return preferences_ != nullptr; }
     /// Reads the game's data from `files` (which must hold a supported Lightspeed release). `chance` is the stream
-    /// of random numbers the game draws from.
+    /// of random numbers the game draws from. (Defined by the original games' side, with their content:
+    /// original_campaign.cpp, which a program that loads them links.)
     static core::result<std::unique_ptr<campaign>>
     load(const vfs::vfs& files, const std::filesystem::path& save_dir, core::shared_rng chance = {});
     /// What a game is started from, apart from the files its mods change.
@@ -488,6 +493,7 @@ public:
     /// as loading does.
     /// Writes the game as a saved game of the original (version 1 for Lightspeed, 3 for Hyperspeed). What an imported
     /// one held that this game does not use is written out again.
+    /// (Both through the codec the game's rules hold, `original_saves`: none, and the game has none.)
     core::result<void> export_original_save(const std::filesystem::path& file);
     core::result<std::unique_ptr<ui::screen>> import_original_save(const std::filesystem::path& file);
     /// A game saved by this program, as `load_from` reads it (the screen it resumes at unmarked).
@@ -648,6 +654,18 @@ public:
     /// What draws the game's screens.
     present::presentation& presentation_service() const {
         return *ext::service_ref<present::presentation>(*services_);
+    }
+    /// What makes the opening movie and the arrival at the home base (null: the game's rules hold none).
+    const screens::opening_maker* opening_maker() const {
+        return services_ && services_->has<screens::opening_maker>()
+                   ? &*ext::service_ref<screens::opening_maker>(*services_)
+                   : nullptr;
+    }
+    /// The codec of the original games' saved games (null: the game's rules hold none).
+    const original_saves* original_saves_held() const {
+        return services_ && services_->has<original_saves>()
+                   ? &*ext::service_ref<original_saves>(*services_)
+                   : nullptr;
     }
 
 private:

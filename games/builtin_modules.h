@@ -15,8 +15,12 @@ std::span<const builtin_module> builtin_modules();
 /// for it (`combat::fight_world::kind::wide`), the original games' otherwise.
 std::unique_ptr<screens::cockpit_maker> make_cockpit_maker();
 
+/// What both sides of the program make for a game: the cockpits of both worlds
+/// (`make_cockpit_maker`), and the original games' opening movie and saved games.
+common::side_makers make_side_makers();
+
 /// The common module as the program loads it: drawn with the original games' presentation, which
-/// a pack's display replaces, and with the cockpits of both worlds.
+/// a pack's display replaces, and with what both sides of the program make (`make_side_makers`).
 void load_common_module(hooks::mod_host& host);
 
 /// The ids among `table` (the program's built-in modules, if none is given) that a game made of

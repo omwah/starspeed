@@ -2,6 +2,7 @@
 // others out (their screens are withheld, their dependencies checked, their parts of the saved game
 // left out), and each of the four small shapes, and every combination the dependencies allow,
 // starts, makes its screens, saves and loads.
+#include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/save_description.h"
@@ -59,10 +60,12 @@ struct shape_game {
             files.mount("pack", std::move(*source));
         loaded = games::pack::load_pack(files, dir / "saves");
         // (With no modules the campaign's rules are the default ones; its screens are drawn with
-        // the original games' presentation, as the program's common module gives it.)
+        // the original games' presentation, and made by what both sides make, as the program's
+        // common module gives them.)
         if (loaded)
             loaded->campaign->use_own_services(games::common::default_rules(
-                {}, {}, {}, false, games::present::make_original_presentation()));
+                {}, {}, {}, false, games::present::make_original_presentation(),
+                games::make_side_makers()));
     }
     campaign* game() { return loaded ? loaded->campaign.get() : nullptr; }
 };
@@ -408,10 +411,12 @@ struct flight_game {
             files.mount("pack", std::move(*source));
         loaded = games::pack::load_pack(files, dir / "saves");
         // (With no modules the campaign's rules are the default ones; its screens are drawn with
-        // the original games' presentation, as the program's common module gives it.)
+        // the original games' presentation, and made by what both sides make, as the program's
+        // common module gives them.)
         if (loaded)
             loaded->campaign->use_own_services(games::common::default_rules(
-                {}, {}, {}, false, games::present::make_original_presentation()));
+                {}, {}, {}, false, games::present::make_original_presentation(),
+                games::make_side_makers()));
     }
     campaign* game() { return loaded ? loaded->campaign.get() : nullptr; }
 };

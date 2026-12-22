@@ -55,13 +55,13 @@ public:
 } // namespace
 
 void load_module(hooks::mod_host& host, std::unique_ptr<present::presentation> drawing,
-                 std::unique_ptr<screens::cockpit_maker> cockpits) {
+                 side_makers makers) {
     host.provide<hooks::front_end>(std::make_unique<no_front_end>());
     host.provide<hooks::screen_catalog>(std::make_unique<no_screens>());
     host.provide<hooks::sound_setup>(std::make_unique<no_sound>());
     provide_default_rules(host.context(), host.species_maker_catalog(),
                           host.species_handler_catalog(), host.own_rules(), std::move(drawing),
-                          std::move(cockpits));
+                          std::move(makers));
     for (const auto& layer : controls::flight_layers())
         host.register_flight_layer({std::string(layer.name), std::string(layer.summary), layer.make});
 }

@@ -715,4 +715,19 @@ campaign::load_saved_game(const std::filesystem::path& file) {
     return make_loaded_cockpit();
 }
 
+core::result<void> campaign::export_original_save(const std::filesystem::path& file) {
+    const auto* const codec = original_saves_held();
+    if (!codec)
+        return fail(errc::unsupported, "this game has no saved game of an original");
+    return codec->write(*this, file);
+}
+
+core::result<std::unique_ptr<ui::screen>>
+campaign::import_original_save(const std::filesystem::path& file) {
+    const auto* const codec = original_saves_held();
+    if (!codec)
+        return fail(errc::unsupported, "this game has no saved game of an original");
+    return codec->read(*this, file);
+}
+
 } // namespace starspeed::games::common

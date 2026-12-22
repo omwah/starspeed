@@ -155,7 +155,7 @@ target_link_libraries(starspeed_game_wide_scenes PRIVATE nlohmann_json::nlohmann
 
 # The campaign both kinds of game run on.
 add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_compared.cpp common/campaign/campaign_view_adapter.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/save_points.cpp common/campaign/save_description.cpp
-    common/campaign/original_save.cpp common/campaign/talk_events.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/default_rules.cpp common/campaign/game_data_files.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp common/campaign/species.cpp
+    common/campaign/talk_events.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/default_rules.cpp common/campaign/game_data_files.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp common/campaign/species.cpp
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
     common/campaign/ending_layout.cpp
     common/campaign/named_screens.cpp
@@ -168,11 +168,16 @@ add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)
 target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_combat_screen starspeed::game_session
                       starspeed::game_campaign_text starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks)
-# (Known edges to both sides: the campaign loads the original games and makes their screens, and
-# runs the packs' scenes and rooms.)
-target_link_libraries(starspeed_game_campaign PRIVATE starspeed::import starspeed::game_dos16_content starspeed::game_dos16_screens
-                      starspeed::game_wide_scenes starspeed::game_wide_layouts starspeed::game_wide_view starspeed::game_combat_wide)
+# (Known edges to the wide side: the campaign runs the packs' scenes and rooms.)
+target_link_libraries(starspeed_game_campaign PRIVATE starspeed::game_wide_scenes starspeed::game_wide_layouts starspeed::game_wide_view starspeed::game_combat_wide)
 target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
+
+# What the original games' side gives the campaign: a campaign loaded from an original's files, and the
+# codec of their saved games.
+add_library(starspeed_game_dos16_campaign STATIC common/campaign/original_campaign.cpp common/campaign/original_save.cpp)
+add_library(starspeed::game_dos16_campaign ALIAS starspeed_game_dos16_campaign)
+target_include_directories(starspeed_game_dos16_campaign PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_dos16_campaign PUBLIC starspeed::game_campaign starspeed::game_dos16_content starspeed::import starspeed::formats)
 
 # What code outside the campaign sees of it (headers).
 add_library(starspeed_game_hooks INTERFACE)
@@ -287,7 +292,7 @@ add_library(starspeed_game_originals STATIC ${CMAKE_CURRENT_BINARY_DIR}/embedded
   originals/combat/acari.cpp originals/combat/archzeveult.cpp originals/combat/athdal.cpp originals/combat/automata.cpp originals/combat/balath.cpp originals/combat/blephar.cpp originals/combat/brood.cpp originals/combat/collector.cpp originals/combat/dacian.cpp originals/combat/didin.cpp originals/combat/dignee.cpp originals/combat/fel.cpp originals/combat/halicot.cpp originals/combat/human.cpp originals/combat/jot.cpp originals/combat/lutin.cpp originals/combat/monad.cpp originals/combat/moonchi.cpp originals/combat/rill.cpp originals/combat/second_species.cpp originals/combat/stentor.cpp originals/combat/thoth.cpp originals/combat/trajan.cpp originals/combat/venge.cpp originals/combat/vitagen.cpp originals/combat/vorc.cpp originals/combat/vort.cpp originals/combat/zeveult.cpp originals/combat/zor.cpp)
 add_library(starspeed::game_originals ALIAS starspeed_game_originals)
 target_include_directories(starspeed_game_originals PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_originals PUBLIC starspeed::game_combat starspeed::game_dos16_combat starspeed::game_dos16_content starspeed::game_dos16_present starspeed::game_dos16_screens starspeed::game_campaign starspeed::game_hooks starspeed::game_world)
+target_link_libraries(starspeed_game_originals PUBLIC starspeed::game_combat starspeed::game_dos16_combat starspeed::game_dos16_content starspeed::game_dos16_campaign starspeed::game_dos16_present starspeed::game_dos16_screens starspeed::game_campaign starspeed::game_hooks starspeed::game_world)
 
 # Hyperspeed (1991): its module, rules, pages, ending and sound.
 add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_module.cpp hyperspeed/hyperspeed_front_end.cpp hyperspeed/colony.cpp hyperspeed/hyperspeed_pages.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_rules.cpp hyperspeed/hyperspeed_world.cpp hyperspeed/hyperspeed_aftermath.cpp hyperspeed/front_screens.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
@@ -329,7 +334,7 @@ add_library(starspeed_game_modules STATIC builtin_modules.cpp)
 add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_module_common starspeed::game_pack_module starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::game_long_ebb
-                      starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_dos16_present
+                      starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_dos16_campaign starspeed::game_dos16_present
                       starspeed::game_dos16_screens starspeed::game_wide_view)
 
 # The wide world: whole-number maths (exact roots, a sine table, an arctangent, Q30 rotation matrices), contacts and the world itself.

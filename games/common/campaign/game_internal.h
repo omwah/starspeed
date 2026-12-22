@@ -17,11 +17,9 @@
 #include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/intro_screen.h"
-#include "games/common/screens/opening_screen.h"
 #include "games/common/survey/survey.h"
 #include "games/common/world/world_fields.h"
 #include "games/common/world/world_save.h"
-#include "import/manifest.h"
 
 #include <algorithm>
 #include <cctype>

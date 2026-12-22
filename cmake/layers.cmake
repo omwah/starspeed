@@ -22,7 +22,7 @@ set(STARSPEED_LAYER_core
   game_session game_campaign_text game_campaign game_hooks game_script game_host game_module_common)
 set(STARSPEED_LAYER_dos16
   import
-  game_dos16_combat game_dos16_screens game_dos16_content game_dos16_present game_opening game_originals game_lightspeed game_hyperspeed)
+  game_dos16_combat game_dos16_screens game_dos16_content game_dos16_campaign game_dos16_present game_opening game_originals game_lightspeed game_hyperspeed)
 set(STARSPEED_LAYER_wide
   game_combat_wide game_wide_view game_wide_present game_wide_layouts game_wide_scenes game_wide_pack game_pack_module game_long_ebb)
 set(STARSPEED_LAYER_top
@@ -30,9 +30,6 @@ set(STARSPEED_LAYER_top
 
 # The links that break the layers today: "<from> -> <to>: until <what must happen>".
 set(STARSPEED_KNOWN_LAYER_EDGES
-  "game_campaign -> import: until the original games are loaded through a loader they register (campaign::load)"
-  "game_campaign -> game_dos16_content: until the original games' content is made by a loader they register (campaign::load)"
-  "game_campaign -> game_dos16_screens: until the original games' opening screen is made by a factory they register"
   "game_campaign -> game_wide_scenes: until the packs' scenes and rooms (campaign_scene3d, campaign_room) are run through providers the packs' side registers"
   "game_campaign -> game_wide_layouts: until a pack's cockpit and chart layouts are read by the packs' side"
   "game_campaign -> game_wide_view: until a system's scenery bodies are placed by the wide fight's own maker"

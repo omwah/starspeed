@@ -1,8 +1,10 @@
 #include "games/builtin_modules.h"
 
+#include "games/common/campaign/original_campaign.h"
 #include "games/common/pack/pack_module.h"
 #include "games/common/present/original_presentation.h"
 #include "games/common/screens/dos_combat_screen.h"
+#include "games/common/screens/opening_screen.h"
 #include "games/common/screens/wide_combat_screen.h"
 #include "games/hyperspeed/hyperspeed_module.h"
 #include "games/lightspeed/lightspeed_module.h"
@@ -28,8 +30,16 @@ std::unique_ptr<screens::cockpit_maker> make_cockpit_maker() {
     return std::make_unique<both_worlds_cockpits>();
 }
 
+common::side_makers make_side_makers() {
+    common::side_makers made;
+    made.cockpits = make_cockpit_maker();
+    made.openings = screens::make_original_opening_maker();
+    made.saves = common::make_original_saves();
+    return made;
+}
+
 void load_common_module(hooks::mod_host& host) {
-    common::load_module(host, present::make_original_presentation(), make_cockpit_maker());
+    common::load_module(host, present::make_original_presentation(), make_side_makers());
 }
 
 std::span<const builtin_module> builtin_modules() {

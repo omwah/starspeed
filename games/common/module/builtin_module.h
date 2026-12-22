@@ -1,7 +1,7 @@
 #pragma once
 #include "games/common/hooks/mod_host.h"
 #include "games/common/present/presentation.h"
-#include "games/common/screens/cockpit_maker.h"
+#include "games/common/campaign/side_makers.h"
 
 #include <memory>
 #include <string_view>
@@ -22,10 +22,10 @@ struct builtin_module {
 inline constexpr std::string_view common_module_id = "starspeed.common";
 
 namespace common {
-/// The common module: the default rules, with `drawing` as the game's presentation and `cockpits`
-/// as what makes the cockpits of its fights.
+/// The common module: the default rules, with `drawing` as the game's presentation and `makers` as
+/// what makes the cockpits of its fights and the other parts each side of the program makes.
 void load_module(hooks::mod_host& host, std::unique_ptr<present::presentation> drawing,
-                 std::unique_ptr<screens::cockpit_maker> cockpits);
+                 common::side_makers makers);
 } // namespace common
 
 } // namespace starspeed::games
