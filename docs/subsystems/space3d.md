@@ -18,7 +18,7 @@ needs, an optional BSP tree for drawing order, the vertices, the edges and one d
 (filled polygons, line sets, point sets, conditions that skip the next command).
 
 What every painter of a 3D view shares is in `space3d/view.h`: the picture it draws on, the window the view is clipped
-to and the rotations built from three angles (below). The renderer itself (`space3d/object_renderer.h`) is the
+to and the rotations built from three angles (below). The renderer itself (`games/dos16/space3d/object_renderer.h`) is the
 original games' and is built into their presentation's library (`starspeed_game_dos16_present`).
 
 `space3d::object_renderer` draws an object the way the original does, step by step: cull by radius and

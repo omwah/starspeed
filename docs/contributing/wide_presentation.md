@@ -12,7 +12,7 @@ screen answers from their world.
 | `flight::project_point` | `flight::project_point_wide` | 32-bit offsets, sums in 64 bits, no cap at 16,383 units; a result off the screen is held to the 16-bit screen numbers |
 | `draw_bracket` | `draw_bracket_wide` | puts the bracket with the wide projection |
 | `radar::draw_contact` | `radar::draw_contact_wide` | 32-bit offsets; a thing beyond the radar's range on any axis is not drawn (it would not be, at any distance), the rest are narrowed and drawn as before |
-| `look_from`, `beam_shapes`, `ray_shape`, `show_target` | `look_from_wide`, `beams_wide`, `ray_shape_wide`, `show_target_wide` (`screens/fight_view_wide.h`) | the offsets from the eye are exact and 32 bits; things are put farthest first by an exact squared distance |
+| `look_from`, `beam_shapes`, `ray_shape`, `show_target` | `look_from_wide`, `beams_wide`, `ray_shape_wide`, `show_target_wide` (`games/wide/screens/fight_view_wide.h`) | the offsets from the eye are exact and 32 bits; things are put farthest first by an exact squared distance |
 
 Three things differ from what the flat view does and are worth knowing. `project_point_wide`
 agrees with `project_point` to a pixel at the original games' focal length of 256 and to two pixels

@@ -47,52 +47,61 @@ control layers; the launcher asks the host's services for them. The headers a mo
 `games/common/hooks`, and are not settled.
 
 How a run goes for each kind of game is a run policy (`games/common/host/run_policy.h`), picked once as the game's
-files are found (`games::run_policy_for`): a pack's where they hold a game.toml (`host/pack_run.cpp`, the wide side:
+files are found (`games::run_policy_for`): a pack's where they hold a game.toml (`games/wide/host/pack_run.cpp`, the wide side:
 the module its manifest names, the mods it bundles and its own script, its data before the modules load and its display
 after, its saved games in a folder of its own, its window's title and size), else an original game's
-(`host/original_run.cpp`, the dos16 side: the release found by its files, `game_host::open` defined there, its models
+(`games/dos16/host/original_run.cpp`, the dos16 side: the release found by its files, `game_host::open` defined there, its models
 drawn by the GPU on request, and each frame of its cockpit held to a 60 Hz display's refreshes). The launcher asks the
 policy at each point where the kinds differ, and tests the kind nowhere else.
 
 | Directory | Contents |
 |---|---|
-| `games/common/campaign` | the game both titles share; the Settings, Pause and practice menus |
-| `games/common/combat` | the fight: the object table, the player's ship and weapons, the species interface and its catalogue |
-| `games/originals` | what the two original games share: one file per enemy species, the ships' numbers, and the registration of both |
-| `games/common/host`, `hooks`, `module` | the host of a run; what modules are given to see; the common module |
+| `games/common/campaign` | the game both kinds share; the Settings, Pause and practice menus |
+| `games/common/combat` | what a fight is made of in either world: the player's ship and weapons, the species interface and its catalogue, the fight's interface to the screen |
+| `games/common/host`, `hooks`, `module` | the host of a run and the run policy's interface; what modules are given to see; the common module |
 | `games/common/controls` | flight control layers: from input to what the pilot asks for |
-| `games/common/flight`, `space3d` | the flight arithmetic, the cockpit's instruments, the 3D arithmetic and renderer |
+| `games/common/flight`, `space3d` | the flight arithmetic, the cockpit's instruments, the 3D arithmetic |
 | `games/common/dialog` | the conversation runner |
 | `games/common/trade`, `survey` | the trade model; survey and mining |
-| `games/common/screens`, `ui` | the screens (cockpit, chart, trade page, engine room, status page, menus, file dialog) and the toolkit under them |
-| `games/common/animation`, `opening` | the animation interpreter; the opening scenes |
+| `games/common/screens`, `ui` | the screens both kinds use (the cockpit's frame loop, chart, trade page, engine room, status page, menus, file dialog) and the toolkit under them |
+| `games/common/animation`, `present` | the animation interpreter; the presentation's interface |
 | `games/common/world`, `audio` | the world's components and variables; the sound driver's description |
-| `games/lightspeed`, `games/hyperspeed` | each game's import manifest, sound description and conversation graphs |
+| `games/dos16` | the engine parts only the original games run on: their fight's world (`combat`), their fight view, cockpit and opening screen (`screens`), the opening movie (`opening`), their presentation and renderer of models (`present`, `space3d`), their content and pages' layouts (`supply`), their campaign's loading and saved games (`campaign`), their run (`host`) and the scripts' flat world (`script`) |
+| `games/wide` | the engine parts only the packs' games run on: the wide world (`combat`), its views, cockpit, cinematic camera, scenery and effects (`screens`), the packs' files (`supply`, `pack`), their 3D scenes and rooms (`scene3d`, `room`, and `campaign`, `module`, `script` for what the campaign, the walk and the scripts make of them), the mesh painters (`present`) and a pack's run (`host`) |
+| `games/originals` | what the two original games share: one file per enemy species, the ships' numbers, and the registration of both |
+| `games/lightspeed`, `games/hyperspeed` | each game's module, import manifest, sound description and conversation graphs |
+| `games/long_ebb` | the Long Ebb's module and files |
 
 The libraries of `engine/` and `games/` each have a layer, given in `cmake/layers.cmake`: the core (what both kinds of
 game run on), dos16 (the original games and what only they use: their fight's world in `starspeed_game_dos16_combat`,
 their content from their files, their fight view and opening screen, the import) and wide (the wide world, its views,
-the packs' files, scenes and rooms, the pack module and the Long Ebb's). A library links only the core and its own
-layer; the core links neither side. None breaks the rule now: a link that had to would be listed there with the step
+the packs' files, scenes and rooms, the pack module and the Long Ebb's). Each layer has its directories: dos16 is
+`games/dos16`, `games/originals`, `games/lightspeed`, `games/hyperspeed` and `engine/import`; wide is `games/wide` and
+`games/long_ebb`; the top (the table of built-in modules) is `games/builtin_modules.*`; the rest of `engine/` and
+`games/` is the core. The libraries of each side are made in its directory's own `CMakeLists.txt` (those of the
+original games and of the Long Ebb in `games/CMakeLists.txt`), and the configure fails on a library's source outside its
+layer's directories. A library links only the core and its own layer; the core links neither side. None breaks the rule now: a link that had to would be listed there with the step
 that removes it, and the configure fails on a link that is neither allowed nor listed, or on a listed one that is gone.
-The test `layers.includes` does the same for includes, with its list in `cmake/layer_known_includes.txt` (empty now).
+The test `layers.includes` does the same for includes, a file's layer, header or source, being its directory's, with
+its list in `cmake/layer_known_includes.txt` (empty now).
 
 What both worlds' fights share is in the core's `starspeed_game_combat`: the record of a thing in the flat world and the
 models' boxes (`combat/fight_object.h`), the events of a frame and what is in the sights (`fight_event.h`), the weapons
 and the tables and numbers a fight is given (`fight_environment.h`), the approach, the fight's interface to the screen
 (`fight_sim.h`) and the species as the campaign sees it (`enemy_species.h`). A species' rules are given for each world
-apart: the flat world's (`dos_species`, in the original games' `world.h`) and the wide world's (`wide_species`, in
-`combat/wide/wide_species.h`). The wide world and most of the hooks include only these (the hooks that paint wide scenes still reach the original fight world through the wide painter); the cockpit's panel lights and the
+apart: the flat world's (`dos_species`, in the original games' `games/dos16/combat/world.h`) and the wide world's
+(`wide_species`, in `games/wide/combat/wide_species.h`). The wide world and most of the hooks include only these (the hooks that paint wide scenes still reach the original fight world through the wide painter); the cockpit's panel lights and the
 pause menu's answer, which the hooks and the cockpit's parts name, are in `screens/cockpit_parts.h`, so neither needs
 the combat screen's header.
 
 How a game is drawn is split the same way. The core's `starspeed_game_present` holds only the presentation's interface
 (`present/presentation.h`: the renderer and the painter of models a screen asks for, what a view and a model to draw
 are) and the graphics report; the 3D view's own types (the picture drawn on, the view's window, the rotations from three
-angles) are in `space3d/view.h`. The original games' presentation (`present/original_presentation.h`: the indexed
-renderer and the original's software renderer of models, `space3d/object_renderer.h`) and their models drawn by the
-GPU (`present/original_meshes.h`) are the dos16 library `starspeed_game_dos16_present`; the truecolour presentation and
-the painters of meshes (`present/mesh_painter.h`) are the wide `starspeed_game_wide_present`. Neither the core nor the
+angles) are in `space3d/view.h`. The original games' presentation (`games/dos16/present/original_presentation.h`: the
+indexed renderer and the original's software renderer of models, `games/dos16/space3d/object_renderer.h`) and their
+models drawn by the GPU (`games/dos16/present/original_meshes.h`) are the dos16 library `starspeed_game_dos16_present`;
+the truecolour presentation and the painters of meshes (`games/wide/present/mesh_painter.h`) are the wide
+`starspeed_game_wide_present`. Neither the core nor the
 wide side makes the original games' presentation: the program's common module is given it (`load_common_module` in
 `games/builtin_modules.cpp`, `originals::default_rules` for a campaign with no modules), and a pack's truecolour display,
 which replaces it, draws the original models it has no mesh for with the presentation it replaces. A screen given no
@@ -106,8 +115,8 @@ is the dos16 side's), the codec of their saved games (`common::original_saves`; 
 library `starspeed_game_dos16_campaign`, with `campaign::load`, which detects a release of an original and reads its
 content), what the wide world's fights are dressed with (`screens::wide_fight_parts`: a system's bodies placed with the
 wide maths, the art of the blows) and the packs' 3D scenes and rooms (`common::scenes_and_rooms`: `campaign_scene3d.cpp`
-and `campaign_room.cpp` are the wide library `starspeed_game_wide_campaign`, which reaches the campaign as its friend,
-with the walk of `--walk`, `module/screen_walk.h`). The table of built-in modules gives both sides' makers
+and `campaign_room.cpp`, in `games/wide/campaign`, are the wide library `starspeed_game_wide_campaign`, which reaches the
+campaign as its friend, with the walk of `--walk`, `games/wide/module/screen_walk.h`). The table of built-in modules gives both sides' makers
 (`games::make_side_makers`); `originals::default_rules` gives the original games' to a campaign run without modules,
 and a campaign given none has none of those parts. The scripts are split the same way: the loader (`starspeed_game_script`,
 core) is given, by the host from the modules' table, the parts of the API each side brings (`script/lua_parts.h`: the
@@ -232,7 +241,7 @@ passes in a cluster (`register_story_event`), what its conversations ask for bey
 (`register_talk_extras`), and the names it gives
 places among the world's variables (`common::register_world_fields`). The two originals' modules do this through
 `games/originals`; a game made of only the common module starts with none of it, and `tools/lint_species.sh` fails
-when a species of the originals is named in `games/common`, `engine` or `app` (the few files it allows are listed,
+when a species of the originals is named in `games/common`, `games/dos16`, `games/wide`, `engine` or `app` (the few files it allows are listed,
 with a reason each, in `tools/lint/original_species_allowed.txt`).
 
 The campaign is cut into subsystems (`games/common/campaign/subsystem.h`): `chart`, `travel`, `ship`, `fights`,
@@ -246,7 +255,8 @@ state that other subsystems read (the ship, the prices, the journey, the cockpit
 interfaces of `subsystem_services.h`, which the owner implements, so those calls can be answered when a subsystem is absent. `screen_owners()` is the table that gives each screen of the catalogue to one subsystem or to the
 core, and a test checks it against `campaign::screen_names()`. Every subsystem is always present today.
 
-How a game is drawn is a service too (`games/common/present`), for modules built into the program: it makes the
+How a game is drawn is a service too (`games/common/present`, with each side's in `games/dos16/present` and
+`games/wide/present`), for modules built into the program: it makes the
 renderer the screens draw with and the painters of their 3D models. The program's own is the originals' 320x200 picture
 of palette indices and their software renderer.
 
