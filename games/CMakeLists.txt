@@ -43,28 +43,14 @@ target_include_directories(starspeed_game_controls PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_controls PUBLIC starspeed::input starspeed::game_flight)
 
 # The screens both kinds of game use (menus, pages, the cockpit's parts). The combat screen, the
-# original games' fight view and opening screen, and the wide world's views are their own targets below.
+# original games' fight view and opening screen (games/dos16), and the wide world's views (games/wide) are their own
+# targets.
 add_library(starspeed_game_screens STATIC common/screens/screens.cpp common/screens/chart_view.cpp common/screens/chart_screen.cpp common/screens/default_pages.cpp common/screens/default_trade_screen.cpp common/screens/trade_lines.cpp common/screens/trade_extras.cpp common/screens/status_screen.cpp common/screens/cockpit_menu.cpp common/screens/mod_page.cpp common/screens/credits_screen.cpp common/screens/file_dialog.cpp common/screens/cockpit_panel.cpp common/screens/cockpit_instruments.cpp common/screens/fight_view_shapes.cpp
   common/screens/animated_scene.cpp common/screens/intro_screen.cpp common/screens/slide_screen.cpp common/screens/animation_screen.cpp common/screens/trade_page.cpp common/screens/trade_page_record.cpp common/screens/engine_room.cpp common/screens/translator_view.cpp common/screens/sprite_draw.cpp
   common/screens/engine_room_layout.cpp common/screens/cockpit_layout.cpp common/screens/cockpit_compositor.cpp common/screens/window_backdrop.cpp)
 add_library(starspeed::game_screens ALIAS starspeed_game_screens)
 target_include_directories(starspeed_game_screens PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade starspeed::game_survey starspeed::game_animation starspeed::game_present starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::formats starspeed::game_sequence)
-
-# The original games' screens of their own: the fight's view, the cockpit of their fights and the opening movie's
-# screen.
-add_library(starspeed_game_dos16_screens STATIC dos16/screens/fight_view.cpp dos16/screens/dos_combat_screen.cpp dos16/screens/opening_screen.cpp)
-add_library(starspeed::game_dos16_screens ALIAS starspeed_game_dos16_screens)
-target_include_directories(starspeed_game_dos16_screens PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_dos16_screens PUBLIC starspeed::game_screens starspeed::game_combat_screen starspeed::game_opening starspeed::game_dos16_combat)
-
-# The wide world's views: its fight view and painter, the cockpit of its fights, the cinematic camera, the scenery, the
-# blows' and bursts' effects.
-add_library(starspeed_game_wide_view STATIC wide/screens/wide_combat_screen.cpp wide/screens/combat_screen_wide.cpp wide/screens/wide_marks.cpp wide/screens/wide_fight_parts_maker.cpp wide/screens/fight_view_wide.cpp wide/screens/cinematic_camera.cpp wide/screens/smoothed_places.cpp wide/screens/render_clock.cpp wide/screens/view_banner.cpp wide/screens/wide_view_painter.cpp
-  wide/screens/scenery_sun.cpp wide/screens/scenery_models.cpp wide/screens/system_look.cpp wide/screens/hit_effects.cpp wide/screens/burst_effects.cpp wide/screens/drive_burn.cpp wide/screens/blow_art.cpp)
-add_library(starspeed::game_wide_view ALIAS starspeed_game_wide_view)
-target_include_directories(starspeed_game_wide_view PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_view PUBLIC starspeed::game_screens starspeed::game_combat_screen starspeed::game_combat_wide)
 
 # The combat screen both worlds share: the frame loop, the player's orders, the ship, the console's lines and the
 # cockpit's picture. The screen of each world derives from it (dos_combat_screen in the original games' screens,
@@ -110,48 +96,12 @@ foreach(file IN ITEMS species.json clusters.json encounters.json prices.json tal
 endforeach()
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp "games/common/campaign/game_data_files.h"
   starspeed::games::common::embedded_game_data ${shipped_game_data_specs})
-starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_ship_stats.cpp "games/dos16/supply/embedded_ship_stats.h"
-  starspeed::games::supply::embedded_ship_stats ship_stats=${CMAKE_CURRENT_SOURCE_DIR}/originals/combat/ship_stats.json)
 # Text both kinds of game read: the ending's report and text, the words of a game's files.
 add_library(starspeed_game_campaign_text STATIC common/campaign/ending_report.cpp common/campaign/ending_text.cpp common/supply/words_json.cpp)
 add_library(starspeed::game_campaign_text ALIAS starspeed_game_campaign_text)
 target_include_directories(starspeed_game_campaign_text PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign_text PUBLIC starspeed::core starspeed::vfs starspeed::content starspeed::game_trade)
 target_link_libraries(starspeed_game_campaign_text PRIVATE nlohmann_json::nlohmann_json)
-
-# The original games' content: read from their files, and their pages' layouts.
-add_library(starspeed_game_dos16_content STATIC ${CMAKE_CURRENT_BINARY_DIR}/embedded_ship_stats.cpp
-    dos16/supply/original_content.cpp dos16/supply/original_engine_room.cpp dos16/supply/original_trade_layout.cpp
-    dos16/supply/original_talk_layout.cpp dos16/supply/original_ending_layout.cpp)
-add_library(starspeed::game_dos16_content ALIAS starspeed_game_dos16_content)
-target_include_directories(starspeed_game_dos16_content PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_dos16_content PUBLIC starspeed::game_campaign_text starspeed::game_dos16_combat starspeed::game_screens starspeed::import
-                      starspeed::formats starspeed::vfs starspeed::game_trade starspeed::game_flight starspeed::game_space3d starspeed::game_world)
-target_link_libraries(starspeed_game_dos16_content PRIVATE nlohmann_json::nlohmann_json)
-
-# The readers of a pack's own files (layouts, sprites, meshes, its palette, its manifest).
-add_library(starspeed_game_wide_layouts STATIC
-    wide/supply/dialogue_json.cpp wide/supply/hit_boxes_json.cpp wide/supply/viewer_json.cpp wide/supply/cockpit_content_json.cpp
-    wide/supply/mesh_content.cpp wide/supply/flipbook_scene.cpp wide/supply/sprite_json.cpp wide/supply/sprite_ase.cpp
-    wide/supply/pack_palette.cpp wide/supply/starting_goods_json.cpp wide/supply/system_view_layout_json.cpp
-    wide/supply/boxes_layout_json.cpp wide/supply/cinematic_layout_json.cpp wide/supply/talk_layout_json.cpp
-    wide/supply/chart_layout_json.cpp wide/screens/cockpit_layout_json.cpp
-    wide/pack/pack_manifest.cpp wide/pack/json_kinds.cpp wide/pack/window_layout_json.cpp wide/pack/font_atlas.cpp)
-add_library(starspeed::game_wide_layouts ALIAS starspeed_game_wide_layouts)
-target_include_directories(starspeed_game_wide_layouts PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_layouts PUBLIC starspeed::game_screens starspeed::game_sequence starspeed::game_animation starspeed::game_trade starspeed::formats starspeed::vfs)
-target_link_libraries(starspeed_game_wide_layouts PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
-
-# The 3D scenes and the rooms packs can script.
-add_library(starspeed_game_wide_scenes STATIC
-    wide/scene3d/scene3d_set.cpp wide/scene3d/scene3d_track.cpp wide/scene3d/scene3d_world.cpp
-    wide/scene3d/scene3d_camera.cpp wide/scene3d/scene3d_director.cpp wide/scene3d/scene3d_screen.cpp
-    wide/room/room_set.cpp wide/room/room_director.cpp wide/room/room_state.cpp wide/room/walkable.cpp wide/room/room_screen.cpp)
-add_library(starspeed::game_wide_scenes ALIAS starspeed_game_wide_scenes)
-target_include_directories(starspeed_game_wide_scenes PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_scenes PUBLIC starspeed::game_screens starspeed::game_wide_view starspeed::game_wide_layouts starspeed::game_wide_present
-                      starspeed::game_combat_wide starspeed::game_ui starspeed::game_sequence starspeed::game_animation starspeed::game_present starspeed::input starspeed::render starspeed::audio)
-target_link_libraries(starspeed_game_wide_scenes PRIVATE nlohmann_json::nlohmann_json)
 
 # The campaign both kinds of game run on.
 add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_compared.cpp common/campaign/campaign_view_adapter.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/save_points.cpp common/campaign/save_description.cpp
@@ -168,21 +118,6 @@ target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_combat_screen starspeed::game_session
                       starspeed::game_campaign_text starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks)
 target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
-
-# What the original games' side gives the campaign: a campaign loaded from an original's files, and the
-# codec of their saved games.
-add_library(starspeed_game_dos16_campaign STATIC dos16/campaign/original_campaign.cpp dos16/campaign/original_save.cpp)
-add_library(starspeed::game_dos16_campaign ALIAS starspeed_game_dos16_campaign)
-target_include_directories(starspeed_game_dos16_campaign PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_dos16_campaign PUBLIC starspeed::game_campaign starspeed::game_dos16_content starspeed::import starspeed::formats)
-
-# What the wide side gives the campaign: the packs' 3D scenes and rooms (and the walk, which plays them).
-add_library(starspeed_game_wide_campaign STATIC wide/campaign/campaign_scene3d.cpp wide/campaign/campaign_room.cpp wide/campaign/wide_campaign.cpp
-    wide/module/screen_walk.cpp)
-add_library(starspeed::game_wide_campaign ALIAS starspeed_game_wide_campaign)
-target_include_directories(starspeed_game_wide_campaign PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_campaign PUBLIC starspeed::game_campaign starspeed::game_module_common starspeed::game_wide_pack starspeed::game_wide_scenes starspeed::game_wide_layouts starspeed::game_wide_view starspeed::game_combat_wide)
-target_link_libraries(starspeed_game_wide_campaign PRIVATE nlohmann_json::nlohmann_json)
 
 # What code outside the campaign sees of it (headers).
 add_library(starspeed_game_hooks INTERFACE)
@@ -202,19 +137,11 @@ if(TARGET starspeed::script)
   add_library(starspeed::game_script ALIAS starspeed_game_script)
   target_include_directories(starspeed_game_script PUBLIC ${PROJECT_SOURCE_DIR})
   target_link_libraries(starspeed_game_script PUBLIC starspeed::script starspeed::game_hooks starspeed::game_campaign nlohmann_json::nlohmann_json PRIVATE starspeed::lua)
-  # The original games' flat world as the scripts' species fly it.
-  add_library(starspeed_game_dos16_script STATIC dos16/script/lua_flat_fight.cpp)
-  add_library(starspeed::game_dos16_script ALIAS starspeed_game_dos16_script)
-  target_include_directories(starspeed_game_dos16_script PUBLIC ${PROJECT_SOURCE_DIR})
-  target_link_libraries(starspeed_game_dos16_script PUBLIC starspeed::game_script starspeed::game_dos16_combat PRIVATE starspeed::lua)
-  # The parts of the scripts' API the wide side gives (the packs' 3D scenes and rooms), and the wide
-  # world as the scripts' species fly it.
-  add_library(starspeed_game_wide_script STATIC wide/script/lua_scene3d.cpp wide/script/lua_room.cpp
-              wide/script/lua_wide_fight.cpp wide/script/lua_wide_fields.cpp)
-  add_library(starspeed::game_wide_script ALIAS starspeed_game_wide_script)
-  target_include_directories(starspeed_game_wide_script PUBLIC ${PROJECT_SOURCE_DIR})
-  target_link_libraries(starspeed_game_wide_script PUBLIC starspeed::game_script starspeed::game_wide_scenes starspeed::game_wide_layouts starspeed::game_combat_wide PRIVATE starspeed::lua)
 endif()
+
+# The original games' side and the wide side: the libraries of each (games/dos16, games/wide).
+add_subdirectory(dos16)
+add_subdirectory(wide)
 
 # What a run is made of outside the screens.
 add_library(starspeed_game_host STATIC common/host/game_host.cpp)
@@ -225,17 +152,6 @@ if(TARGET starspeed::game_script)
   target_link_libraries(starspeed_game_host PRIVATE starspeed::game_script)
   target_compile_definitions(starspeed_game_host PRIVATE STARSPEED_HAVE_LUA)
 endif()
-# How a run of an original game goes: the release found by its files, its models drawn by the GPU
-# on request, each frame of its cockpit held to a 60 Hz display's refreshes.
-add_library(starspeed_game_dos16_run STATIC dos16/host/original_run.cpp)
-add_library(starspeed::game_dos16_run ALIAS starspeed_game_dos16_run)
-target_include_directories(starspeed_game_dos16_run PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_dos16_run PUBLIC starspeed::game_host starspeed::game_session starspeed::game_campaign starspeed::game_dos16_campaign starspeed::game_dos16_present starspeed::import)
-# How a run of a pack goes: its manifest's module, bundled mods, data, display and saved games.
-add_library(starspeed_game_wide_run STATIC wide/host/pack_run.cpp)
-add_library(starspeed::game_wide_run ALIAS starspeed_game_wide_run)
-target_include_directories(starspeed_game_wide_run PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_run PUBLIC starspeed::game_host starspeed::game_session starspeed::game_campaign starspeed::game_wide_pack)
 
 # Lightspeed (1990): its module and sound.
 add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_sound.cpp lightspeed/lightspeed_module.cpp lightspeed/lightspeed_front_end.cpp)
@@ -270,17 +186,6 @@ add_library(starspeed_game_present STATIC common/present/presentation.cpp common
 add_library(starspeed::game_present ALIAS starspeed_game_present)
 target_include_directories(starspeed_game_present PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_present PUBLIC starspeed::game_space3d starspeed::formats starspeed::render starspeed::settings)
-# The original games' presentation: their software renderer of 3D models, and their models drawn by
-# the GPU in the optional mode.
-add_library(starspeed_game_dos16_present STATIC dos16/space3d/object_renderer.cpp dos16/present/original_presentation.cpp dos16/present/original_meshes.cpp)
-add_library(starspeed::game_dos16_present ALIAS starspeed_game_dos16_present)
-target_include_directories(starspeed_game_dos16_present PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_dos16_present PUBLIC starspeed::game_present starspeed::game_space3d starspeed::formats starspeed::render)
-# The mesh painters (software and GPU) and the truecolour presentation of the packs' games.
-add_library(starspeed_game_wide_present STATIC wide/present/mesh_painter.cpp)
-add_library(starspeed::game_wide_present ALIAS starspeed_game_wide_present)
-target_include_directories(starspeed_game_wide_present PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_present PUBLIC starspeed::game_present)
 
 add_library(starspeed_game_flight STATIC common/flight/flight_math.cpp common/flight/attitude.cpp common/flight/motion.cpp common/flight/projection.cpp common/flight/starfield.cpp common/flight/sky.cpp common/flight/radar.cpp common/flight/palette_cycle.cpp)
 add_library(starspeed::game_flight ALIAS starspeed_game_flight)
@@ -296,19 +201,6 @@ add_library(starspeed::game_combat ALIAS starspeed_game_combat)
 target_include_directories(starspeed_game_combat PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat PUBLIC starspeed::core starspeed::game_flight starspeed::game_space3d starspeed::game_trade)
 target_link_libraries(starspeed_game_combat PRIVATE nlohmann_json::nlohmann_json)
-# The original games' fight: their world of objects, its rules, the turret and the fight's hash.
-add_library(starspeed_game_dos16_combat STATIC dos16/combat/combat.cpp dos16/combat/world.cpp dos16/combat/turret.cpp
-                                                dos16/combat/fight_hash.cpp dos16/combat/dos_fight.cpp)
-add_library(starspeed::game_dos16_combat ALIAS starspeed_game_dos16_combat)
-target_include_directories(starspeed_game_dos16_combat PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_dos16_combat PUBLIC starspeed::game_combat starspeed::core starspeed::game_flight starspeed::game_space3d starspeed::game_trade)
-target_link_libraries(starspeed_game_dos16_combat PRIVATE nlohmann_json::nlohmann_json)
-
-# The opening movie.
-add_library(starspeed_game_opening STATIC dos16/opening/space_scene.cpp dos16/opening/space_view.cpp)
-add_library(starspeed::game_opening ALIAS starspeed_game_opening)
-target_include_directories(starspeed_game_opening PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::game_flight starspeed::game_dos16_combat starspeed::game_present starspeed::game_dos16_present starspeed::formats)
 
 # What the two original games share: their enemy species and the book of their ships' numbers.
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_original_world_fields.cpp "games/originals/embedded_world_fields.h"
@@ -332,19 +224,6 @@ add_library(starspeed::game_module_common ALIAS starspeed_game_module_common)
 target_include_directories(starspeed_game_module_common PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_module_common PUBLIC starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign)
 
-# A pack's game: its content and rules read from its files, and the screens it withholds.
-add_library(starspeed_game_wide_pack STATIC wide/pack/pack_content.cpp wide/pack/pack_game.cpp wide/pack/withheld_screens.cpp)
-add_library(starspeed::game_wide_pack ALIAS starspeed_game_wide_pack)
-target_include_directories(starspeed_game_wide_pack PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_pack PUBLIC starspeed::game_campaign starspeed::game_campaign_text starspeed::game_wide_layouts starspeed::game_wide_present)
-target_link_libraries(starspeed_game_wide_pack PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
-
-# The pack module: a pack run on no game's module.
-add_library(starspeed_game_pack_module STATIC wide/pack/pack_module.cpp wide/pack/pack_front_end.cpp)
-add_library(starspeed::game_pack_module ALIAS starspeed_game_pack_module)
-target_include_directories(starspeed_game_pack_module PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_pack_module PUBLIC starspeed::game_module_common starspeed::game_wide_pack starspeed::game_campaign starspeed::game_hooks)
-
 # The Long Ebb's module.
 add_library(starspeed_game_long_ebb STATIC long_ebb/long_ebb_fights.cpp long_ebb/long_ebb_module.cpp long_ebb/long_ebb_rules.cpp long_ebb/long_ebb_talk.cpp
   long_ebb/long_ebb_story.cpp long_ebb/long_ebb_gauntlet.cpp long_ebb/long_ebb_ending.cpp)
@@ -363,12 +242,6 @@ if(TARGET starspeed::game_wide_script)
   target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_dos16_script starspeed::game_wide_script)
   target_compile_definitions(starspeed_game_modules PRIVATE STARSPEED_HAVE_LUA)
 endif()
-
-# The wide world: whole-number maths (exact roots, a sine table, an arctangent, Q30 rotation matrices), contacts and the world itself.
-add_library(starspeed_game_combat_wide STATIC wide/combat/wide_math.cpp wide/combat/contact.cpp wide/combat/gyro.cpp wide/combat/wide_impulse.cpp wide/combat/wide_gravity.cpp wide/combat/wide_tug.cpp wide/combat/manifold.cpp wide/combat/wide_world.cpp wide/combat/wide_fight.cpp)
-add_library(starspeed::game_combat_wide ALIAS starspeed_game_combat_wide)
-target_include_directories(starspeed_game_combat_wide PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)
 
 # The layers of the libraries checked (cmake/layers.cmake), and each target's sources written for the include test.
 include(layers)
