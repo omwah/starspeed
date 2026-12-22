@@ -75,7 +75,7 @@ add_library(starspeed_game_combat_screen STATIC common/screens/combat_screen.cpp
 add_library(starspeed::game_combat_screen ALIAS starspeed_game_combat_screen)
 target_include_directories(starspeed_game_combat_screen PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat_screen PUBLIC starspeed::game_screens)
-target_link_libraries(starspeed_game_combat_screen PRIVATE starspeed::game_wide_view starspeed::game_combat_wide)
+target_link_libraries(starspeed_game_combat_screen PRIVATE starspeed::game_combat_wide)
 
 add_library(starspeed_game_session STATIC common/session.cpp common/preferences.cpp common/replay.cpp)
 add_library(starspeed::game_session ALIAS starspeed_game_session)

@@ -31,7 +31,6 @@ set(STARSPEED_LAYER_top
 # The links that break the layers today: "<from> -> <to>: until <what must happen>".
 set(STARSPEED_KNOWN_LAYER_EDGES
   "game_screens -> game_combat_wide: until the cockpit's instruments' wide twins leave the shared file"
-  "game_combat_screen -> game_wide_view: until the combat screen is split into a part for each world"
   "game_combat_screen -> game_combat_wide: until the combat screen is split into a part for each world"
   "game_campaign -> import: until the original games are loaded through a loader they register (campaign::load)"
   "game_campaign -> game_dos16_content: until the original games' content is made by a loader they register (campaign::load)"

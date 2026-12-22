@@ -161,8 +161,8 @@ void dos_combat_screen::draw_target_bracket(render::renderer& r, const render::v
                  assets_.layout.square_models);
 }
 
-combat_screen::view_of_frame dos_combat_screen::look_out(combat::world& world,
-                                                         const scene_eye& from, bool rays) {
+dos_combat_screen::view_of_frame dos_combat_screen::look_out(combat::world& world,
+                                                             const scene_eye& from, bool rays) {
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
     view_of_frame view;
     view.eye = from.eye;
@@ -281,8 +281,8 @@ void dos_combat_screen::draw_radar_contacts(flight::radar_canvas& canvas, int ey
     }
 }
 
-combat_screen::view_of_frame dos_combat_screen::look_out_now(const scene_eye& from) {
-    return look_out(dos_world(), from, true);
+void dos_combat_screen::take_frame_view(const scene_eye& from) {
+    view_ = look_out(dos_world(), from, true);
 }
 
 shown_target dos_combat_screen::target_now(bool settled) {

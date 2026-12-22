@@ -2,6 +2,7 @@
 // `wide_combat_screen`).
 #include "games/common/screens/wide_combat_screen.h"
 
+#include "core/frame_stages.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/flight/projection.h"
@@ -20,6 +21,10 @@ namespace starspeed::games::screens {
 namespace {
 constexpr int ticks_per_frame = combat_ticks_per_frame;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
+// (The views from outside count the frames at the clock's average rate: 6 ticks of 7 run it, a
+// frame every 4 of them.)
+static_assert(render_clock::fight_frames * combat_screen::clock_skip_ticks * ticks_per_frame ==
+              render_clock::fight_ticks * (combat_screen::clock_skip_ticks - 1));
 /// The sound of a thing blown apart, by the number the fight makes it with.
 constexpr int explosion_sound = 9;
 /// A flag of the screen set for as long as a picture is being drawn, and cleared after it.
@@ -168,6 +173,10 @@ void wide_combat_screen::draw_death(render::renderer& r, const space3d::view_win
 }
 
 void wide_combat_screen::draw_view(screen_context& ctx) {
+    if (cinematic_now_ >= 0) {
+        draw_cinematic_scene(ctx);
+        return;
+    }
     // In a picture between the ticks (a window that draws on the display's clock) the view flown
     // from is drawn on the render clock, as a view from outside is: every body, the one flown from
     // among them, part of the way between its places at two frames, a frame and a tick late, with
@@ -650,6 +659,513 @@ std::optional<flight_path_place> wide_combat_screen::flight_path_now() const {
     const auto going = flight::camera_vector(fight->view_projection(0), v.x, v.y, v.z);
     return place_flight_path(going, l.window.w, l.window.h, view_focal(), l.square_models,
                              l.flight_path.inset);
+}
+
+// ---- the views from outside --------------------------------------------------------------------
+
+std::optional<combat_screen::scene_eye> wide_combat_screen::outside_eye() const {
+    // (A cinematic view is of the whole screen, from the camera outside what is flown.)
+    if (cinematic_now_ < 0)
+        return std::nullopt;
+    return scene_eye{cinematic_viewer_, cinematic_viewer_ == 0 ? &attitude_ : &missile_attitude_,
+                     cinematic_window()};
+}
+
+void wide_combat_screen::time_was_covered() {
+    cinematic_covered_ = true; // (the camera takes what the ship does next as new)
+}
+
+void wide_combat_screen::update_begins() {
+    cinematic_stepped_ = false;
+}
+
+void wide_combat_screen::step_outside_views() {
+    // A cinematic view ends where what is flown has changed (a craft launched, lost or recalled) or
+    // something has taken the cockpit over, or the player has turned the views off (the Settings
+    // over the view); the ship breaking up is watched from where the camera stood.
+    if (cinematic_now_ >= 0 && !exploding() &&
+        (cinematic_blocked() || sim_->viewpoint() != cinematic_viewer_ || !cinematic_possible()))
+        end_cinematic();
+    answer_cinematic_events();
+    if (!std::exchange(cinematic_fresh_, false))
+        step_cinematic();
+    if (shot_over())
+        end_automatic();
+    // (The banner's time is counted in the ticks the cockpit runs: a page over it, or the pause,
+    // stops it.)
+    view_banner_.step();
+}
+
+void wide_combat_screen::left_or_covered() {
+    // (An event noted in a tick that opens a page or leaves the cockpit is not shown when the page
+    // closes: what is not shown is not kept.)
+    cinematic_notes_.clear();
+}
+
+bool wide_combat_screen::loss_shot_shown() const {
+    return cinematic_loss_ && cinematic_now_ >= 0;
+}
+
+bool wide_combat_screen::moves_between_ticks() const {
+    return cinematic_now_ >= 0 || world_on_clock();
+}
+
+std::optional<render_clock::place>
+wide_combat_screen::flown_view_place(const screen_context& ctx) const {
+    // (Only a live picture between the ticks; one of a screen not updated in the game's last tick,
+    // under a page or the first after it, is drawn at the clock's last reading, where the last
+    // picture before the page left it and the next after it goes on from: never as the fight
+    // stands, which is a frame and a tick ahead of the clock.)
+    if (ctx.sub_tick >= render_clock::one || !world_on_clock())
+        return std::nullopt;
+    return outside_place(picture_part(ctx));
+}
+
+std::int32_t wide_combat_screen::picture_part(const screen_context& ctx) const {
+    return ctx.tick == last_tick_ ? std::clamp<std::int32_t>(ctx.sub_tick, 0, render_clock::one)
+                                  : static_cast<std::int32_t>(render_clock::one);
+}
+
+render_clock::place wide_combat_screen::outside_place(std::int32_t part) const {
+    // (Before the clock has a reading, the world as it stands.)
+    if (!outside_clock_.ready())
+        return {smoothed_.frames() - 1, smoothed_.frames(),
+                static_cast<std::int32_t>(render_clock::one)};
+    return outside_clock_.at(outside_clock_.between(part));
+}
+
+bool wide_combat_screen::cinematic_possible() const {
+    if (!assets_.cinematic || assets_.cinematic->views.empty() || !sim_->wide() || !assets_.cockpit)
+        return false;
+    return !assets_.cinematic_chosen ||
+           assets_.cinematic_chosen->views != cinematic_choice::way::off;
+}
+
+bool wide_combat_screen::cinematic_blocked() const {
+    return !ships_in_view() || driving() || coming_in_ > 0 || passing_ > 0 || meeting_ ||
+           warning_ || open_meeting_ || pod_phase_ >= 0 || flash_clock_ > 0 || surging_out() ||
+           !drive_hits_.empty() ||
+           (!assets_.arrival_banner.empty() && arrival_updates_ * 182065LL / 700000 < 111);
+}
+
+bool wide_combat_screen::cinematic_fits(const cinematic_view& v) const {
+    const int flown = sim_->viewpoint();
+    if (flown == 0)
+        return v.for_ != cinematic_for::craft;
+    return flown >= 2 && v.for_ != cinematic_for::ship;
+}
+
+bool wide_combat_screen::cinematic_mode_look(const cinematic_view& v) const {
+    switch (v.mode) {
+    case cinematic_mode::steer:
+        return false;
+    case cinematic_mode::look:
+        return true;
+    case cinematic_mode::player:
+        break;
+    }
+    return !assets_.cinematic_chosen ||
+           assets_.cinematic_chosen->views != cinematic_choice::way::steer;
+}
+
+std::vector<int> wide_combat_screen::cinematic_cycle() const {
+    std::vector<int> out;
+    if (!cinematic_possible())
+        return out;
+    for (std::size_t i = 0; i < assets_.cinematic->views.size(); ++i) {
+        const auto& v = assets_.cinematic->views[i];
+        if (v.cycle && cinematic_fits(v))
+            out.push_back(static_cast<int>(i));
+    }
+    return out;
+}
+
+bool wide_combat_screen::cinematic_looks_only() const {
+    if (cinematic_now_ < 0 || cinematic_auto_)
+        return false;
+    return cinematic_mode_look(assets_.cinematic->views[static_cast<std::size_t>(cinematic_now_)]);
+}
+
+bool wide_combat_screen::show_cinematic(int index, bool automatic) {
+    return begin_cinematic(index, automatic, false);
+}
+
+bool wide_combat_screen::begin_cinematic(int index, bool automatic, bool loss) {
+    if (!cinematic_possible() || index < 0 ||
+        index >= static_cast<int>(assets_.cinematic->views.size()) || (exploding() && !loss) ||
+        cinematic_blocked())
+        return false;
+    // (The player can turn the shots that come by themselves off.)
+    if (automatic && assets_.cinematic_chosen && !assets_.cinematic_chosen->automatic)
+        return false;
+    const auto& view = assets_.cinematic->views[static_cast<std::size_t>(index)];
+    if (!cinematic_fits(view))
+        return false;
+    if (cinematic_cameras_.size() != assets_.cinematic->views.size())
+        cinematic_cameras_.resize(assets_.cinematic->views.size());
+    const int rate = assets_.cinematic_chosen
+                         ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                         : cinematic_camera::default_ticks_per_second;
+    cinematic_cameras_[static_cast<std::size_t>(index)].reset(view, 0, rate);
+    cinematic_now_ = index;
+    cinematic_auto_ = automatic;
+    cinematic_viewer_ = sim_->viewpoint();
+    cinematic_ticks_ = 0;
+    // (A shot of an event sets what it is for after this; any other has no time and no event.)
+    cinematic_before_ = -1;
+    cinematic_timed_ = false;
+    cinematic_loss_ = loss;
+    cinematic_turned_ = {};
+    // (The eye has jumped: the dust does not follow the jump, and what was seen is seen anew, from
+    // a look that leaves the fight alone: the fight's frames are counted at the frames.)
+    dust_eye_ = -1;
+    view_from_copy_ = true;
+    step_cinematic();
+    cinematic_fresh_ = true; // (the tick that begins it does not step it again)
+    show_view_banner(index);
+    return true;
+}
+
+void wide_combat_screen::show_view_banner(int index) {
+    const auto& banner = assets_.cinematic->banner;
+    if (!banner.show)
+        return;
+    const int rate = assets_.cinematic_chosen
+                         ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                         : cinematic_camera::default_ticks_per_second;
+    view_banner_.set_duration(banner.seconds * rate);
+    view_banner_.show(assets_.cinematic->views[static_cast<std::size_t>(index)].shown_label());
+}
+
+void wide_combat_screen::end_cinematic() {
+    if (cinematic_now_ < 0)
+        return;
+    cinematic_now_ = -1;
+    cinematic_auto_ = false;
+    cinematic_fresh_ = false;
+    cinematic_moved_ = false;
+    cinematic_before_ = -1;
+    cinematic_timed_ = false;
+    cinematic_loss_ = false;
+    view_banner_.hide();
+    if (sim_->wide())
+        sim_->wide()->clear_free_eye();
+    dust_eye_ = -1;
+    view_from_copy_ = true;
+}
+
+void wide_combat_screen::note_flying() {
+    if (cinematic_now_ >= 0 && cinematic_auto_)
+        end_automatic();
+}
+
+void wide_combat_screen::note_turned(const flight::asked_turn& asked) {
+    if (cinematic_now_ < 0 || !cinematic_auto_)
+        return;
+    // A hand resting on the mouse, or a stick a hair off its middle, is no steering: what is asked
+    // is added up (a turn back and forth cancels) and it is steering when it comes to this much.
+    // (A key asks for far more than that in a tick, and a stick has its own dead middle.)
+    constexpr int least_turn = 0x180;
+    cinematic_turned_[0] += asked.yaw;
+    cinematic_turned_[1] += asked.pitch;
+    cinematic_turned_[2] += asked.roll;
+    for (const int sum : cinematic_turned_)
+        if (sum > least_turn || sum < -least_turn) {
+            note_flying();
+            return;
+        }
+}
+
+void wide_combat_screen::end_automatic() {
+    const int back = cinematic_before_;
+    end_cinematic();
+    // (The view the pilot had comes back if it can be shown still.)
+    if (back >= 0)
+        show_cinematic(back);
+}
+
+void wide_combat_screen::note_cinematic_event(cinematic_event what, int body) {
+    if (assets_.cinematic && !assets_.cinematic->views.empty())
+        cinematic_notes_.push_back({what, body});
+}
+
+std::optional<cinematic_event> wide_combat_screen::cinematic_shot_event() const {
+    if (cinematic_now_ < 0 || !cinematic_auto_ || !cinematic_timed_)
+        return std::nullopt;
+    return cinematic_event_;
+}
+
+bool wide_combat_screen::begin_shot(const cinematic_note& n) {
+    const bool loss = n.what == cinematic_event::destroyed;
+    // (Nothing shows a docking's approach yet: the event is read and kept.)
+    if (!cinematic_possible() || n.what == cinematic_event::dock_approach)
+        return false;
+    if (assets_.cinematic_chosen && !assets_.cinematic_chosen->automatic)
+        return false;
+    // One shot at a time; only the loss of the ship goes over one, and is shown with a hostile
+    // near.
+    if (cinematic_now_ >= 0 && cinematic_auto_ && !loss)
+        return false;
+    if (!loss && hostile_near())
+        return false;
+    const auto& views = assets_.cinematic->views;
+    for (std::size_t i = 0; i < views.size(); ++i) {
+        if (!cinematic_fits(views[i]))
+            continue;
+        const auto at = std::find_if(views[i].autos.begin(), views[i].autos.end(),
+                                     [&](const auto& t) { return t.on == n.what; });
+        if (at == views[i].autos.end())
+            continue;
+        // (The view the pilot picked is covered by the shot, and comes back after it.)
+        const int before = !loss && cinematic_now_ >= 0 && !cinematic_auto_ ? cinematic_now_ : -1;
+        if (!begin_cinematic(static_cast<int>(i), true, loss))
+            return false;
+        cinematic_before_ = before;
+        cinematic_timed_ = true;
+        cinematic_event_ = n.what;
+        cinematic_event_body_ = n.body;
+        cinematic_limit_ =
+            at->seconds * (assets_.cinematic_chosen
+                               ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                               : cinematic_camera::default_ticks_per_second);
+        return true;
+    }
+    return false;
+}
+
+bool wide_combat_screen::shot_over() const {
+    if (cinematic_now_ < 0 || !cinematic_auto_ || !cinematic_timed_)
+        return false;
+    if (cinematic_limit_ > 0)
+        return cinematic_ticks_ > cinematic_limit_;
+    // (As long as the event lasts: the ship stays docked.)
+    if (cinematic_event_ == cinematic_event::docked && sim_->wide())
+        return !sim_->wide()->world_ref().is_docked(cinematic_event_body_);
+    return true;
+}
+
+void wide_combat_screen::answer_cinematic_events() {
+    const auto notes = std::exchange(cinematic_notes_, {});
+    for (const auto& n : notes)
+        if (begin_shot(n))
+            break;
+}
+
+void wide_combat_screen::next_cinematic() {
+    // (A shot by itself is left first: the key goes on from the view the pilot had.)
+    if (cinematic_now_ >= 0 && cinematic_auto_)
+        end_automatic();
+    const auto cycle = cinematic_cycle();
+    if (cycle.empty())
+        return;
+    // From the ordinary view to the first; from a view to the next of the cycle after it; from the
+    // last (or from a view that is not in the cycle and has none after it) back to the ordinary
+    // view.
+    const auto next =
+        std::find_if(cycle.begin(), cycle.end(), [&](int i) { return i > cinematic_now_; });
+    if (next == cycle.end()) {
+        end_cinematic();
+        return;
+    }
+    end_cinematic();
+    show_cinematic(*next);
+}
+
+std::optional<combat::wide::free_eye> wide_combat_screen::cinematic_eye() const {
+    if (cinematic_now_ < 0 || !sim_->wide())
+        return std::nullopt;
+    return sim_->wide()->free_eye();
+}
+
+void wide_combat_screen::step_cinematic() {
+    // (The camera stands while the ship breaks up, unless the view is the shot of its loss.)
+    if (cinematic_now_ < 0 || !sim_->wide() || (exploding() && !cinematic_loss_))
+        return;
+    auto& whole_world = sim_->wide()->world_ref();
+    // (The bodies are where the views from outside draw them, between the frames: the camera
+    // keeps to the ship as it is drawn. Put back as it was at the end of this function.)
+    const smoothed_places::scope drawn(whole_world, smoothed_, outside_place());
+    const auto& world = whole_world;
+    const auto index = static_cast<std::size_t>(cinematic_now_);
+    const auto& view = assets_.cinematic->views[index];
+    const auto viewer = static_cast<std::size_t>(cinematic_viewer_);
+    const auto& me = world.bodies[viewer];
+
+    camera_snapshot now;
+    now.tick = cinematic_ticks_++;
+    now.viewer = cinematic_viewer_;
+    now.at = me.at;
+    now.facing = me.facing;
+    now.resumed = std::exchange(cinematic_covered_, false);
+    if (view.frame == cinematic_frame::ship_and_target && target_ >= 0 && target_ < world.count &&
+        target_ != cinematic_viewer_ &&
+        world.bodies[static_cast<std::size_t>(target_)].state() != 0)
+        now.target = world.bodies[static_cast<std::size_t>(target_)].at;
+    // The bodies the camera is kept out of: ships, craft and the solid bodies of the scenery.
+    std::vector<camera_hull> hulls;
+    if (view.avoid_hulls)
+        for (int i = 0; i < world.count; ++i) {
+            const auto& b = world.bodies[static_cast<std::size_t>(i)];
+            const bool own = i == cinematic_viewer_;
+            const bool solid =
+                b.category == 3 || b.category == 5 || (b.category == 8 && b.kind == 1);
+            if (!own && !solid)
+                continue;
+            // (A body of scenery is kept out of as the fight keeps ships out of it: its own hull
+            // boxes, or the sphere of its radius. Its model's number is no ship's, and the boxes
+            // `shape_of_body` gives for it are a ship's list's, or a cube of its radius.)
+            const auto* shape = b.category == 8 ? world.scenery_hull(i) : &world.shape_of_body(i);
+            hulls.push_back({b.at, b.facing, shape, b.radius, own});
+        }
+    now.hulls = hulls;
+    // The hit shake: the strength of the blow now being shaken out, 0 to 256.
+    const auto& shake = impact_shake_;
+    if (shake.left > 0 && shake.total > 0 && assets_.world_numbers.shake_most > 0)
+        now.blow = std::clamp(256 * shake.amplitude * shake.left /
+                                  (shake.total * assets_.world_numbers.shake_most),
+                              0, 256);
+
+    auto& camera = cinematic_cameras_[index];
+    camera.step(now);
+    cinematic_stepped_ = true;
+    sim_->wide()->set_free_eye(camera.eye());
+    cinematic_moved_ = true;
+    // The dust goes by as the camera moves, at every tick of it and not at the frames' (a trail
+    // is as long as a frame's move, as the dust of the frames has it: 14 ticks of 3 frames).
+    move_dust_wide(false, 14, 3);
+}
+
+void wide_combat_screen::flash_cinematic_viewer(int victim, bool shield) {
+    if (cinematic_now_ < 0 || !sim_->wide() || victim != cinematic_viewer_)
+        return;
+    // (As the fight sets the flash of a body that is struck: its hull bright, or its shield as
+    // boxes for as many frames.)
+    const int frames = std::max(1, ticks_per_frame >> 1);
+    sim_->wide()->show_viewer_flash(static_cast<std::int8_t>(shield ? -frames : frames));
+}
+
+space3d::view_window wide_combat_screen::cinematic_window() const {
+    const auto& l = assets_.layout;
+    const int across = l.space.width, down = l.space.height;
+    const int fov = assets_.cinematic->views[static_cast<std::size_t>(cinematic_now_)].fov;
+    return {
+        0, 0, across - 1, down - 1, (across - 1) / 2, (down - 1) / 2, cinematic_focal(fov, across)};
+}
+
+void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
+    // The whole screen is the world seen from the camera, and nothing is over it: no cockpit,
+    // sight, radar, mark, label, readout or message. (The turret's view is drawn the same way.)
+    auto& r = ctx.renderer;
+    const auto& l = assets_.layout;
+    const int across = l.space.width, down = l.space.height;
+    const int viewer = cinematic_viewer_;
+    // (Every body is drawn where it is between the frames, as the camera was worked out about
+    // them, and the camera where it is between its steps, the part of the next tick gone by, a
+    // tick late; put back as they were when the picture is made.)
+    // (Only a screen that was updated in the game's last tick is drawn between it and the one
+    // before: one under a page is drawn as it stands.)
+    const std::int32_t part = picture_part(ctx);
+    const smoothed_places::scope drawn(sim_->wide()->world_ref(), smoothed_, outside_place(part));
+    // (Between the ticks what is seen keeps its parts of a unit, and the dust is seen from where
+    // the camera is drawn.)
+    const drawing_flag between(drawing_between_, part < render_clock::one);
+    struct eye_between {
+        combat::wide_fight& fight;
+        const cinematic_camera* camera;
+        eye_between(combat::wide_fight& f, const cinematic_camera* c, std::int32_t part)
+            : fight(f), camera(c) {
+            if (camera)
+                fight.set_free_eye(camera->eye_between(part));
+        }
+        ~eye_between() {
+            if (camera)
+                fight.set_free_eye(camera->eye());
+        }
+        eye_between(const eye_between&) = delete;
+        eye_between& operator=(const eye_between&) = delete;
+    };
+    const auto index = static_cast<std::size_t>(cinematic_now_);
+    // (The camera only where it was stepped in that tick: one that stands, as while the ship
+    // breaks up, is drawn where it stands.)
+    const bool blends = part < render_clock::one && cinematic_stepped_ &&
+                        index < cinematic_cameras_.size() && cinematic_cameras_[index].ready() &&
+                        sim_->wide()->free_eye() &&
+                        *sim_->wide()->free_eye() == cinematic_cameras_[index].eye();
+    const eye_between camera_now(*sim_->wide(), blends ? &cinematic_cameras_[index] : nullptr,
+                                 part);
+    const auto& look = viewer == 0 ? attitude_ : missile_attitude_;
+    auto& dust = viewer == 0 ? dust_ : missile_dust_;
+    const auto& stars = viewer == 0 ? stars_ : missile_stars_;
+    const auto whole = cinematic_window();
+    const int focal = whole.focal;
+    core::stage_scope world(core::stage::world);
+    r.clear(0, 0);
+    compositor_.clear();
+    if (sky_on())
+        draw_sky(look, dust, 0, 0, across, down, focal);
+    else {
+        compositor_.points(stars, down);
+        if (l.dust.count > 0)
+            draw_sky(look, dust, 0, 0, across, down, focal);
+    }
+    const auto cockpit_window = std::exchange(scene_view_.window, whole);
+    draw_objects(viewer, look, whole);
+    scene_view_.window = cockpit_window;
+    compositor_.show(r);
+    world.end();
+    if (std::exchange(mesh_layer_ready_, false)) {
+        const core::stage_scope blending(core::stage::layer_blend);
+        r.place_layer({}, 0, 0, across, down, mesh_layer_);
+    }
+    // What the blows did, over the ships (and over their meshes): bursts and flashes are in the
+    // world, where they happened.
+    draw_hit_effects(r, viewer, whole);
+    if (dying_ >= 0 && assets_.math) {
+        // The ship's breaking up, where the ship is (the bursts are laid out about it, in its
+        // axes).
+        const auto& world = sim_->wide()->world_ref();
+        const auto eye = world.view_eye_at(viewer);
+        const auto& body = world.bodies[static_cast<std::size_t>(viewer)];
+        death_burst_.draw(r, {eye.x - body.at.x, eye.y - body.at.y, eye.z - body.at.z},
+                          sim_->wide()->view_projection(viewer), whole,
+                          assets_.layout.square_models, &body.facing);
+    }
+    // The one thing drawn over the picture: the name of the view that has come up.
+    draw_view_banner(ctx);
+}
+
+void wide_combat_screen::draw_view_banner(screen_context& ctx) {
+    if (!view_banner_.visible() || !assets_.cinematic)
+        return;
+    const auto& look = assets_.cinematic->banner;
+    banner_look drawn;
+    const auto entry = [&](int given, int own) { return given >= 0 ? given : own; };
+    drawn.colour = entry(look.colour, palette_.text);
+    drawn.outline = look.outline;
+    drawn.shadow = look.outline >= 0
+                       ? -1
+                       : entry(look.shadow, ship_palette::nearest(palette_colours_, {0, 0, 0}));
+    drawn.margin = look.margin;
+    // The last half second: the letters pass through ever darker entries (or, with no darker one
+    // in the palette, just go at the end).
+    const int rate = assets_.cinematic_chosen
+                         ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                         : cinematic_camera::default_ticks_per_second;
+    int from = drawn.colour;
+    for (int steps = 0; steps < 3; ++steps) {
+        const int next = nearest_darker_entry(
+            palette_colours_, from, assets_.layout.glow_first,
+            assets_.layout.glow_first + flight::palette_cycle::length, assets_.layout.blink);
+        if (next == from)
+            break;
+        drawn.dim[static_cast<std::size_t>(drawn.dims++)] = from = next;
+    }
+    drawn.fade_ticks = std::min(rate / 2, view_banner_.duration());
+    const auto& font =
+        look.font == cinematic_banner_font::small && !assets_.message_font.glyphs.empty()
+            ? assets_.message_font
+            : ctx.font;
+    view_banner_.draw(ctx.renderer, font, assets_.layout.space.width, drawn);
 }
 
 } // namespace starspeed::games::screens

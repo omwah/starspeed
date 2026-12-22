@@ -241,9 +241,9 @@ void wide_combat_screen::draw_sky_of_world(const flight::attitude& look, flight:
 
 /// What the view of `eye` holds in this frame of a wide fight (as `look_out` does for the
 /// original's): the things in view, the beams and a ray, seen through the body's own camera.
-combat_screen::view_of_frame wide_combat_screen::look_out_wide(combat::wide_fight& fight,
-                                                               const scene_eye& from, bool rays,
-                                                               bool advance) {
+wide_combat_screen::view_of_frame wide_combat_screen::look_out_wide(combat::wide_fight& fight,
+                                                                    const scene_eye& from,
+                                                                    bool rays, bool advance) {
     // (A picture drawn between the ticks keeps the parts of a unit of every place: the look taken
     // at a frame has whole units, as every picture at a tick has.)
     const std::function<int(int)> chance = [this](int n) {
@@ -261,8 +261,10 @@ combat_screen::view_of_frame wide_combat_screen::look_out_wide(combat::wide_figh
     return view;
 }
 
-combat_screen::view_of_frame wide_combat_screen::look_out_now(const scene_eye& from) {
-    return look_out_wide(*sim_->wide(), from, true);
+void wide_combat_screen::take_frame_view(const scene_eye& from) {
+    view_ = look_out_wide(*sim_->wide(), from, true);
+    view_from_copy_ = false;
+    cinematic_moved_ = false;
 }
 
 /// What was lit, which picture each blast showed and which ships were shown as their shields in the

@@ -41,7 +41,17 @@ private:
     void draw_radar_contacts(flight::radar_canvas& canvas, int eye) override;
     void draw_target_bracket(render::renderer& r, const render::view& window, int cx,
                              int cy) override;
-    view_of_frame look_out_now(const scene_eye& from) override;
+    /// What this game frame shows from the eye: taken when the frame has run (see `look_from`).
+    struct view_of_frame {
+        int eye = -1;
+        std::vector<seen_object> seen;
+        std::vector<beam_shape> beams;
+        bool glare = false; ///< a ray did its harm: the whole view flares
+        std::optional<beam_shape> ray;
+    };
+    view_of_frame view_;
+    int frame_view_eye() const override { return view_.eye; }
+    void take_frame_view(const scene_eye& from) override;
     shown_target target_now(bool settled) override;
     /// What the view of `eye` holds in this frame. Taking it counts down the flashes of the ships
     /// hit and steps the explosions on; with `rays`, a ray's shape is drawn from the game's random

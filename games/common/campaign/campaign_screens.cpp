@@ -4,6 +4,7 @@
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/hooks/page_keys.h"
 #include "games/common/preferences.h"
+#include "games/common/screens/blow_art.h"
 #include "games/common/screens/cockpit_maker.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/screens/scenery_models.h"

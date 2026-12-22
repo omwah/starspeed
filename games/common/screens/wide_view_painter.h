@@ -17,6 +17,7 @@
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/fight_view_shapes.h"
 #include "games/common/screens/fight_view_wide.h"
+#include "games/common/screens/scenery_bodies.h"
 
 #include <array>
 #include <cstddef>
@@ -35,69 +36,6 @@ namespace starspeed::games::screens {
 
 class burst_effects;
 class cockpit_compositor;
-
-/// The bodies of a system as bodies of the fight's space, in the order they are placed (the world,
-/// its still mesh, the sun): each by its mesh in the set `set`, its size in whole units, its place
-/// in fine units from where the ship starts, its attitude (Q30, rows the world's axes, columns
-/// right, nose, up), how long a turn takes (0: none), whether ships are kept out of it, and the
-/// way its light comes from (world axes, used unless `eye_lit`). `list_radius` is the mesh's
-/// radius in model units. The fight must allow them (`scenery_bodies`) or they are not placed.
-struct wide_scenery_bodies {
-    struct item {
-        int mesh = 0, list_radius = 100;
-        std::int32_t radius = 0;
-        std::array<std::int32_t, 3> at{};
-        std::array<std::int32_t, 9> facing{};
-        int turn_seconds = 0;
-        std::int32_t mass = 0; ///< what it weighs for gravity (mass units; 0: nothing)
-        /// Its mark on the radar where the radar marks bodies: 0 none, 1 a dot, 2 the blip of a
-        /// ship; in `radar_colour` (a colour of the palette; -1: the radar's own).
-        int radar = 0, radar_colour = -1;
-        bool solid = true, eye_lit = true;
-        std::array<double, 3> light{0, 0, 1};
-        /// Its hit boxes in the model's frame (empty: a sphere of its radius), and the place on
-        /// it where the ship can dock (the terms are `dock_spec`'s).
-        std::vector<combat::hit_box> hull;
-        int hull_unit = 1; ///< each number of `hull` is this many units
-        struct dock_item {
-            std::array<int, 3> at{}, turn{};
-            int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
-            std::string docked; ///< what the console says on docking here (empty: the usual)
-        };
-        std::optional<dock_item> dock;
-        /// What the scripts call it: `sys.world`, `sys.world_still`, `sys.second` or `sys.sun`
-        /// (told as its docking place is used, and the name a 3D scene gives it).
-        std::string id;
-    };
-    std::string set;
-    std::vector<item> items;
-};
-
-/// The world and the sun of the system at their true size and distance, as bodies of the fight's
-/// sky (`sky_bodies` of the fight's numbers must allow them, else they are not placed and the
-/// bodies are as without): each by its mesh in the set `wide_scenery_bodies::set`, its size and
-/// place in whole units (the place from where the ship starts), its attitude (as
-/// `wide_scenery_bodies` has it), how long a turn takes (0: none), the way its light comes from
-/// (unless `eye_lit`), what it weighs for gravity (`mass` times 2^`mass_shift`) and the colour of
-/// its dot on the radar (a colour of the palette; -1: the radar's own). They are drawn by their
-/// direction and angular size from the eye, in the ships' own pass, behind everything.
-struct wide_sky_bodies {
-    struct item {
-        int mesh = 0, list_radius = 100;
-        std::int64_t radius = 0;
-        std::array<std::int64_t, 3> at{};
-        std::array<std::int32_t, 9> facing{};
-        int turn_seconds = 0;
-        std::uint64_t mass = 0;
-        int mass_shift = 0, radar_colour = -1;
-        bool radar = true; ///< marked on the radar where it marks bodies
-        bool eye_lit = true;
-        std::array<double, 3> light{0, 0, 1};
-        /// What the scripts call it: `sys.world`, `sys.world_still` or `sys.sun`.
-        std::string id;
-    };
-    std::vector<item> items;
-};
 
 /// What the painter draws a world with. Nothing here is owned: each points at what the caller
 /// keeps for as long as the painter draws.
