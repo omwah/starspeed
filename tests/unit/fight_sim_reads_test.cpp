@@ -127,7 +127,7 @@ TEST(fight_sim_reads, a_cockpit_holds_one_fight_that_sim_and_world_both_show) {
     for (int i = 0; i < 30; ++i) {
         (void)screen.update(ctx);
         screen.draw(ctx);
-        const auto& world = screen.world();
+        const auto& world = screen.sim().dos()->world_ref();
         const auto& sim = screen.sim();
         ASSERT_EQ(sim.count(), world.count);
         EXPECT_EQ(sim.viewpoint(), world.viewpoint);

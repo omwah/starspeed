@@ -1,5 +1,5 @@
-// The twins of what the combat screen reads from the original games' world, for a fight flown in
-// the wide one. Each is reached by one line at the top of the function it stands for (see
+// How a fight flown in the wide world is flown and seen: the wide screen's answers to the hooks of
+// the shared cockpit that the original games' screen answers from their world (see
 // `docs/contributing/wide_presentation.md`). The turret is flown the way the original's is: the
 // screen turns its own attitude and gives it to the turret's body, which no steering reaches.
 #include "games/common/combat/fight_pace.h"
@@ -9,7 +9,7 @@
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/dust_between.h"
 #include "games/common/screens/scenery_models.h"
-#include "games/common/screens/screens.h"
+#include "games/common/screens/wide_combat_screen.h"
 
 #include <algorithm>
 #include <array>
@@ -48,7 +48,7 @@ int species_number_of(const combat_screen::assets& a) {
 /// The painter draws the fight with the player's ships (models whose high byte is 0) and the met
 /// species' fleet (1), the struck shields as the species' boxes, and the system's bodies where
 /// they were placed.
-void combat_screen::bind_wide_view() {
+void wide_combat_screen::bind_view() {
     wide_view_assets view;
     view.catalogs = {assets_.player.models.get(), assets_.enemy.get()};
     view.shield_box = assets_.shield_box.get();
@@ -65,7 +65,7 @@ void combat_screen::bind_wide_view() {
 }
 
 /// What the controls need to know of what is flown, from the wide world's body.
-controls::flight_situation combat_screen::situation_wide() const {
+controls::flight_situation wide_combat_screen::situation() const {
     const auto& world = sim_->wide()->world_ref();
     const auto flown = static_cast<std::size_t>(world.viewpoint);
     // (The last: the mouse steers finely here, in a pack game's fight; see `fine_mouse`.)
@@ -79,9 +79,9 @@ controls::flight_situation combat_screen::situation_wide() const {
 
 /// The turn this frame asks for, made as the original's is (a share of a second's turn, or the
 /// frame's own) and given to the wide world; the stars follow what was turned. The turret is
-/// turned on the screen's own attitude and shown to its body in `move_flown_wide`.
-void combat_screen::steer_wide() {
-    const auto now = situation_wide();
+/// turned on the screen's own attitude and shown to its body in `move_flown`.
+void wide_combat_screen::steer() {
+    const auto now = situation();
     const auto asked = controls_->take_turn(now);
     // (A look-only cinematic view does not hear the steering: what was asked is let go.)
     if (cinematic_looks_only())
@@ -112,7 +112,7 @@ void combat_screen::steer_wide() {
 /// has no motion of its own: it takes the heading the screen turned. A ship in a fight whose
 /// numbers give it thrust is not set a speed: the throttle goes to the world, whose engines push
 /// the ship's velocity (the ship is not worked while a craft is flown, and coasts).
-void combat_screen::move_flown_wide() {
+void wide_combat_screen::move_flown() {
     const int viewpoint = sim_->viewpoint();
     auto& world = sim_->wide()->world_ref();
     if (world.numbers().thrust_accel > 0) {
@@ -158,7 +158,7 @@ void combat_screen::move_flown_wide() {
 
 /// The dust goes by as the eye of the view has moved, in whole units exactly (nothing wraps), and
 /// by what the speed would have carried it where the ship goes by without its body moving.
-void combat_screen::move_dust_wide(bool glide, int trail_of, int trail_per) {
+void wide_combat_screen::move_dust_wide(bool glide, int trail_of, int trail_per) {
     const auto& l = assets_.layout;
     if (l.dust.count <= 0)
         return;
@@ -198,10 +198,14 @@ void combat_screen::move_dust_wide(bool glide, int trail_of, int trail_per) {
     dust_eye_ = viewpoint, dust_at_ = now;
 }
 
+void wide_combat_screen::move_dust(bool glide) {
+    move_dust_wide(glide, 1, 1);
+}
+
 /// The sky and the dust as seen through the camera of the body that looks (the ship, or the craft
 /// flown where `look` is the craft's).
-void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& dust, int left,
-                                  int top, int w, int h, int focal) {
+void wide_combat_screen::draw_sky_of_world(const flight::attitude& look, flight::dust& dust,
+                                           int left, int top, int w, int h, int focal) {
     const int eye = &look == &missile_attitude_ ? sim_->viewpoint() : 0;
     wide_sky_layers layers;
     layers.sky = &sky_;
@@ -237,9 +241,9 @@ void combat_screen::draw_sky_wide(const flight::attitude& look, flight::dust& du
 
 /// What the view of `eye` holds in this frame of a wide fight (as `look_out` does for the
 /// original's): the things in view, the beams and a ray, seen through the body's own camera.
-combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fight,
-                                                          const scene_eye& from, bool rays,
-                                                          bool advance) {
+combat_screen::view_of_frame wide_combat_screen::look_out_wide(combat::wide_fight& fight,
+                                                               const scene_eye& from, bool rays,
+                                                               bool advance) {
     // (A picture drawn between the ticks keeps the parts of a unit of every place: the look taken
     // at a frame has whole units, as every picture at a tick has.)
     const std::function<int(int)> chance = [this](int n) {
@@ -257,6 +261,10 @@ combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fi
     return view;
 }
 
+combat_screen::view_of_frame wide_combat_screen::look_out_now(const scene_eye& from) {
+    return look_out_wide(*sim_->wide(), from, true);
+}
+
 /// What was lit, which picture each blast showed and which ships were shown as their shields in the
 /// frame's own look stay so in the ticks until the next frame (as the cockpit's view, taken once a
 /// frame, shows them): a hit lights a ship for the frames it is counted down in, not for the one
@@ -265,7 +273,7 @@ combat_screen::view_of_frame combat_screen::look_out_wide(combat::wide_fight& fi
 /// camera), not the frame's, which is the world's at the newest frame and changes only when a frame
 /// runs (with the frame's, a turning body was drawn turned up to two frames ahead of its own place,
 /// in steps 15 times a second).
-void combat_screen::keep_frames_lights(view_of_frame& now) const {
+void wide_combat_screen::keep_frames_lights(view_of_frame& now) const {
     const auto& world = sim_->wide()->world_ref();
     const tipped_ships tipped{species_number_of(assets_), assets_.traits.view_tipped};
     std::vector<const seen_wide*> was;
@@ -305,7 +313,7 @@ void combat_screen::keep_frames_lights(view_of_frame& now) const {
 
 /// The things of a wide fight drawn from `eye` into `pixels`: the models in their places from the
 /// camera of the body, the shields as their boxes, then the beams, the ray and the glare.
-void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int eye,
+void wide_combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
                                            const flight::attitude& look,
                                            const space3d::view_window& window) {
     scene_view_.camera = sim_->wide()->view_camera(eye);
@@ -343,11 +351,11 @@ void combat_screen::draw_objects_wide_into(std::uint8_t* pixels, int stride, int
 }
 
 /// The marks of the radar for a wide fight seen from `eye` (see `wide_view_painter::radar_marks`).
-std::vector<flight::radar::contact_wide> combat_screen::radar_marks(int eye) const {
+std::vector<flight::radar::contact_wide> wide_combat_screen::radar_marks(int eye) const {
     return wide_view_.radar_marks(*sim_->wide(), eye, target_, radar_);
 }
 
-void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int eye) {
+void wide_combat_screen::draw_radar_contacts(flight::radar_canvas& canvas, int eye) {
     const auto camera = sim_->wide()->projection(eye);
     auto marks = radar_marks(eye);
     // (A box of its own colour is drawn last, so that no other mark is over it.)
@@ -359,7 +367,7 @@ void combat_screen::draw_radar_contacts_wide(flight::radar_canvas& canvas, int e
 
 /// Where the view has the chosen target, from the eye along the world's axes: as its model is
 /// drawn, which coming out of the drive is further along the way in.
-std::array<std::int32_t, 3> combat_screen::target_from_view_wide(int eye) const {
+std::array<std::int32_t, 3> wide_combat_screen::target_from_view_wide(int eye) const {
     auto d = sim_->wide()->view_from_eye(eye, target_);
     if (eye == 0)
         d[1] += held_back();
@@ -367,10 +375,10 @@ std::array<std::int32_t, 3> combat_screen::target_from_view_wide(int eye) const 
 }
 
 /// What the chosen target's mesh covers of the view, from the view's top left corner: placed as
-/// `draw_objects_wide_into` places it, from the world as it is (the shield's boxes in its place for
+/// `draw_objects_into` places it, from the world as it is (the shield's boxes in its place for
 /// a moment do not move the answer). None for one that has no mesh or is a blast.
 std::optional<present::seen_extent>
-combat_screen::target_extent_wide(int eye, const space3d::view_window& scene) const {
+wide_combat_screen::target_extent_wide(int eye, const space3d::view_window& scene) const {
     const auto& fight = *sim_->wide();
     const auto& body = fight.world_ref().bodies[static_cast<std::size_t>(target_)];
     if (body.state() == 0x8000)
@@ -399,8 +407,9 @@ combat_screen::target_extent_wide(int eye, const space3d::view_window& scene) co
     return extent;
 }
 
-void combat_screen::draw_target_mark_wide(render::renderer& r, const render::view& window, int eye,
-                                          const space3d::view_window& scene, int focal) {
+void wide_combat_screen::draw_target_mark_wide(render::renderer& r, const render::view& window,
+                                               int eye, const space3d::view_window& scene,
+                                               int focal) {
     if (target_ < 0 || !assets_.math)
         return;
     const auto& mark = assets_.layout.target_mark;
@@ -422,7 +431,7 @@ void combat_screen::draw_target_mark_wide(render::renderer& r, const render::vie
 }
 
 /// The bracket on the chosen target of a wide fight, wherever the view puts it.
-void combat_screen::draw_target_bracket_wide(render::renderer& r, const render::view& window,
+void wide_combat_screen::draw_target_bracket(render::renderer& r, const render::view& window,
                                              int cx, int cy) {
     if (target_ < 0 || !assets_.math)
         return;
@@ -451,11 +460,16 @@ void combat_screen::draw_target_bracket_wide(render::renderer& r, const render::
 
 /// The chosen target as the display shows it, from the wide fight itself or (not settled yet) from
 /// a copy that changes nothing.
-shown_target combat_screen::shown_target_wide(bool settled) {
+shown_target wide_combat_screen::target_now(bool settled) {
     if (settled)
         return show_target_wide(*sim_->wide(), target_, target_spin_);
     const auto copy = sim_->clone();
     return show_target_wide(*copy->wide(), target_, target_spin_);
+}
+
+void wide_combat_screen::draw_turret_mark(render::renderer& r, const render::view& window,
+                                          const space3d::view_window& scene, int focal) {
+    draw_target_mark_wide(r, window, 1, scene, focal);
 }
 
 } // namespace starspeed::games::screens

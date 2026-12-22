@@ -20,6 +20,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/combat/combat.h"
+#include "games/common/combat/dos_fight.h"
 #include "games/common/hooks/front_end.h"
 #include "games/common/host/game_host.h"
 #include "games/common/preferences.h"
@@ -277,8 +278,9 @@ void walk(games::session& session, std::uint32_t seed, bool probe_first,
             after(t);
         const auto* now = dynamic_cast<const games::screens::combat_screen*>(session.screens().top());
         if (now && now == cockpit && was_coming_in && !now->coming_in()) {
-            ASSERT_EQ(now->world().objects[0].speed, now->throttle())
-                << "seed " << seed << ", tick " << t << ": the speed the way in leaves the ship with";
+            ASSERT_EQ(now->sim().dos()->world_ref().objects[0].speed, now->throttle())
+                << "seed " << seed << ", tick " << t
+                << ": the speed the way in leaves the ship with";
         }
         cockpit = now;
         was_coming_in = now && now->coming_in();
@@ -435,7 +437,7 @@ void walks(const char* marker, bool hyperspeed) {
 void note(std::ostringstream& out, int tick, const started& game) {
     out << tick << " random " << game.engine->chance().state();
     if (const auto* cockpit = dynamic_cast<const games::screens::combat_screen*>(game.session->screens().top())) {
-        const auto& world = cockpit->world();
+        const auto& world = cockpit->sim().dos()->world_ref();
         for (int i = 0; i < world.count; ++i) {
             const auto& o = world.objects[static_cast<std::size_t>(i)];
             out << " | " << o.x << ' ' << o.y << ' ' << o.z << ' ' << o.state() << ' ' << o.model << ' ' << o.cooldown
@@ -676,7 +678,7 @@ void fought_however_often_drawn(const char* marker, bool hyperspeed) {
             step("keypad_plus", true);
             step("keypad_plus", false);
             for (int t = 0; t < 6000 && game.session->screens().top() == fight && !fight->won(); ++t) {
-                const auto& w = fight->world();
+                const auto& w = fight->sim().dos()->world_ref();
                 int best = -1, nearest = 1 << 30;
                 const auto& from = w.objects[static_cast<std::size_t>(w.viewpoint)];
                 for (int i = 2; i < w.count; ++i) {
@@ -899,7 +901,7 @@ void fight_chosen_in_a_talk_turns_the_aliens_hostile(const char* marker, bool hy
         game.session->tick();
     const auto* battle = dynamic_cast<const games::screens::combat_screen*>(game.session->screens().top());
     ASSERT_NE(battle, nullptr);
-    EXPECT_GE(battle->world().phase, 2) << "the aliens did not turn hostile";
+    EXPECT_GE(battle->sim().dos()->world_ref().phase, 2) << "the aliens did not turn hostile";
 }
 
 /// The beams and rays of a frame are still there once its tick is over, to be drawn.
@@ -922,7 +924,8 @@ void lights_are_left_to_draw(const char* marker, bool hyperspeed) {
     ASSERT_NE(fight, nullptr);
     game.session->screens().push(std::move(pushed));
     const auto lights = [&] {
-        return !fight->world().beams.empty() || fight->world().ray.has_value();
+        return !fight->sim().dos()->world_ref().beams.empty() ||
+               fight->sim().dos()->world_ref().ray.has_value();
     };
     int lit = 0;
     for (int t = 0; t < 6000 && game.session->screens().top() == fight && !(lit > 0 && lights());

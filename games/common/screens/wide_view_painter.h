@@ -15,7 +15,7 @@
 #include "games/common/flight/sky.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/cockpit_layout.h"
-#include "games/common/screens/fight_view.h"
+#include "games/common/screens/fight_view_shapes.h"
 #include "games/common/screens/fight_view_wide.h"
 
 #include <array>

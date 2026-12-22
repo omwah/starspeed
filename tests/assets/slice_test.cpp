@@ -19,6 +19,7 @@
 #include "games/common/campaign/ending_screen.h"
 #include "games/common/campaign/species.h"
 #include "games/common/combat/combat.h"
+#include "games/common/combat/dos_fight.h"
 #include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/hooks/events.h"
 #include "games/common/preferences.h"
@@ -449,7 +450,7 @@ TEST(lightspeed_slice, a_won_journey_fight_stays_in_the_cockpit) {
     const auto before = kept();
     session.tap("key:+");
     for (int ticks = 0; ticks < 40000 && !fight->won(); ++ticks) {
-        const auto& w = fight->world();
+        const auto& w = fight->sim().dos()->world_ref();
         int best = -1, best_distance = 1 << 30;
         for (int i = 2; i < w.count; ++i) {
             const auto& o = w.objects[static_cast<std::size_t>(i)];
@@ -502,9 +503,9 @@ TEST(lightspeed_slice, the_first_fight_of_a_new_game_won_leaves_the_ship_flying_
         session.tap("key:+");
     for (int i = 0; i < 200; ++i)
         session.tick();
-    const auto speed = fight->world().objects[0].speed;
+    const auto speed = fight->sim().dos()->world_ref().objects[0].speed;
     ASSERT_GT(speed, 0);
-    auto& world = const_cast<games::combat::world&>(fight->world());
+    auto& world = const_cast<games::combat::world&>(fight->sim().dos()->world_ref());
     for (int i = world.count - 1; i >= 2; --i)
         if (world.objects[static_cast<std::size_t>(i)].state() != 0 && world.objects[static_cast<std::size_t>(i)].owner != 1)
             world.remove(i);
@@ -514,7 +515,7 @@ TEST(lightspeed_slice, the_first_fight_of_a_new_game_won_leaves_the_ship_flying_
     for (int i = 0; i < 1500; ++i) // (well past the time the line of the win is up)
         session.tick();
     ASSERT_EQ(session.screens().top(), fight);
-    EXPECT_EQ(fight->world().objects[0].speed, speed);
+    EXPECT_EQ(fight->sim().dos()->world_ref().objects[0].speed, speed);
 }
 
 // A scripted pilot flies the practice fight: it turns toward the nearest enemy with the arrow keys,
@@ -544,7 +545,7 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
     int destroyed = 0, ticks = 0;
     bool took_close_shot = false;
     for (; ticks < 40000 && !fight->won(); ++ticks) {
-        const auto& w = fight->world();
+        const auto& w = fight->sim().dos()->world_ref();
         int best = -1, best_distance = 1 << 30;
         for (int i = 2; i < w.count; ++i) {
             const auto& o = w.objects[static_cast<std::size_t>(i)];
@@ -576,10 +577,10 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
     }
     shot(session, "7_combat_end");
     EXPECT_TRUE(fight->won()) << "the scripted pilot should win";
-    EXPECT_GT(fight->world().score, 0);
+    EXPECT_GT(fight->sim().dos()->world_ref().score, 0);
     EXPECT_GT(destroyed, 0) << "the pilot should have destroyed something";
-    std::printf("practice fight: %d ticks, won %d, hits %d, score %d\n", ticks,
-                int(fight->won()), fight->hits_taken(), fight->world().score);
+    std::printf("practice fight: %d ticks, won %d, hits %d, score %d\n", ticks, int(fight->won()),
+                fight->hits_taken(), fight->sim().dos()->world_ref().score);
 }
 
 TEST(lightspeed_slice, the_cockpits_slider_follows_the_ships_speed) {
@@ -615,7 +616,7 @@ TEST(lightspeed_slice, the_cockpits_slider_follows_the_ships_speed) {
     session.tap("key:+");
     for (int i = 0; i < 200; ++i)
         session.tick();
-    EXPECT_GT(fight->world().objects[0].speed, 0);
+    EXPECT_GT(fight->sim().dos()->world_ref().objects[0].speed, 0);
     EXPECT_NE(column(), at_rest) << "the slider should have risen with the speed";
 }
 
@@ -653,7 +654,8 @@ TEST(lightspeed_slice, a_ram_shakes_the_cockpit_for_half_a_second) {
     const auto still = bottom();
     EXPECT_EQ(bottom(), still);
     // (A ram is what the Balath do; the test puts one in the screen's hands.)
-    const_cast<games::combat::world&>(fight->world()).emit(games::combat::event::kind::rammed);
+    const_cast<games::combat::world&>(fight->sim().dos()->world_ref())
+        .emit(games::combat::event::kind::rammed);
     int shaken = 0;
     for (int i = 0; i < 40; ++i) {
         session.tick();
@@ -691,7 +693,7 @@ TEST(lightspeed_slice, every_kind_of_missile_comes_out_of_one_store_of_ten) {
         for (int t = 0; t < 14; ++t)
             session.tick();
         // (An unguided one is flown: back to the ship to launch the next.)
-        for (int i = 0; i < 6 && fight->world().viewpoint != 0; ++i)
+        for (int i = 0; i < 6 && fight->sim().dos()->world_ref().viewpoint != 0; ++i)
             session.tap("key:space");
     };
     for (int i = 0; i < 6; ++i)
@@ -724,45 +726,46 @@ TEST(lightspeed_slice, an_unguided_missile_is_flown_until_it_is_given_up_or_hits
     session.tap("key:return");
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
-    EXPECT_EQ(fight->world().viewpoint, 0);
+    EXPECT_EQ(fight->sim().dos()->world_ref().viewpoint, 0);
     // An unguided missile is flown from the moment it is launched.
     session.tap("key:k");
-    const int missile = fight->world().viewpoint;
+    const int missile = fight->sim().dos()->world_ref().viewpoint;
     ASSERT_NE(missile, 0);
     EXPECT_EQ(fight->missiles(), 9);
     // It is steered by the controls: the ship's heading does not change while it turns.
-    const auto ship_heading = fight->world().objects[0].heading;
+    const auto ship_heading = fight->sim().dos()->world_ref().objects[0].heading;
     for (int i = 0; i < 12; ++i) {
         session.tick();
         session.tap("key:left");
     }
-    EXPECT_EQ(fight->world().objects[0].heading, ship_heading);
-    EXPECT_NE(fight->world().objects[static_cast<std::size_t>(missile)].heading,
+    EXPECT_EQ(fight->sim().dos()->world_ref().objects[0].heading, ship_heading);
+    EXPECT_NE(fight->sim().dos()->world_ref().objects[static_cast<std::size_t>(missile)].heading,
               ship_heading);
     (void)session.draw(); // the view from the missile draws
     // A hit on the ship while the missile is flown: the name of what it took goes up on the panel.
-    const_cast<games::combat::world&>(fight->world()).events.push_back({games::combat::event::kind::player_hit, 1});
+    const_cast<games::combat::world&>(fight->sim().dos()->world_ref())
+        .events.push_back({games::combat::event::kind::player_hit, 1});
     for (int i = 0; i < 5; ++i)
         session.tick();
     shot(session, "missile_system_hit");
     // The next view is the ship; then the blaster turret; the one after is the missile again.
     session.tap("key:space");
-    EXPECT_EQ(fight->world().viewpoint, 0);
+    EXPECT_EQ(fight->sim().dos()->world_ref().viewpoint, 0);
     session.tap("key:space");
-    EXPECT_EQ(fight->world().viewpoint, 1);
+    EXPECT_EQ(fight->sim().dos()->world_ref().viewpoint, 1);
     session.tap("key:space");
-    EXPECT_EQ(fight->world().viewpoint, missile);
+    EXPECT_EQ(fight->sim().dos()->world_ref().viewpoint, missile);
     // Giving it up takes it out of the sky and puts it back in the store.
     session.tap("key:r");
     session.tick();
-    EXPECT_EQ(fight->world().viewpoint, 0);
+    EXPECT_EQ(fight->sim().dos()->world_ref().viewpoint, 0);
     EXPECT_EQ(fight->missiles(), 10);
-    EXPECT_TRUE(fight->world().unguided.empty());
+    EXPECT_TRUE(fight->sim().dos()->world_ref().unguided.empty());
     // One that is left to fly goes on until it hits something or the fight ends; the ship is
     // never left without a view.
     session.tap("key:k");
-    ASSERT_NE(fight->world().viewpoint, 0);
-    for (int i = 0; i < 2000 && fight->world().viewpoint != 0; ++i)
+    ASSERT_NE(fight->sim().dos()->world_ref().viewpoint, 0);
+    for (int i = 0; i < 2000 && fight->sim().dos()->world_ref().viewpoint != 0; ++i)
         session.tick();
     (void)session.draw();
 }
@@ -787,9 +790,9 @@ TEST(lightspeed_slice, a_missile_that_hits_whites_out_the_view_for_a_moment_and_
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
     session.tap("key:k");
-    ASSERT_NE(fight->world().viewpoint, 0);
+    ASSERT_NE(fight->sim().dos()->world_ref().viewpoint, 0);
     // (The world's own hit is tested with the world; here the screen is told of one.)
-    auto& world = const_cast<games::combat::world&>(fight->world());
+    auto& world = const_cast<games::combat::world&>(fight->sim().dos()->world_ref());
     world.last_struck = world.viewpoint;
     world.viewpoint = 0;
     world.emit(games::combat::event::kind::missile_struck);
@@ -807,7 +810,7 @@ TEST(lightspeed_slice, a_missile_that_hits_whites_out_the_view_for_a_moment_and_
     EXPECT_EQ(at(0, 0), at(150, 50));
     const auto flash_colour = at(0, 0);
     // The mouse's movement in these moments is lost: it does not turn the ship afterwards.
-    const auto heading = fight->world().objects[0].heading;
+    const auto heading = fight->sim().dos()->world_ref().objects[0].heading;
     session.feed({input::input_event::kind::pointer, {}, false, 10, 100});
     session.tick();
     session.feed({input::input_event::kind::pointer, {}, false, 300, 100});
@@ -816,7 +819,7 @@ TEST(lightspeed_slice, a_missile_that_hits_whites_out_the_view_for_a_moment_and_
         session.tick();
     const auto& after = session.draw();
     EXPECT_NE(after.pixels[0], flash_colour) << "the white-out is over";
-    EXPECT_EQ(fight->world().objects[0].heading, heading);
+    EXPECT_EQ(fight->sim().dos()->world_ref().objects[0].heading, heading);
 }
 
 TEST(lightspeed_slice, a_fighter_fires_blasters_in_bursts_the_charge_allows_and_a_kamikaze_has_none) {
@@ -840,8 +843,8 @@ TEST(lightspeed_slice, a_fighter_fires_blasters_in_bursts_the_charge_allows_and_
     ASSERT_NE(fight, nullptr);
     auto bolts = [&] {
         int n = 0;
-        for (int i = 0; i < fight->world().count; ++i) {
-            const auto& o = fight->world().objects[static_cast<std::size_t>(i)];
+        for (int i = 0; i < fight->sim().dos()->world_ref().count; ++i) {
+            const auto& o = fight->sim().dos()->world_ref().objects[static_cast<std::size_t>(i)];
             n += o.state() == 0x101 && o.model == 3;
         }
         return n;
@@ -852,22 +855,23 @@ TEST(lightspeed_slice, a_fighter_fires_blasters_in_bursts_the_charge_allows_and_
     EXPECT_EQ(fight->blaster_charge(), 0x800);
     // A kamikaze has no blasters: the fire key does nothing from it.
     session.tap("key:k");
-    ASSERT_NE(fight->world().viewpoint, 0);
+    ASSERT_NE(fight->sim().dos()->world_ref().viewpoint, 0);
     session.tick();
     session.tap("key:return");
     EXPECT_EQ(bolts(), 0);
     EXPECT_EQ(fight->blaster_charge(), 0x800);
     session.tap("key:r"); // gives it up
     session.tick();
-    ASSERT_EQ(fight->world().viewpoint, 0);
+    ASSERT_EQ(fight->sim().dos()->world_ref().viewpoint, 0);
     for (int i = 0; i < 14; ++i)
         session.tick(); // (a launch has to wait for the last one)
     // A fighter has two: a volley is two bolts and takes a part of the charge, and the key has to be
     // let go after the view changes before it fires.
     session.tap("key:f");
-    const int fighter = fight->world().viewpoint;
+    const int fighter = fight->sim().dos()->world_ref().viewpoint;
     ASSERT_NE(fighter, 0);
-    EXPECT_EQ(fight->world().objects[static_cast<std::size_t>(fighter)].weapons, 2);
+    EXPECT_EQ(fight->sim().dos()->world_ref().objects[static_cast<std::size_t>(fighter)].weapons,
+              2);
     session.tick();
     session.tap("key:return");
     EXPECT_EQ(bolts(), 2);
@@ -899,20 +903,22 @@ TEST(lightspeed_slice, the_blaster_turret_turns_by_itself_and_fires_from_its_bar
     ASSERT_NE(fight, nullptr);
     auto bolts = [&] {
         int n = 0;
-        for (int i = 0; i < fight->world().count; ++i) {
-            const auto& o = fight->world().objects[static_cast<std::size_t>(i)];
+        for (int i = 0; i < fight->sim().dos()->world_ref().count; ++i) {
+            const auto& o = fight->sim().dos()->world_ref().objects[static_cast<std::size_t>(i)];
             n += o.state() == 0x101 && o.model == 3;
         }
         return n;
     };
-    const auto ship_heading = fight->world().objects[0].heading;
+    const auto ship_heading = fight->sim().dos()->world_ref().objects[0].heading;
     session.tap("key:space");
-    ASSERT_EQ(fight->world().viewpoint, 1);
-    EXPECT_EQ(fight->world().objects[1].heading, ship_heading);
+    ASSERT_EQ(fight->sim().dos()->world_ref().viewpoint, 1);
+    EXPECT_EQ(fight->sim().dos()->world_ref().objects[1].heading, ship_heading);
     for (int i = 0; i < 6; ++i)
         session.tap("key:left");
-    EXPECT_NE(fight->world().objects[1].heading, ship_heading) << "the turret turns";
-    EXPECT_EQ(fight->world().objects[0].heading, ship_heading) << "the ship does not";
+    EXPECT_NE(fight->sim().dos()->world_ref().objects[1].heading, ship_heading)
+        << "the turret turns";
+    EXPECT_EQ(fight->sim().dos()->world_ref().objects[0].heading, ship_heading)
+        << "the ship does not";
     (void)session.draw(); // the turret's view draws
     // At the start no barrel has a shot in it.
     session.tick();
@@ -935,7 +941,7 @@ TEST(lightspeed_slice, the_blaster_turret_turns_by_itself_and_fires_from_its_bar
     EXPECT_GE(most, 1);
     // The turret goes on at the ship's speed, and the next view is the ship.
     session.tap("key:space");
-    EXPECT_EQ(fight->world().viewpoint, 0);
+    EXPECT_EQ(fight->sim().dos()->world_ref().viewpoint, 0);
 }
 
 // A picture of each enemy ship model in its own colours (written when STARSPEED_SHOTS is set).
@@ -1051,7 +1057,7 @@ TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_mis
     session.tap("key:return");
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
-    const auto& w = fight->world();
+    const auto& w = fight->sim().dos()->world_ref();
     ASSERT_EQ(w.objects[2].category, 6) << "the carrier";
     int turrets = 0;
     for (int i = 3; i < 9; ++i)
@@ -1102,7 +1108,7 @@ TEST(lightspeed_slice, the_second_species_fleet_has_a_mothership_ships_and_fight
     session.tap("key:return");
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
-    const auto& w = fight->world();
+    const auto& w = fight->sim().dos()->world_ref();
     EXPECT_EQ(w.objects[2].category, 6) << "the mothership";
     int ships = 0, fighters = 0;
     for (int i = 2; i < w.count; ++i) {
@@ -1147,7 +1153,8 @@ TEST(lightspeed_slice, every_species_practice_fight_starts_and_runs) {
             session.screens().push(std::move(screen));
             auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
             ASSERT_NE(fight, nullptr);
-            EXPECT_GE(fight->world().count, 3) << "species " << species << " level " << level;
+            EXPECT_GE(fight->sim().dos()->world_ref().count, 3)
+                << "species " << species << " level " << level;
             for (int ticks = 0; ticks < 200; ++ticks)
                 session.tap("key:down");
             session.draw();
@@ -1174,13 +1181,13 @@ TEST(lightspeed_slice, an_approach_fight_waits_for_the_warning_or_a_first_shot) 
         session.screens().push(game.value()->make_combat(2, 2, true));
         auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
         ASSERT_NE(fight, nullptr);
-        EXPECT_EQ(fight->world().phase, 0);
+        EXPECT_EQ(fight->sim().dos()->world_ref().phase, 0);
         for (int ticks = 0; ticks < 8; ++ticks)
             session.tap("key:+"); // a few frames: the warning goes up
-        EXPECT_EQ(fight->world().phase, 1);
+        EXPECT_EQ(fight->sim().dos()->world_ref().phase, 1);
         for (int ticks = 0; ticks < 400; ++ticks)
             session.tap("key:+");
-        EXPECT_EQ(fight->world().phase, 2) << "the countdown has run out";
+        EXPECT_EQ(fight->sim().dos()->world_ref().phase, 2) << "the countdown has run out";
     }
     {
         games::session session(game.value()->font(), games::ui::default_bindings());
@@ -1189,7 +1196,7 @@ TEST(lightspeed_slice, an_approach_fight_waits_for_the_warning_or_a_first_shot) 
         ASSERT_NE(fight, nullptr);
         session.tick();
         session.tap("key:return"); // the main gun
-        EXPECT_EQ(fight->world().phase, 2);
+        EXPECT_EQ(fight->sim().dos()->world_ref().phase, 2);
     }
 }
 
@@ -1213,9 +1220,9 @@ TEST(lightspeed_slice, jettisoning_meets_a_demand_and_costs_the_ship_components)
     ASSERT_NE(fight, nullptr);
     const int before = fight->ship().fitted_count() + fight->ship().armour();
     EXPECT_GT(before, 20) << "a new ship is fitted out";
-    EXPECT_EQ(fight->world().phase, 2);
+    EXPECT_EQ(fight->sim().dos()->world_ref().phase, 2);
     session.tap("key:j");
-    EXPECT_EQ(fight->world().phase, 4);
+    EXPECT_EQ(fight->sim().dos()->world_ref().phase, 4);
     for (int ticks = 0; ticks < 8; ++ticks)
         session.tap("key:+"); // a frame or two, in which the screen hears of it
     EXPECT_TRUE(fight->won());
@@ -1339,8 +1346,8 @@ TEST(lightspeed_slice, a_fight_runs_at_the_pace_of_the_original) {
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
     session.tick();
-    EXPECT_EQ(fight->world().env().frame_ticks, 15); // frames in a second
-    EXPECT_EQ(fight->world().env().move_ticks, 4);   // ticks in a frame
+    EXPECT_EQ(fight->sim().dos()->world_ref().env().frame_ticks, 15); // frames in a second
+    EXPECT_EQ(fight->sim().dos()->world_ref().env().move_ticks, 4);   // ticks in a frame
     const int before = fight->frames();
     for (int i = 0; i < 70; ++i)
         session.tap("key:f12"); // a second of the simulation's 70 ticks
@@ -1371,11 +1378,12 @@ TEST(lightspeed_slice, a_guided_missile_is_launched_at_the_chosen_target_and_clo
     const int missiles = fight->missiles();
     session.tap("key:g");
     EXPECT_EQ(fight->missiles(), missiles - 1) << "the launch took a chassis";
-    ASSERT_FALSE(fight->world().launched.empty());
-    const int made = fight->world().launched.back();
+    ASSERT_FALSE(fight->sim().dos()->world_ref().launched.empty());
+    const int made = fight->sim().dos()->world_ref().launched.back();
     auto gap = [&] {
-        const auto& m = fight->world().objects[static_cast<std::size_t>(made)];
-        const auto& t = fight->world().objects[static_cast<std::size_t>(fight->target())];
+        const auto& m = fight->sim().dos()->world_ref().objects[static_cast<std::size_t>(made)];
+        const auto& t =
+            fight->sim().dos()->world_ref().objects[static_cast<std::size_t>(fight->target())];
         return std::abs(m.x - t.x) + std::abs(m.y - t.y) + std::abs(m.z - t.z);
     };
     const int first = gap();
@@ -1403,7 +1411,7 @@ TEST(lightspeed_slice, a_won_fight_says_so_in_the_originals_words_and_ends_by_it
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
     session.tick();
-    auto& world = const_cast<games::combat::world&>(fight->world());
+    auto& world = const_cast<games::combat::world&>(fight->sim().dos()->world_ref());
     for (int i = world.count - 1; i >= 2; --i)
         if (world.objects[static_cast<std::size_t>(i)].state() != 0 && world.objects[static_cast<std::size_t>(i)].owner != 1)
             world.remove(i);
@@ -3007,32 +3015,38 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
     EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
     // The ship's top speed is what its engines give.
     const auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
-    EXPECT_EQ(fight->world().objects[0].top_speed, fight->ship().power_capacity());
+    EXPECT_EQ(fight->sim().dos()->world_ref().objects[0].top_speed, fight->ship().power_capacity());
     // A long sweep of the mouse turns the ship no further in a frame than a share of what it can turn.
-    const int heading = fight->world().objects[0].heading;
+    const int heading = fight->sim().dos()->world_ref().objects[0].heading;
     session.feed({input::input_event::kind::pointer, {}, false, 10, 100});
     ASSERT_TRUE(session.tick());
     session.feed({input::input_event::kind::pointer, {}, false, 300, 100});
     for (int i = 0; i < 40; ++i)
         ASSERT_TRUE(session.tick());
-    const int turned = std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - heading));
+    const int turned = std::abs(
+        static_cast<std::int16_t>(fight->sim().dos()->world_ref().objects[0].heading - heading));
     EXPECT_GT(turned, 0x40);
     EXPECT_LE(turned, 0x120); // (two frames' shares at the most: the sweeps may fall in different frames)
     // A steering key turns the ship for one frame, however long it is held without repeating.
-    const int before_key = fight->world().objects[0].heading;
+    const int before_key = fight->sim().dos()->world_ref().objects[0].heading;
     session.feed({input::input_event::kind::button, "key:left", true, 0, 0});
     for (int i = 0; i < 20; ++i)
         ASSERT_TRUE(session.tick());
-    const int by_press = static_cast<std::int16_t>(fight->world().objects[0].heading - before_key);
+    const int by_press =
+        static_cast<std::int16_t>(fight->sim().dos()->world_ref().objects[0].heading - before_key);
     EXPECT_NE(by_press, 0);
     EXPECT_LE(std::abs(by_press), 0x90); // (a fifteenth of the 0x800 the ship turns in a second)
     for (int i = 0; i < 20; ++i)
         ASSERT_TRUE(session.tick());
-    EXPECT_EQ(static_cast<std::int16_t>(fight->world().objects[0].heading - before_key), by_press);
+    EXPECT_EQ(
+        static_cast<std::int16_t>(fight->sim().dos()->world_ref().objects[0].heading - before_key),
+        by_press);
     session.feed({input::input_event::kind::button, "key:left", true, 0, 0, true}); // (the key repeats)
     for (int i = 0; i < 20; ++i)
         ASSERT_TRUE(session.tick());
-    EXPECT_GT(std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before_key)), std::abs(by_press));
+    EXPECT_GT(std::abs(static_cast<std::int16_t>(
+                  fight->sim().dos()->world_ref().objects[0].heading - before_key)),
+              std::abs(by_press));
     session.feed({input::input_event::kind::button, "key:left", false, 0, 0});
     // A throttle key held goes on working as it repeats, and Home puts the ship back at the middle, standing.
     {
@@ -3048,8 +3062,8 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         EXPECT_GT(fight->throttle(), once);
         session.feed({input::input_event::kind::button, "key:=", false, 0, 0});
         session.tap("key:home");
-        EXPECT_EQ(fight->world().objects[0].speed, 0);
-        EXPECT_EQ(fight->world().objects[0].x, 0);
+        EXPECT_EQ(fight->sim().dos()->world_ref().objects[0].speed, 0);
+        EXPECT_EQ(fight->sim().dos()->world_ref().objects[0].x, 0);
     }
     // Alt-Z says ten times the frames in a second.
     session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
@@ -3209,13 +3223,13 @@ TEST(lightspeed_slice, the_ship_slows_to_a_stand_out_of_the_drive_and_out_of_the
         cockpit->come_out_of_drive();
         std::vector<int> speeds;
         for (int i = 0; i < 400 && cockpit->coming_in(); ++i) {
-            speeds.push_back(cockpit->world().objects[0].speed);
+            speeds.push_back(cockpit->sim().dos()->world_ref().objects[0].speed);
             session.tick();
         }
         EXPECT_EQ(speeds.front(), 190);
         EXPECT_TRUE(std::is_sorted(speeds.rbegin(), speeds.rend())) << "it only slows";
         EXPECT_LE(speeds.back(), 10);
-        EXPECT_EQ(cockpit->world().objects[0].speed, 0);
+        EXPECT_EQ(cockpit->sim().dos()->world_ref().objects[0].speed, 0);
     }
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -3233,7 +3247,7 @@ TEST(lightspeed_slice, the_ship_slows_to_a_stand_out_of_the_drive_and_out_of_the
         if (!cockpit)
             cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
         if (cockpit) {
-            fastest = std::max<int>(fastest, cockpit->world().objects[0].speed);
+            fastest = std::max<int>(fastest, cockpit->sim().dos()->world_ref().objects[0].speed);
             if (fastest > 0)
                 break;
         }
@@ -3241,10 +3255,10 @@ TEST(lightspeed_slice, the_ship_slows_to_a_stand_out_of_the_drive_and_out_of_the
     ASSERT_NE(cockpit, nullptr);
     for (int i = 0; i < 700; ++i) {
         session.tick();
-        fastest = std::max<int>(fastest, cockpit->world().objects[0].speed);
+        fastest = std::max<int>(fastest, cockpit->sim().dos()->world_ref().objects[0].speed);
     }
     EXPECT_EQ(fastest, 150) << "the surge out of the bay";
-    EXPECT_EQ(cockpit->world().objects[0].speed, 0);
+    EXPECT_EQ(cockpit->sim().dos()->world_ref().objects[0].speed, 0);
 }
 
 // Escape pauses a cockpit; the mouse is free there, and resuming takes it back.
@@ -3304,7 +3318,8 @@ TEST(lightspeed_slice, escape_pauses_a_cockpit_with_the_mouse_free_and_resuming_
     EXPECT_LT(place->second, 0x28 + 10 * 6);
     EXPECT_FALSE(free.take_pointer_place());
     free.tick();
-    const int heading = flown->world().objects[0].heading, frames = flown->frames();
+    const int heading = flown->sim().dos()->world_ref().objects[0].heading,
+              frames = flown->frames();
     free.feed({input::input_event::kind::pointer, {}, false, 310, 150});
     for (int i = 0; i < 20; ++i)
         free.tick();
@@ -3321,7 +3336,8 @@ TEST(lightspeed_slice, escape_pauses_a_cockpit_with_the_mouse_free_and_resuming_
     for (int i = 0; i < 20; ++i)
         free.tick();
     EXPECT_GT(flown->frames(), frames);
-    EXPECT_EQ(flown->world().objects[0].heading, heading) << "where the pointer went is no steering";
+    EXPECT_EQ(flown->sim().dos()->world_ref().objects[0].heading, heading)
+        << "where the pointer went is no steering";
     EXPECT_EQ(heard.main_gun, before);
     free.feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
     for (int i = 0; i < 40; ++i)
@@ -3373,7 +3389,7 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
         while (!dynamic_cast<games::screens::starmap_screen*>(session.screens().top()) && session.screens().size() > 1) {
             if (dynamic_cast<games::screens::combat_screen*>(session.screens().top())) {
                 const auto* cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
-                if (cockpit->world().phase != 2) {
+                if (cockpit->sim().dos()->world_ref().phase != 2) {
                     // (An empty cockpit, as the pod's way ends in: N opens the chart.)
                     session.tap("key:n");
                     for (int i = 0; i < 120; ++i)
@@ -3631,13 +3647,13 @@ TEST(lightspeed_slice, a_journey_begins_with_the_stars_rushing_past_the_cockpit)
     int last = 0;
     games::screens::combat_screen* top = rush;
     for (int i = 0; i < 4000 && top == rush; ++i) {
-        last = rush->world().objects[0].speed;
+        last = rush->sim().dos()->world_ref().objects[0].speed;
         session.tick();
         top = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     }
     EXPECT_EQ(last, 190);
     if (top && top->coming_in()) {
-        EXPECT_EQ(top->world().objects[0].speed, 190);
+        EXPECT_EQ(top->sim().dos()->world_ref().objects[0].speed, 190);
     }
     let_the_drive_rush(session);
     EXPECT_FALSE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()) != nullptr &&
@@ -3748,7 +3764,9 @@ TEST(lightspeed_slice, the_flight_controls_keep_their_rules) {
         for (const int at = fight->frames(); fight->frames() == at;)
             ASSERT_TRUE(session.tick());
     };
-    const auto me = [&]() -> const games::combat::object& { return fight->world().objects[0]; };
+    const auto me = [&]() -> const games::combat::object& {
+        return fight->sim().dos()->world_ref().objects[0];
+    };
     // Level, at the middle, with nothing asked.
     const auto level = [&] {
         next_frame();

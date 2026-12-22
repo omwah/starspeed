@@ -44,7 +44,7 @@ target_link_libraries(starspeed_game_controls PUBLIC starspeed::input starspeed:
 
 # The screens both kinds of game use (menus, pages, the cockpit's parts). The combat screen, the
 # original games' fight view and opening screen, and the wide world's views are their own targets below.
-add_library(starspeed_game_screens STATIC common/screens/screens.cpp common/screens/chart_view.cpp common/screens/chart_screen.cpp common/screens/default_pages.cpp common/screens/default_trade_screen.cpp common/screens/trade_lines.cpp common/screens/trade_extras.cpp common/screens/status_screen.cpp common/screens/cockpit_menu.cpp common/screens/mod_page.cpp common/screens/credits_screen.cpp common/screens/file_dialog.cpp common/screens/cockpit_panel.cpp common/screens/cockpit_instruments.cpp
+add_library(starspeed_game_screens STATIC common/screens/screens.cpp common/screens/chart_view.cpp common/screens/chart_screen.cpp common/screens/default_pages.cpp common/screens/default_trade_screen.cpp common/screens/trade_lines.cpp common/screens/trade_extras.cpp common/screens/status_screen.cpp common/screens/cockpit_menu.cpp common/screens/mod_page.cpp common/screens/credits_screen.cpp common/screens/file_dialog.cpp common/screens/cockpit_panel.cpp common/screens/cockpit_instruments.cpp common/screens/fight_view_shapes.cpp
   common/screens/animated_scene.cpp common/screens/intro_screen.cpp common/screens/slide_screen.cpp common/screens/animation_screen.cpp common/screens/trade_page.cpp common/screens/trade_page_record.cpp common/screens/engine_room.cpp common/screens/translator_view.cpp common/screens/sprite_draw.cpp
   common/screens/engine_room_layout.cpp common/screens/cockpit_layout.cpp common/screens/cockpit_compositor.cpp common/screens/window_backdrop.cpp)
 add_library(starspeed::game_screens ALIAS starspeed_game_screens)
@@ -62,21 +62,20 @@ target_link_libraries(starspeed_game_dos16_screens PUBLIC starspeed::game_screen
 
 # The wide world's views: its fight view and painter, the cockpit of its fights, the cinematic camera, the scenery, the
 # blows' and bursts' effects.
-add_library(starspeed_game_wide_view STATIC common/screens/wide_combat_screen.cpp common/screens/fight_view_wide.cpp common/screens/cinematic_camera.cpp common/screens/smoothed_places.cpp common/screens/render_clock.cpp common/screens/view_banner.cpp common/screens/wide_view_painter.cpp
+add_library(starspeed_game_wide_view STATIC common/screens/wide_combat_screen.cpp common/screens/combat_screen_wide.cpp common/screens/fight_view_wide.cpp common/screens/cinematic_camera.cpp common/screens/smoothed_places.cpp common/screens/render_clock.cpp common/screens/view_banner.cpp common/screens/wide_view_painter.cpp
   common/screens/scenery_sun.cpp common/screens/scenery_models.cpp common/screens/system_look.cpp common/screens/hit_effects.cpp common/screens/burst_effects.cpp common/screens/drive_burn.cpp common/screens/blow_art.cpp)
 add_library(starspeed::game_wide_view ALIAS starspeed_game_wide_view)
 target_include_directories(starspeed_game_wide_view PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_view PUBLIC starspeed::game_screens starspeed::game_combat_screen starspeed::game_combat_wide)
-# (Known edge to the original games' side: the wide painter draws with the original fight view's helpers.)
-target_link_libraries(starspeed_game_wide_view PRIVATE starspeed::game_dos16_screens)
 
-# The combat screen: one class for both worlds (its wide twins in combat_screen_wide.cpp), so it
-# reaches both sides until it is split.
-add_library(starspeed_game_combat_screen STATIC common/screens/combat_screen.cpp common/screens/combat_screen_wide.cpp)
+# The combat screen both worlds share (the screen of each world derives from it: dos_combat_screen in the original
+# games' screens, wide_combat_screen in the wide world's views). It still reaches the wide side for the cinematic
+# views and the wide parts of its mixed functions, until those are the wide screen's.
+add_library(starspeed_game_combat_screen STATIC common/screens/combat_screen.cpp)
 add_library(starspeed::game_combat_screen ALIAS starspeed_game_combat_screen)
 target_include_directories(starspeed_game_combat_screen PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat_screen PUBLIC starspeed::game_screens)
-target_link_libraries(starspeed_game_combat_screen PRIVATE starspeed::game_dos16_screens starspeed::game_dos16_combat starspeed::game_wide_view starspeed::game_combat_wide)
+target_link_libraries(starspeed_game_combat_screen PRIVATE starspeed::game_wide_view starspeed::game_combat_wide)
 
 add_library(starspeed_game_session STATIC common/session.cpp common/preferences.cpp common/replay.cpp)
 add_library(starspeed::game_session ALIAS starspeed_game_session)

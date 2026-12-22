@@ -3,6 +3,7 @@
 // code, no models, pictures of the layout's size made of a pattern, and one enemy ship ahead.
 
 #include "games/common/combat/combat.h"
+#include "games/common/combat/world.h"
 #include "games/common/present/original_presentation.h"
 #include "games/common/screens/screens.h"
 #include "games/common/space3d/computed_tables.h"

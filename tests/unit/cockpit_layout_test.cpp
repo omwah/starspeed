@@ -2,6 +2,7 @@
 // moved record puts it, and a cockpit at 1280 x 720 on both renderers, steered as at 320 x 200.
 #include "cockpit_test_assets.h"
 #include "games/builtin_modules.h"
+#include "games/common/combat/dos_fight.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
@@ -439,7 +440,7 @@ TEST(cockpit_layout,
     *asked = true;
     for (int i = 0; i < 10; ++i)
         (void)screen.update(ctx);
-    ASSERT_EQ(screen.world().viewpoint, 1);
+    ASSERT_EQ(screen.sim().dos()->world_ref().viewpoint, 1);
     screen.draw(ctx);
     const auto frame = r.snapshot();
     // The radar's middle at the missile panel's place for it; the sight in the middle of the whole
@@ -768,7 +769,7 @@ TEST(cockpit_layout, a_mouse_sweep_across_1280_units_steers_as_one_across_320) {
         }
         for (int i = 0; i < 20; ++i)
             (void)session.tick();
-        return cockpit->world().objects[0].heading;
+        return cockpit->sim().dos()->world_ref().objects[0].heading;
     };
     const auto at_320 = turned(games::screens::original_cockpit_layout());
     const auto at_1280 = turned(wide_layout());

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "games/common/combat/wide/wide_fight.h"
-#include "games/common/screens/fight_view.h"
+#include "games/common/screens/fight_view_shapes.h"
 
 #include <array>
 #include <cstdint>

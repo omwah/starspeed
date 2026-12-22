@@ -12,6 +12,7 @@
 #include "formats/original/packed.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/combat/dos_fight.h"
 #include "games/common/host/game_host.h"
 #include "games/common/present/original_meshes.h"
 #include "games/common/screens/screens.h"
@@ -340,7 +341,7 @@ protected:
             if (lights) {
                 if (gpu_run.session->screens().top() != gpu_run.fight)
                     break;
-                const auto& w = gpu_run.fight->world();
+                const auto& w = gpu_run.fight->sim().dos()->world_ref();
                 lit = !w.beams.empty() || w.ray.has_value();
             }
             if (t % every != 0 && !lit)

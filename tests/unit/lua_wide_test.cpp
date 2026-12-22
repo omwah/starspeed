@@ -5,6 +5,7 @@
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/wide/wide_world.h"
+#include "games/common/combat/world.h"
 #include "games/common/hooks/fight_rules.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/mod_host.h"

@@ -29,7 +29,8 @@ std::unique_ptr<combat::fight_sim> wide_combat_screen::make_fight(const assets& 
 }
 
 wide_combat_screen::wide_combat_screen(assets a, core::shared_rng chance)
-    : combat_screen(std::move(a), std::move(chance), make_fight) {
+    : combat_screen(std::move(a), std::move(chance), make_fight),
+      wide_view_(*painter_, compositor_) {
     start();
 }
 

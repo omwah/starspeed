@@ -1,7 +1,6 @@
 #include "core/frame_stages.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/combat/fight_shape.h"
-#include "games/common/combat/wide/wide_math.h"
 #include "games/common/controls/original_flight_controls.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
@@ -9,7 +8,6 @@
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
-#include "games/common/screens/system_look.h"
 
 #include <algorithm>
 #include <array>
@@ -84,9 +82,6 @@ const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 constexpr int trap_ticks = 0xB4; // how long the screen shakes when a tampered drive goes off
 constexpr int banner_seconds = 4; // how long a line of the approach stays up (a stand-in)
 constexpr int reminder_seconds = 20; // how often a reminder is said again
-std::int16_t w16(int v) {
-    return static_cast<std::int16_t>(v);
-}
 /// A flag of the screen set for as long as a picture is being drawn, and cleared after it.
 struct drawing_flag {
     bool& flag;
@@ -154,7 +149,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance, fight_maker make
     : assets_(std::move(a)), rng_(std::move(chance)), sim_(make(assets_, &rng_)),
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
-      compositor_(assets_.layout, assets_.cockpit != nullptr), wide_view_(*painter_, compositor_) {}
+      compositor_(assets_.layout, assets_.cockpit != nullptr) {}
 
 void combat_screen::start() {
     armed_ = static_cast<bool>(assets_.on_hostilities);
@@ -201,7 +196,7 @@ void combat_screen::start() {
     stars_.set_size(assets_.layout.stars);
     missile_stars_.set_size(assets_.layout.stars);
     setup_sky();
-    bind_wide_view();
+    bind_view();
     radar_.set_field(radar_drawing_w(assets_.layout), radar_drawing_h(assets_.layout));
     if (assets_.cockpit) {
         panel_ = assets_.cockpit->pixels;
@@ -371,25 +366,6 @@ void combat_screen::turn_flown(flight::attitude& look, const flight::turn_rates&
     turned_yaw_ += static_cast<std::int16_t>(rates.yaw);
     turned_pitch_ += static_cast<std::int16_t>(rates.pitch);
     turned_roll_ += static_cast<std::int16_t>(rates.roll);
-}
-
-void combat_screen::steer() {
-    if (sim_->wide())
-        return steer_wide();
-    const auto now = situation();
-    const auto asked = controls_->take_turn(now);
-    if (dos_world().held)
-        return; // (a beam holds what is flown as it is)
-    auto& look = dos_world().viewpoint != 0 ? missile_attitude_ : attitude_;
-    if (controls_->basis() == controls::turn_basis::whole_frame) {
-        constexpr std::uint16_t most_a_frame = 0x2000; // (45 degrees)
-        turn_flown(look, flight::frame_turn(asked, most_a_frame));
-        return;
-    }
-    // (A turn is a signed 16-bit number: half a turn a second is as much as it can say.)
-    const auto most =
-        static_cast<std::uint16_t>(std::clamp(controls_->turn_limit(now.craft_turn, now), 0, 0x7FFF));
-    turn_flown(look, flight::limit_turn(asked, most, timing.rate)); // (the limit is by the second: a frame has its share)
 }
 
 void combat_screen::step_detail() {
@@ -1665,26 +1641,6 @@ void combat_screen::frame() {
     move_stars();
 }
 
-// The movement of what is being flown, the ship or a missile: speed toward the throttle, heading
-// from the turns. (The ship, when not flown, goes on at the speed it has.)
-void combat_screen::move_flown() {
-    if (sim_->wide())
-        return move_flown_wide();
-    auto& flown = dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)];
-    const auto& look = dos_world().viewpoint == 0 ? attitude_ : missile_attitude_;
-    flight::space_object ship;
-    ship.speed = flown.speed;
-    ship.top_speed = flown.top_speed;
-    // (The turret is part of the ship and goes at the ship's speed whatever the throttle says.)
-    if (dos_world().viewpoint != 1)
-        flight::accelerate(ship,
-                           (dos_world().viewpoint == 0 ? throttle_ : missile_throttle_).target,
-                           ticks_per_frame);
-    engine_sound(flown.speed, ship.speed);
-    flown.speed = ship.speed;
-    flown.heading = look.heading, flown.pitch = look.pitch, flown.roll = look.roll;
-}
-
 // How much of each star's push is drawn as a line: the layout's share at the ship's own speed, the
 // layout's share for light between the systems while the drive spins up and down, in step with its
 // speed.
@@ -1743,48 +1699,6 @@ void combat_screen::setup_sky() {
                        dust_entry_count_});
 }
 
-// The dust goes by as the eye of the view moves: by how far its object has gone since the last
-// frame (the spindrive moves it the faster, in step with the streaks). Where the ship goes by
-// without its object moving (`glide`: the pass-by and the way in from the drive), the dust goes by
-// the distance the speed would have taken it along the heading.
-void combat_screen::move_dust(bool glide) {
-    if (sim_->wide())
-        return move_dust_wide(glide);
-    const auto& l = assets_.layout;
-    if (l.dust.count <= 0)
-        return;
-    const auto eye = dos_world().eye_of(dos_world().viewpoint);
-    const std::array<int, 3> now{eye.x, eye.y, eye.z};
-    if (dust_eye_ == dos_world().viewpoint) {
-        int pace = 100;
-        if (l.streak_light > l.streak_sublight && l.dust.drive_speed > 100) {
-            const int ramp = std::clamp(streak_percent() - l.streak_sublight, 0,
-                                        l.streak_light - l.streak_sublight);
-            pace += (l.dust.drive_speed - 100) * ramp / (l.streak_light - l.streak_sublight);
-        }
-        // (The positions are 16 bits and come round: the difference is taken in 16 bits.)
-        std::array<int, 3> glided{};
-        if (glide && dos_world().viewpoint == 0) {
-            using M = flight::flight_math;
-            const auto& own = dos_world().objects[0];
-            const auto step =
-                static_cast<std::int16_t>(static_cast<std::uint16_t>(static_cast<std::int16_t>(
-                                              own.speed * ticks_per_frame)) >>
-                                          5);
-            const auto level = M::mul(step, assets_.math->cos(own.pitch));
-            glided = {M::mul(level, assets_.math->sin(own.heading)),
-                      M::mul(level, assets_.math->cos(own.heading)),
-                      M::mul(step, assets_.math->sin(own.pitch))};
-        }
-        const auto moved = [&](std::size_t k) {
-            return (static_cast<std::int16_t>(now[k] - dust_at_[k]) + glided[k]) * pace / 100;
-        };
-        auto& dust = dos_world().viewpoint == 0 ? dust_ : missile_dust_;
-        dust.advance(moved(0), moved(1), moved(2));
-    }
-    dust_eye_ = dos_world().viewpoint, dust_at_ = now;
-}
-
 // The sky and the dust as seen from `look`, through the camera the ships are drawn through.
 void combat_screen::draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top,
                              int w, int h, int focal) {
@@ -1792,37 +1706,22 @@ void combat_screen::draw_sky(const flight::attitude& look, flight::dust& dust, i
     // well: what is drawn before them in the view is under them, what is drawn after over them.)
     if (brushes_kept_)
         compositor_.begin_world(left, top, w, h);
-    if (sim_->wide())
-        draw_sky_wide(look, dust, left, top, w, h, focal);
-    else
-        draw_sky_original(look, dust, left, top, w, h, focal);
+    draw_sky_of_world(look, dust, left, top, w, h, focal);
     compositor_.end_world();
-}
-
-void combat_screen::draw_sky_original(const flight::attitude& look, flight::dust& dust, int left,
-                                      int top, int w, int h, int focal) {
-    const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
-    const auto camera =
-        flight::matrix_from_angles(*assets_.math, look.heading, neg(look.pitch), neg(look.roll));
-    const auto& l = assets_.layout;
-    if (sky_on()) {
-        sky_marks_.clear();
-        sky_.project(camera, focal, sky_marks_, nullptr, l.square_models);
-        // (The share of the push that is drawn, of the stretch the layout gives a star.)
-        compositor_.sky_stars(sky_marks_, std::span(sky_entries_).first(sky_entry_count_), left,
-                              top, w, h, std::max(0, streak_percent()) * l.sky.stretch);
-    }
-    if (dust.size() > 0) {
-        dust_specks_.clear();
-        dust.project(camera, focal, dust_specks_, l.square_models);
-        compositor_.dust_specks(dust_specks_, std::span(dust_entries_).first(dust_entry_count_),
-                                left, top, w, h);
-    }
 }
 
 // Where the layout gives the sky's and the dust's colours as values, they are put in their entries.
 void combat_screen::apply_sky_colours(render::renderer& r) const {
-    wide_view_.apply_sky_colours(r);
+    const auto& l = assets_.layout;
+    for (const auto* layer : {&l.sky.colours, &l.dust.colours}) {
+        if (!layer->has_rgb)
+            continue;
+        for (int i = 0; i < layer->count; ++i) {
+            const auto k = static_cast<std::size_t>(i);
+            const content::rgb colour{layer->rgb[k][0], layer->rgb[k][1], layer->rgb[k][2]};
+            r.set_palette(layer->entries[k], std::span<const content::rgb>(&colour, 1));
+        }
+    }
 }
 
 bool combat_screen::is_enemy_ship(const combat::sim_object& o) const {
@@ -2592,10 +2491,7 @@ std::optional<shown_target> combat_screen::target_shown() {
         return std::nullopt;
     if (still_target_)
         return *still_target_;
-    if (sim_->wide())
-        return shown_target_wide(false);
-    combat::world copy = dos_world(); // (not settled yet: shown without changing the target)
-    return show_target(copy, target_, target_spin_);
+    return target_now(false); // (not settled yet: shown without changing the target)
 }
 
 void combat_screen::draw_target_model_into(std::uint8_t* pixels, int stride) {
@@ -2639,37 +2535,7 @@ void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0, boo
         in_cockpit ? assets_.layout.radar.w : (across > 0 ? across : radar_.field_width()),
         in_cockpit ? assets_.layout.radar.h : (down > 0 ? down : radar_.field_height()));
     radar_.draw_rings(canvas);
-    if (sim_->wide())
-        return draw_radar_contacts_wide(canvas, eye);
-    const auto me = dos_world().eye_of(eye);
-    const auto camera = flight::matrix_from_angles(*dos_world().env().math, me.heading,
-                                                   static_cast<std::uint16_t>(0 - me.pitch),
-                                                   static_cast<std::uint16_t>(0 - me.roll));
-    // (From a missile the ship itself is one of the marks.)
-    for (int i = eye == 0 ? 1 : 0; i < dos_world().count; ++i) {
-        const auto& o = dos_world().objects[static_cast<std::size_t>(i)];
-        if (i == eye || o.state() == 0 || o.category == 7 || o.category == 0x80)
-            continue;
-        flight::radar::contact c;
-        c.dx = w16(o.x - me.x), c.dy = w16(o.y - me.y), c.dz = w16(o.z - me.z);
-        c.category = o.category;
-        c.chosen = i == target_;
-        radar_.draw_contact(canvas, *dos_world().env().math, camera, c);
-    }
-}
-
-void combat_screen::draw_target_bracket(render::renderer& r, const render::view& window, int cx,
-                                        int cy) {
-    if (sim_->wide())
-        return draw_target_bracket_wide(r, window, cx, cy);
-    // A bracket on the chosen target, wherever the view puts it (clipped to the window).
-    if (target_ < 0 || !assets_.bracket || !dos_world().env().math)
-        return;
-    const auto me = dos_world().eye_of(0);
-    const auto& t = dos_world().objects[static_cast<std::size_t>(target_)];
-    draw_bracket(r, window, *assets_.bracket, *dos_world().env().math, me.heading, me.pitch,
-                 me.roll, w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z), cx, cy, view_focal(),
-                 assets_.layout.square_models);
+    draw_radar_contacts(canvas, eye);
 }
 
 space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attitude& look) {
@@ -2711,32 +2577,9 @@ std::optional<combat_screen::scene_eye> combat_screen::eye_now() const {
     return scene_eye{0, &attitude_, {window.left, window.top, window.right, window.bottom}};
 }
 
-combat_screen::view_of_frame combat_screen::look_out(combat::world& world, const scene_eye& from, bool rays) {
-    const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
-    view_of_frame view;
-    view.eye = from.eye;
-    view.seen =
-        look_from(world, from.eye, false,
-                  {assets_.species ? assets_.species->number() : -1, assets_.traits.view_tipped});
-    const auto camera =
-        flight::matrix_from_angles(*assets_.math, from.look->heading, neg(from.look->pitch), neg(from.look->roll));
-    // (The last column and row of the view the shapes go over.)
-    const int max_x = from.window.right - from.window.left, max_y = from.window.bottom - from.window.top;
-    const bool square = assets_.layout.square_models;
-    view.beams = beam_shapes(world, camera, from.eye, max_x, max_y, square);
-    if (world.ray == combat::world::ray_struck)
-        view.glare = true;
-    else if (world.ray && rays)
-        view.ray = ray_shape(
-            world, camera, from.eye, *world.ray, max_x, max_y,
-            [this](int n) { return int{rng_.below(static_cast<std::int16_t>(n))}; }, square);
-    return view;
-}
-
 void combat_screen::settle_view() {
     if (const auto from = eye_now(); from && (view_stale_ || view_.eye != from->eye)) {
-        view_ = sim_->wide() ? look_out_wide(*sim_->wide(), *from, true)
-                             : look_out(dos_world(), *from, true);
+        view_ = look_out_now(*from);
         view_stale_ = false;
         view_from_copy_ = false;
         cinematic_moved_ = false;
@@ -2745,8 +2588,7 @@ void combat_screen::settle_view() {
         return;
     // (The fleet's ship that a meeting held in the drive shows turns at every detail: it is the one thing there.)
     if (detail() == 3 || warp_meeting_ || !still_target_) {
-        still_target_ = sim_->wide() ? shown_target_wide(true)
-                                     : show_target(dos_world(), target_, target_spin_);
+        still_target_ = target_now(true);
         if (detail() < 3 && !warp_meeting_) {
             // (Drawn this once: without the flash of a hit, and its turn goes on by one frame's.)
             still_target_->lit = false;
@@ -2779,85 +2621,6 @@ void combat_screen::use_mesh_layer(present::paint_target& target, bool fresh) {
 
 void combat_screen::draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window) {
     draw_objects_into(compositor_.picture().data(), compositor_.width(), eye, look, window);
-}
-
-void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
-                                      const flight::attitude& look,
-                                      const space3d::view_window& window) {
-    if (sim_->wide())
-        return draw_objects_wide_into(pixels, stride, eye, look, window);
-    const auto& t = *assets_.player.trig;
-    scene_view_.camera = view_of(t, look);
-    const bool plain = detail() < 2;
-
-    // (A screen drawn before its frame has been settled is shown from a copy of the world, without a ray.)
-    view_of_frame unsettled;
-    const bool settled = !view_stale_ && view_.eye == eye;
-    if (!settled) {
-        combat::world copy = dos_world();
-        unsettled = look_out(copy, {eye, &look, window}, false);
-    }
-    const view_of_frame& view = settled ? view_ : unsettled;
-    // (Coming out of the drive, everything is still that much further along the way in.)
-    const int back = held_back();
-    present::paint_target target{pixels, stride};
-    use_mesh_layer(target, true);
-    painter_->begin(scene_view_, target);
-    for (auto item : view.seen) {
-        item.y = w16(item.y + back);
-        const auto& o = dos_world().objects[static_cast<std::size_t>(item.index)];
-        if (item.how == seen_object::as::explosion)
-            shrink_explosion(item);
-        const auto orientation =
-            space3d::object_orientation(t, item.heading, item.pitch, item.roll);
-        if (item.how == seen_object::as::shield) {
-            if (!assets_.shield_box || !assets_.boxes)
-                continue;
-            for (const auto& box : assets_.boxes->boxes_for(
-                     o.model, assets_.species ? assets_.species->number() : 0)) {
-                const auto shape = box_shape(assets_.shield_box->objects[0], box);
-                auto model = present::object_of(*assets_.shield_box, 0);
-                model.original = &shape;
-                model.x = item.x, model.y = item.z, model.z = w16(-item.y);
-                model.orientation = orientation;
-                model.lit = item.lit, model.plain = plain;
-                painter_->draw(model);
-            }
-            continue;
-        }
-        const formats::model_catalog& catalog =
-            (item.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
-        const std::size_t object = item.model & 0x7F;
-        if (object >= catalog.objects.size() || catalog.objects[object].detail.empty())
-            continue;
-        std::array<std::int16_t, 32> animation{};
-        if (item.parts_shown)
-            for (int bit = 0; bit < 8; ++bit)
-                animation[static_cast<std::size_t>(1 + bit)] = (item.light >> bit) & 1;
-        auto model = present::object_of(catalog, object);
-        model.x = item.x, model.y = item.z, model.z = w16(-item.y);
-        model.orientation = orientation;
-        model.animation = animation;
-        model.lit = item.lit, model.plain = plain;
-        painter_->draw(model);
-    }
-    painter_->end();
-    keep_after_models(target);
-    // The beams go over everything in view, and a ray on what is flown over them.
-    const int max_x = window.right - window.left, max_y = window.bottom - window.top;
-    const auto over = [&](std::uint8_t* on) {
-        auto* corner = on + window.top * stride + window.left;
-        for (const auto& beam : view.beams)
-            fill_shape(corner, stride, max_x, max_y, beam);
-        if (view.ray)
-            fill_shape(corner, stride, max_x, max_y, *view.ray);
-        if (view.glare)
-            for (int y = 0; y <= max_y; ++y)
-                std::fill_n(corner + y * stride, max_x + 1, assets_.layout.glare_colour);
-    };
-    over(pixels);
-    if (after_models_kept_)
-        over(after_models_turned_.data());
 }
 
 void combat_screen::keep_after_models(const present::paint_target& target) {
@@ -3619,11 +3382,11 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     if (flying) {
         // The layout may have the chosen target marked in the turret's view too, under the sight
         // as in the cockpit.
-        if (!leaving && turret && sim_->wide() && l.target_mark.shown && l.target_mark.turret) {
+        if (!leaving && turret && l.target_mark.shown && l.target_mark.turret) {
             render::view window;
             window.max_x = across - 1, window.max_y = view_h - 1;
-            draw_target_mark_wide(
-                r, window, 1,
+            draw_turret_mark(
+                r, window,
                 {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2, focal}, focal);
         }
         if (!leaving) {

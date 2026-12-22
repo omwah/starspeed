@@ -6,7 +6,6 @@
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
 #include "games/common/audio/cue_names.h"
-#include "games/common/combat/dos_fight.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/fight_effects.h"
 #include "games/common/combat/fight_outcome.h"
@@ -14,7 +13,6 @@
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
-#include "games/common/combat/world.h"
 #include "games/common/controls/flight_controls.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/flight/attitude.h"
@@ -34,7 +32,7 @@
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/cockpit_parts.h"
 #include "games/common/screens/default_pages.h"
-#include "games/common/screens/fight_view.h"
+#include "games/common/screens/fight_view_shapes.h"
 #include "games/common/screens/fight_view_wide.h"
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/hit_effects.h"
@@ -1347,12 +1345,6 @@ public:
     /// Lets another see this cockpit for as long as it exists.
     std::weak_ptr<combat_screen* const> watch() const { return self_; }
 
-    /// The original games' world; throws `std::logic_error` when the fight is of another kind.
-    const combat::world& world() const {
-        if (!sim_->dos())
-            throw std::logic_error("the fight is not the original games'");
-        return sim_->dos()->world_ref();
-    }
     /// The fight as the screen sees it, whatever its kind.
     const combat::fight_sim& sim() const { return *sim_; }
     const flight::starfield& stars() const { return stars_; }
@@ -1450,15 +1442,8 @@ public:
     /// a fight of the original games.
     /// The stars and the specks of dust of the last view whose sky was drawn, as they were placed
     /// (for tests).
-    const std::vector<flight::sky::mark>& drawn_stars() const {
-        return sim_->wide() ? wide_view_.drawn_stars() : sky_marks_;
-    }
-    const std::vector<flight::dust::speck>& drawn_dust() const {
-        return sim_->wide() ? wide_view_.drawn_dust() : dust_specks_;
-    }
-    /// What the last view of a wide fight drew (the bodies, the sky and the scenery), each as it
-    /// was placed and turned (for tests).
-    const std::vector<seen_wide>& drawn_things() const { return wide_view_.drawn_things(); }
+    virtual const std::vector<flight::sky::mark>& drawn_stars() const = 0;
+    virtual const std::vector<flight::dust::speck>& drawn_dust() const = 0;
     /// A view from outside the ship is shown, or the cockpit's view of a wide fight (the ship's,
     /// a craft's or the turret's): it is drawn at the display's rate, between the ticks, on the
     /// render clock (see `world_on_clock`).
@@ -1494,7 +1479,7 @@ protected:
     void fade_enemy_colours();
     void frame();
     /// The movement of what is flown (the speed toward the throttle, the heading from the turns).
-    void move_flown();
+    virtual void move_flown() = 0;
     /// What the game's clock does between frames, and the sounds it asked for.
     void run_clock(screen_context& ctx);
     screen_action step(screen_context& ctx);
@@ -1506,7 +1491,12 @@ protected:
     /// A frame of the pod's end (the ship's world stands still, the pod goes on).
     void pod_frame();
     void draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range);
-    void draw_target_bracket(render::renderer& r, const render::view& window, int cx, int cy);
+    /// The bracket (or the layout's own mark) on the chosen target, wherever the view puts it.
+    virtual void draw_target_bracket(render::renderer& r, const render::view& window, int cx,
+                                     int cy) = 0;
+    /// The layout's mark on the chosen target in the turret's view (a world that has such marks).
+    virtual void draw_turret_mark(render::renderer& /*r*/, const render::view& /*window*/,
+                                  const space3d::view_window& /*scene*/, int /*focal*/) {}
     /// What the panel's instruments show now.
     cockpit_compositor::panel_readings panel_readings() const;
     void draw_scene(screen_context& ctx);
@@ -1516,8 +1506,9 @@ protected:
     static space3d::mat3 view_of(const space3d::trig& t, const flight::attitude& look);
     void draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window);
     /// The same into `pixels`, `stride` bytes to a row.
-    void draw_objects_into(std::uint8_t* pixels, int stride, int eye, const flight::attitude& look,
-                           const space3d::view_window& window);
+    virtual void draw_objects_into(std::uint8_t* pixels, int stride, int eye,
+                                   const flight::attitude& look,
+                                   const space3d::view_window& window) = 0;
     /// What this game frame shows from the eye: taken when the frame has run (see `look_from`).
     struct view_of_frame {
         int eye = -1;
@@ -1544,9 +1535,12 @@ protected:
     std::optional<scene_eye> eye_now() const;
     /// Whether the view comes from the craft that has gone from the ship (or from the ship, as its missile hits).
     bool shows_missile_scene() const;
-    /// What the view of `eye` holds in this frame. Taking it counts down the flashes of the ships hit and steps the
-    /// explosions on; with `rays`, a ray's shape is drawn from the game's random numbers.
-    view_of_frame look_out(combat::world& world, const scene_eye& eye, bool rays);
+    /// What the view of `from` holds in this frame, as the frame has run (the fight's own look,
+    /// which counts down what it counts, with the rays drawn).
+    virtual view_of_frame look_out_now(const scene_eye& from) = 0;
+    /// The chosen target as the display shows it; `settled` says the fight itself may change doing
+    /// so (otherwise a copy of it does).
+    virtual shown_target target_now(bool settled) = 0;
     /// Takes the frame's view and the target's picture once the frame has run, so that drawing changes nothing.
     void settle_view();
     void draw_missile_gauges(const cockpit_layout::missile_place& place, int slot);
@@ -1595,7 +1589,7 @@ protected:
     /// The turns asked for are made (and remembered for the stars).
     void turn_flown(flight::attitude& look, const flight::turn_rates& rates);
     /// A game frame's turn by what the mouse has moved since the last.
-    void steer();
+    virtual void steer() = 0;
     int engines_ = -1; ///< what `apply_engines` last gave
     int drive_percent_ = 100, turn_percent_ = 100; ///< and the percents it gave them at
     /// The player has the ship's attitude hold on (it is, at the start of each fight; Alt-H turns
@@ -1646,6 +1640,8 @@ protected:
                                   const space3d::view_window& /*window*/) {}
     void draw_radar(render::renderer& r, int eye, int x0, int y0, bool in_cockpit, int w = 0,
                     int h = 0);
+    /// The marks of the radar seen from `eye`, on its rings.
+    virtual void draw_radar_contacts(flight::radar_canvas& canvas, int eye) = 0;
     void refresh_lights();
     /// Puts the layer of meshes on `target` (which draws on the cockpit's picture) if the
     /// presentation draws meshes; `fresh` empties it, otherwise what was drawn on it is kept.
@@ -1656,20 +1652,6 @@ protected:
     assets assets_;
     core::shared_rng rng_;
     std::unique_ptr<combat::fight_sim> sim_;
-    /// The original games' world, for the parts that draw from it; throws `std::logic_error` when
-    /// the fight is of another kind.
-    combat::world& dos_world() {
-        auto* const dos = sim_->dos();
-        if (!dos)
-            throw std::logic_error("the fight is not the original games'");
-        return dos->world_ref();
-    }
-    const combat::world& dos_world() const {
-        const auto* const dos = sim_->dos();
-        if (!dos)
-            throw std::logic_error("the fight is not the original games'");
-        return dos->world_ref();
-    }
     flight::attitude attitude_;
     flight::throttle throttle_;
     int frame_clock_ = 0, clock_skip_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
@@ -1830,12 +1812,16 @@ protected:
     /// eye that looks.
     void draw_sky(const flight::attitude& look, flight::dust& dust, int left, int top, int w, int h,
                   int focal);
-    void draw_sky_original(const flight::attitude& look, flight::dust& dust, int left, int top,
-                           int w, int h, int focal);
+    /// The same as the world draws it.
+    virtual void draw_sky_of_world(const flight::attitude& look, flight::dust& dust, int left,
+                                   int top, int w, int h, int focal) = 0;
     /// Moves the dust by how far the eye has gone since the last frame; with `glide`, also by the
     /// distance the ship's speed covers along its heading (for the frames in which the ship's
     /// object stands still).
-    void move_dust(bool glide);
+    virtual void move_dust(bool glide) = 0;
+    /// The same with trails `trail_of` over `trail_per` frames long, as a camera moving at every
+    /// tick moves it (a world with such cameras: the wide one).
+    virtual void move_dust_wide(bool /*glide*/, int /*trail_of*/, int /*trail_per*/) {}
     /// Scatters the sky and the dust the layout asks for.
     void setup_sky();
     /// Puts the sky's and the dust's colours, where the layout gives them, in the palette.
@@ -1843,10 +1829,6 @@ protected:
     bool sky_on() const { return sky_.size() > 0; }
     flight::sky sky_;
     flight::dust dust_, missile_dust_; ///< the specks round the ship and round the craft flown
-    /// The stars and the specks the last view of a fight of the original games placed (a wide
-    /// fight's are the painter's: `wide_view_`).
-    std::vector<flight::sky::mark> sky_marks_;
-    std::vector<flight::dust::speck> dust_specks_;
     std::array<std::uint8_t, layer_colours::most> sky_entries_{}, dust_entries_{};
     int sky_entry_count_ = 0, dust_entry_count_ = 0;
     int dust_eye_ = -1;            ///< whose movement the dust last followed
@@ -1914,50 +1896,10 @@ protected:
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     std::unique_ptr<controls::flight_controls> controls_; ///< reads the player's wishes
-    controls::flight_situation situation() const {
-        if (sim_->wide())
-            return situation_wide();
-        return {dos_world().viewpoint, assets_.airplane_control && *assets_.airplane_control,
-                dos_world().objects[static_cast<std::size_t>(dos_world().viewpoint)].turn_rate,
-                dos_world().held};
-    }
-    // The twins of what reads the original games' world, for a fight in the wide one (in
-    // `combat_screen_wide.cpp`).
-    controls::flight_situation situation_wide() const;
-    /// Gives the wide view's painter what it draws the fight with.
-    void bind_wide_view();
-    void steer_wide();
-    void move_flown_wide();
-    /// `trail_of` over `trail_per` is how many frames' length the dust's trails have of the move.
-    void move_dust_wide(bool glide, int trail_of = 1, int trail_per = 1);
-    /// `advance` false looks without counting anything down in the fight (see `look_from_wide`).
-    view_of_frame look_out_wide(combat::wide_fight& fight, const scene_eye& eye, bool rays,
-                                bool advance = true);
-    void keep_frames_lights(view_of_frame& now) const;
-    void draw_objects_wide_into(std::uint8_t* pixels, int stride, int eye,
-                                const flight::attitude& look, const space3d::view_window& window);
-    void draw_radar_contacts_wide(flight::radar_canvas& canvas, int eye);
-
-public:
-    /// What the radar marks in a wide fight seen from `eye` (the bodies of the fight's table but
-    /// the viewer's own, and where the radar marks bodies, those of the system), as `draw_radar`
-    /// puts them on the field.
-    std::vector<flight::radar::contact_wide> radar_marks(int eye) const;
-
-protected:
-    void draw_target_bracket_wide(render::renderer& r, const render::view& window, int cx, int cy);
-    /// The layout's own mark (or arrow) on the chosen target, as the view of `eye` through
-    /// `scene` with the focal length `focal` has it, drawn in `window`.
-    void draw_target_mark_wide(render::renderer& r, const render::view& window, int eye,
-                               const space3d::view_window& scene, int focal);
-    std::array<std::int32_t, 3> target_from_view_wide(int eye) const;
-    std::optional<present::seen_extent> target_extent_wide(int eye,
-                                                           const space3d::view_window& scene) const;
-    void draw_sky_wide(const flight::attitude& look, flight::dust& dust, int left, int top, int w,
-                       int h, int focal);
-    /// The chosen target as the display shows it; `settled` says the fight itself may change doing
-    /// so (otherwise a copy of it does).
-    shown_target shown_target_wide(bool settled);
+    /// What the controls need to know of what is flown.
+    virtual controls::flight_situation situation() const = 0;
+    /// Gives the view's painter what it draws the fight with (a world with a painter of its own).
+    virtual void bind_view() {}
     void choose_next_target();
     std::string target_text() const;
     bool is_enemy_ship(const combat::sim_object& o) const;
@@ -2003,8 +1945,6 @@ protected:
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
-    /// Draws the view of a wide fight (with `painter_` and `compositor_`).
-    wide_view_painter wide_view_;
     int thrust_needle_ = 0; ///< what the thrusters' dial shows: it rises with the use, eases back
     clock_reading clock_now() const { return assets_.clock ? assets_.clock() : clock_reading{}; }
     std::vector<int> bar_values_;   ///< what the panel's bars read this frame (kept to reuse)

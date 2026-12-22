@@ -2,6 +2,7 @@
 // it asks, the fight's rules still decide.
 #include "game_data.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/combat/dos_fight.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/cockpit_menu.h"
@@ -87,13 +88,14 @@ TEST(lightspeed_slice, another_control_layer_may_turn_faster_and_is_bound_by_the
 
     // It asks for far more turn than the ship has. While it keeps to the ship's own limit, each frame turns the ship
     // no further than the original would.
-    const int most = fight->world().objects[0].turn_rate;
+    const int most = fight->sim().dos()->world_ref().objects[0].turn_rate;
     wanted->turn.yaw = 1 << 20;
     next_frame();
     for (int i = 0; i < 5; ++i) {
-        const auto before = fight->world().objects[0].heading;
+        const auto before = fight->sim().dos()->world_ref().objects[0].heading;
         next_frame();
-        const int turned = std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before));
+        const int turned = std::abs(
+            static_cast<std::int16_t>(fight->sim().dos()->world_ref().objects[0].heading - before));
         EXPECT_GT(turned, 0);
         EXPECT_LE(turned, most / 15 + 8);
     }
@@ -101,9 +103,10 @@ TEST(lightspeed_slice, another_control_layer_may_turn_faster_and_is_bound_by_the
     wanted->quicker = 3;
     next_frame();
     for (int i = 0; i < 5; ++i) {
-        const auto before = fight->world().objects[0].heading;
+        const auto before = fight->sim().dos()->world_ref().objects[0].heading;
         next_frame();
-        const int turned = std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before));
+        const int turned = std::abs(
+            static_cast<std::int16_t>(fight->sim().dos()->world_ref().objects[0].heading - before));
         EXPECT_GT(turned, 2 * (most / 15));
         EXPECT_LE(turned, 3 * most / 15 + 8);
     }
@@ -112,7 +115,7 @@ TEST(lightspeed_slice, another_control_layer_may_turn_faster_and_is_bound_by_the
 
     // A fire held since before the view changed does nothing from the new view until it is let go.
     const auto own_shots = [&] {
-        const auto& w = fight->world();
+        const auto& w = fight->sim().dos()->world_ref();
         return std::count_if(w.objects.begin(), w.objects.begin() + w.count,
                              [](const auto& o) { return o.owner == 1 && o.category != 0 && o.model == 4; });  // (the main gun's shots)
     };
@@ -120,11 +123,11 @@ TEST(lightspeed_slice, another_control_layer_may_turn_faster_and_is_bound_by_the
         ASSERT_TRUE(session.tick());
     wanted->now.next_view = true; // to the turret
     ASSERT_TRUE(session.tick());
-    ASSERT_EQ(fight->world().viewpoint, 1);
+    ASSERT_EQ(fight->sim().dos()->world_ref().viewpoint, 1);
     wanted->fire = true;
     wanted->now.next_view = true; // and back to the ship, with the fire held
     ASSERT_TRUE(session.tick());
-    ASSERT_EQ(fight->world().viewpoint, 0);
+    ASSERT_EQ(fight->sim().dos()->world_ref().viewpoint, 0);
     for (int i = 0; i < 20; ++i) {
         ASSERT_TRUE(session.tick());
         ASSERT_EQ(own_shots(), 0);
@@ -172,15 +175,16 @@ TEST(lightspeed_slice, the_quick_layer_turns_the_ship_faster_and_leaves_it_alone
             ASSERT_TRUE(session.tick());
     };
     const auto turned_since = [&](std::uint16_t before) {
-        return std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before));
+        return std::abs(
+            static_cast<std::int16_t>(fight->sim().dos()->world_ref().objects[0].heading - before));
     };
 
     // A held key turns the ship a quarter of its turn of a second in each frame, 3.75 times the original's.
-    const int most = fight->world().objects[0].turn_rate / 4;
+    const int most = fight->sim().dos()->world_ref().objects[0].turn_rate / 4;
     session.feed({starspeed::input::input_event::kind::button, "key:right", true, 0, 0});
     next_frame();
     for (int i = 0; i < 5; ++i) {
-        const auto before = fight->world().objects[0].heading;
+        const auto before = fight->sim().dos()->world_ref().objects[0].heading;
         next_frame();
         EXPECT_NEAR(turned_since(before), most, 8);
     }
@@ -190,15 +194,15 @@ TEST(lightspeed_slice, the_quick_layer_turns_the_ship_faster_and_leaves_it_alone
 
     // From the turret neither the mouse nor the keys turn the ship.
     session.tap("key:space");
-    ASSERT_EQ(fight->world().viewpoint, 1);
+    ASSERT_EQ(fight->sim().dos()->world_ref().viewpoint, 1);
     next_frame();
-    const auto course = fight->world().objects[0].heading;
+    const auto course = fight->sim().dos()->world_ref().objects[0].heading;
     session.feed({starspeed::input::input_event::kind::button, "key:right", true, 0, 0});
     for (int i = 0; i < 8; ++i) {
         session.feed({starspeed::input::input_event::kind::pointer, {}, false, 40 * i, 10 * i});
         next_frame();
     }
-    EXPECT_EQ(fight->world().objects[0].heading, course);
+    EXPECT_EQ(fight->sim().dos()->world_ref().objects[0].heading, course);
     session.feed({starspeed::input::input_event::kind::button, "key:right", false, 0, 0});
     next_frame();
     next_frame();
@@ -206,32 +210,32 @@ TEST(lightspeed_slice, the_quick_layer_turns_the_ship_faster_and_leaves_it_alone
     // The turret is left aiming as it is: mouse movement not yet turned into a turn does not go to the ship, and
     // the turret is found aiming the same way however the ship has turned meanwhile.
     const auto aim = [&] {
-        const auto& turret = fight->world().objects[1];
+        const auto& turret = fight->sim().dos()->world_ref().objects[1];
         return std::array{turret.heading, turret.pitch, turret.roll};
     };
     const auto left_at = aim();
     ASSERT_NE(left_at[0], course);
     session.feed({starspeed::input::input_event::kind::pointer, {}, false, 300, 100});
     session.tap("key:space"); // (no craft is out: back to the ship)
-    ASSERT_EQ(fight->world().viewpoint, 0);
+    ASSERT_EQ(fight->sim().dos()->world_ref().viewpoint, 0);
     next_frame();
     next_frame();
-    EXPECT_EQ(fight->world().objects[0].heading, course);
+    EXPECT_EQ(fight->sim().dos()->world_ref().objects[0].heading, course);
     session.feed({starspeed::input::input_event::kind::button, "key:right", true, 0, 0});
     for (int i = 0; i < 4; ++i)
         next_frame();
     session.feed({starspeed::input::input_event::kind::button, "key:right", false, 0, 0});
     next_frame();
     next_frame();
-    const auto new_course = fight->world().objects[0].heading;
+    const auto new_course = fight->sim().dos()->world_ref().objects[0].heading;
     ASSERT_NE(new_course, course);
     session.tap("key:space");
-    ASSERT_EQ(fight->world().viewpoint, 1);
+    ASSERT_EQ(fight->sim().dos()->world_ref().viewpoint, 1);
     EXPECT_EQ(aim(), left_at);
     next_frame();
     next_frame();
     EXPECT_EQ(aim(), left_at);
-    EXPECT_EQ(fight->world().objects[0].heading, new_course);
+    EXPECT_EQ(fight->sim().dos()->world_ref().objects[0].heading, new_course);
 }
 
 TEST(lightspeed_slice, what_the_toggle_keys_change_is_there_at_the_next_start) {

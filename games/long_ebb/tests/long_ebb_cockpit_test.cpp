@@ -21,6 +21,7 @@
 #include "games/common/screens/fight_view_wide.h"
 #include "games/common/screens/scenery_sun.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/wide_combat_screen.h"
 #include "games/common/session.h"
 #include "games/common/supply/hit_boxes_json.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
@@ -1701,7 +1702,7 @@ TEST(long_ebb_cockpit, a_ship_in_the_view_is_drawn_as_wide_as_it_is_high_in_squa
 namespace {
 
 /// The cockpit of the system `name` just come out of the drive, on the screens' stack, or null.
-games::screens::combat_screen* open_cockpit(cockpit_game& game, const std::string& name) {
+games::screens::wide_combat_screen* open_cockpit(cockpit_game& game, const std::string& name) {
     entt::entity system = entt::null;
     for (const auto entity : game.run.game->world().view<games::star_system_info>()) {
         std::string lower = game.run.game->world().get<games::star_system_info>(entity).name;
@@ -1713,7 +1714,7 @@ games::screens::combat_screen* open_cockpit(cockpit_game& game, const std::strin
     if (system == entt::null)
         return nullptr;
     auto screen = game.run.game->make_cockpit(system);
-    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+    auto* const cockpit = dynamic_cast<games::screens::wide_combat_screen*>(screen.get());
     if (!cockpit)
         return nullptr;
     cockpit->come_out_of_drive();
