@@ -4,7 +4,6 @@
 #include "core/frame_stages.h"
 #include "formats/modern/png_read.h"
 #include "games/common/space3d/matrix.h"
-#include "games/common/space3d/object_renderer.h"
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
@@ -524,36 +523,29 @@ void add_glows(const mesh_model& model, const mesh_placement& place, const paint
     lay_glows(seen, target, cut);
 }
 
-/// The original's renderer, for the objects that are original models.
+/// The painter of the objects that are original models: the one the presentation drawn over
+/// makes (none: they are left out).
 class original_models {
 public:
-    explicit original_models(const space3d::trig& trig) : renderer_(trig) {}
+    explicit original_models(std::unique_ptr<model_painter> painter)
+        : painter_(std::move(painter)) {}
 
-    /// Takes the view, as the original's painter does.
     void begin(const view3d& view, const paint_target& target) {
-        renderer_.set_view(view.camera, view.zoom, view.wide_pixels);
-        renderer_.set_window(view.window);
-        renderer_.set_light(view.light[0], view.light[1], view.light[2]);
-        renderer_.set_shading(view.shaded);
-        renderer_.set_later_rounding(view.later_rounding);
-        if (view.colours)
-            renderer_.set_colours(*view.colours);
-        target_ = target;
+        if (painter_)
+            painter_->begin(view, target);
     }
     /// Draws an original model on the indexed picture.
     void draw(const draw_object& object) {
-        if (!object.original || !target_.pixels)
-            return;
-        renderer_.set_lit(object.lit);
-        renderer_.set_plain(object.plain);
-        renderer_.draw(target_.indexed(), *object.original, static_cast<std::int16_t>(object.x),
-                       static_cast<std::int16_t>(object.y), static_cast<std::int16_t>(object.z),
-                       object.orientation, object.animation);
+        if (painter_)
+            painter_->draw(object);
+    }
+    void end() {
+        if (painter_)
+            painter_->end();
     }
 
 private:
-    space3d::object_renderer renderer_;
-    paint_target target_{};
+    std::unique_ptr<model_painter> painter_;
 };
 
 /// The mesh drawn for `object`: the one it carries, else the one `meshes` has for its model (null:
@@ -614,8 +606,8 @@ paint_target layer_target(std::uint8_t* rgba, int width, int height, int per_uni
 /// Flat-shaded triangles in software.
 class software_painter final : public model_painter {
 public:
-    software_painter(const space3d::trig& trig, mesh_source meshes)
-        : originals_(trig), meshes_(std::move(meshes)) {}
+    software_painter(mesh_source meshes, std::unique_ptr<model_painter> originals)
+        : originals_(std::move(originals)), meshes_(std::move(meshes)) {}
 
     void begin(const view3d& view, paint_target target) override {
         originals_.begin(view, target);
@@ -659,6 +651,7 @@ public:
     }
 
     void end() override {
+        originals_.end();
         if (target_.layer && !placed_.empty()) {
             // The pass: each mesh painted and its lamps' glows added, in the order drawn, as they
             // are drawn at once.
@@ -711,9 +704,9 @@ private:
 /// Meshes on the GPU.
 class gpu_painter final : public model_painter {
 public:
-    gpu_painter(const space3d::trig& trig, mesh_source meshes,
-                std::shared_ptr<render::gpu_surface> gpu)
-        : originals_(trig), meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
+    gpu_painter(mesh_source meshes, std::shared_ptr<render::gpu_surface> gpu,
+                std::unique_ptr<model_painter> originals)
+        : originals_(std::move(originals)), meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
 
     ~gpu_painter() override {
         for (auto& [model, kept] : uploaded_)
@@ -793,6 +786,7 @@ public:
     }
 
     void end() override {
+        originals_.end();
         if (!placed_.empty() && target_.rgba) {
             const auto cut = window_pixels(view_, target_);
             if (target_.layer) {
@@ -908,12 +902,14 @@ using gpu_slot = std::shared_ptr<std::shared_ptr<render::gpu_surface>>;
 /// itself). Without a GPU it is the software painter all along.
 class chosen_painter final : public model_painter {
 public:
-    chosen_painter(const space3d::trig& trig, mesh_source meshes, gpu_slot gpu)
-        : trig_(trig), meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
+    chosen_painter(const space3d::trig& trig, mesh_source meshes, gpu_slot gpu,
+                   std::shared_ptr<presentation> originals)
+        : trig_(trig), meshes_(std::move(meshes)), gpu_(std::move(gpu)),
+          originals_(std::move(originals)) {}
 
     void begin(const view3d& view, paint_target target) override {
         if (!on_gpu_ && *gpu_ && !(*gpu_)->lost()) {
-            painter_ = make_gpu_painter(trig_, meshes_, *gpu_);
+            painter_ = make_gpu_painter(trig_, meshes_, *gpu_, originals_.get());
             on_gpu_ = true;
         }
         chosen().begin(view, target);
@@ -931,13 +927,14 @@ public:
 private:
     model_painter& chosen() {
         if (!painter_)
-            painter_ = make_software_painter(trig_, meshes_);
+            painter_ = make_software_painter(trig_, meshes_, originals_.get());
         return *painter_;
     }
 
     const space3d::trig& trig_;
     mesh_source meshes_;
     gpu_slot gpu_;
+    std::shared_ptr<presentation> originals_;
     std::unique_ptr<model_painter> painter_;
     bool on_gpu_ = false;
 };
@@ -946,19 +943,23 @@ private:
 class truecolour_presentation final : public presentation {
 public:
     truecolour_presentation(int per_unit, mesh_source meshes,
-                            std::shared_ptr<render::gpu_surface> gpu)
+                            std::shared_ptr<render::gpu_surface> gpu,
+                            std::shared_ptr<presentation> originals)
         : per_unit_(std::clamp(per_unit, 1, render::two_plane_renderer::max_pixels_per_unit)),
           meshes_(std::move(meshes)),
-          gpu_(std::make_shared<std::shared_ptr<render::gpu_surface>>(std::move(gpu))) {}
+          gpu_(std::make_shared<std::shared_ptr<render::gpu_surface>>(std::move(gpu))),
+          originals_(std::move(originals)) {}
 
     /// One that fills a frame of this size with each screen's space (see
     /// `make_framed_presentation`).
     truecolour_presentation(int frame_width, int frame_height, mesh_source meshes,
-                            std::shared_ptr<render::gpu_surface> gpu, bool soft_text)
+                            std::shared_ptr<render::gpu_surface> gpu, bool soft_text,
+                            std::shared_ptr<presentation> originals)
         : per_unit_(1), frame_width_(std::max(1, frame_width)),
           frame_height_(std::max(1, frame_height)), framed_(true), soft_text_(soft_text),
           meshes_(std::move(meshes)),
-          gpu_(std::make_shared<std::shared_ptr<render::gpu_surface>>(std::move(gpu))) {}
+          gpu_(std::make_shared<std::shared_ptr<render::gpu_surface>>(std::move(gpu))),
+          originals_(std::move(originals)) {}
 
     std::unique_ptr<render::renderer> make_renderer() override {
         auto drawn = std::make_unique<render::two_plane_renderer>(per_unit_);
@@ -977,9 +978,9 @@ public:
     }
     std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) override {
         if (*gpu_ && !(*gpu_)->lost())
-            return make_gpu_painter(trig, meshes_, *gpu_);
+            return make_gpu_painter(trig, meshes_, *gpu_, originals_.get());
         // (Software until a GPU is given: see `chosen_painter`.)
-        return std::make_unique<chosen_painter>(trig, meshes_, gpu_);
+        return std::make_unique<chosen_painter>(trig, meshes_, gpu_, originals_);
     }
     bool wants_gpu() const override { return true; }
     bool draws_meshes() const override { return static_cast<bool>(meshes_); }
@@ -992,7 +993,14 @@ private:
     bool soft_text_ = true;
     mesh_source meshes_;
     gpu_slot gpu_;
+    std::shared_ptr<presentation> originals_; ///< draws the original models (null: none)
 };
+
+/// The painter of `originals`' for the original models (null: none).
+std::unique_ptr<model_painter> originals_painter(presentation* originals,
+                                                 const space3d::trig& trig) {
+    return originals ? originals->make_painter(trig) : nullptr;
+}
 
 } // namespace
 
@@ -1607,30 +1615,37 @@ void glow_each_lamp(mesh_model& model) {
     }
 }
 
-std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig,
-                                                     mesh_source meshes) {
-    return std::make_unique<software_painter>(trig, std::move(meshes));
+std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig, mesh_source meshes,
+                                                     presentation* originals) {
+    return std::make_unique<software_painter>(std::move(meshes),
+                                              originals_painter(originals, trig));
 }
 
 std::unique_ptr<model_painter> make_gpu_painter(const space3d::trig& trig, mesh_source meshes,
-                                                std::shared_ptr<render::gpu_surface> gpu) {
+                                                std::shared_ptr<render::gpu_surface> gpu,
+                                                presentation* originals) {
     if (!gpu)
-        return make_software_painter(trig, std::move(meshes));
-    return std::make_unique<gpu_painter>(trig, std::move(meshes), std::move(gpu));
+        return make_software_painter(trig, std::move(meshes), originals);
+    return std::make_unique<gpu_painter>(std::move(meshes), std::move(gpu),
+                                         originals_painter(originals, trig));
 }
 
 std::unique_ptr<presentation>
 make_truecolour_presentation(int per_unit, mesh_source meshes,
-                             std::shared_ptr<render::gpu_surface> gpu) {
-    return std::make_unique<truecolour_presentation>(per_unit, std::move(meshes), std::move(gpu));
+                             std::shared_ptr<render::gpu_surface> gpu,
+                             std::shared_ptr<presentation> originals) {
+    return std::make_unique<truecolour_presentation>(per_unit, std::move(meshes), std::move(gpu),
+                                                     std::move(originals));
 }
 
 std::unique_ptr<presentation> make_framed_presentation(int frame_width, int frame_height,
                                                        mesh_source meshes,
                                                        std::shared_ptr<render::gpu_surface> gpu,
-                                                       bool soft_text) {
+                                                       bool soft_text,
+                                                       std::shared_ptr<presentation> originals) {
     return std::make_unique<truecolour_presentation>(frame_width, frame_height, std::move(meshes),
-                                                     std::move(gpu), soft_text);
+                                                     std::move(gpu), soft_text,
+                                                     std::move(originals));
 }
 
 } // namespace starspeed::games::present

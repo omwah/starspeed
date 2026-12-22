@@ -141,19 +141,23 @@ std::optional<seen_extent> mesh_extent(const mesh_model& model, const mesh_place
 
 /// The software painter: flat-shaded triangles in their base colours, with a depth test, on the
 /// target's RGBA picture. A part that is not whole triangles of its own points is left out (by
-/// both painters). Objects that are original models go to the original's renderer, on the
-/// indexed one. With a layer in the target, the meshes of a `begin` to `end` are one pass of it,
-/// drawn on the layer as they would have been at once (each mesh, then its lamps' glows).
-std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig, mesh_source meshes);
+/// both painters). Objects that are original models (with no mesh) go to a painter of
+/// `originals`' (not owned), on the indexed picture; without `originals` they are left out. With a
+/// layer in the target, the meshes of a `begin` to `end` are one pass of it, drawn on the layer as
+/// they would have been at once (each mesh, then its lamps' glows).
+std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig, mesh_source meshes,
+                                                     presentation* originals = nullptr);
 
 /// The GPU painter: meshes drawn on `gpu` (null: the software painter instead) into a layer laid
 /// over the target's RGBA picture, with their pictures and the game's light. If the device is
 /// lost, or cannot draw the layer, it draws as the software painter; a mesh or picture the device
-/// refuses is left out. Original models go to the original's renderer. With a layer in the
-/// target, the meshes of a `begin` to `end` are one pass of it (its draws, and the same drawing
-/// on the layer when the pass is drawn); the meshes and pictures are uploaded as they are drawn.
+/// refuses is left out. Original models go to a painter of `originals`', as for the software
+/// painter. With a layer in the target, the meshes of a `begin` to `end` are one pass of it (its
+/// draws, and the same drawing on the layer when the pass is drawn); the meshes and pictures are
+/// uploaded as they are drawn.
 std::unique_ptr<model_painter> make_gpu_painter(const space3d::trig& trig, mesh_source meshes,
-                                                std::shared_ptr<render::gpu_surface> gpu);
+                                                std::shared_ptr<render::gpu_surface> gpu,
+                                                presentation* originals = nullptr);
 
 /// A point on the picture, with its depth as both painters keep it: 1 at the nearest the original
 /// draws to 0 at the farthest (`near (far - z) / ((far - near) z)` of a camera depth z), the
@@ -186,10 +190,12 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
 /// A presentation in true colour: the two-plane renderer at `per_unit` pixels to a unit, and the
 /// GPU painter where `gpu` (if given, or later through `use_gpu`) has not been lost, else the
 /// software painter. It wants a GPU. `per_unit` is kept to 1 to
-/// `two_plane_renderer::max_pixels_per_unit`.
+/// `two_plane_renderer::max_pixels_per_unit`. The original models (those with no mesh) are drawn
+/// by painters of `originals`, the presentation it is laid over (null: they are left out).
 std::unique_ptr<presentation>
 make_truecolour_presentation(int per_unit, mesh_source meshes,
-                             std::shared_ptr<render::gpu_surface> gpu = nullptr);
+                             std::shared_ptr<render::gpu_surface> gpu = nullptr,
+                             std::shared_ptr<presentation> originals = nullptr);
 
 /// A presentation in true colour whose picture is `frame_width` x `frame_height` pixels whatever
 /// the screen's space: each screen's pictures are `pixels_per_unit_filling` pixels to a unit, so a
@@ -199,6 +205,7 @@ make_truecolour_presentation(int per_unit, mesh_source meshes,
 /// font's edges are blended (as `two_plane_renderer::set_soft_text`) unless `soft_text` is false.
 std::unique_ptr<presentation>
 make_framed_presentation(int frame_width, int frame_height, mesh_source meshes,
-                         std::shared_ptr<render::gpu_surface> gpu = nullptr, bool soft_text = true);
+                         std::shared_ptr<render::gpu_surface> gpu = nullptr, bool soft_text = true,
+                         std::shared_ptr<presentation> originals = nullptr);
 
 } // namespace starspeed::games::present
