@@ -28,8 +28,8 @@ void register_talk(hooks::mod_host& host);
 /// names, and what a won fight of its second cluster does to the species' standings.
 void register_first_game_rules(hooks::mod_host& host);
 
-/// As `common::default_rules`, with the original games' species. For a campaign that runs without
-/// modules.
+/// As `common::default_rules`, with the original games' species and presentation. For a campaign
+/// that runs without modules.
 std::shared_ptr<ext::registry>
 default_rules(const std::function<void(ext::context&)>& more = {},
               std::shared_ptr<hooks::species_handlers> handlers = {});

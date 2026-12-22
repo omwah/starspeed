@@ -1,6 +1,8 @@
 #pragma once
 #include "games/common/hooks/mod_host.h"
+#include "games/common/present/presentation.h"
 
+#include <memory>
 #include <string_view>
 
 namespace starspeed::games {
@@ -19,7 +21,8 @@ struct builtin_module {
 inline constexpr std::string_view common_module_id = "starspeed.common";
 
 namespace common {
-void load_module(hooks::mod_host& host);
-}
+/// The common module: the default rules, with `drawing` as the game's presentation.
+void load_module(hooks::mod_host& host, std::unique_ptr<present::presentation> drawing);
+} // namespace common
 
 } // namespace starspeed::games

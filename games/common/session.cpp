@@ -6,6 +6,7 @@
 #include "games/common/preferences.h"
 #include "games/common/present/presentation.h"
 #include "games/common/ui/ui.h"
+#include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
@@ -17,8 +18,7 @@ session::session(content::font font, input::bindings bindings, content::font coc
                  present::presentation* drawing)
     : font_(std::move(font)), cockpit_font_(std::move(cockpit_font)),
       bindings_(std::move(bindings)), state_(bindings_), drawing_(drawing),
-      renderer_(drawing ? drawing->make_renderer()
-                        : present::make_original_presentation()->make_renderer()) {
+      renderer_(drawing ? drawing->make_renderer() : std::make_unique<render::indexed_renderer>()) {
     ui::install_ui_palette(*renderer_);
 }
 

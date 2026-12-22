@@ -1,6 +1,7 @@
 // Screens of other sizes, drawn with several pixels to a unit: what a screen sees and does is told
 // in its own units, whatever the picture's size.
 #include "assets/test_presentations.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/screens/dissolve_into.h"
 #include "games/common/session.h"
 

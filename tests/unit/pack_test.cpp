@@ -6,6 +6,7 @@
 #include "ext/registry.h"
 #include "formats/modern/png.h"
 #include "formats/modern/wav.h"
+#include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/host/game_host.h"
@@ -14,6 +15,7 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_manifest.h"
 #include "games/common/pack/pack_module.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/present/presentation.h"
 #include "games/common/supply/content_source.h"
 #include "render/two_plane_renderer.h"
@@ -842,9 +844,8 @@ std::string launcher_says_of_a_bundled_species_file(const std::string& species_j
     mod.by_game = true;
     ext::player_mods mods;
     mods.mods.push_back(mod);
-    const games::builtin_module table[] = {
-        {games::common_module_id, games::common::load_module},
-        {games::pack::pack_module_id, games::pack::load_module}};
+    const games::builtin_module table[] = {{games::common_module_id, games::load_common_module},
+                                           {games::pack::pack_module_id, games::pack::load_module}};
     const auto loaded = host->load_modules(table, mods);
     return loaded ? std::string() : loaded.error().message;
 }

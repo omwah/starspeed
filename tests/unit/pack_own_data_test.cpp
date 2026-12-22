@@ -1,5 +1,6 @@
 // A pack that names no module of the program brings its own species, clusters, who is met, prices,
 // a talk's prices and rules, as files at its top; a pack on a module of the program does not.
+#include "games/builtin_modules.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/builtin_module.h"
@@ -85,7 +86,7 @@ struct pack_data {
             return failure.empty();
         };
         const games::builtin_module table[] = {
-            {games::common_module_id, games::common::load_module},
+            {games::common_module_id, games::load_common_module},
             {games::pack::pack_module_id, games::pack::load_module},
             {"starspeed.other", no_module, true}};
         std::vector<std::string> warnings;

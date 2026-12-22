@@ -79,9 +79,8 @@ struct own_game {
         if (auto mounted = ext::mount_player_mods(files, mods); !mounted)
             return fail(mounted.error().message);
         host = games::host::game_host::open_pack(files, games::pack::module_of(*manifest));
-        const games::builtin_module table[] = {
-            {games::common_module_id, games::common::load_module},
-            {"starspeed.testgame", load_test_game, true}};
+        const games::builtin_module table[] = {{games::common_module_id, games::load_common_module},
+                                               {"starspeed.testgame", load_test_game, true}};
         if (auto loaded = host->load_modules(table, mods); !loaded)
             return fail(loaded.error().message);
         return true;

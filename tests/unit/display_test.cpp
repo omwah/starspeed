@@ -2,6 +2,7 @@
 // frame), the renderer that follows each screen's space, and the pointer in a space.
 #include "games/common/preferences.h"
 #include "games/common/present/mesh_painter.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/present/presentation.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"

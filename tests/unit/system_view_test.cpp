@@ -6,6 +6,7 @@
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/present/mesh_painter.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/system_view_layout.h"

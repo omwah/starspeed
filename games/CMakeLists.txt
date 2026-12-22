@@ -225,7 +225,7 @@ add_library(starspeed::game_survey ALIAS starspeed_game_survey)
 target_include_directories(starspeed_game_survey PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_survey PUBLIC starspeed::core starspeed::save starspeed::game_trade)
 
-add_library(starspeed_game_space3d STATIC common/space3d/computed_tables.cpp common/space3d/trig.cpp common/space3d/matrix.cpp common/space3d/view.cpp common/space3d/object_renderer.cpp)
+add_library(starspeed_game_space3d STATIC common/space3d/computed_tables.cpp common/space3d/trig.cpp common/space3d/matrix.cpp common/space3d/view.cpp)
 # The tables are the same on every platform only if no product and sum is fused into one rounding.
 if(NOT MSVC)
     set_source_files_properties(common/space3d/computed_tables.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
@@ -236,11 +236,18 @@ add_library(starspeed::game_space3d ALIAS starspeed_game_space3d)
 target_include_directories(starspeed_game_space3d PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_space3d PUBLIC starspeed::core starspeed::formats)
 
-# How the games are drawn: the renderer and the painter of 3D models.
-add_library(starspeed_game_present STATIC common/present/presentation.cpp common/present/original_meshes.cpp common/present/graphics_report.cpp)
+# How the games are drawn: the presentation's interface (the renderer and the painter of 3D models)
+# and the report of the graphics in use.
+add_library(starspeed_game_present STATIC common/present/presentation.cpp common/present/graphics_report.cpp)
 add_library(starspeed::game_present ALIAS starspeed_game_present)
 target_include_directories(starspeed_game_present PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_present PUBLIC starspeed::game_space3d starspeed::formats starspeed::render starspeed::settings)
+# The original games' presentation: their software renderer of 3D models, and their models drawn by
+# the GPU in the optional mode.
+add_library(starspeed_game_dos16_present STATIC common/space3d/object_renderer.cpp common/present/original_presentation.cpp common/present/original_meshes.cpp)
+add_library(starspeed::game_dos16_present ALIAS starspeed_game_dos16_present)
+target_include_directories(starspeed_game_dos16_present PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_dos16_present PUBLIC starspeed::game_present starspeed::game_space3d starspeed::formats starspeed::render)
 # The mesh painters (software and GPU) and the truecolour presentation of the packs' games.
 add_library(starspeed_game_wide_present STATIC common/present/mesh_painter.cpp)
 add_library(starspeed::game_wide_present ALIAS starspeed_game_wide_present)
@@ -273,7 +280,7 @@ target_link_libraries(starspeed_game_dos16_combat PRIVATE nlohmann_json::nlohman
 add_library(starspeed_game_opening STATIC common/opening/space_scene.cpp common/opening/space_view.cpp)
 add_library(starspeed::game_opening ALIAS starspeed_game_opening)
 target_include_directories(starspeed_game_opening PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::game_flight starspeed::game_dos16_combat starspeed::game_present starspeed::formats)
+target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::game_flight starspeed::game_dos16_combat starspeed::game_present starspeed::game_dos16_present starspeed::formats)
 
 # What the two original games share: their enemy species and the book of their ships' numbers.
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_original_world_fields.cpp "games/originals/embedded_world_fields.h"
@@ -282,14 +289,14 @@ add_library(starspeed_game_originals STATIC ${CMAKE_CURRENT_BINARY_DIR}/embedded
   originals/combat/acari.cpp originals/combat/archzeveult.cpp originals/combat/athdal.cpp originals/combat/automata.cpp originals/combat/balath.cpp originals/combat/blephar.cpp originals/combat/brood.cpp originals/combat/collector.cpp originals/combat/dacian.cpp originals/combat/didin.cpp originals/combat/dignee.cpp originals/combat/fel.cpp originals/combat/halicot.cpp originals/combat/human.cpp originals/combat/jot.cpp originals/combat/lutin.cpp originals/combat/monad.cpp originals/combat/moonchi.cpp originals/combat/rill.cpp originals/combat/second_species.cpp originals/combat/stentor.cpp originals/combat/thoth.cpp originals/combat/trajan.cpp originals/combat/venge.cpp originals/combat/vitagen.cpp originals/combat/vorc.cpp originals/combat/vort.cpp originals/combat/zeveult.cpp originals/combat/zor.cpp)
 add_library(starspeed::game_originals ALIAS starspeed_game_originals)
 target_include_directories(starspeed_game_originals PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_originals PUBLIC starspeed::game_combat starspeed::game_dos16_combat starspeed::game_dos16_content starspeed::game_campaign starspeed::game_hooks starspeed::game_world)
+target_link_libraries(starspeed_game_originals PUBLIC starspeed::game_combat starspeed::game_dos16_combat starspeed::game_dos16_content starspeed::game_dos16_present starspeed::game_campaign starspeed::game_hooks starspeed::game_world)
 
 # Hyperspeed (1991): its module, rules, pages, ending and sound.
 add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_module.cpp hyperspeed/hyperspeed_front_end.cpp hyperspeed/colony.cpp hyperspeed/hyperspeed_pages.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_rules.cpp hyperspeed/hyperspeed_world.cpp hyperspeed/hyperspeed_aftermath.cpp hyperspeed/front_screens.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
 add_library(starspeed::game_hyperspeed ALIAS starspeed_game_hyperspeed)
 target_include_directories(starspeed_game_hyperspeed PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_campaign starspeed::game_originals starspeed::game_sound_data)
-target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens starspeed::game_dos16_screens starspeed::game_dos16_content starspeed::game_module_common starspeed::game_hooks starspeed::import starspeed::formats starspeed::vfs starspeed::audio)
+target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens starspeed::game_dos16_screens starspeed::game_dos16_content starspeed::game_dos16_present starspeed::game_module_common starspeed::game_hooks starspeed::import starspeed::formats starspeed::vfs starspeed::audio)
 
 # The common module: the front end's requests and the catalogue of the campaign's screens.
 add_library(starspeed_game_module_common STATIC common/module/common_module.cpp common/module/front_end_requests.cpp common/module/campaign_catalog.cpp)
@@ -324,7 +331,7 @@ add_library(starspeed_game_modules STATIC builtin_modules.cpp)
 add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_module_common starspeed::game_pack_module starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::game_long_ebb
-                      starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals)
+                      starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_dos16_present)
 
 # The wide world: whole-number maths (exact roots, a sine table, an arctangent, Q30 rotation matrices), contacts and the world itself.
 add_library(starspeed_game_combat_wide STATIC common/combat/wide/wide_math.cpp common/combat/wide/contact.cpp common/combat/wide/gyro.cpp common/combat/wide/wide_impulse.cpp common/combat/wide/wide_gravity.cpp common/combat/wide/wide_tug.cpp common/combat/wide/manifold.cpp common/combat/wide/wide_world.cpp common/combat/wide/wide_fight.cpp)

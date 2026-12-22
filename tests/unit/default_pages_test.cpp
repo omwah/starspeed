@@ -1,5 +1,6 @@
 // The pages a pack gets for the screens it gives no layout for: laid out for the frame the game
 // runs at, offering only what the game has, and moved with the arrow keys alone.
+#include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/builtin_module.h"
@@ -174,7 +175,7 @@ struct loaded {
         EXPECT_TRUE(pack::read_pack_systems(files, host->data_to_set()));
         const auto given = pack::read_pack_game_data(files, host->data_to_set(), *manifest);
         EXPECT_TRUE(given) << (given ? "" : given.error().message);
-        const builtin_module table[] = {{common_module_id, common::load_module},
+        const builtin_module table[] = {{common_module_id, load_common_module},
                                         {pack::pack_module_id, pack::load_module}};
         EXPECT_TRUE(host->load_modules(table));
         auto pack = pack::load_pack(files, *manifest, dir / "saves", host->random());

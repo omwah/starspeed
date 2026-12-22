@@ -2,6 +2,7 @@
 // starting pods), read from a game's own file and used where the program once fixed them; and the
 // switch that makes a game give them all and answer for every rule of its own.
 #include "ext/registry.h"
+#include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/default_rules.h"
@@ -711,7 +712,7 @@ TEST(own_rules, the_host_gives_the_modules_the_switch_a_game_data_says) {
         auto host = games::host::game_host::open_pack(files, std::string(games::common_module_id));
         host->data_to_set().program.own_rules = own;
         const games::builtin_module table[] = {
-            {games::common_module_id, games::common::load_module}};
+            {games::common_module_id, games::load_common_module}};
         ASSERT_TRUE(host->load_modules(table));
         throwing_stop stop;
         const auto asked = reached([&] {

@@ -3,11 +3,13 @@
 // left out), and each of the four small shapes, and every combination the dependencies allow,
 // starts, makes its screens, saves and loads.
 #include "games/common/campaign/campaign.h"
+#include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/save_description.h"
 #include "games/common/campaign/subsystem.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_manifest.h"
 #include "games/common/pack/withheld_screens.h"
+#include "games/common/present/original_presentation.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 
@@ -56,6 +58,11 @@ struct shape_game {
         if (source)
             files.mount("pack", std::move(*source));
         loaded = games::pack::load_pack(files, dir / "saves");
+        // (With no modules the campaign's rules are the default ones; its screens are drawn with
+        // the original games' presentation, as the program's common module gives it.)
+        if (loaded)
+            loaded->campaign->use_own_services(games::common::default_rules(
+                {}, {}, {}, false, games::present::make_original_presentation()));
     }
     campaign* game() { return loaded ? loaded->campaign.get() : nullptr; }
 };
@@ -400,6 +407,11 @@ struct flight_game {
         if (source)
             files.mount("pack", std::move(*source));
         loaded = games::pack::load_pack(files, dir / "saves");
+        // (With no modules the campaign's rules are the default ones; its screens are drawn with
+        // the original games' presentation, as the program's common module gives it.)
+        if (loaded)
+            loaded->campaign->use_own_services(games::common::default_rules(
+                {}, {}, {}, false, games::present::make_original_presentation()));
     }
     campaign* game() { return loaded ? loaded->campaign.get() : nullptr; }
 };

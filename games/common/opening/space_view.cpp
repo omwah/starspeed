@@ -1,5 +1,7 @@
 #include "games/common/opening/space_view.h"
 
+#include "games/common/present/original_presentation.h"
+
 #include <algorithm>
 #include <array>
 
@@ -164,7 +166,7 @@ content::palette space_view::movie_palette(const content::palette& logo) {
 }
 
 space_view::space_view(const space3d::trig& trig, present::presentation* from)
-    : trig_(&trig), painter_(present::make_painter(from, trig)) {
+    : trig_(&trig), painter_(present::make_painter_or_original(from, trig)) {
     view3d_.colours =
         &present::own_colours; // (a model's colour numbers are palette numbers as they are)
     view3d_.window = {0,

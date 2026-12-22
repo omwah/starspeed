@@ -3,6 +3,7 @@
 #include "formats/modern/png.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/withheld_screens.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"

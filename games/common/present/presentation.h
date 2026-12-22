@@ -1,7 +1,7 @@
 #pragma once
 /// How a game is drawn: the renderer its screens draw with, and the painter of its 3D models. The
-/// program's own is the original games': 320x200 pictures of palette indices, and their software
-/// renderer.
+/// original games' presentation (320x200 pictures of palette indices, and their software renderer)
+/// is in original_presentation.h, the truecolour one of the packs in mesh_painter.h.
 
 #include "core/layout.h"
 #include "formats/original/model.h"
@@ -184,10 +184,9 @@ constexpr int pixels_per_unit_filling(int frame_width, int frame_height,
     return fits < 1 ? 1 : fits;
 }
 
-/// The original games' presentation.
-std::unique_ptr<presentation> make_original_presentation();
-
-/// A painter of `from`'s, or of the original presentation where there is none.
+/// A painter of `from`'s, or one that draws nothing where there is none (the game's presentation
+/// is the one in force as a screen is made: see the original games' in original_presentation.h,
+/// and the packs' in mesh_painter.h).
 std::unique_ptr<model_painter> make_painter(presentation* from, const space3d::trig& trig);
 
 } // namespace starspeed::games::present

@@ -3,6 +3,7 @@
 #include "ext/context.h"
 #include "ext/event_bus.h"
 #include "ext/registry.h"
+#include "games/builtin_modules.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/hooks/mod_host.h"
 #include "games/common/module/builtin_module.h"
@@ -89,7 +90,7 @@ struct loaded {
     explicit loaded(bool with_originals) {
         ext::context context(services, events);
         host = std::make_unique<recording_host>(context);
-        context.as_mod("starspeed.common", [&](ext::context&) { common::load_module(*host); });
+        context.as_mod("starspeed.common", [&](ext::context&) { load_common_module(*host); });
         if (with_originals)
             context.as_mod("starspeed.first_game", [&](ext::context&) {
                 originals::register_species(*host);

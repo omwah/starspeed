@@ -17,6 +17,7 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/withheld_screens.h"
 #include "games/common/present/mesh_painter.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/picture_slice.h"

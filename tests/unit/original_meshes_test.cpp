@@ -5,6 +5,7 @@
 #include "formats/original/model.h"
 #include "games/common/present/mesh_painter.h"
 #include "games/common/present/original_meshes.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/object_renderer.h"
 #include "render/frame.h"

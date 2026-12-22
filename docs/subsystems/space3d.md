@@ -17,6 +17,10 @@ the faces (normal, plane constant, optional-surface conditions, part switches), 
 needs, an optional BSP tree for drawing order, the vertices, the edges and one drawing list per face
 (filled polygons, line sets, point sets, conditions that skip the next command).
 
+What every painter of a 3D view shares is in `space3d/view.h`: the picture it draws on, the window the view is clipped
+to and the rotations built from three angles (below). The renderer itself (`space3d/object_renderer.h`) is the
+original games' and is built into their presentation's library (`starspeed_game_dos16_present`).
+
 `space3d::object_renderer` draws an object the way the original does, step by step: cull by radius and
 distance, build each part's matrices and the camera and light in part space, decide which faces are
 visible and how brightly lit (BSP-ordered when the model has a tree), transform and project the needed

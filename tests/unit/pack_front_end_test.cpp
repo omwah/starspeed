@@ -1,5 +1,6 @@
 // A pack's front end, from its files: it starts with its title, takes a choice of its menus to a
 // new game's chart, loads a saved game, and reads nothing of an original game.
+#include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/hooks/front_end.h"
@@ -89,7 +90,7 @@ struct pack_run {
             !applied)
             return ::testing::AssertionFailure() << applied.error().message;
         const games::builtin_module table[] = {
-            {games::common_module_id, games::common::load_module},
+            {games::common_module_id, games::load_common_module},
             {games::pack::pack_module_id, games::pack::load_module}};
         if (auto loaded = host->load_modules(table); !loaded)
             return ::testing::AssertionFailure() << loaded.error().message;

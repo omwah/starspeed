@@ -9,6 +9,7 @@
 #include "formats/original/model.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/wide_fight.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/cockpit_compositor.h"
@@ -368,7 +369,7 @@ struct puppet {
     puppet() {
         layout.sky.stars = 300;
         layout.dust.count = 64;
-        meshes = present::make_painter(nullptr, rig.trig);
+        meshes = present::make_original_painter(rig.trig);
         compositor = std::make_unique<screens::cockpit_compositor>(layout, false);
         painter = std::make_unique<screens::wide_view_painter>(*meshes, *compositor);
         screens::wide_view_assets a;

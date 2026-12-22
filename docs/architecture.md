@@ -79,6 +79,19 @@ apart: the flat world's (`dos_species`, in the original games' `world.h`) and th
 pause menu's answer, which the hooks and the cockpit's parts name, are in `screens/cockpit_parts.h`, so neither needs
 the combat screen's header.
 
+How a game is drawn is split the same way. The core's `starspeed_game_present` holds only the presentation's interface
+(`present/presentation.h`: the renderer and the painter of models a screen asks for, what a view and a model to draw
+are) and the graphics report; the 3D view's own types (the picture drawn on, the view's window, the rotations from three
+angles) are in `space3d/view.h`. The original games' presentation (`present/original_presentation.h`: the indexed
+renderer and the original's software renderer of models, `space3d/object_renderer.h`) and their models drawn by the
+GPU (`present/original_meshes.h`) are the dos16 library `starspeed_game_dos16_present`; the truecolour presentation and
+the painters of meshes (`present/mesh_painter.h`) are the wide `starspeed_game_wide_present`. Neither the core nor the
+wide side makes the original games' presentation: the program's common module is given it (`load_common_module` in
+`games/builtin_modules.cpp`, `originals::default_rules` for a campaign with no modules), and a pack's truecolour display,
+which replaces it, draws the original models it has no mesh for with the presentation it replaces. A screen given no
+presentation draws no models (`present::make_painter`); the original games' own screens that may be given none (the
+opening, the second game's briefing) draw with the original's renderer then (`make_painter_or_original`).
+
 The subsystems have a page each: [flight](subsystems/flight.md), [combat](subsystems/combat.md),
 [3D](subsystems/space3d.md), [conversations](subsystems/conversation.md), [trade](subsystems/trade.md),
 [survey and mining](subsystems/survey.md).

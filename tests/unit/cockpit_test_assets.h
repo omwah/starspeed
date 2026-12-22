@@ -3,6 +3,7 @@
 // code, no models, pictures of the layout's size made of a pattern, and one enemy ship ahead.
 
 #include "games/common/combat/combat.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/screens/screens.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/ui/ui.h"
@@ -64,6 +65,9 @@ cockpit_assets(const games::screens::cockpit_layout& layout, bool with_cockpit =
     a.layout = layout;
     const auto tables = games::space3d::computed_trig_tables();
     a.player.trig = std::make_shared<games::space3d::trig>(tables.tables, tables.octants);
+    // (Drawn with the original games' presentation: the models are the original's.)
+    static const auto original = games::present::make_original_presentation();
+    a.player.presentation = original.get();
     a.player.models = std::make_shared<formats::model_catalog>();
     a.enemy = std::make_shared<formats::model_catalog>();
     a.math = std::make_shared<games::flight::flight_math>(games::space3d::computed_sine_table());

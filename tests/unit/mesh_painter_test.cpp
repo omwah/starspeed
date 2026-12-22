@@ -1,6 +1,7 @@
 // The painters of new models: where a mesh lands (as the original places a model), the software
 // painter's exact pixels, its depth test and light, the bracket around what it draws, and a GPU
 // that is lost handing its frame to the software painter.
+#include "games/common/present/original_presentation.h"
 #include "render/two_plane_renderer.h"
 #include "unit/mesh_scenes.h"
 

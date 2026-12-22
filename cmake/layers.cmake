@@ -22,7 +22,7 @@ set(STARSPEED_LAYER_core
   game_session game_campaign_text game_campaign game_hooks game_script game_host game_module_common)
 set(STARSPEED_LAYER_dos16
   import
-  game_dos16_combat game_dos16_screens game_dos16_content game_opening game_originals game_lightspeed game_hyperspeed)
+  game_dos16_combat game_dos16_screens game_dos16_content game_dos16_present game_opening game_originals game_lightspeed game_hyperspeed)
 set(STARSPEED_LAYER_wide
   game_combat_wide game_wide_view game_wide_present game_wide_layouts game_wide_scenes game_wide_pack game_pack_module game_long_ebb)
 set(STARSPEED_LAYER_top

@@ -1,6 +1,7 @@
 #include "games/hyperspeed/briefing_screen.h"
 
 #include "games/common/audio/cue_names.h"
+#include "games/common/present/original_presentation.h"
 #include "games/common/screens/dissolve_into.h"
 #include "games/common/ui/ui.h"
 
@@ -459,7 +460,7 @@ void briefing_screen::draw_ship_windows(const ship_set& set, int model) {
         return;
     const auto& t = *assets_.trig;
     const auto d = static_cast<std::int16_t>(set.distances[static_cast<std::size_t>(model)]);
-    const auto painter = present::make_painter(assets_.presentation, t);
+    const auto painter = present::make_painter_or_original(assets_.presentation, t);
     present::view3d view;
     view.colours = &present::own_colours;
     view.later_rounding = true;
@@ -491,7 +492,7 @@ void briefing_screen::draw_big_view() {
     if (!set.models || set.models->objects.size() < 4)
         return;
     const auto& t = *assets_.trig;
-    const auto painter = present::make_painter(assets_.presentation, t);
+    const auto painter = present::make_painter_or_original(assets_.presentation, t);
     present::view3d view;
     view.colours = &present::own_colours;
     view.later_rounding = true;
