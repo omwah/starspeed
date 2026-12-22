@@ -370,7 +370,7 @@ public:
     std::int32_t closing(int a, int b) const;
 
     /// What the sights of `eye` (the ship, or a craft the player is flying) are on.
-    world::sighting in_sight(int eye = 0) const;
+    sighting in_sight(int eye = 0) const;
     /// The thing the target key moves on to from `current`, as `combat::next_target` does.
     int next_target(int current, const fight_traits& traits, int species) const;
     bool target_held(const fight_traits& traits, int species) const;
@@ -483,7 +483,7 @@ public:
 
     /// The state of the fight: 2 the fight itself, 3 an enemy runs, 0 and 1 the approach.
     int phase = 2;
-    world::approach_facts approach;
+    approach_facts approach;
     std::int16_t warning_clock = 0;
     approach_rules approach_answer;
     void approach_step();
@@ -492,7 +492,7 @@ public:
     int absorbed = 0;
     bool probe_out = false;
     std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-    void finish(world::message text);
+    void finish(fight_message text);
     bool over = false;
     int level = 2;
     int sight;

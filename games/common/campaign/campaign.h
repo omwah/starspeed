@@ -427,7 +427,7 @@ public:
     /// difficulty levels: 0 and 1 bring a carrier where the species has one). Null if the game's files
     /// lack what the fight needs.
     /// With `empty` the ship is in open space with no enemy (the cockpit of a ship adrift).
-    /// The lines the approach to a fight puts up (see `combat::world::message`).
+    /// The lines the approach to a fight puts up (see `combat::fight_message`).
     const std::array<std::string, 12>& combat_messages() const {
         return fights_part().combat_messages;
     }

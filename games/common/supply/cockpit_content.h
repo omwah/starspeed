@@ -2,7 +2,7 @@
 // What the cockpit is drawn from: its pictures' names, and the tables of its stars, radar, lights,
 // gauges and blinking colours.
 
-#include "games/common/combat/combat.h"
+#include "games/common/combat/fight_object.h"
 #include "games/common/flight/palette_cycle.h"
 #include "games/common/flight/radar.h"
 #include "games/common/flight/starfield.h"

@@ -3,9 +3,9 @@
 
 #include "core/bytes.h"
 #include "formats/original/model.h"
-#include "games/common/combat/combat.h"
+#include "games/common/combat/fight_environment.h"
+#include "games/common/combat/fight_object.h"
 #include "games/common/combat/ship_systems.h"
-#include "games/common/combat/world.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/screens/screens.h"
 #include "games/common/space3d/trig.h"

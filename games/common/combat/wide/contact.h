@@ -1,6 +1,6 @@
 #pragma once
 
-#include "games/common/combat/combat.h"
+#include "games/common/combat/fight_object.h"
 #include "games/common/combat/wide/wide_math.h"
 
 #include <cstdint>

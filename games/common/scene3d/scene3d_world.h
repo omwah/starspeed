@@ -9,7 +9,7 @@
 // fight; body 1 stays empty (the turret's view in a fight); the others are from 2 on.
 
 #include "core/error.h"
-#include "games/common/combat/combat.h"
+#include "games/common/combat/fight_environment.h"
 #include "games/common/combat/wide/contact.h"
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/scene3d/scene3d_set.h"

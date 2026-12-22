@@ -2,7 +2,7 @@
 // What the species' ships are made of, as data (a game's `ship_stats.json`, which a mod can
 // override): a species takes its stats when it is made, so other numbers need no change of code.
 #include "core/error.h"
-#include "games/common/combat/combat.h"
+#include "games/common/combat/fight_object.h"
 
 #include <map>
 #include <string>

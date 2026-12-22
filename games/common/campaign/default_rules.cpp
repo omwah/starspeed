@@ -6,7 +6,7 @@
 #include "games/common/campaign/species_vars_of.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/campaign/world_vars.h"
-#include "games/common/combat/world.h"
+#include "games/common/combat/fight_environment.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/menu_lines.h"

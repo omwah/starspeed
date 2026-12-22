@@ -14,16 +14,10 @@ games/common/campaign/campaign_screens.cpp -> games/common/screens/scenery_model
 games/common/campaign/campaign_screens.cpp -> games/common/screens/scenery_sun.h: until a system's scenery is placed by the wide fight's own maker
 games/common/campaign/campaign_screens.cpp -> games/common/screens/system_look.h: until a system's scenery is placed by the wide fight's own maker
 games/common/campaign/campaign_talk.cpp -> games/common/room/room_state.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/campaign/default_rules.cpp -> games/common/combat/world.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
-games/common/campaign/fights_subsystem.h -> games/common/combat/world.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
 games/common/campaign/game_internal.h -> engine/import/manifest.h: until the original games are loaded through a loader they register (campaign::load)
 games/common/campaign/game_internal.h -> games/common/screens/opening_screen.h: until the original games are loaded through a loader they register (campaign::load)
 games/common/combat/enemy_species.h -> games/common/combat/world.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
-games/common/combat/fight_sim.h -> games/common/combat/world.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
-games/common/combat/fight_traits.h -> games/common/combat/approach.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
-games/common/combat/ship_stats.h -> games/common/combat/combat.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
 games/common/combat/species_kit.h -> games/common/combat/world.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
-games/common/combat/wide/contact.h -> games/common/combat/combat.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
 games/common/hooks/room_scripts.h -> games/common/room/room_script.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/hooks/scene3d_scripts.h -> games/common/scene3d/scene3d_script.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/host/game_host.cpp -> games/common/pack/pack_module.h: until a pack is opened through a provider the packs' side registers
@@ -33,7 +27,6 @@ games/common/module/front_end_requests.cpp -> games/common/room/room_screen.h: u
 games/common/module/front_end_requests.cpp -> games/common/room/room_set.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/module/front_end_requests.cpp -> games/common/scene3d/scene3d_screen.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/module/front_end_requests.cpp -> games/common/scene3d/scene3d_set.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
-games/common/scene3d/scene3d_world.h -> games/common/combat/combat.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
 games/common/screens/cockpit_instruments.cpp -> games/common/combat/wide/wide_math.h: until the combat screen is split into a part for each world
 games/common/screens/combat_screen.cpp -> games/common/combat/wide/wide_math.h: until the combat screen is split into a part for each world
 games/common/screens/combat_screen.cpp -> games/common/screens/system_look.h: until the combat screen is split into a part for each world
@@ -50,7 +43,6 @@ games/common/screens/screens.h -> games/common/screens/hit_effects.h: until the 
 games/common/screens/screens.h -> games/common/screens/smoothed_places.h: until the combat screen is split into a part for each world
 games/common/screens/screens.h -> games/common/screens/view_banner.h: until the combat screen is split into a part for each world
 games/common/screens/screens.h -> games/common/screens/wide_view_painter.h: until the combat screen is split into a part for each world
-games/common/screens/wide_view_painter.h -> games/common/combat/combat.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
 games/common/screens/wide_view_painter.h -> games/common/screens/fight_view.h: until the combat screen is split into a part for each world
 games/common/script/lua_room.cpp -> games/common/room/room_state.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
 games/common/script/lua_room.cpp -> games/common/supply/boxes_layout_json.h: until the packs' scenes, rooms and files are reached through providers the packs' side registers
@@ -60,8 +52,4 @@ games/common/script/lua_species.cpp -> games/common/combat/combat.h: until the f
 games/common/script/lua_species.cpp -> games/common/combat/wide/wide_world.h: until Lua species of each world are made by that world's side
 games/common/script/lua_species.cpp -> games/common/combat/world.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
 games/common/script/lua_wide_fields.cpp -> games/common/combat/wide/wide_world.h: until the wide world's Lua fields are registered by the wide side
-games/common/supply/cockpit_content.h -> games/common/combat/combat.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
 games/common/supply/content_source.h -> games/common/supply/mesh_content.h: until the packs' meshes are handed out by the packs' side and not by the shared content source
-games/common/supply/hit_boxes_json.h -> games/common/combat/combat.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
-games/common/supply/ship_tables.h -> games/common/combat/combat.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code
-games/common/supply/ship_tables.h -> games/common/combat/world.h: until the flat world's types (object, event, sighting) move out of the original games' fight into the shared fight code

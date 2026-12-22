@@ -2,7 +2,7 @@
 // The boxes shots are tested against, as lists in JSON.
 
 #include "core/error.h"
-#include "games/common/combat/combat.h"
+#include "games/common/combat/fight_object.h"
 
 #include <nlohmann/json_fwd.hpp>
 #include <string>

@@ -195,12 +195,12 @@ void wide_world::remove(int index) {
     }
     if (old_category != 6 && old_owner != 1 && old_owner != 0 && !side_alive(env_.species)) {
         emit(event::kind::cleared);
-        finish(phase == 3 ? world::message::scavenge_gone : world::message::scavenge_destroyed);
+        finish(phase == 3 ? fight_message::scavenge_gone : fight_message::scavenge_destroyed);
     }
     if (old_category == 6) {
         if (!over)
             emit(event::kind::cleared);
-        finish(world::message::scavenge_surrender);
+        finish(fight_message::scavenge_surrender);
         for (int pass = 0; pass < 2; ++pass)
             for (int j = 0; j < count; ++j) {
                 const auto& other = bodies[static_cast<std::size_t>(j)];
@@ -797,8 +797,8 @@ std::int32_t wide_world::closing(int a, int b) const {
 
 /// The nearest thing in the sights of `eye`: not the player's side, not a shot or a fixed part,
 /// within the sight's cone in both directions.
-world::sighting wide_world::in_sight(int eye) const {
-    world::sighting best;
+sighting wide_world::in_sight(int eye) const {
+    sighting best;
     const auto& me = bodies[static_cast<std::size_t>(eye)];
     const vec at = eye_at(eye);
     for (int i = 2; i < count; ++i) {
@@ -2341,13 +2341,13 @@ void wide_world::approach_step() {
             return;
         const auto refuses = approach_answer.refuses;
         if (approach.treaty) {
-            emit(event::kind::message, static_cast<int>(world::message::treaty));
+            emit(event::kind::message, static_cast<int>(fight_message::treaty));
         } else if (refuses == refusal::forbids) {
-            emit(event::kind::message, static_cast<int>(world::message::forbidden));
+            emit(event::kind::message, static_cast<int>(fight_message::forbidden));
         } else if (refuses == refusal::forbids_second) {
-            emit(event::kind::message, static_cast<int>(world::message::forbidden_second));
+            emit(event::kind::message, static_cast<int>(fight_message::forbidden_second));
         } else {
-            emit(event::kind::message, static_cast<int>(world::message::cease_approach));
+            emit(event::kind::message, static_cast<int>(fight_message::cease_approach));
             warning_clock =
                 static_cast<std::int16_t>(env_.frame_ticks * env_.numbers.warning_ticks);
             phase = 1;
@@ -2358,7 +2358,7 @@ void wide_world::approach_step() {
             return;
         }
         if (--warning_clock == 0) {
-            emit(event::kind::message, static_cast<int>(world::message::hostilities));
+            emit(event::kind::message, static_cast<int>(fight_message::hostilities));
             phase = 2;
         }
     }
@@ -2373,24 +2373,24 @@ bool wide_world::weapon_chosen(int weapon) {
         if (weapon == 2 && hailed && env_.numbers.fighter_launch_in_hail != 0)
             return true;
         if (approach.treaty) {
-            emit(event::kind::message, static_cast<int>(world::message::treaty));
+            emit(event::kind::message, static_cast<int>(fight_message::treaty));
             return false;
         }
         if (rules.refuses != refusal::no) {
             emit(event::kind::message, static_cast<int>(rules.refuses == refusal::forbids
-                                                            ? world::message::forbidden
-                                                            : world::message::forbidden_second));
+                                                            ? fight_message::forbidden
+                                                            : fight_message::forbidden_second));
             if (rules.halts_throttle)
                 emit(event::kind::halted);
             return false;
         }
-        emit(event::kind::message, static_cast<int>(world::message::hostilities));
+        emit(event::kind::message, static_cast<int>(fight_message::hostilities));
         phase = 2;
     }
     return true;
 }
 
-void wide_world::finish(world::message text) {
+void wide_world::finish(fight_message text) {
     if (over)
         return;
     over = true;
@@ -2418,7 +2418,7 @@ void wide_world::flee(int index, std::int32_t gap) {
 
 int wide_world::surrender() {
     if (demand_count == -1) {
-        emit(event::kind::message, static_cast<int>(world::message::jettison_refused));
+        emit(event::kind::message, static_cast<int>(fight_message::jettison_refused));
         return -1;
     }
     if (over)

@@ -612,7 +612,7 @@ void campaign::set_preferences(std::shared_ptr<preferences> kept) {
 }
 
 void campaign::read_approach_lines() {
-    // They are kept in the order of `world::message`; the second refusal, which only some games
+    // They are kept in the order of `fight_message`; the second refusal, which only some games
     // have, comes after the other messages.
     const auto& fight = content_->fight();
     const auto& approach =

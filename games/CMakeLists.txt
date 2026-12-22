@@ -172,7 +172,7 @@ target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence st
                       starspeed::game_campaign_text starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks)
 # (Known edges to both sides: the campaign loads the original games and makes their screens, and
 # runs the packs' scenes and rooms.)
-target_link_libraries(starspeed_game_campaign PRIVATE starspeed::import starspeed::game_dos16_content starspeed::game_dos16_screens starspeed::game_dos16_combat
+target_link_libraries(starspeed_game_campaign PRIVATE starspeed::import starspeed::game_dos16_content starspeed::game_dos16_screens
                       starspeed::game_wide_scenes starspeed::game_wide_layouts starspeed::game_wide_view starspeed::game_combat_wide)
 target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 
@@ -252,15 +252,17 @@ add_library(starspeed::game_flight ALIAS starspeed_game_flight)
 target_include_directories(starspeed_game_flight PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_flight PUBLIC starspeed::core)
 
-# What a fight is made of in either world: ship numbers, systems, shape and model, the fight's numbers and pace.
+# What a fight is made of in either world: ship numbers, systems, shape and model, the fight's numbers and pace,
+# the record of a thing in the flat world and the models' boxes, what a fight is given and what it tells.
 add_library(starspeed_game_combat STATIC common/combat/ship_stats.cpp common/combat/fight_numbers.cpp common/combat/fight_pace.cpp
-                                          common/combat/ship_systems.cpp common/combat/ship_shape.cpp common/combat/ship_model.cpp)
+                                          common/combat/ship_systems.cpp common/combat/ship_shape.cpp common/combat/ship_model.cpp
+                                          common/combat/fight_object.cpp common/combat/fight_environment.cpp common/combat/approach.cpp)
 add_library(starspeed::game_combat ALIAS starspeed_game_combat)
 target_include_directories(starspeed_game_combat PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat PUBLIC starspeed::core starspeed::game_flight starspeed::game_space3d starspeed::game_trade)
 target_link_libraries(starspeed_game_combat PRIVATE nlohmann_json::nlohmann_json)
-# The original games' fight: their world of objects, its rules, the turret, the approach and the fight's hash.
-add_library(starspeed_game_dos16_combat STATIC common/combat/combat.cpp common/combat/world.cpp common/combat/turret.cpp common/combat/approach.cpp
+# The original games' fight: their world of objects, its rules, the turret and the fight's hash.
+add_library(starspeed_game_dos16_combat STATIC common/combat/combat.cpp common/combat/world.cpp common/combat/turret.cpp
                                                 common/combat/fight_hash.cpp common/combat/dos_fight.cpp)
 add_library(starspeed::game_dos16_combat ALIAS starspeed_game_dos16_combat)
 target_include_directories(starspeed_game_dos16_combat PUBLIC ${PROJECT_SOURCE_DIR})
@@ -329,8 +331,6 @@ add_library(starspeed_game_combat_wide STATIC common/combat/wide/wide_math.cpp c
 add_library(starspeed::game_combat_wide ALIAS starspeed_game_combat_wide)
 target_include_directories(starspeed_game_combat_wide PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)
-# (Known edge to the original games' side: the wide world uses the flat world's object helpers.)
-target_link_libraries(starspeed_game_combat_wide PRIVATE starspeed::game_dos16_combat)
 
 # The layers of the libraries checked (cmake/layers.cmake), and each target's sources written for the include test.
 include(layers)

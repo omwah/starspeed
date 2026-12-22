@@ -821,7 +821,7 @@ public:
         bool approach = false;
         /// The species has a treaty with the player (the approach does not warn the ship off).
         bool treaty = false;
-        /// The lines: one for each `combat::world::message`, in that order, then what comes
+        /// The lines: one for each `combat::fight_message`, in that order, then what comes
         /// before and after the number in a demand and after it when it is met (empty: none shown).
         std::array<std::string, 12> messages;
         /// The small font the lines in the bar under the view are set in (empty: the body font).

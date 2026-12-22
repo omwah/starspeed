@@ -1,7 +1,10 @@
 #pragma once
 
+#include "games/common/combat/approach.h"
 #include "games/common/combat/enemy_species.h"
-#include "games/common/combat/world.h"
+#include "games/common/combat/fight_environment.h"
+#include "games/common/combat/fight_event.h"
+#include "games/common/combat/fight_traits.h"
 
 #include <array>
 #include <cstdint>
@@ -138,7 +141,7 @@ public:
     /// As `aim`, but from where the eye of `from` is (the ship's centre for all but the player's
     /// ship, whose layout may place the eye elsewhere).
     virtual sim_aim aim_from_eye(int from, int to) const = 0;
-    virtual world::sighting in_sight(int eye) const = 0;
+    virtual sighting in_sight(int eye) const = 0;
     virtual int next_target(int current, const fight_traits& traits, int species) const = 0;
     virtual bool target_held(const fight_traits& traits, int species) const = 0;
     /// The player's unguided missiles in flight, oldest first.

@@ -174,7 +174,7 @@ TEST(wide_scenery, it_is_never_a_target_never_in_the_sights_and_never_removed) {
     ASSERT_GE(body, 2);
     const fight_traits traits;
     EXPECT_EQ(s.w.next_target(-1, traits, 2), -1);
-    EXPECT_EQ(s.w.in_sight(0).reach, world::sighting{}.reach)
+    EXPECT_EQ(s.w.in_sight(0).reach, sighting{}.reach)
         << "(it is dead ahead and not in the sights)";
     s.w.remove(body);
     EXPECT_EQ(s.w.bodies[static_cast<std::size_t>(body)].category, 8);

@@ -1086,7 +1086,7 @@ TEST(wide_world, an_approaching_player_is_warned_then_the_enemy_opens_fire) {
     w->approach_step();
     EXPECT_EQ(w->phase, 1);
     ASSERT_EQ(w->events.size(), 1u);
-    EXPECT_EQ(w->events[0].value, static_cast<int>(world::message::cease_approach));
+    EXPECT_EQ(w->events[0].value, static_cast<int>(fight_message::cease_approach));
     w->events.clear();
     for (int f = 1; f < 20; ++f) {
         w->approach_step();
@@ -1095,7 +1095,7 @@ TEST(wide_world, an_approaching_player_is_warned_then_the_enemy_opens_fire) {
     w->approach_step();
     EXPECT_EQ(w->phase, 2);
     ASSERT_EQ(w->events.size(), 1u);
-    EXPECT_EQ(w->events[0].value, static_cast<int>(world::message::hostilities));
+    EXPECT_EQ(w->events[0].value, static_cast<int>(fight_message::hostilities));
 }
 
 TEST(wide_world, the_countdown_stops_when_the_ship_has_no_power) {
@@ -1140,7 +1140,7 @@ TEST(wide_world,
     second->approach.target_chosen = false;
     EXPECT_FALSE(second->weapon_chosen(3));
     ASSERT_EQ(second->events.size(), 2u);
-    EXPECT_EQ(second->events[0].value, static_cast<int>(world::message::forbidden_second));
+    EXPECT_EQ(second->events[0].value, static_cast<int>(fight_message::forbidden_second));
     EXPECT_EQ(second->events[1].what, event::kind::halted);
 }
 
@@ -1192,7 +1192,7 @@ TEST(wide_world, a_demand_can_be_met_by_jettisoning_and_that_ends_the_fight) {
     const int n = ship_at(*w, 2, 100, 200, 300);
     EXPECT_EQ(w->surrender(), -1) << "nothing was demanded";
     ASSERT_FALSE(w->events.empty());
-    EXPECT_EQ(w->events.back().value, static_cast<int>(world::message::jettison_refused));
+    EXPECT_EQ(w->events.back().value, static_cast<int>(fight_message::jettison_refused));
     w->events.clear();
     w->begin_demand();
     const int asked = w->demand_count;
@@ -1238,7 +1238,7 @@ TEST(wide_world, the_end_of_a_fight_announces_itself_once_and_gives_up_salvage) 
     for (const auto& e : w->events) {
         if (e.what == event::kind::message) {
             ++lines;
-            EXPECT_EQ(e.value, static_cast<int>(world::message::scavenge_destroyed));
+            EXPECT_EQ(e.value, static_cast<int>(fight_message::scavenge_destroyed));
         }
         loot += e.what == event::kind::loot;
     }
@@ -1246,7 +1246,7 @@ TEST(wide_world, the_end_of_a_fight_announces_itself_once_and_gives_up_salvage) 
     EXPECT_GT(w->score, 1000) << "the ship's own worth was added first";
     EXPECT_EQ(loot, w->score / 100) << "no more than the score is worth";
     w->events.clear();
-    w->finish(world::message::scavenge_gone);
+    w->finish(fight_message::scavenge_gone);
     EXPECT_TRUE(w->events.empty()) << "it happens once";
 }
 
