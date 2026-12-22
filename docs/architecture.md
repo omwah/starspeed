@@ -65,10 +65,10 @@ The libraries of `engine/` and `games/` each have a layer, given in `cmake/layer
 game run on), dos16 (the original games and what only they use: their fight's world in `starspeed_game_dos16_combat`,
 their content from their files, their fight view and opening screen, the import) and wide (the wide world, its views,
 the packs' files, scenes and rooms, the pack module and the Long Ebb's). A library links only the core and its own
-layer; the core links neither side. The links that still break the rule (the combat screen is one class for both
-worlds, the campaign loads the original games and runs the packs' scenes) are listed there with the step that removes
-each, and the configure fails on a link that is neither allowed nor listed, or on a listed one that is gone. The test
-`layers.includes` does the same for includes, with its list in `cmake/layer_known_includes.txt`.
+layer; the core links neither side. The links that still break the rule (the host detects which original game a
+directory holds) are listed there with the step that removes each, and the configure fails on a link that is neither
+allowed nor listed, or on a listed one that is gone. The test `layers.includes` does the same for includes, with its
+list in `cmake/layer_known_includes.txt`.
 
 What both worlds' fights share is in the core's `starspeed_game_combat`: the record of a thing in the flat world and the
 models' boxes (`combat/fight_object.h`), the events of a frame and what is in the sights (`fight_event.h`), the weapons
@@ -91,6 +91,23 @@ wide side makes the original games' presentation: the program's common module is
 which replaces it, draws the original models it has no mesh for with the presentation it replaces. A screen given no
 presentation draws no models (`present::make_painter`); the original games' own screens that may be given none (the
 opening, the second game's briefing) draw with the original's renderer then (`make_painter_or_original`).
+
+The campaign (`starspeed_game_campaign`, core) makes what each side brings through makers the top level gives a game's
+rules with its presentation (`common::side_makers`, `campaign/side_makers.h`): the cockpit of a fight
+(`screens::cockpit_maker`), the original games' opening movie and arrival (`screens::opening_maker`; the opening screen
+is the dos16 side's), the codec of their saved games (`common::original_saves`; `original_save.cpp` is the dos16
+library `starspeed_game_dos16_campaign`, with `campaign::load`, which detects a release of an original and reads its
+content), what the wide world's fights are dressed with (`screens::wide_fight_parts`: a system's bodies placed with the
+wide maths, the art of the blows) and the packs' 3D scenes and rooms (`common::scenes_and_rooms`: `campaign_scene3d.cpp`
+and `campaign_room.cpp` are the wide library `starspeed_game_wide_campaign`, which reaches the campaign as its friend,
+with the walk of `--walk`, `module/screen_walk.h`). The table of built-in modules gives both sides' makers
+(`games::make_side_makers`); `originals::default_rules` gives the original games' to a campaign run without modules,
+and a campaign given none has none of those parts. The scripts are split the same way: the loader (`starspeed_game_script`,
+core) is given, by the host from the modules' table, the parts of the API each side brings (`script/lua_parts.h`: the
+wide side's `ss.scene3d` and `ss.room`, in `starspeed_game_wide_script`) and the worlds a species' functions fly
+(`script/lua_species_binding.h`: the flat world of `starspeed_game_dos16_script`, the wide one of
+`starspeed_game_wide_script`); `ss.species` keeps the mod's functions, `fight` and its objects' proxies in the core and
+asks the fight of the call for the rest.
 
 The subsystems have a page each: [flight](subsystems/flight.md), [combat](subsystems/combat.md),
 [3D](subsystems/space3d.md), [conversations](subsystems/conversation.md), [trade](subsystems/trade.md),
