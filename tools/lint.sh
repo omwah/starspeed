@@ -33,7 +33,7 @@ if [ -n "$hits" ]; then
     echo "$hits"
     status=1
 fi
-hits=$(git grep -nIE '#include *"games/common/hooks/' -- engine games/common/combat games/dos16/combat games/wide/combat \
+hits=$(git grep -nIE '#include *"games/common/hooks/' -- engine games/common/combat games/dos16/combat games/dos16/space3d games/wide/combat \
            games/common/trade \
            games/common/survey games/common/world games/common/audio games/common/space3d games/common/flight \
            games/common/controls games/common/ui games/common/dialog games/common/campaign/ending_report.h \

@@ -121,7 +121,7 @@ A hit box's numbers are held in 16 bits (`from` -32,768 to 32,767, `size` to 32,
 just fits. A station was up to 240,000 units long (90,240 now), so its boxes are written in units of sixteen: the largest number
 is then 12,344 and the list reads through the game's own reader of boxes as it stands. The game's `hull_unit` (an
 optional key of a second body, 1 to 64, 1 if left out: the ark's boxes are as they were) multiplies each box's
-corner and size when the shape is made (`shape_parts::unit` in `combat/wide/contact.h`, `scenery_spec::hull_unit`);
+corner and size when the shape is made (`shape_parts::unit` in `games/wide/combat/contact.h`, `scenery_spec::hull_unit`);
 the boxes stay 16-bit in memory and the pack is refused if a box reaches more than 262,144 units from the body's
 middle. Everything but `hull` is in the fight's own units. The bay's walls, the cradle and the boom are on whole multiples of sixteen, so nothing
 of the bay is lost to the rounding; the other boxes are rounded to the nearest sixteen (under a thousandth of a
