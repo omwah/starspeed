@@ -1,5 +1,6 @@
 #include "games/common/screens/cockpit_menu.h"
 
+#include "games/common/flight/motion.h"
 #include "games/common/screens/bay_doors.h"
 #include "games/common/screens/window_backdrop.h"
 #include "games/common/ui/quit_prompt.h"

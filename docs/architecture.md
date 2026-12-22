@@ -70,6 +70,15 @@ worlds, the campaign loads the original games and runs the packs' scenes) are li
 each, and the configure fails on a link that is neither allowed nor listed, or on a listed one that is gone. The test
 `layers.includes` does the same for includes, with its list in `cmake/layer_known_includes.txt`.
 
+What both worlds' fights share is in the core's `starspeed_game_combat`: the record of a thing in the flat world and the
+models' boxes (`combat/fight_object.h`), the events of a frame and what is in the sights (`fight_event.h`), the weapons
+and the tables and numbers a fight is given (`fight_environment.h`), the approach, the fight's interface to the screen
+(`fight_sim.h`) and the species as the campaign sees it (`enemy_species.h`). A species' rules are given for each world
+apart: the flat world's (`dos_species`, in the original games' `world.h`) and the wide world's (`wide_species`, in
+`combat/wide/wide_species.h`). The wide world and the hooks include only these; the cockpit's panel lights and the
+pause menu's answer, which the hooks and the cockpit's parts name, are in `screens/cockpit_parts.h`, so neither needs
+the combat screen's header.
+
 The subsystems have a page each: [flight](subsystems/flight.md), [combat](subsystems/combat.md),
 [3D](subsystems/space3d.md), [conversations](subsystems/conversation.md), [trade](subsystems/trade.md),
 [survey and mining](subsystems/survey.md).

@@ -3,8 +3,8 @@
 #include "games/common/audio/cue_names.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_panel.h"
-#include "games/common/screens/screens.h"
 #include "games/common/screens/window_layout.h"
+#include "games/common/ui/screen.h"
 
 #include <functional>
 #include <memory>
@@ -12,6 +12,10 @@
 #include <vector>
 
 namespace starspeed::games::screens {
+
+using ui::screen;
+using ui::screen_action;
+using ui::screen_context;
 
 /// The original's menus: the cockpit with its view dark and a few stars still in it, a title with
 /// a line under it and the choices below, centred, the one chosen in white and the others in green.

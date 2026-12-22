@@ -1,6 +1,6 @@
 #pragma once
 #include "games/common/hooks/campaign_view.h"
-#include "games/common/screens/screens.h"
+#include "games/common/screens/cockpit_parts.h"
 #include "games/common/ui/screen.h"
 
 #include <memory>
@@ -13,7 +13,7 @@ namespace starspeed::games::hooks {
 class port_pages {
 public:
     /// Where the pause menu's answer goes, filled as the menu closes.
-    using pause_answer = std::shared_ptr<screens::combat_screen::assets::pause_request>;
+    using pause_answer = std::shared_ptr<screens::pause_request>;
     /// Where a loaded game's first screen goes when the dialog is over another screen (null: the
     /// dialog is replaced by it).
     using screen_sink = std::shared_ptr<std::unique_ptr<ui::screen>>;

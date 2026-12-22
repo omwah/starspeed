@@ -32,6 +32,7 @@
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/cockpit_parts.h"
 #include "games/common/screens/default_pages.h"
 #include "games/common/screens/fight_view.h"
 #include "games/common/screens/fight_view_wide.h"
@@ -875,9 +876,7 @@ public:
         /// The 55 lights on the cockpit's panels that show how each fitted item is doing: where
         /// each is (x, y, width, height), in the original's order (the groups of 13, 13, 10, 7 and
         /// 12).
-        struct light_rect {
-            int x = 0, y = 0, w = 0, h = 0;
-        };
+        using light_rect = ::starspeed::games::screens::light_rect;
         std::vector<light_rect> lights;
         /// The palette entries the red glow on the cockpit takes its shades from (entries 26..30
         /// are the glow).
@@ -1052,10 +1051,7 @@ public:
         std::shared_ptr<const cinematic_choice> cinematic_chosen;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// What the pause menu asks of the cockpit as it closes.
-        struct pause_request {
-            enum class choice : std::uint8_t { none, leave, save, load };
-            choice what = choice::none;
-        };
+        using pause_request = ::starspeed::games::screens::pause_request;
         /// The pause menu over this cockpit (empty: no pausing, and Escape leaves a practice fight at once).
         std::function<std::unique_ptr<screen>(std::shared_ptr<pause_request>, bool practice, bool no_save)> on_pause;
         /// The control layer now chosen, and a number that changes with the choice (may be empty).

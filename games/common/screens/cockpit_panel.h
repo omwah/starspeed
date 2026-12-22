@@ -6,8 +6,8 @@
 #include "games/common/flight/palette_cycle.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/cockpit_parts.h"
 #include "games/common/screens/instruments.h"
-#include "games/common/screens/screens.h"
 
 #include <array>
 #include <cstddef>
@@ -33,7 +33,7 @@ public:
 
     struct assets {
         std::shared_ptr<const content::image> picture;
-        std::vector<combat_screen::assets::light_rect> lights;
+        std::vector<light_rect> lights;
         std::array<std::uint16_t, 6> glow_shades{163, 163, 164, 165, 165, 164};
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
         /// The sheet of each of the layout's dials (see `cockpit_dial`), in their order.
