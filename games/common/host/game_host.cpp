@@ -214,6 +214,9 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     for (const auto& module : table)
         for (const auto make : module.script_parts)
             sources.parts.push_back(make);
+    for (const auto& module : table)
+        for (const auto* const world : module.script_worlds)
+            sources.worlds.push_back(world);
     const auto lua = std::make_shared<script::lua_mod_loader>(std::move(sources), mods.mods);
     loader_.register_kind(lua);
     mod_states_ = lua;

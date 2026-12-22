@@ -60,6 +60,7 @@
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/hooks/script_requests.h"
 #include "games/common/script/lua_parts.h"
+#include "games/common/script/lua_species_binding.h"
 #include "games/common/world/text_variables.h"
 #include "script/lua_runtime.h"
 
@@ -118,6 +119,10 @@ struct lua_sources {
     /// The parts of the API the sides of the program give (lua_parts.h: the wide side's 3D scenes
     /// and rooms), in the order each mod is given them (none: the scripts have none).
     std::vector<lua_part_maker> parts;
+    /// The worlds a mod's species functions fly (`ss.species`; lua_species_binding.h: the flat
+    /// world of the original games' side, the wide one of the wide side), given by the top level
+    /// (none: a species' functions fly none).
+    std::vector<const lua_world*> worlds;
 };
 
 /// The names of the events a mod can hear (`ss.on`).

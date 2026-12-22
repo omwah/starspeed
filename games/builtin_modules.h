@@ -15,6 +15,10 @@ std::span<const builtin_module> builtin_modules();
 /// which come with the common module: none where the program runs no scripts.
 std::span<const script_part_maker> builtin_script_parts();
 
+/// The worlds the scripts' species fly, which come with the common module: the original games'
+/// flat world and the wide one (none where the program runs no scripts).
+std::span<const script::lua_world* const> builtin_script_worlds();
+
 /// What makes the cockpits of the fights of both worlds: the wide one's where a fight's assets ask
 /// for it (`combat::fight_world::kind::wide`), the original games' otherwise.
 std::unique_ptr<screens::cockpit_maker> make_cockpit_maker();

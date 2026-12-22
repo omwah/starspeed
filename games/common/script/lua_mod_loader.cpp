@@ -763,7 +763,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
                 runtime_.log(id, "the game has no sound called '" + std::string(name) + "'");
             return std::nullopt;
         };
-        lay_species(*registering_, mod, there_, std::move(key), 2, sounds);
+        lay_species(*registering_, mod, there_, std::move(key), 2, sounds, sources_.worlds);
         ++flown;
         return 0;
     };

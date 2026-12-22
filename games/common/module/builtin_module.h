@@ -12,6 +12,7 @@ namespace starspeed::games {
 namespace script {
 class lua_part;
 struct lua_part_sources;
+class lua_world;
 } // namespace script
 /// What makes a part of the scripts' API that a side of the program gives (script/lua_parts.h).
 using script_part_maker = std::unique_ptr<script::lua_part> (*)(const script::lua_part_sources&);
@@ -28,6 +29,10 @@ struct builtin_module {
     /// the common module): the host gives the loader of the scripts those of every module it is
     /// given, in the table's order.
     std::span<const script_part_maker> script_parts = {};
+    /// The worlds the scripts' species fly that come with it (the flat and the wide one, with the
+    /// common module): the host gives the loader of the scripts those of every module it is given,
+    /// in the table's order.
+    std::span<const script::lua_world* const> script_worlds = {};
 };
 
 /// The module of what both games share: every game runs it first.

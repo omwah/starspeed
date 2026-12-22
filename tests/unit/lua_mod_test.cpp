@@ -155,6 +155,8 @@ protected:
         };
         sources.parts.assign(starspeed::games::builtin_script_parts().begin(),
                              starspeed::games::builtin_script_parts().end());
+        sources.worlds.assign(starspeed::games::builtin_script_worlds().begin(),
+                              starspeed::games::builtin_script_worlds().end());
         loader_ = std::make_shared<lua_mod_loader>(std::move(sources), mods);
         modules_.register_kind(loader_);
         std::vector<ext::mod_manifest> manifests;
@@ -3416,6 +3418,8 @@ TEST_F(lua_mods, take_a_scene_name_freed_by_a_mod_that_failed_before_them) {
     sources.log = [this](std::string_view, std::string_view line) { log_.emplace_back(line); };
     sources.parts.assign(starspeed::games::builtin_script_parts().begin(),
                          starspeed::games::builtin_script_parts().end());
+    sources.worlds.assign(starspeed::games::builtin_script_worlds().begin(),
+                          starspeed::games::builtin_script_worlds().end());
     loader_ = std::make_shared<lua_mod_loader>(std::move(sources),
                                                std::vector<ext::found_mod>{broken, fixed});
     // (Each loaded by itself, as the loader is asked to by the modules' loader.)

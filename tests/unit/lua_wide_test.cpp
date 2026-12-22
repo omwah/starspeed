@@ -190,6 +190,8 @@ protected:
         sources.log = [this](std::string_view, std::string_view line) { log_.emplace_back(line); };
         sources.parts.assign(starspeed::games::builtin_script_parts().begin(),
                              starspeed::games::builtin_script_parts().end());
+        sources.worlds.assign(starspeed::games::builtin_script_worlds().begin(),
+                              starspeed::games::builtin_script_worlds().end());
         loader_ =
             std::make_shared<lua_mod_loader>(std::move(sources), std::vector<ext::found_mod>{mod});
         modules_.register_kind(loader_);

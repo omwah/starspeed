@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,10 +36,13 @@ std::vector<std::string_view> object_field_names();
 /// one who answers reports.
 using sound_numbers = std::function<std::optional<int>(std::string_view name)>;
 
-/// Lays a mod's functions over the species' rules. The table at `table` on the mod's stack has
-/// `think`, `spawn` or both. Raises a Lua error for a table that will not do.
+class lua_world;
+
+/// Lays a mod's functions over the species' rules, in each of `worlds` (lua_species_binding.h: the
+/// worlds the program's sides give). The table at `table` on the mod's stack has `think`, `spawn`
+/// or both. Raises a Lua error for a table that will not do.
 void lay_species(hooks::mod_host& host, starspeed::script::lua_mod& mod,
                  std::weak_ptr<const void> there, lua_species_key key, int table,
-                 sound_numbers sounds);
+                 sound_numbers sounds, std::span<const lua_world* const> worlds);
 
 } // namespace starspeed::games::script

@@ -22,7 +22,7 @@ set(STARSPEED_LAYER_core
   game_session game_campaign_text game_campaign game_hooks game_script game_host game_module_common)
 set(STARSPEED_LAYER_dos16
   import
-  game_dos16_combat game_dos16_screens game_dos16_content game_dos16_campaign game_dos16_present game_opening game_originals game_lightspeed game_hyperspeed)
+  game_dos16_combat game_dos16_screens game_dos16_content game_dos16_campaign game_dos16_script game_dos16_present game_opening game_originals game_lightspeed game_hyperspeed)
 set(STARSPEED_LAYER_wide
   game_combat_wide game_wide_view game_wide_present game_wide_layouts game_wide_scenes game_wide_campaign game_wide_script game_wide_pack game_pack_module game_long_ebb)
 set(STARSPEED_LAYER_top
@@ -30,8 +30,6 @@ set(STARSPEED_LAYER_top
 
 # The links that break the layers today: "<from> -> <to>: until <what must happen>".
 set(STARSPEED_KNOWN_LAYER_EDGES
-  "game_script -> game_dos16_combat: until Lua species of each world are made by that world's side"
-  "game_script -> game_combat_wide: until Lua species of each world are made by that world's side"
   "game_host -> import: until the original games' detection runs from a policy of their own and not from the host")
 
 function(starspeed_layer_of name out)

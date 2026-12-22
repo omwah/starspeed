@@ -3,8 +3,4 @@
 # whose include is gone (take it off).
 games/common/host/game_host.cpp -> games/common/pack/pack_module.h: until a pack is opened through a provider the packs' side registers
 games/common/host/game_host.h -> engine/import/detect.h: until the original games' detection runs from a policy of their own and not from the host
-games/common/script/lua_species.cpp -> games/common/combat/combat.h: until Lua species of each world are made by that world's side
-games/common/script/lua_species.cpp -> games/common/combat/wide/wide_world.h: until Lua species of each world are made by that world's side
-games/common/script/lua_species.cpp -> games/common/combat/world.h: until Lua species of each world are made by that world's side
-games/common/script/lua_wide_fields.cpp -> games/common/combat/wide/wide_world.h: until the wide world's Lua fields are registered by the wide side
 games/common/supply/content_source.h -> games/common/supply/mesh_content.h: until the packs' meshes are handed out by the packs' side and not by the shared content source

@@ -12,8 +12,10 @@
 #include "games/lightspeed/lightspeed_module.h"
 #include "games/long_ebb/long_ebb_module.h"
 #ifdef STARSPEED_HAVE_LUA
+#include "games/common/script/lua_flat_fight.h"
 #include "games/common/script/lua_room.h"
 #include "games/common/script/lua_scene3d.h"
+#include "games/common/script/lua_wide_fight.h"
 #endif
 
 namespace starspeed::games {
@@ -64,9 +66,20 @@ std::span<const script_part_maker> builtin_script_parts() {
 #endif
 }
 
+std::span<const script::lua_world* const> builtin_script_worlds() {
+#ifdef STARSPEED_HAVE_LUA
+    static const script::lua_world* const worlds[] = {&script::flat_lua_world(),
+                                                      &script::wide_lua_world()};
+    return worlds;
+#else
+    return {};
+#endif
+}
+
 std::span<const builtin_module> builtin_modules() {
     static const builtin_module modules[] = {
-        {common_module_id, load_common_module, false, builtin_script_parts()},
+        {common_module_id, load_common_module, false, builtin_script_parts(),
+         builtin_script_worlds()},
         {pack::pack_module_id, pack::load_module},
         {lightspeed::module_id, lightspeed::load_module},
         {hyperspeed::module_id, hyperspeed::load_module},

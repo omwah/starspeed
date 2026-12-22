@@ -19,7 +19,7 @@ namespace starspeed::games::script {
 std::vector<std::string_view> wide_field_names();
 
 /// The names `fight` has only in a wide fight (beside every name it has in the flat world's).
-/// Defined with the rest of `fight`, in lua_species.cpp.
+/// Defined with the rest of the wide `fight`, in lua_wide_fight.cpp.
 std::vector<std::string_view> wide_fight_names();
 
 /// Pushes the field whose name is at `name_at` on the stack of the body at `index` (a valid

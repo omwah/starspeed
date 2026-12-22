@@ -197,18 +197,23 @@ if(TARGET starspeed::script)
     starspeed::games::script::builtin_script starspeed/arrival.lua=${CMAKE_CURRENT_SOURCE_DIR}/common/script/builtin/arrival.lua)
   add_library(starspeed_game_script STATIC common/script/lua_hooks.cpp common/script/lua_mod_loader.cpp
               common/script/lua_pages.cpp common/script/lua_species.cpp
-              common/script/lua_store.cpp common/script/lua_wide_fields.cpp
+              common/script/lua_store.cpp
               ${CMAKE_CURRENT_BINARY_DIR}/embedded_scripts.cpp)
   add_library(starspeed::game_script ALIAS starspeed_game_script)
   target_include_directories(starspeed_game_script PUBLIC ${PROJECT_SOURCE_DIR})
   target_link_libraries(starspeed_game_script PUBLIC starspeed::script starspeed::game_hooks starspeed::game_campaign nlohmann_json::nlohmann_json PRIVATE starspeed::lua)
-  # (Known edges to both sides: Lua species of either world.)
-  target_link_libraries(starspeed_game_script PRIVATE starspeed::game_dos16_combat starspeed::game_combat_wide)
-  # The parts of the scripts' API the wide side gives: the packs' 3D scenes and rooms.
-  add_library(starspeed_game_wide_script STATIC common/script/lua_scene3d.cpp common/script/lua_room.cpp)
+  # The original games' flat world as the scripts' species fly it.
+  add_library(starspeed_game_dos16_script STATIC common/script/lua_flat_fight.cpp)
+  add_library(starspeed::game_dos16_script ALIAS starspeed_game_dos16_script)
+  target_include_directories(starspeed_game_dos16_script PUBLIC ${PROJECT_SOURCE_DIR})
+  target_link_libraries(starspeed_game_dos16_script PUBLIC starspeed::game_script starspeed::game_dos16_combat PRIVATE starspeed::lua)
+  # The parts of the scripts' API the wide side gives (the packs' 3D scenes and rooms), and the wide
+  # world as the scripts' species fly it.
+  add_library(starspeed_game_wide_script STATIC common/script/lua_scene3d.cpp common/script/lua_room.cpp
+              common/script/lua_wide_fight.cpp common/script/lua_wide_fields.cpp)
   add_library(starspeed::game_wide_script ALIAS starspeed_game_wide_script)
   target_include_directories(starspeed_game_wide_script PUBLIC ${PROJECT_SOURCE_DIR})
-  target_link_libraries(starspeed_game_wide_script PUBLIC starspeed::game_script starspeed::game_wide_scenes starspeed::game_wide_layouts PRIVATE starspeed::lua)
+  target_link_libraries(starspeed_game_wide_script PUBLIC starspeed::game_script starspeed::game_wide_scenes starspeed::game_wide_layouts starspeed::game_combat_wide PRIVATE starspeed::lua)
 endif()
 
 # What a run is made of outside the screens.
@@ -344,7 +349,7 @@ target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_module_commo
                       starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_dos16_campaign starspeed::game_dos16_present
                       starspeed::game_dos16_screens starspeed::game_wide_view starspeed::game_wide_campaign)
 if(TARGET starspeed::game_wide_script)
-  target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_wide_script)
+  target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_dos16_script starspeed::game_wide_script)
   target_compile_definitions(starspeed_game_modules PRIVATE STARSPEED_HAVE_LUA)
 endif()
 
