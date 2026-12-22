@@ -3,6 +3,7 @@
 // turret and the ship in both.
 #include "cockpit_test_assets.h"
 #include "core/rng.h"
+#include "games/builtin_modules.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/screens/cockpit_layout.h"
@@ -66,7 +67,7 @@ flown_fight fly(const fight_world& numbers, std::shared_ptr<const combat::enemy_
     a.weapons = std::make_shared<combat::weapon_stats>(std::vector<std::uint8_t>{
         0x90, 0x01, 100, 0, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 100, 100, 200, 0});
     flown_fight out;
-    out.screen = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
+    out.screen = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
     const auto font = test::block_font();
     ui::theme theme;
     input::bindings bindings = ui::default_bindings();
@@ -120,7 +121,8 @@ flown_controls fly_controls(const fight_world& numbers) {
     a.species = std::make_shared<wide_toy>();
     a.approach = true; // (nobody shoots: the ship is only flown)
     a.world_numbers = numbers;
-    screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    auto screen_made = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
+    auto& screen = *screen_made;
     const auto font = test::block_font();
     ui::theme theme;
     input::bindings bindings = ui::default_bindings();
@@ -189,7 +191,8 @@ TEST(fight_world_screen, a_ship_given_a_speed_moves_in_both_worlds) {
         a.approach = true;
         a.world_numbers = numbers;
         a.drive_frames = 200;
-        screens::combat_screen screen(std::move(a), core::shared_rng(5));
+        auto screen_made = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
+        auto& screen = *screen_made;
         const auto font = test::block_font();
         ui::theme theme;
         input::bindings bindings = ui::default_bindings();

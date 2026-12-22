@@ -3,6 +3,7 @@
 // by itself.
 #include "cockpit_test_assets.h"
 #include "core/rng.h"
+#include "games/builtin_modules.h"
 #include "games/common/combat/dos_fight.h"
 #include "games/common/combat/fight_hash.h"
 #include "games/common/combat/fight_sim.h"
@@ -115,7 +116,8 @@ TEST(fight_sim_reads, without_an_eye_the_two_aims_are_the_same) {
 
 TEST(fight_sim_reads, a_cockpit_holds_one_fight_that_sim_and_world_both_show) {
     auto a = test::cockpit_assets(games::screens::original_cockpit_layout());
-    games::screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    auto screen_made = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
+    auto& screen = *screen_made;
     const auto font = test::block_font();
     ui::theme theme;
     input::bindings bindings = ui::default_bindings();

@@ -6,6 +6,7 @@
 #include "games/common/campaign/species_vars_of.h"
 #include "games/common/campaign/world_vars.h"
 #include "games/common/present/original_presentation.h"
+#include "games/common/screens/dos_combat_screen.h"
 #include "games/common/supply/embedded_ship_stats.h"
 #include "games/common/world/world_fields.h"
 #include "games/originals/combat/original_species.h"
@@ -86,7 +87,7 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
     return common::default_rules(
         more, std::move(handlers),
         std::make_shared<const combat::species_makers>(combat::original_species_makers()), false,
-        present::make_original_presentation());
+        present::make_original_presentation(), screens::make_dos_cockpit_maker());
 }
 
 } // namespace starspeed::games::originals

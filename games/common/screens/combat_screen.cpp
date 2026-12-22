@@ -135,36 +135,28 @@ void combat_screen::fade_enemy_colours() {
     }
 }
 
-namespace {
-/// The fight the assets ask for: in the original games' world, or in the wide one where the game
-/// says so (and then the species must fly it).
-std::unique_ptr<combat::fight_sim> fight_of(const combat_screen::assets& a, core::rng* rng) {
-    const combat::environment env{a.math.get(),
-                                  a.player.trig.get(),
-                                  a.boxes.get(),
-                                  rng,
-                                  a.empty ? 0 : a.species->number(),
-                                  timing.rate,
-                                  timing.ticks,
-                                  a.weapons.get(),
-                                  a.traits.revised_ai,
-                                  a.options,
-                                  a.shape,
-                                  a.numbers};
-    if (a.world_numbers.world == combat::fight_world::kind::wide) {
-        if (!a.empty && a.species && !a.species->flies_wide())
-            throw std::logic_error("the species has no rules for a wide fight");
-        return std::make_unique<combat::wide_fight>(env, a.world_numbers);
-    }
-    return std::make_unique<combat::dos_fight>(env);
+combat::environment combat_screen::fight_environment(const assets& a, core::rng* rng) {
+    return combat::environment{a.math.get(),
+                               a.player.trig.get(),
+                               a.boxes.get(),
+                               rng,
+                               a.empty ? 0 : a.species->number(),
+                               timing.rate,
+                               timing.ticks,
+                               a.weapons.get(),
+                               a.traits.revised_ai,
+                               a.options,
+                               a.shape,
+                               a.numbers};
 }
-} // namespace
 
-combat_screen::combat_screen(assets a, core::shared_rng chance)
-    : assets_(std::move(a)), rng_(std::move(chance)), sim_(fight_of(assets_, &rng_)),
+combat_screen::combat_screen(assets a, core::shared_rng chance, fight_maker make)
+    : assets_(std::move(a)), rng_(std::move(chance)), sim_(make(assets_, &rng_)),
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
-      compositor_(assets_.layout, assets_.cockpit != nullptr), wide_view_(*painter_, compositor_) {
+      compositor_(assets_.layout, assets_.cockpit != nullptr), wide_view_(*painter_, compositor_) {}
+
+void combat_screen::start() {
     armed_ = static_cast<bool>(assets_.on_hostilities);
     blow_view_.set_effects(assets_.effects);
     blow_view_.set_art(assets_.sprites);
@@ -759,24 +751,6 @@ void combat_screen::recharge_weapons(int ticks) {
     if (const auto beat = sim_->status().beat; beat != 0xFFFF && (beat & 7) == 0)
         for (auto& heat : turret_heat_)
             heat = std::min(heat + 1, 3);
-}
-
-// The bodies of the system the fight is in, put in the fight's space (the pack's scenery_bodies
-// must allow them all; else none is placed and none is seen), and the world and sun of its sky in
-// the fight's sky (sky_bodies the same). Not while the spindrive runs.
-void combat_screen::place_scenery_bodies() {
-    const auto& set = assets_.scenery_bodies;
-    const auto& sky = assets_.scenery_sky;
-    auto* const fight = sim_->wide();
-    // (What is in the space is the pack's to say, not the renderer's: a game that draws no meshes
-    // has the same bodies in the same places, and does not show them.)
-    if (!fight || (set.items.empty() && sky.items.empty()) || assets_.drive_frames > 0 ||
-        assets_.world_numbers.scenery_bodies < static_cast<int>(set.items.size()) ||
-        assets_.world_numbers.sky_bodies < static_cast<int>(sky.items.size()))
-        return;
-    auto placed = place_system(fight->world_ref(), set, sky, timing.rate);
-    scenery_index_ = std::move(placed.scenery);
-    sky_index_ = std::move(placed.sky);
 }
 
 void combat_screen::come_out_of_drive() {
@@ -1940,21 +1914,6 @@ void combat_screen::launch(int type) {
     }
 }
 
-void combat_screen::track_forward_view() {
-    // (Drawing only: the frame the forward view came on at is read by the label's fade and by nothing else.)
-    if (!sim_->wide())
-        return;
-    const bool forward =
-        view_label_for(assets_.view_words, assets_.layout, sim_->viewpoint(), window_now_).dim;
-    if (!forward) {
-        fore_since_ = -1;
-    } else if (fore_since_ < 0 || window_now_ != fore_window_) {
-        // (Each switch to the forward view starts its time anew, a press of the window key from the eye's own view too.)
-        fore_since_ = frames_;
-        fore_window_ = window_now_;
-    }
-}
-
 void combat_screen::count_time_covered(const screen_context& ctx, bool from_pause) {
     const std::uint64_t last = std::exchange(last_tick_, ctx.tick);
     // (Time that went by with something else on top, a page or the pause: the frame that was being
@@ -2546,33 +2505,8 @@ void combat_screen::run_clock(screen_context& ctx) {
     play_waiting(ctx);
 }
 
-void combat_screen::note_frame_begins() {
-    // (Where the bodies stand as the frame begins: the views from outside, and the view flown
-    // from in a picture between the ticks, draw them on from there until the next frame, a frame
-    // late.)
-    if (sim_->wide())
-        smoothed_.keep(sim_->wide()->world_ref());
-}
-
-void combat_screen::note_frame_ran() {
-    // (The frame the world now stands at, on the render clock.)
-    if (sim_->wide())
-        outside_clock_.frame_ran(smoothed_.frames(), outside_tick_);
-}
-
-bool combat_screen::world_on_clock() const {
-    return sim_->wide() && dying_ < 0 && !exploding() && !smoothed_.empty() &&
-           outside_clock_.ready();
-}
-
 bool combat_screen::moves_between_ticks() const {
     return cinematic_now_ >= 0 || world_on_clock();
-}
-
-std::optional<std::uint64_t> combat_screen::frames_made() const {
-    if (sim_->wide())
-        return std::nullopt;
-    return frames_made_;
 }
 
 std::optional<render_clock::place>
@@ -2586,19 +2520,6 @@ combat_screen::flown_view_place(const screen_context& ctx) const {
     return outside_place(picture_part(ctx));
 }
 
-std::optional<combat::wide::vec> combat_screen::drawn_in_picture(int index,
-                                                                 const screen_context& ctx) const {
-    if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
-        return std::nullopt;
-    const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
-    const auto when = cinematic_now_ >= 0 ? std::optional(outside_place(picture_part(ctx)))
-                                          : flown_view_place(ctx);
-    if (when)
-        if (const auto shown = smoothed_.blend(static_cast<std::size_t>(index), b, *when))
-            return shown->at;
-    return b.at;
-}
-
 std::int32_t combat_screen::picture_part(const screen_context& ctx) const {
     return ctx.tick == last_tick_ ? std::clamp<std::int32_t>(ctx.sub_tick, 0, render_clock::one)
                                   : static_cast<std::int32_t>(render_clock::one);
@@ -2609,28 +2530,6 @@ render_clock::place combat_screen::outside_place(std::int32_t part) const {
     if (!outside_clock_.ready())
         return {smoothed_.frames() - 1, smoothed_.frames(), static_cast<std::int32_t>(render_clock::one)};
     return outside_clock_.at(outside_clock_.between(part));
-}
-
-std::optional<combat::wide::vec> combat_screen::drawn_at(int index, std::int32_t part) const {
-    if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
-        return std::nullopt;
-    const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
-    if (cinematic_now_ >= 0 || (part < render_clock::one && world_on_clock()))
-        if (const auto shown =
-                smoothed_.blend(static_cast<std::size_t>(index), b, outside_place(part)))
-            return shown->at;
-    return b.at;
-}
-
-std::optional<combat::wide::mat> combat_screen::drawn_attitude(int index, std::int32_t part) const {
-    if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
-        return std::nullopt;
-    const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
-    if (cinematic_now_ >= 0 || (part < render_clock::one && world_on_clock()))
-        if (const auto shown =
-                smoothed_.blend(static_cast<std::size_t>(index), b, outside_place(part)))
-            return shown->facing;
-    return b.facing;
 }
 
 void combat_screen::pod_frame() {
@@ -3066,41 +2965,6 @@ void combat_screen::leave_missile(bool heard) {
         view_sound();
 }
 
-void combat_screen::next_window() {
-    const int count = assets_.layout.window_count;
-    if (!sim_->wide() || count <= 0 || sim_->viewpoint() != 0)
-        return;
-    window_now_ = (window_now_ + 1) % count;
-    sync_window();
-    // The view says which window it is at (unless the game has no words for it).
-    if (const auto at = static_cast<std::size_t>(window_now_);
-        at < assets_.window_views.size() && !assets_.window_views[at].empty()) {
-        view_line_ = assets_.window_views[at];
-        view_clock_ = view_line_frames;
-    }
-}
-
-void combat_screen::sync_window() {
-    if (!sim_->wide())
-        return;
-    const auto& l = assets_.layout;
-    if (window_now_ < 0 || window_now_ >= l.window_count) {
-        sim_->wide()->clear_view_window();
-    } else {
-        const auto& w = l.windows[static_cast<std::size_t>(window_now_)];
-        combat::wide::view_window window;
-        window.offset = {w.x, w.y, w.z};
-        window.yaw = static_cast<std::uint16_t>(w.yaw);
-        window.pitch = static_cast<std::uint16_t>(w.pitch);
-        sim_->wide()->set_view_window(window);
-    }
-    // (The eye has jumped: the dust does not follow the jump, and what was seen is seen anew.)
-    if (std::exchange(window_synced_, window_now_) != window_now_) {
-        dust_eye_ = -1;
-        view_from_copy_ = true;
-    }
-}
-
 void combat_screen::leave_turret() {
     if (sim_->viewpoint() != 1)
         return;
@@ -3288,25 +3152,6 @@ std::optional<cinematic_event> combat_screen::cinematic_shot_event() const {
     if (cinematic_now_ < 0 || !cinematic_auto_ || !cinematic_timed_)
         return std::nullopt;
     return cinematic_event_;
-}
-
-bool combat_screen::hostile_near() const {
-    const auto* const wide = sim_->wide();
-    if (!wide || assets_.empty || !assets_.species)
-        return false;
-    // (The ships of the enemy species that are not leaving the fight, as the readout counts them,
-    // within the longest range of the radar whatever the player has zoomed it to.)
-    for (int i = 1; i < sim_->count(); ++i) {
-        const auto o = sim_->at(i);
-        if (o.state() == 0 || !is_enemy_ship(o) || (o.owner & 0x80))
-            continue;
-        const auto d = wide->from_eye(0, i);
-        flight::radar::contact_wide c;
-        c.dx = d[0], c.dy = d[1], c.dz = d[2];
-        if (radar_.sees_at_longest(c))
-            return true;
-    }
-    return false;
 }
 
 bool combat_screen::begin_shot(const cinematic_note& n) {
@@ -3613,17 +3458,6 @@ screen_action combat_screen::open_page(screen_context& ctx, std::unique_ptr<scre
     return open_over(std::move(page));
 }
 
-void combat_screen::tell_docking(int what, int body) const {
-    if (!assets_.on_docking)
-        return;
-    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
-         ++k)
-        if (scenery_index_[k] == body) {
-            assets_.on_docking(what, assets_.scenery_bodies.items[k].id);
-            return;
-        }
-}
-
 screen_action combat_screen::open_over(std::unique_ptr<ui::screen> page) {
     // A key still down as the page closes (Enter, which is also fire) must not be a shot.
     fire_ready_ = false;
@@ -3673,96 +3507,6 @@ bool combat_screen::fire_volley(const combat::turret_barrels& turret, int& gun,
             shoot(slot);
     }
     return made;
-}
-
-void combat_screen::gunner_frame() {
-    auto* const wide = sim_->wide();
-    if (!wide || assets_.world_numbers.gunner_reach <= 0)
-        return;
-    auto& world = wide->world_ref();
-    if (gunner_clock_ > 0)
-        --gunner_clock_;
-    const auto turret = ship_->turret();
-    const auto status = sim_->status();
-    // Only in a fight that has begun, and not while the player has the turret.
-    if (!turret.mind || turret.mode == 0 || status.phase != 2 || status.held || over_ || won_ ||
-        meeting_ || warning_ || sim_->viewpoint() == 1) {
-        world.gunner_rest();
-        return;
-    }
-    const int at = world.gunner_aim(target_);
-    if (at < 0 || gunner_clock_ > 0)
-        return;
-    const int range = std::min<int>(world.distance(0, at), assets_.numbers.bolt_range);
-    if (!fire_volley(turret, gunner_gun_,
-                     [&](int slot, bool heavy) { world.gunner_fire(slot, range, heavy); }))
-        return;
-    gunner_clock_ = assets_.world_numbers.gunner_wait_frames;
-    // (Said once, when the console has nothing else up.)
-    if (!gunner_told_ && banner_clock_ <= 0 && !assets_.gunner.empty()) {
-        gunner_told_ = true;
-        banner_ = assets_.gunner;
-        banner_clock_ = 3 * 15;
-    }
-}
-
-void combat_screen::wingman_frame() {
-    auto* const wide = sim_->wide();
-    if (!wide)
-        return;
-    auto& world = wide->world_ref();
-    // (A fighter that is left keeps its place by the ship only while this mind works.)
-    world.set_fighter_mind(ship_->flies_craft());
-    if (assets_.world_numbers.wingman_range <= 0)
-        return;
-    if (wingman_clock_ > 0)
-        --wingman_clock_;
-    const auto status = sim_->status();
-    // Only in a fight that has begun.
-    if (!ship_->flies_craft() || status.phase != 2 || status.held || over_ || won_ || meeting_ ||
-        warning_) {
-        world.wingman_rest();
-        return;
-    }
-    const int at = world.wingman_fly(target_);
-    if (at < 0 || wingman_clock_ > 0)
-        return;
-    const int craft = world.wingman_craft();
-    const int range = std::min<int>(world.distance(craft, at), assets_.numbers.bolt_range);
-    world.fire_blasters(craft, world.bodies[static_cast<std::size_t>(craft)].weapons, range);
-    wingman_clock_ = assets_.world_numbers.wingman_wait_frames;
-    // (Said once, when the console has nothing else up.)
-    if (!wingman_told_ && banner_clock_ <= 0 && !assets_.wingman.empty()) {
-        wingman_told_ = true;
-        banner_ = assets_.wingman;
-        banner_clock_ = 3 * 15;
-    }
-}
-
-void combat_screen::wingman_tug_frame() {
-    auto* const wide = sim_->wide();
-    if (!wide || assets_.world_numbers.wingman_tug_look <= 0)
-        return;
-    auto& world = wide->world_ref();
-    if (sim_->viewpoint() == 0)
-        tug_taken_ = false;
-    const auto status = sim_->status();
-    // Only with the part that flies a craft, in a fight that has begun; the world itself says
-    // whether what is flown is a fighter and whether the ship can be flown.
-    if (!ship_->flies_craft() || status.phase != 2 || status.held || over_ || won_ || meeting_ ||
-        warning_ || hull_gone()) {
-        world.wingman_leave_tug();
-        return;
-    }
-    if (!world.wingman_hold_tug())
-        return;
-    tug_taken_ = true;
-    // (Said once, when the console has nothing else up.)
-    if (!tug_told_ && banner_clock_ <= 0 && !assets_.wingman_tug.empty()) {
-        tug_told_ = true;
-        banner_ = assets_.wingman_tug;
-        banner_clock_ = 3 * 15;
-    }
 }
 
 int combat_screen::craft_slot() const {
@@ -3932,26 +3676,6 @@ int combat_screen::slider_speed() const {
     return surging ? 0 : std::clamp<int>(in_power(sim_->at(0).speed, speed_percent()), 0, best);
 }
 
-// The ship's whole motion in the slider's units, which are `slider_speed`'s.
-std::optional<true_speed_reading> combat_screen::true_speed_now() const {
-    if (!assets_.layout.slider.true_speed.shown || !sim_->wide())
-        return std::nullopt;
-    if (surging_out())
-        return true_speed_reading{};
-    // (While a meeting is flown or the ship comes out of the drive the world stands: the ship
-    // goes by its speed alone, whatever drift its body was left with.)
-    if (passing_ > 0 || coming_in_ > 0)
-        return true_speed_reading{slider_speed(), slider_speed()};
-    const auto motion = sim_->wide()->world_ref().motion_by_nose(0);
-    const int percent = speed_percent();
-    const auto shown = [percent](int speed) { return std::max(0, in_power(speed, percent)); };
-    true_speed_reading out;
-    out.ahead = shown(motion.ahead);
-    // (The two are rounded apart: the whole is never shown under its part.)
-    out.speed = std::max(shown(motion.speed), out.ahead);
-    return out;
-}
-
 // The throttle's setting in the slider's units, which are `slider_speed`'s. In a meeting that is
 // flown the ship goes toward it as a speed, whatever the flight assist is.
 std::optional<throttle_reading> combat_screen::throttle_now() const {
@@ -3960,42 +3684,6 @@ std::optional<throttle_reading> combat_screen::throttle_now() const {
         return std::nullopt;
     return throttle_reading{std::max(0, in_power(throttle_.target, speed_percent())),
                             thrust_fight() && !assist_on_ && !meeting_};
-}
-
-// Where the chosen destination lies from the ship, as the compass reads it: its direction in the
-// world, turned into the ship's own axes by the camera the view uses, then the angle round from
-// the nose in the ship's level plane and the angle above it. Only the wide world has a camera in
-// whole numbers, so only it has a compass; any other fight reads no place.
-compass_reading combat_screen::compass_reading_now() const {
-    compass_reading out;
-    if (!assets_.destination || !sim_->wide())
-        return out;
-    const auto place = assets_.destination();
-    if (!place)
-        return out;
-    // (Scaled so that the largest part is 30000: only the direction matters.)
-    const auto& d = place->direction;
-    const std::int64_t most = std::max({std::abs(d[0]), std::abs(d[1]), std::abs(d[2]), 1});
-    const auto part = [&](int n) {
-        return static_cast<std::int32_t>(std::int64_t{n} * 30000 / most);
-    };
-    const auto at =
-        flight::camera_vector(sim_->wide()->projection(0), part(d[0]), part(d[1]), part(d[2]));
-    using combat::wide::atan2_turn;
-    const auto turns = [](combat::wide::angle a) {
-        return static_cast<int>((static_cast<std::uint64_t>(a) + 0x8000) >> 16);
-    };
-    out.chosen = true;
-    out.name = place->name;
-    out.bearing = turns(atan2_turn(at.ahead, at.right)) & 0xFFFF;
-    const auto level = static_cast<std::int64_t>(combat::wide::isqrt64(
-        static_cast<std::uint64_t>(at.right * at.right + at.ahead * at.ahead)));
-    // (From the level plane toward up: a whole turn is 65536, and below the plane is negative.)
-    out.elevation = static_cast<std::int16_t>(turns(atan2_turn(level, at.up)));
-    // The nose is on it within half a needle frame and half a bead's step each way.
-    const int off = out.bearing < 0x8000 ? out.bearing : out.bearing - 0x10000;
-    out.in_sight = std::abs(off) <= 512 && std::abs(out.elevation) <= 512;
-    return out;
 }
 
 instrument_readings combat_screen::instruments() const {
@@ -4055,53 +3743,6 @@ std::pair<int, int> combat_screen::impact_shake_offset() const {
     return cockpit_compositor::shake_offset(s.step, size, s.sign_x, s.sign_y);
 }
 
-bool combat_screen::hit_effects_shown() const {
-    return sim_->wide() && assets_.world_numbers.hit_effects != 0 && blow_view_.has_effects() &&
-           (!assets_.hit_effects_on || *assets_.hit_effects_on);
-}
-
-void combat_screen::draw_view_label(render::renderer& r, const content::font& big, int x, int y) {
-    if (!assets_.view_label_on || !*assets_.view_label_on || !sim_->wide())
-        return;
-    const auto& l = assets_.layout;
-    const auto label = view_label_for(assets_.view_words, l, sim_->viewpoint(), window_now_);
-    if (label.text.empty())
-        return;
-    const int colour = l.view_label.colour >= 0 ? l.view_label.colour : l.message.colour;
-    int shown = colour;
-    const auto darker = [&](int entry) {
-        return nearest_darker_entry(palette_colours_, entry, l.glow_first,
-                                    l.glow_first + flight::palette_cycle::length, l.blink);
-    };
-    if (label.dim) {
-        shown = l.view_label.dim_colour >= 0 ? l.view_label.dim_colour : darker(colour);
-        // The forward view's word fades out after its seconds in that view: in steps of ever darker entries over the
-        // last second, or just gone where the palette has none darker. The frames are the screen's own (15 a second).
-        if (const int seconds = l.view_label.fore_fade_seconds; seconds > 0 && fore_since_ >= 0) {
-            const int total = seconds * timing.rate, ramp_frames = timing.rate;
-            const int elapsed = std::max(0, frames_ - fore_since_);
-            if (elapsed >= total)
-                return;
-            if (total > ramp_frames && elapsed >= total - ramp_frames) {
-                std::array<int, 3> ramp{};
-                int steps = 0;
-                for (int from = shown; steps < 3;) {
-                    const int next = darker(from);
-                    if (next == from)
-                        break;
-                    ramp[static_cast<std::size_t>(steps++)] = from = next;
-                }
-                if (steps > 0)
-                    shown = ramp[static_cast<std::size_t>((elapsed - (total - ramp_frames)) * steps / ramp_frames)];
-            }
-        }
-    }
-    render::text_style st;
-    st.fg = static_cast<std::uint8_t>(shown);
-    const auto& small = assets_.message_font.glyphs.empty() ? big : assets_.message_font;
-    r.draw_text({}, l.view_label.font == 1 ? big : small, st, x, y, label.text);
-}
-
 void combat_screen::draw_view_banner(screen_context& ctx) {
     if (!view_banner_.visible() || !assets_.cinematic)
         return;
@@ -4132,102 +3773,6 @@ void combat_screen::draw_view_banner(screen_context& ctx) {
                            ? assets_.message_font
                            : ctx.font;
     view_banner_.draw(ctx.renderer, font, assets_.layout.space.width, drawn);
-}
-
-void combat_screen::show_strikes() {
-    const auto* const wide = sim_->wide();
-    if (!wide)
-        return;
-    const auto& n = assets_.world_numbers;
-    const auto& world = wide->world_ref();
-    // The blasts of the frame, for the bursts the pack's effects show in their place (they are
-    // only read: where each is, how it moves and how large its body was).
-    if (assets_.effects && assets_.effects->given && !assets_.effects->destroyed.empty()) {
-        std::vector<burst_effects::blast> blasts;
-        for (int i = 0; i < world.count; ++i) {
-            const auto& b = world.bodies[static_cast<std::size_t>(i)];
-            if (b.state() != 0x8000)
-                continue;
-            const auto v = world.velocity_of(b);
-            blasts.push_back({i, b.timer, {b.at.x, b.at.y, b.at.z}, {v.x, v.y, v.z}, b.radius});
-        }
-        burst_view_.step(blasts);
-    }
-    const bool shows = hit_effects_shown();
-    if (!shows)
-        blow_view_.clear();
-    else {
-        blow_view_.step();
-        // (What was struck carries its marks along while they last.)
-        for (auto& it : blow_view_.items()) {
-            const auto& b = world.bodies[static_cast<std::size_t>(it.victim)];
-            if (b.state() != 0)
-                it.where = {b.at.x + it.offset[0], b.at.y + it.offset[1], b.at.z + it.offset[2]};
-        }
-    }
-    // (The turret is the ship's: blows on the ship are recorded against body 0.)
-    const int flown_body = sim_->viewpoint() == 1 ? 0 : sim_->viewpoint();
-    for (const auto& blow : sim_->strikes()) {
-        if (blow.what != combat::strike::result::turned)
-            flash_cinematic_viewer(blow.victim, blow.what == combat::strike::result::shield);
-        const auto& victim = world.bodies[static_cast<std::size_t>(blow.victim)];
-        // (The glass and the shake are the view's: a blow comes from the side of the view it comes
-        // from, which out of another window is not the side of the ship.)
-        auto in_view = blow;
-        in_view.direction = felt_in_view(blow.direction);
-        if (shows) {
-            blow_view_.add(blow, {victim.at.x, victim.at.y, victim.at.z});
-            if (sim_->viewpoint() == 0)
-                blow_view_.mark_window(in_view);
-        }
-        // A blow that did harm to what is flown shakes the picture by its damage (a ram has its
-        // own shake from the bump).
-        if (n.hit_shake > 0 && n.hit_effects != 0 && n.shake_frames > 0 &&
-            blow.victim == flown_body && blow.what == combat::strike::result::hull &&
-            blow.how != combat::strike::weapon::ram && blow.damage > 0)
-            start_shake(n.shake_least + (n.shake_most - n.shake_least) *
-                                            std::min(blow.damage, n.hit_shake) / n.hit_shake,
-                        in_view.direction[0] > 0 ? -1 : 1, in_view.direction[2] > 0 ? 1 : -1);
-    }
-}
-
-void combat_screen::draw_hit_effects(render::renderer& r, int eye,
-                                     const space3d::view_window& window) {
-    if (!sim_->wide())
-        return;
-    const auto& wide = *sim_->wide();
-    // (Looking out of a window, the ships are drawn from its place and way, and so is the flash.)
-    const auto at = wide.world_ref().view_eye_at(eye);
-    // (A destroyed body's burst is how the fight shows its end, not a blow's mark: the player's
-    // switch does not take it away.)
-    const bool square = assets_.layout.square_models;
-    burst_view_.draw(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square);
-    if (!hit_effects_shown())
-        return;
-    // (In a view from outside the bodies are drawn between the frames, a frame late: a mark follows
-    // its victim as it is drawn. The world's bodies are at their drawn places while the picture of
-    // the view is made.)
-    std::vector<std::array<std::int32_t, 3>> placed;
-    const bool follows = cinematic_now_ >= 0 || drawing_on_clock_;
-    if (follows) {
-        const auto& world = wide.world_ref();
-        for (auto& it : blow_view_.items()) {
-            placed.push_back(it.where);
-            const auto& b = world.bodies[static_cast<std::size_t>(it.victim)];
-            if (b.state() != 0)
-                it.where = {b.at.x + it.offset[0], b.at.y + it.offset[1], b.at.z + it.offset[2]};
-        }
-    }
-    blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square);
-    if (follows) {
-        std::size_t k = 0;
-        for (auto& it : blow_view_.items())
-            it.where = placed[k++];
-    }
-    // The window's own marks are on the ship's window only, and from a free eye outside the ship
-    // there is no glass to carry them.
-    if (eye == 0 && !wide.eye_is_free(0))
-        blow_view_.draw_window(r, window);
 }
 
 void combat_screen::take_impact(int bits, const combat::impact* blow) {

@@ -17,6 +17,7 @@
 #include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/wide_combat_screen.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
 #include "input/recording.h"
@@ -184,13 +185,13 @@ struct options {
     bool with_hull = false;
     std::optional<screens::cinematic_banner> banner; ///< the layout's banner record, if not the default
     std::function<void(screens::cockpit_layout&)> change_layout;
-    std::function<void(screens::combat_screen::assets&)> change_assets;
+    std::function<void(screens::wide_combat_screen::assets&)> change_assets;
 };
 
 /// A cockpit of the wide world on a headless renderer, with cinematic views, flown by key presses.
 struct fight {
     screens::cockpit_layout layout;
-    std::unique_ptr<screens::combat_screen> screen;
+    std::unique_ptr<screens::wide_combat_screen> screen;
     std::unique_ptr<render::indexed_renderer> r;
     content::font font = test::block_font();
     ui::theme theme;
@@ -239,7 +240,7 @@ struct fight {
             a.cinematic_chosen = chosen;
         }
         if (o.pausable)
-            a.on_pause = [this](std::shared_ptr<screens::combat_screen::assets::pause_request>,
+            a.on_pause = [this](std::shared_ptr<screens::wide_combat_screen::assets::pause_request>,
                                 bool, bool) -> std::unique_ptr<ui::screen> {
                 ++pages;
                 return std::make_unique<a_page>();
@@ -247,7 +248,7 @@ struct fight {
         if (o.pausable)
             a.on_navigate = [this](const combat::ship_model&, bool, bool, bool) {
                 ++pages;
-                screens::combat_screen::assets::navigation nav;
+                screens::wide_combat_screen::assets::navigation nav;
                 nav.chart = std::make_unique<a_page>();
                 nav.departure = std::make_shared<int>(0);
                 return nav;
@@ -264,7 +265,7 @@ struct fight {
         bracket->width = 9, bracket->height = 9;
         bracket->pixels.assign(81, 0xF1);
         a.bracket = bracket;
-        screen = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
+        screen = std::make_unique<screens::wide_combat_screen>(std::move(a), core::shared_rng(5));
         r = std::make_unique<render::indexed_renderer>(layout.space);
         input = std::make_unique<input::input_state>(bindings);
         ctx = std::make_unique<ui::screen_context>(*r, *input, font, theme);
@@ -513,7 +514,7 @@ TEST(cinematic_view, nothing_the_cockpit_would_show_is_in_the_picture_of_a_view)
             l.flight_path.shown = true;
             l.flight_path.least_speed = 0;
         };
-        o.change_assets = [hud](screens::combat_screen::assets& a) {
+        o.change_assets = [hud](screens::wide_combat_screen::assets& a) {
             if (!hud)
                 return;
             a.cockpit = test::pattern(a.layout.space.width, a.layout.space.height, 99);
@@ -1040,7 +1041,7 @@ namespace {
 /// by the keys it is given.
 struct wide_practice {
     session run{test::block_font(), ui::default_bindings()};
-    screens::combat_screen* screen = nullptr;
+    screens::wide_combat_screen* screen = nullptr;
     std::shared_ptr<screens::cinematic_choice> chosen =
         std::make_shared<screens::cinematic_choice>();
     /// `given` (if any) are the views, and `quiet` leaves no enemy ship in the fight.
@@ -1068,7 +1069,8 @@ struct wide_practice {
             chosen->views = way;
             a.cinematic_chosen = chosen;
         }
-        auto cockpit = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
+        auto cockpit =
+            std::make_unique<screens::wide_combat_screen>(std::move(a), core::shared_rng(5));
         screen = cockpit.get();
         run.screens().push(std::move(cockpit));
     }
@@ -1195,7 +1197,7 @@ cinematic_view a_shot(std::string id, cinematic_for for_, std::vector<cinematic_
 options armed(std::vector<place> places = {}) {
     options o;
     o.places = std::move(places);
-    o.change_assets = [](screens::combat_screen::assets& a) {
+    o.change_assets = [](screens::wide_combat_screen::assets& a) {
         a.weapons = std::make_shared<combat::weapon_stats>(toys::weapon_table());
         a.boxes = std::make_shared<combat::hit_boxes>(toys::box_table(), toys::box_base,
                                                       toys::box_pointers);
@@ -2051,7 +2053,7 @@ namespace {
 std::vector<int> shield_ticks(bool view, int ticks) {
     options o = armed({{250, 900, -100}});
     const auto armed_assets = o.change_assets;
-    o.change_assets = [armed_assets](screens::combat_screen::assets& a) {
+    o.change_assets = [armed_assets](screens::wide_combat_screen::assets& a) {
         armed_assets(a);
         auto boxes = formats::parse_model_catalog(big_triangle(9));
         EXPECT_TRUE(boxes);
@@ -2208,7 +2210,7 @@ TEST(cinematic_view, the_bursts_of_a_ship_breaking_up_are_about_the_wreck_in_a_v
     const auto farthest = [](bool view) {
         options o;
         o.with_hull = true;
-        o.change_assets = [](screens::combat_screen::assets& a) {
+        o.change_assets = [](screens::wide_combat_screen::assets& a) {
             auto effects = std::make_shared<combat::fight_effects>();
             effects->given = true;
             combat::burst_look look;
@@ -2255,7 +2257,7 @@ struct flashes {
 flashes flashes_of_a_ship_turned(std::uint32_t heading) {
     options o;
     o.with_hull = true;
-    o.change_assets = [](screens::combat_screen::assets& a) {
+    o.change_assets = [](screens::wide_combat_screen::assets& a) {
         auto effects = std::make_shared<combat::fight_effects>();
         effects->given = true;
         combat::burst_look look;
@@ -3041,7 +3043,7 @@ TEST(cinematic_view, a_mark_where_a_ship_was_struck_goes_by_with_the_hull_drawn_
     options o;
     o.places = {{-900, 1800, 0}};
     o.numbers.hit_effects = 1;
-    o.change_assets = [](screens::combat_screen::assets& a) {
+    o.change_assets = [](screens::wide_combat_screen::assets& a) {
         auto effects = std::make_shared<combat::fight_effects>();
         combat::hit_look look;
         look.colours = {flash_colour};

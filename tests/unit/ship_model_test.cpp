@@ -6,6 +6,7 @@
 #include "ext/context.h"
 #include "ext/event_bus.h"
 #include "ext/registry.h"
+#include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/game_data_files.h"
@@ -1511,7 +1512,8 @@ TEST(ship_model, a_cockpit_flies_and_draws_with_a_ship_of_the_games_own_shape) {
         combat::ship_holder(std::make_unique<combat::declared_ship_model>(data.ship_layout, rules));
     a.lights = {{4, 150, 3, 3}, {12, 150, 3, 3}};
     a.options.heavy_cannon_from_fitting = true;
-    screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    auto screen_made = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
+    auto& screen = *screen_made;
     // (The original ship's block is not there to read: asking for it is refused, not undefined.)
     EXPECT_THROW((void)screen.ship(), std::logic_error);
     EXPECT_NE(screen.ship_model().declared(), nullptr);

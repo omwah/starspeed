@@ -1,6 +1,7 @@
 // The cockpit laid out by its record: the reader of a pack's record, every element drawn where a
 // moved record puts it, and a cockpit at 1280 x 720 on both renderers, steered as at 320 x 200.
 #include "cockpit_test_assets.h"
+#include "games/builtin_modules.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
@@ -132,8 +133,7 @@ std::unique_ptr<drawn_cockpit> cockpit_of(const cockpit_layout& layout, int miss
     auto a = test::cockpit_assets(layout);
     a.cockpit = marked_cockpit(layout, 0x55);
     a.missiles = missiles;
-    out->screen =
-        std::make_unique<games::screens::combat_screen>(std::move(a), core::shared_rng(5));
+    out->screen = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
     render::indexed_renderer scratch(layout.space);
     games::ui::screen_context ctx{scratch, out->input, out->font, out->theme};
     for (int i = 0; i < ticks; ++i)
@@ -375,7 +375,8 @@ TEST(cockpit_layout, a_line_is_put_up_in_the_moved_message_bar) {
 TEST(cockpit_layout, the_plain_view_is_laid_out_by_the_record) {
     const auto l = moved_layout();
     auto a = test::cockpit_assets(l, false);
-    games::screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    auto screen_made = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
+    auto& screen = *screen_made;
     content::font font = test::block_font();
     games::ui::theme theme;
     const auto bindings = games::ui::default_bindings();
@@ -427,7 +428,8 @@ TEST(cockpit_layout,
         made->asked = asked;
         return std::unique_ptr<controls::flight_controls>(std::move(made));
     };
-    games::screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    auto screen_made = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
+    auto& screen = *screen_made;
     content::font font = test::block_font();
     games::ui::theme theme;
     const auto bindings = games::ui::default_bindings();
@@ -754,7 +756,7 @@ TEST(cockpit_layout, a_mouse_sweep_across_1280_units_steers_as_one_across_320) {
         auto a = test::cockpit_assets(l);
         a.approach = true;
         session.screens().push(
-            std::make_unique<games::screens::combat_screen>(std::move(a), core::shared_rng(5)));
+            games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5)));
         auto* cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
         (void)session.tick();
         const int step = l.space.width / 80; // (4 units of 320 a tick)
@@ -2637,7 +2639,8 @@ TEST(cockpit_layout, a_throttle_tick_is_not_there_out_of_the_bay_in_the_drive_or
     const auto tick_of = [&](const auto& set, const auto& then) {
         auto a = test::cockpit_assets(layout);
         set(a);
-        games::screens::combat_screen screen(std::move(a), core::shared_rng(5));
+        auto screen_made = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
+        auto& screen = *screen_made;
         then(screen);
         return screen.instruments().throttle.has_value();
     };
@@ -2772,8 +2775,7 @@ struct meeting_rig {
         a.numbers.meeting_approach_gain = gain;
         a.numbers.meeting_approach_frames = 30;
         a.numbers.meeting_max_frames = max_frames;
-        c->screen =
-            std::make_unique<games::screens::combat_screen>(std::move(a), core::shared_rng(5));
+        c->screen = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
         games::screens::combat_screen::meeting_plan plan;
         const auto lead = [this](const char* name) {
             return games::screens::combat_screen::next_fn(

@@ -14,6 +14,7 @@
 #include "games/common/hooks/travel_rules.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/present/presentation.h"
+#include "games/common/screens/cockpit_maker.h"
 
 #include <functional>
 #include <memory>
@@ -36,12 +37,14 @@ inherited_rule_stop set_inherited_rule_stop(inherited_rule_stop stop);
 /// data names; what is added to either later is found too. With `own_rules`, every rule provided
 /// stops the program (see `inherited_rule_stop`) if it is reached: a game with its own rules must
 /// replace each service, and a module that replaces one without calling what it replaces never
-/// reaches it. `drawing` is provided first, as the game's presentation (null: none is).
+/// reaches it. `drawing` is provided first, as the game's presentation, and `cockpits` with it, as
+/// what makes the cockpits of the game's fights (null: none is).
 void provide_default_rules(ext::context& context,
                            std::shared_ptr<const combat::species_makers> makers,
                            std::shared_ptr<const hooks::species_handlers> handlers,
                            bool own_rules = false,
-                           std::unique_ptr<present::presentation> drawing = nullptr);
+                           std::unique_ptr<present::presentation> drawing = nullptr,
+                           std::unique_ptr<screens::cockpit_maker> cockpits = nullptr);
 
 /// The names of the services `services` still has as the original games' rules (none replaced
 /// them), in a fixed order. A service that a module wrapped is not named, whether or not the
@@ -52,11 +55,12 @@ std::vector<std::string> inherited_rules(ext::registry& services);
 /// what a game adds over them, and `handlers` holds what that game registers by name (the common
 /// story events are added). Without `handlers`, none are registered. `makers` is what builds the
 /// species' rules (none without them: no species fights). `drawing` is the game's presentation
-/// (none without it).
+/// and `cockpits` what makes its fights' cockpits (none without them).
 std::shared_ptr<ext::registry>
 default_rules(const std::function<void(ext::context&)>& more = {},
               std::shared_ptr<hooks::species_handlers> handlers = {},
               std::shared_ptr<const combat::species_makers> makers = {}, bool own_rules = false,
-              std::unique_ptr<present::presentation> drawing = nullptr);
+              std::unique_ptr<present::presentation> drawing = nullptr,
+              std::unique_ptr<screens::cockpit_maker> cockpits = nullptr);
 
 } // namespace starspeed::games::common

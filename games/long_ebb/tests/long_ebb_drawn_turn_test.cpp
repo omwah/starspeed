@@ -11,6 +11,7 @@
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/wide_combat_screen.h"
 #include "games/common/session.h"
 #include "games/common/supply/cinematic_layout_json.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
@@ -52,7 +53,7 @@ struct turning_fight {
             walk->screen_name() != "talk" || !leave_the_first_talk(*walk, *run.session, *run.game))
             return ::testing::AssertionFailure() << "the game does not begin";
         auto screen = run.game->make_combat(2, 1, false);
-        cockpit = dynamic_cast<screens::combat_screen*>(screen.get());
+        cockpit = dynamic_cast<screens::wide_combat_screen*>(screen.get());
         if (!cockpit)
             return ::testing::AssertionFailure() << "no fight";
         run.session->screens().push(std::move(screen));
@@ -92,7 +93,7 @@ struct turning_fight {
 
     long_ebb_run run;
     std::unique_ptr<games::headless_run> walk;
-    screens::combat_screen* cockpit = nullptr;
+    screens::wide_combat_screen* cockpit = nullptr;
     int other = -1;
     int x = 400;
 };

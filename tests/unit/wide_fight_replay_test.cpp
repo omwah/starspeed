@@ -3,6 +3,7 @@
 // a wide fight and after it: a fight of the wide world leaves a save as it was.
 #include "cockpit_test_assets.h"
 #include "core/rng.h"
+#include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/wide_fight.h"
@@ -46,7 +47,7 @@ struct wide_practice {
                                                       toys::box_pointers);
         a.weapons = std::make_shared<combat::weapon_stats>(toys::weapon_table());
         a.world_numbers.world = combat::fight_world::kind::wide;
-        auto cockpit = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
+        auto cockpit = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
         screen = cockpit.get();
         run.screens().push(std::move(cockpit));
     }

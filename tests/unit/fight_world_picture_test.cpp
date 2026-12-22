@@ -10,6 +10,7 @@
 #include "engine/audio/cue_map.h"
 #include "engine/audio/sound_driver.h"
 #include "formats/original/model.h"
+#include "games/builtin_modules.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/combat/wide/wide_fight.h"
 #include "games/common/present/mesh_painter.h"
@@ -165,7 +166,7 @@ struct flown {
         bracket->width = 9, bracket->height = 9;
         bracket->pixels.assign(81, bracket_colour);
         a.bracket = bracket;
-        screen = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
+        screen = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
         r = std::make_unique<render::indexed_renderer>(layout.space);
         input = std::make_unique<input::input_state>(bindings);
         ctx = std::make_unique<ui::screen_context>(*r, *input, font, theme);

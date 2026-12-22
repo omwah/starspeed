@@ -503,9 +503,12 @@ inherited_rule_stop set_inherited_rule_stop(inherited_rule_stop stop) {
 void provide_default_rules(ext::context& context,
                            std::shared_ptr<const combat::species_makers> makers,
                            std::shared_ptr<const hooks::species_handlers> handlers, bool own_rules,
-                           std::unique_ptr<present::presentation> drawing) {
+                           std::unique_ptr<present::presentation> drawing,
+                           std::unique_ptr<screens::cockpit_maker> cockpits) {
     if (drawing)
         context.provide<present::presentation>(std::move(drawing));
+    if (cockpits)
+        context.provide<screens::cockpit_maker>(std::move(cockpits));
     context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>(own_rules));
     context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>(own_rules));
     context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>(own_rules));
@@ -560,7 +563,8 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
                                              std::shared_ptr<hooks::species_handlers> handlers,
                                              std::shared_ptr<const combat::species_makers> makers,
                                              bool own_rules,
-                                             std::unique_ptr<present::presentation> drawing) {
+                                             std::unique_ptr<present::presentation> drawing,
+                                             std::unique_ptr<screens::cockpit_maker> cockpits) {
     if (!handlers) {
         handlers = std::make_shared<hooks::species_handlers>();
     }
@@ -570,7 +574,7 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
     context.as_mod("starspeed.common", [&](ext::context& c) {
         provide_default_rules(
             c, makers ? std::move(makers) : std::make_shared<const combat::species_makers>(),
-            handlers, own_rules, std::move(drawing));
+            handlers, own_rules, std::move(drawing), std::move(cockpits));
     });
     if (more)
         context.as_mod("starspeed.game", [&](ext::context& c) { more(c); });

@@ -4,6 +4,7 @@
 #include "games/common/combat/wide/wide_math.h"
 #include "games/common/hooks/page_keys.h"
 #include "games/common/preferences.h"
+#include "games/common/screens/cockpit_maker.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/screens/scenery_models.h"
 #include "games/common/screens/scenery_sun.h"
@@ -1089,7 +1090,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             return saving ? std::unique_ptr<ui::screen>() : open(saving, std::move(sink), self);
         };
     }
-    auto cockpit = std::make_unique<screens::combat_screen>(std::move(a), rng_);
+    auto cockpit = ext::service_ref<screens::cockpit_maker>(*services_)->make(std::move(a), rng_);
     cockpits().cockpit_shown() = cockpit->watch();
     // (A cockpit of the drive, a warning or a meeting held in it, is not one come to; nor is a
     // practice fight's.)

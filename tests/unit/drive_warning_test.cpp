@@ -8,6 +8,7 @@
 #include "cockpit_test_assets.h"
 #include "core/rng.h"
 #include "formats/modern/wav.h"
+#include "games/builtin_modules.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/screens.h"
 #include "games/common/ui/ui.h"
@@ -113,7 +114,7 @@ struct warned {
         auto a = test::cockpit_assets(screens::original_cockpit_layout());
         a.approach = true;
         a.drive_frames = frames;
-        screen = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
+        screen = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
         screens::combat_screen::warning_plan plan;
         const auto lead = [this](const char* name) {
             return screens::combat_screen::next_fn([this, name]() -> std::unique_ptr<ui::screen> {
@@ -240,7 +241,8 @@ TEST(drive_warning, the_warning_keeps_how_far_it_has_run_and_a_restored_one_goes
 TEST(drive_warning, a_cockpit_with_no_warning_has_none_to_keep) {
     auto a = test::cockpit_assets(screens::original_cockpit_layout());
     a.drive_frames = 60;
-    screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    auto screen_made = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
+    auto& screen = *screen_made;
     EXPECT_FALSE(screen.warning());
     EXPECT_FALSE(screen.warning_now());
 }
@@ -267,7 +269,8 @@ TEST(drive_warning, a_rush_that_leads_into_a_warning_plays_no_fall_and_the_warni
     a.approach = true;
     a.drive_frames = 30;
     a.after_drive = [w]() -> std::unique_ptr<ui::screen> { return std::move(w->screen); };
-    screens::combat_screen rush(std::move(a), core::shared_rng(5));
+    auto rush_made = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
+    auto& rush = *rush_made;
     ui::screen_action action;
     for (int i = 0; i < 4000 && action.what == ui::screen_action::kind::none; ++i)
         action = r.tick(rush);
@@ -301,7 +304,7 @@ struct held_meeting {
         a.drive_frames = 1000;
         a.on_pause = [](std::shared_ptr<screens::combat_screen::assets::pause_request>, bool,
                         bool) -> std::unique_ptr<ui::screen> { return std::make_unique<page_over>(); };
-        screen = std::make_unique<screens::combat_screen>(std::move(a), core::shared_rng(5));
+        screen = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
         screens::combat_screen::warning_plan plan;
         plan.species = 3;
         plan.level = 1;

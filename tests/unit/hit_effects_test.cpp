@@ -4,6 +4,7 @@
 // blow gives by its damage; the switch in the settings; and that none of it touches the fight.
 #include "cockpit_test_assets.h"
 #include "core/rng.h"
+#include "games/builtin_modules.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/combat/fight_effects.h"
 #include "games/common/combat/fight_world.h"
@@ -198,7 +199,7 @@ struct flown {
         a.sprites = o.art;
         *on = o.switched_on;
         a.hit_effects_on = on;
-        screen = std::make_unique<screens::combat_screen>(std::move(a), chance);
+        screen = games::make_cockpit_maker()->make(std::move(a), chance);
         r = std::make_unique<render::indexed_renderer>(layout.space);
         input = std::make_unique<input::input_state>(bindings);
         ctx = std::make_unique<ui::screen_context>(*r, *input, font, theme);

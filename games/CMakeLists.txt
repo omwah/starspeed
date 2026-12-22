@@ -53,18 +53,20 @@ target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed
 # (Known edge to the wide world: cockpit_instruments' wide twins.)
 target_link_libraries(starspeed_game_screens PRIVATE starspeed::game_combat_wide)
 
-# The original games' screens of their own: the fight's view and the opening movie's screen.
-add_library(starspeed_game_dos16_screens STATIC common/screens/fight_view.cpp common/screens/opening_screen.cpp)
+# The original games' screens of their own: the fight's view, the cockpit of their fights and the opening movie's
+# screen.
+add_library(starspeed_game_dos16_screens STATIC common/screens/fight_view.cpp common/screens/dos_combat_screen.cpp common/screens/opening_screen.cpp)
 add_library(starspeed::game_dos16_screens ALIAS starspeed_game_dos16_screens)
 target_include_directories(starspeed_game_dos16_screens PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_dos16_screens PUBLIC starspeed::game_screens starspeed::game_opening starspeed::game_dos16_combat)
+target_link_libraries(starspeed_game_dos16_screens PUBLIC starspeed::game_screens starspeed::game_combat_screen starspeed::game_opening starspeed::game_dos16_combat)
 
-# The wide world's views: its fight view and painter, the cinematic camera, the scenery, the blows' and bursts' effects.
-add_library(starspeed_game_wide_view STATIC common/screens/fight_view_wide.cpp common/screens/cinematic_camera.cpp common/screens/smoothed_places.cpp common/screens/render_clock.cpp common/screens/view_banner.cpp common/screens/wide_view_painter.cpp
+# The wide world's views: its fight view and painter, the cockpit of its fights, the cinematic camera, the scenery, the
+# blows' and bursts' effects.
+add_library(starspeed_game_wide_view STATIC common/screens/wide_combat_screen.cpp common/screens/fight_view_wide.cpp common/screens/cinematic_camera.cpp common/screens/smoothed_places.cpp common/screens/render_clock.cpp common/screens/view_banner.cpp common/screens/wide_view_painter.cpp
   common/screens/scenery_sun.cpp common/screens/scenery_models.cpp common/screens/system_look.cpp common/screens/hit_effects.cpp common/screens/burst_effects.cpp common/screens/drive_burn.cpp common/screens/blow_art.cpp)
 add_library(starspeed::game_wide_view ALIAS starspeed_game_wide_view)
 target_include_directories(starspeed_game_wide_view PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_view PUBLIC starspeed::game_screens starspeed::game_combat_wide)
+target_link_libraries(starspeed_game_wide_view PUBLIC starspeed::game_screens starspeed::game_combat_screen starspeed::game_combat_wide)
 # (Known edge to the original games' side: the wide painter draws with the original fight view's helpers.)
 target_link_libraries(starspeed_game_wide_view PRIVATE starspeed::game_dos16_screens)
 
@@ -289,7 +291,7 @@ add_library(starspeed_game_originals STATIC ${CMAKE_CURRENT_BINARY_DIR}/embedded
   originals/combat/acari.cpp originals/combat/archzeveult.cpp originals/combat/athdal.cpp originals/combat/automata.cpp originals/combat/balath.cpp originals/combat/blephar.cpp originals/combat/brood.cpp originals/combat/collector.cpp originals/combat/dacian.cpp originals/combat/didin.cpp originals/combat/dignee.cpp originals/combat/fel.cpp originals/combat/halicot.cpp originals/combat/human.cpp originals/combat/jot.cpp originals/combat/lutin.cpp originals/combat/monad.cpp originals/combat/moonchi.cpp originals/combat/rill.cpp originals/combat/second_species.cpp originals/combat/stentor.cpp originals/combat/thoth.cpp originals/combat/trajan.cpp originals/combat/venge.cpp originals/combat/vitagen.cpp originals/combat/vorc.cpp originals/combat/vort.cpp originals/combat/zeveult.cpp originals/combat/zor.cpp)
 add_library(starspeed::game_originals ALIAS starspeed_game_originals)
 target_include_directories(starspeed_game_originals PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_originals PUBLIC starspeed::game_combat starspeed::game_dos16_combat starspeed::game_dos16_content starspeed::game_dos16_present starspeed::game_campaign starspeed::game_hooks starspeed::game_world)
+target_link_libraries(starspeed_game_originals PUBLIC starspeed::game_combat starspeed::game_dos16_combat starspeed::game_dos16_content starspeed::game_dos16_present starspeed::game_dos16_screens starspeed::game_campaign starspeed::game_hooks starspeed::game_world)
 
 # Hyperspeed (1991): its module, rules, pages, ending and sound.
 add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_module.cpp hyperspeed/hyperspeed_front_end.cpp hyperspeed/colony.cpp hyperspeed/hyperspeed_pages.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_rules.cpp hyperspeed/hyperspeed_world.cpp hyperspeed/hyperspeed_aftermath.cpp hyperspeed/front_screens.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
@@ -331,7 +333,8 @@ add_library(starspeed_game_modules STATIC builtin_modules.cpp)
 add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_module_common starspeed::game_pack_module starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::game_long_ebb
-                      starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_dos16_present)
+                      starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_dos16_present
+                      starspeed::game_dos16_screens starspeed::game_wide_view)
 
 # The wide world: whole-number maths (exact roots, a sine table, an arctangent, Q30 rotation matrices), contacts and the world itself.
 add_library(starspeed_game_combat_wide STATIC common/combat/wide/wide_math.cpp common/combat/wide/contact.cpp common/combat/wide/gyro.cpp common/combat/wide/wide_impulse.cpp common/combat/wide/wide_gravity.cpp common/combat/wide/wide_tug.cpp common/combat/wide/manifold.cpp common/combat/wide/wide_world.cpp common/combat/wide/wide_fight.cpp)

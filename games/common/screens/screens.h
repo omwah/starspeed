@@ -760,7 +760,13 @@ inline constexpr int charge_rows(int charge, int rise) {
     return (charge * rise) >> 11;
 }
 
-class combat_screen final : public screen {
+/// The cockpit and its fight. What both worlds of fights share is here: the frame loop, the
+/// player's orders, the ship, the console's lines and the cockpit's picture. What a world of its
+/// own does is in the screen of that world, which derives from this one and answers the world's
+/// hooks below (`dos_combat_screen` for the original games' world, in dos_combat_screen.h, and
+/// `wide_combat_screen` for the wide one, in wide_combat_screen.h); a game's rules make them
+/// (`cockpit_maker`).
+class combat_screen : public screen {
 public:
     /// A blow on the player's ship as the fight's step has dealt it, for `assets::on_ship_hit`.
     struct ship_blow {
@@ -1110,7 +1116,6 @@ public:
         /// size).
         cockpit_layout layout = original_cockpit_layout();
     };
-    explicit combat_screen(assets a, core::shared_rng chance = {});
     /// The space of the cockpit's layout.
     core::layout_space layout() const override { return assets_.layout.space; }
     /// The window the 3D view is drawn in: the cockpit's, or the plain view without a cockpit
@@ -1333,11 +1338,12 @@ public:
 
     /// The instruments as they read now, but for the fuel (which is the ship's cargo's to say).
     instrument_readings instruments() const;
-    /// What the compass dial reads now (no place chosen: not `chosen`).
-    compass_reading compass_reading_now() const;
+    /// What the compass dial reads now (no place chosen: not `chosen`): only a world whose camera
+    /// is in whole numbers has a compass (the wide one); any other reads no place.
+    virtual compass_reading compass_reading_now() const { return {}; }
     /// Where the cockpit's view has the flight path marker now: none where the layout has none,
     /// the fight is not a wide one or the ship is almost still.
-    std::optional<flight_path_place> flight_path_now() const;
+    virtual std::optional<flight_path_place> flight_path_now() const { return std::nullopt; }
     /// Lets another see this cockpit for as long as it exists.
     std::weak_ptr<combat_screen* const> watch() const { return self_; }
 
@@ -1382,6 +1388,19 @@ public:
     /// The line the cockpit's message bar shows now (empty: none).
     std::string message_line() const;
 
+protected:
+    /// What makes the fight of the screen's world, with the generator it is given.
+    using fight_maker = std::unique_ptr<combat::fight_sim> (*)(const assets&, core::rng*);
+    /// The screen of a world is made with the fight of that world; it calls `start` last.
+    combat_screen(assets a, core::shared_rng chance, fight_maker make);
+    /// What the cockpit does as it is made, once the screen of its world is: the cockpit set up and
+    /// the fight begun. (The world's hooks are called from here: so it is not done by this
+    /// constructor.)
+    void start();
+    /// What the fight of the assets is made with.
+    static combat::environment fight_environment(const assets& a, core::rng* rng);
+
+public:
     // ---- the cinematic views ---------------------------------------------------------------
     //
     // A cinematic view is a camera outside what is flown (`cinematic_layout`): the screen puts the
@@ -1429,13 +1448,6 @@ public:
     /// too in a picture drawn between the ticks (`part` under 65536: a window that draws on the
     /// display's clock), and where it stands at a tick. None for a number outside the table, or in
     /// a fight of the original games.
-    /// `part` is how far into the tick after the last the picture is drawn, in 65536ths (see
-    /// `ui::screen_context::sub_tick`; 65536, the default: at the last tick).
-    std::optional<combat::wide::vec> drawn_at(int index,
-                                              std::int32_t part = render_clock::one) const;
-    /// The same for the way body `index` is turned (its `facing`).
-    std::optional<combat::wide::mat> drawn_attitude(int index,
-                                                    std::int32_t part = render_clock::one) const;
     /// The stars and the specks of dust of the last view whose sky was drawn, as they were placed
     /// (for tests).
     const std::vector<flight::sky::mark>& drawn_stars() const {
@@ -1447,16 +1459,10 @@ public:
     /// What the last view of a wide fight drew (the bodies, the sky and the scenery), each as it
     /// was placed and turned (for tests).
     const std::vector<seen_wide>& drawn_things() const { return wide_view_.drawn_things(); }
-    /// Where body `index` is drawn in the next picture drawn with `ctx`, whatever the view: under
-    /// a page (the screen not updated in the game's last tick) too.
-    std::optional<combat::wide::vec> drawn_in_picture(int index, const screen_context& ctx) const;
     /// A view from outside the ship is shown, or the cockpit's view of a wide fight (the ship's,
     /// a craft's or the turret's): it is drawn at the display's rate, between the ticks, on the
     /// render clock (see `world_on_clock`).
     bool moves_between_ticks() const override;
-    /// In the original games' world (not the wide one): the frames made so far, the frames of the
-    /// fight and of the ship breaking up (`ui::screen::frames_made`).
-    std::optional<std::uint64_t> frames_made() const override;
 
     // ---- the automatic shots ---------------------------------------------------------------
     //
@@ -1474,15 +1480,16 @@ public:
 
     /// `what` has happened (`body`: the scenery body a docking is at, where it matters).
     void note_cinematic_event(cinematic_event what, int body = -1);
-    /// Tells `assets::on_docking` of the docking place of the body of scenery at `body`.
-    void tell_docking(int what, int body) const;
+    /// Tells `assets::on_docking` of the docking place of the body of scenery at `body` (only a
+    /// world with scenery bodies has one).
+    virtual void tell_docking(int /*what*/, int /*body*/) const {}
     /// What the automatic shot shown is for (none: none is shown, or one begun by
     /// `show_cinematic`).
     std::optional<cinematic_event> cinematic_shot_event() const;
     /// A hostile ship is within the radar's longest range (what keeps the shots away).
-    bool hostile_near() const;
+    virtual bool hostile_near() const { return false; }
 
-private:
+protected:
     /// Puts the enemy colours of ships that are fading from sight at their levels.
     void fade_enemy_colours();
     void frame();
@@ -1552,23 +1559,24 @@ private:
     void leave_turret();
     void next_view();
     /// The view goes to the next window of the ship (the first, after the last), where the layout
-    /// has windows and the ship is flown.
-    void next_window();
+    /// has windows and the ship is flown (a world with windows: the wide one).
+    virtual void next_window() {}
     /// Gives the fight the window the view looks out of (only what is drawn follows it), and
     /// starts the dust anew where the eye has jumped.
-    void sync_window();
+    virtual void sync_window() {}
     void fire_turret();
     /// A volley of the turret by its barrels' rules, `gun` counting which barrel is next, each
     /// bolt made by `bolt(slot, heavy)`. True when a bolt was made.
     bool fire_volley(const combat::turret_barrels& turret, int& gun,
                      const std::function<void(int, bool)>& bolt);
-    /// A frame of the turret working by itself (`gunner_reach`, with the ship's mind part).
-    void gunner_frame();
+    /// A frame of the turret working by itself (`gunner_reach`, with the ship's mind part): only in
+    /// a world that has such minds (the wide one).
+    virtual void gunner_frame() {}
     /// A frame of a fighter craft flying by itself (`wingman_range`, with the ship's mind part).
-    void wingman_frame();
+    virtual void wingman_frame() {}
     /// A frame of that mind holding the ship while the player flies a fighter
     /// (`wingman_tug_look`).
-    void wingman_tug_frame();
+    virtual void wingman_tug_frame() {}
     /// The ship's top speed follows what the engines give.
     void apply_engines();
     int speed_percent() const; ///< the game's top speed as a percent of the engines' power
@@ -1625,16 +1633,17 @@ private:
     /// What the bodies destroyed show where they were, when the pack's effects say so
     /// (`destroyed`): drawn in place of the models of a blast, and only drawn.
     burst_effects burst_view_;
-    /// Whether the blows are shown now: the fight keeps them, the pack has effects, and the
-    /// player has not switched them off in the settings.
-    bool hit_effects_shown() const;
     /// Puts the view's label over the view, starting at (`x`, `y`) of the space: nothing in a game
     /// without it, where the player has it off, or in a craft's view. `big` is the game's own
     /// font.
-    void draw_view_label(render::renderer& r, const content::font& big, int x, int y);
-    /// Takes the frame's blows from the fight: ages and shows them, marks the window, shakes.
-    void show_strikes();
-    void draw_hit_effects(render::renderer& r, int eye, const space3d::view_window& window);
+    virtual void draw_view_label(render::renderer& /*r*/, const content::font& /*big*/, int /*x*/,
+                                 int /*y*/) {}
+    /// Takes the frame's blows from the fight: ages and shows them, marks the window, shakes (a
+    /// world that keeps its blows: the wide one).
+    virtual void show_strikes() {}
+    /// What the blows did, over the view drawn from `eye` in `window`.
+    virtual void draw_hit_effects(render::renderer& /*r*/, int /*eye*/,
+                                  const space3d::view_window& /*window*/) {}
     void draw_radar(render::renderer& r, int eye, int x0, int y0, bool in_cockpit, int w = 0,
                     int h = 0);
     void refresh_lights();
@@ -1717,7 +1726,8 @@ private:
     /// The frame (`frames_`) the forward view came on at, for the fade of its label (-1: the view looks elsewhere, at
     /// the turret or a craft). Drawing only: nothing of the fight reads it.
     int fore_since_ = -1, fore_window_ = -1;
-    void track_forward_view();
+    /// (Only a world whose view has a label: the wide one.)
+    virtual void track_forward_view() {}
     /// An open meeting (see `meet_open`): the plan and line are `warning_plan_` and
     /// `warning_line_`; it began at frame `open_start_` of `frames_`, and lasts `open_frames_`.
     bool open_meeting_ = false;
@@ -1896,7 +1906,7 @@ private:
     bool surging_out() const; ///< the ship is still surging out of the bay
     /// What a slider of the true speed shows: none where the layout has no such slider or the
     /// fight does not tell the ship's whole motion.
-    std::optional<true_speed_reading> true_speed_now() const;
+    virtual std::optional<true_speed_reading> true_speed_now() const { return std::nullopt; }
     /// Where a slider's throttle tick is: none where the layout has no tick, or while the
     /// throttle is not the pilot's setting for the ship's engines (another station is flown, the
     /// drive, the way out of it or out of the bay, a passage).
@@ -1934,7 +1944,7 @@ public:
     /// puts them on the field.
     std::vector<flight::radar::contact_wide> radar_marks(int eye) const;
 
-private:
+protected:
     void draw_target_bracket_wide(render::renderer& r, const render::view& window, int cx, int cy);
     /// The layout's own mark (or arrow) on the chosen target, as the view of `eye` through
     /// `scene` with the focal length `focal` has it, drawn in `window`.
@@ -1988,7 +1998,8 @@ private:
     std::vector<int> scenery_index_;
     /// The place in the fight's sky of each of `assets_.scenery_sky.items` (-1: not placed).
     std::vector<int> sky_index_;
-    void place_scenery_bodies();
+    /// (A world with scenery bodies: the wide one.)
+    virtual void place_scenery_bodies() {}
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
@@ -2026,7 +2037,7 @@ private:
     /// render clock in a picture between the ticks: a wide fight whose clock has a reading, and
     /// the ship not breaking up. At a tick (a run with no window, a shot, a test) it is drawn as
     /// the fight stands, as the original draws it.
-    bool world_on_clock() const;
+    virtual bool world_on_clock() const { return false; }
     /// How far into the tick after the last a picture is drawn: the context's `sub_tick` where
     /// this screen was updated in the game's last tick, else 65536 (one under a page is drawn as
     /// it stands).
@@ -2041,8 +2052,8 @@ private:
     /// a unit (`seen_wide::part`), and the dust is seen from where the eye is drawn.
     bool drawing_between_ = false;
     /// Called as a frame of the fight is about to run, and after it.
-    void note_frame_begins();
-    void note_frame_ran();
+    virtual void note_frame_begins() {}
+    virtual void note_frame_ran() {}
     /// The views are possible in this fight at all (a layout with views, the wide world, a cockpit
     /// picture, the player has not turned them off).
     bool cinematic_possible() const;

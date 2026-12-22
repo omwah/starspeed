@@ -7,6 +7,7 @@
 #include "cockpit_test_assets.h"
 #include "core/rng.h"
 #include "formats/modern/wav.h"
+#include "games/builtin_modules.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/screens.h"
 #include "games/common/ui/ui.h"
@@ -124,7 +125,8 @@ ui::screen_action run_to_the_end(rig& r, screens::combat_screen& screen, int mos
 
 TEST(drive_sound, the_rush_begins_with_the_whole_spin_up_and_goes_on_as_one_voice) {
     rig r(drive_cues);
-    screens::combat_screen screen(rush_assets(60), core::shared_rng(5));
+    auto screen_made = games::make_cockpit_maker()->make(rush_assets(60), core::shared_rng(5));
+    auto& screen = *screen_made;
     EXPECT_EQ(r.mixed.effects_playing(), 0) << "nothing sounds before the cockpit runs";
     ASSERT_EQ(r.tick(screen).what, ui::screen_action::kind::none);
     EXPECT_EQ(r.mixed.effects_playing(), 1);
@@ -138,7 +140,8 @@ TEST(drive_sound, the_rush_begins_with_the_whole_spin_up_and_goes_on_as_one_voic
 
 TEST(drive_sound, the_rush_that_ends_fades_the_hum_out_and_plays_the_fall_once) {
     rig r(drive_cues);
-    screens::combat_screen screen(rush_assets(30), core::shared_rng(5));
+    auto screen_made = games::make_cockpit_maker()->make(rush_assets(30), core::shared_rng(5));
+    auto& screen = *screen_made;
     r.tick(screen);
     r.skip(1);
     // (The cockpit has nothing to go on to: it leaves.)
@@ -166,12 +169,12 @@ TEST(drive_sound, a_cockpit_that_follows_the_rush_plays_the_fall_and_the_rush_do
     a.after_drive = []() -> std::unique_ptr<ui::screen> {
         auto arrival = test::cockpit_assets(screens::original_cockpit_layout());
         arrival.approach = true;
-        auto next =
-            std::make_unique<screens::combat_screen>(std::move(arrival), core::shared_rng(6));
+        auto next = games::make_cockpit_maker()->make(std::move(arrival), core::shared_rng(6));
         next->come_out_of_drive();
         return next;
     };
-    screens::combat_screen screen(std::move(a), core::shared_rng(5));
+    auto screen_made = games::make_cockpit_maker()->make(std::move(a), core::shared_rng(5));
+    auto& screen = *screen_made;
     r.tick(screen);
     auto action = run_to_the_end(r, screen);
     ASSERT_EQ(action.what, ui::screen_action::kind::replace);
@@ -193,7 +196,8 @@ TEST(drive_sound, a_cockpit_that_follows_the_rush_plays_the_fall_and_the_rush_do
 
 TEST(drive_sound, a_rush_met_late_is_the_steady_note_and_a_lost_voice_is_begun_again_as_it) {
     rig r(drive_cues);
-    screens::combat_screen screen(rush_assets(600), core::shared_rng(5));
+    auto screen_made = games::make_cockpit_maker()->make(rush_assets(600), core::shared_rng(5));
+    auto& screen = *screen_made;
     // The sound is switched off as the rush begins, and on again some way into it.
     r.ctx.sound = nullptr;
     for (int i = 0; i < 10; ++i)
@@ -217,7 +221,8 @@ TEST(drive_sound, a_game_without_the_cues_hears_nothing_of_the_drive) {
             "effect.drive.loop": {"sources": [{"recording": "loop.wav", "loop": true}]},
             "effect.drive.spin_down": {"sources": [{"recording": "down.wav"}]}}})"}) {
         rig r(cues);
-        screens::combat_screen screen(rush_assets(30), core::shared_rng(5));
+        auto screen_made = games::make_cockpit_maker()->make(rush_assets(30), core::shared_rng(5));
+        auto& screen = *screen_made;
         for (int i = 0; i < 5; ++i)
             r.tick(screen);
         EXPECT_EQ(r.mixed.effects_playing(), 0) << "no hum without a run cue: " << cues;

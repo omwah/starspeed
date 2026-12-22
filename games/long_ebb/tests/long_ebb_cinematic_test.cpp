@@ -12,6 +12,7 @@
 #include "games/common/replay.h"
 #include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/wide_combat_screen.h"
 #include "games/common/session.h"
 #include "games/common/supply/cinematic_layout_json.h"
 #include "games/common/world/components.h"
@@ -80,7 +81,7 @@ struct quiet_fight {
         if (where == entt::null)
             return ::testing::AssertionFailure() << "no system " << system_;
         auto screen = run.game->make_cockpit(where);
-        screen_ = dynamic_cast<screens::combat_screen*>(screen.get());
+        screen_ = dynamic_cast<screens::wide_combat_screen*>(screen.get());
         if (!screen_)
             return ::testing::AssertionFailure() << "the cockpit does not open";
         screen_->come_out_of_drive();
@@ -104,8 +105,8 @@ struct quiet_fight {
         return true;
     }
 
-    screens::combat_screen& screen() { return *screen_; }
-    static wide::wide_world& world_of(screens::combat_screen& s) {
+    screens::wide_combat_screen& screen() { return *screen_; }
+    static wide::wide_world& world_of(screens::wide_combat_screen& s) {
         return const_cast<wide::wide_world&>(s.sim().wide()->world_ref());
     }
     wide::wide_world& world() { return world_of(*screen_); }
@@ -127,7 +128,7 @@ struct quiet_fight {
     std::unique_ptr<games::headless_run> walk;
 
 private:
-    screens::combat_screen* screen_ = nullptr;
+    screens::wide_combat_screen* screen_ = nullptr;
     std::string system_;
     int viewpoint_craft_ = -1;
 };
@@ -395,7 +396,7 @@ TEST(long_ebb_cinematic,
 namespace {
 /// How far (units) the camera is from where the view keeps it from body `index`, as the screen
 /// draws that body: `at` of the view in the body's own axes.
-double off_the_view(screens::combat_screen& screen, const screens::cinematic_view& view,
+double off_the_view(screens::wide_combat_screen& screen, const screens::cinematic_view& view,
                     int index) {
     const auto eye = screen.cinematic_eye();
     const auto at = screen.drawn_at(index);
@@ -412,7 +413,7 @@ double off_the_view(screens::combat_screen& screen, const screens::cinematic_vie
 }
 
 /// How far (degrees) the body `index` is drawn turned from `then`.
-double turned_from(screens::combat_screen& screen, int index, const wide::mat& then) {
+double turned_from(screens::wide_combat_screen& screen, int index, const wide::mat& then) {
     const auto att = screen.drawn_attitude(index);
     if (!att)
         return 0;

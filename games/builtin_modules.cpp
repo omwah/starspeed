@@ -2,14 +2,34 @@
 
 #include "games/common/pack/pack_module.h"
 #include "games/common/present/original_presentation.h"
+#include "games/common/screens/dos_combat_screen.h"
+#include "games/common/screens/wide_combat_screen.h"
 #include "games/hyperspeed/hyperspeed_module.h"
 #include "games/lightspeed/lightspeed_module.h"
 #include "games/long_ebb/long_ebb_module.h"
 
 namespace starspeed::games {
 
+namespace {
+/// The cockpits of both worlds: the wide one's where the fight's assets ask for it, the original
+/// games' otherwise.
+class both_worlds_cockpits final : public screens::cockpit_maker {
+public:
+    std::unique_ptr<screens::combat_screen> make(screens::combat_screen::assets a,
+                                                 core::shared_rng chance) const override {
+        if (a.world_numbers.world == combat::fight_world::kind::wide)
+            return std::make_unique<screens::wide_combat_screen>(std::move(a), std::move(chance));
+        return std::make_unique<screens::dos_combat_screen>(std::move(a), std::move(chance));
+    }
+};
+} // namespace
+
+std::unique_ptr<screens::cockpit_maker> make_cockpit_maker() {
+    return std::make_unique<both_worlds_cockpits>();
+}
+
 void load_common_module(hooks::mod_host& host) {
-    common::load_module(host, present::make_original_presentation());
+    common::load_module(host, present::make_original_presentation(), make_cockpit_maker());
 }
 
 std::span<const builtin_module> builtin_modules() {
