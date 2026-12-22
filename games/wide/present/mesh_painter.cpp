@@ -2,9 +2,9 @@
 
 #include "content/convert.h"
 #include "core/frame_stages.h"
-#include "formats/modern/png_read.h"
 #include "games/common/space3d/matrix.h"
 #include "render/two_plane_renderer.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

@@ -1,5 +1,6 @@
 // The host: one stream of random numbers for it and the game it keeps.
-#include "audio/opl_synth.h"
+#include "dos16/audio/opl_synth.h"
+#include "dos16/import/detect.h"
 #include "ext/mod_manifest.h"
 #include "game_data.h"
 #include "games/builtin_modules.h"
@@ -20,7 +21,6 @@
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
 #include "games/originals/combat/original_species.h"
-#include "import/detect.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 

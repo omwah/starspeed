@@ -1,4 +1,5 @@
 // The saved game of the original, read and written: the codec of the `.SAV` file.
+#include "dos16/formats/sav.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/dos16/campaign/original_campaign.h"
 

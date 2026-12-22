@@ -1,6 +1,5 @@
 #include "pack/pack_tool.h"
-
-#include "formats/modern/png_read.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cstddef>

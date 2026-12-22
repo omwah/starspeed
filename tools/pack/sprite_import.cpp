@@ -2,12 +2,12 @@
 // `<name>.json` and its sheet `<name>.png`, to be seen and added to (layers, events, hit).
 #include "core/sha256.h"
 #include "formats/modern/png.h"
-#include "formats/modern/png_read.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 #include "vfs/vfs.h"
+#include "wide/formats/png_read.h"
 
 #include <cstddef>
 #include <cstdint>

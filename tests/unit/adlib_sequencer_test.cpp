@@ -1,9 +1,8 @@
-#include <gtest/gtest.h>
+#include "dos16/audio/adlib_sequencer.h"
 
+#include <gtest/gtest.h>
 #include <map>
 #include <vector>
-
-#include "audio/adlib_sequencer.h"
 
 using namespace starspeed::audio;
 

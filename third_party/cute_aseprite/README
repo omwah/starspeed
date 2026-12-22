@@ -4,6 +4,6 @@ from. Source: github.com/RandyGaul/cute_headers, commit 476d688d8cdcaf1c3890a106
 Licence: zlib or public domain, as one chooses (LICENSE; the notice is also at the end of the
 header). The file is unchanged.
 
-The header trusts the file it reads: engine/formats/modern/aseprite_read.cpp walks every file first,
+The header trusts the file it reads: engine/wide/formats/aseprite_read.cpp walks every file first,
 bounds-checked, refuses what the header cannot take safely, inflates the compressed cels itself
 (with a cap on their size) and hands the header a copy holding only plain chunks.

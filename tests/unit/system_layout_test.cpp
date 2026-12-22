@@ -2,7 +2,7 @@
 // deposit and what each yields, the fields a system keeps): the original games' equals the
 // constants it replaces, a game's own file is read as the schema says, and a game with other counts
 // reads its clusters, keeps its deposits as a list, mines them and saves them.
-#include "formats/original/cluster.h"
+#include "dos16/formats/cluster.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/travel.h"

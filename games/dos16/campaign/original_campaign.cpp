@@ -1,10 +1,10 @@
 // A campaign loaded from the files of a release of an original game.
 #include "games/dos16/campaign/original_campaign.h"
 
+#include "dos16/import/detect.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/dos16/supply/original_content.h"
-#include "import/detect.h"
 
 namespace starspeed::games::common {
 

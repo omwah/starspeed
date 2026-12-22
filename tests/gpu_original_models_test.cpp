@@ -7,9 +7,9 @@
 // (the pass's own drawing on the processor) the original's picture is laid on exactly.
 #include "assets/game_data.h"
 #include "content/convert.h"
+#include "dos16/formats/packed.h"
 #include "ext/mod_discovery.h"
 #include "formats/original/model.h"
-#include "formats/original/packed.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"

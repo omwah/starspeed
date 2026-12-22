@@ -3,11 +3,11 @@
 // and property becomes, what is refused and how it is told, hostile maps (and a fuzz of mutated
 // ones), the example store room's round trip, the preview's bytes and pixels, the check's warning
 // of a map its set file is no longer imported from, and the command line.
-#include "formats/modern/png_read.h"
 #include "games/wide/room/room_set.h"
 #include "pack/pack_tool.h"
 #include "pack_picture_files.h"
 #include "temp_root.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <chrono>

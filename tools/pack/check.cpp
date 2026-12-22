@@ -7,7 +7,6 @@
 #include "ext/mod_discovery.h"
 #include "ext/mod_manifest.h"
 #include "formats/modern/midi_read.h"
-#include "formats/modern/png_read.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/subsystem.h"
 #include "games/common/dialog/dialog.h"
@@ -46,6 +45,7 @@
 #include "pack/palettes.h"
 #include "render/raster.h"
 #include "vfs/vfs.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

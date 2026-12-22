@@ -50,7 +50,7 @@ the ships': a set's list `models/<set>.json` names glTF files, the pack's mesh s
 
 | Thing | What the code does | Where |
 |---|---|---|
-| File | glTF 2 (`.glb`), triangles only; positions, normals, one texture coordinate set, the material's base colour and base colour picture, its emissive factor (a lamp) and the colour run in its `extras` (`colours`). Vertex colours are not read | `engine/formats/modern/gltf_read.cpp` |
+| File | glTF 2 (`.glb`), triangles only; positions, normals, one texture coordinate set, the material's base colour and base colour picture, its emissive factor (a lamp) and the colour run in its `extras` (`colours`). Vertex colours are not read | `engine/wide/formats/gltf_read.cpp` |
 | Size limits | 1,000,000 triangles and 4,000,000 points a file; 128 meshes a set; a list's `scale` at most 1000 and `radius` at most 32767. The pack's own rule is under 2,000 triangles | `gltf_read.cpp`, `games/wide/supply/mesh_content.cpp` |
 | Place | `draw_object::x, y, z` are 32 bits and the sums are taken in 64, so a place 400,000 units off is held exactly | `place_mesh` in `games/wide/present/mesh_painter.cpp` |
 | Nearest and farthest | A depth is the distance times 32767 (at the usual zoom). Nothing nearer than 65,536 of that (2 units) is drawn. The GPU cuts everything beyond 2,147,483,648 of it, which is **65,538 units**; the software painter has no far limit | `near_depth`, `far_depth`, the clip matrix in `place_mesh` |
@@ -345,8 +345,8 @@ part without one does, and not the run's first.
 
 | Where | Change |
 |---|---|
-| `engine/formats/modern/gltf_read.h`, `gltf_mesh` | `std::vector<std::array<std::uint8_t, 3>> ramp`: the material's `extras.colours` (1 to 8 rows of three numbers 0 to 255; anything else: empty) |
-| `engine/formats/modern/gltf_read.cpp`, `read_model` | read it from the material's `extras` |
+| `engine/wide/formats/gltf_read.h`, `gltf_mesh` | `std::vector<std::array<std::uint8_t, 3>> ramp`: the material's `extras.colours` (1 to 8 rows of three numbers 0 to 255; anything else: empty) |
+| `engine/wide/formats/gltf_read.cpp`, `read_model` | read it from the material's `extras` |
 | `games/wide/present/mesh_painter.h`, `mesh_model::part`; `make_mesh_model` | carry `ramp` |
 | `mesh_painter.cpp`, `paint_flat` | for a part with a ramp of N: `t` is `towards` as it is worked out now (before the ambient part); N = 1, or the view unlit: `ramp[0]`; `t <= 0`: `ramp[0]`; else `ramp[1 + min(N - 2, floor(t * (N - 1)))]`; the colour is written as it stands. A part with no ramp is drawn as now |
 | `engine/render/gpu_surface.h`, `gpu_draw`; `gpu_painter::draw`; `engine/platform/shaders/mesh.vert`, `mesh.frag`; `engine/platform/sdl_gpu.cpp` | the run and its length in the draw's uniforms; the vertex shader passes `dot(normal, light)` on unclamped (flat, since a face's points share a normal), the fragment shader picks the entry by the same rule. Shaders are rebuilt (`tools/shaders`) |

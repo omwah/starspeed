@@ -110,7 +110,7 @@ inline bytes image_stream_encode(const bytes& pixels, int max_bits) {
     return lzw_encode(rle_encode(pixels), max_bits);
 }
 
-/// An LZEXE-style stream (see formats/original/packed.h), ending with the end
+/// An LZEXE-style stream (see dos16/formats/packed.h), ending with the end
 /// marker. Uses literals, short matches and long matches so tests cover each.
 inline bytes lzexe_encode(const bytes& in) {
     bytes out;

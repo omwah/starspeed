@@ -3,9 +3,9 @@
 // catalogue of models the fights, the viewer and the cockpit ask for.
 
 #include "core/error.h"
-#include "formats/modern/gltf_read.h"
 #include "formats/original/model.h"
 #include "render/gpu_surface.h"
+#include "wide/formats/gltf_read.h"
 
 #include <cstddef>
 #include <memory>

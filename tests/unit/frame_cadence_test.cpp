@@ -6,8 +6,8 @@
 // The refreshes each frame stays on the display are measured with the cadence and without it (as
 // the loop presented before), at every phase of the ticks against the refreshes, at 60 Hz and at
 // rates a little off it; at other rates nothing is held.
+#include "dos16/sim/frame_cadence.h"
 #include "sim/display_clock.h"
-#include "sim/frame_cadence.h"
 #include "sim/refresh_grid.h"
 #include "sim/schedule.h"
 #include "sim/simulation.h"

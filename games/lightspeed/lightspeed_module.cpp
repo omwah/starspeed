@@ -22,7 +22,7 @@ namespace {
 
 class original_sound final : public hooks::sound_setup {
 public:
-    std::unique_ptr<audio::adlib_driver> adlib(hooks::host_view& view, audio::opl_synth& synth,
+    std::unique_ptr<audio::sound_driver> adlib(hooks::host_view& view, audio::opl_synth& synth,
                                                std::chrono::nanoseconds tick_period,
                                                std::string& error) override {
         return make_sound_driver(view.files(), synth, tick_period, error);
@@ -30,9 +30,9 @@ public:
     bool has_mt32_driver(hooks::host_view& view) override {
         return view.files().exists("rsound.lt");
     }
-    std::unique_ptr<audio::mt32_driver> mt32(hooks::host_view& view, audio::midi_sink& synth,
-                                             std::chrono::nanoseconds tick_period,
-                                             std::string& error) override {
+    std::unique_ptr<audio::sound_driver> mt32(hooks::host_view& view, audio::midi_sink& synth,
+                                              std::chrono::nanoseconds tick_period,
+                                              std::string& error) override {
         return make_mt32_driver(view.files(), synth, tick_period, error);
     }
     std::optional<std::string_view> startup_cue(hooks::host_view&) override { return std::nullopt; }

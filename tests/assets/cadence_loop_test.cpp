@@ -19,6 +19,7 @@
 // empty in the wide world).
 #include "core/fnv.h"
 #include "core/sim_clock.h"
+#include "dos16/sim/frame_cadence.h"
 #include "game_data.h"
 #include "games/builtin_modules.h"
 #include "games/common/host/run_policy.h"
@@ -26,7 +27,6 @@
 #include "games/common/screens/screens.h"
 #include "games/wide/host/pack_run.h"
 #include "sim/display_clock.h"
-#include "sim/frame_cadence.h"
 #include "sim/frame_pacing.h"
 #include "sim/refresh_grid.h"
 #include "sim/schedule.h"

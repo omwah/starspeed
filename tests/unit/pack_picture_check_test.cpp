@@ -2,10 +2,10 @@
 // colour (not an 8-bit palette PNG), of palettes that differ between pictures, and of pictures
 // much larger than the space they are drawn in. Each is made by changing one picture of an example
 // pack.
-#include "formats/modern/png_read.h"
 #include "pack/pack_tool.h"
 #include "pack_picture_files.h"
 #include "temp_root.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

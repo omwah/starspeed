@@ -4,9 +4,9 @@
 /// window and pixel shape, so that what the game works out in whole numbers (the target's bracket)
 /// falls where the mesh is drawn.
 
-#include "formats/modern/gltf_read.h"
 #include "games/common/present/presentation.h"
 #include "render/gpu_surface.h"
+#include "wide/formats/gltf_read.h"
 
 #include <array>
 #include <cstddef>

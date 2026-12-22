@@ -24,7 +24,7 @@ status=0
 shared_paths=(games/common games/dos16 games/wide engine app)
 hook_blocks=(engine games/common/combat games/dos16/combat games/dos16/space3d games/wide/combat
              games/common/trade
-             games/common/survey games/common/world games/common/audio games/common/space3d
+             games/common/survey games/common/world games/common/audio games/dos16/audio games/common/space3d
              games/common/flight
              games/common/controls games/common/ui games/common/dialog games/common/campaign/ending_report.h
              games/common/campaign/encounters.h games/common/campaign/attacks.h games/common/campaign/rating_weights.h
@@ -55,8 +55,8 @@ if [ -n "$hits" ]; then
 fi
 
 # (The import's table of builds, and what detects them, are where a build is told by name.)
-hits=$(git ls-files -z -- "${shared_paths[@]}" ':!engine/import/detect.h' ':!engine/import/detect.cpp' \
-           ':!engine/import/manifest.cpp' ':!engine/import/CMakeLists.txt' |
+hits=$(git ls-files -z -- "${shared_paths[@]}" ':!engine/dos16/import/detect.h' \
+           ':!engine/dos16/import/detect.cpp' ':!engine/dos16/import/manifest.cpp' ':!engine/dos16/import/CMakeLists.txt' |
            grep -zE '\.(cpp|h|txt|cmake)$' |
            xargs -0 perl -ne 's{//.*}{}; s{#.*}{} if $ARGV =~ /(txt|cmake)$/;
                               print "$ARGV:$.: $_" if /hyper_?speed|light_?speed/i; close ARGV if eof')

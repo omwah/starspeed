@@ -1,9 +1,9 @@
 // Hyperspeed's opening after the briefing: the credits in the docking bay's cockpit, then the
 // first menu. Skipped without a Hyperspeed copy in STARSPEED_DATA.
+#include "dos16/formats/sav.h"
 #include "engine/settings/settings.h"
 #include "fixtures/game_text.h"
 #include "formats/modern/png.h"
-#include "formats/original/sav.h"
 #include "game_data.h"
 #include "games/common/campaign/species_ratings.h"
 #include "games/common/dialog/dialog.h"

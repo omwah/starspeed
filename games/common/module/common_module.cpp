@@ -37,16 +37,16 @@ private:
 };
 class no_sound final : public hooks::sound_setup {
 public:
-    std::unique_ptr<audio::adlib_driver> adlib(hooks::host_view&, audio::opl_synth&,
+    std::unique_ptr<audio::sound_driver> adlib(hooks::host_view&, audio::opl_synth&,
                                                std::chrono::nanoseconds,
                                                std::string& error) override {
         error = "this game has no sound driver";
         return nullptr;
     }
     bool has_mt32_driver(hooks::host_view&) override { return false; }
-    std::unique_ptr<audio::mt32_driver> mt32(hooks::host_view&, audio::midi_sink&,
-                                             std::chrono::nanoseconds,
-                                             std::string& error) override {
+    std::unique_ptr<audio::sound_driver> mt32(hooks::host_view&, audio::midi_sink&,
+                                              std::chrono::nanoseconds,
+                                              std::string& error) override {
         error = "this game has no sound driver";
         return nullptr;
     }

@@ -12,12 +12,13 @@
 #include "audio/mt32_music.h"
 #include "audio/mt32_roms.h"
 #include "audio/mt32_synth.h"
-#include "audio/opl_synth.h"
 #include "audio/sound_switch.h"
 #include "content/content.h"
 #include "core/fnv.h"
 #include "core/frame_stages.h"
 #include "core/sim_clock.h"
+#include "dos16/audio/opl_synth.h"
+#include "dos16/sim/frame_cadence.h"
 #include "ext/mod_discovery.h"
 #include "formats/modern/png.h"
 #include "games/builtin_modules.h"
@@ -42,7 +43,6 @@
 #include "settings/settings.h"
 #include "settings/settings_file.h"
 #include "sim/display_clock.h"
-#include "sim/frame_cadence.h"
 #include "sim/frame_pacing.h"
 #include "sim/refresh_grid.h"
 #include "sim/simulation.h"
@@ -1374,7 +1374,7 @@ int launch(int argc, char** argv) {
     };
     // Each frame of a screen is held for the same number of refreshes on a 60 Hz display with vsync
     // where the game's policy counts its frames (an original game's cockpit), once its refreshes
-    // are known (see `sim/frame_cadence.h`): a pass then presents at every refresh, the last
+    // are known (see `dos16/sim/frame_cadence.h`): a pass then presents at every refresh, the last
     // picture drawn again while a new frame waits for its refresh. (A pack game's fights are not
     // held: they are drawn at the display's rate.)
     sim::frame_cadence cadence;

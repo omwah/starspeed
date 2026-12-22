@@ -1,10 +1,9 @@
-#include <gtest/gtest.h>
+#include "dos16/audio/mt32_driver.h"
+#include "dos16/audio/mt32_sequencer.h"
 
+#include <gtest/gtest.h>
 #include <string>
 #include <vector>
-
-#include "audio/mt32_driver.h"
-#include "audio/mt32_sequencer.h"
 
 using namespace starspeed::audio;
 

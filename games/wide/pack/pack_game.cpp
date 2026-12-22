@@ -1,6 +1,5 @@
 #include "games/wide/pack/pack_game.h"
 
-#include "formats/modern/gltf_read.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/module/builtin_module.h"
 #include "games/common/present/presentation.h"
@@ -12,6 +11,7 @@
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "wide/formats/gltf_read.h"
 
 #include <algorithm>
 #include <cctype>

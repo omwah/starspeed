@@ -1,8 +1,6 @@
 #include "games/wide/pack/pack_content.h"
 
 #include "core/json_fault.h"
-#include "formats/modern/gltf_read.h"
-#include "formats/modern/png_read.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/combat/fight_shape.h"
@@ -28,6 +26,8 @@
 #include "games/wide/supply/system_view_layout_json.h"
 #include "games/wide/supply/talk_layout_json.h"
 #include "games/wide/supply/viewer_json.h"
+#include "wide/formats/gltf_read.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

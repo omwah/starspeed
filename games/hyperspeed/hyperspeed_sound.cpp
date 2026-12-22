@@ -1,12 +1,13 @@
 #include "games/hyperspeed/hyperspeed_sound.h"
 
-#include "games/common/audio/embedded_sound.h"
-#include "games/common/audio/sound_data.h"
+#include "games/dos16/audio/embedded_sound.h"
+#include "games/dos16/audio/sound_data.h"
 
 namespace starspeed::games::hyperspeed {
 
-// The tables' places in the driver file and what each effect and beat callback does are the game's `sound.json`
-// (read by games/common/audio/sound_data); they are positions in the player's own copy of the driver.
+// The tables' places in the driver file and what each effect and beat callback does are the game's
+// `sound.json` (read by games/dos16/audio/sound_data); they are positions in the player's own copy
+// of the driver.
 const sound_data::description& shipped_sound() {
     static const auto read =
         sound_data::parse(sound_data::embedded("hyperspeed")).value_or(sound_data::description{});

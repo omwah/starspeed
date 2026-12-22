@@ -1,14 +1,8 @@
 #pragma once
 // What the pieces of campaign*.cpp share: their includes and the small helpers their methods use.
 #include "formats/original/bin.h"
-#include "formats/original/cat.h"
-#include "formats/original/cluster.h"
-#include "formats/original/exe.h"
-#include "formats/original/fnt.h"
-#include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
-#include "formats/original/sav.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/conquest.h"
 #include "games/common/campaign/species.h"

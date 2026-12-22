@@ -10,7 +10,7 @@ target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)
 add_library(starspeed_game_wide_present STATIC present/mesh_painter.cpp)
 add_library(starspeed::game_wide_present ALIAS starspeed_game_wide_present)
 target_include_directories(starspeed_game_wide_present PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_present PUBLIC starspeed::game_present)
+target_link_libraries(starspeed_game_wide_present PUBLIC starspeed::game_present starspeed::wide_formats)
 
 # The wide world's views: its fight view and painter, the cockpit of its fights, the cinematic camera, the scenery, the
 # blows' and bursts' effects.
@@ -30,7 +30,7 @@ add_library(starspeed_game_wide_layouts STATIC
     pack/pack_manifest.cpp pack/json_kinds.cpp pack/window_layout_json.cpp pack/font_atlas.cpp)
 add_library(starspeed::game_wide_layouts ALIAS starspeed_game_wide_layouts)
 target_include_directories(starspeed_game_wide_layouts PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_layouts PUBLIC starspeed::game_screens starspeed::game_sequence starspeed::game_animation starspeed::game_trade starspeed::formats starspeed::vfs)
+target_link_libraries(starspeed_game_wide_layouts PUBLIC starspeed::game_screens starspeed::game_sequence starspeed::game_animation starspeed::game_trade starspeed::formats starspeed::wide_formats starspeed::vfs)
 target_link_libraries(starspeed_game_wide_layouts PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 
 # The 3D scenes and the rooms packs can script.
@@ -48,7 +48,7 @@ target_link_libraries(starspeed_game_wide_scenes PRIVATE nlohmann_json::nlohmann
 add_library(starspeed_game_wide_pack STATIC pack/pack_content.cpp pack/pack_game.cpp pack/withheld_screens.cpp)
 add_library(starspeed::game_wide_pack ALIAS starspeed_game_wide_pack)
 target_include_directories(starspeed_game_wide_pack PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_wide_pack PUBLIC starspeed::game_campaign starspeed::game_campaign_text starspeed::game_wide_layouts starspeed::game_wide_present)
+target_link_libraries(starspeed_game_wide_pack PUBLIC starspeed::game_campaign starspeed::game_campaign_text starspeed::game_wide_layouts starspeed::game_wide_present starspeed::wide_formats)
 target_link_libraries(starspeed_game_wide_pack PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 
 # What the wide side gives the campaign: the packs' 3D scenes and rooms (and the walk, which plays them).

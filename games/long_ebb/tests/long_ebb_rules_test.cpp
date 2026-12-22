@@ -3,7 +3,6 @@
 // games', the trade page and the engine room opened with the new ship, and what the game still
 // inherits.
 #include "formats/modern/png.h"
-#include "formats/modern/png_read.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
@@ -30,6 +29,7 @@
 #include "games/wide/pack/pack_game.h"
 #include "render/indexed_renderer.h"
 #include "vfs/vfs.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

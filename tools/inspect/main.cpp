@@ -6,9 +6,9 @@
 //   starspeed-inspect <game-dir> strings [min-length]
 //   starspeed-inspect <game-dir> dump <hex-offset> <length>     (default data segment)
 //   starspeed-inspect <game-dir> pic <file.pic> <out.ppm> [index]  (the picture as a PPM, in its own colours or as its colour numbers)
-#include "formats/original/exe.h"
+#include "dos16/formats/exe.h"
+#include "dos16/import/detect.h"
 #include "formats/original/pic.h"
-#include "import/detect.h"
 #include "vfs/vfs.h"
 
 #include <cstdio>

@@ -6,11 +6,11 @@
 // and never read past their end (the sanitizer builds run this); and what the import writes,
 // read back as the game reads it. The files are tests/fixtures/sprites/, written by
 // tools/aseprite_fixtures.py.
-#include "formats/modern/aseprite_read.h"
-#include "formats/modern/png_read.h"
 #include "games/common/animation/sprite.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
+#include "wide/formats/aseprite_read.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <chrono>

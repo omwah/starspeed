@@ -1,5 +1,5 @@
 #include "core/sha256.h"
-#include "import/detect.h"
+#include "dos16/import/detect.h"
 
 #include <gtest/gtest.h>
 

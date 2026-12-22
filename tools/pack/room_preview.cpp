@@ -4,7 +4,6 @@
 // It is a developer's picture, not the game's: full colour, in a tiny font of its own, and the same
 // bytes every time for the same files.
 #include "formats/modern/png.h"
-#include "formats/modern/png_read.h"
 #include "games/common/animation/sprite.h"
 #include "games/common/sequence/front_json.h"
 #include "games/wide/room/room_set.h"
@@ -14,6 +13,7 @@
 #include "games/wide/supply/sprite_json.h"
 #include "pack/pack_tool.h"
 #include "vfs/vfs.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

@@ -9,8 +9,8 @@
 # A target may link targets of its own layer and of the core; dos16 and wide never link each other, and
 # the core links neither. Each layer has its directories (starspeed_layer_of_path), and every source of a
 # target sits in a directory of the target's layer: games/dos16, games/originals, games/lightspeed,
-# games/hyperspeed and engine/import are the original games' side, games/wide and games/long_ebb the
-# wide side's, games/builtin_modules.* the top, and the rest of engine/ and games/ the core. The links that break the rule today are listed in STARSPEED_KNOWN_LAYER_EDGES,
+# games/hyperspeed and engine/dos16 are the original games' side, games/wide, games/long_ebb and
+# engine/wide the wide side's, games/builtin_modules.* the top, and the rest of engine/ and games/ the core. The links that break the rule today are listed in STARSPEED_KNOWN_LAYER_EDGES,
 # each with what must happen for it to go: a link not allowed and not listed fails the
 # configure, and so does a listed one that is no longer there (take it off the list). Each target of
 # engine/ and games/ must be given a layer here. The includes are checked by the test layers.includes
@@ -20,13 +20,18 @@ set(STARSPEED_LAYER_core
   # engine
   core vfs content formats render save ext sim input settings audio platform_codes platform script
   # games/common
-  game_animation game_world game_ui game_sequence game_sound_data game_dialog game_dialog_data game_controls
+  game_animation game_world game_ui game_sequence game_dialog game_dialog_data game_controls
   game_trade game_survey game_space3d game_present game_flight game_combat game_screens game_combat_screen
   game_session game_campaign_text game_campaign game_hooks game_script game_host game_module_common)
 set(STARSPEED_LAYER_dos16
-  import
-  game_dos16_combat game_dos16_screens game_dos16_content game_dos16_campaign game_dos16_script game_dos16_present game_dos16_run game_opening game_originals game_lightspeed game_hyperspeed)
+  # engine/dos16
+  dos16_formats dos16_audio dos16_sim import
+  # games/dos16 and the original games
+  game_sound_data game_dos16_combat game_dos16_screens game_dos16_content game_dos16_campaign game_dos16_script game_dos16_present game_dos16_run game_opening game_originals game_lightspeed game_hyperspeed)
 set(STARSPEED_LAYER_wide
+  # engine/wide
+  wide_formats
+  # games/wide and the Long Ebb
   game_combat_wide game_wide_view game_wide_present game_wide_layouts game_wide_scenes game_wide_campaign game_wide_script game_wide_pack game_wide_run game_pack_module game_long_ebb)
 set(STARSPEED_LAYER_top
   game_modules)
@@ -38,9 +43,9 @@ set(STARSPEED_KNOWN_LAYER_EDGES)
 function(starspeed_layer_of_path file out)
   if(file MATCHES "^games/builtin_modules\\.")
     set(${out} top PARENT_SCOPE)
-  elseif(file MATCHES "^(games/(dos16|originals|lightspeed|hyperspeed)/|engine/import/)")
+  elseif(file MATCHES "^(games/(dos16|originals|lightspeed|hyperspeed)|engine/dos16)/")
     set(${out} dos16 PARENT_SCOPE)
-  elseif(file MATCHES "^games/(wide|long_ebb)/")
+  elseif(file MATCHES "^(games/(wide|long_ebb)|engine/wide)/")
     set(${out} wide PARENT_SCOPE)
   else()
     set(${out} core PARENT_SCOPE)

@@ -3,10 +3,10 @@
 // page's sheet, buttons and words, the talk page's button cuts, a speaker's frames and a terrain's
 // picture. Each is made by changing one file of an example pack.
 #include "content/content.h"
-#include "formats/modern/png_read.h"
 #include "pack/pack_tool.h"
 #include "pack_picture_files.h"
 #include "temp_root.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cstdint>

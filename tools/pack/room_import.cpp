@@ -5,13 +5,13 @@
 // reader of set files before anything is written.
 #include "core/json_fault.h"
 #include "core/sha256.h"
-#include "formats/modern/png_read.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/walkable.h"
 #include "games/wide/supply/pack_palette.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 #include "vfs/vfs.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cmath>

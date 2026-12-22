@@ -1,10 +1,10 @@
 // `starspeed-pack picture` brings a picture onto a pack's palette; `starspeed-pack palette` tells
 // which pictures of a pack are not on it.
-#include "formats/modern/png_read.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 #include "pack_picture_files.h"
 #include "temp_root.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

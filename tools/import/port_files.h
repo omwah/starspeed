@@ -2,8 +2,8 @@
 
 // What the engine itself ships that belongs beside the converted files.
 
-#include "import/detect.h"
-#include "import/exporter.h"
+#include "dos16/import/detect.h"
+#include "dos16/import/exporter.h"
 #include "vfs/vfs.h"
 
 namespace starspeed::tools {

@@ -1,11 +1,12 @@
 #include "games/dos16/supply/original_content.h"
 
 #include "content/tables.h"
-#include "formats/original/cat.h"
-#include "formats/original/cluster.h"
-#include "formats/original/exe.h"
-#include "formats/original/fnt.h"
-#include "formats/original/packed.h"
+#include "dos16/formats/cat.h"
+#include "dos16/formats/cluster.h"
+#include "dos16/formats/exe.h"
+#include "dos16/formats/fnt.h"
+#include "dos16/formats/packed.h"
+#include "dos16/import/manifest.h"
 #include "games/common/campaign/ending_text.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/supply/words_json.h"
@@ -14,7 +15,6 @@
 #include "games/dos16/supply/original_ending_layout.h"
 #include "games/dos16/supply/original_engine_room.h"
 #include "games/dos16/supply/original_trade_layout.h"
-#include "import/manifest.h"
 
 #include <algorithm>
 #include <array>

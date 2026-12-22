@@ -15,15 +15,20 @@ A layer uses only the layers above it in this list.
    the file system, and the loader of modules and mods in order.
 3. `engine/vfs`, `engine/content`: a layered, case-insensitive file system, and the neutral content model (image,
    palette, font, string table, data tables, clusters).
-4. `engine/formats`: decoders for the original formats (`original/`: pictures, animations, fonts, packed files, 3D
-   models, clusters, dialogue files, saved games, program files) and writers for PNG, WAV and MIDI (`modern/`).
-5. `engine/import`: recognising the game by its files, the import manifests, and the content-pack exporter.
+4. `engine/formats`: decoders for the original formats both kinds of game draw with (`original/`: pictures,
+   animations, 3D models, dialogue files and the packed tables of the screens), writers for PNG, WAV and MIDI and
+   readers of sound files and MIDI (`modern/`). The decoders only the original games read (fonts, packed and program
+   files, catalogs, clusters, saved games, text lists, Ad Lib banks and songs) are in `engine/dos16/formats`; the
+   readers only the packs' games read (glTF models, Aseprite sprites, PNG pictures) in `engine/wide/formats`.
+5. `engine/dos16/import`: recognising the game by its files, the import manifests, and the content-pack exporter.
 6. `engine/sim`, `engine/save`: the EnTT world, the schedule, the fixed-step simulation; versioned JSON saves with a
    serializer per component.
 7. `engine/render`, `engine/audio`, `engine/input`, `engine/settings`: the `renderer` interface and its indexed
-   implementation; an OPL2 synthesiser (the vendored ymfm) and the AdLib sequencer behind the `sound_driver`
-   interface, with beside them the MT-32 driver, which sends MIDI, and the synthesiser that plays it (libmt32emu,
-   optional, from the player's ROMs), and a switch over whichever of the two devices is in use; actions and their bindings; the settings file.
+   implementation; the `sound_driver` interface, the MT-32 synthesiser (libmt32emu, optional, from the player's ROMs)
+   and the music played on it, the mixer, and a switch over whichever device is in use, with the original games'
+   drivers in `engine/dos16/audio` (an OPL2 synthesiser, the vendored ymfm, and the AdLib sequencer; the MT-32 driver,
+   which sends MIDI); actions and their bindings; the settings file. The cadence the original games' cockpit is shown
+   at is in `engine/dos16/sim`.
 8. `engine/platform`: the SDL3 window, input events, gamepads and audio output. This is the only layer that includes
    SDL, and the rest builds without it.
 9. `engine/script`: the runtime of mods written in Lua (the vendored `third_party/lua`): one sandboxed state for
@@ -65,8 +70,8 @@ policy at each point where the kinds differ, and tests the kind nowhere else.
 | `games/common/trade`, `survey` | the trade model; survey and mining |
 | `games/common/screens`, `ui` | the screens both kinds use (the cockpit's frame loop, chart, trade page, engine room, status page, menus, file dialog) and the toolkit under them |
 | `games/common/animation`, `present` | the animation interpreter; the presentation's interface |
-| `games/common/world`, `audio` | the world's components and variables; the sound driver's description |
-| `games/dos16` | the engine parts only the original games run on: their fight's world (`combat`), their fight view, cockpit and opening screen (`screens`), the opening movie (`opening`), their presentation and renderer of models (`present`, `space3d`), their content and pages' layouts (`supply`), their campaign's loading and saved games (`campaign`), their run (`host`) and the scripts' flat world (`script`) |
+| `games/common/world`, `audio` | the world's components and variables; the names of the sound cues |
+| `games/dos16` | the engine parts only the original games run on: their fight's world (`combat`), their fight view, cockpit and opening screen (`screens`), the opening movie (`opening`), their presentation and renderer of models (`present`, `space3d`), their content and pages' layouts (`supply`), their campaign's loading and saved games (`campaign`), their run (`host`), the scripts' flat world (`script`) and their sound drivers' description (`audio`) |
 | `games/wide` | the engine parts only the packs' games run on: the wide world (`combat`), its views, cockpit, cinematic camera, scenery and effects (`screens`), the packs' files (`supply`, `pack`), their 3D scenes and rooms (`scene3d`, `room`, and `campaign`, `module`, `script` for what the campaign, the walk and the scripts make of them), the mesh painters (`present`) and a pack's run (`host`) |
 | `games/originals` | what the two original games share: one file per enemy species, the ships' numbers, and the registration of both |
 | `games/lightspeed`, `games/hyperspeed` | each game's module, import manifest, sound description and conversation graphs |
@@ -74,10 +79,11 @@ policy at each point where the kinds differ, and tests the kind nowhere else.
 
 The libraries of `engine/` and `games/` each have a layer, given in `cmake/layers.cmake`: the core (what both kinds of
 game run on), dos16 (the original games and what only they use: their fight's world in `starspeed_game_dos16_combat`,
-their content from their files, their fight view and opening screen, the import) and wide (the wide world, its views,
-the packs' files, scenes and rooms, the pack module and the Long Ebb's). Each layer has its directories: dos16 is
-`games/dos16`, `games/originals`, `games/lightspeed`, `games/hyperspeed` and `engine/import`; wide is `games/wide` and
-`games/long_ebb`; the top (the table of built-in modules) is `games/builtin_modules.*`; the rest of `engine/` and
+their content from their files, their fight view and opening screen, their sound drivers' description, the import
+and the engine's parts only they use) and wide (the wide world, its views,
+the packs' files, scenes and rooms, the pack module and the Long Ebb's, the readers of the packs' files). Each layer
+has its directories: dos16 is `games/dos16`, `games/originals`, `games/lightspeed`, `games/hyperspeed` and
+`engine/dos16`; wide is `games/wide`, `games/long_ebb` and `engine/wide`; the top (the table of built-in modules) is `games/builtin_modules.*`; the rest of `engine/` and
 `games/` is the core. The libraries of each side are made in its directory's own `CMakeLists.txt` (those of the
 original games and of the Long Ebb in `games/CMakeLists.txt`), and the configure fails on a library's source outside its
 layer's directories. A library links only the core and its own layer; the core links neither side. None breaks the rule now: a link that had to would be listed there with the step
@@ -210,7 +216,7 @@ finer places at a tick too: that rule is not the clock's).
 An original game's cockpit (`dos_combat_screen`) tells the window the frames it has made
 (`ui::screen::frames_made`), which the original games' run policy gives the loop (`run_policy::cadence_frames`; a
 pack's gives none, and its frames are shown as they come); on a display at 60 Hz with vsync and a locked `refresh_grid`, the loop presents at every
-refresh and `sim::frame_cadence` (engine/sim/frame_cadence.h) says, from the refresh each picture is expected at and the
+refresh and `sim::frame_cadence` (engine/dos16/sim/frame_cadence.h) says, from the refresh each picture is expected at and the
 frames made, whether a new picture is drawn or the last one, kept, is presented again, so that each frame stays 4
 refreshes (another screen on top starts the cadence again). The rate must be the display's own: one the platform does
 not know, taken as 60 Hz for the pacing, is not held. The picture kept is a copy of the whole picture of indices and its

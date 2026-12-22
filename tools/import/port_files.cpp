@@ -1,10 +1,10 @@
 #include "import/port_files.h"
 
 #include "games/common/audio/cue_names.h"
-#include "games/common/audio/embedded_sound.h"
-#include "games/common/audio/sound_data.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/dialog/shipped_dialogs.h"
+#include "games/dos16/audio/embedded_sound.h"
+#include "games/dos16/audio/sound_data.h"
 
 #include <nlohmann/json.hpp>
 #include <string>

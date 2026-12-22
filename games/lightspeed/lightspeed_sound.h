@@ -1,9 +1,9 @@
 #pragma once
 
-#include "audio/adlib_driver.h"
-#include "audio/adlib_sequencer.h"
-#include "audio/mt32_driver.h"
-#include "games/common/audio/sound_data.h"
+#include "dos16/audio/adlib_driver.h"
+#include "dos16/audio/adlib_sequencer.h"
+#include "dos16/audio/mt32_driver.h"
+#include "games/dos16/audio/sound_data.h"
 #include "vfs/vfs.h"
 
 #include <chrono>

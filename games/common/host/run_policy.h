@@ -114,8 +114,8 @@ public:
     }
 
     /// The frames the screen on display in `on` has made, where each is held for the same number
-    /// of refreshes of a 60 Hz display (sim/frame_cadence.h); none where the frames are shown as
-    /// they come.
+    /// of refreshes of a 60 Hz display (dos16/sim/frame_cadence.h); none where the frames are shown
+    /// as they come.
     virtual std::optional<std::uint64_t> cadence_frames(const session& on) const = 0;
 };
 

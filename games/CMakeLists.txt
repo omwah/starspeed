@@ -24,13 +24,15 @@ target_include_directories(starspeed_game_sequence PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_sequence PUBLIC starspeed::game_ui starspeed::core nlohmann_json::nlohmann_json)
 
 include(embed_text)
-starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_sound.cpp "games/common/audio/embedded_sound.h"
+# The original games' sound drivers described as data (games/dos16/audio), with each game's tables and scripts
+# embedded: the library is made here, where the games may be named.
+starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_sound.cpp "games/dos16/audio/embedded_sound.h"
   starspeed::games::sound_data::embedded lightspeed=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/sound.json hyperspeed=${CMAKE_CURRENT_SOURCE_DIR}/hyperspeed/sound.json
   lightspeed_mt32=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/mt32.json hyperspeed_mt32=${CMAKE_CURRENT_SOURCE_DIR}/hyperspeed/mt32.json)
-add_library(starspeed_game_sound_data STATIC common/audio/sound_data.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_sound.cpp)
+add_library(starspeed_game_sound_data STATIC dos16/audio/sound_data.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_sound.cpp)
 add_library(starspeed::game_sound_data ALIAS starspeed_game_sound_data)
 target_include_directories(starspeed_game_sound_data PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_sound_data PUBLIC starspeed::core starspeed::audio nlohmann_json::nlohmann_json)
+target_link_libraries(starspeed_game_sound_data PUBLIC starspeed::core starspeed::audio starspeed::dos16_audio nlohmann_json::nlohmann_json)
 add_library(starspeed_game_dialog STATIC common/dialog/dialog.cpp)
 add_library(starspeed::game_dialog ALIAS starspeed_game_dialog)
 target_include_directories(starspeed_game_dialog PUBLIC ${PROJECT_SOURCE_DIR})
@@ -115,7 +117,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp common/
     common/campaign/campaign_scene_requests.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)
 target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_combat_screen starspeed::game_session
+target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence starspeed::game_survey starspeed::game_dialog_data starspeed::game_animation starspeed::game_screens starspeed::game_combat_screen starspeed::game_session
                       starspeed::game_campaign_text starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks)
 target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 
@@ -157,7 +159,7 @@ endif()
 add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_sound.cpp lightspeed/lightspeed_module.cpp lightspeed/lightspeed_front_end.cpp)
 add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)
 target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_sound_data starspeed::audio starspeed::vfs starspeed::game_module_common starspeed::game_originals starspeed::game_campaign starspeed::game_hooks)
+target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_sound_data starspeed::audio starspeed::dos16_audio starspeed::vfs starspeed::game_module_common starspeed::game_originals starspeed::game_campaign starspeed::game_hooks)
 
 add_library(starspeed_game_trade STATIC common/trade/trade.cpp common/trade/item_table.cpp common/trade/trade_components.cpp)
 add_library(starspeed::game_trade ALIAS starspeed_game_trade)
@@ -215,7 +217,7 @@ target_link_libraries(starspeed_game_originals PUBLIC starspeed::game_combat sta
 add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_module.cpp hyperspeed/hyperspeed_front_end.cpp hyperspeed/colony.cpp hyperspeed/hyperspeed_pages.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_rules.cpp hyperspeed/hyperspeed_world.cpp hyperspeed/hyperspeed_aftermath.cpp hyperspeed/front_screens.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
 add_library(starspeed::game_hyperspeed ALIAS starspeed_game_hyperspeed)
 target_include_directories(starspeed_game_hyperspeed PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_campaign starspeed::game_originals starspeed::game_sound_data)
+target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_campaign starspeed::game_originals starspeed::game_sound_data starspeed::dos16_audio starspeed::dos16_formats)
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens starspeed::game_dos16_screens starspeed::game_dos16_content starspeed::game_dos16_present starspeed::game_module_common starspeed::game_hooks starspeed::import starspeed::formats starspeed::vfs starspeed::audio)
 
 # The common module: the front end's requests and the catalogue of the campaign's screens.

@@ -2,19 +2,20 @@
 // parsers. Skipped unless STARSPEED_DATA is set to one or more game
 // directories (separated by ':' on Linux, ';' on Windows). Nothing here
 // contains or writes game data.
+#include "dos16/formats/cat.h"
+#include "dos16/formats/cluster.h"
+#include "dos16/formats/exe.h"
+#include "dos16/formats/fnt.h"
+#include "dos16/formats/packed.h"
+#include "dos16/import/detect.h"
+#include "dos16/import/manifest.h"
 #include "formats/original/bin.h"
-#include "formats/original/cat.h"
-#include "formats/original/cluster.h"
 #include "formats/original/dialog_bin.h"
-#include "formats/original/exe.h"
-#include "formats/original/fnt.h"
 #include "formats/original/model.h"
-#include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
+#include "game_data.h"
 #include "games/common/animation/animation_system.h"
-#include "import/detect.h"
-#include "import/manifest.h"
 #include "vfs/vfs.h"
 
 #include <cstdlib>
@@ -22,8 +23,6 @@
 #include <gtest/gtest.h>
 #include <iostream>
 #include <map>
-
-#include "game_data.h"
 
 using namespace starspeed;
 namespace fs = std::filesystem;

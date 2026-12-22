@@ -9,7 +9,6 @@
 // scene elsewhere, no save is made over it, what an answer asks for opens after it, and the same
 // keys play it the same way each time. Its scene "drive_out" draws the same pictures each time, the
 // stars rushing and the tug over them.
-#include "formats/modern/gltf_read.h"
 #include "games/common/script/lua_mod_loader.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
@@ -19,6 +18,7 @@
 #include "games/wide/screens/drive_burn.h"
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "wide/formats/gltf_read.h"
 
 #include <algorithm>
 #include <cstdint>

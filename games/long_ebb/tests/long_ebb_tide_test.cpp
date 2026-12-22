@@ -2,13 +2,13 @@
 // close to drowning, stranded or under the tide, the jumps that are refused, the warnings the
 // console gives and the marks the star chart carries.
 #include "formats/modern/png.h"
-#include "formats/modern/png_read.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/screens/screens.h"
 #include "games/long_ebb/long_ebb_story.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cstddef>

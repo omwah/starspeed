@@ -1,7 +1,7 @@
 #pragma once
 #include "core/error.h"
+#include "dos16/import/detect.h"
 #include "games/common/supply/content_source.h"
-#include "import/detect.h"
 #include "vfs/vfs.h"
 
 #include <memory>

@@ -1,4 +1,4 @@
-#include "audio/opl_synth.h"
+#include "dos16/audio/opl_synth.h"
 
 #include <cmath>
 #include <gtest/gtest.h>

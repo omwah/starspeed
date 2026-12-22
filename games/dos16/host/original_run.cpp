@@ -1,12 +1,12 @@
 #include "games/dos16/host/original_run.h"
 
+#include "dos16/import/detect.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/builtin_module.h"
 #include "games/common/session.h"
 #include "games/dos16/present/original_meshes.h"
 #include "games/dos16/present/original_presentation.h"
-#include "import/detect.h"
 
 #include <string>
 #include <utility>
@@ -69,7 +69,7 @@ public:
     }
 
     // Each frame of an original game's cockpit is held for the same number of refreshes on a 60 Hz
-    // display with vsync (sim/frame_cadence.h): the frames its screens count.
+    // display with vsync (dos16/sim/frame_cadence.h): the frames its screens count.
     std::optional<std::uint64_t> cadence_frames(const session& on) const override {
         return on.frames_made();
     }

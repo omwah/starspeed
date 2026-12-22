@@ -39,7 +39,7 @@ add_library(starspeed_game_dos16_content STATIC ${CMAKE_CURRENT_BINARY_DIR}/embe
 add_library(starspeed::game_dos16_content ALIAS starspeed_game_dos16_content)
 target_include_directories(starspeed_game_dos16_content PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_dos16_content PUBLIC starspeed::game_campaign_text starspeed::game_dos16_combat starspeed::game_screens starspeed::import
-                      starspeed::formats starspeed::vfs starspeed::game_trade starspeed::game_flight starspeed::game_space3d starspeed::game_world)
+                      starspeed::formats starspeed::dos16_formats starspeed::vfs starspeed::game_trade starspeed::game_flight starspeed::game_space3d starspeed::game_world)
 target_link_libraries(starspeed_game_dos16_content PRIVATE nlohmann_json::nlohmann_json)
 
 # What the original games' side gives the campaign: a campaign loaded from an original's files, and the
@@ -47,7 +47,7 @@ target_link_libraries(starspeed_game_dos16_content PRIVATE nlohmann_json::nlohma
 add_library(starspeed_game_dos16_campaign STATIC campaign/original_campaign.cpp campaign/original_save.cpp)
 add_library(starspeed::game_dos16_campaign ALIAS starspeed_game_dos16_campaign)
 target_include_directories(starspeed_game_dos16_campaign PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_dos16_campaign PUBLIC starspeed::game_campaign starspeed::game_dos16_content starspeed::import starspeed::formats)
+target_link_libraries(starspeed_game_dos16_campaign PUBLIC starspeed::game_campaign starspeed::game_dos16_content starspeed::import starspeed::formats starspeed::dos16_formats)
 
 # How a run of an original game goes: the release found by its files, its models drawn by the GPU
 # on request, each frame of its cockpit held to a 60 Hz display's refreshes.

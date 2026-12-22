@@ -1,9 +1,10 @@
 #include "games/hyperspeed/front_screens.h"
 
-#include "formats/original/cat.h"
-#include "formats/original/fnt.h"
+#include "dos16/formats/cat.h"
+#include "dos16/formats/fnt.h"
+#include "dos16/formats/packed.h"
+#include "dos16/import/detect.h"
 #include "formats/original/model.h"
-#include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 #include "games/common/audio/cue_names.h"
@@ -17,7 +18,6 @@
 #include "games/common/ui/quit_prompt.h"
 #include "games/dos16/supply/original_content.h"
 #include "games/hyperspeed/briefing_screen.h"
-#include "import/detect.h"
 
 #include <filesystem>
 #include <optional>

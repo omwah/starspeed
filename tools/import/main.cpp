@@ -1,8 +1,8 @@
 // starspeed-import: converts the user's own copy of Lightspeed or Hyperspeed
 // into a modern content pack (PNG images, TOML text) that can be edited or
 // used as a starting point for mods. Reads <game-dir>, writes <output-dir>.
-#include "import/detect.h"
-#include "import/exporter.h"
+#include "dos16/import/detect.h"
+#include "dos16/import/exporter.h"
 #include "import/port_files.h"
 #include "vfs/vfs.h"
 

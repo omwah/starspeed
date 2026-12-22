@@ -1,6 +1,6 @@
 #include "games/wide/supply/sprite_ase.h"
 
-#include "formats/modern/aseprite_read.h"
+#include "wide/formats/aseprite_read.h"
 
 #include <algorithm>
 #include <cctype>

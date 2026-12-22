@@ -6,7 +6,6 @@
 #include "core/error.h"
 #include "core/sha256.h"
 #include "formats/modern/png.h"
-#include "formats/modern/png_read.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/combat/ship_model.h"
@@ -24,6 +23,7 @@
 #include "games/wide/supply/flipbook_scene.h"
 #include "games/wide/supply/sprite_json.h"
 #include "games/wide/supply/talk_layout_json.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

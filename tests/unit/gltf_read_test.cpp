@@ -1,5 +1,5 @@
 // Reading the models of a pack.
-#include "formats/modern/gltf_read.h"
+#include "wide/formats/gltf_read.h"
 
 #include <cstring>
 #include <gtest/gtest.h>

@@ -6,7 +6,6 @@
 #include "audio/mixer.h"
 #include "audio/sound_driver.h"
 #include "formats/modern/png.h"
-#include "formats/modern/png_read.h"
 #include "formats/modern/wav.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
@@ -30,6 +29,7 @@
 #include "games/wide/supply/cockpit_content_json.h"
 #include "games/wide/supply/flipbook_scene.h"
 #include "vfs/vfs.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

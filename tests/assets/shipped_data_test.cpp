@@ -1,9 +1,9 @@
 // The data the build ships: the sound scripts read back as written, and the conversations name the world's bytes as it does.
 #include "audio/mt32_synth.h"
 #include "game_data.h"
-#include "games/common/audio/embedded_sound.h"
-#include "games/common/audio/sound_data.h"
 #include "games/common/world/world_fields.h"
+#include "games/dos16/audio/embedded_sound.h"
+#include "games/dos16/audio/sound_data.h"
 #include "games/hyperspeed/hyperspeed_sound.h"
 #include "games/lightspeed/lightspeed_sound.h"
 

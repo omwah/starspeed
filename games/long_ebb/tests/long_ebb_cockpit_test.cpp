@@ -4,9 +4,7 @@
 // drawn with the meshes of the ships they show. Set EBB_COCKPIT_SHOTS to a folder to have the
 // pictures the tests look at written there (960 x 540).
 #include "content/content.h"
-#include "formats/modern/gltf_read.h"
 #include "formats/modern/png.h"
-#include "formats/modern/png_read.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/flight/projection.h"
@@ -28,6 +26,8 @@
 #include "games/wide/screens/wide_combat_screen.h"
 #include "games/wide/supply/hit_boxes_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "wide/formats/gltf_read.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

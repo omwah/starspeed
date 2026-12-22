@@ -1,7 +1,8 @@
 # Original file formats
 
 How the engine reads the files of *Lightspeed* (1990) and *Hyperspeed*. All
-numbers are little-endian. The decoders are in `engine/formats/original/`;
+numbers are little-endian. The decoders are in `engine/formats/original/` (those only the original games read in
+`engine/dos16/formats/`);
 the code comments there are the precise reference, this page is the overview.
 
 None of the game's data is in this repository. The engine reads the user's
@@ -51,7 +52,7 @@ Type 2 stores a fill word. The cel table can end on an odd offset; the next
 tag is then word aligned. Running the bytecode is the animation
 interpreter's job, not the parser's.
 
-## Fonts (`.FNT`, `engine/formats/original/fnt.h`)
+## Fonts (`.FNT`, `engine/dos16/formats/fnt.h`)
 
 A `u16` count, then one `u16` offset per font. Each offset points at the font's
 glyph data; the 8 bytes before it are the header (`first_char last_char
@@ -61,7 +62,7 @@ rows are stored scanline by scanline (every glyph's row 0, then row 1, …),
 most significant bit leftmost. A header of all zeros is an empty slot that
 the game fills at run time (`SPACE.FNT` has one, for `ALIENS.FNT` fonts).
 
-## Packed data files (`.ZDT`, `engine/formats/original/packed.h`)
+## Packed data files (`.ZDT`, `engine/dos16/formats/packed.h`)
 
 `unpacked_size:u16 packed_size:u16 offset:u16` then an LZ77 stream in the style
 of LZEXE 0.91 (the same decompressor the program files use). `offset` is where
@@ -69,13 +70,13 @@ the original loader placed the packed data in its buffer for in-place
 unpacking; zero means the payload is stored uncompressed. The unpacked bytes
 are 3D model data, decoded by `model.h` (see [3D](../subsystems/space3d.md)).
 
-## Catalogs (`.CAT`, `engine/formats/original/cat.h`)
+## Catalogs (`.CAT`, `engine/dos16/formats/cat.h`)
 
 `count:u16`, then `count` 24-byte entries: `name[12]` (NUL padded), one
 unused `u32`, `size:u32`, `offset:u32` from the start of the file.
 `PAL3D.CAT` holds one palette block per ship model.
 
-## Program files (`.EXE`, `.OVL`, `engine/formats/original/exe.h`)
+## Program files (`.EXE`, `.OVL`, `engine/dos16/formats/exe.h`)
 
 Standard DOS MZ executables. Hyperspeed's is packed with LZEXE 0.91, which
 the parser unpacks (including the relocation table). The Microsoft overlay
@@ -85,7 +86,7 @@ segment in a block appended to the EXE after the load module; the parser
 places it at the segment its record names. The default data segment starts 8
 bytes before the C runtime's copyright banner.
 
-## Clusters (`CLUST1.BIN`, ..., `engine/formats/original/cluster.h`)
+## Clusters (`CLUST1.BIN`, ..., `engine/dos16/formats/cluster.h`)
 
 `count:u16`, then three tables of `count` records each: the systems (50
 bytes: `x y z` as `i16`, the species, the name, six trailer bytes), the
@@ -103,11 +104,11 @@ laid out for the original's text window. Which node follows which is not in
 the file: it is the conversation graph's (see
 [conversations](../subsystems/conversation.md)). `ENDING.BIN` and
 `OPENING.BIN` are not dialogue files but numbered lists of texts
-(`engine/formats/original/text_list.h`): `count:u16`, `count` offsets,
+(`engine/dos16/formats/text_list.h`): `count:u16`, `count` offsets,
 `size:u16` and the NUL-terminated texts. `find_text_runs` (`bin.h`) lists the
 readable strings of any `.BIN`.
 
-## Saved games (`.SAV`, `engine/formats/original/sav.h`)
+## Saved games (`.SAV`, `engine/dos16/formats/sav.h`)
 
 A run of raw blocks, each a size and a count, in a fixed order: a version
 (1 for Lightspeed, 3 for Hyperspeed), the number of systems, the cluster's
@@ -115,7 +116,7 @@ three tables, then the player's variables and the ship. `parse_sav` keeps
 every block's bytes, decoded or not, so `write_sav` writes a file back as it
 was; the game reads and writes both versions.
 
-## Ad Lib files (`.BNK`, `.ROL`, `engine/formats/original/adlib_files.h`)
+## Ad Lib files (`.BNK`, `.ROL`, `engine/dos16/formats/adlib_files.h`)
 
 Lightspeed ships an instrument bank and a song in the formats of Ad Lib's Visual
 Composer; the header comments give their layouts.
@@ -123,7 +124,7 @@ Composer; the header comments give their layouts.
 ## Sound (`ASOUND.LT`)
 
 The AdLib driver file. Its tables are read where `games/<game>/sound.json`
-says they are, and `engine/audio` plays its sequences on an emulated OPL2.
+says they are, and `engine/dos16/audio` plays its sequences on an emulated OPL2.
 The originals' other sound drivers are not used.
 
 ## What the program file contributes

@@ -2,10 +2,10 @@
 // palette of a pack, and telling which pictures of a pack are not on it.
 #include "content/content.h"
 #include "formats/modern/png.h"
-#include "formats/modern/png_read.h"
 #include "games/wide/supply/pack_palette.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>

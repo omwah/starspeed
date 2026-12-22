@@ -1,10 +1,10 @@
+#include "dos16/formats/cat.h"
+#include "dos16/formats/exe.h"
+#include "dos16/formats/fnt.h"
+#include "dos16/formats/packed.h"
 #include "fixtures/builders.h"
 #include "formats/original/bin.h"
-#include "formats/original/cat.h"
-#include "formats/original/exe.h"
-#include "formats/original/fnt.h"
 #include "formats/original/lzw.h"
-#include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 
@@ -522,8 +522,8 @@ TEST(bin, finds_text_runs) {
 
 // ------------------------------------------------------------------ cluster
 
-#include "formats/original/cluster.h"
-#include "formats/original/text_list.h"
+#include "dos16/formats/cluster.h"
+#include "dos16/formats/text_list.h"
 
 namespace {
 content::cluster sample_cluster() {
@@ -726,7 +726,7 @@ TEST(model_catalog, picks_the_detail_by_distance_and_rejects_truncated_files) {
 
 // ------------------------------------------------------------------ saved games of the original
 
-#include "formats/original/sav.h"
+#include "dos16/formats/sav.h"
 
 namespace {
 bytes sample_sav() {

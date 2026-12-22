@@ -2,12 +2,12 @@
 // files (scaled up) so that a person or a model can look at what the layouts really cut.
 #include "content/content.h"
 #include "formats/modern/png.h"
-#include "formats/modern/png_read.h"
 #include "games/common/screens/trade_page_record.h"
 #include "games/wide/supply/talk_layout_json.h"
 #include "pack/pack_tool.h"
 #include "render/renderer.h"
 #include "vfs/vfs.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>
