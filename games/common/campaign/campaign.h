@@ -66,7 +66,6 @@ class preferences;
 namespace scene3d {
 class scene_script;
 class screen;
-struct system_record;
 } // namespace scene3d
 namespace room {
 class screen;
@@ -684,20 +683,6 @@ public:
 
 private:
     campaign();
-    /// The code of the 3D scenes and rooms themselves, defined by the wide side
-    /// (campaign_scene3d.cpp, campaign_room.cpp, in its library of the campaign) and reached only
-    /// through the maker it gives (`scenes_and_rooms`, made by `wide_campaign_scenes`): a 3D
-    /// scene's screen, whether a model is the game's, the star system a 3D scene's set names (`at`:
-    /// a name, a cluster and a place in it, `here`, `bound`, or `trigger`, the system `trigger`
-    /// gives, the scene's `args.system`) as a flight there shows it with the set's `turned` (an
-    /// error with words where there is no such system), and a room's screen.
-    std::unique_ptr<ui::screen> scene3d_screen_of(std::shared_ptr<scene3d::scene_script> script,
-                                                  std::string& why);
-    bool scene_model_found(std::string_view model) const;
-    core::result<screens::system_look> system_for_scene(const scene3d::system_record& system,
-                                                        std::optional<std::int64_t> trigger);
-    std::unique_ptr<ui::screen> room_screen_of(std::string_view name, const std::string& arguments,
-                                               std::string& why, const room_entering& how);
     /// The campaign's subsystems, each by its type (they are all there until a game may leave some
     /// out).
     chart_subsystem& chart_part() const { return subsystems_.get<chart_subsystem>(); }

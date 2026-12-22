@@ -98,10 +98,14 @@ core::result<saved_room> read_saved_room(const nlohmann::json& in) {
     return out;
 }
 
-std::unique_ptr<ui::screen> campaign::room_screen_of(std::string_view name,
-                                                     const std::string& arguments, std::string& why,
-                                                     const room_entering& how) {
-    auto script = ext::service_ref<hooks::room_scripts>(*services_)->play(name, arguments, why);
+std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
+                                                                 std::string_view name,
+                                                                 const std::string& arguments,
+                                                                 std::string& why,
+                                                                 const room_entering& how) {
+    campaign* const self = &game;
+    auto script =
+        ext::service_ref<hooks::room_scripts>(*self->services_)->play(name, arguments, why);
     if (!script)
         return nullptr;
     const std::string room_name(name);
@@ -109,7 +113,7 @@ std::unique_ptr<ui::screen> campaign::room_screen_of(std::string_view name,
     room::room_set set;
     if (const auto& named = script->options().set) {
         const std::string path = room::set_path(*named);
-        const auto bytes = files().read(path);
+        const auto bytes = self->files().read(path);
         if (!bytes) {
             why = "the room '" + room_name + "' has no set file " + path +
                   " (a room without one says set = false)";
@@ -125,7 +129,7 @@ std::unique_ptr<ui::screen> campaign::room_screen_of(std::string_view name,
     }
     room::screen::assets a;
     if (!set.backdrop.empty()) {
-        a.backdrop = content_->picture(set.backdrop);
+        a.backdrop = self->content_->picture(set.backdrop);
         if (!a.backdrop) {
             why = room::set_path(script->options().set.value_or(room_name)) +
                   ": 'backdrop': the game has no picture pictures/" + set.backdrop + ".png";
@@ -140,32 +144,32 @@ std::unique_ptr<ui::screen> campaign::room_screen_of(std::string_view name,
     else if (a.backdrop)
         setup.space = {a.backdrop->width, a.backdrop->height, set.space.shape};
     std::int64_t entered = 0;
-    if (auto* const vars = mod_variables())
+    if (auto* const vars = self->mod_variables())
         if (const auto at = vars->find("room." + room_name + ".entered"); at != vars->end())
             entered = at->second;
     setup.seed = room_seed(script->options().seed, set.seed, entered);
     // (Each sprite read once a room, however many of its objects show it.)
     setup.sprite =
-        [this, read = std::make_shared<std::map<
+        [self, read = std::make_shared<std::map<
                    std::string, core::result<std::shared_ptr<const animation::sprite_sheet>>>>()](
             const std::string& sprite)
         -> core::result<std::shared_ptr<const animation::sprite_sheet>> {
         if (const auto at = read->find(sprite); at != read->end())
             return at->second;
-        return read->emplace(sprite, content_->sprite(sprite)).first->second;
+        return read->emplace(sprite, self->content_->sprite(sprite)).first->second;
     };
-    setup.cue_loops = [this](std::string_view cue) { return cue_loops(data().cues, cue); };
+    setup.cue_loops = [self](std::string_view cue) { return cue_loops(self->data().cues, cue); };
     // The words' and the strip's boxes: the pack's, each font they name one of the game's.
-    if (const auto* boxes = content_->boxes())
+    if (const auto* boxes = self->content_->boxes())
         setup.boxes = *boxes;
     const auto font_of =
-        [this, read = std::make_shared<
+        [self, read = std::make_shared<
                    std::map<std::string, std::shared_ptr<const content::font>, std::less<>>>()](
             std::string_view font) -> std::shared_ptr<const content::font> {
         if (const auto at = read->find(font); at != read->end())
             return at->second;
         std::shared_ptr<const content::font> found;
-        if (auto fonts = content_->fonts(font); fonts && !fonts->empty())
+        if (auto fonts = self->content_->fonts(font); fonts && !fonts->empty())
             found = std::make_shared<const content::font>(std::move(fonts->front()));
         read->emplace(std::string(font), found);
         return found;
@@ -191,12 +195,13 @@ std::unique_ptr<ui::screen> campaign::room_screen_of(std::string_view name,
     a.room = std::move(director);
     a.arguments = arguments;
     a.chain = how.chain;
-    a.go = [this, unsaved = how.unsaved](const room::going_on& next, int chain,
+    a.go = [self, unsaved = how.unsaved](const room::going_on& next, int chain,
                                          std::string& why_not) {
-        return make_room(next.room, next.args, why_not, {next.entry, chain, nullptr, unsaved});
+        return self->make_room(next.room, next.args, why_not,
+                               {next.entry, chain, nullptr, unsaved});
     };
     a.script = std::move(script);
-    const bool in_game = mod_variables() != nullptr;
+    const bool in_game = self->mod_variables() != nullptr;
     // (Counted while its screen lives.)
     struct counted {
         std::shared_ptr<int> open;
@@ -207,79 +212,78 @@ std::unique_ptr<ui::screen> campaign::room_screen_of(std::string_view name,
     };
     // (The room shown, for a talk's `room_state:`, until its screen goes.)
     struct shown {
-        std::shared_ptr<room_shown> now;
+        std::shared_ptr<campaign::room_shown> now;
         room::director* room;
         ~shown() {
             if (now->room == room)
                 *now = {};
         }
     };
-    auto showing = std::make_shared<shown>(shown{room_shown_, a.room.get()});
-    a.entered = [this, room_name, in_game, restored, showing, unsaved = how.unsaved,
-                 alive = std::make_shared<counted>(rooms_open_)] {
+    auto showing = std::make_shared<shown>(shown{self->room_shown_, a.room.get()});
+    a.entered = [self, room_name, in_game, restored, showing, unsaved = how.unsaved,
+                 alive = std::make_shared<counted>(self->rooms_open_)] {
         *showing->now = {showing->room, room_name, unsaved};
         // (Counted as it is entered, and kept with the game: the next entry seeds its own numbers.
         // A room a saved game is loaded in was counted as it was first entered.)
         if (in_game && !restored)
-            if (auto* const vars = mod_variables())
+            if (auto* const vars = self->mod_variables())
                 ++(*vars)["room." + room_name + ".entered"];
-        publish(hooks::room_entered{room_name});
+        self->publish(hooks::room_entered{room_name});
     };
-    a.clicked = [this, room_name](const std::string& object) {
-        publish(hooks::room_clicked{room_name, object});
+    a.clicked = [self, room_name](const std::string& object) {
+        self->publish(hooks::room_clicked{room_name, object});
     };
-    a.left = [this, room_name] { publish(hooks::room_left{room_name}); };
-    a.chose = [this, room_name](const std::string& choice, int answer) {
-        publish(hooks::room_choice{room_name, choice, answer});
+    a.left = [self, room_name] { self->publish(hooks::room_left{room_name}); };
+    a.chose = [self, room_name](const std::string& choice, int answer) {
+        self->publish(hooks::room_choice{room_name, choice, answer});
     };
     a.font = font_of;
-    a.talk = [this](int species, std::shared_ptr<screens::talk_presenter> presenter,
+    a.talk = [self](int species, std::shared_ptr<screens::talk_presenter> presenter,
                     std::string& why) {
-        return make_room_talk(species, std::move(presenter), why);
+        return self->make_room_talk(species, std::move(presenter), why);
     };
-    a.talks_as_menus = [kept = preferences_] {
+    a.talks_as_menus = [kept = self->preferences_] {
         return kept && kept->values().video.talks_as_menus;
     };
-    a.trade = [this](int species, std::string& why_not) -> std::unique_ptr<ui::screen> {
+    a.trade = [self](int species, std::string& why_not) -> std::unique_ptr<ui::screen> {
         // (As a talk's `trade` action opens it: the species' prices, the page over the room.)
-        if (!mod_variables()) {
+        if (!self->mod_variables()) {
             why_not = "no game is being played";
             return nullptr;
         }
-        if (!has_subsystem(subsystem_names::trade)) {
+        if (!self->has_subsystem(subsystem_names::trade)) {
             why_not = "the game has no trade";
             return nullptr;
         }
-        auto page = make_trade(species);
+        auto page = self->make_trade(species);
         if (!page)
             why_not = "the species " + std::to_string(species) +
                       " has no prices to trade at (prices.json)";
         return page;
     };
-    a.deals = [this] { return deals_made_; };
+    a.deals = [self] { return self->deals_made_; };
     // (The save and load keys, in a game that says where it may be saved: a save from the room
     // resumes in it, over the checkpoint the game names it inside.)
-    if (data().saving.declared)
-        a.files =
-            [this](bool saving, const nlohmann::json& kept,
-                   std::shared_ptr<std::unique_ptr<ui::screen>> sink,
-                   std::string& refusal) -> std::unique_ptr<ui::screen> {
+    if (self->data().saving.declared)
+        a.files = [self](bool saving, const nlohmann::json& kept,
+                         std::shared_ptr<std::unique_ptr<ui::screen>> sink,
+                         std::string& refusal) -> std::unique_ptr<ui::screen> {
             if (saving) {
-                refusal = room_save_refusal();
-                if (refusal.empty() && !mod_variables())
-                    refusal = page_refusal();
+                refusal = self->room_save_refusal();
+                if (refusal.empty() && !self->mod_variables())
+                    refusal = self->page_refusal();
                 if (!refusal.empty())
                     return nullptr;
                 hooks::screen_args at;
-                at.system = ship_system();
-                save_site_ = resume_point{"room", std::move(at), kept};
+                at.system = self->ship_system();
+                self->save_site_ = campaign::resume_point{"room", std::move(at), kept};
             }
-            auto dialog = file_dialog_page(saving, std::move(sink));
-            save_site_.reset();
+            auto dialog = self->file_dialog_page(saving, std::move(sink));
+            self->save_site_.reset();
             return dialog;
         };
-    a.answers = room_answers_;
-    a.done = room_done_;
+    a.answers = self->room_answers_;
+    a.done = self->room_done_;
     return std::make_unique<room::screen>(std::move(a));
 }
 
