@@ -1,6 +1,6 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
+#include "games/common/combat/world.h"
 
 namespace starspeed::games::combat {
 
@@ -9,7 +9,7 @@ namespace starspeed::games::combat {
 /// carry parts that cannot be hurt but spin, and fire guided missiles alternately from either
 /// side. The carrier launches drones, no more than two at once. Their numbers are in a table of
 /// the game's data, one entry for each kind.
-class automata final : public enemy_species {
+class automata final : public dos_enemy_species {
 public:
     static constexpr int species = 10;
     static constexpr int kinds = 5;

@@ -1,14 +1,12 @@
 #pragma once
-
-#include "games/common/combat/world.h"
-
-#include <stdexcept>
+// An enemy species as both worlds' fights and the campaign see it: its number, and the rules its
+// ships fly by in the original games' fight (dos_species.h), in the wide world
+// (wide/wide_species.h), or in both.
 
 namespace starspeed::games::combat {
 
-namespace wide {
-class wide_world;
-}
+class dos_species;
+class wide_species;
 
 /// What the enemy ships notice about the player: the main gun alarms them (the cannon and missiles
 /// do not). A shot was fired within the last few frames (`player_firing`), or this frame
@@ -25,37 +23,16 @@ public:
     virtual ~enemy_species() = default;
     /// The species' number (2 and up; the player's own people are 1).
     virtual int number() const = 0;
-    /// The ships of a practice fight at `level` (0..3, the original's four difficulty levels). The
-    /// world's `level` should be the same. `stage` is a game variable (not decoded) that
-    /// some set-ups read.
-    virtual void spawn_encounter(world& w, int level, int stage = 0) const = 0;
-    /// One frame's decision for the ship (or part) at `index`.
-    virtual void think(world& w, int index, const senses& s) const = 0;
-    /// A ship of the species is about to be removed from the fight (it still stands).
-    virtual void before_remove(world&, int) const {}
-
+    /// The rules of its ships in the original games' fight (the flat world), or null where it has
+    /// none (a fight there then has none of its ships).
+    virtual const dos_species* dos() const { return nullptr; }
+    /// The rules of its ships in the wide world, or null where it has none.
+    virtual const wide_species* wide() const { return nullptr; }
     /// Whether the species has rules for the wide world (a game that flies it needs them; the
-    /// original games' species do not have them).
-    virtual bool flies_wide() const { return false; }
-    /// The same as `spawn_encounter`, `think` and `before_remove` for a fight in the wide world. A
-    /// species that does not fly wide has no such rules, and asking for them is a mistake (the
-    /// pack check refuses a wide fight whose species do not).
-    virtual void spawn_wide(wide::wide_world& w, int level, int stage = 0) const;
-    virtual void think_wide(wide::wide_world& w, int index, const senses& s) const;
-    virtual void before_remove_wide(wide::wide_world&, int) const {}
+    /// original games' species do not have them). A species that does not fly wide has no such
+    /// rules, and asking for them is a mistake (the pack check refuses a wide fight whose species
+    /// do not).
+    virtual bool flies_wide() const { return wide() != nullptr; }
 };
-
-inline void enemy_species::spawn_wide(wide::wide_world&, int, int) const {
-    throw std::logic_error("the species has no rules for a wide fight");
-}
-
-inline void enemy_species::think_wide(wide::wide_world&, int, const senses&) const {
-    throw std::logic_error("the species has no rules for a wide fight");
-}
-
-/// A turret (a part riding on a ship) looks for the player's missiles in reach and wears one down
-/// at a time. Every species' turrets work the same way; their reach and cone come from the part's own
-/// fields (top speed times sixteen, and turn rate).
-void think_turret(world& w, int index);
 
 } // namespace starspeed::games::combat

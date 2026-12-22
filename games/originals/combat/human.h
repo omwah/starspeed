@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 namespace starspeed::games::combat {
@@ -9,7 +9,7 @@ namespace starspeed::games::combat {
 /// Enemy species 20 (Hyperspeed's Human): a station that sits still and one ship that circles it.
 /// The ship steers for the station and, once close and not facing away, turns a quarter circle
 /// aside.
-class human final : public enemy_species {
+class human final : public dos_enemy_species {
 public:
     static constexpr int species = 20;
     static constexpr ship_stats station_stats{

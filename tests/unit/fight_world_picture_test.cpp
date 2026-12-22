@@ -69,11 +69,14 @@ struct place {
 };
 
 /// Ships that stand where they are put, at no speed, each a body of the first model.
-class sentries final : public combat::enemy_species {
+class sentries final : public combat::enemy_species,
+                       public combat::dos_species,
+                       public combat::wide_species {
 public:
     explicit sentries(std::vector<place> places) : places_(std::move(places)) {}
     int number() const override { return 2; }
-    bool flies_wide() const override { return true; }
+    const combat::dos_species* dos() const override { return this; }
+    const combat::wide_species* wide() const override { return this; }
     void spawn_encounter(combat::world& w, int, int) const override {
         for (const place p : places_) {
             const int n = w.allocate();

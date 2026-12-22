@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -12,7 +12,7 @@ namespace starspeed::games::combat {
 /// each with a part riding on it. The big ship fires a spread of three missiles at the player
 /// from afar; the small ones keep to one side of the player, as close as their place in the fight
 /// allows, and fire their spread sideways.
-class dignee final : public enemy_species {
+class dignee final : public dos_enemy_species {
 public:
     static constexpr int species = 13;
     enum role { leader, ship, leader_part, ship_part, roles };

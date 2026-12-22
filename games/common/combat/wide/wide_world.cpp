@@ -3,6 +3,7 @@
 #include "core/fnv.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/combat/wide/gyro.h"
+#include "games/common/combat/wide/wide_species.h"
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
@@ -3751,7 +3752,7 @@ void wide_world::step(const frame_input& in, const enemy_species* species) {
     noticed.may_dodge = fired_now;
     enemy_ai = [species, noticed](wide_world& w, int i) {
         if (species)
-            species->think_wide(w, i, noticed);
+            wide_rules_of(*species).think_wide(w, i, noticed);
     };
     think_all();
     end_frame();
@@ -3772,7 +3773,7 @@ void wide_world::begin(const fight_setup& setup, const enemy_species* species) {
     if (setup.approach || setup.empty)
         phase = 0;
     if (!setup.empty && species)
-        species->spawn_wide(*this, setup.level);
+        wide_rules_of(*species).spawn_wide(*this, setup.level);
 }
 
 std::optional<bump_record> wide_world::impact_of(int index) const {

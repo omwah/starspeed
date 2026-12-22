@@ -83,14 +83,11 @@ struct place {
 };
 
 /// Ships that stand where they are put, turned a little each, the first with a ray on the ship.
-class sentries final : public combat::enemy_species {
+class sentries final : public combat::wide_enemy_species {
 public:
     explicit sentries(std::vector<place> places, bool ray)
         : places_(std::move(places)), ray_(ray) {}
     int number() const override { return 2; }
-    bool flies_wide() const override { return true; }
-    void spawn_encounter(combat::world&, int, int) const override {}
-    void think(combat::world&, int, const combat::senses&) const override {}
     void spawn_wide(combat::wide::wide_world& w, int, int) const override {
         std::uint32_t turn = 0;
         for (const place p : places_) {

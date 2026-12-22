@@ -1,13 +1,13 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
+#include "games/common/combat/world.h"
 
 namespace starspeed::games::combat {
 
 /// The first enemy species' ships. There are four kinds, from a small fast fighter to a slow heavy
 /// one with six guns; each is a ship with a part riding on its nose. This is the species' ship
 /// statistics and gun layout as the game ships them, and its fighting rules.
-class brood final : public enemy_species {
+class brood final : public dos_enemy_species {
 public:
     static constexpr int kinds = 4;
     static constexpr int species = 2;

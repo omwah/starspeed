@@ -76,7 +76,7 @@ private:
 };
 
 /// A species of the original games' kind: no rules for the wide world.
-class narrow_enemy final : public combat::enemy_species {
+class narrow_enemy final : public combat::dos_enemy_species {
 public:
     int number() const override { return 3; }
     void spawn_encounter(combat::world&, int, int) const override {}
@@ -84,13 +84,10 @@ public:
 };
 
 /// A species that flies wide: it notes what it is asked.
-class wide_enemy final : public combat::enemy_species {
+class wide_enemy final : public combat::wide_enemy_species {
 public:
     explicit wide_enemy(std::vector<std::string>& log) : log_(log) {}
     int number() const override { return 4; }
-    void spawn_encounter(combat::world&, int, int) const override {}
-    void think(combat::world&, int, const combat::senses&) const override {}
-    bool flies_wide() const override { return true; }
     void spawn_wide(wide::wide_world& w, int level, int stage) const override {
         log_.push_back("spawn " + std::to_string(level) + " " + std::to_string(stage));
         const int n = w.allocate();
@@ -350,7 +347,7 @@ TEST_F(lua_wide, read_and_write_every_field_of_a_wide_object) {
     auto w = world_with_a_ship();
     w->bodies[2].spin = {5, 6, 7};
     const auto made = species(2);
-    made->think_wide(*w, 2, {});
+    made->wide()->think_wide(*w, 2, {});
     ASSERT_FALSE(switched_off()) << log_.back();
     ASSERT_EQ(log_.size(), 3u);
     EXPECT_EQ(log_[0], "0\t3000\t0\t768000\t0\t500\t60\t5\t2\t-1");
@@ -395,7 +392,7 @@ TEST_F(lua_wide, refuse_a_value_out_of_range_and_name_the_field) {
     end}))"));
     auto w = world_with_a_ship();
     const auto before = w->bodies[2];
-    species(2)->think_wide(*w, 2, {});
+    species(2)->wide()->think_wide(*w, 2, {});
     ASSERT_FALSE(switched_off());
     const std::vector<std::pair<std::string, std::string>> named = {
         {"x", "-4194304 to 4194303"},
@@ -453,7 +450,7 @@ TEST_F(lua_wide, answer_how_far_how_fast_and_what_struck_with_the_wide_worlds_nu
     o.last_bump.scrape = true;
     o.last_bump.other = 0;
     o.last_bump.normal = {0, wide::one, -(wide::one / 2)};
-    species(2)->think_wide(*w, 2, {});
+    species(2)->wide()->think_wide(*w, 2, {});
     ASSERT_FALSE(switched_off()) << log_.back();
     ASSERT_EQ(log_.size(), 5u);
     const auto a = w->aim_at(2, 0);
@@ -487,7 +484,7 @@ TEST_F(lua_wide, answer_a_ships_velocity_and_how_it_sees_a_place_and_set_it_to_f
     o.set_angles(0x80000000u, 0, 0); // (facing the player's ship)
     o.speed = 100;
     o.drift = {7 * 32, 0, -3 * 32};
-    species(2)->think_wide(*w, 2, {});
+    species(2)->wide()->think_wide(*w, 2, {});
     ASSERT_FALSE(switched_off()) << log_.back();
     ASSERT_EQ(log_.size(), 5u);
     EXPECT_EQ(log_[0], "7\t-100\t-3");
@@ -517,7 +514,7 @@ TEST_F(lua_wide, give_the_wide_fights_functions_their_own_ranges_and_a_full_tabl
     end}))"));
     auto w = world_with_a_ship();
     w->env().numbers.flee_distance = 50000;
-    species(2)->think_wide(*w, 2, {});
+    species(2)->wide()->think_wide(*w, 2, {});
     ASSERT_FALSE(switched_off()) << log_.back();
     ASSERT_EQ(log_.size(), 6u);
     EXPECT_NE(log_[0].find("an object's number is not 2 to 39"), std::string::npos) << log_[0];
@@ -543,7 +540,7 @@ TEST_F(lua_wide, keep_the_flat_worlds_fight_as_it_was) {
     for (int k = 0; k < 3; ++k)
         w.objects[static_cast<std::size_t>(w.allocate())].set_state(k < 2 ? 0x103 : 0x205);
     w.objects[2].x = -7;
-    species(2)->think(w, 2, {});
+    species(2)->dos()->think(w, 2, {});
     ASSERT_EQ(log_.size(), 4u);
     EXPECT_NE(log_[0].find("'fight' has no 'impact'"), std::string::npos) << log_[0];
     EXPECT_NE(log_[1].find("an object has no field 'vx'"), std::string::npos) << log_[1];
@@ -564,16 +561,16 @@ TEST_F(lua_wide, fly_wide_only_over_a_species_that_does_and_pass_the_rest_down) 
     EXPECT_TRUE(species(4)->flies_wide());
     auto w = world_with_a_ship();
     const auto made = species(4);
-    made->spawn_wide(*w, 1, 2);
-    made->think_wide(*w, 2, {});
-    made->before_remove_wide(*w, 2);
+    made->wide()->spawn_wide(*w, 1, 2);
+    made->wide()->think_wide(*w, 2, {});
+    made->wide()->before_remove_wide(*w, 2);
     EXPECT_EQ(asked_, (std::vector<std::string>{"spawn 1 9", "think 2 firing", "remove 2"}));
     EXPECT_EQ(w->bodies[2].speed, 10);
     ASSERT_EQ(log_.size(), 1u);
     EXPECT_EQ(log_[0], "spawn\t4");
     // Over the narrow species, its wide rules are asked for and refused, as for the species
     // itself.
-    EXPECT_THROW(species(3)->think_wide(*w, 2, {}), std::logic_error);
+    EXPECT_THROW(species(3)->wide()->think_wide(*w, 2, {}), std::logic_error);
 }
 
 TEST_F(lua_wide, keep_fight_for_the_call_and_put_back_the_flat_world_after_a_wide_one) {
@@ -586,9 +583,9 @@ TEST_F(lua_wide, keep_fight_for_the_call_and_put_back_the_flat_world_after_a_wid
         starspeed.species(3, {think = function(base, i) print(pcall(function() return kept.size end)) end}))"));
     auto w = world_with_a_ship();
     combat::world flat{combat::environment{}};
-    species(2)->think_wide(*w, 2, {});
-    species(2)->think(flat, 2, {});
-    species(3)->think(flat, 2, {});
+    species(2)->wide()->think_wide(*w, 2, {});
+    species(2)->dos()->think(flat, 2, {});
+    species(3)->dos()->think(flat, 2, {});
     ASSERT_EQ(log_.size(), 3u);
     EXPECT_EQ(log_[0], "40");
     EXPECT_EQ(log_[1], "30");
@@ -608,9 +605,9 @@ TEST_F(lua_wide, a_fight_kept_from_a_wide_call_is_no_fight_in_the_next_call_of_a
         end}))"));
     auto w = world_with_a_ship();
     combat::world flat{combat::environment{}};
-    species(2)->think_wide(*w, 2, {});
+    species(2)->wide()->think_wide(*w, 2, {});
     // (The wide fight is still there: a binding that did not put its fight back would read it.)
-    species(3)->think(flat, 2, {});
+    species(3)->dos()->think(flat, 2, {});
     ASSERT_EQ(log_.size(), 3u);
     for (const auto& line : log_) {
         EXPECT_EQ(line.rfind("false\t", 0), 0u) << line;
@@ -618,7 +615,7 @@ TEST_F(lua_wide, a_fight_kept_from_a_wide_call_is_no_fight_in_the_next_call_of_a
     }
     // The same in a wide call of the other species.
     log_.clear();
-    species(3)->think_wide(*w, 2, {});
+    species(3)->wide()->think_wide(*w, 2, {});
     ASSERT_EQ(log_.size(), 3u);
     for (const auto& line : log_)
         EXPECT_EQ(line.rfind("false\t", 0), 0u) << line;
@@ -666,8 +663,8 @@ TEST_F(lua_wide, tell_a_script_which_world_it_is_in_by_a_name_only_the_wide_figh
     end}))"));
     auto w = world_with_a_ship();
     combat::world flat{combat::environment{}};
-    species(2)->think_wide(*w, 2, {});
-    species(2)->think(flat, 2, {});
+    species(2)->wide()->think_wide(*w, 2, {});
+    species(2)->dos()->think(flat, 2, {});
     ASSERT_EQ(log_.size(), 2u);
     EXPECT_EQ(log_[0], "true\ttrue");
     EXPECT_EQ(log_[1].rfind("false\t", 0), 0u) << log_[1];
@@ -683,8 +680,8 @@ TEST_F(lua_wide, say_so_when_a_wide_only_function_kept_from_a_wide_call_is_used_
         end}))"));
     auto w = world_with_a_ship();
     combat::world flat{combat::environment{}};
-    species(2)->think_wide(*w, 2, {});
-    species(2)->think(flat, 2, {});
+    species(2)->wide()->think_wide(*w, 2, {});
+    species(2)->dos()->think(flat, 2, {});
     ASSERT_EQ(log_.size(), 2u);
     EXPECT_EQ(log_[0].rfind("true\t", 0), 0u) << log_[0];
     EXPECT_EQ(log_[1].rfind("false\t", 0), 0u) << log_[1];
@@ -719,7 +716,7 @@ TEST_F(lua_wide, a_script_runs_a_turret_in_a_wide_fight_and_a_pack_without_the_n
     wide::wide_world w(rig_.env, on);
     const int t = build(25, w);
     w.beat = 0;
-    made->think_wide(w, t, {});
+    made->wide()->think_wide(w, t, {});
     ASSERT_EQ(log_.size(), 1u);
     EXPECT_EQ(log_[0], "turret\ttrue\t3") << log_[0];
 
@@ -727,7 +724,7 @@ TEST_F(lua_wide, a_script_runs_a_turret_in_a_wide_fight_and_a_pack_without_the_n
     wide::wide_world off(rig_.env, combat::fight_world{});
     const int u = build(0, off);
     off.beat = 0;
-    made->think_wide(off, u, {});
+    made->wide()->think_wide(off, u, {});
     EXPECT_TRUE(switched_off()) << (log_.empty() ? "" : log_.back());
     EXPECT_NE(log_.back().find("no turret_damage"), std::string::npos) << log_.back();
 }

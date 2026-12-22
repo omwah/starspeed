@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 namespace starspeed::games::combat {
@@ -9,7 +9,7 @@ namespace starspeed::games::combat {
 /// Enemy species 26 (Hyperspeed's Collector): at the lower levels a great station that turns slowly
 /// and fires in blinking spells; at the higher ones a heavy ship that comes in, fires and turns
 /// away.
-class collector final : public enemy_species {
+class collector final : public dos_enemy_species {
 public:
     static constexpr int species = 26;
     static constexpr ship_stats station_stats{

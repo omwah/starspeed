@@ -77,7 +77,7 @@ std::vector<std::uint8_t> weapon_table() {
 
 /// A species of three ships that fly toward the player's and turn after it, as simple as one can
 /// be.
-class toy_species final : public enemy_species {
+class toy_species final : public dos_enemy_species {
 public:
     int number() const override { return 2; }
     void spawn_encounter(world& w, int, int) const override {

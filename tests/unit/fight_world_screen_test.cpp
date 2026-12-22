@@ -23,12 +23,9 @@ using namespace starspeed::games;
 using combat::fight_world;
 
 /// A species that flies the wide world: three ships coming at the player's, turning after it.
-class wide_toy final : public combat::enemy_species {
+class wide_toy final : public combat::wide_enemy_species {
 public:
     int number() const override { return 2; }
-    bool flies_wide() const override { return true; }
-    void spawn_encounter(combat::world&, int, int) const override {}
-    void think(combat::world&, int, const combat::senses&) const override {}
     void spawn_wide(combat::wide::wide_world& w, int, int) const override {
         for (int k = 0; k < 3; ++k) {
             const int n = w.allocate();

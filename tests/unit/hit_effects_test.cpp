@@ -64,12 +64,9 @@ std::shared_ptr<const fight_effects> test_effects(int other_per_mille = 0) {
 }
 
 /// A ship that stands where it is put.
-class sentry final : public combat::enemy_species {
+class sentry final : public combat::wide_enemy_species {
 public:
     int number() const override { return 2; }
-    bool flies_wide() const override { return true; }
-    void spawn_encounter(combat::world&, int, int) const override {}
-    void think(combat::world&, int, const combat::senses&) const override {}
     void spawn_wide(combat::wide::wide_world& w, int, int) const override {
         const int n = w.allocate();
         auto& b = w.bodies[static_cast<std::size_t>(n)];

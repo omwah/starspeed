@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -13,7 +13,7 @@ namespace starspeed::games::combat {
 /// that target; a slow gunship with two parts that stands off and lobs missiles; and (at levels 0
 /// and 1) a spinning carrier with three parts that picks the nearest of the player's craft and
 /// fires at it. Parts that are turrets shoot down the player's missiles.
-class jot final : public enemy_species {
+class jot final : public dos_enemy_species {
 public:
     static constexpr int species = 15;
     enum role { fighter, escort, gunship, carrier, roles };

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -12,7 +12,7 @@ namespace starspeed::games::combat {
 /// three homing missiles at once, and (at levels 0 and 1) a slowly spinning carrier with five
 /// parts that fires single missiles with a scatter. Two of the ship's parts and four of the
 /// carrier's are turrets that shoot down the player's missiles; the rest are armour.
-class venge final : public enemy_species {
+class venge final : public dos_enemy_species {
 public:
     static constexpr int species = 17;
     enum role { ship, carrier, ship_part, carrier_armour, carrier_turret, roles };

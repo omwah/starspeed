@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -13,7 +13,7 @@ namespace starspeed::games::combat {
 /// that fires bigger missiles; and (at levels 0 and 1) a spinning carrier with a part riding on it,
 /// which picks the nearest of the player's craft and launches fighters at it, ten at a time at
 /// most.
-class dacian final : public enemy_species {
+class dacian final : public dos_enemy_species {
 public:
     static constexpr int species = 12;
     enum role { ship, fighter, carrier, carrier_part, roles };

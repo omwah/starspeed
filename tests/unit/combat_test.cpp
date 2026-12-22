@@ -702,7 +702,7 @@ TEST(combat, every_species_levels_set_up_ships_of_that_species) {
             fixture fx;
             fx.w.level = level;
             fx.w.phase = 2;
-            species->spawn_encounter(fx.w, level);
+            species->dos()->spawn_encounter(fx.w, level);
             int ships = 0;
             for (int i = 2; i < fx.w.count; ++i) {
                 const auto& o = fx.w.objects[static_cast<std::size_t>(i)];
@@ -1178,8 +1178,8 @@ TEST(combat_species, a_ship_at_the_end_of_the_table_flies_without_the_parts_ther
                     ship.set_state(static_cast<std::uint16_t>(rules->number() << 8 | category));
                     ship.y = 900;
                     ship.hull = 100, ship.top_speed = 50, ship.turn_rate = 0x1000;
-                    rules->think(f.w, index, {true, true});
-                    rules->before_remove(f.w, index);
+                    rules->dos()->think(f.w, index, {true, true});
+                    rules->dos()->before_remove(f.w, index);
                 }
     }
 }
@@ -1245,8 +1245,8 @@ TEST(combat_shape, every_species_sets_up_and_flies_a_few_frames_in_a_small_table
             f.w.env().species = species->number();
             f.w.level = level;
             f.w.phase = 2;
-            f.w.enemy_ai = [&](world& w, int i) { species->think(w, i, {}); };
-            species->spawn_encounter(f.w, level);
+            f.w.enemy_ai = [&](world& w, int i) { species->dos()->think(w, i, {}); };
+            species->dos()->spawn_encounter(f.w, level);
             EXPECT_LE(f.w.count, 12);
             for (int frame = 0; frame < 20; ++frame) {
                 f.w.advance_beat();

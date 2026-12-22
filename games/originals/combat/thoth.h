@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -11,7 +11,7 @@ namespace starspeed::games::combat {
 /// Enemy species 22 (Hyperspeed's Thoth): a turning carrier and a slow cruiser, each with a part
 /// that keeps one of its lights going; the cruiser sends out up to four fighters, which fight with
 /// a bolt gun and, once the fight is running, make for the cruiser again.
-class thoth final : public enemy_species {
+class thoth final : public dos_enemy_species {
 public:
     static constexpr int species = 22;
     enum role { carrier_ship, cruiser_ship, fighter_ship, roles };

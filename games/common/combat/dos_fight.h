@@ -1,6 +1,7 @@
 #pragma once
 
 #include "games/common/combat/fight_sim.h"
+#include "games/common/combat/world.h"
 
 namespace starspeed::games::combat {
 

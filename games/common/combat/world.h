@@ -2,6 +2,7 @@
 
 #include "games/common/combat/approach.h"
 #include "games/common/combat/combat.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/fight_environment.h"
 #include "games/common/combat/fight_event.h"
 #include "games/common/combat/fight_numbers.h"
@@ -368,6 +369,31 @@ private:
     environment env_;
     void part_follows(int index, int parent);
 };
+
+/// How an enemy species' fights are set up and how its ships think in the flat world.
+class dos_species {
+public:
+    virtual ~dos_species() = default;
+    /// The ships of a practice fight at `level` (0..3, the original's four difficulty levels). The
+    /// world's `level` should be the same. `stage` is a game variable (not decoded) that
+    /// some set-ups read.
+    virtual void spawn_encounter(world& w, int level, int stage = 0) const = 0;
+    /// One frame's decision for the ship (or part) at `index`.
+    virtual void think(world& w, int index, const senses& s) const = 0;
+    /// A ship of the species is about to be removed from the fight (it still stands).
+    virtual void before_remove(world&, int) const {}
+};
+
+/// A species that flies the flat world only (every species of the original games).
+class dos_enemy_species : public enemy_species, public dos_species {
+public:
+    const dos_species* dos() const override { return this; }
+};
+
+/// A turret (a part riding on a ship) looks for the player's missiles in reach and wears one down
+/// at a time. Every species' turrets work the same way; their reach and cone come from the part's
+/// own fields (top speed times sixteen, and turn rate).
+void think_turret(world& w, int index);
 
 /// The player's own two records, as the flight set-up creates them.
 void spawn_player(world& w);

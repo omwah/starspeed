@@ -2377,7 +2377,7 @@ TEST_F(lua_rules, include_actions_a_mod_names_for_itself) {
 namespace combat = starspeed::games::combat;
 
 /// The species underneath: it notes what it is asked and moves the ship it thinks for.
-class plain_enemy final : public combat::enemy_species {
+class plain_enemy final : public combat::dos_enemy_species {
 public:
     explicit plain_enemy(std::vector<std::string>& log) : log_(log) {}
     int number() const override { return 2; }
@@ -2455,9 +2455,9 @@ TEST_F(lua_species, passed_through_do_as_the_species_underneath) {
     const auto made = species(2);
     ASSERT_TRUE(made);
     EXPECT_EQ(made->number(), 2);
-    made->spawn_encounter(world_, 1, 7);
-    made->think(world_, 2, {true, false});
-    made->before_remove(world_, 2);
+    made->dos()->spawn_encounter(world_, 1, 7);
+    made->dos()->think(world_, 2, {true, false});
+    made->dos()->before_remove(world_, 2);
     EXPECT_EQ(asked_, (std::vector<std::string>{"spawn 1 7", "think 2 firing", "remove 2"}));
     EXPECT_EQ(world_.count, 3);
     EXPECT_FALSE(switched_off());
@@ -2487,12 +2487,12 @@ TEST_F(lua_species, set_a_fight_up_and_fly_their_ships) {
         end,
     }))"));
     const auto made = species(2);
-    made->spawn_encounter(world_, 1, 7);
+    made->dos()->spawn_encounter(world_, 1, 7);
     EXPECT_EQ(asked_, std::vector<std::string>{"spawn 3 1"});
     ASSERT_EQ(world_.count, 4);
     EXPECT_EQ(world_.objects[3].y, 1000);
     EXPECT_EQ(world_.objects[3].heading, 0xFFFF);
-    made->think(world_, 3, {false, true});
+    made->dos()->think(world_, 3, {false, true});
     EXPECT_EQ(world_.objects[3].speed, 15);
     EXPECT_EQ(world_.objects[3].part_offset, (std::array<std::int16_t, 3>{1, 2, 3}));
     ASSERT_EQ(world_.events.size(), 1u);
@@ -2510,8 +2510,8 @@ TEST_F(lua_species, ask_for_a_sound_by_its_name) {
         fight.sound(13)
     end}))"));
     const auto made = species(2);
-    made->think(world_, 1, {});
-    made->think(world_, 1, {});
+    made->dos()->think(world_, 1, {});
+    made->dos()->think(world_, 1, {});
     std::vector<int> heard;
     for (const auto& event : world_.events)
         heard.push_back(event.value);
@@ -2528,8 +2528,8 @@ TEST_F(lua_species, fight_the_ships_of_a_maker_of_the_mods_own) {
     const auto made = species(3); // (no species underneath flies it)
     ASSERT_TRUE(made);
     EXPECT_EQ(made->number(), 3);
-    made->spawn_encounter(world_, 0, 0);
-    made->think(world_, 2, {});
+    made->dos()->spawn_encounter(world_, 0, 0);
+    made->dos()->think(world_, 2, {});
     EXPECT_EQ(world_.count, 3);
     EXPECT_TRUE(asked_.empty());
     EXPECT_FALSE(switched_off());
@@ -2547,10 +2547,10 @@ TEST_F(lua_species, tell_a_makers_functions_the_species_they_fly) {
     for (const int number : {3, 5}) {
         const auto made = species(number);
         ASSERT_TRUE(made);
-        made->spawn_encounter(world_, 2, 1);
+        made->dos()->spawn_encounter(world_, 2, 1);
         const int ship = world_.count - 1;
         EXPECT_EQ(world_.objects[static_cast<std::size_t>(ship)].timer, number * 100 + 21);
-        made->think(world_, ship, {});
+        made->dos()->think(world_, ship, {});
         EXPECT_EQ(world_.objects[static_cast<std::size_t>(ship)].cooldown, number);
     }
     EXPECT_FALSE(switched_off()) << (log_.empty() ? "" : log_.back());
@@ -2561,10 +2561,10 @@ TEST_F(lua_species, leave_the_fight_to_the_species_underneath_when_they_fail) {
         think = function(base, i) base() fight.object(i).target = 30 end,
     }))"));
     const auto made = species(2);
-    made->think(world_, 0, {});
+    made->dos()->think(world_, 0, {});
     EXPECT_TRUE(switched_off());
     EXPECT_EQ(world_.objects[0].target, -1);
-    made->think(world_, 1, {});
+    made->dos()->think(world_, 1, {});
     EXPECT_EQ(asked_, (std::vector<std::string>{"think 0", "think 1"}));
 }
 
@@ -2588,7 +2588,7 @@ TEST_F(lua_species, ask_underneath_once_for_a_mod_that_fails_before_it_does) {
         mods.push_back(found(id));
     }
     ASSERT_TRUE(load(mods));
-    species(2)->think(world_, 1, {});
+    species(2)->dos()->think(world_, 1, {});
     EXPECT_EQ(asked_, std::vector<std::string>{"think 1"});
     EXPECT_EQ(log_.size(), std::size(cases));
 }
@@ -2612,7 +2612,7 @@ TEST_F(lua_species, keep_a_nested_calls_lack_of_memory_inside_the_mod) {
             print("base", ok, why)
         end}))"));
     const auto made = species(2);
-    EXPECT_NO_THROW(made->think(world_, 1, {}));
+    EXPECT_NO_THROW(made->dos()->think(world_, 1, {}));
     EXPECT_EQ(asked_, std::vector<std::string>{"think 1"});
 }
 
@@ -2628,8 +2628,8 @@ TEST_F(lua_species, keep_fight_and_base_for_the_call_they_are_given_to) {
         starspeed.on("game_started", function()
             print(fight, pcall(kept.allocate), pcall(function() return ship.speed end), pcall(base_of))
         end))"));
-    species(2)->think(world_, 1, {});
-    species(2)->think(world_, 1, {});
+    species(2)->dos()->think(world_, 1, {});
+    species(2)->dos()->think(world_, 1, {});
     EXPECT_FALSE(switched_off()) << log_.back();
 }
 
@@ -3676,11 +3676,11 @@ TEST_F(lua_species, the_wary_fel_example_turns_a_near_ship_away) {
     ship.y = 200;
     ship.heading = 0x8000; // (facing the player's ship)
     ship.top_speed = 90;
-    made->think(world_, n, {});
+    made->dos()->think(world_, n, {});
     EXPECT_EQ(ship.want_yaw, -0x8000);
     EXPECT_EQ(ship.speed, 90);
     ship.y = 5000, ship.want_yaw = 7, ship.speed = 1;
-    made->think(world_, n, {});
+    made->dos()->think(world_, n, {});
     EXPECT_EQ(ship.want_yaw, 7);
     EXPECT_EQ(ship.speed, 1);
     EXPECT_FALSE(switched_off()) << log_.back();
@@ -3828,7 +3828,7 @@ TEST_F(lua_species, report_the_places_the_fights_table_has_and_stop_at_its_end) 
     }))"));
     const auto made = species(2);
     ASSERT_TRUE(made);
-    made->think(world_, 1, {});
+    made->dos()->think(world_, 1, {});
     EXPECT_EQ(world_.objects[0].cooldown, 30);
     EXPECT_EQ(world_.objects[29].timer, 7);
     EXPECT_FALSE(switched_off());
@@ -3836,7 +3836,7 @@ TEST_F(lua_species, report_the_places_the_fights_table_has_and_stop_at_its_end) 
     combat::environment env;
     env.shape.objects = 12;
     world_ = combat::world{env};
-    made->think(world_, 1, {});
+    made->dos()->think(world_, 1, {});
     EXPECT_EQ(world_.capacity(), 12);
     EXPECT_EQ(world_.objects[0].cooldown, 12);
     EXPECT_EQ(world_.objects[11].timer, 7);
@@ -3850,7 +3850,7 @@ TEST_F(lua_species, refuse_an_object_past_the_end_of_a_smaller_table) {
     combat::environment env;
     env.shape.objects = 12;
     world_ = combat::world{env};
-    species(2)->think(world_, 1, {});
+    species(2)->dos()->think(world_, 1, {});
     EXPECT_TRUE(switched_off());
 }
 

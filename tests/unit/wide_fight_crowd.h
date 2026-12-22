@@ -24,13 +24,10 @@ struct crowd {
 };
 
 /// The crowd for the wide world.
-class wide_crowd final : public enemy_species {
+class wide_crowd final : public wide_enemy_species {
 public:
     explicit wide_crowd(crowd c) : c_(c) {}
     int number() const override { return 2; }
-    bool flies_wide() const override { return true; }
-    void spawn_encounter(world&, int, int) const override {}
-    void think(world&, int, const senses&) const override {}
     void spawn_wide(wide::wide_world& w, int, int) const override {
         for (int k = 0; k < c_.count; ++k) {
             const int n = w.allocate();
@@ -57,7 +54,7 @@ private:
 };
 
 /// The crowd for the original games' world.
-class narrow_crowd final : public enemy_species {
+class narrow_crowd final : public dos_enemy_species {
 public:
     explicit narrow_crowd(crowd c) : c_(c) {}
     int number() const override { return 2; }

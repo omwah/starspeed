@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -11,7 +11,7 @@ namespace starspeed::games::combat {
 /// Enemy species 6 (the Lutin): a carrier that fires heavy shots from far away, fast
 /// fighters that dive and break away to one side (the larger of them with a stronger weapon and
 /// able to dodge), and an escort that keeps beside its carrier and hunts the player's missiles.
-class lutin final : public enemy_species {
+class lutin final : public dos_enemy_species {
 public:
     static constexpr int species = 6;
     enum role { escort, small_fighter, large_fighter, carrier, roles };

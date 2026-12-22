@@ -597,13 +597,10 @@ TEST(wide_fight_limits, boxes_and_masses_that_are_nothing_are_flown_without_divi
     const combat::hit_box solid{-50, -50, -50, 100, 100, 100};
     lists.species = {{}, {}, {{point}, {flat}, {}, {point, flat}, {solid}, {huge}}};
     const combat::hit_boxes boxes(lists);
-    struct species_of_nothing final : enemy_species {
+    struct species_of_nothing final : wide_enemy_species {
         int mode;
         explicit species_of_nothing(int m) : mode(m) {}
         int number() const override { return 2; }
-        bool flies_wide() const override { return true; }
-        void spawn_encounter(world&, int, int) const override {}
-        void think(world&, int, const senses&) const override {}
         void spawn_wide(wide::wide_world& w, int, int) const override {
             for (int k = 0; k < (mode >= 5 ? 6 : 12); ++k) {
                 const int n = w.allocate();

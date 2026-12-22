@@ -57,12 +57,9 @@ std::vector<std::uint8_t> weapon_table() {
 
 /// Three ships that fly toward the player's and turn after it, as simple as one can be, for the
 /// wide world.
-class toy_species final : public enemy_species {
+class toy_species final : public wide_enemy_species {
 public:
     int number() const override { return 2; }
-    bool flies_wide() const override { return true; }
-    void spawn_encounter(world&, int, int) const override {}
-    void think(world&, int, const senses&) const override {}
     void spawn_wide(wide::wide_world& w, int, int) const override {
         for (int k = 0; k < 3; ++k) {
             const int n = w.allocate();

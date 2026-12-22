@@ -100,7 +100,7 @@ inline fleet fleet_of(kind k) {
 }
 
 /// A species of one kind for the wide world.
-class wide_species final : public enemy_species {
+class wide_species final : public wide_enemy_species {
 public:
     /// A fleet of kind `k`; `hull` (if given) is each ship's hull, to have a fight that lasts.
     explicit wide_species(kind k, int hull = 0) : kind_(k), f_(fleet_of(k)) {
@@ -108,9 +108,6 @@ public:
             f_.hull = hull;
     }
     int number() const override { return 2; }
-    bool flies_wide() const override { return true; }
-    void spawn_encounter(world&, int, int) const override {}
-    void think(world&, int, const senses&) const override {}
     void spawn_wide(wide::wide_world& w, int, int) const override {
         for (int k = 0; k < f_.count; ++k) {
             const int n = w.allocate();
@@ -143,7 +140,7 @@ private:
 };
 
 /// The same ships for the original games' world: three that turn after the player's.
-class narrow_species final : public enemy_species {
+class narrow_species final : public dos_enemy_species {
 public:
     /// Ships of `hull` each (a big one to have a fight that lasts).
     explicit narrow_species(int hull = 100) : hull_(hull) {}

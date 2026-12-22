@@ -3,6 +3,7 @@
 // ship, and the original's rules of a fight (the approach, the demand, the salvage, the weapons)
 // kept as they are.
 #include "games/common/combat/wide/wide_world.h"
+#include "games/common/combat/world.h"
 
 #include <algorithm>
 #include <array>
@@ -1381,12 +1382,9 @@ TEST(wide_world, the_view_goes_back_to_the_ship_when_the_missile_flown_hits) {
 
 namespace {
 /// A species that flies wide: three ships that fly toward the player's ship and turn after it.
-class toy_species final : public enemy_species {
+class toy_species final : public wide_enemy_species {
 public:
     int number() const override { return 2; }
-    bool flies_wide() const override { return true; }
-    void spawn_encounter(world&, int, int) const override {}
-    void think(world&, int, const senses&) const override {}
     void spawn_wide(wide::wide_world& w, int, int) const override {
         for (int k = 0; k < 3; ++k) {
             const int n = ship_at(w, k % 3, k * 700 - 700, 4000, k * 100);
@@ -1406,7 +1404,7 @@ public:
 };
 
 /// A species of the original games' kind, with no rules for the wide world.
-class narrow_species final : public enemy_species {
+class narrow_species final : public dos_enemy_species {
 public:
     int number() const override { return 2; }
     void spawn_encounter(world&, int, int) const override {}
@@ -1419,9 +1417,10 @@ TEST(wide_world, a_species_with_no_wide_rules_says_so_and_does_not_fly_wide) {
     auto w = make_world(r);
     narrow_species narrow;
     EXPECT_FALSE(narrow.flies_wide());
-    EXPECT_THROW(narrow.spawn_wide(*w, 2), std::logic_error);
-    EXPECT_THROW(narrow.think_wide(*w, 2, senses{}), std::logic_error);
-    EXPECT_NO_THROW(narrow.before_remove_wide(*w, 2));
+    EXPECT_EQ(narrow.wide(), nullptr);
+    EXPECT_THROW(wide_rules_of(narrow), std::logic_error);
+    // (A wide fight against it cannot begin.)
+    EXPECT_THROW(w->begin(fight_setup{}, &narrow), std::logic_error);
     toy_species toy;
     EXPECT_TRUE(toy.flies_wide());
 }

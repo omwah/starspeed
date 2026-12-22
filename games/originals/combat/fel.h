@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -13,7 +13,7 @@ namespace starspeed::games::combat {
 /// attack: alone, a ship backs away when something comes within 1000 and lays mines; with a
 /// carrier in the fight (the first object) the ships close and fire homing missiles, as does the
 /// carrier. A fighter hurt past its hull runs from the fight.
-class fel final : public enemy_species {
+class fel final : public dos_enemy_species {
 public:
     static constexpr int species = 5;
     enum role { fighter, escort, carrier, fighter_part, carrier_part, roles };

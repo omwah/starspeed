@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -12,7 +12,7 @@ namespace starspeed::games::combat {
 /// (one at level 2 and 3) each stop in turn to let a follower out beside them, up to four, which
 /// all dive on the player, break away to one side, and shoot whatever of the other side comes
 /// within reach. A ship that is destroyed takes the ones behind it in its chain down with it.
-class stentor final : public enemy_species {
+class stentor final : public dos_enemy_species {
 public:
     static constexpr int species = 7;
     enum role { leader, follower, roles };

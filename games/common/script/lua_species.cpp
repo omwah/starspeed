@@ -762,18 +762,24 @@ void binding::run_in(combat::world* narrow, combat::wide::wide_world* in_wide, i
 
 /// A species whose ships a mod's functions fly, over the one underneath (which may be none: a name
 /// of the mod's own).
-class lua_enemy_species final : public combat::enemy_species {
+class lua_enemy_species final : public combat::enemy_species,
+                                public combat::dos_species,
+                                public combat::wide_species {
 public:
     lua_enemy_species(std::shared_ptr<binding> mine,
                       std::shared_ptr<const combat::enemy_species> below, int number)
         : mine_(std::move(mine)), below_(std::move(below)), number_(number) {}
 
     int number() const override { return below_ ? below_->number() : number_; }
+    /// The mod's functions fly either world (what they leave to the species underneath, that one
+    /// flies where it has rules).
+    const combat::dos_species* dos() const override { return this; }
+    const combat::wide_species* wide() const override { return this; }
 
     void spawn_encounter(combat::world& w, int level, int stage) const override {
         const auto beneath = [&](int at_level, int at_stage) {
-            if (below_)
-                below_->spawn_encounter(w, at_level, at_stage);
+            if (below_ && below_->dos())
+                below_->dos()->spawn_encounter(w, at_level, at_stage);
         };
         if (!mine_->usable() || mine_->spawn == LUA_NOREF)
             return beneath(level, stage);
@@ -797,8 +803,8 @@ public:
 
     void think(combat::world& w, int index, const combat::senses& s) const override {
         const auto beneath = [&](int at, const combat::senses& noticed) {
-            if (below_)
-                below_->think(w, at, noticed);
+            if (below_ && below_->dos())
+                below_->dos()->think(w, at, noticed);
         };
         if (!mine_->usable() || mine_->think == LUA_NOREF)
             return beneath(index, s);
@@ -832,8 +838,8 @@ public:
     }
 
     void before_remove(combat::world& w, int index) const override {
-        if (below_)
-            below_->before_remove(w, index);
+        if (below_ && below_->dos())
+            below_->dos()->before_remove(w, index);
     }
 
     /// The mod's functions fly a wide fight as well; the species underneath must too, if there is
@@ -848,7 +854,7 @@ public:
     void spawn_wide(combat::wide::wide_world& w, int level, int stage) const override {
         const auto beneath = [&](int at_level, int at_stage) {
             if (below_)
-                below_->spawn_wide(w, at_level, at_stage);
+                combat::wide_rules_of(*below_).spawn_wide(w, at_level, at_stage);
         };
         if (!mine_->usable() || mine_->spawn == LUA_NOREF)
             return beneath(level, stage);
@@ -874,7 +880,7 @@ public:
                     const combat::senses& s) const override {
         const auto beneath = [&](int at, const combat::senses& noticed) {
             if (below_)
-                below_->think_wide(w, at, noticed);
+                combat::wide_rules_of(*below_).think_wide(w, at, noticed);
         };
         if (!mine_->usable() || mine_->think == LUA_NOREF)
             return beneath(index, s);
@@ -907,8 +913,8 @@ public:
     }
 
     void before_remove_wide(combat::wide::wide_world& w, int index) const override {
-        if (below_)
-            below_->before_remove_wide(w, index);
+        if (below_ && below_->wide())
+            below_->wide()->before_remove_wide(w, index);
     }
 
 private:

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -11,7 +11,7 @@ namespace starspeed::games::combat {
 /// Enemy species 18 (the Vort): small fighters that dive at the player, break away to
 /// one side and shoot bolts at anything of another side that comes close, and slow gunships that
 /// stop in front of the player and fire heavy unguided missiles.
-class vort final : public enemy_species {
+class vort final : public dos_enemy_species {
 public:
     static constexpr int species = 18;
     enum role { fighter, gunship, roles };

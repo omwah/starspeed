@@ -5,6 +5,7 @@
 #include "games/common/combat/wide/body.h"
 #include "games/common/combat/wide/contact.h"
 #include "games/common/combat/wide/manifold.h"
+#include "games/common/combat/wide/wide_species.h"
 
 #include <array>
 #include <cstdint>

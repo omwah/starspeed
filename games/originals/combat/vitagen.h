@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -11,7 +11,7 @@ namespace starspeed::games::combat {
 /// Enemy species 21 (Hyperspeed's Vitagen): a station with blinking lights that fires homing shots
 /// from far off, and a large ship that weaves about the player, breaks off when close and fires the
 /// same.
-class vitagen final : public enemy_species {
+class vitagen final : public dos_enemy_species {
 public:
     static constexpr int species = 21;
     static constexpr ship_stats station_stats{

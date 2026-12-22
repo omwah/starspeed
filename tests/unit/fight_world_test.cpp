@@ -56,12 +56,9 @@ std::string pack_read_says(const char* name, const std::string& text, hooks::gam
 }
 
 /// A species that flies the wide world: three ships coming at the player's, turning after it.
-class wide_toy final : public combat::enemy_species {
+class wide_toy final : public combat::wide_enemy_species {
 public:
     int number() const override { return 2; }
-    bool flies_wide() const override { return true; }
-    void spawn_encounter(combat::world&, int, int) const override {}
-    void think(combat::world&, int, const combat::senses&) const override {}
     void spawn_wide(combat::wide::wide_world& w, int, int) const override {
         for (int k = 0; k < 3; ++k) {
             const int n = w.allocate();
@@ -85,7 +82,7 @@ public:
 };
 
 /// A species with rules for the original games' world only.
-class narrow_toy final : public combat::enemy_species {
+class narrow_toy final : public combat::dos_enemy_species {
 public:
     int number() const override { return 2; }
     void spawn_encounter(combat::world&, int, int) const override {}

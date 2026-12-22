@@ -1,6 +1,7 @@
 #include "games/common/combat/dos_fight.h"
 
 #include "games/common/combat/fight_hash.h"
+#include "games/common/combat/world.h"
 
 #include <cstddef>
 #include <memory>
@@ -36,8 +37,9 @@ void dos_fight::begin(const fight_setup& setup, const enemy_species* species) {
     w_.salvage = setup.salvage;
     if (setup.approach || setup.empty)
         w_.phase = 0; // (an empty cockpit has nothing hostile)
-    if (!setup.empty && species)
-        species->spawn_encounter(w_, setup.level);
+    const dos_species* rules = species ? species->dos() : nullptr;
+    if (!setup.empty && rules)
+        rules->spawn_encounter(w_, setup.level);
 }
 
 /// A copy of the fields the screen reads.
@@ -138,9 +140,10 @@ void dos_fight::step(const frame_input& in, const enemy_species* species) {
     senses noticed;
     noticed.player_firing = w_.alarm_frames != 0;
     noticed.may_dodge = w_.fired_now;
-    w_.enemy_ai = [species, noticed](world& w, int i) {
-        if (species)
-            species->think(w, i, noticed);
+    const dos_species* rules = species ? species->dos() : nullptr;
+    w_.enemy_ai = [rules, noticed](world& w, int i) {
+        if (rules)
+            rules->think(w, i, noticed);
     };
     w_.think_all();
     w_.end_frame();

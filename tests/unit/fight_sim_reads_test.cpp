@@ -47,7 +47,7 @@ std::vector<std::uint8_t> trig_tables() {
 }
 
 /// One ship, off to the side and ahead, that stands still.
-class lone_ship final : public enemy_species {
+class lone_ship final : public dos_enemy_species {
 public:
     int number() const override { return 2; }
     void spawn_encounter(world& w, int, int) const override {

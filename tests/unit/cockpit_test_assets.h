@@ -16,7 +16,7 @@
 namespace starspeed::test {
 
 /// A species with one ship, standing still ahead of the player, that does nothing.
-class still_species final : public games::combat::enemy_species {
+class still_species final : public games::combat::dos_enemy_species {
 public:
     int number() const override { return 2; }
     void spawn_encounter(games::combat::world& w, int, int) const override {

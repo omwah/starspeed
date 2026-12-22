@@ -1,14 +1,14 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 namespace starspeed::games::combat {
 
 /// Enemy species 11 (the Balath): ships that ram. They fly flat out at the player and, when
 /// they touch it, shake it, damage something in its cockpit and are gone.
-class balath final : public enemy_species {
+class balath final : public dos_enemy_species {
 public:
     static constexpr int species = 11;
     /// The stats the species' ship is built with: those `book` names for it.

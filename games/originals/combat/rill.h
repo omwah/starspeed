@@ -1,14 +1,14 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 namespace starspeed::games::combat {
 
 /// Enemy species 28 (Hyperspeed's Rill): small fast ships that fly straight at their target and,
 /// when all but touching, ram the player and break away until they are far enough to come in again.
-class rill final : public enemy_species {
+class rill final : public dos_enemy_species {
 public:
     static constexpr int species = 28;
     /// The stats the species' ship is built with: those `book` names for it.

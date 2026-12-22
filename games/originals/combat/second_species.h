@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -13,7 +13,7 @@ namespace starspeed::games::combat {
 /// and a mothership with two turrets that never moves. A ship hurt past its hull runs from the
 /// fight (from level 2); when one runs, the fighters form up behind it. Their numbers are in the
 /// original's code, not its data tables.
-class second_species final : public enemy_species {
+class second_species final : public dos_enemy_species {
 public:
     static constexpr int species = 3;
     enum role { mothership, ship, fighter, mothership_turret, ship_turret, roles };

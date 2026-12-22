@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -11,7 +11,7 @@ namespace starspeed::games::combat {
 /// Enemy species 30 (Hyperspeed's Archzeveult): a single huge craft that does not move. Whatever
 /// damage it has taken since it last looked, it sends back at the player as one homing shot of that
 /// strength.
-class archzeveult final : public enemy_species {
+class archzeveult final : public dos_enemy_species {
 public:
     static constexpr int species = 30;
     enum role { craft_ship, roles };

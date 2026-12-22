@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -12,7 +12,7 @@ namespace starspeed::games::combat {
 /// bolts when close, and (at levels 0 and 1) a carrier with a part riding on it that stands still
 /// and fires bolts at whatever of the player's craft is nearest. They go for the player's
 /// missiles, kamikazes and fighters when those are closer.
-class halicot final : public enemy_species {
+class halicot final : public dos_enemy_species {
 public:
     static constexpr int species = 14;
     enum role { fighter, carrier, carrier_part, roles };

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 namespace starspeed::games::combat {
@@ -12,7 +12,7 @@ namespace starspeed::games::combat {
 ///
 /// How far a ship shows is its `timer`, 0 (gone) to 256 (whole); the low bit of its model says
 /// which of the two stretches of 32 colours (from 192 and from 224) are faded with it.
-class blephar final : public enemy_species {
+class blephar final : public dos_enemy_species {
 public:
     static constexpr int species = 19;
     /// The stats the species' ship is built with: those `book` names for it.

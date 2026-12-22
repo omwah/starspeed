@@ -1,5 +1,5 @@
 #include "games/common/combat/species_kit.h"
-#include "games/common/combat/enemy_species.h"
+#include "games/common/combat/world.h"
 
 namespace starspeed::games::combat {
 

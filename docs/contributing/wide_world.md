@@ -145,9 +145,13 @@ end of the fight) are the flat world's rules written again over bodies. The rand
 the same order, and the tests of `tests/unit/wide_world_test.cpp` that mirror `combat_test.cpp` check
 the same expectations on the wide world.
 
-A species flies the wide world through `enemy_species::flies_wide`, `spawn_wide`, `think_wide` and
-`before_remove_wide`. The original games' species do not: asking one for wide rules throws a
-`std::logic_error`.
+A species flies the wide world through its wide rules: `enemy_species::wide()` gives a
+`wide_species` (`games/common/combat/wide/wide_species.h`: `spawn_wide`, `think_wide` and
+`before_remove_wide`), and `flies_wide` says whether it flies there. A species of the wide world only
+derives from `wide_enemy_species`. The original games' species have the flat world's rules only
+(`dos_species` in `world.h`, through `dos_enemy_species`): `wide()` is null, and a wide fight against
+one throws a `std::logic_error` (`wide_rules_of`). A Lua species has both, and leaves to the species
+underneath what it does not fly itself.
 
 ## The tests
 

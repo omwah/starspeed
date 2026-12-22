@@ -131,8 +131,10 @@ what was there field by field. The rules keep this (a fight with a carrier fills
 ## The Cicisbeo (the second species)
 
 Three kinds of ship and a mothership, with no data tables: the numbers are in the original's code.
-Every enemy species is the same shape: `enemy_species` has a set-up per level and a decision per object; the
-turrets are shared (see the Broodmasters').
+Every enemy species is the same shape: a `dos_enemy_species` (`world.h`), whose flat world's rules
+(`dos_species`) have a set-up per level and a decision per object; the turrets are shared (see the
+Broodmasters'). What the campaign and the hooks see of a species is `enemy_species`
+(`enemy_species.h`): its number and its rules for each world it flies.
 
 | Kind | What | Hull | Speed | Turn rate | Radius |
 |---|---|---|---|---|---|
@@ -455,7 +457,7 @@ sound by its effect number, the original's own numbering, which the two games sh
 
 ## The other fifteen species
 
-Species 4 to 18 follow the same shape as the second species (an `enemy_species` with a set-up per level and a
+Species 4 to 18 follow the same shape as the second species (a `dos_enemy_species` with a set-up per level and a
 decision per object; parts that are turrets use the shared turret rule). The original
 keeps their numbers in its code (here the ships' are in `games/originals/combat/ship_stats.json`, which a mod can
 change), except the Automata's, which come from a table in the game's data (`combat.drone_species_stats` in the

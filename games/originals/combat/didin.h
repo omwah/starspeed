@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 namespace starspeed::games::combat {
@@ -11,7 +11,7 @@ namespace starspeed::games::combat {
 /// holds its beam on the target: the player's ship is stopped dead and its systems are hit now and
 /// then; anything else is dragged about and destroyed once the ship is close enough. From level 2
 /// the first ship also demands components be jettisoned, one more each minute or so.
-class didin final : public enemy_species {
+class didin final : public dos_enemy_species {
 public:
     static constexpr int species = 4;
     /// The stats the species' ship is built with: those `book` names for it.

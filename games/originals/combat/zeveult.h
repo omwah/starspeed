@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -15,7 +15,7 @@ namespace starspeed::games::combat {
 ///
 /// The fading ship's `timer` is how far it shows, 0 (gone) to 256 (whole), as for species 19; its
 /// fleet has its own set of colours (`zevclk` among the palettes).
-class zeveult final : public enemy_species {
+class zeveult final : public dos_enemy_species {
 public:
     static constexpr int species = 29;
     enum role { mother_ship, fighter_ship, cruiser_ship, fader_ship, roles };

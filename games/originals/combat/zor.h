@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 namespace starspeed::games::combat {
@@ -9,7 +9,7 @@ namespace starspeed::games::combat {
 /// Enemy species 25 (Hyperspeed's Zor): very fast ships that close, stop, weave and turn about to
 /// let go a pair of homing missiles before drawing off. From level 2 the one ship also demands
 /// components be jettisoned.
-class zor final : public enemy_species {
+class zor final : public dos_enemy_species {
 public:
     static constexpr int species = 25;
     /// The stats the species' ship is built with: those `book` names for it.

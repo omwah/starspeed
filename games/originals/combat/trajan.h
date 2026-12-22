@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 
 #include <array>
 
@@ -9,7 +9,7 @@ namespace starspeed::games::combat {
 
 /// Enemy species 23 (Hyperspeed's Trajan): a station, fighters that go for the player's craft, a
 /// gunboat that holds off and fires, and a torpedo ship that swerves from the main gun.
-class trajan final : public enemy_species {
+class trajan final : public dos_enemy_species {
 public:
     static constexpr int species = 23;
     static constexpr ship_stats station_stats{

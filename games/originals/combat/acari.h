@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -12,7 +12,7 @@ namespace starspeed::games::combat {
 /// fighter with a turret that makes passes at the player (swerving off at random and coming back)
 /// and shoots homing missiles, and a carrier with two spinning parts that takes the parts'
 /// damage and fires homing missiles. Turrets shoot the player's missiles down as usual.
-class acari final : public enemy_species {
+class acari final : public dos_enemy_species {
 public:
     static constexpr int species = 8;
     enum role { fighter, ship, carrier, fighter_part, carrier_part_a, carrier_part_b, roles };

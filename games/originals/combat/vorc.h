@@ -1,7 +1,7 @@
 #pragma once
 
-#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
+#include "games/common/combat/world.h"
 #include "games/originals/combat/original_species.h"
 
 #include <array>
@@ -11,7 +11,7 @@ namespace starspeed::games::combat {
 /// Enemy species 24 (Hyperspeed's Vorc): fighters with bolt guns, a cruiser that closes and holds
 /// its target in a beam, and a mothership that fires at the player's craft and holds the player's
 /// ship in a beam when it comes near. The ships carry turrets.
-class vorc final : public enemy_species {
+class vorc final : public dos_enemy_species {
 public:
     static constexpr int species = 24;
     enum role { fighter_ship, cruiser_ship, mother_ship, roles };
