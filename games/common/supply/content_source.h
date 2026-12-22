@@ -17,7 +17,6 @@
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
-#include "games/common/supply/mesh_content.h"
 #include "games/common/supply/opening_content.h"
 #include "games/common/supply/room_content.h"
 #include "games/common/supply/screen_words.h"
@@ -34,6 +33,9 @@
 #include <vector>
 
 namespace starspeed::games::supply {
+
+/// (A pack's decoded meshes are the wide side's: mesh_content.h.)
+struct mesh_set;
 
 class content_source {
 public:

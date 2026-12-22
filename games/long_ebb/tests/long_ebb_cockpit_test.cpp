@@ -24,6 +24,7 @@
 #include "games/common/screens/wide_combat_screen.h"
 #include "games/common/session.h"
 #include "games/common/supply/hit_boxes_json.h"
+#include "games/common/supply/mesh_content.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"

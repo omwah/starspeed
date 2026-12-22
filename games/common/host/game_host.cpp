@@ -3,7 +3,6 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/hooks/mod_host.h"
-#include "games/common/pack/pack_module.h"
 #ifdef STARSPEED_HAVE_LUA
 #include "games/common/script/lua_mod_loader.h"
 #endif
@@ -249,7 +248,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
         return checked;
     // A game with its own rules, or a pack on the common module, names, in its conversations, only
     // the trade tables it gives.
-    if (data_.program.own_rules || game_module_ == pack::pack_module_id)
+    if (data_.program.own_rules || game_module_ == pack_module_id)
         if (auto named = check_talk_tables(); !named)
             return named;
 #ifdef STARSPEED_HAVE_LUA

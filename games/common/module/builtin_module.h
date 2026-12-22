@@ -38,6 +38,9 @@ struct builtin_module {
 /// The module of what both games share: every game runs it first.
 inline constexpr std::string_view common_module_id = "starspeed.common";
 
+/// The module a pack runs on when it names the common one (the wide side's: pack/pack_module.h).
+inline constexpr std::string_view pack_module_id = "starspeed.pack";
+
 namespace common {
 /// The common module: the default rules, with `drawing` as the game's presentation and `makers` as
 /// what makes the cockpits of its fights and the other parts each side of the program makes.
