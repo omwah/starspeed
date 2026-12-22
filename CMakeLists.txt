@@ -69,6 +69,8 @@ if(STARSPEED_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
 add_subdirectory(tools)
+# (The unit tests of each side link only that side and the core: checked once the tools' libraries are made.)
+starspeed_check_layered_programs()
 
 # Just the game and the importer it needs: `cmake --build <dir> --target starspeed_play`.
 # (Without SDL3 the game is still built, and runs headless.)

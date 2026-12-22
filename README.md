@@ -280,7 +280,12 @@ The pack is made from the game's own material: it is yours to use, not to pass o
 
     ctest --preset linux-debug
 
-The unit tests need no game files. The tests that read a game run only when `STARSPEED_DATA` names one or more game
+The unit tests need no game files. They are built as one program for each layer of the libraries, each linking only
+what its layer may (`starspeed_core_tests`, `starspeed_dos16_tests` for the original games' side, `starspeed_wide_tests`
+for the wide side), and `starspeed_unit_tests` for those that need both sides or the built-in modules; a test has the
+same name whichever program holds it, and carries its program's layer as a label (`ctest -L dos16` runs the original
+games' side's tests, with those that read their files; `ctest -L wide` the wide side's and the packs'; `both` those of
+`starspeed_unit_tests`). The tests that read a game run only when `STARSPEED_DATA` names one or more game
 directories (separated by `:`, or `;` on Windows), and are skipped otherwise:
 
     STARSPEED_DATA=/path/to/your/Lightspeed:/path/to/your/Hyperspeed ctest --preset linux-debug

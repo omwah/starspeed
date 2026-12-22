@@ -195,9 +195,13 @@ To run the wide tests under the address and undefined-behaviour sanitizers:
 cmake -S . -B build/asan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
   -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -O1" \
   -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-cmake --build build/asan --target starspeed_unit_tests
+cmake --build build/asan --target starspeed_wide_tests starspeed_unit_tests
+build/asan/tests/starspeed_wide_tests --gtest_filter='wide_*:fight_world*'
 build/asan/tests/starspeed_unit_tests --gtest_filter='wide_*:fight_world*:lua_wide*'
 ```
+
+(The tests of the wide world alone are in `starspeed_wide_tests`; those that fly it beside the original games' world, or
+with the built-in modules, in `starspeed_unit_tests`.)
 
 ## Speed
 

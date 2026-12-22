@@ -3,7 +3,8 @@
 # links the wide side), genex (the same link inside a generator expression), stale (a known edge no longer
 # linked), unlayered (a target with no layer), misplaced (a wide target's source in the original games'
 # directories), interface_source (the same source handed on as an INTERFACE_SOURCE), genex_source (that
-# source inside a generator expression). (includes/ is the include test's fixture.)
+# source inside a generator expression), program_crosses (a program of the original games' side reaching the
+# wide side through a library of no layer). (includes/ is the include test's fixture.)
 cmake_minimum_required(VERSION 3.25)
 project(starspeed_layers_fixture NONE)
 list(APPEND CMAKE_MODULE_PATH ${STARSPEED_CMAKE_DIR})
@@ -19,4 +20,13 @@ endif()
 add_subdirectory(engine)
 add_subdirectory(games)
 starspeed_check_layers(${PROJECT_BINARY_DIR}/layer_sources.txt)
+# A program of the original games' side (as their unit tests are), and a tool's library of no layer.
+add_library(starspeed_dos16_program INTERFACE)
+add_library(starspeed_tool INTERFACE)
+target_link_libraries(starspeed_dos16_program INTERFACE starspeed::game_dos16 starspeed_tool)
+if(CASE STREQUAL "program_crosses")
+  target_link_libraries(starspeed_tool INTERFACE starspeed::game_wide)
+endif()
+set_property(GLOBAL APPEND PROPERTY STARSPEED_LAYERED_PROGRAMS "starspeed_dos16_program=dos16")
+starspeed_check_layered_programs()
 message(STATUS "layers fixture: passed")
