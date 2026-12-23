@@ -13,7 +13,7 @@ namespace starspeed::games::common {
 /// species of the game (species numbers 2 up are indexes 0 up), as many as the game's side asks
 /// for (`ending_reckoner::species_count`).
 struct expedition_record {
-    int cluster = 1;
+    int cluster = 1;  // 1 or 2
     /// What the hold has of each resource (the original's order: radioactives, water, organics,
     /// metal).
     std::array<std::int16_t, 4> resources{};

@@ -164,7 +164,7 @@ as the record of the 17 counted one with no systems; it has no sentence plan. Th
 gives the makers of the game's kind (`games::make_side_makers(kind)`: for an original game the cockpits of its world,
 the opening movie, the saved games and the first game's ending record; for a pack the wide world's cockpits, the
 opening movie of its title models, the fights' dressing, the 3D scenes and rooms and the record of its own species); `originals::default_rules` gives the original games' to a campaign
-run without modules, and a campaign given none has none of those parts. (`games::make_side_makers()` and
+run without modules, and a campaign given none has none of those parts (but for the ending, which is reckoned for the game's own species when no reckoner is given). (`games::make_side_makers()` and
 `make_cockpit_maker()`, with both worlds' cockpits, are for the tests and tools that run either world without a host.)
 The cockpit itself is the core's `combat_screen` (the frame loop, input, ship, messages, pauses, meetings, the drive
 and the cockpit's picture) with a screen for each world: `dos_combat_screen` (games/dos16/screens) and

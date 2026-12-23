@@ -195,7 +195,7 @@ target_include_directories(starspeed_game_flight PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_flight PUBLIC starspeed::core)
 
 # What a fight is made of in either world: ship numbers, systems, shape and model, the fight's numbers and pace,
-# the record of a thing in the flat world and the models' boxes, what a fight is given and what it tells.
+# the models' boxes, what a fight is given and what it tells.
 add_library(starspeed_game_combat STATIC common/combat/ship_stats.cpp common/combat/fight_numbers.cpp common/combat/fight_pace.cpp
                                           common/combat/ship_systems.cpp common/combat/ship_shape.cpp common/combat/ship_model.cpp
                                           common/combat/hit_boxes.cpp common/combat/fight_environment.cpp common/combat/approach.cpp)
