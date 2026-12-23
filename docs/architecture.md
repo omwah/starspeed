@@ -141,7 +141,7 @@ drawing's side: the fight and what is seen of it, `seen_wide` with the attitude 
 and where they are given the painters of meshes place and turn a mesh in double precision, so that a large body far off
 is placed and turned as finely as its attitude says. Both painters of meshes keep a depth of near / z (1 at the nearest
 the original draws toward 0 far off, in a float, the greater kept) and have no far plane, so the GPU draws a ship
-however far off it is, as software does. The original games give none: their painters, and the meshes' Q15 arithmetic without them, are as
+however far off it is, as software does (but on a device with only a 16-bit depth buffer, whose far end runs out past some 260,000 units). The original games give none: their painters, and the meshes' Q15 arithmetic without them, are as
 they were. The original games' presentation (`games/dos16/present/original_presentation.h`: the
 indexed renderer and the original's software renderer of models, `games/dos16/space3d/object_renderer.h`) and their
 models drawn by the GPU (`games/dos16/present/original_meshes.h`) are the dos16 library `starspeed_game_dos16_present`;
