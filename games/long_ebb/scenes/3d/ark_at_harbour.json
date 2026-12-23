@@ -5,7 +5,7 @@
   "sky": {"stars": true, "dust": false},
   "bodies": [
     {"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player",
-     "at": {"dock": "sys.second.dock", "offset": [0, -20000, -2500], "turn": "dock"}}
+     "at": {"dock": "sys.second.dock", "offset": [0, -30000, -4010], "turn": "dock"}}
   ],
   "cameras": {
     "flank": {"of": "sys.second", "at": [30000, 2000, -3000], "look_at": [0, 0, 0], "fov": 55,

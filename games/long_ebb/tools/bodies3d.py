@@ -440,6 +440,22 @@ def near(c, at, size):
     return ((c - np.asarray(at, dtype=np.float64)) ** 2).sum(-1) < size * size
 
 
+def once_each(tris):
+    """The triangles of `tris` with each place's triangle once: one whose corners are those of a triangle before it
+    (a plate ark_mk2.py makes with a face each way, as the bulkheads and the stringers in her wound are) is left
+    out, and the indices of those kept. The game's painters draw every face from both sides and keep, of two that
+    lie in one place, the one drawn first, as her pictures do (bodies.py's `raster`): the second is never seen.
+    On a GPU the two faces' depths can differ in their last bits, from pixel to pixel and from frame to frame, and
+    the second, the other way lit, showed through the first by turns."""
+    seen, kept = set(), []
+    for k, t in enumerate(tris):
+        key = tuple(sorted(tuple(np.round(np.asarray(p, dtype=np.float64), 9)) for p in t))
+        if key not in seen:
+            seen.add(key)
+            kept.append(k)
+    return np.array([tris[k] for k in kept]), kept
+
+
 def harbour(frame, seed):
     """Harbour: the world the ark lies at, dry and bare: straw-pale plains and darker uplands with
     pale dust laid along its parallels, a few old shallow basins and the long dry rift with its two
@@ -471,8 +487,8 @@ def harbour(frame, seed):
     for name, sails in (("ark", False), ("ark_unfurled", True)):
         parts = A2.build(1, sails=sails)
         mesh = Mesh()
-        tris = np.array(parts.tris)
-        mats = [colours_of(mesh, mat) for mat in parts.mats]
+        tris, kept = once_each(parts.tris)
+        mats = [colours_of(mesh, parts.mats[k]) for k in kept]
         mesh.add(tris, mats, facing=np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]))
         made[name] = mesh
     return made

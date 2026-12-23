@@ -284,8 +284,11 @@ TEST_F(long_ebb_gpu_frames, the_ark_holds_still_on_the_gpu_as_the_camera_comes_i
     // one after flickers (the camera moves too slowly for a surface to come and go so). With the
     // depth kept from 0 near to 1 far, faces tens of units apart took one depth there and showed
     // by turns, all over her hull: 90,253 such pixels in all (on lavapipe); 12,726 with the depth
-    // kept from 1 near to 0 far, and 6,123 with the camera and her attitude given unrounded too,
-    // at the edges of her windows and lamps, a pixel or less across out there.
+    // kept from 1 near to 0 far, 6,123 with the camera and her attitude given unrounded too, and
+    // 2,285 with her placed by her parts of a unit at every tick (she shook by a twentieth of a
+    // pixel at whole units) and each face of her bulkheads and stringers written once (the two
+    // faces of a plate lay in one plane and took turns): what is left is the edges of her windows
+    // and lamps, a pixel or less across out there, the tug's flame and the stars.
     SKIP_WITHOUT_LARGE_FILES();
     checked_run c("gpu_frames_ark_still", game_dir);
     check_on_gpu(c, true);
@@ -332,7 +335,7 @@ TEST_F(long_ebb_gpu_frames, the_ark_holds_still_on_the_gpu_as_the_camera_comes_i
     }
     std::printf("the ark as the camera comes in: %zu pixels flicker over %zu pictures\n",
                 flickering, made.size());
-    EXPECT_LT(flickering, 40000u);
+    EXPECT_LT(flickering, 5000u);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }

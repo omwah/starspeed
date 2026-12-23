@@ -53,7 +53,7 @@ the ships': a set's list `models/<set>.json` names glTF files, the pack's mesh s
 | File | glTF 2 (`.glb`), triangles only; positions, normals, one texture coordinate set, the material's base colour and base colour picture, its emissive factor (a lamp) and the colour run in its `extras` (`colours`). Vertex colours are not read | `engine/wide/formats/gltf_read.cpp` |
 | Size limits | 1,000,000 triangles and 4,000,000 points a file; 128 meshes a set; a list's `scale` at most 1000 and `radius` at most 32767. The pack's own rule is under 2,000 triangles | `gltf_read.cpp`, `games/wide/supply/mesh_content.cpp` |
 | Place | `draw_object::x, y, z` are 32 bits and the sums are taken in 64, so a place 400,000 units off is held exactly | `place_mesh` in `games/wide/present/mesh_painter.cpp` |
-| Nearest and farthest | A depth is the distance times 32767 (at the usual zoom). Nothing nearer than 65,536 of that (2 units) is drawn. The GPU cuts everything beyond 2,147,483,648 of it, which is **65,538 units**; the software painter has no far limit | `near_depth`, `far_depth`, the clip matrix in `place_mesh` |
+| Nearest and farthest | A depth is the distance times 32767 (at the usual zoom). Nothing nearer than 65,536 of that (2 units) is drawn. Neither painter has a far limit (the GPU cut everything beyond 2,147,483,648 of it, **65,538 units**, until its depth was made `near / z`) | `near_depth`, the clip matrix in `place_mesh` |
 | Depth's grain | Depths are 32-bit floats (`D32_FLOAT` on the GPU, 16 bits if the device has no such format). The grain is about distance squared over 3.6e10 units: 0.03 units at 1,000, 2 at 8,000, 75 at 50,000, 4,800 at 400,000. So a body 5,000 across its radius drawn at 400,000 units has its front and back in the same two depth steps, and its faces are sorted by the order they are drawn in | `fill_triangle`, `engine/platform/sdl_gpu.cpp` |
 | Size on the picture | A mesh is projected at **half** the view's focal length: a radius R at distance D is `focal / 2 * R / D` across (the unit test `a_views_focal_length_sets_plain_perspective_at_any_angle_off_axis` holds this). The disc is `body_radius * focal / distance`, so with the pack's numbers (5,000 at 50,000, focal 832) the disc's radius is 83 and a mesh of the same radius at the same distance would be 41.6 | `mesh_placement::on_picture`, `combat_screen::draw_scenery` |
 | Shape on the picture | The painter multiplies the view's up axis by 0.75 unless `view3d::wide_pixels` is set: the original games' pixels are taller than wide, and their models are drawn that way to make up for it. On this game's square pixels the ships' meshes were drawn that way too, a ball as an oval three quarters as high as it is wide (measured in the cockpit's view: a ship's box 118 high where its width at a quarter turn about the line of sight was 159, 0.74 and 0.73 for the two fleets tried). The cockpit layout now has `"square_models": true` (`combat_screen` gives it to the view of the cockpit, of a craft and of the target's display as `wide_pixels`), and a ship is as high as it is wide. A layout without the key draws as the original games do. The disc is round | `view_matrix` in `mesh_painter.cpp`, `combat_screen::combat_screen` |
@@ -103,8 +103,8 @@ right, as its picture has it:
 | File | Place | What | Triangles | Colours |
 |---|---|---|---|---|
 | `harbour_world.glb` | Harbour | the world the ark lies at: dry and bare, straw-pale plains and darker uplands, pale dust along its parallels, a few old shallow basins and one long dry rift with two arms pressed into it; nothing built, no lamp, its night side dark grey. Its ground is its picture's, worked out in the world's own axes with the picture's seed, so the two show the same world | 15,680 | 11 |
-| `ark.glb` | Harbour, its second body | the ark *Patient Hand*, crippled, her four sails stowed in her ring (below) | 3,153 | 15 |
-| `ark_unfurled.glb` | beside the set: not in its list, not read by the game | the same ship with her four sails spread out of the ring (below) | 3,729 | 25 |
+| `ark.glb` | Harbour, its second body | the ark *Patient Hand*, crippled, her four sails stowed in her ring (below) | 3,136 | 15 |
+| `ark_unfurled.glb` | beside the set: not in its list, not read by the game | the same ship with her four sails spread out of the ring (below) | 3,640 | 25 |
 | `margin.glb` | Margin | the pale moon: sixty craters pressed into it (bowls with raised rims, which catch the light), dark seas, and the Vellid copy houses' lanterns: thirteen lit places on the side that begins in the dark, the nearer ones joined in pairs by a dotted lit walk. They are faces of the ground (nothing stands on it): lamps by night, the ground's colour by day | 15,680 | 18 |
 | `lectern.glb` | Lectern | the library-world banded in lilac cloud round its axis (its ball is cut along its parallels, 64 rows of 128, so a band is a row of faces), with paler ovals and wisps; the lamps of the stacks ruled along every third row in districts, faces that are lit windows by night; the necklace of twenty-five archive lanterns round its middle and the great lantern (three bulbs one over another, as on a cord) where the twenty-sixth would be, all of which glow | 16,472 | 35 |
 | `anvil.glb` | Anvil | the grey moon, cratered, with the great hollow bitten out of its limb as real shape, the forge fire at the hollow's bottom (it glows), fourteen forge lights round its lip (faces of the ground, which glow) and fire in the seams of the crust near it | 15,680 | 35 |
@@ -132,11 +132,11 @@ to be used as a ship later too, so she keeps the ships' axes as well as the bodi
   deckhouses. One unit is the radius of the picture's
   circle, as for every model of the set, so she fits the disc her picture fits (her reach is 0.924). No size in
   metres is given anywhere in the pack; as a ship she would be scaled by her set's list.
-- **Budget:** 3,153 triangles and 15 colours. She alone of the set's models that are not worlds has a number of her
+- **Budget:** 3,136 triangles and 15 colours. She alone of the set's models that are not worlds has a number of her
   own, under 3,500 triangles (`LIMIT` in `ark_mk2.py`, `ARK_LIMIT` in `bodies3d.py`); every other one keeps the
   ships' 2,000, and all keep the 64 colours. The number is hers because she must read as a ship of many decks that
   carries thousands: 564 windows in rows along the whole hull, a row a deck, each window two triangles (1,128 of
-  the 3,153), where the model before had the ten lit ones only. "What it costs" below has what a frame takes.
+  the 3,136), where the model before had the ten lit ones only. "What it costs" below has what a frame takes.
 - **One builder for the model and the pictures:** `ark_mk2.build(1)` is this model; `ark_mk2.build(3)` is the
   same ship with the round things rounder, from which `bodies.py` draws her disc
   (`pictures/bodies/harbour_ark.png`) and `systems.py` builds her for Harbour's page; the ending's ark
@@ -144,6 +144,14 @@ to be used as a ship later too, so she keeps the ships' axes as well as the bodi
   (`sails=True`). A change to `ark_mk2.py` changes them all. `ark.py`, the ship as she was first built, is kept
   for what `ark_mk2.py` takes from it (`K`, `LENGTH`, `BODY`, `MASS`, the materials and the helpers); nothing is
   drawn from its `build()` any more.
+- **Each place's face once:** `ark_mk2.py` builds a few thin plates with a face each way (the three bulkheads and
+  the stringers in her wound; the sails' glowing bands when spread), and `bodies3d.py` writes the second of
+  two faces in one place out of her models (`once_each`): 17 triangles of the furled ship, 89 of the spread one.
+  The game's painters draw both sides of every face and keep, of two in one place, the one drawn first, as her
+  pictures do (`bodies.py`'s `raster`), so the second was never seen in software; on the GPU the two faces'
+  depths differ in their last bits from pixel to pixel and from frame to frame, and the second, the other way
+  lit, showed through the first by turns all over the wound as the camera came in. Her pictures are drawn from
+  `build(3)` as it is, both faces and all.
 
 | Part | Where (z along the hull, bow +) | Colours |
 |---|---|---|
@@ -167,7 +175,7 @@ It is held at two places: an arm out of each slot goes to a corner of the panel'
 spar along that side of the panel, with a lamp at each spar's end; a bar crosses each end of the panel between the
 spars, and eight battens slant across it. Its face is nine bands, each 0.064 long, that glow by the ring and
 darken outward (each band one colour however it is lit: `fire` in `colours_of`, so no glow is laid about it), the
-same before and behind. It has 3,729 triangles (576 of them the sails) and 25 colours, under a number of its own,
+same before and behind. It has 3,640 triangles (504 of them the sails) and 25 colours, under a number of its own,
 3,800 (`SAILS_LIMIT` in `ark_mk2.py`).
 
 It does not fit the picture's circle, alone of the models here: the spars' lamps stand 1.04 from her axis and her
@@ -202,7 +210,7 @@ was chosen for her, and what the story gives, is listed in `tools/bodies_pair.md
   twenty-sided solid with each face cut 28 x 28 (`FINE`: 15,680 triangles), or for Lectern 64 rows of 128 along its
   parallels (16,128). A face is then some 3 units across where the world rests in the window, 6 pixels at two to a
   unit. The most a world's model has is 17,090 (Lowwater, with its ring), and with its sun's 1,280 a place draws at
-  most 18,370; Harbour, with the ark, 20,113. A sun's ball is cut 8 x 8 (1,280): its disc is 8 to 17 units in radius.
+  most 18,370; Harbour, with the ark, 20,096. A sun's ball is cut 8 x 8 (1,280): its disc is 8 to 17 units in radius.
 - **Colours:** at most 64 a file (each is a material and so a draw of its own); the most is 40 (Shepherd's comet).
 - **A tone's edge:** each face's tone has a little noise of its own (`speckle`), so that where a ground goes from one
   entry of its ramp to the next the two are scattered among each other.
@@ -384,8 +392,8 @@ The ships have no `extras` and are drawn as they are.
 ### What it costs
 
 - **Reading:** nineteen files, 9.52 MB together, read with the set the first time a body is drawn (the set is read
-  whole: 118,205 triangles, 354,615 points; the three stations are 4,054 of them). One place draws at most 18,370 triangles (Lowwater's world and its
-  sun); Harbour, with its second body, 20,113 (its world, its sun and the ark). The cockpit's tests, which draw the
+  whole: 118,188 triangles, 354,564 points; the three stations are 4,054 of them). One place draws at most 18,370 triangles (Lowwater's world and its
+  sun); Harbour, with its second body, 20,096 (its world, its sun and the ark). The cockpit's tests, which draw the
   arrivals in software, take as long as they did with the worlds of under 2,000 triangles (62 seconds for the 54 in
   a release build).
 - **Software painter, a frame:** each triangle is turned and lit once, and
@@ -397,7 +405,8 @@ The ships have no `extras` and are drawn as they are.
   layer drawn and read back, since each pass of the painter is its own layer. If that is too dear, the body can be
   drawn in the ships' pass instead, which needs a scale on `draw_object` and a depth range of the pass's own.
 - **The ark in the fight's space, a frame:** she is drawn in the ships' pass, large, and her model went from 1,448
-  triangles to 3,153 when her windows were made a window each. What a frame's whole picture takes in software
+  triangles to 3,153 when her windows were made a window each (3,136 now that a plate built with a face each
+  way is written once: below). What a frame's whole picture takes in software
   (1920 x 1080, a release build, the mean of 40; `long_ebb_cockpit.the_ark_is_drawn_in_the_fights_space_and_grows_as_the_tug_nears`
   prints it with `EBB_PROBE_REPORT` set), in milliseconds, with her model before, with it now, and without her:
 

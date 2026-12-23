@@ -992,6 +992,39 @@ TEST(mesh_painter, a_face_a_unit_in_front_of_another_far_off_hides_it_without_a_
     }
 }
 
+TEST(mesh_painter, a_mesh_however_far_off_is_within_the_gpus_depth_as_it_is_drawn_in_software) {
+    // A ship 70,000 to 2,000,000 units off: in software it is drawn; the depth the GPU works out
+    // from its clip matrix (z over w, in floats) lies between 0 and 1, so the GPU keeps it too, and
+    // it is the software painter's depth, near / z. (The GPU once had a far plane at a depth of
+    // 2^31, 65,538 units at this zoom, and drew nothing beyond it: a tug seen from 70,000 to 90,000
+    // units off in The Long Ebb's first scene was drawn in software only.)
+    const auto view = test::straight_view(160, 100);
+    for (const std::int32_t away : {70000, 90000, 300000, 2000000}) {
+        SCOPED_TRACE(away);
+        // (A triangle as large on the picture whatever its distance.)
+        const float half = static_cast<float>(away) / 20.0f;
+        const auto plate = test::solid({{-half, -half, 0}, {half, -half, 0}, {half, half, 0}},
+                                       {0, 1, 2}, {1, 0, 0, 1});
+        present::mesh_model model;
+        model.parts.push_back(plate);
+        rgba_canvas canvas(160, 100, 1);
+        paint_far(canvas, model, view, away);
+        EXPECT_GT(pixels_of(canvas, {255, 0, 0}), 0);
+        auto o = test::object_at(0, 0, 0, test::identity_q15());
+        o.z = -away;
+        const auto place = present::place_mesh(view, o, 160, 100, 1);
+        const auto& m = place.clip;
+        for (const auto& p : plate.points) {
+            const float cz = m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14];
+            const float cw = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15];
+            EXPECT_GT(cz / cw, 0.0f);
+            EXPECT_LE(cz / cw, 1.0f);
+            const double z = place.on_picture(place.camera_of({p.x, p.y, p.z}))[2];
+            EXPECT_NEAR(cz / cw, 65536.0 / z, 1e-7);
+        }
+    }
+}
+
 TEST(mesh_painter, a_face_drawn_twice_in_one_place_keeps_the_one_drawn_first_as_on_the_gpu) {
     // A face seen from both sides is two faces in one place, turned each way (the ark's frames
     // have them): their pixels take the same depths, and the one drawn first stays at every pixel,

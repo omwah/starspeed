@@ -42,9 +42,9 @@ struct seen_wide {
 /// Turns `s` as `facing` says: its `orientation` and its `facing`.
 void turn_seen(seen_wide& s, const combat::wide::mat& facing);
 
-/// How far off the farthest body of the sky is drawn, in units: the far clip of the painter is
-/// 65,538, and each nearer body is drawn `sky_draw_step` nearer, so that the nearer is over the
-/// farther where they overlap.
+/// How far off the farthest body of the sky is drawn, in units (within 65,538, where the painters'
+/// depth once ended), and each nearer body is drawn `sky_draw_step` nearer, so that the nearer is
+/// over the farther where they overlap.
 constexpr std::int32_t sky_draw_distance = 60000, sky_draw_step = 500;
 
 /// What is seen of the fight from body `eye` in a frame now being drawn, farthest first (the

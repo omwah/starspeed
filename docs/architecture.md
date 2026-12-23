@@ -139,7 +139,9 @@ the wide world's 32-bit attitudes by `screens::real_camera_of`, `real_orientatio
 16-bit angles by `real_rotation_zyx` and `real_object_orientation`, in `games/wide/screens/real_turns.h`, on the
 drawing's side: the fight and what is seen of it, `seen_wide` with the attitude it is turned by, stay in whole numbers),
 and where they are given the painters of meshes place and turn a mesh in double precision, so that a large body far off
-is placed and turned as finely as its attitude says. The original games give none: their painters, and the meshes' Q15 arithmetic without them, are as
+is placed and turned as finely as its attitude says. Both painters of meshes keep a depth of near / z (1 at the nearest
+the original draws toward 0 far off, in a float, the greater kept) and have no far plane, so the GPU draws a ship
+however far off it is, as software does. The original games give none: their painters, and the meshes' Q15 arithmetic without them, are as
 they were. The original games' presentation (`games/dos16/present/original_presentation.h`: the
 indexed renderer and the original's software renderer of models, `games/dos16/space3d/object_renderer.h`) and their
 models drawn by the GPU (`games/dos16/present/original_meshes.h`) are the dos16 library `starspeed_game_dos16_present`;
@@ -251,7 +253,9 @@ that clock while the picture is drawn, then back. The eye of the cockpit's view,
 so it is on the same clock as what it sees; a view from outside steps its camera once a tick from the bodies on the clock
 and draws it between its last two steps. Such a picture keeps the parts of a unit of every place (`seen_wide::part`,
 `present::draw_object::part`) for the meshes, which are placed by them at picture resolution on either painter, and sees
-the dust from where the eye is drawn. What it keeps of the frame's own look (`wide_combat_screen::keep_frames_lights`, taken
+the dust from where the eye is drawn. A 3D scene, drawn at its ticks, keeps them in every picture
+(`scene3d::screen::draw`): its camera is aimed at a body's fine place, and a body placed at whole units would stand off
+that aim by a different part of a unit each tick, which shook a large body far off to and fro by a twentieth of a pixel. What it keeps of the frame's own look (`wide_combat_screen::keep_frames_lights`, taken
 once a frame from the newest frame) is only what the frame counts down: which bodies are lit by a hit, the picture each
 blast shows, the ray, and which ships are shown as their shield's boxes. Every body is turned as it is where it is drawn
 (its attitude on the clock, as its place and the camera are; a shield kept by the body's own attitude, a ship by the

@@ -30,10 +30,9 @@ namespace {
 using i16 = std::int16_t;
 using u16 = std::uint16_t;
 
-/// The nearest depth the original draws (anything nearer is behind it), and the farthest a
-/// 32-bit depth reaches.
+/// The nearest depth the original draws (anything nearer is behind it). Nothing is too far: the
+/// depth kept is near / z (see `screen_point`), which only nears 0.
 constexpr double near_depth = 65536.0;
-constexpr double far_depth = 2147483648.0;
 /// The light every face has, and the part that comes from facing the light.
 constexpr float ambient = 0.35f, diffuse = 0.65f;
 
@@ -352,9 +351,7 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
             for (std::size_t n = 0; n < sides; ++n) {
                 const auto where = place.on_picture(poly[n]);
                 const double z = where[2];
-                corners[n] = {where[0], where[1],
-                              near_depth * (far_depth - z) / ((far_depth - near_depth) * z) +
-                                  raise};
+                corners[n] = {where[0], where[1], near_depth / z + raise};
             }
             for (std::size_t n = 2; n < sides; ++n)
                 fill_triangle(corners[0], corners[n - 1], corners[n], colour, target, cut, depth);
@@ -1117,15 +1114,15 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
     }
 
     // Clip space from the camera's: x = s(cx z + f x) - z, y = z - s(cy z + f y), the depth
-    // from 1 at the nearest the original draws to 0 at the farthest, and w = z (the depth is
-    // near (far - z) / ((far - near) z), as the software painter's: see `screen_point`).
+    // from 1 at the nearest the original draws toward 0 far off, and w = z (the depth is near / z,
+    // as the software painter's: see `screen_point`; with no far plane nothing is cut for being
+    // far).
     const double sx = 2.0 * out.per_unit / std::max(1, width),
                  sy = 2.0 * out.per_unit / std::max(1, height);
-    const double depth_scale = near_depth / (far_depth - near_depth);
     const std::array<std::array<double, 4>, 4> rows = {{
         {out.focal * sx, 0.0, sx * out.centre_x - 1.0, 0.0},
         {0.0, -out.focal * sy, 1.0 - sy * out.centre_y, 0.0},
-        {0.0, 0.0, -depth_scale, far_depth * depth_scale},
+        {0.0, 0.0, 0.0, near_depth},
         {0.0, 0.0, 1.0, 0.0},
     }};
     for (std::size_t row = 0; row < 4; ++row) {

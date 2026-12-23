@@ -1344,7 +1344,12 @@ void screen::draw(ui::screen_context& ctx) {
         // (A beam to the body looked out of comes to the foot of its view.)
         auto& world_now = fight.world_ref();
         const int viewpoint = std::exchange(world_now.viewpoint, from);
-        auto seen = view_.look(fight, from, window, {}, false, false, nullptr);
+        // (Each body is placed with its parts of a unit from the eye, at every tick: the camera
+        // is aimed at a body's fine place, and a body placed at whole units would stand off that
+        // aim by what the rounding leaves, a different amount at every tick. A body far off, as
+        // a ship 30,000 units long seen from 90,000 is, would shake by a twentieth of a pixel
+        // to and fro, and every one of its edges with it.)
+        auto seen = view_.look(fight, from, window, {}, false, true, nullptr);
         world_now.viewpoint = viewpoint;
         // A blast is the next of its models each frame, of the set the game's own ships are of.
         for (auto& item : seen.seen)

@@ -351,7 +351,7 @@ Tests to write:
   pixels), over the world's pass; the nineteen files are 9.52 MB and 118,205 triangles together, read with the set
   (`tools/bodies3d.md` says why a world's ball is cut so fine).
 - **The second body, when it is placed:** one more picture of 166 x 166 (3 KB on disc), one more disc (83 x 83 at
-  rest: 6,889 pixels looked at), or as a model a third pass of 3,153 triangles, which makes Harbour 20,113.
+  rest: 6,889 pixels looked at), or as a model a third pass of 3,136 triangles, which makes Harbour 20,096.
 
 ## The choices made here
 

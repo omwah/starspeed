@@ -52,6 +52,13 @@ ss.scene3d("ark_at_harbour", options(), function(s)
   local tug = s.body("tug")
   local sunward = facing_the_sun(s, "sunward", "sys.second")
   s.fade({ to = "black", ticks = 70, out = false })
+  -- The Marrow is on its way in from the first tick to the last: one move in a straight line down her right
+  -- side from 30,000 units off the airlock (beyond her bow, in the first shot's picture) to it, slowing all the
+  -- way (`out`: 50 units a tick at first, 30 at the cut to her flank, 12 at the cut to the airlock, none as it
+  -- docks), so that nothing jumps or changes pace at the cuts. It is 10,400 units off at the cut to her flank
+  -- and 1,700 at the cut to the airlock. (Its line is the dock's own, outside every box of hers.)
+  tug:glow(40)
+  tug:move({ to = { dock = "sys.second.dock", turn = "dock" }, ticks = 1190, ease = "out" })
   s.wait(1)
   -- (The sun is behind her from here: a place measured from the body that faces it, on its far side.)
   local push, rig = camera_at(s, "push", { of = sunward, at = { -16000, -100000, 6000 } }, "sys.second", 40)
@@ -59,13 +66,9 @@ ss.scene3d("ark_at_harbour", options(), function(s)
   s.view(push)
   s.wait(489)
   s.view(s.camera("flank"))
-  tug:glow(40)
   s.sound("effect.cockpit.ship_hum")
-  tug:move({ to = { dock = "sys.second.dock", offset = { 0, -3000, -300 }, turn = "dock" }, ticks = 420,
-             ease = "in_out" })
   s.wait(420)
   s.view(s.camera("airlock"))
-  tug:move({ to = { dock = "sys.second.dock", turn = "dock" }, ticks = 280, ease = "out" })
   tug:glow(10)
   s.wait(210)
   tug:glow(0)

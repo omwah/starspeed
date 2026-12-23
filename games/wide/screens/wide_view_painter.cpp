@@ -201,9 +201,10 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
 
 /// A body of scenery as a mesh in the ships' own pass, so that a ship in front of it is in front
 /// and a ship behind it is hidden. Its mesh has a radius of `list_radius` units and is drawn as
-/// large as the body's radius; a body too far for the painter's depths (the far clip is 65,538
-/// units) is drawn as the same picture nearer and smaller (its place and size both scaled by what
-/// brings it within 60,000), which no ship can tell from where it is. It is lit from the way its
+/// large as the body's radius; a body farther than 60,000 units is drawn as the same picture
+/// nearer and smaller (its place and size both scaled by what brings it within 60,000), which no
+/// ship can tell from where it is, and which keeps the raise of its raised faces (`raised_depth`,
+/// which grows as the square of the distance) to what it is at 60,000. It is lit from the way its
 /// pack gives (fixed in the world, so that it keeps its day side as the ship flies round it), or
 /// from the ship.
 void wide_view_painter::draw_scenery_body(const seen_wide& item, const flight::matrix& camera) {

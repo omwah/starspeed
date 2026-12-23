@@ -14,8 +14,8 @@ than 1 from its origin; every triangle has an area, its own three points, and no
 corners wind; every material is named by its colour run, its base colour is the run's last entry in the
 shared palette, the colours it lists are its entries', and every entry of the run is in a ramp its place (or,
 for a sun, its sun) may use; a face that is lit steps from dark to light. The ark is what ark_mk2.py builds: as
-many triangles, as long as it says along its +z about its origin, the great ring the highest and the widest of
-it and nothing standing over her back but the deckhouses; and so is the ark with her sails spread
+many triangles (each place's once, as bodies3d.py writes them), as long as it says along its +z about its origin,
+the great ring the highest and the widest of it and nothing standing over her back but the deckhouses; and so is the ark with her sails spread
 (models/ark_unfurled.glb, which is not of the set, has a number of triangles of its own and alone may reach
 further than 1 from its origin), whose sails reach as far up as down and to each side; her hit boxes are at most 64 with numbers the game takes, nine tenths of her surface is within 60
 units of one, and none stands where the docked tug lies or in its way in down her right side (her pictures are
@@ -219,8 +219,10 @@ def bodies():
         if name in ("ark", "ark_unfurled"):
             size = high - low
             built = ark_mk2.build(1, sails=name == "ark_unfurled")
-            if triangles != len(built.tris):
-                bad.append("%d triangles, ark_mk2.py builds %d" % (triangles, len(built.tris)))
+            # (Less the second face of each plate built with a face each way: bodies3d.once_each.)
+            once = len(bodies3d.once_each(built.tris)[1])
+            if triangles != once:
+                bad.append("%d triangles, ark_mk2.py builds %d once each" % (triangles, once))
             if abs(far - ark_mk2.reach(built)) > 1e-4:
                 bad.append("reaches %.4f, ark_mk2.py's %.4f" % (far, ark_mk2.reach(built)))
             if abs(size[2] - ark_mk2.LENGTH) > 1e-3 or abs(high[2] + low[2]) > 1e-3:
