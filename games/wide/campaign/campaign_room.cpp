@@ -276,7 +276,12 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
                     return nullptr;
                 hooks::screen_args at;
                 at.system = self->ship_system();
-                self->save_site_ = campaign::resume_point{"room", std::move(at), kept};
+                // (Member by member: MSVC does not take the braced form here.)
+                campaign::resume_point site;
+                site.screen = "room";
+                site.args = std::move(at);
+                site.room = kept;
+                self->save_site_ = std::move(site);
             }
             auto dialog = self->file_dialog_page(saving, std::move(sink));
             self->save_site_.reset();

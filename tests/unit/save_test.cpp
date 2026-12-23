@@ -270,7 +270,9 @@ TEST(save, refuses_a_saved_variable_that_is_neither_a_whole_number_nor_utf8_text
     EXPECT_FALSE(save::parse_text(R"({"format":"starspeed-save","x":")"
                                   "\xFF"
                                   R"("})"));
-    EXPECT_FALSE(save::parse_text(R"({"format":"starspeed-save","x":"\ud800"})"));
+    // (Outside the macro: MSVC reads the escape in a raw string it is handed as a name.)
+    const std::string lone_surrogate = R"({"format":"starspeed-save","x":"\ud800"})";
+    EXPECT_FALSE(save::parse_text(lone_surrogate));
     // The variables must be an object.
     auto doc = saved_with({}, {});
     variables_in(doc) = save::json::array();
