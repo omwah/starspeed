@@ -12,6 +12,7 @@
 #include "games/common/script/lua_mod_loader.h"
 #include "games/common/script/lua_species.h"
 #include "games/dos16/combat/world.h"
+#include "games/dos16/script/lua_flat_fight.h"
 #include "games/originals/combat/original_species.h"
 #include "games/wide/combat/wide_world.h"
 #include "games/wide/script/lua_wide_fields.h"

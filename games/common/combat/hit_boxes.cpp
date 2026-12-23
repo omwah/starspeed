@@ -1,4 +1,4 @@
-#include "games/common/combat/fight_object.h"
+#include "games/common/combat/hit_boxes.h"
 
 #include <utility>
 

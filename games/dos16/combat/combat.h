@@ -2,10 +2,11 @@
 
 #include "core/bytes.h"
 #include "core/rng.h"
-#include "games/common/combat/fight_object.h"
+#include "games/common/combat/hit_boxes.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/space3d/trig.h"
+#include "games/dos16/combat/flat_object.h"
 
 #include <array>
 #include <cstdint>

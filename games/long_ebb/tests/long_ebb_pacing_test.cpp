@@ -9,7 +9,7 @@
 // have the fight's objects written to stderr.
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
-#include "games/common/combat/fight_object.h"
+#include "games/common/combat/hit_boxes.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_shape.h"
 #include "games/common/replay.h"

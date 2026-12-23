@@ -2,8 +2,8 @@
 // What the species' ships are made of, as data (a game's `ship_stats.json`, which a mod can
 // override): a species takes its stats when it is made, so other numbers need no change of code.
 #include "core/error.h"
-#include "games/common/combat/fight_object.h"
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <string_view>
@@ -47,24 +47,5 @@ public:
 private:
     std::map<std::string, std::map<std::string, ship_stats, std::less<>>, std::less<>> species_list_;
 };
-
-/// Gives a ship its stats. A stat left at zero is not written (a field the original never sets stays as it was).
-inline void apply(object& s, const ship_stats& stats) {
-    s.set_state(stats.state);
-    s.model = stats.model;
-    if (stats.hull != 0)
-        s.hull = stats.hull;
-    if (stats.top_speed != 0) {
-        s.top_speed = stats.top_speed;
-        if (stats.starts_at_top_speed)
-            s.speed = stats.top_speed;
-    }
-    if (stats.turn_rate != 0)
-        s.turn_rate = stats.turn_rate;
-    if (stats.radius != 0)
-        s.radius = stats.radius;
-    if (stats.light != 0)
-        s.light = stats.light;
-}
 
 } // namespace starspeed::games::combat

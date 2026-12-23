@@ -2,7 +2,7 @@
 
 // What a game gives a fight of the bodies of a system (see `combat_screen::assets`): read by the
 // screen of the world that places them (the wide one).
-#include "games/common/combat/fight_object.h"
+#include "games/common/combat/hit_boxes.h"
 
 #include <array>
 #include <cstdint>

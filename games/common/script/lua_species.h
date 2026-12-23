@@ -28,9 +28,8 @@ struct lua_species_key {
     std::string maker; ///< the name its data's `fight` selects
 };
 
-/// The names a species' functions find in `fight`, and the fields of one of its objects.
+/// The names a species' functions find in `fight`.
 std::vector<std::string_view> fight_names();
-std::vector<std::string_view> object_field_names();
 
 /// The effect a sound's name plays in the game being run; nothing for a name it has not, which the
 /// one who answers reports.

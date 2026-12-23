@@ -3,7 +3,7 @@
 // What the views of fights of both worlds are drawn as: the things seen, the shapes laid over the
 // view and the chosen target in the cockpit's display.
 #include "engine/formats/original/model.h"
-#include "games/common/combat/fight_object.h"
+#include "games/common/combat/hit_boxes.h"
 
 #include <array>
 #include <cstdint>

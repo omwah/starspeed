@@ -23,6 +23,7 @@
 #include "games/common/trade/item_table.h"
 #include "games/common/world/components.h"
 #include "games/dos16/combat/world.h"
+#include "games/dos16/script/lua_flat_fight.h"
 #include "games/originals/combat/original_species.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_script.h"

@@ -9,7 +9,7 @@
 // is the caller's.
 
 #include "formats/original/model.h"
-#include "games/common/combat/fight_object.h"
+#include "games/common/combat/hit_boxes.h"
 #include "games/common/flight/radar.h"
 #include "games/common/flight/sky.h"
 #include "games/common/present/presentation.h"

@@ -1,52 +1,14 @@
 #pragma once
-// The record of a thing in the flat world's fight (the original games' table of objects) and the
-// collision boxes of the models: what the fight's rules, the species' AIs, the ships' numbers and
-// the readers of a game's tables share. The rules that move the objects are in combat.h and
-// world.h.
+// The collision boxes of the models: what both worlds' fights, the views and the readers of a
+// game's tables share. (The flat world's record of a thing in its fight is the original games'
+// side's own.)
 #include "core/bytes.h"
 
-#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
 
 namespace starspeed::games::combat {
-
-/// What the combat rules need to know about anything in space: ships, shots, wreckage and the parts
-/// that ride on a ship. Positions are in the game's space units, x east, y ahead at heading zero
-/// and z up; angles are 16-bit fractions of a turn.
-struct object {
-    std::uint16_t model = 0; ///< object number in the low byte, which model file in the high byte
-    std::int16_t x = 0, y = 0, z = 0;
-    std::int16_t previous_x = 0, previous_y = 0, previous_z = 0;
-    std::uint16_t step = 0; ///< how far it moved in its last frame
-    std::uint16_t heading = 0, pitch = 0, roll = 0;
-    std::int16_t speed = 0;
-    std::int16_t want_yaw = 0, want_pitch = 0; ///< turn still to do (the AI asks, steering spends)
-    std::uint16_t turn_rate = 0;               ///< most it may turn in one frame
-    std::int16_t top_speed = 0;
-    std::int16_t timer = 0;    ///< frames left to live (shots, explosions)
-    std::int16_t cooldown = 0; ///< frames until it may fire again
-    std::int16_t radius = 0;   ///< for collisions
-    std::int16_t damage_taken = 0;
-    std::int16_t damage_dealt = 0; ///< what a shot does when it hits
-    std::int16_t hull = 0;
-    std::int16_t target = -1; ///< index of what it is after
-    std::uint8_t category =
-        0; ///< 0 free; 1 the player's own craft; 2 shots; 5 ships; 7 parts that ride along
-    std::uint8_t owner = 0; ///< which side it is on (1 the player's); bit 7: being destroyed
-    std::uint8_t flag_36 = 0, mode = 0, light = 0, flash = 0, weapons = 0, kind = 0;
-    std::int8_t launch_type = -1; ///< for a craft the player launched: which kind (-1: not one)
-    std::int16_t grace = 0; ///< frames in which a craft just launched passes through its own ship
-    std::array<std::int16_t, 3>
-        part_offset{}; ///< for a part: where it sits relative to its ship (x, y, z)
-    /// `category` and `owner` as the original keeps them in one word.
-    std::uint16_t state() const { return static_cast<std::uint16_t>(category | owner << 8); }
-    void set_state(std::uint16_t s) {
-        category = s & 0xFF;
-        owner = static_cast<std::uint8_t>(s >> 8);
-    }
-};
 
 /// One solid box of a model's collision shape (in the model's own frame).
 struct hit_box {

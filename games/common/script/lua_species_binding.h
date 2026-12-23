@@ -5,7 +5,6 @@
 // and how a call is run; the original games' side flies the flat world (lua_flat_fight.cpp), the
 // wide side the wide one (lua_wide_fight.cpp), each with its species' rules over the mod's.
 
-#include "games/common/combat/fight_object.h"
 #include "games/common/script/lua_species.h"
 
 #include <cstdint>
@@ -122,11 +121,6 @@ int number_in(lua_State* l, int at, int low, int high, const char* what);
 int index_at(lua_State* l, const lua_fight& fight, int at, int lowest = 0);
 /// A 16-bit whole number at `at`.
 std::int16_t word_at(lua_State* l, int at, const char* what);
-/// Pushes the field of the flat world's object `o` whose name is at `name_at`.
-void read_object_field(lua_State* l, const combat::object& o, int name_at);
-/// Sets that field of `o` to the value at `value_at` (`table_size`: the room in the fight's table,
-/// for a target).
-void write_object_field(lua_State* l, int value_at, combat::object& o, int name_at, int table_size);
 /// Pushes the table of how one object sees another that `fight.aim_at` gives.
 void push_aim(lua_State* l, std::int64_t dx, std::int64_t dy, std::int64_t dz,
               std::int64_t yaw_error, std::int64_t pitch_error, std::int64_t gap);

@@ -4,7 +4,7 @@
 #include "core/bytes.h"
 #include "formats/original/model.h"
 #include "games/common/combat/fight_environment.h"
-#include "games/common/combat/fight_object.h"
+#include "games/common/combat/hit_boxes.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/screens/screens.h"

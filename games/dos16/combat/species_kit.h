@@ -1,7 +1,7 @@
 #pragma once
 // Small helpers every species' AI uses, kept in one place.
-#include "games/common/combat/fight_object.h"
 #include "games/common/flight/flight_math.h"
+#include "games/dos16/combat/flat_object.h"
 
 #include <cstdint>
 

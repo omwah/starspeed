@@ -116,12 +116,16 @@ The campaign's class names the two sides only as friends: `original_save_codec` 
 either side. The data the program ships for each game's module (`species.json`, `clusters.json` and the rest, read by
 `shipped_game_data`) is still one table of the core's campaign, looked up by the module's name.
 
-What both worlds' fights share is in the core's `starspeed_game_combat`: the record of a thing in the flat world and the
-models' boxes (`combat/fight_object.h`), the events of a frame and what is in the sights (`fight_event.h`), the weapons
+What both worlds' fights share is in the core's `starspeed_game_combat`: the models' boxes (`combat/hit_boxes.h`), the
+ships' stats as data (`ship_stats.h`), the events of a frame and what is in the sights (`fight_event.h`), the weapons
 and the tables and numbers a fight is given (`fight_environment.h`), the approach, the fight's interface to the screen
 (`fight_sim.h`) and the species as the campaign sees it (`enemy_species.h`). A species' rules are given for each world
 apart: the flat world's (`dos_species`, in the original games' `games/dos16/combat/world.h`) and the wide world's
-(`wide_species`, in `games/wide/combat/wide_species.h`). The wide world and most of the hooks include only these (the hooks that paint wide scenes still reach the original fight world through the wide painter); the cockpit's panel lights and the
+(`wide_species`, in `games/wide/combat/wide_species.h`). The flat world's record of a thing in its fight, and how a
+ship of that world takes its stats (`object`, `apply`), are the original games' side's own
+(`games/dos16/combat/flat_object.h`), as are the fields of that record a mod's species functions read and write
+(`games/dos16/script/lua_flat_fight.cpp`); the wide world's bodies are its own (`games/wide/combat/body.h`), so the
+core names no flat-world type. The wide world and most of the hooks include only these (the hooks that paint wide scenes still reach the original fight world through the wide painter); the cockpit's panel lights and the
 pause menu's answer, which the hooks and the cockpit's parts name, are in `screens/cockpit_parts.h`, so neither needs
 the combat screen's header.
 
