@@ -62,6 +62,11 @@ void mesh_layer::start(int width, int height, int samples) {
     passes_.clear();
     painted_ = false;
     samples_ = std::max(1, samples);
+    // (The samples' pictures are large: those a layer of fewer samples does not draw are let go.)
+    if (drawn_.size() > static_cast<std::size_t>(samples_ > 1 ? samples_ : 0)) {
+        drawn_.resize(static_cast<std::size_t>(samples_ > 1 ? samples_ : 0));
+        drawn_.shrink_to_fit();
+    }
     whole_ = nullptr;
 }
 
