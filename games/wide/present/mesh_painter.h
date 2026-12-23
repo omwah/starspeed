@@ -68,6 +68,11 @@ struct mesh_model {
 /// it was kept from 0 near to 1 far, the least that beat that rounding; the depth is finer now, and
 /// the raise is as it was.) A GPU whose depth is 16 bits (`render::gpu_surface::depth_bits`) raises
 /// nothing: its steps are 256 times as long.
+///
+/// Only a face turned to the eye is raised. One turned away lies behind the surface it is on, and
+/// raised it would show through the edge of whatever of its model is a little in front of it: the
+/// lamps on the far side of the ark's ring, 300 units of raise at 90,000 units off, showed as
+/// specks of light on the near side.
 inline constexpr double raised_depth = 1.0 / 8388608.0;
 /// The most layers a face is raised.
 inline constexpr int most_raised = 2;
@@ -119,6 +124,12 @@ struct mesh_placement {
     int per_unit = 1;
     int focal =
         256; ///< the picture plane's distance from the eye, in units (256 in the original games)
+    /// The part of its true distance the object is drawn at (`draw_object::nearer`): the depth both
+    /// painters keep is `near / z` times this, that of the true distance. (Taken into `clip` too.)
+    double nearer = 1;
+    /// The eye in model space: a raised face turned away from it is not raised (see
+    /// `raised_depth`).
+    std::array<double, 3> eye{};
 
     /// Where `point` (model space) lands on the picture, in its pixels (continuous: pixel n spans
     /// n to n + 1), and its depth; nothing if it is nearer than the original draws.

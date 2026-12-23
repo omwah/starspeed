@@ -203,10 +203,11 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
 /// and a ship behind it is hidden. Its mesh has a radius of `list_radius` units and is drawn as
 /// large as the body's radius; a body farther than 60,000 units is drawn as the same picture
 /// nearer and smaller (its place and size both scaled by what brings it within 60,000), which no
-/// ship can tell from where it is, and which keeps the raise of its raised faces (`raised_depth`,
-/// which grows as the square of the distance) to what it is at 60,000. It is lit from the way its
-/// pack gives (fixed in the world, so that it keeps its day side as the ship flies round it), or
-/// from the ship.
+/// ship can tell from where it is (its depth is tested as at its true distance, so that a ship
+/// nearer than it is in front of it though drawn farther off: `draw_object::nearer`), and which
+/// keeps the raise of its raised faces (`raised_depth`, which grows as the square of the distance)
+/// to what it is at 60,000. It is lit from the way its pack gives (fixed in the world, so that it
+/// keeps its day side as the ship flies round it), or from the ship.
 void wide_view_painter::draw_scenery_body(const seen_wide& item, const flight::matrix& camera) {
     if (!assets_.scenery_bodies || !assets_.scenery_index)
         return;
@@ -249,6 +250,7 @@ void wide_view_painter::draw_scenery_body(const seen_wide& item, const flight::m
     o.orientation = item.orientation;
     o.real_orientation = real_orientation_of(item.facing);
     o.size = static_cast<float>(item.radius * k / std::max(1, body.list_radius));
+    o.nearer = k;
     o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);
     painter_->draw(o);
 }
@@ -276,6 +278,8 @@ void wide_view_painter::draw_sky_body(const seen_wide& item, const flight::matri
     o.orientation = item.orientation;
     o.real_orientation = real_orientation_of(item.facing);
     o.size = static_cast<float>(item.radius) / static_cast<float>(std::max(1, body.list_radius));
+    if (item.away > item.drawn_away)
+        o.nearer = static_cast<double>(item.drawn_away) / static_cast<double>(item.away);
     o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);
     painter_->draw(o);
 }

@@ -10,6 +10,7 @@ layout(location = 0) in ivec4 ring;  // x, y: the middle's pixel; z: the radius;
 layout(location = 1) in vec4 colour; // the lamp's colour
 layout(location = 2) in ivec4 sights_a; // the pixels of the first two sights
 layout(location = 3) in ivec4 sights_b; // the pixels of the other two
+layout(location = 4) in float depth;    // what the pass drew nearer than this hides the disc
 
 layout(set = 0, binding = 0) uniform sampler2D colours; // the colours the pass's meshes left
 
@@ -41,5 +42,5 @@ void main() {
     const vec2 to = vec2(ring.xy + ring.zz + 1);
     const vec2 at = vec2((corner & 1) != 0 ? to.x : from.x, (corner & 2) != 0 ? to.y : from.y);
     // (Clip space as SDL's GPU gives it: +y up.)
-    gl_Position = vec4(at.x / float(size.x) * 2.0 - 1.0, 1.0 - at.y / float(size.y) * 2.0, 0.0, 1.0);
+    gl_Position = vec4(at.x / float(size.x) * 2.0 - 1.0, 1.0 - at.y / float(size.y) * 2.0, depth, 1.0);
 }

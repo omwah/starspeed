@@ -94,6 +94,10 @@ struct draw_object {
     /// How many times the mesh's own units it is drawn (a mesh only; 1: as the model is). A far-off
     /// body of the fight is a mesh of a radius of 100 units drawn as large as the body is.
     float size = 1.0f;
+    /// What part of its true distance from the eye it is drawn at (a mesh only; 1: where it is). A
+    /// body far off may be drawn nearer and as much smaller, the same picture; the painters test
+    /// its depth as at its true distance, so that it hides, and is hidden by, what it truly would.
+    double nearer = 1.0;
     /// The light's direction in camera space for this object alone (a mesh only; none: the
     /// view's). A zero direction draws the mesh unlit: each face in its own colour as it stands.
     std::optional<space3d::vec3> light;

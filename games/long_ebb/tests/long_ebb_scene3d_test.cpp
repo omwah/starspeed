@@ -285,6 +285,31 @@ TEST(long_ebb_scene3d, anti_aliasing_smooths_the_ark_and_off_leaves_every_pictur
     }
 }
 
+TEST(long_ebb_scene3d, the_tug_passes_in_front_of_the_ark_and_her_far_lamps_stay_behind_her) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The first scene's far shot, the ark some 90,000 units off and drawn nearer and smaller. At
+    // tick 104 the lamps on the far side of her ring do not show on its near side (they did, six
+    // yellow specks at its left edge); at tick 488 the tug, on her near side, is whole over her
+    // lowest band (its upper part was cut away by her).
+    scene_game s("ark_order", false);
+    std::string why;
+    ASSERT_TRUE(s.game.begin());
+    auto scene = s.game.run.game->make_scene3d("ark_at_harbour", "{}", why);
+    ASSERT_NE(scene, nullptr) << why;
+    auto& session = *s.game.run.session;
+    session.screens().push(std::move(scene));
+    for (int tick = 0; tick <= 488 && session.tick(); ++tick) {
+        if (tick != 104 && tick != 488)
+            continue;
+        const auto seen = ark_order_seen(session.draw());
+        if (tick == 104) {
+            EXPECT_EQ(seen.far_lamps, 0);
+        } else {
+            EXPECT_GE(seen.tugs_glass, 4);
+        }
+    }
+}
+
 /// The place of Harbour in the cluster's file, as the events give a system.
 int harbour_index(scene_game& s) {
     auto& world = s.game.run.game->world();

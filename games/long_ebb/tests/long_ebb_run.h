@@ -25,6 +25,7 @@
 #include "vfs/vfs.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -480,6 +481,36 @@ inline std::filesystem::path fresh_dir(const char* name) {
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     return dir;
+}
+
+/// What a picture (1920 x 1080) of the ark's first shot shows where something was once drawn in
+/// front of what hides it: `far_lamps`, the pixels in the lamps' yellow on the near side of her
+/// ring at its left edge, as it stands at tick 104; `tugs_glass`, the pixels in the colour of the
+/// tug's windscreen on her lowest band, where the tug passes it at tick 488.
+struct ark_order {
+    int far_lamps = 0, tugs_glass = 0;
+};
+inline ark_order ark_order_seen(const content::image& picture) {
+    ark_order out;
+    if (picture.width != 1920 || picture.height != 1080)
+        return {-1, -1};
+    const auto count = [&](int x0, int y0, int x1, int y1, std::array<int, 3> colour) {
+        int n = 0;
+        for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x) {
+                const auto* at = &picture.pixels[(static_cast<std::size_t>(y) * 1920 +
+                                                  static_cast<std::size_t>(x)) *
+                                                 4];
+                bool same = true;
+                for (std::size_t ch = 0; ch < 3; ++ch)
+                    same = same && std::abs(int{at[ch]} - colour[ch]) <= 4;
+                n += same ? 1 : 0;
+            }
+        return n;
+    };
+    out.far_lamps = count(685, 365, 705, 390, {254, 203, 82});
+    out.tugs_glass = count(1254, 705, 1264, 712, {102, 152, 187});
+    return out;
 }
 
 } // namespace long_ebb_tests

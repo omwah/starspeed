@@ -183,6 +183,7 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
         s.x = scaled(f.sight.offset.x), s.y = scaled(f.sight.offset.y),
         s.z = scaled(f.sight.offset.z);
         s.radius = static_cast<std::int32_t>(std::min<std::uint64_t>(radius, 8388607));
+        s.away = f.sight.length, s.drawn_away = drawn << 8;
         turn_seen(s, body.facing);
         behind.push_back(s);
     }

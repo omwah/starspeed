@@ -37,6 +37,9 @@ struct seen_wide {
     std::int32_t radius = 0;          ///< of an explosion, or of a body of scenery in units
     std::uint8_t light = 0;           ///< which of its optional surfaces show
     bool parts_shown = false;         ///< `light` counts (not for shots and craft)
+    /// Of a body of the sky: how far off it truly is and how far off it is drawn, in fine units
+    /// (0: it is drawn where it is).
+    std::int64_t away = 0, drawn_away = 0;
 };
 
 /// Turns `s` as `facing` says: its `orientation` and its `facing`.
@@ -44,7 +47,8 @@ void turn_seen(seen_wide& s, const combat::wide::mat& facing);
 
 /// How far off the farthest body of the sky is drawn, in units (within 65,538, where the painters'
 /// depth once ended), and each nearer body is drawn `sky_draw_step` nearer, so that the nearer is
-/// over the farther where they overlap.
+/// over the farther where they overlap; its depth is tested as at its true distance
+/// (`seen_wide::away`), so that whatever flies in front of it is over it.
 constexpr std::int32_t sky_draw_distance = 60000, sky_draw_step = 500;
 
 /// What is seen of the fight from body `eye` in a frame now being drawn, farthest first (the

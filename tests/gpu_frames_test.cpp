@@ -953,6 +953,70 @@ TEST_F(gpu_frame, a_layer_of_several_samples_is_drawn_and_averaged_on_the_gpu_as
         }
 }
 
+TEST_F(gpu_frame, a_lamps_glow_is_not_laid_on_what_stands_in_front_of_it) {
+    // A lamp in sight and a square half as far off beside it, where the glow reaches: the square is
+    // all of its own colour, made by the executor and through the painters' read back, one sample a
+    // pixel and four, whichever is drawn first; and behind it the lamp does glow.
+    mesh_scene scene;
+    scene.models.clear();
+    scene.models.push_back(test::square(10, {1, 1, 0, 1}));
+    scene.models[0].parts[0].lamp = true;
+    games::present::glow_each_lamp(scene.models[0]);
+    scene.models.push_back(test::square(3, {1, 0, 0, 1}));
+    auto painter = games::present::make_gpu_painter(scene.source(), g->painters_gpu());
+    const int w = 64, h = 40, k = 4;
+    for (const int samples : {1, 4})
+        for (const bool lamp_first : {true, false}) {
+            int alone = 0;
+            for (const int shown : {0, 1}) { // (the square alone, and with the lamp)
+                SCOPED_TRACE(samples);
+                SCOPED_TRACE(shown);
+                two_plane_renderer r(k, space_of(w, h));
+                mesh_layer layer;
+                r.set_layers_kept(true);
+                r.set_palette(0, ramp());
+                r.clear(0, 3);
+                std::vector<std::uint8_t> indexed(static_cast<std::size_t>(w) * h, 0);
+                layer.start(w * k, h * k, samples);
+                games::present::paint_target t;
+                t.pixels = indexed.data();
+                t.pitch = w;
+                t.rgba = layer.pixels();
+                t.width = w * k, t.height = h * k, t.per_unit = k;
+                t.layer = &layer;
+                painter->begin(test::straight_view(w, h), t);
+                if (shown && lamp_first)
+                    painter->draw(placed(0, 0, 300, 0));
+                painter->draw(placed(1, 9, 150, 0));
+                if (shown && !lamp_first)
+                    painter->draw(placed(0, 0, 300, 0));
+                painter->end();
+                r.place_layer({}, 0, 0, w, h, layer);
+                const auto f = r.describe_frame();
+                const auto made = g->make(f), read = software(f);
+                ASSERT_FALSE(made.pixels.empty()) << g->error;
+                for (const auto* of : {&made, &read}) {
+                    int red = 0, tinted = 0, glow = 0;
+                    for (std::size_t p = 0; p + 3 < of->pixels.size(); p += 4) {
+                        const int a = of->pixels[p], b = of->pixels[p + 1];
+                        red += a == 255 && b == 0 ? 1 : 0;
+                        tinted += a == 255 && b > 0 && b < 200 ? 1 : 0;
+                        glow += a > 20 && a < 200 && b > 20 ? 1 : 0;
+                    }
+                    EXPECT_GT(red, 50);
+                    // (Of several samples the square's own edges are mixed with what is behind.)
+                    if (samples == 1) {
+                        EXPECT_EQ(tinted, 0);
+                        EXPECT_EQ(glow > 50, shown == 1) << glow;
+                    }
+                    if (!shown)
+                        alone = red;
+                    EXPECT_EQ(red, alone) << "as many pixels wholly the square's as with no lamp";
+                }
+            }
+        }
+}
+
 TEST_F(gpu_frame, a_layer_with_a_pass_drawn_on_the_processor_is_drawn_there_and_sent) {
     // A pass the GPU cannot draw (here a mask cutting pixels out, as a body's fade does) has the
     // whole layer drawn on the processor (the GPU's passes read back) and sent as a plane: the

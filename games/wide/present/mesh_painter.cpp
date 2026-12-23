@@ -33,6 +33,10 @@ using u16 = std::uint16_t;
 /// The nearest depth the original draws (anything nearer is behind it). Nothing is too far: the
 /// depth kept is near / z (see `screen_point`), which only nears 0.
 constexpr double near_depth = 65536.0;
+/// How far in front of its lamp's own plane a surface is to be to hide the lamp's glow, in times as
+/// far as the glow reaches; and the steepest that plane is taken to be (the depth it gains for each
+/// unit across).
+constexpr double glow_clearance = 1.0, steepest_lamp = 8.0;
 /// The light every face has, and the part that comes from facing the light.
 constexpr float ambient = 0.35f, diffuse = 0.65f;
 
@@ -271,6 +275,16 @@ std::uint64_t shape_of(const mesh_model& model) {
     return h;
 }
 
+/// Whether a triangle (its corners `at`, its points' normals summed to `facing`, all in model
+/// space) is turned to `eye`, as mesh.vert takes it; one with no normals is.
+bool turned_to(const std::array<double, 3>& eye, const std::array<std::array<double, 3>, 3>& at,
+               const std::array<double, 3>& facing) {
+    double sum = 0;
+    for (std::size_t c = 0; c < 3; ++c)
+        sum += facing[c] * (eye[c] - (at[0][c] + at[1][c] + at[2][c]) / 3);
+    return sum >= 0;
+}
+
 /// Draws `model` placed so on `target`'s RGBA picture, flat-shaded, inside `cut`.
 void paint_flat(const mesh_model& model, const mesh_placement& place, const paint_target& target,
                 const render::rect& cut, std::vector<float>& depth) {
@@ -347,11 +361,13 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
             // (A raised part is tested nearer by its layers: see `raised_depth`. The depth is 1 at
             // the nearest the original draws and 0 far away, kept so in a float whose steps are
             // as fine as the depth is small: see `screen_point`.)
-            const double raise = std::min(part.raised, most_raised) * raised_depth;
+            const double raise = part.raised != 0 && turned_to(place.eye, at, facing)
+                                     ? std::min(part.raised, most_raised) * raised_depth
+                                     : 0;
             for (std::size_t n = 0; n < sides; ++n) {
                 const auto where = place.on_picture(poly[n]);
                 const double z = where[2];
-                corners[n] = {where[0], where[1], near_depth / z + raise};
+                corners[n] = {where[0], where[1], (near_depth / z + raise) * place.nearer};
             }
             for (std::size_t n = 2; n < sides; ++n)
                 fill_triangle(corners[0], corners[n - 1], corners[n], colour, target, cut, depth);
@@ -373,18 +389,56 @@ int glow_size(double size) {
                                        static_cast<long>(render::most_glow_radius)));
 }
 
+/// How fast the plane of a triangle comes toward the eye or goes from it on the picture: the change
+/// of one over its depth in the camera's space for each pixel across it (which is the same all over
+/// it), its corners `at` as `mesh_placement::project` gives them; and twice its area there. A
+/// triangle seen edge on has none of either.
+struct plane_slope {
+    double slope = 0, area = 0;
+};
+plane_slope slope_of(const std::array<std::array<double, 3>, 3>& at) {
+    const double ax = at[1][0] - at[0][0], ay = at[1][1] - at[0][1];
+    const double bx = at[2][0] - at[0][0], by = at[2][1] - at[0][1];
+    const double area = ax * by - ay * bx;
+    if (area == 0)
+        return {};
+    const double a = 1 / at[1][2] - 1 / at[0][2], b = 1 / at[2][2] - 1 / at[0][2];
+    return {std::hypot(a * by - b * ay, b * ax - a * bx) / std::abs(area), std::abs(area)};
+}
+
+/// The depth (as `screen_point` has it) of the glow of a lamp of `size` pixels, its middle at depth
+/// `z` of the camera's space and its plane of `slope`: what is drawn on a pixel nearer than this
+/// hides the glow there. It is the nearest the lamp's plane comes as far off as the glow reaches,
+/// and `glow_clearance` times that reach nearer, so that the surface the lamp is on is lit all
+/// about it and what stands in front of it is not.
+float glow_depth(const mesh_placement& place, double z, double slope, double size,
+                 const render::glow_look& look) {
+    double across = 0, away = 0;
+    for (const auto& axis : place.axes)
+        across += axis[0] * axis[0], away += axis[2] * axis[2];
+    if (!(across > 0))
+        return 1;
+    const double pixels = render::glow_disc(glow_size(size), 0, look)[0];
+    const double reach =
+        pixels * z / (static_cast<double>(place.focal) * place.per_unit) * std::sqrt(away / across);
+    const double plane = std::min(pixels * slope * z * z, steepest_lamp * reach);
+    const double front = z - plane - glow_clearance * reach;
+    return front > near_depth ? static_cast<float>(near_depth / front * place.nearer) : 1.0f;
+}
+
 /// The pixels a lamp is looked for at: four of them.
 using sight_pixels = std::array<std::array<int, 2>, 4>;
 
-/// Calls `seen(colour, cx, cy, size, sights)` for each lamp of `model` placed so whose middle's
-/// pixel (`cx`, `cy`) is inside `cut`: the lamp's colour, the pixel, its size in pixels and the
-/// pixels it is in sight at where one of them shows its colour. A lamp is a triangle of a lamp's
-/// part, its middle the mean of its corners (the pixel it is in sight at), its size the farthest
-/// of them from it; or, where the part's triangles are taken in lamps (`glow_each_lamp`), each of
-/// those, its middle the middle of the box about it, its size the farthest of the box's corners
-/// from that, and the pixels it is in sight at those of the points on its faces that land inside
-/// `cut` (its middle where none does). A lamp with a corner nearer than the original draws is left
-/// out. The work is a lamp's, not its triangles', for a lamp taken as one.
+/// Calls `seen(colour, cx, cy, depth, size, sights)` for each lamp of `model` placed so whose
+/// middle's pixel (`cx`, `cy`) is inside `cut`: the lamp's colour, the pixel, the depth of its glow
+/// (see `glow_depth`), its size in pixels and the pixels it is in sight at where one of them shows
+/// its colour. A lamp is a triangle of a lamp's part, its middle the mean of its corners (the pixel
+/// it is in sight at), its size the farthest of them from it; or, where the part's triangles are
+/// taken in lamps (`glow_each_lamp`), each of those, its middle the middle of the box about it, its
+/// size the farthest of the box's corners from that, and the pixels it is in sight at those of the
+/// points on its faces that land inside `cut` (its middle where none does). A lamp with a corner
+/// nearer than the original draws is left out. The work is a lamp's, not its triangles', for a lamp
+/// taken as one.
 template <class Seen>
 void for_lamps(const mesh_model& model, const mesh_placement& place, const render::rect& cut,
                Seen&& seen) {
@@ -434,13 +488,29 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
                 sight_pixels sights{};
                 for (std::size_t k = 0; k < sights.size(); ++k)
                     sights[k] = found[std::min(k, found.size() - 1)];
-                seen(colour, cx, cy, size, sights);
+                // (Its plane is that of the largest on the picture of its first few triangles.)
+                plane_slope plane;
+                for (std::size_t k = 0; k < std::min<std::size_t>(lamp.triangles.size(), 4); ++k) {
+                    std::array<std::array<double, 3>, 3> at{};
+                    bool whole = true;
+                    for (std::size_t n = 0; n < 3 && whole; ++n) {
+                        const auto& p = part.points[part.indices[lamp.triangles[k] + n]];
+                        const auto where = place.project({p.x, p.y, p.z});
+                        whole = where.has_value();
+                        if (whole)
+                            at[n] = {(*where)[0], (*where)[1], (*where)[2]};
+                    }
+                    if (const auto of = slope_of(at); whole && of.area > plane.area)
+                        plane = of;
+                }
+                seen(colour, cx, cy,
+                     glow_depth(place, (*middle)[2], plane.slope, size, model.glows), size, sights);
             }
             continue;
         }
         for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
-            double x = 0, y = 0, size = 0;
-            std::array<std::array<double, 2>, 3> at{};
+            double x = 0, y = 0, z = 0, size = 0;
+            std::array<std::array<double, 3>, 3> at{};
             bool shown = true;
             for (std::size_t n = 0; n < 3; ++n) {
                 const auto& p = part.points[part.indices[t + n]];
@@ -449,8 +519,8 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
                     shown = false;
                     break;
                 }
-                at[n] = {(*where)[0], (*where)[1]};
-                x += at[n][0] / 3, y += at[n][1] / 3;
+                at[n] = {(*where)[0], (*where)[1], (*where)[2]};
+                x += at[n][0] / 3, y += at[n][1] / 3, z += at[n][2] / 3;
             }
             if (!shown)
                 continue;
@@ -459,7 +529,8 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
             const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y));
             if (!inside(cx, cy))
                 continue;
-            seen(colour, cx, cy, size, sight_pixels{{{cx, cy}, {cx, cy}, {cx, cy}, {cx, cy}}});
+            seen(colour, cx, cy, glow_depth(place, z, slope_of(at).slope, size, model.glows), size,
+                 sight_pixels{{{cx, cy}, {cx, cy}, {cx, cy}, {cx, cy}}});
         }
     }
 }
@@ -471,11 +542,12 @@ void glows_for_gpu(const mesh_model& model, const mesh_placement& place, const r
     if (model.glows.strength <= 0)
         return;
     for_lamps(model, place, cut,
-              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
-                  const sight_pixels& sights) {
+              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, float depth,
+                  double size, const sight_pixels& sights) {
                   render::gpu_glow g;
                   g.x = cx, g.y = cy;
                   g.size = glow_size(size);
+                  g.depth = depth;
                   g.colour = colour;
                   g.look = model.glows;
                   g.own_sights = sights != sight_pixels{{{cx, cy}, {cx, cy}, {cx, cy}, {cx, cy}}};
@@ -492,6 +564,7 @@ struct lamp_in_sight {
     int cx, cy;
     double size;
     render::glow_look look;
+    float depth; ///< what is nearer than this hides the glow (see `glow_depth`)
 };
 
 /// The lamps of `model` (its parts whose material is emissive) in sight on `target`, added to
@@ -503,8 +576,8 @@ void lamps_in_sight(const mesh_model& model, const mesh_placement& place,
     if (model.glows.strength <= 0)
         return;
     for_lamps(model, place, cut,
-              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, double size,
-                  const sight_pixels& sights) {
+              [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, float depth,
+                  double size, const sight_pixels& sights) {
                   // (Not seen if something else is drawn over the lamp at each of them.)
                   bool shown = false;
                   for (const auto& [sx, sy] : sights) {
@@ -515,17 +588,18 @@ void lamps_in_sight(const mesh_model& model, const mesh_placement& place,
                       shown = shown || here;
                   }
                   if (shown)
-                      seen.push_back({colour, cx, cy, size, model.glows});
+                      seen.push_back({colour, cx, cy, size, model.glows, depth});
               });
 }
 
 /// A soft glow about each lamp of `seen`: a few concentric discs of the lamp's colour, each
 /// blended over what is there by a little more than the one outside it (see `render::glow_disc`).
 /// The discs' size is the lamp's own, so the glow is as many pixels as the lamp is, at whatever
-/// scale the picture is.
+/// scale the picture is. Where `depth` has what is drawn on a pixel nearer than the glow (see
+/// `glow_depth`), the glow is not laid there; empty, it is laid everywhere.
 void lay_glows(std::span<const lamp_in_sight> seen, const paint_target& target,
-               const render::rect& cut) {
-    for (const auto& [colour, cx, cy, size, look] : seen) {
+               const render::rect& cut, std::span<const float> depth) {
+    for (const auto& [colour, cx, cy, size, look, front] : seen) {
         const int base = glow_size(size);
         for (std::size_t ring = 0; ring < render::glow_weight.size(); ++ring) {
             const auto [radius, weight] = render::glow_disc(base, ring, look);
@@ -536,6 +610,10 @@ void lay_glows(std::span<const lamp_in_sight> seen, const paint_target& target,
             for (int py = y0; py <= y1; ++py)
                 for (int px = x0; px <= x1; ++px) {
                     if ((px - cx) * (px - cx) + (py - cy) * (py - cy) > radius * radius)
+                        continue;
+                    if (!depth.empty() && depth[static_cast<std::size_t>(py) *
+                                                    static_cast<std::size_t>(target.width) +
+                                                static_cast<std::size_t>(px)] > front)
                         continue;
                     auto* to = pixel_at(target, px, py);
                     for (std::size_t ch = 0; ch < 3; ++ch)
@@ -552,10 +630,10 @@ void lay_glows(std::span<const lamp_in_sight> seen, const paint_target& target,
 /// laid on, as the GPU reads it: a glow over the middle of another lamp of the model does not hide
 /// that lamp.
 void add_glows(const mesh_model& model, const mesh_placement& place, const paint_target& target,
-               const render::rect& cut) {
+               const render::rect& cut, std::span<const float> depth) {
     std::vector<lamp_in_sight> seen;
     lamps_in_sight(model, place, target, cut, seen);
-    lay_glows(seen, target, cut);
+    lay_glows(seen, target, cut, depth);
 }
 
 /// The mesh drawn for `object`: the one it carries, else the one `meshes` has for its model (null:
@@ -600,7 +678,8 @@ void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> dr
     std::vector<lamp_in_sight> seen;
     for (const auto& [model, place] : placed)
         lamps_in_sight(*model, place, target, cut, seen);
-    lay_glows(seen, target, cut);
+    // (What the GPU read back has no depths: its glows are laid over whatever is about the lamps.)
+    lay_glows(seen, target, cut, laid ? std::span<const float>{} : depth);
 }
 
 /// The meshes placed for a pass, in the order drawn.
@@ -674,7 +753,7 @@ public:
             paint_flat(*model, place, target_, cut, depth_);
         }
         const core::stage_scope glowing(core::stage::mesh_glows);
-        add_glows(*model, place, target_, cut);
+        add_glows(*model, place, target_, cut, depth_);
     }
 
     void end() override {
@@ -700,7 +779,7 @@ public:
                              paint_flat(*model, place, target, cut, depth);
                          }
                          const core::stage_scope glowing(core::stage::mesh_glows);
-                         add_glows(*model, place, target, cut);
+                         add_glows(*model, place, target, cut, depth);
                      }
                  },
                  false,
@@ -788,9 +867,10 @@ public:
                 lay_gpu_pass(*gpu_, sample.draws, sample.placed, target_, cut, depth);
             }
         }
-        // (A layer of several samples is drawn whole by the device, where it can: one picture is
-        // read back in place of one a sample.)
-        if (target_.layer && samples_.size() > 1)
+        // (The layer is drawn whole by the device, where it can, so that its glows are hidden by
+        // the depths of what is in front of them; and of several samples one picture is read back
+        // in place of one a sample.)
+        if (target_.layer)
             target_.layer->draw_whole_with(
                 [gpu = gpu_](const render::mesh_layer& layer, std::uint8_t* rgba) {
                     return !gpu->lost() && gpu->draw_samples(layer, rgba).has_value();
@@ -839,6 +919,11 @@ private:
                     ? kept.textures[static_cast<std::size_t>(part.texture)]
                     : -1;
             d.clip = place.clip;
+            // (A depth of 16 bits holds nothing of a body as far as one drawn nearer truly is: it
+            // keeps the depth of where it is drawn.)
+            if (gpu_->depth_bits() < 32 && place.nearer != 1)
+                for (std::size_t c = 0; c < 4; ++c)
+                    d.clip[c * 4 + 2] = static_cast<float>(d.clip[c * 4 + 2] / place.nearer);
             if (part.raised != 0 && gpu_->depth_bits() < 32) {
                 // (A depth of 16 bits steps 256 times as far as `raised_depth`: nothing is raised,
                 // and that is told once.)
@@ -849,12 +934,12 @@ private:
                                "far off\n",
                                stderr);
             } else if (part.raised != 0) {
-                // (Its depth, clip z over w, taken `raised_depth` nearer a layer: z plus w times
-                // that.)
-                const double raise = std::min(part.raised, most_raised) * raised_depth;
-                for (std::size_t c = 0; c < 4; ++c)
-                    d.clip[c * 4 + 2] =
-                        static_cast<float>(d.clip[c * 4 + 2] + raise * d.clip[c * 4 + 3]);
+                // (Its depth, clip z over w, is taken `raised_depth` nearer a layer, where it is
+                // turned to the eye.)
+                d.raise = static_cast<float>(std::min(part.raised, most_raised) * raised_depth *
+                                             place.nearer);
+                for (std::size_t c = 0; c < 3; ++c)
+                    d.eye[c] = static_cast<float>(place.eye[c]);
             }
             d.light = part.lamp ? std::array<float, 4>{0, 0, 0, 1} : light;
             d.colour = part.colour;
@@ -871,7 +956,12 @@ private:
         // (The lamps' glows of a model the GPU draws, for a GPU that draws the layer's pass.)
         if (target_.layer) {
             const core::stage_scope glowing(core::stage::mesh_glows);
+            const auto had = sample.glows.size();
             glows_for_gpu(model, place, window_pixels(view_, target_), sample.glows);
+            // (Too coarse a depth to hide a glow by.)
+            if (gpu_->depth_bits() < 32)
+                for (std::size_t g = had; g < sample.glows.size(); ++g)
+                    sample.glows[g].depth = 1;
         }
     }
 
@@ -1103,6 +1193,27 @@ mesh_placement::project(const std::array<float, 3>& point) const {
     return on_picture(c);
 }
 
+namespace {
+
+/// The eye (the camera's 0, 0, 0) in the model space of `place`, by Cramer's rule; where its axes
+/// are flat (drawn at no size), the middle of the model.
+std::array<double, 3> eye_of(const mesh_placement& place) {
+    const auto& a = place.axes;
+    // (`sum over r of eye[r] * axes[r][c] = -centre[c]`.)
+    const auto of = [](const std::array<double, 3>& x, const std::array<double, 3>& y,
+                       const std::array<double, 3>& z) {
+        return x[0] * (y[1] * z[2] - y[2] * z[1]) - x[1] * (y[0] * z[2] - y[2] * z[0]) +
+               x[2] * (y[0] * z[1] - y[1] * z[0]);
+    };
+    const double whole = of(a[0], a[1], a[2]);
+    if (whole == 0)
+        return {};
+    const std::array<double, 3> to{-place.centre[0], -place.centre[1], -place.centre[2]};
+    return {of(to, a[1], a[2]) / whole, of(a[0], to, a[2]) / whole, of(a[0], a[1], to) / whole};
+}
+
+} // namespace
+
 mesh_placement place_mesh(const view3d& view, const draw_object& object, int width, int height,
                           int per_unit, const std::array<double, 2>& looked_at) {
     mesh_placement out;
@@ -1158,6 +1269,9 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
                     out.centre[c] += static_cast<double>(object.part[r]) * v[r][c];
     }
 
+    out.nearer = std::clamp(object.nearer, 1e-9, 1.0);
+    out.eye = eye_of(out);
+
     // Clip space from the camera's: x = s(cx z + f x) - z, y = z - s(cy z + f y), the depth
     // from 1 at the nearest the original draws toward 0 far off, and w = z (the depth is near / z,
     // as the software painter's: see `screen_point`; with no far plane nothing is cut for being
@@ -1167,7 +1281,7 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
     const std::array<std::array<double, 4>, 4> rows = {{
         {out.focal * sx, 0.0, sx * out.centre_x - 1.0, 0.0},
         {0.0, -out.focal * sy, 1.0 - sy * out.centre_y, 0.0},
-        {0.0, 0.0, 0.0, near_depth},
+        {0.0, 0.0, 0.0, near_depth * out.nearer},
         {0.0, 0.0, 1.0, 0.0},
     }};
     for (std::size_t row = 0; row < 4; ++row) {

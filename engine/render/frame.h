@@ -67,8 +67,9 @@ public:
         int sample = -1;
         bool in_sample(int s) const { return sample < 0 || sample == s; }
     };
-    /// Draws the whole of a layer of several samples at once, its mean picture written to `rgba`
-    /// (the layer's size, four bytes a pixel); false where it could not, with nothing written.
+    /// Draws the whole of a layer at once, its picture (of several samples, their mean) written to
+    /// `rgba` (the layer's size, four bytes a pixel); false where it could not, with nothing
+    /// written.
     using whole_drawing = std::function<bool(const mesh_layer& self, std::uint8_t* rgba)>;
 
     /// Makes it `width` x `height` pixels (none below 0), clear, with no passes, `samples` samples
@@ -76,8 +77,8 @@ public:
     /// anew.
     void start(int width, int height, int samples = 1);
     int samples() const { return samples_; }
-    /// Has a layer of several samples whose every pass a GPU may draw (`all_on_gpu`) drawn whole
-    /// by `draw`; where that cannot, sample by sample by the passes themselves. Held until the
+    /// Has a layer whose every pass a GPU may draw (`all_on_gpu`) drawn whole by `draw`; where that
+    /// cannot, by the passes themselves, sample by sample. Held until the
     /// layer is started again.
     void draw_whole_with(whole_drawing draw) { whole_ = std::move(draw); }
     int width() const { return picture_.width; }

@@ -340,6 +340,36 @@ TEST_F(long_ebb_gpu_frames, the_ark_holds_still_on_the_gpu_as_the_camera_comes_i
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }
 
+TEST_F(long_ebb_gpu_frames, the_tug_passes_in_front_of_the_ark_on_the_gpu_as_in_software) {
+    // long_ebb_scene3d's test of what is in front of what in the first scene's far shot, drawn by
+    // the GPU painter.
+    SKIP_WITHOUT_LARGE_FILES();
+    checked_run c("gpu_frames_ark_order", game_dir);
+    check_on_gpu(c, true);
+    std::vector<content::image> made;
+    keep_made = &made;
+    ASSERT_TRUE(c.run.start());
+    std::string why;
+    auto scene = c.run.game->make_scene3d("ark_at_harbour", "{}", why);
+    ASSERT_NE(scene, nullptr) << why;
+    auto& session = *c.run.session;
+    auto& stack = session.screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(scene));
+    for (int tick = 0; tick <= 488 && session.tick() && !stack.empty(); ++tick)
+        if (tick == 104 || tick == 488) {
+            c.log.where = "ark_at_harbour tick " + std::to_string(tick);
+            session.draw();
+        }
+    keep_made = nullptr;
+    ASSERT_EQ(made.size(), 2u) << tally.told();
+    EXPECT_EQ(ark_order_seen(made[0]).far_lamps, 0);
+    EXPECT_GE(ark_order_seen(made[1]).tugs_glass, 4);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+}
+
 TEST_F(long_ebb_gpu_frames, the_drives_burn_is_hidden_by_the_hull_on_the_gpu_as_in_software) {
     // The scene of long_ebb_scene3d's test of the burn, its pictures made by the GPU painter and
     // the executor (as a pack game plays on the GPU): from ahead the drive full is the drive off to

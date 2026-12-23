@@ -166,6 +166,12 @@ const content::image& mesh_layer::picture() {
         passes_.clear();
         return picture_;
     }
+    if (!picture_.pixels.empty() && !passes_.empty() && whole_ && all_on_gpu() &&
+        whole_(*this, picture_.pixels.data())) {
+        painted_ = true;
+        passes_.clear();
+        return picture_;
+    }
     if (!picture_.pixels.empty())
         for (const auto& p : passes_)
             if (p.paint) {
@@ -198,6 +204,8 @@ void mesh_layer::paint_into(content::image& out) const {
             paint_samples(out.pixels.data(), drawn);
         return;
     }
+    if (!passes_.empty() && whole_ && all_on_gpu() && whole_(*this, out.pixels.data()))
+        return;
     std::vector<float> depth;
     std::vector<std::uint8_t> scratch;
     for (const auto& p : passes_)

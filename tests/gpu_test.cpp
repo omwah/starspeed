@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <gtest/gtest.h>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -479,4 +480,50 @@ TEST_F(gpu, a_raised_window_far_off_shows_whole_and_a_nearer_plate_still_hides_i
         ASSERT_GT(count(cover, {255, 0, 0}), 100);
         EXPECT_EQ(count(covered, {255, 0, 0}), count(cover, {255, 0, 0}));
     }
+}
+
+TEST_F(gpu, a_far_body_and_a_far_sides_lamp_are_hidden_as_in_software) {
+    // A body 100,000 units off drawn at 60,000 (`draw_object::nearer`) with a raised lamp on its
+    // far side, turned away, and a raised window on its near side; and a ship 80,000 units off. The
+    // ship is whole, the window shows, the lamp does not; and the picture is the software
+    // painter's.
+    const auto view = test::straight_view(160, 100);
+    const auto plate = [](float half, float z, std::array<float, 4> colour) {
+        return test::solid({{-half, -half, z}, {half, -half, z}, {half, half, z}, {-half, half, z}},
+                           {0, 1, 2, 0, 2, 3}, colour);
+    };
+    present::mesh_model body, ship;
+    body.parts.push_back(plate(14000, 100, {0, 0, 1, 1}));
+    body.parts.push_back(plate(10000, 0, {1, 1, 0, 1}));
+    for (auto& p : body.parts[1].points)
+        p.nz = -1;
+    body.parts[1].raised = 1;
+    body.parts.push_back(plate(8000, 100, {0, 1, 0, 1}));
+    body.parts[2].raised = 1;
+    ship.parts.push_back(plate(3000, 0, {1, 0, 0, 1}));
+    rgba_canvas on_gpu(160, 100, 1), in_software(160, 100, 1);
+    for (const bool software : {false, true}) {
+        auto painter =
+            software ? present::make_software_painter({}) : present::make_gpu_painter({}, device);
+        auto& canvas = software ? in_software : on_gpu;
+        painter->begin(view, canvas.target());
+        auto o = test::object_at(0, 0, 0, test::identity_q15());
+        o.z = -80000;
+        o.mesh = &ship;
+        painter->draw(o);
+        o.z = -60000;
+        o.nearer = 0.6;
+        o.mesh = &body;
+        painter->draw(o);
+        painter->end();
+    }
+    EXPECT_EQ(on_gpu.rgba, in_software.rgba);
+    std::map<std::array<std::uint8_t, 4>, int> of;
+    for (int y = 0; y < on_gpu.height; ++y)
+        for (int x = 0; x < on_gpu.width; ++x)
+            ++of[on_gpu.at(x, y)];
+    EXPECT_EQ(on_gpu.at(80, 50), (std::array<std::uint8_t, 4>{255, 0, 0, 255}));
+    EXPECT_GT((of[{0, 255, 0, 255}]), 50);
+    EXPECT_GT((of[{0, 0, 255, 255}]), 50);
+    EXPECT_EQ((of[{255, 255, 0, 255}]), 0);
 }

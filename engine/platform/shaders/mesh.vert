@@ -14,10 +14,13 @@ layout(location = 2) out float out_towards; // how far the point faces the light
 layout(set = 1, binding = 0) uniform draw {
     mat4 clip;  // model to clip space
     vec4 light; // xyz: towards the light in model space, times its strength; w: the ambient part
+    vec4 raised; // xyz: the eye in model space; w: how much nearer a face turned to it is tested
 };
 
 void main() {
     gl_Position = clip * vec4(position, 1.0);
+    if (raised.w > 0.0 && dot(normal, raised.xyz - position) >= 0.0)
+        gl_Position.z += raised.w * gl_Position.w;
     out_uv = uv;
     out_towards = dot(normal, light.xyz);
     out_shade = light.w + max(out_towards, 0.0);

@@ -32,9 +32,11 @@ static_assert(render::most_samples * 255 <= 2048);
 
 /// A pipeline drawing a glow's discs (glow.vert's squares, as instances) on a layer of
 /// R8G8B8A8_UNORM: `colour` lays the lamp's colour over the layer's red, green and blue by the
-/// disc's weight; otherwise only the layer's alpha is written (made opaque).
+/// disc's weight; otherwise only the layer's alpha is written (made opaque). Where `depth` is a
+/// depth format, a disc is drawn only where the pass's depth is no nearer than the glow's.
 SDL_GPUGraphicsPipeline* make_glow_pipeline(SDL_GPUDevice* device, SDL_GPUShader* vertex,
-                                            SDL_GPUShader* fragment, bool colour) {
+                                            SDL_GPUShader* fragment, bool colour,
+                                            SDL_GPUTextureFormat depth) {
     SDL_GPUColorTargetDescription target{};
     target.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     target.blend_state.enable_color_write_mask = true;
@@ -58,22 +60,29 @@ SDL_GPUGraphicsPipeline* make_glow_pipeline(SDL_GPUDevice* device, SDL_GPUShader
     buffer.slot = 0;
     buffer.pitch = sizeof(glow_ring);
     buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE;
-    SDL_GPUVertexAttribute attributes[4]{};
+    SDL_GPUVertexAttribute attributes[5]{};
     attributes[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_INT4, offsetof(glow_ring, ring)};
     attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, offsetof(glow_ring, rgba)};
     attributes[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_INT4, offsetof(glow_ring, sights)};
     attributes[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_INT4,
                      offsetof(glow_ring, sights) + 4 * sizeof(std::int32_t)};
+    attributes[4] = {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, offsetof(glow_ring, depth)};
     pipe.vertex_input_state.vertex_buffer_descriptions = &buffer;
     pipe.vertex_input_state.num_vertex_buffers = 1;
     pipe.vertex_input_state.vertex_attributes = attributes;
-    pipe.vertex_input_state.num_vertex_attributes = 4;
+    pipe.vertex_input_state.num_vertex_attributes = 5;
     pipe.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
     pipe.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     pipe.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
     pipe.target_info.color_target_descriptions = &target;
     pipe.target_info.num_color_targets = 1;
+    if (depth != SDL_GPU_TEXTUREFORMAT_INVALID) {
+        pipe.depth_stencil_state.enable_depth_test = true;
+        pipe.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
+        pipe.target_info.has_depth_stencil_target = true;
+        pipe.target_info.depth_stencil_format = depth;
+    }
     return SDL_CreateGPUGraphicsPipeline(device, &pipe);
 }
 
@@ -113,8 +122,10 @@ std::vector<glow_ring> rings_of(const render::mesh_layer& layer) {
         for (const auto& g : pass.glows)
             for (std::size_t r = 0; r < render::glow_weight.size(); ++r) {
                 const auto [radius, weight] = render::glow_disc(g.size, r, g.look);
-                glow_ring ring{
-                    {g.x, g.y, radius, weight}, {g.colour[0], g.colour[1], g.colour[2], 255}, {}};
+                glow_ring ring{{g.x, g.y, radius, weight},
+                               {g.colour[0], g.colour[1], g.colour[2], 255},
+                               {},
+                               g.depth};
                 for (std::size_t k = 0; k < 4; ++k) {
                     ring.sights[k * 2] = g.own_sights ? g.sights[k][0] : g.x;
                     ring.sights[k * 2 + 1] = g.own_sights ? g.sights[k][1] : g.y;
@@ -146,8 +157,9 @@ gpu_layer_drawer::create(SDL_GPUDevice* device, const sdl_gpu_surface* meshes) {
     s.glow_f = make_shader(device, shaders::glow_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
     if (!s.glow_v || !s.glow_f)
         return std::unexpected(failed("the frame shaders"));
-    d->glow_colour_ = make_glow_pipeline(device, s.glow_v, s.glow_f, true);
-    d->glow_alpha_ = make_glow_pipeline(device, s.glow_v, s.glow_f, false);
+    const auto depth = meshes ? meshes->depth_format() : SDL_GPU_TEXTUREFORMAT_INVALID;
+    d->glow_colour_ = make_glow_pipeline(device, s.glow_v, s.glow_f, true, depth);
+    d->glow_alpha_ = make_glow_pipeline(device, s.glow_v, s.glow_f, false, depth);
     if (!d->glow_colour_ || !d->glow_alpha_)
         return std::unexpected(failed("the frame pipelines"));
     // (What adds the samples of a layer up: a device that cannot has no layer of several drawn
@@ -328,7 +340,8 @@ core::result<void> gpu_layer_drawer::record_sample(SDL_GPUCommandBuffer* cmd,
             SDL_EndGPUCopyPass(copy);
             // The pass's glows: their colour laid on, then the layer made opaque under them.
             colour.load_op = SDL_GPU_LOADOP_LOAD;
-            SDL_GPURenderPass* glowing = SDL_BeginGPURenderPass(cmd, &colour, 1, nullptr);
+            depth.load_op = SDL_GPU_LOADOP_LOAD;
+            SDL_GPURenderPass* glowing = SDL_BeginGPURenderPass(cmd, &colour, 1, &depth);
             if (!glowing)
                 return std::unexpected(failed("the glows' render pass"));
             SDL_SetGPUScissor(glowing, &cut);

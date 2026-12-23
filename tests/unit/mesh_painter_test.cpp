@@ -880,15 +880,20 @@ TEST(mesh_painter, the_gpu_draws_a_raised_part_nearer_by_the_same_depth_as_softw
     const auto& hull = gpu->last_draws[0].clip;
     for (std::size_t p = 0; p < 3; ++p)
         for (std::size_t c = 0; c < 4; ++c) {
-            const auto& clip = gpu->last_draws[p].clip;
-            const double raise = static_cast<double>(p) * present::raised_depth;
-            EXPECT_EQ(clip[c * 4 + 0], hull[c * 4 + 0]);
-            EXPECT_EQ(clip[c * 4 + 1], hull[c * 4 + 1]);
-            EXPECT_EQ(clip[c * 4 + 3], hull[c * 4 + 3]);
-            EXPECT_EQ(clip[c * 4 + 2],
-                      static_cast<float>(hull[c * 4 + 2] + raise * hull[c * 4 + 3]))
-                << "part " << p << ", column " << c;
+            const auto& draw = gpu->last_draws[p];
+            for (std::size_t r = 0; r < 4; ++r)
+                EXPECT_EQ(draw.clip[c * 4 + r], hull[c * 4 + r]) << "part " << p;
+            // (The vertex shader takes what of it is turned to the eye nearer by this.)
+            EXPECT_EQ(draw.raise,
+                      static_cast<float>(static_cast<double>(p) * present::raised_depth));
         }
+    // The eye 300 units ahead of the model's face, in the model's own space.
+    for (const std::size_t p : {1u, 2u}) {
+        const auto& eye = gpu->last_draws[p].eye;
+        EXPECT_NEAR(eye[0], 0, 0.1);
+        EXPECT_NEAR(eye[1], 0, 0.1);
+        EXPECT_NEAR(eye[2], 300, 0.1);
+    }
 }
 
 namespace {
@@ -941,6 +946,148 @@ TEST(mesh_painter, a_raise_is_just_enough_and_a_surface_a_little_nearer_still_hi
         ASSERT_GT(pixels_of(plate_alone, {255, 0, 0}), 100);
         EXPECT_EQ(pixels_of(covered, {255, 0, 0}), pixels_of(plate_alone, {255, 0, 0}))
             << "the plate hides the raised window wherever it covers it";
+    }
+}
+
+TEST(mesh_painter, a_raised_face_turned_away_does_not_show_through_what_is_before_it) {
+    // A lamp on the far side of a body 100 units through, 60,000 units off, where a layer raises by
+    // 216 units: turned away, it is hidden by the near side. (Turned to the eye it is raised, as a
+    // face on the near side is; it was raised either way, and the lamps of the far side of the
+    // ark's ring showed on its near side.)
+    const auto view = test::straight_view(160, 100);
+    const auto body = [](float lamp_turned) {
+        present::mesh_model m;
+        const auto plate = [](float half, float z, std::array<float, 4> colour) {
+            return test::solid(
+                {{-half, -half, z}, {half, -half, z}, {half, half, z}, {-half, half, z}},
+                {0, 1, 2, 0, 2, 3}, colour);
+        };
+        m.parts.push_back(plate(20000, 100, {0, 0, 1, 1}));
+        m.parts.push_back(plate(8000, 0, {1, 1, 0, 1}));
+        for (auto& p : m.parts[1].points)
+            p.nz = lamp_turned;
+        m.parts[1].raised = 1;
+        return m;
+    };
+    rgba_canvas away(160, 100, 1), toward(160, 100, 1);
+    paint_far(away, body(-1), view, 60000);
+    paint_far(toward, body(1), view, 60000);
+    EXPECT_GT(pixels_of(away, {0, 0, 255}), 100);
+    EXPECT_EQ(pixels_of(away, {255, 255, 0}), 0);
+    EXPECT_GT(pixels_of(toward, {255, 255, 0}), 100);
+}
+
+TEST(mesh_painter, a_body_drawn_nearer_and_smaller_is_hidden_by_what_is_nearer_than_it_truly_is) {
+    // A body 100,000 units off drawn as the same picture at 60,000 (`draw_object::nearer`), and a
+    // ship 80,000 units off, truly in front of it: the ship is whole, whichever is drawn first; and
+    // one 120,000 units off is hidden. (By the depths of where they are drawn the body hid both.)
+    const auto view = test::straight_view(160, 100);
+    const auto body = test::square(12000, {0, 0, 1, 1}), ship = test::square(4000, {1, 0, 0, 1});
+    for (const bool ship_first : {false, true})
+        for (const auto& [ship_away, seen] : {std::pair{80000, true}, std::pair{120000, false}}) {
+            SCOPED_TRACE(ship_away);
+            SCOPED_TRACE(ship_first ? "the ship first" : "the body first");
+            auto far_body = test::object_at(0, 0, 0, test::identity_q15());
+            far_body.z = -60000;
+            far_body.nearer = 0.6;
+            far_body.mesh = &body;
+            auto a_ship = test::object_at(0, 0, 0, test::identity_q15());
+            a_ship.z = -ship_away;
+            a_ship.mesh = &ship;
+            const auto draw_both = [&](present::model_painter& painter, rgba_canvas& canvas) {
+                painter.begin(view, canvas.target());
+                painter.draw(ship_first ? a_ship : far_body);
+                painter.draw(ship_first ? far_body : a_ship);
+                painter.end();
+            };
+            rgba_canvas both(160, 100, 1), alone(160, 100, 1), noted(160, 100, 1);
+            auto painter = present::make_software_painter({});
+            draw_both(*painter, both);
+            painter->begin(view, alone.target());
+            painter->draw(a_ship);
+            painter->end();
+            ASSERT_GT(pixels_of(alone, {255, 0, 0}), 20);
+            EXPECT_EQ(pixels_of(both, {255, 0, 0}), seen ? pixels_of(alone, {255, 0, 0}) : 0);
+            // The GPU's clip matrices say the same; but not where its depth is of 16 bits, which
+            // holds nothing so far off: there each keeps the depth of where it is drawn.
+            for (const int bits : {32, 16}) {
+                const auto gpu = std::make_shared<recording_gpu>();
+                gpu->bits = bits;
+                auto on_gpu = present::make_gpu_painter({}, gpu);
+                draw_both(*on_gpu, noted);
+                ASSERT_EQ(gpu->last_draws.size(), 2u);
+                const auto depth = [&](std::size_t d) {
+                    return gpu->last_draws[d].clip[14] / gpu->last_draws[d].clip[15];
+                };
+                const float of_ship = depth(ship_first ? 0 : 1),
+                            of_body = depth(ship_first ? 1 : 0);
+                EXPECT_EQ(of_ship > of_body, bits == 32 && seen) << bits;
+            }
+        }
+}
+
+TEST(mesh_painter, a_glow_lies_on_what_is_about_its_lamp_and_not_on_what_is_in_front_of_it) {
+    // A lamp on a wall, and a ship well in front of the wall beside the lamp, drawn first: the glow
+    // is on the wall, face on and turned well away from the eye, and not on the ship. (Laid with no
+    // look at the depths, it tinted the ship.)
+    const auto view = test::straight_view(160, 100);
+    const auto wall = [](bool lamp) {
+        present::mesh_model m = test::square(60, {0, 0, 1, 1});
+        if (lamp) {
+            m.parts.push_back(test::solid({{-6, -6, 1}, {6, -6, 1}, {6, 6, 1}, {-6, 6, 1}},
+                                          {0, 1, 2, 0, 2, 3}, {1, 1, 0, 1}));
+            m.parts.back().lamp = true;
+            present::glow_each_lamp(m);
+        }
+        return m;
+    };
+    // (Beside the lamp, nearer: a strip up the picture.)
+    const auto ship = test::solid({{4, -30, 0}, {14, -30, 0}, {14, 30, 0}, {4, 30, 0}},
+                                  {0, 1, 2, 0, 2, 3}, {1, 0, 0, 1});
+    present::mesh_model ship_model;
+    ship_model.parts.push_back(ship);
+    const auto lit = wall(true), dark = wall(false);
+    for (const std::uint16_t turn : {0x0000, 0x2000}) {
+        SCOPED_TRACE(turn);
+        const auto turned = space3d::object_orientation(test::computed_trig(), 0, turn, 0);
+        const auto drawn = [&](const present::mesh_model& a, bool with_ship) {
+            rgba_canvas canvas(160, 100, 2);
+            auto painter = present::make_software_painter({});
+            painter->begin(view, canvas.target());
+            auto s = test::object_at(0, 150, 0, test::identity_q15());
+            s.mesh = &ship_model;
+            if (with_ship)
+                painter->draw(s);
+            auto w = test::object_at(0, 300, 0, turned);
+            w.mesh = &a;
+            painter->draw(w);
+            painter->end();
+            return canvas;
+        };
+        const auto glowing = drawn(lit, false), unlit = drawn(dark, false),
+                   with_ship = drawn(lit, true);
+        int glow = 0, below = 0, red = 0;
+        for (int y = 0; y < glowing.height; ++y)
+            for (int x = 0; x < glowing.width; ++x) {
+                const bool tinted = glowing.at(x, y) != unlit.at(x, y) && glowing.at(x, y)[2] != 0;
+                glow += tinted ? 1 : 0;
+                if (with_ship.at(x, y) == std::array<std::uint8_t, 4>{255, 0, 0, 255}) {
+                    ++red;
+                    below += tinted ? 1 : 0;
+                }
+            }
+        EXPECT_GT(glow, 50) << "the wall is lit about the lamp";
+        EXPECT_GT(red, 100);
+        EXPECT_GT(below, 5) << "the ship stands where the glow reaches";
+        // The ship is all of its own colour.
+        rgba_canvas alone(160, 100, 2);
+        auto painter = present::make_software_painter({});
+        painter->begin(view, alone.target());
+        auto s = test::object_at(0, 150, 0, test::identity_q15());
+        s.mesh = &ship_model;
+        painter->draw(s);
+        painter->end();
+        EXPECT_EQ(red, pixels_of(alone, {255, 0, 0}));
     }
 }
 

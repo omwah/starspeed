@@ -141,7 +141,11 @@ drawing's side: the fight and what is seen of it, `seen_wide` with the attitude 
 and where they are given the painters of meshes place and turn a mesh in double precision, so that a large body far off
 is placed and turned as finely as its attitude says. Both painters of meshes keep a depth of near / z (1 at the nearest
 the original draws toward 0 far off, in a float, the greater kept) and have no far plane, so the GPU draws a ship
-however far off it is, as software does (but on a device with only a 16-bit depth buffer, whose far end runs out past some 260,000 units). The original games give none: their painters, and the meshes' Q15 arithmetic without them, are as
+however far off it is, as software does (but on a device with only a 16-bit depth buffer, whose far end runs out past some 260,000 units).
+A body drawn nearer and smaller than it is, to the same picture (scenery more than 60,000 units off, and the bodies of
+the sky), is tested in that depth as at its true distance (`draw_object::nearer`), so that a ship in front of it is in
+front though the ship is drawn farther off than the body is (but not with a 16-bit depth, which cannot hold it). A face
+laid on another (`mesh_model::part::raised`) is tested nearer only where it is turned to the eye. The original games give none: their painters, and the meshes' Q15 arithmetic without them, are as
 they were. The original games' presentation (`games/dos16/present/original_presentation.h`: the
 indexed renderer and the original's software renderer of models, `games/dos16/space3d/object_renderer.h`) and their
 models drawn by the GPU (`games/dos16/present/original_meshes.h`) are the dos16 library `starspeed_game_dos16_present`;
@@ -378,8 +382,10 @@ of all, so that a smoothed edge is laid over the stars behind it with no dark fr
 several threads. On the GPU one drawer records them all (`platform::gpu_layer_drawer`, engine/platform/gpu_layer.h): each
 sample is drawn on the layer's target, added to a target of half floats (add.frag), and the sums divided (average.frag,
 the same arithmetic), for the executor in the frame's command buffer, and for the default path by
-`gpu_surface::draw_samples`, which reads one picture back. A device that cannot blend on half floats has each sample read
-back and the mean made on the processor.
+`gpu_surface::draw_samples`, which reads one picture back; a layer of one sample is drawn by it too, so that its glows
+have the pass's depth to be hidden by. A device that cannot blend on half floats has each sample of several read back
+and the mean made on the processor, and there, as where a layer has a pass the processor draws, the glows are laid with
+no look at the depth.
 
 The layer of meshes is drawn by the executor itself where its passes allow it: every pass is the GPU painter's (each
 holds the draws a GPU takes and its lamps' glows, `mesh_layer::pass::on_gpu`) and nothing was drawn on the layer's
@@ -389,7 +395,9 @@ the device has it, else D16) and the pass's scissor, a pixel drawn laid over wha
 pass's glows: for each lamp triangle the painter placed, three discs about its middle laid on in its colour by the
 GPU's blending (glow.vert and glow.frag, the same sizes and weights as the painters' glows), drawn where the pixel the
 pass left at the middle shows the lamp's own colour (within 4 a channel, as the painters take it; the glows read a copy
-of the pass's colours made before them); and the compose pass reads that target where it read
+of the pass's colours made before them), and of a disc only the pixels where the pass drew nothing in front of the
+lamp's surroundings (`gpu_glow::depth`: the nearest the lamp's own plane comes as far off as the glow reaches, and that
+reach nearer, against the pass's depth, as the software painter does); and the compose pass reads that target where it read
 the layer sent. Nothing is waited for or read back, and no picture of the layer is made on the processor. The passes
 stay on the layer: if the renderer later makes that frame whole (a palette change with colours waiting, a read of the
 page) it draws them as before, through the read back. A layer with a pass drawn on the processor alone (the mask a

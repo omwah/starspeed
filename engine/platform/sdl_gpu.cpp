@@ -25,8 +25,9 @@ namespace {
 struct draw_block {
     float clip[16];
     float light[4];
+    float raised[4]; ///< the eye in model space, and how much nearer what is turned to it is
 };
-static_assert(sizeof(draw_block) == 80);
+static_assert(sizeof(draw_block) == 96);
 
 /// What the fragment shader is given with each draw.
 struct paint_block {
@@ -399,6 +400,8 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
         draw_block block{};
         std::memcpy(block.clip, d.clip.data(), sizeof block.clip);
         std::memcpy(block.light, d.light.data(), sizeof block.light);
+        std::memcpy(block.raised, d.eye.data(), 3 * sizeof(float));
+        block.raised[3] = d.raise;
         SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
         paint_block paint{};
         std::memcpy(paint.colour, d.colour.data(), sizeof paint.colour);
@@ -514,7 +517,7 @@ core::result<void> sdl_gpu_surface::draw_samples(const render::mesh_layer& layer
         samples_ = std::move(*made);
     }
     if (!samples_->draws(layer))
-        return core::fail(errc::unsupported, "gpu: the device cannot draw the layer's samples");
+        return core::fail(errc::unsupported, "gpu: the device cannot draw the layer whole");
     const auto w = static_cast<std::uint32_t>(layer.width());
     const auto h = static_cast<std::uint32_t>(layer.height());
     const std::uint32_t bytes = w * h * 4;

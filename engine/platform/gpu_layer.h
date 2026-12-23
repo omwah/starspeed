@@ -21,8 +21,9 @@ struct glow_ring {
     std::int32_t ring[4];   ///< the middle's pixel, the radius, the weight in 256ths
     std::uint8_t rgba[4];   ///< the lamp's colour
     std::int32_t sights[8]; ///< the four pixels it is in sight at (each the middle, unless given)
+    float depth;            ///< what the pass drew nearer than this hides it
 };
-static_assert(sizeof(glow_ring) == 52);
+static_assert(sizeof(glow_ring) == 56);
 
 /// The glows of a layer the GPU draws: each lamp's discs, outermost first, in the passes' order.
 std::vector<glow_ring> rings_of(const render::mesh_layer& layer);

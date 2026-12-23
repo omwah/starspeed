@@ -31,6 +31,10 @@ struct gpu_draw {
     /// Model to clip space, column-major (clip x and y as the GPU's: +y up; depth 1 near to 0
     /// far, the greater kept).
     std::array<float, 16> clip{};
+    /// How much nearer its faces turned to `eye` (in model space) are tested, in the depth kept
+    /// (0: none is).
+    float raise = 0;
+    std::array<float, 3> eye{};
     /// Towards the light in model space, times the light's strength (x, y, z), and the light
     /// every face has (w). (0, 0, 0, 1): unlit, the colour as it is.
     std::array<float, 4> light{0, 0, 0, 1};
@@ -82,10 +86,11 @@ constexpr std::array<int, 2> glow_disc(int size, std::size_t ring, const glow_lo
 /// its size in pixels (the discs' radii are worked out from it, as `glow_disc` says), its colour
 /// and how it is drawn. It is drawn where the pixel its pass left at the middle (or, with
 /// `own_sights`, at one of `sights`) shows the lamp's colour (within 4 a channel), as the painters
-/// draw a glow.
+/// draw a glow; and there only on the pixels where nothing of the pass is nearer than `depth`.
 struct gpu_glow {
     int x = 0, y = 0;
     int size = 2;
+    float depth = 1; ///< as the depth kept (1 near to 0 far; 1: nothing hides it)
     std::array<std::uint8_t, 3> colour{};
     glow_look look{};
     bool own_sights = false;
@@ -130,13 +135,13 @@ public:
                                                std::span<const gpu_draw> draws,
                                                std::uint8_t* target);
 
-    /// Draws a layer of several samples whose every pass a GPU may draw (`mesh_layer::all_on_gpu`)
-    /// whole on the device, its glows with it, and reads the mean of the samples back into `rgba`
-    /// (the layer's size, four bytes a pixel; see `mesh_layer`). Nothing is written where it fails,
-    /// as it does on a device that cannot.
+    /// Draws a layer whose every pass a GPU may draw (`mesh_layer::all_on_gpu`) whole on the
+    /// device, its glows with it, and reads it (of several samples, the mean of them) back into
+    /// `rgba` (the layer's size, four bytes a pixel; see `mesh_layer`). Nothing is written where it
+    /// fails, as it does on a device that cannot.
     virtual core::result<void> draw_samples(const mesh_layer& layer, std::uint8_t* rgba) {
         (void)layer, (void)rgba;
-        return core::fail(core::errc::unsupported, "gpu: this device adds up no samples");
+        return core::fail(core::errc::unsupported, "gpu: this device draws no whole layer");
     }
 };
 
