@@ -4,7 +4,10 @@
 #include "render/raster.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <system_error>
+#include <thread>
 #include <utility>
 
 namespace starspeed::render {
@@ -30,7 +33,25 @@ std::array<std::uint32_t, 256> palette_pixels(const content::palette& pal) {
 
 } // namespace
 
-void mesh_layer::start(int width, int height) {
+std::array<double, 2> sample_place(int sample, int samples) {
+    static constexpr std::array<std::array<int, 2>, 4> four{{{-2, -6}, {6, -2}, {-6, 2}, {2, 6}}};
+    static constexpr std::array<std::array<int, 2>, 8> eight{
+        {{1, -3}, {-1, 3}, {5, 1}, {-3, -5}, {-5, 5}, {-7, -1}, {3, 7}, {7, -7}}};
+    if (samples <= 1 || sample < 0 || sample >= samples)
+        return {0.0, 0.0};
+    if (samples == 4 || samples == 8) {
+        const auto& at = samples == 4 ? four[static_cast<std::size_t>(sample)]
+                                      : eight[static_cast<std::size_t>(sample)];
+        return {at[0] / 16.0, at[1] / 16.0};
+    }
+    // (Across in even steps; down by the digits of the sample's number in base two, turned about.)
+    double down = 0, part = 0.5;
+    for (int n = sample; n > 0; n /= 2, part /= 2)
+        down += (n % 2) * part;
+    return {(sample + 0.5) / samples - 0.5, down + 0.5 / samples - 0.5};
+}
+
+void mesh_layer::start(int width, int height, int samples) {
     picture_.width = std::max(0, width);
     picture_.height = std::max(0, height);
     picture_.format = content::pixel_format::rgba8;
@@ -40,6 +61,8 @@ void mesh_layer::start(int width, int height) {
                            0);
     passes_.clear();
     painted_ = false;
+    samples_ = std::max(1, samples);
+    whole_ = nullptr;
 }
 
 namespace {
@@ -66,7 +89,78 @@ void paint_pass(const mesh_layer::pass& p, std::uint8_t* rgba, int width, int he
 
 } // namespace
 
+namespace {
+
+/// Does `work` for each of 0 to `count` - 1, on up to `threads` threads (this one among them).
+void share_out(int count, int threads, const std::function<void(int)>& work) {
+    std::atomic<int> next{0};
+    const auto run = [&] {
+        for (int i = next++; i < count; i = next++)
+            work(i);
+    };
+    std::vector<std::jthread> others;
+    for (int t = 1; t < std::min(count, threads); ++t) {
+        try {
+            others.emplace_back(run);
+        } catch (const std::system_error&) {
+            break; // (No more threads to be had: those there are do it all.)
+        }
+    }
+    run();
+}
+
+} // namespace
+
+void mesh_layer::paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& drawn) const {
+    if (whole_ && all_on_gpu() && whole_(*this, rgba))
+        return;
+    const auto width = static_cast<std::size_t>(picture_.width);
+    const auto bytes = width * static_cast<std::size_t>(picture_.height) * 4;
+    // (A pass of a GPU's asks its device for its pixels, and so is drawn on this thread.)
+    const bool here = std::ranges::any_of(passes_, [](const pass& p) { return p.on_gpu; });
+    const int threads = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
+    if (drawn.size() < static_cast<std::size_t>(samples_))
+        drawn.resize(static_cast<std::size_t>(samples_));
+    share_out(samples_, here ? 1 : threads, [&](int s) {
+        auto& own = drawn[static_cast<std::size_t>(s)];
+        own.rgba.assign(bytes, 0);
+        for (const auto& p : passes_)
+            if (p.paint && p.in_sample(s))
+                paint_pass(p, own.rgba.data(), picture_.width, picture_.height, own.depth,
+                           own.scratch, palette_);
+    });
+    // The mean, a band of rows at a time, in whole numbers, as average.frag works it out.
+    constexpr int band = 32;
+    const auto n = static_cast<std::uint32_t>(samples_);
+    share_out((picture_.height + band - 1) / band, threads, [&](int which) {
+        const auto from = static_cast<std::size_t>(which) * band * width * 4;
+        const auto to = std::min(bytes, from + band * width * 4);
+        for (std::size_t i = from; i < to; i += 4) {
+            std::array<std::uint32_t, 3> sum{};
+            std::uint32_t drew = 0;
+            for (std::uint32_t s = 0; s < n; ++s) {
+                const auto* at = drawn[s].rgba.data() + i;
+                if (at[3] == 0)
+                    continue;
+                sum[0] += at[0], sum[1] += at[1], sum[2] += at[2];
+                ++drew;
+            }
+            if (drew == 0)
+                continue;
+            for (std::size_t ch = 0; ch < 3; ++ch)
+                rgba[i + ch] = static_cast<std::uint8_t>((sum[ch] + drew / 2) / drew);
+            rgba[i + 3] = static_cast<std::uint8_t>((drew * 255 + n / 2) / n);
+        }
+    });
+}
+
 const content::image& mesh_layer::picture() {
+    if (samples_ > 1 && !passes_.empty() && !picture_.pixels.empty()) {
+        paint_samples(picture_.pixels.data(), drawn_);
+        painted_ = true;
+        passes_.clear();
+        return picture_;
+    }
     if (!picture_.pixels.empty())
         for (const auto& p : passes_)
             if (p.paint) {
@@ -93,6 +187,12 @@ void mesh_layer::paint_into(content::image& out) const {
     out = picture_;
     if (out.pixels.empty())
         return;
+    if (samples_ > 1) {
+        std::vector<sample_picture> drawn;
+        if (!passes_.empty())
+            paint_samples(out.pixels.data(), drawn);
+        return;
+    }
     std::vector<float> depth;
     std::vector<std::uint8_t> scratch;
     for (const auto& p : passes_)

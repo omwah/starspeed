@@ -603,6 +603,26 @@ void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> dr
     lay_glows(seen, target, cut);
 }
 
+/// The meshes placed for a pass, in the order drawn.
+using placed_meshes = std::vector<std::pair<const mesh_model*, mesh_placement>>;
+
+/// The samples a pixel of what a painter is given to draw on (one but on a layer of several).
+std::size_t samples_of(const paint_target& target) {
+    return target.layer ? static_cast<std::size_t>(std::max(1, target.layer->samples())) : 1;
+}
+
+/// The sample of its layer a pass is drawn in: `s` of `samples`, or each where there is one.
+int sample_named(std::size_t s, std::size_t samples) {
+    return samples > 1 ? static_cast<int>(s) : -1;
+}
+
+/// `object` placed on `target` as sample `s` of `samples` looks at it.
+mesh_placement place_in_sample(const view3d& view, const draw_object& object,
+                               const paint_target& target, std::size_t s, std::size_t samples) {
+    return place_mesh(view, object, target.width, target.height, target.per_unit,
+                      render::sample_place(static_cast<int>(s), static_cast<int>(samples)));
+}
+
 /// The layer's own pixels as a target of `per_unit` pixels to a unit.
 paint_target layer_target(std::uint8_t* rgba, int width, int height, int per_unit) {
     paint_target t;
@@ -622,7 +642,7 @@ public:
         view_ = view;
         target_ = target;
         depth_ready_ = false;
-        placed_.clear();
+        placed_.assign(samples_of(target), {});
     }
 
     void draw(const draw_object& object) override {
@@ -634,8 +654,9 @@ public:
         core::stage_scope placing(core::stage::mesh_build);
         if (target_.layer) {
             // (Drawn on the layer with the pass, at `end`.)
-            placed_.emplace_back(
-                model, place_mesh(view_, object, target_.width, target_.height, target_.per_unit));
+            for (std::size_t s = 0; s < placed_.size(); ++s)
+                placed_[s].emplace_back(model,
+                                        place_in_sample(view_, object, target_, s, placed_.size()));
             return;
         }
         if (!depth_ready_) {
@@ -657,14 +678,16 @@ public:
     }
 
     void end() override {
-        if (target_.layer && !placed_.empty()) {
+        const auto cut = window_pixels(view_, target_);
+        for (std::size_t s = 0; target_.layer && s < placed_.size(); ++s) {
+            if (placed_[s].empty())
+                continue;
             // The pass: each mesh painted and its lamps' glows added, in the order drawn, as they
             // are drawn at once.
-            const auto cut = window_pixels(view_, target_);
             target_.layer->add(
                 {cut,
                  {},
-                 [placed = std::move(placed_), cut,
+                 [placed = std::move(placed_[s]), cut,
                   per_unit = target_.per_unit](const render::mesh_layer::pass&, std::uint8_t* rgba,
                                                int width, int height, std::vector<float>& depth) {
                      const auto target = layer_target(rgba, width, height, per_unit);
@@ -679,7 +702,11 @@ public:
                          const core::stage_scope glowing(core::stage::mesh_glows);
                          add_glows(*model, place, target, cut);
                      }
-                 }});
+                 },
+                 false,
+                 {},
+                 false,
+                 sample_named(s, placed_.size())});
         }
         placed_.clear();
         target_ = {};
@@ -701,8 +728,8 @@ private:
     paint_target target_{};
     std::vector<float> depth_;
     bool depth_ready_ = false;
-    /// The meshes placed for a layer's pass, in the order drawn.
-    std::vector<std::pair<const mesh_model*, mesh_placement>> placed_;
+    /// The meshes placed for a layer's pass: a list for each sample of the layer.
+    std::vector<placed_meshes> placed_;
 };
 
 /// Meshes on the GPU.
@@ -719,9 +746,7 @@ public:
     void begin(const view3d& view, paint_target target) override {
         view_ = view;
         target_ = target;
-        draws_.clear();
-        placed_.clear();
-        glows_.clear();
+        samples_.assign(samples_of(target), {});
     }
 
     void draw(const draw_object& object) override {
@@ -729,24 +754,89 @@ public:
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         const core::stage_scope building(core::stage::mesh_build);
-        const auto place =
-            place_mesh(view_, object, target_.width, target_.height, target_.per_unit);
-        placed_.emplace_back(model, place);
+        for (std::size_t s = 0; s < samples_.size(); ++s)
+            samples_[s].placed.emplace_back(
+                model, place_in_sample(view_, object, target_, s, samples_.size()));
         const auto* kept = upload(*model);
         if (!kept)
             return;
+        for (auto& sample : samples_)
+            add_draws(*model, *kept, sample.placed.back().second, sample);
+    }
+
+    void end() override {
+        const auto cut = window_pixels(view_, target_);
+        for (std::size_t s = 0; target_.rgba && s < samples_.size(); ++s) {
+            auto& sample = samples_[s];
+            if (sample.placed.empty())
+                continue;
+            if (target_.layer) {
+                // The pass: its draws, laid over the layer as below when it is drawn.
+                target_.layer->add(
+                    {cut, std::move(sample.draws),
+                     [gpu = gpu_, placed = std::move(sample.placed), per_unit = target_.per_unit](
+                         const render::mesh_layer::pass& self, std::uint8_t* rgba, int width,
+                         int height, std::vector<float>& depth) {
+                         lay_gpu_pass(*gpu, self.draws, placed,
+                                      layer_target(rgba, width, height, per_unit), self.scissor,
+                                      depth);
+                     },
+                     true, std::move(sample.glows), false, sample_named(s, samples_.size())});
+            } else {
+                // (The layer is laid over the target straight from what the GPU read back.)
+                std::vector<float> depth;
+                lay_gpu_pass(*gpu_, sample.draws, sample.placed, target_, cut, depth);
+            }
+        }
+        // (A layer of several samples is drawn whole by the device, where it can: one picture is
+        // read back in place of one a sample.)
+        if (target_.layer && samples_.size() > 1)
+            target_.layer->draw_whole_with(
+                [gpu = gpu_](const render::mesh_layer& layer, std::uint8_t* rgba) {
+                    return !gpu->lost() && gpu->draw_samples(layer, rgba).has_value();
+                });
+        samples_.clear();
+        target_ = {};
+    }
+
+    /// Whether the game has a mesh for the model.
+    bool has_model(const model_ref& ref) const override {
+        return meshes_ && meshes_(ref) != nullptr;
+    }
+
+    std::optional<seen_extent> extent_of(const view3d& view,
+                                         const draw_object& object) const override {
+        return extent_from(meshes_, view, object);
+    }
+
+private:
+    struct kept_model {
+        std::uint64_t shape = 0; ///< what the model looked like when it was uploaded
+        std::vector<int> meshes, textures;
+    };
+
+    /// What is gathered between `begin` and `end` for one sample of the target.
+    struct sample_draws {
+        std::vector<render::gpu_draw> draws;
+        std::vector<render::gpu_glow> glows; ///< for the layer's pass, where there is a layer
+        placed_meshes placed;
+    };
+
+    /// Adds the draws and the glows of `model`, on the device as `kept`, placed so, to `sample`.
+    void add_draws(const mesh_model& model, const kept_model& kept, const mesh_placement& place,
+                   sample_draws& sample) const {
         std::array<float, 4> light{0, 0, 0, 1};
         const bool lit = place.light != std::array<float, 3>{};
         if (lit)
             light = {place.light[0] * diffuse, place.light[1] * diffuse, place.light[2] * diffuse,
                      ambient};
-        for (std::size_t p = 0; p < model->parts.size() && p < kept->meshes.size(); ++p) {
-            const auto& part = model->parts[p];
+        for (std::size_t p = 0; p < model.parts.size() && p < kept.meshes.size(); ++p) {
+            const auto& part = model.parts[p];
             render::gpu_draw d;
-            d.mesh = kept->meshes[p];
+            d.mesh = kept.meshes[p];
             d.texture =
-                part.texture >= 0 && static_cast<std::size_t>(part.texture) < kept->textures.size()
-                    ? kept->textures[static_cast<std::size_t>(part.texture)]
+                part.texture >= 0 && static_cast<std::size_t>(part.texture) < kept.textures.size()
+                    ? kept.textures[static_cast<std::size_t>(part.texture)]
                     : -1;
             d.clip = place.clip;
             if (part.raised != 0 && gpu_->depth_bits() < 32) {
@@ -776,57 +866,14 @@ public:
                     d.run[k] = {part.run[k][0] / 255.0f, part.run[k][1] / 255.0f,
                                 part.run[k][2] / 255.0f, 1.0f};
             }
-            draws_.push_back(d);
+            sample.draws.push_back(d);
         }
         // (The lamps' glows of a model the GPU draws, for a GPU that draws the layer's pass.)
         if (target_.layer) {
             const core::stage_scope glowing(core::stage::mesh_glows);
-            glows_for_gpu(*model, place, window_pixels(view_, target_), glows_);
+            glows_for_gpu(model, place, window_pixels(view_, target_), sample.glows);
         }
     }
-
-    void end() override {
-        if (!placed_.empty() && target_.rgba) {
-            const auto cut = window_pixels(view_, target_);
-            if (target_.layer) {
-                // The pass: its draws, laid over the layer as below when it is drawn.
-                target_.layer->add(
-                    {cut, std::move(draws_),
-                     [gpu = gpu_, placed = std::move(placed_), per_unit = target_.per_unit](
-                         const render::mesh_layer::pass& self, std::uint8_t* rgba, int width,
-                         int height, std::vector<float>& depth) {
-                         lay_gpu_pass(*gpu, self.draws, placed,
-                                      layer_target(rgba, width, height, per_unit), self.scissor,
-                                      depth);
-                     },
-                     true, std::move(glows_)});
-            } else {
-                // (The layer is laid over the target straight from what the GPU read back.)
-                std::vector<float> depth;
-                lay_gpu_pass(*gpu_, draws_, placed_, target_, cut, depth);
-            }
-        }
-        draws_.clear();
-        placed_.clear();
-        glows_.clear();
-        target_ = {};
-    }
-
-    /// Whether the game has a mesh for the model.
-    bool has_model(const model_ref& ref) const override {
-        return meshes_ && meshes_(ref) != nullptr;
-    }
-
-    std::optional<seen_extent> extent_of(const view3d& view,
-                                         const draw_object& object) const override {
-        return extent_from(meshes_, view, object);
-    }
-
-private:
-    struct kept_model {
-        std::uint64_t shape = 0; ///< what the model looked like when it was uploaded
-        std::vector<int> meshes, textures;
-    };
 
     /// Lets go of a model's copy on the device.
     void release(const kept_model& kept) {
@@ -884,9 +931,7 @@ private:
     std::shared_ptr<render::gpu_surface> gpu_;
     view3d view_{};
     paint_target target_{};
-    std::vector<render::gpu_draw> draws_;
-    std::vector<render::gpu_glow> glows_; ///< for the layer's pass, where there is a layer
-    std::vector<std::pair<const mesh_model*, mesh_placement>> placed_;
+    std::vector<sample_draws> samples_; ///< one, or one for each sample of the target's layer
     std::map<const mesh_model*, kept_model> uploaded_;
 };
 
@@ -1059,11 +1104,11 @@ mesh_placement::project(const std::array<float, 3>& point) const {
 }
 
 mesh_placement place_mesh(const view3d& view, const draw_object& object, int width, int height,
-                          int per_unit) {
+                          int per_unit, const std::array<double, 2>& looked_at) {
     mesh_placement out;
     out.per_unit = std::max(1, per_unit);
-    out.centre_x = view.window.centre_x;
-    out.centre_y = view.window.centre_y;
+    out.centre_x = view.window.centre_x - looked_at[0] / out.per_unit;
+    out.centre_y = view.window.centre_y - looked_at[1] / out.per_unit;
     out.focal = std::max(1, view.window.focal);
     // The orientation the light is turned by (in Q15's units: 32768 is 1).
     std::array<std::array<double, 3>, 3> turn{};

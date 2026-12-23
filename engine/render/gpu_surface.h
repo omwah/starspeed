@@ -92,6 +92,8 @@ struct gpu_glow {
     std::array<std::array<int, 2>, 4> sights{}; ///< pixels, each inside the pass's scissor
 };
 
+class mesh_layer;
+
 /// A GPU the painters draw with.
 class gpu_surface {
 public:
@@ -127,6 +129,15 @@ public:
     virtual core::result<void> draw_layer_over(int width, int height, const rect& scissor,
                                                std::span<const gpu_draw> draws,
                                                std::uint8_t* target);
+
+    /// Draws a layer of several samples whose every pass a GPU may draw (`mesh_layer::all_on_gpu`)
+    /// whole on the device, its glows with it, and reads the mean of the samples back into `rgba`
+    /// (the layer's size, four bytes a pixel; see `mesh_layer`). Nothing is written where it fails,
+    /// as it does on a device that cannot.
+    virtual core::result<void> draw_samples(const mesh_layer& layer, std::uint8_t* rgba) {
+        (void)layer, (void)rgba;
+        return core::fail(core::errc::unsupported, "gpu: this device adds up no samples");
+    }
 };
 
 /// The words of the error that says a GPU device lacks a feature the game needs to draw on it (a

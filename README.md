@@ -124,6 +124,7 @@ viewer, Settings and Quit game.
 | `STARSPEED_GPU_MODELS=1` | (an environment variable; an original game only, in a window with `--gpu-executor`, not with `--renderer=software` nor `--record`) the game's models are drawn by the GPU, sharper, in a picture of four pixels a unit (or the number given, 2 to 16) under the cockpit; experimental: the 4:3 shape is not applied, and a palette change later in the same frame does not reach the models. `0`, `false`, `no` and `off` leave it off, as does a value it does not understand (the log says so); where the executor cannot be had the picture is the original's |
 | `--vsync on\|low-latency` | pictures wait for the display's refresh (`on`, the default), or do not (`low-latency`: less delay, and they may tear); also `STARSPEED_VSYNC`; overrides the settings |
 | `--interpolation on\|off` | smooth motion: pictures in a window are drawn between the game's ticks, a pack game's fight moving evenly at the display's rate, about a frame late (`on`, the default), or each at its last tick (`off`); also `STARSPEED_INTERPOLATION`; overrides the settings |
+| `--antialias off\|4\|8` | the 3D scenes of a pack game drawn with their models' edges smoothed, by 4 or 8 samples a pixel, or not (`off`, the default); also `STARSPEED_ANTIALIAS`; overrides the settings; the flying views and the original games are never smoothed |
 | `--no-intro` | leave out the logos and the opening |
 | `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
 | `--approach` | with `--fight`: start before anyone has fired |
@@ -165,6 +166,10 @@ written by hand:
     interpolation = true   # smooth motion: pictures drawn between the ticks in a window (a pack game's
                            # fight, about a frame late); false: each at its last tick; only written when
                            # false (Settings, Display, Smooth motion)
+    antialias = 0          # the 3D scenes of a pack game with their models' edges smoothed: 0 (off), 4 or 8
+                           # samples a pixel; --antialias and STARSPEED_ANTIALIAS override it; only written
+                           # when not 0 (Settings, Display, Scene anti-aliasing: in a window, of a game that
+                           # has 3D scenes)
     renderer = "auto"      # a game that draws on the GPU (a pack game): "auto" (the GPU where one can be had,
                            # else software), "gpu" (the same; the log says so where it falls back) or
                            # "software"; taken at the next start; --renderer and STARSPEED_RENDERER (or

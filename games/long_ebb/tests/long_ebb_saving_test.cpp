@@ -568,7 +568,8 @@ TEST(long_ebb_saving, the_display_page_offers_the_renderer_only_where_told_and_f
     ASSERT_GE(line_of(game, "Renderer: Auto"), 0);
     for (std::size_t i = 0; i < without.size(); ++i)
         EXPECT_EQ(line_of(game, without[i]), static_cast<int>(i)) << without[i];
-    EXPECT_EQ(menu_of(game)->items().size(), without.size() + 1);
+    // (The renderer, and the smoothing of the 3D scenes after it: see the test below.)
+    EXPECT_EQ(menu_of(game)->items().size(), without.size() + 2);
     // Chosen, it holds from the next start, and the line says so until it is the one in use.
     ASSERT_TRUE(choose(game, "Renderer: Auto"));
     EXPECT_EQ(game.run.preferences->values().video.renderer, settings::renderer_choice::gpu);
@@ -577,6 +578,35 @@ TEST(long_ebb_saving, the_display_page_offers_the_renderer_only_where_told_and_f
     EXPECT_EQ(game.run.preferences->values().video.renderer, settings::renderer_choice::software);
     ASSERT_TRUE(choose(game, "Renderer: Software (next start)"));
     EXPECT_GE(line_of(game, "Renderer: Auto"), 0) << "round to the one in use";
+}
+
+TEST(long_ebb_saving, the_display_page_offers_the_scenes_anti_aliasing_in_a_window_and_goes_round) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_antialias");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    EXPECT_EQ(game.run.preferences->values().video.antialias, 0) << "off by default";
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    ASSERT_TRUE(choose(game, "Settings"));
+    ASSERT_TRUE(choose(game, "Display"));
+    ASSERT_NE(menu_of(game), nullptr);
+    EXPECT_LT(line_of(game, "Scene anti-aliasing: Off"), 0) << "a run with no window";
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(6);
+    game.run.preferences->set_renderer_started(settings::renderer_choice::automatic);
+    ASSERT_TRUE(choose(game, "Display"));
+    // (After every other line, so that the others stay where they are.)
+    EXPECT_EQ(line_of(game, "Scene anti-aliasing: Off"),
+              static_cast<int>(menu_of(game)->items().size()) - 1);
+    ASSERT_TRUE(choose(game, "Scene anti-aliasing: Off"));
+    EXPECT_EQ(game.run.preferences->values().video.antialias, 4);
+    ASSERT_TRUE(choose(game, "Scene anti-aliasing: 4x"));
+    EXPECT_EQ(game.run.preferences->values().video.antialias, 8);
+    ASSERT_TRUE(choose(game, "Scene anti-aliasing: 8x"));
+    EXPECT_EQ(game.run.preferences->values().video.antialias, 0);
+    EXPECT_GE(line_of(game, "Scene anti-aliasing: Off"), 0);
 }
 
 TEST(long_ebb_saving, the_display_page_offers_the_scaling_and_the_aspect_only_where_told) {

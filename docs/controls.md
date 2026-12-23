@@ -101,6 +101,15 @@ panel. A run with no window (a replay, a walk, a shot, `--picture-hashes`) draws
 setting. F3 is the program's own key, not an action: it cannot be rebound, the game never
 sees it, and it is not part of a recording.
 
+**Scene anti-aliasing** (Settings, Display, Scene anti-aliasing: Off, 4x, 8x; `[video] antialias = 0`, `4` or `8`;
+`--antialias off|4|8` or `STARSPEED_ANTIALIAS`, over the settings; off by default). The 3D scenes of a pack game are drawn
+with the edges of their models smoothed: each pixel is looked at in 4 or 8 places and shows the mean of what is seen, so
+that the stair steps of a long edge do not slide along it as the camera moves, and a window or a lamp smaller than a pixel
+fades rather than blinks. The menu offers it in a window, in a game that has 3D scenes, and it is taken at the scene's
+next picture. The stars, the words, the pictures and the bursts of a scene are as they were; the views flown in and the
+original games are never smoothed. It costs drawing the models so many times over: the graphics card's work where there is
+one; with the software painter the samples are shared among the processor's cores.
+
 **The original games' cockpit at 60 Hz.** Their fight world moves 15 times a second: a frame every 4 ticks of the game's
 clock, which skips one tick in 7, so frames come 4, 5 and 5 ticks apart (57, 71 and 71 ms). Shown as they came, each
 frame stayed 3, 4 or 5 refreshes of a 60 Hz display, or 4, 4, 4, by the phase of the refreshes against the ticks alone,

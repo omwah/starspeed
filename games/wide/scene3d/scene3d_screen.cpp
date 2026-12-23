@@ -1362,7 +1362,10 @@ void screen::draw(ui::screen_context& ctx) {
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {
             const int per_unit = std::max(1, assets_.presentation->pixels_per_unit(l.space));
-            mesh_layer_.start(across * per_unit, down * per_unit);
+            // (Several samples a pixel where the player asked for smooth edges; what is drawn under
+            // and over the meshes, the stars, words and pictures, is not of the layer.)
+            mesh_layer_.start(across * per_unit, down * per_unit,
+                              assets_.antialias ? *assets_.antialias : 1);
             target.rgba = mesh_layer_.pixels();
             target.width = across * per_unit;
             target.height = down * per_unit;

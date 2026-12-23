@@ -132,8 +132,11 @@ struct mesh_placement {
 };
 
 /// Where `object` goes in `view`, on a picture `width` x `height` pixels at `per_unit` to a unit.
+/// `looked_at` is the place in each pixel the picture is taken at, in parts of a pixel from its
+/// middle, across and down (a layer of several samples: `render::sample_place`): the picture is
+/// moved that much the other way.
 mesh_placement place_mesh(const view3d& view, const draw_object& object, int width, int height,
-                          int per_unit);
+                          int per_unit, const std::array<double, 2>& looked_at = {});
 
 /// What `model` placed so covers of the picture, in units. A triangle that reaches nearer than the
 /// original draws is cut at that depth, as it is when drawn. None where all of it is nearer.
@@ -144,7 +147,9 @@ std::optional<seen_extent> mesh_extent(const mesh_model& model, const mesh_place
 /// both painters), and so is a model it has no mesh for (a game of files' catalogues are stand-ins
 /// for its meshes, whose shapes draw nothing; neither painter reaches the original games'
 /// renderer). With a layer in the target, the meshes of a `begin` to `end` are one pass of it,
-/// drawn on the layer as they would have been at once (each mesh, then its lamps' glows).
+/// drawn on the layer as they would have been at once (each mesh, then its lamps' glows); with a
+/// layer of several samples (`render::mesh_layer::samples`), a pass for each sample, the meshes
+/// placed as it looks at them.
 std::unique_ptr<model_painter> make_software_painter(mesh_source meshes);
 
 /// The GPU painter: meshes drawn on `gpu` (null: the software painter instead) into a layer laid
@@ -152,8 +157,8 @@ std::unique_ptr<model_painter> make_software_painter(mesh_source meshes);
 /// lost, or cannot draw the layer, it draws as the software painter; a mesh or picture the device
 /// refuses is left out, and so is a model it has no mesh for, as for the software painter. With a
 /// layer in the target, the meshes of a `begin` to `end` are one pass of it (its
-/// draws, and the same drawing on the layer when the pass is drawn); the meshes and pictures are
-/// uploaded as they are drawn.
+/// draws, and the same drawing on the layer when the pass is drawn), or with a layer of several
+/// samples a pass for each; the meshes and pictures are uploaded as they are drawn.
 std::unique_ptr<model_painter> make_gpu_painter(mesh_source meshes,
                                                 std::shared_ptr<render::gpu_surface> gpu);
 

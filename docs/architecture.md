@@ -368,6 +368,19 @@ in the shape 320x240 (`platform::shown_shape`) and stretched to it, by the execu
 still told in the picture's pixels. Without it the window does not correct the aspect: the 320x200 picture is shown
 with square pixels, 16:10 (`view3d::wide_pixels` is a flag of the 3D projection, not of the present).
 
+A layer may be started with several samples a pixel (`mesh_layer::start`), which smooths the meshes' edges; the 3D
+scenes of a pack ask for it (`scene3d::screen::assets::antialias`, from `[video] antialias`), nothing else does, and a
+layer of one sample is drawn as it always was. The painters then add a pass for each sample (`mesh_layer::pass::sample`),
+its meshes placed a part of a pixel aside (`render::sample_place`, `place_mesh`'s `looked_at`), its glows of their usual
+size in pixels and seen or hidden sample by sample. Each sample is drawn on a clear picture of its own, and the layer's
+picture is the mean of them in whole numbers: the colour of the samples that drew on the pixel, and as alpha their share
+of all, so that a smoothed edge is laid over the stars behind it with no dark fringe. In software the samples are drawn on
+several threads. On the GPU one drawer records them all (`platform::gpu_layer_drawer`, engine/platform/gpu_layer.h): each
+sample is drawn on the layer's target, added to a target of half floats (add.frag), and the sums divided (average.frag,
+the same arithmetic), for the executor in the frame's command buffer, and for the default path by
+`gpu_surface::draw_samples`, which reads one picture back. A device that cannot blend on half floats has each sample read
+back and the mean made on the processor.
+
 The layer of meshes is drawn by the executor itself where its passes allow it: every pass is the GPU painter's (each
 holds the draws a GPU takes and its lamps' glows, `mesh_layer::pass::on_gpu`) and nothing was drawn on the layer's
 pixels before. Then the executor records, in the frame's own command buffer, each pass's draws into a target of the

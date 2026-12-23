@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <gtest/gtest.h>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -236,6 +237,52 @@ TEST(long_ebb_scene3d, a_scene_draws_the_same_pictures_each_time_it_is_played) {
     // the fade comes.)
     for (std::size_t i = 1; i < first.size(); ++i)
         EXPECT_NE(first[i], first[i - 1]) << i;
+}
+
+TEST(long_ebb_scene3d, anti_aliasing_smooths_the_ark_and_off_leaves_every_picture_as_it_is) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The first scene, some ticks of the camera coming in and of the shot of her flank, each drawn
+    // off, at 4 and 8 samples a pixel, and off again. Against a picture of 64 samples a pixel the
+    // square of the error falls with the samples, and so does what of it changes from a tick to the
+    // next (what is seen to crawl along her bands).
+    scene_game s("antialias", false);
+    std::string why;
+    ASSERT_TRUE(s.game.begin());
+    auto scene = s.game.run.game->make_scene3d("ark_at_harbour", "{}", why);
+    ASSERT_NE(scene, nullptr) << why;
+    auto& session = *s.game.run.session;
+    session.screens().push(std::move(scene));
+    const auto picture = [&](int samples) {
+        s.game.run.preferences->change(
+            [samples](settings::settings& to) { to.video.antialias = samples; });
+        return session.draw().pixels;
+    };
+    std::map<int, double> error, crawl;
+    std::map<int, std::vector<int>> before;
+    for (int tick = 0; tick <= 602 && session.tick(); ++tick) {
+        if (!(tick >= 300 && tick <= 302) && !(tick >= 600 && tick <= 602))
+            continue;
+        const auto off = picture(0), finely = picture(64);
+        for (const int samples : {0, 4, 8}) {
+            const auto made = samples == 0 ? off : picture(samples);
+            std::vector<int> wrong(made.size());
+            for (std::size_t i = 0; i < made.size(); ++i) {
+                wrong[i] = int{made[i]} - int{finely[i]};
+                error[samples] += wrong[i] * wrong[i];
+            }
+            const auto& last = before[samples];
+            if (tick != 300 && tick != 600)
+                for (std::size_t i = 0; i < wrong.size(); ++i)
+                    crawl[samples] += (wrong[i] - last[i]) * (wrong[i] - last[i]);
+            before[samples] = std::move(wrong);
+        }
+        EXPECT_EQ(picture(0), off) << "off again at tick " << tick;
+    }
+    ASSERT_GT(error[0], 0);
+    for (auto* of : {&error, &crawl}) {
+        EXPECT_LT((*of)[4], (*of)[0] / 4);
+        EXPECT_LT((*of)[8], (*of)[4]);
+    }
 }
 
 /// The place of Harbour in the cluster's file, as the events give a system.

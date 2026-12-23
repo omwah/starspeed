@@ -1477,3 +1477,81 @@ TEST(mesh_painter, a_large_mesh_far_off_turns_smoothly_by_its_real_turn) {
     }
     EXPECT_GT(still, 4) << "the Q15 turn steps (the test shows nothing otherwise)";
 }
+
+namespace {
+
+/// The picture of a layer of `samples` samples a pixel that a fresh software painter draws a plate
+/// on, its long sides a little off upright, with a lamp before it.
+content::image plate_of(int samples) {
+    present::mesh_model plate;
+    plate.parts.push_back(test::solid({{-22, -60, 0}, {18, -60, 0}, {26, 60, 0}, {-14, 60, 0}},
+                                      {0, 1, 2, 0, 2, 3}, {1, 0.5f, 0, 1}));
+    auto lamp = test::square(2.5f, {1, 0.8f, 0.1f, 1});
+    lamp.parts[0].lamp = true;
+    const present::mesh_model* shown = &plate;
+    auto painter = present::make_software_painter(always(shown));
+    render::mesh_layer layer;
+    layer.start(128, 80, samples);
+    rgba_canvas canvas(64, 40, 2);
+    auto target = canvas.target();
+    target.rgba = layer.pixels();
+    target.layer = &layer;
+    painter->begin(test::straight_view(64, 40), target);
+    painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
+    shown = &lamp;
+    painter->draw(test::object_at(3, 200, 0, test::identity_q15()));
+    painter->end();
+    return layer.picture();
+}
+
+/// The mean square of the difference of two layers laid over black, a channel.
+double error_of(const content::image& a, const content::image& b) {
+    double sum = 0;
+    for (std::size_t i = 0; i < a.pixels.size(); i += 4)
+        for (std::size_t ch = 0; ch < 3; ++ch) {
+            const double d =
+                (a.pixels[i + ch] * a.pixels[i + 3] - b.pixels[i + ch] * b.pixels[i + 3]) / 255.0;
+            sum += d * d;
+        }
+    return sum / static_cast<double>(a.pixels.size() / 4 * 3);
+}
+
+} // namespace
+
+TEST(mesh_painter, a_layer_of_several_samples_smooths_the_edges_and_leaves_the_rest) {
+    // Of one sample the layer is what the painter draws at once: every pixel wholly drawn or not.
+    const auto once = plate_of(1);
+    for (std::size_t i = 3; i < once.pixels.size(); i += 4)
+        ASSERT_TRUE(once.pixels[i] == 0 || once.pixels[i] == 255);
+    EXPECT_EQ(plate_of(0).pixels, once.pixels) << "0, the setting's off, is one";
+    const auto finely = plate_of(256);
+    const double off = error_of(once, finely);
+    for (const int samples : {4, 8}) {
+        SCOPED_TRACE(samples);
+        const auto smooth = plate_of(samples);
+        // The alphas are the shares of the samples, and along the slanting edges each is met.
+        std::set<int> alphas, shares;
+        for (int k = 0; k <= samples; ++k)
+            shares.insert((k * 255 + samples / 2) / samples);
+        for (std::size_t i = 3; i < smooth.pixels.size(); i += 4)
+            alphas.insert(smooth.pixels[i]);
+        EXPECT_EQ(alphas, shares);
+        // A pixel partly covered by the plate alone has the plate's colour, not one mixed with the
+        // clear layer's black (the lowest rows, well off the lamp).
+        const auto* inside = &smooth.pixels[(70 * 128 + 60) * 4];
+        ASSERT_EQ(inside[3], 255);
+        int part = 0;
+        for (std::size_t i = 60 * 128; i < 80 * 128; ++i) {
+            const auto* at = &smooth.pixels[i * 4];
+            if (at[3] == 0)
+                continue;
+            part += at[3] < 255;
+            for (std::size_t ch = 0; ch < 3; ++ch)
+                EXPECT_EQ(at[ch], inside[ch]) << i;
+        }
+        EXPECT_GT(part, 0);
+        // Nearer the picture of very many samples, by far.
+        EXPECT_LT(error_of(smooth, finely), off / (samples == 4 ? 4 : 8));
+        EXPECT_EQ(plate_of(samples).pixels, smooth.pixels) << "the same each time, on any threads";
+    }
+}

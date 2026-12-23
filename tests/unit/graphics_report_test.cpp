@@ -386,6 +386,18 @@ TEST(GraphicsReport, DrawingBetweenTheTicksIsChosenByTheCommandLineOrTheEnvironm
     EXPECT_EQ(interpolation_choice(nullptr), std::nullopt);
 }
 
+TEST(GraphicsReport, TheSmoothingOfTheScenesIsChosenByTheCommandLineOrTheEnvironment) {
+    for (const char* off : {"off", "0", "OFF"})
+        EXPECT_EQ(antialias_choice(off), std::optional<int>(0)) << off;
+    for (const char* four : {"4", "4x", "4X", "on"})
+        EXPECT_EQ(antialias_choice(four), std::optional<int>(4)) << four;
+    for (const char* eight : {"8", "8x"})
+        EXPECT_EQ(antialias_choice(eight), std::optional<int>(8)) << eight;
+    for (const char* neither : {"", "2", "16", "yes", " 4"})
+        EXPECT_EQ(antialias_choice(neither), std::nullopt) << neither;
+    EXPECT_EQ(antialias_choice(nullptr), std::nullopt);
+}
+
 TEST(TickMeter, OnlyTheValueOneAsksForTheLog) {
     EXPECT_TRUE(tick_stats_wanted("1"));
     EXPECT_FALSE(tick_stats_wanted(nullptr));

@@ -860,6 +860,9 @@ waits for is pressed at once; without it the scene waits for the player's keys, 
 one has not. With neither, a scene played with no window stops after 360,000 ticks
 (about 86 minutes), and the exit status says it did not end.
 
+A player may have the edges of the models in 3D scenes smoothed (Settings, Display, Scene anti-aliasing, or `--antialias 4`
+beside `--scene3d`; off by default). A script is not told and need do nothing for it: look at a scene both ways.
+
 ### Scenes to watch
 
 The example pack's [`ashgate_hail`](#a-first-scene) is one. More, made of the Long Ebb's models, are a mod among the

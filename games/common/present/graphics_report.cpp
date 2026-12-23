@@ -341,6 +341,19 @@ std::optional<bool> interpolation_choice(const char* words) {
     return std::nullopt;
 }
 
+std::optional<int> antialias_choice(const char* words) {
+    std::string v = words ? words : "";
+    for (auto& ch : v)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (v == "off" || v == "0")
+        return 0;
+    if (v == "4" || v == "4x" || v == "on")
+        return 4;
+    if (v == "8" || v == "8x")
+        return 8;
+    return std::nullopt;
+}
+
 bool tick_stats_wanted(const char* environment_value) {
     return environment_value && std::string_view(environment_value) == "1";
 }

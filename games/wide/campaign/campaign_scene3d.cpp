@@ -392,6 +392,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
     a.space = set.space ? *set.space : a.layout.space;
     a.presentation = &self->presentation_service();
     a.trig = ship->trig;
+    a.antialias = self->antialias_;
     // The bodies' colours: the ships', with the fleet of the scene's species over its top block.
     content::palette colours = ship->palette;
     if (!set.palette_species.empty()) {

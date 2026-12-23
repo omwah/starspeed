@@ -1130,6 +1130,8 @@ private:
         std::make_shared<screens::cinematic_choice>();
     std::shared_ptr<bool> hit_effects_ =
         std::make_shared<bool>(true);                        ///< show what a blow does (Settings)
+    std::shared_ptr<int> antialias_ = std::make_shared<int>(
+        0); ///< the samples a pixel of the 3D scenes (Settings; 0: not smoothed)
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit
     std::shared_ptr<int> field_of_view_ =
         std::make_shared<int>(0); ///< the field of view chosen in the settings (0: the game's)

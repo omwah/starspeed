@@ -61,7 +61,9 @@ struct stage_totals {
 };
 
 namespace detail {
-inline bool stages_running = false;
+/// (Of the thread that measures the picture: what other threads do for it is the time the measuring
+/// thread waits for them.)
+inline thread_local bool stages_running = false;
 void enter_stage(stage s);
 void leave_stage();
 } // namespace detail

@@ -12,6 +12,8 @@
 
 namespace starspeed::platform {
 
+class gpu_layer_drawer;
+
 /// A GPU surface on its own SDL GPU device, which it owns. The video subsystem must be started
 /// before it is made, and `shut_down` called before the subsystem stops; the object itself may
 /// live on after that (painters may hold it), lost, and does nothing more.
@@ -46,6 +48,7 @@ public:
     core::result<void> draw_layer_over(int width, int height, const render::rect& scissor,
                                        std::span<const render::gpu_draw> draws,
                                        std::uint8_t* target) override;
+    core::result<void> draw_samples(const render::mesh_layer& layer, std::uint8_t* rgba) override;
 
     /// The format of the depth a layer's draws are drawn with (D32 where the device can draw it,
     /// else D16).
@@ -93,6 +96,11 @@ private:
     SDL_GPUTexture* depth_ = nullptr;
     SDL_GPUTransferBuffer* read_back_ = nullptr;
     int layer_w_ = 0, layer_h_ = 0;
+    /// What draws the layers of several samples (made for the first of them), and the memory they
+    /// are read back into.
+    std::unique_ptr<gpu_layer_drawer> samples_;
+    SDL_GPUTransferBuffer* samples_back_ = nullptr;
+    std::uint32_t samples_back_size_ = 0;
     std::map<int, mesh_buffers> meshes_;
     std::map<int, SDL_GPUTexture*> textures_;
     int next_ = 1;

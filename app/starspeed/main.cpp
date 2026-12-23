@@ -126,6 +126,9 @@ struct options {
     // --interpolation on|off: pictures drawn between the ticks, over the settings (also
     // STARSPEED_INTERPOLATION)
     std::optional<bool> interpolation;
+    // --antialias off|4|8: the edges of a pack's 3D scenes smoothed, over the settings (also
+    // STARSPEED_ANTIALIAS)
+    std::optional<int> antialias;
     std::string scene3d;                 // --scene3d NAME: play the 3D scene a script registered as NAME
     std::string scene3d_args;            // --args JSON: what the scene's script is given
     std::optional<long long> scene3d_ticks; // --ticks N: stop a headless scene after N ticks
@@ -184,6 +187,8 @@ int usage() {
         "                 [--interpolation on|off] (pictures drawn between the game's ticks at the "
         "display's rate, or each at its last tick; also STARSPEED_INTERPOLATION; over the "
         "settings)\n"
+        "                 [--antialias off|4|8]    (a pack game's 3D scenes with their edges "
+        "smoothed, by so many samples a pixel; also STARSPEED_ANTIALIAS; over the settings)\n"
         "                 [--seed N]               (start the random stream here)\n"
         "                 [--record FILE]          (write the run's input down; with --mark-every "
         "N, "
@@ -372,6 +377,10 @@ bool parse_args(int argc, char** argv, options& o) {
         } else if (a == "--interpolation" && (v = value())) {
             o.interpolation = games::present::interpolation_choice(v);
             if (!o.interpolation)
+                return false;
+        } else if (a == "--antialias" && (v = value())) {
+            o.antialias = games::present::antialias_choice(v);
+            if (!o.antialias)
                 return false;
         } else if (a == "--scene3d" && (v = value()))
             o.scene3d = v;
@@ -798,6 +807,11 @@ int launch(int argc, char** argv) {
                                            : games::present::interpolation_choice(
                                                  std::getenv("STARSPEED_INTERPOLATION")))
         prefs.video.interpolation = *asked;
+    // (And the smoothing of the 3D scenes, in a run with a window and without.)
+    if (const auto asked =
+            o.antialias ? o.antialias
+                        : games::present::antialias_choice(std::getenv("STARSPEED_ANTIALIAS")))
+        prefs.video.antialias = *asked;
     // (Likewise the graphics path: the command line's, else the environment's, else the file's,
     // else auto. Only a run with a window takes it, and says so.)
     const auto renderer =

@@ -2,6 +2,8 @@
 
 #include "core/frame_stages.h"
 #include "platform/gpu.h"
+#include "platform/gpu_layer.h"
+#include "platform/gpu_parts.h"
 #include "platform/shaders/shaders.h"
 
 #include <algorithm>
@@ -34,21 +36,6 @@ struct paint_block {
     std::int32_t unused[3];
 };
 static_assert(sizeof(paint_block) == 160);
-
-/// A shader from SPIR-V words.
-SDL_GPUShader* make_shader(SDL_GPUDevice* device, std::span<const std::uint32_t> code,
-                           SDL_GPUShaderStage stage, std::uint32_t samplers,
-                           std::uint32_t uniform_buffers) {
-    SDL_GPUShaderCreateInfo info{};
-    info.code = reinterpret_cast<const Uint8*>(code.data());
-    info.code_size = code.size_bytes();
-    info.entrypoint = "main";
-    info.format = SDL_GPU_SHADERFORMAT_SPIRV;
-    info.stage = stage;
-    info.num_samplers = samplers;
-    info.num_uniform_buffers = uniform_buffers;
-    return SDL_CreateGPUShader(device, &info);
-}
 
 } // namespace
 
@@ -166,6 +153,11 @@ void sdl_gpu_surface::shut_down() {
     for (auto& [id, t] : textures_)
         SDL_ReleaseGPUTexture(device_, t);
     release_layer();
+    samples_.reset();
+    if (samples_back_)
+        SDL_ReleaseGPUTransferBuffer(device_, samples_back_);
+    samples_back_ = nullptr;
+    samples_back_size_ = 0;
     if (white_)
         SDL_ReleaseGPUTexture(device_, white_);
     if (sampler_)
@@ -510,6 +502,80 @@ core::result<void> sdl_gpu_surface::draw_layer_over(int width, int height,
     return {};
 }
 
+core::result<void> sdl_gpu_surface::draw_samples(const render::mesh_layer& layer,
+                                                 std::uint8_t* rgba) {
+    core::stage_scope timed(core::stage::mesh_submit);
+    if (lost())
+        return core::fail(errc::io, "gpu: the device is lost");
+    if (!samples_) {
+        auto made = gpu_layer_drawer::create(device_, this);
+        if (!made)
+            return std::unexpected(made.error());
+        samples_ = std::move(*made);
+    }
+    if (!samples_->draws(layer))
+        return core::fail(errc::unsupported, "gpu: the device cannot draw the layer's samples");
+    const auto w = static_cast<std::uint32_t>(layer.width());
+    const auto h = static_cast<std::uint32_t>(layer.height());
+    const std::uint32_t bytes = w * h * 4;
+    if (!samples_back_ || samples_back_size_ != bytes) {
+        if (samples_back_)
+            SDL_ReleaseGPUTransferBuffer(device_, samples_back_);
+        SDL_GPUTransferBufferCreateInfo info{};
+        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+        info.size = bytes;
+        samples_back_ = SDL_CreateGPUTransferBuffer(device_, &info);
+        samples_back_size_ = samples_back_ ? bytes : 0;
+        if (!samples_back_)
+            return std::unexpected(refused("a layer"));
+    }
+    const auto rings = rings_of(layer);
+    if (!rings.empty()) {
+        const auto size = static_cast<std::uint32_t>(rings.size() * sizeof(glow_ring));
+        if (auto sized = samples_->size_glows(size); !sized)
+            return sized;
+        if (auto sent = upload(rings.data(), size, samples_->glows()); !sent)
+            return sent;
+    }
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    if (!cmd)
+        return std::unexpected(device_failed("a command buffer"));
+    if (auto recorded = samples_->record(cmd, layer); !recorded) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return recorded;
+    }
+    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+    if (!copy) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return std::unexpected(refused("a copy pass"));
+    }
+    SDL_GPUTextureRegion from{};
+    from.texture = samples_->texture();
+    from.w = w;
+    from.h = h;
+    from.d = 1;
+    SDL_GPUTextureTransferInfo to{};
+    to.transfer_buffer = samples_back_;
+    SDL_DownloadFromGPUTexture(copy, &from, &to);
+    SDL_EndGPUCopyPass(copy);
+    SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    core::stage_scope waiting(core::stage::mesh_wait);
+    const bool done = fence && SDL_WaitForGPUFences(device_, true, &fence, 1);
+    waiting.end();
+    if (fence)
+        SDL_ReleaseGPUFence(device_, fence);
+    if (!done)
+        return std::unexpected(device_failed("drawing a layer's samples"));
+    const core::stage_scope reading(core::stage::mesh_copy);
+    const void* pixels = SDL_MapGPUTransferBuffer(device_, samples_back_, false);
+    if (!pixels)
+        return std::unexpected(refused("reading a layer back"));
+    std::memcpy(rgba, pixels, bytes);
+    SDL_UnmapGPUTransferBuffer(device_, samples_back_);
+    core::count_read_back(bytes);
+    return {};
+}
+
 namespace {
 
 /// A GPU opened on its own: the video subsystem kept started while it lasts.
@@ -541,6 +607,9 @@ public:
                                        std::span<const render::gpu_draw> draws,
                                        std::uint8_t* target) override {
         return gpu_->draw_layer_over(width, height, scissor, draws, target);
+    }
+    core::result<void> draw_samples(const render::mesh_layer& layer, std::uint8_t* rgba) override {
+        return gpu_->draw_samples(layer, rgba);
     }
 
 private:

@@ -128,6 +128,11 @@ std::optional<bool> vsync_choice(const char* words);
 /// case. None for anything else (an empty or unset value too).
 std::optional<bool> interpolation_choice(const char* words);
 
+/// What `--antialias` or the environment variable STARSPEED_ANTIALIAS asks for: the samples a pixel
+/// the 3D scenes of a pack are smoothed with: "off" or "0" none (0); "4", "4x" or "on" four; "8" or
+/// "8x" eight; in any case. None for anything else (an empty or unset value too).
+std::optional<int> antialias_choice(const char* words);
+
 /// The times of the frames of the last second, for the readout.
 class frame_meter {
 public:

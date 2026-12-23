@@ -19,15 +19,34 @@
 
 namespace starspeed::render {
 
+/// The numbers of samples a pixel a layer of meshes may be drawn with to smooth its edges (one: not
+/// smoothed). A GPU adds up at most this many (the sums are whole numbers in half floats).
+inline constexpr int most_samples = 8;
+
+/// Where sample `sample` of `samples` (from 0) looks at a pixel, in parts of the pixel from its
+/// middle, across and down. One sample is at the middle. Four and eight are the usual places of
+/// so many samples: no two in one row or column of them, so that an edge nearly upright or level
+/// is shown in as many steps as there are samples; their mean is the middle, so nothing is moved.
+/// (Any other number of them, which only a measure asks for, is spread evenly over the pixel.)
+std::array<double, 2> sample_place(int sample, int samples);
+
 /// The meshes of a frame: an RGBA picture of the page's pixels, clear (alpha 0) where no mesh is,
 /// and the passes still to be drawn on it. A painter appends a pass (its draws as a GPU takes them,
 /// and how it is drawn); the passes are drawn on the picture in the order they came, each once,
 /// when the picture is asked for.
+///
+/// A layer started with several samples a pixel (`start`) smooths the meshes' edges: the passes
+/// are drawn once for each sample, on a clear picture of their own, each pass made for its sample
+/// (`pass::sample`: placed a part of a pixel aside, `sample_place`), and the layer's picture is the
+/// mean of those: a pixel's colour the mean of the samples that drew on it, and its alpha the share
+/// of them, so that an edge is laid over what is behind it by as much of the pixel as it covers.
 class mesh_layer {
 public:
     struct pass;
     /// Draws a pass on the layer's pixels (`width` x `height`, four bytes a pixel), as the painter
-    /// that made it draws. `depth` is room it may use (it sizes it itself).
+    /// that made it draws. `depth` is room it may use (it sizes it itself). Passes that are not of
+    /// a GPU (`on_gpu`) are drawn on several threads at once in a layer of several samples, each
+    /// thread on pixels and with room of its own: they only read what they share.
     using painting = std::function<void(const pass& self, std::uint8_t* rgba, int width, int height,
                                         std::vector<float>& depth)>;
     struct pass {
@@ -44,11 +63,23 @@ public:
         /// drawn as meshes). The layer lays its pixels on in the layer's palette (`palette`), and
         /// a GPU that draws the pass looks them up in the same.
         bool indices = false;
+        /// Of a layer of several samples: the sample it is drawn in (from 0), or -1: in each.
+        int sample = -1;
+        bool in_sample(int s) const { return sample < 0 || sample == s; }
     };
+    /// Draws the whole of a layer of several samples at once, its mean picture written to `rgba`
+    /// (the layer's size, four bytes a pixel); false where it could not, with nothing written.
+    using whole_drawing = std::function<bool(const mesh_layer& self, std::uint8_t* rgba)>;
 
-    /// Makes it `width` x `height` pixels (none below 0), clear, with no passes. Its memory is
-    /// kept, so that a layer started each frame is not made anew.
-    void start(int width, int height);
+    /// Makes it `width` x `height` pixels (none below 0), clear, with no passes, `samples` samples
+    /// a pixel (at least 1). Its memory is kept, so that a layer started each frame is not made
+    /// anew.
+    void start(int width, int height, int samples = 1);
+    int samples() const { return samples_; }
+    /// Has a layer of several samples whose every pass a GPU may draw (`all_on_gpu`) drawn whole
+    /// by `draw`; where that cannot, sample by sample by the passes themselves. Held until the
+    /// layer is started again.
+    void draw_whole_with(whole_drawing draw) { whole_ = std::move(draw); }
     int width() const { return picture_.width; }
     int height() const { return picture_.height; }
     /// Its pixels as they are now, for a painter's passes to draw on (null when it has none). A
@@ -80,9 +111,21 @@ public:
     void paint_into(content::image& out) const;
 
 private:
+    /// A sample drawn on its own, and the room its passes are drawn with.
+    struct sample_picture {
+        std::vector<std::uint8_t> rgba;
+        std::vector<float> depth;
+        std::vector<std::uint8_t> scratch;
+    };
+    /// The mean of the passes' samples, into `rgba`; `drawn` is the room the samples are drawn in.
+    void paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& drawn) const;
+
     content::image picture_;
+    int samples_ = 1;
+    whole_drawing whole_;
     std::vector<pass> passes_;
     std::vector<float> depth_;
+    std::vector<sample_picture> drawn_; ///< the samples, of a layer of several (kept, as the rest)
     std::vector<std::uint8_t> indices_; ///< where a pass of indices is drawn before it is laid on
     content::palette palette_{};
     bool painted_ = false; ///< a pass has been drawn on the pixels since `start`

@@ -29,6 +29,7 @@
 
 namespace starspeed::platform {
 
+class gpu_layer_drawer;
 class sdl_gpu_surface;
 
 /// The planes kept on the device, each a texture of the picture's size: the under planes (index,
@@ -93,7 +94,8 @@ public:
     /// only inside the pass's scissor, a pixel drawn laid over what the passes before drew, then
     /// the pass's glows: each lamp's discs laid on in the lamp's colour by the GPU's blending,
     /// where the pixel the pass left at the lamp's middle shows the lamp's own colour (within 4
-    /// a channel, as the painters take it). A
+    /// a channel, as the painters take it). A layer of several samples a pixel is drawn once for
+    /// each and the mean of them laid on (`gpu_layer_drawer`). A
     /// layer whose passes draw palette indices (`mesh_layer::pass::indices`: the original games'
     /// models) has each pixel drawn looked up in the palette the layer was put in under; a layer
     /// with passes of both kinds is drawn on the processor. Its
@@ -150,19 +152,12 @@ private:
     void release_planes();
     core::result<void> ensure_transfer(std::uint32_t bytes);
     core::result<void> ensure_blend_buffer(std::uint32_t bytes);
-    core::result<void> ensure_glow_buffer(std::uint32_t bytes);
     core::result<void> ensure_stroke_buffer(std::uint32_t bytes);
     /// Records `strokes` (in the stroke buffer from `from`, in their order) drawn on `target`,
     /// cleared first, `pixels_per_unit` pixels to a unit.
     core::result<void> draw_strokes(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target,
                                     const render::brush_strokes& strokes, std::uint32_t from,
                                     int pixels_per_unit);
-    core::result<void> size_layer(int width, int height);
-    /// Whether the GPU can draw `layer` here (see `compose`).
-    bool draws_layer(const render::mesh_layer& layer) const;
-    /// Records the layer's passes drawn on the GPU (see `compose`); the glows' rings are in the
-    /// glow buffer from `glows_at`, in the passes' order.
-    core::result<void> draw_layer(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer);
 
     SDL_GPUDevice* device_ = nullptr;
     SDL_GPUGraphicsPipeline* compose_ = nullptr;
@@ -170,17 +165,8 @@ private:
     SDL_GPUGraphicsPipeline* show_ = nullptr;
     SDL_GPUGraphicsPipeline* show_sharp_ = nullptr;
     SDL_GPUGraphicsPipeline* overlay_ = nullptr;
-    SDL_GPUGraphicsPipeline* glow_colour_ = nullptr;
-    SDL_GPUGraphicsPipeline* glow_alpha_ = nullptr;
     SDL_GPUGraphicsPipeline* brush_ = nullptr;
-    sdl_gpu_surface* meshes_ = nullptr; ///< the painters' GPU, or null
-    SDL_GPUTexture* layer_ = nullptr;   ///< the layer drawn here (at least 1 x 1, for binding)
-    SDL_GPUTexture* layer_depth_ = nullptr;
-    /// The layer's colours as a pass left them, before its glows, for glow.vert to read.
-    SDL_GPUTexture* layer_colours_ = nullptr;
-    int layer_w_ = 0, layer_h_ = 0;
-    SDL_GPUBuffer* glow_buffer_ = nullptr;
-    std::uint32_t glow_size_ = 0;
+    std::unique_ptr<gpu_layer_drawer> layer_; ///< what draws the layer of meshes here
     SDL_GPUBuffer* stroke_buffer_ = nullptr;
     std::uint32_t stroke_size_ = 0;
     std::vector<std::uint8_t> strokes_sent_; ///< the strokes the buffer holds, as last sent

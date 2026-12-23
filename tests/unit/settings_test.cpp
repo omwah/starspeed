@@ -320,6 +320,32 @@ TEST(settings, drawing_between_the_ticks_is_on_unless_turned_off_and_written_onl
     EXPECT_TRUE(parse_settings(*again)->video.interpolation);
 }
 
+TEST(settings, the_scenes_are_not_smoothed_unless_asked_for_and_written_only_then) {
+    EXPECT_EQ(parse_settings("")->video.antialias, 0);
+    EXPECT_EQ(parse_settings("[video]\nantialias = 8")->video.antialias, 8);
+    for (const char* refused : {"2", "16", "-4", "true", "\"4x\""})
+        EXPECT_FALSE(parse_settings(std::string("[video]\nantialias = ") + refused)) << refused;
+    settings s;
+    EXPECT_EQ(to_toml(s).find("antialias"), std::string::npos) << "the usual file is as it was";
+    s.video.antialias = 4;
+    auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->video.antialias, 4);
+    // Edited into a file by hand and back.
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before);
+    auto on = *before;
+    on.video.antialias = 8;
+    const auto made = edit_settings(text, *before, on);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(parse_settings(*made)->video.antialias, 8);
+    EXPECT_EQ(parse_settings(*made)->video.scale, 4);
+    const auto again = edit_settings(*made, on, *before);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(parse_settings(*again)->video.antialias, 0);
+}
+
 TEST(settings, the_renderer_is_auto_unless_chosen_and_written_only_then) {
     EXPECT_EQ(parse_settings("")->video.renderer, renderer_choice::automatic);
     EXPECT_EQ(parse_settings("[video]\nrenderer = \"gpu\"")->video.renderer, renderer_choice::gpu);

@@ -8,9 +8,11 @@
 #include "render/two_plane_renderer.h"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -114,6 +116,87 @@ TEST(mesh_layer, painting_into_a_copy_leaves_the_layer_and_its_passes_as_they_ar
     EXPECT_EQ(layer.passes().size(), 1u);
     EXPECT_EQ(layer.pixels()[12], 0);
     EXPECT_EQ(layer.picture().pixels, copy.pixels);
+}
+
+TEST(mesh_layer, the_places_of_the_samples_are_spread_about_the_pixels_middle) {
+    EXPECT_EQ(sample_place(0, 1), (std::array<double, 2>{0, 0}));
+    EXPECT_EQ(sample_place(0, 0), (std::array<double, 2>{0, 0}));
+    for (const int samples : {4, 8, 64}) {
+        SCOPED_TRACE(samples);
+        std::set<double> across, down;
+        double x = 0, y = 0;
+        for (int s = 0; s < samples; ++s) {
+            const auto at = sample_place(s, samples);
+            EXPECT_LT(std::abs(at[0]), 0.5);
+            EXPECT_LT(std::abs(at[1]), 0.5);
+            across.insert(at[0]), down.insert(at[1]);
+            x += at[0], y += at[1];
+        }
+        // (No two in a row or a column, and what they show is not moved.)
+        EXPECT_EQ(across.size(), static_cast<std::size_t>(samples));
+        EXPECT_EQ(down.size(), static_cast<std::size_t>(samples));
+        EXPECT_NEAR(x / samples, 0, 1e-9);
+        EXPECT_NEAR(y / samples, 0, 1e-9);
+    }
+}
+
+TEST(mesh_layer, of_several_samples_its_picture_is_their_mean_and_its_alpha_the_share_that_drew) {
+    mesh_layer layer;
+    layer.start(4, 1, 4);
+    EXPECT_EQ(layer.samples(), 4);
+    const auto in = [&](int sample, std::vector<std::array<int, 2>> at,
+                        std::array<std::uint8_t, 4> colour) {
+        auto p = dots(std::move(at), colour);
+        p.sample = sample;
+        layer.add(std::move(p));
+    };
+    in(0, {{0, 0}, {1, 0}}, {100, 0, 10, 255});
+    in(1, {{0, 0}}, {101, 0, 20, 255});
+    in(2, {{0, 0}, {2, 0}}, {101, 0, 30, 255});
+    in(3, {{0, 0}, {2, 0}}, {101, 0, 41, 255});
+    in(-1, {{3, 0}}, {9, 8, 7, 255}); // (of no one sample: in each of them)
+    const std::vector<std::uint8_t> expected{
+        101, 0, 25, 255, // (403 / 4 and 101 / 4, to the nearest)
+        100, 0, 10, 64,  // the colour of the one that drew, not darkened by those that did not
+        101, 0, 36, 128, 9, 8, 7, 255};
+    content::image copy;
+    layer.paint_into(copy);
+    EXPECT_EQ(copy.pixels, expected);
+    EXPECT_EQ(layer.passes().size(), 5u) << "the layer is left as it is";
+    EXPECT_EQ(layer.picture().pixels, expected);
+    EXPECT_TRUE(layer.passes().empty());
+    // Started again as usual, it is a layer of one.
+    layer.start(4, 1);
+    EXPECT_EQ(layer.samples(), 1);
+    layer.add(dots({{1, 0}}, {1, 2, 3, 255}));
+    EXPECT_EQ(layer.picture().pixels,
+              (std::vector<std::uint8_t>{0, 0, 0, 0, 1, 2, 3, 255, 0, 0, 0, 0, 0, 0, 0, 0}));
+}
+
+TEST(mesh_layer, of_several_samples_is_drawn_whole_by_a_gpu_that_can_and_else_by_its_passes) {
+    for (const bool can : {true, false})
+        for (const bool on_gpu : {true, false}) {
+            mesh_layer layer;
+            layer.start(1, 1, 4);
+            int passes = 0, asked = 0;
+            for (int s = 0; s < 4; ++s) {
+                auto p = dots({{0, 0}}, {5, 6, 7, 255}, &passes);
+                p.sample = s;
+                p.on_gpu = on_gpu;
+                layer.add(std::move(p));
+            }
+            layer.draw_whole_with([&](const mesh_layer&, std::uint8_t* rgba) {
+                ++asked;
+                if (can)
+                    rgba[0] = 50, rgba[3] = 255;
+                return can;
+            });
+            const bool whole = can && on_gpu;
+            EXPECT_EQ(layer.picture().pixels, (whole ? std::vector<std::uint8_t>{50, 0, 0, 255}
+                                                     : std::vector<std::uint8_t>{5, 6, 7, 255}));
+            EXPECT_EQ(asked, on_gpu ? 1 : 0) << "only a layer all of whose passes a GPU may draw";
+            EXPECT_EQ(passes, whole ? 0 : 4);
+        }
 }
 
 TEST(frame, an_executor_draws_the_layers_passes_once_counting_a_layer_drawn_on_the_processor) {

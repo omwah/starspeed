@@ -1,0 +1,91 @@
+#pragma once
+/// The layer of meshes of a frame drawn on the GPU (private to the platform): the passes' draws
+/// and their glows, and for a layer of several samples a pixel the mean of them. The frame executor
+/// draws a frame's layer with one in its own command buffer; the painters' GPU draws a layer of
+/// several samples with another, to be read back (`sdl_gpu_surface::draw_samples`).
+
+#include "core/error.h"
+#include "render/frame.h"
+
+#include <SDL3/SDL.h>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace starspeed::platform {
+
+class sdl_gpu_surface;
+
+/// One disc of a glow, as glow.vert takes it (an instance).
+struct glow_ring {
+    std::int32_t ring[4];   ///< the middle's pixel, the radius, the weight in 256ths
+    std::uint8_t rgba[4];   ///< the lamp's colour
+    std::int32_t sights[8]; ///< the four pixels it is in sight at (each the middle, unless given)
+};
+static_assert(sizeof(glow_ring) == 52);
+
+/// The glows of a layer the GPU draws: each lamp's discs, outermost first, in the passes' order.
+std::vector<glow_ring> rings_of(const render::mesh_layer& layer);
+
+class gpu_layer_drawer {
+public:
+    /// One on `device`, drawing the meshes of `meshes` (the painters' GPU on that device; null: it
+    /// draws no layer, and has a clear texture of one pixel to bind). Neither is owned. Or why not.
+    static core::result<std::unique_ptr<gpu_layer_drawer>> create(SDL_GPUDevice* device,
+                                                                  const sdl_gpu_surface* meshes);
+    ~gpu_layer_drawer();
+    gpu_layer_drawer(const gpu_layer_drawer&) = delete;
+    gpu_layer_drawer& operator=(const gpu_layer_drawer&) = delete;
+
+    /// Whether it can draw `layer`: every pass is one a GPU may draw, all of colours or all of
+    /// indices; and of several samples, no more than `render::most_samples`, all of colours, on a
+    /// device that can add them up (blend on a target of half floats).
+    bool draws(const render::mesh_layer& layer) const;
+
+    /// The buffer the layer's glows are read from, which the caller fills with `rings_of` the layer
+    /// before `record`; made to hold at least `bytes`.
+    core::result<void> size_glows(std::uint32_t bytes);
+    SDL_GPUBuffer* glows() const { return glow_buffer_; }
+
+    /// Records `layer` (one it `draws`) drawn on `texture()`: each pass's draws with a depth of the
+    /// pass's own, then its glows. Of a layer of several samples, that for each of them, each then
+    /// added to the sums of them, and the mean of the sums at the end.
+    core::result<void> record(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer);
+
+    /// What the last layer recorded is on (at least 1 x 1): R8G8B8A8_UNORM, of the layer's size; of
+    /// a layer of several samples, the mean, its alpha the share of the samples that drew.
+    SDL_GPUTexture* texture() const { return averaged_ ? average_ : layer_; }
+
+private:
+    gpu_layer_drawer() = default;
+    core::result<void> size_layer(int width, int height);
+    core::result<void> size_sums(int width, int height);
+    /// Records the passes of sample `sample`, on a clear layer.
+    core::result<void> record_sample(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer,
+                                     int sample);
+    /// Records every pixel of `target` drawn by `pipeline` from `from`.
+    core::result<void> fill(SDL_GPUCommandBuffer* cmd, SDL_GPUGraphicsPipeline* pipeline,
+                            SDL_GPUTexture* from, const SDL_GPUColorTargetInfo& target);
+
+    SDL_GPUDevice* device_ = nullptr;
+    const sdl_gpu_surface* meshes_ = nullptr;
+    SDL_GPUGraphicsPipeline* glow_colour_ = nullptr;
+    SDL_GPUGraphicsPipeline* glow_alpha_ = nullptr;
+    SDL_GPUGraphicsPipeline* add_ = nullptr;  ///< a sample added to the sums (null: it cannot)
+    SDL_GPUGraphicsPipeline* mean_ = nullptr; ///< the mean of the sums (null: it cannot)
+    SDL_GPUSampler* nearest_ = nullptr;
+    SDL_GPUTexture* layer_ = nullptr;
+    SDL_GPUTexture* depth_ = nullptr;
+    /// The layer's colours as a pass left them, before its glows, for glow.vert to read.
+    SDL_GPUTexture* colours_ = nullptr;
+    int layer_w_ = 0, layer_h_ = 0;
+    /// The sums of the samples and the mean of them, made when a layer of several is first drawn.
+    SDL_GPUTexture* sums_ = nullptr;
+    SDL_GPUTexture* average_ = nullptr;
+    int sums_w_ = 0, sums_h_ = 0;
+    bool averaged_ = false; ///< the last layer recorded was of several samples
+    SDL_GPUBuffer* glow_buffer_ = nullptr;
+    std::uint32_t glow_size_ = 0;
+};
+
+} // namespace starspeed::platform

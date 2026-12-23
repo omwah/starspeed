@@ -3,6 +3,7 @@
 #include "core/error.h"
 #include "input/input.h"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -39,6 +40,9 @@ namespace starspeed::settings {
 ///     correct_aspect = false # a 320x200 picture (the original games) is shown 4:3, its pixels
 ///                            # taller than wide as on the displays it was made for, and the
 ///                            # window is sized to that; written only when true
+///     antialias = 0          # the edges of the 3D scenes of a pack game smoothed: 0 (off), or 4
+///                            # or 8 samples a pixel (--antialias and STARSPEED_ANTIALIAS override
+///                            # it); written only when not 0; only a game with 3D scenes offers it
 ///     detail = 3            # graphics detail in a fight, 1 .. 3 (3 the most)
 ///     field_of_view = 90     # degrees across a flown view, 30 .. 150, in a game that lets the
 ///                            # player choose it (left out: the game's own; the original games
@@ -113,6 +117,9 @@ std::string scaling_word(scaling_choice choice);
 /// The choice a word names (one of those four, in any case); none for any other word.
 std::optional<scaling_choice> scaling_of(std::string_view word);
 
+/// What `[video] antialias` may be: off, and the samples a pixel.
+inline constexpr std::array<int, 3> antialias_choices{0, 4, 8};
+
 struct settings {
     struct {
         int scale = 3;
@@ -142,6 +149,9 @@ struct settings {
         scaling_choice scaling = scaling_choice::automatic;
         /// A 320x200 picture is shown 4:3 (its pixels taller than wide), the window sized to it.
         bool correct_aspect = false;
+        /// The samples a pixel the 3D scenes of a pack are drawn with, to smooth their edges: 4 or
+        /// 8, or 0: not smoothed (`antialias_choices`).
+        int antialias = 0;
     } video;
     struct {
         double volume = 0.8;

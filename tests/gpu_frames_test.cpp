@@ -800,9 +800,10 @@ games::present::draw_object placed(int model, std::int16_t dx, std::int16_t dy, 
 /// layer of two passes of `painter` (the view, and a small window at the top right as a target's
 /// display draws); then over them an index, a colour, and colours laid partly over the lamp's glow.
 /// With `mask`, a pass after the painter's that cuts pixels out of the layer on the processor (as
-/// a body's fade does).
+/// a body's fade does). The layer is of `samples` samples a pixel.
 void draw_mesh_scene(two_plane_renderer& r, mesh_layer& layer,
-                     games::present::model_painter& painter, int k, bool mask = false) {
+                     games::present::model_painter& painter, int k, bool mask = false,
+                     int samples = 1) {
     const int w = 64, h = 40;
     r.set_layers_kept(true);
     r.set_palette(0, ramp());
@@ -810,7 +811,7 @@ void draw_mesh_scene(two_plane_renderer& r, mesh_layer& layer,
     r.fill_rect({}, {90}, {0, 0, 32, 40});
     r.draw_sprite({}, 32, 0, rgba_picture(32, 40, {40, 50, 60, 255}));
     std::vector<std::uint8_t> indexed(static_cast<std::size_t>(w) * h, 0);
-    layer.start(w * k, h * k);
+    layer.start(w * k, h * k, samples);
     games::present::paint_target t;
     t.pixels = indexed.data();
     t.pitch = w;
@@ -895,6 +896,61 @@ TEST_F(gpu_frame, a_layer_of_meshes_and_glows_is_drawn_in_the_frames_pass_withou
         r.set_layers_kept(false);
         EXPECT_TRUE(test::compare_frame_pictures(r.screen_image(), truth, {}, 0).ok());
     }
+}
+
+TEST_F(gpu_frame, a_layer_of_several_samples_is_drawn_and_averaged_on_the_gpu_as_in_software) {
+    // The layer smoothed by 4 and 8 samples a pixel: made by the executor in its own command
+    // buffer, by the painters' GPU with one picture read back, by that a sample at a time, and by
+    // the software painter. The meshes are the same in all the GPU's, the glows within 3 a channel,
+    // and so is all of it of the software painter's.
+    const mesh_scene scene;
+    auto painter = games::present::make_gpu_painter(scene.source(), g->painters_gpu());
+    auto in_software = games::present::make_software_painter(scene.source());
+    for (const int k : {1, 2})
+        for (const int samples : {4, 8}) {
+            SCOPED_TRACE(k);
+            SCOPED_TRACE(samples);
+            two_plane_renderer r(k, space_of(64, 40)), soft(k, space_of(64, 40));
+            mesh_layer layer, soft_layer;
+            draw_mesh_scene(r, layer, *painter, k, false, samples);
+            draw_mesh_scene(soft, soft_layer, *in_software, k, false, samples);
+            const auto f = r.describe_frame();
+            ASSERT_NE(f.meshes, nullptr);
+            ASSERT_EQ(f.meshes->passes().size(), 2u * static_cast<std::size_t>(samples));
+            ASSERT_TRUE(f.meshes->all_on_gpu());
+            const auto glows = test::glow_pixels(f);
+            core::stages_begin();
+            const auto made = g->make(f);
+            EXPECT_EQ(core::stages_end().read_back, 0u);
+            ASSERT_FALSE(made.pixels.empty()) << g->error;
+            const auto& sent = g->executor().sent();
+            EXPECT_TRUE(sent.layer_drawn);
+            const auto loose = loosely(sent.blended_at, glows);
+            core::stages_begin();
+            const auto read = software(f);
+            EXPECT_EQ(core::stages_end().read_back, 64u * 40u * 4u * static_cast<unsigned>(k * k))
+                << "one picture of the layer, whatever the samples";
+            const auto d = test::compare_frame_pictures(made, read, loose, 3);
+            EXPECT_TRUE(d.ok()) << d.told();
+            // (The software painter's: a device may round a lit face's colour its own way.)
+            const auto painted = software(soft.describe_frame());
+            ASSERT_EQ(painted.pixels.size(), made.pixels.size());
+            int worst = 0;
+            for (std::size_t i = 0; i < made.pixels.size(); ++i)
+                worst = std::max(worst, std::abs(int{made.pixels[i]} - int{painted.pixels[i]}));
+            EXPECT_LE(worst, 3);
+            // A device that cannot add the samples up: each is read back, and the mean made here.
+            layer.draw_whole_with([](const mesh_layer&, std::uint8_t*) { return false; });
+            const auto each = test::compare_frame_pictures(made, software(f), loose, 3);
+            EXPECT_TRUE(each.ok()) << each.told();
+            // (And it is smoothed: a layer of one sample is another picture.)
+            two_plane_renderer plain(k, space_of(64, 40));
+            mesh_layer plain_layer;
+            draw_mesh_scene(plain, plain_layer, *painter, k);
+            EXPECT_FALSE(
+                test::compare_frame_pictures(made, software(plain.describe_frame()), loose, 3)
+                    .ok());
+        }
 }
 
 TEST_F(gpu_frame, a_layer_with_a_pass_drawn_on_the_processor_is_drawn_there_and_sent) {

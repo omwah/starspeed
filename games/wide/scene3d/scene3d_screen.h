@@ -82,6 +82,9 @@ public:
         core::layout_space space{};
         present::presentation* presentation = nullptr; ///< what draws the meshes (not owned)
         std::shared_ptr<const space3d::trig> trig;
+        /// The samples a pixel the meshes are drawn with, to smooth their edges, read at each
+        /// picture (null, or 0 or 1 there: not smoothed). See `render::mesh_layer`.
+        std::shared_ptr<const int> antialias;
         /// The colours of the bodies' models (entries 0 to 239; none: those the screen finds).
         std::optional<content::palette> palette;
         /// A picture of the game's by name (null: none).

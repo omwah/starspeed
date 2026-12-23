@@ -1,6 +1,7 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/hooks/room_scripts.h"
+#include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/preferences.h"
 #include "games/common/present/graphics_report.h"
 #include "games/common/screens/cockpit_menu.h"
@@ -473,6 +474,23 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                              [](settings::settings& s, int) {
                                  s.video.correct_aspect = !s.video.correct_aspect;
                              }});
+        // (Likewise the smoothing of the 3D scenes, in a run with a window of a game that has any
+        // and draws meshes. Taken at the scene's next picture.)
+        if (const auto* scenes = scene3d_scripts();
+            preferences_->renderer_started() && scenes && !scenes->names().empty())
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return "Scene anti-aliasing: " +
+                            (s.video.antialias == 0 ? std::string("Off")
+                                                    : std::to_string(s.video.antialias) + "x");
+                 },
+                 [](settings::settings& s, int way) {
+                     const auto& all = settings::antialias_choices;
+                     const auto now = std::ranges::find(all, s.video.antialias);
+                     const int at = now == all.end() ? 0 : static_cast<int>(now - all.begin());
+                     s.video.antialias = all[static_cast<std::size_t>(
+                         round_about(at, way, static_cast<int>(all.size())))];
+                 }});
         return lines;
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)

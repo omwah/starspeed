@@ -1,5 +1,6 @@
 #include "settings/settings.h"
 
+#include <algorithm>
 #include <cctype>
 #include <optional>
 #include <sstream>
@@ -131,6 +132,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "interpolation", s.video.interpolation)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "video", "antialias", s.video.antialias)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "video", "detail", s.video.detail)))
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "field_of_view", s.video.field_of_view)))
@@ -212,6 +215,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         (s.video.window_percent < 25 || s.video.window_percent > 400)) {
         return fail(errc::invalid, "settings: [video] window_percent must be 25..400");
     }
+    if (std::ranges::find(antialias_choices, s.video.antialias) == antialias_choices.end())
+        return fail(errc::invalid, "settings: [video] antialias must be 0, 4 or 8");
     if (s.video.detail < 1 || s.video.detail > 3) {
         return fail(errc::invalid, "settings: [video] detail must be 1..3");
     }
@@ -315,6 +320,9 @@ std::string to_toml(const settings& s) {
         video.insert("scaling", scaling_word(s.video.scaling));
     if (s.video.correct_aspect)
         video.insert("correct_aspect", s.video.correct_aspect);
+    // (And the smoothing of the 3D scenes, written only where asked for.)
+    if (s.video.antialias != 0)
+        video.insert("antialias", s.video.antialias);
     t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},
