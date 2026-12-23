@@ -3,6 +3,7 @@
 #include "games/common/audio/cue_names.h"
 #include "games/common/screens/picture_slice.h"
 #include "games/common/screens/scroll_arrow.h"
+#include "games/common/ui/scroll_bar.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -903,8 +904,7 @@ bool original_trade_screen::pointer_scrolls(const ui::screen_context& ctx, std::
         return false;
     const int px = ctx.input.pointer_x(), py = ctx.input.pointer_y();
     if (const int list = list_under(px, py); list != 0) {
-        const int by = static_cast<int>(ctx.input.code_pressed("mouse:wheel_down")) -
-                       static_cast<int>(ctx.input.code_pressed("mouse:wheel_up"));
+        const int by = ctx.input.pressed("trade.choose") ? 0 : ui::list_notches(ctx.input);
         if (by != 0)
             scroll_list(list, by, list == 1 ? left : right);
     }

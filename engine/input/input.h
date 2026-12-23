@@ -102,6 +102,12 @@ public:
     /// Whether the input named `code` ("key:a") went down since the last `end_tick`, whatever it is
     /// bound to (for typing).
     bool code_pressed(const input_code& code) const { return pressed_codes_.contains(code); }
+    /// How many times the input named `code` went down since the last `end_tick` (the mouse's wheel
+    /// may give several notches in one tick).
+    int times_pressed(const input_code& code) const {
+        const auto it = press_counts_.find(code);
+        return it == press_counts_.end() ? 0 : it->second;
+    }
     /// Every input that went down since the last `end_tick`.
     const std::set<input_code>& codes_pressed() const { return pressed_codes_; }
     /// Whether the input named `code` is held now, whatever it is bound to.
@@ -169,6 +175,7 @@ private:
     std::set<input_code> ignored_; ///< held, but not since the screen changed (see `ignore_held`)
     std::set<std::string> pressed_, released_, repeated_;
     std::set<input_code> pressed_codes_;
+    std::map<input_code, int> press_counts_; ///< how many times each of them went down
     pointer_space space_;
     // (Positions and movements are kept in pixels of the picture.)
     int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;

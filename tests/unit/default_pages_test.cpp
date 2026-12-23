@@ -652,6 +652,15 @@ TEST(default_pages_mouse, the_wheel_scrolls_a_long_chart_list_and_the_pointer_fo
     click(s);
     EXPECT_EQ(chart->selected(), seen[18]);
     EXPECT_EQ(s.screens().top(), chart);
+    // Two notches in a tick are two.
+    const auto at = std::ranges::find(seen, chart->selected()) - seen.begin();
+    ASSERT_GE(at, 6);
+    for (int i = 0; i < 2; ++i) {
+        s.feed({input::input_event::kind::button, "mouse:wheel_up", true, 0, 0});
+        s.feed({input::input_event::kind::button, "mouse:wheel_up", false, 0, 0});
+    }
+    s.tick();
+    EXPECT_EQ(chart->selected(), seen[static_cast<std::size_t>(at) - 2]);
     // Whatever line the pointer is over is the one the page draws at that place.
     const int step = screens::default_chart_layout(metrics_for(run)).plain.list_step;
     for (const int k : {0, 3, 8}) {
@@ -664,6 +673,12 @@ TEST(default_pages_mouse, the_wheel_scrolls_a_long_chart_list_and_the_pointer_fo
         const auto& info = run.game->world().get<star_system_info>(chart->selected());
         EXPECT_NE(chosen->text.find(info.name), std::string::npos);
     }
+    // A click in the tick of a notch takes the line last drawn under the pointer.
+    const auto there = chart->selected();
+    s.feed({input::input_event::kind::button, "mouse:wheel_down", true, 0, 0});
+    s.feed({input::input_event::kind::button, "mouse:wheel_down", false, 0, 0});
+    click(s);
+    EXPECT_EQ(chart->selected(), there);
 }
 
 namespace {

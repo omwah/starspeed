@@ -8,10 +8,20 @@
 
 namespace starspeed::games::ui {
 
-/// Which way a notch of the mouse's wheel turned this tick: -1 up, 1 down, 0 not at all.
+/// Which way the mouse's wheel turned this tick, however many notches: -1 up, 1 down, 0 not at
+/// all (for what moves a step at a time).
 inline int wheel_way(const input::input_state& in) {
     return static_cast<int>(in.code_pressed("mouse:wheel_down")) -
            static_cast<int>(in.code_pressed("mouse:wheel_up"));
+}
+
+/// How many notches the wheel turned this tick, those down less those up, for a list to scroll by.
+/// None in a tick that also takes a line, by a click or by the choosing key: what is taken is what
+/// the page last drawn shows, not what the notch would have brought in its place.
+inline int list_notches(const input::input_state& in) {
+    if (in.code_pressed("mouse:left") || in.pressed("ui.select"))
+        return 0;
+    return in.times_pressed("mouse:wheel_down") - in.times_pressed("mouse:wheel_up");
 }
 
 /// The colours of a scroll bar.

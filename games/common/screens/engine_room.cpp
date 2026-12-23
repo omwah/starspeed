@@ -2,6 +2,7 @@
 
 #include "games/common/screens/picture_slice.h"
 #include "games/common/screens/scroll_arrow.h"
+#include "games/common/ui/scroll_bar.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -957,10 +958,8 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
     read_held();
     turn();
     if (room_->over_rack(pointer_x_, pointer_y_)) {
-        if (ctx.input.code_pressed("mouse:wheel_up"))
-            room_->scroll_rack(animation_, -1);
-        if (ctx.input.code_pressed("mouse:wheel_down"))
-            room_->scroll_rack(animation_, 1);
+        if (const int notches = ui::list_notches(ctx.input); notches != 0)
+            room_->scroll_rack(animation_, notches);
     }
     // The keys move the pointer about the board (in the rack, a place at a time).
     const auto& space = room_->data().space;

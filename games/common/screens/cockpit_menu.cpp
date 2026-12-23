@@ -6,6 +6,7 @@
 #include "games/common/ui/quit_prompt.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace starspeed::games::screens {
 
@@ -67,6 +68,12 @@ int cockpit_menu_screen::line_width(const window_pages_layout& layout, std::size
 void cockpit_menu_screen::follow_choice() {
     if (selected_ < first_ || selected_ >= first_ + page_ || first_ >= items_.size())
         first_ = selected_ / page_ * page_;
+}
+
+std::size_t cockpit_menu_screen::page_shown() const {
+    // (With the last line shown it is the last page, wherever the wheel has left the first.)
+    const bool at_end = first_ + page_ >= items_.size();
+    return at_end ? (items_.size() + page_ - 1) / page_ : first_ / page_ + 1;
 }
 
 void cockpit_menu_screen::scroll(int by) {
@@ -145,6 +152,12 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     const auto count = items_.size();
     if (count == 0 || plain_)
         return screen_action::none();
+    // (A click is told by the page as it was last drawn, whatever moves the lines this tick. The
+    // bar stands over the lines' band: the pointer on it is on no line.)
+    const bool pressed = in.code_pressed("mouse:left");
+    const auto drawn = first_;
+    const auto beside = bar();
+    const bool on_bar = beside.on(in.pointer_x(), in.pointer_y());
     if (in.pressed("ui.up") && selected_ > 0)
         --selected_;
     if (in.pressed("ui.down") && selected_ + 1 < count)
@@ -158,22 +171,20 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     }
     follow_choice();
     constexpr int lines_a_notch = 3;
-    scroll(ui::wheel_way(in) * lines_a_notch);
-    // (The bar stands over the lines' band: the pointer on it is on no line.)
-    const auto beside = bar();
-    const bool on_bar = beside.on(in.pointer_x(), in.pointer_y());
-    if (on_bar && in.code_pressed("mouse:left")) {
+    scroll(ui::list_notches(in) * lines_a_notch);
+    if (on_bar && pressed) {
         const int press = beside.press(in.pointer_x(), in.pointer_y());
         scroll(std::abs(press) == 2 ? press / 2 * static_cast<int>(page_) : press * lines_a_notch);
         return screen_action::none();
     }
-    const auto first = first_;
-    const int under = on_bar ? 0
-                             : line_at(in.pointer_x(), in.pointer_y() + raised_,
-                                       static_cast<int>(std::min(count - first, page_)));
-    const bool clicked = in.code_pressed("mouse:left") && in.pressed("ui.select");
+    const auto first = pressed ? drawn : first_;
+    const int under =
+        on_bar ? 0
+               : line_at(in.pointer_x(), in.pointer_y() + raised_,
+                         static_cast<int>(std::min(count - std::min(count, first), page_)));
+    const bool clicked = pressed && in.pressed("ui.select");
     if (under > 0 && (clicked || in.pointer_dx() != 0 || in.pointer_dy() != 0))
-        selected_ = first + static_cast<std::size_t>(under - 1);
+        selected_ = first + static_cast<std::size_t>(under - 1), first_ = first;
     if (clicked && under == 0)
         return screen_action::none(); // (a click beside the lines chooses nothing)
     if (adjust_ && (in.pressed("ui.left") || in.pressed("ui.right"))) {
@@ -257,7 +268,7 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         return; // (the view is empty but for the stars)
     std::string title = capture_ ? capture_title_ : title_;
     if (!capture_ && !plain_ && items_.size() > page_)
-        title += " " + std::to_string(selected_ / page_ + 1) + "/" +
+        title += " " + std::to_string(page_shown()) + "/" +
                  std::to_string((items_.size() + page_ - 1) / page_);
     if (!title.empty()) {
         line(m.title_y - raised_, title, m.green);

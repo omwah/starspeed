@@ -252,12 +252,14 @@ back.
 A list or a menu longer than its page (the Keys pages, the saved games of the save and load dialog, a pack's menus
 and choices, a mod's page) has a scroll bar at its side: an arrow at each end, bright while there is more that way
 and dim while there is not, and between them a block that shows which part of the list is on the page. The mouse's
-wheel moves the list: three lines a notch in a menu, a column in the save and load dialog, where the bar runs over the
-columns, and a row in the lists of a trade page with a picture of its own. A click on an arrow of the bar does what a
-notch does (a row, on a mod's page) and a click above or below the block moves a page. Page Up and Page Down move a
-page in the program's menus, a pack's menu pages and the save and load dialog. The other keys and the gamepad do
-what they always did. A list that fits its page has no bar, and the wheel does nothing there. In a talk with the
-translator the wheel over the page moves the words as its two scroll buttons do, where there are more of them.
+wheel moves the list: three lines a notch in a menu, a column in the save and load dialog, where the bar runs over
+the columns, and a row in the lists of a trade page with a picture of its own. A click on an arrow of the bar does
+what a notch does (a row, on a mod's page) and a click above or below the block moves a page. Page Up and Page Down
+move a page in the program's menus, a pack's menu pages and the save and load dialog. Every notch of a quick turn
+counts. A click, or Return, takes the line the page shows: a notch in the same moment is passed over. The other
+keys and the gamepad do what they always did. A list that fits its page has no bar, and the wheel does nothing
+there. In a talk with the translator the wheel over the page moves the words as its two scroll buttons do, where
+there are more of them.
 
 In the ship viewer (a menu page, so the mouse is free) the left button held and dragged turns the model by hand:
 sideways turns it about its own vertical axis, up and down tips it about the screen's horizontal axis (dragging up lifts

@@ -166,6 +166,8 @@ private:
     std::size_t first_ = 0;      ///< the first line shown
     /// Turns to the page the choice is on, where it is not shown.
     void follow_choice();
+    /// Which page the title counts, from 1: the one the lines shown are on.
+    std::size_t page_shown() const;
     /// Moves the lines shown by `by` (up where negative), the choice staying among them.
     void scroll(int by);
     std::vector<std::function<screen_action()>> added_; ///< what the added lines do, which are the last

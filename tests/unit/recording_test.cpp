@@ -216,7 +216,7 @@ TEST(replay, the_mouses_wheel_is_recorded_and_played_again) {
             explicit wheel_tally(int& notches) : notches_(notches) {}
             std::string_view name() const override { return "wheel_tally"; }
             games::ui::screen_action update(games::ui::screen_context& ctx) override {
-                notches_ += games::ui::wheel_way(ctx.input);
+                notches_ += games::ui::list_notches(ctx.input);
                 return games::ui::screen_action::none();
             }
             void draw(games::ui::screen_context& ctx) override {
@@ -243,6 +243,11 @@ TEST(replay, the_mouses_wheel_is_recorded_and_played_again) {
         run.run_ticks(2);
     }
     EXPECT_EQ(live, 3);
+    // Three notches before one tick are three, live and played again.
+    for (int i = 0; i < 3; ++i)
+        run.feed(key("mouse:wheel_down", true)), run.feed(key("mouse:wheel_down", false));
+    run.run_ticks(2);
+    EXPECT_EQ(live, 6);
     const auto read =
         input::parse_recording(input::recording_text(recorder.finish(run.ticks())), "wheel");
     ASSERT_TRUE(read) << read.error().message;
@@ -250,7 +255,7 @@ TEST(replay, the_mouses_wheel_is_recorded_and_played_again) {
     rolled(second, again);
     games::headless_run played(second, [&again] { return static_cast<std::uint64_t>(again); });
     ASSERT_TRUE(played.play(*read));
-    EXPECT_EQ(again, 3);
+    EXPECT_EQ(again, 6);
     EXPECT_EQ(played.state_hash(), run.state_hash());
     EXPECT_EQ(played.picture_hash(), run.picture_hash());
 }

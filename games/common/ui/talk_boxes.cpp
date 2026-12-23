@@ -125,10 +125,8 @@ bool answer_list::point(const input::input_state& in, const answer_list_look& lo
     const bool enabled = under >= 0 && items()[static_cast<std::size_t>(under)].enabled;
     if (enabled && (in.pointer_dx() != 0 || in.pointer_dy() != 0))
         select(under);
-    if (in.code_pressed("mouse:wheel_up"))
-        select(std::max(0, selected() - 3));
-    if (in.code_pressed("mouse:wheel_down"))
-        select(std::min(count - 1, selected() + 3));
+    if (const int notches = list_notches(in); notches != 0)
+        select(std::clamp(selected() + 3 * notches, 0, std::max(0, count - 1)));
     if (!in.code_pressed("mouse:left") || !in.pressed("ui.select"))
         return false;
     if (enabled) {
@@ -246,11 +244,13 @@ menu_list::pointing menu_list::point(const input::input_state& in, const menu_li
     if (const auto bar = scrolling(look, space); bar.needed()) {
         constexpr int lines_a_notch = 3;
         first_ = first_shown(look), followed_ = selected();
-        scroll(wheel_way(in) * lines_a_notch, look);
-        scroll((static_cast<int>(in.code_pressed("key:pagedown")) -
-                static_cast<int>(in.code_pressed("key:pageup"))) *
-                   look.rows,
-               look);
+        // (A click takes the line last drawn under the pointer: nothing scrolls before it.)
+        scroll(list_notches(in) * lines_a_notch, look);
+        if (!in.code_pressed("mouse:left") && !in.pressed("ui.select"))
+            scroll((static_cast<int>(in.code_pressed("key:pagedown")) -
+                    static_cast<int>(in.code_pressed("key:pageup"))) *
+                       look.rows,
+                   look);
         if (in.code_pressed("mouse:left") && bar.on(in.pointer_x(), in.pointer_y())) {
             const int press = bar.press(in.pointer_x(), in.pointer_y());
             scroll(press == 2 || press == -2 ? press / 2 * look.rows : press * lines_a_notch, look);

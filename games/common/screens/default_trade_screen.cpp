@@ -5,6 +5,7 @@
 #include "games/common/screens/screens.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace starspeed::games::screens {
 
@@ -197,9 +198,9 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
         auto& at = side ? right_cursor_ : left_cursor_;
         auto& first = side ? right_first_ : left_first_;
         const int x = g.list_x(m, side);
-        const int wheel = ui::wheel_way(in);
+        const int wheel = ui::list_notches(in);
         if (wheel != 0 && in_rect({x, g.top, g.frame_w, g.frame_h}, in.pointer_x(), in.pointer_y()))
-            walk(side, wheel, lines_a_notch);
+            walk(side, wheel < 0 ? -1 : 1, std::abs(wheel) * lines_a_notch);
         for (int k = 0; !on_bar && k < g.rows && first + static_cast<std::size_t>(k) < rows.size();
              ++k)
             if (in_rect(g.row_band(m, x, k), in.pointer_x(), in.pointer_y())) {

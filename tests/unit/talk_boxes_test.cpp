@@ -278,6 +278,20 @@ TEST(menu_list, more_lines_than_its_rows_are_scrolled_by_the_wheel_the_bar_and_t
     EXPECT_FALSE(on.line) << "a click on the bar chooses no line";
     in.end_tick();
     EXPECT_EQ(list.first_shown(look), 1);
+    // A click in the tick of a notch takes the line last drawn under the pointer, and the notch is
+    // passed over; two notches in a tick are two.
+    move_to(in, 60, 40 + 12 + 2);
+    list.point(in, look, space);
+    in.end_tick();
+    press(in, "mouse:wheel_down"), press(in, "mouse:left");
+    const auto taken = list.point(in, look, space);
+    in.end_tick();
+    EXPECT_EQ(taken.line, 2);
+    EXPECT_EQ(list.first_shown(look), 1);
+    press(in, "mouse:wheel_down"), press(in, "mouse:wheel_down");
+    EXPECT_FALSE(list.point(in, look, space).clicked);
+    in.end_tick();
+    EXPECT_EQ(list.first_shown(look), 6);
     // Drawn: the lines from the first shown, and the bar's thumb.
     render::indexed_renderer r(space);
     list.draw(r, block_font(), look, space);

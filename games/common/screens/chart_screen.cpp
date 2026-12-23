@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -383,6 +384,12 @@ screen_action starmap_screen::update(screen_context& ctx) {
     } else if (a_list) {
         const auto page = plain_rows_for(ctx.line_height).rows;
         const auto last = order_.empty() ? std::size_t{0} : order_.size() - 1;
+        // (A click is told by the list as it was last drawn, whatever moves it this tick.)
+        const bool pressed = in.code_pressed("mouse:left");
+        const auto clicked_line =
+            pressed ? plain_line_at(in.pointer_x(), in.pointer_y(), ctx.line_height) : std::nullopt;
+        const int press =
+            pressed ? plain_bar(ctx.line_height).press(in.pointer_x(), in.pointer_y()) : 0;
         if (in.pressed("ui.down") || (!by_menu && in.pressed("chart.next")))
             step_system(1);
         if (in.pressed("ui.up") ||
@@ -396,22 +403,24 @@ screen_action starmap_screen::update(screen_context& ctx) {
         // The wheel moves the chosen line three at a time; the pointer chooses the line it is
         // over, and a click on a line takes it (a click elsewhere takes nothing).
         constexpr std::size_t wheel_lines = 3;
-        if (in.code_pressed("mouse:wheel_up") && !order_.empty())
-            choose(position_ >= wheel_lines ? position_ - wheel_lines : 0);
-        if (in.code_pressed("mouse:wheel_down") && !order_.empty())
-            choose(std::min(last, position_ + wheel_lines));
+        const int notches = !by_menu && in.pressed("chart.drive") ? 0 : ui::list_notches(in);
+        const auto rolled = static_cast<std::size_t>(std::abs(notches)) * wheel_lines;
+        if (notches < 0 && !order_.empty())
+            choose(position_ - std::min(position_, rolled));
+        if (notches > 0 && !order_.empty())
+            choose(std::min(last, position_ + rolled));
         // (A click on the scroll bar's arrows moves it as a notch does, beside its thumb a page.)
-        if (in.code_pressed("mouse:left") && !order_.empty()) {
-            const int press = plain_bar(ctx.line_height).press(in.pointer_x(), in.pointer_y());
+        if (!order_.empty()) {
             const auto by = press == 2 || press == -2 ? page : wheel_lines;
             if (press < 0)
                 choose(position_ - std::min(position_, by));
             if (press > 0)
                 choose(std::min(last, position_ + by));
         }
-        const auto under = plain_line_at(in.pointer_x(), in.pointer_y(), ctx.line_height);
-        clicked_off_list = in.code_pressed("mouse:left") && !under;
-        if (under && (in.pointer_dx() != 0 || in.pointer_dy() != 0 || in.code_pressed("mouse:left")))
+        const auto under =
+            pressed ? clicked_line : plain_line_at(in.pointer_x(), in.pointer_y(), ctx.line_height);
+        clicked_off_list = pressed && !under;
+        if (under && (pressed || in.pointer_dx() != 0 || in.pointer_dy() != 0))
             choose(*under);
     } else {
         if (in.pressed("chart.next"))

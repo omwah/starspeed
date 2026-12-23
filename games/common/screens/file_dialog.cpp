@@ -69,6 +69,11 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
     }
     if (in.pressed("ui.back"))
         return screen_action::pop();
+    // (A click is told by the files as they were last drawn, whatever moves them this tick.)
+    const bool pressed = in.code_pressed("mouse:left");
+    const auto drawn = first_column_;
+    const auto beside = bar();
+    const bool on_bar = beside.on(in.pointer_x(), in.pointer_y());
     // The arrows move among the files: down the column, then across the columns.
     const auto count = files_.size();
     const auto rows = this->rows(), shown_columns = columns();
@@ -94,12 +99,12 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
     else if (now >= first_column_ + shown_columns)
         first_column_ = now + 1 - shown_columns;
     const auto page = static_cast<int>(shown_columns);
-    scroll(ui::wheel_way(in) + (static_cast<int>(in.code_pressed("key:pagedown")) -
-                                static_cast<int>(in.code_pressed("key:pageup"))) *
-                                   page);
-    const auto beside = bar();
-    const bool on_bar = beside.on(in.pointer_x(), in.pointer_y());
-    if (on_bar && in.code_pressed("mouse:left")) {
+    const bool taking = in.code_pressed("key:return") || in.code_pressed("key:keypad enter");
+    scroll((taking ? 0 : ui::list_notches(in)) +
+           (static_cast<int>(in.code_pressed("key:pagedown")) -
+            static_cast<int>(in.code_pressed("key:pageup"))) *
+               page);
+    if (on_bar && pressed) {
         const int press = beside.press(in.pointer_x(), in.pointer_y());
         scroll(std::abs(press) == 2 ? press / 2 * page : press);
     }
@@ -143,14 +148,17 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
     std::size_t under = count;
     if (!on_bar && across >= 0 && down >= 0 && across / d.column_step < d.columns &&
         down / d.row_step < d.rows)
-        under = std::min(count,
-                         (first_column_ + static_cast<std::size_t>(across / d.column_step)) * rows +
-                             static_cast<std::size_t>(down / d.row_step));
-    const bool clicked = in.code_pressed("mouse:left") && under < count;
+        under = std::min(count, ((pressed ? drawn : first_column_) +
+                                 static_cast<std::size_t>(across / d.column_step)) *
+                                        rows +
+                                    static_cast<std::size_t>(down / d.row_step));
+    const bool clicked = pressed && under < count;
     if (under < count && (clicked || in.pointer_dx() != 0 || in.pointer_dy() != 0))
         selected_ = under;
-    if (clicked)
+    if (clicked) {
+        first_column_ = drawn;
         typed_.clear(); // (the file clicked, whatever had been typed)
+    }
     if (clicked || in.code_pressed("key:return") || in.code_pressed("key:keypad enter")) {
         std::string name = typed_;
         if (name.empty() && selected_ < count)

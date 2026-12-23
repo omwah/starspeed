@@ -162,10 +162,10 @@ screen_action mod_page_screen::update(screen_context& ctx) {
     const int arrow =
         in.code_pressed("mouse:left") ? bar().press(in.pointer_x(), in.pointer_y()) : 0;
     int scroll = arrow == 2 || arrow == -2 ? arrow / 2 * shown_rows : arrow;
-    if (in.code_pressed("mouse:wheel_up"))
-        scroll -= wheel_rows;
-    if (in.code_pressed("mouse:wheel_down"))
-        scroll += wheel_rows;
+    scroll += ui::list_notches(in) * wheel_rows;
+    // (A click is told by the rows as they were last drawn, whatever moves them this tick.)
+    const bool pressed = in.code_pressed("mouse:left");
+    const auto drawn = first_;
     if (scroll < 0)
         first_ -= std::min(first_, static_cast<std::size_t>(-scroll));
     if (scroll > 0)
@@ -196,9 +196,13 @@ screen_action mod_page_screen::update(screen_context& ctx) {
     const int x = in.pointer_x() - pl.view_x, y = in.pointer_y() - pl.first_y;
     int under = -1;
     if (x >= 0 && x < view_width() && y >= 0 && y / pl.row_height < pl.rows)
-        if (const auto at = first_ + static_cast<std::size_t>(y / pl.row_height); at < laid_.size())
+        if (const auto at =
+                (pressed ? drawn : first_) + static_cast<std::size_t>(y / pl.row_height);
+            at < laid_.size())
             under = laid_[at].choice;
-    const bool clicked = in.code_pressed("mouse:left") && in.pressed("ui.select");
+    const bool clicked = pressed && in.pressed("ui.select");
+    if (clicked && under >= 0)
+        first_ = drawn;
     if (under >= 0 && (clicked || in.pointer_dx() != 0 || in.pointer_dy() != 0))
         selected_ = static_cast<std::size_t>(under);
     if (clicked && under < 0)

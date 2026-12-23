@@ -1373,6 +1373,23 @@ TEST(mod_page, the_wheel_scrolls_three_rows_a_notch) {
     EXPECT_EQ(list.page->first_row(), 11u);
 }
 
+TEST(mod_page, a_click_in_the_tick_of_a_notch_takes_the_line_last_drawn_there) {
+    std::vector<std::size_t> taken;
+    auto source = fixed_page(short_lines(screens::page_content::kind::list, 20));
+    source.choose = [&](std::size_t line) {
+        taken.push_back(line);
+        return screens::page_answer{};
+    };
+    shown_page shown(std::move(source));
+    shown.click(60, 40);
+    ASSERT_EQ(taken.size(), 1u);
+    shown.s.feed({input::input_event::kind::button, "mouse:wheel_down", true, 0, 0});
+    shown.s.feed({input::input_event::kind::button, "mouse:wheel_down", false, 0, 0});
+    shown.s.tap("mouse:left");
+    ASSERT_EQ(taken.size(), 2u);
+    EXPECT_EQ(taken[1], taken[0]);
+}
+
 TEST(mod_page, keeps_a_line_wrapped_on_several_rows_whole_on_the_page_as_the_wheel_scrolls) {
     // Line 0 takes three rows, the rest one each.
     auto content = short_lines(screens::page_content::kind::list, 20);

@@ -28,6 +28,22 @@ TEST(input_state, tracks_level_and_edges) {
     EXPECT_FALSE(in.released("fire"));
 }
 
+TEST(input_state, several_notches_of_the_wheel_in_a_tick_are_counted) {
+    bindings b;
+    input_state in(b);
+    for (int i = 0; i < 3; ++i)
+        in.handle(key("mouse:wheel_down", true)), in.handle(key("mouse:wheel_down", false));
+    EXPECT_EQ(in.times_pressed("mouse:wheel_down"), 3);
+    EXPECT_EQ(in.times_pressed("mouse:wheel_up"), 0);
+    in.end_tick();
+    EXPECT_EQ(in.times_pressed("mouse:wheel_down"), 0);
+    // A key held down, told again as going down, is one press.
+    in.handle(key("key:a", true)), in.handle(key("key:a", true));
+    EXPECT_EQ(in.times_pressed("key:a"), 1);
+    in.swallow_presses();
+    EXPECT_EQ(in.times_pressed("key:a"), 0);
+}
+
 TEST(input_state, action_stays_down_while_any_binding_is_held) {
     bindings b;
     b.set("fire", {"key:space", "pad:south"});

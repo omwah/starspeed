@@ -555,10 +555,9 @@ void screen::answer_choice(ui::screen_context& ctx) {
                 scene.answer(number_of(w.first + *pointed.line));
             return;
         }
-        if (in.code_pressed("mouse:wheel_up"))
-            menu_list_.select(std::max(0, menu_list_.selected() - 3));
-        if (in.code_pressed("mouse:wheel_down"))
-            menu_list_.select(std::min(count - 1, menu_list_.selected() + 3));
+        if (const int notches = ui::list_notches(in); notches != 0)
+            menu_list_.select(
+                std::clamp(menu_list_.selected() + 3 * notches, 0, std::max(0, count - 1)));
         const bool chosen = menu_list_.handle(in) == ui::menu::result::chosen;
         menu_first_ = menu_window_of(up, menu_list_.selected(), font, ctx.colors).first;
         if (chosen)

@@ -527,6 +527,15 @@ TEST(window_pages, the_file_dialog_keeps_the_case_typed_only_where_the_layout_as
 
 namespace {
 
+/// Two presses in one tick, each let go before it.
+void notch_with(session& s, const char* first, const char* then) {
+    for (const char* code : {first, then}) {
+        s.feed({input::input_event::kind::button, code, true, 0, 0});
+        s.feed({input::input_event::kind::button, code, false, 0, 0});
+    }
+    s.tick();
+}
+
 /// Puts the pointer on (x, y) and clicks there.
 void click(session& s, int x, int y) {
     s.feed({input::input_event::kind::pointer, {}, false, x, y});
@@ -610,6 +619,67 @@ TEST(window_pages, a_menu_longer_than_its_page_has_a_bar_and_the_wheel_scrolls_i
     EXPECT_LE(screens::cockpit_menu_screen::line_width(l, lines + 1), m.text_w);
 }
 
+TEST(window_pages, a_click_in_the_tick_of_a_notch_takes_the_line_last_drawn_there) {
+    const auto l = moved();
+    const auto& m = l.menu;
+    const auto lines = static_cast<std::size_t>(m.lines_a_page);
+    const auto font = small_font();
+    std::vector<screens::cockpit_menu_screen::item> items(5 * lines, {"X", true});
+    std::vector<std::size_t> taken;
+    auto made = std::make_unique<screens::cockpit_menu_screen>("main_menu", moved_assets(), "Main",
+                                                               items, [&taken](std::size_t i) {
+                                                                   taken.push_back(i);
+                                                                   return ui::screen_action::none();
+                                                               });
+    auto* menu = made.get();
+    session s(font, ui::default_bindings());
+    s.screens().push(std::move(made));
+    s.feed({input::input_event::kind::pointer, {}, false, m.text_x + 5, m.first_y + 2});
+    s.tick();
+    recording_renderer r;
+    const auto title = [&](const char* words) {
+        record(*menu, r, font);
+        return r.find(words) != nullptr;
+    };
+    EXPECT_TRUE(title("Main 1/5"));
+    // The first line is drawn under the pointer: a click with a notch, or a key that turns the
+    // page, in its tick takes that one, whichever is told first.
+    for (const char* other : {"mouse:wheel_down", "key:pagedown"})
+        for (const bool click_first : {false, true}) {
+            taken.clear();
+            for (const char* code :
+                 {click_first ? "mouse:left" : other, click_first ? other : "mouse:left"}) {
+                s.feed({input::input_event::kind::button, code, true, 0, 0});
+                s.feed({input::input_event::kind::button, code, false, 0, 0});
+            }
+            s.tick();
+            EXPECT_EQ(taken, std::vector<std::size_t>{0}) << other << click_first;
+            EXPECT_TRUE(title("Main 1/5")) << other << click_first;
+        }
+    // So does Return with a notch: it takes the line that was marked.
+    taken.clear();
+    s.feed({input::input_event::kind::button, "mouse:wheel_down", true, 0, 0});
+    s.feed({input::input_event::kind::button, "mouse:wheel_down", false, 0, 0});
+    s.tap("key:return");
+    EXPECT_EQ(taken, std::vector<std::size_t>{0});
+    // Several notches of a tick all count, and the title counts the page of the lines shown.
+    for (int i = 0; i < 2; ++i) {
+        s.feed({input::input_event::kind::button, "mouse:wheel_down", true, 0, 0});
+        s.feed({input::input_event::kind::button, "mouse:wheel_down", false, 0, 0});
+    }
+    s.tick();
+    s.tap("mouse:left");
+    ASSERT_EQ(taken.size(), 2u);
+    EXPECT_EQ(taken.back(), 6u) << "two notches of three lines";
+    EXPECT_TRUE(title(("Main " + std::to_string(6 / lines + 1) + "/5").c_str()));
+    for (int i = 0; i < 40; ++i)
+        notch(s, "mouse:wheel_down");
+    EXPECT_TRUE(title("Main 5/5"));
+    notch(s, "mouse:wheel_up");
+    EXPECT_TRUE(title(("Main " + std::to_string((4 * lines - 3) / lines + 1) + "/5").c_str()))
+        << "by the lines shown, not the line marked";
+}
+
 TEST(window_pages, the_file_dialog_scrolls_to_the_files_past_its_last_column) {
     const auto l = moved();
     const auto& d = l.dialog;
@@ -668,6 +738,30 @@ TEST(window_pages, the_file_dialog_scrolls_to_the_files_past_its_last_column) {
     EXPECT_TRUE(shown(page + rows));
     s.tap("key:return");
     EXPECT_EQ(accepted, "F" + std::to_string(page + rows));
+    // A click or Return in the tick of a notch takes the file last drawn there or marked, not the
+    // one the notch would have brought in its place.
+    s.tap("key:return"); // (the error is read)
+    s.tick();
+    ASSERT_EQ(dialog->selected(), 0u);
+    ASSERT_TRUE(shown(0));
+    for (const char* take : {"mouse:left", "key:return"}) {
+        accepted.clear();
+        s.feed({input::input_event::kind::pointer,
+                {},
+                false,
+                l.window.x + d.list.x + 1,
+                l.window.y + d.list.y + 1});
+        s.tick();
+        notch_with(s, "mouse:wheel_down", take);
+        EXPECT_EQ(accepted, "F0") << take;
+        EXPECT_TRUE(shown(0));
+        s.tap("key:return"); // (the error is read)
+        s.tick();
+    }
+    // Every notch of a tick counts.
+    notch_with(s, "mouse:wheel_down", "mouse:wheel_down");
+    EXPECT_FALSE(shown(rows));
+    EXPECT_TRUE(shown(2 * rows));
     // Files that fit are not moved.
     accepted.clear();
     auto fits = dialog_of(page, &accepted);

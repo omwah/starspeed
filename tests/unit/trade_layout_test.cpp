@@ -1185,6 +1185,12 @@ public:
         session_->tick();
         session_->draw();
     }
+    /// Notches of the wheel and a left click in one tick.
+    void notch_and_click(const char* code) {
+        session_->feed({input::input_event::kind::button, code, true, 0, 0});
+        session_->feed({input::input_event::kind::button, code, false, 0, 0});
+        press_here();
+    }
     /// A left click where the pointer already is.
     void press_here() {
         session_->tap("mouse:left");
@@ -2304,6 +2310,19 @@ TEST(trade_layout, the_wheel_scrolls_a_list_whose_arrows_are_in_the_picture_too)
     run.point(middle(l.left_slots[2]));
     run.notch("mouse:wheel_up");
     EXPECT_EQ(top_of(run, l, false), left[0]);
+}
+
+TEST(trade_layout, a_click_in_the_tick_of_a_notch_takes_the_row_last_drawn_there) {
+    for (const auto& l : {test_layout(), arrowed_layout()}) {
+        trade_run run(l, everything());
+        const auto left = trade_page::left_items(run.trade());
+        run.point(middle(l.left_slots[2]));
+        run.notch_and_click("mouse:wheel_down");
+        const auto& offered = run.trade().offered(games::trade::category::components);
+        ASSERT_EQ(offered.size(), 1u);
+        EXPECT_EQ(offered.back(), left[2]);
+        EXPECT_EQ(top_of(run, l, false), left[0]);
+    }
 }
 
 TEST(trade_layout, the_wheel_and_an_arrow_work_after_the_keys_and_the_keys_after_them) {
