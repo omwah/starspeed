@@ -1,6 +1,7 @@
 #include "games/builtin_modules.h"
 
 #include "games/dos16/campaign/original_campaign.h"
+#include "games/dos16/campaign/original_ending.h"
 #include "games/dos16/combat/damage_unit.h"
 #include "games/dos16/host/original_run.h"
 #include "games/dos16/present/original_presentation.h"
@@ -72,6 +73,7 @@ common::side_makers make_side_makers() {
     made.wide_parts = screens::make_wide_fight_parts();
     made.scenes = common::make_wide_scenes_and_rooms();
     made.damage_unit = combat::player_damage_unit;
+    made.endings = common::make_original_ending_reckoner();
     return made;
 }
 
@@ -82,6 +84,7 @@ common::side_makers make_side_makers(hooks::game_kind kind) {
         made.openings = screens::make_original_opening_maker();
         made.saves = common::make_original_saves();
         made.damage_unit = combat::player_damage_unit;
+        made.endings = common::make_original_ending_reckoner();
         return made;
     }
     made.cockpits = screens::make_wide_cockpit_maker();
@@ -91,6 +94,7 @@ common::side_makers make_side_makers(hooks::game_kind kind) {
     made.wide_parts = screens::make_wide_fight_parts();
     made.scenes = common::make_wide_scenes_and_rooms();
     made.damage_unit = combat::wide::pack_damage_unit;
+    made.endings = common::make_own_species_reckoner();
     return made;
 }
 

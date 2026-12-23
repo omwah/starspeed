@@ -9,7 +9,8 @@
 
 namespace starspeed::games::common {
 
-/// The words the ending is made of: the 52 strings of its data file (`ending.bin`: the 17 species'
+/// The words the original games' ending is made of (the page of their sentence plan,
+/// `ending_reckoner::page`): the 52 strings of its data file (`ending.bin`: the 17 species'
 /// names, the phrases and the two clusters' names), and the short pieces the program itself holds
 /// (the words of the time taken and the lines that close the page, in the program's order).
 struct ending_words {
@@ -40,7 +41,5 @@ struct ending_page {
     /// Hyperspeed: an animation played after that, to its end or a key (its file's name; empty for none).
     std::string closing_scene;
 };
-ending_page make_ending_page(const ending_state& state, const ending_words& words,
-                             const ending_outcome& outcome);
 
 } // namespace starspeed::games::common

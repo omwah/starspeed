@@ -153,10 +153,17 @@ wide maths, the art of the blows) and the packs' 3D scenes and rooms (`common::s
 and `campaign_room.cpp`, in `games/wide/campaign`, are the wide library `starspeed_game_wide_campaign`, which reaches the
 campaign as its friend, with the walk of `--walk`, `games/wide/module/screen_walk.h`), and the numbers of a default rule
 each side keeps its own copy of (the damage unit of the player's ship: the original games' in
-`games/dos16/combat/damage_unit.h`, the packs' in `games/wide/combat/damage_unit.h`). The table of built-in modules
+`games/dos16/combat/damage_unit.h`, the packs' in `games/wide/combat/damage_unit.h`), and how the default ending rules
+reckon how the expedition went (`common::ending_reckoner`, `campaign/ending_reckoner.h`). The campaign gives that
+reckoning a record of the expedition with one entry for each species it asks for (`expedition_record`,
+`campaign/ending_report.h`): the original games' reckoning (`games/dos16/campaign/original_ending.h`) asks for the first
+game's 17 aliens and keeps their record (`ending_state`), its numbers and the sentence plan of the ending's page; a
+pack's (`make_own_species_reckoner`, also the default where none is given) asks for the species numbered from 2 to the
+game's highest and cuts the outcome by the first game's numbers over them, a species it does not reach counting as gone,
+as the record of the 17 counted one with no systems; it has no sentence plan. The table of built-in modules
 gives the makers of the game's kind (`games::make_side_makers(kind)`: for an original game the cockpits of its world,
-the opening movie and the saved games; for a pack the wide world's cockpits, the opening movie of its title models,
-the fights' dressing and the 3D scenes and rooms); `originals::default_rules` gives the original games' to a campaign
+the opening movie, the saved games and the first game's ending record; for a pack the wide world's cockpits, the
+opening movie of its title models, the fights' dressing, the 3D scenes and rooms and the record of its own species); `originals::default_rules` gives the original games' to a campaign
 run without modules, and a campaign given none has none of those parts. (`games::make_side_makers()` and
 `make_cockpit_maker()`, with both worlds' cockpits, are for the tests and tools that run either world without a host.)
 The cockpit itself is the core's `combat_screen` (the frame loop, input, ship, messages, pauses, meetings, the drive

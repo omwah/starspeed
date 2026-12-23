@@ -8,6 +8,7 @@
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/chart_subsystem.h"
 #include "games/common/campaign/default_rules.h"
+#include "games/common/campaign/ending_reckoner.h"
 #include "games/common/campaign/ending_screen.h"
 #include "games/common/campaign/ending_subsystem.h"
 #include "games/common/campaign/ending_text.h"
@@ -382,7 +383,7 @@ public:
     /// `told` is false (the launcher's own screens).
     std::unique_ptr<ui::screen> make_ending(const std::string& outcome_name = {}, bool told = true);
     /// The same for a given account of the expedition.
-    std::unique_ptr<ui::screen> make_ending(const ending_state& state);
+    std::unique_ptr<ui::screen> make_ending(const expedition_record& record);
     /// Why `make_ending()` cannot make a screen for the game as it stands: what the game's files
     /// lack, as a line an author can act on. Empty if nothing it can name is wrong (it makes one,
     /// or something its words cannot say stops it). Changes nothing.
@@ -674,6 +675,13 @@ public:
     }
     /// A saved game's room, judged by the maker of the rooms (`read_saved_room`); none: refused.
     core::result<saved_room> read_room_saved(const nlohmann::json& in) const;
+    /// How the default ending rules reckon how the expedition went (the rules' own, else a record
+    /// of the game's own species).
+    const ending_reckoner& ending_reckoning() const {
+        return services_ && services_->has<ending_reckoner>()
+                   ? *ext::service_ref<ending_reckoner>(*services_)
+                   : own_species_reckoning();
+    }
     /// The codec of the original games' saved games (null: the game's rules hold none).
     const original_saves* original_saves_held() const {
         return services_ && services_->has<original_saves>()
@@ -709,12 +717,14 @@ private:
     std::unique_ptr<screens::credits_screen> make_credits();
     std::shared_ptr<content::image> load_bay_doors();
     std::unique_ptr<ui::screen> make_alien_menu();
-    ending_state ending_state_of_world() const;
+    /// How the expedition went, as far as the world knows: a record of as many species as the
+    /// rules' reckoning asks for (`ending_reckoning`).
+    expedition_record expedition_of_world() const;
     std::unique_ptr<ui::screen> original_status_page();
-    std::unique_ptr<ui::screen> ending_screen_of(const ending_state& state,
+    std::unique_ptr<ui::screen> ending_screen_of(const expedition_record& record,
                                                  const ending_outcome& outcome);
     /// The page the original's sentence plan makes for the outcome, over the ending's scene.
-    std::unique_ptr<ui::screen> ending_screen_of_words(const ending_state& state,
+    std::unique_ptr<ui::screen> ending_screen_of_words(const expedition_record& record,
                                                        const ending_outcome& outcome);
     /// Whether the original's sentence plan has all the words it needs (a pack has none).
     bool ending_plan_complete();

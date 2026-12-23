@@ -3,7 +3,6 @@
 #include "games/common/campaign/species_ratings.h"
 #include "games/common/combat/fight_shape.h"
 #include "games/common/supply/picture_words.h"
-#include "games/common/world/species_ids.h"
 
 #include <algorithm>
 #include <array>
@@ -30,25 +29,31 @@ constexpr std::size_t entering_words = 5, entering_unknown_words = 6; // the lin
 constexpr std::size_t attacking_words = 3, unknown_attacking_words = 4; // and of an attack
 } // namespace
 
-ending_state campaign::ending_state_of_world() const {
-    // How the expedition went, as far as the world knows.
-    ending_state state;
-    state.cluster = current_cluster_;
-    state.weights = rating_weights_of<first_game_aliens>(data().species_list, current_cluster_);
+expedition_record campaign::expedition_of_world() const {
+    // How the expedition went, as far as the world knows, for as many species as the rules'
+    // reckoning asks.
+    int highest = 0;
+    for (const auto& s : data().species_list)
+        highest = std::max(highest, s.number);
+    const std::size_t count = ending_reckoning().species_count(highest);
+    expedition_record record;
+    record.cluster = current_cluster_;
+    record.species.resize(count);
+    const auto weights = rating_weights_of(data().species_list, current_cluster_, count);
     // A species is gone when none of its systems is still standing (the original's flag for a
     // system taken is the trailer's fourth byte).
-    std::array<int, first_game_aliens> systems_left{};
+    std::vector<int> systems_left(count);
     for (const auto e : world_.view<star_system_info>()) {
         const auto& info = world_.get<star_system_info>(e);
         if (data().traits(info.species) && static_cast<std::size_t>(info.species - 2) < systems_left.size() &&
             info.trailer[3] == 0)
             ++systems_left[static_cast<std::size_t>(info.species - 2)];
     }
-    std::array<bool, first_game_aliens> treaty{};
+    std::vector<bool> treaty(count);
     for (const auto e : world_.view<variables>()) {
         const auto& vars = world_.get<variables>(e);
-        state.score = static_cast<std::int32_t>(vars.get("score.total"));
-        for (std::size_t r = 0; r < 17; ++r)
+        record.score = static_cast<std::int32_t>(vars.get("score.total"));
+        for (std::size_t r = 0; r < count; ++r)
             treaty[r] =
                 vars.get("treaty." + std::to_string(r + 2)) != 0 ||
                 vars.get(hooks::species_layout::named(static_cast<int>(r) + 2, "treaty")) != 0;
@@ -57,22 +62,24 @@ ending_state campaign::ending_state_of_world() const {
         // (A game with fewer than the original's four resources has fewer to count.)
         const auto& held = world_.get<trade::ship_cargo>(e).goods.resources;
         for (std::size_t r = 0; r < 4 && r < held.size(); ++r)
-            state.resources[r] = held[r];
+            record.resources[r] = held[r];
     }
-    for (std::size_t r = 0; r < 17; ++r) {
+    for (std::size_t r = 0; r < count; ++r) {
         // (Which species live in the cluster is a table of the program: a byte for each cluster.)
         const std::size_t at = r * 3 + static_cast<std::size_t>(current_cluster_);
-        state.in_cluster[r] =
+        auto& species = record.species[r];
+        species.in_cluster =
             ending_part().ending_presence.size() <= at || ending_part().ending_presence[at] != 0;
-        state.destroyed[r] = systems_left[r] == 0;
-        state.signed_treaty[r] = treaty[r];
+        species.destroyed = systems_left[r] == 0;
+        species.signed_treaty = treaty[r];
+        species.weights = weights[r];
     }
     for (const auto e : world_.view<system_deposits>())
         for (const auto slot : world_.get<system_deposits>(e).slots)
             if (slot == 0x14)
-                ++state.colony;
+                ++record.colony;
 
-    return state;
+    return record;
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending(const std::string& outcome_name, bool told) {
@@ -106,7 +113,7 @@ std::unique_ptr<ui::screen> campaign::make_ending(const std::string& outcome_nam
                              outcome.name.c_str());
             return nullptr;
         }
-        return ending_screen_of(ending_state_of_world(), outcome);
+        return ending_screen_of(expedition_of_world(), outcome);
     }
     return pages_service().ending(seen, outcome);
 }
@@ -163,11 +170,11 @@ bool campaign::has_conversation(int species) const {
     return talks_part().conversations.contains(key) && talks_part().dialog_files.contains(key);
 }
 
-std::unique_ptr<ui::screen> campaign::make_ending(const ending_state& state) {
-    return ending_screen_of(state, outcome_of(state, static_cast<int>(ticks_)));
+std::unique_ptr<ui::screen> campaign::make_ending(const expedition_record& record) {
+    return ending_screen_of(record, ending_reckoning().outcome(record, static_cast<int>(ticks_)));
 }
 
-std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state,
+std::unique_ptr<ui::screen> campaign::ending_screen_of(const expedition_record& record,
                                                        const ending_outcome& outcome) {
     // The outcome the layout declares, if it gives its own page and scene, is shown from that.
     if (ending_part().layout) {
@@ -201,13 +208,13 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state
             // (A named outcome with no words of its own has the original's page for its place.)
             auto named = outcome;
             named.variant = at;
-            return ending_screen_of_words(state, named);
+            return ending_screen_of_words(record, named);
         }
     }
-    return ending_screen_of_words(state, outcome);
+    return ending_screen_of_words(record, outcome);
 }
 
-std::unique_ptr<ui::screen> campaign::ending_screen_of_words(const ending_state& state,
+std::unique_ptr<ui::screen> campaign::ending_screen_of_words(const expedition_record& record,
                                                              const ending_outcome& outcome) {
     auto file = content_->ending_words();
     if (!file)
@@ -217,7 +224,10 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of_words(const ending_state&
     words.program = ending_part().ending_program_words;
     if (!words.complete())
         return nullptr;
-    return make_ending_screen(make_ending_page(state, words, outcome), outcome.variant);
+    auto page = ending_reckoning().page(record, words, outcome);
+    if (!page)
+        return nullptr;
+    return make_ending_screen(std::move(*page), outcome.variant);
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant,
@@ -845,18 +855,18 @@ std::unique_ptr<ui::screen> campaign::original_status_page() {
     auto a = status_assets();
     if (!a)
         return nullptr;
-    const auto state = ending_state_of_world();
+    const auto state = expedition_of_world();
     screens::status_screen::data d;
     for (std::size_t i = 0; i < 4; ++i)
         d.found[i] = state.resources[i];
     d.goal = resource_goal();
     d.colonies = state.colony;
-    for (std::size_t r = 0; r < 17; ++r) {
-        if (!state.in_cluster[r])
+    for (std::size_t r = 0; r < state.species.size(); ++r) {
+        if (!state.species[r].in_cluster)
             continue;
-        if (state.signed_treaty[r])
+        if (state.species[r].signed_treaty)
             d.treaties.push_back(screens::species_name(strings_, static_cast<int>(r) + 2));
-        if (state.destroyed[r])
+        if (state.species[r].destroyed)
             d.eliminated.push_back(screens::species_name(strings_, static_cast<int>(r) + 2));
     }
     d.time = state.score;
@@ -867,7 +877,7 @@ std::unique_ptr<ui::screen> campaign::original_status_page() {
         if (world_.get<variables>(e).get(world_var::carries_item) != 0)
             d.carried.push_back(status_words()[16]);
     const int table = current_cluster_ == 2 ? 403 : 110;
-    d.rating = std::max(0, expedition_rating(state) * 100 / table);
+    d.rating = std::max(0, ending_reckoning().rating(state) * 100 / table);
     congratulate_if_met(d);
     auto page =
         std::make_unique<screens::status_screen>(std::move(*a), std::move(d), instruments());

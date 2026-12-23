@@ -7,6 +7,7 @@
 #include "games/common/campaign/world_vars.h"
 #include "games/common/world/world_fields.h"
 #include "games/dos16/campaign/original_campaign.h"
+#include "games/dos16/campaign/original_ending.h"
 #include "games/dos16/combat/damage_unit.h"
 #include "games/dos16/present/original_presentation.h"
 #include "games/dos16/screens/dos_combat_screen.h"
@@ -92,6 +93,7 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
     sides.openings = screens::make_original_opening_maker();
     sides.saves = common::make_original_saves();
     sides.damage_unit = combat::player_damage_unit;
+    sides.endings = common::make_original_ending_reckoner();
     return common::default_rules(
         more, std::move(handlers),
         std::make_shared<const combat::species_makers>(combat::original_species_makers()), false,

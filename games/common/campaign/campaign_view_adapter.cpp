@@ -13,7 +13,8 @@ campaign_view_adapter::page_maker() {
 }
 
 ending_outcome campaign_view_adapter::original_ending_outcome() {
-    return outcome_of(game_.ending_state_of_world(), static_cast<int>(game_.ticks_));
+    return game_.ending_reckoning().outcome(game_.expedition_of_world(),
+                                            static_cast<int>(game_.ticks_));
 }
 
 std::vector<hooks::menu_line> campaign_view_adapter::original_menu_lines(std::string_view menu) {
@@ -45,7 +46,7 @@ std::unique_ptr<ui::screen> campaign_view_adapter::original_status_page() {
 }
 
 std::unique_ptr<ui::screen> campaign_view_adapter::original_ending(const ending_outcome& outcome) {
-    return game_.ending_screen_of(game_.ending_state_of_world(), outcome);
+    return game_.ending_screen_of(game_.expedition_of_world(), outcome);
 }
 
 entt::registry& campaign_view_adapter::world() {

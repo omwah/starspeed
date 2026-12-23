@@ -37,7 +37,8 @@ add_executable(starspeed_dos16_tests original_names_environment.cpp
   unit/species_makers_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/opl_test.cpp
   unit/adlib_sequencer_test.cpp unit/mt32_sequencer_test.cpp unit/space3d_test.cpp unit/combat_test.cpp
   unit/fight_hash_test.cpp unit/dialog_test.cpp unit/manifest_test.cpp unit/export_test.cpp unit/opening_test.cpp
-  unit/old_names_test.cpp unit/game_data_test.cpp unit/seams_test.cpp unit/cue_map_test.cpp unit/fine_font_test.cpp)
+  unit/old_names_test.cpp unit/game_data_test.cpp unit/seams_test.cpp unit/cue_map_test.cpp unit/fine_font_test.cpp
+  unit/ending_reckoner_test.cpp)
 add_executable(starspeed_wide_tests
   unit/save_description_test.cpp unit/png_read_test.cpp unit/gltf_read_test.cpp unit/item_table_test.cpp
   unit/species_layout_test.cpp unit/campaign_subsystem_test.cpp unit/save_points_test.cpp unit/save_sections_test.cpp

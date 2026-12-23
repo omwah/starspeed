@@ -1,9 +1,19 @@
 #include "games/common/campaign/ending_report.h"
 
+#include "games/common/campaign/ending_reckoner.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+
 namespace starspeed::games::common {
 
 namespace {
-bool destroyed(const ending_state& s, int species) { return s.destroyed[static_cast<std::size_t>(species - 2)]; }
+/// Whether the species `species` is gone: one the record does not reach keeps no system.
+bool destroyed(const expedition_record& r, int species) {
+    const auto at = static_cast<std::size_t>(species - 2);
+    return at >= r.species.size() || r.species[at].destroyed;
+}
 int count(bool b) { return b ? 1 : 0; }
 
 // A resource's worth: each unit gives `first` points, and the next one a point less, down to one.
@@ -16,20 +26,37 @@ int resource_points(int units, int first) {
     }
     return total;
 }
+
+/// The default ending rules' reckoning for a game of its own species: the record holds the
+/// species numbered from 2 to the highest the game has.
+class own_species_reckoner final : public ending_reckoner {
+public:
+    std::size_t species_count(int highest) const override {
+        return static_cast<std::size_t>(std::max(highest, 1) - 1);
+    }
+    ending_outcome outcome(const expedition_record& r, int random) const override {
+        return outcome_of(r, random);
+    }
+    int rating(const expedition_record& r) const override { return expedition_rating(r); }
+    std::optional<ending_page> page(const expedition_record&, const ending_words&,
+                                    const ending_outcome&) const override {
+        return std::nullopt;
+    }
+};
 } // namespace
 
-ending_outcome outcome_of(const ending_state& s, int random) {
-    return {expedition_rating(s), ending_variant(s), resource_verdict(s), danger_verdict(s),
-            colonists_lost(s, random)};
+ending_outcome outcome_of(const expedition_record& r, int random) {
+    return {expedition_rating(r), ending_variant(r), resource_verdict(r), danger_verdict(r),
+            colonists_lost(r, random)};
 }
 
-int expedition_rating(const ending_state& s) {
+int expedition_rating(const expedition_record& r) {
     int rating = 0;
-    if (s.cluster == 1) {
-        for (const auto r : s.resources)
-            rating += resource_points(r, 5);
-    } else if (s.cluster == 2) {
-        int left = s.colony;
+    if (r.cluster == 1) {
+        for (const auto held : r.resources)
+            rating += resource_points(held, 5);
+    } else if (r.cluster == 2) {
+        int left = r.colony;
         if (left != 0) {
             --left;
             rating = 0x32;
@@ -39,59 +66,59 @@ int expedition_rating(const ending_state& s) {
             --left;
         }
         rating += 10 * left;
-        for (const auto r : s.resources)
-            rating += resource_points(r, 10);
+        for (const auto held : r.resources)
+            rating += resource_points(held, 10);
     } else {
         return 0;
     }
-    for (std::size_t i = 0; i < s.weights.size(); ++i)
-        rating += s.weights[i].destroyed * count(s.destroyed[i]) +
-                  s.weights[i].treaty * count(s.signed_treaty[i]);
-    return static_cast<std::int16_t>(rating - static_cast<std::int16_t>(s.score / 250));
+    for (const auto& s : r.species)
+        rating +=
+            s.weights.destroyed * count(s.destroyed) + s.weights.treaty * count(s.signed_treaty);
+    return static_cast<std::int16_t>(rating - static_cast<std::int16_t>(r.score / 250));
 }
 
-int ending_variant(const ending_state& s) {
-    const int rating = static_cast<std::int16_t>(expedition_rating(s));
-    if (s.cluster == 1)
+int ending_variant(const expedition_record& r) {
+    const int rating = static_cast<std::int16_t>(expedition_rating(r));
+    if (r.cluster == 1)
         return rating > 0x5F ? 1 : 0;
-    if (s.cluster == 2 && rating > 0x15E)
+    if (r.cluster == 2 && rating > 0x15E)
         return rating < 0x191 ? 1 : 2;
     return 0;
 }
 
-int resource_verdict(const ending_state& s) {
+int resource_verdict(const expedition_record& r) {
     int sum = 0;
-    for (const auto r : s.resources)
-        sum = static_cast<std::int16_t>(sum + r);
-    if (s.cluster == 1)
+    for (const auto held : r.resources)
+        sum = static_cast<std::int16_t>(sum + held);
+    if (r.cluster == 1)
         return sum > 0x19 ? 2 : sum > 0x15 ? 1 : 0;
-    if (s.cluster == 2)
+    if (r.cluster == 2)
         return sum > 0x32 ? 2 : sum > 0x2D ? 1 : 0;
     return 0;
 }
 
-int danger_verdict(const ending_state& s) {
+int danger_verdict(const expedition_record& r) {
     int score = 0;
-    for (std::size_t i = 0; i < 17; ++i)
-        if (s.signed_treaty[i] && s.in_cluster[i])
+    for (const auto& s : r.species)
+        if (s.signed_treaty && s.in_cluster)
             --score;
-    if (s.cluster == 1) {
-        score += 3 - count(destroyed(s, 7)) - count(destroyed(s, 4)) - count(destroyed(s, 2));
+    if (r.cluster == 1) {
+        score += 3 - count(destroyed(r, 7)) - count(destroyed(r, 4)) - count(destroyed(r, 2));
         return score < -1 ? 2 : score < 1 ? 1 : 0;
     }
-    if (s.cluster == 2) {
-        score += count(!destroyed(s, 0xB)) - count(destroyed(s, 9)) + count(!destroyed(s, 2)) -
-                 count(destroyed(s, 0xC)) + 3 - count(destroyed(s, 0x12));
+    if (r.cluster == 2) {
+        score += count(!destroyed(r, 0xB)) - count(destroyed(r, 9)) + count(!destroyed(r, 2)) -
+                 count(destroyed(r, 0xC)) + 3 - count(destroyed(r, 0x12));
         return score < -2 ? 2 : score < 2 ? 1 : 0;
     }
     return 0;
 }
 
-int colonists_lost(const ending_state& s, int random) {
-    std::int32_t remaining = s.score / 4, allowance, step;
-    if (s.cluster == 1)
+int colonists_lost(const expedition_record& r, int random) {
+    std::int32_t remaining = r.score / 4, allowance, step;
+    if (r.cluster == 1)
         allowance = 1900, step = 100;
-    else if (s.cluster == 2)
+    else if (r.cluster == 2)
         allowance = 4000, step = 200;
     else
         return 0;
@@ -113,32 +140,13 @@ int colonists_lost(const ending_state& s, int random) {
     return lost > 0x60 ? 0x60 : static_cast<std::uint16_t>(lost);
 }
 
-std::string expedition_time(const ending_state& s, const std::array<std::string, 11>& words) {
-    const std::int32_t days_all = s.score / 4;
-    const std::int32_t months_all = days_all / 30;
-    const std::int32_t years = months_all / 12;
-    const std::int32_t months = months_all - 12 * years;
-    const std::int32_t days = days_all - 30 * months_all;
-    std::string out;
-    if (years != 0) {
-        out += std::to_string(years) + words[0];
-        if (years > 1)
-            out += words[1];
-        out += (months == 0 && days == 0) ? words[3] : words[2];
-    }
-    if (months != 0) {
-        out += std::to_string(months) + words[4];
-        if (months > 1)
-            out += words[5];
-        out += days == 0 ? words[7] : words[6];
-    }
-    if (days != 0) {
-        out += std::to_string(days) + words[8];
-        if (days > 1)
-            out += words[9];
-        out += words[10];
-    }
-    return out;
+std::unique_ptr<ending_reckoner> make_own_species_reckoner() {
+    return std::make_unique<own_species_reckoner>();
+}
+
+const ending_reckoner& own_species_reckoning() {
+    static const own_species_reckoner reckoner;
+    return reckoner;
 }
 
 } // namespace starspeed::games::common

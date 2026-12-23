@@ -1,12 +1,14 @@
 #pragma once
 // What the top level gives a game's rules for the parts each side of the program makes: the
 // cockpits of its fights, the original games' opening movie and saved games, and what the wide
-// world's fights are dressed with, and the packs' 3D scenes and rooms, and the numbers of the
-// default rules each side keeps. The table of built-in modules gives those of the kind of game the
-// host was opened for (`games::make_side_makers(kind)`); a campaign of an original game run without
-// modules is given the original games' (`originals::default_rules`).
+// world's fights are dressed with, and the packs' 3D scenes and rooms, and the numbers and the
+// ending's reckoning of the default rules each side keeps. The table of built-in modules gives
+// those of the kind of game the host was opened for (`games::make_side_makers(kind)`); a campaign
+// of an original game run without modules is given the original games'
+// (`originals::default_rules`).
 
 #include "ext/context.h"
+#include "games/common/campaign/ending_reckoner.h"
 #include "games/common/campaign/original_saves.h"
 #include "games/common/campaign/scenes_and_rooms.h"
 #include "games/common/screens/cockpit_maker.h"
@@ -32,6 +34,9 @@ struct side_makers {
     /// What the wide world's fights are dressed with (a system's bodies, the blows' art).
     std::unique_ptr<screens::wide_fight_parts> wide_parts;
     std::unique_ptr<scenes_and_rooms> scenes; ///< the packs' 3D scenes and rooms
+    /// How the default ending rules reckon how the expedition went: the original games' record of
+    /// the first game's 17 aliens, or a record of the game's own species (none: the latter).
+    std::unique_ptr<ending_reckoner> endings;
     /// How much damage breaks one point of the player's ship, by the cluster and the expedition's
     /// time, as the default combat rules give it (`hooks::combat_rules::damage_unit`): the original
     /// games' numbers, or the packs' own copy of them. None: a point is 192 whatever the time.

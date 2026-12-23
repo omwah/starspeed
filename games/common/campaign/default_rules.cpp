@@ -507,6 +507,8 @@ void provide_side_makers(ext::context& context, side_makers makers) {
         context.provide<screens::wide_fight_parts>(std::move(makers.wide_parts));
     if (makers.scenes)
         context.provide<scenes_and_rooms>(std::move(makers.scenes));
+    if (makers.endings)
+        context.provide<ending_reckoner>(std::move(makers.endings));
 }
 
 inherited_rule_stop set_inherited_rule_stop(inherited_rule_stop stop) {

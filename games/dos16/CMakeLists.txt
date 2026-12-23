@@ -44,7 +44,7 @@ target_link_libraries(starspeed_game_dos16_content PRIVATE nlohmann_json::nlohma
 
 # What the original games' side gives the campaign: a campaign loaded from an original's files, and the
 # codec of their saved games.
-add_library(starspeed_game_dos16_campaign STATIC campaign/original_campaign.cpp campaign/original_save.cpp)
+add_library(starspeed_game_dos16_campaign STATIC campaign/original_campaign.cpp campaign/original_ending.cpp campaign/original_save.cpp)
 add_library(starspeed::game_dos16_campaign ALIAS starspeed_game_dos16_campaign)
 target_include_directories(starspeed_game_dos16_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_dos16_campaign PUBLIC starspeed::game_campaign starspeed::game_dos16_content starspeed::import starspeed::formats starspeed::dos16_formats)
