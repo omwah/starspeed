@@ -855,8 +855,7 @@ TEST_F(gpu_frame, a_layer_of_meshes_and_glows_is_drawn_in_the_frames_pass_withou
     // glows within 3 a channel (each disc rounds on its own, three discs); the lamp hidden behind
     // the square has none on either; nothing read back, and the passes left on the layer.
     const mesh_scene scene;
-    auto painter =
-        games::present::make_gpu_painter(test::computed_trig(), scene.source(), g->painters_gpu());
+    auto painter = games::present::make_gpu_painter(scene.source(), g->painters_gpu());
     for (const int k : {1, 2, 3}) {
         SCOPED_TRACE(k);
         two_plane_renderer r(k, space_of(64, 40));
@@ -903,8 +902,7 @@ TEST_F(gpu_frame, a_layer_with_a_pass_drawn_on_the_processor_is_drawn_there_and_
     // whole layer drawn on the processor (the GPU's passes read back) and sent as a plane: the
     // picture as the software executor's, the glows too.
     const mesh_scene scene;
-    auto painter =
-        games::present::make_gpu_painter(test::computed_trig(), scene.source(), g->painters_gpu());
+    auto painter = games::present::make_gpu_painter(scene.source(), g->painters_gpu());
     two_plane_renderer r(2, space_of(64, 40));
     mesh_layer layer;
     draw_mesh_scene(r, layer, *painter, 2, true);
@@ -944,8 +942,7 @@ TEST_F(gpu_frame, frames_of_meshes_of_other_sizes_and_frames_without_come_one_af
     // layer's targets follow the size, and every picture is the software executor's but for the
     // glows and waiting colours.
     const mesh_scene scene;
-    auto painter =
-        games::present::make_gpu_painter(test::computed_trig(), scene.source(), g->painters_gpu());
+    auto painter = games::present::make_gpu_painter(scene.source(), g->painters_gpu());
     int compared = 0;
     for (const int k : {1, 3, 2, 3, 1}) {
         for (const int kind : {0, 1, 2}) {
@@ -1630,8 +1627,7 @@ TEST(gpu_frame_window, a_layer_the_executor_draws_on_the_gpu_is_drawn_there_alon
         GTEST_SKIP() << "no executor";
     }
     const mesh_scene scene;
-    auto painter =
-        games::present::make_gpu_painter(test::computed_trig(), scene.source(), window->gpu());
+    auto painter = games::present::make_gpu_painter(scene.source(), window->gpu());
     two_plane_renderer r(1, space_of(64, 40));
     mesh_layer layer;
     for (int n = 0; n < 3; ++n) {

@@ -295,7 +295,9 @@ TEST(original_meshes, without_a_gpu_the_painter_draws_as_the_original_painter) {
     }
 }
 
-TEST(original_meshes, a_pack_games_painter_draws_a_model_with_no_mesh_by_the_presentation_below) {
+TEST(original_meshes, a_pack_games_painter_draws_nothing_of_a_model_it_has_no_mesh_for) {
+    // A model the original's renderer draws, given to the truecolour presentation's painter with
+    // no mesh for it: neither picture is drawn on (it reaches no painter of the original games').
     const scene s;
     auto model = games::present::object_of(s.catalog, 0);
     model.z = -400;
@@ -307,22 +309,16 @@ TEST(original_meshes, a_pack_games_painter_draws_a_model_with_no_mesh_by_the_pre
     original->draw(model);
     original->end();
     ASSERT_NE(theirs, std::vector<std::uint8_t>(320 * 200, 0));
-    for (const bool below : {true, false}) {
-        auto drawing = games::present::make_truecolour_presentation(
-            2, {}, nullptr,
-            below ? std::shared_ptr<games::present::presentation>(
-                        games::present::make_original_presentation())
-                  : nullptr);
-        auto painter = drawing->make_painter(s.trig);
-        std::vector<std::uint8_t> ours(320 * 200, 0);
-        std::vector<std::uint8_t> rgba(640 * 400 * 4, 0);
-        games::present::paint_target target{ours.data(), 320, rgba.data(), 640, 400, 2};
-        painter->begin(s.view(), target);
-        painter->draw(model);
-        painter->end();
-        EXPECT_EQ(ours, below ? theirs : std::vector<std::uint8_t>(320 * 200, 0)) << below;
-        EXPECT_EQ(rgba, std::vector<std::uint8_t>(640 * 400 * 4, 0));
-    }
+    auto drawing = games::present::make_truecolour_presentation(2, {});
+    auto painter = drawing->make_painter(s.trig);
+    std::vector<std::uint8_t> ours(320 * 200, 0);
+    std::vector<std::uint8_t> rgba(640 * 400 * 4, 0);
+    games::present::paint_target target{ours.data(), 320, rgba.data(), 640, 400, 2};
+    painter->begin(s.view(), target);
+    painter->draw(model);
+    painter->end();
+    EXPECT_EQ(ours, std::vector<std::uint8_t>(320 * 200, 0));
+    EXPECT_EQ(rgba, std::vector<std::uint8_t>(640 * 400 * 4, 0));
 }
 
 TEST(original_meshes, a_layer_of_indices_is_laid_on_in_its_palette) {

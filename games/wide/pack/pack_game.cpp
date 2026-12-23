@@ -205,13 +205,14 @@ void apply_display(ext::registry& services, const pack_manifest& manifest, const
     auto meshes = std::make_shared<pack_meshes>(files);
     services.decorate<present::presentation>(
         "starspeed.display",
-        [shown, meshes](std::unique_ptr<present::presentation> below)
+        [shown, meshes](std::unique_ptr<present::presentation> /*below*/)
             -> std::unique_ptr<present::presentation> {
-            // (The original models a pack has no mesh for are drawn by the presentation below.)
+            // (It replaces the presentation below, which draws nothing of the pack's: a model the
+            // pack has no mesh for is not drawn, as its stand-in's shape drew nothing.)
             return present::make_framed_presentation(
                 shown.width, shown.height,
                 [meshes](const present::model_ref& ref) { return meshes->find(ref); }, nullptr,
-                shown.soft_text, std::move(below));
+                shown.soft_text);
         });
 }
 

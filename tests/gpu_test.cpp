@@ -73,9 +73,8 @@ protected:
     void paint(rgba_canvas& canvas, const present::mesh_model& model, const present::view3d& view,
                std::int16_t dx, std::int16_t dy, std::int16_t dz, bool software = false) {
         const present::mesh_model* shown = &model;
-        auto painter =
-            software ? present::make_software_painter(test::computed_trig(), always(shown))
-                     : present::make_gpu_painter(test::computed_trig(), always(shown), device);
+        auto painter = software ? present::make_software_painter(always(shown))
+                                : present::make_gpu_painter(always(shown), device);
         painter->begin(view, canvas.target());
         painter->draw(test::object_at(dx, dy, dz, test::identity_q15()));
         painter->end();
@@ -121,7 +120,7 @@ TEST_F(gpu, covers_the_same_pixels_as_the_software_painter) {
 
 TEST_F(gpu, the_targets_bracket_encloses_a_mesh_the_gpu_draws) {
     const present::mesh_model* shown = nullptr;
-    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), device);
+    auto painter = present::make_gpu_painter(always(shown), device);
     test::expect_bracket_encloses_mesh(*painter, shown);
     EXPECT_FALSE(device->lost());
 }
@@ -132,7 +131,7 @@ TEST_F(gpu, keeps_the_nearer_surface_whichever_comes_first) {
     for (const bool near_first : {true, false}) {
         rgba_canvas canvas(64, 40, 1);
         const present::mesh_model* shown = nullptr;
-        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), device);
+        auto painter = present::make_gpu_painter(always(shown), device);
         painter->begin(view, canvas.target());
         for (int n = 0; n < 2; ++n) {
             const bool near_now = (n == 0) == near_first;
@@ -259,7 +258,7 @@ TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_
         const auto before = canvas.rgba;
         auto through = std::make_shared<capturing>(device);
         const present::mesh_model* shown = &model;
-        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), through);
+        auto painter = present::make_gpu_painter(always(shown), through);
         painter->begin(view, canvas.target());
         painter->draw(test::object_at(3, 250, -4, test::identity_q15()));
         painter->end();
@@ -360,7 +359,7 @@ TEST_F(gpu, a_painter_may_outlive_the_window_that_had_its_gpu) {
         config.sound = false;
         auto window = platform::sdl_platform::create(config);
         ASSERT_TRUE(window) << window.error().message;
-        painter = present::make_gpu_painter(test::computed_trig(), always(shown), (*window)->gpu());
+        painter = present::make_gpu_painter(always(shown), (*window)->gpu());
         rgba_canvas canvas(64, 40, 1);
         painter->begin(test::straight_view(64, 40), canvas.target());
         painter->draw(test::object_at(7, 400, -5, test::identity_q15()));
@@ -411,8 +410,7 @@ TEST_F(gpu, a_plate_a_little_in_front_of_another_far_off_shows_whole_without_a_r
             rgba_canvas both(160, 100, 1), alone(160, 100, 1);
             for (const auto& [canvas, shown] : {std::pair{&both, &model}, {&alone, &front}}) {
                 const present::mesh_model* drawn = shown;
-                auto painter =
-                    present::make_gpu_painter(test::computed_trig(), always(drawn), device);
+                auto painter = present::make_gpu_painter(always(drawn), device);
                 painter->begin(view, canvas->target());
                 auto o = test::object_at(0, 0, 0, test::identity_q15());
                 o.z = -away;
@@ -433,7 +431,7 @@ TEST_F(gpu, a_raised_window_far_off_shows_whole_and_a_nearer_plate_still_hides_i
     const auto paint_far = [&](rgba_canvas& canvas, const present::mesh_model& model,
                                std::int32_t away) {
         const present::mesh_model* shown = &model;
-        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), device);
+        auto painter = present::make_gpu_painter(always(shown), device);
         painter->begin(view, canvas.target());
         auto o = test::object_at(0, 0, 0, test::identity_q15());
         o.z = -away;

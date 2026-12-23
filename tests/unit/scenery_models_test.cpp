@@ -57,8 +57,8 @@ struct pass {
         view.light =
             towards ? screens::light_in_camera(*towards, camera) : space3d::vec3{0, 0, 16384};
         const present::mesh_model* shown = &model;
-        auto painter = present::make_software_painter(
-            test::computed_trig(), [&shown](const present::model_ref&) { return shown; });
+        auto painter =
+            present::make_software_painter([&shown](const present::model_ref&) { return shown; });
         painter->begin(view, canvas.target());
         present::draw_object o;
         o.model = {"bodies", 0};

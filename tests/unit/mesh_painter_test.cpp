@@ -35,7 +35,7 @@ present::mesh_source always(const present::mesh_model*& model) {
 void paint(rgba_canvas& canvas, const present::mesh_model& model, const present::view3d& view,
            std::int16_t dx, std::int16_t dy, std::int16_t dz) {
     const present::mesh_model* shown = &model;
-    auto painter = present::make_software_painter(test::computed_trig(), always(shown));
+    auto painter = present::make_software_painter(always(shown));
     painter->begin(view, canvas.target());
     painter->draw(test::object_at(dx, dy, dz, test::identity_q15()));
     painter->end();
@@ -199,7 +199,7 @@ TEST(mesh_painter, software_keeps_the_nearer_surface_whichever_comes_first) {
     for (const bool near_first : {true, false}) {
         rgba_canvas canvas(64, 40, 1);
         const present::mesh_model* shown = nullptr;
-        auto painter = present::make_software_painter(test::computed_trig(), always(shown));
+        auto painter = present::make_software_painter(always(shown));
         painter->begin(view, canvas.target());
         for (int n = 0; n < 2; ++n) {
             const bool near_now = (n == 0) == near_first;
@@ -386,7 +386,7 @@ TEST(mesh_painter, a_lamp_behind_a_nearer_surface_has_no_glow) {
     lamp.parts[0].lamp = true;
     auto cover = test::square(30, {0, 0, 1, 1});
     const present::mesh_model* shown = &lamp;
-    auto painter = present::make_software_painter(test::computed_trig(), always(shown));
+    auto painter = present::make_software_painter(always(shown));
     rgba_canvas seen(64, 40, 1), hidden(64, 40, 1);
     painter->begin(view, seen.target());
     painter->draw(test::object_at(0, 400, 0, test::identity_q15()));
@@ -403,7 +403,7 @@ TEST(mesh_painter, a_lamp_behind_a_nearer_surface_has_no_glow) {
 
 TEST(mesh_painter, software_paints_inside_the_targets_bracket) {
     const present::mesh_model* shown = nullptr;
-    auto painter = present::make_software_painter(test::computed_trig(), always(shown));
+    auto painter = present::make_software_painter(always(shown));
     test::expect_bracket_encloses_mesh(*painter, shown);
 }
 
@@ -414,7 +414,7 @@ TEST(mesh_painter, a_lost_gpu_hands_the_frame_to_the_software_painter) {
     paint(soft, model, view, 3, 250, 4);
     const auto gpu = std::make_shared<lost_gpu>();
     const present::mesh_model* shown = &model;
-    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    auto painter = present::make_gpu_painter(always(shown), gpu);
     rgba_canvas hard(64, 40, 2);
     painter->begin(view, hard.target());
     painter->draw(test::object_at(3, 250, 4, test::identity_q15()));
@@ -490,7 +490,7 @@ TEST(mesh_painter, a_meshs_nose_is_nearer_the_camera_when_its_heading_turns_it_t
 TEST(mesh_painter, another_model_in_the_place_of_one_uploaded_is_uploaded_anew) {
     const auto gpu = std::make_shared<recording_gpu>();
     const present::mesh_model* shown = nullptr;
-    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    auto painter = present::make_gpu_painter(always(shown), gpu);
     std::optional<present::mesh_model> slot;
     slot.emplace(test::square(10, {1, 0, 0, 1}));
     shown = &*slot;
@@ -530,7 +530,7 @@ TEST(mesh_painter, a_painter_made_before_the_gpu_was_given_draws_on_it_once_it_i
         EXPECT_TRUE(painter->has_model({}));
         // Before the GPU: the software painter, as a presentation without one draws.
         rgba_canvas soft(64, 40, 1), before(64, 40, 1);
-        auto software = present::make_software_painter(test::computed_trig(), always(shown));
+        auto software = present::make_software_painter(always(shown));
         for (auto* p : {software.get(), painter.get()}) {
             auto& canvas = p == software.get() ? soft : before;
             p->begin(test::straight_view(64, 40), canvas.target());
@@ -566,7 +566,7 @@ TEST(mesh_painter, a_refused_picture_leaves_the_device_and_the_rest_of_the_model
     model.textures.push_back(wide);
     model.parts[0].texture = 0;
     const present::mesh_model* shown = &model;
-    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    auto painter = present::make_gpu_painter(always(shown), gpu);
     draw_once(*painter);
     ASSERT_EQ(gpu->last_draws.size(), 1u);
     EXPECT_EQ(gpu->last_draws[0].texture, -1);
@@ -587,7 +587,7 @@ TEST(mesh_painter, both_painters_leave_out_a_part_that_is_not_whole_triangles_of
             for (int x = 0; x < 64; ++x)
                 ASSERT_FALSE(canvas.drawn(x, y)) << x << "," << y;
         const auto gpu = std::make_shared<recording_gpu>();
-        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+        auto painter = present::make_gpu_painter(always(shown), gpu);
         draw_once(*painter);
         EXPECT_TRUE(gpu->meshes.empty());
         for (const auto& d : gpu->last_draws)
@@ -599,11 +599,11 @@ TEST(mesh_painter, keeps_what_it_uploads_and_without_a_gpu_paints_in_software) {
     const auto gpu = std::make_shared<recording_gpu>();
     const auto model = test::square(10, {1, 0, 0, 1});
     const present::mesh_model* shown = &model;
-    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    auto painter = present::make_gpu_painter(always(shown), gpu);
     draw_once(*painter);
     EXPECT_EQ(gpu->meshes.size(), 1u);
     // Without a GPU at all: the software painter.
-    auto soft = present::make_gpu_painter(test::computed_trig(), always(shown), nullptr);
+    auto soft = present::make_gpu_painter(always(shown), nullptr);
     rgba_canvas canvas(64, 40, 1);
     soft->begin(test::straight_view(64, 40), canvas.target());
     soft->draw(test::object_at(0, 300, 0, test::identity_q15()));
@@ -871,7 +871,7 @@ TEST(mesh_painter, the_gpu_draws_a_raised_part_nearer_by_the_same_depth_as_softw
     present::raise_decals(model, 0.05);
     const auto gpu = std::make_shared<recording_gpu>();
     const present::mesh_model* shown = &model;
-    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    auto painter = present::make_gpu_painter(always(shown), gpu);
     rgba_canvas canvas(64, 40, 1);
     painter->begin(view, canvas.target());
     painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
@@ -897,7 +897,7 @@ namespace {
 void paint_far(rgba_canvas& canvas, const present::mesh_model& model, const present::view3d& view,
                std::int32_t away) {
     const present::mesh_model* shown = &model;
-    auto painter = present::make_software_painter(test::computed_trig(), always(shown));
+    auto painter = present::make_software_painter(always(shown));
     painter->begin(view, canvas.target());
     auto o = test::object_at(0, 0, 0, test::identity_q15());
     o.z = -away;
@@ -1036,7 +1036,7 @@ TEST(mesh_painter, a_gpu_whose_depth_is_16_bits_raises_nothing) {
     const auto gpu = std::make_shared<recording_gpu>();
     gpu->bits = 16;
     const present::mesh_model* shown = &model;
-    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    auto painter = present::make_gpu_painter(always(shown), gpu);
     rgba_canvas canvas(64, 40, 1);
     painter->begin(view, canvas.target());
     painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
@@ -1185,7 +1185,7 @@ TEST(mesh_painter, a_lamp_glows_once_at_its_middle_where_it_is_taken_as_one) {
     const auto glows_of = [&](const present::mesh_model& model) {
         const auto gpu = std::make_shared<recording_gpu>();
         const present::mesh_model* shown = &model;
-        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+        auto painter = present::make_gpu_painter(always(shown), gpu);
         render::mesh_layer layer;
         layer.start(64, 40);
         rgba_canvas canvas(64, 40, 1);
@@ -1306,7 +1306,7 @@ TEST(mesh_painter, a_lamp_whose_middle_is_off_it_glows_where_it_is_in_sight) {
         // (For the GPU: its sights are on the lamp.)
         const auto gpu = std::make_shared<recording_gpu>();
         const present::mesh_model* shown = &lamp;
-        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+        auto painter = present::make_gpu_painter(always(shown), gpu);
         render::mesh_layer layer;
         layer.start(64, 40);
         rgba_canvas canvas(64, 40, 1);

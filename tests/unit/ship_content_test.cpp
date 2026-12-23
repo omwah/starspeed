@@ -447,7 +447,7 @@ TEST(mesh_list, the_painter_draws_the_mesh_the_stand_in_names_and_nothing_where_
     const auto view = test::straight_view(64, 40);
     const auto drawn_pixels = [&](std::size_t object) {
         test::rgba_canvas canvas(64, 40, 1);
-        auto painter = games::present::make_software_painter(test::computed_trig(), find);
+        auto painter = games::present::make_software_painter(find);
         auto model = games::present::object_of(*catalog, object);
         model.x = 0, model.y = 0, model.z = -300;
         model.orientation = test::identity_q15();

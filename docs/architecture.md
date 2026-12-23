@@ -146,8 +146,10 @@ models drawn by the GPU (`games/dos16/present/original_meshes.h`) are the dos16 
 the truecolour presentation and the painters of meshes (`games/wide/present/mesh_painter.h`) are the wide
 `starspeed_game_wide_present`. Neither the core nor the
 wide side makes the original games' presentation: the program's common module is given it (`load_common_module` in
-`games/builtin_modules.cpp`, `originals::default_rules` for a campaign with no modules), and a pack's truecolour display,
-which replaces it, draws the original models it has no mesh for with the presentation it replaces. A screen given no
+`games/builtin_modules.cpp`, `originals::default_rules` for a campaign with no modules), and a pack's truecolour display
+replaces it and does not draw with it: a pack's catalogues are stand-ins for its meshes, whose shapes draw nothing, and the
+painters of meshes leave out a model they have no mesh for, so a pack with a truecolour display reaches none of the
+original games' drawing code. A screen given no
 presentation draws no models (`present::make_painter`); the original games' own screens that may be given none (the
 opening, the second game's briefing) draw with the original's renderer then (`make_painter_or_original`).
 
