@@ -438,12 +438,13 @@ void wide_combat_screen::draw_target_mark_wide(render::renderer& r, const render
                      mark.colour, mark.arrow);
 }
 
-/// The bracket on the chosen target of a wide fight, wherever the view puts it.
+/// The target display's model turns by the heading, in real numbers.
 void wide_combat_screen::turn_target_model(present::draw_object& model,
                                            std::uint16_t heading) const {
     model.real_orientation = real_object_orientation(heading, 0, 0);
 }
 
+/// The bracket on the chosen target of a wide fight, wherever the view puts it.
 void wide_combat_screen::draw_target_bracket(render::renderer& r, const render::view& window,
                                              int cx, int cy) {
     if (target_ < 0 || !assets_.math)

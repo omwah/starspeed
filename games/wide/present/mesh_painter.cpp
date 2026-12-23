@@ -969,7 +969,8 @@ public:
                                     render::two_plane_renderer::max_pixels_per_unit)
                        : per_unit_;
     }
-    // (The painters of meshes need no angle tables: a mesh is placed in real numbers.)
+    // (The painters of meshes need no angle tables: only the removed painter of the original
+    // models used them.)
     std::unique_ptr<model_painter> make_painter(const space3d::trig& /*trig*/) override {
         if (*gpu_ && !(*gpu_)->lost())
             return make_gpu_painter(meshes_, *gpu_);
