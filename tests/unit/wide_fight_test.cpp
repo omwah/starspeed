@@ -8,6 +8,7 @@
 #include "games/dos16/space3d/object_renderer.h"
 #include "games/wide/combat/wide_fight.h"
 #include "games/wide/screens/fight_view_wide.h"
+#include "games/wide/screens/real_turns.h"
 
 #include <algorithm>
 #include <array>
@@ -182,6 +183,51 @@ TEST(wide_fight, a_craft_that_pitched_over_backwards_has_the_camera_the_screen_t
                                   static_cast<std::uint16_t>(0 - (0x8000 - pitch)),
                                   static_cast<std::uint16_t>(0x8000 - roll));
         EXPECT_LE(largest_difference(f.camera(0), view), table_error) << pitch;
+    }
+}
+
+namespace {
+/// The largest difference between a Q15 matrix and a real one times 32768.
+double real_difference(const space3d::real_mat3& real, const space3d::mat3& q15) {
+    double most = 0;
+    for (std::size_t r = 0; r < 3; ++r)
+        for (std::size_t c = 0; c < 3; ++c)
+            most = std::max(most, std::abs(real[r][c] * 32768.0 - q15[r][c]));
+    return most;
+}
+} // namespace
+
+TEST(wide_fight, the_real_camera_of_a_pose_is_its_q15_camera_unrounded) {
+    // The packs' painters of meshes take the attitudes unrounded: the same matrices as the Q15
+    // ones made of them, within the half a step their rounding takes (and the one that holds 1.0
+    // to 32767); the 16-bit angles' twins are the original's rotations but for its tables' error.
+    rig r;
+    for (const auto& p : poses) {
+        const auto facing = wide::from_angles(static_cast<std::uint32_t>(p.heading) << 16,
+                                              static_cast<std::uint32_t>(p.pitch) << 16,
+                                              static_cast<std::uint32_t>(p.roll) << 16);
+        EXPECT_LE(real_difference(screens::real_camera_of(facing), camera_of(facing)), 1.0);
+        EXPECT_LE(real_difference(screens::real_orientation_of(facing), orientation_of(facing)),
+                  1.0);
+        const auto view = space3d::rotation_zyx(r.trig, p.heading, p.pitch, p.roll);
+        EXPECT_LE(real_difference(screens::real_rotation_zyx(p.heading, p.pitch, p.roll), view),
+                  table_error)
+            << p.heading << " " << p.pitch << " " << p.roll;
+        const auto thing = space3d::object_orientation(r.trig, p.heading, p.pitch, p.roll);
+        EXPECT_LE(
+            real_difference(screens::real_object_orientation(p.heading, p.pitch, p.roll), thing),
+            table_error);
+    }
+    // The view's camera, a craft pitched over backwards (turned about) and a window's turn too.
+    for (const std::uint16_t pitch : {0x0800, 0x6800, 0xB000}) {
+        wide_fight f(r.env(), {});
+        f.world_ref().bodies[0].set_angles(0x23450000u, static_cast<std::uint32_t>(pitch) << 16,
+                                           0x07000000u);
+        EXPECT_LE(real_difference(screens::real_view_camera(f, 0), f.view_camera(0)), 1.0) << pitch;
+        wide::view_window window;
+        window.yaw = 0x2000, window.pitch = 0x0400;
+        f.set_view_window(window);
+        EXPECT_LE(real_difference(screens::real_view_camera(f, 0), f.view_camera(0)), 1.0) << pitch;
     }
 }
 

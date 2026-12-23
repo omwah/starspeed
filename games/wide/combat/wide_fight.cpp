@@ -163,15 +163,19 @@ flight::attitude wide_fight::look(int eye) const {
     return a;
 }
 
-/// The view's camera from the body's attitude.
-space3d::mat3 wide_fight::camera(int eye) const {
+wide::mat wide_fight::camera_facing(int eye) const {
     const auto& b = body_at(w_, eye);
     // A craft that has pitched over backwards is looked out of the right way up: turned about,
     // and rolled the other way round (as the screen does it from the 16-bit angles).
     if (const int tilt = static_cast<std::int16_t>(b.pitch16()); tilt > 0x4000 || tilt < -0x4000)
-        return camera_of(wide::from_angles(b.heading + 0x80000000u, 0x80000000u - b.pitch,
-                                           0x80000000u - b.roll));
-    return camera_of(b.facing);
+        return wide::from_angles(b.heading + 0x80000000u, 0x80000000u - b.pitch,
+                                 0x80000000u - b.roll);
+    return b.facing;
+}
+
+/// The view's camera from the body's attitude.
+space3d::mat3 wide_fight::camera(int eye) const {
+    return camera_of(camera_facing(eye));
 }
 
 /// The matrix the projection takes, from the body's attitude.
@@ -181,17 +185,20 @@ flight::matrix wide_fight::projection(int eye) const {
 
 /// The camera of the view that is drawn: the attitude with the window's turn in it, or the free
 /// eye's, looked out of the right way up as `camera` does it.
-space3d::mat3 wide_fight::view_camera(int eye) const {
+wide::mat wide_fight::view_camera_facing(int eye) const {
     if (!w_.view_is_moved(eye))
-        return camera(eye);
+        return camera_facing(eye);
     const auto facing = w_.view_facing(eye);
     wide::angle heading = 0, pitch = 0, roll = 0;
     wide::angles_of(facing, heading, pitch, roll);
     if (const int tilt = static_cast<std::int16_t>(wide::body::angle16(pitch));
         tilt > 0x4000 || tilt < -0x4000)
-        return camera_of(
-            wide::from_angles(heading + 0x80000000u, 0x80000000u - pitch, 0x80000000u - roll));
-    return camera_of(facing);
+        return wide::from_angles(heading + 0x80000000u, 0x80000000u - pitch, 0x80000000u - roll);
+    return facing;
+}
+
+space3d::mat3 wide_fight::view_camera(int eye) const {
+    return camera_of(view_camera_facing(eye));
 }
 
 flight::matrix wide_fight::view_projection(int eye) const {

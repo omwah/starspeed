@@ -2347,6 +2347,7 @@ void combat_screen::draw_target_model_into(std::uint8_t* pixels, int stride) {
     auto model = present::object_of(catalog, object);
     model.y = shown.y, model.z = shown.z;
     model.orientation = orientation;
+    turn_target_model(model, shown.heading);
     model.animation = shown.animation;
     model.lit = shown.lit;
     model.plain = detail() < 2;

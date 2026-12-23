@@ -132,7 +132,15 @@ the combat screen's header.
 How a game is drawn is split the same way. The core's `starspeed_game_present` holds only the presentation's interface
 (`present/presentation.h`: the renderer and the painter of models a screen asks for, what a view and a model to draw
 are) and the graphics report; the 3D view's own types (the picture drawn on, the view's window, the rotations from three
-angles) are in `space3d/view.h`. The original games' presentation (`games/dos16/present/original_presentation.h`: the
+angles) are in `space3d/view.h`. Those rotations are the original games' Q15 matrices (`space3d::mat3`, made from 16-bit
+angles with their tables). A pack's views give the painters of meshes the same rotations unrounded as well
+(`view3d::real_camera` and `draw_object::real_orientation`, `space3d::real_mat3` of `space3d/real_matrix.h`, made from
+the wide world's 32-bit attitudes by `screens::real_camera_of`, `real_orientation_of` and `real_view_camera`, and from
+16-bit angles by `real_rotation_zyx` and `real_object_orientation`, in `games/wide/screens/real_turns.h`, on the
+drawing's side: the fight and what is seen of it, `seen_wide` with the attitude it is turned by, stay in whole numbers),
+and where they are given the painters of meshes place and turn a mesh in double precision, so that a large body far off
+is placed and turned as finely as its attitude says. The original games give none: their painters, and the meshes' Q15 arithmetic without them, are as
+they were. The original games' presentation (`games/dos16/present/original_presentation.h`: the
 indexed renderer and the original's software renderer of models, `games/dos16/space3d/object_renderer.h`) and their
 models drawn by the GPU (`games/dos16/present/original_meshes.h`) are the dos16 library `starspeed_game_dos16_present`;
 the truecolour presentation and the painters of meshes (`games/wide/present/mesh_painter.h`) are the wide

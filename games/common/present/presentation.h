@@ -5,6 +5,7 @@
 
 #include "core/layout.h"
 #include "formats/original/model.h"
+#include "games/common/space3d/real_matrix.h"
 #include "games/common/space3d/view.h"
 #include "render/frame.h"
 #include "render/gpu_surface.h"
@@ -47,6 +48,10 @@ struct view3d {
     /// A model's colour numbers to palette indices (not owned; null: the painter keeps what it
     /// had).
     const std::array<std::uint8_t, 256>* colours = nullptr;
+    /// The camera's orientation unrounded (a game of files gives it from its 32-bit attitudes):
+    /// where given, the painters of meshes take it in place of `camera`. The original's painters
+    /// take `camera` always.
+    std::optional<space3d::real_mat3> real_camera;
 };
 
 /// Where a painter draws. The original models go on the indexed picture (`pixels`, `pitch` bytes
@@ -80,6 +85,9 @@ struct draw_object {
     /// step from one unit to the next; 0 at a tick, where it changes nothing.
     std::array<float, 3> part{};
     space3d::mat3 orientation{};
+    /// The orientation unrounded, as `view3d::real_camera` is (a mesh only: the painters of meshes
+    /// take it in place of `orientation` where it is given).
+    std::optional<space3d::real_mat3> real_orientation;
     std::span<const std::int16_t> animation; ///< moving parts and optional surfaces, by slot
     bool lit = false;                        ///< filled in the colour that flashes
     bool plain = false;                      ///< the plain version, where the model has one

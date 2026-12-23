@@ -8,6 +8,7 @@
 #include "games/common/flight/projection.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/wide/screens/dust_between.h"
+#include "games/wide/screens/real_turns.h"
 #include "games/wide/screens/scenery_models.h"
 #include "games/wide/screens/wide_combat_screen.h"
 #include "games/wide/screens/wide_marks.h"
@@ -307,8 +308,8 @@ void wide_combat_screen::keep_frames_lights(view_of_frame& now) const {
             if (item.how != was[at]->how) {
                 item.how = was[at]->how;
                 const auto& b = world.bodies[at];
-                item.orientation = combat::orientation_of(
-                    item.how == seen_object::as::shield ? b.facing : drawn_facing(b, tipped));
+                turn_seen(item,
+                          item.how == seen_object::as::shield ? b.facing : drawn_facing(b, tipped));
             }
         }
     }
@@ -320,6 +321,7 @@ void wide_combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int
                                            const flight::attitude& look,
                                            const space3d::view_window& window) {
     scene_view_.camera = sim_->wide()->view_camera(eye);
+    scene_view_.real_camera = real_view_camera(*sim_->wide(), eye);
     const bool plain = detail() < 2;
 
     // (A screen drawn before its frame has been settled is shown from the fight as it stands,
@@ -399,10 +401,13 @@ wide_combat_screen::target_extent_wide(int eye, const space3d::view_window& scen
         parted.part = sim_->wide()->view_from_eye_part(eye, target_);
         model.part = parts_of(parted);
     }
-    model.orientation = combat::orientation_of(
-        drawn_facing(body, {species_number_of(assets_), assets_.traits.view_tipped}));
+    const auto facing =
+        drawn_facing(body, {species_number_of(assets_), assets_.traits.view_tipped});
+    model.orientation = combat::orientation_of(facing);
+    model.real_orientation = real_orientation_of(facing);
     auto view = scene_view_;
     view.camera = sim_->wide()->view_camera(eye);
+    view.real_camera = real_view_camera(*sim_->wide(), eye);
     view.window = scene;
     auto extent = painter_->extent_of(view, model);
     if (extent)
@@ -434,6 +439,11 @@ void wide_combat_screen::draw_target_mark_wide(render::renderer& r, const render
 }
 
 /// The bracket on the chosen target of a wide fight, wherever the view puts it.
+void wide_combat_screen::turn_target_model(present::draw_object& model,
+                                           std::uint16_t heading) const {
+    model.real_orientation = real_object_orientation(heading, 0, 0);
+}
+
 void wide_combat_screen::draw_target_bracket(render::renderer& r, const render::view& window,
                                              int cx, int cy) {
     if (target_ < 0 || !assets_.math)

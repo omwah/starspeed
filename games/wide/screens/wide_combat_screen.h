@@ -164,6 +164,7 @@ private:
     void draw_radar_contacts(flight::radar_canvas& canvas, int eye) override;
     void draw_target_bracket(render::renderer& r, const render::view& window, int cx,
                              int cy) override;
+    void turn_target_model(present::draw_object& model, std::uint16_t heading) const override;
     void draw_turret_mark(render::renderer& r, const render::view& window,
                           const space3d::view_window& scene, int focal) override;
     /// The layout's own mark (or arrow) on the chosen target, as the view of `eye` through

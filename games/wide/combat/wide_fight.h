@@ -145,6 +145,9 @@ public:
     /// `camera`, `projection` and `from_eye` for the view that is drawn (the same as they are
     /// when there is no window or free eye).
     space3d::mat3 view_camera(int eye) const;
+    /// The attitude `view_camera` is made from (by `camera_of`): turned about for a craft pitched
+    /// over backwards.
+    wide::mat view_camera_facing(int eye) const;
     flight::matrix view_projection(int eye) const;
     std::array<std::int32_t, 3> view_from_eye(int eye, int to) const;
     /// What `view_from_eye` leaves out: the part of a unit (0 to 255 fine units, 256 to a unit)
@@ -167,6 +170,9 @@ public:
 
 private:
     std::array<std::int32_t, 3> from_place(const wide::vec& from, int to) const;
+    /// The attitude the camera of `eye` is made from (`camera`'s): turned about for a craft
+    /// pitched over backwards.
+    wide::mat camera_facing(int eye) const;
     wide::wide_world w_;
 };
 

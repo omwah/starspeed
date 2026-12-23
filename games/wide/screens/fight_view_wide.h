@@ -30,11 +30,17 @@ struct seen_wide {
     /// and a body of the sky.
     std::array<std::int32_t, 3> part{};
     space3d::mat3 orientation{};      ///< as it is turned for drawing
+    /// The attitude it is turned by (`orientation` is `combat::orientation_of` it, rounded): the
+    /// painters of meshes take it unrounded (`real_orientation_of`).
+    combat::wide::mat facing = combat::wide::identity();
     bool lit = false;                 ///< drawn all in the one bright colour: it has just been hit
     std::int32_t radius = 0;          ///< of an explosion, or of a body of scenery in units
     std::uint8_t light = 0;           ///< which of its optional surfaces show
     bool parts_shown = false;         ///< `light` counts (not for shots and craft)
 };
+
+/// Turns `s` as `facing` says: its `orientation` and its `facing`.
+void turn_seen(seen_wide& s, const combat::wide::mat& facing);
 
 /// How far off the farthest body of the sky is drawn, in units: the far clip of the painter is
 /// 65,538, and each nearer body is drawn `sky_draw_step` nearer, so that the nearer is over the

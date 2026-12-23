@@ -9,6 +9,7 @@
 #include "games/wide/combat/wide_math.h"
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/fight_view_wide.h"
+#include "games/wide/screens/real_turns.h"
 #include "games/wide/screens/wide_marks.h"
 #include "render/renderer.h"
 
@@ -969,6 +970,7 @@ void screen::draw_target_display(const screens::cockpit_layout& layout, int targ
     display.colours = &colours_;
     display.wide_pixels = layout.square_models;
     display.camera = space3d::rotation_zyx(*assets_.trig, 0, 0x1000, 0);
+    display.real_camera = screens::real_rotation_zyx(0, 0x1000, 0);
     display.window = {d.x,
                       d.y,
                       d.x + d.w - 1,
@@ -979,6 +981,7 @@ void screen::draw_target_display(const screens::cockpit_layout& layout, int targ
     auto model = present::object_of(*catalog, object);
     model.y = shown.y, model.z = shown.z;
     model.orientation = space3d::object_orientation(*assets_.trig, shown.heading, 0, 0);
+    model.real_orientation = screens::real_object_orientation(shown.heading, 0, 0);
     model.animation = shown.animation;
     model.lit = shown.lit;
     painter_->begin(display, paint);
@@ -1103,7 +1106,9 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
                 !catalog->objects[object].detail.empty()) {
                 auto model = present::object_of(*catalog, object);
                 model.x = d[0], model.y = d[2], model.z = -d[1];
-                model.orientation = combat::orientation_of(screens::drawn_facing(body, {}));
+                const auto facing = screens::drawn_facing(body, {});
+                model.orientation = combat::orientation_of(facing);
+                model.real_orientation = screens::real_orientation_of(facing);
                 covered = painter_->extent_of(view3d, model);
                 if (covered)
                     covered->x -= window.left, covered->y -= window.top;
@@ -1348,6 +1353,7 @@ void screen::draw(ui::screen_context& ctx) {
                     (world_now.bodies[static_cast<std::size_t>(item.index)].model & 0xFF00) |
                     (item.model & 0xFF));
         view3d.camera = fight.view_camera(from);
+        view3d.real_camera = screens::real_view_camera(fight, from);
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {
             const int per_unit = std::max(1, assets_.presentation->pixels_per_unit(l.space));

@@ -6,6 +6,7 @@
 #include "games/common/combat/fight_pace.h"
 #include "games/common/flight/projection.h"
 #include "games/wide/combat/wide_math.h"
+#include "games/wide/screens/real_turns.h"
 #include "games/wide/screens/system_look.h"
 #include "games/wide/screens/wide_marks.h"
 
@@ -61,6 +62,9 @@ std::unique_ptr<combat::fight_sim> wide_combat_screen::make_fight(const assets& 
 wide_combat_screen::wide_combat_screen(assets a, core::shared_rng chance)
     : combat_screen(std::move(a), std::move(chance), make_fight),
       wide_view_(*painter_, compositor_) {
+    // (The target display looks down from the same slant as the base gives it, unrounded.)
+    if (assets_.cockpit)
+        target_view_.real_camera = real_rotation_zyx(0, 0x1000, 0);
     blow_view_.set_effects(assets_.effects);
     blow_view_.set_art(assets_.sprites);
     burst_view_.set_effects(assets_.effects);

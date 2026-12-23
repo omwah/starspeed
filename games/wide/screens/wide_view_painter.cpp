@@ -5,6 +5,7 @@
 #include "games/common/flight/projection.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/wide/screens/burst_effects.h"
+#include "games/wide/screens/real_turns.h"
 #include "games/wide/screens/scenery_models.h"
 #include "render/renderer.h"
 
@@ -159,6 +160,7 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
                 model.x = item.x, model.y = item.z, model.z = -item.y;
                 model.part = parts_of(item);
                 model.orientation = item.orientation;
+                model.real_orientation = real_orientation_of(item.facing);
                 model.lit = item.lit, model.plain = plain;
                 painter_->draw(model);
             }
@@ -177,6 +179,7 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
         model.x = item.x, model.y = item.z, model.z = -item.y;
         model.part = parts_of(item);
         model.orientation = item.orientation;
+        model.real_orientation = real_orientation_of(item.facing);
         model.animation = animation;
         model.lit = item.lit, model.plain = plain;
         painter_->draw(model);
@@ -243,6 +246,7 @@ void wide_view_painter::draw_scenery_body(const seen_wide& item, const flight::m
         o.z = -static_cast<std::int32_t>(std::lround(item.y * k));
     }
     o.orientation = item.orientation;
+    o.real_orientation = real_orientation_of(item.facing);
     o.size = static_cast<float>(item.radius * k / std::max(1, body.list_radius));
     o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);
     painter_->draw(o);
@@ -269,6 +273,7 @@ void wide_view_painter::draw_sky_body(const seen_wide& item, const flight::matri
     o.y = item.z;
     o.z = -item.y;
     o.orientation = item.orientation;
+    o.real_orientation = real_orientation_of(item.facing);
     o.size = static_cast<float>(item.radius) / static_cast<float>(std::max(1, body.list_radius));
     o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);
     painter_->draw(o);

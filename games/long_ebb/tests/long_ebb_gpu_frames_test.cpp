@@ -283,8 +283,9 @@ TEST_F(long_ebb_gpu_frames, the_ark_holds_still_on_the_gpu_as_the_camera_comes_i
     // 400: a pixel that shows one colour at a tick, another at the next and the first again at the
     // one after flickers (the camera moves too slowly for a surface to come and go so). With the
     // depth kept from 0 near to 1 far, faces tens of units apart took one depth there and showed
-    // by turns, all over her hull: 90,253 such pixels in all (on lavapipe); 12,726 now, at the
-    // edges of her windows and lamps, a pixel or less across out there.
+    // by turns, all over her hull: 90,253 such pixels in all (on lavapipe); 12,726 with the depth
+    // kept from 1 near to 0 far, and 6,123 with the camera and her attitude given unrounded too,
+    // at the edges of her windows and lamps, a pixel or less across out there.
     SKIP_WITHOUT_LARGE_FILES();
     checked_run c("gpu_frames_ark_still", game_dir);
     check_on_gpu(c, true);

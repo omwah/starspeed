@@ -41,6 +41,11 @@ combat::wide::mat drawn_facing(const combat::wide::body& b, tipped_ships tipped)
                                 0);
 }
 
+void turn_seen(seen_wide& s, const combat::wide::mat& facing) {
+    s.orientation = combat::orientation_of(facing);
+    s.facing = facing;
+}
+
 std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool lit,
                                       tipped_ships tipped, bool advance, bool parts) {
     auto& world = fight.world_ref();
@@ -97,7 +102,7 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
                     --world.camera_flash;
                 facing = drawn_facing(b, tipped);
             }
-            s.orientation = combat::orientation_of(facing);
+            turn_seen(s, facing);
             s.lit = shown_lit;
             seen.push_back(s);
             continue;
@@ -108,7 +113,7 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
             s.scenery = true;
             s.model = b.model;
             s.radius = b.radius;
-            s.orientation = combat::orientation_of(facing);
+            turn_seen(s, facing);
             seen.push_back(s);
             continue;
         }
@@ -134,7 +139,7 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
                 facing = drawn_facing(b, tipped);
             }
         }
-        s.orientation = combat::orientation_of(facing);
+        turn_seen(s, facing);
         s.lit = lit;
         seen.push_back(s);
     }
@@ -178,7 +183,7 @@ std::vector<seen_wide> look_from_wide(combat::wide_fight& fight, int eye, bool l
         s.x = scaled(f.sight.offset.x), s.y = scaled(f.sight.offset.y),
         s.z = scaled(f.sight.offset.z);
         s.radius = static_cast<std::int32_t>(std::min<std::uint64_t>(radius, 8388607));
-        s.orientation = combat::orientation_of(body.facing);
+        turn_seen(s, body.facing);
         behind.push_back(s);
     }
     seen.insert(seen.begin(), behind.begin(), behind.end());

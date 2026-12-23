@@ -14,7 +14,7 @@ target_link_libraries(starspeed_game_wide_present PUBLIC starspeed::game_present
 
 # The wide world's views: its fight view and painter, the cockpit of its fights, the cinematic camera, the scenery, the
 # blows' and bursts' effects.
-add_library(starspeed_game_wide_view STATIC screens/wide_combat_screen.cpp screens/combat_screen_wide.cpp screens/wide_marks.cpp screens/wide_fight_parts_maker.cpp screens/fight_view_wide.cpp screens/cinematic_camera.cpp screens/smoothed_places.cpp screens/render_clock.cpp screens/view_banner.cpp screens/wide_view_painter.cpp
+add_library(starspeed_game_wide_view STATIC screens/wide_combat_screen.cpp screens/combat_screen_wide.cpp screens/wide_marks.cpp screens/wide_fight_parts_maker.cpp screens/fight_view_wide.cpp screens/real_turns.cpp screens/cinematic_camera.cpp screens/smoothed_places.cpp screens/render_clock.cpp screens/view_banner.cpp screens/wide_view_painter.cpp
   screens/scenery_sun.cpp screens/scenery_models.cpp screens/system_look.cpp screens/hit_effects.cpp screens/burst_effects.cpp screens/drive_burn.cpp screens/blow_art.cpp)
 add_library(starspeed::game_wide_view ALIAS starspeed_game_wide_view)
 target_include_directories(starspeed_game_wide_view PUBLIC ${PROJECT_SOURCE_DIR})

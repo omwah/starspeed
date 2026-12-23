@@ -3,6 +3,7 @@
 #include "content/convert.h"
 #include "core/frame_stages.h"
 #include "games/common/space3d/matrix.h"
+#include "games/common/space3d/real_matrix.h"
 #include "render/two_plane_renderer.h"
 #include "wide/formats/png_read.h"
 
@@ -60,6 +61,43 @@ space3d::mat3 view_matrix(const view3d& view) {
         auto up = static_cast<i16>(-v[r][1]);
         if (!view.wide_pixels)
             up = static_cast<i16>(up - (up >> 2));
+        v[r][1] = up;
+    }
+    return v;
+}
+
+/// The zoom's factor on the depth column, as `view_matrix` takes it (a Q15 factor: the column is
+/// multiplied by this over 32768).
+std::int32_t zoom_factor(const view3d& view) {
+    const auto zoom2 = static_cast<i16>(view.zoom * 2);
+    auto z = static_cast<u16>(zoom2 < 0 ? -zoom2 : zoom2);
+    if (z < 0x100)
+        z = 0x100;
+    return static_cast<i16>(-static_cast<i16>(static_cast<std::int32_t>(0x7FFF00u / z)));
+}
+
+/// A Q15 matrix in real numbers.
+space3d::real_mat3 real_of(const space3d::mat3& m) {
+    space3d::real_mat3 out{};
+    for (std::size_t r = 0; r < 3; ++r)
+        for (std::size_t c = 0; c < 3; ++c)
+            out[r][c] = m[r][c] / 32768.0;
+    return out;
+}
+
+/// `view_matrix` unrounded, from the view's real camera (or its Q15 one in real numbers): the
+/// same matrix in the same units (a Q15 element's 32768ths), with nothing cut by the shifts and
+/// roundings of the original's integers.
+std::array<std::array<double, 3>, 3> real_view_matrix(const view3d& view) {
+    const auto camera = view.real_camera ? *view.real_camera : real_of(view.camera);
+    const double k = zoom_factor(view);
+    std::array<std::array<double, 3>, 3> v{};
+    for (std::size_t r = 0; r < 3; ++r) {
+        v[r][2] = k * camera[r][2];
+        v[r][0] = 16384.0 * camera[r][0];
+        double up = -16384.0 * camera[r][1];
+        if (!view.wide_pixels)
+            up *= 0.75;
         v[r][1] = up;
     }
     return v;
@@ -1080,25 +1118,53 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
     out.centre_x = view.window.centre_x;
     out.centre_y = view.window.centre_y;
     out.focal = std::max(1, view.window.focal);
-    const auto v = view_matrix(view);
-    const auto axes = space3d::multiply(object.orientation, v);
-    // (The point's coordinates may be wider than 16 bits: the sums are taken in 64.)
-    const std::array<std::int64_t, 3> from{object.x, object.y, object.z};
-    std::array<std::int64_t, 3> centre{};
-    for (std::size_t c = 0; c < 3; ++c)
+    // The orientation the light is turned by (in Q15's units: 32768 is 1).
+    std::array<std::array<double, 3>, 3> turn{};
+    if (view.real_camera || object.real_orientation) {
+        // A game of files' rotations, unrounded: the camera's matrix and the object's axes in real
+        // numbers, the place's sums in double precision.
+        const auto v = real_view_matrix(view);
+        const auto o =
+            object.real_orientation ? *object.real_orientation : real_of(object.orientation);
         for (std::size_t r = 0; r < 3; ++r)
-            centre[c] += from[r] * v[r][c];
-    for (std::size_t r = 0; r < 3; ++r)
-        for (std::size_t c = 0; c < 3; ++c)
-            out.axes[r][c] = axes[r][c] * static_cast<double>(object.size);
-    for (std::size_t c = 0; c < 3; ++c)
-        out.centre[c] = static_cast<double>(centre[c]);
-    // (The parts of a unit past the whole ones, where there are any: none leaves the sums as the
-    // whole numbers give them.)
-    if (object.part[0] != 0 || object.part[1] != 0 || object.part[2] != 0)
+            for (std::size_t c = 0; c < 3; ++c) {
+                double sum = 0;
+                for (std::size_t k = 0; k < 3; ++k)
+                    sum += o[r][k] * v[k][c];
+                out.axes[r][c] = sum * static_cast<double>(object.size);
+                turn[r][c] = 32768.0 * o[r][c];
+            }
+        const std::array<double, 3> from{object.x + static_cast<double>(object.part[0]),
+                                         object.y + static_cast<double>(object.part[1]),
+                                         object.z + static_cast<double>(object.part[2])};
+        for (std::size_t c = 0; c < 3; ++c) {
+            out.centre[c] = 0;
+            for (std::size_t r = 0; r < 3; ++r)
+                out.centre[c] += from[r] * v[r][c];
+        }
+    } else {
+        const auto v = view_matrix(view);
+        const auto axes = space3d::multiply(object.orientation, v);
+        // (The point's coordinates may be wider than 16 bits: the sums are taken in 64.)
+        const std::array<std::int64_t, 3> from{object.x, object.y, object.z};
+        std::array<std::int64_t, 3> centre{};
         for (std::size_t c = 0; c < 3; ++c)
             for (std::size_t r = 0; r < 3; ++r)
-                out.centre[c] += static_cast<double>(object.part[r]) * v[r][c];
+                centre[c] += from[r] * v[r][c];
+        for (std::size_t r = 0; r < 3; ++r)
+            for (std::size_t c = 0; c < 3; ++c) {
+                out.axes[r][c] = axes[r][c] * static_cast<double>(object.size);
+                turn[r][c] = object.orientation[r][c];
+            }
+        for (std::size_t c = 0; c < 3; ++c)
+            out.centre[c] = static_cast<double>(centre[c]);
+        // (The parts of a unit past the whole ones, where there are any: none leaves the sums as
+        // the whole numbers give them.)
+        if (object.part[0] != 0 || object.part[1] != 0 || object.part[2] != 0)
+            for (std::size_t c = 0; c < 3; ++c)
+                for (std::size_t r = 0; r < 3; ++r)
+                    out.centre[c] += static_cast<double>(object.part[r]) * v[r][c];
+    }
 
     // Clip space from the camera's: x = s(cx z + f x) - z, y = z - s(cy z + f y), the depth
     // from 1 at the nearest the original draws to 0 at the farthest, and w = z (the depth is
@@ -1127,7 +1193,7 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
         std::array<double, 3> l{};
         for (std::size_t c = 0; c < 3; ++c)
             for (std::size_t r = 0; r < 3; ++r)
-                l[c] += light[r] * static_cast<double>(object.orientation[c][r]);
+                l[c] += light[r] * turn[c][r];
         const double length = std::sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]);
         if (length > 0)
             for (std::size_t c = 0; c < 3; ++c)

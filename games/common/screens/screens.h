@@ -1458,6 +1458,10 @@ protected:
     /// The bracket (or the layout's own mark) on the chosen target, wherever the view puts it.
     virtual void draw_target_bracket(render::renderer& r, const render::view& window, int cx,
                                      int cy) = 0;
+    /// The model of the target display, turned by `heading`, given its turn unrounded as well for
+    /// the painters of meshes (the wide world's screen does; the original games' leave it out).
+    virtual void turn_target_model(present::draw_object& /*model*/,
+                                   std::uint16_t /*heading*/) const {}
     /// The layout's mark on the chosen target in the turret's view (a world that has such marks).
     virtual void draw_turret_mark(render::renderer& /*r*/, const render::view& /*window*/,
                                   const space3d::view_window& /*scene*/, int /*focal*/) {}

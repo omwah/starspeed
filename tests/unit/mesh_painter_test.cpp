@@ -1341,3 +1341,106 @@ TEST(mesh_painter, a_glow_of_a_lamp_projected_huge_is_held_to_what_a_disc_can_re
               render::most_glow_radius);
     EXPECT_EQ(render::glow_disc(1000000, 2, {100, 100, 0})[0], 1000000);
 }
+
+namespace {
+
+/// `m` in real numbers, each element exactly its Q15 value's.
+space3d::real_mat3 real_of(const space3d::mat3& m) {
+    space3d::real_mat3 out{};
+    for (std::size_t r = 0; r < 3; ++r)
+        for (std::size_t c = 0; c < 3; ++c)
+            out[r][c] = m[r][c] / 32768.0;
+    return out;
+}
+
+/// A turn by `turns` of a whole turn about the up axis, as a camera (the layout of
+/// `space3d::rotation_zyx` with the first angle alone).
+space3d::real_mat3 real_yaw(double turns) {
+    const double a = 2 * std::acos(-1.0) * turns, s = std::sin(a), c = std::cos(a);
+    return {{{c, 0, -s}, {0, 1, 0}, {s, 0, c}}};
+}
+
+/// `m` rounded to Q15, as a game of files' attitude was rounded before it was given unrounded.
+space3d::mat3 q15_of(const space3d::real_mat3& m) {
+    space3d::mat3 out{};
+    for (std::size_t r = 0; r < 3; ++r)
+        for (std::size_t c = 0; c < 3; ++c)
+            out[r][c] = static_cast<std::int16_t>(
+                std::clamp<long>(std::lround(m[r][c] * 32768.0), -32767, 32767));
+    return out;
+}
+
+} // namespace
+
+TEST(mesh_painter, a_real_camera_and_turn_place_a_mesh_where_their_q15_twins_do) {
+    // The same rotations given unrounded (each the Q15 matrix's own value) place every corner of a
+    // cube within a fortieth of a unit of where the Q15 arithmetic puts it (which drops the low
+    // bits of its halvings and its products), light it the same way, and are taken only where
+    // given.
+    const auto& trig = test::computed_trig();
+    for (const std::uint16_t heading : {0x0000, 0x1234, 0x9ABC})
+        for (const std::uint16_t look : {0x0000, 0x0700, 0xF200}) {
+            auto view = test::straight_view(320, 200);
+            view.camera = space3d::rotation_zyx(trig, look, 0x0300, 0);
+            view.shaded = true;
+            auto object = test::object_at(40, 900, -30,
+                                          space3d::object_orientation(trig, heading, 0x0200, 0));
+            const auto q15 = present::place_mesh(view, object, 320, 200, 1);
+            auto real_view = view;
+            real_view.real_camera = real_of(view.camera);
+            auto real_object = object;
+            real_object.real_orientation = real_of(object.orientation);
+            const auto real = present::place_mesh(real_view, real_object, 320, 200, 1);
+            for (const float x : {-50.f, 50.f})
+                for (const float y : {-50.f, 50.f})
+                    for (const float z : {-50.f, 50.f}) {
+                        const auto a = q15.project({x, y, z}), b = real.project({x, y, z});
+                        ASSERT_TRUE(a && b);
+                        EXPECT_NEAR((*a)[0], (*b)[0], 0.025) << heading << " " << look;
+                        EXPECT_NEAR((*a)[1], (*b)[1], 0.025) << heading << " " << look;
+                        EXPECT_NEAR((*a)[2] / (*b)[2], 1.0, 1e-3);
+                    }
+            for (std::size_t c = 0; c < 3; ++c)
+                EXPECT_NEAR(q15.light[c], real.light[c], 1e-3);
+            // (Only the one given: the camera alone, the turn taken from its Q15.)
+            auto camera_only = real_view;
+            const auto half = present::place_mesh(camera_only, object, 320, 200, 1);
+            const auto a = half.project({50, 50, 50}), b = real.project({50, 50, 50});
+            ASSERT_TRUE(a && b);
+            EXPECT_NEAR((*a)[0], (*b)[0], 1e-9);
+        }
+}
+
+TEST(mesh_painter, a_large_mesh_far_off_turns_smoothly_by_its_real_turn) {
+    // A body 20,000 units across, 60,000 off, turned a 2^20th of a turn at a time about the up
+    // axis: a point on its rim (its nose) moves across the picture at every step when the turn is
+    // given unrounded; rounded to Q15 (as a game of files' attitudes were) it stands still for
+    // steps and then jumps.
+    auto view = test::straight_view(1920, 1080);
+    view.window.focal = 1600;
+    present::draw_object o;
+    o.model = {"meshes", 0};
+    o.z = -60000;
+    o.size = 1.0f;
+    std::vector<double> real_x, q15_x;
+    for (int step = 0; step < 32; ++step) {
+        const auto turn = real_yaw(0.01 + step / 1048576.0);
+        o.orientation = q15_of(turn);
+        o.real_orientation.reset();
+        const auto rounded = present::place_mesh(view, o, 1920, 1080, 1).project({0, 0, 10000});
+        o.real_orientation = turn;
+        const auto real = present::place_mesh(view, o, 1920, 1080, 1).project({0, 0, 10000});
+        ASSERT_TRUE(rounded && real);
+        q15_x.push_back((*rounded)[0]);
+        real_x.push_back((*real)[0]);
+    }
+    int still = 0;
+    for (std::size_t i = 1; i < real_x.size(); ++i) {
+        EXPECT_GT((real_x[i] - real_x[i - 1]) * (real_x[1] - real_x[0]), 0.0) << i;
+        // (Each step the same, to a part in a thousand.)
+        EXPECT_NEAR(real_x[i] - real_x[i - 1], real_x[1] - real_x[0],
+                    1e-3 * (real_x[1] - real_x[0]));
+        still += q15_x[i] == q15_x[i - 1] ? 1 : 0;
+    }
+    EXPECT_GT(still, 4) << "the Q15 turn steps (the test shows nothing otherwise)";
+}
