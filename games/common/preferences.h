@@ -6,6 +6,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games {
@@ -75,8 +76,26 @@ public:
         aspect_offered_ = aspect;
     }
 
+    /// Whether the settings menu offers the original games' models drawn by the GPU: a run of an
+    /// original game that can (a window, no recording, a renderer not software) says so with what
+    /// finds out whether there is a GPU, asked once, as the page is first opened. And whether they
+    /// were asked for and could not be had, which the menu's line then says.
+    bool gpu_models_offered() {
+        if (gpu_models_likely_)
+            gpu_models_offered_ = std::exchange(gpu_models_likely_, nullptr)();
+        return gpu_models_offered_;
+    }
+    void set_gpu_models_offered(std::function<bool()> likely) {
+        gpu_models_likely_ = std::move(likely);
+    }
+    bool gpu_models_failed() const { return gpu_models_failed_; }
+    void set_gpu_models_failed(bool failed) { gpu_models_failed_ = failed; }
+
 private:
     std::function<std::string()> graphics_;
+    std::function<bool()> gpu_models_likely_;
+    bool gpu_models_offered_ = false;
+    bool gpu_models_failed_ = false;
     bool scaling_offered_ = false;
     bool aspect_offered_ = false;
     std::optional<settings::renderer_choice> renderer_started_;

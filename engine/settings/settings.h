@@ -40,6 +40,9 @@ namespace starspeed::settings {
 ///     correct_aspect = false # a 320x200 picture (the original games) is shown 4:3, its pixels
 ///                            # taller than wide as on the displays it was made for, and the
 ///                            # window is sized to that; written only when true
+///     gpu_models = false     # the original games' models drawn by the GPU, sharper, where there
+///                            # is one (STARSPEED_GPU_MODELS overrides it); written only when true;
+///                            # a pack game leaves it alone
 ///     antialias = 0          # the edges of the 3D scenes of a pack game smoothed: 0 (off), or 4
 ///                            # or 8 samples a pixel (--antialias and STARSPEED_ANTIALIAS override
 ///                            # it); written only when not 0; only a game with 3D scenes offers it
@@ -149,6 +152,8 @@ struct settings {
         scaling_choice scaling = scaling_choice::automatic;
         /// A 320x200 picture is shown 4:3 (its pixels taller than wide), the window sized to it.
         bool correct_aspect = false;
+        /// The original games' models are drawn by the GPU, at the window's pixels.
+        bool gpu_models = false;
         /// The samples a pixel the 3D scenes of a pack are drawn with, to smooth their edges: 4 or
         /// 8, or 0: not smoothed (`antialias_choices`).
         int antialias = 0;

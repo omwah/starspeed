@@ -11,7 +11,7 @@ target_link_libraries(starspeed_game_dos16_combat PRIVATE nlohmann_json::nlohman
 
 # The original games' presentation: their software renderer of 3D models, and their models drawn by
 # the GPU in the optional mode.
-add_library(starspeed_game_dos16_present STATIC space3d/object_renderer.cpp present/original_presentation.cpp present/original_meshes.cpp)
+add_library(starspeed_game_dos16_present STATIC space3d/object_renderer.cpp present/original_presentation.cpp present/kept_models.cpp present/original_meshes.cpp)
 add_library(starspeed::game_dos16_present ALIAS starspeed_game_dos16_present)
 target_include_directories(starspeed_game_dos16_present PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_dos16_present PUBLIC starspeed::game_present starspeed::game_space3d starspeed::formats starspeed::render)

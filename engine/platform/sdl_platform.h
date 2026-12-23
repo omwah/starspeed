@@ -45,6 +45,8 @@ struct platform_config {
     /// had for it, or the executor not made, the window is presented as without (`executor_trouble`
     /// says why).
     bool gpu_executor = false;
+    /// The GPU is opened for the executor alone: `use_executor(false)` closes it with the executor.
+    bool gpu_for_executor_alone = false;
 };
 
 /// The operating-system side of the game, on SDL3: one window showing the
@@ -80,6 +82,25 @@ public:
     /// own, and this frame and those after are made in software. From here on pointer positions
     /// are told in the picture's pixels.
     core::result<void> present_frame(const render::frame& frame);
+
+    /// Shows the last picture again as it was made (nothing where none was shown). Where the GPU
+    /// executor made it, nothing is sent or drawn anew.
+    core::result<void> present_again();
+
+    /// Has the GPU executor make the pictures from the next present on (true), or the window's own
+    /// renderer again (false), while the game runs. Turned on, the GPU is opened where it is not
+    /// yet; where it or the executor cannot be had, the window is as it was and `executor_trouble`
+    /// says why. Turned off, a GPU opened here is closed again (`gpu()` null; one held elsewhere
+    /// is lost from then on). Returns whether the pictures are now made as asked.
+    bool use_executor(bool on);
+
+    /// Whether a GPU could be opened, as far as can be told without opening one (it may take some
+    /// tenths of a second to find out).
+    static bool gpu_likely();
+
+    /// How large a picture of the game's own size is shown in the window now, in the display's
+    /// pixels (the window without its bars).
+    picture_size shown_size() const;
 
     /// Whether the GPU executor makes the pictures now: it was asked for, had the window, and has
     /// not failed.

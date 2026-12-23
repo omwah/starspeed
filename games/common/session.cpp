@@ -423,6 +423,16 @@ void session::describe_frames(bool on) {
         planes->set_layers_kept(on);
 }
 
+void session::renew_renderer() {
+    if (!drawing_)
+        return;
+    auto made = drawing_->make_renderer();
+    made->set_palette(0, renderer_->palette().colors);
+    made->begin_frame(layout_);
+    made->draw_sprite({}, 0, 0, renderer_->snapshot());
+    renderer_ = std::move(made);
+}
+
 render::frame session::draw_frame(std::int32_t sub_tick) {
     draw_screens(sub_tick);
     return renderer_->describe_frame();

@@ -4,6 +4,7 @@
 #include "formats/original/model.h"
 #include "games/common/present/presentation.h"
 #include "games/dos16/opening/space_scene.h"
+#include "games/dos16/present/kept_models.h"
 
 #include <cstdint>
 #include <span>
@@ -55,10 +56,18 @@ public:
                          std::span<std::uint8_t> pixels, const sprite& title, int ticks,
                          const sprite* animation = nullptr);
 
+    /// Puts the picture last drawn on the screen with its models drawn by the GPU, where the
+    /// presentation does that (kept_models.h); false, with nothing drawn, where it does not.
+    bool draw_meshes(render::renderer& r);
+
 private:
     const space3d::trig* trig_;
+    present::presentation* from_;
     present::view3d view3d_;
     std::unique_ptr<present::model_painter> painter_;
+    present::kept_models kept_; ///< the picture last drawn, its bodies apart
+    content::image title_;      ///< the title where it lies over the bodies (no pixels: nowhere)
+    int title_x_ = 0, title_y_ = 0;
 };
 
 } // namespace starspeed::games::opening

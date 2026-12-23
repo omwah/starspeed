@@ -812,6 +812,13 @@ int launch(int argc, char** argv) {
             o.antialias ? o.antialias
                         : games::present::antialias_choice(std::getenv("STARSPEED_ANTIALIAS")))
         prefs.video.antialias = *asked;
+    // (And the original games' models drawn by the GPU: the environment's word.)
+    const auto models_asked =
+        games::present::original_models_asked(std::getenv("STARSPEED_GPU_MODELS"));
+    if (!models_asked.warning.empty())
+        std::fprintf(stderr, "graphics: %s\n", models_asked.warning.c_str());
+    if (models_asked.given)
+        prefs.video.gpu_models = models_asked.per_unit > 0;
     // (Likewise the graphics path: the command line's, else the environment's, else the file's,
     // else auto. Only a run with a window takes it, and says so.)
     const auto renderer =
@@ -978,21 +985,15 @@ int launch(int argc, char** argv) {
     // that does not draw on the GPU, as the original games, opens it only for the executor.)
     const bool executor_asked =
         games::present::gpu_executor_wanted(o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR"));
-    // The original games' models drawn by the GPU (STARSPEED_GPU_MODELS): only an original game in
-    // a window with the executor asked for, on a path that is not software; taken before the
-    // renderer is made, and drawn so only once the executor is in use (below).
-    const auto models_asked =
-        games::present::original_models_asked(std::getenv("STARSPEED_GPU_MODELS"));
-    if (!models_asked.warning.empty())
-        std::fprintf(stderr, "graphics: %s\n", models_asked.warning.c_str());
-    // (Not while recording: a recording keeps the pointer in the picture's pixels, and its replay
-    // draws a pixel a unit.)
-    const bool recording = !o.record.empty();
-    policy->take_gpu_models(*drawing,
-                            {models_asked, executor_asked,
-                             renderer.choice == settings::renderer_choice::software, headless,
-                             recording},
-                            tell);
+    // Whether the original games' models may be drawn by the GPU (Settings, Display;
+    // STARSPEED_GPU_MODELS): only in an original game, in a window, on a path that is not software.
+    // The session begins with the game's own renderer, and turns to them once the executor is in
+    // use (below). (Not while recording: a recording keeps the pointer in the picture's pixels, and
+    // its replay draws a pixel a unit.)
+    const bool models_offered = policy->offers_gpu_models(
+        {models_asked, prefs.video.gpu_models,
+         renderer.choice == settings::renderer_choice::software, headless, !o.record.empty()},
+        tell);
     games::session session(front->font(**host), std::move(bindings), front->cockpit_font(**host),
                            &*drawing);
     session.set_actions(actions);
@@ -1214,16 +1215,19 @@ int launch(int argc, char** argv) {
     if (!renderer.warning.empty())
         std::fprintf(stderr, "graphics: %s\n", renderer.warning.c_str());
     const bool software_forced = renderer.choice == settings::renderer_choice::software;
-    pc.gpu = games::present::gpu_opened(drawing->wants_gpu(), renderer.choice, executor_asked);
+    // (The original games' models drawn by the GPU need the executor too.)
+    const bool executor_wanted = executor_asked || (models_offered && prefs.video.gpu_models);
+    pc.gpu = games::present::gpu_opened(drawing->wants_gpu(), renderer.choice, executor_wanted);
     pc.gpu_executor =
-        pc.gpu && games::present::executor_on_gpu_path(renderer.choice, executor_asked);
+        pc.gpu && games::present::executor_on_gpu_path(renderer.choice, executor_wanted);
+    pc.gpu_for_executor_alone = !drawing->wants_gpu() && !executor_asked;
     pc.vsync = prefs.video.vsync;
     auto plat = platform::sdl_platform::create(pc);
     if (!plat) {
         std::fprintf(stderr, "%s\n", plat.error().message.c_str());
         return 1;
     }
-    const auto gpu = (*plat)->gpu();
+    auto gpu = (*plat)->gpu(); // (another, or none, once the models are drawn so or no longer)
     drawing->use_gpu(gpu);
     // Which path draws, said once, and again if the GPU is lost.
     // (The fallback: a GPU device, its features, its pipelines, and where any of them cannot be
@@ -1244,7 +1248,6 @@ int launch(int argc, char** argv) {
     // Which executor makes the pictures: the GPU's keeps the frame's layers apart for it.
     bool on_gpu_executor = (*plat)->executor_active();
     session.describe_frames(on_gpu_executor);
-    policy->use_gpu_models(*drawing, on_gpu_executor, tell);
     if (pc.gpu_executor) {
         std::fprintf(stderr, "graphics: %s\n", games::present::executor_words(on_gpu_executor).c_str());
         if (!on_gpu_executor)
@@ -1252,7 +1255,7 @@ int launch(int argc, char** argv) {
                          (*plat)->executor_trouble().c_str());
     }
     preferences->set_graphics(
-        [gpu, software_why] { return games::present::graphics_path(gpu.get(), software_why); });
+        [&gpu, software_why] { return games::present::graphics_path(gpu.get(), software_why); });
     bool gpu_loss_told = false;
     // The frame-time readout (F3), with the stages of each picture (core/frame_stages.h); measured
     // too, for the log alone, with STARSPEED_TICK_STATS=1. Off, it costs no clock reads.
@@ -1283,6 +1286,11 @@ int launch(int argc, char** argv) {
     // (The scaling is offered in every run with a window; the aspect where the game's picture is
     // 320x200, the only one it changes. Both are taken at once.)
     preferences->set_picture_offered(true, !sized_by_game);
+    // (The original games' models drawn by the GPU are offered where one can be had, which is found
+    // out as the page is opened. Taken at once.)
+    if (models_offered)
+        preferences->set_gpu_models_offered(
+            [&gpu] { return gpu != nullptr || platform::sdl_platform::gpu_likely(); });
     const auto window_of = [sized_by_game](const settings::settings& s) {
         return std::tuple{s.video.scale, s.video.fullscreen,
                           sized_by_game ? (s.video.window_percent > 0 ? s.video.window_percent : 50)
@@ -1395,10 +1403,14 @@ int launch(int argc, char** argv) {
     bool cadenced = false;
     content::image held; // the last picture drawn while the cadence is kept
     bool held_ready = false;
-    // (The screen whose pictures cannot be kept: the GPU executor told them in layers, not whole,
-    // as it does with the original games' models drawn by the GPU. Its frames are shown as they
-    // come, and it is not drawn at every refresh for nothing.)
-    std::uint64_t not_kept_screen = 0;
+    // (The last picture is the GPU executor's, told in layers, not whole, as with the original
+    // games' models drawn by the GPU: it is kept there, `held_width` pixels across.)
+    bool held_by_executor = false;
+    int held_width = 0;
+    // (Whether the original games' models are to be drawn by the GPU, as last taken from the
+    // settings, and the pixels a unit they are drawn at: 0 while they are not.)
+    bool models_wanted = false;
+    int models_per_unit = 0;
     // (Draws the picture and presents it, or presents the one kept again; keeps the picture drawn
     // while the cadence is kept. When the drawing ended and the picture's width are told for the
     // readout.)
@@ -1407,7 +1419,9 @@ int launch(int argc, char** argv) {
                                       int& width) -> core::result<void> {
         if (!fresh) {
             after_drawing = std::chrono::steady_clock::now();
-            width = held.width;
+            width = held_width;
+            if (held_by_executor)
+                return presented([&] { return (*plat)->present_again(); });
             return presented([&] { return (*plat)->present(held); });
         }
         if (on_gpu_executor) {
@@ -1416,12 +1430,10 @@ int launch(int argc, char** argv) {
             const auto frame = session.draw_frame(sub_tick());
             after_drawing = std::chrono::steady_clock::now();
             width = frame.picture ? frame.picture->width : frame.width;
-            // (Only a picture told whole can be kept: an original game's models drawn by the GPU
-            // are not held.)
-            held_ready = cadenced && frame.picture;
-            if (cadenced && !frame.picture)
-                not_kept_screen = session.on_display();
-            if (held_ready)
+            held_ready = cadenced;
+            held_by_executor = !frame.picture;
+            held_width = width;
+            if (held_ready && frame.picture)
                 held = *frame.picture;
             return presented([&] { return (*plat)->present_frame(frame); });
         }
@@ -1429,9 +1441,56 @@ int launch(int argc, char** argv) {
         after_drawing = std::chrono::steady_clock::now();
         width = frame.width;
         held_ready = cadenced;
+        held_by_executor = false;
+        held_width = width;
         if (held_ready)
             held = frame;
         return presented([&] { return (*plat)->present(frame); });
+    };
+    // The original games' models drawn by the GPU, or as the original draws them, as the settings
+    // say now, and at the pixels a unit the window's size asks for. Taken between a pass's ticks
+    // and its picture: the present after it tells the pointer in the new picture's pixels.
+    const auto turn_models = [&] {
+        const auto& video = preferences->values().video;
+        if (video.gpu_models != models_wanted) {
+            models_wanted = video.gpu_models;
+            models_per_unit = 0;
+            policy->use_gpu_models(*drawing, 0);
+            preferences->set_gpu_models_failed(false);
+            // (The executor stays where it was asked for by itself.)
+            (*plat)->use_executor(models_wanted || (executor_asked && on_gpu_executor));
+            on_gpu_executor = (*plat)->executor_active();
+            gpu = (*plat)->gpu();
+            gpu_loss_told = false;
+            drawing->use_gpu(gpu);
+            session.renew_renderer();
+            session.describe_frames(on_gpu_executor);
+            held_ready = false;
+            refreshes.reset();
+            if (models_wanted && !on_gpu_executor) {
+                preferences->set_gpu_models_failed(true);
+                tell("graphics: the original games' models cannot be drawn by the gpu (" +
+                     (*plat)->executor_trouble() + "); they are drawn as the original draws them");
+            } else if (!models_wanted) {
+                tell("graphics: the original games' models drawn as the original draws them");
+            }
+        }
+        if (!models_wanted || !on_gpu_executor)
+            return;
+        const auto shown = (*plat)->shown_size();
+        const int per_unit = policy->gpu_models_per_unit(models_asked, shown.width, shown.height,
+                                                         scaling_of(preferences->values()) ==
+                                                             platform::picture_scaling::sharp);
+        if (per_unit == models_per_unit)
+            return;
+        if (models_per_unit == 0)
+            tell("graphics: the original games' models drawn by the gpu, " +
+                 std::to_string(per_unit) + " pixels a unit");
+        models_per_unit = per_unit;
+        policy->use_gpu_models(*drawing, per_unit);
+        session.renew_renderer();
+        session.describe_frames(true);
+        held_ready = false;
     };
     while (running) {
         pending.clear();
@@ -1480,12 +1539,23 @@ int launch(int argc, char** argv) {
         if (on_gpu_executor && !(*plat)->executor_active()) {
             // (The executor failed: the frames are made in software, as without it. Where the GPU
             // is still in use, the executor alone was given up: said here, once.)
+            // The original games' models are drawn as the original draws them from here on.
             on_gpu_executor = false;
             session.describe_frames(false);
+            if (models_per_unit > 0) {
+                models_per_unit = 0;
+                policy->use_gpu_models(*drawing, 0);
+                session.renew_renderer();
+                preferences->set_gpu_models_failed(true);
+                held_ready = false;
+                tell("graphics: the original games' models are drawn as the original draws them");
+            }
             if (!gpu_loss_told)
                 std::fprintf(stderr, "graphics: %s; %s\n", (*plat)->executor_trouble().c_str(),
                              games::present::executor_words(false).c_str());
         }
+        if (models_offered)
+            turn_models();
         pass.ticks_run = ticks_run;
         pass.window_changed = (*plat)->take_window_changed();
         pass.visible = (*plat)->window_visible();
@@ -1510,8 +1580,7 @@ int launch(int argc, char** argv) {
         // as 60 Hz for the pacing, is not held.)
         const auto made = policy->cadence_frames(session);
         cadenced = made && pass.visible && pacing.vsync && refreshes.locked(woke) &&
-                   sim::held_refreshes(pacing.refresh_ns) > 0 &&
-                   session.on_display() != not_kept_screen;
+                   sim::held_refreshes(pacing.refresh_ns) > 0;
         if (!cadenced) {
             cadence.reset();
             held_ready = false;

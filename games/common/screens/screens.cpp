@@ -1817,7 +1817,18 @@ void flight_screen::draw(screen_context& ctx) {
     std::sort(order.begin(), order.end(),
               [](const placed& a, const placed& b) { return a.distance > b.distance; });
     const std::array<std::int16_t, 32> animation{};
-    painter_->begin(view3d_, {picture_.data(), view_width});
+    // (On a layer over the picture, where the presentation draws meshes.)
+    auto* const from = assets_.view.presentation;
+    const bool meshes = from && from->draws_meshes();
+    present::paint_target target{picture_.data(), view_width};
+    if (meshes) {
+        target.per_unit = std::max(1, from->pixels_per_unit(core::layout_space{}));
+        mesh_layer_.start(view_width * target.per_unit, view_height * target.per_unit);
+        target.rgba = mesh_layer_.pixels();
+        target.width = mesh_layer_.width(), target.height = mesh_layer_.height();
+        target.layer = &mesh_layer_;
+    }
+    painter_->begin(view3d_, target);
     for (const auto& p : order) {
         auto model = present::object_of(*assets_.view.models, p.b->model);
         model.x = p.x, model.y = p.y, model.z = p.z;
@@ -1831,6 +1842,8 @@ void flight_screen::draw(screen_context& ctx) {
     shot.height = view_height;
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
+    if (meshes)
+        r.place_layer({}, 0, 0, view_width, view_height, mesh_layer_);
     ui::draw_frame(r, {}, {0, view_height, 320, 50}, palette_.frame);
     draw_text(ctx, 8, view_height + 6,
               "SPEED " + std::to_string(ship_.speed) + "  THROTTLE " +

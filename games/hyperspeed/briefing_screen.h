@@ -6,6 +6,7 @@
 #include "games/common/screens/animated_scene.h"
 #include "games/common/screens/dissolve.h"
 #include "games/common/ui/screen.h"
+#include "games/dos16/present/kept_models.h"
 
 #include <array>
 #include <functional>
@@ -102,6 +103,8 @@ private:
 
     briefing_assets assets_;
     std::unique_ptr<screens::animated_scene> scene_;
+    present::kept_models kept_; ///< the ships' pictures with the models apart (drawn by the GPU)
+    std::unique_ptr<present::model_painter> kept_painter_; ///< (made when first needed)
     content::image shown_; ///< what the screen shows (the scene, or a dissolve towards it)
     phase phase_ = phase::walk;
     int ticks_ = 0;        ///< display frames since the briefing began

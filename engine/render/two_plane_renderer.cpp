@@ -355,7 +355,8 @@ void two_plane_renderer::replace_color(const view& v, const rect& r, color_index
         }
     };
     // (What the world's brushes and the effects kept show is known once they are painted.)
-    if (v.page == 0 && (world_ || !effects_.empty()))
+    // (And what a layer of indices shows once it is laid on: it may show the colour too.)
+    if (v.page == 0 && (world_ || !effects_.empty() || (kept_ && layer_.indices_only())))
         settle();
     if (keeping(v.page)) {
         // (A pixel of the over planes that holds nothing of its own changes only where what is
@@ -600,8 +601,19 @@ void two_plane_renderer::place_layer(const view& given, int x, int y, int w, int
     // (One layer a frame is kept: one put in after it makes the frame whole first.)
     settle_layer();
     layer.set_palette(palette_);
-    if (!keep_layers_ || given.page != 0 || layer.width() <= 0 || layer.height() <= 0 ||
-        w * k_ != layer.width() || h * k_ != layer.height()) {
+    const bool of_page_pixels = layer.width() > 0 && layer.height() > 0 &&
+                                w * k_ == layer.width() && h * k_ == layer.height();
+    if (of_page_pixels && layer.indices_only() && (!keep_layers_ || given.page != 0)) {
+        // (Drawn at once, as indices.)
+        auto& pg = page(given.page);
+        const auto place = place_of_layer(fine(sized(given)), x * k_, y * k_, layer.width(),
+                                          layer.height(), pg.width, pg.height);
+        const auto& meshes = layer.index_picture();
+        if (place && meshes.valid())
+            lay_indices(refs(pg), meshes, *place);
+        return;
+    }
+    if (!keep_layers_ || given.page != 0 || !of_page_pixels) {
         draw_sprite_scaled(given, x, y, w, h, layer.picture());
         return;
     }
@@ -695,8 +707,13 @@ void two_plane_renderer::settle_layer() {
     auto& under = *under_;
     {
         const core::stage_scope laying(core::stage::layer_blend);
-        const auto& meshes = layer_.picture();
-        if (meshes.valid() && meshes.format == content::pixel_format::rgba8)
+        // (A layer of indices alone is laid on as indices: they follow the palette from here on, as
+        // what is drawn by index does.)
+        const bool indices = layer_.indices_only();
+        const auto& meshes = indices ? layer_.index_picture() : layer_.picture();
+        if (indices && meshes.valid())
+            lay_indices(refs(under), meshes, layer_at_);
+        else if (meshes.valid() && meshes.format == content::pixel_format::rgba8)
             for_layer_pixels(meshes, layer_at_, under.width,
                              [&](std::size_t i, int, const std::uint8_t* c) {
                                  blend_into(under.index[i], under.indexed[i], &under.rgba[i * 4], c,

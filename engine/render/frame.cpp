@@ -61,6 +61,7 @@ void mesh_layer::start(int width, int height, int samples) {
                            0);
     passes_.clear();
     painted_ = false;
+    holds_indices_ = false;
     samples_ = std::max(1, samples);
     // (The samples' pictures are large: those a layer of fewer samples does not draw are let go.)
     if (drawn_.size() > static_cast<std::size_t>(samples_ > 1 ? samples_ : 0)) {
@@ -159,7 +160,45 @@ void mesh_layer::paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& 
     });
 }
 
+namespace {
+
+/// Each pixel drawn of a picture of indices put in its colour in `pal`.
+void show_indices(std::vector<std::uint8_t>& rgba, const content::palette& pal) {
+    for (std::size_t i = 0; i + 3 < rgba.size(); i += 4) {
+        if (rgba[i + 3] == 0)
+            continue;
+        const auto c = pal.colors[rgba[i]];
+        rgba[i] = c.r, rgba[i + 1] = c.g, rgba[i + 2] = c.b;
+    }
+}
+
+} // namespace
+
+bool mesh_layer::indices_only() const {
+    return samples_ <= 1 && (holds_indices_ || (!painted_ && !passes_.empty())) &&
+           std::ranges::all_of(passes_, [](const pass& p) { return p.indices; });
+}
+
+const content::image& mesh_layer::index_picture() {
+    for (const auto& p : passes_)
+        if (p.paint && !picture_.pixels.empty())
+            p.paint(p, picture_.pixels.data(), picture_.width, picture_.height, depth_);
+    passes_.clear();
+    painted_ = holds_indices_ = true;
+    return picture_;
+}
+
+void mesh_layer::paint_indices_into(content::image& out) const {
+    out = picture_;
+    std::vector<float> depth;
+    for (const auto& p : passes_)
+        if (p.paint && !out.pixels.empty())
+            p.paint(p, out.pixels.data(), out.width, out.height, depth);
+}
+
 const content::image& mesh_layer::picture() {
+    if (std::exchange(holds_indices_, false))
+        show_indices(picture_.pixels, palette_);
     if (samples_ > 1 && !passes_.empty() && !picture_.pixels.empty()) {
         paint_samples(picture_.pixels.data(), drawn_);
         painted_ = true;
@@ -186,6 +225,7 @@ const content::image& mesh_layer::picture() {
 void mesh_layer::fill(const std::array<std::uint8_t, 4>& rgba) {
     for (std::size_t i = 0; i + 3 < picture_.pixels.size(); i += 4)
         std::memcpy(&picture_.pixels[i], rgba.data(), 4);
+    holds_indices_ = false;
     if (!picture_.pixels.empty())
         painted_ = true;
 }
@@ -198,6 +238,8 @@ void mesh_layer::paint_into(content::image& out) const {
     out = picture_;
     if (out.pixels.empty())
         return;
+    if (holds_indices_)
+        show_indices(out.pixels, palette_);
     if (samples_ > 1) {
         std::vector<sample_picture> drawn;
         if (!passes_.empty())
@@ -250,6 +292,13 @@ std::optional<layer_place> place_of_layer(const view& fine, int x, int y, int la
     at.w = std::max(0, std::min(cols, page_w - px) - skip_x);
     at.h = std::max(0, std::min(rows, page_h - py) - skip_y);
     return at;
+}
+
+void lay_indices(const plane_refs& page, const content::image& layer, const layer_place& place) {
+    for_layer_pixels(layer, place, page.width, [&](std::size_t at, int, const std::uint8_t* c) {
+        page.index[at] = c[0];
+        page.marks[at] = 1;
+    });
 }
 
 void merge_over(const plane_refs& page, const frame& f) {
@@ -432,8 +481,15 @@ void execute_software(const frame& f, content::image& out) {
         if (!whole)
             return composite_planes(f.width, f.height, index, marks, rgba, f.palette, out);
         content::image layer;
-        f.meshes->paint_into(layer);
-        if (layer.valid() && layer.format == content::pixel_format::rgba8)
+        if (f.meshes->indices_only()) {
+            f.meshes->paint_indices_into(layer);
+            if (layer.valid())
+                lay_indices(planes, layer, f.meshes_at);
+            layer = {};
+        } else {
+            f.meshes->paint_into(layer);
+        }
+        if (!layer.pixels.empty() && layer.valid() && layer.format == content::pixel_format::rgba8)
             for_layer_pixels(
                 layer, f.meshes_at, f.width, [&](std::size_t at, int, const std::uint8_t* c) {
                     blend_into(index[at], marks[at], &rgba[at * 4], c, f.meshes_palette);
@@ -453,7 +509,10 @@ void draw_layer_passes(const frame& f) {
             core::count_cpu_layer();
             break;
         }
-    (void)f.meshes->picture();
+    if (f.meshes->indices_only())
+        (void)f.meshes->index_picture();
+    else
+        (void)f.meshes->picture();
 }
 
 std::optional<rect> renderer::draw_sprite_remapped(const view& v, int x, int y, int w, int h,

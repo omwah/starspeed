@@ -44,29 +44,26 @@ public:
 
     std::string window_title() const override { return "starspeed"; }
 
-    bool take_gpu_models(present::presentation& drawing, const gpu_models_run& run,
-                         const tell_line& tell) override {
-        per_unit_ = present::original_models_wanted(run.asked, run.executor_asked, run.software,
-                                                    run.headless, run.recording);
-        if (run.asked.per_unit > 0 && per_unit_ == 0)
-            tell(run.recording && run.executor_asked && !run.headless
-                     ? "graphics: STARSPEED_GPU_MODELS is not available with --record; the "
-                       "models are drawn as the original draws them"
-                     : "graphics: STARSPEED_GPU_MODELS is for an original game in a window with "
-                       "--gpu-executor; the models are drawn as the original draws them");
-        auto* const original = present::as_original(drawing);
-        taken_ = per_unit_ > 0 && original && original->take_original_meshes(per_unit_);
-        return taken_;
+    bool offers_gpu_models(const gpu_models_run& run, const tell_line& tell) const override {
+        if (!run.headless && !run.software && !run.recording)
+            return true;
+        // (A run with no window says nothing of the setting: its pictures never depend on it.)
+        if (run.asked.per_unit > 0 || (run.setting && !run.headless))
+            tell(std::string("graphics: the original games' models are drawn by the gpu only ") +
+                 (run.headless    ? "in a window"
+                  : run.recording ? "without --record"
+                                  : "where the renderer is not software") +
+                 "; they are drawn as the original draws them");
+        return false;
     }
-    void use_gpu_models(present::presentation& drawing, bool on_gpu_executor,
-                        const tell_line& tell) override {
-        if (!taken_)
-            return;
-        present::as_original(drawing)->use_original_meshes(on_gpu_executor);
-        tell(std::string("graphics: the original games' models ") +
-             (on_gpu_executor
-                  ? "drawn by the gpu, " + std::to_string(per_unit_) + " pixels a unit"
-                  : "drawn as the original draws them: the gpu executor is not in use"));
+    int gpu_models_per_unit(const present::original_models_choice& asked, int shown_w, int shown_h,
+                            bool whole) const override {
+        return asked.per_unit > 0 ? asked.per_unit
+                                  : present::original_models_per_unit(shown_w, shown_h, whole);
+    }
+    void use_gpu_models(present::presentation& drawing, int per_unit) const override {
+        if (auto* const original = present::as_original(drawing))
+            original->use_original_meshes(per_unit);
     }
 
     // Each frame of an original game's cockpit is held for the same number of refreshes on a 60 Hz
@@ -74,10 +71,6 @@ public:
     std::optional<std::uint64_t> cadence_frames(const session& on) const override {
         return on.frames_made();
     }
-
-private:
-    int per_unit_ = 0;   ///< the pixels a unit the models are drawn at (0: not drawn by the GPU)
-    bool taken_ = false; ///< the presentation took them
 };
 
 } // namespace

@@ -43,40 +43,32 @@ private:
 
 class original_presentation final : public original_games_presentation {
 public:
+    original_presentation() { meshes_->use_original_meshes(0); }
+
     std::unique_ptr<render::renderer> make_renderer() override {
-        if (meshes_)
+        if (meshes_->draws_meshes())
             return meshes_->make_renderer();
         return std::make_unique<render::indexed_renderer>();
     }
     int pixels_per_unit(const core::layout_space& space) const override {
-        return meshes_ ? meshes_->pixels_per_unit(space) : 1;
+        return meshes_->pixels_per_unit(space);
     }
+    // (A painter that draws with the GPU once the models are drawn so, and until then, as it is
+    // given no layer of meshes, as the original's renderer: a screen keeps the one it was made
+    // with while the player turns the models over and back.)
     std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) override {
-        if (meshes_)
-            return meshes_->make_painter(trig);
-        return std::make_unique<original_painter>(trig);
+        return meshes_->make_painter(trig);
     }
-    bool draws_meshes() const override { return meshes_ && meshes_->draws_meshes(); }
-    bool cockpit_over_meshes() const override { return meshes_ && meshes_->cockpit_over_meshes(); }
+    bool draws_meshes() const override { return meshes_->draws_meshes(); }
+    bool cockpit_over_meshes() const override { return meshes_->cockpit_over_meshes(); }
     void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override {
-        if (meshes_)
-            meshes_->use_gpu(std::move(gpu));
+        meshes_->use_gpu(std::move(gpu));
     }
-    bool take_original_meshes(int per_unit) override {
-        if (per_unit <= 0)
-            return false;
-        meshes_ = make_original_mesh_presentation(per_unit);
-        meshes_->use_original_meshes(false);
-        return true;
-    }
-    void use_original_meshes(bool on) override {
-        if (meshes_)
-            meshes_->use_original_meshes(on);
-    }
+    void use_original_meshes(int per_unit) override { meshes_->use_original_meshes(per_unit); }
 
 private:
-    /// The models drawn by the GPU, where taken.
-    std::unique_ptr<original_models_presentation> meshes_;
+    /// The models drawn by the GPU, where they are.
+    std::unique_ptr<original_models_presentation> meshes_ = make_original_mesh_presentation(1);
 };
 
 } // namespace

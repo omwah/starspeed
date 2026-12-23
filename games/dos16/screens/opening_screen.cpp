@@ -310,6 +310,8 @@ void opening_screen::draw(ui::screen_context& ctx) {
     }
     r.set_palette(0, colours);
     r.clear(0, 0);
+    if (view_.draw_meshes(r))
+        return;
     content::image shot;
     shot.width = opening::space_scene::screen_width;
     shot.height = opening::space_scene::screen_height;

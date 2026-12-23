@@ -7,8 +7,8 @@ with gamepad buttons beside them. A game may give some actions other keys; [The 
 ## Frame times
 
 **F3** shows or hides the frame-time readout over the window: the path that draws, which executor makes the pictures
-(`frames made by the gpu executor`, with `--gpu-executor` or `STARSPEED_GPU_EXECUTOR=1` and the GPU in use, or `frames made
-in software`), the frame time (average and worst of the last
+(`frames made by the gpu executor`, with `--gpu-executor`, `STARSPEED_GPU_EXECUTOR=1` or an original game's models drawn by
+the GPU, and the GPU in use, or `frames made in software`), the frame time (average and worst of the last
 second) with the frames per second (counted from the times of the frames of that second; a dash until there are two), and the
 split between simulation, drawing and present. Two more lines count the game's ticks over the last second: the ticks run, the
 pictures presented, the ticks never drawn (a pass of the loop that runs two ticks or more shows only the last, which looks like a
@@ -128,9 +128,31 @@ state's hash are the same; only the refresh each frame is first shown at changes
 pixels do not change, but its colours do at every tick (the sight's blinking and the glowing colours) and a blow shakes
 its rows at every tick: the picture presented again keeps those as they were when it was drawn, so while a new frame
 waits for its refresh (at most a refresh in the measurement, two at worst) they stand, and then go on where they are
-now. At other rates (144, 120, 75, 50 Hz), on a display whose rate is not known, without vsync, before the refreshes
-are known and with the original games' models drawn by the GPU (`STARSPEED_GPU_MODELS`), the frames are shown as they
-come, as before.
+now. At other rates (144, 120, 75, 50 Hz), on a display whose rate is not known, without vsync and before the refreshes
+are known, the frames are shown as they come, as before. With the original games' models drawn by the GPU the frames are
+held in the same way.
+
+## The original games' models drawn by the GPU
+
+Settings, Display, **GPU-drawn models: On** (`[video] gpu_models = true`; off by default) has the GPU draw the ships,
+stations and other 3D models of Lightspeed and Hyperspeed at the window's own pixels, with sharp straight edges in place
+of 320x200's blocks: in the cockpit and its views, the fights, the ship viewer, the opening, the arrival at the home
+base and Hyperspeed's briefing. The shapes, the colours and what goes over what are the original's, and everything else
+(the panels, the stars, the words, the pictures) is as it was. It is taken at once, either way.
+
+The line is there only where it can work: in an original game, in a window, on a computer with a GPU (Vulkan), and not
+with the software renderer or while recording (`--record`). Turned on, the GPU makes the whole picture (as
+`--gpu-executor` has it do). Where the GPU cannot be had after all, or is lost while playing, the game goes on with the
+usual picture, the line says `(not available)` and the log says why; turning it off and on again tries anew. A pack game
+leaves the setting alone. It changes only what is shown: recordings, replays and saved games know nothing of it.
+
+The models are drawn at as many pixels a unit of the 320x200 picture as the window shows it on, rounded up, from 2 to 8,
+and follow the window as it changes size (with the sharp scaling, at the whole number of times the picture fits in the
+window). `STARSPEED_GPU_MODELS` is taken over the setting: `0`, `false`, `no` or `off` for off, `1`, `on`, `true` or
+`yes` for 4 pixels a unit, or a number from 2 to 16; any other value is not taken, and the log says so.
+
+With the smooth scaling (`linear`) the whole picture, the panels too, looks a little sharper than without it: the
+filter works on the finer picture.
 
 ## The graphics path
 

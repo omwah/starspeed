@@ -420,7 +420,10 @@ original_models_choice original_models_asked(const char* value) {
     std::string v(value);
     for (auto& c : v)
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (v.empty() || v == "0" || v == "false" || v == "no" || v == "off")
+    if (v.empty())
+        return out;
+    out.given = true;
+    if (v == "0" || v == "false" || v == "no" || v == "off")
         return out;
     if (v == "1" || v == "on" || v == "true" || v == "yes") {
         out.per_unit = 4;
@@ -433,9 +436,9 @@ original_models_choice original_models_asked(const char* value) {
         out.per_unit = n;
         return out;
     }
+    out.given = false;
     out.warning = "STARSPEED_GPU_MODELS=" + std::string(value) +
-                  " is not understood (off, on, or 2 to 16 pixels a unit); the models are drawn as "
-                  "the original draws them";
+                  " is not understood (off, on, or 2 to 16 pixels a unit); it is not taken";
     return out;
 }
 

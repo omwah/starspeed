@@ -124,6 +124,10 @@ public:
     /// frame's description (`render::two_plane_renderer::set_layers_kept`; a renderer that keeps
     /// no planes has nothing to keep). The pictures are the same either way.
     void describe_frames(bool on);
+    /// Draws from here on with a new renderer of the presentation's, which now draws another way
+    /// (the original games' models drawn by the GPU, or not): the palette and what is on the
+    /// screen are taken over, a pixel a unit. Called between the ticks, before a picture.
+    void renew_renderer();
 
     /// Whether the screen on top changes between the ticks (`ui::screen::moves_between_ticks`).
     bool moves_between_ticks() const { return stack_.top() && stack_.top()->moves_between_ticks(); }

@@ -21,8 +21,9 @@
 // times the coverage and the coverage). A pixel of the under planes left open for the world's
 // brushes (its mark 0, its colour wholly clear) shows its index's colour with the world's strokes
 // laid over it; the effects are laid over the meshes, under the over planes.
-// A drawn layer of palette indices (render::mesh_layer::pass::indices) has each pixel's red looked
-// up in the meshes' palette, as the layer lays such a pass on when it is drawn on the processor.
+// A layer of palette indices alone (render::mesh_layer::indices_only), drawn or sent, holds an index
+// in each pixel's red: it is laid on the under planes as an index, shown in the frame's palette with
+// what else is drawn by index, as the processor lays it.
 
 layout(set = 2, binding = 0) uniform usampler2D under_index;
 layout(set = 2, binding = 1) uniform usampler2D under_marks;
@@ -44,7 +45,7 @@ layout(set = 3, binding = 0) uniform compose {
     ivec4 drawn_at;  // x, y: the layer's pixel of the page's (0, 0) (from_x - x, from_y - y);
                      // z: 1 where the layer is `drawn`, 2 where that is a mean of samples, 0
                      // where it is `meshes`;
-                     // w: 1 where the `drawn` layer holds palette indices (in red)
+                     // w: 1 where the layer holds palette indices (in red)
     ivec4 brushes;   // x: 1 where the under planes have pixels open for the world's brushes;
                      // y: 1 where the world's strokes are drawn in `world`; z: 1 where the
                      // effects' strokes are drawn in `effects`
@@ -95,14 +96,17 @@ void main() {
             m = uvec4(round(texelFetch(drawn, p + drawn_at.xy, 0) * 255.0));
             if (m.a != 0u && drawn_at.z == 1)
                 m.a = 255u;
-            // (A layer of indices, as the original games' models drawn as meshes: each shown in
-            // the palette the layer was put in under.)
-            if (drawn_at.w == 1 && m.a != 0u)
-                m.rgb = texelFetch(palettes, ivec2(int(m.r), 1), 0).rgb;
         } else {
             m = texelFetch(meshes, p, 0);
         }
-        if (m.a == 255u) {
+        if (drawn_at.w == 1) {
+            // (Indices, as the original games' models drawn as meshes.)
+            if (m.a != 0u) {
+                index = m.r;
+                mark = 1u;
+                m.a = 0u;
+            }
+        } else if (m.a == 255u) {
             colour = m.rgb;
         } else if (m.a != 0u) {
             const uvec3 under = shown(index, mark, colour, 1);

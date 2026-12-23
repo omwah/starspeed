@@ -1,16 +1,17 @@
 #pragma once
 /// The original games' models drawn by the GPU: an optional mode of the original games
-/// (`STARSPEED_GPU_MODELS`), never the default. The original's renderer still decides everything a
-/// model is made of each time it is drawn (its level of detail, plain version, parts, the faces in
-/// sight and their order, conditions, shading and the flash of a hit: `object_renderer::trace`);
-/// what it draws is then projected, clipped and filled by the GPU, at the picture's pixels (k to a
-/// unit) rather than the original's 320 x 200. The original's order is kept by depth: each thing
-/// drawn is nearer than all drawn before it, so the GPU draws as the original's painter does,
-/// faces over faces as their lists order them. The colours are palette indices, looked up as the
-/// frame is made.
+/// (Settings, Display, GPU-drawn models; `STARSPEED_GPU_MODELS`), never the default. The original's
+/// renderer still decides everything a model is made of each time it is drawn (its level of detail,
+/// plain version, parts, the faces in sight and their order, conditions, shading and the flash of a
+/// hit: `object_renderer::trace`); what it draws is then projected, clipped and filled by the GPU,
+/// at the picture's pixels (k to a unit) rather than the original's 320 x 200. The original's order
+/// is kept by depth: each thing drawn is nearer than all drawn before it, so the GPU draws as the
+/// original's painter does, faces over faces as their lists order them. The colours are palette
+/// indices, looked up as the frame is made.
 ///
-/// Wherever the GPU does not draw the frame (none, lost, a frame it refuses, the software
-/// executor) the original renderer's own picture of the same models is laid on instead, exactly.
+/// Where the frame is made whole on the processor (a blow's shake moves it, a page copies it) the
+/// GPU draws the models all the same and they are read back; only where it cannot (none, lost) is
+/// the original renderer's own picture of the same models laid on instead, exactly.
 
 #include "games/common/present/graphics_report.h"
 #include "games/common/present/presentation.h"
@@ -72,8 +73,9 @@ std::unique_ptr<model_painter> make_original_mesh_painter(const space3d::trig& t
 /// own picture and back.
 class original_models_presentation : public presentation {
 public:
-    /// Whether the models are drawn by the GPU now (true), or the original games' picture is made.
-    virtual void use_original_meshes(bool on) = 0;
+    /// Draws the models with the GPU at `per_unit` pixels a unit from here on (kept to 1 to
+    /// `two_plane_renderer::max_pixels_per_unit`), or, with 0, makes the original games' picture.
+    virtual void use_original_meshes(int per_unit) = 0;
     /// Whether what a cockpit draws after the models goes over their layer of meshes (while they
     /// are drawn by the GPU).
     virtual bool cockpit_over_meshes() const = 0;
@@ -83,19 +85,20 @@ public:
 /// `per_unit` pixels a unit (kept to 1 to `two_plane_renderer::max_pixels_per_unit`), the painter
 /// above, meshes drawn on a layer. It does not want a GPU of its own: it draws with the one opened
 /// for the GPU executor (`use_gpu`), and as the original presentation without one. In use from
-/// the start; `use_original_meshes(false)` makes it the original games' picture again (a pixel a
-/// unit, no meshes, the original painter) until it is told true.
+/// the start; `use_original_meshes(0)` makes it the original games' picture again (a pixel a
+/// unit, no meshes, the original painter) until it is told a number.
 std::unique_ptr<original_models_presentation> make_original_mesh_presentation(int per_unit);
 
-/// The pixels a unit an original game's models are drawn on the GPU at (0: not at all): what was
-/// asked for (`asked`, graphics_report.h), in a run with a window (not `headless`), not recording
-/// (`recording`: a recording keeps the pointer in the picture's pixels, and a replay draws a pixel
-/// a unit), with the GPU executor asked for (`executor_asked`) on a path that is not software
-/// (`software`). The original games' presentation then takes it
-/// (`original_games_presentation::take_original_meshes`) and draws so only once the executor is in
-/// use (`original_games_presentation::use_original_meshes`). (Only an original game is asked: a
-/// pack's run never draws them.)
-int original_models_wanted(const original_models_choice& asked, bool executor_asked, bool software,
-                           bool headless, bool recording);
+/// The most pixels a unit the models are drawn at by the window's size (the environment may ask for
+/// more): the cockpit's own picture is filled in blocks of so many each way on the processor.
+inline constexpr int most_per_unit_by_window = 8;
+
+/// The pixels a unit the models are drawn at in a window that shows the 320 x 200 picture `shown_w`
+/// x `shown_h` of the display's pixels large: as many as a unit is shown on, the larger of the two
+/// ways and rounded up, so that no pixel of the window goes without one of its own; or with `whole`
+/// (a scaling that blends what is over a whole number of times) the whole number of times the
+/// picture fits both ways, so that the cockpit's own pixels are blended as they are without the
+/// mode. 2 to `most_per_unit_by_window`.
+int original_models_per_unit(int shown_w, int shown_h, bool whole);
 
 } // namespace starspeed::games::present

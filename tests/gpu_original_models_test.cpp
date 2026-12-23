@@ -12,7 +12,9 @@
 #include "formats/original/model.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/hooks/screen_catalog.h"
 #include "games/common/host/game_host.h"
+#include "games/common/preferences.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/space3d/computed_tables.h"
@@ -218,10 +220,12 @@ protected:
                                     worst_large = std::min(worst_large, a.overlap());
                             }
                         }
-                        // Laid on by the processor (the GPU not drawing it): the original's own
-                        // picture, each pixel a block of k x k in the layer's palette.
+                        // Laid on with no GPU to draw it: the original's own picture, each pixel
+                        // a block of k x k in the layer's palette.
                         layer.set_palette(pal);
+                        drawing->use_gpu(nullptr);
                         const auto& laid = layer.picture();
+                        drawing->use_gpu(g->painters_gpu());
                         std::size_t wrong = 0;
                         for (int y = 0; y < 200 * k; ++y)
                             for (int x = 0; x < 320 * k; ++x) {
@@ -255,9 +259,10 @@ protected:
     }
 
     /// A practice fight of the game with `program`, its presentation drawing the models on the
-    /// test's device (`per_unit` pixels a unit, taken and used as the launcher does), beside one on
-    /// the default path: every few ticks the frame made by the executor, by the software executor
-    /// (the original's models laid on as the original draws them) and the default path's picture.
+    /// test's device (`per_unit` pixels a unit, turned on as the launcher does), beside one on the
+    /// default path: every few ticks the frame made by the executor, by the software executor (with
+    /// the models read back from the GPU, and with no GPU the original's laid on as the original
+    /// draws them) and the default path's picture.
     ///
     /// With `lights`, a fight against a species whose ships fire beams (4, at level 2) in place of
     /// the practice, and the frames compared those whose world has beams or a ray (and every
@@ -290,18 +295,11 @@ protected:
             ASSERT_TRUE(loaded) << loaded.error().message;
             r.game = r.host->keep(std::move(*loaded));
             r.game->use_services(r.host->services());
-            // (As the launcher does: taken before the renderer is made, used once the executor
-            // is, after the screen is made.)
             auto& drawing = r.game->presentation_service();
             auto* const original = games::present::as_original(drawing);
             ASSERT_NE(original, nullptr);
-            if (models) {
-                ASSERT_TRUE(original->take_original_meshes(per_unit));
-                drawing.use_gpu(g->painters_gpu());
-            }
             r.session = std::make_unique<games::session>(
                 r.game->font(), games::ui::default_bindings(), r.game->cockpit_font(), &drawing);
-            r.session->describe_frames(models);
             auto screen = lights ? r.game->make_combat(4, 2) : r.game->make_practice(2);
             ASSERT_NE(screen, nullptr);
             r.fight = dynamic_cast<games::screens::combat_screen*>(screen.get());
@@ -309,8 +307,13 @@ protected:
                 ASSERT_NE(r.fight, nullptr);
             }
             r.session->screens().push(std::move(screen));
-            if (models)
-                original->use_original_meshes(true);
+            // (Turned on with the screen up, as from the settings.)
+            if (models) {
+                drawing.use_gpu(g->painters_gpu());
+                original->use_original_meshes(per_unit);
+                r.session->renew_renderer();
+                r.session->describe_frames(true);
+            }
         };
         run gpu_run, plain_run;
         start(gpu_run, true);
@@ -322,7 +325,8 @@ protected:
         ASSERT_TRUE(gpu_run.game->presentation_service().draws_meshes());
         ASSERT_FALSE(plain_run.game->presentation_service().draws_meshes());
         g->executor().forget();
-        int pictures = 0, drawn_here = 0, with_models = 0, with_layer = 0, as_default = 0;
+        int pictures = 0, drawn_here = 0, with_models = 0, with_layer = 0, as_default = 0,
+            whole = 0;
         std::size_t most_apart = 0, outside = 0;
         double worst_share = 0;
         std::size_t over_models = 0, under_models = 0;
@@ -354,7 +358,17 @@ protected:
             ASSERT_EQ(f.picture, nullptr) << "a frame told in its planes";
             ASSERT_EQ(f.width, 320 * per_unit);
             ASSERT_EQ(f.height, 200 * per_unit);
+            const auto made = g->make(f);
+            ASSERT_FALSE(made.pixels.empty()) << g->error;
+            const bool layer_drawn = g->executor().sent().layer_drawn;
+            // (The same frame made on the processor, the models read back: as when a blow's shake
+            // moves the picture.)
             content::image soft;
+            render::execute_software(f, soft);
+            EXPECT_EQ(soft.pixels, made.pixels) << program << " tick " << t;
+            // (With no GPU to draw them, the original's own.)
+            auto& drawing = gpu_run.game->presentation_service();
+            drawing.use_gpu(nullptr);
             render::execute_software(f, soft);
             // (The pixels the original's own models cover, as laid on by the processor.)
             std::size_t model_pixels = 0;
@@ -364,6 +378,7 @@ protected:
                 for (std::size_t i = 3; i < laid.pixels.size(); i += 4)
                     model_pixels += laid.pixels[i] != 0;
             }
+            drawing.use_gpu(g->painters_gpu());
             // The scissors of the passes of models, where the GPU's picture may differ.
             std::vector<std::uint8_t> may_differ(static_cast<std::size_t>(f.width) * f.height, 0);
             bool models = false;
@@ -377,13 +392,10 @@ protected:
                              x < std::min(f.width, pass.scissor.x + pass.scissor.w); ++x)
                             may_differ[static_cast<std::size_t>(y) * f.width + x] = 1;
                 }
-            const auto made = g->make(f);
-            ASSERT_FALSE(made.pixels.empty()) << g->error;
             ++pictures;
             with_models += models;
             with_layer += f.meshes != nullptr;
-            if (g->executor().sent().layer_drawn)
-                ++drawn_here;
+            drawn_here += layer_drawn;
             std::size_t apart = 0;
             for (std::size_t i = 0; i < may_differ.size(); ++i) {
                 const bool differs = std::memcmp(&made.pixels[i * 4], &soft.pixels[i * 4], 4) != 0;
@@ -411,7 +423,14 @@ protected:
                                                    4];
                     unlike += a[0] != b[0] || a[1] != b[1] || a[2] != b[2];
                 }
-            as_default += unlike == 0;
+            // (A frame a blow's shake moved was made whole as it was drawn, the models read back.)
+            if (f.meshes) {
+                as_default += unlike == 0;
+            } else {
+                ++whole;
+                EXPECT_LT(unlike, truth->pixels.size() / 4 * per_unit * per_unit / 25)
+                    << program << " tick " << t;
+            }
             // What the default path shows in a beam's colour (0x0D) or a ray's and the glare's
             // (0x10) where a model of another colour is under it: over the model in the GPU's
             // picture too.
@@ -445,7 +464,7 @@ protected:
         EXPECT_EQ(drawn_here, with_layer) << "every frame's models drawn by the GPU in the frame";
         EXPECT_GE(with_layer, with_models);
         EXPECT_EQ(outside, 0u) << "the GPU's picture differs only where models may be";
-        EXPECT_EQ(as_default, pictures)
+        EXPECT_EQ(as_default + whole, pictures)
             << "with the original's own models laid on, the default path's picture";
         EXPECT_EQ(under_models, 0u)
             << "of " << over_models << " pixels drawn over models after them, some are under";
@@ -490,6 +509,188 @@ TEST_F(gpu_original_models, lightspeeds_beams_go_over_the_models_the_gpu_draws) 
 
 TEST_F(gpu_original_models, hyperspeeds_beams_go_over_the_models_the_gpu_draws) {
     fight("HYPER.EXE", 2, 6000, 60, true);
+}
+
+/// A game with `program` as the launcher runs it, whose screens are asked for by name.
+struct named_run {
+    vfs::vfs files;
+    std::unique_ptr<games::host::game_host> host;
+    games::common::campaign* game = nullptr;
+    std::shared_ptr<games::preferences> kept =
+        std::make_shared<games::preferences>(settings::settings{});
+    std::unique_ptr<games::session> session;
+
+    void open(const fs::path& dir) {
+        auto src = vfs::directory_source::open(dir);
+        ASSERT_TRUE(src);
+        files.mount("game", std::move(*src));
+        auto opened = games::host::game_host::open(files);
+        ASSERT_TRUE(opened) << opened.error().message;
+        host = std::move(*opened);
+        ASSERT_TRUE(host->load_modules(games::builtin_modules(), ext::player_mods{}));
+        const auto saves = test_files::temp_root() / "starspeed_gpu_original_models";
+        auto loaded = games::common::campaign::load(files, saves, host->random());
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        game = host->keep(std::move(*loaded));
+        game->use_services(host->services());
+        game->use_events(host->events());
+        game->use_game_data(host->data());
+        game->set_actions(host->actions());
+        game->set_preferences(kept);
+        host->random().seed(7);
+        session =
+            std::make_unique<games::session>(game->font(), games::ui::default_bindings(),
+                                             game->cockpit_font(), &game->presentation_service());
+        session->set_preferences(kept);
+    }
+    std::unique_ptr<games::ui::screen> screen(const char* name) {
+        return ext::service_ref<games::hooks::screen_catalog>(host->services())
+            ->make(*host, name, {});
+    }
+};
+
+/// The screen `name` of the game with `program`, played for `ticks` with its models drawn by the
+/// GPU at `per_unit` pixels a unit, beside one as the original draws it: some of its frames have
+/// models, every frame is drawn by the GPU, and at the middles of the units the two are the same
+/// but for the edges of the models.
+void models_of_a_screen(test::gpu_frames& g, const char* program, const char* name, int per_unit,
+                        int ticks) {
+    const auto dir = test::find_game_dir(program);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << program;
+    named_run with, plain;
+    for (auto* r : {&with, &plain}) {
+        r->open(dir);
+        if (::testing::Test::HasFatalFailure())
+            return;
+        auto screen = r->screen(name);
+        ASSERT_NE(screen, nullptr) << name;
+        r->session->screens().push(std::move(screen));
+    }
+    auto& drawing = with.game->presentation_service();
+    drawing.use_gpu(g.painters_gpu());
+    games::present::as_original(drawing)->use_original_meshes(per_unit);
+    with.session->renew_renderer();
+    with.session->describe_frames(true);
+    g.executor().forget();
+    int models = 0, pictures = 0;
+    std::size_t worst = 0;
+    for (int t = 1; t <= ticks; ++t) {
+        ASSERT_TRUE(with.session->tick());
+        ASSERT_TRUE(plain.session->tick());
+        if (with.session->screens().empty() || plain.session->screens().empty())
+            break;
+        if (t % 40 != 0)
+            continue;
+        const auto f = with.session->draw_frame();
+        if (f.meshes)
+            for (const auto& pass : f.meshes->passes())
+                models += !pass.draws.empty();
+        const auto made = g.make(f);
+        ASSERT_FALSE(made.pixels.empty()) << g.error;
+        const auto truth = content::to_rgba(*plain.session->draw_frame().picture);
+        ASSERT_TRUE(truth);
+        std::size_t unlike = 0;
+        for (int y = 0; y < 200; ++y)
+            for (int x = 0; x < 320; ++x) {
+                const auto at = static_cast<std::size_t>(y * per_unit + per_unit / 2) *
+                                    static_cast<std::size_t>(made.width) +
+                                static_cast<std::size_t>(x * per_unit + per_unit / 2);
+                unlike +=
+                    std::memcmp(&made.pixels[at * 4],
+                                &truth->pixels[static_cast<std::size_t>(y * 320 + x) * 4], 3) != 0;
+            }
+        ++pictures;
+        worst = std::max(worst, unlike);
+        EXPECT_LT(unlike, 320u * 200u / 50u) << name << " tick " << t;
+    }
+    EXPECT_GT(models, 0) << name << " shows models drawn by the GPU";
+    std::fprintf(stderr, "%s %s: %d pictures, %d views of models, at most %zu units unlike\n",
+                 program, name, pictures, models, worst);
+}
+
+/// The Settings, Display page of the game with `program`: the line of the models drawn by the GPU
+/// is there where it is offered, the last, and turns the setting over.
+void the_display_page(const char* program) {
+    const auto dir = test::find_game_dir(program);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << program;
+    named_run run;
+    run.open(dir);
+    if (::testing::Test::HasFatalFailure())
+        return;
+    auto& session = *run.session;
+    const auto& kept = run.kept;
+    auto first = run.screen("main_menu");
+    ASSERT_NE(first, nullptr);
+    session.screens().push(std::move(first));
+    const auto menu = [&session] {
+        return dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top());
+    };
+    const auto line_of = [&menu](const std::string& label) {
+        if (menu())
+            for (std::size_t i = 0; i < menu()->items().size(); ++i)
+                if (menu()->items()[i].label == label)
+                    return static_cast<int>(i);
+        return -1;
+    };
+    const auto press = [&session](const char* key) {
+        session.feed({input::input_event::kind::button, key, true, 0, 0});
+        ASSERT_TRUE(session.tick());
+        session.feed({input::input_event::kind::button, key, false, 0, 0});
+        for (int i = 0; i < 6; ++i)
+            ASSERT_TRUE(session.tick());
+    };
+    const auto choose = [&](const std::string& label) {
+        const int want = line_of(label);
+        ASSERT_GE(want, 0) << label;
+        for (int n = 0; n < 20 && static_cast<int>(menu()->selected()) != want; ++n)
+            press("key:down");
+        ASSERT_EQ(static_cast<int>(menu()->selected()), want) << label;
+        press("key:return");
+    };
+    for (int i = 0; i < 6; ++i)
+        ASSERT_TRUE(session.tick());
+    choose("Settings");
+    choose("Display");
+    ASSERT_NE(menu(), nullptr);
+    EXPECT_LT(line_of("GPU-drawn models: Off"), 0) << "not offered";
+    std::vector<std::string> without;
+    for (const auto& item : menu()->items())
+        without.push_back(item.label);
+    press("key:escape");
+    int asked = 0;
+    kept->set_gpu_models_offered([&asked] { return ++asked > 0; });
+    EXPECT_EQ(asked, 0) << "looked for only as the page is opened";
+    choose("Display");
+    for (std::size_t i = 0; i < without.size(); ++i)
+        EXPECT_EQ(line_of(without[i]), static_cast<int>(i)) << without[i];
+    EXPECT_EQ(line_of("GPU-drawn models: Off"), static_cast<int>(without.size()));
+    choose("GPU-drawn models: Off");
+    EXPECT_TRUE(kept->values().video.gpu_models);
+    EXPECT_GE(line_of("GPU-drawn models: On"), 0);
+    kept->set_gpu_models_failed(true);
+    press("key:up");
+    choose("GPU-drawn models: On (not available)");
+    EXPECT_FALSE(kept->values().video.gpu_models);
+    EXPECT_GE(line_of("GPU-drawn models: Off"), 0);
+    EXPECT_EQ(asked, 1);
+}
+
+TEST_F(gpu_original_models, lightspeeds_opening_draws_its_models_on_the_gpu) {
+    models_of_a_screen(*g, "lightspd.exe", "opening", 3, 6000);
+}
+
+TEST_F(gpu_original_models, hyperspeeds_briefing_draws_its_models_on_the_gpu) {
+    models_of_a_screen(*g, "HYPER.EXE", "briefing", 3, 16000);
+}
+
+TEST(original_models_menu, lightspeeds_display_page_offers_the_models_on_the_gpu) {
+    the_display_page("lightspd.exe");
+}
+
+TEST(original_models_menu, hyperspeeds_display_page_offers_the_models_on_the_gpu) {
+    the_display_page("HYPER.EXE");
 }
 
 } // namespace

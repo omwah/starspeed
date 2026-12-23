@@ -60,8 +60,9 @@ public:
         std::vector<gpu_glow> glows{}; ///< the lamps' glows, for a GPU that draws the pass
         /// Whether it draws palette indices rather than colours: an index in red, alpha 255 where
         /// it draws and 0 elsewhere, from `paint` and `draws` alike (the original games' models
-        /// drawn as meshes). The layer lays its pixels on in the layer's palette (`palette`), and
-        /// a GPU that draws the pass looks them up in the same.
+        /// drawn as meshes). A layer of nothing else (`indices_only`) is laid on a renderer's
+        /// planes as indices, which follow the palette as any drawn there do; among passes of
+        /// colours its pixels are laid on in the layer's palette (`palette`).
         bool indices = false;
         /// Of a layer of several samples: the sample it is drawn in (from 0), or -1: in each.
         int sample = -1;
@@ -105,6 +106,15 @@ public:
     /// should the picture be asked for after.
     bool all_on_gpu() const;
 
+    /// Whether the layer holds palette indices alone: it has passes, all of indices, and nothing
+    /// else was drawn on it (or they were drawn by `index_picture`), a sample a pixel.
+    bool indices_only() const;
+    /// The picture of a layer of indices alone: each pixel drawn holds its index in red with alpha
+    /// 255, the others are clear. Its passes are drawn, each once.
+    const content::image& index_picture();
+    /// The same picture into `out`; this layer is left as it is.
+    void paint_indices_into(content::image& out) const;
+
     /// The picture with every pass drawn on it.
     const content::image& picture();
     /// The same picture into `out`; this layer is left as it is (its passes are drawn again, on
@@ -130,6 +140,7 @@ private:
     std::vector<std::uint8_t> indices_; ///< where a pass of indices is drawn before it is laid on
     content::palette palette_{};
     bool painted_ = false; ///< a pass has been drawn on the pixels since `start`
+    bool holds_indices_ = false; ///< the pixels drawn are indices (`index_picture`)
 };
 
 /// What has been drawn on a pixel of the over planes since the meshes were put in.
@@ -271,7 +282,9 @@ struct frame {
     /// The screen's planes: all of it when no meshes were put in, else as it was when they were.
     plane_view under;
     /// The meshes and where they go (none: under is the whole frame), and the palette in force
-    /// when they were put in (a partly clear pixel of them is blended with what it shows then).
+    /// when they were put in (a partly clear pixel of them is blended with what it shows then). A
+    /// layer of indices alone (`mesh_layer::indices_only`) is laid on the under planes as indices,
+    /// shown in the frame's palette.
     /// Not const, so that an executor may draw the layer's passes on it (`draw_layer_passes`).
     mesh_layer* meshes = nullptr;
     layer_place meshes_at{};
@@ -326,6 +339,10 @@ void for_layer_pixels(const content::image& layer, const layer_place& place, int
                 lay(row + static_cast<std::size_t>(n), py, src);
     }
 }
+
+/// Lays a picture of indices (`mesh_layer::index_picture`) on `page` at `place`: each pixel drawn
+/// writes its index and mark, as drawing by index does.
+void lay_indices(const plane_refs& page, const content::image& layer, const layer_place& place);
 
 /// Lays the over planes of `f` on `page` (the frame's under planes with its meshes on them): the
 /// colours waiting there are blended with what is under them, in the order they were drawn, in the

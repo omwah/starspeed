@@ -44,7 +44,7 @@ struct own_picture {
 /// What a run asks of the original games' models drawn by the GPU, and how it runs.
 struct gpu_models_run {
     present::original_models_choice asked; ///< what `STARSPEED_GPU_MODELS` says
-    bool executor_asked = false;           ///< the GPU executor was asked for
+    bool setting = false;                  ///< asked for in the settings (`[video] gpu_models`)
     bool software = false;                 ///< the software path is chosen
     bool headless = false;                 ///< no window
     bool recording = false;                ///< the input is recorded
@@ -101,16 +101,22 @@ public:
     /// The picture the game names its own size for (none: a multiple of 320 x 200).
     virtual std::optional<own_picture> picture() const { return std::nullopt; }
 
-    /// Takes the original games' models drawn by the GPU into `drawing` where `run` asks for them
-    /// and they can be had (said to `tell` where they cannot), before the renderer is made; true
-    /// where they are taken.
-    virtual bool take_gpu_models(present::presentation& drawing, const gpu_models_run& run,
-                                 const tell_line& tell) = 0;
-    /// Whether the models taken are drawn by the GPU, as the GPU executor is in use or not (said
-    /// to `tell`). Nothing where none were taken.
-    virtual void use_gpu_models(present::presentation& drawing, bool on_gpu_executor,
-                                const tell_line& tell) {
-        (void)drawing, (void)on_gpu_executor, (void)tell;
+    /// Whether `run` may draw the original games' models with the GPU, now or once the player asks
+    /// for it in the settings; where it may not and they are asked for, `tell` is told so.
+    virtual bool offers_gpu_models(const gpu_models_run& run, const tell_line& tell) const = 0;
+    /// The pixels a unit those models are drawn at in a window that shows the game's picture
+    /// `shown_w` x `shown_h` of the display's pixels large: those of `asked` where it names some,
+    /// else by that size (`whole`: a whole number of times the picture's own size that fits in it,
+    /// for a scaling that blends the rest).
+    virtual int gpu_models_per_unit(const present::original_models_choice& asked, int shown_w,
+                                    int shown_h, bool whole) const {
+        (void)asked, (void)shown_w, (void)shown_h, (void)whole;
+        return 0;
+    }
+    /// Has `drawing` draw those models with the GPU at `per_unit` pixels a unit from here on, or,
+    /// with 0, as the original draws them. (The session's renderer is then to be made anew.)
+    virtual void use_gpu_models(present::presentation& drawing, int per_unit) const {
+        (void)drawing, (void)per_unit;
     }
 
     /// The frames the screen on display in `on` has made, where each is held for the same number

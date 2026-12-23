@@ -97,8 +97,8 @@ public:
     /// a channel, as the painters take it). A layer of several samples a pixel is drawn once for
     /// each and the mean of them laid on (`gpu_layer_drawer`). A
     /// layer whose passes draw palette indices (`mesh_layer::pass::indices`: the original games'
-    /// models) has each pixel drawn looked up in the palette the layer was put in under; a layer
-    /// with passes of both kinds is drawn on the processor. Its
+    /// models) is laid on as indices, shown in the frame's palette as what is drawn by index is; a
+    /// layer with passes of both kinds is drawn on the processor. Its
     /// passes are not drawn on the processor, and are left on the layer. Otherwise (a pass drawn
     /// only on the processor, as the software painter's or the mask a body's fade cuts; no GPU)
     /// the passes are drawn first where they are not yet

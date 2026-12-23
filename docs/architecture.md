@@ -475,15 +475,21 @@ unit drawn after them in the colour they left there is taken as theirs); and the
 palette. The tests compare every other pixel byte for byte, and the brushes' own by what they draw: on the units'
 middles the same as the software's, finer the light moved by the fraction and kept, a streak along its line.
 
-The original games' models can be drawn by the GPU too, as an optional mode (games/dos16/present/original_meshes.h).
-Only the launcher reads `STARSPEED_GPU_MODELS` (`original_models_asked`, graphics_report.h: off for none, empty, 0, false, no or off; four
-pixels a unit for 1, on, true or yes; 2 to 16 as given; anything else off, with a warning), and the run policy takes the
-mode only for an original game (a pack's says it is an original game's) in a window with the GPU executor asked for on a path that is not software, and not while recording (`--record`: a
-recording keeps the pointer in the picture's pixels, and its replay draws a pixel a unit) (`original_models_wanted`). The original games' presentation then takes it before its renderer is made
-(`original_games_presentation::take_original_meshes`, original_presentation.h): the two-plane renderer, whose index plane at k pixels a unit is the indexed
-renderer's picture a block of k by k pixels a pixel, and a painter that puts the models in a layer of meshes. It draws so
-only once the executor is in use (`original_games_presentation::use_original_meshes`, told by the policy when the window is made); until then, and
-for good where the executor could not be had, it is a pixel a unit with no meshes, the original games' picture. The original's renderer still
+The original games' models can be drawn by the GPU too, as an option of the settings (`[video] gpu_models`;
+games/dos16/present/original_meshes.h). The launcher reads the setting, and `STARSPEED_GPU_MODELS` over it
+(`original_models_asked`, graphics_report.h), and asks the run policy whether the run may have them
+(`run_policy::offers_gpu_models`: an original game, in a window, on a path that is not software, not recording: a
+recording keeps the pointer in the picture's pixels, and its replay draws a pixel a unit). The settings menu then offers
+the line, once a GPU is found to be likely as its page is opened (`sdl_platform::gpu_likely`). The session begins with the
+original games' own renderer. Between a pass's ticks and its picture the launcher compares the setting with what is in
+use: turned on, the platform opens the GPU and hands the window to the executor (`sdl_platform::use_executor`, which
+leaves the window's own renderer in place where it cannot), the presentation is told the pixels a unit
+(`original_games_presentation::use_original_meshes`, by `original_models_per_unit` from the size the picture is shown at,
+again whenever that changes) and the session takes a new renderer from it (`session::renew_renderer`): the two-plane
+renderer, whose index plane at k pixels a unit is the indexed renderer's picture a block of k by k pixels a pixel. Turned
+off, or with the executor lost, the same steps go back to the indexed renderer. The presentation's painter is the same
+throughout, so that a screen keeps the one it was made with: given a layer of meshes it puts the models there, and
+otherwise draws as the original painter. The original's renderer still
 works out each model as it draws it (`object_renderer::trace`: the level of detail, the plain version, the parts' and
 conditions' animation values, the faces in sight and their order, from the BSP tree or the list, the colour of each
 polygon, shaded or lit, of each line and of each point); the painter projects what it tells as the original does (256
@@ -492,13 +498,14 @@ makes triangles of it in the picture's units: a polygon the hull of its edges' e
 fills the whole pixels its edges pass through), a line a quad a unit wide, a point a square of one unit. Each thing
 drawn is nearer than all drawn before it (its depth is its place in the order), so the GPU draws them as the original's
 painter does, coplanar faces and all. Their colours are palette indices, carried in red by a texture of 256 indices,
-and the pass says so (`mesh_layer::pass::indices`): the executor's compose looks them up in the palette the layer was
-put in under, and a layer drawn on the processor lays them on in the same (`mesh_layer::palette`, set by
-`place_layer`). The pass's own drawing on the processor is the original renderer's picture of the same models, a block
-of k by k pixels a pixel, so wherever the GPU does not draw the frame (no executor, a refused frame, a lost device)
-the picture is the default path's (but for a palette change later in the same frame: the models are laid on in the
-palette in force where the layer was put in, where the original's indices would follow the change). Without a GPU, or where a screen draws its models on a picture of its own with no
-layer (the opening, the flight screen, a briefing), the painter draws as the original painter. The models are drawn
+and the pass says so (`mesh_layer::pass::indices`). A layer of such passes alone (`mesh_layer::indices_only`) is laid on the
+under planes as indices, by the executor's compose and on the processor alike (`render::lay_indices`), so that a palette
+change later in the frame (a fade, a flash) reaches the models as it does what else is drawn by index. A frame made whole
+on the processor (a blow's shake copies the screen) reads the pass back from the GPU; where the GPU cannot draw it (none,
+a lost device) the pass's own drawing is the original renderer's picture of the same models, a block of k by k pixels a
+pixel, and the picture the default path's. The screens that draw their models into a picture of their own (the opening
+and the arrival, Hyperspeed's briefing) keep that picture as it was without them, and the models
+(games/dos16/present/kept_models.h), to draw them again on a layer. The models are drawn
 at the picture's k pixels a unit with sharper edges, within about a unit of the original's (the tests hold them to the
 original's shape and colours on the shipped models). What the cockpit draws on its own picture after the models
 (the beams, a ray, the glare, the bay's doors) goes over them, as in the original (the original games' cockpit asks
@@ -507,7 +514,8 @@ their presentation, `original_games_presentation::cockpit_over_meshes`, through 
 the combat screen keeps a copy of the picture as it was before them and one with every byte turned over, draws them on
 the picture and on the turned copy alike (a pixel the same on both was drawn by them), shows the picture as it was
 before them, and lays what they drew on the renderer after the layer (an indexed picture, its index 0 by a pen). The
-pack games keep their order (those under the meshes). The 4:3 shape is not applied to the larger picture.
+pack games keep their order (those under the meshes). The larger picture is shown
+4:3 where the 320x200 one is (`platform::shown_shape`, by the game's own size).
 
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name

@@ -32,11 +32,13 @@ bool software_forced(bool flag, const char* environment_value);
 bool gpu_executor_wanted(bool flag, const char* environment_value);
 
 /// What `STARSPEED_GPU_MODELS` asks for, the original games' models drawn by the GPU (the
-/// launcher reads it; nothing here reads the environment): `per_unit` 0 (off) for none, empty,
+/// launcher reads it over the settings' `[video] gpu_models`; nothing here reads the environment).
+/// `given` false for none or an empty value: the settings' choice stands. `per_unit` 0 (off) for
 /// "0", "false", "no" or "off"; 4 for "1", "on", "true" or "yes"; a whole number 2 to 16 as it is
-/// (each in any case). Anything else is off too, with `warning` saying so. (Whether a run draws
-/// them is the original games' to say: original_meshes.h.)
+/// (each in any case). Anything else is not given, with `warning` saying so. (Whether a run draws
+/// them is the original games' to say: run_policy.h.)
 struct original_models_choice {
+    bool given = false;
     int per_unit = 0;
     std::string warning;
 };

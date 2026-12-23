@@ -4,6 +4,7 @@
 // or a layer drawn on the processor) the original's own picture is what is laid on.
 #include "formats/original/model.h"
 #include "games/common/space3d/computed_tables.h"
+#include "games/dos16/present/kept_models.h"
 #include "games/dos16/present/original_meshes.h"
 #include "games/dos16/present/original_presentation.h"
 #include "games/dos16/space3d/object_renderer.h"
@@ -206,46 +207,149 @@ TEST(original_meshes, the_switch_is_read_as_documented) {
     }
 }
 
-TEST(original_meshes,
-     the_mode_is_only_for_an_original_game_in_a_window_with_the_executor_not_recording) {
-    using games::present::original_models_wanted;
-    const games::present::original_models_choice asked{3, {}};
-    EXPECT_EQ(original_models_wanted(asked, true, false, false, false), 3);
-    EXPECT_EQ(original_models_wanted(asked, false, false, false, false), 0) << "no executor";
-    EXPECT_EQ(original_models_wanted(asked, true, true, false, false), 0) << "software";
-    EXPECT_EQ(original_models_wanted(asked, true, false, true, false), 0)
-        << "no window (a replay, a walk, a shot)";
-    EXPECT_EQ(original_models_wanted(asked, true, false, false, true), 0) << "recording";
-    EXPECT_EQ(original_models_wanted({}, true, false, false, false), 0) << "not asked";
+TEST(original_meshes, the_switch_is_given_only_where_it_is_understood) {
+    using games::present::original_models_asked;
+    EXPECT_FALSE(original_models_asked(nullptr).given);
+    EXPECT_FALSE(original_models_asked("").given);
+    EXPECT_FALSE(original_models_asked("maybe").given) << "the settings' choice stands";
+    EXPECT_TRUE(original_models_asked("off").given) << "over a setting that is on";
+    EXPECT_TRUE(original_models_asked("1").given);
+    EXPECT_TRUE(original_models_asked("6").given);
 }
 
-TEST(original_meshes, the_original_presentation_takes_the_mode_and_draws_so_only_when_told) {
+TEST(original_meshes, the_pixels_a_unit_follow_the_window) {
+    using games::present::original_models_per_unit;
+    EXPECT_EQ(original_models_per_unit(960, 600, false), 3);
+    EXPECT_EQ(original_models_per_unit(1280, 960, false), 5) << "4:3: a unit is 4 by 4.8";
+    EXPECT_EQ(original_models_per_unit(1728, 1080, false), 6) << "5.4 rounded up";
+    EXPECT_EQ(original_models_per_unit(1728, 1080, true), 5) << "whole, for a blended scaling";
+    EXPECT_EQ(original_models_per_unit(1280, 960, true), 4);
+    EXPECT_EQ(original_models_per_unit(320, 200, false), 2) << "never less than 2";
+    EXPECT_EQ(original_models_per_unit(0, 0, false), 2);
+    EXPECT_EQ(original_models_per_unit(3840, 2400, false), games::present::most_per_unit_by_window);
+}
+
+TEST(original_meshes, the_original_presentation_draws_meshes_only_while_told) {
     auto made = games::present::make_original_presentation();
     auto* const drawing = games::present::as_original(*made);
     ASSERT_NE(drawing, nullptr);
-    // (Not taken: the original games' presentation as it always was.)
-    EXPECT_FALSE(drawing->take_original_meshes(0));
-    EXPECT_FALSE(drawing->draws_meshes());
-    EXPECT_NE(dynamic_cast<render::indexed_renderer*>(drawing->make_renderer().get()), nullptr);
-    ASSERT_TRUE(drawing->take_original_meshes(3));
-    // Taken, not yet in use: a pixel a unit, no meshes, nothing over them.
-    auto r = drawing->make_renderer();
-    auto* planes = dynamic_cast<render::two_plane_renderer*>(r.get());
-    ASSERT_NE(planes, nullptr);
-    EXPECT_EQ(planes->pixels_per_unit(), 1);
-    EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 1);
+    // (As it begins: the original games' presentation as it always was.)
     EXPECT_FALSE(drawing->draws_meshes());
     EXPECT_FALSE(drawing->cockpit_over_meshes());
     EXPECT_FALSE(drawing->wants_gpu());
-    drawing->use_original_meshes(true);
+    EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 1);
+    EXPECT_NE(dynamic_cast<render::indexed_renderer*>(drawing->make_renderer().get()), nullptr);
+    drawing->use_original_meshes(3);
     EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 3);
     EXPECT_TRUE(drawing->draws_meshes());
     EXPECT_TRUE(drawing->cockpit_over_meshes());
-    planes->begin_frame({320, 200});
-    EXPECT_EQ(planes->pixels_per_unit(), 3) << "the renderer made before follows";
-    drawing->use_original_meshes(false);
+    EXPECT_FALSE(drawing->wants_gpu());
+    const auto r = drawing->make_renderer();
+    auto* const planes = dynamic_cast<render::two_plane_renderer*>(r.get());
+    ASSERT_NE(planes, nullptr);
+    EXPECT_EQ(planes->pixels_per_unit(), 3);
+    drawing->use_original_meshes(0);
     EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 1);
     EXPECT_FALSE(drawing->draws_meshes());
+    EXPECT_NE(dynamic_cast<render::indexed_renderer*>(drawing->make_renderer().get()), nullptr);
+}
+
+/// A pass of indices: 7 at the first pixel, 0 (drawn) at the second.
+render::mesh_layer::pass two_indices() {
+    render::mesh_layer::pass p;
+    p.indices = true;
+    p.paint = [](const render::mesh_layer::pass&, std::uint8_t* rgba, int, int,
+                 std::vector<float>&) {
+        rgba[0] = 7, rgba[3] = 255;
+        rgba[4] = 0, rgba[7] = 255;
+    };
+    return p;
+}
+
+TEST(original_meshes, a_layer_of_indices_alone_gives_its_indices_and_then_its_colours) {
+    render::mesh_layer layer;
+    layer.start(4, 2);
+    EXPECT_FALSE(layer.indices_only()) << "nothing on it";
+    layer.add(two_indices());
+    EXPECT_TRUE(layer.indices_only());
+    content::image apart;
+    layer.paint_indices_into(apart);
+    EXPECT_EQ(apart.pixels[0], 7);
+    EXPECT_EQ(layer.passes().size(), 1u) << "left as it was";
+    const auto& indices = layer.index_picture();
+    EXPECT_EQ(indices.pixels, apart.pixels);
+    EXPECT_TRUE(layer.passes().empty());
+    EXPECT_TRUE(layer.indices_only()) << "its picture is of indices still";
+    content::palette pal;
+    pal.colors[7] = {70, 71, 72};
+    pal.colors[0] = {1, 2, 3};
+    layer.set_palette(pal);
+    content::image copy;
+    layer.paint_into(copy);
+    const auto& shown = layer.picture();
+    EXPECT_EQ(copy.pixels, shown.pixels);
+    EXPECT_EQ(shown.pixels[0], 70);
+    EXPECT_EQ(shown.pixels[4], 1);
+    EXPECT_EQ(shown.pixels[11], 0) << "a pixel no pass drew stays clear";
+    EXPECT_FALSE(layer.indices_only());
+}
+
+TEST(original_meshes, a_palette_change_after_the_models_reaches_them) {
+    // The models put in, and then the palette changed in the same frame (a flash, a fade): they
+    // are shown in the colours of the frame, however it is made.
+    for (const bool kept : {false, true})
+        for (const bool shaken : {false, true}) {
+            render::two_plane_renderer r(2, {8, 4});
+            r.set_layers_kept(kept);
+            r.begin_frame({8, 4});
+            const auto set = [&r](int at, content::rgb c) {
+                r.set_palette(at, std::span<const content::rgb>(&c, 1));
+            };
+            set(7, {10, 20, 30});
+            render::mesh_layer layer;
+            layer.start(16, 8);
+            layer.add(two_indices());
+            r.place_layer({}, 0, 0, 8, 4, layer);
+            if (shaken) // (moves the picture: the frame is made whole first)
+                r.copy_rect({}, 0, 0, 4, 2, {}, 4, 2);
+            set(7, {200, 100, 50});
+            content::image out;
+            render::execute_software(r.describe_frame(), out);
+            ASSERT_FALSE(out.pixels.empty());
+            const auto what =
+                std::string("kept ") + (kept ? "1" : "0") + " shaken " + (shaken ? "1" : "0");
+            EXPECT_EQ(out.pixels[0], 200) << what;
+            EXPECT_EQ(out.pixels[1], 100) << what;
+            EXPECT_EQ(out.pixels[2], 50) << what;
+        }
+}
+
+TEST(original_meshes, kept_models_are_drawn_over_the_picture_without_them) {
+    const scene s;
+    games::present::kept_models kept;
+    auto drawing = games::present::make_original_mesh_presentation(2);
+    auto painter = drawing->make_painter(s.trig);
+    auto r = drawing->make_renderer();
+    r->begin_frame({320, 200});
+    EXPECT_FALSE(kept.draw(*r, drawing.get(), *painter)) << "nothing kept";
+    std::vector<std::uint8_t> under(320 * 200, 9);
+    kept.under(under);
+    kept.view(s.view());
+    {
+        auto model = games::present::object_of(s.catalog, 0);
+        model.z = -400;
+        model.orientation = s.identity;
+        const auto animation = s.animation; // (its own copy, gone when it is drawn)
+        model.animation = animation;
+        kept.model(model);
+    }
+    EXPECT_TRUE(kept.draw(*r, drawing.get(), *painter));
+    EXPECT_EQ(r->snapshot().pixels[0], 9);
+    // (The mode off: the screen draws its own picture.)
+    auto plain = games::present::make_original_presentation();
+    EXPECT_FALSE(kept.draw(*r, plain.get(), *painter));
+    kept.clear();
+    EXPECT_FALSE(kept.draw(*r, drawing.get(), *painter));
 }
 
 TEST(original_meshes, a_pack_games_presentation_does_not_take_the_mode) {

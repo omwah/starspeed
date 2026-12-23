@@ -132,6 +132,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "interpolation", s.video.interpolation)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "video", "gpu_models", s.video.gpu_models)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "video", "antialias", s.video.antialias)))
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "detail", s.video.detail)))
@@ -320,6 +322,9 @@ std::string to_toml(const settings& s) {
         video.insert("scaling", scaling_word(s.video.scaling));
     if (s.video.correct_aspect)
         video.insert("correct_aspect", s.video.correct_aspect);
+    // (And the original games' models drawn by the GPU, only where asked for.)
+    if (s.video.gpu_models)
+        video.insert("gpu_models", s.video.gpu_models);
     // (And the smoothing of the 3D scenes, written only where asked for.)
     if (s.video.antialias != 0)
         video.insert("antialias", s.video.antialias);

@@ -478,6 +478,16 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                              [](settings::settings& s, int) {
                                  s.video.correct_aspect = !s.video.correct_aspect;
                              }});
+        // (Likewise the original games' models drawn by the GPU, where there is one. Taken at the
+        // next picture; where it cannot be had after all, the line says so.)
+        if (preferences_->gpu_models_offered())
+            lines.push_back(
+                {[kept = preferences_](const settings::settings& s) {
+                     return "GPU-drawn models: " + on_off(s.video.gpu_models) +
+                            (s.video.gpu_models && kept->gpu_models_failed() ? " (not available)"
+                                                                             : "");
+                 },
+                 [](settings::settings& s, int) { s.video.gpu_models = !s.video.gpu_models; }});
         // (Likewise the smoothing of the 3D scenes, in a run with a window of a game that has any
         // and draws meshes. Taken at the scene's next picture.)
         if (const auto* scenes = scene3d_scripts();

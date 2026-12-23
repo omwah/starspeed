@@ -761,6 +761,15 @@ TEST_F(gpu_frame, an_original_picture_with_its_aspect_corrected_is_shown_four_by
     // A picture of any other size keeps its shape.
     EXPECT_EQ(platform::shown_shape(1920, 1080, true), (platform::picture_size{1920, 1080}));
     EXPECT_EQ(platform::shown_shape(640, 400, true), (platform::picture_size{640, 400}));
+    // (But not where it is the 320 x 200 game's own, two pixels a unit.)
+    EXPECT_EQ(platform::shown_shape(640, 400, true, {320, 200}),
+              (platform::picture_size{640, 480}));
+    EXPECT_EQ(platform::shown_shape(1600, 1000, true, {320, 200}),
+              (platform::picture_size{1600, 1200}));
+    EXPECT_EQ(platform::shown_shape(1600, 1000, false, {320, 200}),
+              (platform::picture_size{1600, 1000}));
+    EXPECT_EQ(platform::shown_shape(640, 480, true, {320, 200}),
+              (platform::picture_size{640, 480}));
     EXPECT_EQ(platform::shown_shape(320, 200, false), (platform::picture_size{320, 200}));
 }
 
@@ -2051,4 +2060,55 @@ TEST(gpu_frame_window, a_saved_scale_too_large_for_the_display_in_the_shape_show
         expect_pointer_back(**window, 160, 100, 320, 200, platform::shown_shape(320, 200, true));
     }
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
+}
+
+TEST(gpu_executor_window, the_executor_is_taken_and_given_back_while_the_window_is_open) {
+    test::choose_gpu_drivers();
+    platform::platform_config config;
+    config.sound = false;
+    config.scale = 2;
+    auto made = platform::sdl_platform::create(config);
+    ASSERT_TRUE(made) << made.error().message;
+    auto& window = **made;
+    EXPECT_FALSE(window.executor_active());
+    EXPECT_EQ(window.gpu(), nullptr);
+    EXPECT_EQ(window.shown_size(), (platform::picture_size{640, 400}));
+    window.set_aspect(true);
+    window.set_window(2, false, 0);
+    SDL_SyncWindow(the_window());
+    EXPECT_EQ(window.shown_size(), (platform::picture_size{640, 480}));
+    indexed_renderer plain;
+    ASSERT_TRUE(window.present(*original_frame(plain).picture));
+    ASSERT_TRUE(window.present_again());
+    for (int round = 0; round < 3; ++round) {
+        SCOPED_TRACE(round);
+        if (!window.use_executor(true)) {
+            // (Left as it was: the window's own renderer still shows the picture.)
+            EXPECT_FALSE(window.executor_trouble().empty());
+            EXPECT_TRUE(window.present(*original_frame(plain).picture));
+            if (test::gpu_required())
+                FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: " << window.executor_trouble();
+            GTEST_SKIP() << "no GPU (" << window.executor_trouble() << ")";
+        }
+        EXPECT_TRUE(window.executor_active());
+        const std::shared_ptr<render::gpu_surface> held = window.gpu();
+        ASSERT_NE(held, nullptr);
+        // A larger picture of the same game, shown 4:3 as the 320 x 200 one is.
+        two_plane_renderer r(3, {320, 200});
+        r.set_layers_kept(true);
+        r.begin_frame({320, 200});
+        r.fill_rect({}, {5, render::color_op::replace}, {0, 0, 320, 200});
+        EXPECT_TRUE(window.present_frame(frame_of(r)));
+        EXPECT_TRUE(window.present_again());
+        EXPECT_TRUE(window.executor_active());
+        expect_pointer_back(window, 900, 590, 960, 600,
+                            platform::shown_shape(960, 600, true, {320, 200}));
+        EXPECT_TRUE(window.use_executor(false));
+        EXPECT_FALSE(window.executor_active());
+        EXPECT_EQ(window.gpu(), nullptr) << "opened for the executor alone";
+        EXPECT_TRUE(held->lost()) << "one who holds it finds it lost";
+        EXPECT_TRUE(window.present(*original_frame(plain).picture));
+        EXPECT_TRUE(window.present_again());
+        expect_pointer_back(window, 160, 100, 320, 200, platform::shown_shape(320, 200, true));
+    }
 }

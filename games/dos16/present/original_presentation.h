@@ -13,14 +13,11 @@ namespace starspeed::games::present {
 /// The original games' presentation, with the optional mode of their models drawn by the GPU.
 class original_games_presentation : public presentation {
 public:
-    /// Takes the original games' models drawn by the GPU at `per_unit` pixels a unit
-    /// (original_meshes.h), asked before its renderer is made, and draws so only from when
-    /// `use_original_meshes(true)`: until then its picture is the original games'. False where
-    /// `per_unit` is not above 0.
-    virtual bool take_original_meshes(int per_unit) = 0;
-    /// Whether the models taken with `take_original_meshes` are drawn by the GPU now (the
-    /// executor is in use) or not.
-    virtual void use_original_meshes(bool on) = 0;
+    /// Has the original games' models drawn by the GPU at `per_unit` pixels a unit
+    /// (original_meshes.h) from here on, or, with 0 (as it begins), its picture the original
+    /// games'. The painters made before follow; a renderer made before does not (it is to be made
+    /// anew: `session::renew_renderer`).
+    virtual void use_original_meshes(int per_unit) = 0;
     /// Whether what a cockpit draws on its own picture after the models (the beams, a ray, the
     /// glare, the bay's doors) goes over its layer of meshes, as the original games draw it: only
     /// while their models are drawn by the GPU. (A pack's presentation draws that picture under

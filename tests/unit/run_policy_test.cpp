@@ -18,21 +18,20 @@ namespace {
 
 using namespace starspeed;
 
-std::vector<std::string> told_by(games::host::run_policy& policy,
-                                 games::present::presentation& drawing,
-                                 const games::host::gpu_models_run& run, bool* taken = nullptr) {
+std::vector<std::string> told_by(const games::host::run_policy& policy,
+                                 const games::host::gpu_models_run& run, bool* offered = nullptr) {
     std::vector<std::string> lines;
-    const bool took = policy.take_gpu_models(
-        drawing, run, [&lines](const std::string& line) { lines.push_back(line); });
-    if (taken)
-        *taken = took;
+    const bool may =
+        policy.offers_gpu_models(run, [&lines](const std::string& line) { lines.push_back(line); });
+    if (offered)
+        *offered = may;
     return lines;
 }
 
 games::host::gpu_models_run asked_in_a_window(int per_unit) {
     games::host::gpu_models_run run;
+    run.asked.given = per_unit > 0;
     run.asked.per_unit = per_unit;
-    run.executor_asked = true;
     return run;
 }
 
@@ -75,66 +74,63 @@ TEST(run_policy, a_pack_keeps_its_saved_games_apart_and_names_its_window) {
     EXPECT_TRUE(picture->smooth);
 }
 
-TEST(run_policy, an_original_game_takes_its_models_on_the_gpu_only_where_they_can_be_had) {
-    {
-        const auto policy = games::host::make_original_run_policy();
-        auto drawing = games::present::make_original_presentation();
-        bool taken = false;
-        EXPECT_TRUE(told_by(*policy, *drawing, asked_in_a_window(3), &taken).empty());
-        EXPECT_TRUE(taken);
-        std::vector<std::string> lines;
-        policy->use_gpu_models(*drawing, true,
-                               [&lines](const std::string& line) { lines.push_back(line); });
-        EXPECT_EQ(lines,
-                  std::vector<std::string>{
-                      "graphics: the original games' models drawn by the gpu, 3 pixels a unit"});
-        EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 3);
-    }
-    {
-        const auto policy = games::host::make_original_run_policy();
-        auto drawing = games::present::make_original_presentation();
+TEST(run_policy, an_original_game_offers_its_models_on_the_gpu_only_where_they_can_be_had) {
+    const auto policy = games::host::make_original_run_policy();
+    bool offered = false;
+    EXPECT_TRUE(told_by(*policy, asked_in_a_window(0), &offered).empty());
+    EXPECT_TRUE(offered) << "a window, whether they are asked for yet or not";
+    const auto refused = [&](bool games::host::gpu_models_run::* how) {
         auto run = asked_in_a_window(3);
-        run.recording = true;
-        bool taken = true;
-        EXPECT_EQ(told_by(*policy, *drawing, run, &taken),
-                  std::vector<std::string>{
-                      "graphics: STARSPEED_GPU_MODELS is not available with --record; the models "
-                      "are drawn as the original draws them"});
-        EXPECT_FALSE(taken);
-        // (None taken: nothing is said as the executor comes.)
-        std::vector<std::string> lines;
-        policy->use_gpu_models(*drawing, true,
-                               [&lines](const std::string& line) { lines.push_back(line); });
-        EXPECT_TRUE(lines.empty());
-        EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 1);
-    }
-    {
-        const auto policy = games::host::make_original_run_policy();
-        auto drawing = games::present::make_original_presentation();
-        auto run = asked_in_a_window(3);
-        run.executor_asked = false;
-        EXPECT_EQ(told_by(*policy, *drawing, run),
-                  std::vector<std::string>{
-                      "graphics: STARSPEED_GPU_MODELS is for an original game in a window with "
-                      "--gpu-executor; the models are drawn as the original draws them"});
-        EXPECT_TRUE(told_by(*policy, *drawing, asked_in_a_window(0)).empty()) << "not asked";
-    }
+        run.*how = true;
+        bool may = true;
+        const auto lines = told_by(*policy, run, &may);
+        EXPECT_FALSE(may);
+        return lines.size() == 1 ? lines.front() : std::string();
+    };
+    using run_of = games::host::gpu_models_run;
+    const std::string only = "graphics: the original games' models are drawn by the gpu only ";
+    const std::string instead = "; they are drawn as the original draws them";
+    EXPECT_EQ(refused(&run_of::recording), only + "without --record" + instead);
+    EXPECT_EQ(refused(&run_of::headless), only + "in a window" + instead);
+    EXPECT_EQ(refused(&run_of::software), only + "where the renderer is not software" + instead);
+    // The setting alone: a run with no window says nothing of it, a recording does.
+    auto run = asked_in_a_window(0);
+    run.setting = true;
+    run.headless = true;
+    EXPECT_TRUE(told_by(*policy, run, &offered).empty());
+    EXPECT_FALSE(offered);
+    run.headless = false;
+    run.recording = true;
+    EXPECT_EQ(told_by(*policy, run).size(), 1u);
 }
 
-TEST(run_policy, a_pack_takes_no_original_models_and_says_so_where_they_are_asked_for) {
+TEST(run_policy, an_original_games_models_are_drawn_at_the_pixels_asked_for_or_the_windows) {
+    const auto policy = games::host::make_original_run_policy();
+    EXPECT_EQ(policy->gpu_models_per_unit({true, 3, {}}, 1920, 1200, false), 3);
+    EXPECT_EQ(policy->gpu_models_per_unit({}, 1920, 1200, false), 6);
+    EXPECT_EQ(policy->gpu_models_per_unit({}, 1728, 1080, true), 5);
+    auto drawing = games::present::make_original_presentation();
+    policy->use_gpu_models(*drawing, 5);
+    EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 5);
+    EXPECT_TRUE(drawing->draws_meshes());
+    policy->use_gpu_models(*drawing, 0);
+    EXPECT_EQ(drawing->pixels_per_unit({320, 200}), 1);
+    EXPECT_FALSE(drawing->draws_meshes());
+}
+
+TEST(run_policy, a_pack_offers_no_original_models_and_says_so_where_they_are_asked_for_by_name) {
     games::pack::pack_manifest manifest;
     manifest.id = "tiny";
     const auto policy = games::host::make_pack_run_policy(manifest);
-    auto drawing = games::present::make_truecolour_presentation(2, {});
-    bool taken = true;
-    EXPECT_EQ(told_by(*policy, *drawing, asked_in_a_window(3), &taken),
+    bool offered = true;
+    EXPECT_EQ(told_by(*policy, asked_in_a_window(3), &offered),
               std::vector<std::string>{
-                  "graphics: STARSPEED_GPU_MODELS is for an original game in a window with "
-                  "--gpu-executor; the models are drawn as the original draws them"});
-    EXPECT_FALSE(taken);
-    auto run = asked_in_a_window(3);
-    run.recording = true;
-    EXPECT_EQ(told_by(*policy, *drawing, run).size(), 1u)
-        << "a pack is told the models are an original game's, recording or not";
-    EXPECT_TRUE(told_by(*policy, *drawing, asked_in_a_window(0)).empty()) << "not asked";
+                  "graphics: STARSPEED_GPU_MODELS is for the original games; it changes nothing in "
+                  "this one"});
+    EXPECT_FALSE(offered);
+    auto run = asked_in_a_window(0);
+    run.setting = true;
+    EXPECT_TRUE(told_by(*policy, run, &offered).empty()) << "the setting is shared by the games";
+    EXPECT_FALSE(offered);
+    EXPECT_EQ(policy->gpu_models_per_unit({true, 3, {}}, 1920, 1200, false), 0);
 }

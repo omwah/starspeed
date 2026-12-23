@@ -140,7 +140,6 @@ std::vector<shown> loop(games::session& session, const display& screen,
     bool cadenced = false;
     content::image held;
     bool held_ready = false;
-    const std::uint64_t not_kept_screen = 0;
     std::uint64_t last_drawn_ns = 0;
     bool first_pass = true;
 
@@ -170,8 +169,7 @@ std::vector<shown> loop(games::session& session, const display& screen,
         refreshes.set_period(sim::refresh_or_usual(pacing));
         const auto made = policy.cadence_frames(session);
         cadenced = made && pass.visible && pacing.vsync && refreshes.locked(woke) &&
-                   sim::held_refreshes(pacing.refresh_ns) > 0 &&
-                   session.on_display() != not_kept_screen;
+                   sim::held_refreshes(pacing.refresh_ns) > 0;
         if (!cadenced) {
             cadence.reset();
             held_ready = false;
@@ -528,19 +526,19 @@ TEST(cadence_loop_source, the_lines_modelled_are_still_the_launchers) {
              "refreshes.set_period(sim::refresh_or_usual(pacing));",
              "const auto made = policy->cadence_frames(session);",
              "cadenced = made && pass.visible && pacing.vsync && refreshes.locked(woke) && "
-             "sim::held_refreshes(pacing.refresh_ns) > 0 && session.on_display() != "
-             "not_kept_screen;",
+             "sim::held_refreshes(pacing.refresh_ns) > 0;",
              "if (!cadenced) { cadence.reset(); held_ready = false; } else { "
              "pass.moves_between_ticks = true;",
              "const bool draws = sim::pass_draws(pass);",
              "const bool fresh = !draws || !cadenced || "
              "cadence.draws_new(refreshes.refresh_number(woke), *made, session.on_display()) || "
              "!held_ready;",
-             "if (!fresh) { after_drawing = std::chrono::steady_clock::now(); width = held.width; "
+             "if (!fresh) { after_drawing = std::chrono::steady_clock::now(); width = held_width; "
+             "if (held_by_executor) return presented([&] { return (*plat)->present_again(); }); "
              "return presented([&] { return (*plat)->present(held); }); }",
              "const auto& frame = session.draw(sub_tick()); after_drawing = "
-             "std::chrono::steady_clock::now(); width = frame.width; held_ready = cadenced; if "
-             "(held_ready) held = frame;",
+             "std::chrono::steady_clock::now(); width = frame.width; held_ready = cadenced; "
+             "held_by_executor = false; held_width = width; if (held_ready) held = frame;",
              "if (pacing.vsync && sim::present_waited(began, ended, refreshes.period())) "
              "refreshes.presented(ended);",
              // (The whole wait, every argument: the model passes its own clock, `now`, where

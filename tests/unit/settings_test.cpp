@@ -346,6 +346,27 @@ TEST(settings, the_scenes_are_not_smoothed_unless_asked_for_and_written_only_the
     EXPECT_EQ(parse_settings(*again)->video.antialias, 0);
 }
 
+TEST(settings, the_original_models_on_the_gpu_are_off_unless_asked_for_and_written_only_then) {
+    EXPECT_FALSE(parse_settings("")->video.gpu_models);
+    EXPECT_TRUE(parse_settings("[video]\ngpu_models = true")->video.gpu_models);
+    EXPECT_FALSE(parse_settings("[video]\ngpu_models = \"on\""));
+    settings s;
+    EXPECT_EQ(to_toml(s).find("gpu_models"), std::string::npos) << "the usual file is as it was";
+    s.video.gpu_models = true;
+    EXPECT_TRUE(parse_settings(to_toml(s))->video.gpu_models);
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before);
+    auto on = *before;
+    on.video.gpu_models = true;
+    const auto made = edit_settings(text, *before, on);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_TRUE(parse_settings(*made)->video.gpu_models);
+    const auto again = edit_settings(*made, on, *before);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_FALSE(parse_settings(*again)->video.gpu_models);
+}
+
 TEST(settings, the_renderer_is_auto_unless_chosen_and_written_only_then) {
     EXPECT_EQ(parse_settings("")->video.renderer, renderer_choice::automatic);
     EXPECT_EQ(parse_settings("[video]\nrenderer = \"gpu\"")->video.renderer, renderer_choice::gpu);

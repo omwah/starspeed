@@ -95,13 +95,12 @@ public:
                            manifest_.display->smooth};
     }
 
-    // (The original games' models are not a pack's: asked for, the run is told so.)
-    bool take_gpu_models(present::presentation& drawing, const gpu_models_run& run,
-                         const tell_line& tell) override {
-        (void)drawing;
+    // (The original games' models are not a pack's: asked for by name, the run is told so.
+    // Nothing is said of the setting, which the games share.)
+    bool offers_gpu_models(const gpu_models_run& run, const tell_line& tell) const override {
         if (run.asked.per_unit > 0)
-            tell("graphics: STARSPEED_GPU_MODELS is for an original game in a window with "
-                 "--gpu-executor; the models are drawn as the original draws them");
+            tell("graphics: STARSPEED_GPU_MODELS is for the original games; it changes nothing in "
+                 "this one");
         return false;
     }
 

@@ -414,10 +414,16 @@ private:
                 p.on_gpu = true;
             }
         }
-        // (Where the GPU does not draw it: the original's own picture, a block of k x k pixels a
-        // pixel; the mesh is held as long as the pass is.)
-        p.paint = [drawn = drawn_, w, k, lease](const render::mesh_layer::pass&, std::uint8_t* rgba,
-                                                int width, int height, std::vector<float>&) {
+        // (Drawn on the processor's picture: read back from the GPU where it draws the pass, so
+        // that a frame made whole for a blow's shake has the same models; where it cannot, the
+        // original's own picture, a block of k x k pixels a pixel. The mesh is held as long as the
+        // pass is.)
+        p.paint = [drawn = drawn_, w, k, lease, gpu = gpu_](const render::mesh_layer::pass& self,
+                                                            std::uint8_t* rgba, int width,
+                                                            int height, std::vector<float>&) {
+            if (auto* const on = self.draws.empty() ? nullptr : gpu->usable();
+                on && on->draw_layer_over(width, height, self.scissor, self.draws, rgba))
+                return;
             const int rows = std::min(w.bottom, 199);
             const int across = std::min(w.right, drawn->pitch - 1);
             for (int y = std::max(0, w.top); y <= rows; ++y)
@@ -464,29 +470,32 @@ public:
           gpu_(std::make_shared<original_mesh_gpu>()) {}
 
     std::unique_ptr<render::renderer> make_renderer() override {
-        auto drawn = std::make_unique<render::two_plane_renderer>(*active_ ? per_unit_ : 1);
+        auto drawn = std::make_unique<render::two_plane_renderer>(std::max(1, per_unit_));
         drawn->set_soft_text(false);
-        // (A pixel a unit until the mode is in use: then as many as it asks for.)
-        drawn->set_unit_rule([active = active_, k = per_unit_](const core::layout_space&) {
-            return *active ? k : 1;
-        });
         return drawn;
     }
-    int pixels_per_unit(const core::layout_space&) const override {
-        return *active_ ? per_unit_ : 1;
-    }
+    int pixels_per_unit(const core::layout_space&) const override { return std::max(1, per_unit_); }
     std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) override {
         return make_original_mesh_painter(trig, gpu_);
     }
-    bool draws_meshes() const override { return *active_; }
-    bool cockpit_over_meshes() const override { return *active_; }
-    void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override { gpu_->gpu = std::move(gpu); }
-    void use_original_meshes(bool on) override { *active_ = on; }
+    bool draws_meshes() const override { return per_unit_ > 0; }
+    bool cockpit_over_meshes() const override { return per_unit_ > 0; }
+    void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override {
+        // (Another device has none of what was sent to the last, even one at the same address.)
+        if (gpu_->gpu != gpu) {
+            if (gpu_->ramp >= 0 && gpu_->gpu && !gpu_->gpu->lost())
+                gpu_->gpu->release_texture(gpu_->ramp);
+            gpu_->ramp_on = nullptr, gpu_->ramp = -1;
+        }
+        gpu_->gpu = std::move(gpu);
+    }
+    void use_original_meshes(int per_unit) override {
+        per_unit_ = std::clamp(per_unit, 0, render::two_plane_renderer::max_pixels_per_unit);
+    }
 
 private:
-    int per_unit_;
+    int per_unit_; ///< 0: the original games' picture
     std::shared_ptr<original_mesh_gpu> gpu_;
-    std::shared_ptr<bool> active_ = std::make_shared<bool>(true);
 };
 
 } // namespace
@@ -500,11 +509,11 @@ std::unique_ptr<original_models_presentation> make_original_mesh_presentation(in
     return std::make_unique<original_mesh_presentation>(per_unit);
 }
 
-int original_models_wanted(const original_models_choice& asked, bool executor_asked, bool software,
-                           bool headless, bool recording) {
-    if (headless || recording || software || !executor_asked)
-        return 0;
-    return asked.per_unit;
+int original_models_per_unit(int shown_w, int shown_h, bool whole) {
+    const int across = std::max(0, shown_w), down = std::max(0, shown_h);
+    const int fits = std::min(across / 320, down / 200);
+    const int covers = std::max((across + 319) / 320, (down + 199) / 200);
+    return std::clamp(whole ? fits : covers, 2, most_per_unit_by_window);
 }
 
 } // namespace starspeed::games::present

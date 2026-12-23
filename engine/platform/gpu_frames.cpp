@@ -29,7 +29,7 @@ struct compose_block {
     std::int32_t meshes_at[4]; ///< x, y, w, h (w 0: no meshes)
     std::int32_t rows[4];      ///< the over planes' rows from, to; the kind of frame; unused
     std::int32_t drawn_at[4]; ///< the drawn layer's pixel of the page's (0, 0); 1: drawn, 2: a mean
-                              ///< of samples; 1: of indices
+                              ///< of samples; 1: a layer of indices
     std::int32_t brushes[4];   ///< open pixels for the world's brushes; world drawn; effects drawn
 };
 static_assert(sizeof(compose_block) == 64);
@@ -474,11 +474,13 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
     const content::image* layer = nullptr;
     render::layer_place at{};
     const bool drawn_here = meshes && layer_->draws(*f.meshes);
+    // (A layer of palette indices alone is laid on as indices, drawn here or sent.)
+    const bool indices = meshes && f.meshes->indices_only();
     if (meshes) {
         int layer_w = f.meshes->width(), layer_h = f.meshes->height();
         if (!drawn_here) {
             render::draw_layer_passes(f);
-            layer = &f.meshes->picture();
+            layer = indices ? &f.meshes->index_picture() : &f.meshes->picture();
             if (!layer->valid() || layer->format != content::pixel_format::rgba8)
                 return core::fail(errc::invalid, "gpu frames: the layer is not an RGBA picture");
             layer_w = layer->width, layer_h = layer->height;
@@ -837,9 +839,8 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
         block.drawn_at[0] = at.from_x - at.x;
         block.drawn_at[1] = at.from_y - at.y;
         block.drawn_at[2] = f.meshes->samples() > 1 ? 2 : 1;
-        const auto passes = f.meshes->passes();
-        block.drawn_at[3] = !passes.empty() && passes.front().indices ? 1 : 0;
     }
+    block.drawn_at[3] = indices ? 1 : 0;
     block.brushes[0] = world ? 1 : 0;
     block.brushes[1] = world_count > 0 ? 1 : 0;
     block.brushes[2] = effect_count > 0 ? 1 : 0;

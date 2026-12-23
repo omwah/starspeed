@@ -233,8 +233,11 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
             // These steps redraw only what moved.
             const auto& now = scene_->image().pixels;
             for (std::size_t i = 0; i < now.size(); ++i)
-                if (now[i] != before[i])
+                if (now[i] != before[i]) {
                     shown_.pixels[i] = now[i];
+                    if (!kept_.empty())
+                        kept_.under_pixels()[i] = now[i];
+                }
             if (++ship_steps_ >= steps_between) {
                 set_panel_brightness(false);
                 phase_ = phase::ship_clear;
@@ -412,6 +415,9 @@ void briefing_screen::begin_ship(int set) {
 void briefing_screen::ship_frame() {
     const auto& set = assets_.ships[static_cast<std::size_t>(ship_set_)];
     shown_ = scene_->image();
+    kept_.clear();
+    if (assets_.presentation && assets_.presentation->draws_meshes())
+        kept_.under(shown_.pixels);
     set_panel_brightness(true);
     // The two captions' colours: those of the pages of words, in turn.
     const int first = page_colour[pages_shown_ & 1], second = page_colour[(pages_shown_ + 1) & 1];
@@ -474,6 +480,10 @@ void briefing_screen::draw_ship_windows(const ship_set& set, int model) {
         painter->begin(view, {shown_.pixels.data(), 320});
         painter->draw(shape);
         painter->end();
+        if (!kept_.empty()) {
+            kept_.view(view);
+            kept_.model(shape);
+        }
     };
     // From the front, from the side and from the back, and then a turning view from above.
     look(ship_windows[0], 0xC000, static_cast<std::int16_t>(-d), 0,
@@ -505,6 +515,10 @@ void briefing_screen::draw_big_view() {
     painter->begin(view, {shown_.pixels.data(), 320});
     painter->draw(shape);
     painter->end();
+    if (!kept_.empty()) {
+        kept_.view(view);
+        kept_.model(shape);
+    }
 }
 
 void briefing_screen::draw(ui::screen_context& ctx) {
@@ -522,7 +536,12 @@ void briefing_screen::draw(ui::screen_context& ctx) {
     frame.pal_last = 255;
     ui::install_image_palette(r, frame);
     r.clear(0, 0);
-    r.draw_sprite({}, 0, 0, frame);
+    const bool ships = phase_ == phase::ship_frames || phase_ == phase::ship_steps;
+    if (ships && !kept_painter_ && !kept_.empty())
+        kept_painter_ = present::make_painter_or_original(assets_.presentation, *assets_.trig);
+    // (The ships drawn by the GPU over the picture without them, where the presentation does so.)
+    if (!ships || !kept_painter_ || !kept_.draw(r, assets_.presentation, *kept_painter_))
+        r.draw_sprite({}, 0, 0, frame);
     // A page stays where it was drawn while its colour fades away; once the next page has faded
     // in, the room is cleared of it.
     if (phase_ == phase::dissolve)

@@ -735,6 +735,7 @@ private:
     present::view3d view3d_;
     std::unique_ptr<present::model_painter> painter_;
     std::vector<std::uint8_t> picture_;
+    render::mesh_layer mesh_layer_; ///< where the presentation draws meshes
 };
 
 /// A practice fight against an enemy species: fly the player's ship, shoot with Space, and the

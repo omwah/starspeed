@@ -25,10 +25,15 @@ struct picture_size {
 /// The shape a picture `width` x `height` is shown in: its own, or, with `four_by_three`, 4:3 for a
 /// picture of 320 x 200 (the original games' screens, whose pixels were taller than wide on the
 /// displays they were made for: shown as 320 x 240 would be). Any other picture keeps its own
-/// shape.
-constexpr picture_size shown_shape(int width, int height, bool four_by_three) {
+/// shape, but for one of a game whose own size (`logical`) is 320 x 200 drawn at a whole number of
+/// pixels a unit, as when its models are drawn by the GPU: 4:3 too.
+constexpr picture_size shown_shape(int width, int height, bool four_by_three,
+                                   picture_size logical = {}) {
     if (four_by_three && width == 320 && height == 200)
         return {320, 240};
+    if (four_by_three && logical == picture_size{320, 200} && width > 0 && width % 320 == 0 &&
+        height == width / 320 * 200)
+        return {width, width / 320 * 240};
     return {width, height};
 }
 

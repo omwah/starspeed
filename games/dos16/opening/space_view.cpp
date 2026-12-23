@@ -166,7 +166,7 @@ content::palette space_view::movie_palette(const content::palette& logo) {
 }
 
 space_view::space_view(const space3d::trig& trig, present::presentation* from)
-    : trig_(&trig), painter_(present::make_painter_or_original(from, trig)) {
+    : trig_(&trig), from_(from), painter_(present::make_painter_or_original(from, trig)) {
     view3d_.colours =
         &present::own_colours; // (a model's colour numbers are palette numbers as they are)
     view3d_.window = {0,
@@ -215,8 +215,14 @@ void space_view::draw_logo_frame(space_scene& scene, const formats::model_catalo
         behind.push_back({animation, 0, 0, true});
     draw(scene, models, pixels, behind);
     scene.advance(ticks);
-    if (!coming && scene.clock < gone_at_clock)
+    if (!coming && scene.clock < gone_at_clock) {
         blit(pixels, title, x, scene.logo_y, true);
+        if (from_ && from_->draws_meshes()) {
+            title_.width = title.width, title_.height = title.height;
+            title_.pixels = title.pixels;
+            title_x_ = x, title_y_ = scene.logo_y;
+        }
+    }
     scene.advance_second_call(ticks);
 }
 
@@ -240,6 +246,14 @@ void space_view::draw(const space_scene& scene, const formats::model_catalog& mo
         blit(pixels, *l.image, l.x, l.y, l.clear_zero);
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
     view3d_.camera = space3d::rotation_zyx(*trig_, 0, 0, 0);
+    // (Kept apart too where the models are drawn by the GPU: `draw_meshes`.)
+    const bool keeping = from_ && from_->draws_meshes();
+    title_.pixels.clear();
+    kept_.clear();
+    if (keeping) {
+        kept_.under(pixels.first(static_cast<std::size_t>(width * height)));
+        kept_.view(view3d_);
+    }
     painter_->begin(view3d_, {pixels.data(), width});
     for (const int i : draw_order) {
         const auto& o = scene.objects.objects[static_cast<std::size_t>(i)];
@@ -255,8 +269,18 @@ void space_view::draw(const space_scene& scene, const formats::model_catalog& mo
         model.orientation = orientation;
         model.animation = animation;
         painter_->draw(model);
+        if (keeping)
+            kept_.model(model);
     }
     painter_->end();
+}
+
+bool space_view::draw_meshes(render::renderer& r) {
+    if (!kept_.draw(r, from_, *painter_))
+        return false;
+    if (!title_.pixels.empty())
+        r.draw_sprite({}, title_x_, title_y_, title_);
+    return true;
 }
 
 } // namespace starspeed::games::opening
