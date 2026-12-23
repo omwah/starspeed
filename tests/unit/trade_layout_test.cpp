@@ -2294,12 +2294,15 @@ TEST(trade_layout, the_wheel_over_a_list_scrolls_it_a_row_a_notch_and_no_other) 
     EXPECT_NE(run.caption(), before);
 }
 
-TEST(trade_layout, without_the_key_the_wheel_scrolls_nothing) {
+TEST(trade_layout, the_wheel_scrolls_a_list_whose_arrows_are_in_the_picture_too) {
     const auto l = test_layout();
     trade_run run(l, everything());
     const auto left = trade_page::left_items(run.trade());
     run.point(middle(l.left_slots[2]));
     run.notch("mouse:wheel_down");
+    EXPECT_EQ(top_of(run, l, false), left[1]);
+    run.point(middle(l.left_slots[2]));
+    run.notch("mouse:wheel_up");
     EXPECT_EQ(top_of(run, l, false), left[0]);
 }
 

@@ -6,6 +6,7 @@
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/screens.h"
+#include "games/common/ui/scroll_bar.h"
 
 #include <array>
 #include <entt/entt.hpp>
@@ -182,6 +183,10 @@ public:
     int body_step_for_motion(int dx) const {
         return dx < -layout_.body_motion ? -1 : dx > layout_.body_motion ? 1 : 0;
     }
+
+    /// The bar beside the plain chart's list, whose lines are `line_height` high (there is one only
+    /// where the list is longer than the page).
+    ui::scroll_bar plain_bar(int line_height);
 
 private:
     void begin();

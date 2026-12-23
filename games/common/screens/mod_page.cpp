@@ -157,10 +157,11 @@ screen_action mod_page_screen::update(screen_context& ctx) {
     const auto bottom = laid_.size() > static_cast<std::size_t>(shown_rows)
                             ? laid_.size() - static_cast<std::size_t>(shown_rows)
                             : 0;
-    // A click on an arrow head scrolls a row its way, and the wheel three rows a notch; on a list
-    // the line chosen stays on the page.
-    const int arrow = in.code_pressed("mouse:left") ? arrow_at(in.pointer_x(), in.pointer_y()) : 0;
-    int scroll = arrow;
+    // A click on an arrow head scrolls a row its way, one beside the bar's thumb a page, and the
+    // wheel three rows a notch; on a list the line chosen stays on the page.
+    const int arrow =
+        in.code_pressed("mouse:left") ? bar().press(in.pointer_x(), in.pointer_y()) : 0;
+    int scroll = arrow == 2 || arrow == -2 ? arrow / 2 * shown_rows : arrow;
     if (in.code_pressed("mouse:wheel_up"))
         scroll -= wheel_rows;
     if (in.code_pressed("mouse:wheel_down"))
@@ -272,35 +273,25 @@ void mod_page_screen::draw(screen_context& ctx) {
     const auto shown_rows = rows_shown();
     for (std::size_t i = first_; i < laid_.size() && i < first_ + shown_rows; ++i)
         draw_row(laid_[i], laid_[i].choice >= 0 && laid_[i].choice == static_cast<int>(selected_));
-    // Arrow heads beside the rows say that there is more above or below (a click on one scrolls).
-    const int arrow_x = pl.view_x + view_width() + pl.arrow_gap;
-    const auto arrow = [&](int top, int step) {
-        for (int k = 0; k < 3; ++k) {
-            const int line = top + (step > 0 ? k : 2 - k);
-            r.line({}, {static_cast<render::color_index>(pl.white), render::color_op::replace},
-                   arrow_x - (2 - k), line, arrow_x + (2 - k), line);
-        }
-    };
-    if (first_ > 0)
-        arrow(pl.first_y + 1, -1);
-    if (first_ + shown_rows < laid_.size())
-        arrow(pl.first_y + (pl.rows - 1) * pl.row_height + 1, 1);
+    bar().draw(r, bar_colours(assets_.layout, ctx.colors, pl.white,
+                              pen[static_cast<std::size_t>(page_colour::grey)], pl.green));
 }
 
-int mod_page_screen::arrow_at(int x, int y) const {
+ui::scroll_bar mod_page_screen::bar() const {
     const auto& pl = assets_.layout.page;
-    const int arrow_x = pl.view_x + view_width() + pl.arrow_gap;
-    const int above = pl.first_y + 1, below = pl.first_y + (pl.rows - 1) * pl.row_height + 1;
-    // (A head is five pixels wide and three high; it can be hit a little beside it.)
-    const auto near = [&](int top) {
-        return x >= arrow_x - pl.arrow_reach && x <= arrow_x + pl.arrow_reach && y >= top - 3 &&
-               y <= top + 5;
-    };
-    if (first_ > 0 && near(above))
-        return -1;
-    if (first_ + rows_shown() < laid_.size() && near(below))
-        return 1;
-    return 0;
+    const auto& window = assets_.layout.window;
+    // (Its middle is where the layout puts the arrow heads, and it is as wide as there is room for
+    // between the rows and the window's edge, but no wider than a row is high.)
+    const int middle = pl.view_x + view_width() + pl.arrow_gap;
+    const int half = std::clamp(std::min(pl.arrow_gap, window.x + window.w - middle) - 1, 2,
+                                std::max(2, std::min(7, (pl.row_height - 1) / 2)));
+    // (A head is half as high as its box and in its middle: its top is a unit below its row's.)
+    const int wide = 2 * half + 1, above = (wide - (wide + 1) / 2) / 2;
+    return {{middle - half, pl.first_y + 1 - above, wide, (pl.rows - 1) * pl.row_height + wide},
+            static_cast<int>(first_),
+            static_cast<int>(rows_shown()),
+            static_cast<int>(laid_.size()),
+            std::max(0, pl.arrow_reach - half)};
 }
 
 void mod_page_screen::keep_selection_shown() {

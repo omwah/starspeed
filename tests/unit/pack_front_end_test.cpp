@@ -312,7 +312,7 @@ TEST(pack_front_end, its_catalogue_withholds_even_when_asked_before_the_front_en
     EXPECT_EQ(names, (std::vector<std::string>{"chart", "system_page", "system_view"}));
 }
 
-TEST(pack_front_end, the_list_of_saved_games_shows_the_newest_thirty_two) {
+TEST(pack_front_end, the_list_of_saved_games_shows_every_one) {
     const auto dir = fresh_dir("starspeed_pack_front_list_test");
     pack_run run(dir);
     ASSERT_TRUE(run.start({.import_file = {}, .intro = false}));
@@ -329,7 +329,7 @@ TEST(pack_front_end, the_list_of_saved_games_shows_the_newest_thirty_two) {
     const auto* const list =
         dynamic_cast<const games::sequence::menu_screen*>(run.session->screens().top());
     ASSERT_TRUE(list);
-    EXPECT_EQ(list->items().size(), 32u);
+    EXPECT_EQ(list->items().size(), 33u);
 }
 
 TEST(pack_front_end, content_makes_a_screen_only_with_what_it_is_made_from) {

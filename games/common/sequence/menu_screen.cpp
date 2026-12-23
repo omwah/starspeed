@@ -74,7 +74,7 @@ ui::screen_action menu_screen::update(ui::screen_context& ctx) {
         refresh();
     const auto& in = ctx.input;
     // (A click chooses only the line it is on.)
-    if (const auto pointed = menu_.point(in, page_.lines_look()); pointed.clicked)
+    if (const auto pointed = menu_.point(in, page_.lines_look(), page_.space); pointed.clicked)
         return pointed.line ? choose(static_cast<std::size_t>(*pointed.line))
                             : ui::screen_action::none();
     switch (menu_.handle(in)) {
@@ -104,7 +104,7 @@ void menu_screen::draw(ui::screen_context& ctx) {
         draw_item(ctx, {background_, true, {}, 0, 0, 0, align::left});
     for (const auto& words : page_.words)
         draw_item(ctx, {nullptr, false, words.words, words.x, words.y, words.colour, words.place});
-    menu_.draw(r, ctx.font, page_.lines_look());
+    menu_.draw(r, ctx.font, page_.lines_look(), page_.space);
     ui::install_ui_palette(r); // (entries 240-255 stay the toolkit's, whatever a picture brings)
 }
 

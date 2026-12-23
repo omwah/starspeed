@@ -48,7 +48,7 @@ item count: it may hold any number of cuts from 1 to 256, and each entry of `ite
 | `heading_align` | optional, for a page of one page: `"left"` (default) draws a heading from where an item's words start, `"centre"` in the middle of its row |
 | `unwanted` | optional: `{"ramp", "text"}`, to list what the species does not buy, greyed (below) |
 | `take_back` | optional, default `false`: `true` to let an entry of the table be taken back off it (below) |
-| `scroll_arrows` | optional: `{"arrow", "dim", "fill", "outline"}`, to draw the lists' scroll arrows and let the wheel scroll them (below) |
+| `scroll_arrows` | optional: `{"arrow", "dim", "fill", "outline"}`, to draw the lists' scroll arrows (below) |
 | `extra_buttons` | optional: buttons the pack adds after the page's own, each opening a page of the game or running an action a script handles (below) |
 
 A rectangle is `[x, y, width, height]`; corners, or a line's two ends, are `[x0, y0, x1, y1]`; a place is `[x, y]`.
@@ -110,7 +110,8 @@ takes the marked one back; when a side is emptied the keys are at that side's li
 
 Each list shows `page.rows` rows. The four areas after the page's buttons in `page.buttons` scroll them: over and under
 the player's list, then over and under the species'. A click on one moves its list a row, and the keys and a pad scroll a
-list as their cursor walks past its first or last row. The original games' picture has its arrows painted in it, so the
+list as their cursor walks past its first or last row. A notch of the mouse's wheel moves the list the pointer is over a
+row (from its first area to its last, and from its scroll bar to its far side). The original games' picture has its arrows painted in it, so the
 page draws none.
 
 With `scroll_arrows` the page draws them: while a list holds more than its rows, an arrow's head is drawn in each of its
@@ -118,9 +119,8 @@ two areas, in the colour `arrow` where there is more that way and in `dim` where
 is given (without it the picture shows through), and with an outline one unit wide round the head, in the colour
 `outline`, if that is given (drawn under the head, for a picture that shows through and has little contrast with the
 arrow; a dim arrow gets it too; it is kept inside the arrow's area, so a head that fills the area has no outline on that side). A list that fits has none. The head is the engine room's: it is drawn in
-the middle of the area, no higher than half the area is wide. A notch of the mouse's wheel then moves the list the
-pointer is over a row (from its first area to its last, and from its scroll bar to its far side), and a click on an arrow
-works even when the keys were used last. After either the list stays where the pointer put it until the keys are used
+the middle of the area, no higher than half the area is wide. A click on an arrow then
+works even when the keys were used last. After it, or the wheel, the list stays where the pointer put it until the keys are used
 again. The resources page does not scroll.
 
 ## Extra buttons: a page, or an action, for the pack

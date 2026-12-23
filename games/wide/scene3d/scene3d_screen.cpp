@@ -449,6 +449,14 @@ screen::menu_window screen::menu_window_of(const choice_up& choice, int selected
     return w;
 }
 
+ui::scroll_bar screen::menu_bar(const menu_window& w, int count) const {
+    // (Beside the lines, at their right.)
+    const int wide = ui::scroll_bar_width(w.look.step, 0);
+    const int x = std::min(w.look.x + w.look.width + 2, assets_.layout.space.width - wide);
+    const auto top = w.look.bar_of(0), last = w.look.bar_of(w.rows - 1);
+    return {{x, top.y, wide, last.y + last.h - top.y}, w.first, w.rows, count};
+}
+
 ui::menu_list_look screen::menu_look(const choice_up& choice, const content::font& font,
                                      const ui::theme& colours) const {
     return menu_window_of(choice, menu_list_.selected(), font, colours).look;
@@ -530,6 +538,15 @@ void screen::answer_choice(ui::screen_context& ctx) {
             menu_list_.items().begin() + std::min(count, w.first + w.rows)));
         shown.select(menu_list_.selected() - w.first);
         menu_first_ = w.first;
+        // (A click on the scroll bar moves the choice as a notch of the wheel does, or a page.)
+        if (const auto bar = menu_bar(w, count);
+            in.code_pressed("mouse:left") && bar.on(in.pointer_x(), in.pointer_y())) {
+            const int press = bar.press(in.pointer_x(), in.pointer_y());
+            const int by = press == 2 || press == -2 ? press / 2 * w.rows : press * 3;
+            menu_list_.select(std::clamp(menu_list_.selected() + by, 0, count - 1));
+            menu_first_ = menu_window_of(up, menu_list_.selected(), font, ctx.colors).first;
+            return;
+        }
         const auto pointed = shown.point(in, w.look);
         if (shown.selected() != menu_list_.selected() - w.first)
             menu_list_.select(w.first + shown.selected());
@@ -613,16 +630,7 @@ void screen::draw_boxes(ui::screen_context& ctx) {
             menu_list_.items().begin() + std::min(count, w.first + w.rows)));
         shown.select(menu_list_.selected() - w.first);
         shown.draw(ctx.renderer, font, w.look);
-        // (Where there are lines above or below those shown, an arrow beside the first or the
-        // last says so.)
-        const int side = std::max(3, w.look.step);
-        const int x = std::min(w.look.x + w.look.width, assets_.layout.space.width - side);
-        const auto arrow_colour = static_cast<render::color_index>(w.look.colours.highlight);
-        if (w.first > 0)
-            ui::draw_arrow(ctx.renderer, {x, w.look.y, side, side}, true, arrow_colour);
-        if (w.first + w.rows < count)
-            ui::draw_arrow(ctx.renderer, {x, w.look.y + (w.rows - 1) * w.look.step, side, side},
-                           false, arrow_colour);
+        menu_bar(w, count).draw(ctx.renderer, {w.look.colours.highlight, w.look.colours.dim});
     } else
         answer_list_.draw(ctx.renderer, font, answers_look(*up, font, ctx.colors));
 }

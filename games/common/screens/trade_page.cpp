@@ -899,7 +899,7 @@ void original_trade_screen::scroll_list(int list, int by, std::size_t count) {
 bool original_trade_screen::pointer_scrolls(const ui::screen_context& ctx, std::size_t left,
                                             std::size_t right) {
     const auto& layout = page_->data().layout;
-    if (!layout.arrows || resources_ || layout.buttons.size() < layout.page_buttons() + 4)
+    if (resources_ || layout.buttons.size() < layout.page_buttons() + 4)
         return false;
     const int px = ctx.input.pointer_x(), py = ctx.input.pointer_y();
     if (const int list = list_under(px, py); list != 0) {
@@ -908,7 +908,8 @@ bool original_trade_screen::pointer_scrolls(const ui::screen_context& ctx, std::
         if (by != 0)
             scroll_list(list, by, list == 1 ? left : right);
     }
-    if (!ctx.input.code_pressed("mouse:left"))
+    // (Without arrows of its own the page takes a click on the four areas as the original does.)
+    if (!layout.arrows || !ctx.input.code_pressed("mouse:left"))
         return false;
     for (std::size_t k = 0; k < 4; ++k) {
         const auto& a = layout.buttons[layout.page_buttons() + k].area;

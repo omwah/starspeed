@@ -4,6 +4,7 @@
 #include "games/common/replay.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
+#include "games/common/ui/scroll_bar.h"
 #include "games/common/ui/ui.h"
 #include "input/recording.h"
 
@@ -205,6 +206,53 @@ TEST(replay, a_recorded_walk_played_again_gives_the_same_state_at_every_mark) {
     EXPECT_EQ(again.state_hash(), run.state_hash());
     EXPECT_EQ(again.picture_hash(), run.picture_hash());
     EXPECT_EQ(replayed.first->count(), 3);
+}
+
+TEST(replay, the_mouses_wheel_is_recorded_and_played_again) {
+    // (A tally that counts the notches down, as a list scrolls by them.)
+    const auto rolled = [](games::session& session, int& notches) {
+        class wheel_tally final : public games::ui::screen {
+        public:
+            explicit wheel_tally(int& notches) : notches_(notches) {}
+            std::string_view name() const override { return "wheel_tally"; }
+            games::ui::screen_action update(games::ui::screen_context& ctx) override {
+                notches_ += games::ui::wheel_way(ctx.input);
+                return games::ui::screen_action::none();
+            }
+            void draw(games::ui::screen_context& ctx) override {
+                ctx.renderer.fill_rect({}, {7, render::color_op::replace},
+                                       {0, 0, 4 + notches_, 20});
+            }
+
+        private:
+            int& notches_;
+        };
+        session.screens().push(std::make_unique<wheel_tally>(notches));
+    };
+    int live = 0, again = 0;
+    games::session first{{}, games::ui::default_bindings()};
+    rolled(first, live);
+    games::headless_run run(first, [&live] { return static_cast<std::uint64_t>(live); });
+    input::recorder recorder;
+    run.record_to(&recorder);
+    run.run_ticks(3);
+    for (const char* code : {"mouse:wheel_down", "mouse:wheel_down", "mouse:wheel_down",
+                             "mouse:wheel_up", "mouse:wheel_down"}) {
+        run.feed(key(code, true));
+        run.feed(key(code, false));
+        run.run_ticks(2);
+    }
+    EXPECT_EQ(live, 3);
+    const auto read =
+        input::parse_recording(input::recording_text(recorder.finish(run.ticks())), "wheel");
+    ASSERT_TRUE(read) << read.error().message;
+    games::session second{{}, games::ui::default_bindings()};
+    rolled(second, again);
+    games::headless_run played(second, [&again] { return static_cast<std::uint64_t>(again); });
+    ASSERT_TRUE(played.play(*read));
+    EXPECT_EQ(again, 3);
+    EXPECT_EQ(played.state_hash(), run.state_hash());
+    EXPECT_EQ(played.picture_hash(), run.picture_hash());
 }
 
 TEST(replay, a_changed_input_gives_another_hash) {

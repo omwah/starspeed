@@ -400,6 +400,15 @@ screen_action starmap_screen::update(screen_context& ctx) {
             choose(position_ >= wheel_lines ? position_ - wheel_lines : 0);
         if (in.code_pressed("mouse:wheel_down") && !order_.empty())
             choose(std::min(last, position_ + wheel_lines));
+        // (A click on the scroll bar's arrows moves it as a notch does, beside its thumb a page.)
+        if (in.code_pressed("mouse:left") && !order_.empty()) {
+            const int press = plain_bar(ctx.line_height).press(in.pointer_x(), in.pointer_y());
+            const auto by = press == 2 || press == -2 ? page : wheel_lines;
+            if (press < 0)
+                choose(position_ - std::min(position_, by));
+            if (press > 0)
+                choose(std::min(last, position_ + by));
+        }
         const auto under = plain_line_at(in.pointer_x(), in.pointer_y(), ctx.line_height);
         clicked_off_list = in.code_pressed("mouse:left") && !under;
         if (under && (in.pointer_dx() != 0 || in.pointer_dy() != 0 || in.code_pressed("mouse:left")))
@@ -576,8 +585,26 @@ starmap_screen::plain_rows starmap_screen::plain_rows_for(int line_height) {
     return out;
 }
 
+ui::scroll_bar starmap_screen::plain_bar(int line_height) {
+    const auto& plain = layout_.plain;
+    const auto rows = plain_rows_for(line_height);
+    // (Left of where the journey is told, if that is beside the list, else at the space's edge.)
+    int right = layout_.space.width;
+    for (const auto& told : {plain.fuel_required, plain.fuel_onboard, plain.distance})
+        if (told && told->x > plain.list.x && told->y < plain.list_bottom)
+            right = std::min(right, told->x);
+    const int w = ui::scroll_bar_width(rows.step, 0),
+              high = static_cast<int>(rows.rows) * rows.step;
+    return {{right - w - std::max(2, w), plain.list.y, w, high},
+            static_cast<int>(rows.first),
+            static_cast<int>(rows.rows),
+            static_cast<int>(order_.size())};
+}
+
 std::optional<std::size_t> starmap_screen::plain_line_at(int x, int y, int line_height) {
     const auto& plain = layout_.plain;
+    if (plain_bar(line_height).on(x, y))
+        return std::nullopt;
     if (x < plain.list.x || x >= layout_.space.width || y < plain.list.y || y >= plain.list_bottom)
         return std::nullopt;
     const auto rows = plain_rows_for(line_height);
@@ -612,6 +639,7 @@ void starmap_screen::draw_plain(screen_context& ctx) {
         r.draw_text({}, ctx.font, line, plain.list.x, y,
                     (p == position_ ? plain.chosen_mark : plain.other_mark) + s.name);
     }
+    plain_bar(ctx.line_height).draw(r, {ctx.colors.highlight, ctx.colors.dim});
     draw_journey_lines(ctx);
     render::text_style help;
     help.fg = ctx.colors.dim;

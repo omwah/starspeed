@@ -158,6 +158,26 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
         else
             on_right_ = true;
     }
+    // A click on a list's scroll bar moves the list as a notch of the wheel does, or a page.
+    const auto walk = [&](bool side, int way, int lines_moved) {
+        auto& at = side ? right_cursor_ : left_cursor_;
+        in_buttons_ = false;
+        on_right_ = side;
+        for (int step = 0; step < lines_moved; ++step)
+            at = next_item_line(side ? right : left, at, way);
+    };
+    constexpr int lines_a_notch = 3;
+    bool on_bar = false;
+    for (const bool side : {false, true}) {
+        const auto bar = list_bar(g, side, side ? right.size() : left.size());
+        if (!bar.on(in.pointer_x(), in.pointer_y()))
+            continue;
+        on_bar = true;
+        if (const int press =
+                in.code_pressed("mouse:left") ? bar.press(in.pointer_x(), in.pointer_y()) : 0;
+            press != 0)
+            walk(side, press < 0 ? -1 : 1, press == 2 || press == -2 ? g.rows : lines_a_notch);
+    }
     // The pointer: over a line of a list or a button it points there, and a click does what the
     // choosing key does there; a click anywhere else (on a heading too) does nothing, and a notch of
     // the wheel moves the list under the pointer three lines.
@@ -177,15 +197,11 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
         auto& at = side ? right_cursor_ : left_cursor_;
         auto& first = side ? right_first_ : left_first_;
         const int x = g.list_x(m, side);
-        const int wheel = static_cast<int>(in.code_pressed("mouse:wheel_down")) -
-                          static_cast<int>(in.code_pressed("mouse:wheel_up"));
-        if (wheel != 0 && in_rect({x, g.top, g.frame_w, g.frame_h}, in.pointer_x(), in.pointer_y())) {
-            in_buttons_ = false;
-            on_right_ = side;
-            for (int step = 0; step < 3; ++step)
-                at = next_item_line(rows, at, wheel);
-        }
-        for (int k = 0; k < g.rows && first + static_cast<std::size_t>(k) < rows.size(); ++k)
+        const int wheel = ui::wheel_way(in);
+        if (wheel != 0 && in_rect({x, g.top, g.frame_w, g.frame_h}, in.pointer_x(), in.pointer_y()))
+            walk(side, wheel, lines_a_notch);
+        for (int k = 0; !on_bar && k < g.rows && first + static_cast<std::size_t>(k) < rows.size();
+             ++k)
             if (in_rect(g.row_band(m, x, k), in.pointer_x(), in.pointer_y())) {
                 over = true;
                 const auto row = first + static_cast<std::size_t>(k);
@@ -209,6 +225,17 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
     // (Asked here rather than as the screen draws: a mod may be what decides.)
     good_offer_ = session_.acceptable(trade::category::components);
     return screen_action::none();
+}
+
+ui::scroll_bar trade_screen::list_bar(const default_trade_geometry& g, bool right,
+                                      std::size_t count) const {
+    // (Inside the list's panel, at the right of its rows.)
+    const auto& m = *metrics_;
+    const int w = ui::scroll_bar_width(m.row, 0);
+    return {{g.list_x(m, right) + g.frame_w - m.pad - w, g.top + m.pad + m.row, w, g.rows * m.row},
+            static_cast<int>(right ? right_first_ : left_first_),
+            g.rows,
+            static_cast<int>(count)};
 }
 
 void trade_screen::draw_default(screen_context& ctx) {
@@ -238,6 +265,9 @@ void trade_screen::draw_default(screen_context& ctx) {
         draw_default_panel(r, c, {x, top, frame_w, frame_h}, active);
         draw_text(ctx, x + pd + 1, top + pd, selling ? "THEY SELL" : "YOU OFFER", c.dim);
         const auto shown = static_cast<std::size_t>(rows);
+        // (The rows end short of the scroll bar, where the list has one.)
+        const auto bar = list_bar(g, selling, lines.size());
+        const int right = bar.needed() ? bar.area.x - 2 : x + frame_w - pd;
         for (std::size_t i = first; i < lines.size() && i < first + shown; ++i) {
             const int y = top + pd + row + static_cast<int>(i - first) * row;
             if (lines[i].item < 0) {
@@ -255,26 +285,20 @@ void trade_screen::draw_default(screen_context& ctx) {
             const bool here = lit && i == cursor;
             if (here)
                 r.fill_rect({}, {c.highlight, render::color_op::replace},
-                            {x + pd, y - 1, frame_w - 2 * pd, row});
+                            {x + pd, y - 1, right - x - pd, row});
             render::text_style st;
             st.fg = here ? c.highlight_text : usable ? c.text : c.dim;
             const int tail_w = r.text_width(ctx.font, tail);
             std::string name = item_name(item);
-            const int room = (frame_w - 2 * pd - 2 - indent - tail_w) / std::max(1, m.glyph);
+            const int room = (right - x - pd - 2 - indent - tail_w) / std::max(1, m.glyph);
             if (static_cast<int>(name.size()) > room)
                 name.resize(static_cast<std::size_t>(std::max(0, room)));
             r.draw_text({}, ctx.font, st, x + pd + 1 + indent, y, name);
-            r.draw_text({}, ctx.font, st, x + frame_w - pd - 1 - tail_w, y, tail);
+            r.draw_text({}, ctx.font, st, right - 1 - tail_w, y, tail);
         }
         if (!has_item_line(lines))
             draw_text(ctx, x + pd + 1, top + pd + row, "NOTHING", c.dim);
-        // Arrow heads at the right of the panel's heading line say that the list goes on: the one at the
-        // right up, the one before it down (kept out of the rows, whose figures run to the frame).
-        const int head = std::max(m.glyph, row);
-        if (first > 0)
-            draw_default_arrow(r, {x + frame_w - pd - head, top + pd, head, row}, true, c.dim);
-        if (first + shown < lines.size())
-            draw_default_arrow(r, {x + frame_w - pd - 2 * head - pd, top + pd, head, row}, false, c.dim);
+        bar.draw(r, {c.highlight, c.dim});
     };
     draw_list(lines(false), left_cursor_, left_first_, !on_right_, g.list_x(m, false), false);
     draw_list(lines(true), right_cursor_, right_first_, on_right_, g.list_x(m, true), true);

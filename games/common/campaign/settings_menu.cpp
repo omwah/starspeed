@@ -145,7 +145,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
         a.instruments = instruments();
     const auto shared = std::make_shared<std::vector<settings_line>>(std::move(lines));
     const auto kept = preferences_;
-    const fit fitted{std::make_shared<const content::font>(a.font), a.layout.menu.text_w};
+    const fit fitted{std::make_shared<const content::font>(a.font),
+                     screens::cockpit_menu_screen::line_width(a.layout, shared->size())};
     const auto alter = [shared, kept](std::size_t i, int way) {
         if (const auto& change = (*shared)[i].change) {
             kept->change([&](settings::settings& s) { change(s, way); });
@@ -194,8 +195,11 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     bound.apply_overrides(preferences_->values().binding_overrides);
     const auto actions = ui::keys_page_actions(actions_->table(), bound, group, offer);
     const auto kept = preferences_;
-    const auto room = static_cast<std::size_t>(std::max(1, a.layout.menu.line_room));
-    const fit fitted{std::make_shared<const content::font>(a.font), a.layout.menu.text_w};
+    // (Fewer letters to a line where the lines leave room for a scroll bar.)
+    const int width = screens::cockpit_menu_screen::line_width(a.layout, actions.size() + 1);
+    const auto room = static_cast<std::size_t>(
+        std::max(1, a.layout.menu.line_room * width / std::max(1, a.layout.menu.text_w)));
+    const fit fitted{std::make_shared<const content::font>(a.font), width};
     const auto items = [known = actions_, kept, actions, room, fitted] {
         std::vector<screens::cockpit_menu_screen::item> out;
         for (const auto& action : actions)

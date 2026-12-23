@@ -142,10 +142,10 @@ struct trade_page_layout {
     /// How the lists' scroll arrows are shown. With it, while a list holds more than its rows, an
     /// arrow's head is drawn in each of its two scroll areas (the last four of `buttons`): in
     /// `arrow` where there is more that way, else in `dim`, on `fill` if that is a colour, and
-    /// with an outline of one unit round the head in `outline` if that is a colour. The
-    /// mouse's wheel over a list then scrolls it a row a notch, and a click on an area scrolls
-    /// whatever the keys did last. Without it (the original games, whose picture has its own
-    /// arrows) nothing is drawn and the wheel does nothing.
+    /// with an outline of one unit round the head in `outline` if that is a colour. A click
+    /// on an area then scrolls whatever the keys did last. Without it (the original games, whose
+    /// picture has its own arrows) nothing is drawn. With it or without, the mouse's wheel over a
+    /// list scrolls it a row a notch.
     struct arrow_look {
         int arrow = 0, dim = 0;
         int fill = -1; ///< -1: the picture shows through

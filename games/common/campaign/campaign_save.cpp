@@ -3,6 +3,8 @@
 #include "games/common/campaign/save_description.h"
 #include "games/common/old_names.h"
 
+#include <set>
+
 namespace starspeed::games::common {
 
 namespace {
@@ -19,7 +21,7 @@ std::string printable(std::string text) {
 
 } // namespace
 
-// The saved games the dialog lists: the names (as the file's own), newest first, at most forty.
+// The saved games the dialog lists: the names (as the file's own), newest first.
 // A saved game of the original (a *.SAV file in the same folder) is listed and read as well.
 std::vector<std::string> campaign::saved_names() const {
     namespace fs = std::filesystem;
@@ -29,23 +31,21 @@ std::vector<std::string> campaign::saved_names() const {
         return text;
     };
     std::vector<std::pair<fs::file_time_type, std::string>> found;
+    std::set<std::string> listed;
     std::error_code ec;
     for (const auto& entry : fs::directory_iterator(save_dir_, ec)) {
         const auto ext = lower(entry.path().extension().string());
         if (entry.is_regular_file(ec) &&
             (ext == ".json" || (ext == ".sav" && has_original_saves()))) {
             const auto stem = entry.path().stem().string();
-            const bool listed = std::ranges::any_of(
-                found, [&](const auto& f) { return lower(f.second) == lower(stem); });
-            if (!listed)
+            if (listed.insert(lower(stem)).second)
                 found.emplace_back(entry.last_write_time(ec), stem);
         }
     }
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     std::vector<std::string> names;
     for (const auto& [when, name] : found)
-        if (names.size() < 40)
-            names.push_back(name);
+        names.push_back(name);
     return names;
 }
 

@@ -1,9 +1,11 @@
 #include "games/common/screens/file_dialog.h"
 
+#include "games/common/present/graphics_report.h"
 #include "games/common/screens/window_backdrop.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <string_view>
 
 namespace starspeed::games::screens {
@@ -13,11 +15,40 @@ file_dialog_screen::file_dialog_screen(assets a, std::string title, std::string 
                                        std::shared_ptr<std::unique_ptr<screen>> sink)
     : assets_(std::move(a)), title_(std::move(title)), prompt_(std::move(prompt)),
       files_(std::move(files)), on_accept_(std::move(on_accept)), sink_(std::move(sink)) {
-    const auto most = static_cast<std::size_t>(
-        std::max(0, assets_.layout.dialog.rows * assets_.layout.dialog.columns));
-    if (files_.size() > most)
-        files_.resize(most);
     panel_ = window_panel(assets_.layout, assets_.cockpit, assets_.palette, assets_.instruments);
+    // (Where a scroll bar would stand over names of the last column, the columns move left, as far
+    // as the window leaves room.)
+    const auto& d = assets_.layout.dialog;
+    if (const auto beside = bar(); beside.needed()) {
+        const int last_x = assets_.layout.window.x + d.list.x + (d.columns - 1) * d.column_step;
+        const int room = beside.area.x - 1 - last_x;
+        if (std::ranges::any_of(files_, [&](const std::string& name) {
+                return present::ellipsize_to_width(name, assets_.font, room) != name;
+            }))
+            shift_ = std::clamp(d.column_step - room, 0, std::max(0, d.list.x - 2));
+    }
+}
+
+ui::scroll_bar file_dialog_screen::bar() const {
+    const auto& window = assets_.layout.window;
+    const auto& d = assets_.layout.dialog;
+    return {ui::scroll_bar_beside(window.x + d.list.x + d.columns * d.column_step,
+                                  window.x + window.w, window.y + d.list.y, d.rows * d.row_step,
+                                  d.row_step),
+            static_cast<int>(first_column_), static_cast<int>(columns()),
+            static_cast<int>(files_columns())};
+}
+
+void file_dialog_screen::scroll(int by) {
+    const auto count = files_columns();
+    if (count <= columns())
+        return;
+    const auto last = static_cast<int>(count - columns());
+    first_column_ =
+        static_cast<std::size_t>(std::clamp(static_cast<int>(first_column_) + by, 0, last));
+    const auto column =
+        std::clamp(selected_ / rows(), first_column_, first_column_ + columns() - 1);
+    selected_ = std::min(files_.size() - 1, column * rows() + selected_ % rows());
 }
 
 screen_action file_dialog_screen::update(screen_context& ctx) {
@@ -32,6 +63,7 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
             error_.clear();
             typed_.clear();
             selected_ = 0;
+            first_column_ = 0;
         }
         return screen_action::none();
     }
@@ -39,12 +71,14 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
         return screen_action::pop();
     // The arrows move among the files: down the column, then across the columns.
     const auto count = files_.size();
-    const auto rows = static_cast<std::size_t>(d.rows),
-               columns = static_cast<std::size_t>(d.columns);
+    const auto rows = this->rows(), shown_columns = columns();
+    const bool scrolls = files_columns() > shown_columns;
     const auto column = selected_ / rows, row = selected_ % rows;
     auto move_to = [&](std::size_t c, std::size_t r) {
-        if (c < columns && r < rows && c * rows + r < count)
+        if (r < rows && c * rows + r < count)
             selected_ = c * rows + r;
+        else if (scrolls && c == column + 1 && c * rows < count)
+            selected_ = count - 1; // (the last column is shorter: its last file)
     };
     if (in.pressed("ui.up") && row > 0)
         move_to(column, row - 1);
@@ -54,6 +88,21 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
         move_to(column - 1, row);
     if (in.pressed("ui.right"))
         move_to(column + 1, row);
+    // (The columns shown follow the file chosen; then the wheel, the bar and the page keys.)
+    if (const auto now = selected_ / rows; now < first_column_)
+        first_column_ = now;
+    else if (now >= first_column_ + shown_columns)
+        first_column_ = now + 1 - shown_columns;
+    const auto page = static_cast<int>(shown_columns);
+    scroll(ui::wheel_way(in) + (static_cast<int>(in.code_pressed("key:pagedown")) -
+                                static_cast<int>(in.code_pressed("key:pageup"))) *
+                                   page);
+    const auto beside = bar();
+    const bool on_bar = beside.on(in.pointer_x(), in.pointer_y());
+    if (on_bar && in.code_pressed("mouse:left")) {
+        const int press = beside.press(in.pointer_x(), in.pointer_y());
+        scroll(std::abs(press) == 2 ? press / 2 * page : press);
+    }
     // Typing makes a name.
     const auto longest = static_cast<std::size_t>(d.longest_name);
     if (d.case_names != 0) {
@@ -89,13 +138,14 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
     if (in.code_pressed("key:backspace") && !typed_.empty())
         typed_.pop_back();
     // The pointer: the file it is over, if any.
-    const int across = in.pointer_x() - l.window.x - d.list.x,
+    const int across = in.pointer_x() - l.window.x - list_x(),
               down = in.pointer_y() - l.window.y - d.list.y;
     std::size_t under = count;
-    if (across >= 0 && down >= 0 && across / d.column_step < d.columns &&
+    if (!on_bar && across >= 0 && down >= 0 && across / d.column_step < d.columns &&
         down / d.row_step < d.rows)
-        under = std::min(count, static_cast<std::size_t>(across / d.column_step) * rows +
-                                    static_cast<std::size_t>(down / d.row_step));
+        under = std::min(count,
+                         (first_column_ + static_cast<std::size_t>(across / d.column_step)) * rows +
+                             static_cast<std::size_t>(down / d.row_step));
     const bool clicked = in.code_pressed("mouse:left") && under < count;
     if (under < count && (clicked || in.pointer_dx() != 0 || in.pointer_dy() != 0))
         selected_ = under;
@@ -142,12 +192,21 @@ void file_dialog_screen::draw(screen_context& ctx) {
     text(d.prompt.x, d.prompt.y, prompt_, d.green);
     if (!typed_.empty())
         text(d.typed_x, d.prompt.y, typed_, d.white);
-    const auto rows = static_cast<std::size_t>(d.rows);
-    for (std::size_t i = 0; i < files_.size(); ++i) {
-        const int x = d.list.x + static_cast<int>(i / rows) * d.column_step;
+    const auto rows = this->rows();
+    const auto beside = bar();
+    const auto first = first_shown(), end = std::min(files_.size(), first + rows * columns());
+    for (std::size_t i = first; i < end; ++i) {
+        const int x = list_x() + static_cast<int>((i - first) / rows) * d.column_step;
         const int y = d.list.y + static_cast<int>(i % rows) * d.row_step;
-        text(x, y, files_[i], i == selected_ && typed_.empty() ? d.white : d.green);
+        // (A name that would run under the bar is cut short of it.)
+        const auto name = beside.needed()
+                              ? present::ellipsize_to_width(files_[i], assets_.font,
+                                                            beside.area.x - 1 - l.window.x - x)
+                              : files_[i];
+        text(x, y, name, i == selected_ && typed_.empty() ? d.white : d.green);
     }
+    // (The original's window leaves no fainter green than the words'.)
+    beside.draw(r, {d.white, l.over_cockpit() ? d.green : static_cast<int>(ctx.colors.dim)});
     if (!error_.empty())
         text(d.error.x, d.error.y, error_, d.red);
 }

@@ -67,7 +67,14 @@ struct menu_page {
     ui::theme colours;
     /// How the lines are drawn and pointed at (the menu box of `ui::menu_list`).
     ui::menu_list_look lines_look() const {
-        return {x, y, width, step, bar_top, bar_height, colours};
+        return {x, y, width, step, bar_top, bar_height, colours, lines_room()};
+    }
+    /// How many lines there is room for, down to the page's bottom: more are scrolled. (A line of
+    /// which two thirds are on the page is on it: the words stand in the upper part of their bar.)
+    int lines_room() const {
+        const int high = bar_height > 0 ? bar_height : step;
+        const int over = space.height - (2 * high + 2) / 3;
+        return over < y + bar_top ? 1 : (over - y - bar_top) / step + 1;
     }
     /// The bar of line `line`, in the page's units; the pointer is over the line where it is.
     render::rect bar_of(int line) const { return lines_look().bar_of(line); }

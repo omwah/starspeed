@@ -729,9 +729,12 @@ menu::result menu::handle(const input::input_state& in) {
 
 void menu::draw(render::renderer& r, const render::view& v, const content::font& font,
                 const theme& t, int x, int y, int width, int line_height, int bar_top,
-                int bar_height) const {
-    for (std::size_t i = 0; i < items_.size(); ++i) {
-        const int row = y + static_cast<int>(i) * line_height;
+                int bar_height, int first, int rows) const {
+    const auto from = static_cast<std::size_t>(std::max(0, first));
+    const auto end =
+        rows > 0 ? std::min(items_.size(), from + static_cast<std::size_t>(rows)) : items_.size();
+    for (std::size_t i = from; i < end; ++i) {
+        const int row = y + static_cast<int>(i - from) * line_height;
         const bool is_selected = static_cast<int>(i) == selected_;
         render::text_style style;
         if (is_selected) {

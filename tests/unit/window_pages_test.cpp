@@ -452,7 +452,7 @@ TEST(window_pages, every_part_of_the_file_dialog_is_drawn_and_answers_where_its_
     EXPECT_TRUE(r.has_text(wx + (d.title_w - r.text_width(font, "Load")) / 2, wy + d.title_y,
                            "Load", d.green));
     EXPECT_TRUE(r.has_text(wx + d.prompt.x, wy + d.prompt.y, "Name:", d.green));
-    // Rows by columns: the seventh file is not listed.
+    // Rows by columns: the seventh file is past the last shown.
     for (int i = 0; i < 6; ++i)
         EXPECT_TRUE(r.has_text(wx + d.list.x + i / d.rows * d.column_step,
                                wy + d.list.y + i % d.rows * d.row_step, "F" + std::to_string(i),
@@ -523,6 +523,160 @@ TEST(window_pages, the_file_dialog_keeps_the_case_typed_only_where_the_layout_as
         s.tap("key:1");
         EXPECT_EQ(dialog->typed(), cased ? "MyGame-__1" : "MYGAME--1") << cased;
     }
+}
+
+namespace {
+
+/// Puts the pointer on (x, y) and clicks there.
+void click(session& s, int x, int y) {
+    s.feed({input::input_event::kind::pointer, {}, false, x, y});
+    s.tick();
+    s.tap("mouse:left");
+}
+
+} // namespace
+
+TEST(window_pages, a_menu_longer_than_its_page_has_a_bar_and_the_wheel_scrolls_it) {
+    const auto l = moved();
+    const auto& m = l.menu;
+    const auto lines = static_cast<std::size_t>(m.lines_a_page);
+    const auto font = small_font();
+    std::vector<screens::cockpit_menu_screen::item> items;
+    for (std::size_t i = 0; i < 3 * lines; ++i)
+        items.push_back({"L" + std::to_string(i), true});
+    std::vector<std::size_t> taken;
+    auto made = std::make_unique<screens::cockpit_menu_screen>("main_menu", moved_assets(), "Main",
+                                                               items, [&taken](std::size_t i) {
+                                                                   taken.push_back(i);
+                                                                   return ui::screen_action::none();
+                                                               });
+    auto* menu = made.get();
+    session s(font, ui::default_bindings());
+    s.screens().push(std::move(made));
+    s.tick();
+    recording_renderer r;
+    const auto top = [&] {
+        record(*menu, r, font);
+        for (std::size_t i = 0; i < items.size(); ++i)
+            if (const auto* t = r.find(items[i].label); t != nullptr)
+                return i;
+        return items.size();
+    };
+    const auto bar = ui::scroll_bar_beside(m.text_x + m.text_w, l.window.x + l.window.w, m.first_y,
+                                           m.lines_a_page * m.line_step, m.line_step);
+    const auto bar_drawn = [&] {
+        return std::ranges::any_of(r.rects, [&](const auto& f) {
+            return f.area.x >= bar.x && f.area.x + f.area.w <= bar.x + bar.w && f.area.y >= bar.y &&
+                   f.area.y + f.area.h <= bar.y + bar.h;
+        });
+    };
+    EXPECT_EQ(top(), 0u);
+    EXPECT_TRUE(bar_drawn());
+    // The wheel moves the lines three a notch, the choice kept among them, and stops at the ends.
+    notch(s, "mouse:wheel_down");
+    EXPECT_EQ(top(), std::min<std::size_t>(3, 2 * lines));
+    EXPECT_GE(menu->selected(), top());
+    for (int i = 0; i < 10; ++i)
+        notch(s, "mouse:wheel_down");
+    EXPECT_EQ(top(), 2 * lines);
+    for (int i = 0; i < 10; ++i)
+        notch(s, "mouse:wheel_up");
+    EXPECT_EQ(top(), 0u);
+    EXPECT_LT(menu->selected(), lines);
+    EXPECT_TRUE(taken.empty()) << "the wheel takes no line";
+    // The keys turn the pages as they did, and Page Down a page.
+    while (menu->selected() + 1 < lines)
+        s.tap("key:down");
+    EXPECT_EQ(top(), 0u);
+    s.tap("key:down");
+    EXPECT_EQ(top(), lines);
+    s.tap("key:pagedown");
+    EXPECT_EQ(top(), 2 * lines);
+    s.tap("key:pageup");
+    s.tap("key:pageup");
+    EXPECT_EQ(top(), 0u);
+    // The bar's arrows are clicked, and take no line.
+    click(s, bar.x + bar.w / 2, bar.y + bar.h - 2);
+    EXPECT_EQ(top(), std::min<std::size_t>(3, 2 * lines));
+    click(s, bar.x + bar.w / 2, bar.y + 1);
+    EXPECT_EQ(top(), 0u);
+    EXPECT_TRUE(taken.empty());
+    // A menu that fits has no bar and is not moved.
+    items.resize(lines);
+    screens::cockpit_menu_screen fits("main_menu", moved_assets(), "Main", items, nullptr);
+    record(fits, r, font);
+    EXPECT_FALSE(bar_drawn());
+    EXPECT_EQ(screens::cockpit_menu_screen::line_width(l, lines), m.text_w);
+    EXPECT_LE(screens::cockpit_menu_screen::line_width(l, lines + 1), m.text_w);
+}
+
+TEST(window_pages, the_file_dialog_scrolls_to_the_files_past_its_last_column) {
+    const auto l = moved();
+    const auto& d = l.dialog;
+    const auto font = small_font();
+    const auto m = moved_assets();
+    const auto page = static_cast<std::size_t>(d.rows * d.columns);
+    const auto rows = static_cast<std::size_t>(d.rows);
+    const auto dialog_of = [&](std::size_t count, std::string* accepted) {
+        screens::file_dialog_screen::assets a;
+        a.cockpit = m.cockpit;
+        a.palette = m.palette;
+        a.font = font;
+        a.instruments = m.instruments;
+        a.layout = l;
+        std::vector<std::string> files;
+        for (std::size_t i = 0; i < count; ++i)
+            files.push_back("F" + std::to_string(i));
+        return std::make_unique<screens::file_dialog_screen>(
+            a, "Load", "Name:", files,
+            [accepted](const std::string& name) -> screens::file_dialog_screen::outcome {
+                *accepted = name;
+                return {"Bad", nullptr};
+            });
+    };
+    std::string accepted;
+    auto made = dialog_of(page + rows + 1, &accepted); // (two columns more, the last of one file)
+    auto* dialog = made.get();
+    session s(font, ui::default_bindings());
+    s.screens().push(std::make_unique<plain_screen>());
+    s.screens().push(std::move(made));
+    s.tick();
+    recording_renderer r;
+    const auto shown = [&](std::size_t i) {
+        record(*dialog, r, font);
+        return r.find("F" + std::to_string(i)) != nullptr;
+    };
+    EXPECT_TRUE(shown(0));
+    EXPECT_FALSE(shown(page));
+    notch(s, "mouse:wheel_down");
+    EXPECT_FALSE(shown(0));
+    EXPECT_TRUE(shown(page));
+    EXPECT_EQ(dialog->selected(), rows) << "the choice kept among the files shown";
+    notch(s, "mouse:wheel_down");
+    notch(s, "mouse:wheel_down");
+    EXPECT_TRUE(shown(page + rows)) << "the last file";
+    EXPECT_TRUE(accepted.empty());
+    notch(s, "mouse:wheel_up");
+    notch(s, "mouse:wheel_up");
+    EXPECT_TRUE(shown(0));
+    // The keys go across to the last file, and Return takes it.
+    while (dialog->selected() % rows != 0)
+        s.tap("key:up");
+    for (int i = 0; i < d.columns + 1; ++i)
+        s.tap("key:right");
+    EXPECT_EQ(dialog->selected(), page + rows);
+    EXPECT_TRUE(shown(page + rows));
+    s.tap("key:return");
+    EXPECT_EQ(accepted, "F" + std::to_string(page + rows));
+    // Files that fit are not moved.
+    accepted.clear();
+    auto fits = dialog_of(page, &accepted);
+    dialog = fits.get();
+    s.screens().push(std::move(fits));
+    s.tick();
+    notch(s, "mouse:wheel_down");
+    EXPECT_TRUE(shown(0));
+    EXPECT_EQ(dialog->selected(), 0u);
 }
 
 TEST(window_pages, every_part_of_the_status_page_is_drawn_where_its_layout_puts_it) {
@@ -726,10 +880,14 @@ TEST(window_pages, every_part_of_a_mods_page_is_drawn_and_answers_where_its_layo
     // The arrow head below, at its place.
     const int arrow_x = p.view_x + view_w + p.arrow_gap,
               below = p.first_y + (p.rows - 1) * p.row_height + 1;
-    EXPECT_TRUE(r.has_line(arrow_x - 2, below, arrow_x + 2, below, p.white));
-    EXPECT_FALSE(std::ranges::any_of(r.lines, [&](const auto& x) {
-        return x.y0 == p.first_y + 1 + 2;
-    })) << "no head above at the top";
+    const auto bright_row = [&](int y) {
+        return std::ranges::any_of(r.rects, [&](const auto& f) {
+            return f.area.x + f.area.w / 2 == arrow_x && f.area.y == y && f.area.h == 1 &&
+                   f.area.w > 1 && f.colour == p.white;
+        });
+    };
+    EXPECT_TRUE(bright_row(below));
+    EXPECT_FALSE(bright_row(p.first_y + 1 + 2)) << "no bright head above at the top";
     // A click on the head scrolls a row; one beside it, past its reach, does not.
     const auto click = [&s](int x, int y) {
         s.feed({input::input_event::kind::pointer, {}, false, x, y});
@@ -741,8 +899,7 @@ TEST(window_pages, every_part_of_a_mods_page_is_drawn_and_answers_where_its_layo
     click(arrow_x + p.arrow_reach, below + 1);
     EXPECT_EQ(page->first_row(), 1u);
     record(*page, r, font);
-    EXPECT_TRUE(r.has_line(arrow_x - 2, p.first_y + 1 + 2, arrow_x + 2, p.first_y + 1 + 2, p.white))
-        << "the head above";
+    EXPECT_TRUE(bright_row(p.first_y + 1 + 2)) << "the head above";
     click(arrow_x - p.arrow_reach, p.first_y + 1);
     EXPECT_EQ(page->first_row(), 0u);
     // A click on a row takes its line.

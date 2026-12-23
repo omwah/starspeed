@@ -302,8 +302,8 @@ private:
     /// The list the point is over (1 the player's, 2 the species', 0 neither): from its first
     /// scroll area to its last, and from its scroll bar to its far side.
     int list_under(int x, int y) const;
-    /// The wheel over a list, or a click on one of its arrows, on a page that shows them: true if
-    /// it was a click on an arrow, which is then used up.
+    /// The wheel over a list, a row a notch, or a click on one of its arrows on a page that draws
+    /// them: true if it was a click on an arrow, which is then used up.
     bool pointer_scrolls(const ui::screen_context& ctx, std::size_t left, std::size_t right);
     /// Moves a list (1 or 2) of `count` entries by rows, as far as it goes; the pointer then has
     /// the page, not the keys' cursor, which the list would else follow back.

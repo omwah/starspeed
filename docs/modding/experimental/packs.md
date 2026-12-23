@@ -733,7 +733,7 @@ the picture panel and the table panel.
   speaker's name above them; the replies are buttons under them, one to a row, the chosen one filled
   in the highlight colour. When there are more replies than fit, scroll arrows show to the left of
   the buttons (the arrow that has more to show is lit; a click on one moves the choice three
-  replies, like a turn of the wheel). The scene holds the pack's picture `pictures/talk/<the
+  replies, like a turn of the wheel), with a block between them that shows which part of the replies is up. The scene holds the pack's picture `pictures/talk/<the
   speaker's name>.png` (the name in lower case, or else its plain form as a system's picture has it:
   "Old Hal's Folk" at `old-hals-folk.png`) if it has one, else its
   `pictures/systems/<system>.png` when the talk is at a system, else the speaker's name alone in the
@@ -746,7 +746,7 @@ the picture panel and the table panel.
   the family (its name in capitals, the underscores spaces), in the order the families first occur in the
   list; a family with nothing in a list has no heading there, so a list of one family has one heading. The
   headings are not lines to choose: Up and Down, the wheel and the pointer pass over them, and a long list
-  scrolls with its headings (a small arrow in the list's heading line says it goes on, up or down). The page opens on the first heading's rows, on the list you offer, or on what they sell when the
+  scrolls with its headings (a scroll bar at its right edge says that it goes on, and which part is shown). The page opens on the first heading's rows, on the list you offer, or on what they sell when the
   ship holds nothing they buy. The table holds items of any family at once, and the deal settles them all
   together: what is offered must be worth at least what is asked, whatever families they are of. The
   chosen list has the highlighted frame; the chosen line or button is filled.
@@ -789,7 +789,9 @@ menus.
 The mouse works as in the menus too: moving the pointer over a line of a list, a choice or a button
 chooses it, a left click on a line does what Return does on it (on the chart it travels), a click on
 empty space or on a dimmed line does nothing, and the wheel moves the chosen line of a list three
-lines at a time (on the chart the list scrolls to follow it). A pointer at rest where a page opens
+lines at a time (on the chart the list scrolls to follow it). A list longer than its page has a scroll bar at
+its side: a click on one of its arrows moves the chosen line as a notch of the wheel does, and one above or
+below its block moves it a page. A pointer at rest where a page opens
 chooses nothing.
 
 The letters, numbers, comma and period of the original games' pages (S, A, C, Tab, `,` `.`) do
@@ -824,6 +826,10 @@ colour to `clear` to, `words` to show, where its `lines` go and their `colours`,
 others') or `none`. `first` names the page the game starts at (`main_menu` unless it says otherwise). The screen of a
 page reports the page's name, as the screen of a sequence reports `sequence.<name>`.
 
+Where the lines are more than there is room for from `lines.y` to the bottom of the page, as many as fit are shown,
+the chosen one always among them, with a scroll bar beside them (left of the lines, or to their right where there is
+no room for it) in the page's `colours`: the mouse's wheel moves the lines three a notch.
+
 The chosen line is drawn on a bar, `width` across, two units left of the line's words, `step` high and starting one
 row above the line's top, so that the bars of the lines meet. That suits a font whose letters, tails of g, j, p, q and
 y included, lie within the `step` rows from the row above the top of the line (a font of `height` 9 on a `step` of 10).
@@ -837,7 +843,7 @@ The pointer is over a line where its bar is.
 | Action | What choosing the line does |
 |---|---|
 | `new_game` | a new game, in `cluster` (default 1); the line cannot be chosen if the pack has no such cluster |
-| `load_game` | the program's file dialog, where the game can draw it (it has the cockpit, or a [layout of the window pages](layouts-window-pages.md) and the dialog's words); else the list of saved games (laid out as the page, the newest 32); one of them is loaded; the line cannot be chosen while there are none |
+| `load_game` | the program's file dialog, where the game can draw it (it has the cockpit, or a [layout of the window pages](layouts-window-pages.md) and the dialog's words); else the list of saved games (laid out as the page, the newest first); one of them is loaded; the line cannot be chosen while there are none |
 | `settings` | the program's settings; only in a game that can draw them: one whose content has the cockpit, or that gives a [layout of the window pages](layouts-window-pages.md) not over it (a line is refused otherwise) |
 | `menu` | the page named `page`, over this one |
 | `back` | back to the page under this one |

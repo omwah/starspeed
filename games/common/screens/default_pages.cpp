@@ -256,9 +256,4 @@ bool draw_default_picture(render::renderer& r, const ui::theme& colours, const r
     return true;
 }
 
-void draw_default_arrow(render::renderer& r, const render::rect& area, bool up,
-                        render::color_index colour) {
-    ui::draw_arrow(r, area, up, colour);
-}
-
 } // namespace starspeed::games::screens

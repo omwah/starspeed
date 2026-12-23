@@ -102,9 +102,8 @@ private:
     /// On a list, a line wholly on the page is chosen in place of one the page has scrolled away
     /// from: the nearest to it.
     void keep_selection_shown();
-    /// The arrow head a click at `x`, `y` (pixels of the picture) is on: -1 the one above, 1 the
-    /// one below, 0 none (a head that is not shown is not there to click).
-    int arrow_at(int x, int y) const;
+    /// The bar beside the rows (there is one only while there are more than the page shows).
+    ui::scroll_bar bar() const;
     /// Rows below the title, and the room across them, as the layout has them.
     std::size_t page_rows() const {
         return static_cast<std::size_t>(std::max(1, assets_.layout.page.rows));

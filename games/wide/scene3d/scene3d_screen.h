@@ -245,6 +245,8 @@ private:
     };
     menu_window menu_window_of(const choice_up& choice, int selected, const content::font& font,
                                const ui::theme& colours) const;
+    /// The bar beside a menu's lines (there is one only where they are more than are shown).
+    ui::scroll_bar menu_bar(const menu_window& w, int count) const;
     /// How many pages the words take in their box.
     int pages_of(const ui::screen_context& ctx, const saying& said);
     /// Whether Left or Right was pressed with words up that have more than one page: the keys

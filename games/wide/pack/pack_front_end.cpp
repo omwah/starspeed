@@ -106,9 +106,6 @@ bool read_once(front_state& state, hooks::host_view& view, std::string& why) {
 std::unique_ptr<ui::screen> make_page(const std::shared_ptr<front_state>& state,
                                       const sequence::menu_page& page);
 
-/// The most saved games the list of them shows (the newest).
-constexpr std::size_t most_listed = 32;
-
 /// The list of saved games, laid out as `page`, of which the one chosen is loaded in its place.
 std::unique_ptr<ui::screen> make_load_list(common::campaign& game, sequence::menu_page page) {
     page.name = "load_game";
@@ -116,8 +113,6 @@ std::unique_ptr<ui::screen> make_load_list(common::campaign& game, sequence::men
     auto lines = [&game] {
         std::vector<sequence::live_line> out;
         for (const auto& name : game.saved_names()) {
-            if (out.size() == most_listed)
-                break; // (the newest are listed; the rest are not reached from a pack's menu yet)
             out.push_back({{name, true}, [&game, name] {
                                auto loaded = game.load_from(game.save_file_named(name));
                                return loaded && *loaded

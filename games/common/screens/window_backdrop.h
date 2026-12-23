@@ -4,6 +4,8 @@
 #include "content/content.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/window_layout.h"
+#include "games/common/ui/scroll_bar.h"
+#include "games/common/ui/ui.h"
 
 #include <memory>
 
@@ -21,5 +23,13 @@ std::unique_ptr<cockpit_panel> window_panel(const window_pages_layout& layout,
                                             const cockpit_panel::assets& cockpit,
                                             const content::palette& palette,
                                             const instrument_readings& readings);
+
+/// The colours of a scroll bar in the window: its bright parts in `bright`, its dim ones in
+/// `faint`, unless that is only the colour of the words (`words`: no faint one was to be had), when
+/// they are the toolkit's where the page has its colours, and else left out.
+inline ui::scroll_bar_look bar_colours(const window_pages_layout& l, const ui::theme& toolkit,
+                                       int bright, int faint, int words) {
+    return {bright, faint != words ? faint : l.over_cockpit() ? -1 : toolkit.dim};
+}
 
 } // namespace starspeed::games::screens

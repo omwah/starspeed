@@ -44,6 +44,7 @@
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/screen.h"
+#include "games/common/ui/scroll_bar.h"
 
 #include <array>
 #include <entt/entt.hpp>
@@ -509,6 +510,8 @@ private:
     int right_count_of(const formats::dialog_node& n) const;
     /// Whether node `node`'s words run on below the window, shown from line `first_line` at `y` down it.
     bool words_below(std::size_t node, int first_line, int y) const;
+    /// Whether the words can be moved by the scroll button `button` (1 up, 2 down) now.
+    bool can_scroll(int button) const;
     void begin_scroll(int button);
     void restart_flash(int first);
     std::array<content::rgb, 256> cycled_colours(const std::array<content::rgb, 256>& base) const;
@@ -2020,6 +2023,9 @@ private:
     void place_cursors();
     /// What one side of the table holds (what is offered, or what is requested), of every family.
     std::vector<int> table_items(bool requested) const;
+    /// The scroll bar of the left list or the right one, of `count` lines (there is one only
+    /// where they are more than the list shows).
+    ui::scroll_bar list_bar(const default_trade_geometry& g, bool right, std::size_t count) const;
     /// Presses a button of the page laid out for a pack's frame.
     screen_action press_button(int button);
     std::optional<default_metrics> metrics_;

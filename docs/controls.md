@@ -249,6 +249,16 @@ pointer chooses the line it is over, and a click takes it. Where Escape has no o
 no orders, as while the ship comes out of the drive), it lets the mouse go, and a click in the window takes it
 back.
 
+A list or a menu longer than its page (the Keys pages, the saved games of the save and load dialog, a pack's menus
+and choices, a mod's page) has a scroll bar at its side: an arrow at each end, bright while there is more that way
+and dim while there is not, and between them a block that shows which part of the list is on the page. The mouse's
+wheel moves the list: three lines a notch in a menu, a column in the save and load dialog, where the bar runs over the
+columns, and a row in the lists of a trade page with a picture of its own. A click on an arrow of the bar does what a
+notch does (a row, on a mod's page) and a click above or below the block moves a page. Page Up and Page Down move a
+page in the program's menus, a pack's menu pages and the save and load dialog. The other keys and the gamepad do
+what they always did. A list that fits its page has no bar, and the wheel does nothing there. In a talk with the
+translator the wheel over the page moves the words as its two scroll buttons do, where there are more of them.
+
 In the ship viewer (a menu page, so the mouse is free) the left button held and dragged turns the model by hand:
 sideways turns it about its own vertical axis, up and down tips it about the screen's horizontal axis (dragging up lifts
 the end nearest you, whichever way the model faces), and its own turn waits until the button is let go.
@@ -326,8 +336,8 @@ between lists, buttons and pages, Return chooses (and travels, on the chart) and
 actions (`ui.up`, `ui.down`, `ui.left`, `ui.right`, `ui.select`, `ui.back`) so the bindings above change them, and
 the gamepad works as in the menus. The mouse works as in the menus too: point at a line or a button to choose it,
 click it to do what Return does there (on the chart, travel), click empty space or a dimmed line to do nothing,
-and turn the wheel to move the chosen line of a list three lines at a time; a click on a talk page's scroll
-arrow does the same. The trade page's lists, which hold headings for the kinds of items, are walked past the
+and turn the wheel to move the chosen line of a list three lines at a time; a click on an arrow of a list's
+scroll bar does the same. The trade page's lists, which hold headings for the kinds of items, are walked past the
 headings, and the wheel over a list moves it three entries. The chart's comma, period, S, H, I and M, and the
 trade page's A, C, Tab and Space, belong to the original games' pages and do nothing on a default page. A page a
 pack gives its own layout for takes the arrow keys, Return and Escape as well as those keys; the original games

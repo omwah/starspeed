@@ -45,6 +45,42 @@ std::optional<std::pair<int, int>> cockpit_menu_screen::take_pointer_place() {
     return std::pair{m.text_x + m.text_w / 2, m.first_y - raised_ + lines * m.line_step / 2};
 }
 
+ui::scroll_bar cockpit_menu_screen::bar() const {
+    const auto& m = assets_.layout.menu;
+    const auto& window = assets_.layout.window;
+    const auto lines = static_cast<int>(page_);
+    return {ui::scroll_bar_beside(m.text_x + m.text_w, window.x + window.w, m.first_y - raised_,
+                                  lines * m.line_step, m.line_step),
+            static_cast<int>(first_), lines, plain_ ? 0 : static_cast<int>(items_.size())};
+}
+
+int cockpit_menu_screen::line_width(const window_pages_layout& layout, std::size_t count) {
+    const auto& m = layout.menu;
+    if (count <= static_cast<std::size_t>(m.lines_a_page))
+        return m.text_w;
+    const auto at = ui::scroll_bar_beside(m.text_x + m.text_w, layout.window.x + layout.window.w, 0,
+                                          m.line_step, m.line_step);
+    // (The lines are centred: what the bar takes at the right is left at the left too.)
+    return std::max(1, m.text_w - 2 * std::max(0, m.text_x + m.text_w + 2 - at.x));
+}
+
+void cockpit_menu_screen::follow_choice() {
+    if (selected_ < first_ || selected_ >= first_ + page_ || first_ >= items_.size())
+        first_ = selected_ / page_ * page_;
+}
+
+void cockpit_menu_screen::scroll(int by) {
+    const auto count = items_.size();
+    if (count <= page_)
+        return;
+    const auto step = static_cast<std::size_t>(std::abs(by));
+    if (by < 0)
+        first_ -= std::min(first_, step);
+    else // (the keys' last page may start lower than the last whole one: it stays)
+        first_ = std::max(first_, std::min(count - page_, first_ + step));
+    selected_ = std::clamp(selected_, first_, std::min(count, first_ + page_) - 1);
+}
+
 screen_action cockpit_menu_screen::leave_for(screen_action action) {
     after_ = std::move(action);
     departing_ = true;
@@ -113,8 +149,28 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
         --selected_;
     if (in.pressed("ui.down") && selected_ + 1 < count)
         ++selected_;
-    const auto first = first_shown();
-    const int under = line_at(in.pointer_x(), in.pointer_y() + raised_, static_cast<int>(std::min(count - first, page_)));
+    if (count > page_) {
+        const auto keyed = static_cast<int>(in.code_pressed("key:pagedown")) -
+                           static_cast<int>(in.code_pressed("key:pageup"));
+        if (keyed != 0)
+            selected_ = keyed < 0 ? selected_ - std::min(selected_, page_)
+                                  : std::min(count - 1, selected_ + page_);
+    }
+    follow_choice();
+    constexpr int lines_a_notch = 3;
+    scroll(ui::wheel_way(in) * lines_a_notch);
+    // (The bar stands over the lines' band: the pointer on it is on no line.)
+    const auto beside = bar();
+    const bool on_bar = beside.on(in.pointer_x(), in.pointer_y());
+    if (on_bar && in.code_pressed("mouse:left")) {
+        const int press = beside.press(in.pointer_x(), in.pointer_y());
+        scroll(std::abs(press) == 2 ? press / 2 * static_cast<int>(page_) : press * lines_a_notch);
+        return screen_action::none();
+    }
+    const auto first = first_;
+    const int under = on_bar ? 0
+                             : line_at(in.pointer_x(), in.pointer_y() + raised_,
+                                       static_cast<int>(std::min(count - first, page_)));
     const bool clicked = in.code_pressed("mouse:left") && in.pressed("ui.select");
     if (under > 0 && (clicked || in.pointer_dx() != 0 || in.pointer_dy() != 0))
         selected_ = first + static_cast<std::size_t>(under - 1);
@@ -216,13 +272,14 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         line(m.first_y + m.capture_escape_line * m.line_step, "Escape cancels", m.green);
         return;
     }
-    const auto first = plain_ ? 0 : first_shown();
+    const auto first = plain_ ? 0 : first_;
     const auto end = plain_ ? items_.size() : std::min(items_.size(), first + page_);
     for (std::size_t i = first; i < end; ++i)
         line(m.first_y - raised_ + static_cast<int>(i - first) * m.line_step, items_[i].label,
              !plain_ && i == selected_ ? m.white
              : items_[i].dim           ? faint
                                        : m.green);
+    bar().draw(r, bar_colours(l, ctx.colors, m.white, faint, m.green));
     if (!note_.empty())
         line(m.first_y - raised_ + static_cast<int>(page_) * m.line_step, note_, m.green);
 }

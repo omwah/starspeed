@@ -235,6 +235,94 @@ TEST(menu_list, the_pointer_takes_only_the_line_under_it) {
     EXPECT_FALSE(nothing.line);
 }
 
+TEST(menu_list, more_lines_than_its_rows_are_scrolled_by_the_wheel_the_bar_and_the_keys) {
+    const auto b = ui::default_bindings();
+    input::input_state in(b);
+    ui::menu_list list;
+    list.set_items(answers(10, 3));
+    ui::menu_list_look look;
+    look.x = 50, look.y = 40, look.width = 60, look.step = 12, look.rows = 4;
+    const core::layout_space space{320, 200};
+    const auto turn = [&](const char* code) {
+        press(in, code);
+        EXPECT_FALSE(list.point(in, look, space).clicked);
+        in.end_tick();
+    };
+    EXPECT_EQ(list.first_shown(look), 0);
+    // A notch down moves the lines three; the choice, gone from them, goes to the first of those
+    // shown that can be chosen (the fourth cannot).
+    turn("mouse:wheel_down");
+    EXPECT_EQ(list.first_shown(look), 3);
+    EXPECT_EQ(list.selected(), 4);
+    EXPECT_EQ(list.line_at(look, 60, 45), 3) << "the first line shown";
+    EXPECT_FALSE(list.line_at(look, 60, 40 + 4 * 12 + 2)) << "below the last";
+    turn("mouse:wheel_down");
+    turn("mouse:wheel_down");
+    EXPECT_EQ(list.first_shown(look), 6) << "no further than the last line";
+    EXPECT_FALSE(list.scrolling(look, space).below());
+    turn("mouse:wheel_up");
+    EXPECT_EQ(list.first_shown(look), 3);
+    // The keys bring the choice back among the lines shown.
+    list.select(0);
+    EXPECT_EQ(list.first_shown(look), 0);
+    turn("key:pagedown");
+    EXPECT_EQ(list.first_shown(look), 4);
+    // The bar: beside the lines, on none of them, its arrows a notch each.
+    const auto bar = list.scrolling(look, space);
+    ASSERT_TRUE(bar.needed());
+    EXPECT_LE(bar.area.x + bar.area.w, look.x);
+    move_to(in, bar.up().x + 1, bar.up().y + 1);
+    press(in, "mouse:left");
+    const auto on = list.point(in, look, space);
+    EXPECT_TRUE(on.clicked);
+    EXPECT_FALSE(on.line) << "a click on the bar chooses no line";
+    in.end_tick();
+    EXPECT_EQ(list.first_shown(look), 1);
+    // Drawn: the lines from the first shown, and the bar's thumb.
+    render::indexed_renderer r(space);
+    list.draw(r, block_font(), look, space);
+    const auto thumb = list.scrolling(look, space).thumb();
+    EXPECT_EQ(r.pixels(0)[static_cast<std::size_t>(thumb.y * space.width + thumb.x)],
+              look.colours.highlight);
+    // Lines that fit have no bar, and the wheel leaves them.
+    list.set_items(answers(4));
+    list.select(0);
+    EXPECT_FALSE(list.scrolling(look, space).needed());
+    turn("mouse:wheel_down");
+    EXPECT_EQ(list.first_shown(look), 0);
+    EXPECT_EQ(list.selected(), 0);
+}
+
+// -------------------------------------------------------------------------------- the scroll bar
+
+TEST(scroll_bar, its_arrows_and_thumb_say_what_is_shown_and_take_their_clicks) {
+    ui::scroll_bar bar{{100, 20, 9, 80}, 0, 5, 20};
+    ASSERT_TRUE(bar.needed());
+    EXPECT_FALSE(bar.above());
+    EXPECT_TRUE(bar.below());
+    EXPECT_EQ(bar.thumb().y, bar.track().y);
+    EXPECT_EQ(bar.press(104, 21), 0) << "nothing above";
+    EXPECT_EQ(bar.press(104, 98), 1);
+    EXPECT_EQ(bar.press(104, 85), 2) << "below the thumb";
+    EXPECT_EQ(bar.press(99, 98), 0) << "beside the bar";
+    int last = bar.thumb().y;
+    for (bar.first = 1; bar.first < 15; ++bar.first) {
+        const auto t = bar.thumb(), track = bar.track();
+        EXPECT_GE(t.y, last);
+        EXPECT_GT(t.y, track.y) << "off the top, as there is more above";
+        EXPECT_LT(t.y + t.h, track.y + track.h) << "off the bottom, as there is more below";
+        last = t.y;
+    }
+    EXPECT_FALSE(bar.below());
+    EXPECT_EQ(bar.thumb().y + bar.thumb().h, bar.track().y + bar.track().h);
+    EXPECT_EQ(bar.press(104, 21), -1);
+    EXPECT_EQ(bar.press(104, 35), -2);
+    EXPECT_EQ(bar.press(104, 98), 0) << "nothing below";
+    bar.count = 5, bar.first = 0;
+    EXPECT_FALSE(bar.needed());
+    EXPECT_FALSE(bar.on(104, 21));
+}
+
 // ------------------------------------------------------------------------ layouts/boxes.json
 
 TEST(boxes_layout, the_boxes_are_read_and_put_where_the_file_says) {

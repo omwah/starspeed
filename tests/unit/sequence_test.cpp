@@ -596,6 +596,41 @@ TEST(menu_screen, the_pointer_picks_the_line_it_is_on_in_the_pages_space) {
     EXPECT_EQ(chosen, std::vector<int>{2});
 }
 
+TEST(menu_screen, more_lines_than_the_page_has_room_for_are_scrolled) {
+    auto session = new_session();
+    std::vector<int> chosen;
+    auto lines = [&] {
+        std::vector<games::sequence::live_line> out;
+        for (int i = 0; i < 40; ++i)
+            out.push_back({{"LINE", true}, [&chosen, i] {
+                               chosen.push_back(i);
+                               return games::ui::screen_action::none();
+                           }});
+        return out;
+    };
+    const auto place = three_lines(games::sequence::menu_page::backing::back);
+    const int room = place.lines_room();
+    ASSERT_GT(room, 5);
+    ASSERT_LT(room, 40);
+    EXPECT_LE(place.bar_of(room - 1).y, place.space.height);
+    EXPECT_GT(place.bar_of(room).y + place.bar_of(room).h, place.space.height);
+    session.screens().push(std::make_unique<games::sequence::menu_screen>(place, lines, nullptr));
+    auto* const page = static_cast<games::sequence::menu_screen*>(session.screens().top());
+    session.draw();
+    EXPECT_EQ(page->line_at(100, 50), 0);
+    EXPECT_EQ(page->line_at(100, 50 + (room - 1) * 12), room - 1);
+    session.tap("mouse:wheel_down");
+    EXPECT_EQ(page->line_at(100, 50), 3);
+    session.tap("mouse:wheel_up");
+    EXPECT_EQ(page->line_at(100, 50), 0);
+    // The keys walk past the last line shown, and the line chosen is the one asked for.
+    for (int i = page->selected(); i < 39; ++i)
+        session.tap("key:down");
+    session.tap("key:return");
+    EXPECT_EQ(chosen.back(), 39);
+    EXPECT_EQ(page->line_at(100, 50), 40 - room);
+}
+
 TEST(menu_screen, a_bar_lower_than_the_step_is_the_only_place_the_pointer_picks_its_line) {
     auto session = new_session();
     auto page = three_lines(games::sequence::menu_page::backing::back);

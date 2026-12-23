@@ -5,6 +5,7 @@
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/window_layout.h"
 #include "games/common/ui/screen.h"
+#include "games/common/ui/scroll_bar.h"
 
 #include <functional>
 #include <memory>
@@ -19,8 +20,10 @@ using ui::screen_context;
 
 /// The original's menus: the cockpit with its view dark and a few stars still in it, a title with
 /// a line under it and the choices below, centred, the one chosen in white and the others in green.
-/// Up and down choose and Return takes the choice; the system's pointer, which the menu leaves free, chooses the
-/// line it is over, and a click on a line takes it.
+/// Up and down choose and Return takes the choice; the system's pointer, which the menu leaves
+/// free, chooses the line it is over, and a click on a line takes it. A menu of more lines than its
+/// page holds has a scroll bar at the right of them: the wheel and a click on its arrows move the
+/// lines three at a time, Page Up and Page Down and a click beside its thumb a page.
 class cockpit_menu_screen final : public screen {
 public:
     std::string_view name() const override { return name_; }
@@ -95,6 +98,11 @@ public:
     bool leaving() const { return departing_ || (sink_ && *sink_); }
     /// The stars in the view, which the cockpit of a new game goes on with (as they are by then).
     std::shared_ptr<const flight::starfield> stars() const { return stars_; }
+    /// The bar beside the lines (there is one only while they are more than a page).
+    ui::scroll_bar bar() const;
+    /// How wide a line may be in a menu of `count` lines laid out by `layout`: the whole text area,
+    /// or, where there is a bar, what is clear of it.
+    static int line_width(const window_pages_layout& layout, std::size_t count);
     /// How many lines the view holds: a longer menu shows this many at a time, turning as the
     /// choice moves.
     std::size_t lines_a_page() const {
@@ -155,8 +163,11 @@ private:
     std::string capture_title_;
     std::function<void(const input::input_code&)> capture_;
     bool capture_fresh_ = false; ///< the tick of the choice that began the capture is not looked at again
-    /// The first line shown.
-    std::size_t first_shown() const { return selected_ / page_ * page_; }
+    std::size_t first_ = 0;      ///< the first line shown
+    /// Turns to the page the choice is on, where it is not shown.
+    void follow_choice();
+    /// Moves the lines shown by `by` (up where negative), the choice staying among them.
+    void scroll(int by);
     std::vector<std::function<screen_action()>> added_; ///< what the added lines do, which are the last
     std::shared_ptr<std::unique_ptr<screen>> sink_;
     arrival arrival_;

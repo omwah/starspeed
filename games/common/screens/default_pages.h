@@ -136,10 +136,6 @@ void draw_default_panel(render::renderer& r, const ui::theme& colours, const ren
 bool draw_default_picture(render::renderer& r, const ui::theme& colours, const render::rect& area,
                           const content::image& picture);
 
-/// Draws a scroll arrow (a solid triangle) in the middle of `area`, up or down.
-void draw_default_arrow(render::renderer& r, const render::rect& area, bool up,
-                        render::color_index colour);
-
 /// Whether (x, y) lies inside `r`.
 inline bool in_rect(const render::rect& r, int x, int y) {
     return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;

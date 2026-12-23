@@ -719,8 +719,8 @@ turn their pages: they neither go on nor skip the scene (under `skip = "any"` to
 At a choice the keys and the pointer are the default talk page's: Up and Down (passing over nothing: every answer
 shown can be taken), Return, the pointer over an answer, a click, the wheel three answers a notch, a click on a
 scroll arrow; a menu box's lines are chosen as a menu page's are, and the wheel moves them three a notch. Answers
-past the room their box has scroll, the chosen one always shown (an arrow beside a menu's first or last line shown
-says there are more): any number of answers can be reached. Escape takes the default, whatever `skip` says, and
+past the room their box has scroll, the chosen one always shown (a scroll bar beside
+them says there are more, and which part is shown; a click on it moves them): any number of answers can be reached. Escape takes the default, whatever `skip` says, and
 the scene goes on; no other key skips a scene while a choice is up. The scene's tick goes on meanwhile: cameras move,
 bodies with a velocity, a spin or a follow move on, words go at their ticks, fades run.
 

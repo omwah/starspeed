@@ -178,27 +178,85 @@ void answer_list::draw(render::renderer& r, const content::font& font,
         };
         arrow(look.up_arrow(), true, first > 0);
         arrow(look.down_arrow(), false, first + look.rows < count);
+        draw_scroll_track(r, look.track(), first, look.rows, count, {look.highlight, look.dim});
     }
 }
 
 // ------------------------------------------------------------------------------------- the menu
+
+int menu_list::first_shown(const menu_list_look& look) const {
+    const int count = static_cast<int>(items().size());
+    if (look.rows <= 0 || count <= look.rows)
+        return 0;
+    int first = first_;
+    // (Only a choice that has changed pulls the window along: one the wheel has left stays behind.)
+    if (selected() != followed_) {
+        if (selected() < first)
+            first = selected();
+        if (selected() >= first + look.rows)
+            first = selected() + 1 - look.rows;
+    }
+    return std::clamp(first, 0, count - look.rows);
+}
+
+scroll_bar menu_list::scrolling(const menu_list_look& look, const core::layout_space& space) const {
+    const int count = static_cast<int>(items().size());
+    const int rows = look.rows > 0 ? look.rows : std::max(1, count);
+    const auto lines = look.bar_of(0);
+    constexpr int gap = 2;
+    const int left = lines.x - gap, right = space.width - (lines.x + lines.w + gap);
+    const int w = scroll_bar_width(look.step, std::max(left, 0));
+    const int x = left >= w || left >= right ? std::max(0, left - w)
+                                             : std::min(lines.x + lines.w + gap, space.width - w);
+    // (A last line partly below the space leaves the whole of the arrow on it.)
+    const int high = std::min((rows - 1) * look.step + lines.h, space.height - lines.y);
+    return {{x, lines.y, w, high}, first_shown(look), rows, count};
+}
+
+void menu_list::scroll(int by, const menu_list_look& look) {
+    const int count = static_cast<int>(items().size());
+    if (by == 0 || look.rows <= 0 || count <= look.rows)
+        return;
+    first_ = std::clamp(first_shown(look) + by, 0, count - look.rows);
+    // (The line chosen is kept among those shown: the nearest that can be chosen, if any can.)
+    const int end = first_ + look.rows;
+    for (int k = 0; k < look.rows && (selected() < first_ || selected() >= end); ++k)
+        select(selected() < first_ ? first_ + k : end - 1 - k);
+    followed_ = selected();
+}
 
 std::optional<int> menu_list::line_at(const menu_list_look& look, int x, int y) const {
     const auto first = look.bar_of(0);
     if (x < first.x || x >= first.x + first.w || y < first.y)
         return std::nullopt;
     const int line = (y - first.y) / look.step;
-    if (line >= static_cast<int>(items().size()))
+    if (first_shown(look) + line >= static_cast<int>(items().size()) ||
+        (look.rows > 0 && line >= look.rows))
         return std::nullopt;
     // (A bar lower than the step leaves rows between the bars, and below the last: they are no
     // line's.)
     const auto bar = look.bar_of(line);
     if (y >= bar.y + bar.h)
         return std::nullopt;
-    return line;
+    return first_shown(look) + line;
 }
 
-menu_list::pointing menu_list::point(const input::input_state& in, const menu_list_look& look) {
+menu_list::pointing menu_list::point(const input::input_state& in, const menu_list_look& look,
+                                     const core::layout_space& space) {
+    if (const auto bar = scrolling(look, space); bar.needed()) {
+        constexpr int lines_a_notch = 3;
+        first_ = first_shown(look), followed_ = selected();
+        scroll(wheel_way(in) * lines_a_notch, look);
+        scroll((static_cast<int>(in.code_pressed("key:pagedown")) -
+                static_cast<int>(in.code_pressed("key:pageup"))) *
+                   look.rows,
+               look);
+        if (in.code_pressed("mouse:left") && bar.on(in.pointer_x(), in.pointer_y())) {
+            const int press = bar.press(in.pointer_x(), in.pointer_y());
+            scroll(press == 2 || press == -2 ? press / 2 * look.rows : press * lines_a_notch, look);
+            return {true, std::nullopt};
+        }
+    }
     const auto under = line_at(look, in.pointer_x(), in.pointer_y());
     if (under && (in.pointer_dx() != 0 || in.pointer_dy() != 0) &&
         items()[static_cast<std::size_t>(*under)].enabled)
@@ -211,10 +269,11 @@ menu_list::pointing menu_list::point(const input::input_state& in, const menu_li
     return {true, under};
 }
 
-void menu_list::draw(render::renderer& r, const content::font& font,
-                     const menu_list_look& look) const {
+void menu_list::draw(render::renderer& r, const content::font& font, const menu_list_look& look,
+                     const core::layout_space& space) const {
     menu_.draw(r, {}, font, look.colours, look.x, look.y, look.width, look.step, look.bar_top,
-               look.bar_height);
+               look.bar_height, first_shown(look), look.rows);
+    scrolling(look, space).draw(r, {look.colours.highlight, look.colours.dim});
 }
 
 // ---------------------------------------------------------------------------- the boxes' records

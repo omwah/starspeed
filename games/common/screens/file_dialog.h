@@ -3,7 +3,9 @@
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/window_layout.h"
+#include "games/common/ui/scroll_bar.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <string>
@@ -12,10 +14,12 @@
 namespace starspeed::games::screens {
 
 /// The original's file dialog (save and load): in the cockpit's dark view, a title, "Enter File
-/// Name:" and the saved files in columns of ten, the chosen one in white. The arrows choose, typing
-/// makes a name, Return takes it and Escape gives up; the system's pointer, left free, chooses the
-/// file it is over, and a click on one takes it. A name that cannot be opened is said so
-/// (in red) and the dialog starts again.
+/// Name:" and the saved files in columns of ten, the chosen one in white. Files that do not fit in
+/// the columns are scrolled to, a column at a time, with a scroll bar at the right: by the arrows,
+/// the wheel, a click on the bar, or Page Up and Page Down (as many columns as are shown). The
+/// arrows choose, typing makes a name, Return takes it and Escape gives up; the system's pointer,
+/// left free, chooses the file it is over, and a click on one takes it. A name that cannot be
+/// opened is said so (in red) and the dialog starts again.
 class file_dialog_screen final : public screen {
 public:
     std::string_view name() const override { return "file_dialog"; }
@@ -44,8 +48,25 @@ public:
     void draw(screen_context& ctx) override;
     const std::string& typed() const { return typed_; }
     std::size_t selected() const { return selected_; }
+    /// The first file shown (the top of the first column).
+    std::size_t first_shown() const { return first_column_ * rows(); }
+    /// The bar beside the columns, counted in columns (there is one only where they do not fit).
+    ui::scroll_bar bar() const;
 
 private:
+    std::size_t rows() const {
+        return static_cast<std::size_t>(std::max(1, assets_.layout.dialog.rows));
+    }
+    std::size_t columns() const {
+        return static_cast<std::size_t>(std::max(1, assets_.layout.dialog.columns));
+    }
+    /// How many columns the files take.
+    std::size_t files_columns() const { return (files_.size() + rows() - 1) / rows(); }
+    /// The left of the first column, from the window's: the layout's.
+    int list_x() const { return assets_.layout.dialog.list.x - shift_; }
+    /// Moves the columns shown by `by`, the chosen file staying among them.
+    void scroll(int by);
+
     assets assets_;
     std::string title_, prompt_;
     std::vector<std::string> files_;
@@ -54,6 +75,8 @@ private:
     std::unique_ptr<cockpit_panel> panel_;
     std::string typed_, error_;
     std::size_t selected_ = 0;
+    std::size_t first_column_ = 0; ///< the first column shown
+    int shift_ = 0; ///< how far left the columns stand to keep their names clear of the bar
 };
 
 } // namespace starspeed::games::screens

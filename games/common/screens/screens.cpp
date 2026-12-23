@@ -1019,20 +1019,26 @@ void conversation_screen::restart_flash(int first) {
     flash_phase_ = 0;
 }
 
-void conversation_screen::begin_scroll(int button) {
-    if (scroll_dir_ != 0)
-        return;
+bool conversation_screen::can_scroll(int button) const {
+    if (button == 1)
+        return scrolled_ > 0;
     const int node = runner_.node();
     // (A talk's words come up a tick after its scene: until a tick has shown them there is nothing below.)
     const bool shown = static_cast<long long>(updates_ - 1) * 182065 / 700000 >= 1;
-    const bool below = shown && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size() &&
-                       words_below(static_cast<std::size_t>(node), scrolled_, 0);
-    if (button == 1 && scrolled_ > 0)
-        --scrolled_;
-    else if (!(button == 2 && below)) {
+    return button == 2 && shown && node >= 0 &&
+           static_cast<std::size_t>(node) < bin_->nodes.size() &&
+           words_below(static_cast<std::size_t>(node), scrolled_, 0);
+}
+
+void conversation_screen::begin_scroll(int button) {
+    if (scroll_dir_ != 0)
+        return;
+    if (!can_scroll(button)) {
         restart_flash(3); // (nothing to scroll: the original's selection loop starts over)
         return;
     }
+    if (button == 1)
+        --scrolled_;
     click_ = true;
     scroll_dir_ = button;
     scroll_from_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
@@ -1197,6 +1203,9 @@ screen_action conversation_screen::update(screen_context& ctx) {
         if (in.code_pressed("key:pageup") || in.code_pressed("key:pagedown")) {
             const int at = in.code_pressed("key:pageup") ? 1 : 2;
             begin_scroll(at); // (the pointer stays where it is)
+        } else if (const int wheel = ui::wheel_way(in);
+                   wheel != 0 && can_scroll(wheel < 0 ? 1 : 2)) {
+            begin_scroll(wheel < 0 ? 1 : 2); // (the wheel: a line a notch, where there is one)
         }
     } else if (metrics_ && point_at_choice(ctx.input, chosen)) {
         // (the pointer took a line, or a click that took none did nothing)

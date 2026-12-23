@@ -643,6 +643,15 @@ TEST(default_pages_mouse, the_wheel_scrolls_a_long_chart_list_and_the_pointer_fo
     EXPECT_EQ(std::set<entt::entity>(seen.begin(), seen.end()).size(), 21u);
     notch(s, "mouse:wheel_up");
     EXPECT_EQ(chart->selected(), seen[19]);
+    // So does a click on an arrow of the bar beside the list, which travels nowhere.
+    const auto plain = screens::default_chart_layout(metrics_for(run)).plain;
+    const auto bar = chart->plain_bar(plain.list_step);
+    ASSERT_TRUE(bar.needed());
+    point_at(s, bar.up().x + bar.up().w / 2, bar.up().y + bar.up().h / 2);
+    EXPECT_EQ(chart->selected(), seen[19]) << "the pointer on the bar is on no line";
+    click(s);
+    EXPECT_EQ(chart->selected(), seen[18]);
+    EXPECT_EQ(s.screens().top(), chart);
     // Whatever line the pointer is over is the one the page draws at that place.
     const int step = screens::default_chart_layout(metrics_for(run)).plain.list_step;
     for (const int k : {0, 3, 8}) {
@@ -1606,7 +1615,7 @@ TEST(default_pages_arrangement, the_talk_page_draws_the_pinned_pictures_at_every
         said += std::to_string(h) + " ";
     }
     EXPECT_EQ(hashes.size(), 3u * 18u);
-    EXPECT_EQ(all, 6658002303026694078ull) << said;
+    EXPECT_EQ(all, 18031461419442249580ull) << said;
 }
 
 // ------------------------------------------------------------------ the journey on the default chart
@@ -2138,9 +2147,17 @@ TEST(default_trade_page, scrolling_a_long_list_shows_the_later_headings_and_back
     EXPECT_EQ(t.table->cursor_line(true), 1u);
     EXPECT_EQ(t.table->first_line(true), 0u);
     EXPECT_EQ(times_drawn(t.run.draw(*t.table), "ALPHA"), 1);
-    // Scroll arrows' heads say the list goes on: one down at the top, one up at the bottom, drawn at
-    // the panel's corners.
-    EXPECT_TRUE(t.table->lines(true).size() > static_cast<std::size_t>(t.g.rows));
+    // The bar at the list's right edge says the list goes on; a click on its arrow down, at the
+    // foot of the rows, moves the cursor three entries, as a notch of the wheel does, and offers
+    // nothing.
+    const auto last_row = t.g.row_band(t.m, t.g.list_x(t.m, true), t.g.rows - 1);
+    const int w = ui::scroll_bar_width(t.m.row, 0);
+    point_at(t.s, t.g.list_x(t.m, true) + t.g.frame_w - t.m.pad - w / 2 - 1,
+             last_row.y + last_row.h - w / 2);
+    EXPECT_EQ(t.table->cursor_line(true), 1u) << "the pointer on the bar is on no row";
+    click(t.s);
+    EXPECT_EQ(t.table->cursor_line(true), 4u);
+    EXPECT_TRUE(t.table->session().requested(trade::category::components).empty());
 }
 
 TEST(default_trade_page, the_originals_style_pages_of_a_pack_with_its_own_layout_keep_their_other_button) {

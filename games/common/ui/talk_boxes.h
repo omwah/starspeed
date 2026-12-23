@@ -9,6 +9,8 @@
 // pack's `layouts/boxes.json` (see `box_record`) may change key by key.
 
 #include "content/content.h"
+#include "core/layout.h"
+#include "games/common/ui/scroll_bar.h"
 #include "games/common/ui/ui.h"
 #include "input/input.h"
 #include "render/renderer.h"
@@ -108,6 +110,12 @@ struct answer_list_look {
         const int h = rows > 1 ? button_h : button_h / 2;
         return {arrow_x(), y + height() - h, arrow_w(), h};
     }
+    /// What is between the arrows: the thumb runs there, where there is room for it.
+    render::rect track() const {
+        const auto up = up_arrow(), down = down_arrow();
+        const int gap = step - button_h > 1 ? step - button_h : 1, top = up.y + up.h + gap;
+        return {up.x, top, up.w, down.y - gap - top > 0 ? down.y - gap - top : 0};
+    }
 
 private:
     int arrow_x() const { return arrows_right ? x + buttons_w() + gap : x; }
@@ -147,20 +155,33 @@ struct menu_list_look {
     int x = 100, y = 80, width = 120, step = 10;
     int bar_top = -1, bar_height = 0;
     theme colours; ///< `text`, `dim`, `highlight` (the bar) and `highlight_text` are used
+    int rows = 0;  ///< lines shown at once (0: all); the others are scrolled to
     /// The bar of line `line`; the pointer is over the line where it is.
     render::rect bar_of(int line) const {
         return {x - 2, y + line * step + bar_top, width, bar_height > 0 ? bar_height : step};
     }
 };
 
-/// A menu page's lines, chosen with the keys or the pointer.
+/// A menu page's lines, chosen with the keys or the pointer. Of more lines than the look shows at
+/// once a window is shown, which follows the line chosen, with a scroll bar beside it: the wheel
+/// and a click on an arrow move the window three lines, Page Up and Page Down and a click beside
+/// the thumb as many as are shown.
 class menu_list {
 public:
-    void set_items(std::vector<menu::item> items) { menu_.set_items(std::move(items)); }
+    void set_items(std::vector<menu::item> items) {
+        menu_.set_items(std::move(items));
+        followed_ = -1;
+    }
     const std::vector<menu::item>& items() const { return menu_.items(); }
     int selected() const { return menu_.selected(); }
     void select(int index) { menu_.select(index); }
     menu::result handle(const input::input_state& in) { return menu_.handle(in); }
+
+    /// The first line shown.
+    int first_shown(const menu_list_look& look) const;
+    /// The bar beside the lines, left of them where there is room and else at their right, in a
+    /// space `space` (there is one only where the lines are more than are shown).
+    scroll_bar scrolling(const menu_list_look& look, const core::layout_space& space) const;
 
     /// The line whose bar is under (x, y), if any.
     std::optional<int> line_at(const menu_list_look& look, int x, int y) const;
@@ -170,11 +191,17 @@ public:
         bool clicked = false;
         std::optional<int> line;
     };
-    pointing point(const input::input_state& in, const menu_list_look& look);
-    void draw(render::renderer& r, const content::font& font, const menu_list_look& look) const;
+    pointing point(const input::input_state& in, const menu_list_look& look,
+                   const core::layout_space& space = {});
+    void draw(render::renderer& r, const content::font& font, const menu_list_look& look,
+              const core::layout_space& space = {}) const;
 
 private:
+    void scroll(int by, const menu_list_look& look);
+
     menu menu_;
+    int first_ = 0;     ///< the first line shown, when `followed_` was the line chosen
+    int followed_ = -1; ///< the line chosen when the window last followed it (or was moved)
 };
 
 /// The kinds of box.
