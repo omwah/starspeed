@@ -31,12 +31,21 @@ struct on_the_bridge {
 
     explicit on_the_bridge(const char* saves) : run(fresh_dir(saves)) {}
 
-    /// `answers`: played with no player (none: the test plays).
-    ::testing::AssertionResult enter(std::optional<std::vector<int>> answers) {
+    auto& vars() { return run.game->world().get<games::variables>(player()).values; }
+    entt::entity player() const {
+        for (const auto e : run.game->world().view<games::player_tag, games::location>())
+            return e;
+        return entt::null;
+    }
+    /// `answers`: played with no player (none: the test plays). `pilot`: the pilot chosen (0:
+    /// none).
+    ::testing::AssertionResult enter(std::optional<std::vector<int>> answers, int pilot = 0) {
         if (auto ok = run.start(); !ok)
             return ok;
         static_cast<void>(run.game->start_new_game(1));
         run.host->requests()->drop_openings();
+        if (pilot != 0)
+            vars()["mod.long-ebb.pilot"] = pilot;
         run.game->set_room_answers(std::move(answers));
         run.game->set_room_done([this](const games::room::screen& ended) {
             left = true;
@@ -64,12 +73,6 @@ struct on_the_bridge {
                 return true;
         }
         return false;
-    }
-    auto& vars() { return run.game->world().get<games::variables>(player()).values; }
-    entt::entity player() const {
-        for (const auto e : run.game->world().view<games::player_tag, games::location>())
-            return e;
-        return entt::null;
     }
     std::pair<int, int> pilot() const {
         const auto& o = room->room().at(room->room().find("pilot"));
@@ -163,6 +166,22 @@ TEST(long_ebb_bridge, a_later_day_has_the_wardens_usual_talk_at_the_desk) {
     }
 }
 
+TEST(long_ebb_bridge, any_of_the_three_pilots_walks_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const std::pair<int, const char*> chosen[] = {{0, "bridge_pilot_1"},
+                                                  {1, "bridge_pilot_1"},
+                                                  {2, "bridge_pilot_2"},
+                                                  {3, "bridge_pilot_3"},
+                                                  {4, "bridge_pilot_1"}};
+    for (const auto& [number, costume] : chosen) {
+        on_the_bridge game("starspeed_long_ebb_bridge_pilots");
+        ASSERT_TRUE(game.enter(std::vector<int>{3}, number));
+        ASSERT_TRUE(game.rest());
+        const auto& pilot = game.room->room().at(game.room->room().find("pilot"));
+        EXPECT_EQ(pilot.record.sprite, costume) << number;
+    }
+}
+
 TEST(long_ebb_bridge, the_desk_and_the_warden_hide_the_pilot_who_stands_behind_and_not_before) {
     SKIP_WITHOUT_LARGE_FILES();
     on_the_bridge game("starspeed_long_ebb_bridge_desk");
@@ -182,7 +201,9 @@ TEST(long_ebb_bridge, the_desk_and_the_warden_hide_the_pilot_who_stands_behind_a
         return out;
     };
     // (The far corner of the floor, clear of the desk: the desk as it is.)
-    const auto alone = square(300, 1000, 940, 800);
-    EXPECT_EQ(square(960, 700, 940, 800), alone) << "behind the desk";
-    EXPECT_NE(square(960, 980, 940, 800), alone) << "before the desk";
+    const auto alone = square(300, 1000, 940, 760);
+    const auto desk = game.room->room().at(game.room->room().find("warden")).record.baseline;
+    ASSERT_TRUE(desk);
+    EXPECT_EQ(square(960, *desk - 40, 940, 760), alone) << "behind the desk";
+    EXPECT_NE(square(960, *desk + 60, 940, 760), alone) << "before the desk";
 }

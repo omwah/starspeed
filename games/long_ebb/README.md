@@ -85,7 +85,9 @@ there. `starspeed --data games/long_ebb --room bridge --entry hatch` opens it al
 comes in by the hatch, walks to the desk and is briefed in the Warden's own conversation, shown in the room; Return, the
 other act keys or a click end the walk. Then the Warden, the chart desk, the forward window, the case of garden seed and the two pairs of
 empty seats can be walked to, by the pointer, the keys or a gamepad, and the hatch leaves. The picture, the set file and the sprites' files are
-made from one table of measures ([pictures](tools/pictures.md#the-bridge-as-a-room)).
+made from one table of measures ([pictures](tools/pictures.md#the-bridge-as-a-room)). The pilot's figure is
+one of three by the variable `mod.long-ebb.pilot` (1 to 3; none: the first), all three the stand-in's until theirs are
+made, and the Warden is the talk's figure at a person's height until it has one with legs.
 
 **The game's 3D scenes** (`scripts/scenes.lua`, their sets in `scenes/3d/`; Escape skips each, and none puts words up):
 the *Patient Hand* before her gold sun and the *Marrow* coming alongside her airlock, as a new game begins and before the

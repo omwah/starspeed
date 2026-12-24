@@ -62,7 +62,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- 'bridge_*' tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
 seed = 1161
-sha256 = "55343ba3c6ade300735259e423177dc4d7c9505f37f7f6723af853740fb9ed16"
+sha256 = "39fb510092cb804e83e7b54ecafd4e7f55b16fce789a3dddce82c7ca809257a1"
 licence = "CC0-1.0"
 
 [[file]]
@@ -70,7 +70,7 @@ path = "sprites/bridge_warden.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- 'bridge_*' tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
-sha256 = "fb42ca1c491457106c5065825438bdc20d7f48942c37f13b91794c90505960de"
+sha256 = "cd6de46689258674c334adc9a421e72cdc43f308bf810b32e63c896cbc1096d7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -86,7 +86,7 @@ path = "rooms/bridge.json"
 generator = "tools/bridge_room.py"
 command = "python3 tools/bridge_room.py ."
 inputs = ["tools/bridge_room.py", "tools/warden.py"]
-sha256 = "6ae79a22ab1513b073c05802e0a4a9e6914d8734a48069fb1db1324b5c6bf828"
+sha256 = "e0951ca56a0ca4937b99bfaaafa47f7a8f24a1a9ade799665c70d1d8571390df"
 licence = "CC0-1.0"
 
 [[file]]
@@ -94,11 +94,27 @@ path = "sprites/bridge_warden.json"
 generator = "tools/bridge_room.py"
 command = "python3 tools/bridge_room.py ."
 inputs = ["tools/bridge_room.py", "tools/warden.py"]
-sha256 = "61bf9ca65fe3ce01ed5469c4fe01bce8df5a5da4cf59390b6a9cc57e71c8d8b1"
+sha256 = "7801efa0e4619b117007e20c7dcee57992fcb3ee98499d85e91165e6d9adc248"
 licence = "CC0-1.0"
 
 [[file]]
-path = "sprites/bridge_pilot.json"
+path = "sprites/bridge_pilot_1.json"
+generator = "tools/bridge_room.py"
+command = "python3 tools/bridge_room.py ."
+inputs = ["tools/bridge_room.py", "tools/warden.py"]
+sha256 = "5f1832f4619d82744e08ab1026439c0b03da9f40bf7b47697fa0265d0197a15c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bridge_pilot_2.json"
+generator = "tools/bridge_room.py"
+command = "python3 tools/bridge_room.py ."
+inputs = ["tools/bridge_room.py", "tools/warden.py"]
+sha256 = "5f1832f4619d82744e08ab1026439c0b03da9f40bf7b47697fa0265d0197a15c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bridge_pilot_3.json"
 generator = "tools/bridge_room.py"
 command = "python3 tools/bridge_room.py ."
 inputs = ["tools/bridge_room.py", "tools/warden.py"]

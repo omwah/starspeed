@@ -9,7 +9,11 @@ local numbers = require("numbers")
 local WARDEN = 5 -- the Warden's number among the species
 -- Where the pilot stands to talk to the Warden: the Warden's `walk_to` in the set file, which a script cannot read
 -- (tools/bridge_room.py --check holds the two to be the same).
-local AT_DESK = { 733, 910 }
+local AT_DESK = { 744, 820 }
+
+-- The pilots the player chooses among, by the number of the choice, which mod.long-ebb.pilot keeps (none made: the
+-- first). Each is a costume of sprites/, any of which walks the bridge as the others do.
+local PILOTS = { "bridge_pilot_1", "bridge_pilot_2", "bridge_pilot_3" }
 
 -- What is said at the things of the bridge, by the pilot where it is not the Warden's.
 local LINES = {
@@ -27,6 +31,7 @@ local LINES = {
 ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
                     talks = { warden = { by = "warden", species = WARDEN } } }, function(r)
   local pilot, warden = r.player(), r.object("warden")
+  pilot:dress(PILOTS[ss.vars.get("mod.long-ebb.pilot")] or PILOTS[1])
 
   local function day() return ss.vars.get("mod.long-ebb.day") end
   local function briefed() return ss.vars.get("species." .. WARDEN .. ".met") ~= 0 end

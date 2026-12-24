@@ -35,7 +35,8 @@ def entries():
     inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
     for n in ("pictures/bridge_room.png", "sprites/bridge_warden.png", "sprites/bridge_pilot.png"):
         out.append((n, "tools/pictures.py", bridge, inputs, sum(b"bridge_room") if n.startswith("pictures") else None))
-    for n in ("rooms/bridge.json", "sprites/bridge_warden.json", "sprites/bridge_pilot.json"):
+    for n in ("rooms/bridge.json", "sprites/bridge_warden.json", "sprites/bridge_pilot_1.json", "sprites/bridge_pilot_2.json",
+              "sprites/bridge_pilot_3.json"):
         out.append((n, "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py", "tools/warden.py"], None))
     # the engine room's fans turning: the room built again for each step, with the room's own seed
     out.append(("pictures/room_fans.png", "tools/pictures.py",

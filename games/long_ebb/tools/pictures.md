@@ -935,7 +935,7 @@ zone names, buttons, messages and file prompts against their places.
 
 `tools/bridge_room.py` builds the bridge as a room of `rooms/`: `pictures/bridge_room.png` (1920 x 1080), the Warden in
 it (`sprites/bridge_warden.png`), a plain stand-in for the pilot (`sprites/bridge_pilot.png`), and, with no Blender, the
-files that go with them (`rooms/bridge.json` and the two sprites' `.json`).
+files that go with them (`rooms/bridge.json` and the sprites' `.json`).
 
     blender --background --factory-startup --python "$PWD/tools/rooms.py" -- 'bridge_*' "$PWD/tools/build" --gpu
     python3 tools/pictures.py tools/build . bridge_room
@@ -945,8 +945,15 @@ files that go with them (`rooms/bridge.json` and the two sprites' `.json`).
   room's own units, and the camera's sums are done in Python (`seen`). The walkable area, what may be pointed at, where
   the pilot stands to act and what hides the pilot all come from it, so a thing moved in the picture moves in the set
   file too. `scripts/bridge.lua` copies one place, the pilot's at the desk, which `--check` compares.
-- **The Warden** is the figure of `warden.py` from this room's camera, with the head raised so the face is seen from
-  higher up. Only the poses with the jaw shut are rendered. Render `bridge_warden.*` again after a change to `warden.py`.
+- **People and things to one measure.** The pilot and the Warden are both 2.45 units tall, and the furniture is made for
+  them. The Warden is the figure of `warden.py` brought down to that height, a stand-in until it has a figure with legs;
+  the head is raised so the face is seen from higher up, and only the poses with the jaw shut are rendered. Render
+  `bridge_warden.*` again after a change to `warden.py`.
+- **The desk is in the room's picture.** What it hides of the Warden is clear in the Warden's frames, so another figure
+  is a new sprite and nothing else.
+- **Three pilots.** `scripts/bridge.lua` gives the pilot one of the costumes `sprites/bridge_pilot_1` to `_3`, by the
+  variable `mod.long-ebb.pilot`. All three show the stand-in's sheet for now. A pilot's own needs the same tags, each
+  frame's `origin` between the feet, and the height of the stand-in's figure.
 - **The pilot's shadow** is dithered by `pictures.py`, as a sprite's pixels are either there or clear.
 - **The colours.** The backdrop keeps to the palette without its grey ramp, which breaks the dark blues into blotches.
 - **Room left clear.** The floor before the closed panel in the right wall, and from there to the chart desk, is kept
