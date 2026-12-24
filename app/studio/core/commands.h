@@ -1,0 +1,30 @@
+#pragma once
+// The studio's commands: every look at a pack and every change to one, by name, with its
+// arguments as JSON and its answer as JSON. The command line and a window both go through here,
+// so that neither can do what the other cannot.
+
+#include "core/error.h"
+#include "studio/core/project.h"
+
+#include <filesystem>
+#include <nlohmann/json.hpp>
+#include <string>
+
+namespace starspeed::studio {
+
+/// What the commands work on.
+struct studio_session {
+    project pack;
+    std::filesystem::path game; ///< the `starspeed` program that draws the previews
+    std::string author;         ///< whose changes these are, as the history tells them
+};
+
+/// The commands, each with what it does, its arguments and whether it changes the pack.
+nlohmann::ordered_json command_list();
+
+/// Runs the command `name` with `args` (an object). A change is held in `on.pack` until `save`.
+/// An argument the command has not, one missing and one of the wrong kind are refused.
+core::result<nlohmann::ordered_json> run_command(studio_session& on, const std::string& name,
+                                                 const nlohmann::ordered_json& args);
+
+} // namespace starspeed::studio

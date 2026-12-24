@@ -1,0 +1,529 @@
+#include "studio/core/project.h"
+
+#include "core/sha256.h"
+#include "core/utf8.h"
+#include "games/wide/room/room_set.h"
+#include "games/wide/scene3d/scene3d_set.h"
+#include "studio/core/json_edit.h"
+#include "studio/core/ownership.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <nlohmann/json.hpp>
+#include <set>
+#include <span>
+#include <system_error>
+#include <utility>
+
+namespace starspeed::studio {
+
+namespace fs = std::filesystem;
+using json = nlohmann::json;
+
+namespace {
+
+/// The largest file the studio reads into a change: the game's own ceiling of a set file.
+constexpr std::uintmax_t largest_file = games::scene3d::ceilings::file_bytes;
+
+fs::path path_of(std::string_view text) {
+    return fs::path(std::u8string(text.begin(), text.end()));
+}
+
+std::string utf8(const fs::path& path) {
+    const auto text = path.generic_u8string();
+    return {text.begin(), text.end()};
+}
+
+std::string hash_of(std::string_view text) {
+    return core::sha256_hex(
+        std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+}
+
+/// Writes `text` to `path` whole or not at all: into a file beside it, then put in its place.
+core::result<void> write_whole(const fs::path& path, std::string_view text) {
+    std::error_code error;
+    fs::create_directories(path.parent_path(), error);
+    fs::path temporary = path;
+    temporary += ".studio-writing";
+    {
+        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+        out.write(text.data(), static_cast<std::streamsize>(text.size()));
+        out.close();
+        if (!out) {
+            fs::remove(temporary, error);
+            return core::fail(core::errc::io, utf8(path) + ": cannot be written");
+        }
+    }
+    fs::rename(temporary, path, error);
+    if (error) {
+        const std::string why = error.message();
+        fs::remove(temporary, error);
+        return core::fail(core::errc::io, utf8(path) + ": cannot be written (" + why + ")");
+    }
+    return {};
+}
+
+/// The set file's reader for `path`, if it is one the studio changes: nothing to say if `text`
+/// is read, else why not.
+std::optional<core::error> unreadable_set(const std::string& path, std::string_view text) {
+    if (path.starts_with("rooms/")) {
+        if (const auto read = games::room::read_set(text, path); !read)
+            return read.error();
+    } else if (const auto read = games::scene3d::read_set(text, path); !read) {
+        return read.error();
+    }
+    // (And by the studio's own reader, which the change is made with.)
+    if (const auto read = parse_json(text); !read)
+        return core::error{read.error().code, path + ": " + read.error().message};
+    return std::nullopt;
+}
+
+bool is_set_file(std::string_view path) {
+    const auto in = [&](std::string_view folder) {
+        return path.starts_with(folder) && path.ends_with(".json") &&
+               path.find('/', folder.size()) == std::string_view::npos;
+    };
+    return in("scenes/3d/") || in("rooms/");
+}
+
+/// Whether the studio may make `change` (see project.h).
+core::result<void> judge(const file_change& change) {
+    const std::string& path = change.path;
+    const auto refuse = [&](const std::string& why) {
+        return core::fail(core::errc::invalid, path + ": " + why + "; nothing is written");
+    };
+    if (!change.after)
+        return refuse("the studio takes no file away");
+    if (!core::utf8_text(*change.after) || (change.before && !core::utf8_text(*change.before)))
+        return refuse("it is not text the studio can read (UTF-8)");
+    if (is_set_file(path)) {
+        if (change.before)
+            if (const auto why = unreadable_set(path, *change.before))
+                return refuse("the game cannot read it as it is, so the studio leaves it alone (" +
+                              why->message + ")");
+        if (const auto why = unreadable_set(path, *change.after))
+            return refuse("the game would not read it (" + why->message + ")");
+        return {};
+    }
+    if (path.ends_with(".lua")) {
+        if (!change.before) {
+            if (owner_of(*change.after) != script_owner::studio)
+                return refuse("a script the studio makes says so in its first line");
+            return {};
+        }
+        if (owner_of(*change.before) == script_owner::studio &&
+            owner_of(*change.after) == script_owner::studio)
+            return {};
+        // (Lines added at the end of a person's script leave all of theirs as it was.)
+        if (owner_of(*change.before) == script_owner::hand && change.after->size() > change.before->size() &&
+            change.after->starts_with(*change.before))
+            return {};
+        return refuse("it was written or changed by hand, so the studio only reads it");
+    }
+    return refuse("the studio writes set files (scenes/3d/, rooms/) and scripts only");
+}
+
+/// The undo history on disk: the changes done and taken back, their texts kept in files named by
+/// their checksums.
+struct stored_history {
+    fs::path dir;
+    std::vector<step> done, undone;
+
+    core::result<void> load() {
+        const auto text = read_text(dir / "history.json");
+        if (!text)
+            return std::unexpected(text.error());
+        if (!*text)
+            return {};
+        const json doc = json::parse(**text, nullptr, false);
+        const auto broken = [&]() {
+            return core::fail(core::errc::bad_format,
+                              utf8(dir / "history.json") +
+                                  ": the undo history cannot be read; move it away to go on");
+        };
+        if (!doc.is_object())
+            return broken();
+        try {
+            for (const auto& [name, list] : {std::pair{"done", &done}, std::pair{"undone", &undone}})
+                for (const auto& one : doc.at(name)) {
+                    step s{one.at("command"), one.at("author"), {}};
+                    for (const auto& file : one.at("files")) {
+                        file_change change{file.at("path"), std::nullopt, std::nullopt};
+                        for (const auto& [key, into] : {std::pair{"before", &change.before},
+                                                        std::pair{"after", &change.after}}) {
+                            if (file.at(key).is_null())
+                                continue;
+                            const auto blob = read_text(dir / "blobs" /
+                                                        path_of(file.at(key).get<std::string>()));
+                            if (!blob || !*blob)
+                                return broken();
+                            *into = **blob;
+                        }
+                        s.changes.push_back(std::move(change));
+                    }
+                    list->push_back(std::move(s));
+                }
+        } catch (const json::exception&) {
+            return broken();
+        }
+        return {};
+    }
+
+    core::result<void> store() const {
+        json doc = {{"done", json::array()}, {"undone", json::array()}};
+        for (const auto& [name, list] : {std::pair{"done", &done}, std::pair{"undone", &undone}})
+            for (const auto& s : *list) {
+                json files = json::array();
+                for (const auto& change : s.changes) {
+                    json file = {{"path", change.path}, {"before", nullptr}, {"after", nullptr}};
+                    for (const auto& [key, text] : {std::pair{"before", &change.before},
+                                                    std::pair{"after", &change.after}}) {
+                        if (!*text)
+                            continue;
+                        const std::string hash = hash_of(**text);
+                        std::error_code error;
+                        if (!fs::exists(dir / "blobs" / hash, error))
+                            if (auto ok = write_whole(dir / "blobs" / hash, **text); !ok)
+                                return ok;
+                        file[key] = hash;
+                    }
+                    files.push_back(std::move(file));
+                }
+                doc[name].push_back(
+                    {{"command", s.command}, {"author", s.author}, {"files", std::move(files)}});
+            }
+        return write_whole(dir / "history.json", doc.dump(1, ' ', false, json::error_handler_t::replace));
+    }
+};
+
+/// Held while one program writes the pack and its history.
+class lock {
+public:
+    static core::result<lock> take(const fs::path& state) {
+        std::error_code error;
+        fs::create_directories(state, error);
+        const fs::path held = state / "lock";
+        if (!fs::create_directory(held, error) || error)
+            return core::fail(core::errc::io,
+                              "another starspeed-studio is writing this pack (if none is, remove " +
+                                  utf8(held) + ")");
+        return lock(held);
+    }
+    lock(lock&& other) noexcept : held_(std::exchange(other.held_, {})) {}
+    lock(const lock&) = delete;
+    lock& operator=(const lock&) = delete;
+    lock& operator=(lock&&) = delete;
+    ~lock() {
+        std::error_code ignored;
+        if (!held_.empty())
+            fs::remove(held_, ignored);
+    }
+
+private:
+    explicit lock(fs::path held) : held_(std::move(held)) {}
+    fs::path held_;
+};
+
+} // namespace
+
+core::result<std::optional<std::string>> read_text(const fs::path& path) {
+    std::error_code error;
+    const auto status = fs::status(path, error);
+    if (status.type() == fs::file_type::not_found)
+        return std::optional<std::string>();
+    if (error || status.type() != fs::file_type::regular)
+        return core::fail(core::errc::io, utf8(path) + ": is not a file that can be read");
+    const auto size = fs::file_size(path, error);
+    if (error || size > largest_file)
+        return core::fail(core::errc::io, utf8(path) + ": is too large or cannot be read");
+    std::ifstream in(path, std::ios::binary);
+    std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (!in || text.size() != size)
+        return core::fail(core::errc::io, utf8(path) + ": cannot be read");
+    return std::optional(std::move(text));
+}
+
+fs::path default_state_dir() {
+    const auto set = [](const char* name) -> const char* {
+        const char* const value = std::getenv(name);
+        return value && *value ? value : nullptr;
+    };
+    if (const char* own = set("STARSPEED_STUDIO_STATE"))
+        return path_of(own);
+    fs::path base;
+    if (const char* xdg = set("XDG_STATE_HOME"))
+        base = path_of(xdg);
+    else if (const char* local = set("LOCALAPPDATA"))
+        base = path_of(local);
+    else if (const char* home = set("HOME"))
+        base = path_of(home) / ".local" / "state";
+    else
+        base = fs::temp_directory_path();
+    return base / "starspeed-studio";
+}
+
+core::result<project> project::open(const fs::path& dir, const fs::path& state_dir) {
+    std::error_code error;
+    const fs::path real = fs::canonical(dir, error);
+    if (error || !fs::is_regular_file(real / "game.toml", error))
+        return core::fail(core::errc::not_found,
+                          utf8(dir) + ": is not a pack (a folder with a game.toml)");
+    project out;
+    out.dir_ = real;
+    out.state_ = fs::absolute(state_dir) / hash_of(utf8(real)).substr(0, 16);
+    return out;
+}
+
+core::result<fs::path> project::place_of(const std::string& path) const {
+    const auto refuse = [&]() {
+        return core::fail(core::errc::invalid,
+                          "'" + path + "' is not a file of the pack's own (no links, no way out)");
+    };
+    if (path.empty() || path.front() == '/' || path.find('\\') != std::string::npos ||
+        path.find(':') != std::string::npos || path.find('\0') != std::string::npos)
+        return refuse();
+    fs::path at = dir_;
+    for (const auto& part : path_of(path)) {
+        if (part == ".." || part == ".")
+            return refuse();
+        at /= part;
+        std::error_code error;
+        if (fs::is_symlink(fs::symlink_status(at, error)))
+            return refuse();
+    }
+    return at;
+}
+
+core::result<std::optional<std::string>> project::read(const std::string& path) const {
+    for (auto s = staged_.rbegin(); s != staged_.rend(); ++s)
+        for (const auto& change : s->changes)
+            if (change.path == path)
+                return change.after;
+    const auto at = place_of(path);
+    if (!at)
+        return std::unexpected(at.error());
+    return read_text(*at);
+}
+
+std::vector<std::string> project::files() const {
+    std::set<std::string> found;
+    std::error_code error;
+    for (auto it = fs::recursive_directory_iterator(
+             dir_, fs::directory_options::skip_permission_denied, error);
+         !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
+        const bool hidden = utf8(it->path().filename()).starts_with(".");
+        std::error_code ignored;
+        if (hidden && it->is_directory(ignored))
+            it.disable_recursion_pending();
+        else if (!hidden && it->is_regular_file(ignored))
+            found.insert(utf8(it->path().lexically_relative(dir_)));
+    }
+    for (const auto& s : staged_)
+        for (const auto& change : s.changes)
+            found.insert(change.path);
+    return {found.begin(), found.end()};
+}
+
+core::result<void> project::stage(step change) {
+    for (auto& file : change.changes) {
+        if (const auto at = place_of(file.path); !at)
+            return std::unexpected(at.error());
+        auto before = read(file.path);
+        if (!before)
+            return std::unexpected(before.error());
+        file.before = std::move(*before);
+    }
+    std::erase_if(change.changes, [](const file_change& f) { return f.before == f.after; });
+    if (change.changes.empty())
+        return {};
+    for (const auto& file : change.changes)
+        if (auto ok = judge(file); !ok)
+            return ok;
+    staged_.push_back(std::move(change));
+    taken_back_.clear();
+    return {};
+}
+
+core::result<std::vector<std::string>> project::save() {
+    std::vector<std::string> written;
+    if (staged_.empty())
+        return written;
+    const auto held = lock::take(state_);
+    if (!held)
+        return std::unexpected(held.error());
+    stored_history history{state_, {}, {}};
+    if (auto ok = history.load(); !ok)
+        return std::unexpected(ok.error());
+
+    // Each file once: what it held when first read, and what it is to hold.
+    std::map<std::string, file_change> files;
+    for (const auto& s : staged_)
+        for (const auto& change : s.changes) {
+            const auto [at, added] = files.emplace(change.path, change);
+            if (!added)
+                at->second.after = change.after;
+        }
+    // (All are looked at before any is written.)
+    for (const auto& [path, change] : files) {
+        const auto at = place_of(path);
+        if (!at)
+            return std::unexpected(at.error());
+        const auto now = read_text(*at);
+        if (!now)
+            return std::unexpected(now.error());
+        if (*now != change.before)
+            return core::fail(core::errc::invalid,
+                              path + ": it was changed by something else since it was read; "
+                                     "nothing is written (discard, then make the change again)");
+    }
+    // (The history first: a change the history does not hold could not be taken back.)
+    const auto done_before = history.done;
+    const auto undone_before = history.undone;
+    history.done.insert(history.done.end(), staged_.begin(), staged_.end());
+    history.undone.clear();
+    if (auto ok = history.store(); !ok)
+        return std::unexpected(ok.error());
+    for (const auto& [path, change] : files) {
+        const auto ok = write_whole(dir_ / path_of(path), *change.after);
+        if (!ok) {
+            // (What was written is put back, and the history.)
+            for (const auto& back : written) {
+                const auto& was = files.at(back).before;
+                std::error_code ignored;
+                if (was)
+                    static_cast<void>(write_whole(dir_ / path_of(back), *was));
+                else
+                    fs::remove(dir_ / path_of(back), ignored);
+            }
+            history.done = done_before;
+            history.undone = undone_before;
+            static_cast<void>(history.store());
+            return std::unexpected(ok.error());
+        }
+        written.push_back(path);
+    }
+    staged_.clear();
+    return written;
+}
+
+void project::discard() {
+    staged_.clear();
+    taken_back_.clear();
+}
+
+namespace {
+
+/// Puts the files of `change` from what one side holds to what the other does: `back` takes the
+/// change back.
+core::result<void> apply(const fs::path& dir, const step& change, bool back) {
+    for (const auto& file : change.changes) {
+        const auto now = read_text(dir / path_of(file.path));
+        if (!now)
+            return std::unexpected(now.error());
+        if (*now != (back ? file.after : file.before))
+            return core::fail(core::errc::invalid,
+                              file.path + ": it was changed by something else since; " +
+                                  (back ? "it cannot be undone" : "it cannot be redone") +
+                                  " and nothing is written");
+    }
+    for (const auto& file : change.changes) {
+        const auto& to = back ? file.before : file.after;
+        const fs::path at = dir / path_of(file.path);
+        if (to) {
+            if (auto ok = write_whole(at, *to); !ok)
+                return ok;
+        } else {
+            // (Only a file the studio made goes.)
+            std::error_code error;
+            fs::remove(at, error);
+            if (error)
+                return core::fail(core::errc::io, file.path + ": cannot be taken away");
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+core::result<step> project::undo() {
+    if (!staged_.empty()) {
+        taken_back_.push_back(std::move(staged_.back()));
+        staged_.pop_back();
+        return taken_back_.back();
+    }
+    const auto held = lock::take(state_);
+    if (!held)
+        return std::unexpected(held.error());
+    stored_history history{state_, {}, {}};
+    if (auto ok = history.load(); !ok)
+        return std::unexpected(ok.error());
+    if (history.done.empty())
+        return core::fail(core::errc::not_found, "there is nothing to undo");
+    const step last = history.done.back();
+    for (const auto& file : last.changes)
+        if (const auto at = place_of(file.path); !at)
+            return std::unexpected(at.error());
+    if (auto ok = apply(dir_, last, true); !ok)
+        return std::unexpected(ok.error());
+    history.done.pop_back();
+    history.undone.push_back(last);
+    if (auto ok = history.store(); !ok)
+        return std::unexpected(ok.error());
+    return last;
+}
+
+core::result<step> project::redo() {
+    if (!taken_back_.empty()) {
+        staged_.push_back(std::move(taken_back_.back()));
+        taken_back_.pop_back();
+        return staged_.back();
+    }
+    if (!staged_.empty())
+        return core::fail(core::errc::not_found, "there is nothing to redo");
+    const auto held = lock::take(state_);
+    if (!held)
+        return std::unexpected(held.error());
+    stored_history history{state_, {}, {}};
+    if (auto ok = history.load(); !ok)
+        return std::unexpected(ok.error());
+    if (history.undone.empty())
+        return core::fail(core::errc::not_found, "there is nothing to redo");
+    const step next = history.undone.back();
+    for (const auto& file : next.changes)
+        if (const auto at = place_of(file.path); !at)
+            return std::unexpected(at.error());
+    if (auto ok = apply(dir_, next, false); !ok)
+        return std::unexpected(ok.error());
+    history.undone.pop_back();
+    history.done.push_back(next);
+    if (auto ok = history.store(); !ok)
+        return std::unexpected(ok.error());
+    return next;
+}
+
+core::result<std::vector<step>> project::history() const {
+    stored_history history{state_, {}, {}};
+    if (auto ok = history.load(); !ok)
+        return std::unexpected(ok.error());
+    return std::move(history.done);
+}
+
+core::result<void> project::copy_to(const fs::path& to) const {
+    std::error_code error;
+    fs::copy(dir_, to, fs::copy_options::recursive, error);
+    if (error)
+        return core::fail(core::errc::io, "cannot copy the pack: " + error.message());
+    for (const auto& s : staged_)
+        for (const auto& change : s.changes)
+            if (change.after)
+                if (auto ok = write_whole(to / path_of(change.path), *change.after); !ok)
+                    return ok;
+    return {};
+}
+
+} // namespace starspeed::studio

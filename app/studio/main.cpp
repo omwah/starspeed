@@ -1,0 +1,173 @@
+// starspeed-studio: makes and changes a pack's scenes. This is its command line; each command is
+// one of studio/core/commands.h, and its answer is one line of JSON.
+//
+//   starspeed-studio [options] <pack dir> <command> [name=value ...]
+//   starspeed-studio [options] <pack dir> session     (one command a line on the input)
+
+#include "studio/core/commands.h"
+
+#include <cstdio>
+#include <filesystem>
+#include <iostream>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
+#include <shellapi.h>
+#endif
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace studio = starspeed::studio;
+using json = nlohmann::ordered_json;
+
+constexpr std::string_view usage =
+    "usage: starspeed-studio [options] <pack dir> <command> [name=value ...]\n"
+    "       starspeed-studio [options] <pack dir> session\n"
+    "A value that reads as JSON is taken so (7, [1,2], {\"fov\":40}), else as text.\n"
+    "A command that changes the pack saves it at once. `session` reads a line of JSON for each\n"
+    "command, {\"command\": \"...\", \"args\": {...}}, and holds the changes until `save`.\n"
+    "The command `describe` lists the commands.\n"
+    "options: --by NAME      whose changes these are (kept in the history)\n"
+    "         --game FILE    the starspeed program that draws (else the one beside this one)\n"
+    "         --history DIR  where the undo histories are kept\n";
+
+#ifdef _WIN32
+std::string utf8(const fs::path& path) {
+    const auto text = path.u8string();
+    return {text.begin(), text.end()};
+}
+#endif
+
+fs::path path_of(const std::string& text) {
+    return fs::path(std::u8string(text.begin(), text.end()));
+}
+
+/// The arguments in UTF-8.
+std::vector<std::string> arguments(int argc, char** argv) {
+    std::vector<std::string> out;
+#ifdef _WIN32
+    int count = 0;
+    if (wchar_t** wide = CommandLineToArgvW(GetCommandLineW(), &count)) {
+        for (int i = 1; i < count; ++i)
+            out.push_back(utf8(fs::path(wide[i])));
+        LocalFree(wide);
+        return out;
+    }
+#endif
+    for (int i = 1; i < argc; ++i)
+        out.emplace_back(argv[i]);
+    return out;
+}
+
+/// The game's program beside this one.
+fs::path game_beside(const char* given) {
+#ifdef _WIN32
+    wchar_t own[32768];
+    const DWORD length = GetModuleFileNameW(nullptr, own, 32768);
+    const fs::path self = length > 0 && length < 32768 ? fs::path(own) : fs::path(given);
+    return self.parent_path() / "starspeed.exe";
+#else
+    std::error_code error;
+    const fs::path self = fs::read_symlink("/proc/self/exe", error);
+    return (error ? fs::absolute(given) : self).parent_path() / "starspeed";
+#endif
+}
+
+/// Prints one answer, `{"ok": true, "result": ...}` or `{"ok": false, "error": ...}`.
+void answer(const starspeed::core::result<json>& done) {
+    const json line = done ? json{{"ok", true}, {"result", *done}}
+                           : json{{"ok", false}, {"error", done.error().message}};
+    std::cout << line.dump(-1, ' ', false, json::error_handler_t::replace) << std::endl;
+}
+
+starspeed::core::result<json> run_line(studio::studio_session& on, const std::string& line) {
+    const json asked = json::parse(line, nullptr, false);
+    if (!asked.is_object() || !asked.contains("command") || !asked["command"].is_string())
+        return starspeed::core::fail(starspeed::core::errc::bad_format,
+                                     "a line is {\"command\": \"...\", \"args\": {...}}");
+    return studio::run_command(on, asked["command"].get<std::string>(),
+                               asked.contains("args") ? asked["args"] : json::object());
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    const auto args = arguments(argc, argv);
+    fs::path history = studio::default_state_dir();
+    fs::path game = game_beside(argv[0]);
+    std::string author = "command line";
+    std::size_t at = 0;
+    for (; at + 1 < args.size() && args[at].starts_with("--"); at += 2) {
+        if (args[at] == "--by")
+            author = args[at + 1];
+        else if (args[at] == "--game")
+            game = path_of(args[at + 1]);
+        else if (args[at] == "--history")
+            history = path_of(args[at + 1]);
+        else
+            break;
+    }
+    if (args.size() < at + 2 || args[at].starts_with("--")) {
+        std::fputs(usage.data(), stderr);
+        return 2;
+    }
+    auto pack = studio::project::open(path_of(args[at]), history);
+    if (!pack) {
+        answer(std::unexpected(pack.error()));
+        return 1;
+    }
+    studio::studio_session on{std::move(*pack), std::move(game), std::move(author)};
+    const std::string& name = args[at + 1];
+
+    if (name == "session") {
+        bool all_right = true;
+        for (std::string line; std::getline(std::cin, line);) {
+            if (line.find_first_not_of(" \t\r") == std::string::npos)
+                continue;
+            const auto done = run_line(on, line);
+            all_right = all_right && done.has_value();
+            answer(done);
+        }
+        if (on.pack.unsaved())
+            std::fputs("starspeed-studio: the session ended with changes not saved; they are dropped\n",
+                       stderr);
+        return all_right ? 0 : 1;
+    }
+
+    json given = json::object();
+    for (std::size_t i = at + 2; i < args.size(); ++i) {
+        const auto equals = args[i].find('=');
+        if (equals == std::string::npos) {
+            std::fputs(usage.data(), stderr);
+            return 2;
+        }
+        const std::string text = args[i].substr(equals + 1);
+        json value = json::parse(text, nullptr, false);
+        given[args[i].substr(0, equals)] = value.is_discarded() ? json(text) : std::move(value);
+    }
+    auto done = studio::run_command(on, name, given);
+    // (One command: what it changed is saved at once, and the pack checked.)
+    if (done && on.pack.unsaved()) {
+        const auto saved = studio::run_command(on, "save", json::object());
+        if (!saved)
+            done = std::unexpected(saved.error());
+        else
+            (*done)["problems"] = (*saved)["problems"];
+    }
+    answer(done);
+    return done ? 0 : 1;
+}

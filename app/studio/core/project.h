@@ -1,0 +1,87 @@
+#pragma once
+// A pack open for changing. A change is first held (staged) in memory and written by `save`;
+// every change saved can be undone, after the program has been closed too.
+//
+// What keeps a person's work safe, whatever asks for a change:
+//   - only set files (`scenes/3d/*.json`, `rooms/*.json`) and scripts are ever written;
+//   - a set file is changed only if the game's own reader takes it, and only into one it takes;
+//   - a script is written only if the studio wrote it and it is unchanged since, or by adding
+//     lines at its end;
+//   - a file changed by something else since it was read is not written over;
+//   - nothing is written outside the pack, or through a link.
+
+#include "core/error.h"
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::studio {
+
+/// One file of a change: what it held before and holds after (none: it is not there).
+struct file_change {
+    std::string path; ///< in the pack, with `/`
+    std::optional<std::string> before, after;
+};
+
+/// One change: what one command did, and who asked for it.
+struct step {
+    std::string command, author;
+    std::vector<file_change> changes;
+};
+
+/// The text of the file at `path`, or none if it is not there; fails if it cannot be read.
+core::result<std::optional<std::string>> read_text(const std::filesystem::path& path);
+
+/// Where the undo histories are kept when none is named: `STARSPEED_STUDIO_STATE`, else
+/// `starspeed-studio` in the user's state folder.
+std::filesystem::path default_state_dir();
+
+class project {
+public:
+    /// Opens the pack in `dir` (a folder with a `game.toml`). Its history is kept in a folder of
+    /// its own in `state_dir`, never in the pack.
+    static core::result<project> open(const std::filesystem::path& dir,
+                                      const std::filesystem::path& state_dir);
+
+    const std::filesystem::path& dir() const { return dir_; }
+
+    /// The file's text with the changes held, or none if there is no such file.
+    core::result<std::optional<std::string>> read(const std::string& path) const;
+
+    /// Every file of the pack (and of the changes held), with `/`, sorted.
+    std::vector<std::string> files() const;
+
+    /// Holds a change: each file's `after` is what it is to hold, its `before` is filled in here.
+    /// Refused as said above; then nothing of the change is held.
+    core::result<void> stage(step change);
+
+    bool unsaved() const { return !staged_.empty(); }
+
+    /// Writes the changes held, and returns the files written.
+    core::result<std::vector<std::string>> save();
+
+    /// Drops the changes held.
+    void discard();
+
+    /// Takes back the last change: a held one, else the last one saved (which writes the files).
+    core::result<step> undo();
+    /// Makes the last change taken back again.
+    core::result<step> redo();
+
+    /// The changes saved and not taken back, oldest first (their files' texts left out).
+    core::result<std::vector<step>> history() const;
+
+    /// Writes the pack as it is with the changes held into `to`, which must not be there.
+    core::result<void> copy_to(const std::filesystem::path& to) const;
+
+private:
+    std::filesystem::path dir_, state_;
+    std::vector<step> staged_, taken_back_;
+
+    core::result<std::filesystem::path> place_of(const std::string& path) const;
+};
+
+} // namespace starspeed::studio

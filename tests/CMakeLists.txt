@@ -415,3 +415,15 @@ foreach(check long_ebb.economy_solver long_ebb.no_json_key_twice long_ebb.layout
     set_tests_properties(${check} PROPERTIES LABELS wide)
   endif()
 endforeach()
+
+# starspeed-studio's core: its changes to set files, its history and what it will not write, and the previews it has
+# the game draw.
+add_executable(starspeed_studio_tests unit/studio_test.cpp)
+target_include_directories(starspeed_studio_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(starspeed_studio_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+                           STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>" STARSPEED_STUDIO="$<TARGET_FILE:starspeed-studio>")
+target_link_libraries(starspeed_studio_tests PRIVATE starspeed::studio_core starspeed::pack_tool
+                      starspeed::game_wide_scenes nlohmann_json::nlohmann_json GTest::gtest_main)
+add_dependencies(starspeed_studio_tests starspeed starspeed-studio)
+starspeed_copy_runtime_dlls(starspeed_studio_tests)
+gtest_discover_tests(starspeed_studio_tests PROPERTIES LABELS wide)

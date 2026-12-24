@@ -1,0 +1,295 @@
+#include "studio/core/json_edit.h"
+
+#include "core/json_fault.h"
+
+#include <algorithm>
+#include <charconv>
+#include <cstddef>
+#include <optional>
+#include <set>
+#include <utility>
+#include <vector>
+
+namespace starspeed::studio {
+
+using json = nlohmann::ordered_json;
+
+namespace {
+
+/// How deep lists and objects may go: a set file goes a few deep.
+constexpr int most_nesting = 256;
+
+/// A value of the text, and where it lies in it.
+struct node {
+    std::size_t begin = 0, end = 0;
+    char kind = 's'; ///< '{', '[', or 's' for anything else
+    std::size_t member = 0; ///< where the member starts (its key), or the element
+    std::string key;        ///< the member's key (empty in a list)
+    std::vector<node> children;
+};
+
+/// Finds where the values of a text known to be JSON lie.
+class scanner {
+public:
+    explicit scanner(std::string_view text) : text_(text) {
+        if (text_.starts_with("\xEF\xBB\xBF"))
+            at_ = 3;
+    }
+
+    core::result<node> value(int depth) {
+        space();
+        node out;
+        out.begin = at_;
+        if (at_ >= text_.size() || depth > most_nesting)
+            return core::fail(core::errc::bad_format,
+                              "its lists and objects go too deep inside each other");
+        const char c = text_[at_];
+        if (c == '{' || c == '[') {
+            out.kind = c;
+            ++at_;
+            const char close = c == '{' ? '}' : ']';
+            std::set<std::string> keys;
+            for (space(); at_ < text_.size() && text_[at_] != close; space()) {
+                const std::size_t member = at_;
+                std::string key;
+                if (c == '{') {
+                    const std::size_t from = at_;
+                    string();
+                    key = json::parse(text_.substr(from, at_ - from)).get<std::string>();
+                    if (!keys.insert(key).second)
+                        return core::fail(core::errc::bad_format,
+                                          "the key '" + key + "' is given twice");
+                    space();
+                    ++at_; // ':'
+                }
+                auto inner = value(depth + 1);
+                if (!inner)
+                    return inner;
+                inner->member = member;
+                inner->key = std::move(key);
+                out.children.push_back(std::move(*inner));
+                space();
+                if (at_ < text_.size() && text_[at_] == ',')
+                    ++at_;
+            }
+            ++at_; // the closing bracket
+        } else if (c == '"') {
+            string();
+        } else {
+            while (at_ < text_.size() &&
+                   std::string_view(",}] \t\r\n").find(text_[at_]) == std::string_view::npos)
+                ++at_;
+        }
+        out.end = at_;
+        return out;
+    }
+
+private:
+    std::string_view text_;
+    std::size_t at_ = 0;
+
+    void space() {
+        while (at_ < text_.size() &&
+               std::string_view(" \t\r\n").find(text_[at_]) != std::string_view::npos)
+            ++at_;
+    }
+    void string() {
+        for (++at_; at_ < text_.size() && text_[at_] != '"'; ++at_)
+            if (text_[at_] == '\\')
+                ++at_;
+        ++at_;
+    }
+};
+
+core::result<node> scan(std::string_view text) {
+    // (Judged as JSON first: the scanner then has only to find where its values lie. Its depth
+    // is counted before, as the parser goes down a level a call.)
+    int depth = 0;
+    bool in_string = false, escaped = false;
+    for (const char c : text) {
+        if (in_string) {
+            if (escaped)
+                escaped = false;
+            else if (c == '\\')
+                escaped = true;
+            else if (c == '"')
+                in_string = false;
+        } else if (c == '"') {
+            in_string = true;
+        } else if (c == '{' || c == '[') {
+            if (++depth > most_nesting)
+                return core::fail(core::errc::bad_format,
+                                  "its lists and objects go too deep inside each other");
+        } else if (c == '}' || c == ']') {
+            --depth;
+        }
+    }
+    if (!json::accept(text.begin(), text.end()))
+        return core::fail(core::errc::bad_format, "is not JSON" + core::json_fault_note(text));
+    return scanner(text).value(0);
+}
+
+std::vector<std::string> parts_of(std::string_view at) {
+    std::vector<std::string> out;
+    while (!at.empty()) {
+        const auto slash = at.find('/');
+        const auto part = at.substr(0, slash);
+        if (!part.empty())
+            out.emplace_back(part);
+        if (slash == std::string_view::npos)
+            break;
+        at.remove_prefix(slash + 1);
+    }
+    return out;
+}
+
+/// The index in `list` that `part` names: a number, or the `id` or `name` of one of its objects.
+std::optional<std::size_t> element_of(std::string_view text, const node& list,
+                                      const std::string& part) {
+    std::size_t index = 0;
+    const auto* const end = part.data() + part.size();
+    if (const auto [p, error] = std::from_chars(part.data(), end, index);
+        error == std::errc{} && p == end)
+        return index < list.children.size() ? std::optional(index) : std::nullopt;
+    for (const char* const key : {"id", "name"})
+        for (std::size_t i = 0; i < list.children.size(); ++i)
+            for (const auto& member : list.children[i].children)
+                if (member.key == key && list.children[i].kind == '{') {
+                    const auto value =
+                        json::parse(text.substr(member.begin, member.end - member.begin));
+                    if (value.is_string() && value.get<std::string>() == part)
+                        return i;
+                }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> child_of(std::string_view text, const node& in, const std::string& part) {
+    if (in.kind == '[')
+        return element_of(text, in, part);
+    for (std::size_t i = 0; i < in.children.size(); ++i)
+        if (in.children[i].key == part)
+            return i;
+    return std::nullopt;
+}
+
+core::error no_place(std::string_view at) {
+    return {core::errc::not_found, "there is no '" + std::string(at) + "'"};
+}
+
+/// The node the first `count` parts lead to, or null.
+const node* walk(std::string_view text, const node& root, const std::vector<std::string>& parts,
+                 std::size_t count) {
+    const node* at = &root;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto child = child_of(text, *at, parts[i]);
+        if (!child)
+            return nullptr;
+        at = &at->children[*child];
+    }
+    return at;
+}
+
+/// The start of the line `at` is on, if only blanks come before it there.
+std::optional<std::string> indent_of(std::string_view text, std::size_t at) {
+    std::size_t from = at;
+    while (from > 0 && (text[from - 1] == ' ' || text[from - 1] == '\t'))
+        --from;
+    if (from > 0 && text[from - 1] != '\n')
+        return std::nullopt;
+    return std::string(text.substr(from, at - from));
+}
+
+} // namespace
+
+std::string one_line(const json& value) {
+    if (value.is_object()) {
+        std::string out = "{";
+        bool first = true;
+        for (const auto& [key, inner] : value.items()) {
+            out += (first ? "" : ", ") + json(key).dump() + ": " + one_line(inner);
+            first = false;
+        }
+        return out + "}";
+    }
+    if (value.is_array()) {
+        std::string out = "[";
+        for (std::size_t i = 0; i < value.size(); ++i)
+            out += (i ? ", " : "") + one_line(value[i]);
+        return out + "]";
+    }
+    return value.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
+core::result<json> parse_json(std::string_view text) {
+    if (auto found = scan(text); !found)
+        return std::unexpected(found.error());
+    return json::parse(text.begin(), text.end());
+}
+
+core::result<json> json_at(std::string_view text, std::string_view at) {
+    const auto root = scan(text);
+    if (!root)
+        return std::unexpected(root.error());
+    const auto parts = parts_of(at);
+    const node* const found = walk(text, *root, parts, parts.size());
+    if (!found)
+        return std::unexpected(no_place(at));
+    return json::parse(text.substr(found->begin, found->end - found->begin));
+}
+
+core::result<std::string> json_set(std::string_view text, std::string_view at, const json& value) {
+    const auto root = scan(text);
+    if (!root)
+        return std::unexpected(root.error());
+    const auto parts = parts_of(at);
+    if (parts.empty())
+        return core::fail(core::errc::invalid, "name a place in the file, not the whole of it");
+    const node* const parent = walk(text, *root, parts, parts.size() - 1);
+    if (!parent || parent->kind == 's')
+        return std::unexpected(no_place(at));
+    const std::string& last = parts.back();
+    std::string out(text);
+    if (const auto found = child_of(text, *parent, last)) {
+        const node& old = parent->children[*found];
+        // (The same value keeps its own spelling.)
+        if (json::parse(text.substr(old.begin, old.end - old.begin)) != value)
+            out.replace(old.begin, old.end - old.begin, one_line(value));
+        return out;
+    }
+    if (parent->kind == '[' && last != "-")
+        return std::unexpected(no_place(at));
+    const std::string added =
+        (parent->kind == '{' ? json(last).dump() + ": " : std::string()) + one_line(value);
+    if (parent->children.empty()) {
+        out.replace(parent->begin + 1, parent->end - parent->begin - 2, added);
+        return out;
+    }
+    const auto& before = parent->children.back();
+    const auto indent = indent_of(text, before.member);
+    out.insert(before.end, (indent ? ",\n" + *indent : std::string(", ")) + added);
+    return out;
+}
+
+core::result<std::string> json_remove(std::string_view text, std::string_view at) {
+    const auto root = scan(text);
+    if (!root)
+        return std::unexpected(root.error());
+    const auto parts = parts_of(at);
+    if (parts.empty())
+        return core::fail(core::errc::invalid, "name a place in the file, not the whole of it");
+    const node* const parent = walk(text, *root, parts, parts.size() - 1);
+    const auto found = parent ? child_of(text, *parent, parts.back()) : std::nullopt;
+    if (!found)
+        return std::unexpected(no_place(at));
+    const auto& all = parent->children;
+    std::string out(text);
+    if (all.size() == 1)
+        out.erase(parent->begin + 1, parent->end - parent->begin - 2);
+    else if (*found + 1 < all.size()) // (up to where the next one starts)
+        out.erase(all[*found].member, all[*found + 1].member - all[*found].member);
+    else // (and the comma and blanks before it)
+        out.erase(all[*found - 1].end, all[*found].end - all[*found - 1].end);
+    return out;
+}
+
+} // namespace starspeed::studio
