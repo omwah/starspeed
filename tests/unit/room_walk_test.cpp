@@ -1261,3 +1261,35 @@ TEST(room_walk_script, a_script_makes_an_actor_walks_it_and_turns_it) {
     ASSERT_GE(mate, 0);
     EXPECT_EQ(d.at(mate).path.back(), (walk_point{537, 294})) << "the window's walk_to";
 }
+
+TEST(room_walk_script, a_script_puts_an_actor_in_another_costume_where_it_stands) {
+    const auto pack =
+        script_copy("dress", "local me = r.player()\n"
+                             "local x, y = me:at()\n"
+                             "local ok, why = pcall(function() me:dress('nobody') end)\n"
+                             "r.caption({text = tostring(why), x = 0, y = 0})\n"
+                             "ok, why = pcall(function() r.object('wheel'):dress('keeper') end)\n"
+                             "r.caption({text = tostring(why), x = 0, y = 20})\n"
+                             "me:walk_to(x + 60, y, {wait = false})\n"
+                             "r.wait(5)\n"
+                             "me:dress('keeper')\n");
+    walk_run w("dress", pack, "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    ASSERT_TRUE(w.walk->run_ticks(10));
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr) << w.failure;
+    const auto& d = room->room();
+    ASSERT_GE(d.captions().size(), 2u) << w.failure;
+    EXPECT_NE(d.captions()[0].text.find("a:dress: the actor 'captain': its costume 'nobody'"),
+              std::string::npos)
+        << d.captions()[0].text;
+    EXPECT_NE(d.captions()[1].text.find("a:dress: the object \"wheel\" is no actor"),
+              std::string::npos)
+        << d.captions()[1].text;
+    // (The walk it was on goes on in the new costume, from the way it faced.)
+    const auto& captain = d.at(d.player());
+    EXPECT_EQ(captain.record.sprite, "keeper");
+    ASSERT_TRUE(captain.figure);
+    EXPECT_EQ(captain.figure->tag(), "walk_e");
+    EXPECT_NE(captain.walk, 0);
+}

@@ -250,6 +250,10 @@ public:
     /// Turns the actor at once: to a way, or toward a place (of the four ways, or the eight where
     /// its costume walks them).
     void face(int index, facing way);
+    /// Puts the actor in another costume (a sprite's name): it goes on standing, walking or talking
+    /// in it where it is, at the tag's start. Why not, its costume as it was: not an actor, no such
+    /// sprite, or one that lacks a tag a costume needs. A saved game does not keep it.
+    core::result<void> dress(int index, std::string_view costume);
     void face_toward(int index, int x, int y);
     /// The tag of the actor's costume for `action` the way it faces: `action_<way>`, or for a way
     /// between two straight ones, the one across then the one up or down (empty: none).

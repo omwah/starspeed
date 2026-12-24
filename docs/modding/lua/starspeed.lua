@@ -539,6 +539,11 @@ function object:face(way_or_object) end
 ---@return starspeed.facing
 function object:facing() end
 
+---Puts an actor in another costume, a sprite of `sprites/` with the tags every costume has. A save does not keep it:
+---dress the actor again as the room's function runs.
+---@param costume string
+function object:dress(costume) end
+
 ---A room being played: the calls its function and its handlers are given (call them with a dot: `r.wait(10)`).
 ---@class starspeed.room
 local r = {}

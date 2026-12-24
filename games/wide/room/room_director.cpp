@@ -11,6 +11,13 @@ namespace starspeed::games::room {
 
 namespace {
 
+/// Whether a costume walks the four ways between the straight ones too.
+bool walks_eight_ways(const animation::sprite_sheet& sheet) {
+    return std::ranges::all_of(
+        std::initializer_list<std::string_view>{"walk_se", "walk_sw", "walk_ne", "walk_nw"},
+        [&](std::string_view tag) { return sheet.tag_index(tag) >= 0; });
+}
+
 std::string in_quotes(std::string_view key) {
     return "'" + std::string(key) + "'";
 }
@@ -90,9 +97,7 @@ core::result<int> director::add(const object_record& record) {
                               "the actor " + in_quotes(record.id) +
                                   " is the player's, and the room has a player's actor already");
         made.faces = record.actor->faces;
-        made.eight = std::ranges::all_of(
-            std::initializer_list<std::string_view>{"walk_se", "walk_sw", "walk_ne", "walk_nw"},
-            [&](std::string_view tag) { return made.sheet->tag_index(tag) >= 0; });
+        made.eight = walks_eight_ways(*made.sheet);
         made.fx = static_cast<std::int64_t>(record.x) * 256;
         made.fy = static_cast<std::int64_t>(record.y) * 256;
     }
@@ -956,6 +961,31 @@ void director::pose(int index) {
     if (want.empty() || o.figure->tag() == want)
         return;
     show(index, want);
+}
+
+core::result<void> director::dress(int index, std::string_view costume) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    const std::string who =
+        "the actor " + in_quotes(o.record.id) + ": its costume " + in_quotes(costume);
+    if (!o.record.actor)
+        return core::fail(core::errc::invalid,
+                          "the object " + in_quotes(o.record.id) + " is no actor");
+    if (auto room = room_for_events(); !room)
+        return room;
+    if (!setup_.sprite)
+        return core::fail(core::errc::not_found, "the game has no sprites");
+    auto sheet = setup_.sprite(std::string(costume));
+    if (!sheet)
+        return core::fail(core::errc::not_found, who + ": " + sheet.error().message);
+    if (const auto missing = costume_fault(**sheet); !missing.empty())
+        return core::fail(core::errc::invalid, who + " " + missing);
+    o.record.sprite = costume;
+    o.sheet = *sheet;
+    o.eight = walks_eight_ways(*o.sheet);
+    o.figure.emplace(o.sheet);
+    o.talk_tag.clear();
+    pose(index);
+    return {};
 }
 
 void director::face(int index, facing way) {

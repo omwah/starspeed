@@ -510,6 +510,7 @@ walks in a tick, below), the click does nothing at all: the actor does not walk,
 | `a:moving()` | whether it walks |
 | `a:face(way)`, `a:face(x, y)`, `a:face(object)` | turns it at once: to a way (`"s"`, ..., `"se"`), or toward a place or an object's middle (a string that is a way is taken as one, not as an id) |
 | `a:facing()` | the way it faces |
+| `a:dress(costume)` | puts it in another costume, a sprite with the tags every costume has: it goes on standing, walking or talking where it is. An error where there is no such sprite or it lacks a tag; the costume is then as it was. A save does not keep it: the room's function dresses the actor again as a loaded game enters the room (the Long Ebb's bridge gives the pilot the player's choice of three so) |
 
 An actor has no states: `o:set_state` raises an error; `o:play(tag)` plays a tag of its costume until it walks, turns or
 talks. Every other object call works on an actor. A call of an actor's on an object that is none raises an error
