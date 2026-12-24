@@ -7,7 +7,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import parts
-from pilot_frames import STEPS
+from pilot_frames import KINDS, STEPS
 
 BONES = ["pelvis", "chest", "head"] + [b + s for s in "lr" for b in ("upper", "fore", "hand", "thigh", "shin", "foot", "toe")]
 AT = {b: i for i, b in enumerate(BONES)}
@@ -216,11 +216,16 @@ def angles(which, what, k):
         a["nod"] = 1.5 * k
         a["elbow"] = [2 * k, 2 * k]
     elif what == "talk":                          # both hands turn out a little at the belt, one after the other
-        one, two = (.35, .75, 1.0, 1.0, .7, .3)[k], (.15, .5, .85, 1.0, .85, .4)[k]
-        a["swing"], a["elbow"] = [4 * one, 3 * two], [25 * one, 20 * two]
-        a["inward"] = [-5 * one, -3 * two]
-        a["wrist"] = [(0, 1, 3, 5, 3, 1)[k], (0, 0, 2, 4, 3, 1)[k]]
-        a["nod"], a["look"], a["cock"] = (1, 2.5, 4, 2.5, 1, 0)[k], (0, -1, -2, -1, 0, 0)[k], (0, .5, 1, 1, .5, 0)[k]
+        ticks = KINDS["talk"]
+        t = (sum(ticks[:k]) + ticks[k] / 2) / sum(ticks)          # how far through the movement the frame's middle is
+
+        def held(rise, up, fall, down):
+            return float(step(rise, up, t) * (1 - step(fall, down, t)))
+        one, two, nod = held(-.03, .36, .64, 1.02), held(.06, .47, .70, 1.05), held(.05, .45, .52, .95)
+        a["swing"], a["elbow"] = [5 * one, 4 * two], [31 * one, 25 * two]
+        a["inward"] = [-6 * one, -4 * two]
+        a["wrist"] = [5 * held(.2, .6, .7, 1.0), 4 * held(.3, .7, .75, 1.05)]
+        a["nod"], a["look"], a["cock"] = 4.5 * nod, -2 * nod, 1.2 * one
     elif what == "walk":
         g = STRIDE[which]
         for i in (0, 1):
