@@ -63,8 +63,8 @@ struct run_options {
     /// The picture the game names for itself, in whose pixels a recording keeps the pointer's
     /// places (0: the same as `width` x `height`).
     int own_width = 0, own_height = 0;
-    bool between_ticks = true;       ///< smooth motion
-    bool hash_pictures = false;      ///< the software path without anti-aliasing
+    bool between_ticks = true;  ///< smooth motion
+    bool hash_pictures = false; ///< the software path without anti-aliasing
     int tick_rate = 70;
     const input::recording* recording = nullptr; ///< a replay's input
     /// The machine's clock in nanoseconds; empty: the steady clock.
@@ -88,11 +88,11 @@ struct measured {
     /// "differs" where the passes did not agree or something expected was not so; "ok" where
     /// something expected was compared and was so; else "unchecked".
     std::string content = "unchecked";
-    std::uint64_t state_hash = 0;      ///< the game's state at the end of a pass
+    std::uint64_t state_hash = 0; ///< the game's state at the end of a pass
     /// For each tick `expect` names, what was found there: what its author copies into the file.
     std::vector<expectation> seen;
-    bool time_limit = false;           ///< the passes stopped short of the least asked for
-    bool faulted = false;              ///< `stage_host::faults` moved
+    bool time_limit = false; ///< the passes stopped short of the least asked for
+    bool faulted = false;    ///< `stage_host::faults` moved
 };
 
 /// The ticks `frames` measured frames run at `tick_rate` ticks a second.
