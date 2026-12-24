@@ -1,16 +1,20 @@
 // The ark's bridge as a room (rooms/bridge.json, scripts/bridge.lua), entered alone in a game
 // begun: the first visit's walk to the desk and the brief, every thing walked to and acted on, the
-// ways out, and the pilot drawn behind and before the Warden's desk as they stand.
+// ways out, the Warden's rounds and how it stops for the pilot, and the pilot drawn behind and
+// before the Warden's desk as they stand.
 #include "games/common/campaign/campaign.h"
 #include "games/common/replay.h"
 #include "games/common/session.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/room/room_screen.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <gtest/gtest.h>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -74,9 +78,30 @@ struct on_the_bridge {
         }
         return false;
     }
+    const games::room::director::object& actor(const char* id) const {
+        return room->room().at(room->room().find(id));
+    }
     std::pair<int, int> pilot() const {
-        const auto& o = room->room().at(room->room().find("pilot"));
+        const auto& o = actor("pilot");
         return {static_cast<int>(o.fx / 256), static_cast<int>(o.fy / 256)};
+    }
+    void put_pilot(int x, int y) { room->room().place(room->room().find("pilot"), x, y); }
+    /// How far the pilot is from the Warden as the room's script counts it (squared).
+    double apart2() const {
+        const auto& a = actor("pilot").record;
+        const auto& b = actor("warden").record;
+        const double dx = a.x - b.x, dy = (a.y - b.y) * 2.5;
+        return dx * dx + dy * dy;
+    }
+    /// The Warden walks, `most` ticks from now at the most.
+    bool warden_walks(int most = 3000) {
+        for (int k = 0; k < most && !left; ++k) {
+            if (actor("warden").walk != 0)
+                return true;
+            if (!walk->tick())
+                break;
+        }
+        return false;
     }
 };
 
@@ -209,7 +234,134 @@ TEST(long_ebb_bridge, the_pilot_moves_now_and_then_while_an_answer_is_chosen) {
         EXPECT_NE(moves[k], moves[k - 1]) << "a movement twice running, at " << k;
 }
 
-TEST(long_ebb_bridge, the_desk_and_the_warden_hide_the_pilot_who_stands_behind_and_not_before) {
+TEST(long_ebb_bridge, the_warden_goes_its_rounds_with_the_pilot_out_of_its_way) {
+    SKIP_WITHOUT_LARGE_FILES();
+    on_the_bridge game("starspeed_long_ebb_bridge_rounds");
+    ASSERT_TRUE(game.enter(std::vector<int>{3}));
+    ASSERT_TRUE(game.rest());
+    // The pilot beside it still, it stays where it is.
+    const auto& warden = game.actor("warden");
+    const auto at = [&] { return std::pair(warden.record.x, warden.record.y); };
+    const auto desk = at();
+    game.walk->run_ticks(2500);
+    EXPECT_EQ(at(), desk);
+    game.put_pilot(1381, 921);
+    // The places it rests at (more than a second), and that it stands and walks on the floor alone.
+    std::vector<std::pair<int, int>> rests;
+    int still = 0;
+    for (int k = 0; k < 70 * 180; ++k) {
+        ASSERT_TRUE(game.walk->tick());
+        still = warden.walk == 0 ? still + 1 : 0;
+        if (still == 100)
+            rests.push_back(at());
+        ASSERT_GE(game.room->room().walks()->area_of(at()), 0) << at().first << ", " << at().second;
+    }
+    ASSERT_FALSE(game.left) << game.failure;
+    ASSERT_GE(rests.size(), 6u);
+    for (std::size_t k = 1; k < rests.size(); ++k)
+        EXPECT_NE(rests[k], rests[k - 1]);
+    std::ranges::sort(rests);
+    EXPECT_EQ(std::ranges::unique(rests).begin() - rests.begin(), 4) << "every place, in time";
+}
+
+TEST(long_ebb_bridge, the_warden_stops_for_a_pilot_who_comes_near_and_goes_on_as_they_leave) {
+    SKIP_WITHOUT_LARGE_FILES();
+    on_the_bridge game("starspeed_long_ebb_bridge_near");
+    ASSERT_TRUE(game.enter(std::vector<int>{3}));
+    ASSERT_TRUE(game.rest());
+    game.put_pilot(1381, 921);
+    ASSERT_TRUE(game.warden_walks());
+    game.walk->run_ticks(40);
+    const auto& warden = game.actor("warden");
+    ASSERT_NE(warden.walk, 0);
+    for (const int side : {-1, 1}) {
+        game.put_pilot(warden.record.x + side * 240, warden.record.y);
+        game.walk->run_ticks(12);
+        EXPECT_EQ(warden.walk, 0);
+        EXPECT_EQ(warden.faces, side < 0 ? games::room::facing::w : games::room::facing::e);
+    }
+    const auto stood = std::pair(warden.record.x, warden.record.y);
+    game.walk->run_ticks(1000);
+    EXPECT_EQ(std::pair(warden.record.x, warden.record.y), stood) << "it waits on them";
+    game.put_pilot(stood.first > 960 ? 300 : 1700, 1000);
+    EXPECT_TRUE(game.warden_walks(300)) << "it goes on";
+}
+
+TEST(long_ebb_bridge, the_pilot_sent_to_the_warden_on_its_rounds_talks_beside_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    on_the_bridge game("starspeed_long_ebb_bridge_sent");
+    ASSERT_TRUE(game.enter(std::nullopt));
+    for (int k = 0; k < 1000 && !game.room->talk(); ++k)
+        ASSERT_TRUE(game.walk->tick());
+    // (The brief's Leave, by the keys.)
+    for (int k = 0; k < 40 && !game.room->waits_for_player(); ++k) {
+        press(*game.walk, "key:up");
+        game.walk->run_ticks(3);
+        press(*game.walk, "key:return");
+        game.walk->run_ticks(3);
+    }
+    ASSERT_TRUE(game.room->waits_for_player());
+    game.vars()["mod.long-ebb.day"] = 31;
+    const auto& warden = game.actor("warden");
+    const auto& pilot = game.actor("pilot");
+    for (const auto& [x, y] : {std::pair{1381, 921}, std::pair{420, 1000}}) {
+        game.put_pilot(x, y);
+        ASSERT_TRUE(game.warden_walks());
+        game.walk->run_ticks(60);
+        ASSERT_TRUE(game.room->act_on(game.room->room().find("warden")));
+        game.walk->run_ticks(8);
+        const auto stood = std::pair(warden.record.x, warden.record.y);
+        for (int k = 0; k < 1000 && !game.room->talk(); ++k)
+            ASSERT_TRUE(game.walk->tick());
+        ASSERT_NE(game.room->talk(), nullptr);
+        EXPECT_EQ(std::pair(warden.record.x, warden.record.y), stood) << "it stopped at once";
+        const int across = pilot.record.x - warden.record.x;
+        EXPECT_GE(std::abs(across), 130);
+        EXPECT_LE(std::abs(across), 330);
+        EXPECT_EQ(warden.faces, across < 0 ? games::room::facing::w : games::room::facing::e);
+        EXPECT_EQ(pilot.faces, across < 0 ? games::room::facing::e : games::room::facing::w);
+        game.walk->run_ticks(1500);
+        EXPECT_EQ(std::pair(warden.record.x, warden.record.y), stood) << "it stays for the talk";
+        for (int k = 0; k < 60 && !game.room->waits_for_player(); ++k) {
+            press(*game.walk, "key:up");
+            game.walk->run_ticks(3);
+            press(*game.walk, "key:return");
+            game.walk->run_ticks(3);
+        }
+        ASSERT_TRUE(game.room->waits_for_player()) << "the talk ends";
+    }
+}
+
+TEST(long_ebb_bridge, the_warden_and_the_pilot_never_walk_through_each_other) {
+    SKIP_WITHOUT_LARGE_FILES();
+    on_the_bridge game("starspeed_long_ebb_bridge_apart");
+    ASSERT_TRUE(game.enter(std::vector<int>{3}));
+    ASSERT_TRUE(game.rest());
+    auto& d = game.room->room();
+    const int pilot = d.find("pilot");
+    std::mt19937 any(11);
+    double nearest = 1e9;
+    int clicks = 0;
+    for (int k = 0; k < 70 * 240; ++k) {
+        // (Sent about the floor, as a player's clicks do: often to where the Warden is.)
+        if (!d.moving(pilot) && any() % 60 == 0) {
+            const auto& w = game.actor("warden").record;
+            const bool at_it = any() % 2 == 0;
+            const int x = at_it ? w.x : 150 + static_cast<int>(any() % 1600);
+            const int y = at_it ? w.y : 530 + static_cast<int>(any() % 500);
+            ASSERT_TRUE(d.walk(pilot, x, y, false));
+            ++clicks;
+        }
+        ASSERT_TRUE(game.walk->tick());
+        nearest = std::min(nearest, game.apart2());
+    }
+    EXPECT_FALSE(game.left) << game.failure;
+    EXPECT_GT(clicks, 50);
+    // (A figure is some 50 units across at the window and 85 near: neither is in the other.)
+    EXPECT_GT(nearest, 45.0 * 45.0);
+}
+
+TEST(long_ebb_bridge, the_desk_hides_the_pilot_who_stands_behind_and_not_before) {
     SKIP_WITHOUT_LARGE_FILES();
     on_the_bridge game("starspeed_long_ebb_bridge_desk");
     ASSERT_TRUE(game.enter(std::vector<int>{3}));
@@ -228,9 +380,10 @@ TEST(long_ebb_bridge, the_desk_and_the_warden_hide_the_pilot_who_stands_behind_a
         return out;
     };
     // (The far corner of the floor, clear of the desk: the desk as it is.)
+    game.room->room().place(game.room->room().find("warden"), 1095, 538);
     const auto alone = square(300, 1000, 940, 760);
-    const auto desk = game.room->room().at(game.room->room().find("warden")).record.baseline;
-    ASSERT_TRUE(desk);
-    EXPECT_EQ(square(960, *desk - 40, 940, 760), alone) << "behind the desk";
-    EXPECT_NE(square(960, *desk + 60, 940, 760), alone) << "before the desk";
+    ASSERT_FALSE(game.room->room().walk_behinds().empty());
+    const int desk = game.room->room().walk_behinds().front().baseline;
+    EXPECT_EQ(square(960, desk - 40, 940, 760), alone) << "behind the desk";
+    EXPECT_NE(square(960, desk + 60, 940, 760), alone) << "before the desk";
 }

@@ -1,23 +1,18 @@
-"""The ark's bridge as a room to walk about, built in code: its picture, and the Warden in it.
+"""The ark's bridge as a room to walk about, built in code.
 
-rooms.py renders its scenes (SCENES, below): `bridge_room` the picture, and `bridge_warden.<k>` the Warden's frame k of
-WARDEN_POSES. pictures.py packs them (`bridge_room`), and
+rooms.py renders its scene (SCENES, below), `bridge_room`, pictures.py packs it, and
 
-    python3 tools/bridge_room.py .          # writes rooms/bridge.json and sprites/bridge_warden.json
-    python3 tools/bridge_room.py --check .  # exits 1 if they are not what this would write
+    python3 tools/bridge_room.py .          # writes rooms/bridge.json
+    python3 tools/bridge_room.py --check .  # exits 1 if it is not what this would write, or scripts/bridge.lua differs
 
-makes the room's set file and the Warden's sprite's file from the same measures, with no Blender: everything of the room
-that is walked on, pointed at or stood behind is given here once, in the room's own measure (a unit is about 0.75 of
+makes the room's set file from the same measures, with no Blender: everything of the room that is walked on, pointed at or stood behind is given here once, in the room's own measure (a unit is about 0.75 of
 a metre: x to the right, y away from the eye, z up; the Warden's desk stands at the middle), and `seen` says where
 the camera puts it. Move a thing here and its picture, its area, its place to stand and what it hides move together.
 
-The room is made for people: the pilot is 2.45 units tall, and so is the Warden. Until the Warden has a figure with
-legs, the one of warden.py stands in for it, brought down to that height (STEWARD) behind a desk that hides where it
-ends; only the frames whose jaw is shut are rendered, as only those are played. The desk is in the room's picture and is
-cut out of the Warden's frames (what of it stands before the figure is clear there), so another figure takes the
-Warden's place with a new sprite and nothing else. The
-player chooses one of three pilots (PILOTS), which bridge_pilots.py renders with this room's camera and light and
-bridge_pilot_sheets.py packs.
+The room is made for people, 2.45 units tall. The Warden walks about it as the pilot does (scripts/bridge.lua), so its
+desk (warden.py's, brought down to a person's height) is scenery like the rest, to stand behind. WARDEN is the costume
+it wears; until its own figure walks, one of the pilots' stands in for it. The player chooses one of three pilots
+(PILOTS), which bridge_pilots.py renders with this room's camera and light and bridge_pilot_sheets.py packs.
 """
 import json
 import math
@@ -106,33 +101,35 @@ NEAR = -4.55          # the nearest and the farthest the pilot walks: the scale'
 FAR = 8.1
 
 TALL = 2.45           # a person's height, the pilot's and the Warden's
-# The figure of warden.py brought down to that height: its cap's top (3.44 there) at a person's, its desk's back edge
+# The desk of warden.py brought down to that height: its figure's cap's top (3.44 there) at a person's, its back edge
 # (0.98 there) at a standing desk's height.
 DESK_TOP = 1.3
 STEWARD = (TALL + 0.05 - DESK_TOP) / (3.44 - 0.98)
 STEWARD_UP = DESK_TOP - 0.98 * STEWARD
 DESK_SIZE = (2.5, 0.8)
-DESK_Y = -0.36        # the desk's middle, before the Warden, who stands at the room's
+DESK_Y = -0.36        # the desk's middle
 
-DESK = (-1.8, -0.55)  # where the pilot stands to talk to the Warden
+DESK = (-1.8, -0.55)  # where the pilot stands to talk to the Warden at its desk
+
+# The places the Warden goes round between, and the way it faces at each: behind its desk, at the window, over the seed
+# case, by the hatch. None is where the pilot stands to look at a thing.
+ROUNDS = (("desk", (0.0, 0.62), "s"), ("window", (1.5, 7.5), "n"), ("seed", (-5.15, -0.75), "s"), ("hatch", (-5.7, 2.55), "w"))
 
 BY_HATCH = (HATCH["x"], 3.3)  # where the pilot comes in
 
 # The floor, and what stands on it: an outline and its holes (feet are kept a little off things).
 FLOOR = [(-5.35, NEAR), (5.35, NEAR), (6.3, -1.5), (8.0, 3.45), (6.0, 3.45), (6.0, 4.1), (3.1, 4.1), (3.1, FAR), (-3.1, FAR),
          (-3.1, 4.1), (-6.0, 4.1), (-6.0, 3.45), (-8.35, 3.45), (-6.5, -1.5)]
-DESK_HOLE = [(-1.5, -1.0), (1.5, -1.0), (1.5, 0.3), (0.9, 0.85), (-0.9, 0.85), (-1.5, 0.3)]
+DESK_HOLE = [(-1.5, -1.0), (1.5, -1.0), (1.5, 0.3), (-1.5, 0.3)]
 TABLE_HOLE = [(TABLE["x"] + 1.12 * math.cos(R(a)), TABLE["y"] + 1.05 * math.sin(R(a))) for a in range(0, 360, 45)]
 CASE_HOLE = [(CASE["x"] + sx * (CASE["w"] / 2 + 0.2), CASE["y"] + sy * (CASE["d"] / 2 + 0.2))
              for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
 # ---------------------------------------------------------------------------------------------
-# The Warden's frames: those of warden.py with the jaw shut, in its loop's order and time
+# The Warden: the costume it wears (a pilot's stands in for it), and how fast it walks
 
-WARDEN_POSES = [k for k, p in enumerate(warden_figure.POSES) if not p.get("jaw") and k in warden_figure.LOOP]
-WARDEN_BOX = (790, 380, 340, 330)               # the part of the picture a frame takes
-WARDEN_ACROSS = 4
-WARDEN_STEP = 77                               # ticks of a step of the loop, as sprites/warden.json has it
+WARDEN = "bridge_pilot_2"
+WARDEN_SPEED = 190
 
 # ---------------------------------------------------------------------------------------------
 # The pilots the player chooses among, by the number of the choice (from 1), and the frame each is rendered in
@@ -172,10 +169,8 @@ def set_file():
              (3.22, -2.55), "e"),
         spot("seed", "A case of garden seed", box_of(solid_box(CASE["x"], CASE["y"], 0, CASE["w"], CASE["d"], 1.1)),
              (-3.72, -2.65), "w"),
-        {"id": "warden", "name": "The Warden", "sprite": "bridge_warden", "at": list(WARDEN_BOX[:2]),
-         "baseline": DESK_LINE + 1, "walk_to": at(*DESK), "facing": "e"},
     ]
-    # What stands before the pilot: the chart desk (its top, its column with the struts, its foot: an outline round all
+    # What stands before those who walk: the chart desk (its top, its column with the struts, its foot: an outline round all
     # three would take in bare floor), the case and the Warden's desk. A thing hides who is farther than its middle.
     def round_of(r, z, lean=0.0):
         c, s = math.cos(R(lean)), math.sin(R(lean))
@@ -201,25 +196,10 @@ def set_file():
         "walk_behinds": walk_behinds,
         "scale": {"far": [int(round(far)), int(round(100 * unit(FAR) / unit(NEAR)))], "near": [int(round(near)), 100]},
         "actors": [{"id": "pilot", "costume": PILOTS[0], "at": at(*BY_HATCH), "facing": "s", "speed": PILOT_SPEED,
-                    "player": True}],
+                    "player": True},
+                   {"id": "warden", "name": "The Warden", "costume": WARDEN, "at": at(*ROUNDS[0][1]), "facing": ROUNDS[0][2],
+                    "speed": WARDEN_SPEED}],
     }
-
-
-def warden_file():
-    frames, last = [], None
-    for k in warden_figure.LOOP:
-        if k not in WARDEN_POSES:
-            k = 1 if k == 1 else (0 if last is None else last)     # a speaking frame: held as it was
-        if frames and k == last:
-            frames[-1]["ticks"] += WARDEN_STEP
-        else:
-            c = WARDEN_POSES.index(k)
-            frames.append({"cut": [c % WARDEN_ACROSS * WARDEN_BOX[2], c // WARDEN_ACROSS * WARDEN_BOX[3], WARDEN_BOX[2], WARDEN_BOX[3]],
-                           "ticks": WARDEN_STEP})
-        last = k
-    whole = {"from": 0, "to": len(frames) - 1}
-    return {"format": 1, "sheet": "bridge_warden.png", "frames": frames, "tags": {"idle": whole, "talk": dict(whole)},
-            "points": {"head": {"at": [WARDEN_BOX[2] // 2, at(0, 0, TALL + 0.12)[1] - WARDEN_BOX[1]]}}, "hit": "pixels"}
 
 
 def text(value, depth=0):
@@ -234,7 +214,7 @@ def text(value, depth=0):
     return "[\n" + ",\n".join(pad + text(v, depth + 1) for v in value) + "\n" + "  " * depth + "]"
 
 
-FILES = {"rooms/bridge.json": set_file, "sprites/bridge_warden.json": warden_file}
+FILES = {"rooms/bridge.json": set_file}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -468,7 +448,7 @@ def shell():
     _panel(M)
     _chart_desk(M)
     _seed_case(M)
-    # where the Warden stands
+    # the ring its desk stands in
     B.cyl((0, -0.1, 0.03), 1.62, 0.06, M["trim"], verts=64)
     B.torus((0, -0.1, 0.06), 1.52, 0.025, M["dark"])
     # overhead, never seen: it keeps the sky's light off the floor
@@ -499,27 +479,24 @@ def light():
     B.sun((R(80), 0, R(168)), 0.7, pal("glow", 24))
 
 
-def steward(k, M):
-    """The Warden at its desk in pose k of warden.py, brought down to a person's height, the desk's own frame under it:
-    its figure's things and its desk's."""
+def desk(M):
+    """The Warden's desk: that of warden.py, brought down to a person's height, on a frame of the room's own."""
     import bpy
     import blend as B
     before = set(bpy.data.objects)
-    raise_heads()
-    warden_figure.build(k)
-    down = bpy.data.objects.new("steward", None)
+    warden_figure.build(0)
+    made = set(bpy.data.objects) - before
+    # (Its figure is all that hangs from a joint: it is not of the desk.)
+    for o in [o for o in made if o.parent or (o.type == "EMPTY" and o.children)]:
+        bpy.data.objects.remove(o)
+    down = bpy.data.objects.new("desk", None)
     bpy.context.scene.collection.objects.link(down)
-    figure, desk = [], []
     for o in set(bpy.data.objects) - before - {down}:
         if o.type == "LIGHT":
             o.data.energy *= STEWARD ** 2                # (nearer by as much as it is smaller)
-        elif o.type != "EMPTY":
-            (figure if o.parent else desk).append(o)
-        if o.parent is None:
-            o.parent = down
+        o.parent = down
     down.location, down.scale = (0, 0, STEWARD_UP), (STEWARD,) * 3
     w, d = DESK_SIZE
-    started = set(bpy.data.objects)
     top = DESK_TOP - 0.2
     B.box((0, DESK_Y, 0.07), (w - 0.1, d, 0.14), M["dark"], 0.03)
     B.box((0, DESK_Y + 0.02, 0.5), (1.56, d - 0.1, 0.8), M["wall"], 0.05)
@@ -530,49 +507,16 @@ def steward(k, M):
             B.box((s * (w / 2 - 0.26), DESK_Y - d / 2 + 0.05, z), (0.38, 0.04, 0.22), M["wall_low"], 0.02)
             B.box((s * (w / 2 - 0.26), DESK_Y - d / 2 + 0.02, z + 0.03), (0.16, 0.03, 0.03), M["brass"], 0.01)
         B.box((s * (w / 2 - 0.26), DESK_Y, top - 0.02), (0.54, d, 0.06), M["trim"], 0.02)
-    desk += [o for o in set(bpy.data.objects) - started if o.type != "EMPTY"]
-    return figure, desk
 
 
 def bridge_room():
-    """The room's picture, with the Warden's desk, and the Warden's shadow but not the Warden."""
+    """The room's picture, nobody in it."""
     shell()
-    figure, _ = steward(0, _materials())
-    for o in figure:
-        o.visible_camera = False
+    desk(_materials())
     return dict(width=WIDTH, height=HEIGHT, samples=96)
 
 
-def _alone(before, border, samples):
-    import bpy
-    for o in before:
-        if o.type in ("MESH", "CURVE"):
-            o.visible_camera = False
-    assert bpy.context.scene.camera
-    return dict(width=WIDTH, height=HEIGHT, samples=samples, clear=True, border=border)
-
-
-def raise_heads():
-    """Lifts the Warden's head in every pose: this camera looks down on it, and its peak would hide its eyes."""
-    for pose in warden_figure.POSES:
-        # (a head's pitch turns its face up as it grows, whatever warden.py says of it: 0.3 looks up)
-        pose["pitch"] = 0.2 + 0.4 * pose.get("pitch", 0.0)
-
-
-def bridge_warden(k):
-    """The Warden in pose k of WARDEN_POSES, alone, lit by the bridge, what its desk hides of it clear."""
-    import bpy
-    shell()
-    before = set(bpy.data.objects)
-    _, desk = steward(WARDEN_POSES[k], _materials())
-    for o in desk:
-        o.is_holdout = True
-    return _alone(before, WARDEN_BOX, 96)
-
-
 SCENES = {"bridge_room": bridge_room}
-for _k in range(len(WARDEN_POSES)):
-    SCENES["bridge_warden.%d" % _k] = lambda k=_k: bridge_warden(k)
 
 
 def main():
@@ -591,9 +535,12 @@ def main():
             f.write(want)
     with open(os.path.join(game, "scripts", "bridge.lua"), encoding="utf-8") as f:
         script = f.read()
-    if "local AT_DESK = { %d, %d }" % tuple(at(*DESK)) not in script:
-        print("scripts/bridge.lua's AT_DESK is not %s, where the pilot stands at the desk" % at(*DESK))
-        wrong = 1
+    wants = ["local AT_DESK = { %d, %d }" % tuple(at(*DESK)), 'local WARDEN_WEARS = "%s"' % WARDEN]
+    wants += ['%s = { at = { %d, %d }, face = "%s"' % ((name,) + tuple(at(*place)) + (way,)) for name, place, way in ROUNDS]
+    for want in wants:
+        if want not in script:
+            print("scripts/bridge.lua does not say: %s" % want)
+            wrong = 1
     for name in PILOTS:
         if '"%s"' % name not in script:
             print("scripts/bridge.lua does not name the pilot %s" % name)

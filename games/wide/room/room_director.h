@@ -203,6 +203,10 @@ public:
         std::size_t leg = 0;          ///< the point it walks to now
         std::int64_t walk = 0;        ///< the walk it is on (0: none)
         bool walk_reaches = false;    ///< whether the walk ends at the place asked for
+        walk_point walk_goal{0, 0};   ///< the place asked for
+        /// The ground about its feet that other actors' walks go round, half its size across and
+        /// down at a scale of 100 percent (0: none).
+        int ground_x = 0, ground_y = 0;
     };
     int count() const { return static_cast<int>(objects_.size()); }
     const object& at(int index) const { return objects_[static_cast<std::size_t>(index)]; }
@@ -240,6 +244,9 @@ public:
     /// (`take_walk_end`). Why not (the walk it was on going on): not an actor, no walkable areas,
     /// or past the ceilings of ways found in a tick and of their work.
     core::result<std::int64_t> walk(int index, int x, int y, bool waited);
+    /// The actor keeps the ground about its feet, `across` and `down` to each side of them (0 and
+    /// 0: none, as it is made): the walks of the others go round it. A saved game does not keep it.
+    void keep_ground(int index, int across, int down);
     /// Stops the actor where it is (its walk ends, stopped).
     void stop(int index);
     bool moving(int index) const { return at(index).walk != 0; }
@@ -406,6 +413,14 @@ private:
     void pose(int index);
     /// The actor's walk ends, as `how` says.
     void end_walk(int index, walk_end how);
+    /// The ground the other actors shown keep (with `standing`, those that stand still alone), each
+    /// an eight-cornered ring; one the actor at `index` is inside is made smaller until it is not.
+    std::vector<std::vector<walk_point>> grounds_about(int index, bool standing) const;
+    /// Finds the actor's way again where another's ground has come into it: whether it may step
+    /// on (no: it waits this tick).
+    bool way_clear(int index);
+    /// The ways found in this tick, and their work, counted from none as a tick begins.
+    void count_ways();
     /// The actors walk on, a tick's worth.
     void walk_on();
     std::shared_ptr<const walk_map> walks_;

@@ -1005,6 +1005,99 @@ void director::face_toward(int index, int x, int y) {
                               static_cast<std::int64_t>(y) * 256 - o.fy, o.eight, o.faces));
 }
 
+void director::count_ways() {
+    if (paths_tick_ == tick_)
+        return;
+    paths_tick_ = tick_;
+    paths_found_ = 0;
+    paths_work_ = 0;
+}
+
+void director::keep_ground(int index, int across, int down) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    o.ground_x = across;
+    o.ground_y = down;
+}
+
+std::vector<std::vector<walk_point>> director::grounds_about(int index, bool standing) const {
+    std::vector<std::vector<walk_point>> out;
+    const auto& me = at(index).record;
+    for (int i = 0; i < count(); ++i) {
+        const auto& o = at(i);
+        if (i == index || !o.record.actor || !o.record.shown || o.ground_x <= 0 ||
+            o.ground_y <= 0 || (standing && o.walk != 0))
+            continue;
+        const int scale = scale_of(i);
+        for (int part = 100; part > 0; part -= 5) {
+            const int w =
+                static_cast<int>(static_cast<std::int64_t>(o.ground_x) * scale * part / 10000);
+            const int h =
+                static_cast<int>(static_cast<std::int64_t>(o.ground_y) * scale * part / 10000);
+            if (w < 3 || h < 3)
+                break;
+            // (Eight corners, about those of a ring: 5/12 is near enough the eighth's tangent.)
+            const int u = w * 5 / 12, v = h * 5 / 12, x = o.record.x, y = o.record.y;
+            std::vector<walk_point> ring{{x - u, y - h}, {x + u, y - h}, {x + w, y - v},
+                                         {x + w, y + v}, {x + u, y + h}, {x - u, y + h},
+                                         {x - w, y + v}, {x - w, y - v}};
+            if (!clear_of({ring}, {me.x, me.y}, {me.x, me.y}))
+                continue;
+            out.push_back(std::move(ring));
+            break;
+        }
+    }
+    return out;
+}
+
+bool director::way_clear(int index) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    const auto blocked = [&o](const std::vector<std::vector<walk_point>>& grounds,
+                              std::size_t legs) {
+        walk_point from{o.record.x, o.record.y};
+        for (std::size_t k = o.leg; k < o.path.size() && k < o.leg + legs; ++k) {
+            if (!clear_of(grounds, from, o.path[k]))
+                return true;
+            from = o.path[k];
+        }
+        return false;
+    };
+    // (Those that stand, anywhere on the way; one that walks, where it is about to be met: it may
+    // be gone from farther off by then.)
+    auto grounds = grounds_about(index, true);
+    const auto all = grounds_about(index, false);
+    if (grounds.size() != all.size()) {
+        const auto& next = o.path[o.leg];
+        const std::int64_t dx = next.first - o.record.x, dy = next.second - o.record.y;
+        const auto far =
+            static_cast<std::int64_t>(whole_root(static_cast<std::uint64_t>(dx * dx + dy * dy)));
+        const std::int64_t reach = std::max<std::int64_t>(o.record.actor->speed / 5, 4);
+        const walk_point soon = far <= reach
+                                    ? next
+                                    : walk_point{static_cast<int>(o.record.x + dx * reach / far),
+                                                 static_cast<int>(o.record.y + dy * reach / far)};
+        if (!clear_of(all, {o.record.x, o.record.y}, soon))
+            grounds = all;
+    }
+    if (grounds.empty() || !blocked(grounds, o.path.size()))
+        return true;
+    count_ways();
+    walk_work work;
+    work.spent = paths_work_;
+    work.most = setup_.walk_work;
+    auto way = walks_->find({o.record.x, o.record.y}, o.walk_goal, work, grounds);
+    paths_work_ = work.spent;
+    if (way.given_up)
+        return false;
+    o.path = std::move(way.points);
+    o.leg = 0;
+    o.walk_reaches = way.reaches;
+    if (!o.path.empty())
+        o.faces = facing_toward(static_cast<std::int64_t>(o.path[0].first) * 256 - o.fx,
+                                static_cast<std::int64_t>(o.path[0].second) * 256 - o.fy, o.eight,
+                                o.faces);
+    return true;
+}
+
 core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) {
     auto& o = objects_[static_cast<std::size_t>(index)];
     if (!o.record.actor)
@@ -1013,11 +1106,7 @@ core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) 
     if (!walks_ || walks_->empty())
         return core::fail(core::errc::invalid,
                           "the room has no walkable areas to walk in (its set file's 'walkable')");
-    if (paths_tick_ != tick_) {
-        paths_tick_ = tick_;
-        paths_found_ = 0;
-        paths_work_ = 0;
-    }
+    count_ways();
     if (paths_found_ >= walk_ceilings::paths)
         return core::fail(core::errc::invalid,
                           "more than " + std::to_string(walk_ceilings::paths) +
@@ -1027,7 +1116,7 @@ core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) 
     walk_work work;
     work.spent = paths_work_;
     work.most = setup_.walk_work;
-    auto way = walks_->find({o.record.x, o.record.y}, {x, y}, work);
+    auto way = walks_->find({o.record.x, o.record.y}, {x, y}, work, grounds_about(index, true));
     paths_work_ = work.spent;
     if (way.given_up)
         return core::fail(core::errc::invalid,
@@ -1041,6 +1130,7 @@ core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) 
         waited_walks_.insert(id);
     o.walk = id;
     o.walk_reaches = way.reaches;
+    o.walk_goal = {x, y};
     o.path = std::move(way.points);
     o.leg = 0;
     // (Where it stands already, it has arrived at once.)
@@ -1101,6 +1191,8 @@ void director::walk_on() {
             budget = budget * scale_of(i) / 100;
         budget = std::max<std::int64_t>(budget, 1);
         const facing before = o.faces;
+        if (!way_clear(i))
+            continue;
         while (budget > 0 && o.leg < o.path.size()) {
             const std::int64_t tx = static_cast<std::int64_t>(o.path[o.leg].first) * 256;
             const std::int64_t ty = static_cast<std::int64_t>(o.path[o.leg].second) * 256;

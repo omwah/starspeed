@@ -860,6 +860,20 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             return luaL_error(l, "%s: %s", call, done.error().message.c_str());
         return 0;
     });
+    method("keep_ground", [actor_at](lua_State* l) {
+        constexpr const char* call = "a:keep_ground";
+        const auto [d, slot] = actor_at(l, 1, call);
+        int half[2] = {};
+        for (int k = 0; k < 2; ++k) {
+            if (!lua_isinteger(l, 2 + k) || lua_tointeger(l, 2 + k) < 0 ||
+                lua_tointeger(l, 2 + k) > 4096)
+                return luaL_error(l, "%s: how far across and down are whole numbers, 0 to 4096",
+                                  call);
+            half[k] = static_cast<int>(lua_tointeger(l, 2 + k));
+        }
+        d->keep_ground(slot, half[0], half[1]);
+        return 0;
+    });
     method("facing", [actor_at](lua_State* l) {
         const auto [d, slot] = actor_at(l, 1, "a:facing");
         const auto name = room::facing_name(d->at(slot).faces);

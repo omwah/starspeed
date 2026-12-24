@@ -934,33 +934,33 @@ zone names, buttons, messages and file prompts against their places.
 
 ## The bridge as a room
 
-`tools/bridge_room.py` builds the bridge as a room of `rooms/`: `pictures/bridge_room.png` (1920 x 1080), the Warden in
-it (`sprites/bridge_warden.png`), and, with no Blender, the files that go with them (`rooms/bridge.json` and the Warden's
-`.json`). `tools/bridge_pilots.py` renders the three pilots (`suit_a.py`, `suit_b.py`, `suit_c.py`) in the same camera
+`tools/bridge_room.py` builds the bridge as a room of `rooms/`: `pictures/bridge_room.png` (1920 x 1080) and,
+with no Blender, its set file (`rooms/bridge.json`). `tools/bridge_pilots.py` renders the three pilots (`suit_a.py`, `suit_b.py`, `suit_c.py`) in the same camera
 and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_1` to `_3`).
 
-    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- 'bridge_*' "$PWD/tools/build" --gpu
+    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- bridge_room "$PWD/tools/build" --gpu
     python3 tools/pictures.py tools/build . bridge_room
-    python3 tools/bridge_room.py .          # the set file and the Warden's file; --check: they are as written
+    python3 tools/bridge_room.py .          # the set file; --check: it is as written
     blender --background --factory-startup --python "$PWD/tools/bridge_pilots.py" -- A "$PWD/tools/build/pilots" frames   # and B, C
     python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1
 
 - **One table of measures.** Where the desk, the table, the case, the seats and the hatch stand is written once, in the
   room's own units, and the camera's sums are done in Python (`seen`). The walkable area, what may be pointed at, where
   the pilot stands to act and what hides the pilot all come from it, so a thing moved in the picture moves in the set
-  file too. `scripts/bridge.lua` copies one place, the pilot's at the desk, which `--check` compares.
+  file too. `scripts/bridge.lua` copies the pilot's place at the desk and the places of the Warden's rounds, which
+  `--check` compares.
 - **People and things to one measure.** The pilot and the Warden are both 2.45 units tall, and the furniture is made for
-  them. The Warden is the figure of `warden.py` brought down to that height, a stand-in until it has a figure with legs;
-  the head is raised so the face is seen from higher up, and only the poses with the jaw shut are rendered. Render
-  `bridge_warden.*` again after a change to `warden.py`.
-- **The desk is in the room's picture.** What it hides of the Warden is clear in the Warden's frames, so another figure
-  is a new sprite and nothing else.
+  them: the desk is that of `warden.py` brought down to a person's height.
+- **The Warden walks.** It is an actor as the pilot is, so its costume needs the same tags (`stand_`, `walk_` and `talk_`
+  of s, n and e, the last mirrored) and no desk in its frames: the desk is in the room's picture, with an outline that hides who
+  stands behind it. One of the pilots' costumes stands in for it. A new costume is named in `bridge_room.py` (`WARDEN`,
+  with the speed its walk is timed for) and in `scripts/bridge.lua` (`WARDEN_WEARS`, and nothing left in `STANDS_IN`).
 - **Three pilots.** `scripts/bridge.lua` gives the pilot one of the costumes `sprites/bridge_pilot_1` to `_3`, by the
   variable `mod.long-ebb.pilot`. Their walks are timed for a speed of 290. The sheets are in each suit's first colour
   scheme (`--worn 1`); the schemes are in `tools/pilot_schemes.json`, and without `--worn` a sheet keeps the three colours
   a scheme changes on entries of their own.
-- **What hides the pilot** is outlined part by part (a table's top, column and foot): one outline round a thing with a
-  waist takes in bare floor, which then covers the pilot. A thing hides who stands farther off than its middle.
+- **What hides who walks** is outlined part by part (a table's top, column and foot): one outline round a thing with a
+  waist takes in bare floor, which then covers them. A thing hides who stands farther off than its middle.
 - **The colours.** The backdrop keeps to the palette without its grey ramp, which breaks the dark blues into blotches.
 - **Room left clear.** The floor before the closed panel in the right wall, and from there to the chart desk, is kept
   empty for figures to come.

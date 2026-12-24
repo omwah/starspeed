@@ -628,6 +628,81 @@ TEST(room_actor, a_walk_goes_its_speed_a_tick_round_the_hole_and_ends_at_its_pla
     EXPECT_EQ(a->at(ca).record.y, 5);
 }
 
+TEST(walkable, a_way_goes_round_the_ground_others_keep_and_not_through_it) {
+    const auto m = square_with_hole();
+    room::walk_work work;
+    const std::vector<std::vector<walk_point>> post{{{40, 5}, {60, 5}, {60, 25}, {40, 25}}};
+    EXPECT_FALSE(room::clear_of(post, {10, 15}, {90, 15}));
+    EXPECT_TRUE(room::clear_of(post, {10, 5}, {90, 5})) << "along its edge";
+    EXPECT_TRUE(room::clear_of(post, {40, 5}, {40, 25})) << "along its side";
+    EXPECT_FALSE(room::clear_of(post, {40, 5}, {60, 25})) << "from corner to corner";
+    // Over it (nearer than between it and the hole's edge, where both ways are as open).
+    const auto round = m.find({10, 10}, {90, 10}, work, post);
+    EXPECT_TRUE(round.reaches);
+    EXPECT_EQ(round.points, (std::vector<walk_point>{{40, 5}, {60, 5}, {90, 10}}));
+    // A place in it: as near as the way comes.
+    const auto near = m.find({10, 10}, {45, 15}, work, post);
+    EXPECT_FALSE(near.reaches);
+    ASSERT_FALSE(near.points.empty());
+    EXPECT_EQ(near.points.back(), (walk_point{40, 5}));
+    // One that shuts the way above the hole: round by the other side.
+    const std::vector<std::vector<walk_point>> shut{{{40, -10}, {60, -10}, {60, 35}, {40, 35}}};
+    const auto other = m.find({10, 10}, {90, 10}, work, shut);
+    EXPECT_TRUE(other.reaches);
+    for (const auto& p : other.points)
+        EXPECT_TRUE(p.second >= 70 || p == (walk_point{90, 10})) << p.first << ", " << p.second;
+}
+
+TEST(room_actor, a_walk_goes_round_an_actor_that_keeps_its_ground) {
+    // How near (across, or three times down) the two come as the captain walks across under the
+    // hole, the mate standing in the way, coming to stand in it, or walking the other way.
+    enum class mate { stands, comes, meets };
+    for (const bool keeps : {false, true})
+        for (const auto way : {mate::stands, mate::comes, mate::meets}) {
+            auto d = walking_room();
+            const int cap = actor_in(*d, R"({"id": "captain", "costume": "captain",
+                                             "at": [10, 100], "speed": 70})");
+            const int other = actor_in(*d, R"({"id": "mate", "costume": "mate",
+                                               "at": [80, 100], "speed": 70})");
+            if (keeps) {
+                d->keep_ground(other, 18, 6);
+                d->keep_ground(cap, 18, 6);
+            }
+            if (way != mate::stands)
+                d->place(other, way == mate::comes ? 80 : 150, way == mate::comes ? 118 : 100);
+            auto walk = d->walk(cap, 150, 100, true);
+            ASSERT_TRUE(walk);
+            if (way == mate::comes)
+                ASSERT_TRUE(d->walk(other, 80, 100, false));
+            if (way == mate::meets)
+                ASSERT_TRUE(d->walk(other, 10, 100, false));
+            bool through = false;
+            int ticks = 0;
+            for (; ticks < 400 && d->moving(cap); ++ticks) {
+                d->step();
+                const auto& a = d->at(cap).record;
+                const auto& b = d->at(other).record;
+                through |= std::abs(a.x - b.x) < 12 && std::abs(a.y - b.y) < 4;
+            }
+            EXPECT_EQ(through, !keeps) << static_cast<int>(way);
+            EXPECT_LT(ticks, 200) << static_cast<int>(way);
+            EXPECT_EQ(d->take_walk_end(*walk), room::walk_end::arrived) << static_cast<int>(way);
+        }
+    // An actor put inside the ground walks out of it, and one hidden keeps none.
+    auto d = walking_room();
+    const int cap =
+        actor_in(*d, R"({"id": "c", "costume": "captain", "at": [84, 101], "speed": 70})");
+    const int other = actor_in(*d, R"({"id": "m", "costume": "mate", "at": [80, 100]})");
+    d->keep_ground(other, 18, 6);
+    ASSERT_TRUE(d->walk(cap, 150, 100, false));
+    for (int k = 0; k < 200 && d->moving(cap); ++k)
+        d->step();
+    EXPECT_EQ(d->at(cap).record.x, 150);
+    d->show(other, false);
+    ASSERT_TRUE(d->walk(cap, 10, 100, false));
+    EXPECT_EQ(d->at(cap).path.size(), 1u);
+}
+
 TEST(room_actor, a_costume_with_the_ways_between_walks_them_and_one_without_does_not) {
     auto d = walking_room();
     const int mate = actor_in(*d, R"({"id": "mate", "costume": "mate", "at": [10, 10]})");

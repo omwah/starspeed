@@ -82,10 +82,11 @@ ark in, how each people stands; `long_ebb_ending.cpp`, with the words listed in 
 **The ark's bridge as a room** (`rooms/bridge.json`, `scripts/bridge.lua`; the format is in
 [docs/modding/experimental/rooms.md](../../docs/modding/experimental/rooms.md)) is not in the game yet: nothing leads
 there. `starspeed --data games/long_ebb --room bridge --entry hatch` opens it alone. The pilot comes in by the hatch, walks to the desk and is briefed in the Warden's own conversation, shown in the room; Return, the
-other act keys or a click end the walk. Then the Warden, the chart desk, the forward window, the case of garden seed and the two pairs of
-empty seats can be walked to, by the pointer, the keys or a gamepad, and the hatch leaves. The picture, the set file and the sprites' files are
+other act keys or a click end the walk. The Warden then goes
+round between its desk, the window, the seed case and the hatch, stops and turns to a pilot who comes near, and goes on as they leave. The Warden, the chart desk, the forward window, the case of garden seed and the two pairs of
+empty seats can be walked to, by the pointer, the keys or a gamepad, and the hatch leaves. The picture and the set file are
 made from one table of measures ([pictures](tools/pictures.md#the-bridge-as-a-room)). The pilot's figure is
-one of three by the variable `mod.long-ebb.pilot` (1 to 3; none: the first), and the Warden is the talk's figure at a person's height until it has one with legs.
+one of three by the variable `mod.long-ebb.pilot` (1 to 3; none: the first), and another of the three stands in for the Warden until it has a figure that walks.
 
 **The game's 3D scenes** (`scripts/scenes.lua`, their sets in `scenes/3d/`; Escape skips each, and none puts words up):
 the *Patient Hand* before her gold sun and the *Marrow* coming alongside her airlock, as a new game begins and before the

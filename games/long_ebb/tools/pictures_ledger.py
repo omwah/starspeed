@@ -30,13 +30,11 @@ def entries():
     out = [("tools/palette.json", "tools/palette.py", "python3 tools/palette.py", [], None)]
     for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame"):
         out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
-    # the ark's bridge as a room: its picture, the Warden and the three pilots in it, and the files cut to them
-    bridge = BLENDER + "tools/rooms.py -- 'bridge_*' tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
+    # the ark's bridge as a room: its picture, the three pilots in it, and its set file
+    bridge = BLENDER + "tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
     inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
-    for n in ("pictures/bridge_room.png", "sprites/bridge_warden.png"):
-        out.append((n, "tools/pictures.py", bridge, inputs, sum(b"bridge_room") if n.startswith("pictures") else None))
-    for n in ("rooms/bridge.json", "sprites/bridge_warden.json"):
-        out.append((n, "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py", "tools/warden.py"], None))
+    out.append(("pictures/bridge_room.png", "tools/pictures.py", bridge, inputs, sum(b"bridge_room")))
+    out.append(("rooms/bridge.json", "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py"], None))
     figure = ["tools/%s" % n for n in ("bridge_pilots.py", "bridge_pilot_sheets.py", "pilots.py", "pilot_rig.py", "pilot_frames.py",
                                        "pilot_schemes.json", "parts.py", "sdf.py", "blend.py", "quantise.py", "palette.json",
                                        "bridge_room.py")]

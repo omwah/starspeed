@@ -830,10 +830,10 @@ licence = "CC0-1.0"
 [[file]]
 path = "pictures/bridge_room.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- 'bridge_*' tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
+command = "blender --background --factory-startup --python tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
 seed = 1161
-sha256 = "39fb510092cb804e83e7b54ecafd4e7f55b16fce789a3dddce82c7ca809257a1"
+sha256 = "9ec2941dcd94e639b622681a41bff336677ef30a652042107147105449f70685"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1234,14 +1234,6 @@ generator = "tools/bridge_pilot_sheets.py"
 command = "blender --background --factory-startup --python tools/bridge_pilots.py -- C tools/build/pilots frames && python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1"
 inputs = ["tools/bridge_pilots.py", "tools/bridge_pilot_sheets.py", "tools/pilots.py", "tools/pilot_rig.py", "tools/pilot_frames.py", "tools/pilot_schemes.json", "tools/parts.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/suit_c.py"]
 sha256 = "fc3e0568d7965b8449b99b61248d927d515c4980e3f75b811ce544eeea7c2bdd"
-licence = "CC0-1.0"
-
-[[file]]
-path = "sprites/bridge_warden.png"
-generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- 'bridge_*' tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
-sha256 = "cd6de46689258674c334adc9a421e72cdc43f308bf810b32e63c896cbc1096d7"
 licence = "CC0-1.0"
 
 [[file]]

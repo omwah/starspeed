@@ -23,7 +23,6 @@ sys.dont_write_bytecode = True
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-import bridge_room as bridge
 import cabins
 import chart_table
 import ending_places as E
@@ -426,7 +425,7 @@ SYSTEM_RAMPS = {
 
 
 def bridge_room(src, game):
-    """The ark's bridge to walk about (bridge_room.py): its picture, and the Warden's frames in it."""
+    """The ark's bridge to walk about (bridge_room.py)."""
     rgba = load(src, "bridge_room")
     # (What has hardly a colour of its own, the plates of the deck and the walls, is cooled to the steel the bridge is
     # made of: the palette has no dull warm greys, and mapped as they are they come out in blots of green and rust.)
@@ -435,20 +434,6 @@ def bridge_room(src, game):
     rgba[..., :3] *= 1 + dull * (np.array([0.74, 0.98, 1.26], dtype=np.float32) - 1)
     Q.write_indexed(os.path.join(game, "pictures", "bridge_room.png"),
                     Q.quantise(bloom(rgba[..., :3], 0.8, 0.35), Q.entries(P, without=["grey"]), dither=0.03, p=P), P, clear=False)
-    # the Warden: what a frame does not move is the first frame's, as its translator's sheet is made (terrain, above)
-    _, _, w, h = bridge.WARDEN_BOX
-    across, count = bridge.WARDEN_ACROSS, len(bridge.WARDEN_POSES)
-    sheet, first = np.zeros((h * -(-count // across), w * across), dtype=np.uint8), None
-    for k in range(count):
-        fr = load(src, "bridge_warden.%d" % k, (w, h))
-        if first is None:
-            first = fr
-        moved = gaussian_filter(np.abs(fr - first).max(axis=-1), 1.2) > 0.02
-        fr = np.where(moved[..., None], fr, first)
-        idx = Q.quantise(bloom(fr[..., :3] * fr[..., 3:], 0.8, 0.22), dither=0.03, p=P)
-        idx[fr[..., 3] < 0.5] = 0
-        sheet[k // across * h:(k // across + 1) * h, k % across * w:(k % across + 1) * w] = idx
-    Q.write_indexed(os.path.join(game, "sprites", "bridge_warden.png"), sheet, P)
 
 
 def system(src, game, name):

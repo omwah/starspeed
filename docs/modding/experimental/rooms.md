@@ -511,6 +511,14 @@ walks in a tick, below), the click does nothing at all: the actor does not walk,
 | `a:face(way)`, `a:face(x, y)`, `a:face(object)` | turns it at once: to a way (`"s"`, ..., `"se"`), or toward a place or an object's middle (a string that is a way is taken as one, not as an id) |
 | `a:facing()` | the way it faces |
 | `a:dress(costume)` | puts it in another costume, a sprite with the tags every costume has: it goes on standing, walking or talking where it is. An error where there is no such sprite or it lacks a tag; the costume is then as it was. A save does not keep it: the room's function dresses the actor again as a loaded game enters the room (the Long Ebb's bridge gives the pilot the player's choice of three so) |
+| `a:keep_ground(across, down)` | the other actors' walks go round the ground about its feet, `across` units to each side and `down` units up and down the picture (0 to 4096, at a scale of 100 percent; `0, 0`: none, as an actor is made): see below. A save does not keep it: the room's function gives it again |
+
+**Actors in each other's way.** Actors walk through one another unless one keeps its ground (`a:keep_ground`). The
+ground is a ring of eight corners about its feet. A walk goes round the ground of every actor that stands still, as it
+does round a hole; where one comes to stand on the way of a walk that goes on, or one that walks is about to be met, the
+way is found again from there. A place inside another's ground is walked toward, as a place out of reach is, and an
+object whose `walk_to` it is is acted on from there. An actor already inside another's ground walks out of it. A hidden
+actor keeps none.
 
 An actor has no states: `o:set_state` raises an error; `o:play(tag)` plays a tag of its costume until it walks, turns or
 talks. Every other object call works on an actor. A call of an actor's on an object that is none raises an error
