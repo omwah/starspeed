@@ -1,0 +1,29 @@
+{
+  "ranges": {"first": 144, "second": 128, "third": 112},
+  "pilots": {
+    "A": {"sprite": "bridge_pilot_1", "colours": ["cloth", "yoke", "shell"], "schemes": [
+      {"name": "Blue Watch", "first": ["steel", 0.16, 0.56], "second": ["paint+orrow", 0.2, 0.66], "third": ["grey:0-11+vellid:12-15", 0.36, 0.98]},
+      {"name": "Night Side", "first": ["grey", 0.1, 0.42], "second": ["signal", 0.24, 0.78], "third": ["steel", 0.16, 0.66]},
+      {"name": "Signal Red", "first": ["steel", 0.34, 0.86], "second": ["orrow", 0.2, 0.62], "third": ["grey", 0.36, 0.98]},
+      {"name": "Green Deck", "first": ["sesh+grey", 0.16, 0.58], "second": ["paint", 0.36, 0.9], "third": ["grey:0-11+vellid:12-15", 0.36, 0.98]},
+      {"name": "Violet Hour", "first": ["dust+grey", 0.14, 0.52], "second": ["glow", 0.32, 0.84], "third": ["grey", 0.36, 0.98]},
+      {"name": "Long Sun", "first": ["paint+grey", 0.2, 0.72], "second": ["warden+steel", 0.18, 0.58], "third": ["paint", 0.4, 0.95]}
+    ]},
+    "B": {"sprite": "bridge_pilot_2", "colours": ["plates", "canvas", "iron"], "schemes": [
+      {"name": "Yard Yellow", "first": ["glow", 0.36, 0.87], "second": ["paint+grey", 0.17, 0.54], "third": ["steel", 0.12, 0.6]},
+      {"name": "Red Lead", "first": ["orrow", 0.18, 0.7], "second": ["steel+grey", 0.14, 0.5], "third": ["grey", 0.12, 0.6]},
+      {"name": "Hull Grey", "first": ["grey", 0.18, 0.7], "second": ["steel", 0.12, 0.46], "third": ["orrow", 0.16, 0.62]},
+      {"name": "Old Copper", "first": ["sesh+steel", 0.2, 0.78], "second": ["paint+grey", 0.16, 0.5], "third": ["paint", 0.16, 0.72]},
+      {"name": "White Room", "first": ["grey", 0.34, 0.97], "second": ["steel", 0.18, 0.6], "third": ["warden", 0.16, 0.66]},
+      {"name": "Deep Blue", "first": ["warden+steel", 0.18, 0.72], "second": ["grey", 0.14, 0.5], "third": ["paint", 0.24, 0.82]}
+    ]},
+    "C": {"sprite": "bridge_pilot_3", "colours": ["coat", "hood", "bottle"], "schemes": [
+      {"name": "Old Canvas", "first": ["paint+grey", 0.17, 0.68], "second": ["orrow", 0.16, 0.56], "third": ["sesh", 0.16, 0.66]},
+      {"name": "Rust Coat", "first": ["paint+orrow", 0.18, 0.6], "second": ["signal", 0.16, 0.58], "third": ["steel", 0.18, 0.74]},
+      {"name": "Ash Coat", "first": ["grey", 0.18, 0.68], "second": ["glow", 0.24, 0.74], "third": ["orrow", 0.18, 0.66]},
+      {"name": "Tide Green", "first": ["sesh+grey", 0.18, 0.62], "second": ["vellid:9-15+grey:0-11", 0.22, 0.86], "third": ["glow", 0.26, 0.82]},
+      {"name": "Plum Coat", "first": ["dust+grey", 0.16, 0.54], "second": ["paint", 0.22, 0.76], "third": ["ice", 0.24, 0.84]},
+      {"name": "Soot", "first": ["grey", 0.09, 0.4], "second": ["orrow", 0.18, 0.62], "third": ["paint", 0.22, 0.8]}
+    ]}
+  }
+}

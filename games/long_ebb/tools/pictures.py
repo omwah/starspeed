@@ -426,7 +426,7 @@ SYSTEM_RAMPS = {
 
 
 def bridge_room(src, game):
-    """The ark's bridge to walk about (bridge_room.py): its picture, the Warden's frames in it and the stand-in's."""
+    """The ark's bridge to walk about (bridge_room.py): its picture, and the Warden's frames in it."""
     rgba = load(src, "bridge_room")
     # (What has hardly a colour of its own, the plates of the deck and the walls, is cooled to the steel the bridge is
     # made of: the palette has no dull warm greys, and mapped as they are they come out in blots of green and rust.)
@@ -449,20 +449,6 @@ def bridge_room(src, game):
         idx[fr[..., 3] < 0.5] = 0
         sheet[k // across * h:(k // across + 1) * h, k % across * w:(k % across + 1) * w] = idx
     Q.write_indexed(os.path.join(game, "sprites", "bridge_warden.png"), sheet, P)
-    # the stand-in: a shadow lies under its feet, thinning out to its edge
-    w, h = bridge.PILOT_BOX
-    across, count = bridge.PILOT_ACROSS, len(bridge.PILOT_FRAMES)
-    y, x = np.mgrid[0:h, 0:w]
-    out = np.hypot((x - bridge.PILOT_FEET[0]) / 66.0, (y - bridge.PILOT_FEET[1] - 2) / 19.0)
-    grain = np.tile(Q.BAYER8, (h // 8 + 1, w // 8 + 1))[:h, :w] / 64.0
-    shadow = np.where(out + 0.45 * grain < 1.0, P["ramps"]["steel"][0], 0)
-    sheet = np.zeros((h * -(-count // across), w * across), dtype=np.uint8)
-    for k in range(count):
-        fr = load(src, "bridge_pilot.%d" % k, (w, h))
-        idx = Q.quantise(fr[..., :3], dither=0.025, p=P)
-        idx = np.where(fr[..., 3] < 0.5, shadow, idx)
-        sheet[k // across * h:(k // across + 1) * h, k % across * w:(k % across + 1) * w] = idx
-    Q.write_indexed(os.path.join(game, "sprites", "bridge_pilot.png"), sheet, P)
 
 
 def system(src, game, name):

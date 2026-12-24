@@ -30,14 +30,22 @@ def entries():
     out = [("tools/palette.json", "tools/palette.py", "python3 tools/palette.py", [], None)]
     for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame"):
         out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
-    # the ark's bridge as a room: its picture, the Warden and the pilot's stand-in in it, and the files cut to them
+    # the ark's bridge as a room: its picture, the Warden and the three pilots in it, and the files cut to them
     bridge = BLENDER + "tools/rooms.py -- 'bridge_*' tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
     inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
-    for n in ("pictures/bridge_room.png", "sprites/bridge_warden.png", "sprites/bridge_pilot.png"):
+    for n in ("pictures/bridge_room.png", "sprites/bridge_warden.png"):
         out.append((n, "tools/pictures.py", bridge, inputs, sum(b"bridge_room") if n.startswith("pictures") else None))
-    for n in ("rooms/bridge.json", "sprites/bridge_warden.json", "sprites/bridge_pilot_1.json", "sprites/bridge_pilot_2.json",
-              "sprites/bridge_pilot_3.json"):
+    for n in ("rooms/bridge.json", "sprites/bridge_warden.json"):
         out.append((n, "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py", "tools/warden.py"], None))
+    figure = ["tools/%s" % n for n in ("bridge_pilots.py", "bridge_pilot_sheets.py", "pilots.py", "pilot_rig.py", "pilot_frames.py",
+                                       "pilot_schemes.json", "parts.py", "sdf.py", "blend.py", "quantise.py", "palette.json",
+                                       "bridge_room.py")]
+    for k, suit in enumerate("ABC", 1):
+        cmd = BLENDER + ("tools/bridge_pilots.py -- %s tools/build/pilots frames && "
+                         "python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1" % suit)
+        for end in ("png", "json"):
+            out.append(("sprites/bridge_pilot_%d.%s" % (k, end), "tools/bridge_pilot_sheets.py", cmd,
+                        figure + ["tools/suit_%s.py" % suit.lower()], None))
     # the engine room's fans turning: the room built again for each step, with the room's own seed
     out.append(("pictures/room_fans.png", "tools/pictures.py",
                 BLENDER + "tools/rooms.py -- room_fans tools/build && python3 tools/pictures.py tools/build . room_fans",

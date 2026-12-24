@@ -1,13 +1,12 @@
-"""The ark's bridge as a room to walk about, built in code: its picture, the Warden in it, and a plain stand-in
-for the pilot.
+"""The ark's bridge as a room to walk about, built in code: its picture, and the Warden in it.
 
-rooms.py renders its scenes (SCENES, below): `bridge_room` the picture, `bridge_warden.<k>` the Warden's frame k of
-WARDEN_FRAMES, and `bridge_pilot.<k>` the pilot's frame k of PILOT_FRAMES. pictures.py packs them (`bridge_room`), and
+rooms.py renders its scenes (SCENES, below): `bridge_room` the picture, and `bridge_warden.<k>` the Warden's frame k of
+WARDEN_POSES. pictures.py packs them (`bridge_room`), and
 
-    python3 tools/bridge_room.py .          # writes rooms/bridge.json, sprites/bridge_warden.json, sprites/bridge_pilot_<n>.json
+    python3 tools/bridge_room.py .          # writes rooms/bridge.json and sprites/bridge_warden.json
     python3 tools/bridge_room.py --check .  # exits 1 if they are not what this would write
 
-makes the room's set file and the sprites' files from the same measures, with no Blender: everything of the room
+makes the room's set file and the Warden's sprite's file from the same measures, with no Blender: everything of the room
 that is walked on, pointed at or stood behind is given here once, in the room's own measure (a unit is about 0.75 of
 a metre: x to the right, y away from the eye, z up; the Warden's desk stands at the middle), and `seen` says where
 the camera puts it. Move a thing here and its picture, its area, its place to stand and what it hides move together.
@@ -16,9 +15,9 @@ The room is made for people: the pilot is 2.45 units tall, and so is the Warden.
 legs, the one of warden.py stands in for it, brought down to that height (STEWARD) behind a desk that hides where it
 ends; only the frames whose jaw is shut are rendered, as only those are played. The desk is in the room's picture and is
 cut out of the Warden's frames (what of it stands before the figure is clear there), so another figure takes the
-Warden's place with a new sprite and nothing else. The pilot is a stand-in too: a closed suit with no marks on it. The
-player will choose one of three pilots, each a costume of its own (PILOTS): a sprite with the stand-in's tags, its feet
-at each frame's origin. All three show the stand-in's sheet until they have their own.
+Warden's place with a new sprite and nothing else. The
+player chooses one of three pilots (PILOTS), which bridge_pilots.py renders with this room's camera and light and
+bridge_pilot_sheets.py packs.
 """
 import json
 import math
@@ -136,37 +135,17 @@ WARDEN_ACROSS = 4
 WARDEN_STEP = 77                               # ticks of a step of the loop, as sprites/warden.json has it
 
 # ---------------------------------------------------------------------------------------------
-# The stand-in's frames: (the way it faces, what it does, how far through it is)
+# The pilots the player chooses among, by the number of the choice (from 1), and the frame each is drawn in
 
-# The pilots the player chooses among, by the number of the choice (from 1): their costumes, and the sheet of each.
-PILOTS = {"bridge_pilot_1": "bridge_pilot.png", "bridge_pilot_2": "bridge_pilot.png", "bridge_pilot_3": "bridge_pilot.png"}
+PILOTS = ("bridge_pilot_1", "bridge_pilot_2", "bridge_pilot_3")
 PILOT_BOX = (300, 450)
 PILOT_FEET = (150, 385)
-PILOT_ACROSS = 13
-PILOT_FRAMES = []
-PILOT_TAGS = {}
-STEPS = 8
-
-
-def _pilot_frames():
-    for way in ("s", "n", "e"):
-        for what, count, ticks in (("stand", 2, (150, 90)), ("walk", STEPS, (8,) * STEPS), ("talk", 3, (16, 22, 16))):
-            first = len(PILOT_FRAMES)
-            for k in range(count):
-                PILOT_FRAMES.append((way, what, k, ticks[k]))
-            tag = {"from": first, "to": first + count - 1}
-            if way == "e":
-                tag["mirror_as"] = what + "_w"
-            PILOT_TAGS["%s_%s" % (what, way)] = tag
-
-
-_pilot_frames()
-
+PILOT_SPEED = 290      # what their walks are timed for (tools/pilot_frames.py)
 
 # ---------------------------------------------------------------------------------------------
 # The files
 
-DESK_LINE = at(0, DESK_Y - DESK_SIZE[1] / 2)[1]  # who stands nearer than this is before the desk
+DESK_LINE = at(0, DESK_Y)[1]  # who stands nearer than this is before the desk
 
 
 def set_file():
@@ -195,19 +174,23 @@ def set_file():
         {"id": "warden", "name": "The Warden", "sprite": "bridge_warden", "at": list(WARDEN_BOX[:2]),
          "baseline": DESK_LINE + 1, "walk_to": at(*DESK), "facing": "e"},
     ]
-    # What stands before the pilot: the chart desk, the case, and the seats and consoles behind which nobody walks.
-    table = [at(TABLE["x"] + 1.24 * TABLE["r"] * math.cos(R(a)), TABLE["y"] + 1.24 * TABLE["r"] * math.sin(R(a)), TABLE["z"] + 0.16)
-             for a in range(0, 181, 30)]
-    foot = [at(TABLE["x"] - 1.24 * TABLE["r"], TABLE["y"], 0.62), at(TABLE["x"] - 0.75, TABLE["y"] - 0.9, 0.0),
-            at(TABLE["x"] + 0.75, TABLE["y"] - 0.9, 0.0), at(TABLE["x"] + 1.24 * TABLE["r"], TABLE["y"], 0.62)]
+    # What stands before the pilot: the chart desk (its top, its column with the struts, its foot: an outline round all
+    # three would take in bare floor), the case and the Warden's desk. A thing hides who is farther than its middle.
+    def round_of(r, z, lean=0.0):
+        c, s = math.cos(R(lean)), math.sin(R(lean))
+        return [(TABLE["x"] + r * math.cos(R(a)), TABLE["y"] + r * math.sin(R(a)) * c, z + r * math.sin(R(a)) * s) for a in range(0, 360, 20)]
+
+    top = hull(round_of(1.135 * TABLE["r"], TABLE["z"] - 0.15, 13) + round_of(1.135 * TABLE["r"], TABLE["z"] + 0.09, 13))
+    column = hull(round_of(0.44, 0.1) + round_of(0.62, 0.72))
+    foot = hull(round_of(0.86, 0.0) + round_of(0.86, 0.12))
     case = hull(solid_box(CASE["x"], CASE["y"], 0, CASE["w"] + 0.18, CASE["d"] + 0.16, 0.14)
-                + solid_box(CASE["x"], CASE["y"], 0.14, CASE["w"] + 0.02, CASE["d"] + 0.08, CASE["h"])
-                + solid_box(CASE["x"], CASE["y"], CASE["h"] + 0.1, 0.44, 0.06, 0.25))
-    desk = hull(solid_box(0, DESK_Y, 0, DESK_SIZE[0], DESK_SIZE[1], DESK_TOP - 0.18)
-                + solid_box(0, DESK_Y + 0.2, DESK_TOP - 0.2, 1.5, 0.1, 0.2))
-    walk_behinds = [{"poly": desk, "baseline": DESK_LINE},
-                    {"poly": table + foot, "baseline": at(0, TABLE["y"] - 0.9)[1]},
-                    {"poly": case, "baseline": at(0, CASE["y"] - 0.4)[1]}]
+                + solid_box(CASE["x"], CASE["y"], 0.14, CASE["w"] + 0.02, CASE["d"] + 0.08, CASE["h"]))
+    handle = hull(solid_box(CASE["x"], CASE["y"], CASE["h"], 0.44, 0.06, 0.29))
+    desk = hull(solid_box(0, DESK_Y, 0, DESK_SIZE[0] + 0.04, DESK_SIZE[1], DESK_TOP - 0.18))
+    board = hull(solid_box(0, DESK_Y + 0.14, DESK_TOP - 0.24, 1.46, 0.06, 0.24))
+    walk_behinds = [{"poly": p, "baseline": line} for line, polys in
+                    ((DESK_LINE, (desk, board)), (at(0, TABLE["y"])[1], (top, column, foot)), (at(0, CASE["y"])[1], (case, handle)))
+                    for p in polys]
     far, near = seen(0, FAR)[1], seen(0, NEAR)[1]
     return {
         "format": 3, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "seed": 5, "objects": objects,
@@ -216,7 +199,7 @@ def set_file():
                       "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE)]}],
         "walk_behinds": walk_behinds,
         "scale": {"far": [int(round(far)), int(round(100 * unit(FAR) / unit(NEAR)))], "near": [int(round(near)), 100]},
-        "actors": [{"id": "pilot", "costume": next(iter(PILOTS)), "at": at(*BY_HATCH), "facing": "s", "speed": 330,
+        "actors": [{"id": "pilot", "costume": PILOTS[0], "at": at(*BY_HATCH), "facing": "s", "speed": PILOT_SPEED,
                     "player": True}],
     }
 
@@ -238,14 +221,6 @@ def warden_file():
             "points": {"head": {"at": [WARDEN_BOX[2] // 2, at(0, 0, TALL + 0.12)[1] - WARDEN_BOX[1]]}}, "hit": "pixels"}
 
 
-def pilot_file(sheet):
-    w, h = PILOT_BOX
-    frames = [{"cut": [k % PILOT_ACROSS * w, k // PILOT_ACROSS * h, w, h], "origin": list(PILOT_FEET), "ticks": f[3]}
-              for k, f in enumerate(PILOT_FRAMES)]
-    return {"format": 1, "sheet": sheet, "frames": frames, "tags": PILOT_TAGS,
-            "points": {"head": {"at": [PILOT_FEET[0], 26]}}, "hit": "pixels"}
-
-
 def text(value, depth=0):
     """JSON with one short thing to a line."""
     flat = json.dumps(value)
@@ -259,8 +234,6 @@ def text(value, depth=0):
 
 
 FILES = {"rooms/bridge.json": set_file, "sprites/bridge_warden.json": warden_file}
-for _name, _sheet in PILOTS.items():
-    FILES["sprites/%s.json" % _name] = lambda sheet=_sheet: pilot_file(sheet)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -596,133 +569,9 @@ def bridge_warden(k):
     return _alone(before, WARDEN_BOX, 96)
 
 
-def pilot_joints(what, k):
-    """The stand-in's angles, in degrees: each leg's thigh and knee, each arm's swing and elbow, the head and trunk."""
-    p = dict(thigh=[0.0, 0.0], knee=[2.0, 2.0], swing=[4.0, -4.0], elbow=[14.0, 14.0], nod=0.0, lean=2.0, breath=0.0)
-    if what == "stand":
-        p["breath"] = 0.012 * k
-        p["nod"] = 2.0 * k
-    elif what == "talk":
-        p["nod"] = (2.0, 9.0, 4.0)[k]
-        p["swing"] = [(12.0, 30.0, 22.0)[k], -4.0]
-        p["elbow"] = [(40.0, 78.0, 62.0)[k], 14.0]
-    else:
-        for leg in (0, 1):
-            a = 2 * math.pi * k / STEPS + leg * math.pi
-            p["thigh"][leg] = 25.0 * math.sin(a) + 3.0
-            p["knee"][leg] = 7.0 + 50.0 * max(0.0, math.cos(a - 0.25)) ** 1.6
-            p["swing"][leg] = -22.0 * math.sin(a)
-            p["elbow"][leg] = 26.0
-        p["lean"] = 5.0
-    return p
-
-
-def stand_in(way, what, k):
-    """The plain suit, its feet at the origin of its own space, facing -y before it is turned."""
-    import bpy
-    import blend as B
-    from blend import pal
-    from mathutils import Matrix, Vector
-    before = set(bpy.data.objects)
-    suit = B.mat("suit", pal("grey", 9), 0.9, bump=0.35, bscale=60, wear=pal("grey", 8), wscale=5, wamount=0.62, grain=0.3)
-    joint = B.mat("suit_joint", pal("steel", 6), 0.8, bump=0.3, bscale=80, grain=0.3)
-    hard = B.mat("suit_hard", pal("steel", 9), 0.45, 0.3, grain=0.2)
-    boot = B.mat("suit_boot", pal("steel", 4), 0.7, bump=0.2, bscale=50)
-    visor = B.mat("suit_visor", pal("grey", 1), 0.12, 0.2)
-    p = pilot_joints(what, k)
-    thigh, shin, ankle = 0.56, 0.52, 0.13
-
-    def bar(a, b, r1, r2, m):
-        a, b = Vector(a), Vector(b)
-        d = b - a
-        o = B.cyl((a + b) / 2, r1, d.length, m, verts=24, r2=r2)
-        o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
-        B.ball(a, r1, m, segs=20)
-        B.ball(b, r2, m, segs=20)
-
-    def down(deg):
-        """The way a limb hangs that is swung `deg` forward."""
-        return Vector((0.0, -math.sin(R(deg)), -math.cos(R(deg))))
-    legs = []
-    for leg in (0, 1):
-        k1 = down(p["thigh"][leg]) * thigh
-        k2 = k1 + down(p["thigh"][leg] - p["knee"][leg]) * shin
-        legs.append((k1, k2))
-    hip = max(-k2.z for _, k2 in legs) + ankle            # the lower foot is on the floor
-    for leg, side in ((0, -1), (1, 1)):
-        root = Vector((side * 0.15, 0.0, hip))
-        k1, k2 = legs[leg]
-        bar(root, root + k1, 0.155, 0.12, suit)
-        bar(root + k1, root + k2, 0.115, 0.095, suit)
-        B.ball(root + k1 + Vector((0, -0.05, 0)), 0.1, joint, scale=(1, 0.8, 1.1), segs=20)
-        pitch = p["thigh"][leg] - p["knee"][leg]
-        toe = max(-24.0, min(18.0, pitch))
-        o = B.box(root + k2 + Matrix.Rotation(R(toe), 3, "X") @ Vector((0, -0.08, -0.05)), (0.2, 0.42, 0.17), boot, 0.05, rot=(R(toe), 0, 0))
-        del o
-        B.cyl(root + k2 + Vector((0, 0, 0.06)), 0.115, 0.1, joint, verts=20)
-    bend = Matrix.Rotation(R(p["lean"]), 3, "X")
-    waist = Vector((0, 0, hip))
-
-    def trunk(x, y, z):
-        return waist + bend @ Vector((x, y, z))
-    rot = (R(p["lean"]), 0, 0)
-    swell = 1.0 + p["breath"]
-    B.ball(trunk(0, 0.0, 0.04), 1.0, suit, scale=(0.29, 0.21, 0.2), rot=rot)
-    B.cyl(trunk(0, 0, 0.18), 0.25, 0.1, joint, rot=rot, verts=32, bevel=0.02).scale = (1.05, 0.8, 1)
-    B.ball(trunk(0, 0.0, 0.47), 1.0, suit, scale=(0.34 * swell, 0.24 * swell, 0.33), rot=rot)
-    B.box(trunk(0, 0.27, 0.46), (0.44, 0.2, 0.56), hard, 0.06, rot=rot)                 # the pack
-    B.box(trunk(0, -0.235, 0.43), (0.24, 0.07, 0.17), hard, 0.025, rot=rot)              # the box on the chest
-    B.cyl(trunk(0, 0, 0.76), 0.2, 0.08, hard, rot=rot, verts=36, bevel=0.015)            # the collar's ring
-    turn = Matrix.Rotation(R(p["lean"] + p["nod"]), 3, "X")
-    neck = trunk(0, 0, 0.78)
-    skull = neck + turn @ Vector((0, 0, 0.2))
-    B.ball(skull, 0.255, suit, scale=(1, 1.04, 1.04), segs=48)
-    glass = B.ball(skull + turn @ Vector((0, -0.065, 0.01)), 0.225, visor, scale=(0.98, 0.98, 0.82), segs=48)
-    glass.rotation_euler = turn.to_euler()
-    for s in (-1, 1):
-        B.cyl(skull + turn @ Vector((s * 0.25, 0.02, 0.0)), 0.075, 0.06, hard, rot=(0, R(90), 0), verts=20, bevel=0.01)
-    for arm, side in ((0, -1), (1, 1)):
-        sh = trunk(side * 0.36, 0, 0.63)
-        out = Matrix.Rotation(R(side * -9), 3, "Y")
-        up = out @ down(p["swing"][arm]) * 0.42
-        fore = out @ down(p["swing"][arm] + p["elbow"][arm]) * 0.38
-        B.ball(sh, 0.135, joint, segs=24)
-        bar(sh, sh + up, 0.115, 0.095, suit)
-        bar(sh + up, sh + up + fore, 0.095, 0.08, suit)
-        B.cyl(sh + up + fore * 0.98, 0.095, 0.07, joint, verts=20).rotation_euler = fore.to_track_quat("Z", "Y").to_euler()
-        B.ball(sh + up + fore * 1.2, 0.095, boot, scale=(0.75, 1, 1.05), segs=20)
-    root = bpy.data.objects.new("stand_in", None)
-    bpy.context.scene.collection.objects.link(root)
-    for o in set(bpy.data.objects) - before:
-        if o.parent is None and o is not root:
-            o.parent = root
-    root.rotation_euler = (0, 0, {"s": 0.0, "e": R(90), "n": R(180)}[way])
-    return root
-
-
-def bridge_pilot(k):
-    """The stand-in's frame k, alone, at the front of the floor in the bridge's light."""
-    import bpy
-    import blend as B
-    from blend import pal
-    B.world(pal("warden", 8), 0.35)
-    floor = B.box((0, 0, -0.05), (30, 34, 0.1), B.mat("floor", pal("steel", 5), 0.6, 0.3))
-    light()
-    B.lamp((-3.0, NEAR - 5.0, 5.0), 110, pal("glow", 29), kind="AREA", size=3.0, rot=(R(55), 0, R(-30)))
-    B.camera(EYE, rot=(R(90 - DOWN), 0, 0), lens=LENS)
-    before = set(bpy.data.objects)
-    way, what, step, _ = PILOT_FRAMES[k]
-    stand_in(way, what, step).location = (0, NEAR, 0)
-    del floor
-    fx, fy = at(0, NEAR)
-    return _alone(before, (fx - PILOT_FEET[0], fy - PILOT_FEET[1], PILOT_BOX[0], PILOT_BOX[1]), 48)
-
-
 SCENES = {"bridge_room": bridge_room}
 for _k in range(len(WARDEN_POSES)):
     SCENES["bridge_warden.%d" % _k] = lambda k=_k: bridge_warden(k)
-for _k in range(len(PILOT_FRAMES)):
-    SCENES["bridge_pilot.%d" % _k] = lambda k=_k: bridge_pilot(k)
 
 
 def main():
