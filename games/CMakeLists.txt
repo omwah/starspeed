@@ -76,7 +76,7 @@ add_custom_target(starspeed_benchmark_build
   BYPRODUCTS ${benchmark_build_header} VERBATIM)
 add_library(starspeed_game_benchmark STATIC common/benchmark/stats.cpp common/benchmark/sequence_json.cpp
             common/benchmark/plan.cpp common/benchmark/run.cpp common/benchmark/report.cpp
-            common/benchmark/set_files.cpp)
+            common/benchmark/set_files.cpp common/benchmark/compare.cpp)
 add_library(starspeed::game_benchmark ALIAS starspeed_game_benchmark)
 add_dependencies(starspeed_game_benchmark starspeed_benchmark_build)
 target_include_directories(starspeed_game_benchmark PUBLIC ${PROJECT_SOURCE_DIR}

@@ -109,6 +109,17 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
         {"p99", rounded(percentile(m.tick_ms, 0.99))},
         {"max", rounded(m.tick_ms.empty() ? 0 : *std::ranges::max_element(m.tick_ms))}};
 
+    // (How far the passes' tick times are apart, which a comparison of two runs holds a change
+    // against where nothing is drawn.)
+    std::vector<std::vector<double>> ticked;
+    for (std::size_t at = 0; m.ticks_per_pass && at + m.ticks_per_pass <= m.tick_ms.size();
+         at += m.ticks_per_pass) {
+        const auto first = m.tick_ms.begin() + static_cast<std::ptrdiff_t>(at);
+        ticked.emplace_back(first, first + static_cast<std::ptrdiff_t>(m.ticks_per_pass));
+    }
+    out["tick_spread_percent"] =
+        ticked.size() < 2 ? json() : json(rounded(pass_spread_percent(ticked)));
+
     // The stage pass: where the time of a picture goes, and how much of it is waiting for the GPU.
     out["cpu_ms_mean"] = json();
     out["gpu_wait_ms_mean"] = json();

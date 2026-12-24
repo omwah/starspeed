@@ -357,6 +357,38 @@ TEST(benchmark_program, says_when_a_sets_files_are_not_those_it_lists) {
     EXPECT_NE(printed.find("benchmarks/hail.json is not listed"), std::string::npos) << printed;
 }
 
+TEST(benchmark_program, compares_two_results_files_with_no_pack) {
+    // What a run writes is read back: against itself, nothing is faster, slower or left out.
+    int status = 0;
+    std::string ran;
+    const json file = quick_run("software", status, ran);
+    ASSERT_EQ(status, 0) << ran;
+    const fs::path run = starspeed::test_files::temp_root() / "benchmark_software.json";
+    std::string said;
+    EXPECT_EQ(launch("--benchmark-compare " + quoted(run) + " " + quoted(run), said), 0) << said;
+    EXPECT_NE(said.find("0 faster, 0 slower, 2 within noise, 0 with no verdict, 0 not compared"),
+              std::string::npos)
+        << said;
+    const fs::path a = starspeed::test_files::temp_root() / "compare_a.json";
+    const fs::path bad = starspeed::test_files::temp_root() / "compare_bad.json";
+    write(a, R"({"format": 1, "run": {"resolution": [1920, 1080]}, "sets": [], "results": []})");
+    write(bad, "not one");
+    std::string printed;
+    EXPECT_EQ(launch("--benchmark-compare " + quoted(a) + " " + quoted(a), printed), 0) << printed;
+    EXPECT_NE(printed.find("TWO RUNS COMPARED"), std::string::npos) << printed;
+    EXPECT_EQ(launch("--benchmark-compare " + quoted(a) + " " + quoted(bad), printed), 1)
+        << printed;
+    EXPECT_NE(printed.find("is not a benchmark's results file"), std::string::npos) << printed;
+    EXPECT_EQ(launch("--benchmark-compare " + quoted(a) + " nowhere.json", printed), 1) << printed;
+    EXPECT_EQ(launch("--benchmark-compare " + quoted(a), printed), 2) << printed;
+    EXPECT_EQ(launch("--benchmark-compare " + quoted(a) + " " + quoted(a) + " --benchmark-quick",
+                     printed),
+              2)
+        << printed;
+    EXPECT_EQ(launch("--benchmark --benchmark-compare " + quoted(a) + " " + quoted(a), printed), 2)
+        << printed;
+}
+
 TEST(benchmark_program, refuses_what_it_cannot_measure) {
     std::string printed;
     const std::string data = "--benchmark --data " + quoted(pack());

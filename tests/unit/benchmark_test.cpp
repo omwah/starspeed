@@ -4,6 +4,7 @@
 
 #include "core/fnv.h"
 #include "core/frame_stages.h"
+#include "games/common/benchmark/compare.h"
 #include "games/common/benchmark/plan.h"
 #include "games/common/benchmark/report.h"
 #include "games/common/benchmark/run.h"
@@ -838,6 +839,179 @@ TEST(benchmark_report, numbers_are_grouped_and_places_are_not_told) {
                                                                   {"/home/a", "<home>"}};
     EXPECT_EQ(bench::without_places("no /home/a/game/x.json nor /home/a/y", places),
               "no <game>/x.json nor <home>/y");
+}
+
+/// A results file of one set with one drawn sequence on the software path, at `fps`.
+json results_file(double fps, double spread = 1.0) {
+    return {{"format", 1},
+            {"run", {{"resolution", {1920, 1080}}, {"complete", true}, {"quick", false}}},
+            {"build", {{"config", "Release"}, {"commit", "abc"}, {"assertions", false}}},
+            {"machine", {{"cpu", "A CPU"}, {"gpu", "A GPU"}, {"gpu_driver", "1"}}},
+            {"sets", {{{"id", "standard"}, {"version", 1}, {"files_sha256", "f00d"}}}},
+            {"results",
+             {{{"set", "standard"},
+               {"scene", "crowd"},
+               {"title", "Crowd"},
+               {"path", "software"},
+               {"profile", "standard"},
+               {"purpose", "score"},
+               {"settings", {{"antialias", 0}, {"interpolation", true}}},
+               {"picture", {1920, 1080}},
+               {"frames_per_pass", 1200},
+               {"ticks_per_pass", 1400},
+               {"drawn_every", 1},
+               {"fps_avg", fps},
+               {"fps_low1", 60.0},
+               {"frame_ms", {{"p99", 12.0}}},
+               {"tick_ms", {{"mean", 0.4}}},
+               {"peak_memory_mib", 300},
+               {"pass_spread_percent", spread},
+               {"tick_spread_percent", 1.0},
+               {"state_hash", "1"},
+               {"content", "ok"}}}}};
+}
+
+bench::verdict verdict_of(const json& a, const json& b) {
+    const auto c = bench::compare(a, b);
+    EXPECT_EQ(c.results.size(), 1u) << bench::comparison_text(c);
+    return c.results.empty() ? bench::verdict::unknown : c.results.front().said;
+}
+
+TEST(benchmark_compare, faster_and_slower_need_more_than_two_percent_and_the_spread) {
+    using bench::verdict;
+    const json a = results_file(100);
+    EXPECT_EQ(verdict_of(a, a), verdict::noise);
+    EXPECT_EQ(verdict_of(a, results_file(102)), verdict::noise); // (2% is not over 2%)
+    EXPECT_EQ(verdict_of(a, results_file(103)), verdict::faster);
+    EXPECT_EQ(verdict_of(a, results_file(97)), verdict::slower);
+    // Either run's passes being further apart than the change makes it noise.
+    EXPECT_EQ(verdict_of(results_file(100, 8), results_file(107)), verdict::noise);
+    EXPECT_EQ(verdict_of(a, results_file(107, 8)), verdict::noise);
+    EXPECT_EQ(verdict_of(a, results_file(110, 8)), verdict::faster);
+    // With one pass there is no spread to hold a change against.
+    json once = results_file(150);
+    once["results"][0]["pass_spread_percent"] = nullptr;
+    EXPECT_EQ(verdict_of(a, once), verdict::unknown);
+
+    const auto c = bench::compare(a, results_file(125));
+    ASSERT_EQ(c.results.size(), 1u);
+    const auto& measures = c.results[0].measures;
+    ASSERT_EQ(measures.size(), 5u);
+    EXPECT_EQ(measures[0].name, "avg FPS");
+    EXPECT_DOUBLE_EQ(*measures[0].percent, 25.0);
+    const std::string text = bench::comparison_text(c);
+    for (const char* wanted : {"1 faster, 0 slower", "Software", "Crowd", "+25.0%", "1% low",
+                               "P99 ms", "tick ms", "memory MiB"})
+        EXPECT_NE(text.find(wanted), std::string::npos) << wanted << "\n" << text;
+    EXPECT_EQ(text.find("Warning"), std::string::npos) << text;
+    EXPECT_EQ(text.find("Not compared"), std::string::npos) << text;
+}
+
+TEST(benchmark_compare, ticks_alone_are_judged_by_the_tick_time) {
+    json a = results_file(100);
+    json& r = a["results"][0];
+    for (const char* key : {"fps_avg", "fps_low1", "frame_ms", "pass_spread_percent", "picture"})
+        r.erase(key);
+    json b = a;
+    b["results"][0]["tick_ms"]["mean"] = 0.3;
+    EXPECT_EQ(verdict_of(a, b), bench::verdict::faster);
+    EXPECT_EQ(verdict_of(b, a), bench::verdict::slower);
+}
+
+TEST(benchmark_compare, what_does_not_match_is_listed_and_says_why) {
+    const json a = results_file(100);
+    const auto why = [&](const json& b) {
+        const auto c = bench::compare(a, b);
+        EXPECT_TRUE(c.results.empty()) << bench::comparison_text(c);
+        return c.left_out.empty() ? std::string() : c.left_out.front().why;
+    };
+    json other = a;
+    other["sets"][0]["files_sha256"] = "beef";
+    EXPECT_EQ(why(other), "the set's files differ");
+    other = a;
+    other["sets"][0]["version"] = 2;
+    EXPECT_EQ(why(other), "the set's version differs");
+    other = a;
+    other["results"][0]["settings"]["antialias"] = 4;
+    EXPECT_EQ(why(other), "the settings differ");
+    other = a;
+    other["run"]["resolution"] = {1280, 720};
+    EXPECT_EQ(why(other), "the picture's size differs");
+    other = a;
+    other["results"][0]["drawn_every"] = 4;
+    EXPECT_NE(why(other).find("different frames"), std::string::npos);
+    other = a;
+    other["results"][0]["error"] = "it broke";
+    EXPECT_EQ(why(other), "it failed in B: it broke");
+    other = a;
+    other["results"][0]["path"] = "executor";
+    const auto c = bench::compare(a, other);
+    ASSERT_EQ(c.left_out.size(), 2u);
+    EXPECT_EQ(c.left_out[0].why, "only in A");
+    EXPECT_EQ(c.left_out[1].why, "only in B");
+    EXPECT_NE(bench::comparison_text(c).find("Not compared:"), std::string::npos);
+}
+
+TEST(benchmark_compare, another_machine_driver_or_build_is_warned_of_and_compared) {
+    const json a = results_file(100);
+    json b = results_file(90);
+    b["machine"]["cpu"] = "Another\x1b[31m CPU";
+    b["machine"]["gpu_driver"] = "2";
+    b["build"]["config"] = "Debug";
+    const auto c = bench::compare(a, b);
+    EXPECT_EQ(c.results.size(), 1u);
+    ASSERT_EQ(c.warnings.size(), 3u) << bench::comparison_text(c);
+    // (What a file holds does not reach the terminal as more than text.)
+    EXPECT_EQ(bench::comparison_text(c).find('\x1b'), std::string::npos);
+    // A run of the software path alone names no GPU, which is no other GPU.
+    b = a;
+    b["machine"]["gpu"] = nullptr;
+    EXPECT_TRUE(bench::compare(a, b).warnings.empty());
+}
+
+TEST(benchmark_compare, a_damaged_file_is_refused_or_its_results_left_out) {
+    EXPECT_TRUE(bench::parse_results(results_file(1).dump()));
+    const std::string whole = results_file(1).dump();
+    for (const std::string& text :
+         {std::string(), std::string("{"), whole.substr(0, whole.size() / 2), std::string("[1]"),
+          std::string(R"({"format": 1})"),
+          std::string(R"({"format": 1, "run": {}, "sets": [], "results": [3]})")})
+        EXPECT_FALSE(bench::parse_results(text)) << text;
+    json newer = results_file(1);
+    newer["format"] = 2;
+    const auto refused = bench::parse_results(newer.dump());
+    ASSERT_FALSE(refused);
+    EXPECT_EQ(refused.error().code, core::errc::unsupported);
+    // Values of the wrong kind are read as absent.
+    json odd = results_file(1);
+    odd["machine"] = 7;
+    odd["build"] = "x";
+    json& r = odd["results"][0];
+    r["fps_avg"] = "fast";
+    r["frame_ms"] = 3;
+    r["flags"] = {1, 2};
+    r["title"] = {1};
+    const auto c = bench::compare(results_file(1), odd);
+    ASSERT_EQ(c.results.size(), 1u);
+    EXPECT_EQ(c.results[0].said, bench::verdict::unknown);
+    static_cast<void>(bench::comparison_text(bench::compare(odd, odd)));
+}
+
+TEST(benchmark_compare, window_passes_are_taken_over_the_pictures_both_came_to) {
+    json a = results_file(100);
+    json& r = a["results"][0];
+    r["purpose"] = "window";
+    r["settings"]["vsync"] = false;
+    r["window"] = {{"pixels", {1920, 1080}}, {"refresh_hz", 60.0}, {"fullscreen", false}};
+    r["pass_frame_ms"] = json::array({json::array({10.0, 10.0, 40.0})});
+    json b = a;
+    b["results"][0]["pass_frame_ms"] = json::array({json::array({10.0, 10.0})});
+    const auto c = bench::compare(a, b);
+    ASSERT_EQ(c.results.size(), 1u) << bench::comparison_text(c);
+    EXPECT_DOUBLE_EQ(c.results[0].measures[0].a, 100.0);
+    EXPECT_EQ(c.results[0].said, bench::verdict::noise);
+    b["results"][0]["window"]["refresh_hz"] = 144.0;
+    EXPECT_EQ(bench::compare(a, b).left_out.at(0).why, "the windows differ");
 }
 
 } // namespace

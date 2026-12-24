@@ -6,6 +6,7 @@ measure. Experimental.
 
     starspeed --benchmark                                   # the standard set, where it is found
     starspeed --benchmark --data path/to/pack               # a pack's own sequences
+    starspeed --benchmark-compare before.json after.json    # two runs compared
 
 | Option | What it does |
 |---|---|
@@ -107,6 +108,26 @@ the window pass (the rest of the results are kept), and a window without the foc
 that says nothing for a minute is ended, and its path is measured no further. The screen is kept from sleeping and
 locking while a window is open. With `--benchmark-quick` the first 300 frames are presented. The window pass of the
 standard set adds roughly as long again as its sequences take to play twice on each path.
+
+## Comparing two runs
+
+`starspeed --benchmark-compare A.json B.json` takes two results files and nothing else, and prints B against A. It runs
+nothing and needs no pack.
+
+Results are matched by their set, sequence, path, profile and settings. Each pair shows both values and the change of
+the average frames a second, the 1% low, the P99 frame time, the mean tick time and the peak memory. It says **faster**
+or **slower** only where the average frame rate changed by more than 2% and by more than the spread between the passes of
+either run; otherwise it says "within noise". The other measures are shown without a verdict. Where nothing is drawn
+(`swarm_ticks`) the tick time decides, held against the spread of the passes' tick times. Where a run has only one pass
+(a quick run, a window pass) a change of over 2% has no verdict.
+
+What does not match is listed under "Not compared", each with why: a sequence in one file alone; another version or
+other files of the set; other settings, picture size, window or frames measured (so a quick run is not set against a full
+one); and a sequence that failed. A difference of machine, GPU driver or build type is warned of, and the runs are
+compared all the same. A result that Medium or High took over from Standard in both runs is not listed again.
+
+The exit status is 0 when the two were compared, slower or not, 1 when a file cannot be read or is not a results file
+(or is of another `format`), and 2 for a bad command line.
 
 ## A sequence
 

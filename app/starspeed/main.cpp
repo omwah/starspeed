@@ -143,6 +143,7 @@ struct options {
     std::vector<std::pair<int, int>> clicks; // --clicks "x,y;...": clicks in the room's units
     // --benchmark and its own options (benchmark_command.h)
     launcher::benchmark_options benchmark;
+    std::optional<std::pair<fs::path, fs::path>> compare; // --benchmark-compare A B
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -218,6 +219,8 @@ int usage() {
         "[--benchmark-set <dir>]\n"
         "                 (measure the standard set's speed, or with --data that pack's own "
         "benchmarks/*.json; no window without --benchmark-window)\n"
+        "       starspeed --benchmark-compare A.json B.json\n"
+        "                 (the results of two benchmarks, the second against the first; alone)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");
@@ -306,6 +309,14 @@ struct sound_devices {
 };
 
 bool parse_args(int argc, char** argv, options& o) {
+    // (A comparison takes its two files and nothing else.)
+    if (argc > 1 && std::string_view(argv[1]) == "--benchmark-compare") {
+        if (argc != 4)
+            return false;
+        o.compare = {launcher::benchmark_argument_path(2, argv[2]),
+                     launcher::benchmark_argument_path(3, argv[3])};
+        return true;
+    }
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto value = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
@@ -468,7 +479,7 @@ bool parse_args(int argc, char** argv, options& o) {
         else if (a == "--benchmark-resolution" && (v = value()))
             o.benchmark.resolution = v;
         else if (a == "--benchmark-child" && (v = value()))
-            o.benchmark.child = launcher::benchmark_child_path(v);
+            o.benchmark.child = launcher::benchmark_argument_path(2, v);
         else
             return false;
     }
@@ -798,6 +809,8 @@ int launch(int argc, char** argv) {
     options o;
     if (!parse_args(argc, argv, o))
         return usage();
+    if (o.compare)
+        return launcher::compare_benchmarks(o.compare->first, o.compare->second);
     if (o.benchmark.run) {
         const int status = launcher::run_benchmark(o.benchmark);
         return status == 2 ? usage() : status;

@@ -4,6 +4,7 @@
 #include "core/process_stats.h"
 #include "core/utf8.h"
 #include "games/builtin_modules.h"
+#include "games/common/benchmark/compare.h"
 #include "games/common/benchmark/report.h"
 #include "games/common/benchmark/set_files.h"
 #include "games/common/campaign/campaign.h"
@@ -925,10 +926,34 @@ int run_benchmark(const benchmark_options& o) {
 #endif
 }
 
-fs::path benchmark_child_path(const char* given) {
+int compare_benchmarks(const fs::path& a, const fs::path& b) {
+    std::array<json, 2> files;
+    for (const auto& [path, at] : {std::pair{&a, 0}, std::pair{&b, 1}}) {
+        std::error_code ec;
+        const auto size = fs::file_size(*path, ec);
+        const auto text = !ec && size <= bench::max_results_bytes ? read_text(*path) : std::nullopt;
+        if (!text) {
+            std::fprintf(stderr, "benchmark: cannot read %s%s\n", utf8(*path).c_str(),
+                         !ec && size > bench::max_results_bytes ? ": it is too large" : "");
+            return 1;
+        }
+        auto read = bench::parse_results(*text);
+        if (!read) {
+            std::fprintf(stderr, "benchmark: %s: %s\n", utf8(*path).c_str(),
+                         read.error().message.c_str());
+            return 1;
+        }
+        files[static_cast<std::size_t>(at)] = std::move(*read);
+    }
+    std::fputs(bench::comparison_text(bench::compare(files[0], files[1])).c_str(), stdout);
+    return 0;
+}
+
+fs::path benchmark_argument_path(int at, const char* given) {
 #ifdef STARSPEED_HAVE_SDL
-    return path_from(platform::argument_utf8(2, given));
+    return path_from(platform::argument_utf8(at, given));
 #else
+    static_cast<void>(at);
     return fs::path(given);
 #endif
 }

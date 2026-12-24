@@ -58,6 +58,10 @@ struct benchmark_options {
 /// bad command line).
 int run_benchmark(const benchmark_options& options);
 
+/// `--benchmark-compare`: prints the second results file against the first. The program's exit
+/// status (0 they were compared, slower or not; 1 a file cannot be read or is not one).
+int compare_benchmarks(const std::filesystem::path& a, const std::filesystem::path& b);
+
 /// What the program has made by the time it can run a job.
 struct benchmark_stage {
     games::host::game_host& host;
@@ -84,8 +88,8 @@ inline std::filesystem::path save_dir_of(const std::filesystem::path& out) {
     return out.parent_path() / name;
 }
 
-/// The job file `--benchmark-child` names: `argv[2]`, read as the system wrote it.
-std::filesystem::path benchmark_child_path(const char* given);
+/// A file the benchmark's command line names: `argv[at]`, read as the system wrote it.
+std::filesystem::path benchmark_argument_path(int at, const char* given);
 
 /// The job written in the file `path` (none, and said, where it cannot be read).
 std::optional<games::benchmark::job> read_benchmark_job(const std::filesystem::path& path);
