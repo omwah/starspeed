@@ -158,7 +158,7 @@ void sdl_gpu_surface::shut_down() {
         batch_ = nullptr;
         batch_copy_ = nullptr;
     }
-    batching_ = false;
+    batching_ = batch_meshes_ = false;
     if (staging_)
         SDL_ReleaseGPUTransferBuffer(device_, staging_);
     staging_ = nullptr;
@@ -327,12 +327,24 @@ core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
 
 void sdl_gpu_surface::end_uploads() {
     batching_ = false;
+    const bool meshes = std::exchange(batch_meshes_, false);
     if (!batch_)
         return;
     SDL_EndGPUCopyPass(batch_copy_);
     SDL_GPUCommandBuffer* cmd = std::exchange(batch_, nullptr);
     batch_copy_ = nullptr;
-    if (!SDL_SubmitGPUCommandBuffer(cmd))
+    if (!meshes) {
+        if (!SDL_SubmitGPUCommandBuffer(cmd))
+            (void)device_failed("an upload");
+        return;
+    }
+    // (A batch with a mesh in it is waited for, once for the whole of it. SDL orders a later draw
+    // after the copies; this is for a driver that does not, as one is suspected not to.)
+    SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    const bool done = fence && SDL_WaitForGPUFences(device_, true, &fence, 1);
+    if (fence)
+        SDL_ReleaseGPUFence(device_, fence);
+    if (!done)
         (void)device_failed("an upload");
 }
 
@@ -367,6 +379,7 @@ core::result<int> sdl_gpu_surface::upload_mesh(std::span<const render::gpu_verte
             SDL_ReleaseGPUBuffer(device_, m.indices);
         return std::unexpected(done.error());
     }
+    batch_meshes_ = batch_meshes_ || batching_;
     meshes_[next_] = m;
     return next_++;
 }

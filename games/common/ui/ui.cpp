@@ -615,8 +615,17 @@ void install_ui_palette(render::renderer& r) {
     r.set_palette(240, pal);
 }
 
+namespace {
+thread_local std::uint64_t wrapped_count = 0;
+}
+
+std::uint64_t texts_wrapped() {
+    return wrapped_count;
+}
+
 std::vector<std::string> wrap_text(const render::renderer& r, const content::font& font,
                                    std::string_view text, int max_width) {
+    ++wrapped_count;
     std::vector<std::string> lines;
     std::string line;
     auto width_of = [&](const std::string& s) { return r.text_width(font, s); };

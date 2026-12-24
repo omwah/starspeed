@@ -112,8 +112,10 @@ private:
     std::map<int, mesh_buffers> meshes_;
     std::map<int, SDL_GPUTexture*> textures_;
     int next_ = 1;
-    /// Whether uploads are being gathered, and the commands they are gathered in (from the first).
+    /// Whether uploads are being gathered, whether a mesh is among them (then they are waited
+    /// for), and the commands they are gathered in (from the first).
     bool batching_ = false;
+    bool batch_meshes_ = false;
     SDL_GPUCommandBuffer* batch_ = nullptr;
     SDL_GPUCopyPass* batch_copy_ = nullptr;
     /// What is uploaded goes through one buffer, filled from the front and begun again (cycled)

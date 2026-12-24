@@ -8,10 +8,12 @@
 #include "render/frame.h"
 #include "render/two_plane_renderer.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -43,7 +45,25 @@ struct frame_check_log {
     }
 };
 
-/// The first pixel two pictures differ at, or empty where they are the same.
+/// The colour of a picture's pixel, for a message: its four bytes, or its index and what the
+/// palette shows for it.
+inline std::string colour_at(const content::image& of, std::size_t pixel) {
+    const auto four = [](int r, int g, int b) {
+        return std::to_string(r) + ", " + std::to_string(g) + ", " + std::to_string(b);
+    };
+    if (of.format == content::pixel_format::rgba8) {
+        const auto* c = &of.pixels[pixel * 4];
+        return "(" + four(c[0], c[1], c[2]) + ", " + std::to_string(c[3]) + ")";
+    }
+    const auto index = of.pixels[pixel];
+    if (!of.pal)
+        return "index " + std::to_string(index);
+    const auto shown = of.pal->colors[index];
+    return "index " + std::to_string(index) + " (" + four(shown.r, shown.g, shown.b) + ")";
+}
+
+/// Where two pictures differ: the first such pixel, how many pixels differ and the two colours
+/// at the first; empty where they are the same.
 inline std::string first_difference(const content::image& a, const content::image& b) {
     if (a.width != b.width || a.height != b.height || a.format != b.format)
         return "sizes " + std::to_string(a.width) + "x" + std::to_string(a.height) + " and " +
@@ -54,14 +74,22 @@ inline std::string first_difference(const content::image& a, const content::imag
     if (a.pixels.size() != b.pixels.size())
         return "pixel counts";
     const std::size_t bytes = a.format == content::pixel_format::rgba8 ? 4 : 1;
-    for (std::size_t i = 0; i < a.pixels.size(); ++i)
-        if (a.pixels[i] != b.pixels[i]) {
-            const auto pixel = i / bytes;
-            const auto across = static_cast<std::size_t>(std::max(1, a.width));
-            return "pixel (" + std::to_string(pixel % across) + ", " +
-                   std::to_string(pixel / across) + ")";
-        }
-    return {};
+    std::size_t first = 0, differing = 0;
+    for (std::size_t pixel = 0; pixel * bytes + bytes <= a.pixels.size(); ++pixel) {
+        const auto at = static_cast<std::ptrdiff_t>(pixel * bytes);
+        if (std::equal(a.pixels.begin() + at,
+                       a.pixels.begin() + at + static_cast<std::ptrdiff_t>(bytes),
+                       b.pixels.begin() + at))
+            continue;
+        if (differing++ == 0)
+            first = pixel;
+    }
+    if (differing == 0)
+        return {};
+    const auto across = static_cast<std::size_t>(std::max(1, a.width));
+    return "pixel (" + std::to_string(first % across) + ", " + std::to_string(first / across) +
+           "), " + std::to_string(differing) + " pixels differ, " + colour_at(a, first) +
+           " against " + colour_at(b, first);
 }
 
 /// Draws on two two-plane renderers alike: `kept` keeps a layer of meshes with the frame,
@@ -216,12 +244,18 @@ public:
             if (carrying_)
                 ++log_.carried;
         }
+        // (The layer as it was told, for drawing it again should the pictures differ: `also`
+        // may draw its passes on the layer itself.)
+        std::optional<render::mesh_layer> told;
+        if (frame.meshes)
+            told = *frame.meshes;
         render::execute_software(frame, picture_);
         if (log_.also)
             log_.also(frame, picture_);
         const auto& drawn = at_once_->screen_image();
         if (const auto d = first_difference(picture_, drawn); !d.empty())
-            log_.differ("the frame executed: " + d);
+            log_.differ("picture " + std::to_string(log_.pictures) + ": the frame executed: " + d +
+                        "; " + drawn_again(frame, told, drawn));
         // (Every other picture the kept renderer makes its own; the others leave its frame to be
         // drawn on in the next.)
         carrying_ = !carrying_;
@@ -233,6 +267,23 @@ public:
     }
 
 private:
+    /// What executing `frame` once more gives, its layer drawn again from `told`: which of the
+    /// two pictures that differed it agrees with.
+    std::string drawn_again(render::frame frame, std::optional<render::mesh_layer>& told,
+                            const content::image& drawn) const {
+        if (!told)
+            return "no layer of meshes to draw again";
+        frame.meshes = &*told;
+        content::image again;
+        render::execute_software(frame, again);
+        const auto as_first = first_difference(again, picture_);
+        if (as_first.empty())
+            return "drawn again, the layer agrees with the frame executed first";
+        if (first_difference(again, drawn).empty())
+            return "drawn again, the layer agrees with the picture drawn at once";
+        return "drawn again, the layer agrees with neither (against the first: " + as_first + ")";
+    }
+
     std::unique_ptr<render::two_plane_renderer> kept_, at_once_;
     frame_check_log& log_;
     content::image picture_;

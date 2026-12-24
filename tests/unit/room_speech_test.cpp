@@ -7,6 +7,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/screens.h"
+#include "games/common/ui/ui.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_screen.h"
@@ -628,17 +629,19 @@ TEST(room_speech, many_long_words_are_measured_once_and_drawn_in_bounded_time) {
     auto* const room = w.enter();
     ASSERT_NE(room, nullptr) << w.failure;
     ASSERT_EQ(room->room().lines().size(), 1012u) << w.failure;
+    // (Counted, not timed against each other: a loaded machine makes any such ratio fail.)
+    const auto before = ui::texts_wrapped();
     const auto first = std::chrono::steady_clock::now();
     w.run.session->draw();
     const double measured =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - first).count();
-    const auto again = std::chrono::steady_clock::now();
+    const auto after_first = ui::texts_wrapped();
+    EXPECT_GE(after_first - before, 1012u) << "each line of words is wrapped as it comes up";
     for (int i = 0; i < 3; ++i)
         w.run.session->draw();
-    const double drawn =
-        std::chrono::duration<double>(std::chrono::steady_clock::now() - again).count();
+    EXPECT_EQ(ui::texts_wrapped(), after_first)
+        << "the words are not wrapped again at each picture";
     EXPECT_LT(measured, 60.0);
-    EXPECT_LT(drawn, measured * 3) << "the words are not wrapped again at each picture";
     // A box's own height or width never takes it out of the room.
     const auto pack_high = script_copy(
         "high", "", "r.say_background({at = {600, 350}, text = 'x', box = {w = 4000, h = 4000}})");

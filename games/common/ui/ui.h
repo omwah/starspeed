@@ -6,6 +6,7 @@
 #include "render/renderer.h"
 
 #include <array>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -122,6 +123,10 @@ void install_ui_palette(render::renderer& r);
 /// (bytes with the high bit set) take no width.
 std::vector<std::string> wrap_text(const render::renderer& r, const content::font& font,
                                    std::string_view text, int max_width);
+
+/// The texts `wrap_text` has broken into lines on this thread, all told. Counted always; nothing
+/// drawn reads it. (What a test counts to see that words are not wrapped again at each picture.)
+std::uint64_t texts_wrapped();
 
 /// A vertical list of choices.
 ///
