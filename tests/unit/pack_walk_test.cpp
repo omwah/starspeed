@@ -1,5 +1,6 @@
 // `starspeed --walk` makes every screen a game can be asked for, and says which it cannot and why;
 // `--ending` says why the ending cannot be made.
+#include "run_program.h"
 #include "temp_root.h"
 
 #include <chrono>
@@ -11,10 +12,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-
-#ifndef _WIN32
-#include <sys/wait.h>
-#endif
 
 #ifdef STARSPEED_LAUNCHER
 
@@ -69,22 +66,13 @@ fs::path copy_of_small_trade(const std::string& name) {
 int launch(const fs::path& pack, const std::string& options, std::string& out) {
     const fs::path work = starspeed::test_files::temp_root() / "walk" / "run";
     fs::create_directories(work);
-    std::string command = quoted(STARSPEED_LAUNCHER) + " --data " + quoted(pack) +
-                          " --save-dir " + quoted(work / "saves") + " --settings " +
-                          quoted(work / "no_settings.toml") + " --no-sound --seed 3 " + options +
-                          " > " + quoted(work / "out.txt") + " 2>&1";
-#ifdef _WIN32
-    command = "\"" + command + "\"";
-
-#endif
-    const int status = std::system(command.c_str());
-    out = text_of(work / "out.txt");
-#ifdef _WIN32
+    const std::string command = quoted(STARSPEED_LAUNCHER) + " --data " + quoted(pack) +
+                                " --save-dir " + quoted(work / "saves") + " --settings " +
+                                quoted(work / "no_settings.toml") + " --no-sound --seed 3 " +
+                                options;
+    const int status = starspeed::test_files::run_program(command, work / "out.txt");
+    out = starspeed::test_files::printed_text(work / "out.txt");
     return status;
-#else
-    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-
-#endif
 }
 
 /// The line of `said` that starts with `start` (empty if none).

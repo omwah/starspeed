@@ -150,7 +150,8 @@ TEST(mt32_song, tells_what_is_not_an_mt32s_and_what_assigns_the_channels) {
     const std::vector<formats::midi_track> tracks{t};
     const auto read = formats::decode_midi(formats::encode_midi(480, tracks));
     ASSERT_TRUE(read);
-    const auto& f = song_of(*read)->facts();
+    const auto song = song_of(*read); // (kept: its facts are its own)
+    const auto& f = song->facts();
     EXPECT_EQ(f.foreign_system, 1u);
     EXPECT_TRUE(f.sets_part_channels);
     EXPECT_EQ(f.melodic.size(), 15u); // (every channel but the tenth)

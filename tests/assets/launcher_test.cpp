@@ -3,6 +3,7 @@
 // asked for (`--trace-files`). Needs a game's files; skipped without them.
 #include "game_data.h"
 #include "input/recording.h"
+#include "run_program.h"
 #include "temp_root.h"
 
 #include <cstdlib>
@@ -16,10 +17,6 @@
 #include <string>
 #include <vector>
 
-#ifndef _WIN32
-#include <sys/wait.h>
-#endif
-
 namespace fs = std::filesystem;
 
 namespace {
@@ -30,18 +27,15 @@ std::string quoted(const fs::path& p) {
 
 /// Runs the launcher with `arguments` and gives its exit status (-1 if it did not run).
 int launch(const std::string& arguments) {
-    std::string command = quoted(STARSPEED_LAUNCHER) + " " + arguments + " > " +
-                          quoted(starspeed::test_files::temp_root() / "launcher_out.txt") + " 2>&1";
-#ifdef _WIN32
-    // cmd.exe /c strips the first and the last quote of a command that starts with one.
-    command = "\"" + command + "\"";
-#endif
-    const int status = std::system(command.c_str());
-#ifdef _WIN32
-    return status;
-#else
-    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-#endif
+    return starspeed::test_files::run_program(quoted(STARSPEED_LAUNCHER) + " " + arguments,
+                                              starspeed::test_files::temp_root() /
+                                                  "launcher_out.txt");
+}
+
+/// What the launcher last printed.
+std::string printed() {
+    return starspeed::test_files::printed_text(starspeed::test_files::temp_root() /
+                                               "launcher_out.txt");
 }
 
 std::string text_of(const fs::path& file) {
@@ -86,7 +80,7 @@ void replayed_and_limited(const char* marker, const char* name) {
                      quoted(rig.work / "one.txt") + " --trace-files " +
                      quoted(rig.work / "trace.txt")),
               0)
-        << text_of(starspeed::test_files::temp_root() / "launcher_out.txt");
+        << printed();
     ASSERT_EQ(launch(rig.common() + "--replay " + quoted(rig.work / "walk.txt") + " --hashes " +
                      quoted(rig.work / "two.txt")),
               0);
@@ -120,8 +114,7 @@ void replayed_and_limited(const char* marker, const char* name) {
     // A recording that is not one is refused before the game starts.
     write(rig.work / "bad.txt", "starspeed-input 1\n5 jump key:a\n");
     EXPECT_EQ(launch(rig.common() + "--replay " + quoted(rig.work / "bad.txt")), 1);
-    EXPECT_NE(text_of(starspeed::test_files::temp_root() / "launcher_out.txt").find("bad.txt:2:"),
-              std::string::npos);
+    EXPECT_NE(printed().find("bad.txt:2:"), std::string::npos);
 
     // A mark interval is digits only, and a recording over the size limit is refused unread.
     for (const char* bad : {"5x", "-3", "0", "99999999999"})
@@ -135,8 +128,7 @@ void replayed_and_limited(const char* marker, const char* name) {
         big.put('\n');
     }
     EXPECT_EQ(launch(rig.common() + "--replay " + quoted(rig.work / "big.txt")), 1);
-    EXPECT_NE(text_of(starspeed::test_files::temp_root() / "launcher_out.txt").find("larger than"),
-              std::string::npos);
+    EXPECT_NE(printed().find("larger than"), std::string::npos);
 
     // The files asked for are written down; a run limited to them passes, and one short of a file
     // fails.
@@ -160,7 +152,7 @@ void replayed_and_limited(const char* marker, const char* name) {
                      quoted(rig.work / "four.txt") + " --allow-files " +
                      quoted(rig.work / "allow.txt")),
               0)
-        << text_of(starspeed::test_files::temp_root() / "launcher_out.txt");
+        << printed();
     EXPECT_EQ(text_of(rig.work / "four.txt"), one) << "a limit changes nothing it allows";
 
     const std::string left_out = *asked.begin();
@@ -173,10 +165,8 @@ void replayed_and_limited(const char* marker, const char* name) {
                      " --allow-files " + quoted(rig.work / "short.txt") + " --trace-files " +
                      quoted(rig.work / "trace2.txt")),
               3);
-    EXPECT_NE(text_of(starspeed::test_files::temp_root() / "launcher_out.txt").find(left_out),
-              std::string::npos)
-        << "left out: " << left_out
-        << "\nsaid: " << text_of(starspeed::test_files::temp_root() / "launcher_out.txt")
+    EXPECT_NE(printed().find(left_out), std::string::npos)
+        << "left out: " << left_out << "\nsaid: " << printed()
         << "\ntrace: " << text_of(rig.work / "trace2.txt");
     EXPECT_NE(text_of(rig.work / "trace2.txt").find("refused\t" + left_out), std::string::npos);
 
@@ -195,7 +185,7 @@ void keys_still_draw(const char* marker, const char* name) {
         return launch(rig.common() + "--keys key:return,key:down --shot " +
                       quoted(rig.work / file));
     };
-    ASSERT_EQ(shot("a.png"), 0) << text_of(starspeed::test_files::temp_root() / "launcher_out.txt");
+    ASSERT_EQ(shot("a.png"), 0) << printed();
     ASSERT_EQ(shot("b.png"), 0);
     EXPECT_FALSE(text_of(rig.work / "a.png").empty());
     EXPECT_EQ(text_of(rig.work / "a.png"), text_of(rig.work / "b.png"));

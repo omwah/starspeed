@@ -454,6 +454,65 @@ content::image nearest_shown(const content::image& p, int tw, int th,
     return out;
 }
 
+/// How a target `shown` differs from the picture `p` shown on it at the nearest pixel.
+struct nearest_difference {
+    std::size_t ties = 0;  ///< target pixels whose centre lies on an edge between two pixels of `p`
+    std::size_t wrong = 0; ///< pixels that are not the one under their centre (nor, of a tie,
+                           ///< either of the two the edge is between)
+    int first_x = 0, first_y = 0; ///< the first of them
+};
+
+/// Compares `shown` with `p` at the nearest pixel, exactly: a target pixel shows the picture's
+/// pixel under its centre and no other. Only where the centre lies on an edge between two of the
+/// picture's pixels (to a thousandth of one), or on the edge of the bars, may it be either of the
+/// two: there the device's own rounding of the place decides,
+/// and devices differ (lavapipe and Intel's GPUs do).
+nearest_difference compare_nearest(const content::image& shown, const content::image& p) {
+    nearest_difference d;
+    const auto r = placed(p, shown.width, shown.height, {});
+    // (The one or two of the picture's columns or rows the target's pixel `at` may show, and
+    // whether there are two; one outside the picture is the bars.)
+    struct choice {
+        int from, to;
+    };
+    const auto choose = [](int at, float start, float length, int across) {
+        const double place = (at + 0.5 - double{start}) * across / double{length};
+        const double edge = std::round(place);
+        if (std::fabs(place - edge) < 0.001)
+            return choice{static_cast<int>(edge) - 1, static_cast<int>(edge)};
+        const int one = static_cast<int>(std::floor(place));
+        return choice{one, one};
+    };
+    for (int y = 0; y < shown.height; ++y) {
+        const auto rows = choose(y, r.y, r.h, p.height);
+        for (int x = 0; x < shown.width; ++x) {
+            const auto columns = choose(x, r.x, r.w, p.width);
+            const auto* got =
+                &shown.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(shown.width) +
+                               static_cast<std::size_t>(x)) *
+                              4];
+            bool right = false;
+            for (int sy = rows.from; sy <= rows.to; ++sy)
+                for (int sx = columns.from; sx <= columns.to; ++sx) {
+                    static constexpr std::array<std::uint8_t, 4> bar{0, 0, 0, 255};
+                    const bool in = sx >= 0 && sy >= 0 && sx < p.width && sy < p.height;
+                    const auto* wanted = in ? &p.pixels[(static_cast<std::size_t>(sy) *
+                                                             static_cast<std::size_t>(p.width) +
+                                                         static_cast<std::size_t>(sx)) *
+                                                        4]
+                                            : bar.data();
+                    right = right || std::memcmp(got, wanted, 4) == 0;
+                }
+            d.ties += rows.from != rows.to || columns.from != columns.to ? 1 : 0;
+            if (!right && d.wrong++ == 0) {
+                d.first_x = x;
+                d.first_y = y;
+            }
+        }
+    }
+    return d;
+}
+
 /// The same with a linear filter (each target pixel the mean of the four picture pixels round its
 /// centre, by distance; edges clamped); or, with `sharp`, sharp-bilinear (the place on the
 /// picture moved to its pixel's centre but within the seam a whole-number scale leaves, as
@@ -520,12 +579,10 @@ TEST_F(gpu_frame, the_picture_is_shown_letterboxed_and_scaled_nearest_or_linear)
         SCOPED_TRACE(std::to_string(tw) + "x" + std::to_string(th));
         const auto shown = g->show(tw, th, platform::picture_scaling::nearest);
         ASSERT_FALSE(shown.pixels.empty()) << g->error;
-        const auto near = test::compare_pictures(shown, nearest_shown(picture, tw, th), 0);
-        // (Exact but for pixels whose centres fall on an edge between two of the picture's, or on
-        // the bars' edges, which a rasteriser may take either way.)
-        EXPECT_GE(near.within(), 0.995) << near.beyond << " pixels differ";
+        const auto near = compare_nearest(shown, picture);
+        EXPECT_EQ(near.wrong, 0u) << "the first at " << near.first_x << "," << near.first_y;
         if (tw == 128 && th == 80) {
-            EXPECT_EQ(near.beyond, 0u);
+            EXPECT_EQ(near.ties, 0u);
         }
         const auto smooth = g->show(tw, th, platform::picture_scaling::linear);
         ASSERT_FALSE(smooth.pixels.empty()) << g->error;
@@ -673,11 +730,12 @@ TEST_F(gpu_frame, an_original_picture_shown_at_nearest_is_the_default_paths_pict
         if (r.w == std::floor(r.w / 320.0f) * 320.0f && r.h == std::floor(r.h / 200.0f) * 200.0f) {
             EXPECT_EQ(same.beyond, 0u) << "worst " << same.worst;
         } else {
-            // (But for centres that fall on the edge between two of the picture's pixels, which
-            // a rasteriser may take either way: at 1001 x 563 the picture is 900 wide from a
-            // half pixel, and one column in 45 lands on an edge.)
-            const auto centre = test::compare_pictures(shown, nearest_shown(*truth, w, h), 0);
-            EXPECT_GE(centre.within(), 0.985) << centre.beyond << " pixels differ";
+            // (At 1001 x 563 the picture is 900 wide from a half pixel, and one column in 45 has
+            // its centres on an edge between two of the picture's: either of the two is right.)
+            const auto centre = compare_nearest(shown, *truth);
+            EXPECT_EQ(centre.wrong, 0u)
+                << "the first at " << centre.first_x << "," << centre.first_y;
+            EXPECT_LT(centre.ties, static_cast<std::size_t>(w) * static_cast<std::size_t>(h) / 20);
         }
     }
 }

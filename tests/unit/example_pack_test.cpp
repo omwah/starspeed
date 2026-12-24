@@ -6,6 +6,7 @@
 // recordings/ ends on the screen its first line names. (small-trade's ending is made too; small-flight's fight
 // and the way the check judges what a flying pack must give are tried at the end.)
 #include "pack/pack_tool.h"
+#include "run_program.h"
 #include "temp_root.h"
 
 #include <algorithm>
@@ -18,10 +19,6 @@
 #include <sstream>
 #include <string>
 #include <vector>
-
-#ifndef _WIN32
-#include <sys/wait.h>
-#endif
 
 #ifdef STARSPEED_LAUNCHER
 
@@ -55,20 +52,13 @@ std::string all_of(const std::vector<problem>& found) {
 int launch(const fs::path& pack, const std::string& options, std::string& out) {
     const fs::path work = starspeed::test_files::temp_root() / "example_pack";
     fs::create_directories(work);
-    std::string command = quoted(STARSPEED_LAUNCHER) + " --data " + quoted(pack) + " --save-dir " +
-                          quoted(work / "saves") + " --settings " +
-                          quoted(work / "no_settings.toml") + " --no-sound --seed 3 " + options +
-                          " > " + quoted(work / "out.txt") + " 2>&1";
-#ifdef _WIN32
-    command = "\"" + command + "\"";
-#endif
-    const int status = std::system(command.c_str());
-    out = text_of(work / "out.txt");
-#ifdef _WIN32
+    const std::string command = quoted(STARSPEED_LAUNCHER) + " --data " + quoted(pack) +
+                                " --save-dir " + quoted(work / "saves") + " --settings " +
+                                quoted(work / "no_settings.toml") + " --no-sound --seed 3 " +
+                                options;
+    const int status = starspeed::test_files::run_program(command, work / "out.txt");
+    out = starspeed::test_files::printed_text(work / "out.txt");
     return status;
-#else
-    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-#endif
 }
 
 /// The recordings of `pack`, sorted by name.

@@ -116,12 +116,17 @@ protected:
             // Shown three times its size (the launcher's usual window), at the nearest pixel and in
             // sharp-bilinear: each pixel three by three.
             const auto big = scaled_up(*truth, 3);
-            const auto near = g->show(960, 600, platform::picture_scaling::nearest);
-            if (test::compare_pictures(near, big, 0).beyond == 0)
-                ++shown_exact;
-            const auto sharp = g->show(960, 600, platform::picture_scaling::sharp);
-            if (test::compare_pictures(sharp, big, 0).beyond == 0)
-                ++sharp_exact;
+            const auto shown_as = [&](platform::picture_scaling scaling, const char* name) {
+                const auto shown = g->show(960, 600, scaling);
+                const auto same = test::compare_pictures(shown, big, 0);
+                if (same.same_size && same.beyond == 0)
+                    return 1;
+                ADD_FAILURE() << program << " tick " << t << ", " << name << ": "
+                              << g->shown_wrongly(shown, big, *truth, scaling);
+                return 0;
+            };
+            shown_exact += shown_as(platform::picture_scaling::nearest, "nearest");
+            sharp_exact += shown_as(platform::picture_scaling::sharp, "sharp");
         }
         EXPECT_GT(pictures, 0);
         EXPECT_EQ(exact, pictures);

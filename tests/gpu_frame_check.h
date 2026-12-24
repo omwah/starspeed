@@ -53,6 +53,7 @@ struct picture_difference {
     int worst = 0;
     std::size_t beyond = 0;
     std::size_t pixels = 0;
+    std::size_t first = 0; ///< the first pixel beyond the tolerance (row-major)
     bool same_size = true;
     /// The share of pixels within the tolerance.
     double within() const {
@@ -73,10 +74,30 @@ inline picture_difference compare_pictures(const content::image& a, const conten
         for (std::size_t c = 0; c < 3; ++c)
             most = std::max(most, std::abs(int{a.pixels[i * 4 + c]} - int{b.pixels[i * 4 + c]}));
         d.worst = std::max(d.worst, most);
-        if (most > tolerance)
-            ++d.beyond;
+        if (most > tolerance && d.beyond++ == 0)
+            d.first = i;
     }
     return d;
+}
+
+/// The first pixel two pictures of a size differ on, in words, with what each holds there.
+inline std::string told_difference(const content::image& got, const content::image& wanted) {
+    const auto d = compare_pictures(got, wanted, 0);
+    if (!d.same_size)
+        return "the sizes differ (" + std::to_string(got.width) + "x" + std::to_string(got.height) +
+               ")";
+    if (d.beyond == 0)
+        return "the same";
+    const auto colour = [&](const content::image& p) {
+        std::string out;
+        for (std::size_t c = 0; c < 4; ++c)
+            out += (c ? "," : "") + std::to_string(int{p.pixels[d.first * 4 + c]});
+        return out;
+    };
+    const auto across = static_cast<std::size_t>(got.width);
+    return std::to_string(d.beyond) + " pixels differ, the first at " +
+           std::to_string(d.first % across) + "," + std::to_string(d.first / across) + ": " +
+           colour(got) + " for " + colour(wanted);
 }
 
 /// How the executor's picture of a frame differs from the software executor's, pixel by pixel: on
@@ -320,8 +341,11 @@ public:
         return g;
     }
     ~gpu_frames() {
-        if (gpu_ && gpu_->device())
+        if (gpu_ && gpu_->device()) {
             SDL_WaitForGPUIdle(gpu_->device());
+            if (target_)
+                SDL_ReleaseGPUTexture(gpu_->device(), target_);
+        }
         executor_.reset();
         if (gpu_)
             gpu_->shut_down();
@@ -355,34 +379,61 @@ public:
     content::image make(const render::frame& f) { return make_with(*executor_, f); }
 
     /// The executor's last picture shown on a target `width` x `height` (as on the window), in
-    /// the shape `shape` (its own where 0).
+    /// the shape `shape` (its own where 0). The target is kept from one call to the next of the
+    /// same size, as a window's own pictures are.
     content::image show(int width, int height, platform::picture_scaling scaling,
                         const content::image& overlay = {}, int overlay_top = 2,
                         platform::picture_size shape = {}) {
-        SDL_GPUTextureCreateInfo info{};
-        info.type = SDL_GPU_TEXTURETYPE_2D;
-        info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-        info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        info.width = static_cast<std::uint32_t>(width);
-        info.height = static_cast<std::uint32_t>(height);
-        info.layer_count_or_depth = 1;
-        info.num_levels = 1;
-        SDL_GPUTexture* target = SDL_CreateGPUTexture(gpu_->device(), &info);
-        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_->device());
-        if (!target || !cmd) {
+        SDL_GPUDevice* device = gpu_->device();
+        if (!target_ || target_w_ != width || target_h_ != height) {
+            if (target_)
+                SDL_ReleaseGPUTexture(device, target_);
+            SDL_GPUTextureCreateInfo info{};
+            info.type = SDL_GPU_TEXTURETYPE_2D;
+            info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+            info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+            info.width = static_cast<std::uint32_t>(width);
+            info.height = static_cast<std::uint32_t>(height);
+            info.layer_count_or_depth = 1;
+            info.num_levels = 1;
+            target_ = SDL_CreateGPUTexture(device, &info);
+            target_w_ = width;
+            target_h_ = height;
+        }
+        SDL_GPUCommandBuffer* cmd = target_ ? SDL_AcquireGPUCommandBuffer(device) : nullptr;
+        if (!cmd) {
             error = SDL_GetError();
             return {};
         }
         if (auto shown =
-                executor_->show(cmd, target, width, height, scaling, overlay, overlay_top, shape);
+                executor_->show(cmd, target_, width, height, scaling, overlay, overlay_top, shape);
             !shown) {
             SDL_CancelGPUCommandBuffer(cmd);
-            SDL_ReleaseGPUTexture(gpu_->device(), target);
             error = shown.error().message;
             return {};
         }
-        auto out = read(cmd, target, width, height);
-        SDL_ReleaseGPUTexture(gpu_->device(), target);
+        return read(cmd, target_, width, height);
+    }
+
+    /// Where a picture shown (`shown`, as `show` gave it for `scaling` on a target of its size) is
+    /// not the one wanted: what differs, and which step is at fault. The target is read again
+    /// undrawn (right then: the read back was wrong, not the drawing), the executor's picture is
+    /// read again (wrong then: it was spoilt after it was made) and shown again (right then: the
+    /// drawing goes wrong only at times).
+    std::string shown_wrongly(const content::image& shown, const content::image& wanted,
+                              const content::image& made, platform::picture_scaling scaling) {
+        std::string out = "shown: " + told_difference(shown, wanted);
+        const auto again = [&](SDL_GPUTexture* texture, int width, int height) {
+            SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_->device());
+            return cmd ? read(cmd, texture, width, height) : content::image{};
+        };
+        out += "\n  the target read again: " +
+               told_difference(again(target_, shown.width, shown.height), wanted);
+        out += "\n  the picture read again: " +
+               told_difference(again(executor_->picture(), executor_->width(), executor_->height()),
+                               made);
+        out +=
+            "\n  shown again: " + told_difference(show(shown.width, shown.height, scaling), wanted);
         return out;
     }
 
@@ -439,6 +490,8 @@ private:
 
     std::unique_ptr<platform::sdl_gpu_surface> gpu_;
     std::unique_ptr<platform::gpu_frame_executor> executor_;
+    SDL_GPUTexture* target_ = nullptr; ///< what `show` draws on, and its size
+    int target_w_ = 0, target_h_ = 0;
 };
 
 } // namespace starspeed::test

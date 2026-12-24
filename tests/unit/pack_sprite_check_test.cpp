@@ -329,15 +329,21 @@ TEST(pack_sprite_check,
 
 TEST(pack_sprite_check, the_ledgers_entries_escape_quotes_and_backslashes) {
     const auto pack = copy_of("import_quotes");
-    const auto palette = pack / "ti\"t\\le.png";
+#ifdef _WIN32
+    // (No Windows file name has either: there the licence alone has them.)
+    const std::string name = "title.png", escaped = "title.png\"";
+#else
+    const std::string name = "ti\"t\\le.png", escaped = "ti\\\"t\\\\le.png\"";
+#endif
+    const auto palette = pack / name;
     fs::copy_file(pack / "pictures/title.png", palette);
     std::ostringstream out, err;
     ASSERT_EQ(run({"sprite", "import", (pack / "sprites/warden_mouth.ase").string(), "--out",
                    (pack / "out").string(), "--palette", palette.string(), "--ledger", "--licence",
-                   "a\"b"},
+                   "a\"b\\c"},
                   out, err),
               0)
         << err.str();
-    EXPECT_NE(out.str().find("licence = \"a\\\"b\""), std::string::npos) << out.str();
-    EXPECT_NE(out.str().find("ti\\\"t\\\\le.png\""), std::string::npos) << out.str();
+    EXPECT_NE(out.str().find("licence = \"a\\\"b\\\\c\""), std::string::npos) << out.str();
+    EXPECT_NE(out.str().find(escaped), std::string::npos) << out.str();
 }

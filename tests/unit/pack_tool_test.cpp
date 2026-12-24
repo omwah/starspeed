@@ -3,6 +3,7 @@
 #include "core/sha256.h"
 #include "formats/modern/png.h"
 #include "pack/pack_tool.h"
+#include "run_program.h"
 #include "temp_root.h"
 
 #include <algorithm>
@@ -18,14 +19,12 @@
 #include <string_view>
 #include <vector>
 
-#ifndef _WIN32
-#include <sys/wait.h>
-#endif
-
 namespace {
 
 namespace fs = std::filesystem;
 using namespace starspeed::tools::pack;
+using starspeed::test_files::printed_text;
+using starspeed::test_files::run_program;
 
 const fs::path source = STARSPEED_SOURCE_DIR;
 
@@ -757,23 +756,13 @@ TEST(pack_tool, a_new_pack_starts_in_the_launcher_and_draws_its_chart) {
     fs::create_directories(work);
     ASSERT_TRUE(scaffold_pack(work / "game"));
     const auto launch = [&](const char* picture) {
-        std::string command = quoted(STARSPEED_LAUNCHER) + " --data " + quoted(work / "game") +
-                              " --save-dir " + quoted(work / "saves") + " --settings " +
-                              quoted(work / "no_settings.toml") +
-                              " --seed 3 --keys key:return --shot " + quoted(work / picture) +
-                              " > " + quoted(work / "out.txt") + " 2>&1";
-#ifdef _WIN32
-        // cmd.exe /c strips the first and the last quote of a command that starts with one.
-        command = "\"" + command + "\"";
-#endif
-        const int status = std::system(command.c_str());
-#ifdef _WIN32
-        return status;
-#else
-        return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-#endif
+        const std::string command =
+            quoted(STARSPEED_LAUNCHER) + " --data " + quoted(work / "game") + " --save-dir " +
+            quoted(work / "saves") + " --settings " + quoted(work / "no_settings.toml") +
+            " --seed 3 --keys key:return --shot " + quoted(work / picture);
+        return run_program(command, work / "out.txt");
     };
-    ASSERT_EQ(launch("a.png"), 0) << text_of(work / "out.txt");
+    ASSERT_EQ(launch("a.png"), 0) << printed_text(work / "out.txt");
     ASSERT_EQ(launch("b.png"), 0);
     EXPECT_TRUE(fs::is_regular_file(work / "a.png"));
     EXPECT_EQ(text_of(work / "a.png"), text_of(work / "b.png"));
@@ -784,31 +773,22 @@ TEST(pack_tool, a_pack_of_data_files_alone_plays_in_the_launcher_and_a_bad_file_
     fs::remove_all(work);
     fs::create_directories(work);
     const auto play = [&](const fs::path& pack) {
-        std::string command = quoted(STARSPEED_LAUNCHER) + " --data " + quoted(pack) +
-                              " --save-dir " + quoted(work / "saves") + " --settings " +
-                              quoted(work / "no_settings.toml") + " --no-sound --replay " +
-                              quoted(source / "tests/fixtures/own_data_trade.input") + " > " +
-                              quoted(work / "out.txt") + " 2>&1";
-#ifdef _WIN32
-        command = "\"" + command + "\"";
-#endif
-        const int status = std::system(command.c_str());
-#ifdef _WIN32
-        return status;
-#else
-        return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-#endif
+        const std::string command = quoted(STARSPEED_LAUNCHER) + " --data " + quoted(pack) +
+                                    " --save-dir " + quoted(work / "saves") + " --settings " +
+                                    quoted(work / "no_settings.toml") + " --no-sound --replay " +
+                                    quoted(source / "tests/fixtures/own_data_trade.input");
+        return run_program(command, work / "out.txt");
     };
     // (The nearest system is Brine, the sedge's: the trade page opens there.)
-    ASSERT_EQ(play(source / "tests/fixtures/own_data_pack"), 0) << text_of(work / "out.txt");
-    EXPECT_NE(text_of(work / "out.txt").find("screen trade"), std::string::npos)
-        << text_of(work / "out.txt");
+    ASSERT_EQ(play(source / "tests/fixtures/own_data_pack"), 0) << printed_text(work / "out.txt");
+    EXPECT_NE(printed_text(work / "out.txt").find("screen trade"), std::string::npos)
+        << printed_text(work / "out.txt");
     // A price for an item the pack lacks stops the launcher, naming the file and the item.
     const fs::path broken = work / "broken";
     fs::copy(source / "tests/fixtures/own_data_pack", broken, fs::copy_options::recursive);
     edit(broken / "prices.json", "\"kelp\": 7", "\"pepper\": 7");
     EXPECT_NE(play(broken), 0);
-    const auto said = text_of(work / "out.txt");
+    const auto said = printed_text(work / "out.txt");
     EXPECT_NE(said.find("prices.json"), std::string::npos) << said;
     EXPECT_NE(said.find("pepper"), std::string::npos) << said;
 }
@@ -970,20 +950,12 @@ std::pair<int, std::string> launcher_says(const fs::path& pack, const std::strin
     const fs::path work = starspeed::test_files::temp_root() / ("says_" + name);
     fs::remove_all(work);
     fs::create_directories(work);
-    std::string command = "\"" + std::string(STARSPEED_LAUNCHER) + "\" --data \"" + pack.string() +
-                          "\" --save-dir \"" + (work / "saves").string() + "\" --settings \"" +
-                          (work / "no_settings.toml").string() +
-                          "\" --no-sound --seed 3 --keys key:return > \"" +
-                          (work / "out.txt").string() + "\" 2>&1";
-#ifdef _WIN32
-    command = "\"" + command + "\"";
-#endif
-    const int status = std::system(command.c_str());
-#ifdef _WIN32
-    return {status, text_of(work / "out.txt")};
-#else
-    return {WIFEXITED(status) ? WEXITSTATUS(status) : -1, text_of(work / "out.txt")};
-#endif
+    const std::string command = "\"" + std::string(STARSPEED_LAUNCHER) + "\" --data \"" +
+                                pack.string() + "\" --save-dir \"" + (work / "saves").string() +
+                                "\" --settings \"" + (work / "no_settings.toml").string() +
+                                "\" --no-sound --seed 3 --keys key:return";
+    const int status = run_program(command, work / "out.txt");
+    return {status, printed_text(work / "out.txt")};
 }
 #endif
 

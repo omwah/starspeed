@@ -5558,9 +5558,10 @@ TEST(long_ebb_cockpit,
 TEST(long_ebb_cockpit, the_kamikaze_craft_has_no_thrusters_and_the_tug_keeps_its_own) {
     SKIP_WITHOUT_LARGE_FILES();
     const int maul = kind_of("maul");
-    for (const char* key_name : {"key:d", "key:w", "key:r", "key:e"}) {
-        const auto held = thrust_craft_with(std::string("starspeed_long_ebb_thr_maul_") + key_name,
-                                            maul, {key_name}, 160);
+    for (const std::string key_name : {"key:d", "key:w", "key:r", "key:e"}) {
+        // (The folder is named for the key without its colon, which no Windows file name may have.)
+        const auto held = thrust_craft_with("starspeed_long_ebb_thr_maul_" + key_name.substr(4),
+                                            maul, {key_name.c_str()}, 160);
         EXPECT_EQ(held.dx, 0) << key_name;
         EXPECT_EQ(held.dz, 0) << key_name;
         EXPECT_EQ(held.dial, 0) << key_name;

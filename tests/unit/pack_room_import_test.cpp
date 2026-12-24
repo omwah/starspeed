@@ -1062,18 +1062,26 @@ TEST(room_import, the_set_file_is_written_whole_by_a_rename_and_never_over_the_m
     std::string out, err;
     // (A link in --out to the map is the map.)
     fs::create_directories(dir / "linked");
-    fs::create_symlink(dir / "rooms/map.json", dir / "linked/map.json");
-    EXPECT_EQ(run_tool({"room", "import", (dir / "rooms/map.json").string(), "--out",
-                        (dir / "linked").string()},
-                       &out, &err),
-              1);
-    EXPECT_NE(err.find("would be written over the map"), std::string::npos) << err;
+    // (Windows makes symbolic links only for an account allowed to: elsewhere it must be made.)
+    std::error_code no_link;
+    fs::create_symlink(dir / "rooms/map.json", dir / "linked/map.json", no_link);
+#ifndef _WIN32
+    ASSERT_FALSE(no_link) << no_link.message();
+#endif
+    if (!no_link) {
+        EXPECT_EQ(run_tool({"room", "import", (dir / "rooms/map.json").string(), "--out",
+                            (dir / "linked").string()},
+                           &out, &err),
+                  1);
+        EXPECT_NE(err.find("would be written over the map"), std::string::npos) << err;
+    }
     fs::create_directories(dir / "hard");
     fs::create_hard_link(dir / "rooms/map.json", dir / "hard/map.json");
     EXPECT_EQ(run_tool({"room", "import", (dir / "rooms/map.json").string(), "--out",
                         (dir / "hard").string()},
                        &out, &err),
               1);
+    EXPECT_NE(err.find("would be written over the map"), std::string::npos) << err;
     EXPECT_EQ(text_of(dir / "rooms/map.json"), map.dump());
     // (A folder that cannot be written into: the set file there before stays, and no part file.)
     write_text(dir / "locked/hall.tmj", map.dump());

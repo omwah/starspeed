@@ -4,6 +4,7 @@
 // pack.
 #include "pack/pack_tool.h"
 #include "pack_picture_files.h"
+#include "run_program.h"
 #include "temp_root.h"
 #include "wide/formats/png_read.h"
 
@@ -361,12 +362,10 @@ std::string walk_output(const fs::path& pack) {
     const std::string command = "\"" + std::string(STARSPEED_LAUNCHER) + "\" --data \"" +
                                 pack.string() + "\" --save-dir \"" + (work / "saves").string() +
                                 "\" --settings \"" + (work / "no_settings.toml").string() +
-                                "\" --no-sound --seed 3 --walk > \"" + (work / "out.txt").string() +
-                                "\" 2>&1";
+                                "\" --no-sound --seed 3 --walk";
     // (Its exit status is not asked: what it printed is.)
-    [[maybe_unused]] const int status = std::system(command.c_str());
-    std::ifstream in(work / "out.txt", std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    starspeed::test_files::run_program(command, work / "out.txt");
+    return starspeed::test_files::printed_text(work / "out.txt");
 }
 
 /// How many times `part` is in `text`.
@@ -380,6 +379,7 @@ int times(const std::string& text, const std::string& part) {
 TEST(pack_picture_notes,
      a_picture_the_game_leaves_out_is_said_once_on_stderr_and_a_good_pack_says_nothing) {
     const auto good = walk_output(copy_of("small-trade", "pnote_good"));
+    EXPECT_NE(good.find("walk: "), std::string::npos) << "the walk was not run\n" << good;
     EXPECT_EQ(good.find("palette picture"), std::string::npos) << good;
     const auto pack = copy_of("small-trade", "pnote_walk");
     make_full_colour(pack / "pictures/title.png");
