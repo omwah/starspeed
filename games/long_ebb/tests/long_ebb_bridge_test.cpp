@@ -65,6 +65,12 @@ struct on_the_bridge {
         }
         return false;
     }
+    auto& vars() { return run.game->world().get<games::variables>(player()).values; }
+    entt::entity player() const {
+        for (const auto e : run.game->world().view<games::player_tag, games::location>())
+            return e;
+        return entt::null;
+    }
     std::pair<int, int> pilot() const {
         const auto& o = room->room().at(room->room().find("pilot"));
         return {static_cast<int>(o.fx / 256), static_cast<int>(o.fy / 256)};
@@ -131,8 +137,30 @@ TEST(long_ebb_bridge, the_brief_ends_with_no_player_though_its_first_offers_come
     std::vector<int> taken;
     for (const auto& met : game.room->choices_met())
         taken.push_back(met.taken);
-    // (What is needed, what may be paid with, then Leave.)
-    EXPECT_EQ(taken, (std::vector<int>{1, 2, 3}));
+    // (What is needed and CONTINUE, what may be paid with and CONTINUE twice, then Leave.)
+    EXPECT_EQ(taken, (std::vector<int>{1, 1, 2, 1, 1, 3}));
+}
+
+TEST(long_ebb_bridge, a_later_day_has_the_wardens_usual_talk_at_the_desk) {
+    SKIP_WITHOUT_LARGE_FILES();
+    on_the_bridge game("starspeed_long_ebb_bridge_later");
+    ASSERT_TRUE(game.enter(std::vector<int>{3}));
+    ASSERT_TRUE(game.rest());
+    const auto warden = game.room->room().find("warden");
+    // The same day, the Warden has a line and no talk (its usual one greets a pilot come back).
+    ASSERT_TRUE(game.room->act_on(warden));
+    ASSERT_TRUE(game.rest());
+    EXPECT_EQ(game.room->choices_met().size(), 1u);
+    game.vars()["mod.long-ebb.day"] = 31;
+    ASSERT_TRUE(game.room->act_on(warden));
+    ASSERT_TRUE(game.rest()) << "the talk goes round for ever";
+    const auto& met = game.room->choices_met();
+    ASSERT_GE(met.size(), 4u) << "the days left, the fuel, and Leave";
+    EXPECT_EQ(met.back().taken, met.back().shown.back()) << "it ends by its last answer";
+    for (const char* const id : {"chart", "window"}) {
+        ASSERT_TRUE(game.room->act_on(game.room->room().find(id)));
+        ASSERT_TRUE(game.rest()) << id << ": " << game.failure;
+    }
 }
 
 TEST(long_ebb_bridge, the_desk_and_the_warden_hide_the_pilot_who_stands_behind_and_not_before) {

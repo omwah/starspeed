@@ -165,7 +165,7 @@ def set_file():
     objects = [
         spot("window", "The forward window", box_of(window), (-2.45, 7.6), "n", layer=-1),
         spot("hatch", "The hatch to the airlock", box_of(solid_box(HATCH["x"], BULKHEAD, 0, HATCH["w"], 0, HATCH["h"])),
-             (HATCH["x"], 3.4), "n"),
+             (HATCH["x"], 3.4), "n", exit="leave"),
         spot("seats_left", "Empty seats", seats(left), (-3.0, 4.0), "w"),
         spot("seats_right", "Empty seats", seats(right), (3.0, 4.0), "e"),
         spot("chart", "The chart desk", box_of(solid_box(TABLE["x"], TABLE["y"], 0.2, 2 * TABLE["r"], 2 * TABLE["r"], 1.05)),

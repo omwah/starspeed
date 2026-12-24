@@ -17,7 +17,8 @@
       "name": "The hatch to the airlock",
       "area": {"box": [71, 315, 223, 326]},
       "walk_to": [182, 662],
-      "facing": "n"
+      "facing": "n",
+      "exit": "leave"
     },
     {
       "id": "seats_left",
