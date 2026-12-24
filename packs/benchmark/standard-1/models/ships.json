@@ -1,0 +1,118 @@
+{
+ "meshes": [
+  {
+   "name": "craft",
+   "file": "dart.glb",
+   "scale": 0.005566576,
+   "radius": 183
+  },
+  {
+   "name": "tug",
+   "file": "tug.glb",
+   "scale": 0.01628568,
+   "radius": 566
+  },
+  {
+   "name": "missile",
+   "file": "bolt_amber.glb",
+   "scale": 0.002636799,
+   "radius": 87
+  },
+  {
+   "name": "foe_bolt",
+   "file": "bolt_amber.glb",
+   "scale": 0.003955199,
+   "radius": 130
+  },
+  {
+   "name": "own_bolt",
+   "file": "bolt_teal.glb",
+   "scale": 0.003955199,
+   "radius": 130
+  },
+  {
+   "name": "spark",
+   "file": "spark.glb",
+   "scale": 0.0001557636,
+   "radius": 6
+  },
+  {
+   "name": "blast_0",
+   "file": "spark.glb",
+   "scale": 0.0006230543,
+   "radius": 24
+  },
+  {
+   "name": "blast_1",
+   "file": "spark.glb",
+   "scale": 0.001038424,
+   "radius": 40
+  },
+  {
+   "name": "blast_2",
+   "file": "spark.glb",
+   "scale": 0.001453793,
+   "radius": 56
+  },
+  {
+   "name": "blast_3",
+   "file": "spark.glb",
+   "scale": 0.001869163,
+   "radius": 72
+  },
+  {
+   "name": "blast_4",
+   "file": "spark.glb",
+   "scale": 0.002284532,
+   "radius": 88
+  },
+  {
+   "name": "blast_5",
+   "file": "spark.glb",
+   "scale": 0.002699902,
+   "radius": 104
+  },
+  {
+   "name": "blast_6",
+   "file": "spark.glb",
+   "scale": 0.003115271,
+   "radius": 120
+  },
+  {
+   "name": "probe",
+   "file": "bolt_teal.glb",
+   "scale": 0.002636799,
+   "radius": 87
+  },
+  {
+   "name": "craft_b",
+   "file": "dart.glb",
+   "scale": 0.005566576,
+   "radius": 183
+  },
+  {
+   "name": "craft_c",
+   "file": "dart.glb",
+   "scale": 0.005566576,
+   "radius": 183
+  },
+  {
+   "name": "craft_d",
+   "file": "dart.glb",
+   "scale": 0.005566576,
+   "radius": 183
+  },
+  {
+   "name": "heavy_bolt",
+   "file": "bolt_teal.glb",
+   "scale": 0.005273598,
+   "radius": 173
+  }
+ ],
+ "lamp_glow": {
+  "strength": 60,
+  "reach": 70,
+  "most": 12,
+  "each": "lamp"
+ }
+}

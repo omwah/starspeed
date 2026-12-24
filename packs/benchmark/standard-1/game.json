@@ -1,0 +1,8 @@
+{
+ "rules": {
+  "journeys_must_be_paid": true
+ },
+ "fights": {
+  "cockpit": "talons"
+ }
+}

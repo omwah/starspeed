@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "title": "Swarm flight, ticks alone",
+  "kind": "replay",
+  "recording": "swarm_flight.input",
+  "fight": {
+    "species": 2,
+    "level": 1
+  },
+  "seed": 1,
+  "frames": 1200,
+  "draw": false,
+  "scored": false,
+  "order": 16
+}

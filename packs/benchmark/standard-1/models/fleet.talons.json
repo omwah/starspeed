@@ -1,0 +1,34 @@
+{
+ "meshes": [
+  {
+   "name": "talon",
+   "file": "talon.glb",
+   "scale": 0.007500229,
+   "radius": 286
+  },
+  {
+   "name": "dart",
+   "file": "dart.glb",
+   "scale": 0.008906522,
+   "radius": 293
+  },
+  {
+   "name": "world",
+   "file": "world.glb",
+   "scale": 8.239998,
+   "radius": 32767
+  },
+  {
+   "name": "sky",
+   "file": "sky.glb",
+   "scale": 45.77776,
+   "radius": 32767
+  }
+ ],
+ "lamp_glow": {
+  "strength": 60,
+  "reach": 70,
+  "most": 12,
+  "each": "lamp"
+ }
+}

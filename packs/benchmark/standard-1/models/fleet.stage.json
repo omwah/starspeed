@@ -1,0 +1,28 @@
+{
+ "meshes": [
+  {
+   "name": "ark",
+   "file": "ark_50k.glb",
+   "scale": 0.5585193,
+   "radius": 18515
+  },
+  {
+   "name": "world",
+   "file": "world.glb",
+   "scale": 8.239998,
+   "radius": 32767
+  },
+  {
+   "name": "sky",
+   "file": "sky.glb",
+   "scale": 61.03702,
+   "radius": 32767
+  }
+ ],
+ "lamp_glow": {
+  "strength": 60,
+  "reach": 70,
+  "most": 12,
+  "each": "lamp"
+ }
+}

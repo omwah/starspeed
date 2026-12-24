@@ -1,0 +1,386 @@
+{
+ "dealt": {
+  "bolt": {
+   "hull": {
+    "colours": [
+     66
+    ],
+    "size": 55,
+    "life": 7,
+    "sparks": 0,
+    "reach": 220,
+    "picture": "dealt.spark"
+   },
+   "shield": {
+    "colours": [
+     194
+    ],
+    "size": 65,
+    "life": 8,
+    "sparks": 0,
+    "reach": 200,
+    "picture": "dealt.shield"
+   },
+   "turned": {
+    "colours": [
+     8
+    ],
+    "size": 37,
+    "life": 6,
+    "sparks": 0,
+    "reach": 260,
+    "picture": "dealt.glance"
+   }
+  },
+  "missile": {
+   "hull": {
+    "colours": [
+     66
+    ],
+    "size": 204,
+    "life": 12,
+    "sparks": 0,
+    "reach": 500,
+    "picture": "taken.breach"
+   },
+   "shield": {
+    "colours": [
+     194
+    ],
+    "size": 186,
+    "life": 10,
+    "sparks": 0,
+    "reach": 400,
+    "picture": "dealt.shield"
+   },
+   "turned": {
+    "colours": [
+     8
+    ],
+    "size": 111,
+    "life": 8,
+    "sparks": 0,
+    "reach": 500,
+    "picture": "dealt.glance"
+   }
+  },
+  "ram": {
+   "hull": {
+    "colours": [
+     66
+    ],
+    "size": 167,
+    "life": 10,
+    "sparks": 0,
+    "reach": 420,
+    "picture": "taken.breach"
+   },
+   "shield": {
+    "colours": [
+     194
+    ],
+    "size": 139,
+    "life": 8,
+    "sparks": 0,
+    "reach": 300,
+    "picture": "dealt.shield"
+   }
+  },
+  "ray": {
+   "hull": {
+    "colours": [
+     66
+    ],
+    "size": 46,
+    "life": 6,
+    "sparks": 0,
+    "reach": 200,
+    "picture": "dealt.spark"
+   }
+  }
+ },
+ "taken": {
+  "bolt": {
+   "hull": {
+    "colours": [
+     66
+    ],
+    "size": 65,
+    "life": 9,
+    "sparks": 0,
+    "reach": 160,
+    "picture": "taken.spark"
+   },
+   "shield": {
+    "colours": [
+     162
+    ],
+    "size": 102,
+    "life": 10,
+    "sparks": 0,
+    "reach": 180,
+    "picture": "taken.shield"
+   }
+  },
+  "missile": {
+   "hull": {
+    "colours": [
+     66
+    ],
+    "size": 223,
+    "life": 14,
+    "sparks": 0,
+    "reach": 380,
+    "picture": "taken.breach"
+   },
+   "shield": {
+    "colours": [
+     162
+    ],
+    "size": 204,
+    "life": 12,
+    "sparks": 0,
+    "reach": 320,
+    "picture": "taken.shield"
+   }
+  },
+  "ram": {
+   "hull": {
+    "colours": [
+     66
+    ],
+    "size": 186,
+    "life": 12,
+    "sparks": 0,
+    "reach": 300,
+    "picture": "taken.breach"
+   },
+   "shield": {
+    "colours": [
+     162
+    ],
+    "size": 167,
+    "life": 10,
+    "sparks": 0,
+    "reach": 240,
+    "picture": "taken.shield"
+   }
+  },
+  "beam": {
+   "hull": {
+    "colours": [
+     66
+    ],
+    "size": 83,
+    "life": 8,
+    "sparks": 0,
+    "reach": 200,
+    "picture": "taken.spark"
+   },
+   "shield": {
+    "colours": [
+     162
+    ],
+    "size": 111,
+    "life": 10,
+    "sparks": 0,
+    "reach": 200,
+    "picture": "taken.shield"
+   }
+  },
+  "ray": {
+   "hull": {
+    "colours": [
+     66
+    ],
+    "size": 55,
+    "life": 7,
+    "sparks": 0,
+    "reach": 160,
+    "picture": "taken.spark"
+   },
+   "shield": {
+    "colours": [
+     162
+    ],
+    "size": 74,
+    "life": 8,
+    "sparks": 0,
+    "reach": 160,
+    "picture": "taken.shield"
+   }
+  }
+ },
+ "viewport": {
+  "cabin_box": 4,
+  "other_per_mille": 250,
+  "damage_per_mark": 40,
+  "flash_colour": 223,
+  "flash_frames": 5
+ },
+ "destroyed": [
+  {
+   "radius_to": 150,
+   "life": 14,
+   "embers": {
+    "picture": "dealt.breach",
+    "colours": [
+     95,
+     90,
+     82,
+     74
+    ],
+    "count": 2,
+    "speed": 60,
+    "size": 3400,
+    "frames": 10
+   },
+   "pieces": {
+    "pictures": [
+     "burst.ember",
+     "burst.plate.b"
+    ],
+    "count": 6,
+    "speed": 420,
+    "size": 420,
+    "colour": 86
+   },
+   "sparks": {
+    "colours": [
+     16,
+     95,
+     91,
+     87,
+     83,
+     79,
+     75
+    ],
+    "count": 7,
+    "speed": 1500,
+    "frames": 6
+   }
+  },
+  {
+   "radius_to": 400,
+   "life": 22,
+   "flash": {
+    "colours": [
+     95,
+     90
+    ],
+    "size": 700,
+    "frames": 2,
+    "least": 2
+   },
+   "embers": {
+    "picture": "dealt.breach",
+    "colours": [
+     95,
+     90,
+     82,
+     74
+    ],
+    "count": 3,
+    "speed": 70,
+    "size": 2600,
+    "frames": 16
+   },
+   "pieces": {
+    "pictures": [
+     "burst.plate.a",
+     "burst.plate.b",
+     "burst.plate.c",
+     "burst.spar",
+     "burst.ember"
+    ],
+    "count": 10,
+    "speed": 180,
+    "size": 340,
+    "colour": 24
+   },
+   "sparks": {
+    "colours": [
+     16,
+     95,
+     91,
+     87,
+     83,
+     79,
+     75
+    ],
+    "count": 14,
+    "speed": 520,
+    "frames": 9
+   }
+  },
+  {
+   "life": 32,
+   "flash": {
+    "colours": [
+     95,
+     90
+    ],
+    "size": 700,
+    "frames": 3,
+    "least": 3
+   },
+   "shell": {
+    "colours": [
+     207,
+     205,
+     203,
+     201,
+     199,
+     197,
+     195,
+     194
+    ],
+    "start": 500,
+    "speed": 300,
+    "frames": 9,
+    "dots": 160
+   },
+   "embers": {
+    "picture": "dealt.breach",
+    "colours": [
+     95,
+     90,
+     82,
+     74
+    ],
+    "count": 5,
+    "speed": 60,
+    "size": 2000,
+    "frames": 24
+   },
+   "pieces": {
+    "pictures": [
+     "burst.plate.a",
+     "burst.plate.b",
+     "burst.plate.c",
+     "burst.spar",
+     "burst.ember"
+    ],
+    "count": 16,
+    "speed": 110,
+    "size": 300,
+    "colour": 24
+   },
+   "sparks": {
+    "colours": [
+     16,
+     95,
+     91,
+     87,
+     83,
+     79,
+     75
+    ],
+    "count": 20,
+    "speed": 400,
+    "frames": 10
+   }
+  }
+ ],
+ "sheet": "hit_effects"
+}

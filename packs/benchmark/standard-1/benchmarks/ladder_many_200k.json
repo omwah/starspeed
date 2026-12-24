@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "title": "Ladder 200k, many ships",
+  "kind": "scene3d",
+  "scene3d": "ladder_many_200k",
+  "seed": 1,
+  "frames": 600,
+  "order": 13,
+  "scored": true,
+  "group": "ladder"
+}

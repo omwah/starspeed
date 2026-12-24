@@ -1,0 +1,20 @@
+{
+ "content/cockpit.json": "eed7b946d3eda70bbaef210d981626170dcfa9ad6f96fdb6817de23d3a3bd695",
+ "layouts/cockpit.json": "8a75b72649eea88b9b3601b48d2e0b852ecfb2ff61a2025bb779749e350266ed",
+ "models/ark.glb": "175ac38e56aa74213d3fd15e7a1bf582cdbf3365c0a05f9bf35ed5af9c6b3812",
+ "models/hammer.glb": "30868c58163c7b4593bf664d0514c2b0bbd06fea8b773012dc0e1d32e8a61bc8",
+ "models/kite.glb": "61dc469d4c5043f34edb2a748489ad6cc0590825d75b94fac73433b0949909c8",
+ "models/skiff.glb": "cfccbb62b0ca623f42bcd1ad4fb4c12391db7e43f07da5d5e5cc8b518727b9bb",
+ "models/tug.glb": "f78adf5881a42fa88d19f0ea7f0534c3710623b74ca59ddcd53227e7bf62c5f8",
+ "pictures/cockpit.png": "847677d388312789211d17b4232f62c6c4f1e6c9c80edce2962a04d17c6a51a8",
+ "pictures/compass_sheet.png": "d892863b327cde203946a7681e58fec099b3c3f29bd23e455669529af37ba812",
+ "pictures/gauge_sheet.png": "508a1e801f0134e0310d4ce66a14bf08ddc8754fb19913bd96f07b16ab846402",
+ "sprites/orrow.json": "31b0a0a57982ed8966c41c5210e86c77aa049ac2e1b1c1cd9b28e08a96cf3e24",
+ "sprites/orrow.png": "a2e9da142e96813657510381f99da751f8f3e212e5d730812339aa77f878eaa0",
+ "sprites/sesh.json": "16e3ab6fab6586d7784dde5ce2df7de134568314a21379cace3320af43e533f0",
+ "sprites/sesh.png": "b5183cea15c76ad51f9c7b76fda320b6a9833726dbe3721ab9a22fcceec474eb",
+ "sprites/vellid.json": "3cda1a85e1619e8e7bf1bd7d270a28afae3a26e835a8f935c3d0a60ba5bd513f",
+ "sprites/vellid.png": "de451c6d787cf617a3ab5cd93ae6642a5a9ae507bceaaa1918d35717cb06be90",
+ "sprites/warden.json": "8771b21f5c24879a46bc741c22da98da8596325589e2dcfe8e4c896e8aa8a69b",
+ "sprites/warden.png": "d1020dd4a2f47420a2c0b27f8362cb31943d9d60bdcdfa60f15d7a40999653e0"
+}

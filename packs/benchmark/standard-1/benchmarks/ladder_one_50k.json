@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "title": "Ladder 50k, one model",
+  "kind": "scene3d",
+  "scene3d": "ladder_one_50k",
+  "seed": 1,
+  "frames": 600,
+  "order": 10,
+  "scored": true,
+  "group": "ladder"
+}
