@@ -93,6 +93,7 @@ struct options {
     std::shared_ptr<const screens::blow_art> art{}; ///< the sprites a look's picture is cut from
     bool pictures = false;                        ///< the looks and the viewport name pictures
     int picture_size = 0; ///< the looks' size when they name a picture (0: drawn as it is)
+    bool disc = true;     ///< the discs of the flash are drawn under a look's picture
     /// What a destroyed body shows (none: the models of a blast), and whether a blast goes on
     /// with its body's velocity.
     std::vector<combat::burst_look> bursts{};
@@ -189,6 +190,7 @@ struct flown {
                 for (auto& by_weapon : e->dealt)
                     for (auto& look : by_weapon) {
                         look.picture = "spark";
+                        look.disc = o.disc;
                         if (o.picture_size != 0)
                             look.size = std::max(0, o.picture_size);
                     }
@@ -664,6 +666,12 @@ TEST(hit_effects, the_pack_file_is_read_and_a_bad_one_refused_by_name) {
     EXPECT_EQ(e.sheet, "blows");
     EXPECT_EQ(e.viewport.cabin_box, 4);
     EXPECT_TRUE(e.viewport.shown());
+    EXPECT_TRUE(e.look(4, 1, true).disc);
+    hooks::game_data soft;
+    ASSERT_EQ(read_says(soft, R"({"sheet": "blows", "taken": {"ray": {"shield":
+                  {"colours": [175], "life": 5, "picture": "x", "disc": false}}}})"),
+              "");
+    EXPECT_FALSE(soft.fight_effects.look(4, 1, true).disc);
     // A window that only flashes names no number or life of marks.
     hooks::game_data flashing;
     ASSERT_EQ(read_says(flashing, R"({"viewport": {"damage_per_mark": 20, "flash_colour": 95,
@@ -680,7 +688,9 @@ TEST(hit_effects, the_pack_file_is_read_and_a_bad_one_refused_by_name) {
          R"({"viewport": {"damage_per_mark": 20, "most_marks": 1}})",
          R"({"viewport": {"damage_per_mark": 20, "life_frames": 900}})",
          R"({"taken": {"ray": {"shield": {"colours": [175], "life": 5, "picture": "x"}}}})",
-         R"({"sheet": "blows", "taken": {"ray": {"shield": {"colours": [175], "life": 5, "picture": "A b"}}}})"}) {
+         R"({"sheet": "blows", "taken": {"ray": {"shield": {"colours": [175], "life": 5, "picture": "A b"}}}})",
+         R"({"taken": {"ray": {"shield": {"colours": [175], "life": 5, "disc": false}}}})",
+         R"({"sheet": "blows", "taken": {"ray": {"shield": {"colours": [175], "life": 5, "picture": "x", "disc": 0}}}})"}) {
         hooks::game_data other;
         EXPECT_NE(read_says(other, bad), "") << bad;
         EXPECT_FALSE(other.fight_effects.given) << bad;
@@ -744,6 +754,61 @@ TEST(hit_effects, a_picture_with_a_size_is_drawn_as_wide_as_the_flash_and_smalle
     const int near_count = drawn_at(-600 * 256), far_count = drawn_at(0);
     EXPECT_GT(near_count, far_count);
     EXPECT_GT(far_count, 0);
+}
+
+TEST(hit_effects, a_look_that_asks_for_no_disc_draws_its_picture_alone_and_by_default_both) {
+    // (The strip with the left half of each frame clear, so that what is under it shows.)
+    auto half = std::make_shared<screens::blow_art>(*test_art());
+    for (auto& frame : half->strips.at("spark").frames) {
+        auto cut = *frame;
+        for (int y = 0; y < cut.height; ++y)
+            for (int x = 0; x < cut.width / 2; ++x)
+                cut.pixels[static_cast<std::size_t>(y * cut.width + x)] = 0;
+        frame = std::make_shared<content::image>(std::move(cut));
+    }
+    const auto pictures_of = [&](bool disc, bool art) {
+        options o;
+        o.pictures = true;
+        o.picture_size = 400;
+        o.disc = disc;
+        if (art)
+            o.art = half;
+        flown f(o);
+        f.frames(3);
+        f.blow(strike::weapon::bolt, strike::result::hull, ship_body, false);
+        std::vector<content::image> out;
+        for (int i = 0; i < 4; ++i) {
+            f.one_frame();
+            out.push_back(f.picture());
+        }
+        return std::pair(out, f.layout.window);
+    };
+    EXPECT_TRUE(combat::hit_look{}.disc); // (what a file that does not say gets)
+    const auto [with, window] = pictures_of(true, true);
+    const auto alone = pictures_of(false, true).first;
+    for (std::size_t i = 0; i < with.size(); ++i) {
+        SCOPED_TRACE(i);
+        const auto strip_of = [&](const content::image& p) {
+            return find(p, window, strip_colour, strip_colour + 5).count;
+        };
+        // (The sprite is as large and at the same place in both: only what is about it differs.)
+        EXPECT_GT(strip_of(with[i]), 0);
+        EXPECT_EQ(strip_of(with[i]), strip_of(alone[i]));
+        int discs = 0;
+        ASSERT_EQ(with[i].pixels.size(), alone[i].pixels.size());
+        for (std::size_t k = 0; k < with[i].pixels.size(); ++k)
+            if (with[i].pixels[k] != alone[i].pixels[k]) {
+                EXPECT_EQ(with[i].pixels[k], dealt_hull);
+                ++discs;
+            }
+        if (i == 0) {
+            EXPECT_GT(discs, 0);
+        }
+    }
+    // Without the picture the flash is the discs, whatever the look asks.
+    const auto bare = pictures_of(false, false).first, flash_only = pictures_of(true, false).first;
+    for (std::size_t i = 0; i < bare.size(); ++i)
+        EXPECT_EQ(hash_of(bare[i]), hash_of(flash_only[i])) << i;
 }
 
 TEST(hit_effects, without_a_picture_nothing_is_drawn_differently) {

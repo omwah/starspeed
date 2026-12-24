@@ -25,7 +25,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "benchmarks/bursts.json"
 generator = "hand-written"
-sha256 = "6cbb5e96940c82429e626cc91291069a344c5375ca712cd25295042c7c370ac1"
+sha256 = "7c6125d8160ab2b7629b2de7c1d4b7414cca32c00d1828b952f9e81a7be093c8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -446,7 +446,7 @@ path = "pictures/hit_effects.png"
 generator = "tools/effects.py"
 command = "python3 tools/derive.py effects"
 inputs = ["tools/png.py"]
-sha256 = "e8d67490a70f0db861db559ab32371e18283ebc83a9fff01c67088a918ecdad1"
+sha256 = "9586f7747467055ea2bbca12878b14f7c7657e99fcd118b5777f370ddad56d57"
 licence = "CC0-1.0"
 
 [[file]]
@@ -473,7 +473,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_effects.json"
 generator = "hand-written"
-sha256 = "9161360526d0813c909069011e24f8a0d1ee597d0056e4cc4bd872b2fafa7a72"
+sha256 = "277525d51647a1a1c2eb9256d2a24481b11b7d6239e0d2c934391b7c18321a8e"
 licence = "CC0-1.0"
 
 # begun from: games/long_ebb/rules/fight_shape.json
@@ -1177,7 +1177,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/effects.py"
 generator = "hand-written"
-sha256 = "199ead2385be4ea0a747798a21005ca648df2d2073c5151b4c87b91ff2e459f3"
+sha256 = "ebd09c601c7440aefc76324b7c17019f792514c5b7d054647be6d2339b16e915"
 licence = "CC0-1.0"
 
 [[file]]

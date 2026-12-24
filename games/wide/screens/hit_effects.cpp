@@ -154,8 +154,14 @@ void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t,
         // sixth of its width.)
         const int most = std::max(2, (window.right - window.left + 1) / 6);
         const int n = static_cast<int>(look.colours.size());
-        // The flash: discs of the colours, the brightest in the middle, shrinking as it dies.
-        if (look.size > 0) {
+        // The look's sprites, where the pack has them.
+        const blow_art::strip* strip = nullptr;
+        if (art_ && !look.picture.empty())
+            if (const auto found = art_->strips.find(look.picture); found != art_->strips.end())
+                strip = &found->second;
+        // The flash: discs of the colours, the brightest in the middle, shrinking as it dies (none
+        // under the sprites of a look that asks for none).
+        if (look.size > 0 && (look.disc || !strip)) {
             const int whole =
                 std::min(most, pixels_of(look.size, window.focal, ahead)) * left / look.life;
             const int radius = std::max(1, whole);
@@ -176,23 +182,21 @@ void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t,
             draw.line(p.x + way[0] * near / 64, p.y + way[1] * near / 64, p.x + way[0] * far / 64,
                       p.y + way[1] * far / 64, colour);
         }
-        // The look's sprites over them: the frame of the age, the centre of it on the blow.
-        if (art_ && !look.picture.empty())
-            if (const auto found = art_->strips.find(look.picture); found != art_->strips.end()) {
-                const auto& strip = found->second;
-                const int frames = static_cast<int>(strip.frames.size());
-                const int which = strip.loops ? it.age % frames
-                                              : std::min(frames - 1, it.age * frames / look.life);
-                const auto& frame = *strip.frames[static_cast<std::size_t>(which)];
-                // (With a size the frame is as wide as the flash is across: smaller far away.)
-                int w = frame.width, h = frame.height;
-                if (look.size > 0) {
-                    w = std::max(4, 2 * std::min(most, pixels_of(look.size, window.focal, ahead)));
-                    h = std::max(1, frame.height * w / frame.width);
-                }
-                draw.sprite(p.x - strip.centre_x * w / frame.width,
-                            p.y - strip.centre_y * h / frame.height, w, h, frame);
+        // The sprites over them: the frame of the age, the centre of it on the blow.
+        if (strip) {
+            const int frames = static_cast<int>(strip->frames.size());
+            const int which =
+                strip->loops ? it.age % frames : std::min(frames - 1, it.age * frames / look.life);
+            const auto& frame = *strip->frames[static_cast<std::size_t>(which)];
+            // (With a size the frame is as wide as the flash is across: smaller far away.)
+            int w = frame.width, h = frame.height;
+            if (look.size > 0) {
+                w = std::max(4, 2 * std::min(most, pixels_of(look.size, window.focal, ahead)));
+                h = std::max(1, frame.height * w / frame.width);
             }
+            draw.sprite(p.x - strip->centre_x * w / frame.width,
+                        p.y - strip->centre_y * h / frame.height, w, h, frame);
+        }
     }
 }
 
