@@ -28,8 +28,8 @@ public:
         std::random_device random;
         std::error_code error;
         for (int tries = 0; tries < 64 && dir_.empty(); ++tries) {
-            const fs::path at = fs::temp_directory_path(error) /
-                                ("starspeed-studio-" + std::to_string(random()));
+            const fs::path at =
+                fs::temp_directory_path(error) / ("starspeed-studio-" + std::to_string(random()));
             if (fs::create_directory(at, error))
                 dir_ = at;
         }
@@ -63,7 +63,8 @@ core::result<std::vector<std::string>> arguments(const project& pack, const scra
         for (const auto& change : changes) {
             if (!change.after)
                 continue;
-            const fs::path at = data / fs::path(std::u8string(change.path.begin(), change.path.end()));
+            const fs::path at =
+                data / fs::path(std::u8string(change.path.begin(), change.path.end()));
             std::error_code error;
             fs::create_directories(at.parent_path(), error);
             std::ofstream out(at, std::ios::binary | std::ios::trunc);
@@ -73,13 +74,18 @@ core::result<std::vector<std::string>> arguments(const project& pack, const scra
         }
     }
     std::ofstream(room.dir() / "settings.toml").close();
-    std::vector<std::string> out{"--data",     utf8(data),
+    std::vector<std::string> out{"--data",
+                                 utf8(data),
                                  what.room ? "--room" : "--scene3d",
-                                 what.name,    "--settings",
+                                 what.name,
+                                 "--settings",
                                  utf8(room.dir() / "settings.toml"),
-                                 "--save-dir", utf8(room.dir() / "saves"),
-                                 "--mods",     utf8(room.dir() / "mods"),
-                                 "--seed",     "1"};
+                                 "--save-dir",
+                                 utf8(room.dir() / "saves"),
+                                 "--mods",
+                                 utf8(room.dir() / "mods"),
+                                 "--seed",
+                                 "1"};
     if (!what.args.empty())
         out.insert(out.end(), {"--args", what.args});
     if (!what.answers.empty()) {
@@ -146,7 +152,9 @@ core::result<std::vector<std::string>> timeline(const project& pack, const fs::p
         auto to = ran->printed.find('\n', from);
         if (to == std::string::npos)
             to = ran->printed.size();
-        lines.push_back(ran->printed.substr(from, to - from));
+        // (The calls only: what else the game says of the run is left out.)
+        if (ran->printed.compare(from, 8, "scene3d ") == 0)
+            lines.push_back(ran->printed.substr(from, to - from));
         from = to + 1;
     }
     return lines;

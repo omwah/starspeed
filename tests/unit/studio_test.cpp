@@ -9,13 +9,12 @@
 #include "studio/core/project.h"
 #include "temp_root.h"
 
-#include <gtest/gtest.h>
-
 #include <algorithm>
 #include <filesystem>
-#include <map>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <iterator>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <system_error>
@@ -66,7 +65,8 @@ studio::studio_session opened(const fs::path& work) {
     return {std::move(*made), STARSPEED_LAUNCHER, "test"};
 }
 
-json run(studio::studio_session& on, const std::string& command, const json& args = json::object()) {
+json run(studio::studio_session& on, const std::string& command,
+         const json& args = json::object()) {
     const auto done = studio::run_command(on, command, args);
     EXPECT_TRUE(done) << command << ": " << done.error().message;
     return done ? *done : json();
@@ -100,11 +100,14 @@ TEST(StudioJson, AChangeLeavesTheRestAsItWas) {
     ASSERT_TRUE(key);
     EXPECT_NE(key->find("  ],\n  \"seed\": 7\n}"), std::string::npos) << *key;
 
-    for (const char* at : {"format", "sky", "bodies", "bodies/a", "bodies/b", "bodies/b/at/1", "sky/dust"}) {
+    for (const char* at :
+         {"format", "sky", "bodies", "bodies/a", "bodies/b", "bodies/b/at/1", "sky/dust"}) {
         const auto less = studio::json_remove(laid_out, at);
         ASSERT_TRUE(less) << at;
         EXPECT_TRUE(studio::parse_json(*less)) << at << ": " << *less;
-        EXPECT_FALSE(studio::json_at(*less, std::string(at)) && std::string(at).find('/') == std::string::npos) << at;
+        EXPECT_FALSE(studio::json_at(*less, std::string(at)) &&
+                     std::string(at).find('/') == std::string::npos)
+            << at;
     }
     EXPECT_EQ(studio::json_set("{}", "a", 1), "{\"a\": 1}");
 }
@@ -161,7 +164,8 @@ TEST(StudioFiles, EveryShippedSetFileComesBackAsItWas) {
                 EXPECT_FALSE(on.pack.unsaved()) << name;
                 run(on, "save");
                 EXPECT_EQ(slurp(work / "pack" / name), before) << name;
-                run(on, "set.set", {{"file", name}, {"at", "format"}, {"value", parsed->at("format")}});
+                run(on, "set.set",
+                    {{"file", name}, {"at", "format"}, {"value", parsed->at("format")}});
                 const std::string at = folder == "rooms" ? "format" : "seed";
                 if (folder != "rooms") {
                     run(on, "set.set", {{"file", name}, {"at", at}, {"value", 77}});
@@ -183,7 +187,8 @@ TEST(StudioFiles, UndoAndRedoAreKeptAfterTheStudioIsClosed) {
     {
         auto on = opened(work);
         first = slurp(set);
-        run(on, "scene.set_camera", {{"scene", "ashgate_hail"}, {"id", "behind"}, {"values", {{"fov", 30}}}});
+        run(on, "scene.set_camera",
+            {{"scene", "ashgate_hail"}, {"id", "behind"}, {"values", {{"fov", 30}}}});
         run(on, "save");
         second = slurp(set);
         EXPECT_NE(first, second);
@@ -216,7 +221,8 @@ TEST(StudioFiles, WhatTheGameCannotReadIsLeftAlone) {
              {"scene.copy", {{"scene", "ashgate_hail"}, {"to", "other"}}}})
         refused(on, command, args);
     put(set, "not JSON at all");
-    refused(on, "scene.set_camera", {{"scene", "ashgate_hail"}, {"id", "behind"}, {"values", {{"fov", 30}}}});
+    refused(on, "scene.set_camera",
+            {{"scene", "ashgate_hail"}, {"id", "behind"}, {"values", {{"fov", 30}}}});
     EXPECT_FALSE(on.pack.unsaved());
     EXPECT_EQ(slurp(set), "not JSON at all");
 }
@@ -229,10 +235,16 @@ TEST(StudioFiles, OnlySetFilesAndItsOwnScriptsAreWritten) {
                              "scenes/3d/../../menus.json", "/etc/passwd", "scripts/ashgate.lua"})
         refused(on, "set.set", {{"file", file}, {"at", "format"}, {"value", 1}});
     // (A value the game would not read.)
-    refused(on, "set.set", {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "bodies/courier/at"}, {"value", "here"}});
+    refused(
+        on, "set.set",
+        {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "bodies/courier/at"}, {"value", "here"}});
     refused(on, "scene.shots", {{"scene", "ashgate_hail"}});
     // (A camera the hand-written script cuts to is not taken away.)
     refused(on, "scene.remove_camera", {{"scene", "ashgate_hail"}, {"id", "behind"}});
+    refused(on, "set.remove", {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "cameras/behind"}});
+    refused(
+        on, "set.set",
+        {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "bodies/courier/id"}, {"value", "boat"}});
     refused(on, "set.set", {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "seed"}});
     refused(on, "no.such", json::object());
     EXPECT_FALSE(on.pack.unsaved());
@@ -267,8 +279,10 @@ TEST(StudioFiles, ASceneCopiedIsTheStudiosAndTheCheckerTakesIt) {
     refused(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
     refused(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "ashgate_hail"}});
     run(on, "script.link");
-    run(on, "scene.shots", {{"scene", "quiet_hail"}, {"shots", json::array({{{"camera", "both"}, {"ticks", 30}}})}});
-    refused(on, "scene.shots", {{"scene", "quiet_hail"}, {"shots", json::array({{{"camera", "none"}}})}});
+    run(on, "scene.shots",
+        {{"scene", "quiet_hail"}, {"shots", json::array({{{"camera", "both"}, {"ticks", 30}}})}});
+    refused(on, "scene.shots",
+            {{"scene", "quiet_hail"}, {"shots", json::array({{{"camera", "none"}}})}});
     const auto saved = run(on, "save");
     for (const auto& problem : saved["problems"])
         EXPECT_TRUE(problem.get<std::string>().starts_with("warning:")) << problem;
@@ -280,10 +294,12 @@ TEST(StudioFiles, ASceneCopiedIsTheStudiosAndTheCheckerTakesIt) {
     const auto log = run(on, "scene.log", {{"scene", "quiet_hail"}, {"args", {{"system", 2}}}});
     EXPECT_FALSE(log["lines"].empty());
     // (A script changed by hand is only read from then on.)
-    put(work / "pack/scripts/studio/quiet_hail.lua", slurp(work / "pack/scripts/studio/quiet_hail.lua") + "-- mine\n");
+    put(work / "pack/scripts/studio/quiet_hail.lua",
+        slurp(work / "pack/scripts/studio/quiet_hail.lua") + "-- mine\n");
     refused(on, "scene.shots", {{"scene", "quiet_hail"}});
     put(work / "pack/scripts/studio/quiet_hail.lua",
-        slurp(work / "pack/scripts/studio/quiet_hail.lua").substr(0, slurp(work / "pack/scripts/studio/quiet_hail.lua").size() - 8));
+        slurp(work / "pack/scripts/studio/quiet_hail.lua")
+            .substr(0, slurp(work / "pack/scripts/studio/quiet_hail.lua").size() - 8));
     // (Every change taken back, the pack is as it was.)
     while (!run(on, "history")["steps"].empty())
         run(on, "undo");
@@ -295,16 +311,22 @@ TEST(StudioPreview, TheGameDrawsWhatIsHeldAndTheChangeShows) {
     auto on = opened(work);
     const auto draw = [&](const std::string& name) {
         const fs::path out = work / name;
-        run(on, "render", {{"scene", "ashgate_hail"}, {"args", {{"system", 2}}}, {"tick", 60}, {"out", out.string()}});
+        run(on, "render",
+            {{"scene", "ashgate_hail"},
+             {"args", {{"system", 2}}},
+             {"tick", 60},
+             {"out", out.string()}});
         return slurp(out);
     };
     const std::string before = draw("before.png");
     ASSERT_FALSE(before.empty());
     EXPECT_EQ(draw("again.png"), before);
-    run(on, "scene.set_camera", {{"scene", "ashgate_hail"}, {"id", "behind"}, {"values", {{"at", {600, -1100, 500}}}}});
+    run(on, "scene.set_camera",
+        {{"scene", "ashgate_hail"}, {"id", "behind"}, {"values", {{"at", {600, -1100, 500}}}}});
     EXPECT_NE(draw("after.png"), before);
     EXPECT_TRUE(on.pack.unsaved());
-    refused(on, "render", {{"scene", "ashgate_hail"}, {"out", (work / "pack/pictures/title.png").string()}});
+    refused(on, "render",
+            {{"scene", "ashgate_hail"}, {"out", (work / "pack/pictures/title.png").string()}});
     put(work / "kept.png", "a person's file");
     refused(on, "render", {{"scene", "ashgate_hail"}, {"out", (work / "kept.png").string()}});
     EXPECT_EQ(slurp(work / "kept.png"), "a person's file");
@@ -313,26 +335,30 @@ TEST(StudioPreview, TheGameDrawsWhatIsHeldAndTheChangeShows) {
 TEST(StudioCommandLine, AChangeIsSavedAndAnsweredAsOneLine) {
     const fs::path work = fresh("command_line");
     fs::copy(source / "packs/examples/small-flight", work / "pack", fs::copy_options::recursive);
-    const std::string studio = "\"" STARSPEED_STUDIO "\" --history \"" + (work / "state").string() + "\" \"" +
-                               (work / "pack").string() + "\" ";
-    EXPECT_EQ(starspeed::test_files::run_program(studio + "scene.set_camera scene=ashgate_hail id=behind \"values={\\\"fov\\\": 33}\"",
-                                                 work / "out.txt"),
-              0)
+    const std::string studio = "\"" STARSPEED_STUDIO "\" --history \"" + (work / "state").string() +
+                               "\" \"" + (work / "pack").string() + "\" ";
+    EXPECT_EQ(
+        starspeed::test_files::run_program(
+            studio + "scene.set_camera scene=ashgate_hail id=behind \"values={\\\"fov\\\": 33}\"",
+            work / "out.txt"),
+        0)
         << slurp(work / "out.txt");
     const std::string said = starspeed::test_files::printed_text(work / "out.txt");
     const json answer = json::parse(said.substr(0, said.find('\n')), nullptr, false);
     ASSERT_TRUE(answer.is_object()) << said;
     EXPECT_EQ(answer["ok"], true);
-    EXPECT_NE(slurp(work / "pack/scenes/3d/ashgate_hail.json").find("\"fov\": 33"), std::string::npos);
+    EXPECT_NE(slurp(work / "pack/scenes/3d/ashgate_hail.json").find("\"fov\": 33"),
+              std::string::npos);
     EXPECT_EQ(starspeed::test_files::run_program(studio + "undo", work / "out.txt"), 0);
     EXPECT_EQ(slurp(work / "pack/scenes/3d/ashgate_hail.json"),
               slurp(source / "packs/examples/small-flight/scenes/3d/ashgate_hail.json"));
     EXPECT_EQ(starspeed::test_files::run_program(studio + "undo", work / "out.txt"), 1);
     put(work / "in.txt", "{\"command\": \"pack.list\"}\nnot a command\n");
-    EXPECT_EQ(starspeed::test_files::run_program(studio + "session < \"" + (work / "in.txt").string() + "\"",
-                                                 work / "out.txt"),
+    EXPECT_EQ(starspeed::test_files::run_program(
+                  studio + "session < \"" + (work / "in.txt").string() + "\"", work / "out.txt"),
               1);
-    EXPECT_NE(starspeed::test_files::printed_text(work / "out.txt").find("ashgate_hail"), std::string::npos);
+    EXPECT_NE(starspeed::test_files::printed_text(work / "out.txt").find("ashgate_hail"),
+              std::string::npos);
 }
 
 } // namespace

@@ -16,8 +16,8 @@ namespace starspeed::studio {
 struct preview_of {
     bool room = false;
     std::string name;
-    std::string args;          ///< what the script is given, as JSON (empty: nothing)
-    std::vector<int> answers;  ///< the answers taken at its choices
+    std::string args;         ///< what the script is given, as JSON (empty: nothing)
+    std::vector<int> answers; ///< the answers taken at its choices
 };
 
 /// Writes the pictures of `what` after each of `ticks` to the files of `ticks`. `changes` are

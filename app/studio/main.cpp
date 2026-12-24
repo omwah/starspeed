@@ -23,9 +23,8 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
-#include <windows.h>
-
 #include <shellapi.h>
+#include <windows.h>
 #endif
 
 namespace {
@@ -143,8 +142,9 @@ int main(int argc, char** argv) {
             answer(done);
         }
         if (on.pack.unsaved())
-            std::fputs("starspeed-studio: the session ended with changes not saved; they are dropped\n",
-                       stderr);
+            std::fputs(
+                "starspeed-studio: the session ended with changes not saved; they are dropped\n",
+                stderr);
         return all_right ? 0 : 1;
     }
 

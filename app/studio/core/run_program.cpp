@@ -88,7 +88,8 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     if (!started)
         return failed("cannot be started");
     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(limit).count();
-    const bool ended = WaitForSingleObject(made.hProcess, static_cast<DWORD>(left)) == WAIT_OBJECT_0;
+    const bool ended =
+        WaitForSingleObject(made.hProcess, static_cast<DWORD>(left)) == WAIT_OBJECT_0;
     DWORD status = 1;
     if (ended)
         GetExitCodeProcess(made.hProcess, &status);
@@ -111,7 +112,8 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0);
-    posix_spawn_file_actions_addopen(&actions, 1, capture.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    posix_spawn_file_actions_addopen(&actions, 1, capture.c_str(), O_WRONLY | O_CREAT | O_TRUNC,
+                                     0600);
     posix_spawn_file_actions_adddup2(&actions, 1, 2);
     pid_t pid = 0;
     const int started = posix_spawn(&pid, name.c_str(), &actions, nullptr, argv.data(), environ);

@@ -131,8 +131,9 @@ std::vector<std::string> names_in(const project& pack, std::string_view folder,
 /// The path of the set file of the scene or the room `name`.
 core::result<std::string> set_of(const std::string& name, bool room) {
     if (!s3::scene_name(name))
-        return refuse("'" + name + "' is no name: 1 to 24 lower case letters, digits and '_', "
-                                   "starting with a letter");
+        return refuse("'" + name +
+                      "' is no name: 1 to 24 lower case letters, digits and '_', "
+                      "starting with a letter");
     return room ? games::room::set_path(name) : s3::set_path(name);
 }
 
@@ -145,12 +146,64 @@ json problems_of(const std::vector<tools::pack::problem>& found) {
 
 // ---- changes -------------------------------------------------------------------------------
 
+/// The names a set file gives its bodies, cameras, cockpits and paths.
+std::vector<std::string> names_of_set(const s3::set_record& set) {
+    std::vector<std::string> out;
+    for (const auto& one : set.bodies)
+        out.push_back(one.id);
+    for (const auto& one : set.cameras)
+        out.push_back(one.id);
+    for (const auto& one : set.cockpits)
+        out.push_back(one.id);
+    for (const auto& [name, points] : set.paths)
+        out.push_back(name);
+    return out;
+}
+
+/// Refused where the set file at `path` loses, in `after`, a name that the script of its scene
+/// gives: the script would then not run. (A file the reader does not take is judged when held.)
+core::result<void> keeps_names(const project& pack, const std::string& path,
+                               const std::string& after) {
+    constexpr std::string_view folder = "scenes/3d/", ending = ".json";
+    if (!path.starts_with(folder) || !path.ends_with(ending))
+        return {};
+    const auto before = pack.read(path);
+    if (!before)
+        return std::unexpected(before.error());
+    if (!*before)
+        return {};
+    const auto was = s3::read_set(**before, path), is = s3::read_set(after, path);
+    if (!was || !is)
+        return {};
+    const auto scripts = definitions(pack);
+    if (!scripts)
+        return std::unexpected(scripts.error());
+    const auto found =
+        scripts->find(path.substr(folder.size(), path.size() - folder.size() - ending.size()));
+    if (found == scripts->end())
+        return {};
+    const auto script = text_of(pack, found->second.script);
+    if (!script)
+        return std::unexpected(script.error());
+    const auto kept = names_of_set(*is);
+    for (const auto& name : names_of_set(*was))
+        if (std::ranges::find(kept, name) == kept.end() &&
+            (script->find("\"" + name + "\"") != std::string::npos ||
+             script->find("'" + name + "'") != std::string::npos))
+            return refuse("'" + name + "' is named in " + found->second.script +
+                          ", which would then not run; it is kept");
+    return {};
+}
+
 /// Holds the change of the files of `after` as one step, and says what it did.
 result hold(studio_session& on, const std::string& command,
             std::vector<std::pair<std::string, std::string>> after) {
     step change{command, on.author, {}};
     for (auto& [path, text] : after)
         change.changes.push_back({path, std::nullopt, std::move(text)});
+    for (const auto& file : change.changes)
+        if (auto ok = keeps_names(on.pack, file.path, *file.after); !ok)
+            return std::unexpected(ok.error());
     json changed = json::array();
     for (const auto& file : change.changes) {
         const auto before = on.pack.read(file.path);
@@ -238,19 +291,6 @@ result remove_member(studio_session& on, const std::string& command, const std::
         return std::unexpected(at.error());
     if (at->empty())
         return missing("the scene " + scene + " has no '" + id + "' among its " + list);
-    // (A script that names it would break.)
-    const auto scripts = definitions(on.pack);
-    if (!scripts)
-        return std::unexpected(scripts.error());
-    if (const auto found = scripts->find(scene); found != scripts->end()) {
-        const auto script = text_of(on.pack, found->second.script);
-        if (!script)
-            return std::unexpected(script.error());
-        if (script->find("\"" + id + "\"") != std::string::npos ||
-            script->find("'" + id + "'") != std::string::npos)
-            return refuse("'" + id + "' is named in " + found->second.script +
-                          ", which would then not run; it is kept");
-    }
     auto made = json_remove(*text, *at);
     if (!made)
         return std::unexpected(made.error());
@@ -268,9 +308,12 @@ struct shot {
 std::string scene_script(const std::string& name, const std::vector<shot>& shots) {
     std::string body = "local shots = {\n";
     for (const auto& one : shots)
-        body += "  { camera = \"" + one.camera + "\", ticks = " + std::to_string(one.ticks) + " },\n";
+        body +=
+            "  { camera = \"" + one.camera + "\", ticks = " + std::to_string(one.ticks) + " },\n";
     body += "}\n\n"
-            "starspeed.scene3d(\"" + name + "\", { skip = \"escape\" }, function(s)\n"
+            "starspeed.scene3d(\"" +
+            name +
+            "\", { skip = \"escape\" }, function(s)\n"
             "  for _, shot in ipairs(shots) do\n"
             "    s.view(s.camera(shot.camera))\n"
             "    s.wait(shot.ticks)\n"
@@ -283,13 +326,15 @@ std::string scene_script(const std::string& name, const std::vector<shot>& shots
 std::vector<shot> shots_of(std::string_view script) {
     std::vector<shot> out;
     constexpr std::string_view start = "  { camera = \"", middle = "\", ticks = ";
-    for (auto at = script.find(start); at != std::string_view::npos; at = script.find(start, at + 1)) {
+    for (auto at = script.find(start); at != std::string_view::npos;
+         at = script.find(start, at + 1)) {
         const auto from = at + start.size();
         const auto to = script.find(middle, from);
         if (to == std::string_view::npos)
             break;
         shot one{std::string(script.substr(from, to - from)), 0};
-        for (auto i = to + middle.size(); i < script.size() && std::isdigit(static_cast<unsigned char>(script[i])); ++i)
+        for (auto i = to + middle.size();
+             i < script.size() && std::isdigit(static_cast<unsigned char>(script[i])); ++i)
             one.ticks = one.ticks * 10 + (script[i] - '0');
         out.push_back(std::move(one));
     }
@@ -360,7 +405,8 @@ result copy_scene(studio_session& on, const std::string& command, const std::str
     std::string body;
     if (*index) {
         if (owner_of(**index) != script_owner::studio)
-            return refuse(std::string(own_index) + " was changed by hand, so the studio only reads it");
+            return refuse(std::string(own_index) +
+                          " was changed by hand, so the studio only reads it");
         body = (*index)->substr((*index)->find('\n') + 1);
         std::erase(body, '\r');
     }
@@ -442,14 +488,11 @@ result list(const project& pack, const std::string& kind) {
     struct folder {
         std::string_view kind, dir, ending;
     };
-    constexpr folder folders[] = {{"rooms", "rooms/", ".json"},
-                                  {"conversations", "dialog/", ".json"},
-                                  {"scenes2d", "scenes/2d/", ".json"},
-                                  {"layouts", "layouts/", ".json"},
-                                  {"scripts", "scripts/", ".lua"},
-                                  {"models", "models/", ".glb"},
-                                  {"pictures", "pictures/", ".png"},
-                                  {"sprites", "sprites/", ".json"}};
+    constexpr folder folders[] = {
+        {"rooms", "rooms/", ".json"},        {"conversations", "dialog/", ".json"},
+        {"scenes2d", "scenes/2d/", ".json"}, {"layouts", "layouts/", ".json"},
+        {"scripts", "scripts/", ".lua"},     {"models", "models/", ".glb"},
+        {"pictures", "pictures/", ".png"},   {"sprites", "sprites/", ".json"}};
     json out = json::object();
     bool known = kind.empty();
     if (kind.empty() || kind == "scenes") {
@@ -476,7 +519,8 @@ result list(const project& pack, const std::string& kind) {
             out[std::string(f.kind)] = names_in(pack, f.dir, f.ending);
         }
     if (!known)
-        return refuse("there is no kind '" + kind + "': scenes, rooms, conversations, scenes2d, "
+        return refuse("there is no kind '" + kind +
+                      "': scenes, rooms, conversations, scenes2d, "
                       "layouts, scripts, models, pictures, sprites");
     return out;
 }
@@ -508,9 +552,10 @@ result check(const project& pack) {
     if (!pack.unsaved())
         return json{{"problems", problems_of(tools::pack::check_pack(pack.dir()))}};
     std::error_code error;
-    const fs::path to = fs::temp_directory_path(error) /
-                        ("starspeed-studio-check-" +
-                         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const fs::path to =
+        fs::temp_directory_path(error) /
+        ("starspeed-studio-check-" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     const auto copied = pack.copy_to(to);
     json out;
     if (copied)
@@ -543,7 +588,8 @@ core::result<preview_of> what_to_play(const json& args) {
 }
 
 /// What a preview of a studio scene needs beside the pack as it is: the main script taking it.
-core::result<std::vector<file_change>> preview_changes(const project& pack, const preview_of& what) {
+core::result<std::vector<file_change>> preview_changes(const project& pack,
+                                                       const preview_of& what) {
     std::vector<file_change> out;
     if (what.room)
         return out;
@@ -599,7 +645,8 @@ result draw(studio_session& on, const json& args) {
     for (const auto tick : ticks) {
         fs::path file = out;
         if (ticks.size() > 1)
-            file.replace_filename(path_of(out.stem().string() + "_" + std::to_string(tick) + ".png"));
+            file.replace_filename(
+                path_of(out.stem().string() + "_" + std::to_string(tick) + ".png"));
         if (auto ok = may_draw(on.pack, file); !ok)
             return std::unexpected(ok.error());
         const auto name = file.generic_u8string();
@@ -686,28 +733,46 @@ const std::vector<command>& commands() {
     static const std::vector<command> all = [] {
         std::vector<argument> drawn = play;
         drawn.push_back({"tick", type::any, false, "the tick, or a list of them (70 a second)"});
-        drawn.push_back({"out", type::text, true, "the .png file (with several ticks, _<tick> is added)"});
+        drawn.push_back(
+            {"out", type::text, true, "the .png file (with several ticks, _<tick> is added)"});
         return std::vector<command>{
-            {"describe", false, "the commands and their arguments", {},
+            {"describe",
+             false,
+             "the commands and their arguments",
+             {},
              [](studio_session&, const std::string&, const json&) -> result {
                  return command_list();
              }},
-            {"pack.info", false, "the pack's name, script and state", {},
+            {"pack.info",
+             false,
+             "the pack's name, script and state",
+             {},
              [](studio_session& on, const std::string&, const json&) { return info(on.pack); }},
-            {"pack.list", false, "what the pack holds",
+            {"pack.list",
+             false,
+             "what the pack holds",
              {{"kind", type::text, false, "one kind only, as scenes or rooms"}},
              [](studio_session& on, const std::string&, const json& a) {
                  return list(on.pack, text_arg(a, "kind"));
              }},
-            {"scene.show", false, "a 3D scene: its set and whose its script is", {scene},
+            {"scene.show",
+             false,
+             "a 3D scene: its set and whose its script is",
+             {scene},
              [](studio_session& on, const std::string&, const json& a) {
                  return show(on.pack, text_arg(a, "scene"), false);
              }},
-            {"room.show", false, "a room's set", {{"room", type::text, true, "the room's name"}},
+            {"room.show",
+             false,
+             "a room's set",
+             {{"room", type::text, true, "the room's name"}},
              [](studio_session& on, const std::string&, const json& a) {
                  return show(on.pack, text_arg(a, "room"), true);
              }},
-            {"set.get", false, "the value at a place of a set file", {file, at},
+            {"set.get",
+             false,
+             "the value at a place of a set file",
+             {file, at},
              [](studio_session& on, const std::string&, const json& a) -> result {
                  const auto text = text_of(on.pack, text_arg(a, "file"));
                  if (!text)
@@ -717,35 +782,55 @@ const std::vector<command>& commands() {
                      return std::unexpected(found.error());
                  return json{{"value", *found}};
              }},
-            {"set.set", true, "sets the value at a place of a set file",
+            {"set.set",
+             true,
+             "sets the value at a place of a set file",
              {file, at, {"value", type::any, true, "the value, as JSON"}},
              [](studio_session& on, const std::string& n, const json& a) {
                  return edit_set(on, n, a, &a["value"]);
              }},
-            {"set.remove", true, "takes away a place of a set file", {file, at},
+            {"set.remove",
+             true,
+             "takes away a place of a set file",
+             {file, at},
              [](studio_session& on, const std::string& n, const json& a) {
                  return edit_set(on, n, a, nullptr);
              }},
-            {"scene.set_body", true, "changes or adds a body of a scene", {scene, id, values},
+            {"scene.set_body",
+             true,
+             "changes or adds a body of a scene",
+             {scene, id, values},
              [](studio_session& on, const std::string& n, const json& a) {
                  return change_member(on, n, text_arg(a, "scene"), "bodies", text_arg(a, "id"),
                                       a["values"]);
              }},
-            {"scene.set_camera", true, "changes or adds a camera of a scene", {scene, id, values},
+            {"scene.set_camera",
+             true,
+             "changes or adds a camera of a scene",
+             {scene, id, values},
              [](studio_session& on, const std::string& n, const json& a) {
                  return change_member(on, n, text_arg(a, "scene"), "cameras", text_arg(a, "id"),
                                       a["values"]);
              }},
-            {"scene.remove_body", true, "takes a body out of a scene", {scene, id},
+            {"scene.remove_body",
+             true,
+             "takes a body out of a scene",
+             {scene, id},
              [](studio_session& on, const std::string& n, const json& a) {
                  return remove_member(on, n, text_arg(a, "scene"), "bodies", text_arg(a, "id"));
              }},
-            {"scene.remove_camera", true, "takes a camera out of a scene", {scene, id},
+            {"scene.remove_camera",
+             true,
+             "takes a camera out of a scene",
+             {scene, id},
              [](studio_session& on, const std::string& n, const json& a) {
                  return remove_member(on, n, text_arg(a, "scene"), "cameras", text_arg(a, "id"));
              }},
-            {"scene.copy", true, "copies a scene's set as a new scene the studio owns",
-             {scene, {"to", type::text, true, "the new scene's name"},
+            {"scene.copy",
+             true,
+             "copies a scene's set as a new scene the studio owns",
+             {scene,
+              {"to", type::text, true, "the new scene's name"},
               {"ticks", type::whole, false, "how long each camera is held (210)"}},
              [](studio_session& on, const std::string& n, const json& a) -> result {
                  const std::int64_t ticks = a.value("ticks", shot_ticks);
@@ -753,13 +838,18 @@ const std::vector<command>& commands() {
                      return refuse("ticks are from 1 to " + std::to_string(most_ticks));
                  return copy_scene(on, n, text_arg(a, "scene"), text_arg(a, "to"), ticks);
              }},
-            {"scene.shots", true, "the shots of a studio scene, or sets them",
+            {"scene.shots",
+             true,
+             "the shots of a studio scene, or sets them",
              {scene, {"shots", type::list, false, "[{\"camera\": name, \"ticks\": n}, ...]"}},
              [](studio_session& on, const std::string& n, const json& a) {
                  return shots_command(on, n, text_arg(a, "scene"),
                                       a.contains("shots") ? &a["shots"] : nullptr);
              }},
-            {"script.link", true, "makes the pack's main script take the studio's scenes", {},
+            {"script.link",
+             true,
+             "makes the pack's main script take the studio's scenes",
+             {},
              [](studio_session& on, const std::string& n, const json&) -> result {
                  const auto taken = linked(on.pack);
                  if (!taken)
@@ -774,13 +864,19 @@ const std::vector<command>& commands() {
                      return std::unexpected(change.error());
                  return hold(on, n, {std::move(*change)});
              }},
-            {"check", false, "what the pack checker says of the pack", {},
+            {"check",
+             false,
+             "what the pack checker says of the pack",
+             {},
              [](studio_session& on, const std::string&, const json&) { return check(on.pack); }},
             {"scene.log", false, "what a scene does, tick by tick, as the game plays it", play,
              [](studio_session& on, const std::string&, const json& a) { return log_of(on, a); }},
             {"render", false, "a picture of a scene or a room at a tick", drawn,
              [](studio_session& on, const std::string&, const json& a) { return draw(on, a); }},
-            {"history", false, "the changes saved, oldest first", {},
+            {"history",
+             false,
+             "the changes saved, oldest first",
+             {},
              [](studio_session& on, const std::string&, const json&) -> result {
                  const auto done = on.pack.history();
                  if (!done)
@@ -790,21 +886,30 @@ const std::vector<command>& commands() {
                      out.push_back(names_of(s));
                  return json{{"steps", out}};
              }},
-            {"undo", false, "takes back the last change", {},
+            {"undo",
+             false,
+             "takes back the last change",
+             {},
              [](studio_session& on, const std::string&, const json&) -> result {
                  const auto done = on.pack.undo();
                  if (!done)
                      return std::unexpected(done.error());
                  return json{{"undone", names_of(*done)}};
              }},
-            {"redo", false, "makes it again", {},
+            {"redo",
+             false,
+             "makes it again",
+             {},
              [](studio_session& on, const std::string&, const json&) -> result {
                  const auto done = on.pack.redo();
                  if (!done)
                      return std::unexpected(done.error());
                  return json{{"redone", names_of(*done)}};
              }},
-            {"save", false, "writes the changes held, and checks the pack", {},
+            {"save",
+             false,
+             "writes the changes held, and checks the pack",
+             {},
              [](studio_session& on, const std::string&, const json&) -> result {
                  const auto written = on.pack.save();
                  if (!written)
@@ -814,7 +919,10 @@ const std::vector<command>& commands() {
                      out["problems"] = problems_of(tools::pack::check_pack(on.pack.dir()));
                  return out;
              }},
-            {"discard", false, "drops the changes held", {},
+            {"discard",
+             false,
+             "drops the changes held",
+             {},
              [](studio_session& on, const std::string&, const json&) -> result {
                  on.pack.discard();
                  return json::object();
@@ -850,7 +958,8 @@ json command_list() {
                              {"type", type_words(a.kind)},
                              {"required", a.required},
                              {"what", a.what}});
-        out.push_back({{"command", c.name}, {"changes", c.changes}, {"what", c.what}, {"args", takes}});
+        out.push_back(
+            {{"command", c.name}, {"changes", c.changes}, {"what", c.what}, {"args", takes}});
     }
     return json{{"commands", out}};
 }
@@ -863,12 +972,13 @@ result run_command(studio_session& on, const std::string& name, const json& args
     if (!args.is_object())
         return refuse("a command's arguments are an object");
     for (const auto& [key, value] : args.items()) {
-        const auto takes = std::ranges::find_if(found->takes,
-                                                [&](const argument& a) { return a.name == key; });
+        const auto takes =
+            std::ranges::find_if(found->takes, [&](const argument& a) { return a.name == key; });
         if (takes == found->takes.end())
             return refuse(name + " takes no argument '" + key + "'");
         if (!is_of(value, takes->kind))
-            return refuse(name + ": '" + key + "' is to be: " + std::string(type_words(takes->kind)));
+            return refuse(name + ": '" + key +
+                          "' is to be: " + std::string(type_words(takes->kind)));
     }
     for (const auto& a : found->takes)
         if (a.required && !args.contains(std::string(a.name)))

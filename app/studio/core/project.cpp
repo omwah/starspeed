@@ -59,6 +59,9 @@ core::result<void> write_whole(const fs::path& path, std::string_view text) {
             return core::fail(core::errc::io, utf8(path) + ": cannot be written");
         }
     }
+    // (The file keeps who may read and write it.)
+    if (const auto was = fs::status(path, error); !error && fs::exists(was))
+        fs::permissions(temporary, was.permissions(), error);
     fs::rename(temporary, path, error);
     if (error) {
         const std::string why = error.message();
@@ -120,7 +123,8 @@ core::result<void> judge(const file_change& change) {
             owner_of(*change.after) == script_owner::studio)
             return {};
         // (Lines added at the end of a person's script leave all of theirs as it was.)
-        if (owner_of(*change.before) == script_owner::hand && change.after->size() > change.before->size() &&
+        if (owner_of(*change.before) == script_owner::hand &&
+            change.after->size() > change.before->size() &&
             change.after->starts_with(*change.before))
             return {};
         return refuse("it was written or changed by hand, so the studio only reads it");
@@ -149,7 +153,8 @@ struct stored_history {
         if (!doc.is_object())
             return broken();
         try {
-            for (const auto& [name, list] : {std::pair{"done", &done}, std::pair{"undone", &undone}})
+            for (const auto& [name, list] :
+                 {std::pair{"done", &done}, std::pair{"undone", &undone}})
                 for (const auto& one : doc.at(name)) {
                     step s{one.at("command"), one.at("author"), {}};
                     for (const auto& file : one.at("files")) {
@@ -158,8 +163,8 @@ struct stored_history {
                                                         std::pair{"after", &change.after}}) {
                             if (file.at(key).is_null())
                                 continue;
-                            const auto blob = read_text(dir / "blobs" /
-                                                        path_of(file.at(key).get<std::string>()));
+                            const auto blob =
+                                read_text(dir / "blobs" / path_of(file.at(key).get<std::string>()));
                             if (!blob || !*blob)
                                 return broken();
                             *into = **blob;
@@ -181,8 +186,8 @@ struct stored_history {
                 json files = json::array();
                 for (const auto& change : s.changes) {
                     json file = {{"path", change.path}, {"before", nullptr}, {"after", nullptr}};
-                    for (const auto& [key, text] : {std::pair{"before", &change.before},
-                                                    std::pair{"after", &change.after}}) {
+                    for (const auto& [key, text] :
+                         {std::pair{"before", &change.before}, std::pair{"after", &change.after}}) {
                         if (!*text)
                             continue;
                         const std::string hash = hash_of(**text);
@@ -197,7 +202,8 @@ struct stored_history {
                 doc[name].push_back(
                     {{"command", s.command}, {"author", s.author}, {"files", std::move(files)}});
             }
-        return write_whole(dir / "history.json", doc.dump(1, ' ', false, json::error_handler_t::replace));
+        return write_whole(dir / "history.json",
+                           doc.dump(1, ' ', false, json::error_handler_t::replace));
     }
 };
 

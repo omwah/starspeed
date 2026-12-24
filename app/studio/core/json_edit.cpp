@@ -22,7 +22,7 @@ constexpr int most_nesting = 256;
 /// A value of the text, and where it lies in it.
 struct node {
     std::size_t begin = 0, end = 0;
-    char kind = 's'; ///< '{', '[', or 's' for anything else
+    char kind = 's';        ///< '{', '[', or 's' for anything else
     std::size_t member = 0; ///< where the member starts (its key), or the element
     std::string key;        ///< the member's key (empty in a list)
     std::vector<node> children;
@@ -163,7 +163,8 @@ std::optional<std::size_t> element_of(std::string_view text, const node& list,
     return std::nullopt;
 }
 
-std::optional<std::size_t> child_of(std::string_view text, const node& in, const std::string& part) {
+std::optional<std::size_t> child_of(std::string_view text, const node& in,
+                                    const std::string& part) {
     if (in.kind == '[')
         return element_of(text, in, part);
     for (std::size_t i = 0; i < in.children.size(); ++i)

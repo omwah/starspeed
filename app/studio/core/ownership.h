@@ -8,9 +8,9 @@
 namespace starspeed::studio {
 
 enum class script_owner {
-    hand,    ///< written by a person: only read
-    studio,  ///< written by the studio and unchanged: the studio may write it again
-    changed  ///< written by the studio, then changed by hand: only read
+    hand,   ///< written by a person: only read
+    studio, ///< written by the studio and unchanged: the studio may write it again
+    changed ///< written by the studio, then changed by hand: only read
 };
 
 /// `body` (lines ended by "\n") under the line that says the studio wrote it.
