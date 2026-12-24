@@ -179,7 +179,34 @@ TEST(long_ebb_bridge, any_of_the_three_pilots_walks_it) {
         ASSERT_TRUE(game.rest());
         const auto& pilot = game.room->room().at(game.room->room().find("pilot"));
         EXPECT_EQ(pilot.record.sprite, costume) << number;
+        // (The movements scripts/bridge.lua chooses among as the Warden's words are read.)
+        for (const std::string move : {"talk_", "open_", "weigh_", "nod_"})
+            for (const char* const way : {"s", "n", "e", "w"})
+                EXPECT_GE(pilot.sheet->tag_index(move + way), 0) << costume << ": " << move << way;
     }
+}
+
+TEST(long_ebb_bridge, the_pilot_moves_now_and_then_while_an_answer_is_chosen) {
+    SKIP_WITHOUT_LARGE_FILES();
+    on_the_bridge game("starspeed_long_ebb_bridge_moves");
+    ASSERT_TRUE(game.enter(std::nullopt));
+    for (int k = 0; k < 1000 && !game.room->talk(); ++k)
+        ASSERT_TRUE(game.walk->tick());
+    ASSERT_NE(game.room->talk(), nullptr);
+    std::vector<std::string> moves;
+    std::string last;
+    for (int k = 0; k < 9000 && !game.left; ++k) {
+        ASSERT_TRUE(game.walk->tick());
+        const auto& pilot = game.room->room().at(game.room->room().find("pilot"));
+        const std::string tag(pilot.figure->tag());
+        if (tag != last && tag != "stand_e")
+            moves.push_back(tag);
+        last = tag;
+    }
+    EXPECT_FALSE(game.left) << game.failure;
+    ASSERT_GE(moves.size(), 8u);
+    for (std::size_t k = 1; k < moves.size(); ++k)
+        EXPECT_NE(moves[k], moves[k - 1]) << "a movement twice running, at " << k;
 }
 
 TEST(long_ebb_bridge, the_desk_and_the_warden_hide_the_pilot_who_stands_behind_and_not_before) {

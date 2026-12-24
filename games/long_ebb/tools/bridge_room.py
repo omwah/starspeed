@@ -135,7 +135,8 @@ WARDEN_ACROSS = 4
 WARDEN_STEP = 77                               # ticks of a step of the loop, as sprites/warden.json has it
 
 # ---------------------------------------------------------------------------------------------
-# The pilots the player chooses among, by the number of the choice (from 1), and the frame each is drawn in
+# The pilots the player chooses among, by the number of the choice (from 1), and the frame each is rendered in
+# (bridge_pilot_sheets.py keeps the middle 210 of its 300 across in the sprites, the feet at 105)
 
 PILOTS = ("bridge_pilot_1", "bridge_pilot_2", "bridge_pilot_3")
 PILOT_BOX = (300, 450)

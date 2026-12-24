@@ -36,17 +36,24 @@ ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
   local function day() return ss.vars.get("mod.long-ebb.day") end
   local function briefed() return ss.vars.get("species." .. WARDEN .. ".met") ~= 0 end
 
-  -- The Warden's talk, the pilot shifting a little now and then as its words are read and an answer is chosen.
-  local talking = false
+  -- The Warden's talk, the pilot moving a little now and then as its words are read and an answer is chosen: one of four
+  -- movements, never the one just made, after a rest of no fixed length. The room's own numbers choose, so a replay moves
+  -- the same. Each is a tag's name before its way, and the ticks its hands or head take.
+  local MOVES = { { "talk_", 140 }, { "open_", 126 }, { "weigh_", 150 }, { "nod_", 96 } }
+  local talks, talking = 0, false
   local function talk()
-    talking = true
+    talks, talking = talks + 1, true
+    local this, last = talks, r.random(#MOVES)
+    local function over() return not talking or talks ~= this end
     r.thread(function()
       while true do
-        r.wait(350 + r.random(210))
-        if not talking then return end
-        pilot:play("talk_" .. pilot:facing():gsub("^[ns](.)", "%1"))
-        r.wait(140)
-        if not talking then return end
+        r.wait(240 + r.random(420))
+        if over() then return end
+        last = (last + 1 + r.random(#MOVES - 1)) % #MOVES
+        local move = MOVES[last + 1]
+        pilot:play(move[1] .. pilot:facing():gsub("^[ns](.)", "%1"))
+        r.wait(move[2])
+        if over() then return end
         pilot:face(pilot:facing())
       end
     end)

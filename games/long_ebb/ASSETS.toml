@@ -1217,7 +1217,7 @@ path = "sprites/bridge_pilot_1.png"
 generator = "tools/bridge_pilot_sheets.py"
 command = "blender --background --factory-startup --python tools/bridge_pilots.py -- A tools/build/pilots frames && python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1"
 inputs = ["tools/bridge_pilots.py", "tools/bridge_pilot_sheets.py", "tools/pilots.py", "tools/pilot_rig.py", "tools/pilot_frames.py", "tools/pilot_schemes.json", "tools/parts.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/suit_a.py"]
-sha256 = "c97217c2f4dd1f90315c53bdd497a32bb8c628a33ba1ef1be8f2e1fe1b106bd3"
+sha256 = "c559dbe0840eed5aa1351ed35a36ecc63964a34e09bcfd9f1bc8b9c3ee95fe19"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1225,7 +1225,7 @@ path = "sprites/bridge_pilot_2.png"
 generator = "tools/bridge_pilot_sheets.py"
 command = "blender --background --factory-startup --python tools/bridge_pilots.py -- B tools/build/pilots frames && python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1"
 inputs = ["tools/bridge_pilots.py", "tools/bridge_pilot_sheets.py", "tools/pilots.py", "tools/pilot_rig.py", "tools/pilot_frames.py", "tools/pilot_schemes.json", "tools/parts.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/suit_b.py"]
-sha256 = "b00ca73426bc5adb03cb7d0a5317ec30fe4d756cdcb1ed94ebc7584c32a9788f"
+sha256 = "cbd8707ddd768060659061b7f0f2e729ef77a4da57dcaca3ef9ce003c647e2d4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1233,7 +1233,7 @@ path = "sprites/bridge_pilot_3.png"
 generator = "tools/bridge_pilot_sheets.py"
 command = "blender --background --factory-startup --python tools/bridge_pilots.py -- C tools/build/pilots frames && python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1"
 inputs = ["tools/bridge_pilots.py", "tools/bridge_pilot_sheets.py", "tools/pilots.py", "tools/pilot_rig.py", "tools/pilot_frames.py", "tools/pilot_schemes.json", "tools/parts.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/suit_c.py"]
-sha256 = "bf62f09250c82468f2ffab1ad4e6b56b4c91838107e04c0fb137cd6b57eb6b50"
+sha256 = "fc3e0568d7965b8449b99b61248d927d515c4980e3f75b811ce544eeea7c2bdd"
 licence = "CC0-1.0"
 
 [[file]]

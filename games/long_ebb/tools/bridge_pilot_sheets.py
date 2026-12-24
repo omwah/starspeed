@@ -25,7 +25,8 @@ from pilot_frames import FRAMES, KINDS, REST, WALK  # noqa: E402
 P = Q.pal()
 COLOURS = np.array(P["colours"], dtype=np.float32) / 255
 LIGHT = Q.oklab(COLOURS)[:, 0]
-BOX, FEET, HEAD, ACROSS = (300, 450), (150, 385), (150, 40), 13
+BOX, FEET, HEAD = (300, 450), (150, 385), (150, 40)      # of a rendered frame
+SIDE, ACROSS = 45, 19    # what a cell of the sheet leaves off at a frame's left and right, where nothing is; cells in a row
 with open(os.path.join(HERE, "pilot_schemes.json"), encoding="utf-8") as _f:
     SCHEMES = json.load(_f)
 SLOT = [SCHEMES["ranges"][k] for k in ("first", "second", "third")]
@@ -88,6 +89,12 @@ def frame(src, which, name, span):
     return np.where(a < .5, shadow, idx).astype(np.uint8)
 
 
+def cell(f, name):
+    if f[:, :SIDE].any() or f[:, -SIDE:].any():
+        raise SystemExit("%s: wider than a cell of the sheet" % name)
+    return f[:, SIDE:-SIDE]
+
+
 def shades(ramps, lo, hi):
     """Sixteen entries of a ramp, even in lightness from `lo` to `hi` (0 black, 1 white). `paint+grey` takes the two
     ramps by turns, which the sheet's fine grain mixes to a duller colour than the palette has; `vellid:9-15` only
@@ -141,24 +148,25 @@ def picture(src, path):
 def write(src, game, worn=None):
     from collections import OrderedDict
     os.makedirs(os.path.join(game, "sprites"), exist_ok=True)
-    w, h = BOX
+    w, h = BOX[0] - 2 * SIDE, BOX[1]
+    feet, head = [FEET[0] - SIDE, FEET[1]], [HEAD[0] - SIDE, HEAD[1]]
     for which, p in SCHEMES["pilots"].items():
         span = ends(src, which)
         sheet = np.zeros((h * -(-len(FRAMES) // ACROSS), w * ACROSS), dtype=np.uint8)
         frames, tags = [], OrderedDict()
         for k, name in enumerate(FRAMES):
             x, y = k % ACROSS * w, k // ACROSS * h
-            sheet[y:y + h, x:x + w] = frame(src, which, name, span)
+            sheet[y:y + h, x:x + w] = cell(frame(src, which, name, span), name)
             what, way, step = name.split("_")
-            frames.append({"cut": [x, y, w, h], "origin": list(FEET), "ticks": WALK[which] if what == "walk" else KINDS[what][int(step)]})
+            frames.append({"cut": [x, y, w, h], "origin": feet, "ticks": WALK[which] if what == "walk" else KINDS[what][int(step)]})
             t = tags.setdefault("%s_%s" % (what, way), {"from": len(frames) - 1})
             t["to"] = len(frames) - 1
             if way == "e":
                 t["mirror_as"] = what + "_w"
             if what == "stand" and step == "0":
                 still = [x, y, w, h]
-            if what == "talk" and int(step) == len(KINDS[what]) - 1:      # and it rests: the standing frame again
-                frames.append({"cut": still, "origin": list(FEET), "ticks": REST})
+            if what not in ("stand", "walk") and int(step) == len(KINDS[what]) - 1:      # and it rests: the standing frame again
+                frames.append({"cut": still, "origin": feet, "ticks": REST})
                 t["to"] += 1
         if worn:
             sheet = np.array(table(p["schemes"][worn - 1]), dtype=np.uint8)[sheet]
@@ -167,7 +175,7 @@ def write(src, game, worn=None):
         tag = ",\n    ".join("%s: %s" % (json.dumps(n), json.dumps(t)) for n, t in tags.items())
         with open(os.path.join(game, "sprites", p["sprite"] + ".json"), "w", encoding="utf-8") as f:
             f.write('{\n  "format": 1,\n  "sheet": "%s.png",\n  "frames": [\n    %s\n  ],\n  "tags": {\n    %s\n  },\n'
-                    '  "points": {"head": {"at": %s}},\n  "hit": "pixels"\n}\n' % (p["sprite"], lines, tag, json.dumps(list(HEAD))))
+                    '  "points": {"head": {"at": %s}},\n  "hit": "pixels"\n}\n' % (p["sprite"], lines, tag, json.dumps(head)))
 
 
     if not worn:
