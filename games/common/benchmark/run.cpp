@@ -1,6 +1,7 @@
 #include "games/common/benchmark/run.h"
 
 #include "core/fnv.h"
+#include "games/common/benchmark/stats.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
 #include "render/two_plane_renderer.h"
@@ -36,6 +37,7 @@ struct pass_result {
     std::map<int, core::submitted_counts> drawn;
     std::optional<core::submitted_counts> at_expected;
     bool smoothable = false;
+    bool stopped = false; ///< at `run_options::stop_after_ms`
     bool expected = true; ///< everything `expect` asked for was so
     int compared = 0;     ///< the hashes of `expect` compared
     std::vector<expectation> seen;
@@ -211,7 +213,10 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
                       : kind == pass_kind::timed ? options.timed_every
                                                  : options.stage_every;
     std::uint64_t last = now();
-    for (int i = 1; i <= seq.frames; ++i) {
+    const int frames =
+        options.most_frames > 0 ? std::min(options.most_frames, seq.frames) : seq.frames;
+    double taken = 0;
+    for (int i = 1; i <= frames && !out.stopped; ++i) {
         // (Where not every frame is drawn, a frame's time is from before its own ticks: the ticks
         // of the frames passed over are no part of it.)
         const std::uint64_t frame_began = every > 1 ? now() : 0;
@@ -220,7 +225,7 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
             return ended();
         if (host.beat)
             host.beat();
-        if (!seq.draw || !drawn_frame(i, seq.frames, every))
+        if (!seq.draw || !drawn_frame(i, frames, every))
             continue;
         // (The first picture is drawn once before it is timed: what a picture is first drawn with,
         // the models and textures sent to the GPU among it, is no part of a frame's time. Where
@@ -238,6 +243,8 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
                         host.beat();
                 }
             warming = now() - began;
+            if (host.idle)
+                (void)host.idle(); // (it is in the warming's time)
         }
         core::take_submitted();
         if (kind == pass_kind::stages)
@@ -253,9 +260,12 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
         if (picture.width != options.width || picture.height != options.height)
             return wrong_size(run, picture, options);
         const std::uint64_t at = now();
+        const std::uint64_t waited = host.idle ? host.idle() : 0;
         out.frame_ms.push_back(
-            static_cast<double>(at - (every > 1 ? frame_began : last) - warming) / 1e6);
+            static_cast<double>(at - (every > 1 ? frame_began : last) - warming - waited) / 1e6);
         last = at;
+        taken += out.frame_ms.back();
+        out.stopped = options.stop_after_ms > 0 && taken >= options.stop_after_ms;
     }
     out.ticks = static_cast<std::uint64_t>(clock.ticks());
     out.state = hashes.state_hash();
@@ -265,6 +275,54 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
 }
 
 } // namespace
+
+std::vector<window_pass> measure_window(const sequence& seq, stage_host& host,
+                                        const window_hooks& window, const run_options& options) {
+    const std::function<std::uint64_t()> now = options.now_ns ? options.now_ns : steady_ns;
+    std::vector<window_pass> out;
+    {
+        // (As in `measure`: what a game makes once is made before the first pass.)
+        pass_session first;
+        std::string why;
+        first.held = host.start(why);
+    }
+    for (const bool vsync : {false, true}) {
+        window_pass& made = out.emplace_back();
+        made.vsync = vsync;
+        made.as_asked = window.set_vsync(vsync);
+        pass_result played;
+        made.error = play(seq, host, options, pass_kind::timed, now, played);
+        if (!made.error.empty())
+            break;
+        made.frame_ms = std::move(played.frame_ms);
+        made.stopped = played.stopped;
+        const bool whole =
+            !played.stopped && (options.most_frames <= 0 || options.most_frames >= seq.frames);
+        made.state_hash = whole ? played.state : 0;
+        // (The last picture presented over and over costs next to nothing: what holds these
+        // presents up is the display. So it is asked whether VSync took effect with it on, too,
+        // where a slow path's own pictures tell nothing.)
+        constexpr int probes = 60;
+        std::vector<double> presents;
+        std::uint64_t last = now();
+        for (int i = 0; i < probes && made.error.empty(); ++i) {
+            made.error = window.again();
+            const std::uint64_t at = now();
+            presents.push_back(static_cast<double>(at - last) / 1e6);
+            last = at;
+        }
+        if (!made.error.empty())
+            break;
+        // (Asked once pictures have been shown: a window not yet on a display may be told
+        // another's rate.)
+        const double refresh_ms = window.refresh_ms ? window.refresh_ms() : 0;
+        made.checked = refresh_ms > 0;
+        made.took_effect = !made.checked ? made.as_asked
+                           : vsync       ? made.as_asked && paced_by_display(presents, refresh_ms)
+                                         : !paced_by_display(presents, refresh_ms);
+    }
+    return out;
+}
 
 measured measure(const sequence& seq, stage_host& host, const run_options& options) {
     const std::function<std::uint64_t()> now = options.now_ns ? options.now_ns : steady_ns;

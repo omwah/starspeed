@@ -14,12 +14,14 @@ measure. Experimental.
 | `--benchmark-profiles` | `standard` (no anti-aliasing), `medium` (4x), `high` (8x); all three by default, with smooth motion in each |
 | `--benchmark-scenes a,b` | only these sequences, by their files' names; there is no score then |
 | `--benchmark-quick` | one timed pass each, of every fourth frame, to see that everything runs; there is no score |
+| `--benchmark-window` | after the other runs, each sequence that draws once more in a real window, VSync off and then on (see below) |
 | `--benchmark-out FILE.json` | where the results go (default: `benchmarks/` in the folder of saved games) |
 | `--benchmark-set DIR` | the folder of the standard set |
 | `--antialias`, `--interpolation` | custom settings; there is no score. `--antialias` also applies to a sequence that says `"antialias": false` |
 
-Nothing is shown on the screen, no sound is played, and the player's settings and mods are not used. Each sequence
-on each path is run by a process of its own; one that shows no sign of life for five minutes is stopped.
+Without `--benchmark-window` nothing is shown on the screen. No sound is played, and the player's settings and mods are
+not used. Each sequence on each path is run by a process of its own; one that shows no sign of life for five minutes is
+stopped.
 
 A sequence is played once to check what it shows, then timed, then once more with timers in each stage of a frame.
 The ticks of every frame are run every time. In software, where drawing takes the run its time, the pass that checks
@@ -28,6 +30,20 @@ passes of a full run draw every frame. A GPU is given every frame, and draws the
 before a timed pass, untimed, so that everything is loaded. That does not hold its clocks up: a GPU that has time to
 spare between frames lowers them again, so the figures of the read-back path depend on how busy it was. They are
 marked "clocks not held"; what anti-aliasing adds there can come out far off, or below nothing.
+
+The standard set's sequences, by the names `--benchmark-scenes` takes (a name that is not there is answered with the
+list):
+
+| Name | Scene |
+|---|---|
+| `ark_approach` | Ark approach |
+| `crowd` | Crowd |
+| `swarm_flight` | Swarm flight |
+| `busy_room` | Busy room |
+| `bursts` | Bursts |
+| `ladder_one_2k`, `_10k`, `_50k`, `_200k`, `_800k` | Ladder, one model of that many triangles |
+| `ladder_many_2k`, `_10k`, `_50k`, `_200k`, `_800k` | Ladder, many ships of that many triangles in all |
+| `swarm_ticks` | Swarm flight, ticks alone (draws nothing: no window) |
 
 ## Profiles and paths
 
@@ -46,6 +62,51 @@ figures.
 
 Each result of a GPU path also says the bytes copied back from the GPU a frame (`read_back_bytes_mean`) and the layers
 of meshes a frame with a part the processor drew (`cpu_layers_per_frame`).
+
+## In a window
+
+`--benchmark-window` opens a window for each path and sequence and presents the picture as the game does in play: the
+software and read-back paths through the window's renderer, the executor on the window itself. These are the only
+figures that compare the paths, since only they include handing the picture to the display. They are no part of a
+score.
+
+The window is made as large as the picture, or fills the display where that has no room for it. A desktop may scale
+windows (and, on a scaled Wayland desktop, enlarges them as it does in play): the results say what was got (the
+window's size and its pixels, the display, its refresh rate and scale, what presents the pictures), and the summary
+says where the picture was scaled.
+
+Each sequence is played twice, at the same 60 pictures a second of the game's time as elsewhere, after a second of
+warming:
+
+- **VSync off:** as fast as the path can hand pictures over: frames a second and the 1% low. By mailbox, which the
+  executor and the window's GPU renderer (the read-back path's) use where they can, a newer picture takes the place of
+  one not yet shown: the rate is of pictures handed over.
+- **VSync on:** each picture waits for a refresh: the refreshes that showed no new picture, over the whole pass, and
+  the longest time between two pictures.
+
+Whether VSync took effect is found out after each pass by presenting one kept picture over and over, once the refresh
+rate of the window's display is read. Where the display holds VSync-off pictures to its refresh all the same (a
+compositor or a driver may), the figure reads `capped` and no frame rate is given for the path; where pictures did not
+wait with VSync on, no refreshes are counted. With no refresh rate told, neither is checked (`vsync_took_effect` is
+null in the file).
+
+The summary ranks the paths by the harmonic mean of the frame rates with VSync off (a `group` counting as one scene);
+where the display capped any, by the share of refreshes missed and then the longest gap. Paths within 3% of each
+other's rate, or within half a refresh in a hundred of each other's misses, are marked as tied (`=`).
+
+- A pass stops after a minute. A scene with such a pass is marked `T`, and every ranked path's figures for it are taken
+  over the pictures that all of them came to (the file keeps each pass's own, and its frames' times).
+- A path with a sequence that has no figures, or during which the GPU failed or a picture could not be presented, is
+  not ranked.
+- No path is ranked where the windows differed in their pixels, their refresh rate or in being full screen.
+
+Leave the window alone while it is measured. A window that is minimised or covered gives no figures (it is waited for
+for ten seconds first); **on Windows a covered window is not detected** (only a minimised one is), so keep it in
+front. A picture that waited over a second to be shown is told (the screen may have locked), closing the window ends
+the window pass (the rest of the results are kept), and a window without the focus is measured and marked. A process
+that says nothing for a minute is ended, and its path is measured no further. The screen is kept from sleeping and
+locking while a window is open. With `--benchmark-quick` the first 300 frames are presented. The window pass of the
+standard set adds roughly as long again as its sequences take to play twice on each path.
 
 ## A sequence
 

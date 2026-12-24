@@ -85,6 +85,38 @@ double pass_spread_percent(const std::vector<std::vector<double>>& passes) {
     return (high - low) * 100.0 / middle;
 }
 
+long long missed_refreshes(double total_ms, std::size_t frames, double refresh_ms) {
+    if (!(refresh_ms > 0))
+        return 0;
+    return std::max(0LL, std::llround(total_ms / refresh_ms) - static_cast<long long>(frames));
+}
+
+bool paced_by_display(std::span<const double> present_ms, double refresh_ms) {
+    return refresh_ms > 0 && percentile(present_ms, 0.5) >= 0.9 * refresh_ms;
+}
+
+window_ranking rank_paths(std::span<const window_path> paths) {
+    window_ranking out;
+    out.by_fps = std::ranges::all_of(paths, [](const window_path& p) { return p.fps.has_value(); });
+    out.order.resize(paths.size());
+    std::iota(out.order.begin(), out.order.end(), std::size_t{0});
+    std::ranges::stable_sort(out.order, [&](std::size_t a, std::size_t b) {
+        const auto &x = paths[a], &y = paths[b];
+        if (out.by_fps)
+            return *x.fps > *y.fps;
+        return std::pair{x.missed_share, x.longest_ms} < std::pair{y.missed_share, y.longest_ms};
+    });
+    out.tied.resize(paths.size(), false);
+    for (std::size_t n = 1, first = 0; n < paths.size(); ++n) {
+        const auto &lead = paths[out.order[first]], &each = paths[out.order[n]];
+        out.tied[n] = out.by_fps ? *each.fps >= 0.97 * *lead.fps
+                                 : each.missed_share - lead.missed_share <= 0.005;
+        if (!out.tied[n])
+            first = n;
+    }
+    return out;
+}
+
 bool drifting(const std::vector<std::vector<double>>& passes) {
     if (passes.size() < 2)
         return false;

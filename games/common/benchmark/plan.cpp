@@ -77,7 +77,8 @@ std::string job_text(const job& j) {
                              {"interpolation", j.interpolation},
                              {"quick", j.quick},
                              {"feature", j.feature},
-                             {"passes", j.passes}};
+                             {"passes", j.passes},
+                             {"window", j.window}};
     return out.dump(2);
 }
 
@@ -92,7 +93,7 @@ core::result<job> parse_job(std::string_view text) {
     for (const char* key : {"profile", "width", "height", "antialias", "passes"})
         if (!in.contains(key) || !in[key].is_number_integer())
             return bad();
-    for (const char* key : {"interpolation", "quick", "feature"})
+    for (const char* key : {"interpolation", "quick", "feature", "window"})
         if (!in.contains(key) || !in[key].is_boolean())
             return bad();
     const auto path = path_of(in["path"].get<std::string>());
@@ -113,6 +114,7 @@ core::result<job> parse_job(std::string_view text) {
     out.interpolation = in["interpolation"].get<bool>();
     out.quick = in["quick"].get<bool>();
     out.feature = in["feature"].get<bool>();
+    out.window = in["window"].get<bool>();
     return out;
 }
 

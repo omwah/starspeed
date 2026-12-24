@@ -173,7 +173,9 @@ for by itself, on `auto` or `gpu` alike. The original games draw their 320x200 p
 asked for the executor (and not `software`), they open one for it alone: the GPU looks up the palette of each picture
 and scales it to the window, the picture the same as without it (at the nearest pixel, pixel for pixel at a whole
 multiple of its size). A run with no window (`--shot`, `--replay`, `--walk`) never opens a GPU, whatever is asked for:
-its pictures are the software painter's.
+its pictures are the software painter's. (The benchmark is apart: it opens the GPU for its GPU paths without a window,
+and with `--benchmark-window` opens windows of its own, which are to be left alone while they are measured; see
+[benchmarks](modding/experimental/benchmarks.md).)
 
 ## Scaling and aspect
 

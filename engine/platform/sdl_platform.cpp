@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -112,7 +113,14 @@ struct sdl_platform::impl {
     std::vector<std::string> overlay; ///< lines drawn over the window (not the picture)
     bool vsync_wanted = true;         ///< presents asked to wait for the refresh
     bool vsync_working = false;       ///< and they do
+    std::string present_mode_told;    ///< the executor's swapchain's mode, as it was set
     bool window_changed = true;       ///< the picture is to be presented again (see `take_window_changed`)
+    std::uint64_t present_faults = 0; ///< see `present_faults`
+    bool vulkan_renderer_first = false; ///< see `platform_config::executor_switchable`
+    /// The window has had an OpenGL renderer. SDL keeps its EGL surface until the window is
+    /// destroyed, and on Wayland that surface holds the window's one explicit-sync object, so a
+    /// Vulkan swapchain made for the window ends the connection (a protocol error).
+    bool opengl_used = false;
 
     /// Puts the renderer's presents in the way asked for (`vsync_wanted`).
     void apply_vsync() {
@@ -131,6 +139,7 @@ struct sdl_platform::impl {
                                                                      : SDL_GPU_PRESENTMODE_VSYNC;
             const bool done = SDL_SetGPUSwapchainParameters(gpu->device(), window,
                                                             SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode);
+            present_mode_told = present_mode_name(done ? choice.mode : present_mode::vsync);
             // (Only FIFO waits for the refresh: any other mode is paced by the loop's clock.)
             vsync_working = done && choice.waits;
             if (!done)
@@ -167,8 +176,19 @@ struct sdl_platform::impl {
         if (gpu && !gpu->lost())
             renderer = SDL_CreateGPURenderer(gpu->device(), window);
 #endif
-        if (!renderer)
-            renderer = SDL_CreateRenderer(window, nullptr);
+        if (!renderer) {
+            // (A driver the player named, by SDL_RENDER_DRIVER, is kept to.)
+            const char* named = SDL_GetHint(SDL_HINT_RENDER_DRIVER);
+            bool choose = vulkan_renderer_first && !(named && *named);
+#ifdef STARSPEED_HAVE_GPU
+            // (Not on Vulkan again once the GPU's device has been lost.)
+            choose = choose && !(gpu && gpu->lost());
+#endif
+            renderer = SDL_CreateRenderer(
+                window, choose ? "gpu,vulkan,opengl,opengles2,software" : nullptr);
+        }
+        if (renderer && (SDL_GetWindowFlags(window) & SDL_WINDOW_OPENGL))
+            opengl_used = true;
         return renderer != nullptr;
     }
 
@@ -315,6 +335,28 @@ void SDLCALL audio_callback(void* user, SDL_AudioStream* stream, int additional,
                            static_cast<int>(p->scratch.size() * sizeof(std::int16_t)));
 }
 
+bool on_wayland() {
+    const char* driver = SDL_GetCurrentVideoDriver();
+    return driver && std::string_view(driver) == "wayland";
+}
+
+/// A Vulkan device that is not the processor's: a renderer on one without hardware would present
+/// slower than OpenGL does.
+bool hardware_vulkan() {
+#if defined(STARSPEED_HAVE_GPU) && SDL_VERSION_ATLEAST(3, 4, 0)
+    const SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+    SDL_SetBooleanProperty(
+        props, SDL_PROP_GPU_DEVICE_CREATE_VULKAN_REQUIRE_HARDWARE_ACCELERATION_BOOLEAN, true);
+    SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, "vulkan");
+    const bool found = SDL_GPUSupportsProperties(props);
+    SDL_DestroyProperties(props);
+    return found;
+#else
+    return false;
+#endif
+}
+
 } // namespace
 
 sdl_platform::sdl_platform() : impl_(std::make_unique<impl>()) {}
@@ -357,6 +399,9 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     i.four_by_three = c.four_by_three;
     i.picture_w = c.logical_width;
     i.picture_h = c.logical_height;
+    // (Asked before there is a window or a device: NVIDIA's driver was seen to crash at a later
+    // swapchain where the question was put while the window had one.)
+    i.vulkan_renderer_first = c.executor_switchable && on_wayland() && hardware_vulkan();
 
     // (The path is chosen before the window is made: a GPU first, if asked for.)
 #ifdef STARSPEED_HAVE_GPU
@@ -381,7 +426,13 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
         room = {};
     const int scale = fitting_scale(c.scale, shown.width, shown.height, room.w, room.h);
     const auto extent = window_size(shown.width, shown.height, scale, c.percent);
-    i.window = SDL_CreateWindow(c.title.c_str(), extent.width, extent.height, flags);
+    window_extent wanted = extent;
+    if (c.window_width > 0 && c.window_height > 0) {
+        wanted = {c.window_width, c.window_height};
+        if (c.window_width > room.w || c.window_height > room.h)
+            flags |= SDL_WINDOW_FULLSCREEN;
+    }
+    i.window = SDL_CreateWindow(c.title.c_str(), wanted.width, wanted.height, flags);
     if (!i.window)
         return fail(errc::io, std::string("SDL_CreateWindow: ") + SDL_GetError());
 #ifdef STARSPEED_HAVE_GPU
@@ -503,7 +554,8 @@ core::result<void> sdl_platform::present(const content::image& frame) {
     SDL_RenderTexture(i.renderer, i.texture, nullptr, nullptr);
     if (!i.overlay.empty())
         i.draw_overlay();
-    SDL_RenderPresent(i.renderer);
+    if (!SDL_RenderPresent(i.renderer))
+        ++i.present_faults;
     return {};
 }
 
@@ -653,7 +705,8 @@ core::result<void> sdl_platform::present_again() {
     SDL_RenderTexture(i.renderer, i.texture, nullptr, nullptr);
     if (!i.overlay.empty())
         i.draw_overlay();
-    SDL_RenderPresent(i.renderer);
+    if (!SDL_RenderPresent(i.renderer))
+        ++i.present_faults;
     return {};
 }
 
@@ -674,10 +727,18 @@ bool sdl_platform::use_executor(bool on) {
         i.renderer_again();
         return i.renderer != nullptr;
     }
+    if (i.opengl_used && on_wayland()) {
+        i.executor_trouble = "the window has been drawn with OpenGL, and on Wayland the gpu can "
+                             "have it only from the next start";
+        return false;
+    }
+    // (The window has one or the other: its renderer goes first, and comes back where the executor
+    // cannot be had. It goes before a device is opened, too: a renderer may be on a device of its
+    // own, and on Wayland NVIDIA's driver crashes making the swapchain of a device that was opened
+    // while such a renderer was still there.)
+    i.drop_renderer();
     // (A GPU that was lost is opened anew.)
     if (i.gpu && i.gpu->lost()) {
-        // (The window's renderer may be on its device.)
-        i.drop_renderer();
         i.gpu->shut_down();
         i.gpu.reset();
     }
@@ -685,17 +746,13 @@ bool sdl_platform::use_executor(bool on) {
         auto made = sdl_gpu_surface::create();
         if (!made) {
             i.gpu_trouble = i.executor_trouble = made.error().message;
-            if (!i.renderer)
-                i.renderer_again();
+            i.renderer_again();
             return false;
         }
         i.gpu = std::move(*made);
         i.gpu_trouble.clear();
         i.gpu_for_executor = true;
     }
-    // (The window has one or the other: its renderer goes first, and comes back where the executor
-    // cannot be had.)
-    i.drop_renderer();
     if (!i.take_window_for_executor()) {
         const auto why = i.executor_trouble;
         if (std::exchange(i.gpu_for_executor, false)) {
@@ -1002,6 +1059,10 @@ bool sdl_platform::vsync_working() const {
     return impl_->vsync_working;
 }
 
+std::uint64_t sdl_platform::present_faults() const {
+    return impl_->present_faults;
+}
+
 std::uint64_t sdl_platform::refresh_interval_ns() const {
     const auto& i = *impl_;
     const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(i.window));
@@ -1014,6 +1075,46 @@ std::uint64_t sdl_platform::refresh_interval_ns() const {
 bool sdl_platform::window_visible() const {
     const SDL_WindowFlags flags = SDL_GetWindowFlags(impl_->window);
     return (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED)) == 0;
+}
+
+bool sdl_platform::window_focused() const {
+    return (SDL_GetWindowFlags(impl_->window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+}
+
+window_report sdl_platform::report() const {
+    const auto& i = *impl_;
+    window_report out;
+    SDL_GetWindowSize(i.window, &out.width, &out.height);
+    SDL_GetWindowSizeInPixels(i.window, &out.pixel_width, &out.pixel_height);
+    out.fullscreen = (SDL_GetWindowFlags(i.window) & SDL_WINDOW_FULLSCREEN) != 0;
+    if (const SDL_DisplayMode* mode =
+            SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(i.window))) {
+        const float density = mode->pixel_density > 0 ? mode->pixel_density : 1.0f;
+        out.display_width = static_cast<int>(std::lround(static_cast<float>(mode->w) * density));
+        out.display_height = static_cast<int>(std::lround(static_cast<float>(mode->h) * density));
+        // (A desktop that scales for windows of its own units tells it in the mode's density,
+        // one that leaves it to the program in the display's content scale.)
+        out.display_scale = density > 1.0f
+                                ? density
+                                : SDL_GetDisplayContentScale(SDL_GetDisplayForWindow(i.window));
+        // (A window that did not ask for the display's own pixels is enlarged by a desktop that
+        // counts in units of its own.)
+        if (density > 1.0f && out.width > 0 && out.pixel_width > 0)
+            out.desktop_zoom = static_cast<double>(density) * out.width / out.pixel_width;
+    }
+    if (const auto interval = refresh_interval_ns())
+        out.refresh_hz = 1e9 / static_cast<double>(interval);
+    if (const char* driver = SDL_GetCurrentVideoDriver())
+        out.video_driver = driver;
+#ifdef STARSPEED_HAVE_GPU
+    if (i.executor) {
+        out.presenter = "executor, " + i.present_mode_told;
+        return out;
+    }
+#endif
+    if (const char* name = i.renderer ? SDL_GetRendererName(i.renderer) : nullptr)
+        out.presenter = std::string(name) + " renderer";
+    return out;
 }
 
 bool sdl_platform::take_window_changed() {

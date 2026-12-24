@@ -27,6 +27,12 @@ nlohmann::json result_head(const sequence& seq, std::string_view set, const job&
 nlohmann::json result_of(const sequence& seq, std::string_view set, const job& j, const measured& m,
                          std::uint64_t peak_memory_mib);
 
+/// The result of one pass in a window ("purpose": "window"); `window` tells what the window and
+/// its display were.
+nlohmann::json window_result(const sequence& seq, std::string_view set, const job& j,
+                             const window_pass& pass, const nlohmann::json& window,
+                             std::uint64_t peak_memory_mib);
+
 /// The build that runs: its version, commit, compiler, configuration and whether it has
 /// assertions.
 nlohmann::json build_info();

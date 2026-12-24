@@ -59,4 +59,35 @@ struct score {
 /// The scores of the scenes (none with no scene, or with a rate that is not above 0).
 std::optional<score> score_of(std::span<const scored_scene> members);
 
+/// The refreshes of a display, `refresh_ms` apart, that showed no new picture while `frames`
+/// pictures were presented in `total_ms` with each waiting for a refresh (0 where the refresh is
+/// not known). Counted over the whole time, so that pictures handed over early or late count for
+/// nothing.
+long long missed_refreshes(double total_ms, std::size_t frames, double refresh_ms);
+
+/// Whether presents of one kept picture waited for the display's refresh, as VSync has them do
+/// (and as a compositor or a driver may with VSync off): the middle one took a refresh.
+bool paced_by_display(std::span<const double> present_ms, double refresh_ms);
+
+/// One path's figures in a window, over all its scenes.
+struct window_path {
+    /// Frames a second with VSync off, the harmonic mean of the scenes' (none where the display
+    /// paced any of them).
+    std::optional<double> fps;
+    double missed_share = 0; ///< with VSync on, the refreshes missed of those there were (0 to 1)
+    double longest_ms = 0;   ///< with VSync on, the longest time between two pictures
+};
+
+struct window_ranking {
+    std::vector<std::size_t> order; ///< places in the list given, the best first
+    /// By the frame rate with VSync off (each path has one), else by the refreshes missed and the
+    /// longest gap with VSync on.
+    bool by_fps = false;
+    /// For each of `order`: whether it is as good as the one before it, as far as can be told.
+    std::vector<bool> tied;
+};
+/// Paths are tied within 3% of the frame rate of the first of them, or within half a refresh in a
+/// hundred of its misses.
+window_ranking rank_paths(std::span<const window_path> paths);
+
 } // namespace starspeed::games::benchmark

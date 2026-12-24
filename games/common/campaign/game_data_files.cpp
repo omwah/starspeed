@@ -848,7 +848,8 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
 
 /// Reads one effect (`rules/fight_effects.json`): a flash and the sparks it throws.
 combat::hit_look read_hit_look(const json& entry, const std::string& where) {
-    fields_of(entry, where.c_str(), {"colours", "life"}, {"size", "sparks", "reach", "picture"});
+    fields_of(entry, where.c_str(), {"colours", "life"},
+              {"size", "sparks", "reach", "picture", "disc"});
     combat::hit_look look;
     const auto& list = entry.at("colours");
     if (!list.is_array() || list.empty() || list.size() > 8)
@@ -865,6 +866,13 @@ combat::hit_look read_hit_look(const json& entry, const std::string& where) {
         look.reach = whole(entry.at("reach"), "reach", 0, 8000);
     if (entry.contains("picture"))
         look.picture = strip_name(entry.at("picture"), "picture");
+    if (entry.contains("disc")) {
+        if (!entry.at("disc").is_boolean())
+            throw std::runtime_error(where + ": \"disc\" must be true or false");
+        look.disc = entry.at("disc").get<bool>();
+        if (!look.disc && look.picture.empty())
+            throw std::runtime_error(where + ": \"disc\" false needs a \"picture\"");
+    }
     return look;
 }
 

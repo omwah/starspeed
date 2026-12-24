@@ -43,12 +43,13 @@ struct benchmark_options {
     std::string scenes;            ///< `--benchmark-scenes`
     std::string resolution;        ///< `--benchmark-resolution`
     bool quick = false;            ///< `--benchmark-quick`
+    bool window = false;           ///< `--benchmark-window`
     std::optional<int> antialias;  ///< `--antialias`: the run is then of custom settings
     std::optional<bool> interpolation; ///< `--interpolation`: the same
     std::filesystem::path child;       ///< `--benchmark-child`: the job this process is to run
     /// Whether any option that only a benchmark has was given.
     bool any() const {
-        return run || quick || !set_dir.empty() || !out.empty() || !paths.empty() ||
+        return run || quick || window || !set_dir.empty() || !out.empty() || !paths.empty() ||
                !profiles.empty() || !scenes.empty() || !resolution.empty();
     }
 };

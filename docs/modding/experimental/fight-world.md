@@ -906,8 +906,11 @@ The screen shows what a pack's `rules/fight_effects.json` says
   `picture` is the name of a strip. The strip runs through its frames over the look's `life` (frame = age x frames /
   life), or round and round, a frame to a fight frame, if it loops. A look with a `size` draws the frame as wide as
   the flash is across at that distance (never wider than a third of the window); one without draws it as it is in the
-  picture. The sprite goes over the flash and sparks, which the look still draws as it says (a pack that wants the
-  sprites alone gives `size` 0 and `sparks` 0). A mark's sprites are `(size + 8) x 4` pixels across, a soot and a crack
+  picture. The sprite goes over the flash and sparks, which the look still draws as it says. With `"disc": false`
+  the flash's discs are left out under the sprite, which then has whatever edge its own pixels give it (one thinned out
+  a pixel at a time reads as a glow or smoke, where a disc shows as a hard circle) and is still as wide as `size` says;
+  the discs come back where the picture is missing. (`size` 0 leaves the discs out too, but then the sprite is the same
+  size at every distance.) A mark's sprites are `(size + 8) x 4` pixels across, a soot and a crack
   picked by the mark's place; they fade with it, pixel by pixel, as the drawn ones do. A picture or strip the pack
   lacks is told of once on stderr and not drawn; the rest of the effect is drawn as ever. Drawn only, never part of the
   fight. A game whose file names no `picture` draws as it always did.

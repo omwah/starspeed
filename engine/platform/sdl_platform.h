@@ -47,6 +47,31 @@ struct platform_config {
     bool gpu_executor = false;
     /// The GPU is opened for the executor alone: `use_executor(false)` closes it with the executor.
     bool gpu_for_executor_alone = false;
+    /// Above 0 (both): the window is made this size in place of a multiple of the game's, or, where
+    /// the display has no room for it, filling the display.
+    int window_width = 0;
+    int window_height = 0;
+    /// `use_executor` may be called while the window is open. On Wayland a window that has been
+    /// drawn with OpenGL cannot become the GPU's, so where this is set and there is a hardware
+    /// Vulkan device, the window's own renderer is made on Vulkan there.
+    bool executor_switchable = true;
+};
+
+/// What the window and its display are, as far as the system tells.
+struct window_report {
+    int width = 0, height = 0;                 ///< the window, in the desktop's units
+    int pixel_width = 0, pixel_height = 0;     ///< and in pixels
+    int display_width = 0, display_height = 0; ///< the display's mode, in pixels
+    double display_scale = 0;                  ///< the desktop's scaling (0: not told)
+    /// How much the desktop itself enlarges the window's pixels to show them (1: each is one of
+    /// the display's).
+    double desktop_zoom = 1;
+    double refresh_hz = 0; ///< (0: not told)
+    bool fullscreen = false;
+    std::string video_driver; ///< SDL's: "wayland", "x11", "windows", ...
+    /// What presents the pictures: the GPU executor's present mode, else the window renderer's
+    /// name.
+    std::string presenter;
 };
 
 /// The operating-system side of the game, on SDL3: one window showing the
@@ -83,6 +108,10 @@ public:
     /// are told in the picture's pixels.
     core::result<void> present_frame(const render::frame& frame);
 
+    /// The presents the window's renderer has refused since the window opened (`present` and the
+    /// others do not fail over them).
+    std::uint64_t present_faults() const;
+
     /// Shows the last picture again as it was made (nothing where none was shown). Where the GPU
     /// executor made it, nothing is sent or drawn anew.
     core::result<void> present_again();
@@ -90,8 +119,10 @@ public:
     /// Has the GPU executor make the pictures from the next present on (true), or the window's own
     /// renderer again (false), while the game runs. Turned on, the GPU is opened where it is not
     /// yet; where it or the executor cannot be had, the window is as it was and `executor_trouble`
-    /// says why. Turned off, a GPU opened here is closed again (`gpu()` null; one held elsewhere
-    /// is lost from then on). Returns whether the pictures are now made as asked.
+    /// says why. (On Wayland it cannot be had once the window has been drawn with OpenGL: see
+    /// `platform_config::executor_switchable`.) Turned off, a GPU opened here is closed again
+    /// (`gpu()` null; one held elsewhere is lost from then on). Returns whether the pictures are
+    /// now made as asked.
     bool use_executor(bool on);
 
     /// Whether a GPU could be opened, as far as can be told without opening one (it may take some
@@ -183,6 +214,9 @@ public:
     /// present to one that cannot may block). When it is shown again it says it has changed
     /// (`take_window_changed`).
     bool window_visible() const;
+    /// Whether the window has the keyboard's focus.
+    bool window_focused() const;
+    window_report report() const;
 
     /// Wall-clock time since SDL started, in nanoseconds.
     std::uint64_t now_ns() const;

@@ -213,10 +213,11 @@ int usage() {
         "       starspeed --benchmark [--data <pack-dir>] [--benchmark-resolution "
         "1280x720|1920x1080|2560x1440|3840x2160] [--benchmark-paths software,readback,executor] "
         "[--benchmark-profiles standard,medium,high] "
-        "[--benchmark-scenes a,b] [--benchmark-quick] [--benchmark-out FILE.json] "
+        "[--benchmark-scenes a,b] [--benchmark-quick] [--benchmark-window] "
+        "[--benchmark-out FILE.json] "
         "[--benchmark-set <dir>]\n"
         "                 (measure the standard set's speed, or with --data that pack's own "
-        "benchmarks/*.json; no window)\n"
+        "benchmarks/*.json; no window without --benchmark-window)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");
@@ -452,6 +453,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.benchmark.run = true;
         else if (a == "--benchmark-quick")
             o.benchmark.quick = true;
+        else if (a == "--benchmark-window")
+            o.benchmark.window = true;
         else if (a == "--benchmark-set" && (v = value()))
             o.benchmark.set_dir = v;
         else if (a == "--benchmark-out" && (v = value()))
@@ -476,7 +479,7 @@ bool parse_args(int argc, char** argv, options& o) {
     if (o.benchmark.run) {
         for (int i = 1; i < argc; ++i) {
             const std::string_view a(argv[i]);
-            if (a == "--benchmark" || a == "--benchmark-quick")
+            if (a == "--benchmark" || a == "--benchmark-quick" || a == "--benchmark-window")
                 continue;
             if (a != "--data" && a != "--antialias" && a != "--interpolation" &&
                 !a.starts_with("--benchmark-"))
@@ -1327,6 +1330,7 @@ int launch(int argc, char** argv) {
     pc.gpu_executor =
         pc.gpu && games::present::executor_on_gpu_path(renderer.choice, executor_wanted);
     pc.gpu_for_executor_alone = !drawing->wants_gpu() && !executor_asked;
+    pc.executor_switchable = models_offered;
     pc.vsync = prefs.video.vsync;
     auto plat = platform::sdl_platform::create(pc);
     if (!plat) {

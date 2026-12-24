@@ -56,6 +56,9 @@ struct stage_host {
     /// Makes the picture of the session as it stands, hands it on and tells its size, in place of
     /// `session::draw` (empty: that). Why it could not, else empty.
     std::function<std::string(session&, std::int32_t sub_tick, int& width, int& height)> show;
+    /// The nanoseconds `show` has spent waiting, and not presenting, since this was last asked:
+    /// no part of a picture's time. May be empty.
+    std::function<std::uint64_t()> idle;
     /// Told that the run goes on, after each tick and each picture; may be empty.
     std::function<void()> beat;
     /// Where the ticks are told of, as in the game's own loop (not owned).
@@ -80,6 +83,10 @@ struct run_options {
     /// How long the first picture is drawn over and over, untimed, before a timed pass or the
     /// pass with stage timers: what a GPU raises its clock in (0: the once every pass has).
     std::uint64_t warm_ns = 0;
+    /// Above 0: a pass runs this many of the sequence's frames at most.
+    int most_frames = 0;
+    /// Above 0: a pass ends once its frames have taken this long.
+    double stop_after_ms = 0;
     const input::recording* recording = nullptr; ///< a replay's input
     /// The machine's clock in nanoseconds; empty: the steady clock.
     std::function<std::uint64_t()> now_ns;
@@ -125,6 +132,36 @@ constexpr int scaled_place(int at, int from_per_unit, int to_per_unit) {
     return static_cast<int>(n >= 0 ? n / from_per_unit
                                    : -((-n + from_per_unit - 1) / from_per_unit));
 }
+
+/// What a run in a window needs of the window.
+struct window_hooks {
+    /// Presents wait for the display's refresh, or do not: whether they do as asked.
+    std::function<bool(bool on)> set_vsync;
+    /// Presents the last picture again; why it could not, else empty.
+    std::function<std::string()> again;
+    /// The window's display's refresh, asked after a pass has shown pictures (0: not known; may
+    /// be empty, which is the same).
+    std::function<double()> refresh_ms;
+};
+
+/// One pass of a sequence presented in a window.
+struct window_pass {
+    bool vsync = false;    ///< what was asked for
+    bool as_asked = false; ///< the presents were set so
+    /// Whether it took effect: with VSync off, the display did not pace the pictures; with it on,
+    /// each picture waited for a refresh. With the refresh not known, `as_asked`.
+    bool took_effect = false;
+    bool checked = false;         ///< the refresh was known, so `took_effect` was found out
+    std::vector<double> frame_ms; ///< from one picture handed over to the next
+    bool stopped = false;         ///< at `run_options::stop_after_ms`, short of the end
+    std::uint64_t state_hash = 0; ///< the game's state at the end of a pass that reached it
+    std::string error;            ///< why it has no figures (empty: it has)
+};
+
+/// Plays `seq` in a window, presented by `host.show`: once with VSync off and once with it on.
+/// Nothing is checked against `expect`: the run without a window does that.
+std::vector<window_pass> measure_window(const sequence& seq, stage_host& host,
+                                        const window_hooks& window, const run_options& options);
 
 /// Plays `seq`: an untimed pass that warms everything and checks what is expected, the timed
 /// passes, and a pass with the stage timers on.

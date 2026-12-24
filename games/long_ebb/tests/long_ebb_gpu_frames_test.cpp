@@ -409,6 +409,34 @@ TEST_F(long_ebb_gpu_frames, the_drives_burn_is_hidden_by_the_hull_on_the_gpu_as_
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }
 
+TEST_F(long_ebb_gpu_frames, the_standard_sets_blows_come_out_on_the_gpu_as_in_software) {
+    // The blows of the benchmark's bursts, whose looks are their pictures alone with no disc under
+    // them (rules/fight_effects.json, "disc"), their glows thinned out a pixel at a time: with the
+    // layers of the software painter and with those the executor draws.
+    SKIP_WITHOUT_LARGE_FILES();
+    int pictures = 0;
+    for (const bool meshes_on_gpu : {false, true}) {
+        SCOPED_TRACE(meshes_on_gpu ? "the GPU painter" : "the software painter");
+        checked_run c(meshes_on_gpu ? "gpu_frames_bursts_meshes" : "gpu_frames_bursts",
+                      std::string(STARSPEED_SOURCE_DIR) + "/packs/benchmark/standard-1");
+        check_on_gpu(c, meshes_on_gpu);
+        ASSERT_TRUE(c.run.start());
+        std::vector<content::image> made;
+        keep_made = &made;
+        pictures += play_scene_and_draw(c, "bursts", "{}", 100, 0);
+        keep_made = nullptr;
+        for (std::size_t i = 0; i < made.size(); ++i)
+            keep_shot("bursts_" + std::to_string(i * 100) + (meshes_on_gpu ? "_executor" : "_sent"),
+                      made[i]);
+        EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+    }
+    EXPECT_EQ(tally.pictures, pictures);
+    EXPECT_GT(tally.pictures, 20);
+    EXPECT_GT(tally.drawn, 0);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    report("the standard set's blows");
+}
+
 TEST_F(long_ebb_gpu_frames, the_example_packs_screens_come_out_on_the_gpu) {
     for (const char* pack : {"small-trade", "small-flight"}) {
         SCOPED_TRACE(pack);
