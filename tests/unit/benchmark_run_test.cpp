@@ -128,6 +128,34 @@ TEST(benchmark_program, draws_with_the_gpu_and_reads_back) {
     EXPECT_TRUE(file["results"][0]["stages_ms"].contains("gpu_wait")) << file["results"][0].dump();
 }
 
+TEST(benchmark_program, a_recording_with_the_pointer_plays_the_same_at_another_size) {
+    // Small Rooms' chandlery, whose recording clicks about a room of a picture of 1280 by 720.
+    const fs::path dir = starspeed::test_files::temp_root() / "benchmark_rooms";
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-rooms", dir,
+             fs::copy_options::recursive);
+    fs::create_directories(dir / "benchmarks");
+    write(dir / "benchmarks/room.json",
+          R"({"format": 1, "title": "Chandlery", "kind": "replay", "recording": "chandlery.input",
+              "skip_ticks": 940, "frames": 60})");
+    const auto state = [&](const std::string& size) {
+        const auto out = starspeed::test_files::temp_root() / ("benchmark_rooms_" + size + ".json");
+        std::string printed;
+        EXPECT_EQ(launch("--benchmark --data " + quoted(dir) +
+                             " --benchmark-quick --benchmark-paths software "
+                             "--benchmark-resolution " +
+                             size + " --benchmark-out " + quoted(out),
+                         printed),
+                  0)
+            << printed;
+        const json file = json::parse(text_of(out), nullptr, false);
+        return file.is_object() ? file["results"][0].value("state_hash", std::string())
+                                : std::string();
+    };
+    const std::string own = state("1280x720");
+    EXPECT_FALSE(own.empty());
+    EXPECT_EQ(state("1920x1080"), own);
+}
+
 TEST(benchmark_program, refuses_what_it_cannot_measure) {
     std::string printed;
     const std::string data = "--benchmark --data " + quoted(pack());
@@ -137,6 +165,20 @@ TEST(benchmark_program, refuses_what_it_cannot_measure) {
     EXPECT_EQ(launch(data + " --shot x.png", printed), 2) << printed;
     EXPECT_EQ(launch("--data " + quoted(pack()) + " --benchmark-quick", printed), 2) << printed;
     EXPECT_EQ(launch(data + " --benchmark-scenes nothing", printed), 2) << printed;
+    // The results are not to be put among the files that are measured.
+    EXPECT_EQ(launch(data + " --benchmark-out " + quoted(pack() / "out.json"), printed), 1);
+    EXPECT_NE(printed.find("inside the game's folder"), std::string::npos) << printed;
+    EXPECT_FALSE(fs::exists(pack() / "out.json"));
+#ifndef _WIN32
+    // (A path that is not UTF-8 cannot be written into a job.)
+    const auto odd = starspeed::test_files::temp_root() / "odd_\xff";
+    std::error_code made;
+    fs::create_directories(odd, made);
+    if (!made) {
+        EXPECT_EQ(launch("--benchmark --data " + quoted(odd), printed), 1) << printed;
+        EXPECT_NE(printed.find("not valid UTF-8"), std::string::npos) << printed;
+    }
+#endif
     const auto plain = fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-trade";
     EXPECT_EQ(launch("--benchmark --data " + quoted(plain), printed), 1);
     EXPECT_NE(printed.find("has no sequences"), std::string::npos) << printed;

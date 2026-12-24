@@ -1,6 +1,7 @@
 #include "games/common/benchmark/report.h"
 
 #include "benchmark_build.h"
+#include "core/fnv.h"
 #include "games/common/benchmark/stats.h"
 
 #include <algorithm>
@@ -90,7 +91,8 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
                            {"p50", rounded(percentile(all, 0.5))},
                            {"p99", rounded(percentile(all, 0.99))},
                            {"max", rounded(all.empty() ? 0 : *std::ranges::max_element(all))}};
-        out["hitches"] = m.pass_frame_ms.size() < 2 ? json() : json(hitches(m.pass_frame_ms));
+        const auto found = hitches(m.pass_frame_ms);
+        out["hitches"] = found ? json(*found) : json();
         out["pass_spread_percent"] = m.pass_frame_ms.size() < 2
                                          ? json()
                                          : json(rounded(pass_spread_percent(m.pass_frame_ms)));
@@ -129,6 +131,7 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
     }
     out["peak_memory_mib"] = peak_memory_mib;
     out["content"] = m.content;
+    out["state_hash"] = core::hash_text(m.state_hash);
     if (m.faulted)
         flags.emplace_back("gpu_fault");
     if (m.time_limit)
@@ -185,6 +188,16 @@ json definitions() {
         {"window", "not included: no picture is sent to a window"}};
 }
 
+void mark_differing_states(json& results) {
+    std::map<std::pair<std::string, std::string>, std::set<std::string>> states;
+    for (const auto& r : results)
+        if (r.contains("state_hash"))
+            states[{text_of(r, "set"), text_of(r, "scene")}].insert(text_of(r, "state_hash"));
+    for (auto& r : results)
+        if (r.contains("state_hash") && states[{text_of(r, "set"), text_of(r, "scene")}].size() > 1)
+            r["content"] = "differs";
+}
+
 json scores_of(const json& results, std::string_view set, std::span<const draw_path> paths,
                const job& j, const std::string& unmeasured,
                std::span<const draw_path> unavailable) {
@@ -192,7 +205,7 @@ json scores_of(const json& results, std::string_view set, std::span<const draw_p
     for (const draw_path path : paths) {
         std::vector<scored_scene> scenes;
         std::string why = unmeasured;
-        bool failed = false, faulted = false, assertions = false;
+        bool failed = false, faulted = false, differs = false, assertions = false;
         for (const auto& r : results) {
             if (text_of(r, "set") != set || text_of(r, "path") != name_of(path))
                 continue;
@@ -203,6 +216,7 @@ json scores_of(const json& results, std::string_view set, std::span<const draw_p
             if (r.contains("flags"))
                 for (const auto& flag : r["flags"])
                     faulted = faulted || flag == "gpu_fault";
+            differs = differs || text_of(r, "content") == "differs";
             if (is_scored(r))
                 scenes.push_back({text_of(r, "scene"), text_of(r, "group"), number_of(r, "fps_avg"),
                                   number_of(r, "fps_low1")});
@@ -217,6 +231,8 @@ json scores_of(const json& results, std::string_view set, std::span<const draw_p
             why = "a scene failed";
         else if (why.empty() && faulted)
             why = "the GPU failed to draw something";
+        else if (why.empty() && differs)
+            why = "content differs";
         else if (why.empty() && !scored)
             why = "no scene is scored";
         json one{{"set", set},

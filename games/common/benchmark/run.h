@@ -60,6 +60,9 @@ struct stage_host {
 struct run_options {
     pass_rules rules;
     int width = 1920, height = 1080; ///< the picture every frame must be
+    /// The picture the game names for itself, in whose pixels a recording keeps the pointer's
+    /// places (0: the same as `width` x `height`).
+    int own_width = 0, own_height = 0;
     bool between_ticks = true;       ///< smooth motion
     bool hash_pictures = false;      ///< the software path without anti-aliasing
     int tick_rate = 70;
@@ -82,10 +85,20 @@ struct measured {
     std::vector<std::vector<double>> pass_frame_ms; ///< empty for a sequence that draws nothing
     std::vector<double> tick_ms;                    ///< every tick of the timed passes
     std::optional<stage_pass> stages;
-    std::string content = "unchecked"; ///< "ok", "differs" or "unchecked"
+    /// "differs" where the passes did not agree or something expected was not so; "ok" where
+    /// something expected was compared and was so; else "unchecked".
+    std::string content = "unchecked";
+    std::uint64_t state_hash = 0;      ///< the game's state at the end of a pass
     bool time_limit = false;           ///< the passes stopped short of the least asked for
     bool faulted = false;              ///< `stage_host::faults` moved
 };
+
+/// A place of a picture of `from_per_unit` pixels a unit in one of `to_per_unit`.
+constexpr int scaled_place(int at, int from_per_unit, int to_per_unit) {
+    const long long n = static_cast<long long>(at) * to_per_unit;
+    return static_cast<int>(n >= 0 ? n / from_per_unit
+                                   : -((-n + from_per_unit - 1) / from_per_unit));
+}
 
 /// Plays `seq`: an untimed pass that warms everything and checks what is expected, the timed
 /// passes, and a pass with the stage timers on.

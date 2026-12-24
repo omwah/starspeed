@@ -65,12 +65,26 @@ struct benchmark_stage {
     games::present::presentation& drawing;
     const vfs::vfs& files;
     int tick_rate = 70;
+    /// The picture the game names for itself, before the run gave it another size.
+    int own_width = 0, own_height = 0;
+    /// The job's own folder of saved games, emptied before each pass.
+    std::filesystem::path save_dir;
     /// A new session, set up as the program's own is, with the settings of the job.
     std::function<std::unique_ptr<games::session>()> make_session;
 };
 
 /// Runs `job` and writes its result to the job's file: the program's exit status.
 int run_benchmark_job(const games::benchmark::job& job, const benchmark_stage& stage);
+
+/// The folder of saved games of the job whose result goes to `out`: one of its own.
+inline std::filesystem::path save_dir_of(const std::filesystem::path& out) {
+    auto name = std::filesystem::path("saves-");
+    name += out.stem();
+    return out.parent_path() / name;
+}
+
+/// The job file `--benchmark-child` names: `argv[2]`, read as the system wrote it.
+std::filesystem::path benchmark_child_path(const char* given);
 
 /// The job written in the file `path` (none, and said, where it cannot be read).
 std::optional<games::benchmark::job> read_benchmark_job(const std::filesystem::path& path);

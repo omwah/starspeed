@@ -1,7 +1,9 @@
 #include "games/common/benchmark/run.h"
 
 #include "core/fnv.h"
+#include "games/common/present/presentation.h"
 #include "games/common/replay.h"
+#include "render/two_plane_renderer.h"
 #include "sim/display_clock.h"
 #include "sim/schedule.h"
 #include "sim/simulation.h"
@@ -30,6 +32,7 @@ struct pass_result {
     std::uint64_t ticks = 0;
     std::uint64_t state = 0, picture = 0;
     bool expected = true; ///< everything `expect` asked for was so
+    int compared = 0;     ///< the hashes of `expect` compared
 };
 
 /// The session of a pass, its screens taken off before it goes.
@@ -41,6 +44,25 @@ struct pass_session {
                 held->screens().pop();
     }
 };
+
+/// A recording's input as this run's picture takes it: a pointer's place is kept in the pixels of
+/// the picture the game names for itself, and is moved to the same unit of the screen's space in
+/// the picture measured.
+input::input_event placed(input::input_event event, session& run, const run_options& options) {
+    if (event.type != input::input_event::kind::pointer || options.own_width <= 0 ||
+        options.own_height <= 0)
+        return event;
+    const auto space = run.screens().layout();
+    const auto per_unit = [&space](int w, int h) {
+        return std::clamp(present::pixels_per_unit_filling(w, h, space), 1,
+                          render::two_plane_renderer::max_pixels_per_unit);
+    };
+    const int from = per_unit(options.own_width, options.own_height);
+    const int to = per_unit(options.width, options.height);
+    event.x = scaled_place(event.x, from, to);
+    event.y = scaled_place(event.y, from, to);
+    return event;
+}
 
 /// Why the picture is not the one asked for.
 std::string wrong_size(session& run, const content::image& picture, const run_options& options) {
@@ -76,7 +98,7 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
             const auto& steps = options.recording->steps;
             for (; step < steps.size() && steps[step].tick <= tick; ++step)
                 if (steps[step].type == input::recorded_step::kind::input)
-                    run.feed(steps[step].event);
+                    run.feed(placed(steps[step].event, run, options));
         }
         run.take_pointer_place();
         const std::uint64_t began = timing ? now() : 0;
@@ -89,11 +111,15 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
             for (const auto& e : seq.expect) {
                 if (e.tick != tick)
                     continue;
-                if (!e.state.empty() && core::hash_text(hashes.state_hash()) != e.state)
-                    out.expected = false;
-                if (!e.picture.empty() && options.hash_pictures &&
-                    core::hash_text(hashes.picture_hash()) != e.picture)
-                    out.expected = false;
+                if (!e.state.empty()) {
+                    ++out.compared;
+                    out.expected = out.expected && core::hash_text(hashes.state_hash()) == e.state;
+                }
+                if (!e.picture.empty() && options.hash_pictures) {
+                    ++out.compared;
+                    out.expected =
+                        out.expected && core::hash_text(hashes.picture_hash()) == e.picture;
+                }
             }
         ++tick;
     });
@@ -117,6 +143,14 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
             return ended();
         if (!seq.draw)
             continue;
+        // (The first picture is drawn once before it is timed: what a picture is first drawn with,
+        // the models and textures sent to the GPU among it, is no part of a frame's time.)
+        std::uint64_t warming = 0;
+        if (i == 1) {
+            const std::uint64_t began = now();
+            run.draw(clock.sub_tick());
+            warming = now() - began;
+        }
         if (kind == pass_kind::stages)
             core::stages_begin();
         const auto& picture = run.draw(clock.sub_tick());
@@ -125,7 +159,7 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
         if (picture.width != options.width || picture.height != options.height)
             return wrong_size(run, picture, options);
         const std::uint64_t at = now();
-        out.frame_ms.push_back(static_cast<double>(at - last) / 1e6);
+        out.frame_ms.push_back(static_cast<double>(at - last - warming) / 1e6);
         last = at;
     }
     out.ticks = static_cast<std::uint64_t>(clock.ticks());
@@ -165,10 +199,18 @@ measured measure(const sequence& seq, stage_host& host, const run_options& optio
                     ", before the measured part does";
         return out;
     }
+    for (const auto& e : seq.expect)
+        if (e.tick >= seq.skip_ticks + check.ticks) {
+            out.error = "'expect' names tick " + std::to_string(e.tick) +
+                        ", and the run ends before it (after tick " +
+                        std::to_string(seq.skip_ticks + check.ticks - 1) + ")";
+            return out;
+        }
     if (seq.draw) {
         out.width = options.width;
         out.height = options.height;
     }
+    out.state_hash = check.state;
     bool differs = !check.expected;
     const auto same = [&](const pass_result& p) {
         differs = differs || p.state != check.state || p.picture != check.picture ||
@@ -205,7 +247,7 @@ measured measure(const sequence& seq, stage_host& host, const run_options& optio
         out.stages = stage_pass{staged.stages, total / static_cast<double>(seq.frames)};
     }
 
-    out.content = differs ? "differs" : seq.expect.empty() ? "unchecked" : "ok";
+    out.content = differs ? "differs" : check.compared > 0 ? "ok" : "unchecked";
     out.faulted = host.faults && host.faults() != faults;
     return out;
 }

@@ -874,7 +874,14 @@ public:
         if (target_.layer)
             target_.layer->draw_whole_with(
                 [gpu = gpu_](const render::mesh_layer& layer, std::uint8_t* rgba) {
-                    return !gpu->lost() && gpu->draw_samples(layer, rgba).has_value();
+                    if (gpu->lost())
+                        return false;
+                    const auto drawn = gpu->draw_samples(layer, rgba);
+                    // (A device that draws no layer whole draws its passes one by one, as it
+                    // always does: that is no fault. One that failed at it is.)
+                    if (!drawn && drawn.error().code != core::errc::unsupported)
+                        gpu->note_fault();
+                    return drawn.has_value();
                 });
         samples_.clear();
         target_ = {};

@@ -1,6 +1,7 @@
 // Runs the SDL platform layer with SDL's dummy video and audio drivers, so it
 // works on machines with no display or sound card.
 #include "content/convert.h"
+#include "platform/child_process.h"
 #include "platform/sdl_platform.h"
 #include "platform/texture_frame.h"
 
@@ -353,3 +354,17 @@ TEST_F(platform_headless, a_picture_the_rgba_copy_refuses_is_refused_by_the_text
     EXPECT_TRUE((*p)->present(random_frame(rng, 7, 5, content::pixel_format::indexed8)));
     EXPECT_TRUE((*p)->present(random_frame(rng, 7, 5, content::pixel_format::rgba8)));
 }
+
+#ifndef _WIN32
+TEST(child_process, waits_for_a_child_and_stops_one_that_runs_too_long) {
+    using namespace starspeed::platform;
+    using std::chrono::milliseconds;
+    const child_environment unchanged;
+    const auto ended = run_child({"/bin/sh", "-c", "exit 3"}, unchanged, milliseconds(60000));
+    ASSERT_TRUE(ended) << ended.error().message;
+    EXPECT_EQ(*ended, 3);
+    const auto hung = run_child({"/bin/sleep", "600"}, unchanged, milliseconds(200));
+    ASSERT_FALSE(hung);
+    EXPECT_NE(hung.error().message.find("was stopped"), std::string::npos);
+}
+#endif

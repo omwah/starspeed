@@ -34,6 +34,10 @@ nlohmann::json build_info();
 /// What each of the file's measures means.
 nlohmann::json definitions();
 
+/// Marks the content of a sequence's results as differing where the game's state at its end was
+/// not the same on every path.
+void mark_differing_states(nlohmann::json& results);
+
 /// The scores of `set`'s results, one for each path in `paths` at `j`'s profile and size.
 /// `unmeasured` says why no run of this kind has a score (empty: it may have one); `unavailable`
 /// names the paths the machine cannot draw by.

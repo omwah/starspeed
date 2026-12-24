@@ -5,6 +5,8 @@
 set(commit "unknown")
 find_program(GIT_PROGRAM git)
 if(GIT_PROGRAM)
+  # (git may otherwise rewrite the index as it looks, under whatever else is using the tree.)
+  set(ENV{GIT_OPTIONAL_LOCKS} 0)
   execute_process(COMMAND ${GIT_PROGRAM} -C ${SOURCE_DIR} describe --always --dirty --abbrev=8 --exclude=*
                   OUTPUT_VARIABLE described OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE status)
   if(status EQUAL 0 AND described MATCHES "^[0-9a-f]+(-dirty)?$")

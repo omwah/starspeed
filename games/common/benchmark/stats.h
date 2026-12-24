@@ -32,8 +32,8 @@ double fps_low1(std::span<const double> frame_ms);
 double harmonic_mean(std::span<const double> values);
 
 /// The frames that took over twice the median of the same frame in the other passes, and at least
-/// 2 ms more than it. With under two passes there is nothing to compare, and there are none.
-std::size_t hitches(const std::vector<std::vector<double>>& passes);
+/// 2 ms more than it. None can be told with under three passes (of two, neither is the usual one).
+std::optional<std::size_t> hitches(const std::vector<std::vector<double>>& passes);
 
 /// The passes' average frame rates, the fastest less the slowest, in percent of their mean.
 double pass_spread_percent(const std::vector<std::vector<double>>& passes);

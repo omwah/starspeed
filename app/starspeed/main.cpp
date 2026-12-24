@@ -464,14 +464,14 @@ bool parse_args(int argc, char** argv, options& o) {
         else if (a == "--benchmark-resolution" && (v = value()))
             o.benchmark.resolution = v;
         else if (a == "--benchmark-child" && (v = value()))
-            o.benchmark.child = v;
+            o.benchmark.child = launcher::benchmark_child_path(v);
         else
             return false;
     }
     // (A benchmark's process is given its job and nothing else; a benchmark takes its own options,
     // --data, --antialias and --interpolation, and no other: what else it does it decides.)
     if (!o.benchmark.child.empty())
-        return argc == 3;
+        return argc == 3 && std::string_view(argv[1]) == "--benchmark-child";
     if (o.benchmark.run) {
         for (int i = 1; i < argc; ++i) {
             const std::string_view a(argv[i]);
@@ -806,7 +806,7 @@ int launch(int argc, char** argv) {
         if (!job)
             return 1;
         o.data = job->data;
-        o.save_dir = job->out.parent_path() / "saves";
+        o.save_dir = launcher::save_dir_of(job->out);
         o.mods_dir = job->out.parent_path() / "no-mods";
         o.intro = false;
     }
@@ -931,6 +931,7 @@ int launch(int argc, char** argv) {
     }
     const auto policy = std::move(*picked);
     // (A benchmark's picture is the size asked for, whatever the game's own.)
+    const auto own_size = job ? policy->picture() : std::nullopt;
     if (job && !policy->set_picture_size(job->width, job->height)) {
         std::fprintf(stderr, "benchmark: the game is not drawn in true colour, so the size of its "
                              "picture cannot be set\n");
@@ -1094,7 +1095,16 @@ int launch(int argc, char** argv) {
     };
     if (job) {
         const launcher::benchmark_stage stage{
-            **host, engine, *front, *drawing, files, prefs.simulation.tick_rate, [&] {
+            **host,
+            engine,
+            *front,
+            *drawing,
+            files,
+            prefs.simulation.tick_rate,
+            own_size ? own_size->width : 0,
+            own_size ? own_size->height : 0,
+            o.save_dir,
+            [&] {
                 // (Settings of its own, so that nothing of the last pass's session is told.)
                 auto kept = std::make_shared<games::preferences>(prefs, fs::path());
                 if (engine)

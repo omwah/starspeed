@@ -3,6 +3,7 @@
 #include "core/bytes.h"
 #include "core/process_stats.h"
 #include "core/sha256.h"
+#include "core/utf8.h"
 #include "games/builtin_modules.h"
 #include "games/common/benchmark/report.h"
 #include "games/common/campaign/campaign.h"
@@ -25,6 +26,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -235,6 +237,21 @@ json set_version(const fs::path& dir) {
                : json();
 }
 
+/// Whether `inner` is `outer` or a place under it.
+bool under(const fs::path& inner, const fs::path& outer) {
+    std::error_code ec;
+    const auto a = fs::weakly_canonical(fs::absolute(inner, ec), ec);
+    const auto b = fs::weakly_canonical(fs::absolute(outer, ec), ec);
+    const auto rest = a.lexically_relative(b);
+    return !rest.empty() && *rest.begin() != "..";
+}
+
+/// How long a sequence's process may run before it is taken to hang: half an hour, and two seconds
+/// more for each tick and frame it plays, which a slow machine at the largest size is well inside.
+std::chrono::seconds time_limit(const bench::sequence& seq) {
+    return std::chrono::seconds(1800 + 2 * (static_cast<long long>(seq.skip_ticks) + seq.frames));
+}
+
 struct wanted_run {
     std::vector<bench::draw_path> paths{bench::draw_path::software, bench::draw_path::readback};
     int width = 1920, height = 1080;
@@ -322,6 +339,29 @@ int run_benchmark(const benchmark_options& o) {
     }
     std::error_code ec;
     dir = fs::absolute(dir, ec);
+    // (A job names its files as text, which is to be UTF-8.)
+    const temp_folder temp;
+    if (temp.path.empty()) {
+        std::fprintf(stderr, "benchmark: no temporary folder can be made\n");
+        return 1;
+    }
+    const std::array<std::pair<fs::path, const char*>, 3> named{
+        {{dir, "the game's folder"},
+         {program, "the program's file"},
+         {temp.path, "the temporary folder"}}};
+    for (const auto& [path, what] : named)
+        if (!core::utf8_text(utf8(path))) {
+            std::fprintf(stderr,
+                         "benchmark: the path of %s is not valid UTF-8: it cannot be "
+                         "measured there\n",
+                         what);
+            return 1;
+        }
+    if (!o.out.empty() && under(o.out, dir)) {
+        std::fprintf(stderr, "benchmark: --benchmark-out is inside the game's folder, whose files "
+                             "are what is measured: name a place outside it\n");
+        return 1;
+    }
     const auto pack = pack_in(dir, wanted->width, wanted->height);
     if (!pack)
         return 1;
@@ -343,6 +383,10 @@ int run_benchmark(const benchmark_options& o) {
     };
     std::vector<entry> entries;
     for (const auto& file : files) {
+        if (!core::utf8_text(utf8(file))) {
+            std::fprintf(stderr, "benchmark: a sequence's file name is not valid UTF-8\n");
+            return 1;
+        }
         entry e{file, std::nullopt, {}};
         if (auto read = bench::read_sequence(file))
             e.read = std::move(*read);
@@ -384,11 +428,6 @@ int run_benchmark(const benchmark_options& o) {
                                    : left_out ? "scenes were left out"
                                               : "";
 
-    const temp_folder temp;
-    if (temp.path.empty()) {
-        std::fprintf(stderr, "benchmark: no temporary folder can be made\n");
-        return 1;
-    }
     const std::string id = now_text("%Y%m%d-%H%M%S");
     fs::path out = o.out;
     if (out.empty()) {
@@ -438,16 +477,20 @@ int run_benchmark(const benchmark_options& o) {
     const auto places = private_places(dir, temp.path);
     platform::child_environment environment;
     environment.drop_prefix = "STARSPEED_";
-    environment.set = {{"SDL_AUDIODRIVER", "dummy"}};
+    // (SDL reads each of these under two names.)
+    environment.drop = {"SDL_VIDEODRIVER", "SDL_VIDEO_DRIVER"};
+    environment.set = {{"SDL_AUDIODRIVER", "dummy"}, {"SDL_AUDIO_DRIVER", "dummy"}};
 #ifdef __linux__
     // (No window and no display: the GPU is opened on SDL's off-screen driver.)
     environment.set.emplace_back("SDL_VIDEODRIVER", "offscreen");
+    environment.set.emplace_back("SDL_VIDEO_DRIVER", "offscreen");
 #endif
 
     std::vector<bench::draw_path> unavailable;
-    bool failed = false;
+    bool failed = false, gpu_lost = false;
     int measured = 0, number = 0;
     for (const auto path : wanted->paths) {
+        bool gpu_opened = false;
         for (const auto& e : entries) {
             bench::job j = base;
             j.path = path;
@@ -476,8 +519,9 @@ int run_benchmark(const benchmark_options& o) {
                 std::fprintf(stderr, "benchmark: cannot write a job\n");
                 return 1;
             }
-            const auto status = platform::run_child(
-                {utf8(program), "--benchmark-child", utf8(job_file)}, environment);
+            const auto status =
+                platform::run_child({utf8(program), "--benchmark-child", utf8(job_file)},
+                                    environment, time_limit(*e.read));
             const auto text = read_text(j.out);
             const auto told = text ? json::parse(*text, nullptr, false) : json();
             if (!status || !told.is_object()) {
@@ -490,6 +534,15 @@ int run_benchmark(const benchmark_options& o) {
                 failed = true;
                 continue;
             }
+            if (told.contains("unavailable") && gpu_opened) {
+                // (It opened for a sequence before this one: it has been lost since.)
+                const std::string why =
+                    "the GPU was lost: " + told["unavailable"].get<std::string>();
+                std::fprintf(stderr, "benchmark: %s: %s\n", e.read->title.c_str(), why.c_str());
+                file["results"].push_back(failure(why));
+                failed = gpu_lost = true;
+                continue;
+            }
             if (told.contains("unavailable")) {
                 std::fprintf(stderr, "benchmark: %s is not available: %s\n",
                              std::string(bench::words_of(path)).c_str(),
@@ -497,6 +550,8 @@ int run_benchmark(const benchmark_options& o) {
                 unavailable.push_back(path);
                 break;
             }
+            gpu_opened = gpu_opened || told.contains("gpu");
+            gpu_lost = gpu_lost || told.value("gpu_lost", false);
             if (told.contains("gpu"))
                 for (const char* key : {"gpu", "gpu_driver", "software_gpu"})
                     file["machine"][key] = told["gpu"].value(key, json());
@@ -511,12 +566,14 @@ int run_benchmark(const benchmark_options& o) {
                 ++measured;
             }
             file["results"].push_back(std::move(result));
+            bench::mark_differing_states(file["results"]);
             file["scores"] = bench::scores_of(file["results"], set, wanted->paths, base, unmeasured,
                                               unavailable);
             write_text(out, json_text(file));
         }
     }
-    file["run"]["complete"] = true;
+    file["run"]["complete"] = !gpu_lost;
+    bench::mark_differing_states(file["results"]);
     file["scores"] =
         bench::scores_of(file["results"], set, wanted->paths, base, unmeasured, unavailable);
     if (!write_text(out, json_text(file))) {
@@ -526,6 +583,14 @@ int run_benchmark(const benchmark_options& o) {
     std::fputs(bench::summary(file, set_title).c_str(), stdout);
     std::printf("Saved: %s\n", out.string().c_str());
     return failed || measured == 0 ? 1 : 0;
+#endif
+}
+
+fs::path benchmark_child_path(const char* given) {
+#ifdef STARSPEED_HAVE_SDL
+    return path_from(platform::argument_utf8(2, given));
+#else
+    return fs::path(given);
 #endif
 }
 
@@ -610,11 +675,17 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
                                                                   : 1;
 
     bench::stage_host host;
+    const auto empty_saves = [&stage] {
+        std::error_code ec;
+        std::filesystem::remove_all(stage.save_dir, ec);
+        std::filesystem::create_directories(stage.save_dir, ec);
+    };
     host.events = &stage.host.events();
     host.state = [&stage] { return stage.engine->state_hash(); };
     if (gpu)
         host.faults = [gpu] { return gpu->faults() + (gpu->lost() ? 1u : 0u); };
     host.start = [&](std::string& why) -> std::unique_ptr<games::session> {
+        empty_saves();
         stage.host.random().seed(seed);
         auto session = stage.make_session();
         games::hooks::launch_request request;
@@ -667,15 +738,22 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         options.rules = bench::quick_rules;
     options.width = job.width;
     options.height = job.height;
+    options.own_width = stage.own_width;
+    options.own_height = stage.own_height;
     options.between_ticks = job.interpolation;
     options.hash_pictures = job.path == bench::draw_path::software && job.antialias == 0;
     options.tick_rate = stage.tick_rate;
     options.recording = recording ? &*recording : nullptr;
-    const auto measured = bench::measure(seq, host, options);
+    auto measured = bench::measure(seq, host, options);
+    const bool lost = gpu && gpu->lost();
+    if (lost)
+        measured.error = "the GPU was lost during the run";
 
     json told{{"result", bench::result_of(seq, "", job, measured, core::peak_memory_mib())}};
     if (!gpu_told.is_null())
         told["gpu"] = gpu_told;
+    if (lost)
+        told["gpu_lost"] = true;
     return tell(told);
 }
 

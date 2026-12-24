@@ -49,25 +49,28 @@ double harmonic_mean(std::span<const double> values) {
     return sum > 0 ? static_cast<double>(values.size()) / sum : 0;
 }
 
-std::size_t hitches(const std::vector<std::vector<double>>& passes) {
-    if (passes.size() < 2)
-        return 0;
+std::optional<std::size_t> hitches(const std::vector<std::vector<double>>& passes) {
+    if (passes.size() < 3)
+        return std::nullopt;
     std::size_t frames = passes.front().size();
     for (const auto& pass : passes)
         frames = std::min(frames, pass.size());
     std::size_t found = 0;
-    std::vector<double> same(passes.size());
-    for (std::size_t i = 0; i < frames; ++i) {
-        for (std::size_t p = 0; p < passes.size(); ++p)
-            same[p] = passes[p][i];
-        std::ranges::sort(same);
-        const std::size_t half = same.size() / 2;
-        const double median =
-            same.size() % 2 != 0 ? same[half] : (same[half - 1] + same[half]) / 2.0;
-        for (const double ms : same)
+    std::vector<double> others;
+    for (std::size_t i = 0; i < frames; ++i)
+        for (std::size_t p = 0; p < passes.size(); ++p) {
+            others.clear();
+            for (std::size_t q = 0; q < passes.size(); ++q)
+                if (q != p)
+                    others.push_back(passes[q][i]);
+            std::ranges::sort(others);
+            const std::size_t half = others.size() / 2;
+            const double median =
+                others.size() % 2 != 0 ? others[half] : (others[half - 1] + others[half]) / 2.0;
+            const double ms = passes[p][i];
             if (ms > 2 * median && ms >= median + 2.0)
                 ++found;
-    }
+        }
     return found;
 }
 

@@ -2,6 +2,7 @@
 // reads, the frame loop on a clock of the test's own, and the shape of what it writes. Nothing here
 // says how fast anything is.
 
+#include "core/fnv.h"
 #include "games/common/benchmark/plan.h"
 #include "games/common/benchmark/report.h"
 #include "games/common/benchmark/run.h"
@@ -40,9 +41,12 @@ TEST(benchmark_stats, averages_and_the_slowest_hundredth) {
 
 TEST(benchmark_stats, hitches_spread_and_drift) {
     const std::vector<std::vector<double>> passes{{5, 5, 8}, {5, 5, 8}, {5, 11, 8}};
-    EXPECT_EQ(bench::hitches(passes), 1u); // (11 ms where the same frame took 5: heavy 8s are not)
-    EXPECT_EQ(bench::hitches({{5, 50}}), 0u); // (one pass has nothing to compare with)
+    EXPECT_EQ(bench::hitches(passes), 1u); // (11 ms where the other passes took 5: heavy 8s not)
+    // (Of three, the two others' median is their mean: one slow frame is not hidden by itself.)
+    EXPECT_EQ(bench::hitches({{1}, {1}, {4}}), 1u);
     EXPECT_EQ(bench::hitches({{1, 1}, {1, 2.5}, {1, 1}}), 0u); // (not 2 ms more)
+    EXPECT_FALSE(bench::hitches({{5, 50}}));
+    EXPECT_FALSE(bench::hitches({{5}, {50}})); // (of two, neither is the usual one)
     EXPECT_DOUBLE_EQ(bench::pass_spread_percent({{10}, {10}}), 0);
     EXPECT_NEAR(bench::pass_spread_percent({{10}, {12.5}}), 20.0 * 100 / 90, 1e-9);
     EXPECT_TRUE(bench::drifting({{10}, {12.5}}));
@@ -144,7 +148,7 @@ TEST(benchmark_job, is_read_back_as_written) {
 /// A screen that counts its ticks and draws a mark that moves with them; it may end itself, and
 /// may draw from a count that outlasts it.
 struct ticking_screen final : ui::screen {
-    ticking_screen(int lasts, int* kept) : lasts(lasts), kept(kept) {}
+    ticking_screen(int for_ticks, int* outlasting) : lasts(for_ticks), kept(outlasting) {}
     std::string_view name() const override { return "ticking"; }
     ui::screen_action update(ui::screen_context&) override {
         ++ticks;
@@ -251,6 +255,35 @@ TEST(benchmark_run, says_why_a_sequence_fails_and_when_its_content_differs) {
     }
 }
 
+TEST(benchmark_run, content_is_ok_only_where_something_was_compared) {
+    loop l;
+    l.options.rules = bench::quick_rules;
+    l.seq.frames = 60;
+    const auto plain = bench::measure(l.seq, l.host, l.options);
+    ASSERT_EQ(plain.error, "");
+    EXPECT_EQ(plain.content, "unchecked");
+    // The hash the run itself ends with is one to expect of its last tick.
+    l.seq.expect = {{69, "", core::hash_text(plain.state_hash)}};
+    EXPECT_EQ(bench::measure(l.seq, l.host, l.options).content, "ok");
+    // A picture is not compared on a path whose pictures are not hashed.
+    l.seq.expect = {{5, "0000000000000000", ""}};
+    l.options.hash_pictures = false;
+    EXPECT_EQ(bench::measure(l.seq, l.host, l.options).content, "unchecked");
+    // A tick the run never reaches is a fault of the file.
+    l.seq.expect = {{70, "", "0000000000000000"}};
+    const auto past = bench::measure(l.seq, l.host, l.options);
+    EXPECT_NE(past.error.find("names tick 70"), std::string::npos) << past.error;
+}
+
+TEST(benchmark_run, a_recorded_pointer_is_moved_to_the_size_measured) {
+    // 2 pixels a unit to 3: the unit a place falls in stays the same.
+    for (const int at : {0, 1, 1038, 1041, 1279, -1, -2, -5}) {
+        const int moved = bench::scaled_place(at, 2, 3);
+        const auto unit = [](int p, int per) { return p >= 0 ? p / per : -((-p + per - 1) / per); };
+        EXPECT_EQ(unit(moved, 3), unit(at, 2)) << at;
+    }
+}
+
 TEST(benchmark_run, a_sequence_that_draws_nothing_times_its_ticks_alone) {
     loop l;
     l.options.rules = bench::quick_rules;
@@ -317,6 +350,32 @@ TEST(benchmark_report, a_result_has_its_measures_and_a_score_says_why_it_is_none
     EXPECT_EQ(why("")[0]["performance"].is_number(), !assertions);
     results.push_back({{"set", "set"}, {"path", "software"}, {"error", "no"}, {"scored", true}});
     EXPECT_TRUE(why("")[0]["performance"].is_null());
+}
+
+TEST(benchmark_report, content_that_differs_withholds_the_score) {
+    const auto result = [](const char* path, const char* content, const char* state) {
+        return json{{"set", "s"},         {"scene", "a"},       {"path", path},
+                    {"scored", true},     {"fps_avg", 100},     {"fps_low1", 50},
+                    {"content", content}, {"state_hash", state}};
+    };
+    const std::vector<bench::draw_path> paths{bench::draw_path::software,
+                                              bench::draw_path::readback};
+    const bench::job j;
+    const bool assertions = bench::build_info()["assertions"].get<bool>();
+
+    auto same = json::array({result("software", "ok", "1"), result("readback", "unchecked", "1")});
+    bench::mark_differing_states(same);
+    EXPECT_EQ(same[1]["content"], "unchecked");
+    EXPECT_EQ(bench::scores_of(same, "s", paths, j, "")[0]["performance"].is_number(), !assertions);
+
+    auto apart = json::array({result("software", "ok", "1"), result("readback", "ok", "2")});
+    bench::mark_differing_states(apart);
+    EXPECT_EQ(apart[0]["content"], "differs");
+    EXPECT_EQ(apart[1]["content"], "differs");
+    for (const auto& score : bench::scores_of(apart, "s", paths, j, "")) {
+        EXPECT_TRUE(score["performance"].is_null());
+        EXPECT_EQ(score["why_none"], assertions ? "built with assertions" : "content differs");
+    }
 }
 
 TEST(benchmark_report, numbers_are_grouped_and_places_are_not_told) {
