@@ -134,6 +134,34 @@ struct talk_layout {
     int choice_colour = 0, choice_flash = 0, arrow_colour = 0, arrow_flash = 0;
     swap more_above, more_below;
 
+    /// The talk shown as a call with captions, in place of the panel: the whole screen in a thin
+    /// bezel with the speaker's name and a signal light, the scene, what is said in two lines at a
+    /// time over a soft shade, and after the last of them the choices under it. A button and keys
+    /// open a list of what the talk has said and been answered. The panel's places, window and
+    /// sprites are then not drawn. A layout that gives none (the original games') has the panel.
+    struct captions_look {
+        int bezel_top = 40; ///< the bezel's strip along the top, with the name and the light
+        int bezel_edge = 8; ///< its width at the other three edges
+        int bezel_colour = 0, bezel_line = 0;
+        int name_colour = 0, light_colour = 0;
+        point scene{0, 40};                      ///< where the scene's corner is
+        int width = 1200;                        ///< the widest a caption's line may be
+        int bottom = 708;                        ///< the foot of the second line's room
+        int line = 48;                           ///< from one line to the next
+        int colour = 0, marks_colour = 0;        ///< the words; the page's figure
+        int shade_top = 580, shade_bottom = 720; ///< the soft shade behind the words
+        int shade_alpha = 200;                   ///< how dark it is at its foot, 0 to 255
+        int choices_top = 736, choice_step = 46; ///< the choices, one to a line
+        int choice_colour = 0, chosen_colour = 0;
+        std::string review_label = "Review"; ///< the button that opens the list
+        render::rect review_button{};
+        std::vector<std::string> review_keys;  ///< the input codes that open and close it
+        render::rect review_area{};            ///< where the list is
+        int review_panel = 0, review_line = 0; ///< the list's fill and frame
+        friend bool operator==(const captions_look&, const captions_look&) = default;
+    };
+    std::optional<captions_look> captions;
+
     /// How many places the panel has.
     int total_places() const { return scroll_count + choice_count + button_count; }
     /// The number of the first choice's place, and of the first button's.

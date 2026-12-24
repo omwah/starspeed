@@ -561,6 +561,40 @@ def talk():
                        "from": colours["arrow_colour"], "to": colours["arrow_flash"]},
         "more_below": {"area": [scroll_down["left"], scroll_down["top"], 56, 64],
                        "from": colours["arrow_colour"], "to": colours["arrow_flash"]},
+        "captions": captions(),
+    }
+
+
+def captions():
+    """The talk as a call, which the game shows in place of the panel: the bezel, the scene under its
+    top strip, the two lines of the caption over the foot of the scene and the replies under it. The
+    colours are the program's own (240 to 255)."""
+    return {
+        "bezel_top": 48,
+        "bezel_edge": 10,
+        "bezel_colour": 241,
+        "bezel_line": 243,
+        "name_colour": 246,
+        "light_colour": 252,
+        "scene": [0, 48],
+        "width": 1200,
+        "bottom": 718,
+        "line": 48,
+        "colour": 250,
+        "marks_colour": 247,
+        "shade_top": 578,
+        "shade_bottom": 728,
+        "shade_alpha": 205,
+        "choices_top": 740,
+        "choice_step": 46,
+        "choice_colour": 248,
+        "chosen_colour": 252,
+        "review_label": "Review",
+        "review_button": [1740, 6, 160, 36],
+        "review_keys": ["key:r", "pad:west"],
+        "review_area": [310, 80, 1300, 960],
+        "review_panel": 241,
+        "review_line": 246,
     }
 
 

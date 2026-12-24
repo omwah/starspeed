@@ -17,9 +17,9 @@ namespace starspeed::games::screens {
 /// Name:" and the saved files in columns of ten, the chosen one in white. Files that do not fit in
 /// the columns are scrolled to, a column at a time, with a scroll bar at the right: by the arrows,
 /// the wheel, a click on the bar, or Page Up and Page Down (as many columns as are shown). The
-/// arrows choose, typing makes a name, Return takes it and Escape gives up; the system's pointer,
-/// left free, chooses the file it is over, and a click on one takes it. A name that cannot be
-/// opened is said so (in red) and the dialog starts again.
+/// arrows choose, typing makes a name, Return (or the gamepad's choosing button) takes it and
+/// Escape gives up; the system's pointer, left free, chooses the file it is over, and a click on
+/// one takes it. A name that cannot be opened is said so (in red) and the dialog starts again.
 class file_dialog_screen final : public screen {
 public:
     std::string_view name() const override { return "file_dialog"; }

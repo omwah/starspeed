@@ -1104,6 +1104,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
     }
     if (std::exchange(untold_, false))
         tell_words();
+    make_captions(ctx.renderer);
     step_speaker();
     if (scene_ && !presenter_) {
         // The scene takes a step at every second tick of the original's 18.2 Hz clock, and the terrain's
@@ -1170,6 +1171,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
             chosen = *taken;
     } else if (translated() && (taken_ >= 0 || scroll_dir_ != 0)) {
         // (a choice is on its way, or the words are scrolling)
+    } else if (captions()) {
+        captions_input(ctx, chosen);
     } else if (translated()) {
         // The translator's pointer: where the state starts it, and the keys and the mouse move it.
         const auto& in = ctx.input;
@@ -1251,6 +1254,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
         if (sync_)
             sync_(false);
         tell_choice(option_count_ == 0 ? 0 : chosen);
+        if (captions() && option_count_ > 0)
+            transcript_.push_back({true, answers_.items()[static_cast<std::size_t>(chosen)].label});
         runner_.choose(option_count_ == 0 ? 0 : option_of(static_cast<std::size_t>(chosen)));
         tell_state();
         if (sync_)
@@ -1368,6 +1373,10 @@ void conversation_screen::draw_default(screen_context& ctx) {
 void conversation_screen::draw(screen_context& ctx) {
     if (presenter_)
         return; // (its presenter draws it)
+    if (captions()) {
+        draw_captions(ctx);
+        return;
+    }
     if (tr_ && scene_) {
         draw_translator(ctx);
         return;

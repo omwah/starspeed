@@ -1,5 +1,5 @@
 // What the owner met on playing The Long Ebb, each reproduced with the keys a player presses: a
-// highlighted choice in a talk keeps its words, a place the tug has not been to shows only where it
+// chosen reply in a talk keeps its words, a place the tug has not been to shows only where it
 // lies, flying from a page of a system opens the cockpit, the page has no line for looking at the
 // ship, and Escape on the chart goes to the cockpit and not to the main menu.
 #include "formats/modern/png.h"
@@ -53,46 +53,47 @@ void point_at(play& game, int x, int y) {
     game.walk->run_ticks(2);
 }
 
-} // namespace
-
-/// How many pixels of a rectangle are near white, as the words of the talk's labels are.
-int white_pixels(const content::image& image, int left, int top, int right, int bottom) {
+/// How many pixels of a box are in the amber the chosen reply is written in.
+int amber_pixels(const content::image& image, const render::rect& box) {
     int count = 0;
-    for (int y = top; y < bottom && y < image.height; ++y)
-        for (int x = left; x < right && x < image.width; ++x) {
+    for (int y = box.y; y < box.y + box.h && y < image.height; ++y)
+        for (int x = box.x; x < box.x + box.w && x < image.width; ++x) {
             const auto c = colour_at(image, x, y);
-            count += ((c >> 16) & 255) > 200 && ((c >> 8) & 255) > 200 && (c & 255) > 200;
+            count += ((c >> 16) & 255) > 220 && ((c >> 8) & 255) > 170 && ((c >> 8) & 255) < 230 &&
+                     (c & 255) < 120;
         }
     return count;
 }
 
-/// Lights the place `place` of the talk's layout with the pointer, and gives how many white pixels
-/// its words have then (the rectangle is kept in `where`).
-int words_lit(play& game, std::size_t place, const std::string& shot) {
-    const auto layout = json_of("layouts/talk.json");
-    const auto& area = layout.at("places")[place];
-    const int left = area.at("left"), top = area.at("top");
-    const int right = area.at("right"), bottom = area.at("bottom");
-    point_at(game, 0, 0);
-    game.walk->picture();
-    point_at(game, (left + right) / 2, (top + bottom) / 2);
-    const auto& lit = game.walk->picture();
-    keep(lit, shot);
-    return white_pixels(lit, left, top, right, bottom);
-}
+} // namespace
 
 TEST(long_ebb_playtest, a_highlighted_choice_or_button_in_a_talk_keeps_its_words) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_playtest_highlight");
     ASSERT_TRUE(game.begin());
     ASSERT_NE(game.talk_with(2), nullptr);
-    // (A button at the right: "Go on".)
-    EXPECT_GE(words_lit(game, 7, "talk_button_highlighted"), 60) << "the lit button has its words";
-    // (Then a line of the left-hand list.)
-    for (int step = 0; step < 6 && game.talk()->runner().lines().empty(); ++step)
+    const auto read_on = [&] {
+        while (game.talk()->caption_page() + 1 < game.talk()->caption_pages())
+            if (!press(*game.walk, "key:right"))
+                return false;
+        return true;
+    };
+    ASSERT_TRUE(read_on());
+    // (A speech that goes on has the one reply; further on there are several.)
+    for (int step = 0; step < 6 && game.talk()->offers().size() < 2; ++step) {
         ASSERT_TRUE(game.say("Go on"));
-    ASSERT_FALSE(game.talk()->runner().lines().empty()) << "the talk offers lines to say";
-    EXPECT_GE(words_lit(game, 2, "talk_choice_highlighted"), 60) << "the lit line has its words";
+        ASSERT_TRUE(read_on());
+    }
+    ASSERT_GT(game.talk()->offers().size(), 1u);
+    point_at(game, 0, 0);
+    for (int k = 0; k < static_cast<int>(game.talk()->offers().size()); ++k) {
+        const auto box = game.talk()->choice_box(k);
+        point_at(game, box.x + box.w / 2, box.y + box.h / 2);
+        const auto& lit = game.walk->picture();
+        keep(lit, "talk_reply_chosen_" + std::to_string(k));
+        EXPECT_GE(amber_pixels(lit, box), 120) << "the chosen reply has its words and its mark";
+        EXPECT_EQ(amber_pixels(lit, game.talk()->choice_box(k == 0 ? 1 : 0)), 0);
+    }
 }
 
 namespace {

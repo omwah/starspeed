@@ -105,6 +105,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/fight_sim_reads_test.cpp) # wha
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_test.cpp) # The Long Ebb, started from its directory
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_rules_test.cpp) # its rules and files
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_talk_test.cpp) # its conversations
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_captions_test.cpp) # its captions and their review
 target_sources(starspeed_wide_tests PRIVATE ../games/long_ebb/tests/long_ebb_soft_text_test.cpp) # its soft letters
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fine_text_test.cpp) # its body font drawn a pixel to a pixel on the 960 by 540 screens
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_menu_bars_test.cpp) # the bar behind its menus' chosen line covers the letters, tails included
@@ -416,3 +417,15 @@ foreach(check long_ebb.economy_solver long_ebb.no_json_key_twice long_ebb.layout
     set_tests_properties(${check} PROPERTIES LABELS wide)
   endif()
 endforeach()
+
+# starspeed-studio's core: its changes to set files, its history and what it will not write, and the previews it has
+# the game draw.
+add_executable(starspeed_studio_tests unit/studio_test.cpp)
+target_include_directories(starspeed_studio_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(starspeed_studio_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+                           STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>" STARSPEED_STUDIO="$<TARGET_FILE:starspeed-studio>")
+target_link_libraries(starspeed_studio_tests PRIVATE starspeed::studio_core starspeed::pack_tool
+                      starspeed::game_wide_scenes nlohmann_json::nlohmann_json GTest::gtest_main)
+add_dependencies(starspeed_studio_tests starspeed starspeed-studio)
+starspeed_copy_runtime_dlls(starspeed_studio_tests)
+gtest_discover_tests(starspeed_studio_tests PROPERTIES LABELS wide)

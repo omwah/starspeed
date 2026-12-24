@@ -80,7 +80,7 @@ def _loop():
     out += [12] * 12 + [1, 3, 1, 0]                                       # the dust beyond the window
     out += [14, 13, 14, 13, 13, 14, 13, 14, 14, 13, 14] + [4, 5, 0]       # the days run out
     out += breathe + blink[:6]
-    out += [15, 15, 15, 5, 15, 15, 4, 15, 15, 15]                         # all three, on my deck
+    out += [15, 15, 15, 5, 15, 15, 4, 15, 15, 15]                         # all three, aboard
     out += [1, 16, 16, 16, 16, 17, 16, 17, 17, 16, 16, 16, 16, 16, 1]     # I did not think I would see it
     out += breathe + [0, 0]
     return out

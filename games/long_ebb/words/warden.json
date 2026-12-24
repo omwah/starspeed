@@ -86,11 +86,12 @@
     {
       "name": "hand_over",
       "prose": [
-        "Chart, weld and line. All three, on my deck.",
-        "I did not think I would see it. Say the word",
-        "and we light what is left of her and go. If",
-        "there is anything to settle out there,",
-        "settle it first. We do not come back."
+        "Chart, weld and line. All three, aboard",
+        "the Marrow. I did not think I would see it.",
+        "Say the word and we light what is left of",
+        "her and go. If there is anything to settle",
+        "out there, settle it first. We do not come",
+        "back."
       ],
       "right": ["Leave"]
     },

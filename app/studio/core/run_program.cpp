@@ -1,0 +1,143 @@
+#include "studio/core/run_program.h"
+
+#include <cstddef>
+#include <fstream>
+#include <iterator>
+#include <thread>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
+#include <cerrno>
+#include <csignal>
+#include <fcntl.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+extern char** environ;
+#endif
+
+namespace starspeed::studio {
+
+namespace fs = std::filesystem;
+
+namespace {
+
+std::string printed_in(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    std::erase(text, '\r');
+    return text;
+}
+
+#ifdef _WIN32
+std::wstring wide_of(const std::string& text) {
+    return fs::path(std::u8string(text.begin(), text.end())).wstring();
+}
+
+/// One argument of a command line, quoted as the C runtime reads it back.
+std::wstring quoted(const std::wstring& arg) {
+    std::wstring out = L"\"";
+    std::size_t slashes = 0;
+    for (const wchar_t c : arg) {
+        if (c == L'\\') {
+            ++slashes;
+            continue;
+        }
+        out.append(c == L'"' ? slashes * 2 + 1 : slashes, L'\\');
+        slashes = 0;
+        out += c;
+    }
+    out.append(slashes * 2, L'\\');
+    return out + L"\"";
+}
+#endif
+
+} // namespace
+
+core::result<program_run> run_program(const fs::path& program, const std::vector<std::string>& args,
+                                      const fs::path& capture, std::chrono::seconds limit) {
+    const auto failed = [&](const std::string& why) {
+        return core::fail(core::errc::io, program.string() + ": " + why);
+    };
+    const auto until = std::chrono::steady_clock::now() + limit;
+    program_run out;
+#ifdef _WIN32
+    std::wstring line = quoted(program.wstring());
+    for (const auto& a : args)
+        line += L" " + quoted(wide_of(a));
+    SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+    HANDLE into = CreateFileW(capture.wstring().c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit,
+                              CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (into == INVALID_HANDLE_VALUE)
+        return failed("its output cannot be kept");
+    STARTUPINFOW start{};
+    start.cb = sizeof(start);
+    start.dwFlags = STARTF_USESTDHANDLES;
+    start.hStdOutput = start.hStdError = into;
+    PROCESS_INFORMATION made{};
+    const BOOL started = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE,
+                                        CREATE_NO_WINDOW, nullptr, nullptr, &start, &made);
+    CloseHandle(into);
+    if (!started)
+        return failed("cannot be started");
+    const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(limit).count();
+    const bool ended =
+        WaitForSingleObject(made.hProcess, static_cast<DWORD>(left)) == WAIT_OBJECT_0;
+    DWORD status = 1;
+    if (ended)
+        GetExitCodeProcess(made.hProcess, &status);
+    else
+        TerminateProcess(made.hProcess, 1);
+    WaitForSingleObject(made.hProcess, INFINITE);
+    CloseHandle(made.hThread);
+    CloseHandle(made.hProcess);
+    if (!ended)
+        return failed("did not end in time and was stopped");
+    // (A crash's status is past any a program of ours gives.)
+    out.status = status < 256 ? static_cast<int>(status) : -1;
+#else
+    std::string name = program.string();
+    std::vector<std::string> kept = args;
+    std::vector<char*> argv{name.data()};
+    for (auto& a : kept)
+        argv.push_back(a.data());
+    argv.push_back(nullptr);
+    posix_spawn_file_actions_t actions;
+    posix_spawn_file_actions_init(&actions);
+    posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0);
+    posix_spawn_file_actions_addopen(&actions, 1, capture.c_str(), O_WRONLY | O_CREAT | O_TRUNC,
+                                     0600);
+    posix_spawn_file_actions_adddup2(&actions, 1, 2);
+    pid_t pid = 0;
+    const int started = posix_spawn(&pid, name.c_str(), &actions, nullptr, argv.data(), environ);
+    posix_spawn_file_actions_destroy(&actions);
+    if (started != 0)
+        return failed("cannot be started");
+    int status = 0;
+    for (;;) {
+        const pid_t done = waitpid(pid, &status, WNOHANG);
+        if (done == pid)
+            break;
+        if (done < 0 && errno != EINTR)
+            return failed("was lost");
+        if (std::chrono::steady_clock::now() > until) {
+            kill(pid, SIGKILL);
+            waitpid(pid, &status, 0);
+            return failed("did not end in time and was stopped");
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    out.status = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+#endif
+    out.printed = printed_in(capture);
+    return out;
+}
+
+} // namespace starspeed::studio

@@ -1,0 +1,364 @@
+// starspeed-studio's core: a change leaves the rest of a file as it was; a change undone leaves
+// the file as it was; nothing that cannot be read, and nothing a person wrote, is written over;
+// and the game draws what was changed.
+#include "games/wide/scene3d/scene3d_set.h"
+#include "run_program.h"
+#include "studio/core/commands.h"
+#include "studio/core/json_edit.h"
+#include "studio/core/ownership.h"
+#include "studio/core/project.h"
+#include "temp_root.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <map>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace studio = starspeed::studio;
+using json = nlohmann::ordered_json;
+
+const fs::path source = STARSPEED_SOURCE_DIR;
+
+std::string slurp(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void put(const fs::path& path, const std::string& text) {
+    fs::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary | std::ios::trunc) << text;
+}
+
+/// Every file of a folder and what it holds.
+std::map<std::string, std::string> everything_in(const fs::path& dir) {
+    std::map<std::string, std::string> out;
+    for (const auto& entry : fs::recursive_directory_iterator(dir))
+        if (entry.is_regular_file())
+            out[entry.path().lexically_relative(dir).generic_string()] = slurp(entry.path());
+    return out;
+}
+
+/// A new folder for one test.
+fs::path fresh(const std::string& name) {
+    const fs::path dir = starspeed::test_files::temp_root() / name;
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    return dir;
+}
+
+/// A session on a copy of the example pack with 3D scenes.
+studio::studio_session opened(const fs::path& work) {
+    const fs::path pack = work / "pack";
+    if (!fs::exists(pack))
+        fs::copy(source / "packs/examples/small-flight", pack, fs::copy_options::recursive);
+    auto made = studio::project::open(pack, work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    return {std::move(*made), STARSPEED_LAUNCHER, "test"};
+}
+
+json run(studio::studio_session& on, const std::string& command,
+         const json& args = json::object()) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_TRUE(done) << command << ": " << done.error().message;
+    return done ? *done : json();
+}
+
+std::string refused(studio::studio_session& on, const std::string& command, const json& args) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_FALSE(done) << command << " was not refused";
+    return done ? std::string() : done.error().message;
+}
+
+const std::string laid_out = "{\n  \"format\": 1,\n  \"sky\": {\"stars\": true, \"dust\": false},\n"
+                             "  \"bodies\": [\n    {\"id\": \"a\", \"at\": [0, -3, 0]},\n"
+                             "    {\"id\": \"b\",\n     \"at\": [1, 2, 3]}\n  ]\n}\n";
+
+TEST(StudioJson, AChangeLeavesTheRestAsItWas) {
+    const auto moved = studio::json_set(laid_out, "bodies/b/at", json::array({4, 5, 6}));
+    ASSERT_TRUE(moved);
+    std::string wanted = laid_out;
+    wanted.replace(wanted.find("[1, 2, 3]"), 9, "[4, 5, 6]");
+    EXPECT_EQ(*moved, wanted);
+    EXPECT_EQ(studio::json_set(laid_out, "bodies/0/at", json::array({0, -3, 0})), laid_out);
+
+    const auto added = studio::json_set(laid_out, "bodies/a/shown", false);
+    ASSERT_TRUE(added);
+    EXPECT_NE(added->find("\"at\": [0, -3, 0], \"shown\": false}"), std::string::npos) << *added;
+    const auto element = studio::json_set(laid_out, "bodies/-", json{{"id", "c"}});
+    ASSERT_TRUE(element);
+    EXPECT_NE(element->find("[1, 2, 3]},\n    {\"id\": \"c\"}\n"), std::string::npos) << *element;
+    const auto key = studio::json_set(laid_out, "seed", 7);
+    ASSERT_TRUE(key);
+    EXPECT_NE(key->find("  ],\n  \"seed\": 7\n}"), std::string::npos) << *key;
+
+    for (const char* at :
+         {"format", "sky", "bodies", "bodies/a", "bodies/b", "bodies/b/at/1", "sky/dust"}) {
+        const auto less = studio::json_remove(laid_out, at);
+        ASSERT_TRUE(less) << at;
+        EXPECT_TRUE(studio::parse_json(*less)) << at << ": " << *less;
+        EXPECT_FALSE(studio::json_at(*less, std::string(at)) &&
+                     std::string(at).find('/') == std::string::npos)
+            << at;
+    }
+    EXPECT_EQ(studio::json_set("{}", "a", 1), "{\"a\": 1}");
+}
+
+TEST(StudioJson, WhatCannotBeReadIsRefused) {
+    EXPECT_FALSE(studio::parse_json("{\"a\": 1, \"a\": 2}"));
+    EXPECT_FALSE(studio::parse_json("{\"a\": 1,}"));
+    EXPECT_FALSE(studio::parse_json("// a\n{}"));
+    EXPECT_FALSE(studio::parse_json(std::string(100000, '[')));
+    EXPECT_FALSE(studio::json_set(laid_out, "bodies/z/at", 1));
+    EXPECT_FALSE(studio::json_set(laid_out, "", 1));
+    EXPECT_FALSE(studio::json_remove(laid_out, "nothing"));
+}
+
+TEST(StudioOwnership, TheFirstLineTells) {
+    const std::string made = studio::owned_script("local a = 1\n");
+    EXPECT_EQ(studio::owner_of(made), studio::script_owner::studio);
+    std::string windows = made;
+    for (auto at = windows.find('\n'); at != std::string::npos; at = windows.find('\n', at + 2))
+        windows.replace(at, 1, "\r\n");
+    EXPECT_EQ(studio::owner_of(windows), studio::script_owner::studio);
+    EXPECT_EQ(studio::owner_of(made + "x = 2\n"), studio::script_owner::changed);
+    EXPECT_EQ(studio::owner_of("local a = 1\n"), studio::script_owner::hand);
+}
+
+/// Every set file in the repository's packs and games is opened and saved: not a byte changes
+/// where nothing is changed, and a change taken back leaves the file as it was.
+TEST(StudioFiles, EveryShippedSetFileComesBackAsItWas) {
+    std::vector<fs::path> packs;
+    for (const auto* folder : {"games", "packs/examples"})
+        for (const auto& entry : fs::directory_iterator(source / folder))
+            if (fs::is_regular_file(entry.path() / "game.toml"))
+                packs.push_back(entry.path());
+    ASSERT_GE(packs.size(), 3u);
+    int files = 0;
+    for (const auto& real : packs) {
+        for (const std::string folder : {"scenes/3d", "rooms"}) {
+            if (!fs::is_directory(real / folder))
+                continue;
+            for (const auto& entry : fs::directory_iterator(real / folder)) {
+                if (entry.path().extension() != ".json")
+                    continue;
+                // (A small pack of its own, holding the one file.)
+                const fs::path work = fresh("shipped_" + std::to_string(files++));
+                const std::string name = folder + "/" + entry.path().filename().string();
+                const std::string before = slurp(entry.path());
+                put(work / "pack/game.toml", "id = \"copy\"\nname = \"Copy\"\napi = 1\n");
+                put(work / "pack" / name, before);
+                auto on = opened(work);
+                const auto parsed = studio::parse_json(before);
+                ASSERT_TRUE(parsed) << name;
+                for (const auto& [key, value] : parsed->items())
+                    run(on, "set.set", {{"file", name}, {"at", key}, {"value", value}});
+                EXPECT_FALSE(on.pack.unsaved()) << name;
+                run(on, "save");
+                EXPECT_EQ(slurp(work / "pack" / name), before) << name;
+                run(on, "set.set",
+                    {{"file", name}, {"at", "format"}, {"value", parsed->at("format")}});
+                const std::string at = folder == "rooms" ? "format" : "seed";
+                if (folder != "rooms") {
+                    run(on, "set.set", {{"file", name}, {"at", at}, {"value", 77}});
+                    run(on, "save");
+                    EXPECT_NE(slurp(work / "pack" / name), before) << name;
+                    run(on, "undo");
+                    EXPECT_EQ(slurp(work / "pack" / name), before) << name;
+                }
+            }
+        }
+    }
+    EXPECT_GE(files, 8);
+}
+
+TEST(StudioFiles, UndoAndRedoAreKeptAfterTheStudioIsClosed) {
+    const fs::path work = fresh("history");
+    const fs::path set = work / "pack/scenes/3d/ashgate_hail.json";
+    std::string first, second;
+    {
+        auto on = opened(work);
+        first = slurp(set);
+        run(on, "scene.set_camera",
+            {{"scene", "ashgate_hail"}, {"id", "behind"}, {"values", {{"fov", 30}}}});
+        run(on, "save");
+        second = slurp(set);
+        EXPECT_NE(first, second);
+    }
+    auto on = opened(work);
+    const auto done = run(on, "history");
+    ASSERT_EQ(done["steps"].size(), 1u);
+    EXPECT_EQ(done["steps"][0]["author"], "test");
+    run(on, "undo");
+    EXPECT_EQ(slurp(set), first);
+    run(on, "redo");
+    EXPECT_EQ(slurp(set), second);
+    run(on, "undo");
+    refused(on, "undo", json::object());
+    // (Nothing of the history is in the pack.)
+    EXPECT_EQ(everything_in(work / "pack"), everything_in(source / "packs/examples/small-flight"));
+}
+
+TEST(StudioFiles, WhatTheGameCannotReadIsLeftAlone) {
+    const fs::path work = fresh("unreadable");
+    auto on = opened(work);
+    const fs::path set = work / "pack/scenes/3d/ashgate_hail.json";
+    // (A key of a later version: the studio does not know what it would lose.)
+    std::string later = slurp(set);
+    later.insert(later.find('{') + 1, "\"from_later\": 1,");
+    put(set, later);
+    for (const auto& [command, args] : std::vector<std::pair<std::string, json>>{
+             {"set.set", {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "seed"}, {"value", 5}}},
+             {"set.remove", {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "from_later"}}},
+             {"scene.copy", {{"scene", "ashgate_hail"}, {"to", "other"}}}})
+        refused(on, command, args);
+    put(set, "not JSON at all");
+    refused(on, "scene.set_camera",
+            {{"scene", "ashgate_hail"}, {"id", "behind"}, {"values", {{"fov", 30}}}});
+    EXPECT_FALSE(on.pack.unsaved());
+    EXPECT_EQ(slurp(set), "not JSON at all");
+}
+
+TEST(StudioFiles, OnlySetFilesAndItsOwnScriptsAreWritten) {
+    const fs::path work = fresh("refused");
+    auto on = opened(work);
+    const auto before = everything_in(work / "pack");
+    for (const auto* file : {"game.toml", "menus.json", "dialog/wardens.json", "../outside.json",
+                             "scenes/3d/../../menus.json", "/etc/passwd", "scripts/ashgate.lua"})
+        refused(on, "set.set", {{"file", file}, {"at", "format"}, {"value", 1}});
+    // (A value the game would not read.)
+    refused(
+        on, "set.set",
+        {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "bodies/courier/at"}, {"value", "here"}});
+    refused(on, "scene.shots", {{"scene", "ashgate_hail"}});
+    // (A camera the hand-written script cuts to is not taken away.)
+    refused(on, "scene.remove_camera", {{"scene", "ashgate_hail"}, {"id", "behind"}});
+    refused(on, "set.remove", {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "cameras/behind"}});
+    refused(
+        on, "set.set",
+        {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "bodies/courier/id"}, {"value", "boat"}});
+    refused(on, "set.set", {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "seed"}});
+    refused(on, "no.such", json::object());
+    EXPECT_FALSE(on.pack.unsaved());
+    EXPECT_EQ(everything_in(work / "pack"), before);
+}
+
+TEST(StudioFiles, AFileChangedByAnotherHandIsNotWrittenOver) {
+    const fs::path work = fresh("outside");
+    auto on = opened(work);
+    const fs::path set = work / "pack/scenes/3d/ashgate_hail.json";
+    const std::string first = slurp(set);
+    const json change{{"file", "scenes/3d/ashgate_hail.json"}, {"at", "seed"}, {"value", 9}};
+    run(on, "set.set", change);
+    put(set, first + "\n");
+    refused(on, "save", json::object());
+    EXPECT_EQ(slurp(set), first + "\n");
+    run(on, "discard");
+    run(on, "set.set", change);
+    run(on, "save");
+    const std::string saved = slurp(set);
+    put(set, saved + "\n");
+    refused(on, "undo", json::object());
+    EXPECT_EQ(slurp(set), saved + "\n");
+}
+
+TEST(StudioFiles, ASceneCopiedIsTheStudiosAndTheCheckerTakesIt) {
+    const fs::path work = fresh("copy");
+    auto on = opened(work);
+    const auto before = everything_in(work / "pack");
+    const auto made = run(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
+    EXPECT_EQ(made["linked"], false);
+    refused(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
+    refused(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "ashgate_hail"}});
+    run(on, "script.link");
+    run(on, "scene.shots",
+        {{"scene", "quiet_hail"}, {"shots", json::array({{{"camera", "both"}, {"ticks", 30}}})}});
+    refused(on, "scene.shots",
+            {{"scene", "quiet_hail"}, {"shots", json::array({{{"camera", "none"}}})}});
+    const auto saved = run(on, "save");
+    for (const auto& problem : saved["problems"])
+        EXPECT_TRUE(problem.get<std::string>().starts_with("warning:")) << problem;
+    EXPECT_EQ(run(on, "scene.shots", {{"scene", "quiet_hail"}})["shots"].size(), 1u);
+    EXPECT_EQ(run(on, "pack.info")["studio_scenes_linked"], true);
+    // (The hand-written script has only two lines more, at its end.)
+    const std::string script = slurp(work / "pack/scripts/raiders.lua");
+    EXPECT_TRUE(script.starts_with(before.at("scripts/raiders.lua")));
+    const auto log = run(on, "scene.log", {{"scene", "quiet_hail"}, {"args", {{"system", 2}}}});
+    EXPECT_FALSE(log["lines"].empty());
+    // (A script changed by hand is only read from then on.)
+    put(work / "pack/scripts/studio/quiet_hail.lua",
+        slurp(work / "pack/scripts/studio/quiet_hail.lua") + "-- mine\n");
+    refused(on, "scene.shots", {{"scene", "quiet_hail"}});
+    put(work / "pack/scripts/studio/quiet_hail.lua",
+        slurp(work / "pack/scripts/studio/quiet_hail.lua")
+            .substr(0, slurp(work / "pack/scripts/studio/quiet_hail.lua").size() - 8));
+    // (Every change taken back, the pack is as it was.)
+    while (!run(on, "history")["steps"].empty())
+        run(on, "undo");
+    EXPECT_EQ(everything_in(work / "pack"), before);
+}
+
+TEST(StudioPreview, TheGameDrawsWhatIsHeldAndTheChangeShows) {
+    const fs::path work = fresh("preview");
+    auto on = opened(work);
+    const auto draw = [&](const std::string& name) {
+        const fs::path out = work / name;
+        run(on, "render",
+            {{"scene", "ashgate_hail"},
+             {"args", {{"system", 2}}},
+             {"tick", 60},
+             {"out", out.string()}});
+        return slurp(out);
+    };
+    const std::string before = draw("before.png");
+    ASSERT_FALSE(before.empty());
+    EXPECT_EQ(draw("again.png"), before);
+    run(on, "scene.set_camera",
+        {{"scene", "ashgate_hail"}, {"id", "behind"}, {"values", {{"at", {600, -1100, 500}}}}});
+    EXPECT_NE(draw("after.png"), before);
+    EXPECT_TRUE(on.pack.unsaved());
+    refused(on, "render",
+            {{"scene", "ashgate_hail"}, {"out", (work / "pack/pictures/title.png").string()}});
+    put(work / "kept.png", "a person's file");
+    refused(on, "render", {{"scene", "ashgate_hail"}, {"out", (work / "kept.png").string()}});
+    EXPECT_EQ(slurp(work / "kept.png"), "a person's file");
+}
+
+TEST(StudioCommandLine, AChangeIsSavedAndAnsweredAsOneLine) {
+    const fs::path work = fresh("command_line");
+    fs::copy(source / "packs/examples/small-flight", work / "pack", fs::copy_options::recursive);
+    const std::string studio = "\"" STARSPEED_STUDIO "\" --history \"" + (work / "state").string() +
+                               "\" \"" + (work / "pack").string() + "\" ";
+    EXPECT_EQ(
+        starspeed::test_files::run_program(
+            studio + "scene.set_camera scene=ashgate_hail id=behind \"values={\\\"fov\\\": 33}\"",
+            work / "out.txt"),
+        0)
+        << slurp(work / "out.txt");
+    const std::string said = starspeed::test_files::printed_text(work / "out.txt");
+    const json answer = json::parse(said.substr(0, said.find('\n')), nullptr, false);
+    ASSERT_TRUE(answer.is_object()) << said;
+    EXPECT_EQ(answer["ok"], true);
+    EXPECT_NE(slurp(work / "pack/scenes/3d/ashgate_hail.json").find("\"fov\": 33"),
+              std::string::npos);
+    EXPECT_EQ(starspeed::test_files::run_program(studio + "undo", work / "out.txt"), 0);
+    EXPECT_EQ(slurp(work / "pack/scenes/3d/ashgate_hail.json"),
+              slurp(source / "packs/examples/small-flight/scenes/3d/ashgate_hail.json"));
+    EXPECT_EQ(starspeed::test_files::run_program(studio + "undo", work / "out.txt"), 1);
+    put(work / "in.txt", "{\"command\": \"pack.list\"}\nnot a command\n");
+    EXPECT_EQ(starspeed::test_files::run_program(
+                  studio + "session < \"" + (work / "in.txt").string() + "\"", work / "out.txt"),
+              1);
+    EXPECT_NE(starspeed::test_files::printed_text(work / "out.txt").find("ashgate_hail"),
+              std::string::npos);
+}
+
+} // namespace

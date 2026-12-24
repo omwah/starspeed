@@ -1,0 +1,35 @@
+#pragma once
+// A change to a JSON text that leaves the rest of the text as it was: only the value changed, added
+// or taken away is written again, so that a file laid out by hand keeps its layout, its order and
+// its numbers' spelling.
+//
+// A place is a path of parts with `/` between, as `bodies/tug/at` or `/sky/stars`: a key of an
+// object; in a list, an index from 0, or the `id` (else the `name`) of one of its objects.
+
+#include "core/error.h"
+
+#include <nlohmann/json.hpp>
+#include <string>
+#include <string_view>
+
+namespace starspeed::studio {
+
+/// `value` on one line, with a space after each comma and colon.
+std::string one_line(const nlohmann::ordered_json& value);
+
+/// `text` as a value. Refused: what is not JSON, a key given twice in one object, lists and
+/// objects more than 256 deep.
+core::result<nlohmann::ordered_json> parse_json(std::string_view text);
+
+/// The value at `at` of `text`.
+core::result<nlohmann::ordered_json> json_at(std::string_view text, std::string_view at);
+
+/// `text` with the value at `at` made `value`. A key the object has not is added after its last
+/// one; in a list, the part `-` adds after the last element. The place's parent must be there.
+core::result<std::string> json_set(std::string_view text, std::string_view at,
+                                   const nlohmann::ordered_json& value);
+
+/// `text` without the member or element at `at`.
+core::result<std::string> json_remove(std::string_view text, std::string_view at);
+
+} // namespace starspeed::studio
