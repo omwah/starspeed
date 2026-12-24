@@ -119,6 +119,7 @@ private:
     std::string scene_;
     json set_;                  ///< its set file (null: none)
     std::string given_;         ///< what its script is given, as JSON text
+    std::string answers_;       ///< the answers taken at its choices, as `1,2` (empty: the defaults)
     scene_timeline timeline_;
     std::string timeline_trouble_;
     std::unique_ptr<stage> stage_;

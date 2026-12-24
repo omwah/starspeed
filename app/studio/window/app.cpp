@@ -3,6 +3,7 @@
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -21,6 +22,27 @@ fs::path path_of(const std::string& text) {
 std::string utf8(const fs::path& path) {
     const auto text = path.u8string();
     return {text.begin(), text.end()};
+}
+
+/// An answer no choice has, so that the choice takes its default: the game, played with answers,
+/// waits for no key and no click either, which is what a preview needs.
+constexpr int the_default = 4096;
+
+/// The answers of `typed` (`1,2`), or the one that stands for the defaults.
+std::vector<int> answers_of(const std::string& typed) {
+    std::vector<int> out;
+    int number = 0;
+    for (const char c : typed + ",") {
+        if (std::isdigit(static_cast<unsigned char>(c))) {
+            number = std::min(number * 10 + (c - '0'), the_default);
+        } else if (number > 0) {
+            out.push_back(number);
+            number = 0;
+        }
+    }
+    if (out.empty())
+        out.push_back(the_default);
+    return out;
 }
 
 /// A command as it would be typed on the command line.
@@ -107,6 +129,7 @@ void app::open_stage() {
 void app::open_scene(const std::string& name) {
     scene_ = name;
     given_.clear();
+    answers_.clear();
     tick_ = 0;
     playing_ = false;
     zoom_ = 0;
@@ -127,13 +150,19 @@ void app::read_scene() {
         return;
     if (const auto shown = run("scene.show", {{"scene", scene_}}, false))
         set_ = shown->value("set", json());
+    // (A scene set where its trigger was cannot be played with nothing given: the first system is
+    // given, and the field above the picture says so.)
+    if (given_.empty() && set_.is_object() && set_.contains("system") && set_["system"].is_object() &&
+        set_["system"].value("at", json()) == json("trigger"))
+        given_ = R"({"system": 0})";
     std::error_code error;
     const auto at = fs::last_write_time(on_.pack.dir() / path_of("scenes/3d/" + scene_ + ".json"),
                                         error);
     if (!error)
         set_time_ = at;
 
-    json args{{"scene", scene_}};
+    const auto answers = answers_of(answers_);
+    json args{{"scene", scene_}, {"answers", answers}};
     if (!given_.empty()) {
         const json given = json::parse(given_, nullptr, false);
         if (!given.is_object()) {
@@ -153,7 +182,7 @@ void app::read_scene() {
     }
     if (stage_) {
         stage_trouble_.clear();
-        if (const auto ok = stage_->play(scene_, given_); !ok)
+        if (const auto ok = stage_->play(scene_, given_, answers); !ok)
             stage_trouble_ = ok.error().message;
     }
     tick_ = std::clamp<std::int64_t>(tick_, 0, std::max<std::int64_t>(timeline_.length - 1, 0));

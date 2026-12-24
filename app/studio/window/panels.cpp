@@ -375,11 +375,21 @@ void app::preview() {
         ImGui::SameLine(0, 20);
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "Given to the script");
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(-1);
+        ImGui::SetNextItemWidth(std::max(120.0f, ImGui::GetContentRegionAvail().x - 260));
         std::string typed = given_;
         if (ImGui::InputTextWithHint("##given", "nothing (JSON, as {\"system\": 2})", &typed,
                                      ImGuiInputTextFlags_EnterReturnsTrue)) {
             given_ = typed;
+            read_scene();
+        }
+        ImGui::SameLine(0, 20);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "Answers");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(-1);
+        std::string answers = answers_;
+        if (ImGui::InputTextWithHint("##answers", "the defaults (as 1,2)", &answers,
+                                     ImGuiInputTextFlags_EnterReturnsTrue)) {
+            answers_ = answers;
             read_scene();
         }
     }
@@ -515,7 +525,13 @@ void app::inspector() {
                chosen_.item < timeline_.tracks[chosen_.track].items.size()) {
         const auto& track = timeline_.tracks[chosen_.track];
         const auto& item = track.items[chosen_.item];
-        title(colour::screen, item.label, track.name);
+        const ImU32 mark = track.kind == track_kind::camera  ? colour::camera
+                           : track.kind == track_kind::sound  ? colour::sound
+                           : track.kind == track_kind::effect ? colour::effect
+                           : track.kind == track_kind::words  ? colour::words
+                           : track.kind == track_kind::screen ? colour::screen
+                                                              : colour::craft;
+        title(mark, item.label, track.name);
         ImGui::Text("From tick %lld (%.2f s)", static_cast<long long>(item.tick),
                     static_cast<double>(item.tick) / ticks_a_second);
         if (item.end > item.tick)

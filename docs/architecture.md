@@ -36,7 +36,7 @@ A layer uses only the layers above it in this list.
    `games/common/script` loads the mods and gives them the game.
 10. `games/`: the games themselves.
 11. `app/starspeed`: the launcher. `app/studio`: [starspeed-studio](modding/experimental/studio.md), the editor
-    of packs' scenes: a core with no window, which every change goes through, and its command line.
+    of packs' scenes: a core with no window, which every change goes through, its command line and its window.
 
 ## The games
 

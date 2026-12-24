@@ -74,8 +74,9 @@ The window is built where the game has SDL3. It does everything through the comm
 runs at the bottom. What there is of it:
 
 - **Browser:** the pack's scenes, the bodies and cameras of the scene chosen, and its files.
-- **Preview:** the scene's own cameras, drawn by the game itself at the moment chosen, without sound. The field
-  above the picture holds what the scene's script is given.
+- **Preview:** the scene's own cameras, drawn by the game itself at the moment chosen, without sound. The fields
+  above the picture hold what the scene's script is given (a scene set where its trigger was is given the first
+  system, until told otherwise) and the answers taken at its choices (else the defaults). No key is waited for.
 - **Inspector:** the values of the camera or body chosen. A change is held and shown, and written by Save.
 - **Playlist:** what the scene does, taken from `scene.log`, on a ruler of bars at the tempo chosen. It is read only.
 - **Transport:** play, pause, loop, undo, redo, what the checker says, and Play in the game (with the pack as saved).
