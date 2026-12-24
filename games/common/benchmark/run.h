@@ -89,9 +89,17 @@ struct measured {
     /// something expected was compared and was so; else "unchecked".
     std::string content = "unchecked";
     std::uint64_t state_hash = 0;      ///< the game's state at the end of a pass
+    /// For each tick `expect` names, what was found there: what its author copies into the file.
+    std::vector<expectation> seen;
     bool time_limit = false;           ///< the passes stopped short of the least asked for
     bool faulted = false;              ///< `stage_host::faults` moved
 };
+
+/// The ticks `frames` measured frames run at `tick_rate` ticks a second.
+constexpr std::uint64_t measured_ticks(int frames, int tick_rate) {
+    return static_cast<std::uint64_t>(frames) * static_cast<std::uint64_t>(tick_rate) /
+           pictures_a_second;
+}
 
 /// A place of a picture of `from_per_unit` pixels a unit in one of `to_per_unit`.
 constexpr int scaled_place(int at, int from_per_unit, int to_per_unit) {

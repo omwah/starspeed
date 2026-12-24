@@ -156,6 +156,28 @@ TEST(benchmark_program, a_recording_with_the_pointer_plays_the_same_at_another_s
     EXPECT_EQ(state("1920x1080"), own);
 }
 
+TEST(benchmark_program, says_when_a_sets_files_are_not_those_it_lists) {
+    const fs::path dir = starspeed::test_files::temp_root() / "benchmark_listed";
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", dir,
+             fs::copy_options::recursive);
+    fs::create_directories(dir / "benchmarks");
+    write(dir / "benchmarks/hail.json",
+          R"({"format": 1, "title": "Hail", "kind": "scene3d", "scene3d": "ashgate_hail",
+              "args": {"system": 2}, "answers": [1], "frames": 60})");
+    write(dir / "SET.json", R"({"format": 1, "set": "mine", "version": 1, "files": {}})");
+    const auto out = starspeed::test_files::temp_root() / "benchmark_listed.json";
+    std::string printed;
+    EXPECT_EQ(launch("--benchmark --data " + quoted(dir) +
+                         " --benchmark-quick --benchmark-paths software --benchmark-resolution "
+                         "1280x720 --benchmark-out " +
+                         quoted(out),
+                     printed),
+              0)
+        << printed;
+    EXPECT_NE(printed.find("not those SET.json lists"), std::string::npos) << printed;
+    EXPECT_NE(printed.find("benchmarks/hail.json is not listed"), std::string::npos) << printed;
+}
+
 TEST(benchmark_program, refuses_what_it_cannot_measure) {
     std::string printed;
     const std::string data = "--benchmark --data " + quoted(pack());

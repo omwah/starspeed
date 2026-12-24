@@ -8,6 +8,8 @@
 #include "ext/mod_manifest.h"
 #include "formats/modern/midi_read.h"
 #include "games/builtin_modules.h"
+#include "games/common/benchmark/run.h"
+#include "games/common/benchmark/sequence_json.h"
 #include "games/common/campaign/subsystem.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/dialog/shipped_dialogs.h"
@@ -41,6 +43,7 @@
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
+#include "input/recording.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 #include "render/raster.h"
@@ -142,6 +145,7 @@ public:
             check_sprites();
             check_scenes3d();
             check_rooms();
+            check_benchmarks();
             check_dialogs();
             check_palettes();
             check_sizes();
@@ -2889,6 +2893,87 @@ private:
         check_scene3d_names(*scripts, sets, named);
     }
 
+    /// The sequences of the pack's `benchmarks/` that read, by their files; what does not read is
+    /// told by `check_benchmarks`.
+    std::vector<std::pair<std::string, games::benchmark::sequence>> benchmark_sequences() const {
+        std::vector<std::pair<std::string, games::benchmark::sequence>> out;
+        for (const auto& path : in_folder("benchmarks", ".json"))
+            if (!lfs_.contains(vfs::normalise_path(path)))
+                if (const auto text = read_text(dir_ / path))
+                    if (auto read = games::benchmark::parse_sequence(*text, stem_of(path)))
+                        out.emplace_back(path, std::move(*read));
+        return out;
+    }
+
+    /// The benchmark's sequences: each reads, its recording reaches the end of what is measured
+    /// and its fight is against a species the game has. The scenes, rooms and entries they name
+    /// are judged with the others that are named (`check_scenes3d`, `check_rooms`). No sequence
+    /// is played.
+    void check_benchmarks() {
+        namespace bm = games::benchmark;
+        for (const auto& path : in_folder("benchmarks", ".json")) {
+            if (lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            const auto text = read_text(dir_ / path);
+            if (!text) {
+                add(path, "(file)", "cannot be read");
+                continue;
+            }
+            if (auto read = bm::parse_sequence(*text, stem_of(path)); !read)
+                add_error(path, read.error());
+        }
+        std::map<std::string, std::string> titles; // title -> the first file with it
+        for (const auto& [path, s] : benchmark_sequences()) {
+            const auto [first, fresh] = titles.emplace(s.title, path);
+            if (!fresh)
+                add_warning(path, "title",
+                            "'" + s.title + "' is the title of " + first->second +
+                                " too: the summary shows both under it");
+            if (s.draw && s.scored && s.frames < bm::fewest_scored_frames)
+                add_warning(path, "frames",
+                            "under " + std::to_string(bm::fewest_scored_frames) +
+                                " frames the sequence is measured but not scored (say \"scored\": "
+                                "false if that is meant)");
+            if (s.expect.empty())
+                add_warning(path, "(file)",
+                            "has no 'expect', so a run cannot tell whether it showed what it was "
+                            "made to show");
+            if (s.kind == bm::sequence_kind::replay)
+                check_benchmark_replay(path, s);
+        }
+    }
+
+    void check_benchmark_replay(const std::string& path, const games::benchmark::sequence& s) {
+        namespace bm = games::benchmark;
+        if (s.fight) {
+            if (const auto* const game = loaded_game();
+                game && !game->data().traits(s.fight->species))
+                add(path, "fight.species",
+                    "species " + std::to_string(s.fight->species) + " is not one the game has");
+        }
+        const std::string file = "recordings/" + s.recording;
+        if (!has(file)) {
+            add(path, "recording", "names " + file + ", which the pack has not");
+            return;
+        }
+        const auto text = read_text(dir_ / file);
+        if (!text) {
+            add(file, "(file)", "cannot be read");
+            return;
+        }
+        const auto read = input::parse_recording(*text, file);
+        if (!read) {
+            add_error(file, read.error());
+            return;
+        }
+        const std::uint64_t needed =
+            s.skip_ticks + bm::measured_ticks(s.frames, bm::run_options{}.tick_rate);
+        if (read->end < needed)
+            add(path, "recording",
+                file + " ends at tick " + std::to_string(read->end) +
+                    ", before the measured part does (tick " + std::to_string(needed) + ")");
+    }
+
     /// The menu lines, sequence steps and conversations' actions that name a 3D scene: the file,
     /// the place in it and the name.
     std::vector<std::tuple<std::string, std::string, std::string>> scene3d_names() const {
@@ -2932,6 +3017,9 @@ private:
                 for (const auto& [place, name] : asked)
                     named.emplace_back(path, place.empty() ? "(file)" : place, name);
             }
+        for (const auto& [path, s] : benchmark_sequences())
+            if (s.kind == games::benchmark::sequence_kind::scene3d)
+                named.emplace_back(path, "scene3d", s.scene);
         return named;
     }
 
@@ -3118,6 +3206,10 @@ private:
                         }
             }
         }
+        for (const auto& [path, s] : benchmark_sequences())
+            if (s.kind == games::benchmark::sequence_kind::room)
+                named.emplace_back(path, "room",
+                                   s.scene + (s.entry.empty() ? std::string() : ":" + s.entry));
         const bool registers = std::ranges::any_of(names_, [this](const std::string& n) {
             if (!n.ends_with(".lua") || lfs_.contains(vfs::normalise_path(n)))
                 return false;
@@ -3193,7 +3285,8 @@ private:
             if (room_state_used)
                 needs("a conversation", "the action room_state:");
             for (const auto& [file, place, name] : named)
-                if (name.find(':') != std::string::npos) {
+                // (A sequence's entry asks for nothing the set file that gives it does not.)
+                if (name.find(':') != std::string::npos && !file.starts_with("benchmarks/")) {
                     needs(file, "an action that enters a room by an entry (room:<name>:<entry>)");
                     break;
                 }

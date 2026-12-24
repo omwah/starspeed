@@ -245,6 +245,13 @@ const written_kind written[] = {
      "atlas first_char glyphs cell_width cell_height height", "",
      "atlas first_char glyphs cell_width cell_height height descender spacing fixed_width detail "
      "soft fine_of widths"},
+    {"benchmark sequence", "a benchmark's sequence", "benchmark.schema.json", "benchmarks/*.json",
+     false, "format title kind frames", "",
+     "format:integer title:string kind:string seed skip_ticks frames draw scored order group "
+     "expect:objects scene3d:string room:string entry args answers recording:string fight:object"},
+    {"benchmark set list", "a benchmark set's list of its files", "", "SET.json", false,
+     "format set version frozen files", "",
+     "format:integer set:string version:integer frozen:boolean files:object"},
     {"picture cuts", "a picture's cuts", "", "pictures/**/*.cuts.json", false, "", "", "", true},
 };
 
@@ -543,9 +550,9 @@ bool judged_place(std::string_view path) {
     if (slash == std::string_view::npos)
         return true;
     const auto folder = path.substr(0, slash);
-    static constexpr std::string_view folders[] = {"clusters", "content",   "dialog",   "fonts",
-                                                   "layouts",  "models",    "pictures", "rules",
-                                                   "scenes",   "sequences", "sprites",  "words"};
+    static constexpr std::string_view folders[] = {
+        "benchmarks", "clusters", "content", "dialog",    "fonts",   "layouts", "models",
+        "pictures",   "rules",    "scenes",  "sequences", "sprites", "words"};
     if (std::ranges::find(folders, folder) == std::end(folders))
         return false;
     // (Hidden folders below are left alone too.)

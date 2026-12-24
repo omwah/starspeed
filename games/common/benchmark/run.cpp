@@ -33,6 +33,7 @@ struct pass_result {
     std::uint64_t state = 0, picture = 0;
     bool expected = true; ///< everything `expect` asked for was so
     int compared = 0;     ///< the hashes of `expect` compared
+    std::vector<expectation> seen;
 };
 
 /// The session of a pass, its screens taken off before it goes.
@@ -111,15 +112,18 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
             for (const auto& e : seq.expect) {
                 if (e.tick != tick)
                     continue;
+                expectation found{tick, "", ""};
                 if (!e.state.empty()) {
+                    found.state = core::hash_text(hashes.state_hash());
                     ++out.compared;
-                    out.expected = out.expected && core::hash_text(hashes.state_hash()) == e.state;
+                    out.expected = out.expected && found.state == e.state;
                 }
                 if (!e.picture.empty() && options.hash_pictures) {
+                    found.picture = core::hash_text(hashes.picture_hash());
                     ++out.compared;
-                    out.expected =
-                        out.expected && core::hash_text(hashes.picture_hash()) == e.picture;
+                    out.expected = out.expected && found.picture == e.picture;
                 }
+                out.seen.push_back(std::move(found));
             }
         ++tick;
     });
@@ -211,6 +215,7 @@ measured measure(const sequence& seq, stage_host& host, const run_options& optio
         out.height = options.height;
     }
     out.state_hash = check.state;
+    out.seen = check.seen;
     bool differs = !check.expected;
     const auto same = [&](const pass_result& p) {
         differs = differs || p.state != check.state || p.picture != check.picture ||

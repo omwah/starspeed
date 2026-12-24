@@ -137,6 +137,7 @@ viewer, Settings and Quit game.
 | `--replay FILE` | no window: play a recorded input; `--hashes FILE` writes the state's hash at each mark, `--picture-hashes FILE` the hash of the picture at each mark, `--shot FILE.png` the last picture |
 | `--allow-files FILE`, `--trace-files FILE` | limit a run to the files `FILE` lists (any other fails it, status 3), and write down every file it asked for |
 | `--controls` (alone) | print the actions and their default keys as Markdown |
+| `--benchmark` | no window: measure how fast the machine draws and runs a pack game, by the standard set (`packs/benchmark/standard-1`) or `--data`'s own sequences; see [benchmarks](docs/modding/experimental/benchmarks.md) |
 
 ### Controls
 
@@ -312,6 +313,7 @@ they are skipped without it.
 | [docs/controls.md](docs/controls.md) | actions, keys, the mouse, gamepads, the control layers |
 | [docs/importing.md](docs/importing.md) | supported games, import manifests, the content pack |
 | [docs/modding/README.md](docs/modding/README.md) | mods: data and Lua |
+| [docs/modding/experimental/benchmarks.md](docs/modding/experimental/benchmarks.md) | the benchmark: how to run it and how a pack gives sequences |
 | [docs/architecture.md](docs/architecture.md) | how the source is laid out |
 | [docs/formats/original-formats.md](docs/formats/original-formats.md) | the original games' file formats |
 | [docs/subsystems/](docs/subsystems) | flight, combat, 3D, conversations, trade, survey and mining |

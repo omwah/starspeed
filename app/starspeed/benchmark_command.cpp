@@ -2,10 +2,10 @@
 
 #include "core/bytes.h"
 #include "core/process_stats.h"
-#include "core/sha256.h"
 #include "core/utf8.h"
 #include "games/builtin_modules.h"
 #include "games/common/benchmark/report.h"
+#include "games/common/benchmark/set_files.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/front_end.h"
 #include "games/common/host/game_host.h"
@@ -130,36 +130,6 @@ fs::path find_standard_set(const fs::path& named, const fs::path& program,
     return {};
 }
 
-/// A hash of the set's files: of each file's name (from the set's folder) and its own hash, in the
-/// order of the names. Hidden files and Python's caches are no part of a set.
-std::string files_hash(const fs::path& dir) {
-    std::vector<std::pair<std::string, fs::path>> found;
-    std::error_code ec;
-    for (fs::recursive_directory_iterator at(dir, ec), end; !ec && at != end; at.increment(ec)) {
-        const auto name = utf8(at->path().filename());
-        if (name.starts_with(".") || name == "__pycache__") {
-            if (at->is_directory(ec))
-                at.disable_recursion_pending();
-            continue;
-        }
-        if (!at->is_symlink(ec) && at->is_regular_file(ec)) {
-            const auto relative = at->path().lexically_relative(dir).generic_u8string();
-            found.emplace_back(std::string(relative.begin(), relative.end()), at->path());
-        }
-    }
-    std::ranges::sort(found);
-    std::string list;
-    for (const auto& [name, file] : found) {
-        const auto text = read_text(file).value_or("");
-        list += name + '\n' +
-                core::sha256_hex(core::byte_view(reinterpret_cast<const std::uint8_t*>(text.data()),
-                                                 text.size())) +
-                '\n';
-    }
-    return core::sha256_hex(
-        core::byte_view(reinterpret_cast<const std::uint8_t*>(list.data()), list.size()));
-}
-
 /// The game in `dir`: its name for files and its title (none, and said, where it is not a pack
 /// whose picture can be `width` x `height`).
 std::optional<std::pair<std::string, std::string>> pack_in(const fs::path& dir, int width,
@@ -226,17 +196,6 @@ std::string now_text(const char* pattern) {
     return std::strftime(out, sizeof(out), pattern, &utc) ? std::string(out) : std::string();
 }
 
-/// The version a set says it is (none: it does not say).
-json set_version(const fs::path& dir) {
-    const auto text = read_text(dir / "SET.json");
-    if (!text)
-        return json();
-    const auto set = json::parse(*text, nullptr, false);
-    return set.is_object() && set.contains("version") && set["version"].is_number_integer()
-               ? set["version"]
-               : json();
-}
-
 /// Whether `inner` is `outer` or a place under it.
 bool under(const fs::path& inner, const fs::path& outer) {
     std::error_code ec;
@@ -246,10 +205,12 @@ bool under(const fs::path& inner, const fs::path& outer) {
     return !rest.empty() && *rest.begin() != "..";
 }
 
-/// How long a sequence's process may run before it is taken to hang: half an hour, and two seconds
-/// more for each tick and frame it plays, which a slow machine at the largest size is well inside.
+/// How long a sequence's process may run before it is taken to hang: half an hour, and half a
+/// minute more for each frame it measures (and a second for each tick it skips), which software
+/// drawing the largest models at the largest size on a slow machine is well inside.
 std::chrono::seconds time_limit(const bench::sequence& seq) {
-    return std::chrono::seconds(1800 + 2 * (static_cast<long long>(seq.skip_ticks) + seq.frames));
+    return std::chrono::seconds(1800 + static_cast<long long>(seq.skip_ticks) +
+                                30 * static_cast<long long>(seq.frames));
 }
 
 struct wanted_run {
@@ -423,10 +384,25 @@ int run_benchmark(const benchmark_options& o) {
     base.width = wanted->width;
     base.height = wanted->height;
     base.quick = o.quick;
-    const std::string unmeasured = custom     ? "custom settings"
-                                   : o.quick  ? "quick run"
-                                   : left_out ? "scenes were left out"
-                                              : "";
+    // (A set that lists its files gives figures only while they are those; the standard set
+    // always does.)
+    std::error_code listed;
+    std::vector<std::string> changed;
+    if (standard || fs::is_regular_file(dir / "SET.json", listed))
+        changed = bench::differences_from_set_list(dir);
+    if (!changed.empty()) {
+        std::fprintf(stderr, "benchmark: the set's files are not those SET.json lists, so there is "
+                             "no score:\n");
+        for (std::size_t i = 0; i < changed.size() && i < 10; ++i)
+            std::fprintf(stderr, "  %s\n", changed[i].c_str());
+        if (changed.size() > 10)
+            std::fprintf(stderr, "  ... and %zu more\n", changed.size() - 10);
+    }
+    const std::string unmeasured = custom             ? "custom settings"
+                                   : o.quick          ? "quick run"
+                                   : left_out         ? "scenes were left out"
+                                   : !changed.empty() ? "the set's files differ from SET.json"
+                                                      : "";
 
     const std::string id = now_text("%Y%m%d-%H%M%S");
     fs::path out = o.out;
@@ -438,35 +414,37 @@ int run_benchmark(const benchmark_options& o) {
             out = folder / (id + "-" + std::to_string(i) + ".json");
     }
 
-    json file{{"format", bench::results_format},
-              {"run",
-               {{"id", id},
-                {"utc", now_text("%Y-%m-%dT%H:%M:%SZ")},
-                {"custom", custom},
-                {"quick", o.quick},
-                {"complete", false},
-                {"resolution", {base.width, base.height}}}},
-              {"build", bench::build_info()},
-              {"machine",
-               {{"os", core::os_name()},
-                {"cpu", core::cpu_name()},
-                {"threads", core::cpu_threads()},
-                {"ram_mib", core::ram_mib()},
-                {"gpu", json()},
-                {"gpu_driver", json()},
-                {"software_gpu", json()}}},
-              {"definitions", bench::definitions()},
-              {"sets", json::array({{{"id", set},
-                                     {"version", set_version(dir)},
-                                     {"kind", standard ? "standard" : "pack"},
-                                     {"files_sha256", files_hash(dir)}}})},
-              {"scores", json::array()},
-              {"results", json::array()}};
+    const auto version = bench::set_version(dir);
+    json file{
+        {"format", bench::results_format},
+        {"run",
+         {{"id", id},
+          {"utc", now_text("%Y-%m-%dT%H:%M:%SZ")},
+          {"custom", custom},
+          {"quick", o.quick},
+          {"complete", false},
+          {"resolution", {base.width, base.height}}}},
+        {"build", bench::build_info()},
+        {"machine",
+         {{"os", core::os_name()},
+          {"cpu", core::cpu_name()},
+          {"threads", core::cpu_threads()},
+          {"ram_mib", core::ram_mib()},
+          {"gpu", json()},
+          {"gpu_driver", json()},
+          {"software_gpu", json()}}},
+        {"definitions", bench::definitions()},
+        {"sets", json::array({{{"id", set},
+                               {"version", version ? json(*version) : json()},
+                               {"kind", standard ? "standard" : "pack"},
+                               {"files_sha256", bench::hash_of_files(bench::file_hashes(dir))}}})},
+        {"scores", json::array()},
+        {"results", json::array()}};
     std::string set_title = pack->second;
     if (standard) {
         set_title = "Standard set";
-        if (const auto version = file["sets"][0]["version"]; version.is_number_integer())
-            set_title += " " + std::to_string(version.get<int>());
+        if (version)
+            set_title += " " + std::to_string(*version);
     }
 
     // (Written once before anything is run: a file that cannot be written is found now.)
@@ -741,7 +719,10 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
     options.own_width = stage.own_width;
     options.own_height = stage.own_height;
     options.between_ticks = job.interpolation;
-    options.hash_pictures = job.path == bench::draw_path::software && job.antialias == 0;
+    // (An expected picture is of the size the game names for itself, without anti-aliasing.)
+    options.hash_pictures =
+        job.path == bench::draw_path::software && job.antialias == 0 &&
+        (stage.own_width <= 0 || (job.width == stage.own_width && job.height == stage.own_height));
     options.tick_rate = stage.tick_rate;
     options.recording = recording ? &*recording : nullptr;
     auto measured = bench::measure(seq, host, options);

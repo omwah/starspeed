@@ -1309,3 +1309,121 @@ TEST(pack_tool, buttons_for_the_default_page_are_read_and_a_layout_of_the_packs_
     EXPECT_TRUE(has_warning(found, "layouts/trade_buttons.json", "(file)", "is not used"))
         << all_of(found);
 }
+
+namespace {
+
+/// A copy of an example pack with no sequences, to give some.
+fs::path copy_of_example(const std::string& example, const std::string& name) {
+    const fs::path to = starspeed::test_files::temp_root() / name;
+    fs::remove_all(to);
+    fs::copy(source / "packs/examples" / example, to, fs::copy_options::recursive);
+    fs::remove_all(to / "benchmarks");
+    return to;
+}
+
+/// A sequence's file with the keys every one needs and `rest`.
+std::string sequence(const std::string& title, const std::string& rest) {
+    return R"({"format": 1, "title": ")" + title + R"(", "frames": 600, )" + rest +
+           R"(, "expect": [{"tick": 1, "state": "0000000000000000"}]})";
+}
+
+} // namespace
+
+TEST(pack_tool, benchmark_sequences_and_a_sets_list_that_are_right_pass) {
+    const auto pack = copy_of_example("small-flight", "bench_ok");
+    write(pack / "benchmarks/hail.json",
+          sequence("Hail", R"("kind": "scene3d", "scene3d": "ashgate_hail", "answers": [1])"));
+    write(pack / "benchmarks/fight.json",
+          sequence("Fight",
+                   R"("kind": "replay", "recording": "fight.input", "fight": {"species": 2})"));
+    write(pack / "SET.json",
+          R"({"format": 1, "set": "mine", "version": 1, "frozen": false, "files": {}})");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+}
+
+TEST(pack_tool, a_benchmark_sequence_with_a_wrong_key_or_value_fails) {
+    const auto pack = copy_of_example("small-flight", "bench_keys");
+    write(pack / "benchmarks/unknown.json",
+          sequence("A", R"("kind": "scene3d", "scene3d": "ashgate_hail", "colour": 1)"));
+    write(pack / "benchmarks/missing.json", R"({"format": 1, "title": "B", "kind": "scene3d"})");
+    write(pack / "benchmarks/range.json",
+          sequence("C", R"("kind": "scene3d", "scene3d": "ashgate_hail", "seed": -1)"));
+    write(pack / "benchmarks/other.json",
+          sequence("D", R"("kind": "scene3d", "scene3d": "ashgate_hail", "entry": "a")"));
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "benchmarks/unknown.json", "", "'colour'")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "benchmarks/missing.json", "", "'frames' is needed"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "benchmarks/range.json", "", "'seed'")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "benchmarks/other.json", "", "no 'entry' in a sequence"))
+        << all_of(found);
+}
+
+TEST(pack_tool, a_benchmark_sequence_of_a_scene_room_or_entry_that_is_not_there_fails) {
+    const auto flying = copy_of_example("small-flight", "bench_scene");
+    write(flying / "benchmarks/scene.json",
+          sequence("A", R"("kind": "scene3d", "scene3d": "no_such_scene")"));
+    auto found = check_pack(flying);
+    EXPECT_TRUE(has_problem(found, "benchmarks/scene.json", "scene3d", "no_such_scene"))
+        << all_of(found);
+
+    const auto rooms = copy_of_example("small-rooms", "bench_room");
+    write(rooms / "benchmarks/room.json",
+          sequence("B", R"("kind": "room", "room": "no_such_room")"));
+    write(rooms / "benchmarks/entry.json",
+          sequence("C", R"("kind": "room", "room": "chandlery", "entry": "roof")"));
+    write(rooms / "benchmarks/good.json",
+          sequence("D", R"("kind": "room", "room": "chandlery", "entry": "street")"));
+    found = check_pack(rooms);
+    EXPECT_TRUE(has_problem(found, "benchmarks/room.json", "room", "no_such_room"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "benchmarks/entry.json", "room", "entry 'roof'"))
+        << all_of(found);
+    EXPECT_EQ(found.size(), 2u) << all_of(found);
+}
+
+TEST(pack_tool, a_benchmark_recording_that_is_missing_unreadable_or_short_fails) {
+    const auto pack = copy_of_example("small-flight", "bench_recording");
+    write(pack / "recordings/bad.input", "starspeed-input 1\n5 jump\n");
+    write(pack / "recordings/short.input", "starspeed-input 1\n699 end\n");
+    write(pack / "recordings/enough.input", "starspeed-input 1\n700 end\n");
+    const auto of = [&](const std::string& name) {
+        write(pack / "benchmarks" / (name + ".json"),
+              sequence(name, R"("kind": "replay", "recording": ")" + name + R"(.input")"));
+    };
+    for (const char* name : {"none", "bad", "short", "enough"})
+        of(name);
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "benchmarks/none.json", "recording", "has not"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "recordings/bad.input", "", "")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "benchmarks/short.json", "recording", "ends at tick 699"))
+        << all_of(found);
+    EXPECT_EQ(found.size(), 3u) << all_of(found);
+}
+
+TEST(pack_tool, a_benchmark_fight_against_a_species_the_game_has_not_fails) {
+    const auto pack = copy_of_example("small-flight", "bench_species");
+    write(
+        pack / "benchmarks/fight.json",
+        sequence("A", R"("kind": "replay", "recording": "fight.input", "fight": {"species": 9})"));
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "benchmarks/fight.json", "fight.species", "species 9"))
+        << all_of(found);
+}
+
+TEST(pack_tool, a_benchmark_sequence_that_cannot_be_judged_is_warned_of) {
+    const auto pack = copy_of_example("small-flight", "bench_warnings");
+    const std::string scene = R"("format": 1, "kind": "scene3d", "scene3d": "ashgate_hail")";
+    write(pack / "benchmarks/a.json", "{" + scene + R"(, "title": "One", "frames": 599})");
+    write(pack / "benchmarks/b.json",
+          "{" + scene + R"(, "title": "One", "frames": 599, "scored": false})");
+    const auto found = check_pack(pack);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "benchmarks/a.json", "frames", "not scored")) << all_of(found);
+    EXPECT_FALSE(has_problem(found, "benchmarks/b.json", "frames", "not scored")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "benchmarks/a.json", "", "no 'expect'")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "benchmarks/b.json", "title", "benchmarks/a.json"))
+        << all_of(found);
+}

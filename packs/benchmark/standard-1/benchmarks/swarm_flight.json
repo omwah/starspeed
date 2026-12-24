@@ -9,5 +9,6 @@
   },
   "seed": 1,
   "frames": 1200,
-  "order": 3
+  "order": 3,
+  "expect": [{"tick": 700, "picture": "fffcb56797f3b17a", "state": "049e7811938329d6"}]
 }

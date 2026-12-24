@@ -83,6 +83,10 @@ is clean has none. It reads and judges:
   script registers whose set file is not there, a menu line, a sequence step or a conversation's action
   (`scene3d:`, `scene3d_after:`) that names a scene no script registers, and (a warning) a set file no scene is
   played with.
+- **Benchmark sequences** (see [benchmarks](benchmarks.md#the-checker)): every `benchmarks/*.json` reads (no unknown,
+  missing or misplaced key, no value out of range), names a scene or room a script registers and an entry its set file
+  has, a recording that reaches the end of what is measured, and a species the game has. Warnings: a scored sequence
+  under 600 frames, one with no `expect`, two with one title. No sequence is played.
 - **System pictures**: where `layouts/system_view.json` gives a `picture` area, the system page looks for
   `pictures/<folder>/<name>.png`, `name` the system's name in lower case or else its plain form ("Hale's Reach":
   `hales-reach`; the rule is in [the system view's layout](layouts-system_view.md)), and reads it only at a plain

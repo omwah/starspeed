@@ -20,6 +20,7 @@ add_library(starspeed::pack_tool ALIAS starspeed_pack_tool)
 target_include_directories(starspeed_pack_tool PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_pack_tool PUBLIC starspeed::core
                       PRIVATE starspeed::game_modules starspeed::game_campaign starspeed::game_dialog starspeed::game_sequence
+                              starspeed::game_benchmark
                               starspeed::ext starspeed::formats starspeed::audio starspeed::render starspeed::vfs
                               nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 

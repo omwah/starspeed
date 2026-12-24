@@ -7,5 +7,6 @@
   "frames": 600,
   "order": 7,
   "scored": true,
-  "group": "ladder"
+  "group": "ladder",
+  "expect": [{"tick": 350, "picture": "2e251d1df49e4f06", "state": "988590bb74f92d47"}]
 }

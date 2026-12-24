@@ -474,6 +474,19 @@ TEST(dialog_schema, the_example_packs_rooms_sprites_speakers_and_saving_are_as_t
         EXPECT_GT(k.checked, 0) << "no example gives a file of " << k.schema;
 }
 
+TEST(dialog_schema, the_standard_sets_sequences_are_as_their_schema_says) {
+    const auto schema_dir = source / "docs/modding/schemas";
+    const auto schema = read_json(schema_dir / "benchmark.schema.json");
+    int checked = 0;
+    for (const auto& e : fs::directory_iterator(source / "packs/benchmark/standard-1/benchmarks")) {
+        checker c(schema, schema_dir);
+        const auto problems = c.check(read_json(e.path()));
+        EXPECT_TRUE(problems.empty()) << e.path() << ":\n" << joined(problems);
+        ++checked;
+    }
+    EXPECT_GE(checked, 16);
+}
+
 TEST(dialog_schema, the_room_and_sprite_schemas_refuse_what_their_readers_refuse) {
     // (So that the test above means something: the keywords it adds are applied.)
     const auto schema_dir = source / "docs/modding/schemas";

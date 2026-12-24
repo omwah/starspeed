@@ -11,5 +11,6 @@
   "frames": 1200,
   "draw": false,
   "scored": false,
-  "order": 16
+  "order": 16,
+  "expect": [{"tick": 700, "state": "049e7811938329d6"}]
 }

@@ -7,10 +7,14 @@
 #include "games/common/benchmark/report.h"
 #include "games/common/benchmark/run.h"
 #include "games/common/benchmark/sequence_json.h"
+#include "games/common/benchmark/set_files.h"
 #include "games/common/benchmark/stats.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
+#include "temp_root.h"
 
+#include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <numeric>
 
@@ -264,7 +268,11 @@ TEST(benchmark_run, content_is_ok_only_where_something_was_compared) {
     EXPECT_EQ(plain.content, "unchecked");
     // The hash the run itself ends with is one to expect of its last tick.
     l.seq.expect = {{69, "", core::hash_text(plain.state_hash)}};
-    EXPECT_EQ(bench::measure(l.seq, l.host, l.options).content, "ok");
+    const auto held = bench::measure(l.seq, l.host, l.options);
+    EXPECT_EQ(held.content, "ok");
+    // What was found there is told, for the sequence's author to copy.
+    ASSERT_EQ(held.seen.size(), 1u);
+    EXPECT_EQ(held.seen[0].state, core::hash_text(plain.state_hash));
     // A picture is not compared on a path whose pictures are not hashed.
     l.seq.expect = {{5, "0000000000000000", ""}};
     l.options.hash_pictures = false;
@@ -389,3 +397,40 @@ TEST(benchmark_report, numbers_are_grouped_and_places_are_not_told) {
 }
 
 } // namespace
+
+TEST(benchmark_set, the_standard_sets_list_is_of_its_files) {
+    const std::filesystem::path dir =
+        std::filesystem::path(STARSPEED_SOURCE_DIR) / "packs/benchmark/standard-1";
+    std::string wrong;
+    for (const auto& line : bench::differences_from_set_list(dir))
+        wrong += line + "\n";
+    EXPECT_EQ(wrong, "") << "after a change: python3 tools/derive.py books, in the set's folder";
+    EXPECT_EQ(bench::set_version(dir), 1);
+}
+
+TEST(benchmark_set, a_file_changed_missing_or_not_listed_is_told) {
+    namespace fs = std::filesystem;
+    const fs::path dir = starspeed::test_files::temp_root() / "benchmark_set";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "models");
+    const auto put = [&](const char* name, const std::string& text) {
+        std::ofstream(dir / name, std::ios::binary) << text;
+    };
+    EXPECT_EQ(bench::differences_from_set_list(dir).size(), 1u); // (no list)
+    put("models/a", "one");
+    put("b", "two");
+    put(".hidden", "not of the set");
+    const auto hashes = bench::file_hashes(dir);
+    ASSERT_EQ(hashes.size(), 2u);
+    const auto whole = bench::hash_of_files(hashes);
+    put("SET.json", nlohmann::json{{"version", 3}, {"files", hashes}}.dump());
+    EXPECT_TRUE(bench::differences_from_set_list(dir).empty());
+    EXPECT_EQ(bench::set_version(dir), 3);
+    put("models/a", "1");
+    fs::remove(dir / "b");
+    put("c", "three");
+    EXPECT_EQ(
+        bench::differences_from_set_list(dir),
+        (std::vector<std::string>{"b is missing", "models/a has changed", "c is not listed"}));
+    EXPECT_NE(bench::hash_of_files(bench::file_hashes(dir)), whole);
+}

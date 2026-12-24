@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "benchmarks/<name>.json",
+  "description": "One sequence of a game's benchmark: what starspeed --benchmark plays and how many of its frames it measures. See docs/modding/experimental/benchmarks.md. A kind takes only its own keys: scene3d takes scene3d, args and answers; room takes room, entry, args and answers; replay takes recording and fight.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "title", "kind", "frames"],
+  "properties": {
+    "format": {"type": "integer", "const": 1},
+    "title": {"description": "The name the summary shows.", "type": "string", "minLength": 1, "maxLength": 40},
+    "kind": {"description": "What is played.", "type": "string", "enum": ["scene3d", "room", "replay"]},
+    "scene3d": {"description": "A 3D scene a script registers.", "type": "string", "minLength": 1, "maxLength": 128},
+    "room": {"description": "A room a script registers.", "type": "string", "minLength": 1, "maxLength": 128},
+    "entry": {"description": "The entry the room is come into by.", "type": "string", "minLength": 1, "maxLength": 128},
+    "args": {"description": "The scene's or the room's arguments, as its script gets them.", "type": "object"},
+    "answers": {
+      "description": "The choices a scene or a room offers, answered in order.",
+      "type": "array", "maxItems": 4096,
+      "items": {"type": "integer", "minimum": 1, "maximum": 4096}
+    },
+    "recording": {"description": "A file of recordings/.", "type": "string", "minLength": 1, "maxLength": 128},
+    "fight": {
+      "description": "A practice fight the recording starts in (as --fight does).",
+      "type": "object", "additionalProperties": false, "required": ["species"],
+      "properties": {
+        "species": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "level": {"type": "integer", "minimum": 0, "maximum": 3}
+      }
+    },
+    "seed": {"description": "The random stream's start (default: the recording's, else 1).", "type": "integer", "minimum": 0, "maximum": 4294967295},
+    "skip_ticks": {"description": "Ticks played before anything is measured.", "type": "integer", "minimum": 0, "maximum": 1000000},
+    "frames": {"description": "Frames measured, at 60 a second of the game's time. Under 600 the sequence is not scored.", "type": "integer", "minimum": 60, "maximum": 36000},
+    "draw": {"description": "false: the game's ticks alone, with no picture (default true).", "type": "boolean"},
+    "scored": {"description": "Counts toward the set's score (default true).", "type": "boolean"},
+    "order": {"description": "Its place in the summary, then by file name (default 0).", "type": "integer", "minimum": -1000000, "maximum": 1000000},
+    "group": {"description": "Sequences of one group count as one scene in the score.", "type": "string", "minLength": 1, "maxLength": 40},
+    "expect": {
+      "description": "What is to be found at a tick (ticks are counted from 0, with those skipped).",
+      "type": "array", "maxItems": 1024,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["tick"],
+        "properties": {
+          "tick": {"type": "integer", "minimum": 0, "maximum": 100000000},
+          "picture": {"description": "The picture's hash: the software path, no anti-aliasing, at the size the game names.", "type": "string", "pattern": "^[0-9a-f]{16}$"},
+          "state": {"description": "The hash of the game's state.", "type": "string", "pattern": "^[0-9a-f]{16}$"}
+        }
+      }
+    }
+  }
+}

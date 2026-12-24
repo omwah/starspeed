@@ -132,6 +132,14 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
     out["peak_memory_mib"] = peak_memory_mib;
     out["content"] = m.content;
     out["state_hash"] = core::hash_text(m.state_hash);
+    for (const auto& e : m.seen) {
+        json at{{"tick", e.tick}};
+        if (!e.state.empty())
+            at["state"] = e.state;
+        if (!e.picture.empty())
+            at["picture"] = e.picture;
+        out["seen"].push_back(std::move(at));
+    }
     if (m.faulted)
         flags.emplace_back("gpu_fault");
     if (m.time_limit)
