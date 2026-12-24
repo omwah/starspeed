@@ -9,6 +9,7 @@
 #include "games/wide/supply/cockpit_content_json.h"
 #include "games/wide/supply/hit_boxes_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "games/wide/supply/stand_ins_json.h"
 #include "games/wide/supply/starting_goods_json.h"
 #include "games/wide/supply/viewer_json.h"
 #include "unit/mesh_scenes.h"
@@ -844,4 +845,58 @@ TEST(viewer_list, a_pack_that_gives_one_gives_the_viewer_its_ships) {
     ASSERT_EQ((*content)->ships().viewer.species.size(), 1u);
     EXPECT_EQ((*content)->ships().viewer.pitch, 9);
     EXPECT_EQ((*content)->ships().viewer.species[0][0].name, "Tug");
+}
+
+TEST(stand_ins, show_the_name_at_the_place_the_variable_holds) {
+    const auto read = supply::read_stand_ins_json(
+        R"({"models": {"ark": {"var": "mod.game.look", "of": ["ark", "ark_mended"]}},
+            "terrains": {"bridge": {"var": "mod.game.look", "of": ["bridge", "bridge_lit"]}}})",
+        "content/stand_ins.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(read->pictures.empty());
+    std::map<std::string, std::int64_t> vars;
+    EXPECT_EQ(supply::stand_in_for(read->models, "ark", &vars), "ark") << "never set: 0";
+    vars["mod.game.look"] = 1;
+    EXPECT_EQ(supply::stand_in_for(read->models, "ark", &vars), "ark_mended");
+    EXPECT_EQ(supply::stand_in_for(read->terrains, "bridge", &vars), "bridge_lit");
+    EXPECT_EQ(supply::stand_in_for(read->models, "tug", &vars), "tug") << "no stand-ins";
+    EXPECT_EQ(supply::stand_in_for(read->models, "ark", nullptr), "ark") << "no game is played";
+    for (const std::int64_t past : {-1, 2, 1000000}) {
+        vars["mod.game.look"] = past;
+        EXPECT_EQ(supply::stand_in_for(read->models, "ark", &vars), "ark") << past;
+    }
+}
+
+TEST(stand_ins, a_bad_file_stops_naming_the_file_and_the_place) {
+    struct bad_case {
+        std::string text, said;
+    };
+    for (const auto& [text, said] : std::vector<bad_case>{
+             {"{", "is not JSON"},
+             {"[]", "must be an object"},
+             {R"({"sounds": {}})", "'sounds' is not one of"},
+             {R"({"models": []})", "'models' must be an object of names"},
+             {R"({"models": {"ark": ["ark"]}})", "'models' 'ark' must be an object of"},
+             {R"({"models": {"ark": {"var": "a"}}})", "must be an object of 'var' and 'of'"},
+             {R"({"models": {"ark": {"var": "", "of": ["b"]}}})", "'var' must be the name"},
+             {R"({"models": {"ark": {"var": "a", "of": []}}})", "'of' must be a list of 1 to 256"},
+             {R"({"models": {"ark": {"var": "a", "of": [1]}}})", "'of' must be a list of names"}}) {
+        const auto read = supply::read_stand_ins_json(text, "content/stand_ins.json");
+        ASSERT_FALSE(read) << text;
+        EXPECT_EQ(read.error().message.rfind("content/stand_ins.json: ", 0), 0u)
+            << read.error().message;
+        EXPECT_NE(read.error().message.find(said), std::string::npos) << read.error().message;
+    }
+}
+
+TEST(stand_ins, a_pack_that_gives_some_has_them) {
+    vfs::vfs files;
+    files.mount(
+        "pack",
+        pack_source({{"content/stand_ins.json",
+                      R"({"pictures": {"systems/a": {"var": "v", "of": ["systems/b"]}}})"}}));
+    const auto content = games::pack::read_pack_content(files);
+    ASSERT_TRUE(content) << content.error().message;
+    ASSERT_TRUE((*content)->stood_in().pictures.contains("systems/a"));
+    EXPECT_EQ((*content)->stood_in().pictures.at("systems/a").var, "v");
 }

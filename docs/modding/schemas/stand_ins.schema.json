@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "stand-ins",
+  "description": "What a game shows in place of a system's picture, a talk's terrain or a second body's model as the game goes on, in content/stand_ins.json of a pack: for each name, the variable that says which, and the list it is a place in, from 0. Experimental.",
+  "type": "object",
+  "properties": {
+    "pictures": {"$ref": "#/$defs/names", "description": "Pictures of systems, by their names under pictures/ without .png."},
+    "terrains": {"$ref": "#/$defs/names", "description": "Terrain scenes of conversations, by their names under scenes/2d/ without .json."},
+    "models": {"$ref": "#/$defs/names", "description": "Models of second bodies, by their names in the scenery's set of models."}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "names": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "var": {"type": "string", "minLength": 1},
+          "of": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"type": "string", "minLength": 1}}
+        },
+        "required": ["var", "of"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

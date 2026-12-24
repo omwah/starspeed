@@ -21,6 +21,7 @@
 #include "games/common/supply/room_content.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/supply/ship_tables.h"
+#include "games/common/supply/stand_ins.h"
 #include "games/common/supply/trade_content.h"
 #include "games/common/supply/world_names.h"
 #include "games/common/ui/talk_boxes.h"
@@ -51,6 +52,12 @@ public:
     virtual const trade_content& trading() const = 0;
     virtual const std::optional<engine_room_content>& engine_room() const = 0;
     virtual const translator_content& translator() const = 0;
+    /// What the game shows in place of its pictures, terrains and models as it goes on (none unless
+    /// it gives some).
+    virtual const stand_ins& stood_in() const {
+        static const stand_ins none;
+        return none;
+    }
     /// Where the star chart puts what it shows (the original games' layout unless the game gives
     /// its own).
     virtual const screens::chart_layout& chart_layout() const {

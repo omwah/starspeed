@@ -991,6 +991,13 @@ private:
     /// The words before the numbers a plain chart tells of a journey (the fuel it needs, the fuel
     /// aboard, the distance), the game's own where it has them.
     screens::starmap_screen::journey_words chart_journey_words() const;
+    /// What the game shows now for `name` of `lists` (a family of the content's stand-ins).
+    std::string stood_in(const supply::stand_ins::by_name& lists, const std::string& name) const;
+    /// The picture of the system called `system` in `folder` (`screens::find_system_picture`), or
+    /// what stands in for it now; `name` is told the one looked for.
+    std::shared_ptr<const content::image> system_picture(std::string_view folder,
+                                                         std::string_view system,
+                                                         std::string* name = nullptr) const;
     /// Makes the system the chart's cursor was left on the drive's destination.
     void aim_at_chosen_system();
     /// A drive a talk has tampered with, asked for: it does not go, `ship` takes its harm, and what is said

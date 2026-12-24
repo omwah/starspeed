@@ -285,6 +285,29 @@ std::map<std::string, std::int64_t>* campaign::mod_variables() {
                                             : &world_.get<variables>(*players.begin()).values;
 }
 
+std::string campaign::stood_in(const supply::stand_ins::by_name& lists,
+                               const std::string& name) const {
+    const auto players = world_.view<player_tag, variables>();
+    return supply::stand_in_for(lists, name,
+                                players.begin() == players.end()
+                                    ? nullptr
+                                    : &world_.get<variables>(*players.begin()).values);
+}
+
+std::shared_ptr<const content::image> campaign::system_picture(std::string_view folder,
+                                                               std::string_view system,
+                                                               std::string* name) const {
+    std::string plain;
+    auto found = screens::find_system_picture(*content_, folder, system, &plain);
+    if (const auto shown = stood_in(content_->stood_in().pictures, plain); shown != plain) {
+        found = content_->picture(shown);
+        plain = shown;
+    }
+    if (name)
+        *name = plain;
+    return found;
+}
+
 text_map* campaign::mod_texts() {
     const auto players = world_.view<player_tag, variables>();
     if (players.begin() == players.end())
@@ -1090,8 +1113,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             // (The page has a picture area where the pack has this system's picture, as
             // pictures/systems/<name>.png, the name in lower case or its plain form.)
             const auto& named = world_.get<star_system_info>(system).name;
-            std::shared_ptr<const content::image> found =
-                screens::find_system_picture(*content_, "systems", named);
+            std::shared_ptr<const content::image> found = system_picture("systems", named);
             page->set_layout(screens::default_system_view_layout(
                 *default_page_metrics(), !content_->screens().system_page.descriptions.empty(),
                 found != nullptr, offers_fuel));
@@ -1129,7 +1151,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             // (The system's name in lower case where the pack has that picture, else its plain
             // file name; a missing picture is told by the last.)
             std::string name;
-            auto picture = screens::find_system_picture(*content_, area->folder, info.name, &name);
+            auto picture = system_picture(area->folder, info.name, &name);
             // (The page draws only a palette picture and leaves out any other, which it does not
             // say, so it is said here, once for each picture.)
             if (picture && picture->format != content::pixel_format::indexed8 &&
