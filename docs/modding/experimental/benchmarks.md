@@ -19,8 +19,9 @@ measure. Experimental.
 | `--benchmark-set DIR` | the folder of the standard set |
 | `--antialias`, `--interpolation` | custom settings; there is no score. `--antialias` also applies to a sequence that says `"antialias": false` |
 
-Without `--benchmark-window` nothing is shown on the screen. No sound is played, and the player's settings and mods are not used. Each sequence
-on each path is run by a process of its own; one that shows no sign of life for five minutes is stopped.
+Without `--benchmark-window` nothing is shown on the screen. No sound is played, and the player's settings and mods are
+not used. Each sequence on each path is run by a process of its own; one that shows no sign of life for five minutes is
+stopped.
 
 A sequence is played once to check what it shows, then timed, then once more with timers in each stage of a frame.
 The ticks of every frame are run every time. In software, where drawing takes the run its time, the pass that checks
