@@ -99,7 +99,8 @@ public:
         std::string arguments;
         /// With no player (`--room --answers`, the walk): the answers its choices (and a talk's
         /// offers) take at once, in order (past their end, or for an answer not shown, the
-        /// default, or a talk's first offer), and words a handler waits on skipped at once. None:
+        /// default, or a talk's first offer; past their end a talk that comes back to the same
+        /// offers has each taken in turn), and words a handler waits on skipped at once. None:
         /// the player answers.
         std::optional<std::vector<int>> answers;
         /// How many rooms before this one were gone through one after another, each left for
@@ -152,6 +153,7 @@ public:
     struct choice_met {
         int taken = 0;
         std::vector<int> shown;
+        std::vector<std::string> words; ///< the words of those shown
     };
     const std::vector<choice_met>& choices_met() const { return met_; }
     /// The objects acted on whose `walk_to` the player's actor ended short of (their ids).

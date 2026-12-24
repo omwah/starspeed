@@ -732,11 +732,12 @@ What a room's script does is known only by playing it. `starspeed --data <game> 
 file puts its actors and then by each of its entries, and from each acts on each object pointed at as it first waits for
 the player, as the keys act on it (the player's actor walking to its `walk_to` first): each choice met is answered at
 once (its default first, then each other answer shown, as a [3D scene's branches](scenes-3d.md#checking-scenes) are; a
-talk's offers the first first), words a handler waits on are skipped at once, and a page opened over the room (the trade
-page, a talk's own page) is closed at once. A room is `not made`, naming the entry, the object and the answers given,
-where it cannot be entered, its script fails, its picture is all one colour as it first waits for the player, the
-player's actor ends short of an object's `walk_to` (it cannot reach it), or its function or a handler has not returned
-after 36,000 ticks (`--walk-ticks N`: N), waiting for nothing the player does:
+talk's offers the first first, and each in turn where the talk comes back to them), words a handler waits on are skipped
+at once, and a page opened over the room (the trade page, a talk's own page) is closed at once. A room is `not made`,
+naming the entry, the object and the answers given, where it cannot be entered, its script fails, its picture is all one
+colour as it first waits for the player, the player's actor ends short of an object's `walk_to` (it cannot reach it), or
+its function or a handler has not returned after 36,000 ticks (`--walk-ticks N`: N), waiting for nothing the player
+does:
 
     walk: room (store_room): made (10 clicks)
     walk: room (store_room): not made: acting on 'ledger': the player's actor ends short of the walk_to of 'ledger' (it cannot reach it)
@@ -759,17 +760,18 @@ ceilings. Recordings cover what the walk does not.
 starspeed --data <game> --room <name> [--entry <entry>] [--args JSON] [--clicks "x,y;x,y;..."] [--answers N,N,...] [--ticks N] [--shot FILE.png [--shot-tick N]]
 ```
 
-enters the room alone in a new game (thrown away; the cluster the walk begins in), by `--entry` where one is given,
-with `--args` as its arguments, in a window or, with `--shot` or `--ticks`, with none. `--clicks` are clicks at places of
-the room (in its units, not the window's pixels), each made as the room next takes the player's clicks (at rest, the
-player's actor not on its way to something). `--answers` plays it with no player, as the walk does: its choices
-answered at once, in order (past their end, or for an answer not shown, the default; a talk's first offer), words a
-handler waits on skipped at once, and a page opened over it closed at once; without it the room waits for the player's
-keys, which a window has and a run without one has not. `--shot` writes the picture after the room's tick
-`--shot-tick` (0 by default); without `--ticks` the run ends as the picture is written, where the room then waits for
-the player, else as the room is left. It prints how it ended (`room store_room: left at tick N`, or `in the room after
-N ticks`, the ticks it played). Without `--ticks`, a run with no window stops after 360,000 ticks, a technical
-ceiling.
+enters the room alone in a new game (thrown away; the cluster the walk begins in; what the game's scripts ask to have
+opened as it begins, an opening scene, is not opened), by `--entry` where one is given, with `--args` as its arguments,
+in a window or, with `--shot` or `--ticks`, with none. `--clicks` are clicks at places of the room (in its units, not
+the window's pixels), each made as the room next takes the player's clicks (at rest, the player's actor not on its way
+to something). `--answers` plays it with no player, as the walk does: its choices answered at once, in order (past their
+end, or for an answer not shown, the default; a talk's first offer, and each in turn where the talk comes back to the
+same offers), words a handler waits on skipped at once, and a page opened over it closed at once; without it the room
+waits for the player's keys, which a window has and a run without one has not. `--shot` writes the picture after the
+room's tick `--shot-tick` (0 by default); without `--ticks` the run ends as the picture is written, where the room then
+waits for the player, else as the room is left. It prints how it ended (`room store_room: left at tick N`, or `in the
+room after N ticks`, the ticks it played). Without `--ticks`, a run with no window stops after 360,000 ticks, a
+technical ceiling.
 
 To see what a set file says without starting the game, `starspeed-pack room preview rooms/<name>.json` draws its
 walkable areas, holes, objects' areas, exits, entries, walk-behinds and scale line over its backdrop

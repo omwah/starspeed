@@ -566,8 +566,17 @@ void screen::answer_alone() {
         const int asked = (*assets_.answers)[answers_used_++];
         if (up.shown_as(asked) >= 0)
             taken = asked;
+    } else if (up.talk) {
+        // A talk may come back to its offers (a question answered, then the same offers again):
+        // each is taken in turn, or a talk whose first offer comes back would never end.
+        const auto times = [&](int number) {
+            return std::ranges::count_if(met_, [&](const choice_met& met) {
+                return met.taken == number && met.words == up.answers;
+            });
+        };
+        taken = *std::ranges::min_element(up.numbers, {}, times);
     }
-    met_.push_back({taken, up.numbers});
+    met_.push_back({taken, up.numbers, up.answers});
     d.answer(taken);
 }
 
