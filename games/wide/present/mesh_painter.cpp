@@ -732,6 +732,13 @@ public:
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         core::stage_scope placing(core::stage::mesh_build);
+        std::uint64_t parts = 0, triangles = 0;
+        for (const auto& part : model->parts)
+            if (well_formed(part)) {
+                ++parts;
+                triangles += part.indices.size() / 3;
+            }
+        core::count_body(parts, triangles);
         if (target_.layer) {
             // (Drawn on the layer with the pass, at `end`.)
             for (std::size_t s = 0; s < placed_.size(); ++s)
@@ -840,6 +847,14 @@ public:
         const auto* kept = upload(*model);
         if (!kept)
             return;
+        // (What the device took: a part it refused is not counted.)
+        std::uint64_t parts = 0, triangles = 0;
+        for (std::size_t p = 0; p < model->parts.size() && p < kept->meshes.size(); ++p)
+            if (kept->meshes[p] >= 0) {
+                ++parts;
+                triangles += model->parts[p].indices.size() / 3;
+            }
+        core::count_body(parts, triangles);
         for (auto& sample : samples_)
             add_draws(*model, *kept, sample.placed.back().second, sample);
     }

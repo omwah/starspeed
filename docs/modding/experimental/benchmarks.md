@@ -12,13 +12,19 @@ measure. Experimental.
 | `--benchmark-resolution` | the picture's size: `1280x720`, `1920x1080` (the default), `2560x1440` or `3840x2160` |
 | `--benchmark-paths` | `software`, `readback` (the GPU draws, the picture is read back), or both (the default) |
 | `--benchmark-scenes a,b` | only these sequences, by their files' names; there is no score then |
-| `--benchmark-quick` | one timed pass each, to see that everything runs; there is no score |
+| `--benchmark-quick` | one timed pass each, of every fourth frame, to see that everything runs; there is no score |
 | `--benchmark-out FILE.json` | where the results go (default: `benchmarks/` in the folder of saved games) |
 | `--benchmark-set DIR` | the folder of the standard set |
 | `--antialias`, `--interpolation` | custom settings; there is no score |
 
 Nothing is shown on the screen, no sound is played, and the player's settings and mods are not used. Each sequence
-on each path is run by a process of its own.
+on each path is run by a process of its own; one that shows no sign of life for five minutes is stopped.
+
+A sequence is played once to check what it shows, then timed, then once more with timers in each stage of a frame.
+The ticks of every frame are run every time. In software, where drawing takes the run its time, the pass that checks
+draws the first frame, the last, one in 20 and each tick `expect` names, and the pass with timers one in 10; the timed
+passes of a full run draw every frame. A GPU is given every frame, and draws the first one over and over for a second
+before a timed pass, untimed, so that it is at its pace.
 
 ## A sequence
 
@@ -51,8 +57,9 @@ on each path is run by a process of its own.
 | `order` | its place in the summary, then by file name |
 | `expect` | what is to be found at a tick: see below |
 
-The schema is [`benchmark.schema.json`](../schemas/benchmark.schema.json). A sequence waits for no one: what
-asks for a choice needs `answers`, and a scene that ends before its frames are measured fails.
+The schema is [`benchmark.schema.json`](../schemas/benchmark.schema.json). A sequence waits for no one: a scene or
+room that asks for a choice or waits for a key fails the run unless the sequence has `answers` (`[]` takes each
+choice's default), and a scene that ends before its frames are measured fails.
 
 A recording keeps the pointer's places in pixels of the size the game names for itself (`[display]` in
 `game.toml`); they are moved to the size measured.
@@ -65,10 +72,24 @@ those skipped, and what is to be found there:
     "expect": [{"tick": 700, "picture": "7dbebc3b1666d14d", "state": "470841aafdca87dd"}]
 
 `state` is a hash of the game's state. `picture` is a hash of the picture on the software path without
-anti-aliasing at the size the game names, and is compared only there. To write them, give sixteen zeros, run once
-and copy what the results file says it found (`seen`, in each result). Each result's `content` is then `ok`,
+anti-aliasing at the size the game names, and is compared only there. `bodies`, `draws` and `triangles` are what the
+picture at the tick is given to draw: the bodies with a model, their parts and their triangles, counted before any is
+left out as turned away or outside the picture. They are compared on every path, so that a picture that lost a model
+on the GPU, which is not hashed, does not pass for a quicker one.
+
+To write them, give sixteen zeros, run once and copy what the results file says it found (`seen`, in each result), or
+let `tools/benchmark_expect.py` of the project do it for every sequence of a folder:
+
+    starspeed --benchmark --data path/to/pack --benchmark-quick --benchmark-paths software --benchmark-out found.json
+    python3 tools/benchmark_expect.py found.json path/to/pack
+
+Each result also has `triangles`, as `expect` states them and as drawn, and `bodies` and `draws`. Each result's `content` is then `ok`,
 `differs` or, where nothing was compared, `unchecked`. There is no score where something differs, between the
 passes, from what is expected or in the state at the end of the paths.
+
+On the read-back path a frame's time is the whole frame's: the ticks, the processor's work, the GPU's drawing and
+copying the picture back. A table by triangle count, as the standard set's ladder makes, is therefore of what the
+whole frame costs at that count, not of the GPU's triangle rate; the wait for the GPU stands beside it (`GPU ms`).
 
 ## The score
 
@@ -76,11 +97,16 @@ The score of a path is 100 times the harmonic mean of the scenes' average frame 
 There is none for a quick run, custom settings, a sequence that was left out or failed, content that differs or a
 build with assertions; the results say why.
 
+The summary tells how steady each scene's passes were. A score is marked where a scored scene's first and last timed
+pass are more than 5% apart (a machine that warmed up, or had other work): it is given, and worth taking again.
+
 ## A set that lists its files
 
 A folder with a `SET.json` is a set whose figures are of those files alone: there is no score when a file has
 changed, is missing or is not listed. The standard set (`packs/benchmark/standard-1`) is one; its
-`tools/derive.py books` writes the list.
+`tools/derive.py books` writes the list. Only a folder whose list says `"set": "standard"` is called the standard set;
+`version` is shown with its name, and a set that does not say `"frozen": true` is named as not frozen: its files may
+change, and its figures are not those of the next.
 
     {"format": 1, "set": "standard", "version": 1, "frozen": false, "files": {"game.toml": "<SHA-256>"}}
 
@@ -90,7 +116,9 @@ changed, is missing or is not listed. The standard set (`packs/benchmark/standar
 
 - a problem for a key that is unknown, missing, of another kind or out of range; a scene or room no script
   registers; an entry the room does not have; a recording that is missing, does not read or ends before the
-  measured part does; a fight against a species the game does not have;
-- a warning for a scored sequence under 600 frames, one with no `expect`, and two with one title.
+  measured part does; a fight against a species the game does not have; a tick of `expect` past the run's end; a
+  pack with sequences that is not truecolour;
+- a warning for a scored sequence under 600 frames, one with no `expect`, two with one title, and one with no
+  `answers` whose scene's or room's script holds a call that asks the player.
 
-A scene that waits for a choice with no `answers` is found only by running it.
+A call the checker cannot see, under a name a script puts together, is found by running it.

@@ -13,97 +13,97 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "5295ecde30856d08fc20987fe323df8b04b18da3317d8f7f3861fc3591a4059f"
+sha256 = "9fa776df11e848604f4db96dce9a03e2d60aa088331003b64b2d4465c2c33c52"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ark_approach.json"
 generator = "hand-written"
-sha256 = "91797e5115257fbeec92c62340ce8ca3c97fb58f7da2c24cbc62bea4b5d8c5f5"
+sha256 = "2ccd9259bd9c4e8543024c085ef2d4875d3efd9f667f591cf07b3ae6b626ad48"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/bursts.json"
 generator = "hand-written"
-sha256 = "9169d009b9d09e94122a786b270c7f7fd54aea582a01266077aeeed34e39453e"
+sha256 = "6cbb5e96940c82429e626cc91291069a344c5375ca712cd25295042c7c370ac1"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/busy_room.json"
 generator = "hand-written"
-sha256 = "12096352fab385efa148198932b7f2834643bc2b2275466196ee73934117a301"
+sha256 = "868b9b9528f80baa8e99ddf3aa7789a6a125d1648f931b6171701adda32380ca"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/crowd.json"
 generator = "hand-written"
-sha256 = "d1261fc2b23f9e23d43e1ecd96e425a2f60c97a2dd84e4bd2d7d96b5cfd02c94"
+sha256 = "92cd202f3eb707ea70abda8521ec63ea94d999fdf9121e45ac46ec77975a066d"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_many_10k.json"
 generator = "hand-written"
-sha256 = "bac39c606146fe86fee30f9d82f78cc5ec47c43d3fb651e70e5627dc8a4bd7ee"
+sha256 = "1b3d09bf65c8e685a5556531c4068993cfc1433c838fc9450d08ec0a6ac42584"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_many_200k.json"
 generator = "hand-written"
-sha256 = "1261f39df84f5b22c9c415af77eabe6df08604a90a312478e4b9e767c5dd85c5"
+sha256 = "bfd417359385b1639b456681a54e1e4a74175f77d61cd410914d87bb644092d9"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_many_2k.json"
 generator = "hand-written"
-sha256 = "ac6ef5bbdd9eeebd8ba4b3580874a357f92eb03245e602d118b6fe87bfbca258"
+sha256 = "13180b0d9f28f76236ff0e30ff4f82d3351480b2a8b3e9324026d3caabdab3e9"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_many_50k.json"
 generator = "hand-written"
-sha256 = "84069bc25113e8a56a6953ad572052b4f3f5aca72e92bbb24322c1cb3bc3f5cf"
+sha256 = "e9614e8ef3fca8cb07300e479ebe201188abb81dc21e1d9c914a783b3714f9fc"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_many_800k.json"
 generator = "hand-written"
-sha256 = "a4b8961d2c36ff3f433b8ed43d440b7d69f3c74bb23ec3085970a8b5f6f95f59"
+sha256 = "3bb1750e9c2a7d0403a35833fb70585abfa5f23d276e67730695b10604a35f3d"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_one_10k.json"
 generator = "hand-written"
-sha256 = "a305ae264da8c2bb9d66506fc491d0c47f6b8700e72bd987281f06b5f01d1fbc"
+sha256 = "f3078ee0edaca10dc2fa7f75a8e783a3b4349c6559a07bcb0e6239782dfdfb56"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_one_200k.json"
 generator = "hand-written"
-sha256 = "6027a73eb16546d5e24c25a23426de656d8e23aba2ab5e6844298a61b99da9b6"
+sha256 = "f04302f3293dda2a16bf7c556cfa5ecd19fb49901d2f11e49f45bcf4bf54b6e2"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_one_2k.json"
 generator = "hand-written"
-sha256 = "d3854bb553f6d8c3bf17b168367afc999f4c35f4148b32855cb0e76991dc9e22"
+sha256 = "0b8953ba0a7ab385dcd974d5768723e3bb20fae06deb88a1ce89bf89eae7fd78"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_one_50k.json"
 generator = "hand-written"
-sha256 = "0c5631e89706fb580cbccf82badf6c4dcafac3920cdf2f9e899805dbee03a9da"
+sha256 = "671b652bbc8e8afaa230a0c55e0021f6a1498f8c2244d83065b1416545bd47a6"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_one_800k.json"
 generator = "hand-written"
-sha256 = "23595f85a31ba72bd3d5cef139baf4e8e7bb8e30fc0bc011114e9471d78d2853"
+sha256 = "799642636261804183e2f8d0ef5c080339d40399dd0187872e73b2cb9e72f6e4"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/swarm_flight.json"
 generator = "hand-written"
-sha256 = "94a3164a28ef4fd6a3ca6c5d93d206239c1e823ca8ab191fb7958eb9b112be20"
+sha256 = "d860e0b1e17de485b20e6d28ec224d153f20d2a7b8ab1209e96c575bf4e4d0bc"
 licence = "CC0-1.0"
 
 [[file]]

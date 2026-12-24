@@ -53,6 +53,8 @@ struct stage_host {
     /// A count that moves when what draws fails and something else draws in its place; may be
     /// empty.
     std::function<std::uint64_t()> faults;
+    /// Told that the run goes on, after each tick and each picture; may be empty.
+    std::function<void()> beat;
     /// Where the ticks are told of, as in the game's own loop (not owned).
     ext::event_bus* events = nullptr;
 };
@@ -66,6 +68,13 @@ struct run_options {
     bool between_ticks = true;  ///< smooth motion
     bool hash_pictures = false; ///< the software path without anti-aliasing
     int tick_rate = 70;
+    /// The pictures drawn of the frames: every one of 1, else the first, the last and every Nth.
+    /// The ticks of every frame are run whatever these say. Of the pass that checks (which also
+    /// draws each tick `expect` names), of the timed passes and of the pass with stage timers.
+    int check_every = 1, timed_every = 1, stage_every = 1;
+    /// How long the first picture is drawn over and over, untimed, before a timed pass or the
+    /// pass with stage timers: what a GPU raises its clock in (0: the once every pass has).
+    std::uint64_t warm_ns = 0;
     const input::recording* recording = nullptr; ///< a replay's input
     /// The machine's clock in nanoseconds; empty: the steady clock.
     std::function<std::uint64_t()> now_ns;
@@ -75,6 +84,7 @@ struct run_options {
 struct stage_pass {
     core::stage_totals totals;
     double frame_ms_mean = 0;
+    int frames = 0; ///< drawn
 };
 
 struct measured {
@@ -85,6 +95,9 @@ struct measured {
     std::vector<std::vector<double>> pass_frame_ms; ///< empty for a sequence that draws nothing
     std::vector<double> tick_ms;                    ///< every tick of the timed passes
     std::optional<stage_pass> stages;
+    int drawn_every = 1; ///< `run_options::timed_every`
+    /// What the picture at the first tick `expect` names was given to draw, else the last frame's.
+    core::submitted_counts drawn;
     /// "differs" where the passes did not agree or something expected was not so; "ok" where
     /// something expected was compared and was so; else "unchecked".
     std::string content = "unchecked";

@@ -97,6 +97,8 @@ public:
     /// rate, with `screen_context::sub_tick`). Otherwise a picture is only drawn again when a tick
     /// has run or input has come.
     virtual bool moves_between_ticks() const { return false; }
+    /// Whether what goes on here waits for the player to choose or to press a key.
+    virtual bool asks_player() const { return false; }
     /// For a screen drawn a frame at a time at a fight's pace, as the original games' cockpit is
     /// (their fight world, not the wide one): the frames it has made so far, each a new picture.
     /// None for any other screen. The window may hold each frame's picture for the same number of

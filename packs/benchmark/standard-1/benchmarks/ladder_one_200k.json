@@ -8,5 +8,5 @@
   "order": 12,
   "scored": true,
   "group": "ladder",
-  "expect": [{"tick": 350, "picture": "c7739e0ef5af3c78", "state": "dd917d29f2d25f91"}]
+  "expect": [{"tick": 350, "picture": "c7739e0ef5af3c78", "state": "dd917d29f2d25f91", "bodies": 1, "draws": 98, "triangles": 199994}]
 }

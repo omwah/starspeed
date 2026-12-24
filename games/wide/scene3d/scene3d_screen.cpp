@@ -708,6 +708,11 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
 
 // ---- blows, blasts and glows --------------------------------------------------------------------
 
+bool screen::asks_player() const {
+    const auto& scene = *assets_.scene;
+    return !over_ && (scene.choice().has_value() || scene.waiting().what == wait::kind::key);
+}
+
 bool screen::blows_shown() const {
     return assets_.effects.blows && blows_.has_effects() &&
            (!assets_.effects.blows_on || *assets_.effects.blows_on);
@@ -1371,6 +1376,7 @@ void screen::draw(ui::screen_context& ctx) {
             const int per_unit = std::max(1, assets_.presentation->pixels_per_unit(l.space));
             // (Several samples a pixel where the player asked for smooth edges; what is drawn under
             // and over the meshes, the stars, words and pictures, is not of the layer.)
+            core::note_smoothable();
             mesh_layer_.start(across * per_unit, down * per_unit,
                               assets_.antialias ? *assets_.antialias : 1);
             target.rgba = mesh_layer_.pixels();

@@ -43,7 +43,10 @@ bool words(const json& v, std::size_t most) {
     if (!v.is_string())
         return false;
     const auto& s = v.get_ref<const std::string&>();
-    return !s.empty() && s.size() <= most;
+    // (Counted in characters, not bytes: words may be in any language.)
+    const auto length = static_cast<std::size_t>(
+        std::ranges::count_if(s, [](char c) { return (c & 0xC0) != 0x80; }));
+    return !s.empty() && length <= most;
 }
 
 bool hash(const json& v) {
@@ -168,13 +171,27 @@ core::result<sequence> parse_sequence(std::string_view text, const std::string& 
             return fail("'expect' must be a list");
         for (const auto& e : list) {
             expectation at;
-            const bool picture = e.is_object() && e.contains("picture");
-            const bool state = e.is_object() && e.contains("state");
-            if (!e.is_object() || !e.contains("tick") || !whole(e["tick"], 0, 100'000'000) ||
-                !(picture || state) || (picture && !hash(e["picture"])) ||
-                (state && !hash(e["state"])) || e.size() != 1u + picture + state)
-                return fail("each of 'expect' must have a 'tick' and a 'picture' or a 'state' of "
-                            "sixteen hex digits");
+            const auto has = [&e](const char* key) { return e.is_object() && e.contains(key); };
+            const bool picture = has("picture"), state = has("state");
+            std::size_t keys = 1u + picture + state;
+            bool counted = true;
+            for (const auto& [key, to] :
+                 {std::pair{"bodies", &at.bodies}, std::pair{"draws", &at.draws},
+                  std::pair{"triangles", &at.triangles}}) {
+                if (!has(key))
+                    continue;
+                ++keys;
+                if (whole(e[key], 0, 1'000'000'000))
+                    *to = e[key].template get<std::uint64_t>();
+                else
+                    counted = false;
+            }
+            if (!has("tick") || !whole(e["tick"], 0, 100'000'000) || !counted || keys < 2 ||
+                (picture && !hash(e["picture"])) || (state && !hash(e["state"])) ||
+                e.size() != keys)
+                return fail("each of 'expect' must have a 'tick' and at least one of 'picture' "
+                            "and 'state' (sixteen hex digits), 'bodies', 'draws' and 'triangles' "
+                            "(whole numbers)");
             at.tick = e["tick"].get<std::uint64_t>();
             if (picture)
                 at.picture = e["picture"].get<std::string>();

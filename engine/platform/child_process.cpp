@@ -77,7 +77,8 @@ std::string own_program() {
 }
 
 core::result<int> run_child(const std::vector<std::string>& args,
-                            const child_environment& environment, std::chrono::milliseconds limit) {
+                            const child_environment& environment, std::chrono::milliseconds limit,
+                            const child_watch& watch) {
     const auto failed = [] {
         return core::fail(core::errc::io, std::string("cannot start a process: ") + SDL_GetError());
     };
@@ -117,17 +118,34 @@ core::result<int> run_child(const std::vector<std::string>& args,
     if (!process)
         return failed();
     int status = -1;
-    const auto deadline = std::chrono::steady_clock::now() + limit;
+    const auto started = std::chrono::steady_clock::now();
+    const auto deadline = started + limit;
+    auto heard = started, asked = started;
+    std::uint64_t progress = 0;
+    bool silent = false;
     bool ended = SDL_WaitProcess(process, false, &status);
-    while (!ended && std::chrono::steady_clock::now() < deadline) {
+    while (!ended && !silent && std::chrono::steady_clock::now() < deadline) {
         SDL_Delay(10);
         ended = SDL_WaitProcess(process, false, &status);
+        const auto now = std::chrono::steady_clock::now();
+        if (ended || !watch.progress || now - asked < std::chrono::milliseconds(100))
+            continue;
+        asked = now;
+        if (const auto told = watch.progress(); told != progress) {
+            progress = told;
+            heard = now;
+        }
+        silent = now - heard >= watch.silence;
     }
     if (!ended) {
         SDL_KillProcess(process, true);
         SDL_WaitProcess(process, true, &status);
     }
     SDL_DestroyProcess(process);
+    if (silent)
+        return core::fail(core::errc::io, "its process gave no sign of life for " +
+                                              std::to_string(watch.silence.count() / 1000) +
+                                              " s and was stopped");
     if (!ended)
         return core::fail(core::errc::io, "its process was still running after " +
                                               std::to_string(limit.count() / 1000) +

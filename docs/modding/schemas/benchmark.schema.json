@@ -42,7 +42,10 @@
         "properties": {
           "tick": {"type": "integer", "minimum": 0, "maximum": 100000000},
           "picture": {"description": "The picture's hash: the software path, no anti-aliasing, at the size the game names.", "type": "string", "pattern": "^[0-9a-f]{16}$"},
-          "state": {"description": "The hash of the game's state.", "type": "string", "pattern": "^[0-9a-f]{16}$"}
+          "state": {"description": "The hash of the game's state.", "type": "string", "pattern": "^[0-9a-f]{16}$"},
+          "bodies": {"description": "The bodies with a model the picture is given to draw.", "type": "integer", "minimum": 0, "maximum": 1000000000},
+          "draws": {"description": "Their parts.", "type": "integer", "minimum": 0, "maximum": 1000000000},
+          "triangles": {"description": "Their triangles, before any is left out as turned away or outside the picture.", "type": "integer", "minimum": 0, "maximum": 1000000000}
         }
       }
     }

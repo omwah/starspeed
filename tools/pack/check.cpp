@@ -2922,6 +2922,12 @@ private:
             if (auto read = bm::parse_sequence(*text, stem_of(path)); !read)
                 add_error(path, read.error());
         }
+        // (The benchmark asks each picture at a size, which only a truecolour pack is drawn at.)
+        if (manifest_ && !benchmark_sequences().empty() &&
+            !(manifest_->display && manifest_->display->truecolour))
+            add(std::string(gp::manifest_file), "display.truecolour",
+                "the benchmark sets the size of the picture, which only a truecolour pack lets it "
+                "do: its sequences (benchmarks/) cannot be measured");
         std::map<std::string, std::string> titles; // title -> the first file with it
         for (const auto& [path, s] : benchmark_sequences()) {
             const auto [first, fresh] = titles.emplace(s.title, path);
@@ -2938,9 +2944,41 @@ private:
                 add_warning(path, "(file)",
                             "has no 'expect', so a run cannot tell whether it showed what it was "
                             "made to show");
+            const std::uint64_t end =
+                s.skip_ticks + bm::measured_ticks(s.frames, bm::run_options{}.tick_rate);
+            for (std::size_t i = 0; i < s.expect.size(); ++i)
+                if (s.expect[i].tick >= end)
+                    add(path, "expect[" + std::to_string(i) + "].tick",
+                        "names tick " + std::to_string(s.expect[i].tick) +
+                            ", and the run ends before it (after tick " + std::to_string(end - 1) +
+                            ")");
+            if (s.kind != bm::sequence_kind::replay && !s.answers && script_may_ask(s))
+                add_warning(path, "answers",
+                            "is not given, and the script of '" + s.scene +
+                                "' can ask the player (a choice, or a wait for a key): a run that "
+                                "comes to it fails");
             if (s.kind == bm::sequence_kind::replay)
                 check_benchmark_replay(path, s);
         }
+    }
+
+    /// Whether a script that registers the scene or room `s` names, by that name as written, holds
+    /// a call that waits for the player. (Without playing it: the call may be another scene's of
+    /// the same file, and a name a script puts together is not found.)
+    bool script_may_ask(const games::benchmark::sequence& s) const {
+        const bool room = s.kind == games::benchmark::sequence_kind::room;
+        const std::string by_name = std::string(room ? "room(\"" : "scene3d(\"") + s.scene + "\"";
+        for (const auto& name : names_) {
+            if (!name.ends_with(".lua") || lfs_.contains(vfs::normalise_path(name)))
+                continue;
+            const auto text = read_text(dir_ / name);
+            if (text && text->find(by_name) != std::string::npos &&
+                std::ranges::any_of(
+                    std::array{"choice(", "choice{", "wait_key", "key = true", "key=true"},
+                    [&text](const char* word) { return text->find(word) != std::string::npos; }))
+                return true;
+        }
+        return false;
     }
 
     void check_benchmark_replay(const std::string& path, const games::benchmark::sequence& s) {

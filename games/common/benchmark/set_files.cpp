@@ -31,7 +31,7 @@ std::string hash_of(const std::string& text) {
         core::byte_view(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
 }
 
-json read_list(const fs::path& dir) {
+json read_json_list(const fs::path& dir) {
     return json::parse(read_bytes(dir / list_name), nullptr, false);
 }
 
@@ -62,7 +62,7 @@ std::string hash_of_files(const std::map<std::string, std::string>& files) {
 }
 
 std::vector<std::string> differences_from_set_list(const fs::path& dir) {
-    const json list = read_list(dir);
+    const json list = read_json_list(dir);
     if (!list.is_object() || !list.contains("files") || !list["files"].is_object())
         return {std::string(list_name) + " is missing or does not list the set's files"};
     auto there = file_hashes(dir);
@@ -83,11 +83,18 @@ std::vector<std::string> differences_from_set_list(const fs::path& dir) {
     return out;
 }
 
-std::optional<int> set_version(const fs::path& dir) {
-    const json list = read_list(dir);
-    if (!list.is_object() || !list.contains("version") || !list["version"].is_number_integer())
+std::optional<set_list> read_set_list(const fs::path& dir) {
+    const json list = read_json_list(dir);
+    if (!list.is_object())
         return std::nullopt;
-    return list["version"].get<int>();
+    set_list out;
+    if (list.contains("set") && list["set"].is_string())
+        out.set = list["set"].get<std::string>();
+    if (list.contains("version") && list["version"].is_number_integer())
+        out.version = list["version"].get<int>();
+    out.frozen =
+        list.contains("frozen") && list["frozen"].is_boolean() && list["frozen"].get<bool>();
+    return out;
 }
 
 } // namespace starspeed::games::benchmark

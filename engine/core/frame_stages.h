@@ -104,6 +104,39 @@ inline void count_cpu_layer() {
         detail::add_cpu_layer();
 }
 
+/// What the pictures drawn since the counts were last taken were given to draw: the bodies with a
+/// mesh, their parts and their triangles, as handed to whichever painter draws them, and whether
+/// any of the pictures asked for smoothed edges. Counted always, on the thread that draws; nothing
+/// drawn reads it. (What tells a picture that lost a model from one that is only quicker.)
+struct submitted_counts {
+    std::uint64_t bodies = 0;
+    std::uint64_t draws = 0;
+    std::uint64_t triangles = 0;
+    bool smoothable = false;
+    friend bool operator==(const submitted_counts&, const submitted_counts&) = default;
+};
+
+namespace detail {
+inline thread_local submitted_counts submitted;
+} // namespace detail
+
+/// One body drawn, of `draws` parts and `triangles` triangles.
+inline void count_body(std::uint64_t draws, std::uint64_t triangles) {
+    ++detail::submitted.bodies;
+    detail::submitted.draws += draws;
+    detail::submitted.triangles += triangles;
+}
+/// A picture whose meshes the setting of smoothed edges changes.
+inline void note_smoothable() {
+    detail::submitted.smoothable = true;
+}
+/// The counts since the last call, which starts them again.
+inline submitted_counts take_submitted() {
+    const auto out = detail::submitted;
+    detail::submitted = {};
+    return out;
+}
+
 /// The code from here to the end of the scope (or to `end()`) is in stage `s`.
 class stage_scope {
 public:

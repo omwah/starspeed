@@ -3,6 +3,7 @@
 // says how fast anything is.
 
 #include "core/fnv.h"
+#include "core/frame_stages.h"
 #include "games/common/benchmark/plan.h"
 #include "games/common/benchmark/report.h"
 #include "games/common/benchmark/run.h"
@@ -283,6 +284,84 @@ TEST(benchmark_run, content_is_ok_only_where_something_was_compared) {
     EXPECT_NE(past.error.find("names tick 70"), std::string::npos) << past.error;
 }
 
+TEST(benchmark_run, frames_can_be_passed_over_and_the_ticks_are_all_run) {
+    loop l;
+    l.options.rules = bench::quick_rules;
+    l.options.check_every = 20;
+    l.options.timed_every = 4;
+    l.options.stage_every = 10;
+    const auto m = bench::measure(l.seq, l.host, l.options);
+    ASSERT_EQ(m.error, "");
+    EXPECT_EQ(m.ticks_per_pass, 1400u);
+    EXPECT_EQ(m.tick_ms.size(), 1400u);
+    ASSERT_EQ(m.pass_frame_ms.size(), 1u);
+    EXPECT_EQ(m.pass_frame_ms[0].size(), 301u); // (the first, and every fourth of 1200)
+    ASSERT_TRUE(m.stages);
+    EXPECT_EQ(m.stages->frames, 121);
+    EXPECT_EQ(m.drawn_every, 4);
+    loop whole;
+    whole.options.rules = bench::quick_rules;
+    const auto all = bench::measure(whole.seq, whole.host, whole.options);
+    EXPECT_EQ(m.state_hash, all.state_hash);
+}
+
+/// A screen that draws a body, one a tick later than the tick `gone`, and may wait for the player.
+struct body_screen final : ui::screen {
+    body_screen(int* gone_at, int asks_at) : gone(gone_at), asks(asks_at) {}
+    std::string_view name() const override { return "body"; }
+    bool asks_player() const override { return asks >= 0 && ticks > asks; }
+    ui::screen_action update(ui::screen_context&) override {
+        ++ticks;
+        return ui::screen_action::none();
+    }
+    void draw(ui::screen_context&) override {
+        if (!gone || ticks <= *gone)
+            starspeed::core::count_body(2, 300);
+    }
+    int* gone;
+    int asks, ticks = 0;
+};
+
+TEST(benchmark_run, a_picture_that_lost_a_body_differs) {
+    loop l;
+    l.options.rules = bench::quick_rules;
+    l.options.hash_pictures = false;
+    l.seq.frames = 60;
+    int gone = 1000;
+    l.host.start = [&gone](std::string&) {
+        auto s = std::make_unique<session>(content::font{}, ui::default_bindings());
+        s->screens().push(std::make_unique<body_screen>(&gone, -1));
+        return s;
+    };
+    l.seq.expect = {{30, "", "", 1, 2, 300}};
+    const auto whole = bench::measure(l.seq, l.host, l.options);
+    ASSERT_EQ(whole.error, "");
+    EXPECT_EQ(whole.content, "ok");
+    EXPECT_EQ(whole.drawn.triangles, 300u);
+    ASSERT_EQ(whole.seen.size(), 1u);
+    EXPECT_EQ(whole.seen[0].draws, 2u);
+    gone = 10;
+    const auto lost = bench::measure(l.seq, l.host, l.options);
+    ASSERT_EQ(lost.error, "");
+    EXPECT_EQ(lost.content, "differs");
+}
+
+TEST(benchmark_run, a_scene_that_waits_for_the_player_with_no_answers_fails) {
+    loop l;
+    l.options.rules = bench::quick_rules;
+    l.seq.frames = 60;
+    l.host.start = [](std::string&) {
+        auto s = std::make_unique<session>(content::font{}, ui::default_bindings());
+        s->screens().push(std::make_unique<body_screen>(nullptr, 20));
+        return s;
+    };
+    const auto m = bench::measure(l.seq, l.host, l.options);
+    EXPECT_NE(m.error.find("waits for the player at tick 20"), std::string::npos) << m.error;
+    // (With answers given, what asks takes them.)
+    l.seq.answers = std::vector<int>{};
+    EXPECT_EQ(bench::measure(l.seq, l.host, l.options).error, "");
+}
+
 TEST(benchmark_run, a_recorded_pointer_is_moved_to_the_size_measured) {
     // 2 pixels a unit to 3: the unit a place falls in stays the same.
     for (const int at : {0, 1, 1038, 1041, 1279, -1, -2, -5}) {
@@ -405,7 +484,10 @@ TEST(benchmark_set, the_standard_sets_list_is_of_its_files) {
     for (const auto& line : bench::differences_from_set_list(dir))
         wrong += line + "\n";
     EXPECT_EQ(wrong, "") << "after a change: python3 tools/derive.py books, in the set's folder";
-    EXPECT_EQ(bench::set_version(dir), 1);
+    const auto list = bench::read_set_list(dir);
+    ASSERT_TRUE(list);
+    EXPECT_EQ(list->set, "standard");
+    EXPECT_EQ(list->version, 1);
 }
 
 TEST(benchmark_set, a_file_changed_missing_or_not_listed_is_told) {
@@ -425,7 +507,10 @@ TEST(benchmark_set, a_file_changed_missing_or_not_listed_is_told) {
     const auto whole = bench::hash_of_files(hashes);
     put("SET.json", nlohmann::json{{"version", 3}, {"files", hashes}}.dump());
     EXPECT_TRUE(bench::differences_from_set_list(dir).empty());
-    EXPECT_EQ(bench::set_version(dir), 3);
+    ASSERT_TRUE(bench::read_set_list(dir));
+    EXPECT_EQ(bench::read_set_list(dir)->version, 3);
+    EXPECT_EQ(bench::read_set_list(dir)->set, "");
+    EXPECT_FALSE(bench::read_set_list(dir)->frozen);
     put("models/a", "1");
     fs::remove(dir / "b");
     put("c", "three");

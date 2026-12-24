@@ -4,6 +4,8 @@
 #include "core/error.h"
 
 #include <chrono>
+#include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,11 +28,19 @@ std::string own_program();
 /// characters, which `main`'s own are not; elsewhere, and where that fails, it is `given`.
 std::string argument_utf8(int index, const char* given);
 
+/// What tells that a child still goes on: `progress` is asked now and then, and a child for which
+/// it has given the same number for `silence` is stopped (empty: nothing is asked).
+struct child_watch {
+    std::function<std::uint64_t()> progress;
+    std::chrono::milliseconds silence{0};
+};
+
 /// Runs the program `args[0]` with the arguments after it (all UTF-8) and waits until it ends: its
 /// exit status, below 0 where it did not end of itself. It writes its errors where this process
 /// does; what it prints is dropped. Fails where it cannot be started, and where it has not ended
-/// after `limit`, when it is stopped.
+/// after `limit`, when it is stopped, or where `watch` hears nothing from it for too long.
 core::result<int> run_child(const std::vector<std::string>& args,
-                            const child_environment& environment, std::chrono::milliseconds limit);
+                            const child_environment& environment, std::chrono::milliseconds limit,
+                            const child_watch& watch = {});
 
 } // namespace starspeed::platform

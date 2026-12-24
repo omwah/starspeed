@@ -1372,15 +1372,43 @@ TEST(pack_tool, a_benchmark_sequence_of_a_scene_room_or_entry_that_is_not_there_
     write(rooms / "benchmarks/room.json",
           sequence("B", R"("kind": "room", "room": "no_such_room")"));
     write(rooms / "benchmarks/entry.json",
-          sequence("C", R"("kind": "room", "room": "chandlery", "entry": "roof")"));
-    write(rooms / "benchmarks/good.json",
-          sequence("D", R"("kind": "room", "room": "chandlery", "entry": "street")"));
+          sequence("C", R"("kind": "room", "room": "chandlery", "entry": "roof", "answers": [])"));
+    write(
+        rooms / "benchmarks/good.json",
+        sequence("D", R"("kind": "room", "room": "chandlery", "entry": "street", "answers": [])"));
     found = check_pack(rooms);
     EXPECT_TRUE(has_problem(found, "benchmarks/room.json", "room", "no_such_room"))
         << all_of(found);
     EXPECT_TRUE(has_problem(found, "benchmarks/entry.json", "room", "entry 'roof'"))
         << all_of(found);
     EXPECT_EQ(found.size(), 2u) << all_of(found);
+}
+
+TEST(pack_tool, a_benchmark_sequence_that_cannot_be_run_as_written_is_told) {
+    const auto rooms = copy_of_example("small-rooms", "bench_ask");
+    write(rooms / "benchmarks/asks.json", sequence("A", R"("kind": "room", "room": "chandlery")"));
+    write(rooms / "benchmarks/late.json",
+          R"({"format": 1, "title": "B", "frames": 600, "kind": "room", "room": "chandlery",
+              "answers": [], "expect": [{"tick": 90000, "triangles": 0}]})");
+    auto found = check_pack(rooms);
+    EXPECT_TRUE(has_problem(found, "benchmarks/asks.json", "answers", "can ask the player"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, "benchmarks/late.json", "expect[0].tick", "ends before it"))
+        << all_of(found);
+
+    // (A pack drawn in the original's colours is drawn at its own size alone.)
+    const auto plain = copy_of_example("small-flight", "bench_plain");
+    {
+        std::ifstream in(plain / "game.toml", std::ios::binary);
+        std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        const auto at = text.find("truecolour = true");
+        ASSERT_NE(at, std::string::npos);
+        write(plain / "game.toml", text.replace(at, 17, "truecolour = false"));
+    }
+    write(plain / "benchmarks/a.json", sequence("A", R"("kind": "scene3d", "scene3d": "x")"));
+    found = check_pack(plain);
+    EXPECT_TRUE(has_problem(found, "game.toml", "display.truecolour", "cannot be measured"))
+        << all_of(found);
 }
 
 TEST(pack_tool, a_benchmark_recording_that_is_missing_unreadable_or_short_fails) {

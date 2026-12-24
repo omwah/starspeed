@@ -113,6 +113,7 @@ public:
 
     std::string_view name() const override { return name_; }
     core::layout_space layout() const override { return assets_.room->setup().space; }
+    bool asks_player() const override;
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
     bool uses_escape() const override { return true; }

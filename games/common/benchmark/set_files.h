@@ -21,7 +21,15 @@ std::string hash_of_files(const std::map<std::string, std::string>& files);
 /// one line a file: none where they are the same. `SET.json` missing or unreadable is one.
 std::vector<std::string> differences_from_set_list(const std::filesystem::path& dir);
 
-/// The version `dir/SET.json` gives (none: it does not say).
-std::optional<int> set_version(const std::filesystem::path& dir);
+/// What `SET.json` says of the set itself.
+struct set_list {
+    std::string set;            ///< its name ("standard"; empty: it does not say)
+    std::optional<int> version; ///< none: it does not say
+    /// Whether the set is fixed: the figures of one that is not may be of other files tomorrow.
+    bool frozen = false;
+};
+
+/// That of `dir/SET.json` (none: there is no such file, or it is not an object).
+std::optional<set_list> read_set_list(const std::filesystem::path& dir);
 
 } // namespace starspeed::games::benchmark

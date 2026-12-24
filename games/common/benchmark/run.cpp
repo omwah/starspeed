@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <map>
 #include <numeric>
 
 namespace starspeed::games::benchmark {
@@ -31,6 +32,10 @@ struct pass_result {
     core::stage_totals stages;
     std::uint64_t ticks = 0;
     std::uint64_t state = 0, picture = 0;
+    /// What each frame drawn was given to draw, by its number.
+    std::map<int, core::submitted_counts> drawn;
+    std::optional<core::submitted_counts> at_expected;
+    bool smoothable = false;
     bool expected = true; ///< everything `expect` asked for was so
     int compared = 0;     ///< the hashes of `expect` compared
     std::vector<expectation> seen;
@@ -75,6 +80,14 @@ std::string wrong_size(session& run, const content::image& picture, const run_op
            " with whole pixels to a unit: this size cannot be measured";
 }
 
+/// The most times the first picture is drawn to warm up.
+constexpr int most_warming = 1000;
+
+/// Whether frame `i` of `frames` is drawn where every `every`th is.
+constexpr bool drawn_frame(int i, int frames, int every) {
+    return every <= 1 || i == 1 || i == frames || i % every == 0;
+}
+
 std::string play(const sequence& seq, stage_host& host, const run_options& options, pass_kind kind,
                  const std::function<std::uint64_t()>& now, pass_result& out) {
     pass_session pass;
@@ -92,6 +105,7 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
     sim::schedule schedule;
     ext::event_bus own_events;
     bool timing = false;
+    std::optional<std::uint64_t> asked;
     schedule.add("screens", [&](sim::world&) {
         if (!running)
             return;
@@ -108,20 +122,46 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
             out.tick_ms.push_back(static_cast<double>(now() - began) / 1e6);
         if (running && host.after_tick)
             host.after_tick(run);
+        if (host.beat)
+            host.beat();
+        // (With nobody there, a scene that waits for the player waits for ever.)
+        if (running && !seq.answers && !options.recording && run.screens().top()->asks_player()) {
+            asked = tick;
+            running = false;
+        }
         if (running && kind == pass_kind::check)
             for (const auto& e : seq.expect) {
                 if (e.tick != tick)
                     continue;
-                expectation found{tick, "", ""};
+                expectation found{tick, "", "", {}, {}, {}};
                 if (!e.state.empty()) {
                     found.state = core::hash_text(hashes.state_hash());
                     ++out.compared;
                     out.expected = out.expected && found.state == e.state;
                 }
-                if (!e.picture.empty() && options.hash_pictures) {
-                    found.picture = core::hash_text(hashes.picture_hash());
-                    ++out.compared;
-                    out.expected = out.expected && found.picture == e.picture;
+                if (seq.draw) {
+                    core::take_submitted();
+                    if (!e.picture.empty() && options.hash_pictures) {
+                        found.picture = core::hash_text(hashes.picture_hash());
+                        ++out.compared;
+                        out.expected = out.expected && found.picture == e.picture;
+                    } else {
+                        run.draw();
+                    }
+                    const auto counts = core::take_submitted();
+                    out.smoothable = out.smoothable || counts.smoothable;
+                    if (!out.at_expected)
+                        out.at_expected = counts;
+                    found.bodies = counts.bodies;
+                    found.draws = counts.draws;
+                    found.triangles = counts.triangles;
+                    for (const auto& [wanted, got] :
+                         {std::pair{e.bodies, counts.bodies}, std::pair{e.draws, counts.draws},
+                          std::pair{e.triangles, counts.triangles}})
+                        if (wanted) {
+                            ++out.compared;
+                            out.expected = out.expected && *wanted == got;
+                        }
                 }
                 out.seen.push_back(std::move(found));
             }
@@ -129,6 +169,9 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
     });
     sim::simulation simulation(world, schedule, host.events ? *host.events : own_events);
     const auto ended = [&] {
+        if (asked)
+            return "it waits for the player at tick " + std::to_string(*asked) +
+                   ", and nobody is there: give it 'answers'";
         return "it ended at tick " + std::to_string(tick) + ", before the measured part was over";
     };
     for (std::uint64_t i = 0; i < seq.skip_ticks && running; ++i)
@@ -140,30 +183,50 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
     clock.start(0);
     out.frame_ms.reserve(static_cast<std::size_t>(seq.frames));
     timing = kind == pass_kind::timed;
+    const int every = kind == pass_kind::check   ? options.check_every
+                      : kind == pass_kind::timed ? options.timed_every
+                                                 : options.stage_every;
     std::uint64_t last = now();
     for (int i = 1; i <= seq.frames; ++i) {
+        // (Where not every frame is drawn, a frame's time is from before its own ticks: the ticks
+        // of the frames passed over are no part of it.)
+        const std::uint64_t frame_began = every > 1 ? now() : 0;
         clock.pass(static_cast<std::uint64_t>(i) * 1'000'000'000 / pictures_a_second);
         if (!running)
             return ended();
-        if (!seq.draw)
+        if (host.beat)
+            host.beat();
+        if (!seq.draw || !drawn_frame(i, seq.frames, every))
             continue;
         // (The first picture is drawn once before it is timed: what a picture is first drawn with,
-        // the models and textures sent to the GPU among it, is no part of a frame's time.)
+        // the models and textures sent to the GPU among it, is no part of a frame's time. Where
+        // the GPU draws, it is drawn on and on for a moment, so that the GPU is at its pace.)
         std::uint64_t warming = 0;
         if (i == 1) {
             const std::uint64_t began = now();
             run.draw(clock.sub_tick());
+            if (kind != pass_kind::check)
+                for (int n = 1; n < most_warming && now() - began < options.warm_ns; ++n) {
+                    run.draw(clock.sub_tick());
+                    if (host.beat)
+                        host.beat();
+                }
             warming = now() - began;
         }
+        core::take_submitted();
         if (kind == pass_kind::stages)
             core::stages_begin();
         const auto& picture = run.draw(clock.sub_tick());
         if (kind == pass_kind::stages)
             out.stages += core::stages_end();
+        const auto counts = core::take_submitted();
+        out.smoothable = out.smoothable || counts.smoothable;
+        out.drawn.emplace(i, counts);
         if (picture.width != options.width || picture.height != options.height)
             return wrong_size(run, picture, options);
         const std::uint64_t at = now();
-        out.frame_ms.push_back(static_cast<double>(at - last - warming) / 1e6);
+        out.frame_ms.push_back(
+            static_cast<double>(at - (every > 1 ? frame_began : last) - warming) / 1e6);
         last = at;
     }
     out.ticks = static_cast<std::uint64_t>(clock.ticks());
@@ -216,10 +279,21 @@ measured measure(const sequence& seq, stage_host& host, const run_options& optio
     }
     out.state_hash = check.state;
     out.seen = check.seen;
+    out.drawn = check.at_expected     ? *check.at_expected
+                : check.drawn.empty() ? core::submitted_counts{}
+                                      : check.drawn.rbegin()->second;
+    out.drawn_every = options.timed_every;
+    out.drawn.smoothable = check.smoothable;
     bool differs = !check.expected;
     const auto same = [&](const pass_result& p) {
         differs = differs || p.state != check.state || p.picture != check.picture ||
                   p.ticks != check.ticks;
+        // (A frame two passes both drew was given the same to draw in both.)
+        for (const auto& [frame, counts] : p.drawn) {
+            const auto found = check.drawn.find(frame);
+            differs = differs || (found != check.drawn.end() && !(found->second == counts));
+        }
+        out.drawn.smoothable = out.drawn.smoothable || p.smoothable;
     };
 
     double seconds = 0;
@@ -249,7 +323,8 @@ measured measure(const sequence& seq, stage_host& host, const run_options& optio
             return out;
         same(staged);
         const double total = std::accumulate(staged.frame_ms.begin(), staged.frame_ms.end(), 0.0);
-        out.stages = stage_pass{staged.stages, total / static_cast<double>(seq.frames)};
+        const auto frames = static_cast<int>(staged.frame_ms.size());
+        out.stages = stage_pass{staged.stages, total / std::max(1, frames), frames};
     }
 
     out.content = differs ? "differs" : check.compared > 0 ? "ok" : "unchecked";

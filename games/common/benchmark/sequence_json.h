@@ -20,6 +20,9 @@ struct expectation {
     std::uint64_t tick = 0;
     std::string picture; ///< of the software picture without anti-aliasing (empty: none)
     std::string state;   ///< of the game's state (empty: none)
+    /// What the picture at the tick is given to draw, on every path: the bodies with a mesh, their
+    /// parts and their triangles (none: not compared).
+    std::optional<std::uint64_t> bodies{}, draws{}, triangles{};
 };
 
 struct practice_fight {

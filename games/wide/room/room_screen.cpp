@@ -626,6 +626,10 @@ bool screen::at_rest() const {
            !talk_page_ && !trade_page_ && !d.talking() && !d.leaving() && pending_act_ < 0;
 }
 
+bool screen::asks_player() const {
+    return assets_.room->choice().has_value() || talk_ != nullptr;
+}
+
 nlohmann::json screen::kept() const {
     nlohmann::json args = nlohmann::json::object();
     if (!assets_.arguments.empty())

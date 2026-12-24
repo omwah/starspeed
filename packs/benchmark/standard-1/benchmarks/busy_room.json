@@ -6,5 +6,5 @@
   "seed": 1,
   "frames": 1200,
   "order": 4,
-  "expect": [{"tick": 700, "picture": "220edc2a37f83630", "state": "3fb82fe30074ce3b"}]
+  "expect": [{"tick": 700, "picture": "220edc2a37f83630", "state": "3fb82fe30074ce3b", "bodies": 0, "draws": 0, "triangles": 0}]
 }

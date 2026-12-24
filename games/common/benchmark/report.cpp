@@ -111,8 +111,8 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
     out["cpu_ms_mean"] = json();
     out["gpu_wait_ms_mean"] = json();
     out["stages_ms"] = json();
-    if (m.stages && m.frames_per_pass > 0) {
-        const double frames = m.frames_per_pass;
+    if (m.stages && m.stages->frames > 0) {
+        const double frames = m.stages->frames;
         json stages = json::object();
         for (std::size_t i = 0; i < core::stage_count; ++i) {
             const auto s = static_cast<core::stage>(i);
@@ -132,12 +132,26 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
     out["peak_memory_mib"] = peak_memory_mib;
     out["content"] = m.content;
     out["state_hash"] = core::hash_text(m.state_hash);
+    // What was given to draw, beside what the sequence says is.
+    out["drawn_every"] = m.drawn_every;
+    out["bodies"] = seq.draw ? json(m.drawn.bodies) : json();
+    out["draws"] = seq.draw ? json(m.drawn.draws) : json();
+    json stated;
+    for (const auto& e : seq.expect)
+        if (stated.is_null() && e.triangles)
+            stated = *e.triangles;
+    out["triangles"] = {{"stated", stated}, {"drawn", seq.draw ? json(m.drawn.triangles) : json()}};
     for (const auto& e : m.seen) {
         json at{{"tick", e.tick}};
         if (!e.state.empty())
             at["state"] = e.state;
         if (!e.picture.empty())
             at["picture"] = e.picture;
+        if (e.triangles) {
+            at["bodies"] = *e.bodies;
+            at["draws"] = *e.draws;
+            at["triangles"] = *e.triangles;
+        }
         out["seen"].push_back(std::move(at));
     }
     if (m.faulted)
@@ -191,6 +205,11 @@ json definitions() {
         {"cpu_ms_mean", "frame time less the wait for the GPU, from the pass with stage timers"},
         {"gpu_wait_ms_mean",
          "estimate: the wait for the GPU, copying included, from the pass with stage timers"},
+        {"triangles_drawn",
+         "triangles handed to be drawn at the first tick 'expect' names (else in the last frame), "
+         "before any is left out as turned away or outside the picture"},
+        {"spread", "half the difference of the fastest and slowest timed pass, of their mean"},
+        {"drifting", "the first and last timed pass more than 5% apart"},
         {"performance", "100 x the harmonic mean of the scenes' average frames a second"},
         {"smoothness", "100 x the harmonic mean of the scenes' 1% lows"},
         {"window", "not included: no picture is sent to a window"}};
@@ -214,6 +233,7 @@ json scores_of(const json& results, std::string_view set, std::span<const draw_p
         std::vector<scored_scene> scenes;
         std::string why = unmeasured;
         bool failed = false, faulted = false, differs = false, assertions = false;
+        bool drifted = false;
         for (const auto& r : results) {
             if (text_of(r, "set") != set || text_of(r, "path") != name_of(path))
                 continue;
@@ -222,8 +242,10 @@ json scores_of(const json& results, std::string_view set, std::span<const draw_p
                 continue;
             }
             if (r.contains("flags"))
-                for (const auto& flag : r["flags"])
+                for (const auto& flag : r["flags"]) {
                     faulted = faulted || flag == "gpu_fault";
+                    drifted = drifted || (flag == "drifting" && is_scored(r));
+                }
             differs = differs || text_of(r, "content") == "differs";
             if (is_scored(r))
                 scenes.push_back({text_of(r, "scene"), text_of(r, "group"), number_of(r, "fps_avg"),
@@ -249,7 +271,8 @@ json scores_of(const json& results, std::string_view set, std::span<const draw_p
                  {"resolution", {j.width, j.height}},
                  {"performance", json()},
                  {"smoothness", json()},
-                 {"why_none", why.empty() ? json() : json(why)}};
+                 {"why_none", why.empty() ? json() : json(why)},
+                 {"drifting", drifted}};
         if (why.empty()) {
             one["performance"] = scored->performance;
             one["smoothness"] = scored->smoothness;
@@ -280,10 +303,14 @@ std::string without_places(std::string text,
 
 namespace {
 
+/// Beside a score one of whose scenes' passes drifted.
+constexpr const char* drift_mark = "   (drifting: a scene's passes moved over 5%)";
+
 std::string score_words(const json& score) {
     if (score["performance"].is_number())
         return with_thousands(score["performance"].get<long long>()) + " / " +
-               with_thousands(score["smoothness"].get<long long>());
+               with_thousands(score["smoothness"].get<long long>()) +
+               (score.value("drifting", false) ? drift_mark : "");
     return "no score (" + text_of(score, "why_none") + ")";
 }
 
@@ -312,9 +339,13 @@ std::string table_of(const json& results, std::string_view path) {
     };
 
     constexpr std::size_t names = 24;
+    // (On a GPU path, the wait for the GPU stands beside the frames a second.)
+    const bool gpu = path != name_of(draw_path::software);
     std::string out = padded("by scene", names) + padded("avg FPS", 8, true) +
+                      (gpu ? padded("GPU ms", 8, true) : std::string()) +
                       padded("1% low", 9, true) + padded("P99 ms", 9, true) +
-                      padded("tick ms", 9, true) + padded("share", 7, true) + "\n";
+                      padded("tick ms", 9, true) + padded("triangles", 11, true) +
+                      padded("share", 7, true) + "\n";
     const auto line = [&](const std::string& name, const json& r, const std::string& of_score) {
         out += padded(name, names);
         if (r.contains("error")) {
@@ -322,11 +353,18 @@ std::string table_of(const json& results, std::string_view path) {
             return;
         }
         const bool drawn = r.contains("fps_avg");
-        out += padded(drawn ? format("%.0f", number_of(r, "fps_avg")) : "-", 8, true) +
-               padded(drawn ? format("%.0f", number_of(r, "fps_low1")) : "-", 9, true) +
-               padded(drawn ? format("%.1f", number_of(r["frame_ms"], "p99")) : "-", 9, true) +
-               padded(format("%.2f", number_of(r["tick_ms"], "mean")), 9, true) +
-               padded(of_score, 7, true);
+        const bool waited = r.contains("gpu_wait_ms_mean") && r["gpu_wait_ms_mean"].is_number();
+        const bool counted = r.contains("triangles") && r["triangles"]["drawn"].is_number();
+        out +=
+            padded(drawn ? format("%.0f", number_of(r, "fps_avg")) : "-", 8, true) +
+            (gpu ? padded(waited ? format("%.2f", number_of(r, "gpu_wait_ms_mean")) : "-", 8, true)
+                 : std::string()) +
+            padded(drawn ? format("%.0f", number_of(r, "fps_low1")) : "-", 9, true) +
+            padded(drawn ? format("%.1f", number_of(r["frame_ms"], "p99")) : "-", 9, true) +
+            padded(format("%.2f", number_of(r["tick_ms"], "mean")), 9, true) +
+            padded(counted ? with_thousands(r["triangles"]["drawn"].get<long long>()) : "-", 11,
+                   true) +
+            padded(of_score, 7, true);
         if (text_of(r, "content") == "differs")
             out += "  content differs";
         out += "\n";
@@ -348,14 +386,67 @@ std::string table_of(const json& results, std::string_view path) {
         });
         out += padded("  " + group, names);
         if (whole && made != scenes.end())
-            out += padded(format("%.0f", made->fps), 8, true) +
-                   padded(format("%.0f", made->low1), 9, true) + padded("", 18) +
+            out += padded(format("%.0f", made->fps), 8, true) + padded("", gpu ? 8 : 0) +
+                   padded(format("%.0f", made->low1), 9, true) + padded("", 29) +
                    padded(share(made->fps), 7, true);
         out += "\n";
         for (const json* member : rows)
             if (text_of(*member, "group") == group)
                 line("    " + text_of(*member, "title"), *member, "-");
     }
+    return out;
+}
+
+/// How far each scene's timed passes can be taken at their word, a column to each path.
+std::string steadiness_of(const json& results) {
+    std::vector<std::string> paths;
+    std::map<std::pair<double, std::string>,
+             std::pair<std::string, std::map<std::string, std::string>>>
+        rows; // (order, scene) -> its title and its cell of each path
+    for (const auto& r : results) {
+        if (r.contains("error") || !r.contains("fps_avg"))
+            continue;
+        const std::string path = text_of(r, "path");
+        if (std::ranges::find(paths, path) == paths.end())
+            paths.push_back(path);
+        std::string cell = r.contains("pass_spread_percent") && r["pass_spread_percent"].is_number()
+                               ? format("%.1f%%", number_of(r, "pass_spread_percent"))
+                               : std::string("-");
+        cell += " " + std::to_string(r.value("passes", 0)) + "p";
+        std::string marks;
+        if (r.contains("flags"))
+            for (const auto& flag : r["flags"]) {
+                const std::string name = flag.get<std::string>();
+                marks += name == "drifting"      ? "D"
+                         : name == "time_limit"  ? "T"
+                         : name == "few_samples" ? "F"
+                         : name == "gpu_fault"   ? "G"
+                                                 : "";
+            }
+        if (!marks.empty())
+            cell += " " + marks;
+        auto& row = rows[{number_of(r, "order"), text_of(r, "scene")}];
+        row.first = text_of(r, "title");
+        row.second[path] = std::move(cell);
+    }
+    if (rows.empty())
+        return {};
+    constexpr std::size_t names = 24, column = 16;
+    std::string out = "\n" + padded("passes: spread, count", names);
+    for (const auto& path : paths)
+        out += padded(path, column, true);
+    out += "\n";
+    for (const auto& [key, row] : rows) {
+        out += padded("  " + row.first, names);
+        for (const auto& path : paths) {
+            const auto cell = row.second.find(path);
+            out += padded(cell == row.second.end() ? "" : cell->second, column, true);
+        }
+        out += "\n";
+    }
+    out +=
+        "  D drifting (first and last pass over 5% apart), T stopped at the time limit short of\n"
+        "  three passes, F under 3,000 frames (the 1% low says little), G the GPU failed\n";
     return out;
 }
 
@@ -396,7 +487,7 @@ std::string summary(const json& file, std::string_view set_title) {
                    padded(text_of(*headline, "profile"), 12) +
                    padded(with_thousands((*headline)["performance"].get<long long>()), 11, true) +
                    padded(with_thousands((*headline)["smoothness"].get<long long>()), 13, true) +
-                   "\n";
+                   (headline->value("drifting", false) ? drift_mark : "") + "\n";
         else
             out += "  " + score_words(*headline) + "\n";
         out += "\n" + table_of(file["results"], path);
@@ -411,6 +502,7 @@ std::string summary(const json& file, std::string_view set_title) {
     }
     if (!others.empty())
         out += "\nOther paths:\n" + others;
+    out += steadiness_of(file["results"]);
     out += "\nOff screen: sending the picture to the window is not included, so these do not say\n"
            "which path is faster in play.\n";
     return out;

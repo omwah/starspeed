@@ -94,7 +94,11 @@ TEST(benchmark_program, writes_the_results_of_two_sequences) {
         EXPECT_EQ(r["picture"], (json{1280, 720}));
         EXPECT_EQ(r["ticks_per_pass"], 70); // (60 pictures of a 70-tick game)
         EXPECT_EQ(r["pass_frame_ms"].size(), 1u);
-        EXPECT_EQ(r["pass_frame_ms"][0].size(), 60u);
+        // (A quick run draws the first, the last and every fourth of the frames it times.)
+        EXPECT_EQ(r["pass_frame_ms"][0].size(), 16u);
+        EXPECT_EQ(r["drawn_every"], 4);
+        EXPECT_TRUE(r["triangles"]["stated"].is_null());
+        EXPECT_TRUE(r["triangles"]["drawn"].is_number());
         EXPECT_EQ(r["content"], "unchecked"); // (the passes agreed; nothing was expected)
         EXPECT_TRUE(r["gpu_wait_ms_mean"].is_null());
         EXPECT_GT(r["peak_memory_mib"].get<int>(), 0);

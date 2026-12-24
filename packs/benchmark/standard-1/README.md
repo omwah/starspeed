@@ -28,7 +28,9 @@ follows rays in plain Python: some ten to fifteen minutes on twenty threads. The
 hand (the rules began as The Long Ebb's).
 
 `SET.json` holds the SHA-256 of every file. While it says `"frozen": false` the set may still change, and figures taken with it are not
-to be compared; `python3 tools/derive.py books` writes it again after a change. `ASSETS.toml` says what made each file,
+to be compared; `python3 tools/derive.py books` writes it again after a change. Art that changes what is drawn changes
+the sequences' expected values too: `tools/benchmark_expect.py` of the project writes them again from a run (it says
+how at its top). `ASSETS.toml` says what made each file,
 and where what was not made here is from. Everything is CC0 1.0 (`LICENSE`).
 
 The 2D screens are laid out in 640 by 360 units. The hall's people and things are drawn at four pixels to a unit and shown at a

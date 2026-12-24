@@ -82,6 +82,13 @@ std::vector<std::string> list_of(const std::string& text) {
     return out;
 }
 
+/// The file a job's process says it goes on in, a byte at a time.
+fs::path beat_file(const fs::path& out) {
+    fs::path beats = out;
+    beats += ".beat";
+    return beats;
+}
+
 /// The places no result may tell, each with what stands for it.
 std::vector<std::pair<std::string, std::string>> private_places(const fs::path& data,
                                                                 const fs::path& temp) {
@@ -213,6 +220,10 @@ std::chrono::seconds time_limit(const bench::sequence& seq) {
                                 30 * static_cast<long long>(seq.frames));
 }
 
+/// How long a sequence's process may say nothing before it is taken to hang. It says it goes on
+/// after each tick and each picture, the slowest of which in software takes seconds.
+constexpr std::chrono::minutes silence_limit{5};
+
 struct wanted_run {
     std::vector<bench::draw_path> paths{bench::draw_path::software, bench::draw_path::readback};
     int width = 1920, height = 1080;
@@ -281,15 +292,15 @@ int run_benchmark(const benchmark_options& o) {
     }
 
     // What is measured: a game's own sequences, or the standard set's.
-    const bool standard = o.data.empty();
+    const bool from_set = o.data.empty();
     fs::path dir = o.data;
-    if (standard) {
+    if (from_set) {
         std::vector<fs::path> looked;
         dir = find_standard_set(o.set_dir, program, looked);
         if (dir.empty()) {
             std::fprintf(stderr, "benchmark: the standard set was not found. Looked in:\n");
             for (const auto& place : looked)
-                std::fprintf(stderr, "  %s\n", place.string().c_str());
+                std::fprintf(stderr, "  %s\n", utf8(place).c_str());
             std::fprintf(stderr, "Name it with --benchmark-set, or measure a pack's own "
                                  "sequences with --data.\n");
             return 1;
@@ -332,7 +343,15 @@ int run_benchmark(const benchmark_options& o) {
                      pack->second.c_str());
         return 1;
     }
-    const std::string set = standard ? "standard" : pack->first;
+    // (Only a folder whose list says it is the standard set is called that.)
+    const auto said = bench::read_set_list(dir);
+    const bool standard = from_set && said && said->set == "standard";
+    if (from_set && !standard)
+        std::fprintf(stderr, "benchmark: this is not the standard set (its SET.json does not say "
+                             "so): it is measured as a pack's own sequences\n");
+    const std::string set = standard                    ? "standard"
+                            : pack->first == "standard" ? "pack-standard"
+                                                        : pack->first;
 
     // Each file read, so that the order is the summary's and a bad one is said at once.
     struct entry {
@@ -388,7 +407,7 @@ int run_benchmark(const benchmark_options& o) {
     // always does.)
     std::error_code listed;
     std::vector<std::string> changed;
-    if (standard || fs::is_regular_file(dir / "SET.json", listed))
+    if (from_set || fs::is_regular_file(dir / "SET.json", listed))
         changed = bench::differences_from_set_list(dir);
     if (!changed.empty()) {
         std::fprintf(stderr, "benchmark: the set's files are not those SET.json lists, so there is "
@@ -414,7 +433,6 @@ int run_benchmark(const benchmark_options& o) {
             out = folder / (id + "-" + std::to_string(i) + ".json");
     }
 
-    const auto version = bench::set_version(dir);
     json file{
         {"format", bench::results_format},
         {"run",
@@ -435,7 +453,8 @@ int run_benchmark(const benchmark_options& o) {
           {"software_gpu", json()}}},
         {"definitions", bench::definitions()},
         {"sets", json::array({{{"id", set},
-                               {"version", version ? json(*version) : json()},
+                               {"version", said && said->version ? json(*said->version) : json()},
+                               {"frozen", said ? json(said->frozen) : json()},
                                {"kind", standard ? "standard" : "pack"},
                                {"files_sha256", bench::hash_of_files(bench::file_hashes(dir))}}})},
         {"scores", json::array()},
@@ -443,13 +462,15 @@ int run_benchmark(const benchmark_options& o) {
     std::string set_title = pack->second;
     if (standard) {
         set_title = "Standard set";
-        if (version)
-            set_title += " " + std::to_string(*version);
+        if (said->version)
+            set_title += " " + std::to_string(*said->version);
     }
+    if (said && !said->frozen)
+        set_title += " (not frozen)";
 
     // (Written once before anything is run: a file that cannot be written is found now.)
     if (!write_text(out, json_text(file))) {
-        std::fprintf(stderr, "benchmark: cannot write %s\n", out.string().c_str());
+        std::fprintf(stderr, "benchmark: cannot write %s\n", utf8(out).c_str());
         return 1;
     }
     const auto places = private_places(dir, temp.path);
@@ -497,9 +518,15 @@ int run_benchmark(const benchmark_options& o) {
                 std::fprintf(stderr, "benchmark: cannot write a job\n");
                 return 1;
             }
+            const platform::child_watch watch{[beats = beat_file(j.out)] {
+                                                  std::error_code none;
+                                                  const auto size = fs::file_size(beats, none);
+                                                  return none ? std::uint64_t{0} : size;
+                                              },
+                                              silence_limit};
             const auto status =
                 platform::run_child({utf8(program), "--benchmark-child", utf8(job_file)},
-                                    environment, time_limit(*e.read));
+                                    environment, time_limit(*e.read), watch);
             const auto text = read_text(j.out);
             const auto told = text ? json::parse(*text, nullptr, false) : json();
             if (!status || !told.is_object()) {
@@ -555,11 +582,11 @@ int run_benchmark(const benchmark_options& o) {
     file["scores"] =
         bench::scores_of(file["results"], set, wanted->paths, base, unmeasured, unavailable);
     if (!write_text(out, json_text(file))) {
-        std::fprintf(stderr, "benchmark: cannot write %s\n", out.string().c_str());
+        std::fprintf(stderr, "benchmark: cannot write %s\n", utf8(out).c_str());
         return 1;
     }
     std::fputs(bench::summary(file, set_title).c_str(), stdout);
-    std::printf("Saved: %s\n", out.string().c_str());
+    std::printf("Saved: %s\n", utf8(out).c_str());
     return failed || measured == 0 ? 1 : 0;
 #endif
 }
@@ -575,7 +602,7 @@ fs::path benchmark_child_path(const char* given) {
 std::optional<bench::job> read_benchmark_job(const fs::path& path) {
     const auto text = read_text(path);
     if (!text) {
-        std::fprintf(stderr, "benchmark: cannot read the job %s\n", path.string().c_str());
+        std::fprintf(stderr, "benchmark: cannot read the job %s\n", utf8(path).c_str());
         return std::nullopt;
     }
     auto job = bench::parse_job(*text);
@@ -659,6 +686,15 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         std::filesystem::create_directories(stage.save_dir, ec);
     };
     host.events = &stage.host.events();
+    host.beat = [beats = beat_file(job.out),
+                 last = std::chrono::steady_clock::time_point()]() mutable {
+        // (Once a second at most.)
+        const auto now = std::chrono::steady_clock::now();
+        if (now - last < std::chrono::seconds(1))
+            return;
+        last = now;
+        std::ofstream(beats, std::ios::binary | std::ios::app) << '.';
+    };
     host.state = [&stage] { return stage.engine->state_hash(); };
     if (gpu)
         host.faults = [gpu] { return gpu->faults() + (gpu->lost() ? 1u : 0u); };
@@ -712,8 +748,18 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         };
 
     bench::run_options options;
-    if (job.quick)
+    if (job.quick) {
         options.rules = bench::quick_rules;
+        options.timed_every = 4;
+    }
+    // (Software drawing is what takes the run its time: the passes that measure nothing by the
+    // frame draw some of them. A GPU is given every picture, and drawn to its pace first.)
+    if (job.path == bench::draw_path::software) {
+        options.check_every = 20;
+        options.stage_every = 10;
+    } else {
+        options.warm_ns = 1'000'000'000;
+    }
     options.width = job.width;
     options.height = job.height;
     options.own_width = stage.own_width;

@@ -366,5 +366,15 @@ TEST(child_process, waits_for_a_child_and_stops_one_that_runs_too_long) {
     const auto hung = run_child({"/bin/sleep", "600"}, unchanged, milliseconds(200));
     ASSERT_FALSE(hung);
     EXPECT_NE(hung.error().message.find("was stopped"), std::string::npos);
+    // (One that goes on saying it goes on is left to; one that says no more is not.)
+    std::uint64_t beats = 0;
+    const child_watch talking{[&beats] { return ++beats; }, milliseconds(300)};
+    const auto slow = run_child({"/bin/sleep", "1"}, unchanged, milliseconds(60000), talking);
+    ASSERT_TRUE(slow) << slow.error().message;
+    EXPECT_EQ(*slow, 0);
+    const child_watch quiet{[] { return std::uint64_t{7}; }, milliseconds(300)};
+    const auto stuck = run_child({"/bin/sleep", "600"}, unchanged, milliseconds(60000), quiet);
+    ASSERT_FALSE(stuck);
+    EXPECT_NE(stuck.error().message.find("no sign of life"), std::string::npos);
 }
 #endif
