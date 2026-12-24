@@ -205,6 +205,8 @@ private:
     void settle();
     /// The same where a layer is kept; nothing otherwise (the world's brushes stay kept).
     void settle_layer();
+    /// What `describe_frame` tells, for this renderer's own use.
+    frame told();
     /// Paints the world's brushes where they are kept, on the planes that hold them.
     void resolve_world_now();
     /// Drops a kept layer and what was drawn over it: the screen is the under planes again. The
@@ -240,6 +242,13 @@ private:
     layer_place layer_at_{};
     content::palette layer_palette_{};
     std::vector<pending_blend> blends_;
+    /// Whether the frame with the layer put in has been told to a caller (it has been shown, as a
+    /// rule, and the next is about to be drawn).
+    bool told_ = false;
+    /// The first `held_` of the colours waiting were laid in `held_palette_`: the palette was
+    /// changed after the frame was told, and the frame not made whole for it.
+    std::size_t held_ = 0;
+    content::palette held_palette_{};
 
     bool keep_brushes_ = true;
     /// The world's brushes kept: their open pixels are in the screen's planes (the under planes

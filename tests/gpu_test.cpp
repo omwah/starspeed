@@ -238,6 +238,33 @@ private:
 
 } // namespace
 
+TEST_F(gpu, pictures_sent_together_arrive_whole_however_large_they_are) {
+    // Two pictures that do not fit the buffer uploads go through side by side, sent with one
+    // model, and one larger than all of it: each is drawn in its own colour.
+    const auto solid = [](int w, int h, std::array<std::uint8_t, 4> c) {
+        content::image picture;
+        picture.width = w;
+        picture.height = h;
+        picture.format = content::pixel_format::rgba8;
+        for (int i = 0; i < w * h; ++i)
+            picture.pixels.insert(picture.pixels.end(), c.begin(), c.end());
+        return picture;
+    };
+    const std::array<std::array<std::uint8_t, 4>, 3> colours{
+        {{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}}};
+    auto model = test::square(37, {1, 1, 1, 1});
+    model.textures = {solid(1024, 700, colours[0]), solid(1024, 700, colours[1]),
+                      solid(1500, 1000, colours[2])};
+    const auto view = test::straight_view(64, 40);
+    for (const int which : {0, 1, 2}) {
+        model.parts[0].texture = which;
+        rgba_canvas canvas(64, 40, 1);
+        paint(canvas, model, view, 0, 400, 0);
+        EXPECT_EQ(canvas.at(32, 20), colours[static_cast<std::size_t>(which)]) << which;
+    }
+    EXPECT_FALSE(device->lost());
+}
+
 TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_copied) {
     // A textured, lit square over a canvas that holds pixels already, odd sizes, two pixels a unit
     // too: the painter's layer laid over from where the device read it back, against the layer

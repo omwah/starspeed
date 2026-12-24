@@ -49,6 +49,8 @@ struct sequence {
     std::vector<expectation> expect;
     /// Measured once more with smooth motion off, to tell what it costs (not scored).
     bool cost_of_interpolation = false;
+    /// False: drawn without anti-aliasing whatever the profile asks.
+    bool antialias = true;
 };
 
 /// The frames a sequence may measure, and the fewest of one that counts toward a score.

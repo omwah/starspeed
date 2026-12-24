@@ -21,6 +21,9 @@ using core::errc;
 
 namespace {
 
+/// The bytes of the buffer uploads go through: more than a model is, as a rule.
+constexpr std::uint32_t staging_size = 4u << 20;
+
 /// What the vertex shader is given with each draw (its uniform block).
 struct draw_block {
     float clip[16];
@@ -146,6 +149,17 @@ void sdl_gpu_surface::shut_down() {
     lost_ = true;
     if (!device_)
         return;
+    if (batch_) {
+        SDL_EndGPUCopyPass(batch_copy_);
+        SDL_CancelGPUCommandBuffer(batch_);
+        batch_ = nullptr;
+        batch_copy_ = nullptr;
+    }
+    batching_ = false;
+    if (staging_)
+        SDL_ReleaseGPUTransferBuffer(device_, staging_);
+    staging_ = nullptr;
+    staging_at_ = 0;
     SDL_WaitForGPUIdle(device_);
     for (auto& [id, m] : meshes_) {
         SDL_ReleaseGPUBuffer(device_, m.points);
@@ -209,39 +223,41 @@ std::string sdl_gpu_surface::driver_version() const {
     return {};
 }
 
-core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
-                                           SDL_GPUBuffer* buffer, SDL_GPUTexture* texture,
-                                           std::uint32_t w, std::uint32_t h) {
-    if (lost())
-        return core::fail(errc::io, "gpu: the device is lost");
+core::result<void> sdl_gpu_surface::record_upload(SDL_GPUCopyPass* copy, const void* data,
+                                                  std::uint32_t size, SDL_GPUBuffer* buffer,
+                                                  SDL_GPUTexture* texture, std::uint32_t w,
+                                                  std::uint32_t h) {
     SDL_GPUTransferBufferCreateInfo info{};
     info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    info.size = size;
-    SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &info);
+    // (What is larger than the staging buffer has one of its own.)
+    const bool alone = size > staging_size;
+    info.size = alone ? size : staging_size;
+    SDL_GPUTransferBuffer* transfer = alone ? nullptr : staging_;
+    if (!transfer)
+        transfer = SDL_CreateGPUTransferBuffer(device_, &info);
     if (!transfer)
         return std::unexpected(refused("a transfer buffer"));
-    void* to = SDL_MapGPUTransferBuffer(device_, transfer, false);
+    if (!alone)
+        staging_ = transfer;
+    // (Copies take their pictures' pixels and their buffers' bytes at a multiple of these.)
+    constexpr std::uint32_t step = 16;
+    const bool full = !alone && staging_at_ > staging_size - size;
+    const std::uint32_t at = alone || full ? 0 : staging_at_;
+    void* to = SDL_MapGPUTransferBuffer(device_, transfer, full);
     if (!to) {
-        SDL_ReleaseGPUTransferBuffer(device_, transfer);
+        if (alone)
+            SDL_ReleaseGPUTransferBuffer(device_, transfer);
         return std::unexpected(refused("mapping a transfer buffer"));
     }
-    std::memcpy(to, data, size);
+    std::memcpy(static_cast<std::uint8_t*>(to) + at, data, size);
     SDL_UnmapGPUTransferBuffer(device_, transfer);
+    if (!alone)
+        staging_at_ = std::min(staging_size, (at + size + step - 1) / step * step);
     core::count_uploaded(size);
-    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
-    if (!cmd) {
-        SDL_ReleaseGPUTransferBuffer(device_, transfer);
-        return std::unexpected(device_failed("a command buffer"));
-    }
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
-    if (!copy) {
-        SDL_CancelGPUCommandBuffer(cmd);
-        SDL_ReleaseGPUTransferBuffer(device_, transfer);
-        return std::unexpected(refused("a copy pass"));
-    }
     if (texture) {
         SDL_GPUTextureTransferInfo from{};
         from.transfer_buffer = transfer;
+        from.offset = at;
         SDL_GPUTextureRegion region{};
         region.texture = texture;
         region.w = w;
@@ -251,20 +267,60 @@ core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
     } else {
         SDL_GPUTransferBufferLocation from{};
         from.transfer_buffer = transfer;
+        from.offset = at;
         SDL_GPUBufferRegion region{};
         region.buffer = buffer;
         region.size = size;
         SDL_UploadToGPUBuffer(copy, &from, &region, false);
     }
+    // (The device keeps it until the commands that read it are done.)
+    if (alone)
+        SDL_ReleaseGPUTransferBuffer(device_, transfer);
+    return {};
+}
+
+core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
+                                           SDL_GPUBuffer* buffer, SDL_GPUTexture* texture,
+                                           std::uint32_t w, std::uint32_t h) {
+    if (lost())
+        return core::fail(errc::io, "gpu: the device is lost");
+    SDL_GPUCommandBuffer* cmd = batch_;
+    SDL_GPUCopyPass* copy = batch_copy_;
+    if (!cmd) {
+        cmd = SDL_AcquireGPUCommandBuffer(device_);
+        if (!cmd)
+            return std::unexpected(device_failed("a command buffer"));
+        copy = SDL_BeginGPUCopyPass(cmd);
+        if (!copy) {
+            SDL_CancelGPUCommandBuffer(cmd);
+            return std::unexpected(refused("a copy pass"));
+        }
+    }
+    auto recorded = record_upload(copy, data, size, buffer, texture, w, h);
+    if (batching_) {
+        batch_ = cmd;
+        batch_copy_ = copy;
+        return recorded;
+    }
     SDL_EndGPUCopyPass(copy);
-    SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
-    const bool done = fence && SDL_WaitForGPUFences(device_, true, &fence, 1);
-    if (fence)
-        SDL_ReleaseGPUFence(device_, fence);
-    SDL_ReleaseGPUTransferBuffer(device_, transfer);
-    if (!done)
+    if (!recorded) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return recorded;
+    }
+    if (!SDL_SubmitGPUCommandBuffer(cmd))
         return std::unexpected(device_failed("an upload"));
     return {};
+}
+
+void sdl_gpu_surface::end_uploads() {
+    batching_ = false;
+    if (!batch_)
+        return;
+    SDL_EndGPUCopyPass(batch_copy_);
+    SDL_GPUCommandBuffer* cmd = std::exchange(batch_, nullptr);
+    batch_copy_ = nullptr;
+    if (!SDL_SubmitGPUCommandBuffer(cmd))
+        (void)device_failed("an upload");
 }
 
 core::result<int> sdl_gpu_surface::upload_mesh(std::span<const render::gpu_vertex> points,
@@ -549,16 +605,26 @@ core::result<void> sdl_gpu_surface::draw_samples(const render::mesh_layer& layer
             return std::unexpected(refused("a layer"));
     }
     const auto rings = rings_of(layer);
-    if (!rings.empty()) {
-        const auto size = static_cast<std::uint32_t>(rings.size() * sizeof(glow_ring));
-        if (auto sized = samples_->size_glows(size); !sized)
+    const auto rings_size = static_cast<std::uint32_t>(rings.size() * sizeof(glow_ring));
+    if (!rings.empty())
+        if (auto sized = samples_->size_glows(rings_size); !sized)
             return sized;
-        if (auto sent = upload(rings.data(), size, samples_->glows()); !sent)
-            return sent;
-    }
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
     if (!cmd)
         return std::unexpected(device_failed("a command buffer"));
+    if (!rings.empty()) {
+        SDL_GPUCopyPass* send = SDL_BeginGPUCopyPass(cmd);
+        if (!send) {
+            SDL_CancelGPUCommandBuffer(cmd);
+            return std::unexpected(refused("a copy pass"));
+        }
+        auto sent = record_upload(send, rings.data(), rings_size, samples_->glows());
+        SDL_EndGPUCopyPass(send);
+        if (!sent) {
+            SDL_CancelGPUCommandBuffer(cmd);
+            return sent;
+        }
+    }
     if (auto recorded = samples_->record(cmd, layer); !recorded) {
         SDL_CancelGPUCommandBuffer(cmd);
         return recorded;
@@ -618,6 +684,8 @@ public:
     core::result<int> upload_texture(const content::image& rgba) override {
         return gpu_->upload_texture(rgba);
     }
+    void begin_uploads() override { gpu_->begin_uploads(); }
+    void end_uploads() override { gpu_->end_uploads(); }
     void release_mesh(int mesh) override { gpu_->release_mesh(mesh); }
     void release_texture(int texture) override { gpu_->release_texture(texture); }
     core::result<content::image> draw_layer(int width, int height, const render::rect& scissor,

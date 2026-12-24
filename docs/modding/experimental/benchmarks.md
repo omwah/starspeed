@@ -25,7 +25,9 @@ A sequence is played once to check what it shows, then timed, then once more wit
 The ticks of every frame are run every time. In software, where drawing takes the run its time, the pass that checks
 draws the first frame, the last, one in 20 and each tick `expect` names, and the pass with timers one in 10; the timed
 passes of a full run draw every frame. A GPU is given every frame, and draws the first one over and over for a second
-before a timed pass, untimed, so that it is at its pace.
+before a timed pass, untimed, so that everything is loaded. That does not hold its clocks up: a GPU that has time to
+spare between frames lowers them again, so the figures of the read-back path depend on how busy it was. They are
+marked "clocks not held"; what anti-aliasing adds there can come out far off, or below nothing.
 
 ## Profiles and paths
 
@@ -37,7 +39,13 @@ in software above all.
 The `executor` path is as the window draws with a GPU, one frame in flight, but the picture is not sent to a window.
 
 The summary gives, for the headline path, what each profile's anti-aliasing adds to each scene's frame and what smooth
-motion adds where a sequence asks for that, in milliseconds. A quick run has Standard alone and no such figures.
+motion adds where a sequence asks for that, in milliseconds. Smooth motion is measured right after Standard, in as many
+passes, and reads "within noise" when it is under what the passes of either differ by. On the `executor` path a cost
+of anti-aliasing with no wait for the GPU is marked as the processor's. A quick run has Standard alone and no such
+figures.
+
+Each result of a GPU path also says the bytes copied back from the GPU a frame (`read_back_bytes_mean`) and the layers
+of meshes a frame with a part the processor drew (`cpu_layers_per_frame`).
 
 ## A sequence
 
@@ -68,6 +76,7 @@ motion adds where a sequence asks for that, in milliseconds. A quick run has Sta
 | `scored` | counts toward the score (default true); under 600 frames a sequence is not scored whatever this says |
 | `group` | sequences of one group count as one scene in the score |
 | `order` | its place in the summary, then by file name |
+| `antialias` | `false`: drawn without anti-aliasing whatever the profile asks, so Medium and High take its Standard result (default true) |
 | `cost_of_interpolation` | `true`: measured once more with smooth motion off, to tell what it costs (not scored; default false) |
 | `expect` | what is to be found at a tick: see below |
 

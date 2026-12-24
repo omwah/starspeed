@@ -99,6 +99,7 @@ TEST(benchmark_sequence, is_read_and_what_is_wrong_is_refused) {
     EXPECT_EQ(read->answers, (std::vector<int>{2, 1}));
     EXPECT_EQ(read->group, "ladder");
     EXPECT_FALSE(read->seed);
+    EXPECT_TRUE(read->antialias);
     ASSERT_EQ(read->expect.size(), 1u);
     EXPECT_TRUE(bench::counts(*read));
 
@@ -110,6 +111,13 @@ TEST(benchmark_sequence, is_read_and_what_is_wrong_is_refused) {
     EXPECT_EQ(fight->fight->level, 2);
     EXPECT_FALSE(bench::counts(*fight)); // (too short to be scored)
 
+    const auto flat = bench::parse_sequence(
+        R"({"format": 1, "title": "S", "kind": "room", "room": "a", "frames": 600,
+            "antialias": false})",
+        "s");
+    ASSERT_TRUE(flat) << flat.error().message;
+    EXPECT_FALSE(flat->antialias);
+
     const std::string head = R"({"format": 1, "title": "t", "frames": 600, )";
     for (const std::string rest :
          {R"("kind": "scene3d"})",                              // no scene
@@ -117,6 +125,7 @@ TEST(benchmark_sequence, is_read_and_what_is_wrong_is_refused) {
           R"("kind": "room", "room": "a", "colour": 1})",       // unknown
           R"("kind": "room", "room": "a", "seed": -1})",        // out of range
           R"("kind": "room", "room": "a", "draw": 1})",         // not a switch
+          R"("kind": "room", "room": "a", "antialias": 4})",    // nor is this
           R"("kind": "replay", "recording": "../a.input"})",    // outside recordings/
           R"("kind": "replay", "recording": "a", "fight": 3})", // not a fight
           R"("kind": "film", "scene3d": "a"})",                 // no such kind
@@ -161,12 +170,16 @@ TEST(benchmark_job, is_read_back_as_written) {
     j.width = 2560;
     j.height = 1440;
     j.quick = true;
+    j.feature = true;
+    j.passes = 7;
     const auto read = bench::parse_job(bench::job_text(j));
     ASSERT_TRUE(read) << read.error().message;
     EXPECT_EQ(read->data, j.data);
     EXPECT_EQ(read->path, j.path);
     EXPECT_EQ(read->width, 2560);
     EXPECT_TRUE(read->quick);
+    EXPECT_TRUE(read->feature);
+    EXPECT_EQ(read->passes, 7);
     EXPECT_FALSE(bench::parse_job("{}"));
     EXPECT_EQ(bench::resolution_of("3840x2160"), (std::pair{3840, 2160}));
     EXPECT_FALSE(bench::resolution_of("800x600"));
@@ -433,6 +446,8 @@ TEST(benchmark_report, a_result_has_its_measures_and_a_score_says_why_it_is_none
                             "gpu_wait_ms_mean",
                             "tick_ms",
                             "stages_ms",
+                            "read_back_bytes_mean",
+                            "cpu_layers_per_frame",
                             "peak_memory_mib",
                             "hitches",
                             "pass_spread_percent",
@@ -444,6 +459,18 @@ TEST(benchmark_report, a_result_has_its_measures_and_a_score_says_why_it_is_none
     EXPECT_EQ(r["low1_samples"], 24);
     EXPECT_EQ(r["pass_frame_ms"].size(), 2u);
     EXPECT_TRUE(r["gpu_wait_ms_mean"].is_null()); // (software waits for no GPU)
+    EXPECT_TRUE(r["read_back_bytes_mean"].is_null());
+    // A GPU path tells what it read back, and the layers the processor drew, a frame.
+    bench::job gpu_job;
+    gpu_job.path = bench::draw_path::readback;
+    bench::measured m;
+    m.stages.emplace();
+    m.stages->frames = 4;
+    m.stages->totals.read_back = 4000;
+    m.stages->totals.cpu_layers = 2;
+    const auto on_gpu = bench::result_of(l.seq, "set", gpu_job, m, 1);
+    EXPECT_EQ(on_gpu["read_back_bytes_mean"], 1000);
+    EXPECT_EQ(on_gpu["cpu_layers_per_frame"], 0.5);
 
     const std::vector<bench::draw_path> paths{bench::draw_path::software,
                                               bench::draw_path::readback};
@@ -494,6 +521,52 @@ TEST(benchmark_report, content_that_differs_withholds_the_score) {
         EXPECT_TRUE(score["performance"].is_null());
         EXPECT_EQ(score["why_none"], assertions ? "built with assertions" : "content differs");
     }
+}
+
+TEST(benchmark_report, a_cost_that_cannot_be_taken_at_its_word_is_marked) {
+    const auto result = [](const char* path, const char* of, const char* purpose, double ms,
+                           double wait) {
+        return json{{"set", "s"},
+                    {"scene", "a"},
+                    {"title", "Scene"},
+                    {"path", path},
+                    {"profile", of},
+                    {"purpose", purpose},
+                    {"order", 1},
+                    {"frame_ms", {{"mean", ms}, {"p99", ms}}},
+                    {"tick_ms", {{"mean", 0.1}}},
+                    {"fps_avg", 1000.0 / ms},
+                    {"fps_low1", 1000.0 / ms},
+                    {"pass_spread_percent", 2.0},
+                    {"gpu_wait_ms_mean", wait}};
+    };
+    const auto told = [&](const char* path, double motion_off, double wait) {
+        json file{{"run", {{"resolution", {1920, 1080}}}},
+                  {"build", json::object()},
+                  {"machine", json::object()},
+                  {"scores", json::array({{{"path", path},
+                                           {"profile", "standard"},
+                                           {"performance", json()},
+                                           {"why_none", "quick run"}}})},
+                  {"results", json::array({result(path, "standard", "score", 10, wait),
+                                           result(path, "standard", "feature", motion_off, wait),
+                                           result(path, "medium", "score", 12, wait)})}};
+        return bench::summary(file, "Set");
+    };
+    const auto has = [](const std::string& in, const char* what) {
+        return in.find(what) != std::string::npos;
+    };
+    const auto back = told("readback", 9.9, 3);
+    EXPECT_TRUE(has(back, "clocks not held")) << back;
+    EXPECT_TRUE(has(back, "within noise")) << back; // (0.1 ms, under the passes' 0.2)
+    EXPECT_FALSE(has(back, "processor cost")) << back;
+    const auto device = told("executor", 9, 0.001);
+    EXPECT_TRUE(has(device, "processor cost: AA 4x")) << device;
+    EXPECT_TRUE(has(device, "+1.00")) << device;
+    EXPECT_FALSE(has(device, "within noise")) << device;
+    EXPECT_FALSE(has(device, "clocks not held")) << device;
+    const auto waited = told("executor", 9, 3);
+    EXPECT_FALSE(has(waited, "processor cost")) << waited;
 }
 
 TEST(benchmark_report, numbers_are_grouped_and_places_are_not_told) {

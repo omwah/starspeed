@@ -76,7 +76,8 @@ std::string job_text(const job& j) {
                              {"antialias", j.antialias},
                              {"interpolation", j.interpolation},
                              {"quick", j.quick},
-                             {"feature", j.feature}};
+                             {"feature", j.feature},
+                             {"passes", j.passes}};
     return out.dump(2);
 }
 
@@ -88,7 +89,7 @@ core::result<job> parse_job(std::string_view text) {
     for (const char* key : {"data", "sequence", "out", "path"})
         if (!in.contains(key) || !in[key].is_string())
             return bad();
-    for (const char* key : {"profile", "width", "height", "antialias"})
+    for (const char* key : {"profile", "width", "height", "antialias", "passes"})
         if (!in.contains(key) || !in[key].is_number_integer())
             return bad();
     for (const char* key : {"interpolation", "quick", "feature"})
@@ -100,8 +101,9 @@ core::result<job> parse_job(std::string_view text) {
     out.width = in["width"].get<int>();
     out.height = in["height"].get<int>();
     out.antialias = in["antialias"].get<int>();
-    if (!path || settings < 0 || settings > static_cast<int>(profile::custom) || out.width < 1 ||
-        out.height < 1 || out.antialias < 0)
+    out.passes = in["passes"].get<int>();
+    if (!path || out.passes < 0 || settings < 0 || settings > static_cast<int>(profile::custom) ||
+        out.width < 1 || out.height < 1 || out.antialias < 0)
         return bad();
     out.data = path_from(in["data"].get<std::string>());
     out.sequence = path_from(in["sequence"].get<std::string>());

@@ -732,13 +732,8 @@ public:
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         core::stage_scope placing(core::stage::mesh_build);
-        std::uint64_t parts = 0, triangles = 0;
-        for (const auto& part : model->parts)
-            if (well_formed(part)) {
-                ++parts;
-                triangles += part.indices.size() / 3;
-            }
-        core::count_body(parts, triangles);
+        const auto& drawn = count_of(*model);
+        core::count_body(drawn.parts, drawn.triangles);
         if (target_.layer) {
             // (Drawn on the layer with the pass, at `end`.)
             for (std::size_t s = 0; s < placed_.size(); ++s)
@@ -812,6 +807,27 @@ public:
 private:
     mesh_source meshes_;
     view3d view_{};
+    /// The parts of a model that are drawn and their triangles, counted once for the model (and
+    /// again where another has taken its place): telling which are reads every index.
+    struct counted {
+        std::uint64_t shape = 0, parts = 0, triangles = 0;
+    };
+    const counted& count_of(const mesh_model& model) {
+        const auto shape = shape_of(model);
+        const auto [it, added] = counted_.try_emplace(&model);
+        auto& c = it->second;
+        if (added || c.shape != shape) {
+            c = {shape, 0, 0};
+            for (const auto& part : model.parts)
+                if (well_formed(part)) {
+                    ++c.parts;
+                    c.triangles += part.indices.size() / 3;
+                }
+        }
+        return c;
+    }
+
+    std::map<const mesh_model*, counted> counted_;
     paint_target target_{};
     std::vector<float> depth_;
     bool depth_ready_ = false;
@@ -1016,6 +1032,9 @@ private:
         kept_model kept;
         kept.shape = shape;
         std::string refused;
+        // (A model's parts and pictures go in one go: a model made new while the game runs, a
+        // drive's flame, would else hold the picture up once for each.)
+        gpu_->begin_uploads();
         for (const auto& texture : model.textures) {
             const auto id = gpu_->upload_texture(texture);
             kept.textures.push_back(id ? *id : -1);
@@ -1032,6 +1051,7 @@ private:
             if (!id && refused.empty())
                 refused = id.error().message;
         }
+        gpu_->end_uploads();
         if (gpu_->lost())
             return nullptr;
         if (!refused.empty()) {

@@ -8,5 +8,6 @@
   "order": 13,
   "scored": true,
   "group": "ladder",
+  "antialias": false,
   "expect": [{"tick": 350, "picture": "35025dd20f7dcffc", "state": "e01c4cabdd77bb25", "bodies": 400, "draws": 3200, "triangles": 200000}]
 }

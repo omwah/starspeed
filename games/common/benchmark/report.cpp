@@ -113,6 +113,8 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
     out["cpu_ms_mean"] = json();
     out["gpu_wait_ms_mean"] = json();
     out["stages_ms"] = json();
+    out["read_back_bytes_mean"] = json();
+    out["cpu_layers_per_frame"] = json();
     if (m.stages && m.stages->frames > 0) {
         const double frames = m.stages->frames;
         json stages = json::object();
@@ -128,8 +130,13 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
         const double wait =
             static_cast<double>(m.stages->totals.at(core::stage::mesh_wait)) / 1e6 / frames;
         out["cpu_ms_mean"] = rounded(std::max(0.0, m.stages->frame_ms_mean - wait));
-        if (j.path != draw_path::software)
+        if (j.path != draw_path::software) {
             out["gpu_wait_ms_mean"] = rounded(wait);
+            out["read_back_bytes_mean"] =
+                m.stages->totals.read_back / static_cast<std::uint64_t>(m.stages->frames);
+            out["cpu_layers_per_frame"] =
+                rounded(static_cast<double>(m.stages->totals.cpu_layers) / frames);
+        }
     }
     out["peak_memory_mib"] = peak_memory_mib;
     out["content"] = m.content;
@@ -221,7 +228,14 @@ json definitions() {
         {"triangles_drawn",
          "triangles handed to be drawn at the first tick 'expect' names (else in the last frame), "
          "before any is left out as turned away or outside the picture"},
-        {"spread", "half the difference of the fastest and slowest timed pass, of their mean"},
+        {"spread", "the difference of the fastest and slowest timed pass, of their mean"},
+        {"read_back_bytes_mean",
+         "bytes copied back from the GPU a frame, from the pass with stage timers"},
+        {"cpu_layers_per_frame",
+         "layers of meshes a frame with a pass drawn by the processor, from the same pass"},
+        {"gpu_clocks",
+         "not held: a GPU that idles between frames runs slower, so the read-back path's figures "
+         "depend on how busy it was"},
         {"drifting", "the first and last timed pass more than 5% apart"},
         {"performance", "100 x the harmonic mean of the scenes' average frames a second"},
         {"smoothness", "100 x the harmonic mean of the scenes' 1% lows"},
@@ -485,12 +499,22 @@ std::string steadiness_of(const json& results) {
     return out;
 }
 
+/// A wait for the GPU this short, in milliseconds a frame, is none: what such a frame costs is
+/// the processor's.
+constexpr double no_wait_ms = 0.1;
+
+/// How far a result's frame time can be taken at its word, in milliseconds: its passes' spread
+/// (0: one pass, which tells none).
+double spread_ms(const json& r) {
+    return number_of(r, "pass_spread_percent") * number_of(r["frame_ms"], "mean") / 100.0;
+}
+
 /// What the settings that could be told apart cost each scene of one path, in milliseconds a frame:
 /// each profile's anti-aliasing, and smooth motion.
 std::string costs_of(const json& results, std::string_view path) {
     struct row {
         std::string title;
-        std::map<std::string, double> frame_ms; ///< by "standard", "medium", "high", "motion off"
+        std::map<std::string, const json*> of; ///< by "standard", "medium", "high", "motion off"
     };
     std::map<std::pair<double, std::string>, row> rows;
     std::set<std::string> columns;
@@ -503,13 +527,14 @@ std::string costs_of(const json& results, std::string_view path) {
         made.title = text_of(r, "title");
         if (r.contains("reused_from"))
             continue;
-        made.frame_ms[column] = number_of(r["frame_ms"], "mean");
+        made.of[column] = &r;
         if (column != "standard")
             columns.insert(column);
     }
     const std::vector<std::pair<std::string, std::string>> named{
         {"medium", "AA 4x"}, {"high", "AA 8x"}, {"motion off", "smooth motion"}};
     constexpr std::size_t names = 34, width = 15;
+    const bool read_back = path == name_of(draw_path::readback);
     std::string out = "\n" + padded("feature costs, ms a frame", names);
     for (const auto& [column, words] : named)
         if (columns.contains(column))
@@ -517,23 +542,47 @@ std::string costs_of(const json& results, std::string_view path) {
     out += "\n";
     bool any = false;
     for (const auto& [key, made] : rows) {
-        const auto standard = made.frame_ms.find("standard");
-        if (standard == made.frame_ms.end() || made.frame_ms.size() < 2)
+        const auto standard = made.of.find("standard");
+        if (standard == made.of.end() || made.of.size() < 2)
             continue;
         any = true;
         out += padded("  " + made.title, names);
+        const json& base = *standard->second;
+        std::string by_processor;
         for (const auto& [column, words] : named) {
             if (!columns.contains(column))
                 continue;
-            const auto found = made.frame_ms.find(column);
+            const auto found = made.of.find(column);
+            if (found == made.of.end()) {
+                out += padded("-", width, true);
+                continue;
+            }
+            const json& other = *found->second;
+            const bool motion = column == "motion off";
             // (Smooth motion costs what the frame takes with it less what it takes without.)
-            const double cost = found == made.frame_ms.end() ? 0
-                                : column == "motion off"     ? standard->second - found->second
-                                                             : found->second - standard->second;
-            out += padded(found == made.frame_ms.end() ? "-" : format("%+.2f", cost), width, true);
+            const double with =
+                number_of(base["frame_ms"], "mean") - number_of(other["frame_ms"], "mean");
+            const double cost = motion ? with : -with;
+            const bool noise =
+                motion && std::abs(cost) < std::max(spread_ms(base), spread_ms(other));
+            out += padded(noise ? std::string("within noise") : format("%+.2f", cost), width, true);
+            const auto waited = [](const json& r) {
+                return !r.contains("gpu_wait_ms_mean") || !r["gpu_wait_ms_mean"].is_number() ||
+                       r["gpu_wait_ms_mean"].get<double>() >= no_wait_ms;
+            };
+            if (!motion && path == name_of(draw_path::executor) && !waited(base) && !waited(other))
+                by_processor += (by_processor.empty() ? "" : ", ") + words;
         }
+        if (read_back)
+            out += "   clocks not held";
+        if (!by_processor.empty())
+            out += "   processor cost: " + by_processor;
         out += "\n";
     }
+    if (read_back)
+        out +=
+            "  clocks not held: a GPU that idles between frames runs slower, so these can be far "
+            "off, or\n  below nothing\n";
     return any ? out : std::string();
 }
 
@@ -589,6 +638,8 @@ std::string summary(const json& file, std::string_view set_title) {
         if (numbers)
             out += "              Performance   Smoothness\n";
         out += rows;
+        if (p == draw_path::readback)
+            out += "  (clocks not held: see the feature costs)\n";
         out += "\n" + table_of(file["results"], headline, first);
         out += costs_of(file["results"], headline);
     }

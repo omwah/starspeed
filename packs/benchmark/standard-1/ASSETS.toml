@@ -13,7 +13,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "9fa776df11e848604f4db96dce9a03e2d60aa088331003b64b2d4465c2c33c52"
+sha256 = "30ba51d1a70eefe95a8136105b6a4196e3838078b0d53ed0162d9377f6610762"
 licence = "CC0-1.0"
 
 [[file]]
@@ -43,61 +43,61 @@ licence = "CC0-1.0"
 [[file]]
 path = "benchmarks/ladder_many_10k.json"
 generator = "hand-written"
-sha256 = "1b3d09bf65c8e685a5556531c4068993cfc1433c838fc9450d08ec0a6ac42584"
+sha256 = "80f103a368a87eb8be3f3f4072d290af51e5a9d3657b2968063a9adc1be4dae3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_many_200k.json"
 generator = "hand-written"
-sha256 = "bfd417359385b1639b456681a54e1e4a74175f77d61cd410914d87bb644092d9"
+sha256 = "27ee8d1a0630c173dda2678c0ce7d82dba0dc9df01fce135e666b66a857d32da"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_many_2k.json"
 generator = "hand-written"
-sha256 = "13180b0d9f28f76236ff0e30ff4f82d3351480b2a8b3e9324026d3caabdab3e9"
+sha256 = "829c016b7499f32f8b6178bf70c24a89bc5b1772aca608b065e38ca797c29aaf"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_many_50k.json"
 generator = "hand-written"
-sha256 = "e9614e8ef3fca8cb07300e479ebe201188abb81dc21e1d9c914a783b3714f9fc"
+sha256 = "20f748ea81697b54b05943ce03ac382160931c33bfd54e1c40745b5d1ed2de52"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_many_800k.json"
 generator = "hand-written"
-sha256 = "3bb1750e9c2a7d0403a35833fb70585abfa5f23d276e67730695b10604a35f3d"
+sha256 = "d96fe44d2404ea0faa727078d965ce3bc6186ac700e6fb1457bc514aa7090086"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_one_10k.json"
 generator = "hand-written"
-sha256 = "f3078ee0edaca10dc2fa7f75a8e783a3b4349c6559a07bcb0e6239782dfdfb56"
+sha256 = "2064f1b525b10ffc44b57e50d4f8688d287de76545ff6f4931fef51ff1c362e5"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_one_200k.json"
 generator = "hand-written"
-sha256 = "f04302f3293dda2a16bf7c556cfa5ecd19fb49901d2f11e49f45bcf4bf54b6e2"
+sha256 = "966c9fc0bfe275e91dd682d037b0cf9200cda4d572446c2e5d771153f2e6f11d"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_one_2k.json"
 generator = "hand-written"
-sha256 = "0b8953ba0a7ab385dcd974d5768723e3bb20fae06deb88a1ce89bf89eae7fd78"
+sha256 = "a399d457af3e3ffa2e50e82f7e6cb4066423d832c0d53fad8e9c90210f72e3bb"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_one_50k.json"
 generator = "hand-written"
-sha256 = "671b652bbc8e8afaa230a0c55e0021f6a1498f8c2244d83065b1416545bd47a6"
+sha256 = "a0b082b69fbd560c008884ad2b4d8650212be83402b0f777d0743705668ca60c"
 licence = "CC0-1.0"
 
 [[file]]
 path = "benchmarks/ladder_one_800k.json"
 generator = "hand-written"
-sha256 = "799642636261804183e2f8d0ef5c080339d40399dd0187872e73b2cb9e72f6e4"
+sha256 = "7b2d9879773b492396bac131145777bc0badbd98a2c5e25e8b9a5c812d4a9dae"
 licence = "CC0-1.0"
 
 [[file]]

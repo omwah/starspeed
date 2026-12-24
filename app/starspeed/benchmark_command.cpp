@@ -32,6 +32,7 @@
 #include <ctime>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <sstream>
 #include <system_error>
 #include <tuple>
@@ -510,8 +511,7 @@ int run_benchmark(const benchmark_options& o) {
     std::vector<step> steps;
     for (const auto p : profiles)
         steps.push_back({p, false});
-    if (!o.quick && !custom && profiles.front() == bench::profile::standard)
-        steps.push_back({bench::profile::standard, true});
+    const bool with_features = !o.quick && !custom && profiles.front() == bench::profile::standard;
     const auto scores = [&] {
         return bench::scores_of(file["results"], set, wanted->paths, profiles, base, unmeasured,
                                 unavailable);
@@ -521,10 +521,13 @@ int run_benchmark(const benchmark_options& o) {
         for (const auto& [e, of, feature] : [&] {
                  std::vector<std::tuple<const entry&, bench::profile, bool>> out;
                  for (const auto& s : steps)
-                     for (const auto& each : entries)
-                         if (!s.feature ||
-                             (each.read && each.read->cost_of_interpolation && each.read->draw))
-                             out.emplace_back(each, s.of, s.feature);
+                     for (const auto& each : entries) {
+                         out.emplace_back(each, s.of, s.feature);
+                         // (What it is compared with has just been measured.)
+                         if (with_features && s.of == bench::profile::standard && each.read &&
+                             each.read->cost_of_interpolation && each.read->draw)
+                             out.emplace_back(each, s.of, true);
+                     }
                  return out;
              }()) {
             bench::job j = base;
@@ -533,7 +536,7 @@ int run_benchmark(const benchmark_options& o) {
             j.feature = feature;
             if (of != bench::profile::custom) {
                 const auto wants = bench::settings_of(of);
-                j.antialias = wants.antialias;
+                j.antialias = e.read && !e.read->antialias ? 0 : wants.antialias;
                 j.interpolation = wants.interpolation && !feature;
             }
             j.sequence = e.file;
@@ -562,8 +565,11 @@ int run_benchmark(const benchmark_options& o) {
                        r.value("purpose", "") == "score" && r.value("scene", "") == e.name() &&
                        !r.contains("error");
             });
-            if (standard != results.end() &&
-                bench::reuses_standard(of, standard->value("smoothable", true))) {
+            if (feature && standard != results.end())
+                j.passes = standard->value("passes", 0);
+            if (standard != results.end() && !feature &&
+                bench::reuses_standard(of,
+                                       standard->value("smoothable", true) && e.read->antialias)) {
                 json again = bench::reused_result(*standard, j);
                 file["results"].push_back(std::move(again));
                 file["scores"] = scores();
@@ -749,14 +755,16 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         std::filesystem::create_directories(stage.save_dir, ec);
     };
     host.events = &stage.host.events();
-    host.beat = [beats = beat_file(job.out),
+    // (Kept open: opening a file is time of the frame it happens in.)
+    host.beat = [beats = std::make_shared<std::ofstream>(beat_file(job.out),
+                                                         std::ios::binary | std::ios::app),
                  last = std::chrono::steady_clock::time_point()]() mutable {
         // (Once a second at most.)
         const auto now = std::chrono::steady_clock::now();
         if (now - last < std::chrono::seconds(1))
             return;
         last = now;
-        std::ofstream(beats, std::ios::binary | std::ios::app) << '.';
+        *beats << '.' << std::flush;
     };
     host.state = [&stage] { return stage.engine->state_hash(); };
     if (gpu)
@@ -829,7 +837,8 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         options.timed_every = 4;
     }
     if (job.feature) {
-        options.rules = {1, 0, 1, 120};
+        const int passes = std::max(1, job.passes);
+        options.rules = {passes, 0, passes, 120};
         options.stage_timers = false;
     }
     // (Software drawing is what takes the run its time: the passes that measure nothing by the

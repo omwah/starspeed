@@ -186,9 +186,17 @@ void two_plane_renderer::swap_with_screen(page_id id) {
 
 void two_plane_renderer::set_palette(int first, std::span<const content::rgb> colors) {
     // (A colour waiting to be blended with what is under it is blended in the palette it was laid
-    // in.)
-    if (!blends_.empty())
-        settle();
+    // in. Of a frame already told, that palette is kept for them and the frame left as it is: the
+    // next picture most often clears it, and making it whole would draw its meshes once more and
+    // read them back.)
+    if (blends_.size() > held_) {
+        if (told_ && held_ == 0) {
+            held_ = blends_.size();
+            held_palette_ = palette_;
+        } else {
+            settle();
+        }
+    }
     for (std::size_t i = 0; i < colors.size(); ++i)
         palette_.colors[(static_cast<std::size_t>(first) + i) & 0xFF] = colors[i];
 }
@@ -655,9 +663,19 @@ void two_plane_renderer::place_layer(const view& given, int x, int y, int w, int
     layer_at_ = *place;
     layer_palette_ = palette_;
     kept_ = true;
+    told_ = false;
+    held_ = 0;
 }
 
 frame two_plane_renderer::describe_frame() {
+    // (An executor blends all the colours waiting in one palette.)
+    if (held_ > 0)
+        settle();
+    told_ = true;
+    return told();
+}
+
+frame two_plane_renderer::told() {
     frame f;
     const auto& screen = page(0);
     f.width = screen.width;
@@ -703,7 +721,7 @@ void two_plane_renderer::settle_layer() {
     if (!kept_)
         return;
     resolve_world_now();
-    const auto described = describe_frame();
+    auto described = told();
     auto& under = *under_;
     {
         const core::stage_scope laying(core::stage::layer_blend);
@@ -722,11 +740,21 @@ void two_plane_renderer::settle_layer() {
     }
     if (!effects_.empty())
         replay_effects(refs(under), k_, effects_);
+    if (held_ > 0) {
+        // (The colours laid before the palette changed, in the palette they were laid in.)
+        frame before = described;
+        before.blends = described.blends.first(held_);
+        before.palette = held_palette_;
+        before.over_top = before.over_bottom = 0;
+        merge_over(refs(under), before);
+        described.blends = described.blends.subspan(held_);
+    }
     merge_over(refs(under), described);
     kept_ = false;
     std::swap(pages_[0], under_);
     spare_ = std::move(under_);
     blends_.clear();
+    held_ = 0;
     effects_.clear();
 }
 
@@ -740,6 +768,7 @@ void two_plane_renderer::discard() {
     std::swap(pages_[0], under_);
     spare_ = std::move(under_);
     blends_.clear();
+    held_ = 0;
     layer_.start(0, 0);
 }
 

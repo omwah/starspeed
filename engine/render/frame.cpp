@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <span>
 #include <system_error>
 #include <thread>
 #include <utility>
@@ -179,7 +180,18 @@ bool mesh_layer::indices_only() const {
            std::ranges::all_of(passes_, [](const pass& p) { return p.indices; });
 }
 
+namespace {
+
+/// Told of a layer about to be drawn with a pass of the processor's.
+void note_processor_passes(std::span<const mesh_layer::pass> passes) {
+    if (std::ranges::any_of(passes, [](const mesh_layer::pass& p) { return !p.on_gpu; }))
+        core::count_cpu_layer();
+}
+
+} // namespace
+
 const content::image& mesh_layer::index_picture() {
+    note_processor_passes(passes_);
     for (const auto& p : passes_)
         if (p.paint && !picture_.pixels.empty())
             p.paint(p, picture_.pixels.data(), picture_.width, picture_.height, depth_);
@@ -197,6 +209,7 @@ void mesh_layer::paint_indices_into(content::image& out) const {
 }
 
 const content::image& mesh_layer::picture() {
+    note_processor_passes(passes_);
     if (std::exchange(holds_indices_, false))
         show_indices(picture_.pixels, palette_);
     if (samples_ > 1 && !passes_.empty() && !picture_.pixels.empty()) {
@@ -504,11 +517,6 @@ void execute_software(const frame& f, content::image& out) {
 void draw_layer_passes(const frame& f) {
     if (!f.meshes)
         return;
-    for (const auto& pass : f.meshes->passes())
-        if (!pass.on_gpu) {
-            core::count_cpu_layer();
-            break;
-        }
     if (f.meshes->indices_only())
         (void)f.meshes->index_picture();
     else

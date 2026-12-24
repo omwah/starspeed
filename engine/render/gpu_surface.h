@@ -126,6 +126,10 @@ public:
                                           std::span<const std::uint32_t> indices) = 0;
     /// Keeps an RGBA picture on the device. Returns its number.
     virtual core::result<int> upload_texture(const content::image& rgba) = 0;
+    /// Between these, what is uploaded may be sent in one go when they end (a device that sends
+    /// each at once does nothing here). Nothing is drawn between them.
+    virtual void begin_uploads() {}
+    virtual void end_uploads() {}
     virtual void release_mesh(int mesh) = 0;
     virtual void release_texture(int texture) = 0;
 

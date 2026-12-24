@@ -204,8 +204,16 @@ TEST(benchmark_program, runs_each_profile_and_what_smooth_motion_costs) {
     const char* require = std::getenv("STARSPEED_REQUIRE_GPU");
     const bool required = require && std::string(require) == "1";
     const auto out = starspeed::test_files::temp_root() / "benchmark_profiles.json";
+    // (The same pack with the 3D scene once more, drawn without anti-aliasing in every profile.)
+    const fs::path dir = starspeed::test_files::temp_root() / "benchmark_flat";
+    fs::remove_all(dir);
+    fs::copy(pack_that_expects(), dir, fs::copy_options::recursive);
+    write(dir / "benchmarks/flat.json",
+          R"({"format": 1, "title": "Flat", "kind": "scene3d", "scene3d": "ashgate_hail",
+              "args": {"system": 2}, "answers": [1], "frames": 60, "order": 3,
+              "antialias": false})");
     std::string printed;
-    const int status = launch("--benchmark --data " + quoted(pack_that_expects()) +
+    const int status = launch("--benchmark --data " + quoted(dir) +
                                   " --benchmark-paths readback --benchmark-profiles high,standard "
                                   "--benchmark-resolution 1280x720 --benchmark-out " +
                                   quoted(out),
@@ -223,13 +231,16 @@ TEST(benchmark_program, runs_each_profile_and_what_smooth_motion_costs) {
                        (r.contains("reused_from") ? " again" : ""));
     }
     EXPECT_EQ(made, (std::vector<std::string>{"hail standard score", "fight standard score",
+                                              "fight standard feature", "flat standard score",
                                               "hail high score", "fight high score again",
-                                              "fight standard feature"}))
+                                              "flat high score again"}))
         << printed;
-    EXPECT_EQ(file["results"][2]["settings"]["antialias"], 8);
-    EXPECT_FALSE(file["results"][4]["settings"]["interpolation"].get<bool>());
-    EXPECT_FALSE(file["results"][4]["scored"].get<bool>());
-    EXPECT_EQ(file["results"][4]["passes"], 1);
+    EXPECT_EQ(file["results"][4]["settings"]["antialias"], 8);
+    EXPECT_EQ(file["results"][6]["settings"]["antialias"], 0);
+    // What smooth motion costs is measured in as many passes as what it is compared with.
+    EXPECT_FALSE(file["results"][2]["settings"]["interpolation"].get<bool>());
+    EXPECT_FALSE(file["results"][2]["scored"].get<bool>());
+    EXPECT_EQ(file["results"][2]["passes"], file["results"][1]["passes"]);
     ASSERT_EQ(file["scores"].size(), 2u);
     EXPECT_EQ(file["scores"][1]["profile"], "high");
     EXPECT_NE(printed.find("feature costs"), std::string::npos) << printed;

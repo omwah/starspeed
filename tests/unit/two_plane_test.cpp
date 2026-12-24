@@ -698,6 +698,57 @@ TEST(two_plane, a_layer_of_the_pages_own_pixels_is_blended_over_the_page_where_i
     }
 }
 
+// A palette changed once a frame with a layer has been told (and shown) leaves the layer alone:
+// the picture is not made whole again, so nothing is drawn or read back for it, and it is the
+// picture it would have been.
+TEST(two_plane, a_palette_changed_after_the_frame_was_told_does_not_draw_the_layer_again) {
+    int painted = 0;
+    const auto frame_of = [&painted](two_plane_renderer& r) {
+        r.set_layers_kept(true);
+        r.set_palette(0, ramp());
+        r.clear(0, 40);
+        render::mesh_layer layer;
+        layer.start(4, 4);
+        render::mesh_layer::pass pass;
+        pass.scissor = {0, 0, 2, 4};
+        pass.paint = [&painted](const render::mesh_layer::pass&, std::uint8_t* rgba, int width, int,
+                                std::vector<float>&) {
+            ++painted;
+            for (int y = 0; y < 4; ++y)
+                std::fill_n(rgba + y * width * 4, 8, std::uint8_t{200});
+        };
+        layer.add(std::move(pass));
+        r.place_layer({}, 1, 1, 4, 4, layer);
+        // (A colour partly clear, over the layer and beside it: it waits for what is under it.)
+        r.draw_sprite({}, 0, 0, rgba_picture(6, 3, {10, 220, 30, 100}));
+    };
+    const content::rgb changed{1, 2, 3};
+    const std::span<const content::rgb> one(&changed, 1);
+    two_plane_renderer untold(1, {8, 8, core::layout_space::pixel_shape::square});
+    frame_of(untold);
+    untold.set_palette(40, one);
+    const auto want = untold.screen_image().pixels;
+    painted = 0;
+
+    two_plane_renderer told(1, {8, 8, core::layout_space::pixel_shape::square});
+    frame_of(told);
+    ASSERT_NE(told.describe_frame().meshes, nullptr);
+    told.set_palette(40, one);
+    EXPECT_EQ(painted, 0);
+    EXPECT_EQ(told.screen_image().pixels, want);
+    EXPECT_EQ(painted, 1);
+    // Told again before it is made whole, it is made whole first: an executor blends the colours
+    // waiting in one palette.
+    painted = 0;
+    two_plane_renderer again(1, {8, 8, core::layout_space::pixel_shape::square});
+    frame_of(again);
+    (void)again.describe_frame();
+    again.set_palette(40, one);
+    EXPECT_EQ(again.describe_frame().meshes, nullptr);
+    EXPECT_EQ(painted, 1);
+    EXPECT_EQ(again.screen_image().pixels, want);
+}
+
 TEST(two_plane,
      a_rule_for_the_pixels_to_a_unit_follows_each_space_and_makes_the_pages_again_when_it_changes) {
     two_plane_renderer r(1);
