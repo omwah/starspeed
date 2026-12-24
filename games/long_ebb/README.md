@@ -445,7 +445,7 @@ fight goes as it did.
    over the meeting they run on, and the fleet's let-go or ambush comes as that screen is left. Away from a meeting, O at a system calls the people there at once, as the probe's talk does, with no buoy;
    P is the probe, which spends a buoy and brings up the system's page.
 
-Every talk is a call through the translator, never in person. At a system the call is from the tug to the people's hall
+A talk on the translator is a remote call, not a meeting in person. At a system the call is from the tug to the people's hall
 (the Vellid's lectern, the Orrow's anvil, the Sesh's shepherd), and goods are traded in it. A fleet met on a journey
 calls from its own ship, and the talk is held over that ship from inside (`scenes/2d/vellid_ship`, `orrow_ship`,
 `sesh_ship`, the conversations' `ship_terrain`); no goods are traded on such a call, and the entries that offer a trade

@@ -462,7 +462,8 @@ reads both (a sprite speaker and a terrain scene).
 ## The Warden (`tools/warden.py`)
 
 The Warden is the steward of the *Patient Hand*: a machine the first crew built to keep the ark, which has kept it
-through every crew since and now keeps it with nobody. It wears what the last captain left it. That is the whole
+through every crew since. Her people live below, out of the player's sight; it keeps the bridge, with the ark's other
+machines. It wears what the last captain left it. That is the whole
 figure, and each part of it is there to say so:
 
 - **The mask.** Its face is white enamel, glazed and crazed with age, with a man's brow, nose and mouth and nothing
@@ -617,7 +618,7 @@ the shimmer picture where it is only a film, and cuts nothing out of the rider's
 
 ## The ships from inside (`tools/cabins.py`, `scenes/2d/<people>_ship.png` and `.json`)
 
-No conversation is held in person: every one is a call from ship to ship, and the scene is what the translator screen
+A conversation on the translator is a remote call, not a meeting in person, and the scene is what the translator screen
 shows of the caller's end. That has two kinds of backdrop. Planet side, when a system's inhabitants call, it is the
 people's hall (`scenes/2d/lectern`, `anvil`, `shepherd`), and trade happens only there. In ship, when the tug is hailed
 in open space between systems or by a ship in a meeting, it is the caller's ship, as seen on the translator screen:
