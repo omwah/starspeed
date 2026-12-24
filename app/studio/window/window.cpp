@@ -1,0 +1,154 @@
+#include "studio/window/window.h"
+
+#include "engine/platform/gpu.h"
+#include "formats/modern/png.h"
+#include "studio/core/project.h"
+#include "studio/window/app.h"
+
+#include <SDL3/SDL.h>
+#include <imgui.h>
+#include <imgui_impl_sdl3.h>
+#include <imgui_impl_sdlrenderer3.h>
+
+#include <cstdio>
+#include <fstream>
+#include <string>
+#include <system_error>
+
+namespace starspeed::studio {
+
+namespace {
+
+/// The frames drawn before a picture of the window is taken: the panels settle in the first.
+constexpr int frames_before_shot = 6;
+
+bool write_shot(SDL_Renderer* renderer, const std::filesystem::path& file) {
+    SDL_Surface* const read = SDL_RenderReadPixels(renderer, nullptr);
+    if (!read)
+        return false;
+    SDL_Surface* const rgba = SDL_ConvertSurface(read, SDL_PIXELFORMAT_RGBA32);
+    SDL_DestroySurface(read);
+    if (!rgba)
+        return false;
+    content::image picture;
+    picture.width = rgba->w;
+    picture.height = rgba->h;
+    picture.format = content::pixel_format::rgba8;
+    for (int y = 0; y < rgba->h; ++y) {
+        const auto* row = static_cast<const std::uint8_t*>(rgba->pixels) +
+                          static_cast<std::ptrdiff_t>(y) * rgba->pitch;
+        picture.pixels.insert(picture.pixels.end(), row, row + rgba->w * 4);
+    }
+    SDL_DestroySurface(rgba);
+    const auto png = formats::encode_png(picture);
+    if (!png)
+        return false;
+    std::ofstream out(file, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(png->data()), static_cast<std::streamsize>(png->size()));
+    return static_cast<bool>(out);
+}
+
+} // namespace
+
+int run_window(studio_session& on, const window_options& options) {
+    const bool shot = !options.shot.empty();
+    // (A picture of the window needs no display.)
+    if (shot)
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        std::fprintf(stderr, "starspeed-studio: %s\n", SDL_GetError());
+        return 1;
+    }
+    SDL_Window* window = nullptr;
+    SDL_Renderer* renderer = nullptr;
+    if (!SDL_CreateWindowAndRenderer("starspeed-studio", options.width, options.height,
+                                     SDL_WINDOW_RESIZABLE | (shot ? SDL_WINDOW_HIDDEN : 0u),
+                                     &window, &renderer)) {
+        std::fprintf(stderr, "starspeed-studio: %s\n", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+    SDL_SetRenderVSync(renderer, shot ? 0 : 1);
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.ConfigWindowsMoveFromTitleBarOnly = true;
+    // (Where the panels were put is kept beside the undo histories.)
+    static std::string layout;
+    if (shot) {
+        io.IniFilename = nullptr;
+    } else {
+        std::error_code error;
+        const auto dir = default_state_dir();
+        std::filesystem::create_directories(dir, error);
+        const auto name = (dir / "window.ini").u8string();
+        layout.assign(name.begin(), name.end());
+        io.IniFilename = layout.c_str();
+    }
+    const fonts loaded = set_theme();
+    ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
+    ImGui_ImplSDLRenderer3_Init(renderer);
+
+    // (The game draws its pictures on a device of its own; without one, in software.)
+    std::shared_ptr<render::gpu_surface> gpu;
+    if (auto opened = platform::open_gpu())
+        gpu = std::move(*opened);
+    else
+        std::fprintf(stderr, "starspeed-studio: no GPU (%s): the preview is drawn in software\n",
+                     opened.error().message.c_str());
+
+    int status = 0;
+    {
+        app panels(on, window, renderer, gpu);
+        panels.font = loaded;
+        // (The first scene, else the one asked for.)
+        std::string first = options.scene;
+        if (first.empty()) {
+            const auto list = panels.run("pack.list", {{"kind", "scenes"}}, false);
+            if (list && !(*list)["scenes"].empty())
+                first = (*list)["scenes"][0].value("name", std::string());
+        }
+        if (!first.empty())
+            panels.open_scene(first);
+        panels.seek(options.tick);
+        panels.select_member(options.select);
+
+        int frames = 0;
+        while (panels.open()) {
+            SDL_Event event;
+            while (SDL_PollEvent(&event)) {
+                ImGui_ImplSDL3_ProcessEvent(&event);
+                if (event.type == SDL_EVENT_QUIT ||
+                    event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+                    panels.close_asked();
+            }
+            ImGui_ImplSDLRenderer3_NewFrame();
+            ImGui_ImplSDL3_NewFrame();
+            ImGui::NewFrame();
+            panels.frame();
+            ImGui::Render();
+            SDL_SetRenderDrawColor(renderer, 0x15, 0x13, 0x1a, 255);
+            SDL_RenderClear(renderer);
+            ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+            if (shot && ++frames == frames_before_shot) {
+                if (!write_shot(renderer, options.shot)) {
+                    std::fprintf(stderr, "starspeed-studio: cannot write the picture\n");
+                    status = 1;
+                }
+                break;
+            }
+            SDL_RenderPresent(renderer);
+        }
+    }
+    gpu.reset(); // (the device goes before SDL does)
+    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return status;
+}
+
+} // namespace starspeed::studio

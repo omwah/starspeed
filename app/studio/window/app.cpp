@@ -1,0 +1,370 @@
+#include "studio/window/app.h"
+
+#include "wide/formats/png_read.h"
+
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+#include <system_error>
+
+namespace starspeed::studio {
+
+namespace fs = std::filesystem;
+using clock_type = std::chrono::steady_clock;
+
+namespace {
+
+fs::path path_of(const std::string& text) {
+    return fs::path(std::u8string(text.begin(), text.end()));
+}
+
+std::string utf8(const fs::path& path) {
+    const auto text = path.u8string();
+    return {text.begin(), text.end()};
+}
+
+/// A command as it would be typed on the command line.
+std::string typed(const std::string& command, const json& args) {
+    std::string out = command;
+    for (const auto& [key, value] : args.items())
+        out += " " + key + "=" + (value.is_string() ? value.get<std::string>() : value.dump());
+    return out;
+}
+
+} // namespace
+
+app::app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
+         std::shared_ptr<render::gpu_surface> gpu)
+    : on_(on), window_(window), renderer_(renderer), gpu_(std::move(gpu)) {
+    read_pack();
+    open_stage();
+}
+
+app::~app() {
+    SDL_DestroyTexture(picture_.held);
+    SDL_DestroyTexture(asset_.held);
+}
+
+std::optional<json> app::run(const std::string& command, const json& args, bool shown) {
+    if (shown)
+        last_command_ = typed(command, args);
+    auto done = run_command(on_, command, args);
+    if (!done) {
+        hint_ = done.error().message;
+        hint_bad_ = true;
+        return std::nullopt;
+    }
+    if (shown) {
+        hint_.clear();
+        hint_bad_ = false;
+    }
+    return std::move(*done);
+}
+
+void app::read_pack() {
+    if (const auto info = run("pack.info", json::object(), false))
+        pack_name_ = info->value("name", std::string());
+    scenes_.clear();
+    assets_.clear();
+    if (const auto list = run("pack.list", json::object(), false)) {
+        for (const auto& one : list->value("scenes", json::array()))
+            scenes_.push_back({one.value("name", std::string()), one.value("script", std::string()),
+                               one.value("script_is", std::string())});
+    }
+    // (The files themselves, for the browser: the commands name them without their endings.)
+    for (const auto& file : on_.pack.files()) {
+        const auto in = [&file](std::string_view folder) { return file.starts_with(folder); };
+        const char* kind = in("rooms/") && file.ends_with(".json")     ? "Rooms"
+                           : in("dialog/") && file.ends_with(".json")  ? "Conversations"
+                           : in("models/") && file.ends_with(".glb")   ? "Models"
+                           : in("pictures/") && file.ends_with(".png") ? "Pictures"
+                           : in("audio/") || in("music/")              ? "Sounds"
+                           : file.ends_with(".lua")                    ? "Scripts"
+                                                                       : nullptr;
+        if (kind)
+            assets_[kind].push_back(file);
+    }
+    if (const auto check = run("check", json::object(), false)) {
+        problems_.clear();
+        for (const auto& one : check->value("problems", json::array()))
+            problems_.push_back(one.get<std::string>());
+    }
+    const auto history = run("history", json::object(), false);
+    can_undo_ = on_.pack.unsaved() || (history && !history->value("steps", json::array()).empty());
+}
+
+void app::open_stage() {
+    stage_.reset();
+    stage_trouble_.clear();
+    auto made = stage::open(on_.pack, gpu_);
+    if (made)
+        stage_ = std::move(*made);
+    else
+        stage_trouble_ = made.error().message;
+    shown_ = -1;
+}
+
+void app::open_scene(const std::string& name) {
+    scene_ = name;
+    given_.clear();
+    tick_ = 0;
+    playing_ = false;
+    zoom_ = 0;
+    chosen_ = {};
+    SDL_DestroyTexture(picture_.held);
+    picture_ = {};
+    read_scene();
+}
+
+/// The set, the timeline and the preview of the scene chosen, read afresh.
+void app::read_scene() {
+    set_ = json();
+    timeline_ = {};
+    timeline_trouble_.clear();
+    shown_ = -1;
+    set_time_.reset();
+    if (scene_.empty())
+        return;
+    if (const auto shown = run("scene.show", {{"scene", scene_}}, false))
+        set_ = shown->value("set", json());
+    std::error_code error;
+    const auto at = fs::last_write_time(on_.pack.dir() / path_of("scenes/3d/" + scene_ + ".json"),
+                                        error);
+    if (!error)
+        set_time_ = at;
+
+    json args{{"scene", scene_}};
+    if (!given_.empty()) {
+        const json given = json::parse(given_, nullptr, false);
+        if (!given.is_object()) {
+            timeline_trouble_ = stage_trouble_ = "what the script is given is no JSON object";
+            return;
+        }
+        args["args"] = given;
+    }
+    const auto log = run_command(on_, "scene.log", args);
+    if (log) {
+        std::vector<std::string> lines;
+        for (const auto& line : log->value("lines", json::array()))
+            lines.push_back(line.get<std::string>());
+        timeline_ = read_timeline(lines);
+    } else {
+        timeline_trouble_ = log.error().message;
+    }
+    if (stage_) {
+        stage_trouble_.clear();
+        if (const auto ok = stage_->play(scene_, given_); !ok)
+            stage_trouble_ = ok.error().message;
+    }
+    tick_ = std::clamp<std::int64_t>(tick_, 0, std::max<std::int64_t>(timeline_.length - 1, 0));
+}
+
+void app::changed() {
+    // (The set is read by the game as the scene starts, but the changes not yet saved are only
+    // over the pack's files of a stage opened with them.)
+    open_stage();
+    const auto kept = chosen_;
+    read_pack();
+    read_scene();
+    chosen_ = kept;
+}
+
+void app::reload() {
+    changed();
+}
+
+void app::save() {
+    if (!on_.pack.unsaved())
+        return;
+    if (run("save", json::object())) {
+        const auto keep_command = last_command_;
+        changed();
+        last_command_ = keep_command;
+        hint_ = "Saved.";
+    }
+}
+
+void app::undo() {
+    if (run("undo", json::object())) {
+        can_redo_ = true;
+        const auto command = last_command_;
+        changed();
+        last_command_ = command;
+    }
+}
+
+void app::redo() {
+    if (run("redo", json::object())) {
+        const auto command = last_command_;
+        changed();
+        last_command_ = command;
+    } else {
+        can_redo_ = false;
+    }
+}
+
+void app::seek(std::int64_t tick) {
+    tick_ = std::clamp<std::int64_t>(tick, 0, std::max<std::int64_t>(timeline_.length - 1, 0));
+}
+
+void app::select_member(const std::string& what) {
+    const auto colon = what.find(':');
+    if (colon == std::string::npos)
+        return;
+    chosen_ = {};
+    chosen_.what = what.substr(0, colon) == "camera" ? selection::kind::camera
+                                                     : selection::kind::body;
+    chosen_.name = what.substr(colon + 1);
+}
+
+void app::play_or_pause() {
+    playing_ = !playing_;
+    if (!playing_)
+        return;
+    if (tick_ >= timeline_.length - 1)
+        tick_ = 0;
+    play_from_ = clock_type::now();
+    play_tick_ = tick_;
+}
+
+void app::advance() {
+    if (!playing_)
+        return;
+    const double seconds = std::chrono::duration<double>(clock_type::now() - play_from_).count();
+    tick_ = play_tick_ + static_cast<std::int64_t>(seconds * ticks_a_second);
+    if (tick_ >= timeline_.length - 1) {
+        if (loop_) {
+            tick_ = 0;
+            play_tick_ = 0;
+            play_from_ = clock_type::now();
+        } else {
+            tick_ = std::max<std::int64_t>(timeline_.length - 1, 0);
+            playing_ = false;
+        }
+    }
+}
+
+/// A change made by something else (an agent, an editor) is noticed and shown.
+void app::watch_files() {
+    const auto now = clock_type::now();
+    if (scene_.empty() || !set_time_ || now - watched_ < std::chrono::milliseconds(700))
+        return;
+    watched_ = now;
+    std::error_code error;
+    const auto at = fs::last_write_time(on_.pack.dir() / path_of("scenes/3d/" + scene_ + ".json"),
+                                        error);
+    if (error || at == *set_time_)
+        return;
+    changed();
+    hint_ = "The scene's set file was changed outside this window, and is read again.";
+}
+
+void app::upload(texture& into, const content::image& from) {
+    if (from.format != content::pixel_format::rgba8 || from.width <= 0 || from.height <= 0)
+        return;
+    if (!into.held || into.width != from.width || into.height != from.height) {
+        SDL_DestroyTexture(into.held);
+        into = {SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                  from.width, from.height),
+                from.width, from.height};
+        if (!into.held)
+            return;
+        SDL_SetTextureBlendMode(into.held, SDL_BLENDMODE_BLEND);
+    }
+    SDL_UpdateTexture(into.held, nullptr, from.pixels.data(), from.width * 4);
+}
+
+bool app::picture_file(texture& into, const std::string& path) {
+    std::ifstream in(on_.pack.dir() / path_of(path), std::ios::binary);
+    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
+                                          std::istreambuf_iterator<char>()};
+    auto read = formats::decode_png(bytes);
+    if (!read)
+        return false;
+    upload(into, *read);
+    return into.held != nullptr;
+}
+
+void app::refresh_picture() {
+    if (!stage_ || scene_.empty() || !stage_trouble_.empty() || tick_ == shown_)
+        return;
+    if (const auto ok = stage_->seek(tick_); !ok) {
+        stage_trouble_ = ok.error().message;
+        return;
+    }
+    if (const auto* const picture = stage_->picture())
+        upload(picture_, *picture);
+    shown_ = tick_;
+}
+
+void app::play_in_game() {
+    const auto data = utf8(on_.pack.dir());
+    const auto game = utf8(on_.game);
+    std::vector<const char*> args{game.c_str(), "--data", data.c_str(), "--scene3d", scene_.c_str()};
+    if (!given_.empty())
+        args.insert(args.end(), {"--args", given_.c_str()});
+    args.push_back(nullptr);
+    if (SDL_Process* const run_it = SDL_CreateProcess(args.data(), false)) {
+        SDL_DestroyProcess(run_it); // (it goes on by itself)
+        hint_ = "The game is started with " + scene_ + ".";
+        hint_bad_ = false;
+    } else {
+        hint_ = std::string("The game cannot be started: ") + SDL_GetError();
+        hint_bad_ = true;
+    }
+}
+
+void app::close_asked() {
+    if (on_.pack.unsaved())
+        asking_ = true;
+    else
+        open_ = false;
+}
+
+void app::keys() {
+    const ImGuiIO& io = ImGui::GetIO();
+    if (io.WantTextInput)
+        return;
+    const auto pressed = [](ImGuiKeyChord chord) {
+        return ImGui::Shortcut(chord, ImGuiInputFlags_RouteGlobal);
+    };
+    if (pressed(ImGuiMod_Ctrl | ImGuiKey_S))
+        save();
+    if (pressed(ImGuiMod_Ctrl | ImGuiKey_Z))
+        undo();
+    if (pressed(ImGuiMod_Ctrl | ImGuiKey_Y) || pressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z))
+        redo();
+    if (pressed(ImGuiKey_F5))
+        reload();
+    if (pressed(ImGuiKey_Space))
+        play_or_pause();
+    if (pressed(ImGuiKey_Home)) {
+        playing_ = false;
+        seek(0);
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) {
+        playing_ = false;
+        seek(tick_ - (io.KeyShift ? 70 : 1));
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_RightArrow)) {
+        playing_ = false;
+        seek(tick_ + (io.KeyShift ? 70 : 1));
+    }
+}
+
+void app::frame() {
+    watch_files();
+    keys();
+    advance();
+    menu_and_transport();
+    hint_bar();
+    dock();
+    browser();
+    inspector();
+    playlist();
+    preview(); // (after the time line, which may move the moment shown)
+    close_question();
+    first_frame_ = false;
+}
+
+} // namespace starspeed::studio

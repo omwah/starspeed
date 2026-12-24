@@ -1,0 +1,51 @@
+#pragma once
+// The window's preview: a 3D scene of a pack played by the game itself, in this program, and
+// shown at any tick. It is set up as `starspeed --scene3d` sets one up, with settings, saved games
+// and mods of its own, so that the user's are not read, and with the seed the studio's `render`
+// uses, so that both draw the same picture.
+
+#include "content/content.h"
+#include "core/error.h"
+#include "engine/render/gpu_surface.h"
+#include "studio/core/project.h"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace starspeed::studio {
+
+/// The game, loaded once for a pack as it is (changes held and not saved included).
+class stage {
+public:
+    /// `gpu` draws the pictures (null: software).
+    static core::result<std::unique_ptr<stage>> open(const project& pack,
+                                                     std::shared_ptr<render::gpu_surface> gpu);
+    ~stage();
+    stage(const stage&) = delete;
+    stage& operator=(const stage&) = delete;
+
+    /// Puts the scene `name` at its start. The game's session, and so what its renderer has made
+    /// ready, is kept from the scene before.
+    core::result<void> play(const std::string& name, const std::string& args = {},
+                            const std::vector<int>& answers = {});
+
+    /// Runs to after the tick `tick` of the scene (0: its first), from the start again where that
+    /// is behind. A scene that ends sooner stops at its end.
+    core::result<void> seek(std::int64_t tick);
+
+    /// The picture at the tick reached; the last one drawn, where the scene has ended (null: none
+    /// has been drawn). Good until the next call.
+    const content::image* picture();
+
+    std::int64_t at() const; ///< the tick reached (-1: none)
+    bool ended() const;
+
+private:
+    struct state;
+    explicit stage(std::unique_ptr<state> held);
+    std::unique_ptr<state> state_;
+};
+
+} // namespace starspeed::studio

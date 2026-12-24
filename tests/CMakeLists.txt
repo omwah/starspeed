@@ -427,3 +427,17 @@ target_link_libraries(starspeed_studio_tests PRIVATE starspeed::studio_core star
 add_dependencies(starspeed_studio_tests starspeed starspeed-studio)
 starspeed_copy_runtime_dlls(starspeed_studio_tests)
 gtest_discover_tests(starspeed_studio_tests PROPERTIES LABELS wide)
+
+# The studio's window, where it is built: its playlist, its preview against the game's own pictures, and a picture of
+# the window drawn with no display.
+if(TARGET starspeed::studio_stage)
+  add_executable(starspeed_studio_window_tests unit/studio_window_test.cpp)
+  target_include_directories(starspeed_studio_window_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  target_compile_definitions(starspeed_studio_window_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+                             STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>" STARSPEED_STUDIO="$<TARGET_FILE:starspeed-studio>")
+  target_link_libraries(starspeed_studio_window_tests PRIVATE starspeed::studio_stage starspeed::wide_formats
+                        starspeed::platform nlohmann_json::nlohmann_json GTest::gtest_main)
+  add_dependencies(starspeed_studio_window_tests starspeed starspeed-studio)
+  starspeed_copy_runtime_dlls(starspeed_studio_window_tests)
+  gtest_discover_tests(starspeed_studio_window_tests PROPERTIES LABELS wide)
+endif()

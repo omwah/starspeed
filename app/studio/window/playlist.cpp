@@ -1,0 +1,193 @@
+// The playlist: what the scene does, track by track, on a ruler of bars. It is read only.
+
+#include "studio/window/app.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace starspeed::studio {
+
+namespace {
+
+constexpr float names_width = 190, ruler_height = 30, row_height = 34;
+
+ImU32 colour_of(const timeline_track& track, const json& set) {
+    switch (track.kind) {
+    case track_kind::camera: return colour::camera;
+    case track_kind::sound: return colour::sound;
+    case track_kind::effect: return colour::effect;
+    case track_kind::words: return colour::words;
+    case track_kind::screen: return colour::screen;
+    case track_kind::body: break;
+    }
+    if (set.is_object())
+        for (const auto& body : set.value("bodies", json::array()))
+            if (body.value("id", std::string()) == track.name &&
+                body.value("owner", std::string()) == "player")
+                return colour::ship;
+    return colour::craft;
+}
+
+} // namespace
+
+void app::playlist() {
+    ImGui::Begin("Playlist", nullptr, ImGuiWindowFlags_NoScrollWithMouse);
+    if (!timeline_trouble_.empty()) {
+        ImGui::TextWrapped("The scene's timeline cannot be read: %s", timeline_trouble_.c_str());
+        ImGui::End();
+        return;
+    }
+    if (timeline_.length <= 0) {
+        ImGui::End();
+        return;
+    }
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim),
+                       "Read only, as the game plays it.   %.1f s%s   Ctrl+wheel: nearer or "
+                       "farther",
+                       static_cast<double>(timeline_.length) / ticks_a_second,
+                       timeline_.ends ? "" : " and still playing");
+
+    ImGui::BeginChild("tracks", ImVec2(0, 0), ImGuiChildFlags_None,
+                      ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    const float view = ImGui::GetContentRegionAvail().x - names_width - 24;
+    const float fitted = std::max(view, 100.0f) / static_cast<float>(timeline_.length);
+    ImGuiIO& io = ImGui::GetIO();
+    if (ImGui::IsWindowHovered() && io.MouseWheel != 0) {
+        if (io.KeyCtrl)
+            zoom_ = std::clamp((zoom_ > 0 ? zoom_ : fitted) * std::pow(1.2f, io.MouseWheel),
+                               fitted, 20.0f);
+        else if (io.KeyShift)
+            ImGui::SetScrollX(ImGui::GetScrollX() - io.MouseWheel * 80);
+        else
+            ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseWheel * row_height);
+    }
+    const float scale = zoom_ > 0 ? zoom_ : fitted;
+    const float width = names_width + static_cast<float>(timeline_.length) * scale + 24;
+    const float height =
+        ruler_height + row_height * static_cast<float>(timeline_.tracks.size()) + 4;
+
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float scroll_x = ImGui::GetScrollX(), scroll_y = ImGui::GetScrollY();
+    ImGui::InvisibleButton("area", ImVec2(width, std::max(height, ImGui::GetContentRegionAvail().y)));
+    const bool hovered = ImGui::IsItemHovered(), dragged = ImGui::IsItemActive();
+    ImDrawList* const d = ImGui::GetWindowDrawList();
+    const ImVec2 corner = ImGui::GetWindowPos();
+    const float bottom = corner.y + ImGui::GetWindowHeight();
+    const float right = corner.x + ImGui::GetWindowWidth();
+    const float grid_left = origin.x + scroll_x + names_width; // (the names stay as it scrolls)
+    const auto x_of = [&](std::int64_t tick) {
+        return origin.x + names_width + static_cast<float>(tick) * scale;
+    };
+    const float top = origin.y + scroll_y;
+
+    d->PushClipRect(ImVec2(grid_left, top), ImVec2(right, bottom), true);
+    d->AddRectFilled(ImVec2(grid_left, top), ImVec2(right, bottom), colour::back);
+    d->AddRectFilled(ImVec2(grid_left, top), ImVec2(right, top + ruler_height), colour::panel);
+    // beats and bars
+    const double beat = ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
+    const bool beats_shown = beat * scale >= 6;
+    for (int b = 0; static_cast<double>(b) * beat <= static_cast<double>(timeline_.length); ++b) {
+        const bool bar = b % 4 == 0;
+        if (!bar && !beats_shown)
+            continue;
+        const float x = x_of(std::llround(b * beat));
+        d->AddLine(ImVec2(x, top + (bar ? 4 : ruler_height - 8)), ImVec2(x, bottom),
+                   bar ? colour::line : colour::raised);
+        if (bar && (beat * 4 * scale >= 28 || b % 16 == 0)) {
+            char number[16];
+            std::snprintf(number, sizeof number, "%d", b / 4 + 1);
+            d->AddText(ImVec2(x + 5, top + 6), colour::text, number);
+        }
+    }
+    d->AddRectFilled(ImVec2(x_of(timeline_.length), top + ruler_height), ImVec2(right, bottom),
+                     faded(colour::panel, .7f));
+
+    bool on_item = false;
+    for (std::size_t t = 0; t < timeline_.tracks.size(); ++t) {
+        const auto& track = timeline_.tracks[t];
+        const float y = origin.y + ruler_height + row_height * static_cast<float>(t);
+        const ImU32 mark = colour_of(track, set_);
+        d->PushClipRect(ImVec2(grid_left, top + ruler_height), ImVec2(right, bottom), true);
+        d->AddLine(ImVec2(grid_left, y + row_height), ImVec2(right, y + row_height), colour::raised);
+        for (std::size_t i = 0; i < track.items.size(); ++i) {
+            const auto& item = track.items[i];
+            const float a = x_of(item.tick);
+            const bool moment = item.end <= item.tick;
+            const float b = moment ? a + 9 : std::max(x_of(item.end), a + 4);
+            const bool chosen = chosen_.what == selection::kind::call && chosen_.track == t &&
+                                chosen_.item == i;
+            const bool under = hovered && io.MousePos.x >= a - (moment ? 5 : 0) &&
+                               io.MousePos.x < b && io.MousePos.y >= y + 3 &&
+                               io.MousePos.y < y + row_height - 3 &&
+                               io.MousePos.y > top + ruler_height && io.MousePos.x > grid_left;
+            if (moment) {
+                const ImVec2 c(a, y + row_height / 2);
+                d->AddQuadFilled(ImVec2(c.x, c.y - 6), ImVec2(c.x + 6, c.y), ImVec2(c.x, c.y + 6),
+                                 ImVec2(c.x - 6, c.y), chosen ? colour::cream : mark);
+            } else {
+                d->AddRectFilled(ImVec2(a + 1, y + 3), ImVec2(b - 1, y + row_height - 3),
+                                 faded(mark, under ? .42f : .28f), 4);
+                d->AddRectFilled(ImVec2(a + 1, y + 3), ImVec2(a + 4, y + row_height - 3), mark, 2);
+                if (chosen)
+                    d->AddRect(ImVec2(a + 1, y + 2), ImVec2(b - 1, y + row_height - 2),
+                               colour::cream, 4, 2.0f);
+            }
+            // a name, where there is room before the next
+            const float next = i + 1 < track.items.size() ? x_of(track.items[i + 1].tick) : right;
+            const float room = (moment ? next : std::min(b, next)) - a - 12;
+            if (room > 18) {
+                const ImVec4 clip(a, y, a + 8 + room, y + row_height);
+                d->AddText(nullptr, 0, ImVec2(a + 9, y + 9), colour::text, item.label.c_str(),
+                           nullptr, 0, &clip);
+            }
+            if (under) {
+                on_item = true;
+                ImGui::SetTooltip("tick %lld: %s", static_cast<long long>(item.tick),
+                                  item.call.c_str());
+                if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+                    chosen_ = {selection::kind::call, {}, t, i};
+                    playing_ = false;
+                    seek(item.tick);
+                }
+            }
+        }
+        d->PopClipRect();
+    }
+
+    // the moment shown
+    const float head = x_of(tick_);
+    d->AddLine(ImVec2(head, top + 4), ImVec2(head, bottom), colour::cream, 2);
+    d->AddTriangleFilled(ImVec2(head - 7, top + 2), ImVec2(head + 7, top + 2),
+                         ImVec2(head, top + 14), colour::cream);
+    d->PopClipRect();
+
+    // the names
+    d->PushClipRect(ImVec2(corner.x, top), ImVec2(right, bottom), true);
+    d->AddRectFilled(ImVec2(origin.x + scroll_x, top), ImVec2(grid_left, bottom), colour::panel);
+    d->AddText(ImVec2(origin.x + scroll_x + 12, top + 6), colour::dim, "Tracks");
+    d->PushClipRect(ImVec2(corner.x, top + ruler_height), ImVec2(grid_left, bottom), true);
+    for (std::size_t t = 0; t < timeline_.tracks.size(); ++t) {
+        const auto& track = timeline_.tracks[t];
+        const float y = origin.y + ruler_height + row_height * static_cast<float>(t);
+        d->AddRectFilled(ImVec2(origin.x + scroll_x, y + 1),
+                         ImVec2(grid_left - 2, y + row_height - 1), colour::raised);
+        d->AddRectFilled(ImVec2(origin.x + scroll_x, y + 1),
+                         ImVec2(origin.x + scroll_x + 4, y + row_height - 1),
+                         colour_of(track, set_));
+        d->AddText(font.bold, 15, ImVec2(origin.x + scroll_x + 14, y + 8), colour::text,
+                   track.name.c_str());
+    }
+    d->PopClipRect();
+    d->PopClipRect();
+
+    // dragging on the ruler, or on an empty place, moves the moment
+    if (dragged && !on_item && io.MouseClickedPos[0].x >= grid_left) {
+        playing_ = false;
+        seek(std::llround((io.MousePos.x - origin.x - names_width) / scale));
+    }
+    ImGui::EndChild();
+    ImGui::End();
+}
+
+} // namespace starspeed::studio

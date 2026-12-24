@@ -5,8 +5,12 @@
 //   starspeed-studio [options] <pack dir> session     (one command a line on the input)
 
 #include "studio/core/commands.h"
+#ifdef STARSPEED_STUDIO_HAS_WINDOW
+#include "studio/window/window.h"
+#endif
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <nlohmann/json.hpp>
@@ -36,6 +40,9 @@ using json = nlohmann::ordered_json;
 constexpr std::string_view usage =
     "usage: starspeed-studio [options] <pack dir> <command> [name=value ...]\n"
     "       starspeed-studio [options] <pack dir> session\n"
+    "       starspeed-studio [options] <pack dir> [window [scene=NAME] [tick=N]]\n"
+    "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
+    "picture with no window shown (also select=camera:ID or body:ID, width=N, height=N).\n"
     "A value that reads as JSON is taken so (7, [1,2], {\"fov\":40}), else as text.\n"
     "A command that changes the pack saves it at once. `session` reads a line of JSON for each\n"
     "command, {\"command\": \"...\", \"args\": {...}}, and holds the changes until `save`.\n"
@@ -102,6 +109,37 @@ starspeed::core::result<json> run_line(studio::studio_session& on, const std::st
                                asked.contains("args") ? asked["args"] : json::object());
 }
 
+#ifdef STARSPEED_STUDIO_HAS_WINDOW
+/// The window, with what `args` from `from` on say of it.
+int window(studio::studio_session& on, const std::vector<std::string>& args, std::size_t from) {
+    studio::window_options options;
+    for (std::size_t i = from; i < args.size(); ++i) {
+        const auto equals = args[i].find('=');
+        const std::string key = args[i].substr(0, equals);
+        const std::string value =
+            equals == std::string::npos ? std::string() : args[i].substr(equals + 1);
+        const auto number = std::atoll(value.c_str());
+        if (key == "scene")
+            options.scene = value;
+        else if (key == "tick")
+            options.tick = number;
+        else if (key == "select")
+            options.select = value;
+        else if (key == "shot")
+            options.shot = path_of(value);
+        else if (key == "width" && number >= 640 && number <= 8192)
+            options.width = static_cast<int>(number);
+        else if (key == "height" && number >= 480 && number <= 8192)
+            options.height = static_cast<int>(number);
+        else {
+            std::fputs(usage.data(), stderr);
+            return 2;
+        }
+    }
+    return studio::run_window(on, options);
+}
+#endif
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -120,7 +158,7 @@ int main(int argc, char** argv) {
         else
             break;
     }
-    if (args.size() < at + 2 || args[at].starts_with("--")) {
+    if (args.size() < at + 1 || args[at].starts_with("--")) {
         std::fputs(usage.data(), stderr);
         return 2;
     }
@@ -130,7 +168,18 @@ int main(int argc, char** argv) {
         return 1;
     }
     studio::studio_session on{std::move(*pack), std::move(game), std::move(author)};
-    const std::string& name = args[at + 1];
+    const std::string name = args.size() > at + 1 ? args[at + 1] : "window";
+
+    if (name == "window") {
+#ifdef STARSPEED_STUDIO_HAS_WINDOW
+        if (on.author == "command line")
+            on.author = "window";
+        return window(on, args, at + 2);
+#else
+        std::fputs("starspeed-studio: this copy was built without its window\n", stderr);
+        return 2;
+#endif
+    }
 
     if (name == "session") {
         bool all_right = true;

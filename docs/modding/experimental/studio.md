@@ -2,7 +2,8 @@
 
 The editor of packs' scenes. It works on a pack's own files and has no format of its own. What there is of it so far
 is its core and its command line: it looks at a pack, changes the set files of 3D scenes and rooms, takes a change
-back, copies a 3D scene, checks the pack and draws a moment of a scene or a room to a picture. It has no window.
+back, copies a 3D scene, checks the pack and draws a moment of a scene or a room to a picture. It has a first window for
+3D scenes, described [below](#the-window).
 
 ```
 starspeed-studio [--by NAME] [--game FILE] [--history DIR] <pack dir> <command> [name=value ...]
@@ -61,3 +62,30 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 which shows each camera of the set in turn; `scene.shots` changes which cameras, in what order and for how long.
 The movements, words and sounds of a hand-written script are not copied. `script.link` makes the game take the
 studio's scenes (`scripts/studio/scenes.lua`); a preview of one works before that.
+
+## The window
+
+```
+starspeed-studio my-pack
+starspeed-studio [options] my-pack window [scene=NAME] [tick=N]
+```
+
+The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
+runs at the bottom. What there is of it:
+
+- **Browser:** the pack's scenes, the bodies and cameras of the scene chosen, and its files.
+- **Preview:** the scene's own cameras, drawn by the game itself at the moment chosen, without sound. The field
+  above the picture holds what the scene's script is given.
+- **Inspector:** the values of the camera or body chosen. A change is held and shown, and written by Save.
+- **Playlist:** what the scene does, taken from `scene.log`, on a ruler of bars at the tempo chosen. It is read only.
+- **Transport:** play, pause, loop, undo, redo, what the checker says, and Play in the game (with the pack as saved).
+
+Space plays; Home goes to the start; the arrows step a tick, a second with Shift; Ctrl+S saves; Ctrl+Z and Ctrl+Y
+undo and redo; F5 reads the pack again. A set file changed by something else is noticed and read again. Panels can
+be dragged to dock elsewhere or float in the window, and are found as they were left.
+
+There is no free view of the stage, no moving of things with the mouse, and no rooms, conversations or encounters
+yet. The window uses the system's Noto Sans and DejaVu Sans Mono where it has them.
+
+`window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID` or
+`select=body:ID`, `width=N`, `height=N`).

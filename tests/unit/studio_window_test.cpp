@@ -1,0 +1,179 @@
+// starspeed-studio's window: the playlist's tracks are what the game's log says; its preview shows
+// the pictures the game itself draws, after going back in time too, and shows a change before it
+// is saved; and the window can be drawn with no display.
+#include "engine/platform/gpu.h"
+#include "run_program.h"
+#include "studio/core/commands.h"
+#include "studio/core/preview.h"
+#include "studio/window/stage.h"
+#include "studio/window/timeline.h"
+#include "temp_root.h"
+#include "wide/formats/png_read.h"
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace studio = starspeed::studio;
+using json = nlohmann::ordered_json;
+
+const fs::path source = STARSPEED_SOURCE_DIR;
+
+fs::path fresh(const std::string& name) {
+    const fs::path dir = starspeed::test_files::temp_root() / name;
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    return dir;
+}
+
+studio::studio_session opened(const fs::path& work) {
+    const fs::path pack = work / "pack";
+    fs::copy(source / "packs/examples/small-flight", pack, fs::copy_options::recursive);
+    auto made = studio::project::open(pack, work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    return {std::move(*made), STARSPEED_LAUNCHER, "test"};
+}
+
+std::vector<std::uint8_t> pixels_at(studio::stage& on, std::int64_t tick) {
+    const auto ran = on.seek(tick);
+    EXPECT_TRUE(ran) << ran.error().message;
+    const auto* const picture = on.picture();
+    EXPECT_NE(picture, nullptr);
+    return picture ? picture->pixels : std::vector<std::uint8_t>();
+}
+
+std::unique_ptr<studio::stage> staged(const studio::project& pack) {
+    auto made = studio::stage::open(pack, nullptr);
+    EXPECT_TRUE(made) << made.error().message;
+    if (!made)
+        return nullptr;
+    const auto played = (*made)->play("ashgate_hail", R"({"system": 2})");
+    EXPECT_TRUE(played) << played.error().message;
+    return std::move(*made);
+}
+
+TEST(StudioTimeline, TheCallsOfALogBecomeTracks) {
+    const auto read = studio::read_timeline({
+        "scene3d s: tick 0: fade in in 70 ticks",
+        "scene3d s: tick 0: view wide",
+        "scene3d s: tick 0: body:move tug in 100 ticks",
+        "scene3d s: tick 1: say low (Warden): Come.",
+        "scene3d s: tick 50: unsay low",
+        "scene3d s: tick 60: view close",
+        "scene3d s: tick 60: sound effect.hum (1)",
+        "scene3d s: tick 60: wait 40",
+        "scene3d s: ended at tick 100",
+        "something else the game said",
+    });
+    EXPECT_EQ(read.length, 100);
+    EXPECT_TRUE(read.ends);
+    ASSERT_EQ(read.tracks.size(), 5u);
+    const auto& camera = read.tracks[0];
+    ASSERT_EQ(camera.items.size(), 2u);
+    EXPECT_EQ(camera.items[0].label, "wide");
+    EXPECT_EQ(camera.items[0].end, 60);
+    EXPECT_EQ(camera.items[1].end, 100);
+    EXPECT_EQ(read.tracks[1].name, "tug");
+    EXPECT_EQ(read.tracks[1].items[0].end, 100);
+    EXPECT_EQ(read.tracks[2].items[0].label, "effect.hum");
+    EXPECT_EQ(read.tracks[3].items[0].end, 50); // the words, until they are taken away
+    EXPECT_EQ(read.tracks[4].items[0].end, 70); // the fade
+}
+
+TEST(StudioStage, GoingBackGivesTheSamePicture) {
+    auto on = opened(fresh("studio_stage_back"));
+    auto first = staged(on.pack), second = staged(on.pack);
+    ASSERT_TRUE(first && second);
+    const auto early = pixels_at(*first, 40);
+    const auto late = pixels_at(*first, 200);
+    EXPECT_NE(early, late);
+    EXPECT_EQ(pixels_at(*first, 40), early); // the scene started again on the same session
+    EXPECT_EQ(pixels_at(*second, 200), late);
+}
+
+TEST(StudioStage, GoingBackOnTheGpuGivesTheSamePicture) {
+    auto gpu = starspeed::platform::open_gpu();
+    if (!gpu) {
+        const char* const required = std::getenv("STARSPEED_REQUIRE_GPU");
+        if (required && std::string(required) == "1")
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no GPU: " << gpu.error().message;
+        GTEST_SKIP() << "no GPU (" << gpu.error().message << ")";
+    }
+    auto on = opened(fresh("studio_stage_gpu"));
+    auto kept = studio::stage::open(on.pack, *gpu);
+    ASSERT_TRUE(kept) << kept.error().message;
+    ASSERT_TRUE((*kept)->play("ashgate_hail", R"({"system": 2})"));
+    const auto early = pixels_at(**kept, 40);
+    const auto late = pixels_at(**kept, 200);
+    EXPECT_EQ(pixels_at(**kept, 40), early);
+    // (And the scene put on again, which keeps the session and what it has made ready.)
+    ASSERT_TRUE((*kept)->play("ashgate_hail", R"({"system": 2})"));
+    EXPECT_EQ(pixels_at(**kept, 200), late);
+}
+
+TEST(StudioStage, ThePictureIsTheOneTheGameDraws) {
+    const auto work = fresh("studio_stage_game");
+    auto on = opened(work);
+    auto stage = staged(on.pack);
+    ASSERT_TRUE(stage);
+    const auto file = work / "game.png";
+    const auto drawn = studio::render(on.pack, on.game,
+                                      {false, "ashgate_hail", R"({"system": 2})", {}},
+                                      {{120, file}}, {});
+    ASSERT_TRUE(drawn) << drawn.error().message;
+    std::ifstream in(file, std::ios::binary);
+    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
+                                          std::istreambuf_iterator<char>()};
+    const auto read = starspeed::formats::decode_png(bytes);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(pixels_at(*stage, 120), read->pixels);
+}
+
+TEST(StudioStage, AChangeNotYetSavedIsShown) {
+    auto on = opened(fresh("studio_stage_change"));
+    auto before = staged(on.pack);
+    ASSERT_TRUE(before);
+    const auto was = pixels_at(*before, 30);
+    before.reset();
+    const auto shown = studio::run_command(on, "scene.show", {{"scene", "ashgate_hail"}});
+    ASSERT_TRUE(shown);
+    const auto cameras = (*shown)["set"]["cameras"];
+    ASSERT_FALSE(cameras.empty());
+    for (const auto& [name, camera] : cameras.items()) {
+        const auto done = studio::run_command(
+            on, "scene.set_camera",
+            {{"scene", "ashgate_hail"}, {"id", name}, {"values", {{"fov", 90}}}});
+        ASSERT_TRUE(done) << done.error().message;
+    }
+    ASSERT_TRUE(on.pack.unsaved());
+    auto after = staged(on.pack);
+    ASSERT_TRUE(after);
+    EXPECT_NE(pixels_at(*after, 30), was);
+}
+
+TEST(StudioWindow, IsDrawnIntoAPictureWithNoDisplay) {
+    const auto work = fresh("studio_window_shot");
+    auto on = opened(work);
+    const auto shot = work / "window.png";
+    const auto quoted = [](const fs::path& path) { return "\"" + path.string() + "\""; };
+    const auto ran = starspeed::test_files::run_program(
+        quoted(STARSPEED_STUDIO) + " --history " + quoted(work / "state") + " " +
+            quoted(work / "pack") + " window tick=30 width=1280 height=800 " +
+            quoted("shot=" + shot.string()),
+        work / "printed.txt");
+    EXPECT_EQ(ran, 0) << starspeed::test_files::printed_text(work / "printed.txt");
+    ASSERT_TRUE(fs::is_regular_file(shot));
+    EXPECT_GT(fs::file_size(shot), 10000u);
+}
+
+} // namespace

@@ -1,0 +1,146 @@
+#pragma once
+// What the window holds, and what its panels ask of it. Every look at the pack and every change
+// to it goes through `run` (the commands of studio/core/commands.h).
+
+#include "content/content.h"
+#include "engine/render/gpu_surface.h"
+#include "studio/core/commands.h"
+#include "studio/window/stage.h"
+#include "studio/window/theme.h"
+#include "studio/window/timeline.h"
+
+#include <SDL3/SDL.h>
+#include <imgui.h>
+
+#include <chrono>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace starspeed::studio {
+
+using json = nlohmann::ordered_json;
+
+/// The ticks of the game's clock in a second.
+inline constexpr double ticks_a_second = 70.0;
+
+/// What is chosen, and so what the inspector shows.
+struct selection {
+    enum class kind { nothing, body, camera, call, asset };
+    kind what = kind::nothing;
+    std::string name;      ///< a body's or camera's id, an asset's path in the pack
+    std::size_t track = 0; ///< a call's place in the timeline
+    std::size_t item = 0;
+};
+
+struct scene_entry {
+    std::string name;
+    std::string script;    ///< empty: no script registers it
+    std::string script_is; ///< whose the script is
+};
+
+/// A picture as the window draws it.
+struct texture {
+    SDL_Texture* held = nullptr;
+    int width = 0, height = 0;
+};
+
+class app {
+public:
+    app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
+        std::shared_ptr<render::gpu_surface> gpu);
+    ~app();
+    app(const app&) = delete;
+    app& operator=(const app&) = delete;
+
+    /// Draws one frame's panels (between `ImGui::NewFrame` and `ImGui::Render`).
+    void frame();
+    /// The window asked to close: it does at once, or asks first about changes not saved.
+    void close_asked();
+    bool open() const { return open_; }
+
+    void open_scene(const std::string& name);
+    void seek(std::int64_t tick);
+    void select_member(const std::string& what);
+
+    // ---- actions -----------------------------------------------------------------------------
+    /// Runs a command; none where it is refused (the hint bar says why).
+    std::optional<json> run(const std::string& command, const json& args, bool shown = true);
+    void save();
+    void undo();
+    void redo();
+    /// Reads the pack again and starts the game's preview afresh.
+    void reload();
+    /// After a change to the set of the scene shown.
+    void changed();
+    void play_or_pause();
+    void play_in_game();
+
+    fonts font;
+
+private:
+    void read_pack();
+    void read_scene();
+    void open_stage();
+    void refresh_picture();
+    void watch_files();
+    void advance();
+    void keys();
+    bool picture_file(texture& into, const std::string& path);
+    void upload(texture& into, const content::image& picture);
+
+    // panels (panels.cpp, playlist.cpp)
+    void menu_and_transport();
+    void hint_bar();
+    void dock();
+    void browser();
+    void preview();
+    void inspector();
+    void playlist();
+    void close_question();
+
+    studio_session& on_;
+    SDL_Window* window_;
+    SDL_Renderer* renderer_;
+    std::shared_ptr<render::gpu_surface> gpu_;
+
+    // the pack
+    std::string pack_name_;
+    std::vector<scene_entry> scenes_;
+    std::map<std::string, std::vector<std::string>> assets_; ///< a kind's file paths
+    std::vector<std::string> problems_;
+    bool can_undo_ = false, can_redo_ = false;
+
+    // the scene shown
+    std::string scene_;
+    json set_;                  ///< its set file (null: none)
+    std::string given_;         ///< what its script is given, as JSON text
+    scene_timeline timeline_;
+    std::string timeline_trouble_;
+    std::unique_ptr<stage> stage_;
+    std::string stage_trouble_;
+    std::optional<std::filesystem::file_time_type> set_time_;
+
+    // the time line
+    std::int64_t tick_ = 0;
+    std::int64_t shown_ = -1;
+    bool playing_ = false, loop_ = false;
+    std::chrono::steady_clock::time_point play_from_, watched_;
+    std::int64_t play_tick_ = 0;
+    float beats_a_minute_ = 120;
+    float zoom_ = 0; ///< points a tick in the playlist (0: the whole scene fits)
+
+    texture picture_, asset_;
+    std::string asset_shown_;
+    selection chosen_;
+    std::string find_;
+    std::string hint_, last_command_;
+    bool hint_bad_ = false;
+    bool open_ = true, asking_ = false, reset_layout_ = false, first_frame_ = true;
+};
+
+} // namespace starspeed::studio
