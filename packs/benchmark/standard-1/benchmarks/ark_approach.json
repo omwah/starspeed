@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "title": "Ark approach",
+  "kind": "scene3d",
+  "scene3d": "ark_approach",
+  "seed": 1,
+  "frames": 1200,
+  "order": 1
+}

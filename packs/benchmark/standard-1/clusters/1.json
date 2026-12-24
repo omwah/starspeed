@@ -1,0 +1,23 @@
+{
+ "systems": [
+  {
+   "name": "Stage",
+   "position": [
+    60,
+    120,
+    20
+   ],
+   "kind": "empty"
+  },
+  {
+   "name": "Range",
+   "position": [
+    90,
+    100,
+    10
+   ],
+   "species": 2,
+   "kind": "colony"
+  }
+ ]
+}

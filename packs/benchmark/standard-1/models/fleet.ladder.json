@@ -1,0 +1,67 @@
+{
+ "meshes": [
+  {
+   "name": "one_2k",
+   "file": "ark_2k.glb",
+   "scale": 0.5574206,
+   "radius": 18488
+  },
+  {
+   "name": "one_10k",
+   "file": "ark_10k.glb",
+   "scale": 0.5578133,
+   "radius": 18488
+  },
+  {
+   "name": "one_50k",
+   "file": "ark_50k.glb",
+   "scale": 0.5585193,
+   "radius": 18515
+  },
+  {
+   "name": "one_200k",
+   "file": "ark_200k.glb",
+   "scale": 0.5585193,
+   "radius": 18519
+  },
+  {
+   "name": "one_800k",
+   "file": "ark_800k.glb",
+   "scale": 0.5596477,
+   "radius": 18521
+  },
+  {
+   "name": "many_2k",
+   "file": "dart.glb",
+   "scale": 0.2551347,
+   "radius": 8371
+  },
+  {
+   "name": "many_10k",
+   "file": "dart.glb",
+   "scale": 0.1140997,
+   "radius": 3744
+  },
+  {
+   "name": "many_50k",
+   "file": "dart.glb",
+   "scale": 0.05102695,
+   "radius": 1675
+  },
+  {
+   "name": "many_200k",
+   "file": "dart.glb",
+   "scale": 0.02551347,
+   "radius": 838
+  },
+  {
+   "name": "many_800k",
+   "file": "dart.glb",
+   "scale": 0.01275674,
+   "radius": 419
+  }
+ ],
+ "lamp_glow": {
+  "strength": 0
+ }
+}

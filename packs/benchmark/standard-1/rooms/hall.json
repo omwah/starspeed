@@ -1,0 +1,711 @@
+{
+ "format": 2,
+ "space": [
+  640,
+  360
+ ],
+ "shape": "square",
+ "backdrop": "hall",
+ "seed": 1,
+ "walkable": [
+  {
+   "outline": [
+    [
+     140,
+     258
+    ],
+    [
+     505,
+     258
+    ],
+    [
+     505,
+     300
+    ],
+    [
+     530,
+     346
+    ],
+    [
+     60,
+     346
+    ],
+    [
+     150,
+     316
+    ]
+   ]
+  }
+ ],
+ "scale": {
+  "far": [
+   230,
+   14
+  ],
+  "near": [
+   345,
+   26
+  ]
+ },
+ "walk_behinds": [
+  {
+   "poly": [
+    [
+     471,
+     327
+    ],
+    [
+     531,
+     327
+    ],
+    [
+     531,
+     360
+    ],
+    [
+     471,
+     360
+    ]
+   ],
+   "baseline": 360
+  },
+  {
+   "poly": [
+    [
+     590,
+     280
+    ],
+    [
+     640,
+     280
+    ],
+    [
+     640,
+     360
+    ],
+    [
+     590,
+     360
+    ]
+   ],
+   "baseline": 360
+  },
+  {
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     13,
+     0
+    ],
+    [
+     13,
+     360
+    ],
+    [
+     0,
+     360
+    ]
+   ],
+   "baseline": 360
+  },
+  {
+   "poly": [
+    [
+     131,
+     299
+    ],
+    [
+     138,
+     299
+    ],
+    [
+     138,
+     360
+    ],
+    [
+     131,
+     360
+    ]
+   ],
+   "baseline": 360
+  }
+ ],
+ "actors": [
+  {
+   "id": "hall",
+   "costume": "hall",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -5
+  },
+  {
+   "id": "lamp_teal_1",
+   "costume": "lamp_teal_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_amber_1",
+   "costume": "lamp_amber_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_amber_2",
+   "costume": "lamp_amber_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_teal_2",
+   "costume": "lamp_teal_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_teal_3",
+   "costume": "lamp_teal_3",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_amber_3",
+   "costume": "lamp_amber_3",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_amber_4",
+   "costume": "lamp_amber_4",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_teal_4",
+   "costume": "lamp_teal_4",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_teal_5",
+   "costume": "lamp_teal_5",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_amber_5",
+   "costume": "lamp_amber_5",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_green_1",
+   "costume": "lamp_green_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_red_1",
+   "costume": "lamp_red_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_green_2",
+   "costume": "lamp_green_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_red_2",
+   "costume": "lamp_red_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_red_3",
+   "costume": "lamp_red_3",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "lamp_green_3",
+   "costume": "lamp_green_3",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "screen_words_1",
+   "costume": "screen_words_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "screen_trace_1",
+   "costume": "screen_trace_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "screen_bars_1",
+   "costume": "screen_bars_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "screen_trace_3",
+   "costume": "screen_trace_3",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "screen_bars_3",
+   "costume": "screen_bars_3",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "fan_1",
+   "costume": "fan_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "fan_2",
+   "costume": "fan_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "fan_3",
+   "costume": "fan_3",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "fan_4",
+   "costume": "fan_4",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "dial_1",
+   "costume": "dial_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "dial_3",
+   "costume": "dial_3",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "pennant_red_1",
+   "costume": "pennant_red_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -3
+  },
+  {
+   "id": "pennant_teal_1",
+   "costume": "pennant_teal_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -3
+  },
+  {
+   "id": "pennant_ochre_1",
+   "costume": "pennant_ochre_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -3
+  },
+  {
+   "id": "pennant_red_2",
+   "costume": "pennant_red_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -3
+  },
+  {
+   "id": "steam_1",
+   "costume": "steam_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "steam_b_1",
+   "costume": "steam_b_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "steam_b_2",
+   "costume": "steam_b_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "steam_2",
+   "costume": "steam_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -4
+  },
+  {
+   "id": "vellid",
+   "costume": "vellid",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -2
+  },
+  {
+   "id": "sesh",
+   "costume": "sesh",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -2
+  },
+  {
+   "id": "orrow",
+   "costume": "orrow",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -2
+  },
+  {
+   "id": "bench",
+   "costume": "bench",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "stall_left",
+   "costume": "stall_left",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "stall_right",
+   "costume": "stall_right",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "screen_bars_2",
+   "costume": "screen_bars_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "screen_words_2",
+   "costume": "screen_words_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "screen_trace_2",
+   "costume": "screen_trace_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "screen_words_3",
+   "costume": "screen_words_3",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "jar_teal_1",
+   "costume": "jar_teal_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "jar_violet_1",
+   "costume": "jar_violet_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "jar_amber_1",
+   "costume": "jar_amber_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "jar_teal_2",
+   "costume": "jar_teal_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "jar_green_1",
+   "costume": "jar_green_1",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "jar_amber_2",
+   "costume": "jar_amber_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "jar_violet_2",
+   "costume": "jar_violet_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "dial_2",
+   "costume": "dial_2",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "dial_4",
+   "costume": "dial_4",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "warden",
+   "costume": "warden",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -1
+  },
+  {
+   "id": "planter",
+   "costume": "planter",
+   "at": [
+    320,
+    336
+   ],
+   "layer": 1
+  },
+  {
+   "id": "crates",
+   "costume": "crates",
+   "at": [
+    320,
+    336
+   ],
+   "layer": 1
+  },
+  {
+   "id": "pillar",
+   "costume": "pillar",
+   "at": [
+    320,
+    336
+   ],
+   "layer": 1
+  },
+  {
+   "id": "rail",
+   "costume": "rail",
+   "at": [
+    320,
+    336
+   ],
+   "layer": 1
+  },
+  {
+   "id": "porter",
+   "costume": "porter",
+   "at": [
+    250,
+    262
+   ],
+   "facing": "e",
+   "speed": 300,
+   "layer": 0
+  },
+  {
+   "id": "steward",
+   "costume": "steward",
+   "at": [
+    420,
+    318
+   ],
+   "facing": "w",
+   "speed": 300,
+   "layer": 0
+  },
+  {
+   "id": "courier",
+   "costume": "courier",
+   "at": [
+    330,
+    338
+   ],
+   "facing": "w",
+   "speed": 300,
+   "layer": 0
+  }
+ ]
+}

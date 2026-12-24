@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "title": "Crowd",
+  "kind": "scene3d",
+  "scene3d": "crowd",
+  "seed": 1,
+  "frames": 1200,
+  "order": 2
+}

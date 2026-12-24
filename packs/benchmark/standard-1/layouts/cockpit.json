@@ -1,0 +1,449 @@
+{
+ "shape": "square",
+ "stars": 48,
+ "star_spread": 1,
+ "streak": {
+  "sublight": 0,
+  "light": 100
+ },
+ "square_models": true,
+ "eye": {
+  "x": 0,
+  "y": 468,
+  "z": 152
+ },
+ "blink_entries": {
+  "flash": 225,
+  "pulse": 226,
+  "amber": 227,
+  "blue": 228
+ },
+ "glow_first": 229,
+ "sight_colour": 224,
+ "glare_colour": 14,
+ "doors": [
+  0,
+  0
+ ],
+ "field_of_view_setting": true,
+ "space": [
+  640,
+  360
+ ],
+ "window": {
+  "x": 43,
+  "y": 8,
+  "w": 554,
+  "h": 220
+ },
+ "star_field": [
+  511,
+  220
+ ],
+ "focal": 555,
+ "sky": {
+  "stars": 2048,
+  "seed": 1223,
+  "bright": 4,
+  "band": 22,
+  "stretch": 45,
+  "streak_from_motion": true,
+  "colours": [
+   234,
+   235,
+   236,
+   237,
+   238
+  ],
+  "rgb": [
+   [
+    62,
+    68,
+    92
+   ],
+   [
+    104,
+    112,
+    140
+   ],
+   [
+    150,
+    158,
+    184
+   ],
+   [
+    204,
+    210,
+    228
+   ],
+   [
+    252,
+    250,
+    244
+   ]
+  ]
+ },
+ "dust": {
+  "count": 192,
+  "box": 512,
+  "near": 40,
+  "trail": 50,
+  "drive_speed": 400,
+  "colours": [
+   234,
+   235,
+   236
+  ]
+ },
+ "radar": {
+  "x": 373,
+  "y": 265,
+  "w": 134,
+  "h": 80,
+  "field": [
+   100,
+   75
+  ]
+ },
+ "display": {
+  "x": 133,
+  "y": 265,
+  "w": 134,
+  "h": 80,
+  "focal": 273
+ },
+ "hull_bar": {
+  "y": 255,
+  "middle": 320,
+  "clear_from": 200,
+  "clear_to": 439,
+  "whole_colour": 212,
+  "left_colour": 171
+ },
+ "message": {
+  "clear": {
+   "x": 100,
+   "y": 236,
+   "w": 440,
+   "h": 13
+  },
+  "text": [
+   104,
+   237
+  ],
+  "colour": 14,
+  "turret": [
+   104,
+   340
+  ]
+ },
+ "meter": {
+  "x": 592,
+  "y": 253,
+  "w": 16,
+  "h": 80,
+  "full": 60
+ },
+ "crosses": {
+  "x": 280,
+  "y": 328,
+  "w": 80,
+  "h": 13
+ },
+ "slider": {
+  "x": 19,
+  "top": 253,
+  "w": 16,
+  "h": 80,
+  "cut": [
+   48,
+   140
+  ],
+  "max_y": 333,
+  "travel": 66,
+  "full": 166,
+  "true_speed": {
+   "colour": 16,
+   "edge": 1,
+   "overhang": 2
+  },
+  "throttle_tick": {
+   "colour": 213,
+   "edge": 1,
+   "length": 6,
+   "gap": 3
+  }
+ },
+ "fuel": {
+  "x": 40,
+  "w": 18,
+  "h": 80,
+  "cut_x": 67,
+  "cut_w": 8,
+  "line_x": 57,
+  "max_y": 333,
+  "travel": 66,
+  "line_colour": 224
+ },
+ "lights": {
+  "fill": true,
+  "colours": [
+   1,
+   164,
+   213,
+   220
+  ]
+ },
+ "bars": [
+  {
+   "area": {
+    "x": 612,
+    "y": 253,
+    "w": 12,
+    "h": 80
+   },
+   "grows": "up",
+   "source": "power",
+   "full": 144,
+   "colour": 173,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 520,
+    "y": 265,
+    "w": 48,
+    "h": 6
+   },
+   "grows": "right",
+   "source": "drive",
+   "full": 4,
+   "colour": 212,
+   "back": 2,
+   "frame": 8
+  },
+  {
+   "area": {
+    "x": 520,
+    "y": 273,
+    "w": 48,
+    "h": 5
+   },
+   "grows": "right",
+   "source": "shield_front",
+   "full": 4,
+   "colour": 169,
+   "back": 2,
+   "frame": 8,
+   "over": {
+    "full": 40,
+    "colour": 14
+   }
+  },
+  {
+   "area": {
+    "x": 520,
+    "y": 280,
+    "w": 48,
+    "h": 5
+   },
+   "grows": "right",
+   "source": "shield_back",
+   "full": 4,
+   "colour": 169,
+   "back": 2,
+   "frame": 8,
+   "over": {
+    "full": 40,
+    "colour": 14
+   }
+  },
+  {
+   "area": {
+    "x": 520,
+    "y": 287,
+    "w": 48,
+    "h": 6
+   },
+   "grows": "right",
+   "source": "item",
+   "full": 8,
+   "colour": 44,
+   "back": 2,
+   "frame": 8,
+   "item": "plating"
+  }
+ ],
+ "dials": [
+  {
+   "kind": "gauge",
+   "at": [
+    75,
+    257
+   ],
+   "picture": "dial",
+   "frame": [
+    43,
+    43
+   ],
+   "needles": {
+    "count": 64,
+    "columns": 16,
+    "cut": [
+     0,
+     0
+    ]
+   },
+   "face": [
+    0,
+    172
+   ],
+   "source": "speed",
+   "full": 200
+  },
+  {
+   "kind": "gauge",
+   "picture": "gauges",
+   "frame": [
+    24,
+    24
+   ],
+   "needles": {
+    "count": 24,
+    "columns": 8,
+    "cut": [
+     0,
+     0
+    ]
+   },
+   "at": [
+    69,
+    321
+   ],
+   "face": [
+    0,
+    72
+   ],
+   "source": "thrusters",
+   "full": 1000
+  },
+  {
+   "kind": "gauge",
+   "picture": "gauges",
+   "frame": [
+    24,
+    24
+   ],
+   "needles": {
+    "count": 24,
+    "columns": 8,
+    "cut": [
+     0,
+     0
+    ]
+   },
+   "at": [
+    99,
+    321
+   ],
+   "face": [
+    24,
+    72
+   ],
+   "source": "integrity",
+   "full": 28
+  }
+ ],
+ "flight_path": {
+  "colour": 239,
+  "rgb": [
+   64,
+   144,
+   255
+  ],
+  "radius": 6,
+  "wing": 5,
+  "fin": 4,
+  "arrow": 6,
+  "inset": 14,
+  "least_speed": 4
+ },
+ "target_mark": {
+  "colour": 221,
+  "least": 11,
+  "most": 18,
+  "stroke": 4,
+  "padding": 3,
+  "arrow": 11,
+  "turret": true
+ },
+ "missile": {
+  "view_h": 220,
+  "radar": [
+   270,
+   280
+  ],
+  "flash_colour": 14,
+  "gauges": {
+   "x": 480,
+   "y": 280,
+   "w": 67,
+   "h": 53
+  },
+  "gauges_max_y": 333,
+  "piece_base": 331,
+  "piece": [
+   20,
+   48
+  ],
+  "filler": {
+   "x": 545,
+   "y": 280,
+   "w": 2,
+   "h": 53
+  },
+  "filler_colour": 1,
+  "charge": {
+   "cut": [
+    288,
+    284
+   ],
+   "x": 481
+  },
+  "speed": {
+   "cut": [
+    309,
+    284
+   ],
+   "x": 502
+  },
+  "hull": {
+   "cut": [
+    331,
+    284
+   ],
+   "x": 524
+  },
+  "dark_bar": [
+   [
+    212,
+    1
+   ],
+   [
+    220,
+    1
+   ]
+  ],
+  "system_name": {
+   "x": 87,
+   "y": 301,
+   "w": 133,
+   "h": 11
+  },
+  "name_colours": [
+   14,
+   1
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+# Standard set 1: the scenes the benchmark program shows and times. README.md says what each file is for.
+id = "standard"
+name = "Standard set 1"
+api = 1
+# Pack format 6: a room people walk in, with places to come in at.
+format = 6
+subsystems = ["chart", "travel", "ship", "fights"]
+script = "scripts/main.lua"
+
+# Every screen is laid out in 640 by 360 units, so that a unit is a whole number of pixels at 1280 x 720, 1920 x 1080,
+# 2560 x 1440 and 3840 x 2160. The benchmark program chooses the size; 1920 x 1080 is the set's own.
+[display]
+width = 1920
+height = 1080
+truecolour = true
+soft_text = true
+smooth = true

@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "title": "Bursts",
+  "kind": "scene3d",
+  "scene3d": "bursts",
+  "seed": 1,
+  "frames": 1200,
+  "order": 5
+}

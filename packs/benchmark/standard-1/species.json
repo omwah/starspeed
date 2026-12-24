@@ -1,0 +1,21 @@
+{
+ "species": [
+  {
+   "number": 2,
+   "name": "talons",
+   "hailable": false,
+   "fight": "swarm",
+   "takes_no_system": true,
+   "presentation": {
+    "fleet_files": [
+     "talons"
+    ]
+   },
+   "attacks": {
+    "1": {
+     "what": "always"
+    }
+   }
+  }
+ ]
+}

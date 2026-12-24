@@ -1,0 +1,1189 @@
+{
+ "about": "The sprites of a blow and of a blast (tools/effects.py): [x, y, width, height] in the sheet's own pixels, a strip's frames in order, the middle of each where the blow is; entry 0 is clear.",
+ "sheet": "hit_effects",
+ "size": [
+  2048,
+  1472
+ ],
+ "cuts": {
+  "taken.spark.0": [
+   0,
+   0,
+   128,
+   128
+  ],
+  "taken.spark.1": [
+   128,
+   0,
+   128,
+   128
+  ],
+  "taken.spark.2": [
+   256,
+   0,
+   128,
+   128
+  ],
+  "taken.spark.3": [
+   384,
+   0,
+   128,
+   128
+  ],
+  "taken.spark.4": [
+   512,
+   0,
+   128,
+   128
+  ],
+  "taken.spark.5": [
+   640,
+   0,
+   128,
+   128
+  ],
+  "taken.spark.6": [
+   768,
+   0,
+   128,
+   128
+  ],
+  "taken.spark.7": [
+   896,
+   0,
+   128,
+   128
+  ],
+  "dealt.spark.0": [
+   1024,
+   0,
+   128,
+   128
+  ],
+  "dealt.spark.1": [
+   1152,
+   0,
+   128,
+   128
+  ],
+  "dealt.spark.2": [
+   1280,
+   0,
+   128,
+   128
+  ],
+  "dealt.spark.3": [
+   1408,
+   0,
+   128,
+   128
+  ],
+  "dealt.spark.4": [
+   1536,
+   0,
+   128,
+   128
+  ],
+  "dealt.spark.5": [
+   1664,
+   0,
+   128,
+   128
+  ],
+  "dealt.spark.6": [
+   1792,
+   0,
+   128,
+   128
+  ],
+  "dealt.spark.7": [
+   1920,
+   0,
+   128,
+   128
+  ],
+  "taken.vent.0": [
+   0,
+   128,
+   128,
+   128
+  ],
+  "taken.vent.1": [
+   128,
+   128,
+   128,
+   128
+  ],
+  "taken.vent.2": [
+   256,
+   128,
+   128,
+   128
+  ],
+  "taken.vent.3": [
+   384,
+   128,
+   128,
+   128
+  ],
+  "taken.vent.4": [
+   512,
+   128,
+   128,
+   128
+  ],
+  "taken.vent.5": [
+   640,
+   128,
+   128,
+   128
+  ],
+  "taken.vent.6": [
+   768,
+   128,
+   128,
+   128
+  ],
+  "taken.vent.7": [
+   896,
+   128,
+   128,
+   128
+  ],
+  "dealt.glance.0": [
+   1024,
+   128,
+   128,
+   128
+  ],
+  "dealt.glance.1": [
+   1152,
+   128,
+   128,
+   128
+  ],
+  "dealt.glance.2": [
+   1280,
+   128,
+   128,
+   128
+  ],
+  "dealt.glance.3": [
+   1408,
+   128,
+   128,
+   128
+  ],
+  "dealt.glance.4": [
+   1536,
+   128,
+   128,
+   128
+  ],
+  "dealt.glance.5": [
+   1664,
+   128,
+   128,
+   128
+  ],
+  "dealt.glance.6": [
+   1792,
+   128,
+   128,
+   128
+  ],
+  "dealt.glance.7": [
+   1920,
+   128,
+   128,
+   128
+  ],
+  "taken.shield.0": [
+   0,
+   256,
+   256,
+   256
+  ],
+  "taken.shield.1": [
+   256,
+   256,
+   256,
+   256
+  ],
+  "taken.shield.2": [
+   512,
+   256,
+   256,
+   256
+  ],
+  "taken.shield.3": [
+   768,
+   256,
+   256,
+   256
+  ],
+  "taken.shield.4": [
+   1024,
+   256,
+   256,
+   256
+  ],
+  "taken.shield.5": [
+   1280,
+   256,
+   256,
+   256
+  ],
+  "taken.shield.6": [
+   1536,
+   256,
+   256,
+   256
+  ],
+  "taken.shield.7": [
+   1792,
+   256,
+   256,
+   256
+  ],
+  "dealt.shield.0": [
+   0,
+   512,
+   256,
+   256
+  ],
+  "dealt.shield.1": [
+   256,
+   512,
+   256,
+   256
+  ],
+  "dealt.shield.2": [
+   512,
+   512,
+   256,
+   256
+  ],
+  "dealt.shield.3": [
+   768,
+   512,
+   256,
+   256
+  ],
+  "dealt.shield.4": [
+   1024,
+   512,
+   256,
+   256
+  ],
+  "dealt.shield.5": [
+   1280,
+   512,
+   256,
+   256
+  ],
+  "dealt.shield.6": [
+   1536,
+   512,
+   256,
+   256
+  ],
+  "dealt.shield.7": [
+   1792,
+   512,
+   256,
+   256
+  ],
+  "taken.breach.0": [
+   0,
+   768,
+   256,
+   256
+  ],
+  "taken.breach.1": [
+   256,
+   768,
+   256,
+   256
+  ],
+  "taken.breach.2": [
+   512,
+   768,
+   256,
+   256
+  ],
+  "taken.breach.3": [
+   768,
+   768,
+   256,
+   256
+  ],
+  "taken.breach.4": [
+   1024,
+   768,
+   256,
+   256
+  ],
+  "taken.breach.5": [
+   1280,
+   768,
+   256,
+   256
+  ],
+  "taken.breach.6": [
+   1536,
+   768,
+   256,
+   256
+  ],
+  "taken.breach.7": [
+   1792,
+   768,
+   256,
+   256
+  ],
+  "dealt.breach.0": [
+   0,
+   1024,
+   256,
+   256
+  ],
+  "dealt.breach.1": [
+   256,
+   1024,
+   256,
+   256
+  ],
+  "dealt.breach.2": [
+   512,
+   1024,
+   256,
+   256
+  ],
+  "dealt.breach.3": [
+   768,
+   1024,
+   256,
+   256
+  ],
+  "dealt.breach.4": [
+   1024,
+   1024,
+   256,
+   256
+  ],
+  "dealt.breach.5": [
+   1280,
+   1024,
+   256,
+   256
+  ],
+  "dealt.breach.6": [
+   1536,
+   1024,
+   256,
+   256
+  ],
+  "dealt.breach.7": [
+   1792,
+   1024,
+   256,
+   256
+  ],
+  "burst.plate.a.0": [
+   0,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.1": [
+   64,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.2": [
+   128,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.3": [
+   192,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.4": [
+   256,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.5": [
+   320,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.6": [
+   384,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.7": [
+   448,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.8": [
+   512,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.9": [
+   576,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.10": [
+   640,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.11": [
+   704,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.12": [
+   768,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.13": [
+   832,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.14": [
+   896,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.a.15": [
+   960,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.0": [
+   1024,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.1": [
+   1088,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.2": [
+   1152,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.3": [
+   1216,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.4": [
+   1280,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.5": [
+   1344,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.6": [
+   1408,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.7": [
+   1472,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.8": [
+   1536,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.9": [
+   1600,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.10": [
+   1664,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.11": [
+   1728,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.12": [
+   1792,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.13": [
+   1856,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.14": [
+   1920,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.b.15": [
+   1984,
+   1280,
+   64,
+   64
+  ],
+  "burst.plate.c.0": [
+   0,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.1": [
+   64,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.2": [
+   128,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.3": [
+   192,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.4": [
+   256,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.5": [
+   320,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.6": [
+   384,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.7": [
+   448,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.8": [
+   512,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.9": [
+   576,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.10": [
+   640,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.11": [
+   704,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.12": [
+   768,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.13": [
+   832,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.14": [
+   896,
+   1344,
+   64,
+   64
+  ],
+  "burst.plate.c.15": [
+   960,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.0": [
+   1024,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.1": [
+   1088,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.2": [
+   1152,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.3": [
+   1216,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.4": [
+   1280,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.5": [
+   1344,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.6": [
+   1408,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.7": [
+   1472,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.8": [
+   1536,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.9": [
+   1600,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.10": [
+   1664,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.11": [
+   1728,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.12": [
+   1792,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.13": [
+   1856,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.14": [
+   1920,
+   1344,
+   64,
+   64
+  ],
+  "burst.spar.15": [
+   1984,
+   1344,
+   64,
+   64
+  ],
+  "burst.ember.0": [
+   0,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.1": [
+   64,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.2": [
+   128,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.3": [
+   192,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.4": [
+   256,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.5": [
+   320,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.6": [
+   384,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.7": [
+   448,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.8": [
+   512,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.9": [
+   576,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.10": [
+   640,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.11": [
+   704,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.12": [
+   768,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.13": [
+   832,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.14": [
+   896,
+   1408,
+   64,
+   64
+  ],
+  "burst.ember.15": [
+   960,
+   1408,
+   64,
+   64
+  ]
+ },
+ "strips": {
+  "taken.spark": {
+   "frames": [
+    "taken.spark.0",
+    "taken.spark.1",
+    "taken.spark.2",
+    "taken.spark.3",
+    "taken.spark.4",
+    "taken.spark.5",
+    "taken.spark.6",
+    "taken.spark.7"
+   ],
+   "frame": [
+    128,
+    128
+   ],
+   "centre": [
+    64,
+    64
+   ],
+   "loops": false
+  },
+  "dealt.spark": {
+   "frames": [
+    "dealt.spark.0",
+    "dealt.spark.1",
+    "dealt.spark.2",
+    "dealt.spark.3",
+    "dealt.spark.4",
+    "dealt.spark.5",
+    "dealt.spark.6",
+    "dealt.spark.7"
+   ],
+   "frame": [
+    128,
+    128
+   ],
+   "centre": [
+    64,
+    64
+   ],
+   "loops": false
+  },
+  "taken.vent": {
+   "frames": [
+    "taken.vent.0",
+    "taken.vent.1",
+    "taken.vent.2",
+    "taken.vent.3",
+    "taken.vent.4",
+    "taken.vent.5",
+    "taken.vent.6",
+    "taken.vent.7"
+   ],
+   "frame": [
+    128,
+    128
+   ],
+   "centre": [
+    64,
+    64
+   ],
+   "loops": true
+  },
+  "dealt.glance": {
+   "frames": [
+    "dealt.glance.0",
+    "dealt.glance.1",
+    "dealt.glance.2",
+    "dealt.glance.3",
+    "dealt.glance.4",
+    "dealt.glance.5",
+    "dealt.glance.6",
+    "dealt.glance.7"
+   ],
+   "frame": [
+    128,
+    128
+   ],
+   "centre": [
+    64,
+    64
+   ],
+   "loops": false
+  },
+  "taken.shield": {
+   "frames": [
+    "taken.shield.0",
+    "taken.shield.1",
+    "taken.shield.2",
+    "taken.shield.3",
+    "taken.shield.4",
+    "taken.shield.5",
+    "taken.shield.6",
+    "taken.shield.7"
+   ],
+   "frame": [
+    256,
+    256
+   ],
+   "centre": [
+    128,
+    128
+   ],
+   "loops": false
+  },
+  "dealt.shield": {
+   "frames": [
+    "dealt.shield.0",
+    "dealt.shield.1",
+    "dealt.shield.2",
+    "dealt.shield.3",
+    "dealt.shield.4",
+    "dealt.shield.5",
+    "dealt.shield.6",
+    "dealt.shield.7"
+   ],
+   "frame": [
+    256,
+    256
+   ],
+   "centre": [
+    128,
+    128
+   ],
+   "loops": false
+  },
+  "taken.breach": {
+   "frames": [
+    "taken.breach.0",
+    "taken.breach.1",
+    "taken.breach.2",
+    "taken.breach.3",
+    "taken.breach.4",
+    "taken.breach.5",
+    "taken.breach.6",
+    "taken.breach.7"
+   ],
+   "frame": [
+    256,
+    256
+   ],
+   "centre": [
+    128,
+    128
+   ],
+   "loops": false
+  },
+  "dealt.breach": {
+   "frames": [
+    "dealt.breach.0",
+    "dealt.breach.1",
+    "dealt.breach.2",
+    "dealt.breach.3",
+    "dealt.breach.4",
+    "dealt.breach.5",
+    "dealt.breach.6",
+    "dealt.breach.7"
+   ],
+   "frame": [
+    256,
+    256
+   ],
+   "centre": [
+    128,
+    128
+   ],
+   "loops": false
+  },
+  "burst.plate.a": {
+   "frames": [
+    "burst.plate.a.0",
+    "burst.plate.a.1",
+    "burst.plate.a.2",
+    "burst.plate.a.3",
+    "burst.plate.a.4",
+    "burst.plate.a.5",
+    "burst.plate.a.6",
+    "burst.plate.a.7",
+    "burst.plate.a.8",
+    "burst.plate.a.9",
+    "burst.plate.a.10",
+    "burst.plate.a.11",
+    "burst.plate.a.12",
+    "burst.plate.a.13",
+    "burst.plate.a.14",
+    "burst.plate.a.15"
+   ],
+   "frame": [
+    64,
+    64
+   ],
+   "centre": [
+    32,
+    32
+   ],
+   "loops": true
+  },
+  "burst.plate.b": {
+   "frames": [
+    "burst.plate.b.0",
+    "burst.plate.b.1",
+    "burst.plate.b.2",
+    "burst.plate.b.3",
+    "burst.plate.b.4",
+    "burst.plate.b.5",
+    "burst.plate.b.6",
+    "burst.plate.b.7",
+    "burst.plate.b.8",
+    "burst.plate.b.9",
+    "burst.plate.b.10",
+    "burst.plate.b.11",
+    "burst.plate.b.12",
+    "burst.plate.b.13",
+    "burst.plate.b.14",
+    "burst.plate.b.15"
+   ],
+   "frame": [
+    64,
+    64
+   ],
+   "centre": [
+    32,
+    32
+   ],
+   "loops": true
+  },
+  "burst.plate.c": {
+   "frames": [
+    "burst.plate.c.0",
+    "burst.plate.c.1",
+    "burst.plate.c.2",
+    "burst.plate.c.3",
+    "burst.plate.c.4",
+    "burst.plate.c.5",
+    "burst.plate.c.6",
+    "burst.plate.c.7",
+    "burst.plate.c.8",
+    "burst.plate.c.9",
+    "burst.plate.c.10",
+    "burst.plate.c.11",
+    "burst.plate.c.12",
+    "burst.plate.c.13",
+    "burst.plate.c.14",
+    "burst.plate.c.15"
+   ],
+   "frame": [
+    64,
+    64
+   ],
+   "centre": [
+    32,
+    32
+   ],
+   "loops": true
+  },
+  "burst.spar": {
+   "frames": [
+    "burst.spar.0",
+    "burst.spar.1",
+    "burst.spar.2",
+    "burst.spar.3",
+    "burst.spar.4",
+    "burst.spar.5",
+    "burst.spar.6",
+    "burst.spar.7",
+    "burst.spar.8",
+    "burst.spar.9",
+    "burst.spar.10",
+    "burst.spar.11",
+    "burst.spar.12",
+    "burst.spar.13",
+    "burst.spar.14",
+    "burst.spar.15"
+   ],
+   "frame": [
+    64,
+    64
+   ],
+   "centre": [
+    32,
+    32
+   ],
+   "loops": true
+  },
+  "burst.ember": {
+   "frames": [
+    "burst.ember.0",
+    "burst.ember.1",
+    "burst.ember.2",
+    "burst.ember.3",
+    "burst.ember.4",
+    "burst.ember.5",
+    "burst.ember.6",
+    "burst.ember.7",
+    "burst.ember.8",
+    "burst.ember.9",
+    "burst.ember.10",
+    "burst.ember.11",
+    "burst.ember.12",
+    "burst.ember.13",
+    "burst.ember.14",
+    "burst.ember.15"
+   ],
+   "frame": [
+    64,
+    64
+   ],
+   "centre": [
+    32,
+    32
+   ],
+   "loops": false
+  }
+ }
+}

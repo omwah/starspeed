@@ -1,0 +1,28 @@
+{
+ "meshes": [
+  {
+   "name": "hammer",
+   "file": "hammer.glb",
+   "scale": 0.03644758,
+   "radius": 1208
+  },
+  {
+   "name": "kite",
+   "file": "kite.glb",
+   "scale": 0.01592411,
+   "radius": 526
+  },
+  {
+   "name": "skiff",
+   "file": "skiff.glb",
+   "scale": 0.01104995,
+   "radius": 383
+  }
+ ],
+ "lamp_glow": {
+  "strength": 60,
+  "reach": 70,
+  "most": 12,
+  "each": "lamp"
+ }
+}

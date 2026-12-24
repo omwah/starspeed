@@ -1,0 +1,228 @@
+{
+ "stars": {
+  "colours": [
+   4,
+   7,
+   10,
+   13,
+   16
+  ],
+  "speeds": [
+   0,
+   16,
+   12,
+   10,
+   8,
+   7,
+   6,
+   5,
+   5,
+   4,
+   4,
+   4,
+   3,
+   3,
+   3,
+   3,
+   3,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2
+  ]
+ },
+ "radar": {
+  "mark_bodies": 1
+ },
+ "system_names": [
+  "Drive",
+  "Lance",
+  "Screens",
+  "Power",
+  "Eyes",
+  "Hull"
+ ],
+ "glow_shades": [
+  64,
+  66,
+  68,
+  70,
+  72
+ ],
+ "picture": "cockpit",
+ "bracket_picture": "gauges",
+ "lights": [
+  {
+   "x": 283,
+   "y": 279,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 289,
+   "y": 279,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 283,
+   "y": 286,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 289,
+   "y": 286,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 283,
+   "y": 293,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 289,
+   "y": 293,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 283,
+   "y": 299,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 289,
+   "y": 299,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 298,
+   "y": 279,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 305,
+   "y": 279,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 298,
+   "y": 286,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 305,
+   "y": 286,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 298,
+   "y": 293,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 305,
+   "y": 293,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 313,
+   "y": 279,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 320,
+   "y": 279,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 313,
+   "y": 286,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 320,
+   "y": 286,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 313,
+   "y": 293,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 320,
+   "y": 293,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 329,
+   "y": 279,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 335,
+   "y": 279,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 329,
+   "y": 286,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 335,
+   "y": 286,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 344,
+   "y": 279,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 351,
+   "y": 279,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 344,
+   "y": 286,
+   "width": 6,
+   "height": 6
+  },
+  {
+   "x": 351,
+   "y": 286,
+   "width": 6,
+   "height": 6
+  }
+ ]
+}

@@ -1,0 +1,1242 @@
+# The set's files, with what made each file, its SHA-256 and its licence. Written by tools/derive.py.
+
+[ledger]
+version = 1
+allowed = ["CC0-1.0"]
+
+[[file]]
+path = "LICENSE"
+generator = "hand-written"
+sha256 = "f3b28b168da0a5b5004f05a44d9c544685c9fa8a7ba04c707275089166ede8b1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "README.md"
+generator = "hand-written"
+sha256 = "5295ecde30856d08fc20987fe323df8b04b18da3317d8f7f3861fc3591a4059f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ark_approach.json"
+generator = "hand-written"
+sha256 = "cb38e2e40affd559f4adf79c95ec256e8be1f96b94654c49bc6ba3b47061e7a8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/bursts.json"
+generator = "hand-written"
+sha256 = "0b45eabd2d9bee7eaad55f4a9d54e94a3fec8874fb4001d7e0dca52cc656a52d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/busy_room.json"
+generator = "hand-written"
+sha256 = "68958c42225ba499306a73bf3f8b33b2e4f09aae4c67dbfc550dd27fccaa7517"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/crowd.json"
+generator = "hand-written"
+sha256 = "57a7e1ca76cbb3099d9ebca2a6b6e0149bd6db117a72094addb0011dc98fbc18"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ladder_many_10k.json"
+generator = "hand-written"
+sha256 = "79d70ca081770f43cc6e932a94d476583e4c574e91bcf8bb18741f24ea908cb0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ladder_many_200k.json"
+generator = "hand-written"
+sha256 = "552342e9e9414ef75635d9568fdd1a26e4dc104502fa4d39ad832485787a8234"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ladder_many_2k.json"
+generator = "hand-written"
+sha256 = "0f2b97d206b81a3db21c0d58ccf9e612372feda9a76fd098999c3d82c3b9bd50"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ladder_many_50k.json"
+generator = "hand-written"
+sha256 = "82ac3849766359df5f53f99bc9908f2dd3d82597a55f05c61356cacc2d097e8e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ladder_many_800k.json"
+generator = "hand-written"
+sha256 = "5b0c452230cbbd61ca33308b2b0c091ad5a66b2ab3f39ce1b44b44012baded1f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ladder_one_10k.json"
+generator = "hand-written"
+sha256 = "3bbb82554e1c94054f509294f991fbecaf20820f76167c4333c305c9e74bf8c9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ladder_one_200k.json"
+generator = "hand-written"
+sha256 = "be970bb73fc1225bdbb555948b74c33bab522668cc64f5fb6c8b2a5409ac2c03"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ladder_one_2k.json"
+generator = "hand-written"
+sha256 = "4455e5a9026ba3320695d4729071bdca8cc124679d6dbf16e67d4e22ab6cfd24"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ladder_one_50k.json"
+generator = "hand-written"
+sha256 = "a097bcf5c9aa6f8fbe7ed0548da38b37a926ca861badb4ec93813c42a411f1c0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/ladder_one_800k.json"
+generator = "hand-written"
+sha256 = "3d72a2adc36df15077dad5a71b1518582cdaf1ee4830e8050fb65e7ac7321a1f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/swarm_flight.json"
+generator = "hand-written"
+sha256 = "793378f7ae3853a0f560050850b08ef4fd80b32d7592539442cc0d5961dc0de3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "benchmarks/swarm_ticks.json"
+generator = "hand-written"
+sha256 = "6f29d97482bbbaf40f6aa10eee27de5ee7e312d1087a14e4e2f87f33b581744a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "clusters.json"
+generator = "hand-written"
+sha256 = "db09ee00bf5ec4b0005fbabdd1fc9210f0827aec5564c72771e79edfa5da840e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "clusters/1.json"
+generator = "hand-written"
+sha256 = "a0ee14c8265ef9c7edda5f15d96f4492a81408a6efdfbfaea3793d06a6731b7a"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/content/cockpit.json
+[[file]]
+path = "content/cockpit.json"
+generator = "tools/cockpit.py"
+command = "python3 tools/derive.py cockpit"
+sha256 = "4d5f37b3fc8191f0581b69175f23222b432675edcbe1d71a75c3a21675852728"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/fight_words.json"
+generator = "hand-written"
+sha256 = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/hit_boxes.json"
+generator = "hand-written"
+sha256 = "3afbe58903e553a54723cac4dfe92e6c63f9b5aa10aae62e7ad8caf430d56760"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/screen_words.json"
+generator = "hand-written"
+sha256 = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/starting_goods.json"
+generator = "hand-written"
+sha256 = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+licence = "CC0-1.0"
+
+# begun from: games/long_ebb/fonts/body.json
+[[file]]
+path = "fonts/body.json"
+generator = "hand-written"
+sha256 = "3ce84615692ec722b7d1f559bd10d6690c2d16f0e5ceec6882e5b81ae2eee990"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/fonts/body_large.png, unchanged (drawn there by tools/font.py)
+[[file]]
+path = "fonts/body_large.png"
+generator = "copied from The Long Ebb"
+sha256 = "1b3711479ec6f16e271019f182ddf98662976bbb4518c3fb774df1094f585a7a"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/fonts/body_small.png, unchanged (drawn there by tools/font.py)
+[[file]]
+path = "fonts/body_small.png"
+generator = "copied from The Long Ebb"
+sha256 = "e367463582f9e4158082329880e6b5cf8dd46ee61177ed4b2cd9bfa5da784c52"
+licence = "CC0-1.0"
+
+[[file]]
+path = "game.json"
+generator = "hand-written"
+sha256 = "96fe963b99c8caabff31f45954d0b1348a09d231d47df002ec21f656bd56f0af"
+licence = "CC0-1.0"
+
+[[file]]
+path = "game.toml"
+generator = "hand-written"
+sha256 = "b3288637c6403b8daccad759d24d61e9037f939b350369cca4c84a6fb79a478a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/cinematic.json"
+generator = "hand-written"
+sha256 = "d8efd4e8ee5066839b0595a84f63d35fff2beb60611ebc164abb7d95f83faa10"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/layouts/cockpit.json
+[[file]]
+path = "layouts/cockpit.json"
+generator = "tools/cockpit.py"
+command = "python3 tools/derive.py cockpit"
+sha256 = "2f837100818995be1ed442f940f0901066585d3bf046d91c1020616c8e6e22c1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/engine_room.json"
+generator = "hand-written"
+sha256 = "d6eedcf54b0109ab2645b8f6b5195b8d1825375179370e8fe053e885c33aa1fe"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/models/ark.glb
+[[file]]
+path = "models/ark_10k.glb"
+generator = "tools/ark.py"
+command = "python3 tools/derive.py ladder"
+inputs = ["tools/light.py", "tools/mesh.py", "tools/rays.py", "tools/heavens.py"]
+seed = 20261223
+sha256 = "e0f49ff488692ee25d5c06c5eb557d66e131b418b488fe42dc94365e1239ac16"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/models/ark.glb
+[[file]]
+path = "models/ark_200k.glb"
+generator = "tools/ark.py"
+command = "python3 tools/derive.py ladder"
+inputs = ["tools/light.py", "tools/mesh.py", "tools/rays.py", "tools/heavens.py"]
+seed = 20261223
+sha256 = "56acf85e1a8ce469725ff159400857ab63fed0f3f2408ead8bfdee063a315020"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/models/ark.glb
+[[file]]
+path = "models/ark_2k.glb"
+generator = "tools/ark.py"
+command = "python3 tools/derive.py ladder"
+inputs = ["tools/light.py", "tools/mesh.py", "tools/rays.py", "tools/heavens.py"]
+seed = 20261223
+sha256 = "7654aac83a18393ebd02071cd73a12d85a69167696fb7fe21bf7350d941eae8b"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/models/ark.glb
+[[file]]
+path = "models/ark_50k.glb"
+generator = "tools/ark.py"
+command = "python3 tools/derive.py ladder"
+inputs = ["tools/light.py", "tools/mesh.py", "tools/rays.py", "tools/heavens.py"]
+seed = 20261223
+sha256 = "cf8188cd1e186fdf61252c0ecba85d2dd4903587e052d5687759243405f66ef9"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/models/ark.glb
+[[file]]
+path = "models/ark_800k.glb"
+generator = "tools/ark.py"
+command = "python3 tools/derive.py ladder"
+inputs = ["tools/light.py", "tools/mesh.py", "tools/rays.py", "tools/heavens.py"]
+seed = 20261223
+sha256 = "4ef98c0bc0b3d159f7c3cc3c975463b4d12e085594627095ad7d7a38b62a53c2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/bolt_amber.glb"
+generator = "tools/ships.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/mesh.py"]
+sha256 = "5a52e397adc1da4c184e5af56d797d6ee363b8d5b82b6de0b7648d0d4c857e2b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/bolt_teal.glb"
+generator = "tools/ships.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/mesh.py"]
+sha256 = "ec3f628f6986f41fab7cb2f9ecdf58e377c966ba282690de54ada0e333ec2d31"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/dart.glb"
+generator = "tools/ships.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/mesh.py"]
+sha256 = "db1b28cf7744d799d06ea71ec836966d13266586ea9a9682017501199c6bcd91"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/fleet.crowd.json"
+generator = "tools/derive.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/steps.json"]
+sha256 = "7d7eeb935e958a2cd1b5590eadd2998bc45834bf0c1126409096e388a14e529f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/fleet.darts.json"
+generator = "tools/derive.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/steps.json"]
+sha256 = "aa47d57c1fe30ea66cf7b9e877d5bfe8fef7ef84084911f89a7dbffb470479b5"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/fleet.ladder.json"
+generator = "tools/derive.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/steps.json"]
+sha256 = "5c42fbe47dd3d7e76792e7e830103ebaa8c8adf971ded2fc1ed001dd14be9bb9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/fleet.stage.json"
+generator = "tools/derive.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/steps.json"]
+sha256 = "ff99619d04314b8369c2b6de5bf7a098e58876be275da955b855619f206e59b4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/fleet.talons.json"
+generator = "tools/derive.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/steps.json"]
+sha256 = "36c8899f015a6a51eb0f22ff0ce6927e0cd85ed09b313a5f8d3323ebf5421f85"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/models/hammer.glb
+[[file]]
+path = "models/hammer.glb"
+generator = "tools/ships.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/mesh.py"]
+sha256 = "fff961de4f3d30580d9b5be53b941e5e4a1133fbd79a2ca4b9908c5843eb8e98"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/models/kite.glb
+[[file]]
+path = "models/kite.glb"
+generator = "tools/ships.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/mesh.py"]
+sha256 = "e12633ced599e5f5a4d46898ec636676f69b27fafa5532dc2c6f75ac9ef9c86d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ships.json"
+generator = "tools/derive.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/steps.json"]
+sha256 = "c64f511e0122f2dbf9fa189a6082ce46bc72e11b84acae4889588c7a6a419c94"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/models/skiff.glb
+[[file]]
+path = "models/skiff.glb"
+generator = "tools/ships.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/mesh.py"]
+sha256 = "9b62b69c148a18b40f1ae3e1e2499d2d1b7bf37fdfcac8e4cce4aaf93524f095"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/sky.glb"
+generator = "tools/heavens.py"
+command = "python3 tools/derive.py sky"
+inputs = ["tools/mesh.py"]
+sha256 = "aedae6d834ef728eff97432f9d3cd0f91f7b7eb02f12e6225f389df7c943ee19"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/spark.glb"
+generator = "tools/ships.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/mesh.py"]
+sha256 = "16e1804d5624ec762b3431f08dc87f8f2e045370e16936d46ce14dc569ecaa45"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/talon.glb"
+generator = "tools/ships.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/mesh.py"]
+sha256 = "126405d9adaf52030e889208b2002f9bea1c3fa80cb32a1e1dd0996e41d30eab"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/models/tug.glb
+[[file]]
+path = "models/tug.glb"
+generator = "tools/ships.py"
+command = "python3 tools/derive.py ships"
+inputs = ["tools/mesh.py"]
+sha256 = "c84768dd712bf85cd4992889c980b117d4d98ef3d7f2f0bde8f185c3dac7b351"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/world.glb"
+generator = "tools/heavens.py"
+command = "python3 tools/derive.py sky"
+inputs = ["tools/mesh.py"]
+sha256 = "dc03047bd2d8881462af436186649280270d9aaf423e938b400009aa0abf4e8b"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/pictures (cockpit.png and its sheets)
+[[file]]
+path = "pictures/cockpit.png"
+generator = "tools/cockpit.py"
+command = "python3 tools/derive.py cockpit"
+inputs = ["tools/png.py"]
+sha256 = "3da075a1d12c2849b06c4acf3d1108823f007b4e8428920f94a9b226a4ca9299"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/pictures (cockpit.png and its sheets)
+[[file]]
+path = "pictures/dial.png"
+generator = "tools/cockpit.py"
+command = "python3 tools/derive.py cockpit"
+inputs = ["tools/png.py"]
+sha256 = "8767d751189e722d0982a9faaad8cbfaa79eaa7e17a8abdd99cba8a841455976"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/pictures (cockpit.png and its sheets)
+[[file]]
+path = "pictures/gauges.png"
+generator = "tools/cockpit.py"
+command = "python3 tools/derive.py cockpit"
+inputs = ["tools/png.py"]
+sha256 = "12a02e847eb5700b273ff94264e54fa868e6041f9d26630d34bdf997e9bd88d0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/hall.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
+sha256 = "06aa73d846bafe398de669383e5dded0f7c10b64a1257c08f9662a11efe47904"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/hit_effects.cuts.json"
+generator = "tools/effects.py"
+command = "python3 tools/derive.py effects"
+sha256 = "cfa231b082967cde070d1c1648024b5200852a4da8fc8b5f52e5d499a0e9234f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/hit_effects.png"
+generator = "tools/effects.py"
+command = "python3 tools/derive.py effects"
+inputs = ["tools/png.py"]
+sha256 = "e8d67490a70f0db861db559ab32371e18283ebc83a9fff01c67088a918ecdad1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "recordings/swarm_flight.input"
+generator = "hand-written"
+sha256 = "3c52b94788ad7b87f7d76e855bb7142116a1441a65e50d38be46be0d7a33a60c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/hall.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "3521a1cc871eb82dc57f8a3a6f1a793ccc38d8ad555f52d592308e0d6430de77"
+licence = "CC0-1.0"
+
+# begun from: games/long_ebb/rules/fight.json
+[[file]]
+path = "rules/fight.json"
+generator = "hand-written"
+sha256 = "2c2d0e2e4ec6ee0fc6e1075bc7911227bd5aa4c245b2717aa388691100355b66"
+licence = "CC0-1.0"
+
+# begun from: games/long_ebb/rules/fight_effects.json
+[[file]]
+path = "rules/fight_effects.json"
+generator = "hand-written"
+sha256 = "9161360526d0813c909069011e24f8a0d1ee597d0056e4cc4bd872b2fafa7a72"
+licence = "CC0-1.0"
+
+# begun from: games/long_ebb/rules/fight_shape.json
+[[file]]
+path = "rules/fight_shape.json"
+generator = "hand-written"
+sha256 = "ee7c192a157f803feaf13aa70058c9f9cf6bd7da08aacfa7b25a673d11607d58"
+licence = "CC0-1.0"
+
+# begun from: games/long_ebb/rules/fight_world.json
+[[file]]
+path = "rules/fight_world.json"
+generator = "hand-written"
+sha256 = "0900ed2bc7506e539a914645bd3f9495530885b81ad357e7cbd30971e41d6756"
+licence = "CC0-1.0"
+
+# begun from: games/long_ebb/rules/items.json
+[[file]]
+path = "rules/items.json"
+generator = "hand-written"
+sha256 = "b24f58810ab33c1332c8c3750abb87171867d1e0d8d3bb3ddf5fb7e6c5a8f541"
+licence = "CC0-1.0"
+
+# begun from: games/long_ebb/rules/numbers.json
+[[file]]
+path = "rules/numbers.json"
+generator = "hand-written"
+sha256 = "29efc0d44c1bfd34564adebd48cd4f29f9e29f0ac466eed4e5d216cf9abb0cbb"
+licence = "CC0-1.0"
+
+# begun from: games/long_ebb/rules/ship.json
+[[file]]
+path = "rules/ship.json"
+generator = "hand-written"
+sha256 = "a880047b24601544add3fb6f5fc737eed7551594375da4fc36f58886157e26b0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/ark_approach.lua"
+generator = "hand-written"
+sha256 = "ec3fc88047a4f1a8e4d560d53db20a5acb594f67170384c1408ad8c1959758f6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/bursts.lua"
+generator = "hand-written"
+sha256 = "dcb3a36d4db77e52186375e83d98680ec5ee8be8fda1e88385f1eb8f88edd231"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/crowd.lua"
+generator = "hand-written"
+sha256 = "6f3454209dc347d91246bceb42719d822c7675717597f5b1087fe98306bd5f17"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/ladder.lua"
+generator = "hand-written"
+sha256 = "9c012273800dc86064db94eb1f80debde1a5c6732483daad59d1548e3257ecf7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/main.lua"
+generator = "hand-written"
+sha256 = "25cc973ef291a7fd70a1befc3a8006f5e4ae68d5f70aa4eacfd289305d50bcec"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/room.lua"
+generator = "hand-written"
+sha256 = "f1b137ecfd8d353b196b5188e3cc22d1ea57b35e1ae9abde26aed3417d2d2217"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/stage.lua"
+generator = "hand-written"
+sha256 = "27cf156fa27f5c21e4423ee894edbbda672d331826198c60bed3e8b00d8bd85e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/swarm.lua"
+generator = "hand-written"
+sha256 = "0ad7d810ba096252e8d8d485a155bfa1c536ac53db49a919de8a2f9ca7a60593"
+licence = "CC0-1.0"
+
+# "RobotExpressive": model by Tomás Laulhé (Quaternius), changed by Don McCurdy; CC0-1.0, as its README there says.
+# source: https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb
+# downloaded: 2026-12-23, unchanged
+[[file]]
+path = "sources/robot.glb"
+generator = "downloaded"
+sha256 = "047f5e5fb3bb6d378bd1df16ca6137f2a596c99b3a1b5690b4020c05aaf6f319"
+licence = "CC0-1.0"
+
+[[file]]
+path = "species.json"
+generator = "hand-written"
+sha256 = "6cdac1c96bc0a7ec2adac4c4d8ed8545c15b80cf57e7ab4e09529bdaea29a1ba"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bench.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "bf8c701d12a1104e4c83d0895c7d9647072f5f72bd92ccc4b099a1e8e47c9ffc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bench.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
+sha256 = "468b645af827d1b0eec61023fa994c545b438047a261dd4a4f2229dc80c27ec2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/courier.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "537ad5dc7dd4a090259eb3c1be128f0a3de244501446b9b51e61ee8427a353b3"
+licence = "CC0-1.0"
+
+# The robot of sources/robot.glb (Tomás Laulhé, CC0-1.0), painted.
+[[file]]
+path = "sprites/courier.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/robot.py", "tools/mesh.py", "tools/rays.py", "tools/png.py", "sources/robot.glb"]
+sha256 = "c74a755ee6adb4e3bfccb303c31d1713d60af0a2d527d7dd6dd8de5aa9e7f4da"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/crates.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "321ed9b55a466e2c6453eb6c51fd47d26af0352b712a2c1c567a9a8a0f63b082"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/crates.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
+sha256 = "ee6fd01d7e6fd8874060ff8a37cfac5cac1b8d53ca4fb67603e8431326b73606"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/dial_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "3d6e4f581387f8fb7035d5dc70b5c061ee31ed4b5a51e974d588e9f21cb70c09"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/dial_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "875dc3196768bdc854d71723d84efe4e5701727f487f894057439c90d9abcb3c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/dial_3.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "2b12b2e9b194a1d846a5f4851c4d22d38e56b1e29b47d5d70be7cf1f35ec7789"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/dial_4.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "fb0c6de06c99a9bab8f05814a5c78a3472938b7ebd2b7c3124c08c499df0da27"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/fan_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "52ba4cd9195668f6af25cc5b17424320369e7f7f74bc1075b36bb23e8198c3c2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/fan_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "35c20d85a565f132f5ecf70976954827485237ef5beb4d174c6a80290780f187"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/fan_3.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "7f8c531af6f99e6189f6db4c1d684a4ebfcb4f8c100687b2bf79c111741c02ea"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/fan_4.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "cad7813460dc9324752c0ce2122fe37850161a12332595f23c86f84a1be7d864"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/hall.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "9ccee530998a1aee73d1e941c2ae807357a01ffa2bcf037a268ba29da2a42f43"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/hall.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
+sha256 = "2adb4b029e2d97e1d86f86970119b7136de053dbbcdd578b5e6c74c8e1f27b86"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/jar_amber_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "424769d6146731ac9bddcd027fdfed1dc9be0f17d449e36fa9d988c7560d1691"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/jar_amber_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "0ee0796c4078f2a8a57234561548d9fa72fb2eb84f82df464565de06f52fd0b1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/jar_green_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "864a93f5ab0bc736a0c89bc2cc66ccb296eec8c6f71a5d5ef9897cfac9c0301c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/jar_teal_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "ef6df7c6526a7e9ca2da4d2bd8e64862ebae19d74d8d92a12a53251ff43df6f5"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/jar_teal_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "574f83b08827b4585931c82e8de52e4ba73409eefeb765962f5239b687ba5619"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/jar_violet_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "78876c7cd43c802cc25740d203b30272a6578db86988c26f1f6a3c74a5e4d6f3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/jar_violet_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "2485a73bba674b7e646ab5e381ab36893adeb1ca89edb507ed96065839470e46"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_amber_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "7cf4bc459a303318ec43e1436726494fd476a81ab049794e4053abf69a8cc10c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_amber_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "f91f4c477ea40e3e3c940051a6de72f9290b92ed2c029699a977ff24d1565298"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_amber_3.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "e20b5b9146d0fd6745db203ff78973441cf14c5d5282e3fc4832eb6b9a79c58f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_amber_4.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "492eb01f3a7de63059d52f2635f97d256edd34de10e20610c4afef4a92b3a647"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_amber_5.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "790dbe7958081c674e29eb4464fc24c8fe5a53289c7643eebede48a4df55475d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_green_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "7adaf41e41ccc42aae7f14b675575a4936b8b549311184ba6f335c5bd0649ee8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_green_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "67cf1bc3cd728292466fea8a34c088912a81cb3252d3873a1619ac864b508d9d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_green_3.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "a1796820a397f1ba2eed3a2347ceeb4a85718cfbffdd62b24aa6c50f305714e8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_red_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "8f2f1588019dbf3854de72ba9241943ba38215c97021b4d46a74c28602da3bf0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_red_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "0e1468a4b4641bdb543009151a808e72bb1c9c827a6ad6e81a4efabe1d624255"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_red_3.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "de9ab62018c39f8abbb93d2c934d0bde94b460993944c817b7a7b90499c71b2e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_teal_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "811a9d5405b8e4f20d99fa2b9622273f5d7c5ee29cb8e4bba854991e3455b9ef"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_teal_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "47fb6f4fd32162b8b54246d97a16d3e5d64a1132f4139d6abd8bd36e9a2db27f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_teal_3.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "f8dab41f3c98b39e7da05aa149021032556dfd6672e83007c54bd6b42200b854"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_teal_4.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "be22fe688f7b5d3cf3cad38793e9e846e879016c5bc864291b45291cd3a6ea6c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/lamp_teal_5.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "681a8255838d411dd24181a0f554eec2aae48aa992f2806ca1545c5c4692d6f2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/orrow.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "a9011e7d800f3c747ff827364915ef693d31882b2fcc76df7863be3274a9c7c0"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/orrow.png
+[[file]]
+path = "sprites/orrow.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/png.py"]
+sha256 = "6bf7befb9b07eb4d426285cec423cf0f7c54cc67e3c495bcde9e57eadeabd014"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/pennant_ochre_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "a8150f49e034ca3abdb3ca645e7a675a6bc4a6e3e8f76c12ef68ddd39b63f55c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/pennant_red_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "b39c21653dfec55579f107e7c859d8a1f2ea04ea0b61a1bda811f4936a3ee3ff"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/pennant_red_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "6fd92f1bde4009d2b4b3c9bde3e9e299a9aa0a5cc9912ea09a16a0fae6379c04"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/pennant_teal_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "e123a83babdb6072256a7ccd9ff3b9c12ff4772cd343591cced1d5c1f39b54d8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/pillar.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "bd6bebfe375faea661d3db5627df9501ecb333e72b2f77dc3542db749eb82831"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/pillar.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
+sha256 = "9c6dd0e7c448405413463ca074975ccab488de2476b8dbca986fb0b78765efb1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/planter.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "2be1b667b857fb258407169aaecd9bc9a52fb30083090c7e350cdf6c9f5837bb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/planter.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
+sha256 = "5c4b6171e7b41421b0fc6738ebb2b89d03f2a9ddc723603e768af5fbb3a7621a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/porter.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "02d90b160e9c20455632d2255cce46fd1674c26fce1fe7b24274319981236ed8"
+licence = "CC0-1.0"
+
+# The robot of sources/robot.glb (Tomás Laulhé, CC0-1.0), painted.
+[[file]]
+path = "sprites/porter.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/robot.py", "tools/mesh.py", "tools/rays.py", "tools/png.py", "sources/robot.glb"]
+sha256 = "db081992f21f5f232c1731402574ecee6c928a243ee64eb7dfca5824e58e5b6a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/rail.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "713f45dd78d268f868ea458b8c53261a17e4cd9880c9a7b496f5d81e11d253f0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/rail.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
+sha256 = "714f1e8aeb9ccfd5e236d9782c0a4c9f18e1173ef28bd57bc715e2606ce30d0b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/screen_bars_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "87605c546b4635ebe283e83488631a735e0ef08a27c7f2bca6dd3569c6584b3b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/screen_bars_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "9159726338086a228a2722f1cc97188d92f6779a6d78be336409f7f5abc9cc6e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/screen_bars_3.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "efcdbe4f6f86843d277f02990a63b7ef2fc314011cc4260b9734dc65231fd95a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/screen_trace_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "fb48508b91d588382049c7e75c1437f781c98a4be39d63f282f6c658ec0abb1b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/screen_trace_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "90f63f0be1dae4240659b7c049ab56930ce6edf7f73b03e297cb66287e2bfcb1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/screen_trace_3.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "c241a57092773806c15076adfe2bae865a55aaf93ca1c889d2e01d638c4e9d82"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/screen_words_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "7e68914ee67a605b05850fe1607c5d127f96c9bef75b6e23dbdc5aaadbbe8d49"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/screen_words_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "612d3d96f717d96634db5179292e9b33ddf9f116ecd8be50fddc88750b83dede"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/screen_words_3.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "0d4097154d68c935500f73c83271da61f58cb7562ef9e2892a953a32eeb988e4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/sesh.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "c15a9775fe81acf90eb10b813bd9344457e1976361844b3e39d26cf2285cbeac"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/sesh.png
+[[file]]
+path = "sprites/sesh.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/png.py"]
+sha256 = "8c48128333f4a5653f1906b773e1db36f33c05234f13c45a6c8c4810f82f77b1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/stall_left.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "564e4f6a80a6935bb961c7322c33c18db8ddd727581ccd03265409c5a0951199"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/stall_left.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
+sha256 = "ccf91c8efee193d2787397f7e2a6a6f2097c2a20fd8069ecee999383fac18a2d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/stall_right.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "a78eae1f42cfb4c72d87ab26e19a99460292563a35a82b3b7a38ee4d89046c4e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/stall_right.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
+sha256 = "9e88ed65a4e572eac5f3ff38084a6e57576b22d87246d439f9b4001ac97bb321"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/steam_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "3a1f046cadda781db173085a148a7d7ea5a5ce5362bb19c8296a0b919d3cd615"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/steam_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "311b85fcd9838447acc50bae7dd52f8582e423aaab93bdfe6ff5f98494b3e681"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/steam_b_1.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "4d33093fd8e19e41a7751ecc585fdbfe410b824006831e9de03f373c261d9233"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/steam_b_2.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "3529add847e565371c332fdf662067493180bdf1ff565c43850293ece9ef7816"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/steward.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "0d467b3af4850e86dfd870bfb2ab1d7e1928ba852d605fec93c10d199cb22124"
+licence = "CC0-1.0"
+
+# The robot of sources/robot.glb (Tomás Laulhé, CC0-1.0), painted.
+[[file]]
+path = "sprites/steward.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/robot.py", "tools/mesh.py", "tools/rays.py", "tools/png.py", "sources/robot.glb"]
+sha256 = "ea9cadfb88132e4e3d810ebf59c47e5729be61aceb0bcccf1785be3af807002a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/things.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
+sha256 = "55fd5b9ec8cc96e113832048d136d41eeb878091819616409ba901f81cd2f011"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/vellid.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "3f3d93ccc8b11d93f221f53a062804843b211068c690fe5c22705aa9c6ccbf7a"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/vellid.png
+[[file]]
+path = "sprites/vellid.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/png.py"]
+sha256 = "5afb9c2b8df3f7fb71d513f17856c604b313842dbc15306c8994db8419fbb775"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/warden.json"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+sha256 = "ff874227b5b2ab51c93efbfa752bcc077e8bdc2aa1c6b28bd073150f13d215c8"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/warden.png
+[[file]]
+path = "sprites/warden.png"
+generator = "tools/room.py"
+command = "python3 tools/derive.py room"
+inputs = ["tools/png.py"]
+sha256 = "68761c702950546f7ce3b5c197f2a3a15c574c9c7d9d08265f6bf31f57aea842"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/ark.py"
+generator = "hand-written"
+sha256 = "373f72309e763ea61235114d345f62fac83f64d1a425159c21161926dda8f8e4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/books.py"
+generator = "hand-written"
+sha256 = "8e470275232e74671a4ea100d34de2015ca073bd666932a060294d63a5cb5ff0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/cockpit.py"
+generator = "hand-written"
+sha256 = "59b04429af9f2321e8d7ad1241d693f1bcb0b54b60180b983b3fbe2b2a188224"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/derive.py"
+generator = "hand-written"
+sha256 = "eb4e463e7a25162b5088014c75f211035c0bdee0ebdf5d1565458b2828c564c7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/effects.py"
+generator = "hand-written"
+sha256 = "199ead2385be4ea0a747798a21005ca648df2d2073c5151b4c87b91ff2e459f3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/heavens.py"
+generator = "hand-written"
+sha256 = "370fd13c0ae93dfdd494abc4b8256a49fa6189c3f08596203863656a7b67197d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/light.py"
+generator = "hand-written"
+sha256 = "6d6318c2167b142cf0b12b8e7d05642d0eaa003742b5bbdf9764983e06cbb35d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/mesh.py"
+generator = "hand-written"
+sha256 = "b5bfac31912ee7b6debf82fa7517d106a653692a9b644ec7fe91860d66a4eace"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/png.py"
+generator = "hand-written"
+sha256 = "9bbc754dfa57dc1897a29de01a7f5220ab251bb4d398a5ab6af57c1b9d6df383"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/rays.py"
+generator = "hand-written"
+sha256 = "5d7f13e009a3ff1283c894dea44c090fa8f00510227951058d22881ad28885fe"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/robot.py"
+generator = "hand-written"
+sha256 = "940412258c64c488767577d92ea38890ce014fe8ebbcbe44d73a9aaabafea8fe"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/room.py"
+generator = "hand-written"
+sha256 = "47b856a5e8cba3077e4bb0b7bcd575d351a3dc698225c14335f888ff74d33c5c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/ships.py"
+generator = "hand-written"
+sha256 = "c658fc231ea328d647848e53ffe5015fac6e6d5670b980454c5df31dd8ec930a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/sources.json"
+generator = "hand-written"
+sha256 = "76497bd746e48f760527f577b409931f674ebb0c100d176cf52cc5364d7f5efd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/steps.json"
+generator = "tools/derive.py"
+command = "python3 tools/derive.py ships"
+sha256 = "b1837883631cd38b26962e1f896fba0f79e6e2062a70e8eafe1f427bc5ce7bed"
+licence = "CC0-1.0"

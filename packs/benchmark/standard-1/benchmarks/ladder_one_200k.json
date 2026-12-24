@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "title": "Ladder 200k, one model",
+  "kind": "scene3d",
+  "scene3d": "ladder_one_200k",
+  "seed": 1,
+  "frames": 600,
+  "order": 12,
+  "scored": true,
+  "group": "ladder"
+}

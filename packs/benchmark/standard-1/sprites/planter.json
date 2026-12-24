@@ -1,0 +1,53 @@
+{
+ "format": 1,
+ "sheet": "planter.png",
+ "frames": [
+  {
+   "cut": [
+    0,
+    0,
+    399,
+    302
+   ],
+   "origin": [
+    -559,
+    206
+   ],
+   "ticks": 700
+  }
+ ],
+ "tags": {
+  "stand_s": {
+   "from": 0,
+   "to": 0
+  },
+  "stand_n": {
+   "from": 0,
+   "to": 0
+  },
+  "stand_e": {
+   "from": 0,
+   "to": 0
+  },
+  "stand_w": {
+   "from": 0,
+   "to": 0
+  },
+  "walk_s": {
+   "from": 0,
+   "to": 0
+  },
+  "walk_n": {
+   "from": 0,
+   "to": 0
+  },
+  "walk_e": {
+   "from": 0,
+   "to": 0
+  },
+  "walk_w": {
+   "from": 0,
+   "to": 0
+  }
+ }
+}

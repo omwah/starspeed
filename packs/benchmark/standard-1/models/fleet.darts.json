@@ -1,0 +1,16 @@
+{
+ "meshes": [
+  {
+   "name": "dart",
+   "file": "dart.glb",
+   "scale": 0.005566576,
+   "radius": 183
+  }
+ ],
+ "lamp_glow": {
+  "strength": 60,
+  "reach": 70,
+  "most": 12,
+  "each": "lamp"
+ }
+}
