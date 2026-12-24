@@ -123,26 +123,25 @@ def strips():
     """Each strip: its name, its frames, where it begins, the size of a frame, and what draws a place of it."""
     rows = []
 
-    def heat(run, fn, *more, under=0.0):
+    def heat(run, fn, *more, glow=0.0):
         def entry(frame, count, x, y, px, py):
             h = fn(x, y, frame / count, *more)
-            # The engine lays a plain disc under a blow, that shrinks away: the sprite covers it, with a
-            # glow that fades to its rim, or (below 0) with a bubble that is bright at its rim.
-            whole = 1.02 - frame / count
-            r = math.hypot(x, y) / whole
-            if under and r < 1:
-                dim = under * (1 - r) ** 1.4 if under > 0 else -under * r ** 4
-                if h < dim + 0.05:
-                    return _pick(run, dim)
-            return _pick(run, min(1.0, h)) if h > 0.02 and min(1.0, h * 3.2 + 0.05) > _grain(px, py) else 0
+            if h > 0.02 and min(1.0, h * 3.2 + 0.05) > _grain(px, py):
+                return _pick(run, min(1.0, h))
+            # Behind it a glow that shrinks away and thins out to nothing at its rim: the engine is asked for no disc
+            # under these (rules/fight_effects.json, "disc": false), so nothing has to be covered.
+            r = math.hypot(x, y) / (1.02 - frame / count)
+            if r < 1 and glow * (1 - r) ** 1.6 * (1.7 - frame / count) > _grain(px, py):
+                return _pick(run, 0.16 + 0.5 * glow * (1 - r) ** 1.4)
+            return 0
         return entry
-    rows.append(("taken.spark", 8, 0, 0, 128, heat(GLOW, _fire, 1.3, 7, under=0.8)))
-    rows.append(("dealt.spark", 8, 1024, 0, 128, heat(GLOW, _fire, 4.1, 6, under=0.8)))
+    rows.append(("taken.spark", 8, 0, 0, 128, heat(GLOW, _fire, 1.3, 7, glow=0.9)))
+    rows.append(("dealt.spark", 8, 1024, 0, 128, heat(GLOW, _fire, 4.1, 6, glow=0.9)))
     rows.append(("taken.vent", 8, 0, 128, 128, heat((74, 90), _fire, 8.6, 5)))
-    rows.append(("dealt.glance", 8, 1024, 128, 128, heat((8, 16), _glance, 2.0, under=0.8)))
-    rows.append(("taken.shield", 8, 0, 256, 256, heat(SIGNAL, _shield, 1.0, under=-0.8)))
-    rows.append(("dealt.shield", 8, 0, 512, 256, heat(ICE, _shield, 2.0, under=-0.8)))
-    rows.append(("taken.breach", 8, 0, 768, 256, heat(GLOW, _fire, 11.7, 9, under=0.8)))
+    rows.append(("dealt.glance", 8, 1024, 128, 128, heat((8, 16), _glance, 2.0, glow=0.9)))
+    rows.append(("taken.shield", 8, 0, 256, 256, heat(SIGNAL, _shield, 1.0, glow=0.5)))
+    rows.append(("dealt.shield", 8, 0, 512, 256, heat(ICE, _shield, 2.0, glow=0.5)))
+    rows.append(("taken.breach", 8, 0, 768, 256, heat(GLOW, _fire, 11.7, 9, glow=0.9)))
     rows.append(("dealt.breach", 8, 0, 1024, 256, heat(GLOW, _fire, 17.2, 11)))
     for i, name in enumerate(PLATES):
         def entry(frame, count, x, y, px, py, shape=PLATES[name]):

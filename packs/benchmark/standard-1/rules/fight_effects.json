@@ -9,7 +9,8 @@
     "life": 7,
     "sparks": 0,
     "reach": 220,
-    "picture": "dealt.spark"
+    "picture": "dealt.spark",
+    "disc": false
    },
    "shield": {
     "colours": [
@@ -19,7 +20,8 @@
     "life": 8,
     "sparks": 0,
     "reach": 200,
-    "picture": "dealt.shield"
+    "picture": "dealt.shield",
+    "disc": false
    },
    "turned": {
     "colours": [
@@ -29,7 +31,8 @@
     "life": 6,
     "sparks": 0,
     "reach": 260,
-    "picture": "dealt.glance"
+    "picture": "dealt.glance",
+    "disc": false
    }
   },
   "missile": {
@@ -41,7 +44,8 @@
     "life": 12,
     "sparks": 0,
     "reach": 500,
-    "picture": "taken.breach"
+    "picture": "taken.breach",
+    "disc": false
    },
    "shield": {
     "colours": [
@@ -51,7 +55,8 @@
     "life": 10,
     "sparks": 0,
     "reach": 400,
-    "picture": "dealt.shield"
+    "picture": "dealt.shield",
+    "disc": false
    },
    "turned": {
     "colours": [
@@ -61,7 +66,8 @@
     "life": 8,
     "sparks": 0,
     "reach": 500,
-    "picture": "dealt.glance"
+    "picture": "dealt.glance",
+    "disc": false
    }
   },
   "ram": {
@@ -73,7 +79,8 @@
     "life": 10,
     "sparks": 0,
     "reach": 420,
-    "picture": "taken.breach"
+    "picture": "taken.breach",
+    "disc": false
    },
    "shield": {
     "colours": [
@@ -83,7 +90,8 @@
     "life": 8,
     "sparks": 0,
     "reach": 300,
-    "picture": "dealt.shield"
+    "picture": "dealt.shield",
+    "disc": false
    }
   },
   "ray": {
@@ -95,7 +103,8 @@
     "life": 6,
     "sparks": 0,
     "reach": 200,
-    "picture": "dealt.spark"
+    "picture": "dealt.spark",
+    "disc": false
    }
   }
  },
@@ -109,7 +118,8 @@
     "life": 9,
     "sparks": 0,
     "reach": 160,
-    "picture": "taken.spark"
+    "picture": "taken.spark",
+    "disc": false
    },
    "shield": {
     "colours": [
@@ -119,7 +129,8 @@
     "life": 10,
     "sparks": 0,
     "reach": 180,
-    "picture": "taken.shield"
+    "picture": "taken.shield",
+    "disc": false
    }
   },
   "missile": {
@@ -131,7 +142,8 @@
     "life": 14,
     "sparks": 0,
     "reach": 380,
-    "picture": "taken.breach"
+    "picture": "taken.breach",
+    "disc": false
    },
    "shield": {
     "colours": [
@@ -141,7 +153,8 @@
     "life": 12,
     "sparks": 0,
     "reach": 320,
-    "picture": "taken.shield"
+    "picture": "taken.shield",
+    "disc": false
    }
   },
   "ram": {
@@ -153,7 +166,8 @@
     "life": 12,
     "sparks": 0,
     "reach": 300,
-    "picture": "taken.breach"
+    "picture": "taken.breach",
+    "disc": false
    },
    "shield": {
     "colours": [
@@ -163,7 +177,8 @@
     "life": 10,
     "sparks": 0,
     "reach": 240,
-    "picture": "taken.shield"
+    "picture": "taken.shield",
+    "disc": false
    }
   },
   "beam": {
@@ -175,7 +190,8 @@
     "life": 8,
     "sparks": 0,
     "reach": 200,
-    "picture": "taken.spark"
+    "picture": "taken.spark",
+    "disc": false
    },
    "shield": {
     "colours": [
@@ -185,7 +201,8 @@
     "life": 10,
     "sparks": 0,
     "reach": 200,
-    "picture": "taken.shield"
+    "picture": "taken.shield",
+    "disc": false
    }
   },
   "ray": {
@@ -197,7 +214,8 @@
     "life": 7,
     "sparks": 0,
     "reach": 160,
-    "picture": "taken.spark"
+    "picture": "taken.spark",
+    "disc": false
    },
    "shield": {
     "colours": [
@@ -207,7 +225,8 @@
     "life": 8,
     "sparks": 0,
     "reach": 160,
-    "picture": "taken.shield"
+    "picture": "taken.shield",
+    "disc": false
    }
   }
  },

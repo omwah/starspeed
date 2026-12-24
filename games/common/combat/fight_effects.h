@@ -26,6 +26,10 @@ struct hit_look {
     /// centre on the blow. With a `size` it is drawn as wide as the flash is across (so it grows
     /// small with distance); with none, as the picture has it. Empty: nothing more is drawn.
     std::string picture;
+    /// Whether the flash's discs are drawn under the `picture`. False: the picture is the whole of
+    /// the flash, so that it can fade out at its edge; the discs are drawn all the same where the
+    /// picture is not at hand.
+    bool disc = true;
     bool shown() const { return life > 0 && !colours.empty(); }
     friend bool operator==(const hit_look&, const hit_look&) = default;
 };
