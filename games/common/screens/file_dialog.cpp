@@ -99,7 +99,14 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
     else if (now >= first_column_ + shown_columns)
         first_column_ = now + 1 - shown_columns;
     const auto page = static_cast<int>(shown_columns);
-    const bool taking = in.code_pressed("key:return") || in.code_pressed("key:keypad enter");
+    // The gamepad takes a file with the menus' choosing button. The keyboard does with Return
+    // alone: the space bar, which chooses elsewhere, is typed here.
+    const bool from_pad =
+        in.pressed("ui.select") &&
+        std::ranges::any_of(in.codes_pressed(),
+                            [](const input::input_code& code) { return code.starts_with("pad:"); });
+    const bool taking =
+        from_pad || in.code_pressed("key:return") || in.code_pressed("key:keypad enter");
     scroll((taking ? 0 : ui::list_notches(in)) +
            (static_cast<int>(in.code_pressed("key:pagedown")) -
             static_cast<int>(in.code_pressed("key:pageup"))) *
@@ -159,7 +166,7 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
         first_column_ = drawn;
         typed_.clear(); // (the file clicked, whatever had been typed)
     }
-    if (clicked || in.code_pressed("key:return") || in.code_pressed("key:keypad enter")) {
+    if (clicked || taking) {
         std::string name = typed_;
         if (name.empty() && selected_ < count)
             name = files_[selected_];

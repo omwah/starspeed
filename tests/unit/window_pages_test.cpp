@@ -484,6 +484,44 @@ TEST(window_pages, every_part_of_the_file_dialog_is_drawn_and_answers_where_its_
     EXPECT_TRUE(r.has_text(wx + d.error.x, wy + d.error.y, "Bad", d.red));
 }
 
+// The gamepad's choosing button (whichever the menus are given) takes the file marked, as Return
+// does, and the keyboard takes it by Return alone, the space bar typing or doing nothing.
+TEST(window_pages, the_file_dialog_is_answered_by_the_gamepads_choosing_button) {
+    const auto font = small_font();
+    const auto m = moved_assets();
+    for (const char* choose : {"pad:south", "pad:west"}) {
+        screens::file_dialog_screen::assets a;
+        a.cockpit = m.cockpit;
+        a.palette = m.palette;
+        a.font = font;
+        a.instruments = m.instruments;
+        a.layout = moved();
+        std::vector<std::string> taken;
+        auto made = std::make_unique<screens::file_dialog_screen>(
+            a, "Load", "Name:", std::vector<std::string>{"F0", "F1", "F2"},
+            [&taken](const std::string& name) -> screens::file_dialog_screen::outcome {
+                taken.push_back(name);
+                return {"Bad", nullptr};
+            });
+        auto bindings = ui::default_bindings();
+        bindings.set("ui.select", {"key:return", "key:space", choose, "mouse:left"});
+        session s(font, bindings);
+        s.screens().push(std::make_unique<plain_screen>());
+        s.screens().push(std::move(made));
+        s.tick();
+        s.tap("key:space");
+        s.tap("pad:north");
+        EXPECT_TRUE(taken.empty()) << choose;
+        s.tap("pad:dpad_down");
+        s.tap(choose);
+        EXPECT_EQ(taken, std::vector<std::string>{"F1"}) << choose;
+        s.tap(choose); // (the error is read, and nothing taken)
+        EXPECT_EQ(taken.size(), 1u) << choose;
+        s.tap(choose);
+        EXPECT_EQ(taken, (std::vector<std::string>{"F1", "F0"})) << choose;
+    }
+}
+
 TEST(window_pages, the_file_dialog_keeps_the_case_typed_only_where_the_layout_asks) {
     for (const int cased : {0, 1}) {
         auto l = moved();
