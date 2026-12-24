@@ -79,6 +79,14 @@ lance part breaks a sworn oath; the loans are noted as they come aboard; the War
 ark in, how each people stands; `long_ebb_ending.cpp`, with the words listed in `content/screen_words.json` by
 `tools/ending_words.py`), then the ark as the outcome leaves her rising in the colours of the outcome, over the closing words (`layouts/ending.json`; the pictures are `tools/ending_art.py`'s).
 
+**The ark's bridge as a room** (`rooms/bridge.json`, `scripts/bridge.lua`; the format is in
+[docs/modding/experimental/rooms.md](../../docs/modding/experimental/rooms.md)) is not in the game yet: nothing leads
+there. `starspeed --data games/long_ebb --room bridge --entry hatch` opens it alone. The pilot (a stand-in figure)
+comes in by the hatch, walks to the desk and is briefed in the Warden's own conversation, shown in the room; Return, the
+other act keys or a click end the walk. Then the Warden, the chart desk, the forward window, the case of garden seed and the two pairs of
+empty seats can be walked to, by the pointer, the keys or a gamepad, and the hatch leaves. The picture, the set file and the sprites' files are
+made from one table of measures ([pictures](tools/pictures.md#the-bridge-as-a-room)).
+
 **The game's 3D scenes** (`scripts/scenes.lua`, their sets in `scenes/3d/`; Escape skips each, and none puts words up):
 the *Patient Hand* before her gold sun and the *Marrow* coming alongside her airlock, as a new game begins and before the
 Warden's first talk; the tug backing off the airlock and turning out, the first time it leaves Harbour; the tug in the

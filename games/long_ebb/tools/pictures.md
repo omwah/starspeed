@@ -930,3 +930,25 @@ The talk faces are in the order of the species' numbers (face = species - 2). A 
 with one pixel to a unit is drawn coarser, which is why `body` has a second entry of detail 1 for the 1920 x 1080
 screens: a record there should name `body` index 1. `check_fit.py` measures the design's choices, item names,
 zone names, buttons, messages and file prompts against their places.
+
+## The bridge as a room
+
+`tools/bridge_room.py` builds the bridge as a room of `rooms/`: `pictures/bridge_room.png` (1920 x 1080), the Warden in
+it (`sprites/bridge_warden.png`), a plain stand-in for the pilot (`sprites/bridge_pilot.png`), and, with no Blender, the
+files that go with them (`rooms/bridge.json` and the two sprites' `.json`).
+
+    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- 'bridge_*' "$PWD/tools/build" --gpu
+    python3 tools/pictures.py tools/build . bridge_room
+    python3 tools/bridge_room.py .          # the set file and the sprites' files; --check: they are as written
+
+- **One table of measures.** Where the desk, the table, the case, the seats and the hatch stand is written once, in the
+  room's own units, and the camera's sums are done in Python (`seen`). The walkable area, what may be pointed at, where
+  the pilot stands to act and what hides the pilot all come from it, so a thing moved in the picture moves in the set
+  file too. `scripts/bridge.lua` copies one place, the pilot's at the desk, which `--check` compares.
+- **The Warden** is the figure of `warden.py` from this room's camera, with the head raised so the face is seen from
+  higher up. Only the poses with the jaw shut are rendered. Render `bridge_warden.*` again after a change to `warden.py`.
+- **The pilot's shadow** is dithered by `pictures.py`, as a sprite's pixels are either there or clear.
+- **The colours.** The backdrop keeps to the palette without its grey ramp, which breaks the dark blues into blotches.
+- **Room left clear.** The floor before the closed panel in the right wall, and from there to the chart desk, is kept
+  empty for figures to come.
+- `--gpu` renders with the graphics card; its grain differs from the processor's.
