@@ -1032,9 +1032,6 @@ private:
         kept_model kept;
         kept.shape = shape;
         std::string refused;
-        // (A model's parts and pictures go in one go: a model made new while the game runs, a
-        // drive's flame, would else hold the picture up once for each.)
-        gpu_->begin_uploads();
         for (const auto& texture : model.textures) {
             const auto id = gpu_->upload_texture(texture);
             kept.textures.push_back(id ? *id : -1);
@@ -1051,7 +1048,6 @@ private:
             if (!id && refused.empty())
                 refused = id.error().message;
         }
-        gpu_->end_uploads();
         if (gpu_->lost())
             return nullptr;
         if (!refused.empty()) {

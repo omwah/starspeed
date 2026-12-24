@@ -238,38 +238,6 @@ private:
 
 } // namespace
 
-TEST_F(gpu, pictures_sent_together_arrive_whole_however_large_they_are) {
-    // Many pictures sent with one model, together several times what the buffer uploads go
-    // through holds (it is begun again, and made anew), and one too large to go through it: each
-    // is drawn in its own colour.
-    const auto solid = [](int w, int h, std::array<std::uint8_t, 4> c) {
-        content::image picture;
-        picture.width = w;
-        picture.height = h;
-        picture.format = content::pixel_format::rgba8;
-        for (int i = 0; i < w * h; ++i)
-            picture.pixels.insert(picture.pixels.end(), c.begin(), c.end());
-        return picture;
-    };
-    const auto colour = [](int n) {
-        return std::array<std::uint8_t, 4>{static_cast<std::uint8_t>(10 * n),
-                                           static_cast<std::uint8_t>(255 - 10 * n), 128, 255};
-    };
-    auto model = test::square(37, {1, 1, 1, 1});
-    constexpr int small = 20; // (of just under 1 MiB each)
-    for (int n = 0; n < small; ++n)
-        model.textures.push_back(solid(512, 500, colour(n)));
-    model.textures.push_back(solid(1500, 1000, colour(small)));
-    const auto view = test::straight_view(64, 40);
-    for (const int which : {0, 3, 4, 11, 12, small - 1, small}) {
-        model.parts[0].texture = which;
-        rgba_canvas canvas(64, 40, 1);
-        paint(canvas, model, view, 0, 400, 0);
-        EXPECT_EQ(canvas.at(32, 20), colour(which)) << which;
-    }
-    EXPECT_FALSE(device->lost());
-}
-
 TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_copied) {
     // A textured, lit square over a canvas that holds pixels already, odd sizes, two pixels a unit
     // too: the painter's layer laid over from where the device read it back, against the layer

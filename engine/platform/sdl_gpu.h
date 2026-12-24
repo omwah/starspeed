@@ -42,8 +42,6 @@ public:
     core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
                                   std::span<const std::uint32_t> indices) override;
     core::result<int> upload_texture(const content::image& rgba) override;
-    void begin_uploads() override { batching_ = true; }
-    void end_uploads() override;
     void release_mesh(int mesh) override;
     void release_texture(int texture) override;
     core::result<content::image> draw_layer(int width, int height, const render::rect& scissor,
@@ -75,13 +73,8 @@ private:
     /// buffer is unmapped (by the caller).
     core::result<const std::uint8_t*> draw_and_map(int width, int height, const render::rect& scissor,
                                                    std::span<const render::gpu_draw> draws);
-    /// Records into `copy` the copy of `size` bytes from `data` to `buffer` (or, with `texture`,
-    /// of a w x h picture there).
-    core::result<void> record_upload(SDL_GPUCopyPass* copy, const void* data, std::uint32_t size,
-                                     SDL_GPUBuffer* buffer, SDL_GPUTexture* texture = nullptr,
-                                     std::uint32_t w = 0, std::uint32_t h = 0);
-    /// Sends the same: with the others where uploads are being gathered, else at once. What is
-    /// submitted later runs after it, so nothing is waited for.
+    /// Copies `size` bytes from `data` to `buffer` (or, with `texture`, a w x h picture there),
+    /// waiting until it is done.
     core::result<void> upload(const void* data, std::uint32_t size, SDL_GPUBuffer* buffer,
                               SDL_GPUTexture* texture = nullptr, std::uint32_t w = 0,
                               std::uint32_t h = 0);
@@ -112,17 +105,6 @@ private:
     std::map<int, mesh_buffers> meshes_;
     std::map<int, SDL_GPUTexture*> textures_;
     int next_ = 1;
-    /// Whether uploads are being gathered, whether a mesh is among them (then they are waited
-    /// for), and the commands they are gathered in (from the first).
-    bool batching_ = false;
-    bool batch_meshes_ = false;
-    SDL_GPUCommandBuffer* batch_ = nullptr;
-    SDL_GPUCopyPass* batch_copy_ = nullptr;
-    /// What is uploaded goes through one buffer, filled from the front and begun again (cycled)
-    /// when it is full: making and freeing one for each upload costs many times the copy.
-    SDL_GPUTransferBuffer* staging_ = nullptr;
-    std::uint32_t staging_at_ = 0;
-    int staging_cycles_ = 0;
     bool lost_ = false;
 };
 
