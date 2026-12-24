@@ -9,7 +9,7 @@ The scenes the benchmark shows and times, as a pack of its own. It is not a game
 | `swarm_flight` | a fight with 40 ships that steer and shoot, from the tug's cockpit and then from outside, played from `recordings/swarm_flight.input` |
 | `busy_room` | a market hall with four large speakers, 48 small moving things and three walkers |
 | `bursts` | ships blown up close to the eye, with sparks and beams |
-| `ladder_one_*`, `ladder_many_*` | 2, 10, 50, 200 and 800 thousand triangles, as one detailed model and as many simple ones, before one camera, drawn without anti-aliasing in every profile |
+| `ladder_one_*`, `ladder_many_*` | 2, 10, 50, 200 and 800 thousand triangles, as one detailed model and as many simple ones, before one camera, drawn without anti-aliasing in every profile (`--antialias` overrides that) |
 | `swarm_ticks` | the swarm with nothing drawn; it has no score |
 
 Each lasts 20 seconds (a step of the ladder 10), has a fixed seed and waits for no one. To look at one:

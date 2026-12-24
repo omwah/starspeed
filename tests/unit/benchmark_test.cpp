@@ -524,8 +524,9 @@ TEST(benchmark_report, content_that_differs_withholds_the_score) {
 }
 
 TEST(benchmark_report, a_cost_that_cannot_be_taken_at_its_word_is_marked) {
-    const auto result = [](const char* path, const char* of, const char* purpose, double ms,
-                           double wait) {
+    json spread = 2.0;
+    const auto result = [&spread](const char* path, const char* of, const char* purpose, double ms,
+                                  double wait) {
         return json{{"set", "s"},
                     {"scene", "a"},
                     {"title", "Scene"},
@@ -537,7 +538,7 @@ TEST(benchmark_report, a_cost_that_cannot_be_taken_at_its_word_is_marked) {
                     {"tick_ms", {{"mean", 0.1}}},
                     {"fps_avg", 1000.0 / ms},
                     {"fps_low1", 1000.0 / ms},
-                    {"pass_spread_percent", 2.0},
+                    {"pass_spread_percent", spread},
                     {"gpu_wait_ms_mean", wait}};
     };
     const auto told = [&](const char* path, double motion_off, double wait) {
@@ -567,6 +568,12 @@ TEST(benchmark_report, a_cost_that_cannot_be_taken_at_its_word_is_marked) {
     EXPECT_FALSE(has(device, "clocks not held")) << device;
     const auto waited = told("executor", 9, 3);
     EXPECT_FALSE(has(waited, "processor cost")) << waited;
+    EXPECT_FALSE(has(waited, "1 pass")) << waited;
+    // With one pass there is no spread to hold a cost against, and it is said.
+    spread = json();
+    const auto once = told("readback", 9.9, 3);
+    EXPECT_TRUE(has(once, "+0.10 (1 pass)")) << once;
+    EXPECT_FALSE(has(once, "within noise")) << once;
 }
 
 TEST(benchmark_report, numbers_are_grouped_and_places_are_not_told) {

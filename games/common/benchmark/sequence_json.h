@@ -49,7 +49,7 @@ struct sequence {
     std::vector<expectation> expect;
     /// Measured once more with smooth motion off, to tell what it costs (not scored).
     bool cost_of_interpolation = false;
-    /// False: drawn without anti-aliasing whatever the profile asks.
+    /// False: drawn without anti-aliasing whatever the profile asks (`--antialias` overrides it).
     bool antialias = true;
 };
 

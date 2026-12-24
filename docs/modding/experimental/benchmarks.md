@@ -16,7 +16,7 @@ measure. Experimental.
 | `--benchmark-quick` | one timed pass each, of every fourth frame, to see that everything runs; there is no score |
 | `--benchmark-out FILE.json` | where the results go (default: `benchmarks/` in the folder of saved games) |
 | `--benchmark-set DIR` | the folder of the standard set |
-| `--antialias`, `--interpolation` | custom settings; there is no score |
+| `--antialias`, `--interpolation` | custom settings; there is no score. `--antialias` also applies to a sequence that says `"antialias": false` |
 
 Nothing is shown on the screen, no sound is played, and the player's settings and mods are not used. Each sequence
 on each path is run by a process of its own; one that shows no sign of life for five minutes is stopped.
@@ -76,7 +76,7 @@ of meshes a frame with a part the processor drew (`cpu_layers_per_frame`).
 | `scored` | counts toward the score (default true); under 600 frames a sequence is not scored whatever this says |
 | `group` | sequences of one group count as one scene in the score |
 | `order` | its place in the summary, then by file name |
-| `antialias` | `false`: drawn without anti-aliasing whatever the profile asks, so Medium and High take its Standard result (default true) |
+| `antialias` | `false`: drawn without anti-aliasing whatever the profile asks, so Medium and High take its Standard result (default true); `--antialias` overrides it |
 | `cost_of_interpolation` | `true`: measured once more with smooth motion off, to tell what it costs (not scored; default false) |
 | `expect` | what is to be found at a tick: see below |
 

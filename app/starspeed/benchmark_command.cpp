@@ -504,13 +504,6 @@ int run_benchmark(const benchmark_options& o) {
     // smooth motion is told apart once more without it.
     const std::vector<bench::profile> profiles =
         custom ? std::vector<bench::profile>{bench::profile::custom} : wanted->profiles;
-    struct step {
-        bench::profile of;
-        bool feature;
-    };
-    std::vector<step> steps;
-    for (const auto p : profiles)
-        steps.push_back({p, false});
     const bool with_features = !o.quick && !custom && profiles.front() == bench::profile::standard;
     const auto scores = [&] {
         return bench::scores_of(file["results"], set, wanted->paths, profiles, base, unmeasured,
@@ -520,13 +513,13 @@ int run_benchmark(const benchmark_options& o) {
         bool gpu_opened = false;
         for (const auto& [e, of, feature] : [&] {
                  std::vector<std::tuple<const entry&, bench::profile, bool>> out;
-                 for (const auto& s : steps)
+                 for (const auto p : profiles)
                      for (const auto& each : entries) {
-                         out.emplace_back(each, s.of, s.feature);
+                         out.emplace_back(each, p, false);
                          // (What it is compared with has just been measured.)
-                         if (with_features && s.of == bench::profile::standard && each.read &&
+                         if (with_features && p == bench::profile::standard && each.read &&
                              each.read->cost_of_interpolation && each.read->draw)
-                             out.emplace_back(each, s.of, true);
+                             out.emplace_back(each, p, true);
                      }
                  return out;
              }()) {
@@ -584,10 +577,10 @@ int run_benchmark(const benchmark_options& o) {
                 std::fprintf(stderr, "benchmark: cannot write a job\n");
                 return 1;
             }
+            // (Read, not asked for its size: a folder may tell an old size of a file held open.)
             const platform::child_watch watch{[beats = beat_file(j.out)] {
-                                                  std::error_code none;
-                                                  const auto size = fs::file_size(beats, none);
-                                                  return none ? std::uint64_t{0} : size;
+                                                  const auto told = read_text(beats);
+                                                  return told ? std::uint64_t{told->size()} : 0;
                                               },
                                               silence_limit};
             const auto status =

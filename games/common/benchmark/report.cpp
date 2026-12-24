@@ -533,7 +533,7 @@ std::string costs_of(const json& results, std::string_view path) {
     }
     const std::vector<std::pair<std::string, std::string>> named{
         {"medium", "AA 4x"}, {"high", "AA 8x"}, {"motion off", "smooth motion"}};
-    constexpr std::size_t names = 34, width = 15;
+    constexpr std::size_t names = 34, width = 17;
     const bool read_back = path == name_of(draw_path::readback);
     std::string out = "\n" + padded("feature costs, ms a frame", names);
     for (const auto& [column, words] : named)
@@ -563,9 +563,17 @@ std::string costs_of(const json& results, std::string_view path) {
             const double with =
                 number_of(base["frame_ms"], "mean") - number_of(other["frame_ms"], "mean");
             const double cost = motion ? with : -with;
+            // (A result of one pass has no spread to hold the cost against.)
+            const auto spread_known = [](const json& r) {
+                return r.contains("pass_spread_percent") && r["pass_spread_percent"].is_number();
+            };
+            const bool once = !spread_known(base) || !spread_known(other);
             const bool noise =
-                motion && std::abs(cost) < std::max(spread_ms(base), spread_ms(other));
-            out += padded(noise ? std::string("within noise") : format("%+.2f", cost), width, true);
+                !once && motion && std::abs(cost) < std::max(spread_ms(base), spread_ms(other));
+            out += padded(noise  ? std::string("within noise")
+                          : once ? format("%+.2f (1 pass)", cost)
+                                 : format("%+.2f", cost),
+                          width, true);
             const auto waited = [](const json& r) {
                 return !r.contains("gpu_wait_ms_mean") || !r["gpu_wait_ms_mean"].is_number() ||
                        r["gpu_wait_ms_mean"].get<double>() >= no_wait_ms;

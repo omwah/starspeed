@@ -120,6 +120,7 @@ private:
     /// when it is full: making and freeing one for each upload costs many times the copy.
     SDL_GPUTransferBuffer* staging_ = nullptr;
     std::uint32_t staging_at_ = 0;
+    int staging_cycles_ = 0;
     bool lost_ = false;
 };
 

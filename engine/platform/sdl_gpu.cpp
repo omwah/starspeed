@@ -21,8 +21,11 @@ using core::errc;
 
 namespace {
 
-/// The bytes of the buffer uploads go through: more than a model is, as a rule.
-constexpr std::uint32_t staging_size = 4u << 20;
+/// The bytes of the buffer uploads go through (more than a model is, as a rule) and the largest
+/// upload that goes through it. The device keeps a copy of the buffer for each time it was begun
+/// again while the last was in use, until the buffer is let go: after so many it is made anew.
+constexpr std::uint32_t staging_size = 4u << 20, largest_staged = 1u << 20;
+constexpr int most_cycles = 2;
 
 /// What the vertex shader is given with each draw (its uniform block).
 struct draw_block {
@@ -160,6 +163,7 @@ void sdl_gpu_surface::shut_down() {
         SDL_ReleaseGPUTransferBuffer(device_, staging_);
     staging_ = nullptr;
     staging_at_ = 0;
+    staging_cycles_ = 0;
     SDL_WaitForGPUIdle(device_);
     for (auto& [id, m] : meshes_) {
         SDL_ReleaseGPUBuffer(device_, m.points);
@@ -229,9 +233,17 @@ core::result<void> sdl_gpu_surface::record_upload(SDL_GPUCopyPass* copy, const v
                                                   std::uint32_t h) {
     SDL_GPUTransferBufferCreateInfo info{};
     info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    // (What is larger than the staging buffer has one of its own.)
-    const bool alone = size > staging_size;
+    // (A large upload has a buffer of its own.)
+    const bool alone = size > largest_staged;
     info.size = alone ? size : staging_size;
+    bool full = !alone && staging_ && staging_at_ > staging_size - size;
+    if (full && staging_cycles_ == most_cycles) {
+        SDL_ReleaseGPUTransferBuffer(device_, staging_);
+        staging_ = nullptr;
+        staging_at_ = 0;
+        staging_cycles_ = 0;
+        full = false;
+    }
     SDL_GPUTransferBuffer* transfer = alone ? nullptr : staging_;
     if (!transfer)
         transfer = SDL_CreateGPUTransferBuffer(device_, &info);
@@ -241,7 +253,6 @@ core::result<void> sdl_gpu_surface::record_upload(SDL_GPUCopyPass* copy, const v
         staging_ = transfer;
     // (Copies take their pictures' pixels and their buffers' bytes at a multiple of these.)
     constexpr std::uint32_t step = 16;
-    const bool full = !alone && staging_at_ > staging_size - size;
     const std::uint32_t at = alone || full ? 0 : staging_at_;
     void* to = SDL_MapGPUTransferBuffer(device_, transfer, full);
     if (!to) {
@@ -251,8 +262,10 @@ core::result<void> sdl_gpu_surface::record_upload(SDL_GPUCopyPass* copy, const v
     }
     std::memcpy(static_cast<std::uint8_t*>(to) + at, data, size);
     SDL_UnmapGPUTransferBuffer(device_, transfer);
-    if (!alone)
+    if (!alone) {
         staging_at_ = std::min(staging_size, (at + size + step - 1) / step * step);
+        staging_cycles_ += full ? 1 : 0;
+    }
     core::count_uploaded(size);
     if (texture) {
         SDL_GPUTextureTransferInfo from{};

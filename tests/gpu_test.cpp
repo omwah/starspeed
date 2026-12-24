@@ -239,8 +239,9 @@ private:
 } // namespace
 
 TEST_F(gpu, pictures_sent_together_arrive_whole_however_large_they_are) {
-    // Two pictures that do not fit the buffer uploads go through side by side, sent with one
-    // model, and one larger than all of it: each is drawn in its own colour.
+    // Many pictures sent with one model, together several times what the buffer uploads go
+    // through holds (it is begun again, and made anew), and one too large to go through it: each
+    // is drawn in its own colour.
     const auto solid = [](int w, int h, std::array<std::uint8_t, 4> c) {
         content::image picture;
         picture.width = w;
@@ -250,17 +251,21 @@ TEST_F(gpu, pictures_sent_together_arrive_whole_however_large_they_are) {
             picture.pixels.insert(picture.pixels.end(), c.begin(), c.end());
         return picture;
     };
-    const std::array<std::array<std::uint8_t, 4>, 3> colours{
-        {{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}}};
+    const auto colour = [](int n) {
+        return std::array<std::uint8_t, 4>{static_cast<std::uint8_t>(10 * n),
+                                           static_cast<std::uint8_t>(255 - 10 * n), 128, 255};
+    };
     auto model = test::square(37, {1, 1, 1, 1});
-    model.textures = {solid(1024, 700, colours[0]), solid(1024, 700, colours[1]),
-                      solid(1500, 1000, colours[2])};
+    constexpr int small = 20; // (of just under 1 MiB each)
+    for (int n = 0; n < small; ++n)
+        model.textures.push_back(solid(512, 500, colour(n)));
+    model.textures.push_back(solid(1500, 1000, colour(small)));
     const auto view = test::straight_view(64, 40);
-    for (const int which : {0, 1, 2}) {
+    for (const int which : {0, 3, 4, 11, 12, small - 1, small}) {
         model.parts[0].texture = which;
         rgba_canvas canvas(64, 40, 1);
         paint(canvas, model, view, 0, 400, 0);
-        EXPECT_EQ(canvas.at(32, 20), colours[static_cast<std::size_t>(which)]) << which;
+        EXPECT_EQ(canvas.at(32, 20), colour(which)) << which;
     }
     EXPECT_FALSE(device->lost());
 }
