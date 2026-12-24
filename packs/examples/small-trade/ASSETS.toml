@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "b994707f6e3368e9d71f52c834d82e084b64c5007343526d9cc0fd693f294ce2"
+sha256 = "60cf0062361c30465cc1c72ebd0875c0f5003500a00e28f98eddf849196e7e81"
 licence = "CC0-1.0"
 
 [[file]]
@@ -190,6 +190,12 @@ licence = "CC0-1.0"
 path = "layouts/chart.json"
 generator = "hand-written"
 sha256 = "724c43e9aef578162633fa2386a74466597ce91d24d19de18057fca7d7bb571e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/controls_test.json"
+generator = "hand-written"
+sha256 = "f9b86615e7526d22d38be48e0958eb191e053120267c12484d3731beb6eb008b"
 licence = "CC0-1.0"
 
 [[file]]

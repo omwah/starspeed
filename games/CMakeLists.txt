@@ -11,7 +11,7 @@ add_library(starspeed::game_world ALIAS starspeed_game_world)
 target_include_directories(starspeed_game_world PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_world PUBLIC starspeed::content starspeed::save EnTT::EnTT nlohmann_json::nlohmann_json)
 
-add_library(starspeed_game_ui STATIC common/ui/ui.cpp common/ui/screen.cpp common/ui/quit_prompt.cpp common/ui/talk_boxes.cpp common/ui/scroll_bar.cpp)
+add_library(starspeed_game_ui STATIC common/ui/ui.cpp common/ui/screen.cpp common/ui/quit_prompt.cpp common/ui/talk_boxes.cpp common/ui/scroll_bar.cpp common/ui/controls.cpp common/ui/control_draw.cpp)
 add_library(starspeed::game_ui ALIAS starspeed_game_ui)
 target_include_directories(starspeed_game_ui PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_ui PUBLIC starspeed::render starspeed::input starspeed::content starspeed::audio)
@@ -49,10 +49,11 @@ target_link_libraries(starspeed_game_controls PUBLIC starspeed::input starspeed:
 # targets.
 add_library(starspeed_game_screens STATIC common/screens/screens.cpp common/screens/chart_view.cpp common/screens/chart_screen.cpp common/screens/default_pages.cpp common/screens/default_trade_screen.cpp common/screens/trade_lines.cpp common/screens/trade_extras.cpp common/screens/status_screen.cpp common/screens/cockpit_menu.cpp common/screens/mod_page.cpp common/screens/credits_screen.cpp common/screens/file_dialog.cpp common/screens/cockpit_panel.cpp common/screens/cockpit_instruments.cpp common/screens/fight_view_shapes.cpp
   common/screens/animated_scene.cpp common/screens/intro_screen.cpp common/screens/slide_screen.cpp common/screens/animation_screen.cpp common/screens/trade_page.cpp common/screens/trade_page_record.cpp common/screens/engine_room.cpp common/screens/translator_view.cpp common/screens/translator_captions.cpp common/screens/sprite_draw.cpp
-  common/screens/engine_room_layout.cpp common/screens/cockpit_layout.cpp common/screens/cockpit_compositor.cpp common/screens/window_backdrop.cpp)
+  common/screens/engine_room_layout.cpp common/screens/cockpit_layout.cpp common/screens/cockpit_compositor.cpp common/screens/window_backdrop.cpp common/screens/controls_test.cpp)
 add_library(starspeed::game_screens ALIAS starspeed_game_screens)
 target_include_directories(starspeed_game_screens PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade starspeed::game_survey starspeed::game_animation starspeed::game_present starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::formats starspeed::game_sequence)
+target_link_libraries(starspeed_game_screens PRIVATE nlohmann_json::nlohmann_json)
 
 # The combat screen both worlds share: the frame loop, the player's orders, the ship, the console's lines and the
 # cockpit's picture. The screen of each world derives from it (dos_combat_screen in the original games' screens,

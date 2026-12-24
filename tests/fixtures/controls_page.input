@@ -1,0 +1,82 @@
+starspeed-input 1
+# The controls' test page (--ui-test on packs/examples/small-trade): the skin changed to the pictured one, the tabs,
+# a held direction, a list scrolled, a name typed and the pointer. The pointer's places are in the picture's pixels.
+seed 3
+intro 0
+5 mark t5
+10 down key:right
+10 mark t10
+11 up key:right
+15 mark t15
+20 down key:down
+20 mark t20
+21 up key:down
+25 mark t25
+30 down key:right
+30 mark t30
+31 up key:right
+35 mark t35
+40 down key:down
+40 mark t40
+45 mark t45
+50 mark t50
+55 mark t55
+60 mark t60
+65 mark t65
+70 mark t70
+75 mark t75
+80 mark t80
+85 mark t85
+90 mark t90
+95 mark t95
+100 up key:down
+100 mark t100
+105 mark t105
+110 pointer 600 300
+110 mark t110
+111 pointer 640 320
+115 mark t115
+120 down mouse:wheel_down
+120 mark t120
+121 up mouse:wheel_down
+125 mark t125
+130 down mouse:left
+130 mark t130
+131 up mouse:left
+135 mark t135
+140 down key:up
+140 mark t140
+145 mark t145
+150 mark t150
+155 mark t155
+160 mark t160
+165 mark t165
+170 mark t170
+175 mark t175
+180 mark t180
+185 mark t185
+190 mark t190
+195 mark t195
+200 mark t200
+205 mark t205
+210 mark t210
+215 mark t215
+220 up key:up
+220 mark t220
+225 mark t225
+230 down key:right
+230 mark t230
+231 up key:right
+235 mark t235
+240 down key:down
+240 mark t240
+241 up key:down
+245 mark t245
+250 down key:return
+250 mark t250
+251 up key:return
+255 mark t255
+260 down key:x
+260 mark t260
+261 up key:x
+265 mark t265

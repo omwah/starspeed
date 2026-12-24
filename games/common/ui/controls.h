@@ -1,0 +1,232 @@
+#pragma once
+// A small set of controls for a page: words, buttons, switches, sliders, choices, lists, tables,
+// text fields, pictures, tips and tabs, laid out in rows, columns, grids, scrolling areas and
+// panels.
+//
+// A page is described afresh whenever it may have changed (`control_page`), with its present
+// values; `control_set` lays it out, takes a tick's input and says what happened, and draws the
+// page as it was last laid out. A click is judged by that last layout, and drawing changes nothing.
+// Everything is decided in the tick, in whole units, from the input alone, so that a recording
+// gives the same page every time. Looks come from a `control_skin` (control_skin.h).
+
+#include "content/content.h"
+#include "input/input.h"
+#include "render/renderer.h"
+
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::ui {
+
+struct control_skin;
+
+enum class control_kind {
+    words,
+    button,
+    toggle,
+    slider,
+    choice,
+    line,  ///< a line of a list or a table that can be chosen
+    heads, ///< a table's headings
+    text_field,
+    picture,
+    tabs,
+    column,
+    row,
+    grid,
+    scroll,
+    panel,
+};
+
+/// Widths a control may ask for in a row (a number above 0 is that many units).
+inline constexpr int fill_width = 0; ///< a share of what the others leave
+inline constexpr int fit_width = -1; ///< as wide as its words
+
+struct control_options {
+    std::string id{};    ///< the name the page keeps it by, where its words repeat or change
+    bool enabled = true; ///< a greyed control is skipped by the keys
+    std::string why{};   ///< why it is greyed, shown when it is pointed at
+    std::string tip{};   ///< shown when it is pointed at, or after a while with the focus
+    std::string look{};  ///< a variant of the skin's look for the kind ("danger")
+    int width = fill_width;
+    std::optional<render::rect> at{}; ///< an exact place, outside the rows and columns
+    /// The control a direction goes to from this one, by name, where the guess is not wanted.
+    std::string up{}, down{}, left{}, right{};
+};
+
+/// One control, or a container and what is in it, as a page describes it.
+struct control_node {
+    control_kind kind = control_kind::words;
+    std::string name; ///< its words
+    control_options options;
+    int value = 0; ///< a switch: 0 or 1; a slider's value; a choice's or tab's number
+    int low = 0, high = 0, step = 1; ///< a slider's range
+    int count = 0;                  ///< a grid's columns, a scrolling area's lines, a text's length
+    std::string text;               ///< a text field's words
+    std::vector<std::string> parts; ///< a choice's or tabs' names, a line's cells
+    std::vector<int> shares;        ///< how a line's cells share its width
+    std::shared_ptr<const content::image> image;
+    int image_w = 0, image_h = 0;
+    std::vector<control_node> children;
+};
+
+/// A page as it is described: the controls with their present values, from the top. A control added
+/// between `row` (or another container) and `end` is in that container.
+class control_page {
+public:
+    control_page();
+
+    void words(std::string text, control_options options = {});
+    void button(std::string name, control_options options = {});
+    void toggle(std::string name, bool on, control_options options = {});
+    void slider(std::string name, int value, int low, int high, int step,
+                control_options options = {});
+    void choice(std::string name, std::vector<std::string> values, int current,
+                control_options options = {});
+    void text_field(std::string name, std::string value, int most, control_options options = {});
+    void picture(std::shared_ptr<const content::image> image, int w, int h,
+                 control_options options = {});
+    void tabs(std::string name, std::vector<std::string> titles, int current,
+              control_options options = {});
+    /// A line of cells that can be chosen; `name` is its identity, `shares` how the cells divide
+    /// it.
+    void line(std::string name, std::vector<std::string> cells, std::vector<int> shares,
+              control_options options = {});
+    void heads(std::vector<std::string> cells, std::vector<int> shares);
+
+    void column(control_options options = {});
+    void row(control_options options = {});
+    void grid(int columns, control_options options = {});
+    /// Lines of one height, `lines` of them shown at once, with a scroll bar where there are more.
+    void scroll(std::string name, int lines, control_options options = {});
+    void panel(std::string title, control_options options = {});
+    void end();
+
+    const control_node& root() const { return root_; }
+
+private:
+    control_node& add(control_kind kind, std::string name, control_options options);
+    void open(control_kind kind, std::string name, control_options options);
+
+    control_node root_;
+    std::vector<std::size_t> open_; ///< the way from the root to the container being filled
+};
+
+/// Something a tick's input did to a page.
+struct control_event {
+    enum class kind {
+        chosen,  ///< a button or a line was taken
+        changed, ///< a switch, slider, choice, tab or text field has a new value (`value`, `text`)
+        back,    ///< the page was asked to be left
+    };
+    kind what = kind::chosen;
+    std::string id;
+    int value = 0;
+    std::string text;
+    friend bool operator==(const control_event&, const control_event&) = default;
+};
+
+/// A control where it was laid out.
+struct placed_control {
+    const control_node* node = nullptr;
+    std::string id;      ///< its group's names and its own, joined with '/'
+    render::rect area{}; ///< empty for a line scrolled out of sight
+    bool shown = true;
+    bool focusable = false; ///< can have the focus (a greyed control cannot)
+    bool enabled = true;
+    int row_group = -1;    ///< the row it is in, if any (Left and Right go round in it)
+    bool in_grid = false;  ///< (a grid does not go round)
+    int scroll_group = -1; ///< the scrolling area it is in, if any
+    int line = 0;          ///< its number in that area
+};
+
+/// How long a direction is held before it repeats, and how often it then does, in ticks.
+inline constexpr int repeat_after = 24, repeat_every = 5;
+/// How long a control has the focus before its tip comes up, in ticks.
+inline constexpr int tip_after = 40;
+
+/// The controls of one page on display: what has the focus, what is scrolled where, what is being
+/// typed. It holds no value of the page's: those are in what the page describes.
+class control_set {
+public:
+    /// Lays `page` out in `area`, in the units of the page's space, with the font and the skin's
+    /// measures. A page with a mistake (two controls of one name in a group, a slider with no
+    /// range) is refused: `error` says what, and nothing is laid out.
+    bool set(control_page page, const render::renderer& r, const content::font& font,
+             const control_skin& skin, const render::rect& area);
+    const std::string& error() const { return error_; }
+    bool laid_out() const { return !placed_.empty(); }
+
+    /// Takes a tick's input, judged by the page as last laid out, and says what happened. Lay the
+    /// page out again after it.
+    std::vector<control_event> handle(const input::input_state& in);
+
+    /// Draws the page as last laid out.
+    void draw(render::renderer& r, const content::font& font, const control_skin& skin) const;
+
+    const std::vector<placed_control>& placed() const { return placed_; }
+    const placed_control* find(std::string_view id) const;
+    const std::string& focus() const { return focus_; }
+    /// Gives the focus to `id`, if it can have it.
+    void focus_on(std::string_view id);
+    /// Whether a text field is being typed in.
+    bool typing() const { return !typing_.empty(); }
+    /// The first line shown of the scrolling area `id`.
+    int scrolled(std::string_view id) const;
+    /// The control whose tip or reason is up (empty: none).
+    std::string tip_of() const;
+
+private:
+    struct area_state {
+        int first = 0;
+    };
+    struct scroller {
+        std::string id;
+        render::rect area{};
+        int shown = 1, count = 0, bar_w = 0;
+    };
+    enum class way { up, down, left, right };
+
+    void lay_out(const render::renderer& r, const content::font& font, const control_skin& skin,
+                 const render::rect& area);
+    int height_of(const control_node& node, int width) const;
+    int width_of(const control_node& node) const;
+    void place(const control_node& node, const render::rect& area, const std::string& path,
+               placed_control in);
+    bool follow_focus();
+    int index_of(std::string_view id) const;
+    int under(int x, int y) const;
+    void move(way direction, bool fresh);
+    int neighbour(int from, way direction, bool fresh) const;
+    void activate(int at, std::vector<control_event>& out);
+    void click(int at, int x, std::vector<control_event>& out);
+    void change(const placed_control& c, int value, std::vector<control_event>& out);
+    void slide(const placed_control& c, int x, std::vector<control_event>& out);
+    void type(const input::input_state& in, std::vector<control_event>& out);
+    void scroll_by(std::size_t area, int lines);
+    bool scroll_input(const input::input_state& in);
+
+    std::unique_ptr<control_page> page_;
+    std::vector<placed_control> placed_;
+    std::vector<scroller> scrollers_;
+    std::string error_;
+    std::string focus_;
+    std::string followed_; ///< the focus the scrolling areas last followed
+    int focus_index_ = 0;  ///< where the focus was among the controls (for one that has gone)
+    std::map<std::string, area_state, std::less<>> scroll_;
+    std::string typing_, dragging_, held_, hover_;
+    int held_ticks_[4] = {};
+    int focus_ticks_ = 0;
+    bool pointer_hover_ = false;
+    // (The measures of the layout, from the skin and the font.)
+    int row_ = 18, pad_ = 4, gap_ = 4, text_ = 12;
+    render::rect whole_{};
+    const render::renderer* measuring_ = nullptr;
+    const content::font* font_ = nullptr;
+};
+
+} // namespace starspeed::games::ui

@@ -36,6 +36,7 @@
 #include "games/common/present/graphics_report.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
+#include "games/common/screens/controls_test.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
 #include "games/wide/module/screen_walk.h"
@@ -48,6 +49,7 @@
 #include "sim/refresh_grid.h"
 #include "sim/simulation.h"
 #include "vfs/vfs.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <chrono>
@@ -105,6 +107,7 @@ struct options {
     int fight_species = 0, fight_level = 2; // --fight SPECIES[:LEVEL]: start in a practice fight
     fs::path import_sav;                 // --import-sav FILE: start from a saved game of the original
     bool ending = false;                 // --ending: show the end of the game
+    bool ui_test = false;                // --ui-test: the page that shows the controls
     bool walk = false;                   // --walk: make every screen the game can be asked for, say which cannot be
     std::optional<long long> walk_ticks; // --walk-ticks N: the most ticks of a 3D scene's or a room's playing in the walk
     bool approach = false;               // --approach: nobody has fired yet
@@ -169,6 +172,9 @@ int usage() {
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
         "                 [--flight-controls NAME] (the control layer of the fights)\n"
         "                 [--import-sav FILE]      (start from a saved game of the original)\n"
+        "                 [--ui-test]              (the page that shows the controls, for a pack "
+        "that "
+        "has one)\n"
         "                 [--ending]               (show the end of the game)\n"
         "                 [--walk]                 (make every screen the game can be asked for "
         "with no "
@@ -339,6 +345,8 @@ bool parse_args(int argc, char** argv, options& o) {
                 o.fight_level = std::atoi(colon + 1);
         } else if (a == "--import-sav" && (v = value()))
             o.import_sav = v;
+        else if (a == "--ui-test")
+            o.ui_test = true;
         else if (a == "--ending")
             o.ending = true;
         else if (a == "--walk")
@@ -1193,6 +1201,34 @@ int launch(int argc, char** argv) {
             made->queue_click(x, y);
         screens->clear();
         screens->push_back(std::move(room));
+    }
+    if (o.ui_test) {
+        // The page that shows the controls, alone: the program ends as it is left.
+        const auto read =
+            [&files](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
+            auto bytes = files.read(path);
+            if (!bytes)
+                return std::nullopt;
+            return std::vector<std::uint8_t>(bytes->begin(), bytes->end());
+        };
+        const auto pictures =
+            [&read](std::string_view name) -> std::shared_ptr<const content::image> {
+            const auto bytes = read("pictures/" + std::string(name) + ".png");
+            if (!bytes)
+                return nullptr;
+            auto image = formats::decode_png(*bytes);
+            if (!image)
+                return nullptr;
+            return std::make_shared<const content::image>(std::move(*image));
+        };
+        auto setup = games::screens::read_controls_test(read, pictures);
+        if (!setup) {
+            std::fprintf(stderr, "ui-test: %s\n", setup.error().message.c_str());
+            return 1;
+        }
+        screens->clear();
+        screens->push_back(
+            std::make_unique<games::screens::controls_test_screen>(std::move(*setup)));
     }
     for (auto& screen : *screens)
         session.screens().push(std::move(screen));

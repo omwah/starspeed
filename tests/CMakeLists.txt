@@ -32,7 +32,7 @@ add_executable(starspeed_core_tests
   unit/input_test.cpp unit/settings_test.cpp unit/platform_codes_test.cpp unit/flight_controls_test.cpp
   unit/hooks_test.cpp unit/words_test.cpp unit/two_plane_test.cpp unit/dissolve_test.cpp
   unit/graphics_report_test.cpp unit/sound_mixing_test.cpp unit/sequence_test.cpp unit/sky_test.cpp
-  unit/benchmark_test.cpp)
+  unit/benchmark_test.cpp unit/controls_test.cpp)
 add_executable(starspeed_dos16_tests original_names_environment.cpp
   unit/world_fields_test.cpp # (links only the core, but reads the places by the names the original games give them)
   unit/species_makers_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/opl_test.cpp
@@ -306,11 +306,11 @@ if(UNIX)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
-add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp)
+add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp)
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")
-target_link_libraries(starspeed_pack_tool_tests PRIVATE starspeed::pack_tool starspeed::game_campaign starspeed::formats starspeed::core nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus GTest::gtest_main)
+target_link_libraries(starspeed_pack_tool_tests PRIVATE starspeed::pack_tool starspeed::game_campaign starspeed::game_screens starspeed::wide_formats starspeed::render starspeed::input starspeed::formats starspeed::core nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus GTest::gtest_main)
 add_dependencies(starspeed_pack_tool_tests starspeed)
 starspeed_copy_runtime_dlls(starspeed_pack_tool_tests)
 gtest_discover_tests(starspeed_pack_tool_tests PROPERTIES LABELS wide)

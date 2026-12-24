@@ -22,6 +22,7 @@ It shows one of each part a pack can give:
 | A room drawn in the Tiled editor and imported | `rooms/store_room.tmj`, `tools/tiled_rooms.py` |
 | Sounds | `cues.json`, `audio/` |
 | Recordings that prove each part | `recordings/` |
+| A page to try the game's controls, in two skins | `layouts/controls_test.json` |
 
 ## Try it
 
@@ -58,6 +59,16 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 | `wheel.input` | the lamp wheel's room | the talk's third choice enters the room; the pointer shows the wheel's name, a click pulls it, Return skips its words, a click on "Pull again." pulls it again, Return leaves it be, then Tab twice and Return read its rules |
 | `walk.input` | the lamp wheel's room | the captain walks: a click on the floor walks round the wheel's foot, a click on the wheel walks back to its lever and pulls it, Return twice, a click on the window walks there and the captain says what is out there, a click on the floor walks to the right |
 | `store.input` | the store room | the way at the lamp hall's right edge goes on to the store room; a click on Dobb walks to the counter, "Show me the goods." opens the trade page over the room, a deal, Escape, and Dobb goes along the counter; Alt+G saves the game in the room as "room", Alt+L loads it, the room comes back as it stood, and a click reads the ledger |
+
+## The controls' test page
+
+    build/linux-debug/app/starspeed --data packs/examples/small-trade --ui-test
+
+One page with words, buttons, a switch, a slider, a choice, a grid, tabs, a scrolling list, a table, a text field, a
+picture and tips, to try by pointer, keys and pad. "Skin" at the top changes between a plain skin and one cut from the
+pack's own pictures; Escape leaves. No screen of the game uses these controls. The skins are in
+`layouts/controls_test.json`: for each kind of control, its colours (entries of the palette of the picture `palette`
+names) and pictures at rest, with the focus, held and greyed.
 
 ## What the files are
 

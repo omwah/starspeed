@@ -1,0 +1,422 @@
+// The controls of a page (games/common/ui/controls.h) and their rules, without a window: the keys,
+// the pointer, held directions, greyed controls, lists, text fields and tips.
+#include "games/common/ui/control_skin.h"
+#include "games/common/ui/controls.h"
+#include "games/common/ui/ui.h"
+#include "render/indexed_renderer.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <functional>
+#include <gtest/gtest.h>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+
+namespace {
+
+content::font block_font() {
+    content::font font;
+    font.first_char = 32;
+    font.glyph_count = 95;
+    font.height = 8;
+    font.fixed_width = 6;
+    font.glyphs.assign(95, std::vector<std::uint8_t>(8, 0xF8));
+    font.glyphs[0].assign(8, 0);
+    return font;
+}
+
+/// A page and its controls, driven a tick at a time.
+struct bench {
+    input::bindings bindings = ui::default_bindings();
+    input::input_state in{bindings};
+    render::indexed_renderer r;
+    content::font font = block_font();
+    ui::control_skin skin;
+    ui::control_set set;
+    std::function<ui::control_page()> describe;
+    std::vector<ui::control_event> events; ///< of the last tick
+
+    explicit bench(std::function<ui::control_page()> page) : describe(std::move(page)) {
+        lay_out();
+        // (The pointer is first seen in a corner: that is no move.)
+        in.handle({input::input_event::kind::pointer, {}, false, 319, 199});
+        in.end_tick();
+    }
+    void lay_out() {
+        EXPECT_TRUE(set.set(describe(), r, font, skin, {0, 0, 320, 200})) << set.error();
+    }
+    void tick() {
+        events = set.handle(in);
+        in.end_tick();
+        lay_out();
+    }
+    void down(const char* code) { in.handle({input::input_event::kind::button, code, true, 0, 0}); }
+    void up(const char* code) { in.handle({input::input_event::kind::button, code, false, 0, 0}); }
+    void press(const char* code) {
+        down(code);
+        tick();
+        const auto kept = events;
+        up(code);
+        tick();
+        events = kept;
+    }
+    void point(int x, int y) {
+        in.handle({input::input_event::kind::pointer, {}, false, x, y});
+        tick();
+    }
+    void point_at(const std::string& id) {
+        const auto* c = set.find(id);
+        ASSERT_NE(c, nullptr) << id;
+        point(c->area.x + c->area.w / 2, c->area.y + c->area.h / 2);
+    }
+    void click() { press("mouse:left"); }
+    const std::string& focus() const { return set.focus(); }
+};
+
+ui::control_page column_of(int buttons, int greyed = -1) {
+    ui::control_page page;
+    for (int i = 0; i < buttons; ++i)
+        page.button("B" + std::to_string(i), {.enabled = i != greyed, .why = "not now"});
+    return page;
+}
+
+} // namespace
+
+TEST(page_controls, a_column_goes_round_and_greyed_controls_are_passed_over) {
+    bench b([] { return column_of(4, 2); });
+    EXPECT_EQ(b.focus(), "B0");
+    b.press("key:down");
+    EXPECT_EQ(b.focus(), "B1");
+    b.press("key:down");
+    EXPECT_EQ(b.focus(), "B3");
+    b.press("pad:dpad_down");
+    EXPECT_EQ(b.focus(), "B0");
+    b.press("key:up");
+    EXPECT_EQ(b.focus(), "B3");
+}
+
+TEST(page_controls, a_held_direction_repeats_after_a_wait_and_stops_at_the_end) {
+    bench b([] { return column_of(5); });
+    b.down("key:down");
+    b.tick();
+    EXPECT_EQ(b.focus(), "B1");
+    for (int i = 1; i < ui::repeat_after; ++i)
+        b.tick();
+    EXPECT_EQ(b.focus(), "B1");
+    b.tick();
+    EXPECT_EQ(b.focus(), "B2");
+    for (int i = 0; i < ui::repeat_every; ++i)
+        b.tick();
+    EXPECT_EQ(b.focus(), "B3");
+    for (int i = 0; i < 10 * ui::repeat_every; ++i)
+        b.tick();
+    EXPECT_EQ(b.focus(), "B4");
+}
+
+TEST(page_controls, a_row_goes_round_left_and_right_and_a_grid_does_not) {
+    bench b([] {
+        ui::control_page page;
+        page.row();
+        page.button("A");
+        page.button("B");
+        page.end();
+        page.grid(2);
+        for (const char* n : {"1", "2", "3", "4"})
+            page.button(n);
+        page.end();
+        return page;
+    });
+    EXPECT_EQ(b.focus(), "A");
+    b.press("key:left");
+    EXPECT_EQ(b.focus(), "B");
+    b.press("key:right");
+    EXPECT_EQ(b.focus(), "A");
+    b.press("key:down");
+    EXPECT_EQ(b.focus(), "1");
+    b.press("key:right");
+    EXPECT_EQ(b.focus(), "2");
+    b.press("key:right");
+    EXPECT_EQ(b.focus(), "2");
+    b.press("key:down");
+    EXPECT_EQ(b.focus(), "4");
+    b.press("key:down");
+    EXPECT_EQ(b.focus(), "4");
+}
+
+TEST(page_controls, left_and_right_change_a_slider_and_a_choice_and_up_and_down_leave) {
+    int sail = 90, course = 2;
+    bool lamps = false;
+    bench b([&] {
+        ui::control_page page;
+        page.slider("Sail", sail, 0, 100, 10);
+        page.choice("Course", {"a", "b", "c"}, course);
+        page.toggle("Lamps", lamps);
+        return page;
+    });
+    const auto apply = [&] {
+        for (const auto& e : b.events)
+            (e.id == "Sail" ? sail : course) = e.value;
+        b.lay_out();
+    };
+    b.press("key:right"), apply();
+    EXPECT_EQ(sail, 100);
+    b.press("key:right");
+    EXPECT_TRUE(b.events.empty()); // (at its end)
+    b.press("key:down");
+    EXPECT_EQ(b.focus(), "Course");
+    b.press("key:right"), apply();
+    EXPECT_EQ(course, 0); // (a choice goes round)
+    b.press("pad:dpad_left"), apply();
+    EXPECT_EQ(course, 2);
+    b.press("key:down");
+    b.press("pad:south");
+    ASSERT_EQ(b.events.size(), 1u);
+    EXPECT_EQ(b.events[0], (ui::control_event{ui::control_event::kind::changed, "Lamps", 1, ""}));
+}
+
+TEST(page_controls, the_pointer_takes_the_focus_only_as_it_moves_and_a_click_acts) {
+    bench b([] { return column_of(4, 2); });
+    b.point_at("B1");
+    EXPECT_EQ(b.focus(), "B1");
+    b.press("key:down");
+    EXPECT_EQ(b.focus(), "B3");
+    b.tick(); // (the pointer rests over B1)
+    EXPECT_EQ(b.focus(), "B3");
+    b.point_at("B0");
+    b.click();
+    ASSERT_EQ(b.events.size(), 1u);
+    EXPECT_EQ(b.events[0].id, "B0");
+    // A greyed control takes neither the focus nor a click, and says why.
+    b.point_at("B2");
+    EXPECT_EQ(b.focus(), "B0");
+    EXPECT_EQ(b.set.tip_of(), "B2");
+    b.click();
+    EXPECT_TRUE(b.events.empty());
+    // A click on nothing does nothing.
+    b.point(310, 190);
+    b.click();
+    EXPECT_TRUE(b.events.empty());
+}
+
+TEST(page_controls, a_slider_follows_the_held_pointer) {
+    int v = 0;
+    bench b([&] {
+        ui::control_page page;
+        page.slider("S", v, 0, 100, 1);
+        return page;
+    });
+    const auto a = b.set.find("S")->area;
+    const int y = a.y + a.h / 2;
+    b.point(a.x + a.w / 2, y);
+    b.down("mouse:left");
+    b.tick();
+    for (const auto& e : b.events)
+        v = e.value;
+    EXPECT_EQ(v, 0);
+    b.point(a.x + a.w, y);
+    ASSERT_EQ(b.events.size(), 1u);
+    EXPECT_EQ(b.events[0].value, 100);
+    v = 100;
+    b.up("mouse:left");
+    b.tick();
+    b.point(a.x + a.w / 2, y);
+    EXPECT_TRUE(b.events.empty());
+}
+
+TEST(page_controls, the_focus_keeps_its_name_when_lines_above_it_go) {
+    bool gone = false;
+    bench b([&] {
+        ui::control_page page;
+        if (!gone)
+            page.button("First");
+        page.button("Sound: On", {.id = "sound"});
+        page.button("Last");
+        return page;
+    });
+    b.press("key:down");
+    EXPECT_EQ(b.focus(), "sound");
+    gone = true;
+    b.tick();
+    EXPECT_EQ(b.focus(), "sound");
+}
+
+TEST(page_controls, two_of_a_name_and_a_slider_with_no_range_are_refused) {
+    render::indexed_renderer r;
+    const auto font = block_font();
+    ui::control_set set;
+    ui::control_page twice;
+    twice.button("Go");
+    twice.button("Go");
+    EXPECT_FALSE(set.set(std::move(twice), r, font, {}, {0, 0, 320, 200}));
+    EXPECT_NE(set.error().find("'Go'"), std::string::npos) << set.error();
+    ui::control_page flat;
+    flat.slider("S", 1, 1, 1, 1);
+    EXPECT_FALSE(set.set(std::move(flat), r, font, {}, {0, 0, 320, 200}));
+    // (The same name in two groups is two names.)
+    ui::control_page groups;
+    groups.panel("One");
+    groups.button("Go");
+    groups.end();
+    groups.panel("Two");
+    groups.button("Go");
+    groups.end();
+    EXPECT_TRUE(set.set(std::move(groups), r, font, {}, {0, 0, 320, 200})) << set.error();
+    EXPECT_NE(set.find("Two/Go"), nullptr);
+}
+
+namespace {
+
+ui::control_page list_of(int lines, bool more) {
+    ui::control_page page;
+    if (more)
+        page.button("Above");
+    page.scroll("list", 3);
+    for (int i = 0; i < lines; ++i)
+        page.line("L" + std::to_string(i), {"L"}, {1});
+    page.end();
+    if (more)
+        page.button("Below");
+    return page;
+}
+
+} // namespace
+
+TEST(page_controls, a_list_alone_goes_round_and_scrolls_with_the_focus) {
+    bench b([] { return list_of(8, false); });
+    b.press("key:up");
+    EXPECT_EQ(b.focus(), "list/L7");
+    EXPECT_EQ(b.set.scrolled("list"), 5);
+    b.press("key:down");
+    EXPECT_EQ(b.focus(), "list/L0");
+    EXPECT_EQ(b.set.scrolled("list"), 0);
+    b.press("key:pagedown");
+    EXPECT_EQ(b.focus(), "list/L3");
+    b.press("pad:south");
+    ASSERT_EQ(b.events.size(), 1u);
+    EXPECT_EQ(b.events[0].id, "list/L3");
+}
+
+TEST(page_controls, a_list_among_other_controls_is_gone_through_and_left) {
+    bench b([] { return list_of(5, true); });
+    // (Come round to from above again, the list is entered at the first line it shows.)
+    for (const char* expected :
+         {"list/L0", "list/L1", "list/L2", "list/L3", "list/L4", "Below", "Above", "list/L2"}) {
+        b.press("key:down");
+        EXPECT_EQ(b.focus(), expected);
+    }
+}
+
+TEST(page_controls, the_wheel_scrolls_the_list_and_leaves_the_focus) {
+    bench b([] { return list_of(9, false); });
+    b.point(20, 10);
+    const auto focus = b.focus();
+    b.press("mouse:wheel_down");
+    EXPECT_EQ(b.set.scrolled("list"), 3);
+    EXPECT_EQ(b.focus(), focus);
+}
+
+TEST(page_controls, a_text_field_types_and_escape_ends_the_typing_before_it_leaves) {
+    std::string text = "Ab";
+    bench b([&] {
+        ui::control_page page;
+        page.text_field("Name", text, 5);
+        page.button("Other");
+        return page;
+    });
+    const auto apply = [&] {
+        for (const auto& e : b.events)
+            if (e.what == ui::control_event::kind::changed)
+                text = e.text;
+        b.lay_out();
+    };
+    b.press("pad:south");
+    EXPECT_TRUE(b.set.typing());
+    b.press("key:backspace"), apply();
+    b.press("key:c"), apply();
+    b.press("key:space"), apply();
+    b.down("key:left_shift");
+    b.press("key:d"), apply();
+    b.up("key:left_shift");
+    b.press("key:1"), apply();
+    b.press("key:2"), apply(); // (full)
+    EXPECT_EQ(text, "Ac D1");
+    b.press("key:down");
+    EXPECT_EQ(b.focus(), "Name");
+    b.press("key:escape");
+    EXPECT_FALSE(b.set.typing());
+    EXPECT_TRUE(b.events.empty());
+    b.press("key:escape");
+    ASSERT_EQ(b.events.size(), 1u);
+    EXPECT_EQ(b.events[0].what, ui::control_event::kind::back);
+}
+
+TEST(page_controls, tabs_are_changed_by_left_right_and_by_a_click_on_a_title) {
+    int tab = 0;
+    bench b([&] {
+        ui::control_page page;
+        page.tabs("T", {"a", "b", "c"}, tab);
+        return page;
+    });
+    b.press("key:right");
+    ASSERT_EQ(b.events.size(), 1u);
+    EXPECT_EQ(b.events[0].value, 1);
+    const auto a = b.set.find("T")->area;
+    b.point(a.x + a.w - 5, a.y + 2);
+    b.click();
+    ASSERT_EQ(b.events.size(), 1u);
+    EXPECT_EQ(b.events[0].value, 2);
+}
+
+TEST(page_controls, the_focus_is_marked_by_a_shape_and_a_tip_comes_up_after_a_while) {
+    bench b([] {
+        ui::control_page page;
+        page.button("A", {.tip = "what A does"});
+        page.button("B");
+        return page;
+    });
+    b.skin.looks["default"][1].mark = 9;
+    const auto pixel_at = [&](const std::string& id) {
+        b.r.clear(0, 0);
+        b.set.draw(b.r, b.font, b.skin);
+        const auto a = b.set.find(id)->area;
+        return b.r.get_pixel(0, a.x + 3, a.y + a.h / 2);
+    };
+    EXPECT_EQ(pixel_at("A"), 9);
+    EXPECT_NE(pixel_at("B"), 9);
+    EXPECT_EQ(b.set.tip_of(), "");
+    for (int i = 0; i < ui::tip_after; ++i)
+        b.tick();
+    EXPECT_EQ(b.set.tip_of(), "A");
+}
+
+TEST(page_controls, a_page_of_a_few_dozen_controls_lays_out_quickly) {
+    render::indexed_renderer r;
+    const auto font = block_font();
+    ui::control_set set;
+    const auto page = [] {
+        ui::control_page p;
+        for (int i = 0; i < 16; ++i) {
+            p.row();
+            p.words("A line of words " + std::to_string(i));
+            p.button("Button " + std::to_string(i));
+            p.button("Other " + std::to_string(i));
+            p.end();
+        }
+        return p;
+    };
+    constexpr int times = 1000;
+    const auto start = std::chrono::steady_clock::now();
+    for (int i = 0; i < times; ++i)
+        ASSERT_TRUE(set.set(page(), r, font, {}, {0, 0, 640, 360}));
+    const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+                        std::chrono::steady_clock::now() - start)
+                        .count();
+    std::printf("48 controls described and laid out in %lld microseconds\n",
+                static_cast<long long>(us / times));
+}

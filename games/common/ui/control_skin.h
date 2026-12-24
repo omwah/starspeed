@@ -1,0 +1,57 @@
+#pragma once
+// The looks of the controls (controls.h): for each kind of control, and each variant of a kind,
+// what it is drawn with at rest, with the focus, held down and greyed. A look is colours (entries
+// of the page's palette) and, if wanted, a picture stretched from its corners.
+
+#include "content/content.h"
+#include "games/common/ui/controls.h"
+#include "render/renderer.h"
+
+#include <array>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace starspeed::games::ui {
+
+enum class control_state { normal, focused, held, greyed };
+inline constexpr std::size_t control_states = 4;
+
+/// A picture cut in nine at `border` pixels from each edge: the corners keep their size, the edges
+/// and the middle are stretched, so that one small picture makes a box of any size.
+struct stretched_picture {
+    std::array<content::image, 9> parts;
+    int border = 0;
+};
+/// Cuts `cut` of `sheet` (an indexed picture) in nine. Null if the cut is not inside the sheet or
+/// the border does not fit in it.
+std::shared_ptr<const stretched_picture> cut_stretched(const content::image& sheet,
+                                                       const render::rect& cut, int border);
+void draw_stretched(render::renderer& r, const stretched_picture& picture,
+                    const render::rect& area);
+
+/// What one state of a look says; what it leaves out is what is under it. A colour of -1 is not
+/// drawn.
+struct state_look {
+    std::optional<int> text, fill, frame, mark;
+    std::shared_ptr<const stretched_picture> picture;
+};
+
+struct control_skin {
+    int row = 18; ///< how tall a control of one line is
+    int pad = 6;  ///< the room inside a control or a panel
+    int gap = 4;  ///< between controls
+    /// By name: "default", a kind ("button", "toggle", "toggle_knob", "slider", "slider_track",
+    /// "slider_thumb", "choice", "line", "heads", "text_field", "field_box", "toggle_track",
+    /// "tabs", "tab", "tab_current", "panel", "words", "tip") or a kind and a variant
+    /// ("button.danger").
+    std::map<std::string, std::array<state_look, control_states>, std::less<>> looks;
+
+    /// The look of `part` (with `variant`, if not empty) in `state`: the default's, the kind's and
+    /// the variant's at rest, and then theirs in that state, each over what is before it.
+    state_look look(std::string_view part, std::string_view variant, control_state state) const;
+};
+
+} // namespace starspeed::games::ui

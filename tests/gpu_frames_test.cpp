@@ -7,7 +7,9 @@
 // software. Without a device the tests are skipped with a message, unless STARSPEED_REQUIRE_GPU=1.
 #include "content/convert.h"
 #include "core/frame_stages.h"
+#include "games/common/screens/controls_test.h"
 #include "games/common/screens/sprite_draw.h"
+#include "games/common/ui/ui.h"
 #include "gpu_frame_check.h"
 #include "platform/gpu.h"
 #include "platform/letterbox.h"
@@ -18,6 +20,7 @@
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 #include "unit/mesh_scenes.h"
+#include "wide/formats/png_read.h"
 
 #include <SDL3/SDL.h>
 #include <array>
@@ -25,7 +28,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
+#include <memory>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -1447,6 +1455,50 @@ TEST_F(gpu_frame, the_effects_lie_over_the_meshes_and_under_what_is_drawn_after_
                     EXPECT_EQ(made.pixels[i], ramp()[9].r);
                 }
         }
+    }
+}
+
+TEST_F(gpu_frame, the_controls_page_of_small_trade_comes_out_as_in_software_in_both_skins) {
+    const auto pack = std::filesystem::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-trade";
+    const auto read = [&](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
+        std::ifstream in(pack / path, std::ios::binary);
+        if (!in)
+            return std::nullopt;
+        return std::vector<std::uint8_t>{std::istreambuf_iterator<char>(in),
+                                         std::istreambuf_iterator<char>()};
+    };
+    auto setup = games::screens::read_controls_test(
+        read, [&](std::string_view name) -> std::shared_ptr<const content::image> {
+            const auto bytes = read("pictures/" + std::string(name) + ".png");
+            if (!bytes)
+                return nullptr;
+            auto image = formats::decode_png(*bytes);
+            if (!image)
+                return nullptr;
+            return std::make_shared<const content::image>(std::move(*image));
+        });
+    ASSERT_TRUE(setup) << setup.error().message;
+    content::font font;
+    font.first_char = 32, font.glyph_count = 95, font.height = 10, font.fixed_width = 6;
+    font.glyphs.assign(95, std::vector<std::uint8_t>(10, 0xF8));
+    games::screens::controls_test_screen screen(std::move(*setup));
+    const auto bindings = games::ui::default_bindings();
+    input::input_state in(bindings);
+    const games::ui::theme colours;
+    two_plane_renderer r(2, screen.layout());
+    const auto press = [&](const char* code) {
+        games::ui::screen_context ctx{r, in, font, colours};
+        in.handle({input::input_event::kind::button, code, true, 0, 0});
+        static_cast<void>(screen.update(ctx));
+        in.end_tick();
+        in.handle({input::input_event::kind::button, code, false, 0, 0});
+    };
+    for (int skin = 0; skin < 2; ++skin) {
+        games::ui::screen_context ctx{r, in, font, colours};
+        screen.draw(ctx);
+        expect_same(r, "skin " + std::to_string(skin));
+        press("key:up");
+        press("key:right");
     }
 }
 
