@@ -197,7 +197,7 @@ json window_result(const sequence& seq, std::string_view set, const job& j, cons
     }
     const auto& all = pass.frame_ms;
     out["frames"] = all.size();
-    out["vsync_took_effect"] = pass.took_effect;
+    out["vsync_took_effect"] = pass.checked ? json(pass.took_effect) : json(); // (null: unknown)
     out["capped"] = !pass.vsync && !pass.took_effect;
     out["fps_avg"] = rounded(fps_average(all));
     out["fps_low1"] = rounded(fps_low1(all));
@@ -207,6 +207,10 @@ json window_result(const sequence& seq, std::string_view set, const job& j, cons
                        {"p99", rounded(percentile(all, 0.99))},
                        {"max", rounded(longest)}};
     out["longest_gap_ms"] = rounded(longest);
+    json times = json::array();
+    for (const double each : all)
+        times.push_back(rounded(each));
+    out["pass_frame_ms"] = json::array({std::move(times)});
     // (Only where each picture waited for a refresh is there one to be missed.)
     const double hz = window.contains("refresh_hz") ? window["refresh_hz"].get<double>() : 0;
     out["missed_refreshes"] =
@@ -649,17 +653,73 @@ std::string costs_of(const json& results, std::string_view path) {
     return any ? out : std::string();
 }
 
+/// One scene's two passes in a window on one path.
+struct window_scene {
+    const json* off = nullptr;
+    const json* on = nullptr;
+    const json* of(bool vsync) const { return vsync ? on : off; }
+};
+
+bool flagged(const json& r, std::string_view flag) {
+    return r.contains("flags") &&
+           std::ranges::any_of(r["flags"], [&](const json& each) { return each == flag; });
+}
+
+/// Why a pass gives no figure to compare (empty: it gives one).
+std::string unfit(const json* r) {
+    if (!r)
+        return "not measured";
+    if (r->contains("error"))
+        return text_of(*r, "error");
+    if (flagged(*r, "gpu_fault"))
+        return "the GPU failed while it was measured";
+    if (flagged(*r, "present_fault"))
+        return "pictures could not be presented";
+    return {};
+}
+
+/// The times of a pass's first `count` pictures.
+std::vector<double> first_frames(const json& r, std::size_t count) {
+    std::vector<double> out;
+    for (const auto& each : r["pass_frame_ms"][0]) {
+        if (out.size() == count)
+            break;
+        out.push_back(each.get<double>());
+    }
+    return out;
+}
+
+/// A pass's figures over its first `count` pictures.
+struct window_figure {
+    double fps = 0;
+    std::optional<long long> missed; ///< (with VSync on, where it took effect)
+    long long shown = 0;
+    double longest_ms = 0;
+};
+
+window_figure figure_of(const json& r, std::size_t count) {
+    const auto times = first_frames(r, count);
+    window_figure out;
+    out.fps = fps_average(times);
+    out.shown = static_cast<long long>(times.size());
+    if (times.empty())
+        return out;
+    out.longest_ms = *std::ranges::max_element(times);
+    // (`missed_refreshes` is null where there was no refresh to be missed.)
+    const double hz = number_of(r["window"], "refresh_hz");
+    if (r["missed_refreshes"].is_number() && hz > 0)
+        out.missed = missed_refreshes(mean(times) * static_cast<double>(times.size()), times.size(),
+                                      1000.0 / hz);
+    return out;
+}
+
 /// What the pictures did in a window: the paths ranked, and each scene's figures on each.
 std::string window_of(const json& results) {
-    struct scene_of {
-        const json* off = nullptr;
-        const json* on = nullptr;
-    };
     std::vector<std::string> paths;
     std::map<std::pair<double, std::string>, std::string> titles; ///< (order, scene)
-    std::map<std::string, std::map<std::pair<double, std::string>, scene_of>> of;
+    std::map<std::string, std::map<std::pair<double, std::string>, window_scene>> of;
     const json* window = nullptr;
-    bool unfocused = false, resized = false, mailbox = false, stalled = false;
+    bool unfocused = false, resized = false, mailbox = false, stalled = false, unchecked = false;
     for (const auto& r : results) {
         if (text_of(r, "purpose") != "window")
             continue;
@@ -673,29 +733,34 @@ std::string window_of(const json& results) {
         (vsync ? made.on : made.off) = &r;
         if (!window && r.contains("window") && r["window"].contains("pixels"))
             window = &r["window"];
-        mailbox = mailbox ||
-                  (r.contains("window") && text_of(r["window"], "presenter").ends_with("mailbox"));
-        if (r.contains("flags"))
-            for (const auto& flag : r["flags"]) {
-                unfocused = unfocused || flag == "unfocused";
-                resized = resized || flag == "resized";
-                stalled = stalled || flag == "stalled";
-            }
+        // (SDL's "gpu" renderer, the read-back path's, takes mailbox where it can too.)
+        if (!vsync && r.contains("window")) {
+            const auto presenter = text_of(r["window"], "presenter");
+            mailbox = mailbox || presenter.ends_with("mailbox") || presenter == "gpu renderer";
+        }
+        unchecked =
+            unchecked || (r.contains("vsync_took_effect") && r["vsync_took_effect"].is_null());
+        unfocused = unfocused || flagged(r, "unfocused");
+        resized = resized || flagged(r, "resized");
+        stalled = stalled || flagged(r, "stalled");
     }
     if (paths.empty())
         return {};
+    const auto pair_of = [](const json& in, const char* key) {
+        const json& v = in[key];
+        return std::to_string(v[0].get<int>()) + "x" + std::to_string(v[1].get<int>());
+    };
+    const auto shape_of = [&](const json& in) {
+        const double hz = number_of(in, "refresh_hz");
+        return std::string(in.value("fullscreen", false) ? "full screen" : "window") + " of " +
+               pair_of(in, "pixels") + " pixels" +
+               (hz > 0 ? " at " + format("%.2f", hz) + " Hz" : std::string(", refresh not known"));
+    };
     std::string out = "\nIN A WINDOW: the only figures that compare the paths\n";
     if (window) {
-        const auto pair = [&](const char* key) {
-            const json& v = (*window)[key];
-            return std::to_string(v[0].get<int>()) + "x" + std::to_string(v[1].get<int>());
-        };
-        const double hz = number_of(*window, "refresh_hz");
         const double scale = number_of(*window, "display_scale");
-        out += "  " + std::string(window->value("fullscreen", false) ? "full screen" : "window") +
-               " of " + pair("pixels") + " pixels for a picture of " + pair("picture") +
-               ", display " + pair("display") +
-               (hz > 0 ? " at " + format("%.2f", hz) + " Hz" : std::string(", refresh not known")) +
+        out += "  " + shape_of(*window) + " for a picture of " + pair_of(*window, "picture") +
+               ", display " + pair_of(*window, "display") +
                (scale > 0 ? ", desktop scale " + format("%g", scale) : std::string()) + ", " +
                text_of(*window, "video_driver") + "\n";
         if ((*window)["pixels"] != (*window)["picture"])
@@ -707,42 +772,68 @@ std::string window_of(const json& results) {
                    " times to show it, as it does in play.\n";
     }
 
-    // Each path over all its scenes; one with a scene that has no figure is not ranked.
+    // A path is compared only with every scene's two passes whole and sound.
+    std::map<std::string, std::string> why;
+    for (const auto& path : paths)
+        for (const auto& [key, title] : titles) {
+            const auto made = of[path][key];
+            auto said = unfit(made.off);
+            if (said.empty())
+                said = unfit(made.on);
+            if (!said.empty() && why[path].empty())
+                why[path] = title + ": " + said;
+        }
+    // Each scene over the pictures that all those paths came to (a pass may stop at its time),
+    // and the windows they were shown in, which are to be alike.
+    std::map<std::pair<std::pair<double, std::string>, bool>, std::size_t> reached;
+    std::vector<std::string> shapes;
+    bool cut = false;
+    for (const auto& path : paths) {
+        if (!why[path].empty())
+            continue;
+        for (const auto& [key, title] : titles)
+            for (const bool vsync : {false, true}) {
+                const json& r = *of[path][key].of(vsync);
+                const auto count = r["pass_frame_ms"][0].size();
+                const auto [at, first] = reached.try_emplace({key, vsync}, count);
+                at->second = std::min(at->second, count);
+                cut = cut || flagged(r, "time_limit");
+                const auto shape = shape_of(r["window"]);
+                if (std::ranges::find(shapes, shape) == shapes.end())
+                    shapes.push_back(shape);
+            }
+    }
+
     std::vector<std::string> ranked, unranked;
     std::vector<window_path> figures;
     for (const auto& path : paths) {
+        if (!why[path].empty()) {
+            unranked.push_back(path + " (" + why[path] + ")");
+            continue;
+        }
         std::vector<scored_scene> off;
         long long missed = 0, shown = 0;
         double longest = 0;
         bool capped = false, waited = true;
-        std::string why;
         for (const auto& [key, title] : titles) {
-            const auto found = of[path].find(key);
-            const json* a = found == of[path].end() ? nullptr : found->second.off;
-            const json* b = found == of[path].end() ? nullptr : found->second.on;
-            if (!a || !b || a->contains("error") || b->contains("error")) {
-                const json* bad = a && a->contains("error") ? a : b;
-                why = title + ": " +
-                      (bad && bad->contains("error") ? text_of(*bad, "error") : "not measured");
-                break;
-            }
-            if (!a->value("counts", false))
+            const json& a = *of[path][key].off;
+            const json& b = *of[path][key].on;
+            if (!a.value("counts", false))
                 continue;
-            capped = capped || a->value("capped", false);
-            off.push_back({key.second, text_of(*a, "group"), number_of(*a, "fps_avg"),
-                           number_of(*a, "fps_low1")});
-            longest = std::max(longest, number_of(*b, "longest_gap_ms"));
-            if ((*b)["missed_refreshes"].is_number()) {
-                missed += (*b)["missed_refreshes"].get<long long>();
-                shown += (*b)["frames"].get<long long>();
+            capped = capped || a.value("capped", false);
+            const auto free = figure_of(a, reached[{key, false}]);
+            const auto held = figure_of(b, reached[{key, true}]);
+            off.push_back({key.second, text_of(a, "group"), free.fps, 0});
+            longest = std::max(longest, held.longest_ms);
+            if (held.missed) {
+                missed += *held.missed;
+                shown += held.shown;
             } else {
                 waited = false;
             }
         }
-        if (why.empty() && off.empty())
-            why = "no scene counts";
-        if (!why.empty()) {
-            unranked.push_back(path + " (" + why + ")");
+        if (off.empty()) {
+            unranked.push_back(path + " (no scene counts)");
             continue;
         }
         window_path made;
@@ -768,17 +859,27 @@ std::string window_of(const json& results) {
             figures.erase(figures.begin() + static_cast<std::ptrdiff_t>(i));
             ranked.erase(ranked.begin() + static_cast<std::ptrdiff_t>(i));
         }
-    const auto order = rank_paths(figures).order;
+    const auto ranking = rank_paths(figures);
     constexpr std::size_t names = 34, column = 18;
-    if (!order.empty()) {
+    if (shapes.size() > 1) {
+        out += "\n  The paths are not ranked: their windows differ (";
+        for (std::size_t i = 0; i < shapes.size(); ++i)
+            out += (i ? "; " : "") + shapes[i];
+        out += ").\n";
+    } else if (!ranking.order.empty()) {
         out += "\n" + padded("  path", names) + padded("FPS, VSync off", column, true) +
                padded("missed, VSync on", column, true) + padded("longest gap", column, true) +
                "\n";
-        for (std::size_t n = 0; n < order.size(); ++n) {
-            const auto& f = figures[order[n]];
-            const auto p = path_of(ranked[order[n]]);
-            out += padded("  " + std::to_string(n + 1) + ". " +
-                              (p ? std::string(words_of(*p)) : ranked[order[n]]),
+        std::size_t place = 0;
+        for (std::size_t n = 0; n < ranking.order.size(); ++n) {
+            const auto& f = figures[ranking.order[n]];
+            const auto p = path_of(ranked[ranking.order[n]]);
+            if (!ranking.tied[n])
+                place = n + 1;
+            const bool shared =
+                ranking.tied[n] || (n + 1 < ranking.order.size() && ranking.tied[n + 1]);
+            out += padded("  " + std::to_string(place) + (shared ? "= " : ". ") +
+                              (p ? std::string(words_of(*p)) : ranked[ranking.order[n]]),
                           names) +
                    padded(f.fps ? format("%.0f", *f.fps) : "capped", column, true) +
                    padded(f.missed_share < 0 ? std::string("no VSync")
@@ -791,6 +892,8 @@ std::string window_of(const json& results) {
                 ? "  Ranked by frames a second with VSync off (the harmonic mean of the scenes).\n"
                 : "  Ranked by the refreshes missed with VSync on, then the longest gap: the "
                   "display held\n  the pictures to its refresh with VSync off too.\n";
+        if (std::ranges::find(ranking.tied, true) != ranking.tied.end())
+            out += "  Paths marked = are too near to be told apart.\n";
     }
     for (const auto& each : unranked)
         out += "  not ranked: " + each + "\n";
@@ -802,27 +905,39 @@ std::string window_of(const json& results) {
     for (const auto& [key, title] : titles) {
         out += padded("  " + title, names);
         for (const auto& path : paths) {
-            const auto found = of[path].find(key);
+            const auto made = of[path][key];
             const auto cell = [&]() -> std::string {
-                if (found == of[path].end())
+                if (!made.off && !made.on)
                     return "-";
-                const auto& [a, b] = found->second;
-                if (!a || !b || a->contains("error") || b->contains("error"))
+                if (!unfit(made.off).empty() || !unfit(made.on).empty())
                     return "failed";
-                return (a->value("capped", false) ? std::string("capped")
-                                                  : format("%.0f", number_of(*a, "fps_avg"))) +
-                       " / " +
-                       ((*b)["missed_refreshes"].is_number()
-                            ? std::to_string((*b)["missed_refreshes"].get<long long>())
-                            : std::string("-"));
+                // (A path left out of the ranking for another scene is told by its own pictures.)
+                const auto count = [&](bool vsync) {
+                    return why[path].empty() ? reached[{key, vsync}]
+                                             : (*made.of(vsync))["pass_frame_ms"][0].size();
+                };
+                const auto free = figure_of(*made.off, count(false));
+                const auto held = figure_of(*made.on, count(true));
+                const bool stopped =
+                    flagged(*made.off, "time_limit") || flagged(*made.on, "time_limit");
+                return (made.off->value("capped", false) ? std::string("capped")
+                                                         : format("%.0f", free.fps)) +
+                       " / " + (held.missed ? std::to_string(*held.missed) : std::string("-")) +
+                       (stopped ? " T" : "");
             }();
             out += padded(cell, column, true);
         }
         out += "\n";
     }
+    if (cut)
+        out += "  T: a pass stopped at its time. Each scene is compared over the pictures that "
+               "every ranked path\n  came to.\n";
     if (mailbox)
-        out += "  With VSync off the GPU executor presented by mailbox: it counts the pictures "
-               "handed over,\n  not all of which are shown.\n";
+        out += "  With VSync off the GPU paths may present by mailbox: the rate is then of "
+               "pictures handed over,\n  not all of which are shown.\n";
+    if (unchecked)
+        out += "  The display's refresh rate is not known: whether VSync took effect was not "
+               "checked.\n";
     if (unfocused)
         out += "  The window did not have the focus all the time; a desktop may draw such a window "
                "slower.\n";

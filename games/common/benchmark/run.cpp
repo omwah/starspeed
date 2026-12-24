@@ -243,6 +243,8 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
                         host.beat();
                 }
             warming = now() - began;
+            if (host.idle)
+                (void)host.idle(); // (it is in the warming's time)
         }
         core::take_submitted();
         if (kind == pass_kind::stages)
@@ -258,8 +260,9 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
         if (picture.width != options.width || picture.height != options.height)
             return wrong_size(run, picture, options);
         const std::uint64_t at = now();
+        const std::uint64_t waited = host.idle ? host.idle() : 0;
         out.frame_ms.push_back(
-            static_cast<double>(at - (every > 1 ? frame_began : last) - warming) / 1e6);
+            static_cast<double>(at - (every > 1 ? frame_began : last) - warming - waited) / 1e6);
         last = at;
         taken += out.frame_ms.back();
         out.stopped = options.stop_after_ms > 0 && taken >= options.stop_after_ms;
@@ -296,13 +299,9 @@ std::vector<window_pass> measure_window(const sequence& seq, stage_host& host,
         const bool whole =
             !played.stopped && (options.most_frames <= 0 || options.most_frames >= seq.frames);
         made.state_hash = whole ? played.state : 0;
-        if (vsync) {
-            made.took_effect =
-                made.as_asked && waited_for_refresh(made.frame_ms, window.refresh_ms);
-            continue;
-        }
         // (The last picture presented over and over costs next to nothing: what holds these
-        // presents up is the display.)
+        // presents up is the display. So it is asked whether VSync took effect with it on, too,
+        // where a slow path's own pictures tell nothing.)
         constexpr int probes = 60;
         std::vector<double> presents;
         std::uint64_t last = now();
@@ -312,9 +311,15 @@ std::vector<window_pass> measure_window(const sequence& seq, stage_host& host,
             presents.push_back(static_cast<double>(at - last) / 1e6);
             last = at;
         }
-        made.took_effect = !paced_by_display(presents, window.refresh_ms);
         if (!made.error.empty())
             break;
+        // (Asked once pictures have been shown: a window not yet on a display may be told
+        // another's rate.)
+        const double refresh_ms = window.refresh_ms ? window.refresh_ms() : 0;
+        made.checked = refresh_ms > 0;
+        made.took_effect = !made.checked ? made.as_asked
+                           : vsync       ? made.as_asked && paced_by_display(presents, refresh_ms)
+                                         : !paced_by_display(presents, refresh_ms);
     }
     return out;
 }

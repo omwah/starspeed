@@ -589,8 +589,6 @@ TEST(benchmark_stats, what_a_window_shows_of_the_display) {
     EXPECT_FALSE(bench::paced_by_display(quick, 16.7));
     EXPECT_TRUE(bench::paced_by_display(held, 16.7));
     EXPECT_FALSE(bench::paced_by_display(held, 0)); // (the refresh not known)
-    EXPECT_TRUE(bench::waited_for_refresh(held, 16.7));
-    EXPECT_FALSE(bench::waited_for_refresh(quick, 16.7));
 }
 
 TEST(benchmark_stats, paths_are_ranked_by_frame_rate_unless_the_display_held_one) {
@@ -603,6 +601,16 @@ TEST(benchmark_stats, paths_are_ranked_by_frame_rate_unless_the_display_held_one
     const auto by_missed = bench::rank_paths(held);
     EXPECT_FALSE(by_missed.by_fps);
     EXPECT_EQ(by_missed.order, (std::vector<std::size_t>{2, 1, 0}));
+    EXPECT_EQ(by_rate.tied, (std::vector<bool>{false, false, false}));
+    // Within 3% of the first of them, or half a refresh in a hundred: too near to tell apart. A
+    // third as near to the second, but not to the first, is not.
+    const std::vector<path> near{{98.0, 0, 1}, {100.0, 0, 1}, {96.0, 0, 1}};
+    EXPECT_EQ(bench::rank_paths(near).tied, (std::vector<bool>{false, true, false}));
+    const std::vector<path> misses{
+        {std::nullopt, 0.104, 9}, {std::nullopt, 0.1, 30}, {std::nullopt, 0.2, 5}};
+    const auto near_missed = bench::rank_paths(misses);
+    EXPECT_EQ(near_missed.order, (std::vector<std::size_t>{1, 0, 2}));
+    EXPECT_EQ(near_missed.tied, (std::vector<bool>{false, true, false}));
 }
 
 TEST(benchmark_run, a_window_is_presented_with_vsync_off_and_then_on) {
@@ -622,12 +630,12 @@ TEST(benchmark_run, a_window_is_presented_with_vsync_off_and_then_on) {
             (void)l.options.now_ns();
             return std::string();
         };
-        window.refresh_ms = refresh;
+        window.refresh_ms = [refresh] { return refresh; };
         l.options.most_frames = 120;
         const auto passes = bench::measure_window(l.seq, l.host, window, l.options);
         ASSERT_EQ(passes.size(), 2u);
         EXPECT_EQ(asked, (std::vector<bool>{false, true}));
-        EXPECT_EQ(again, 60);
+        EXPECT_EQ(again, 120); // (asked of the display with VSync off and on)
         for (const auto& pass : passes) {
             EXPECT_EQ(pass.error, "");
             EXPECT_EQ(pass.frame_ms.size(), 120u);
@@ -637,6 +645,34 @@ TEST(benchmark_run, a_window_is_presented_with_vsync_off_and_then_on) {
         EXPECT_EQ(passes[0].took_effect, refresh > 5);
         EXPECT_EQ(passes[1].took_effect, refresh < 5);
     }
+}
+
+TEST(benchmark_run, an_unknown_refresh_rate_leaves_vsync_unchecked) {
+    loop l;
+    bench::window_hooks window;
+    window.set_vsync = [](bool) { return true; };
+    window.again = [] { return std::string(); };
+    l.options.most_frames = 10;
+    const auto passes = bench::measure_window(l.seq, l.host, window, l.options);
+    ASSERT_EQ(passes.size(), 2u);
+    for (const auto& pass : passes) {
+        EXPECT_FALSE(pass.checked);
+        EXPECT_TRUE(pass.took_effect); // (as asked)
+    }
+}
+
+TEST(benchmark_run, what_a_window_was_waited_for_is_no_part_of_a_frame) {
+    loop l;
+    bench::window_hooks window;
+    window.set_vsync = [](bool) { return true; };
+    window.again = [] { return std::string(); };
+    l.options.most_frames = 10;
+    const auto plain = bench::measure_window(l.seq, l.host, window, l.options);
+    l.host.idle = [] { return std::uint64_t{1'000'000}; };
+    const auto waited = bench::measure_window(l.seq, l.host, window, l.options);
+    ASSERT_EQ(plain[0].frame_ms.size(), waited[0].frame_ms.size());
+    for (std::size_t i = 0; i < plain[0].frame_ms.size(); ++i)
+        EXPECT_DOUBLE_EQ(waited[0].frame_ms[i], plain[0].frame_ms[i] - 1.0);
 }
 
 TEST(benchmark_run, a_window_pass_stops_at_its_time_and_tells_why_it_has_no_figures) {
@@ -682,6 +718,7 @@ TEST(benchmark_report, a_window_pass_ranks_the_paths_and_says_what_it_could_not)
             for (const bool vsync : {false, true}) {
                 bench::window_pass pass;
                 pass.vsync = vsync;
+                pass.checked = true;
                 pass.took_effect = vsync || !(capped && fast);
                 // (The slow one takes two refreshes for every picture, the fast one a tenth of
                 // that with VSync off.)
@@ -724,6 +761,73 @@ TEST(benchmark_report, a_window_pass_ranks_the_paths_and_says_what_it_could_not)
     const auto [broken, also_unused] = told(false, "the window was closed");
     EXPECT_TRUE(has(broken, "not ranked: executor (Scene: the window was closed)")) << broken;
     EXPECT_TRUE(has(broken, "1. Software")) << broken;
+}
+
+TEST(benchmark_report, a_window_ranking_is_refused_or_qualified) {
+    bench::sequence seq;
+    seq.name = "a";
+    seq.title = "Scene";
+    seq.frames = 600;
+    const json shown{
+        {"picture", {1280, 720}},  {"window", {1280, 720}},  {"pixels", {1280, 720}},
+        {"display", {1920, 1080}}, {"display_scale", 1.0},   {"refresh_hz", 100.0},
+        {"fullscreen", false},     {"video_driver", "test"}, {"presenter", "gpu renderer"}};
+    // The two passes of a path: `frames` pictures of `ms` each.
+    const auto made = [&](bench::draw_path path, std::size_t frames, double ms, const json& window,
+                          bool stopped) {
+        bench::job j;
+        j.path = path;
+        json out = json::array();
+        for (const bool vsync : {false, true}) {
+            bench::window_pass pass;
+            pass.vsync = vsync;
+            pass.took_effect = pass.checked = true;
+            pass.stopped = stopped;
+            pass.frame_ms.assign(frames, ms);
+            out.push_back(bench::window_result(seq, "s", j, pass, window, 1));
+        }
+        return out;
+    };
+    const auto told = [](const json& a, const json& b) {
+        json results = a;
+        for (const auto& each : b)
+            results.push_back(each);
+        const json file{{"run", {{"resolution", {1280, 720}}}},
+                        {"build", json::object()},
+                        {"machine", json::object()},
+                        {"scores", json::array()},
+                        {"results", results}};
+        return bench::summary(file, "Set");
+    };
+    const auto has = [](const std::string& in, const char* what) {
+        return in.find(what) != std::string::npos;
+    };
+    const auto readback = made(bench::draw_path::readback, 100, 20, shown, false);
+    const auto executor = made(bench::draw_path::executor, 100, 20.1, shown, false);
+    const auto tied = told(readback, executor);
+    EXPECT_TRUE(has(tied, "1= ")) << tied;
+    EXPECT_TRUE(has(tied, "too near to be told apart")) << tied;
+    EXPECT_TRUE(has(tied, "may present by mailbox")) << tied;
+
+    // A pass stopped at its time: both are taken over the 40 pictures it came to.
+    auto slow = made(bench::draw_path::software, 40, 40, shown, true);
+    auto whole = made(bench::draw_path::executor, 100, 10, shown, false);
+    for (std::size_t i = 40; i < 100; ++i)
+        whole[0]["pass_frame_ms"][0][i] = 1000.0;
+    const auto cut = told(slow, whole);
+    EXPECT_TRUE(has(cut, " T")) << cut;
+    EXPECT_TRUE(has(cut, "100 / 0")) << cut; // (not what its later pictures would make it)
+
+    auto faulted = executor;
+    faulted[1]["flags"].push_back("gpu_fault");
+    const auto lost = told(readback, faulted);
+    EXPECT_TRUE(has(lost, "not ranked: executor (Scene: the GPU failed")) << lost;
+
+    json other = shown;
+    other["refresh_hz"] = 60.0;
+    const auto apart = told(readback, made(bench::draw_path::executor, 100, 10, other, false));
+    EXPECT_TRUE(has(apart, "their windows differ")) << apart;
+    EXPECT_FALSE(has(apart, "Ranked by")) << apart;
 }
 
 TEST(benchmark_report, numbers_are_grouped_and_places_are_not_told) {

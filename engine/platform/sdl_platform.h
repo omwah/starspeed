@@ -108,6 +108,10 @@ public:
     /// are told in the picture's pixels.
     core::result<void> present_frame(const render::frame& frame);
 
+    /// The presents the window's renderer has refused since the window opened (`present` and the
+    /// others do not fail over them).
+    std::uint64_t present_faults() const;
+
     /// Shows the last picture again as it was made (nothing where none was shown). Where the GPU
     /// executor made it, nothing is sent or drawn anew.
     core::result<void> present_again();

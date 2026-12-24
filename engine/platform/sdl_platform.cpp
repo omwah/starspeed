@@ -115,6 +115,7 @@ struct sdl_platform::impl {
     bool vsync_working = false;       ///< and they do
     std::string present_mode_told;    ///< the executor's swapchain's mode, as it was set
     bool window_changed = true;       ///< the picture is to be presented again (see `take_window_changed`)
+    std::uint64_t present_faults = 0; ///< see `present_faults`
     bool vulkan_renderer_first = false; ///< see `platform_config::executor_switchable`
     /// The window has had an OpenGL renderer. SDL keeps its EGL surface until the window is
     /// destroyed, and on Wayland that surface holds the window's one explicit-sync object, so a
@@ -553,7 +554,8 @@ core::result<void> sdl_platform::present(const content::image& frame) {
     SDL_RenderTexture(i.renderer, i.texture, nullptr, nullptr);
     if (!i.overlay.empty())
         i.draw_overlay();
-    SDL_RenderPresent(i.renderer);
+    if (!SDL_RenderPresent(i.renderer))
+        ++i.present_faults;
     return {};
 }
 
@@ -703,7 +705,8 @@ core::result<void> sdl_platform::present_again() {
     SDL_RenderTexture(i.renderer, i.texture, nullptr, nullptr);
     if (!i.overlay.empty())
         i.draw_overlay();
-    SDL_RenderPresent(i.renderer);
+    if (!SDL_RenderPresent(i.renderer))
+        ++i.present_faults;
     return {};
 }
 
@@ -1054,6 +1057,10 @@ bool sdl_platform::set_vsync(bool on) {
 
 bool sdl_platform::vsync_working() const {
     return impl_->vsync_working;
+}
+
+std::uint64_t sdl_platform::present_faults() const {
+    return impl_->present_faults;
 }
 
 std::uint64_t sdl_platform::refresh_interval_ns() const {

@@ -226,6 +226,9 @@ std::chrono::seconds time_limit(const bench::sequence& seq) {
 /// How long a sequence's process may say nothing before it is taken to hang. It says it goes on
 /// after each tick and each picture, the slowest of which in software takes seconds.
 constexpr std::chrono::minutes silence_limit{5};
+/// And a job in a window, where a present that is held (a window the desktop does not draw) says
+/// nothing for as long as it is.
+constexpr std::chrono::minutes window_silence_limit{1};
 
 struct wanted_run {
     std::vector<bench::draw_path> paths{bench::draw_path::software, bench::draw_path::readback,
@@ -311,6 +314,7 @@ int present_in_window(const bench::job& job, const bench::sequence& seq,
         int shown = 0;
         int width = 0, height = 0; ///< the window's pixels as it was first measured
         bool closed = false, unfocused = false, resized = false;
+        std::uint64_t waited = 0; ///< nanoseconds waited for the window to be seen
     };
     watched seen;
     // Takes the window's events and says why its pictures cannot be measured (empty: they can).
@@ -323,12 +327,18 @@ int present_in_window(const bench::job& job, const bench::sequence& seq,
         if (!window.poll(seen.events))
             return closed();
         const bool hidden = !window.window_visible();
-        const auto until = std::chrono::steady_clock::now() + hidden_wait;
+        const auto began = std::chrono::steady_clock::now();
+        const auto until = began + hidden_wait;
         while (!window.window_visible() && std::chrono::steady_clock::now() < until) {
             if (!window.poll(seen.events))
                 return closed();
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
+        if (hidden)
+            seen.waited +=
+                static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                               std::chrono::steady_clock::now() - began)
+                                               .count());
         if (!window.window_visible() || (hidden && seen.shown >= settled_pictures))
             return "the window was hidden, minimised or covered: not measured";
         if (++seen.shown < settled_pictures)
@@ -367,6 +377,8 @@ int present_in_window(const bench::job& job, const bench::sequence& seq,
         return {};
     };
 
+    host.idle = [&seen] { return std::exchange(seen.waited, 0); };
+
     std::vector<std::string> presenters;
     bench::window_hooks hooks;
     hooks.set_vsync = [&](bool on) {
@@ -380,7 +392,9 @@ int present_in_window(const bench::job& job, const bench::sequence& seq,
         const auto presented = window.present_again();
         return presented ? std::string() : presented.error().message;
     };
-    hooks.refresh_ms = static_cast<double>(window.refresh_interval_ns()) / 1e6;
+    hooks.refresh_ms = [&window] {
+        return static_cast<double>(window.refresh_interval_ns()) / 1e6;
+    };
 
     bench::run_options options;
     options.most_frames = job.quick ? quick_window_frames : 0;
@@ -419,6 +433,8 @@ int present_in_window(const bench::job& job, const bench::sequence& seq,
                 result["flags"].push_back("resized");
             if (gpu && (gpu->faults() != faults || gpu->lost()))
                 result["flags"].push_back("gpu_fault");
+            if (window.present_faults() != 0)
+                result["flags"].push_back("present_fault");
         }
         results.push_back(std::move(result));
     }
@@ -539,8 +555,12 @@ int run_benchmark(const benchmark_options& o) {
         const auto names = list_of(o.scenes);
         for (const auto& name : names)
             if (std::ranges::none_of(entries, [&](const entry& e) { return e.name() == name; })) {
-                std::fprintf(stderr, "benchmark: there is no sequence '%s'\n", name.c_str());
-                return 2;
+                std::string there;
+                for (const auto& e : entries)
+                    there += (there.empty() ? "" : ", ") + e.name();
+                std::fprintf(stderr, "benchmark: there is no sequence '%s'. There are: %s\n",
+                             name.c_str(), there.c_str());
+                return 1; // (not 2: the usage text would bury the list)
             }
         const auto before = entries.size();
         std::erase_if(entries, [&](const entry& e) {
@@ -681,7 +701,7 @@ int run_benchmark(const benchmark_options& o) {
     };
     // Runs one job in a process of its own: what it told, or why it told nothing.
     const auto run_one = [&](bench::job& j, const bench::sequence& seq,
-                             const platform::child_environment& env,
+                             const platform::child_environment& env, std::chrono::minutes silence,
                              std::string& why) -> std::optional<json> {
         j.out = temp.path / ("result-" + std::to_string(++number) + ".json");
         const auto job_file = temp.path / ("job-" + std::to_string(number) + ".json");
@@ -694,7 +714,7 @@ int run_benchmark(const benchmark_options& o) {
                                               const auto told = read_text(beats);
                                               return told ? std::uint64_t{told->size()} : 0;
                                           },
-                                          silence_limit};
+                                          silence};
         const auto status = platform::run_child(
             {utf8(program), "--benchmark-child", utf8(job_file)}, env, time_limit(seq), watch);
         const auto text = read_text(j.out);
@@ -771,7 +791,7 @@ int run_benchmark(const benchmark_options& o) {
             progress(path, std::string(bench::name_of(of)) + ": " + e.read->title +
                                (feature ? " (smooth motion off)" : ""));
             std::string why;
-            const auto answer = run_one(j, *e.read, environment, why);
+            const auto answer = run_one(j, *e.read, environment, silence_limit, why);
             if (!answer) {
                 std::fprintf(stderr, "benchmark: %s: %s\n", e.read->title.c_str(), why.c_str());
                 file["results"].push_back(failure(why));
@@ -837,7 +857,7 @@ int run_benchmark(const benchmark_options& o) {
             ++at_job;
             progress(path, "in a window: " + e.read->title);
             std::string why;
-            const auto answer = run_one(j, *e.read, window_environment, why);
+            const auto answer = run_one(j, *e.read, window_environment, window_silence_limit, why);
             const auto add = [&](json result) {
                 result["set"] = set;
                 if (result.contains("error"))
@@ -855,8 +875,11 @@ int run_benchmark(const benchmark_options& o) {
                 add(std::move(result));
             };
             if (!answer) {
+                // (What held one scene's window up would hold the next's: the path is given up.)
                 nothing(why);
                 failed = true;
+                write_text(out, json_text(file));
+                break;
             } else if (answer->contains("unavailable")) {
                 nothing("no window: " + (*answer)["unavailable"].get<std::string>());
                 break;
@@ -956,6 +979,9 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         config.gpu = job.path != bench::draw_path::software;
         config.gpu_executor = job.path == bench::draw_path::executor;
         config.vsync = false;
+        // (As a pack's game is played: nothing changes renderer, so the window's is SDL's own
+        // choice.)
+        config.executor_switchable = false;
         auto made = platform::sdl_platform::create(config);
         if (!made)
             return tell({{"unavailable", made.error().message}});

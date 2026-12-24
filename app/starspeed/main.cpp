@@ -217,7 +217,7 @@ int usage() {
         "[--benchmark-out FILE.json] "
         "[--benchmark-set <dir>]\n"
         "                 (measure the standard set's speed, or with --data that pack's own "
-        "benchmarks/*.json; no window)\n"
+        "benchmarks/*.json; no window without --benchmark-window)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");

@@ -30,6 +30,20 @@ before a timed pass, untimed, so that everything is loaded. That does not hold i
 spare between frames lowers them again, so the figures of the read-back path depend on how busy it was. They are
 marked "clocks not held"; what anti-aliasing adds there can come out far off, or below nothing.
 
+The standard set's sequences, by the names `--benchmark-scenes` takes (a name that is not there is answered with the
+list):
+
+| Name | Scene |
+|---|---|
+| `ark_approach` | Ark approach |
+| `crowd` | Crowd |
+| `swarm_flight` | Swarm flight |
+| `busy_room` | Busy room |
+| `bursts` | Bursts |
+| `ladder_one_2k`, `_10k`, `_50k`, `_200k`, `_800k` | Ladder, one model of that many triangles |
+| `ladder_many_2k`, `_10k`, `_50k`, `_200k`, `_800k` | Ladder, many ships of that many triangles in all |
+| `swarm_ticks` | Swarm flight, ticks alone (draws nothing: no window) |
+
 ## Profiles and paths
 
 Each path has a score for each profile. A sequence that Medium or High does not touch (nothing it draws has edges to
@@ -56,28 +70,42 @@ figures that compare the paths, since only they include handing the picture to t
 score.
 
 The window is made as large as the picture, or fills the display where that has no room for it. A desktop may scale
-windows (and, on a scaled Wayland desktop, enlarges them as it does in play): the results say what was got (the window's size and its pixels, the display, its refresh rate and scale, what
-presents the pictures), and the summary says where the picture was scaled.
+windows (and, on a scaled Wayland desktop, enlarges them as it does in play): the results say what was got (the
+window's size and its pixels, the display, its refresh rate and scale, what presents the pictures), and the summary
+says where the picture was scaled.
 
 Each sequence is played twice, at the same 60 pictures a second of the game's time as elsewhere, after a second of
 warming:
 
-- **VSync off:** as fast as the path can hand pictures over: frames a second and the 1% low. Where the display holds
-  the pictures to its refresh all the same (a compositor or a driver may), this is found by presenting one kept picture
-  over and over, the figure reads `capped`, and no frame rate is given for the path. By mailbox, which the executor
-  uses where it can, a newer picture takes the place of one not yet shown: the rate is of pictures handed over.
+- **VSync off:** as fast as the path can hand pictures over: frames a second and the 1% low. By mailbox, which the
+  executor and the window's GPU renderer (the read-back path's) use where they can, a newer picture takes the place of
+  one not yet shown: the rate is of pictures handed over.
 - **VSync on:** each picture waits for a refresh: the refreshes that showed no new picture, over the whole pass, and
-  the longest time between two pictures. Where the pictures did not wait, no refreshes are counted.
+  the longest time between two pictures.
+
+Whether VSync took effect is found out after each pass by presenting one kept picture over and over, once the refresh
+rate of the window's display is read. Where the display holds VSync-off pictures to its refresh all the same (a
+compositor or a driver may), the figure reads `capped` and no frame rate is given for the path; where pictures did not
+wait with VSync on, no refreshes are counted. With no refresh rate told, neither is checked (`vsync_took_effect` is
+null in the file).
 
 The summary ranks the paths by the harmonic mean of the frame rates with VSync off (a `group` counting as one scene);
-where the display capped any, by the share of refreshes missed and then the longest gap. A path with a sequence that
-has no figures is not ranked.
+where the display capped any, by the share of refreshes missed and then the longest gap. Paths within 3% of each
+other's rate, or within half a refresh in a hundred of each other's misses, are marked as tied (`=`).
+
+- A pass stops after a minute. A scene with such a pass is marked `T`, and every ranked path's figures for it are taken
+  over the pictures that all of them came to (the file keeps each pass's own, and its frames' times).
+- A path with a sequence that has no figures, or during which the GPU failed or a picture could not be presented, is
+  not ranked.
+- No path is ranked where the windows differed in their pixels, their refresh rate or in being full screen.
 
 Leave the window alone while it is measured. A window that is minimised or covered gives no figures (it is waited for
-for ten seconds first), a picture that waited over a second to be shown is told (the screen may have locked), closing it ends the window pass (the rest of the results are kept), and a window without the
-focus is measured and marked. The screen is kept from sleeping and locking while a window is open. A pass stops after
-a minute. With `--benchmark-quick` the first 300 frames are presented. The window pass of the standard set adds
-roughly as long again as its sequences take to play twice on each path.
+for ten seconds first); **on Windows a covered window is not detected** (only a minimised one is), so keep it in
+front. A picture that waited over a second to be shown is told (the screen may have locked), closing the window ends
+the window pass (the rest of the results are kept), and a window without the focus is measured and marked. A process
+that says nothing for a minute is ended, and its path is measured no further. The screen is kept from sleeping and
+locking while a window is open. With `--benchmark-quick` the first 300 frames are presented. The window pass of the
+standard set adds roughly as long again as its sequences take to play twice on each path.
 
 ## A sequence
 

@@ -95,10 +95,6 @@ bool paced_by_display(std::span<const double> present_ms, double refresh_ms) {
     return refresh_ms > 0 && percentile(present_ms, 0.5) >= 0.9 * refresh_ms;
 }
 
-bool waited_for_refresh(std::span<const double> frame_ms, double refresh_ms) {
-    return refresh_ms > 0 && mean(frame_ms) >= 0.95 * refresh_ms;
-}
-
 window_ranking rank_paths(std::span<const window_path> paths) {
     window_ranking out;
     out.by_fps = std::ranges::all_of(paths, [](const window_path& p) { return p.fps.has_value(); });
@@ -110,6 +106,14 @@ window_ranking rank_paths(std::span<const window_path> paths) {
             return *x.fps > *y.fps;
         return std::pair{x.missed_share, x.longest_ms} < std::pair{y.missed_share, y.longest_ms};
     });
+    out.tied.resize(paths.size(), false);
+    for (std::size_t n = 1, first = 0; n < paths.size(); ++n) {
+        const auto &lead = paths[out.order[first]], &each = paths[out.order[n]];
+        out.tied[n] = out.by_fps ? *each.fps >= 0.97 * *lead.fps
+                                 : each.missed_share - lead.missed_share <= 0.005;
+        if (!out.tied[n])
+            first = n;
+    }
     return out;
 }
 

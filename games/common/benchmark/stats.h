@@ -65,13 +65,9 @@ std::optional<score> score_of(std::span<const scored_scene> members);
 /// nothing.
 long long missed_refreshes(double total_ms, std::size_t frames, double refresh_ms);
 
-/// Whether presents asked not to wait for the refresh waited for it all the same (a compositor or
-/// a driver that paces them): the middle one of presents of one kept picture took a refresh.
+/// Whether presents of one kept picture waited for the display's refresh, as VSync has them do
+/// (and as a compositor or a driver may with VSync off): the middle one took a refresh.
 bool paced_by_display(std::span<const double> present_ms, double refresh_ms);
-
-/// Whether presents asked to wait for the refresh did: they were no faster than the display, on the
-/// average.
-bool waited_for_refresh(std::span<const double> frame_ms, double refresh_ms);
 
 /// One path's figures in a window, over all its scenes.
 struct window_path {
@@ -87,7 +83,11 @@ struct window_ranking {
     /// By the frame rate with VSync off (each path has one), else by the refreshes missed and the
     /// longest gap with VSync on.
     bool by_fps = false;
+    /// For each of `order`: whether it is as good as the one before it, as far as can be told.
+    std::vector<bool> tied;
 };
+/// Paths are tied within 3% of the frame rate of the first of them, or within half a refresh in a
+/// hundred of its misses.
 window_ranking rank_paths(std::span<const window_path> paths);
 
 } // namespace starspeed::games::benchmark

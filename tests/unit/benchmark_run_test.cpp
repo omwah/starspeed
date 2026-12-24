@@ -298,6 +298,15 @@ TEST(benchmark_program, presents_in_a_window_where_asked) {
     EXPECT_NE(printed.find("[4/4,"), std::string::npos) << printed;
 }
 
+TEST(benchmark_program, an_unknown_sequence_is_answered_with_those_there_are) {
+    std::string printed;
+    EXPECT_NE(
+        launch("--benchmark --data " + quoted(pack()) + " --benchmark-scenes nothing", printed), 0);
+    EXPECT_NE(printed.find("no sequence 'nothing'. There are:"), std::string::npos) << printed;
+    EXPECT_NE(printed.find("hail"), std::string::npos) << printed;
+    EXPECT_NE(printed.find("fight"), std::string::npos) << printed;
+}
+
 TEST(benchmark_program, a_recording_with_the_pointer_plays_the_same_at_another_size) {
     // Small Rooms' chandlery, whose recording clicks about a room of a picture of 1280 by 720.
     const fs::path dir = starspeed::test_files::temp_root() / "benchmark_rooms";
