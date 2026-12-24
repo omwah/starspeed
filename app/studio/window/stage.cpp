@@ -108,7 +108,8 @@ core::result<void> stage::state::load(const project& pack,
     auto bundled = policy->bundled_mods(pack.dir());
     if (!bundled)
         return std::unexpected(bundled.error());
-    auto mods = ext::find_player_mods(own / "mods", {}, games::old_names::files, builtins, *bundled);
+    auto mods =
+        ext::find_player_mods(own / "mods", {}, games::old_names::files, builtins, *bundled);
     if (!mods)
         return std::unexpected(mods.error());
     if (auto ok = policy->mods_found(*mods); !ok)
@@ -166,11 +167,10 @@ core::result<void> stage::state::start() {
         session->set_actions(host->actions());
         session->set_preferences(preferences);
         session->set_events(&host->events());
-        session->set_requests(host->requests(),
-                              [this](const games::hooks::script_request& request,
-                                     std::string& why) {
-                                  return engine->make_requested(request, why);
-                              });
+        session->set_requests(host->requests(), [this](const games::hooks::script_request& request,
+                                                       std::string& why) {
+            return engine->make_requested(request, why);
+        });
     }
     while (!session->screens().empty())
         session->screens().pop();

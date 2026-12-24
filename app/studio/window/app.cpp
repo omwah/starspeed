@@ -152,12 +152,12 @@ void app::read_scene() {
         set_ = shown->value("set", json());
     // (A scene set where its trigger was cannot be played with nothing given: the first system is
     // given, and the field above the picture says so.)
-    if (given_.empty() && set_.is_object() && set_.contains("system") && set_["system"].is_object() &&
-        set_["system"].value("at", json()) == json("trigger"))
+    if (given_.empty() && set_.is_object() && set_.contains("system") &&
+        set_["system"].is_object() && set_["system"].value("at", json()) == json("trigger"))
         given_ = R"({"system": 0})";
     std::error_code error;
-    const auto at = fs::last_write_time(on_.pack.dir() / path_of("scenes/3d/" + scene_ + ".json"),
-                                        error);
+    const auto at =
+        fs::last_write_time(on_.pack.dir() / path_of("scenes/3d/" + scene_ + ".json"), error);
     if (!error)
         set_time_ = at;
 
@@ -241,8 +241,8 @@ void app::select_member(const std::string& what) {
     if (colon == std::string::npos)
         return;
     chosen_ = {};
-    chosen_.what = what.substr(0, colon) == "camera" ? selection::kind::camera
-                                                     : selection::kind::body;
+    chosen_.what =
+        what.substr(0, colon) == "camera" ? selection::kind::camera : selection::kind::body;
     chosen_.name = what.substr(colon + 1);
 }
 
@@ -280,8 +280,8 @@ void app::watch_files() {
         return;
     watched_ = now;
     std::error_code error;
-    const auto at = fs::last_write_time(on_.pack.dir() / path_of("scenes/3d/" + scene_ + ".json"),
-                                        error);
+    const auto at =
+        fs::last_write_time(on_.pack.dir() / path_of("scenes/3d/" + scene_ + ".json"), error);
     if (error || at == *set_time_)
         return;
     changed();
@@ -329,7 +329,8 @@ void app::refresh_picture() {
 void app::play_in_game() {
     const auto data = utf8(on_.pack.dir());
     const auto game = utf8(on_.game);
-    std::vector<const char*> args{game.c_str(), "--data", data.c_str(), "--scene3d", scene_.c_str()};
+    std::vector<const char*> args{game.c_str(), "--data", data.c_str(), "--scene3d",
+                                  scene_.c_str()};
     if (!given_.empty())
         args.insert(args.end(), {"--args", given_.c_str()});
     args.push_back(nullptr);

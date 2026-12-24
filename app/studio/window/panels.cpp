@@ -2,13 +2,12 @@
 
 #include "studio/window/app.h"
 
-#include <imgui_internal.h>
-#include <imgui_stdlib.h>
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <imgui_internal.h>
+#include <imgui_stdlib.h>
 #include <system_error>
 
 namespace starspeed::studio {
@@ -195,8 +194,8 @@ void app::menu_and_transport() {
                           : std::to_string(problems_.size()) +
                                 (problems_.size() == 1 ? " thing" : " things") + " to look at";
     const float right = ImGui::CalcTextSize(checked.c_str()).x +
-                        ImGui::CalcTextSize("Play in the game").x +
-                        ImGui::CalcTextSize("Save").x + 100;
+                        ImGui::CalcTextSize("Play in the game").x + ImGui::CalcTextSize("Save").x +
+                        100;
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() - right));
     ImGui::AlignTextToFramePadding();
     ImGui::TextColored(
@@ -289,12 +288,12 @@ void app::dock() {
         ImGui::DockBuilderAddNode(space, ImGuiDockNodeFlags_DockSpace);
         ImGui::DockBuilderSetNodeSize(space, size);
         ImGuiID middle = space;
-        const ImGuiID left = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left,
-                                                         264 / size.x, nullptr, &middle);
+        const ImGuiID left =
+            ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, 264 / size.x, nullptr, &middle);
         const ImGuiID bottom =
             ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .44f, nullptr, &middle);
-        const ImGuiID right = ImGui::DockBuilderSplitNode(
-            middle, ImGuiDir_Right, 332 / (size.x - 264), nullptr, &middle);
+        const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right,
+                                                          332 / (size.x - 264), nullptr, &middle);
         ImGui::DockBuilderDockWindow("Browser", left);
         ImGui::DockBuilderDockWindow("Playlist", bottom);
         ImGui::DockBuilderDockWindow("Inspector", right);
@@ -403,7 +402,8 @@ void app::preview() {
         const ImVec2 size(std::floor(static_cast<float>(picture_.width) * scale),
                           std::floor(static_cast<float>(picture_.height) * scale));
         const ImVec2 cursor = ImGui::GetCursorPos();
-        ImGui::SetCursorPos(ImVec2(cursor.x + (room.x - size.x) / 2, cursor.y + (room.y - size.y) / 2));
+        ImGui::SetCursorPos(
+            ImVec2(cursor.x + (room.x - size.x) / 2, cursor.y + (room.y - size.y) / 2));
         ImGui::Image(reinterpret_cast<ImTextureID>(picture_.held), size);
     }
     ImGui::End();
@@ -413,8 +413,8 @@ void app::inspector() {
     ImGui::Begin("Inspector");
     const auto title = [this](ImU32 mark, const std::string& name, const std::string& sub) {
         const ImVec2 at = ImGui::GetCursorScreenPos();
-        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + 3), ImVec2(at.x + 4, at.y + 36),
-                                                  mark, 2);
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + 3),
+                                                  ImVec2(at.x + 4, at.y + 36), mark, 2);
         ImGui::Indent(12);
         ImGui::PushFont(font.bold, 17);
         ImGui::TextUnformatted(name.c_str());
@@ -525,7 +525,7 @@ void app::inspector() {
                chosen_.item < timeline_.tracks[chosen_.track].items.size()) {
         const auto& track = timeline_.tracks[chosen_.track];
         const auto& item = track.items[chosen_.item];
-        const ImU32 mark = track.kind == track_kind::camera  ? colour::camera
+        const ImU32 mark = track.kind == track_kind::camera   ? colour::camera
                            : track.kind == track_kind::sound  ? colour::sound
                            : track.kind == track_kind::effect ? colour::effect
                            : track.kind == track_kind::words  ? colour::words
@@ -545,8 +545,8 @@ void app::inspector() {
         title(colour::effect, leaf(chosen_.name), chosen_.name);
         std::error_code error;
         const auto bytes = std::filesystem::file_size(
-            on_.pack.dir() / std::filesystem::path(
-                                 std::u8string(chosen_.name.begin(), chosen_.name.end())),
+            on_.pack.dir() /
+                std::filesystem::path(std::u8string(chosen_.name.begin(), chosen_.name.end())),
             error);
         if (!error)
             ImGui::Text("%llu bytes", static_cast<unsigned long long>(bytes));
@@ -576,9 +576,8 @@ void app::inspector() {
                 dim("No script registers it.");
             else {
                 dim(one.script);
-                dim(one.script_is == "studio"
-                        ? "Written by the studio."
-                        : "Written by hand, so the studio only reads it.");
+                dim(one.script_is == "studio" ? "Written by the studio."
+                                              : "Written by hand, so the studio only reads it.");
             }
         }
         heading(font, "Its set file");

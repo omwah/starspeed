@@ -11,10 +11,10 @@
 namespace starspeed::studio {
 
 struct window_options {
-    std::string scene;             ///< the scene shown first (empty: the pack's first)
-    std::int64_t tick = 0;         ///< and the moment of it
-    std::string select;            ///< what is selected: `camera:<id>` or `body:<id>` (empty: nothing)
-    std::filesystem::path shot;    ///< draw the window into this .png with no window shown, and end
+    std::string scene;          ///< the scene shown first (empty: the pack's first)
+    std::int64_t tick = 0;      ///< and the moment of it
+    std::string select;         ///< what is selected: `camera:<id>` or `body:<id>` (empty: nothing)
+    std::filesystem::path shot; ///< draw the window into this .png with no window shown, and end
     int width = 1600, height = 900; ///< the window's size
 };
 

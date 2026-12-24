@@ -51,7 +51,9 @@ fonts set_theme() {
     s.FramePadding = ImVec2(8, 4);
     s.ItemSpacing = ImVec2(8, 5);
     s.WindowMenuButtonPosition = ImGuiDir_Right;
-    const auto set = [&s](ImGuiCol at, ImU32 c) { s.Colors[at] = ImGui::ColorConvertU32ToFloat4(c); };
+    const auto set = [&s](ImGuiCol at, ImU32 c) {
+        s.Colors[at] = ImGui::ColorConvertU32ToFloat4(c);
+    };
     using namespace colour;
     set(ImGuiCol_Text, text);
     set(ImGuiCol_TextDisabled, faint);
@@ -90,11 +92,13 @@ fonts set_theme() {
 
     fonts out;
     s.FontSizeBase = 15;
-    out.text = load(named("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "segoeui.ttf"), 15);
+    out.text =
+        load(named("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "segoeui.ttf"), 15);
     if (!out.text)
         out.text = ImGui::GetIO().Fonts->AddFontDefault();
     out.bold = load(named("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", "segoeuib.ttf"), 15);
-    out.mono = load(named("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", "consola.ttf"), 15);
+    out.mono =
+        load(named("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", "consola.ttf"), 15);
     if (!out.bold)
         out.bold = out.text;
     if (!out.mono)

@@ -10,10 +10,9 @@
 #include "studio/window/timeline.h"
 
 #include <SDL3/SDL.h>
-#include <imgui.h>
-
 #include <chrono>
 #include <filesystem>
+#include <imgui.h>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -117,9 +116,9 @@ private:
 
     // the scene shown
     std::string scene_;
-    json set_;                  ///< its set file (null: none)
-    std::string given_;         ///< what its script is given, as JSON text
-    std::string answers_;       ///< the answers taken at its choices, as `1,2` (empty: the defaults)
+    json set_;            ///< its set file (null: none)
+    std::string given_;   ///< what its script is given, as JSON text
+    std::string answers_; ///< the answers taken at its choices, as `1,2` (empty: the defaults)
     scene_timeline timeline_;
     std::string timeline_trouble_;
     std::unique_ptr<stage> stage_;

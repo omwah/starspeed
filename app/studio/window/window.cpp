@@ -6,12 +6,11 @@
 #include "studio/window/app.h"
 
 #include <SDL3/SDL.h>
+#include <cstdio>
+#include <fstream>
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
-
-#include <cstdio>
-#include <fstream>
 #include <string>
 #include <system_error>
 
@@ -44,7 +43,8 @@ bool write_shot(SDL_Renderer* renderer, const std::filesystem::path& file) {
     if (!png)
         return false;
     std::ofstream out(file, std::ios::binary);
-    out.write(reinterpret_cast<const char*>(png->data()), static_cast<std::streamsize>(png->size()));
+    out.write(reinterpret_cast<const char*>(png->data()),
+              static_cast<std::streamsize>(png->size()));
     return static_cast<bool>(out);
 }
 
@@ -119,8 +119,7 @@ int run_window(studio_session& on, const window_options& options) {
             SDL_Event event;
             while (SDL_PollEvent(&event)) {
                 ImGui_ImplSDL3_ProcessEvent(&event);
-                if (event.type == SDL_EVENT_QUIT ||
-                    event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+                if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                     panels.close_asked();
             }
             ImGui_ImplSDLRenderer3_NewFrame();

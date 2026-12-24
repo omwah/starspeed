@@ -14,12 +14,18 @@ constexpr float names_width = 190, ruler_height = 30, row_height = 34;
 
 ImU32 colour_of(const timeline_track& track, const json& set) {
     switch (track.kind) {
-    case track_kind::camera: return colour::camera;
-    case track_kind::sound: return colour::sound;
-    case track_kind::effect: return colour::effect;
-    case track_kind::words: return colour::words;
-    case track_kind::screen: return colour::screen;
-    case track_kind::body: break;
+    case track_kind::camera:
+        return colour::camera;
+    case track_kind::sound:
+        return colour::sound;
+    case track_kind::effect:
+        return colour::effect;
+    case track_kind::words:
+        return colour::words;
+    case track_kind::screen:
+        return colour::screen;
+    case track_kind::body:
+        break;
     }
     if (set.is_object())
         for (const auto& body : set.value("bodies", json::array()))
@@ -55,8 +61,8 @@ void app::playlist() {
     ImGuiIO& io = ImGui::GetIO();
     if (ImGui::IsWindowHovered() && io.MouseWheel != 0) {
         if (io.KeyCtrl)
-            zoom_ = std::clamp((zoom_ > 0 ? zoom_ : fitted) * std::pow(1.2f, io.MouseWheel),
-                               fitted, 20.0f);
+            zoom_ = std::clamp((zoom_ > 0 ? zoom_ : fitted) * std::pow(1.2f, io.MouseWheel), fitted,
+                               20.0f);
         else if (io.KeyShift)
             ImGui::SetScrollX(ImGui::GetScrollX() - io.MouseWheel * 80);
         else
@@ -69,7 +75,8 @@ void app::playlist() {
 
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float scroll_x = ImGui::GetScrollX(), scroll_y = ImGui::GetScrollY();
-    ImGui::InvisibleButton("area", ImVec2(width, std::max(height, ImGui::GetContentRegionAvail().y)));
+    ImGui::InvisibleButton("area",
+                           ImVec2(width, std::max(height, ImGui::GetContentRegionAvail().y)));
     const bool hovered = ImGui::IsItemHovered(), dragged = ImGui::IsItemActive();
     ImDrawList* const d = ImGui::GetWindowDrawList();
     const ImVec2 corner = ImGui::GetWindowPos();
@@ -109,14 +116,15 @@ void app::playlist() {
         const float y = origin.y + ruler_height + row_height * static_cast<float>(t);
         const ImU32 mark = colour_of(track, set_);
         d->PushClipRect(ImVec2(grid_left, top + ruler_height), ImVec2(right, bottom), true);
-        d->AddLine(ImVec2(grid_left, y + row_height), ImVec2(right, y + row_height), colour::raised);
+        d->AddLine(ImVec2(grid_left, y + row_height), ImVec2(right, y + row_height),
+                   colour::raised);
         for (std::size_t i = 0; i < track.items.size(); ++i) {
             const auto& item = track.items[i];
             const float a = x_of(item.tick);
             const bool moment = item.end <= item.tick;
             const float b = moment ? a + 9 : std::max(x_of(item.end), a + 4);
-            const bool chosen = chosen_.what == selection::kind::call && chosen_.track == t &&
-                                chosen_.item == i;
+            const bool chosen =
+                chosen_.what == selection::kind::call && chosen_.track == t && chosen_.item == i;
             const bool under = hovered && io.MousePos.x >= a - (moment ? 5 : 0) &&
                                io.MousePos.x < b && io.MousePos.y >= y + 3 &&
                                io.MousePos.y < y + row_height - 3 &&
