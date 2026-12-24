@@ -1,47 +1,4 @@
 {
- "captions": {
-  "bezel_top": 48,
-  "bezel_edge": 10,
-  "bezel_colour": 241,
-  "bezel_line": 243,
-  "name_colour": 246,
-  "light_colour": 252,
-  "scene": [
-   0,
-   48
-  ],
-  "width": 1200,
-  "bottom": 718,
-  "line": 48,
-  "colour": 250,
-  "marks_colour": 247,
-  "shade_top": 578,
-  "shade_bottom": 728,
-  "shade_alpha": 205,
-  "choices_top": 740,
-  "choice_step": 46,
-  "choice_colour": 248,
-  "chosen_colour": 252,
-  "review_label": "Review",
-  "review_button": [
-   1740,
-   6,
-   160,
-   36
-  ],
-  "review_keys": [
-   "key:r",
-   "pad:west"
-  ],
-  "review_area": [
-   310,
-   80,
-   1300,
-   960
-  ],
-  "review_panel": 241,
-  "review_line": 246
- },
  "space": [
   1920,
   1080
@@ -1373,5 +1330,48 @@
   ],
   "from": 30,
   "to": 224
+ },
+ "captions": {
+  "bezel_top": 48,
+  "bezel_edge": 10,
+  "bezel_colour": 241,
+  "bezel_line": 243,
+  "name_colour": 246,
+  "light_colour": 252,
+  "scene": [
+   0,
+   48
+  ],
+  "width": 1200,
+  "bottom": 718,
+  "line": 48,
+  "colour": 250,
+  "marks_colour": 247,
+  "shade_top": 578,
+  "shade_bottom": 728,
+  "shade_alpha": 205,
+  "choices_top": 740,
+  "choice_step": 46,
+  "choice_colour": 248,
+  "chosen_colour": 252,
+  "review_label": "Review",
+  "review_button": [
+   1740,
+   6,
+   160,
+   36
+  ],
+  "review_keys": [
+   "key:r",
+   "pad:west"
+  ],
+  "review_area": [
+   310,
+   80,
+   1300,
+   960
+  ],
+  "review_panel": 241,
+  "review_line": 246
  }
 }

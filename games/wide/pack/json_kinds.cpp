@@ -162,7 +162,7 @@ const written_kind written[] = {
      "scroll_down_at window:array window_colour text_x text_depth centred_width "
      "text_colour:integer left_label buttons_picture label_font label_over_lit right_label_dx "
      "right_label_x right_label_dy shadow label_colour label_shadow lit_inset choice_colour "
-     "choice_flash arrow_colour arrow_flash more_above more_below"},
+     "choice_flash arrow_colour arrow_flash more_above more_below captions:object"},
     {"trade layout", "the trading page's layout", "trade_layout.schema.json", "layouts/trade.json",
      false, "space pictures fonts colours pieces items page value_bar words", "",
      "one_page table_tile heading_align values_view tables:array unwanted take_back extra_buttons "
