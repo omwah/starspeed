@@ -1,0 +1,17 @@
+{
+ "models": {
+  "ark": {"var": "mod.long-ebb.ark_look", "of": [
+   "ark", "ark_chart", "ark_weld", "ark_chart_weld", "ark_line", "ark_chart_line", "ark_weld_line", "ark_chart_weld_line"
+  ]}
+ },
+ "pictures": {
+  "systems/harbour": {"var": "mod.long-ebb.ark_look", "of": [
+   "systems/harbour", "systems/harbour_chart", "systems/harbour_weld", "systems/harbour_chart_weld", "systems/harbour_line", "systems/harbour_chart_line", "systems/harbour_weld_line", "systems/harbour_chart_weld_line"
+  ]}
+ },
+ "terrains": {
+  "bridge": {"var": "mod.long-ebb.ark_look", "of": [
+   "bridge", "bridge_planet", "bridge", "bridge_planet", "bridge", "bridge_planet", "bridge", "bridge_planet"
+  ]}
+ }
+}

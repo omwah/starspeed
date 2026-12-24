@@ -77,10 +77,10 @@ licence = "CC0-1.0"
 [[file]]
 path = "pictures/systems/harbour.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- system_harbour tools/build && python3 tools/pictures.py tools/build . system_harbour"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py"]
+command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour tools/build && python3 tools/pictures.py tools/build . system_harbour"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
 seed = 1527
-sha256 = "57a71f3109511840e4f9b18453b9a8cf66340f91c7b7283c9e72772588a09a23"
+sha256 = "48468368b35ea1d954b0696e3b54b5d4f76a347d4a9bfc082a523f156e17dde9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -135,6 +135,69 @@ command = "python3 tools/system_bodies.py . tools/build lowwater && blender --ba
 inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py"]
 seed = 1657
 sha256 = "b482ccc3ee9413ddc47468654b00cf8e61bc332a4cff37735ad9f42e59b8bb07"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/systems/harbour_chart.png"
+generator = "tools/pictures.py"
+command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_chart tools/build && python3 tools/pictures.py tools/build . system_harbour_chart"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+seed = 1527
+sha256 = "f7546122de8e40b46004915fb9388d51da44d7313cbb7c8a4df51f2f362773b7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/systems/harbour_weld.png"
+generator = "tools/pictures.py"
+command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_weld tools/build && python3 tools/pictures.py tools/build . system_harbour_weld"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+seed = 1527
+sha256 = "31464731324a8b77c05eba14039f0d7f77f625d5bc78a77c36fa5be4614189cd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/systems/harbour_chart_weld.png"
+generator = "tools/pictures.py"
+command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_chart_weld tools/build && python3 tools/pictures.py tools/build . system_harbour_chart_weld"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+seed = 1527
+sha256 = "72792f0832d254d8083d576fbcef1d2be543ebcba34c72a7ce518fe3f8241ee7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/systems/harbour_line.png"
+generator = "tools/pictures.py"
+command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_line tools/build && python3 tools/pictures.py tools/build . system_harbour_line"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+seed = 1527
+sha256 = "1ae30588aeb78880af1e2d54579000c89c125e5ac08b264d4de865b612cc6aa9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/systems/harbour_chart_line.png"
+generator = "tools/pictures.py"
+command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_chart_line tools/build && python3 tools/pictures.py tools/build . system_harbour_chart_line"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+seed = 1527
+sha256 = "4f8c468c89b9fe311dc65f0221f621635576415123ec82690865a2b54cca4c3e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/systems/harbour_weld_line.png"
+generator = "tools/pictures.py"
+command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_weld_line tools/build && python3 tools/pictures.py tools/build . system_harbour_weld_line"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+seed = 1527
+sha256 = "8ed4202668c49185d62b7f7656b395c6bc1044a548057fa15f69a6526bc19711"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/systems/harbour_chart_weld_line.png"
+generator = "tools/pictures.py"
+command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_chart_weld_line tools/build && python3 tools/pictures.py tools/build . system_harbour_chart_weld_line"
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+seed = 1527
+sha256 = "a94e52983cb141578bd789c9d61021c291ec277958192ffb8666587acd70e0ca"
 licence = "CC0-1.0"
 
 [[file]]
@@ -550,6 +613,24 @@ generator = "tools/speaker_sprites.py"
 command = "python3 tools/speaker_sprites.py ."
 inputs = ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py"]
 sha256 = "029bb36bd099577b08e1e852e2b7a90a572fce715e2eb463c197928473f3950f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/2d/bridge_planet.png"
+generator = "tools/bridge_planet.py"
+command = "blender --background --factory-startup --python tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build ."
+inputs = ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb", "scenes/2d/bridge.png", "scenes/2d/bridge.json", "tools/palette.json"]
+seed = 1
+sha256 = "87bc5f2f6e3b86465a547b7351ffb5da8794b5d08fb3cfe231c3e702e69c23e7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/2d/bridge_planet.json"
+generator = "tools/bridge_planet.py"
+command = "blender --background --factory-startup --python tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build ."
+inputs = ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb", "scenes/2d/bridge.png", "scenes/2d/bridge.json", "tools/palette.json"]
+seed = 1
+sha256 = "bf582556e7d3720345105d5536fea985420a537649191460da8ae8012e995253"
 licence = "CC0-1.0"
 
 [[file]]

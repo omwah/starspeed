@@ -45,12 +45,19 @@ PLACES = B.PLACES
 # world (Shepherd's comet has its tails as a second model, which does not turn with it), each
 # place's sun, Harbour's world (added after the others, so that their numbers in the set stay what
 # they were), and last the three stations (tools/stations.py), one a people.
-MODELS = ("ark", "margin", "lectern", "anvil", "slag", "shepherd", "shepherd_tail", "lowwater") + \
+MODELS = ("ark", "ark_chart", "ark_weld", "ark_chart_weld", "ark_line", "ark_chart_line", "ark_weld_line",
+          "ark_chart_weld_line", "margin", "lectern", "anvil", "slag", "shepherd", "shepherd_tail", "lowwater") + \
     tuple(place + "_sun" for place in PLACES) + ("harbour_world",) + \
     tuple(T.BODIES[place]["model"] for place in T.NAMES)
+# The ark's models, by the loans brought home to her (ark_mk2.py's LOANS): the first is her as she was found, and the
+# place of each is the sum of 1 for the chart, 2 for the weld and 4 for the line, as the game's script counts them.
+ARKS = {name: tuple(name.split("_")[1:]) for name in MODELS[:8]}
 # Models written beside the set's: not in its list (models/bodies.json), not read by the game. The ark with her
 # sails spread, for the day she spreads them.
 BESIDE = ("ark_unfurled",)
+# The model of the set's list that is not made here: Harbour's world (harbour_world.py), which is round and has colours
+# of its own.
+ROUND = ("harbour_world",)
 # The model of each place's world.
 WORLDS = {place: "harbour_world" if place == "harbour" else place for place in PLACES}
 # A model's points are in units of the picture's circle: nothing lies further than 1 from the
@@ -62,7 +69,6 @@ SCALE = 100
 LIMIT = 2000
 WORLD_LIMIT = 20000
 ARK_LIMIT = A2.LIMIT
-ARK_SAILS_LIMIT = A2.SAILS_LIMIT
 # How often each edge of the twenty-sided solid is cut for a world's ball: 20 x FINE x FINE faces,
 # each some 3 units across where the world rests in the window.
 FINE = 28
@@ -70,7 +76,7 @@ FINE = 28
 MOST_COLOURS = 64
 # The ramps each place's models are coloured from.
 RAMPS = {
-    "harbour": ("steel", "paint", "grey", "glow"),
+    "harbour": ("steel", "paint", "grey", "glow", "dust", "sesh"),
     "margin": ("vellid", "dust", "glow"),
     "lectern": ("vellid", "dust", "glow"),
     "anvil": ("grey", "orrow", "glow"),
@@ -457,35 +463,13 @@ def once_each(tris):
 
 
 def harbour(frame, seed):
-    """Harbour: the world the ark lies at, dry and bare: straw-pale plains and darker uplands with
-    pale dust laid along its parallels, a few old shallow basins and the long dry rift with its two
-    arms as real shape, nothing built and no lamp: its night side is dark. Its ground is the
-    picture's (bodies.py, with the picture's seed and in the world's own axes), so the two show the
-    same world. And the ark Patient Hand, crippled (ark_mk2.py has her shape), who lies near it: a face
-    of hers is lit by the sun, a lamp shows one colour however it is lit."""
-    r, ground_seed = 0.76, B.SEEDS["harbour"]
-    dirs = icosphere(FINE)
-    moved, _ = craters(dirs, ground_seed + 3, 9, 0.16, 0.36, depth=0.07)
-    corners, _ = B.rift_of(dirs.astype(np.float32))
-    c = middles(dirs)
-    tone, upland, dust = B.harbour_ground(c, ground_seed)
-    _, floor = craters(c, ground_seed + 3, 9, 0.16, 0.36)
-    deep = np.maximum(B.rift_of(c)[0], corners.mean(axis=1))
-    grain = B.fbm(c * 11.0 + 3, ground_seed + 6, 3)
-    tone = np.clip(tone - 0.5 * floor + 0.1 * (grain - 0.5), 0.2, 1) + speckle(ground_seed + 7, len(c))
-    mats = []
-    for k in range(len(c)):
-        if deep[k] > 0.22:
-            mats.append(lit("paint", 0.2 if deep[k] > 0.55 else 0.3, night=entry("grey", 0.05)))
-        elif upland[k] > 0.5:
-            mats.append(lit("paint", tone[k] * 0.74, night=entry("grey", 0.07)))
-        else:
-            mats.append(lit("paint", tone[k] ** 0.62, night=entry("grey", 0.1)))
-    world = Mesh()
-    world.add(ground(dirs, r, moved - 0.05 * corners), mats, away_from=(0, 0, 0))
-    made = {"harbour_world": world}
-    for name, sails in (("ark", False), ("ark_unfurled", True)):
-        parts = A2.build(1, sails=sails)
+    """Harbour's second body, the ark Patient Hand (ark_mk2.py has her shape), as each set of loans leaves her: a face
+    of hers is lit by the sun, a lamp shows one colour however it is lit. (The world she lies at is
+    harbour_world.py's.)"""
+    made = {}
+    # (Her sails are spread only as she leaves, with all three loans home.)
+    for name in tuple(ARKS) + BESIDE:
+        parts = A2.build(1, sails=name in BESIDE, loans=ARKS.get(name, A2.LOANS))
         mesh = Mesh()
         tris, kept = once_each(parts.tris)
         mats = [colours_of(mesh, parts.mats[k]) for k in kept]
@@ -815,14 +799,16 @@ MAKERS = {"harbour": harbour, "margin": margin, "lectern": lectern, "anvil": anv
 
 def limit_of(model):
     """How many triangles a model stays under."""
-    if model in ("ark", "ark_unfurled"):
-        return ARK_LIMIT if model == "ark" else ARK_SAILS_LIMIT
+    if model in BESIDE:
+        return A2.SAILS_LOANS_LIMIT
+    if model in ARKS:
+        return ARK_LIMIT if model == "ark" else A2.LOANS_LIMIT
     return WORLD_LIMIT if model in WORLDS.values() else LIMIT
 
 
 def place_of(model):
     """The place a model belongs to."""
-    return "harbour" if model in ("ark", "ark_unfurled") else model.split("_")[0]
+    return "harbour" if model in ARKS or model in BESIDE else model.split("_")[0]
 
 
 def ramps_of(model):
@@ -901,7 +887,7 @@ def glb(name, mesh):
 # How far in front of a face of a model a face lies and is drawn as on it (a mesh's `decal_gap`, in the model's own
 # units): the ark's windows and lamps stand 0.4 to 2.6 thousandths of a unit out of her hull, which a distant view's
 # depth cannot tell apart (tools/fight_tables.py gives her meshes of the set `ships` the same).
-DECAL_GAP = {"ark": 0.004}
+DECAL_GAP = {name: 0.004 for name in ARKS}
 
 
 def set_list():

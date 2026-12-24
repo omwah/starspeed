@@ -410,6 +410,8 @@ def terrain(src, game, name):
 
 
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+# (and Harbour with each set of loans home to the ark: systems.py's HARBOURS)
+HARBOURS = tuple("harbour_" + n for n in ("chart", "weld", "chart_weld", "line", "chart_line", "weld_line", "chart_weld_line"))
 SYSTEM_SIZE = (864, 552)
 SYSTEM_STIR = 0.09
 # The ramps each place is drawn in: its sun's own, the dust's, and those of what is built there.
@@ -435,7 +437,13 @@ def system(src, game, name):
     t = (np.tile(Q.BAYER8, (h // 8 + 2, w // 8 + 2)) + 0.5) / 64.0 - 0.5
     for ch, (dx, dy) in enumerate(((0, 0), (3, 5), (6, 2))):
         rgb[..., ch] += t[dy:dy + h, dx:dx + w] * SYSTEM_STIR
-    idx = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, SYSTEM_RAMPS[name]), dither=0.03, p=P)
+    ramps = SYSTEM_RAMPS[name.split("_")[0]]
+    idx = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, ramps), dither=0.03, p=P)
+    if name.endswith("_line"):
+        # (the wake line alone is in the Sesh's green: her hull has none of it)
+        r, g, b = (rgba[..., ch] for ch in range(3))
+        green = (g > 0.2) & (g > 1.3 * r) & (g > 1.05 * b)
+        idx[green] = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, ("sesh",)), dither=0.03, p=P)[green]
     Q.write_indexed(os.path.join(game, "pictures", "systems", name + ".png"), idx, P, clear=False)
 
 
@@ -447,7 +455,7 @@ for _t in TERRAINS:
     MAKERS[_t] = (lambda src, game, t=_t: terrain(src, game, t))
 for _c in cabins.SHIPS:
     MAKERS[_c] = (lambda src, game, c=_c: ship(src, game, c))
-for _s in SYSTEMS:
+for _s in SYSTEMS + HARBOURS:
     MAKERS["system_" + _s] = (lambda src, game, s=_s: system(src, game, s))
 
 

@@ -108,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "39394e834a4e357aa95e022ae457bde6fa0d1439ae7040da2c8d0f1a7e2ec488"
+sha256 = "49c3b468127bee699d6b3864faef9ca2fad682481d43e144a1c7fe67d5db7c80"
 licence = "CC0-1.0"
 
 [[file]]
@@ -148,12 +148,75 @@ sha256 = "175ac38e56aa74213d3fd15e7a1bf582cdbf3365c0a05f9bf35ed5af9c6b3812"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/ark_chart.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+seed = 211
+sha256 = "d7b4dcace65eed9d7e265b1bb566dc1a794e904cd38a572cbbb0e48cecdf9dd8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_weld.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+seed = 211
+sha256 = "0a0421c46621f611e3aa02205b55c01c73b2b9d32d7c4bec6e2e2d535ba3b05e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_chart_weld.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+seed = 211
+sha256 = "e406995c8625570a6152a5ee5586016cf4a0244d6717b1065c16662e780a52aa"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_line.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+seed = 211
+sha256 = "a6cfd76b77c1a1918eba042c3046798f4da437490b0ed9a19ec50256302d27dd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_chart_line.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+seed = 211
+sha256 = "c2edc06f89a11f88802bf2187765bfea94b8c6b0fd6674bab6c57bb6b457fdeb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_weld_line.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+seed = 211
+sha256 = "0c4669adf88321dbcfb128c472ab9fbeae794252b94fa1b5aae3e7437dceee99"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_chart_weld_line.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+seed = 211
+sha256 = "9d274723321d6b3599340100d0d72cb9aaa4d5262b0b88265799ec505f75b8a3"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/ark_unfurled.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 211
-sha256 = "df8517e06ecfc0856a2b76358675ff566856f4790999b25e71ab358f5db58748"
+sha256 = "d5b5edbcf22d1fd76ad7e03a557c0896c9c0f32a860d4cb36004fd83294a29a8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -283,15 +346,6 @@ sha256 = "2091e2674292b52b837830a8d24b7cb01b0dd84a9ce374388f3ca54690d59ea3"
 licence = "CC0-1.0"
 
 [[file]]
-path = "models/harbour_world.glb"
-generator = "tools/bodies3d.py"
-command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
-seed = 101
-sha256 = "a7042878aee65f50fa13f92eafeb61f0c75873158181e13d077499ec803a1cea"
-licence = "CC0-1.0"
-
-[[file]]
 path = "models/lectern_station.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
@@ -324,7 +378,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "9c14776c009f54567dd03dcfad7d4ea2b00b5ff7cf110419152e55f3fc90291d"
+sha256 = "051adce5c3806586063e3a50e7de5a6a9fa3fdf88ea0953ee6b989bc7d2bdf68"
 licence = "CC0-1.0"
 
 [[file]]
@@ -334,4 +388,31 @@ command = "python3 tools/bodies3d.py ."
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
 sha256 = "14bb89d89c34f09f4c7ca6c56ca06f3ea73dbde631aef5b3b0056339d055fffe"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/harbour_world.glb"
+generator = "tools/harbour_world.py"
+command = "python3 tools/harbour_world.py ."
+inputs = ["tools/far_world.py", "tools/bodies.py"]
+seed = 31
+sha256 = "f94d4f68d88a614f67c40391d94f74ab96af8d1b000ed2ad098881afa0c93152"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/far_world.glb"
+generator = "tools/far_world.py"
+command = "python3 tools/far_world.py ."
+inputs = []
+seed = 31
+sha256 = "97618cb4d34efac5130161c97f5f7ca1baf130dd59bdda14315708bb783c3cc3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/far_sun.glb"
+generator = "tools/far_world.py"
+command = "python3 tools/far_world.py ."
+inputs = ["models/margin_sun.glb", "tools/glb_read.py"]
+seed = 31
+sha256 = "90bcd6e19184f713a7a92ddcd9908e135d5269d869562ee3761d93ec43a3382a"
 licence = "CC0-1.0"
