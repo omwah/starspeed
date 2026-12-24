@@ -365,7 +365,8 @@ TEST(benchmark_program, refuses_what_it_cannot_measure) {
     EXPECT_EQ(launch(data + " --benchmark-profiles ultra", printed), 2) << printed;
     EXPECT_EQ(launch(data + " --shot x.png", printed), 2) << printed;
     EXPECT_EQ(launch("--data " + quoted(pack()) + " --benchmark-quick", printed), 2) << printed;
-    EXPECT_EQ(launch(data + " --benchmark-scenes nothing", printed), 2) << printed;
+    // (A name that is not there is answered with the list, and without the usage text after it.)
+    EXPECT_EQ(launch(data + " --benchmark-scenes nothing", printed), 1) << printed;
     // The results are not to be put among the files that are measured.
     EXPECT_EQ(launch(data + " --benchmark-out " + quoted(pack() / "out.json"), printed), 1);
     EXPECT_NE(printed.find("inside the game's folder"), std::string::npos) << printed;
