@@ -34,8 +34,7 @@ struct caption_game {
         walk = std::make_unique<games::headless_run>(*run.session);
         if (!through_the_title(*walk) || !new_game(*walk) || !walk->run_ticks(6))
             return ::testing::AssertionFailure() << "a new game does not start";
-        return talk() ? ::testing::AssertionSuccess()
-                      : ::testing::AssertionFailure() << "no talk";
+        return talk() ? ::testing::AssertionSuccess() : ::testing::AssertionFailure() << "no talk";
     }
     conversation_screen* talk() {
         return dynamic_cast<conversation_screen*>(run.session->screens().top());
@@ -168,8 +167,8 @@ TEST(long_ebb_captions, the_keys_a_gamepad_and_the_pointer_turn_the_pages_and_re
     game.shot("warden_choices");
 
     // Every choice is reached by the keys, by the pad and by the pointer.
-    for (const auto& [down, up] : {std::pair{"key:down", "key:up"},
-                                   std::pair{"pad:dpad_down", "pad:dpad_up"}}) {
+    for (const auto& [down, up] :
+         {std::pair{"key:down", "key:up"}, std::pair{"pad:dpad_down", "pad:dpad_up"}}) {
         std::vector<bool> reached(static_cast<std::size_t>(count));
         for (int k = 0; k < count; ++k) {
             reached[static_cast<std::size_t>(talk->chosen_reply())] = true;

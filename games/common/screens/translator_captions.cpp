@@ -155,8 +155,8 @@ void conversation_screen::captions_input(screen_context& ctx, int& chosen) {
         return;
     }
     if (caption_page_ + 1 < caption_pages()) {
-        if (in.pressed("ui.select") || in.pressed("ui.right") ||
-            in.code_pressed("key:pagedown") || wheel > 0)
+        if (in.pressed("ui.select") || in.pressed("ui.right") || in.code_pressed("key:pagedown") ||
+            wheel > 0)
             ++caption_page_;
         return;
     }
@@ -222,16 +222,15 @@ void conversation_screen::draw_captions(screen_context& ctx) {
     };
     write(name_x, name_y, look.name_colour, tr_->label_font, speaker_);
     const int light = std::max(4, high / 2);
-    r.fill_rect({}, pen(look.light_colour),
-                {name_x + r.text_width(tr_->label_font, speaker_) + 16, (top - light) / 2, light,
-                 light});
+    r.fill_rect(
+        {}, pen(look.light_colour),
+        {name_x + r.text_width(tr_->label_font, speaker_) + 16, (top - light) / 2, light, light});
     const auto& button = look.review_button;
     if (review_)
         r.fill_rect({}, pen(look.bezel_line), button);
     outline(r, button, look.bezel_line);
     write(button.x + (button.w - r.text_width(tr_->label_font, look.review_label)) / 2,
-          button.y + (button.h - high) / 2, look.name_colour, tr_->label_font,
-          look.review_label);
+          button.y + (button.h - high) / 2, look.name_colour, tr_->label_font, look.review_label);
 
     const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
     if (elapsed < 1)
@@ -244,8 +243,8 @@ void conversation_screen::draw_captions(screen_context& ctx) {
             shade_ = soft_shade(wide, std::max(0, deep), look.shade_alpha);
         r.draw_sprite({}, edge, look.shade_top, shade_);
         const int from = caption_page_ * lines_of_a_caption;
-        const int shown = std::min(lines_of_a_caption,
-                                   static_cast<int>(caption_lines_.size()) - from);
+        const int shown =
+            std::min(lines_of_a_caption, static_cast<int>(caption_lines_.size()) - from);
         for (int i = 0; i < shown; ++i) {
             const auto& line = caption_lines_[static_cast<std::size_t>(from + i)];
             write((W - r.text_width(tr_->text_font, line)) / 2,
@@ -295,14 +294,14 @@ void conversation_screen::draw_review(screen_context& ctx) {
         if (line.marked)
             mark(r, area.x + review_pad, y + high / 2, high, look.chosen_colour);
         auto st = in_colour(line.colour);
-        r.draw_text({}, tr_->label_font, st, area.x + review_pad + (line.reply ? choice_mark_room : 0),
-                    y, line.text);
+        r.draw_text({}, tr_->label_font, st,
+                    area.x + review_pad + (line.reply ? choice_mark_room : 0), y, line.text);
     }
-    const ui::scroll_bar bar{{area.x + area.w - review_pad, area.y + review_pad, 15,
-                              review_rows_ * step},
-                             review_first_,
-                             review_rows_,
-                             count};
+    const ui::scroll_bar bar{
+        {area.x + area.w - review_pad, area.y + review_pad, 15, review_rows_ * step},
+        review_first_,
+        review_rows_,
+        count};
     bar.draw(r, {look.name_colour, look.marks_colour});
 }
 

@@ -268,13 +268,13 @@ bool read_captions(layout_reader& r, const json& in, layout& out) {
         return true;
     };
     const bool ok =
-        base.keys(*at,
-                  {"bezel_top", "bezel_edge", "bezel_colour", "bezel_line", "name_colour",
-                   "light_colour", "scene", "width", "bottom", "line", "colour", "marks_colour",
-                   "shade_top", "shade_bottom", "shade_alpha", "choices_top", "choice_step",
-                   "choice_colour", "chosen_colour", "review_label", "review_button",
-                   "review_keys", "review_area", "review_panel", "review_line"},
-                  where) &&
+        base.keys(
+            *at, {"bezel_top",     "bezel_edge",   "bezel_colour",  "bezel_line",    "name_colour",
+                  "light_colour",  "scene",        "width",         "bottom",        "line",
+                  "colour",        "marks_colour", "shade_top",     "shade_bottom",  "shade_alpha",
+                  "choices_top",   "choice_step",  "choice_colour", "chosen_colour", "review_label",
+                  "review_button", "review_keys",  "review_area",   "review_panel",  "review_line"},
+            where) &&
         needed("bezel_top", 0, far, c.bezel_top) && needed("bezel_edge", 0, far, c.bezel_edge) &&
         colour("bezel_colour", c.bezel_colour) && colour("bezel_line", c.bezel_line) &&
         colour("name_colour", c.name_colour) && colour("light_colour", c.light_colour) &&
@@ -285,8 +285,8 @@ bool read_captions(layout_reader& r, const json& in, layout& out) {
         needed("shade_bottom", 0, far, c.shade_bottom) &&
         needed("shade_alpha", 0, 255, c.shade_alpha) &&
         needed("choices_top", 0, far, c.choices_top) &&
-        needed("choice_step", 1, far, c.choice_step) &&
-        colour("choice_colour", c.choice_colour) && colour("chosen_colour", c.chosen_colour) &&
+        needed("choice_step", 1, far, c.choice_step) && colour("choice_colour", c.choice_colour) &&
+        colour("chosen_colour", c.chosen_colour) &&
         base.words(*at, "review_label", c.review_label, where) &&
         r.rect(*at, "review_button", c.review_button, where) && keys() &&
         r.rect(*at, "review_area", c.review_area, where) &&

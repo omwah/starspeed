@@ -1255,8 +1255,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
             sync_(false);
         tell_choice(option_count_ == 0 ? 0 : chosen);
         if (captions() && option_count_ > 0)
-            transcript_.push_back(
-                {true, answers_.items()[static_cast<std::size_t>(chosen)].label});
+            transcript_.push_back({true, answers_.items()[static_cast<std::size_t>(chosen)].label});
         runner_.choose(option_count_ == 0 ? 0 : option_of(static_cast<std::size_t>(chosen)));
         tell_state();
         if (sync_)

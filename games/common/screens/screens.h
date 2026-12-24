@@ -507,7 +507,7 @@ private:
     std::vector<heard> transcript_;
     std::vector<std::string> caption_lines_;
     std::vector<review_line> review_lines_;
-    content::image shade_; ///< the soft shade behind the captions
+    content::image shade_;   ///< the soft shade behind the captions
     render::rect choices_{}; ///< the choices' boxes: the first one, a step of `h` apart
     int caption_page_ = 0, captions_of_ = -1, review_first_ = 0, review_rows_ = 1;
     bool review_ = false;
