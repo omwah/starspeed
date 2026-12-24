@@ -15,14 +15,12 @@
 #include "games/common/session.h"
 #include "games/wide/room/room_screen.h"
 #include "input/recording.h"
+#include "platform/gpu.h"
 #include "settings/settings_file.h"
 #include "vfs/vfs.h"
 
 #ifdef STARSPEED_HAVE_SDL
 #include "platform/child_process.h"
-#ifdef STARSPEED_HAVE_GPU
-#include "platform/gpu.h"
-#endif
 #endif
 
 #include <algorithm>
