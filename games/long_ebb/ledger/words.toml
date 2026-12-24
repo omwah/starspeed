@@ -55,7 +55,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = []
-sha256 = "c06db949633eec959e7e72dd0b4da546d10d2c70a9c5fc433df2694917d0b4f3"
+sha256 = "c55794357debfcb80fd43c5fe05e746a4ba2d41161a61d2f8385dbe51d11dd34"
 licence = "CC0-1.0"
 
 [[file]]
