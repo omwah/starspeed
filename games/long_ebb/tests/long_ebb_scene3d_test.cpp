@@ -603,8 +603,7 @@ TEST(long_ebb_scene3d, the_arks_windows_lie_over_her_hull_and_are_raised_over_it
     for (const auto& [file, name] :
          {std::pair{"models/bodies.json", "ark"},
           std::pair{"models/bodies.json", "ark_chart_weld_line"},
-          std::pair{"models/ships.json", "ark"},
-          std::pair{"models/ships.json", "ark_unfurled"}}) {
+          std::pair{"models/ships.json", "ark"}, std::pair{"models/ships.json", "ark_unfurled"}}) {
         SCOPED_TRACE(std::string(file) + " " + name);
         const auto list = games::supply::read_mesh_list_json(text_of(file), file);
         ASSERT_TRUE(list) << list.error().message;
