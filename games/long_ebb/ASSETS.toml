@@ -961,6 +961,30 @@ sha256 = "05cee27db23f934c838c31e049abdffeebf967846abf2ba68ea4db457340c36e"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/pilot_flight.png"
+generator = "tools/pilot_art.py"
+command = "python3 tools/pilot_art.py pictures"
+inputs = ["tools/pilot_art.py"]
+sha256 = "32d00c8be9d251a19d685126c3ec5508bc17d38d3bc3caa0b72c76ffe228699b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/pilot_patched.png"
+generator = "tools/pilot_art.py"
+command = "python3 tools/pilot_art.py pictures"
+inputs = ["tools/pilot_art.py"]
+sha256 = "ce757a86ef651950d9664f11c340d45b213d8195fae803eabe32fe3191605759"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/pilot_work.png"
+generator = "tools/pilot_art.py"
+command = "python3 tools/pilot_art.py pictures"
+inputs = ["tools/pilot_art.py"]
+sha256 = "2ef1e709bd61541662643f717d7d2f678822696a750101497b475c0928cb1007"
+licence = "CC0-1.0"
+
+[[file]]
 path = "pictures/planets_sheet.png"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."

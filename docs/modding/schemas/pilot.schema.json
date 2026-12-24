@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pilot",
+  "description": "What a new game asks of its pilot, in a pack's pilot.json: a suit, its colours and a name. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "words",
+    "names",
+    "suits"
+  ],
+  "properties": {
+    "background": {
+      "description": "A palette picture of pictures/, drawn over the whole page of 960 by 540.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "words": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "suit",
+        "colours",
+        "name",
+        "another",
+        "begin",
+        "back"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "suit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "colours": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "another": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "begin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "back": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      }
+    },
+    "name_length": {
+      "description": "The most letters of a name the player may type.",
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 24,
+      "default": 16
+    },
+    "names": {
+      "description": "The suggested names, printable ASCII, none longer than name_length. The first is the name of a game that has none saved.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 24,
+        "pattern": "^[ -~]+$"
+      }
+    },
+    "suits": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/suit"
+      }
+    }
+  },
+  "$defs": {
+    "word": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "suit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "picture",
+        "ramps",
+        "schemes"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/word"
+        },
+        "name": {
+          "$ref": "#/$defs/word"
+        },
+        "picture": {
+          "description": "A palette picture of pictures/; entry 0 is clear.",
+          "$ref": "#/$defs/word"
+        },
+        "ramps": {
+          "description": "Runs of the picture's palette entries a scheme repaints: [first, count].",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255
+            }
+          }
+        },
+        "schemes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/scheme"
+          }
+        }
+      }
+    },
+    "scheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "colours"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/word"
+        },
+        "name": {
+          "$ref": "#/$defs/word"
+        },
+        "colours": {
+          "description": "The colour of the middle shade, by ramp.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        }
+      }
+    }
+  }
+}

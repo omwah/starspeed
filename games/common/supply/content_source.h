@@ -12,6 +12,7 @@
 #include "games/common/animation/sprite.h"
 #include "games/common/screens/chart_layout.h"
 #include "games/common/screens/cinematic_layout.h"
+#include "games/common/screens/pilot.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/window_layout.h"
 #include "games/common/supply/cockpit_content.h"
@@ -173,6 +174,9 @@ public:
     /// The words and choice boxes a pack lays out for its 3D scenes (`layouts/boxes.json`); null
     /// where the game gives none (the original games', and every pack's without the file).
     virtual const ui::boxes_layout* boxes() const { return nullptr; }
+    /// What a new game asks of its pilot (`pilot.json`); null where the game asks nothing (the
+    /// original games', and every pack's without the file).
+    virtual std::shared_ptr<const screens::pilot_page> pilot() const { return nullptr; }
 };
 
 } // namespace starspeed::games::supply

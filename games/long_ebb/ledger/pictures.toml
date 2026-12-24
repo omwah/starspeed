@@ -746,3 +746,27 @@ command = ""
 inputs = []
 sha256 = "107a1814c6af4bdca35c5236bda6eb737694933cdeb5505f8f310dd5efa1a813"
 licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/pilot_flight.png"
+generator = "tools/pilot_art.py"
+command = "python3 tools/pilot_art.py pictures"
+inputs = ["tools/pilot_art.py"]
+sha256 = "32d00c8be9d251a19d685126c3ec5508bc17d38d3bc3caa0b72c76ffe228699b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/pilot_work.png"
+generator = "tools/pilot_art.py"
+command = "python3 tools/pilot_art.py pictures"
+inputs = ["tools/pilot_art.py"]
+sha256 = "2ef1e709bd61541662643f717d7d2f678822696a750101497b475c0928cb1007"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/pilot_patched.png"
+generator = "tools/pilot_art.py"
+command = "python3 tools/pilot_art.py pictures"
+inputs = ["tools/pilot_art.py"]
+sha256 = "ce757a86ef651950d9664f11c340d45b213d8195fae803eabe32fe3191605759"
+licence = "CC0-1.0"

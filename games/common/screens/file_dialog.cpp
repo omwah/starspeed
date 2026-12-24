@@ -15,6 +15,9 @@ file_dialog_screen::file_dialog_screen(assets a, std::string title, std::string 
                                        std::shared_ptr<std::unique_ptr<screen>> sink)
     : assets_(std::move(a)), title_(std::move(title)), prompt_(std::move(prompt)),
       files_(std::move(files)), on_accept_(std::move(on_accept)), sink_(std::move(sink)) {
+    if (assets_.note)
+        for (const auto& file : files_)
+            notes_.push_back(assets_.note(file));
     panel_ = window_panel(assets_.layout, assets_.cockpit, assets_.palette, assets_.instruments);
     // (Where a scroll bar would stand over names of the last column, the columns move left, as far
     // as the window leaves room.)
@@ -242,11 +245,25 @@ void file_dialog_screen::draw(screen_context& ctx) {
         const int x = list_x() + static_cast<int>((i - first) / rows) * d.column_step;
         const int y = d.list.y + static_cast<int>(i % rows) * d.row_step;
         // (A name that would run under the bar is cut short of it.)
-        const auto name = beside.needed()
-                              ? present::ellipsize_to_width(files_[i], assets_.font,
-                                                            beside.area.x - 1 - l.window.x - x)
-                              : files_[i];
-        text(x, y, name, i == selected_ && typed_.empty() ? d.white : d.green);
+        auto name = beside.needed()
+                        ? present::ellipsize_to_width(files_[i], assets_.font,
+                                                      beside.area.x - 1 - l.window.x - x)
+                        : files_[i];
+        const int colour = i == selected_ && typed_.empty() ? d.white : d.green;
+        // (A note stands at the right of the file's column, the name cut short of it; a column
+        // too narrow for both shows the name alone.)
+        if (i < notes_.size() && !notes_[i].empty()) {
+            int right = x + d.column_step - d.column_step / 14;
+            right =
+                std::min(right, beside.needed() ? beside.area.x - 1 - l.window.x : l.window.w - 1);
+            const int wide = r.text_width(assets_.font, notes_[i]);
+            const int room = right - x - wide - d.column_step / 14;
+            if (room >= d.column_step / 4) {
+                name = present::ellipsize_to_width(name, assets_.font, room);
+                text(right - wide, y, notes_[i], colour);
+            }
+        }
+        text(x, y, name, colour);
     }
     // (The original's window leaves no fainter green than the words'.)
     beside.draw(r, {d.white, l.over_cockpit() ? d.green : static_cast<int>(ctx.colors.dim)});

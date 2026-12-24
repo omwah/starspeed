@@ -431,10 +431,11 @@ inline long watch_scenes(games::headless_run& walk, long most = 70L * 60) {
     return walk.screen_name().starts_with("scene3d.") ? -1 : ticks;
 }
 
-/// Begins a new game from the first menu, its first line chosen, and skips the scene of the ark
-/// that plays before the Warden's first talk.
+/// Begins a new game from the first menu, its first line chosen, takes the pilot as the page
+/// offers them, and skips the scene of the ark that plays before the Warden's first talk.
 inline bool new_game(games::headless_run& walk) {
-    return press(walk, "key:return") && skip_scenes(walk);
+    return press(walk, "key:return") &&
+           (walk.screen_name() != "pilot" || press(walk, "key:return")) && skip_scenes(walk);
 }
 
 /// Ends the conversation on top of the session by taking the last option of each state it comes to

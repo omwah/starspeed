@@ -115,6 +115,9 @@ def entries():
     # the sets of the game's 3D scenes (scripts/scenes.lua), written by hand
     for n in SCENES_3D:
         out.append(("scenes/3d/%s.json" % n, HAND, "", [], None))
+    for n in ("flight", "work", "patched"):
+        out.append(("pictures/pilot_%s.png" % n, "tools/pilot_art.py", "python3 tools/pilot_art.py pictures",
+                    ["tools/pilot_art.py"], None))
     return out
 
 

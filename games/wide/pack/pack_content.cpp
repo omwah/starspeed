@@ -9,6 +9,7 @@
 #include "games/common/supply/words_json.h"
 #include "games/wide/pack/font_atlas.h"
 #include "games/wide/pack/json_kinds.h"
+#include "games/wide/pack/pilot_json.h"
 #include "games/wide/pack/window_layout_json.h"
 #include "games/wide/screens/cockpit_layout_json.h"
 #include "games/wide/supply/boxes_layout_json.h"
@@ -534,6 +535,19 @@ public:
         return {};
     }
 
+    /// Reads what a new game asks of its pilot, `pilot.json`, if the pack asks.
+    core::result<void> read_pilot() {
+        const std::string path(pilot_file);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto page = read_pilot_page(**text, path, files_);
+        if (!page)
+            return std::unexpected(page.error());
+        pilot_ = std::make_shared<const screens::pilot_page>(std::move(*page));
+        return {};
+    }
+
     const content::string_table& strings() const override { return strings_; }
     const supply::cockpit_content& cockpit() const override { return cockpit_; }
     const supply::fight_words& fight() const override { return fight_; }
@@ -562,6 +576,7 @@ public:
         return system_view_ ? *system_view_ : content_source::system_view();
     }
     screens::window_pages_layout window_pages() const override { return window_pages_; }
+    std::shared_ptr<const screens::pilot_page> pilot() const override { return pilot_; }
 
     std::shared_ptr<const content::image> picture(std::string_view name) const override {
         if (!safe_path(name))
@@ -972,6 +987,7 @@ private:
     std::optional<ui::boxes_layout> boxes_;
     std::optional<screens::cinematic_layout> cinematic_;
     screens::window_pages_layout window_pages_;
+    std::shared_ptr<const screens::pilot_page> pilot_;
     std::size_t items_; ///< how many items the game has (the trading page's record gives a picture
                         ///< and a name for each)
     std::shared_ptr<const trade::item_table> table_; ///< its list, where that is known
@@ -989,7 +1005,7 @@ read_all(std::unique_ptr<pack_content> content) {
           &pack_content::read_system_view_layout, &pack_content::read_cinematic_layout,
           &pack_content::read_talk_layout, &pack_content::read_trade_layout,
           &pack_content::read_trade_buttons, &pack_content::read_window_pages_layout,
-          &pack_content::read_boxes_layout})
+          &pack_content::read_boxes_layout, &pack_content::read_pilot})
         if (auto ok = ((*content).*read)(); !ok)
             return std::unexpected(ok.error());
     return content;

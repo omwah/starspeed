@@ -1,0 +1,234 @@
+{
+  "words": {
+    "title": "Who takes the tug?",
+    "suit": "Suit",
+    "colours": "Colours",
+    "name": "Name",
+    "another": "Another name",
+    "begin": "Begin",
+    "back": "Back"
+  },
+  "name_length": 16,
+  "names": [
+    "Brawne Lasko",
+    "Fedor Kassan",
+    "Sol Wintrell",
+    "Lenar Holt",
+    "Martin Silas",
+    "Juno Ricard",
+    "Cass Ibarra",
+    "Dizzy Florin",
+    "Jean Dubray",
+    "Ace Zimmer",
+    "Ilia Volkova",
+    "Ana Khoury",
+    "Dan Silvest",
+    "Nadia Chernov",
+    "Arkady Bogdan",
+    "Ann Clayborn",
+    "Bill Norwood",
+    "Will Mandel",
+    "Marigay Potts",
+    "Siri Keaton"
+  ],
+  "suits": [
+    {
+      "id": "flight",
+      "name": "Flight suit",
+      "picture": "pilot_flight",
+      "ramps": {
+        "cloth": [16, 16],
+        "trim": [32, 16],
+        "glass": [48, 16]
+      },
+      "schemes": [
+        {
+          "id": "slate",
+          "name": "Slate",
+          "colours": {
+            "cloth": "#6f7f96",
+            "trim": "#c2a15c",
+            "glass": "#5a96be"
+          }
+        },
+        {
+          "id": "ochre",
+          "name": "Ochre",
+          "colours": {
+            "cloth": "#b4863c",
+            "trim": "#4f5866",
+            "glass": "#5a96be"
+          }
+        },
+        {
+          "id": "rust",
+          "name": "Rust",
+          "colours": {
+            "cloth": "#9c5240",
+            "trim": "#c9b48a",
+            "glass": "#5a96be"
+          }
+        },
+        {
+          "id": "moss",
+          "name": "Moss",
+          "colours": {
+            "cloth": "#64785a",
+            "trim": "#b58a50",
+            "glass": "#5a96be"
+          }
+        },
+        {
+          "id": "bone",
+          "name": "Bone",
+          "colours": {
+            "cloth": "#c3bba6",
+            "trim": "#8a5a48",
+            "glass": "#5a96be"
+          }
+        },
+        {
+          "id": "midnight",
+          "name": "Midnight",
+          "colours": {
+            "cloth": "#39466b",
+            "trim": "#9aa6b8",
+            "glass": "#5a96be"
+          }
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "name": "Work suit",
+      "picture": "pilot_work",
+      "ramps": {
+        "cloth": [16, 16],
+        "trim": [32, 16],
+        "glass": [48, 16]
+      },
+      "schemes": [
+        {
+          "id": "slate",
+          "name": "Slate",
+          "colours": {
+            "cloth": "#6f7f96",
+            "trim": "#c2a15c",
+            "glass": "#e0a040"
+          }
+        },
+        {
+          "id": "ochre",
+          "name": "Ochre",
+          "colours": {
+            "cloth": "#b4863c",
+            "trim": "#4f5866",
+            "glass": "#e0a040"
+          }
+        },
+        {
+          "id": "rust",
+          "name": "Rust",
+          "colours": {
+            "cloth": "#9c5240",
+            "trim": "#c9b48a",
+            "glass": "#e0a040"
+          }
+        },
+        {
+          "id": "moss",
+          "name": "Moss",
+          "colours": {
+            "cloth": "#64785a",
+            "trim": "#b58a50",
+            "glass": "#e0a040"
+          }
+        },
+        {
+          "id": "bone",
+          "name": "Bone",
+          "colours": {
+            "cloth": "#c3bba6",
+            "trim": "#8a5a48",
+            "glass": "#e0a040"
+          }
+        },
+        {
+          "id": "midnight",
+          "name": "Midnight",
+          "colours": {
+            "cloth": "#39466b",
+            "trim": "#9aa6b8",
+            "glass": "#e0a040"
+          }
+        }
+      ]
+    },
+    {
+      "id": "patched",
+      "name": "Patched suit",
+      "picture": "pilot_patched",
+      "ramps": {
+        "cloth": [16, 16],
+        "trim": [32, 16],
+        "glass": [48, 16]
+      },
+      "schemes": [
+        {
+          "id": "slate",
+          "name": "Slate",
+          "colours": {
+            "cloth": "#6f7f96",
+            "trim": "#c2a15c",
+            "glass": "#8fc0a8"
+          }
+        },
+        {
+          "id": "ochre",
+          "name": "Ochre",
+          "colours": {
+            "cloth": "#b4863c",
+            "trim": "#4f5866",
+            "glass": "#8fc0a8"
+          }
+        },
+        {
+          "id": "rust",
+          "name": "Rust",
+          "colours": {
+            "cloth": "#9c5240",
+            "trim": "#c9b48a",
+            "glass": "#8fc0a8"
+          }
+        },
+        {
+          "id": "moss",
+          "name": "Moss",
+          "colours": {
+            "cloth": "#64785a",
+            "trim": "#b58a50",
+            "glass": "#8fc0a8"
+          }
+        },
+        {
+          "id": "bone",
+          "name": "Bone",
+          "colours": {
+            "cloth": "#c3bba6",
+            "trim": "#8a5a48",
+            "glass": "#8fc0a8"
+          }
+        },
+        {
+          "id": "midnight",
+          "name": "Midnight",
+          "colours": {
+            "cloth": "#39466b",
+            "trim": "#9aa6b8",
+            "glass": "#8fc0a8"
+          }
+        }
+      ]
+    }
+  ]
+}
