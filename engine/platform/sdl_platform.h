@@ -47,6 +47,10 @@ struct platform_config {
     bool gpu_executor = false;
     /// The GPU is opened for the executor alone: `use_executor(false)` closes it with the executor.
     bool gpu_for_executor_alone = false;
+    /// `use_executor` may be called while the window is open. On Wayland a window that has been
+    /// drawn with OpenGL cannot become the GPU's, so where this is set and there is a hardware
+    /// Vulkan device, the window's own renderer is made on Vulkan there.
+    bool executor_switchable = true;
 };
 
 /// The operating-system side of the game, on SDL3: one window showing the
@@ -90,8 +94,10 @@ public:
     /// Has the GPU executor make the pictures from the next present on (true), or the window's own
     /// renderer again (false), while the game runs. Turned on, the GPU is opened where it is not
     /// yet; where it or the executor cannot be had, the window is as it was and `executor_trouble`
-    /// says why. Turned off, a GPU opened here is closed again (`gpu()` null; one held elsewhere
-    /// is lost from then on). Returns whether the pictures are now made as asked.
+    /// says why. (On Wayland it cannot be had once the window has been drawn with OpenGL: see
+    /// `platform_config::executor_switchable`.) Turned off, a GPU opened here is closed again
+    /// (`gpu()` null; one held elsewhere is lost from then on). Returns whether the pictures are
+    /// now made as asked.
     bool use_executor(bool on);
 
     /// Whether a GPU could be opened, as far as can be told without opening one (it may take some

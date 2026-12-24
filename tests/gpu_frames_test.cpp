@@ -2151,6 +2151,8 @@ TEST(gpu_frame_window, a_saved_scale_too_large_for_the_display_in_the_shape_show
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
+// (The offscreen driver has one window system fewer than a display. To try these on a display:
+// SDL_VIDEO_DRIVER=wayland or x11. A switch that ends the display's connection stops the run.)
 TEST(gpu_executor_window, the_executor_is_taken_and_given_back_while_the_window_is_open) {
     test::choose_gpu_drivers();
     platform::platform_config config;
@@ -2200,4 +2202,50 @@ TEST(gpu_executor_window, the_executor_is_taken_and_given_back_while_the_window_
         EXPECT_TRUE(window.present_again());
         expect_pointer_back(window, 160, 100, 320, 200, platform::shown_shape(320, 200, true));
     }
+}
+
+TEST(gpu_executor_window, a_window_that_began_as_the_gpus_is_given_back_and_taken_again) {
+    test::choose_gpu_drivers();
+    platform::platform_config config;
+    config.sound = false;
+    config.gpu = true;
+    config.gpu_executor = true;
+    config.gpu_for_executor_alone = true;
+    auto made = platform::sdl_platform::create(config);
+    ASSERT_TRUE(made) << made.error().message;
+    auto& window = **made;
+    if (!window.executor_active()) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no executor: " << window.executor_trouble();
+        GTEST_SKIP() << "no GPU (" << window.executor_trouble() << ")";
+    }
+    indexed_renderer plain;
+    for (int round = 0; round < 2; ++round) {
+        SCOPED_TRACE(round);
+        ASSERT_TRUE(window.use_executor(false));
+        EXPECT_TRUE(window.present(*original_frame(plain).picture));
+        ASSERT_TRUE(window.use_executor(true)) << window.executor_trouble();
+        EXPECT_TRUE(window.present(*original_frame(plain).picture));
+    }
+}
+
+TEST(gpu_executor_window, a_window_drawn_with_opengl_is_taken_or_refused_and_goes_on) {
+    // On Wayland a window that has had an OpenGL renderer cannot become the GPU's (to try it
+    // ends the display's connection): it is refused there, and taken elsewhere.
+    test::choose_gpu_drivers();
+    ASSERT_TRUE(SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl,software"));
+    platform::platform_config config;
+    config.sound = false;
+    auto made = platform::sdl_platform::create(config);
+    SDL_ResetHint(SDL_HINT_RENDER_DRIVER);
+    ASSERT_TRUE(made) << made.error().message;
+    auto& window = **made;
+    indexed_renderer plain;
+    ASSERT_TRUE(window.present(*original_frame(plain).picture));
+    if (!window.use_executor(true)) {
+        EXPECT_FALSE(window.executor_trouble().empty());
+        EXPECT_FALSE(window.executor_active());
+    }
+    EXPECT_TRUE(window.present(*original_frame(plain).picture));
+    EXPECT_TRUE(window.present_again());
 }

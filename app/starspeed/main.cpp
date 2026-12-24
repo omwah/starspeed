@@ -1327,6 +1327,7 @@ int launch(int argc, char** argv) {
     pc.gpu_executor =
         pc.gpu && games::present::executor_on_gpu_path(renderer.choice, executor_wanted);
     pc.gpu_for_executor_alone = !drawing->wants_gpu() && !executor_asked;
+    pc.executor_switchable = models_offered;
     pc.vsync = prefs.video.vsync;
     auto plat = platform::sdl_platform::create(pc);
     if (!plat) {
