@@ -250,17 +250,18 @@ void file_dialog_screen::draw(screen_context& ctx) {
                                                       beside.area.x - 1 - l.window.x - x)
                         : files_[i];
         const int colour = i == selected_ && typed_.empty() ? d.white : d.green;
-        // (A note stands at the right of the file's column, the name cut short of it; a column
-        // too narrow for both shows the name alone.)
+        // (A note stands at the right of the file's column, or of the window where no file is
+        // listed to its right, and is what is cut short where it does not fit beside the name.)
         if (i < notes_.size() && !notes_[i].empty()) {
-            int right = x + d.column_step - d.column_step / 14;
-            right =
-                std::min(right, beside.needed() ? beside.area.x - 1 - l.window.x : l.window.w - 1);
+            const int gap = d.column_step / 14;
+            int right = i + rows < end ? x + d.column_step - gap : l.window.w - d.list.x;
+            if (beside.needed())
+                right = std::min(right, beside.area.x - 1 - l.window.x);
+            const int room = right - x - r.text_width(assets_.font, name) - gap;
             const int wide = r.text_width(assets_.font, notes_[i]);
-            const int room = right - x - wide - d.column_step / 14;
-            if (room >= std::min(r.text_width(assets_.font, name), d.column_step / 4)) {
-                name = present::ellipsize_to_width(name, assets_.font, room);
-                text(right - wide, y, notes_[i], colour);
+            if (room >= std::min(wide, d.column_step / 4)) {
+                const auto note = present::ellipsize_to_width(notes_[i], assets_.font, room);
+                text(right - r.text_width(assets_.font, note), y, note, colour);
             }
         }
         text(x, y, name, colour);
