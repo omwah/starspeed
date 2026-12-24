@@ -208,6 +208,58 @@ FOOT = (17, 0, 0, 0, -16, -40, -22, 8)
 STRIDE = {"A": 1.0, "B": .82, "C": .94}
 
 
+# The movements while words are read and chosen: where a joint is, in degrees, at ticks from the movement's beginning; it
+# is at 0 before the first and after the last. A hand gets ready, may wait, makes its short quick stroke (the head and the
+# chest go a little with it), stays, and sinks back slowly. The wrist comes a frame or so after the forearm, and the
+# shoulder's turns begin and end apart from the elbow's, so that a hand goes in an arc. One arm leads; the other is
+# still or hardly shifts, at times of its own, and never does again what the first did.
+MOVES = {
+    "talk": {                                     # the left hand comes up and marks a word with a short beat down
+        "elbow l": ((0, 0), (40, 32), (54, 32), (68, 20), (84, 22), (140, 0)),
+        "swing l": ((4, 0), (46, 7), (56, 7), (72, 4), (128, 0)),
+        "inward l": ((0, 0), (32, -7), (52, -5), (70, 3), (134, 0)),
+        "wrist l": ((8, 0), (34, -6), (58, -8), (75, 11), (92, 5), (138, 0)),
+        "palm l": ((52, 0), (74, 12), (130, 0)),
+        "swing r": ((20, 0), (100, -3), (140, 0)), "elbow r": ((20, 0), (100, 4), (140, 0)),
+        "nod": ((48, 0), (68, 5), (100, 1), (130, 0)), "look": ((0, 0), (50, -3), (130, 0)),
+        "lean": ((50, 0), (70, 1.2), (120, 0)), "twist": ((0, 0), (60, -1.5), (130, 0))},
+    "open": {                                     # the right hand turns outward, low; it waits half way down
+        "elbow r": ((0, 0), (36, 24), (56, 29), (78, 27), (110, 7), (126, 0)),
+        "inward r": ((0, 0), (34, -4), (58, 10), (80, 9), (118, 0)),
+        "out r": ((6, 0), (38, 2), (60, 6), (82, 5), (124, 0)),
+        "palm r": ((34, 0), (62, 20), (84, 17), (122, 0)),
+        "wrist r": ((8, 0), (38, 5), (64, -8), (86, -5), (124, 0)),
+        "swing l": ((0, 0), (62, -2.5), (126, 0)),
+        "cock": ((30, 0), (58, 2.5), (120, 0)), "nod": ((36, 0), (56, 2.5), (100, 0)),
+        "twist": ((10, 0), (58, 2.5), (126, 0))},
+    "weigh": {                                    # the right hand beats twice, unevenly; the left is raised a little
+        "elbow r": ((0, 0), (42, 21), (59, 15), (80, 27), (96, 14), (112, 15), (150, 0)),
+        "swing r": ((0, 0), (46, 4), (62, 3), (84, 7), (100, 4), (144, 0)),
+        "inward r": ((0, 0), (38, -4), (78, -9), (98, -3), (146, 0)),
+        "wrist r": ((8, 0), (44, -4), (66, 5), (84, -7), (104, 11), (122, 4), (150, 0)),
+        "elbow l": ((30, 0), (90, 9), (150, 0)), "out l": ((30, 0), (96, 2), (150, 0)),
+        "nod": ((42, 0), (59, 2), (78, 0), (96, 5.5), (140, 0)), "look": ((0, 0), (70, 3), (150, 0)),
+        "lean": ((78, 0), (97, 1.3), (140, 0))},
+    "nod": {                                      # a nod and a smaller one after it, one wrist turning slightly
+        "nod": ((0, 0), (22, 9), (42, 1.5), (60, 5), (96, 0)),
+        "lean": ((0, 0), (24, 1), (60, .5), (96, 0)),
+        "wrist l": ((8, 0), (34, 9), (70, 4), (96, 0)),
+        "palm l": ((8, 0), (38, 8), (94, 0)),
+        "elbow l": ((4, 0), (30, 4), (92, 0))},
+}
+
+
+def along(points, t):
+    """Where a joint is at tick `t`: from each point to the next with the least jerk, as a hand moves by nature (its speed
+    a bell: Flash and Hogan 1985)."""
+    if t <= points[0][0] or t >= points[-1][0]:
+        return 0.0
+    for (a, u), (b, v) in zip(points, points[1:]):
+        if t <= b:
+            s = (t - a) / (b - a)
+            return u + (v - u) * s ** 3 * (10 - 15 * s + 6 * s * s)
+
+
 def angles(which, what, k):
     a = dict(sway=0.0, yaw=0.0, roll=0.0, tilt=0.0, lean=0.0, twist=0.0, look=0.0, cock=0.0, nod=0.0, breath=0.0,
              out=[0, 0], swing=[0, 0], inward=[0, 0], elbow=[0, 0], palm=[0, 0], wrist=[0, 0], thigh=[0, 0], knee=[0, 0], foot=[0, 0])
@@ -215,17 +267,15 @@ def angles(which, what, k):
         a["breath"] = .005 * k
         a["nod"] = 1.5 * k
         a["elbow"] = [2 * k, 2 * k]
-    elif what == "talk":                          # both hands turn out a little at the belt, one after the other
-        ticks = KINDS["talk"]
-        t = (sum(ticks[:k]) + ticks[k] / 2) / sum(ticks)          # how far through the movement the frame's middle is
-
-        def held(rise, up, fall, down):
-            return float(step(rise, up, t) * (1 - step(fall, down, t)))
-        one, two, nod = held(-.03, .36, .64, 1.02), held(.06, .47, .70, 1.05), held(.05, .45, .52, .95)
-        a["swing"], a["elbow"] = [5 * one, 4 * two], [31 * one, 25 * two]
-        a["inward"] = [-6 * one, -4 * two]
-        a["wrist"] = [5 * held(.2, .6, .7, 1.0), 4 * held(.3, .7, .75, 1.05)]
-        a["nod"], a["look"], a["cock"] = 4.5 * nod, -2 * nod, 1.2 * one
+    elif what in MOVES:
+        ticks = KINDS[what]
+        t = sum(ticks[:k]) + ticks[k] / 2                         # the middle of the frame's time
+        for key, way in MOVES[what].items():
+            name, _, arm = key.partition(" ")
+            if arm:
+                a[name]["lr".index(arm)] = along(way, t)
+            else:
+                a[name] = along(way, t)
     elif what == "walk":
         g = STRIDE[which]
         for i in (0, 1):
