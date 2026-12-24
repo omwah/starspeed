@@ -1,0 +1,395 @@
+#include "games/common/benchmark/report.h"
+
+#include "benchmark_build.h"
+#include "games/common/benchmark/stats.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <map>
+#include <set>
+
+namespace starspeed::games::benchmark {
+namespace {
+
+using nlohmann::json;
+
+/// To a thousandth: finer than a clock tells.
+double rounded(double v) {
+    return std::round(v * 1000.0) / 1000.0;
+}
+
+std::string format(const char* pattern, double v) {
+    char out[64];
+    std::snprintf(out, sizeof(out), pattern, v);
+    return out;
+}
+
+std::string padded(const std::string& text, std::size_t width, bool left = false) {
+    // (Counted in characters, not bytes: a title may be in any language.)
+    const auto length = static_cast<std::size_t>(
+        std::ranges::count_if(text, [](char c) { return (c & 0xC0) != 0x80; }));
+    if (length >= width)
+        return text;
+    const std::string space(width - length, ' ');
+    return left ? space + text : text + space;
+}
+
+std::string text_of(const json& v, const char* key) {
+    return v.contains(key) && v[key].is_string() ? v[key].get<std::string>() : std::string();
+}
+
+double number_of(const json& v, const char* key) {
+    return v.contains(key) && v[key].is_number() ? v[key].get<double>() : 0;
+}
+
+/// Whether a result counts toward its score (whatever became of it).
+bool is_scored(const json& r) {
+    return r.value("scored", false);
+}
+
+} // namespace
+
+json result_head(const sequence& seq, std::string_view set, const job& j) {
+    return json{{"set", set},
+                {"scene", seq.name},
+                {"title", seq.title},
+                {"group", seq.group.empty() ? json() : json(seq.group)},
+                {"order", seq.order},
+                {"scored", counts(seq)},
+                {"path", name_of(j.path)},
+                {"profile", name_of(j.settings_of)},
+                {"purpose", "score"},
+                {"settings", {{"antialias", j.antialias}, {"interpolation", j.interpolation}}}};
+}
+
+json result_of(const sequence& seq, std::string_view set, const job& j, const measured& m,
+               std::uint64_t peak_memory_mib) {
+    json out = result_head(seq, set, j);
+    if (!m.error.empty()) {
+        out["error"] = m.error;
+        return out;
+    }
+    std::vector<double> all;
+    for (const auto& pass : m.pass_frame_ms)
+        all.insert(all.end(), pass.begin(), pass.end());
+    out["picture"] = seq.draw ? json{m.width, m.height} : json();
+    out["frames_per_pass"] = m.frames_per_pass;
+    out["ticks_per_pass"] = m.ticks_per_pass;
+    const std::size_t passes = seq.draw
+                                   ? m.pass_frame_ms.size()
+                                   : (m.ticks_per_pass ? m.tick_ms.size() / m.ticks_per_pass : 0);
+    out["passes"] = passes;
+
+    std::vector<std::string> flags;
+    if (seq.draw) {
+        out["fps_avg"] = rounded(fps_average(all));
+        out["fps_low1"] = rounded(fps_low1(all));
+        out["low1_samples"] = low1_count(all.size());
+        out["frame_ms"] = {{"mean", rounded(mean(all))},
+                           {"p50", rounded(percentile(all, 0.5))},
+                           {"p99", rounded(percentile(all, 0.99))},
+                           {"max", rounded(all.empty() ? 0 : *std::ranges::max_element(all))}};
+        out["hitches"] = m.pass_frame_ms.size() < 2 ? json() : json(hitches(m.pass_frame_ms));
+        out["pass_spread_percent"] = m.pass_frame_ms.size() < 2
+                                         ? json()
+                                         : json(rounded(pass_spread_percent(m.pass_frame_ms)));
+        // (Under 3,000 frames the slowest 1% are too few to say much.)
+        if (all.size() < 3000)
+            flags.emplace_back("few_samples");
+        if (drifting(m.pass_frame_ms))
+            flags.emplace_back("drifting");
+    }
+    out["tick_ms"] = {
+        {"mean", rounded(mean(m.tick_ms))},
+        {"p99", rounded(percentile(m.tick_ms, 0.99))},
+        {"max", rounded(m.tick_ms.empty() ? 0 : *std::ranges::max_element(m.tick_ms))}};
+
+    // The stage pass: where the time of a picture goes, and how much of it is waiting for the GPU.
+    out["cpu_ms_mean"] = json();
+    out["gpu_wait_ms_mean"] = json();
+    out["stages_ms"] = json();
+    if (m.stages && m.frames_per_pass > 0) {
+        const double frames = m.frames_per_pass;
+        json stages = json::object();
+        for (std::size_t i = 0; i < core::stage_count; ++i) {
+            const auto s = static_cast<core::stage>(i);
+            if (const auto ns = m.stages->totals.at(s)) {
+                std::string name = core::stage_name(s);
+                std::ranges::replace(name, ' ', '_');
+                stages[name] = rounded(static_cast<double>(ns) / 1e6 / frames);
+            }
+        }
+        out["stages_ms"] = std::move(stages);
+        const double wait =
+            static_cast<double>(m.stages->totals.at(core::stage::mesh_wait)) / 1e6 / frames;
+        out["cpu_ms_mean"] = rounded(std::max(0.0, m.stages->frame_ms_mean - wait));
+        if (j.path != draw_path::software)
+            out["gpu_wait_ms_mean"] = rounded(wait);
+    }
+    out["peak_memory_mib"] = peak_memory_mib;
+    out["content"] = m.content;
+    if (m.faulted)
+        flags.emplace_back("gpu_fault");
+    if (m.time_limit)
+        flags.emplace_back("time_limit");
+    out["flags"] = flags;
+    json frames = json::array();
+    for (const auto& pass : m.pass_frame_ms) {
+        json one = json::array();
+        for (const double ms : pass)
+            one.push_back(rounded(ms));
+        frames.push_back(std::move(one));
+    }
+    out["pass_frame_ms"] = std::move(frames);
+    return out;
+}
+
+json build_info() {
+#if defined(__clang__)
+    const std::string compiler =
+        "clang " + std::to_string(__clang_major__) + "." + std::to_string(__clang_minor__);
+#elif defined(__GNUC__)
+    const std::string compiler =
+        "gcc " + std::to_string(__GNUC__) + "." + std::to_string(__GNUC_MINOR__);
+#elif defined(_MSC_VER)
+    const std::string compiler = "msvc " + std::to_string(_MSC_VER);
+#else
+    const std::string compiler = "unknown";
+#endif
+#ifdef NDEBUG
+    constexpr bool assertions = false;
+#else
+    constexpr bool assertions = true;
+#endif
+    const std::string config = STARSPEED_BUILD_CONFIG;
+    return json{{"version", STARSPEED_BUILD_VERSION},
+                {"commit", STARSPEED_BUILD_COMMIT},
+                {"compiler", compiler},
+                {"config", config.empty() ? "none" : config},
+                {"assertions", assertions}};
+}
+
+json definitions() {
+    return json{
+        {"fps_avg", "frames of the timed passes over their time"},
+        {"low1", "mean time of the slowest 1% of the timed frames, as frames a second"},
+        {"p99", "the time 99% of the timed frames are at or under"},
+        {"hitches", "frames over twice the median of the same frame in the other passes, and at "
+                    "least 2 ms more"},
+        {"cpu_ms_mean", "frame time less the wait for the GPU, from the pass with stage timers"},
+        {"gpu_wait_ms_mean",
+         "estimate: the wait for the GPU, copying included, from the pass with stage timers"},
+        {"performance", "100 x the harmonic mean of the scenes' average frames a second"},
+        {"smoothness", "100 x the harmonic mean of the scenes' 1% lows"},
+        {"window", "not included: no picture is sent to a window"}};
+}
+
+json scores_of(const json& results, std::string_view set, std::span<const draw_path> paths,
+               const job& j, const std::string& unmeasured,
+               std::span<const draw_path> unavailable) {
+    json out = json::array();
+    for (const draw_path path : paths) {
+        std::vector<scored_scene> scenes;
+        std::string why = unmeasured;
+        bool failed = false, faulted = false, assertions = false;
+        for (const auto& r : results) {
+            if (text_of(r, "set") != set || text_of(r, "path") != name_of(path))
+                continue;
+            if (r.contains("error")) {
+                failed = true;
+                continue;
+            }
+            if (r.contains("flags"))
+                for (const auto& flag : r["flags"])
+                    faulted = faulted || flag == "gpu_fault";
+            if (is_scored(r))
+                scenes.push_back({text_of(r, "scene"), text_of(r, "group"), number_of(r, "fps_avg"),
+                                  number_of(r, "fps_low1")});
+        }
+        assertions = build_info()["assertions"].get<bool>();
+        const auto scored = score_of(scenes);
+        if (std::ranges::find(unavailable, path) != unavailable.end())
+            why = "not available";
+        else if (why.empty() && assertions)
+            why = "built with assertions";
+        else if (why.empty() && failed)
+            why = "a scene failed";
+        else if (why.empty() && faulted)
+            why = "the GPU failed to draw something";
+        else if (why.empty() && !scored)
+            why = "no scene is scored";
+        json one{{"set", set},
+                 {"path", name_of(path)},
+                 {"profile", name_of(j.settings_of)},
+                 {"resolution", {j.width, j.height}},
+                 {"performance", json()},
+                 {"smoothness", json()},
+                 {"why_none", why.empty() ? json() : json(why)}};
+        if (why.empty()) {
+            one["performance"] = scored->performance;
+            one["smoothness"] = scored->smoothness;
+        }
+        out.push_back(std::move(one));
+    }
+    return out;
+}
+
+std::string with_thousands(long long n) {
+    std::string out = std::to_string(n < 0 ? -n : n);
+    for (int at = static_cast<int>(out.size()) - 3; at > 0; at -= 3)
+        out.insert(static_cast<std::size_t>(at), ",");
+    return n < 0 ? "-" + out : out;
+}
+
+std::string without_places(std::string text,
+                           std::span<const std::pair<std::string, std::string>> places) {
+    for (const auto& [place, stand_in] : places) {
+        if (place.size() < 2)
+            continue;
+        for (auto at = text.find(place); at != std::string::npos;
+             at = text.find(place, at + stand_in.size()))
+            text.replace(at, place.size(), stand_in);
+    }
+    return text;
+}
+
+namespace {
+
+std::string score_words(const json& score) {
+    if (score["performance"].is_number())
+        return with_thousands(score["performance"].get<long long>()) + " / " +
+               with_thousands(score["smoothness"].get<long long>());
+    return "no score (" + text_of(score, "why_none") + ")";
+}
+
+/// The results of one path, a line to each scene and to each group over its members.
+std::string table_of(const json& results, std::string_view path) {
+    std::vector<const json*> rows;
+    for (const auto& r : results)
+        if (text_of(r, "path") == path)
+            rows.push_back(&r);
+    std::ranges::stable_sort(rows, {}, [](const json* r) {
+        return std::pair{number_of(*r, "order"), text_of(*r, "scene")};
+    });
+
+    // What the scored scenes' times come to: a scene's share of the score is its time of it.
+    std::vector<scored_scene> members;
+    for (const json* r : rows)
+        if (is_scored(*r) && number_of(*r, "fps_avg") > 0)
+            members.push_back({text_of(*r, "scene"), text_of(*r, "group"), number_of(*r, "fps_avg"),
+                               number_of(*r, "fps_low1")});
+    const auto scenes = as_scenes(members);
+    double total = 0;
+    for (const auto& s : scenes)
+        total += s.fps > 0 ? 1.0 / s.fps : 0;
+    const auto share = [total](double fps) {
+        return total > 0 && fps > 0 ? format("%.0f%%", 100.0 / fps / total) : std::string("-");
+    };
+
+    constexpr std::size_t names = 24;
+    std::string out = padded("by scene", names) + padded("avg FPS", 8, true) +
+                      padded("1% low", 9, true) + padded("P99 ms", 9, true) +
+                      padded("tick ms", 9, true) + padded("share", 7, true) + "\n";
+    const auto line = [&](const std::string& name, const json& r, const std::string& of_score) {
+        out += padded(name, names);
+        if (r.contains("error")) {
+            out += " failed: " + text_of(r, "error") + "\n";
+            return;
+        }
+        const bool drawn = r.contains("fps_avg");
+        out += padded(drawn ? format("%.0f", number_of(r, "fps_avg")) : "-", 8, true) +
+               padded(drawn ? format("%.0f", number_of(r, "fps_low1")) : "-", 9, true) +
+               padded(drawn ? format("%.1f", number_of(r["frame_ms"], "p99")) : "-", 9, true) +
+               padded(format("%.2f", number_of(r["tick_ms"], "mean")), 9, true) +
+               padded(of_score, 7, true);
+        if (text_of(r, "content") == "differs")
+            out += "  content differs";
+        out += "\n";
+    };
+    std::set<std::string> groups;
+    for (const json* r : rows) {
+        const std::string group = text_of(*r, "group");
+        if (group.empty()) {
+            line("  " + text_of(*r, "title"), *r,
+                 is_scored(*r) ? share(number_of(*r, "fps_avg")) : "-");
+            continue;
+        }
+        if (!groups.insert(group).second)
+            continue;
+        const auto made = std::ranges::find(scenes, group, &scored_scene::group);
+        // (A group has a figure only where each of its sequences has one.)
+        const bool whole = std::ranges::none_of(rows, [&](const json* m) {
+            return text_of(*m, "group") == group && m->contains("error");
+        });
+        out += padded("  " + group, names);
+        if (whole && made != scenes.end())
+            out += padded(format("%.0f", made->fps), 8, true) +
+                   padded(format("%.0f", made->low1), 9, true) + padded("", 18) +
+                   padded(share(made->fps), 7, true);
+        out += "\n";
+        for (const json* member : rows)
+            if (text_of(*member, "group") == group)
+                line("    " + text_of(*member, "title"), *member, "-");
+    }
+    return out;
+}
+
+} // namespace
+
+std::string summary(const json& file, std::string_view set_title) {
+    const auto& run = file["run"];
+    const auto& build = file["build"];
+    const auto& machine = file["machine"];
+    std::string out = "STARSPEED BENCHMARK   " + std::string(set_title) + "   " +
+                      std::to_string(run["resolution"][0].get<int>()) + "x" +
+                      std::to_string(run["resolution"][1].get<int>()) +
+                      (run.value("quick", false) ? "   quick" : "") +
+                      (run.value("custom", false) ? "   custom settings" : "") + "\n";
+    out += (text_of(machine, "cpu").empty() ? "unknown processor" : text_of(machine, "cpu")) +
+           ", " + std::to_string(machine.value("threads", 0)) + " threads";
+    if (!text_of(machine, "gpu").empty())
+        out += " / " + text_of(machine, "gpu") +
+               (machine.value("software_gpu", false) ? " (software GPU driver)" : "");
+    out += " / " + text_of(machine, "os") + " / " + text_of(build, "config") + " " +
+           text_of(build, "commit") + "\n";
+
+    // The headline is the default path where it was measured, else the first that was.
+    const json* headline = nullptr;
+    for (const auto& score : file["scores"]) {
+        if (text_of(score, "why_none") == "not available")
+            continue;
+        if (!headline || text_of(score, "path") == name_of(draw_path::readback))
+            headline = &score;
+    }
+    if (headline) {
+        const std::string path = text_of(*headline, "path");
+        const auto p = path_of(path);
+        out += "\n" + std::string(p == draw_path::readback ? "DEFAULT PATH: " : "PATH: ") +
+               std::string(p ? words_of(*p) : "") + "\n";
+        if ((*headline)["performance"].is_number())
+            out += "              Performance   Smoothness\n  " +
+                   padded(text_of(*headline, "profile"), 12) +
+                   padded(with_thousands((*headline)["performance"].get<long long>()), 11, true) +
+                   padded(with_thousands((*headline)["smoothness"].get<long long>()), 13, true) +
+                   "\n";
+        else
+            out += "  " + score_words(*headline) + "\n";
+        out += "\n" + table_of(file["results"], path);
+    }
+    std::string others;
+    for (const auto& score : file["scores"]) {
+        if (&score == headline)
+            continue;
+        const auto p = path_of(text_of(score, "path"));
+        if (p)
+            others += "  " + std::string(words_of(*p)) + ": " + score_words(score) + "\n";
+    }
+    if (!others.empty())
+        out += "\nOther paths:\n" + others;
+    out += "\nOff screen: sending the picture to the window is not included, so these do not say\n"
+           "which path is faster in play.\n";
+    return out;
+}
+
+} // namespace starspeed::games::benchmark

@@ -34,6 +34,7 @@ public:
 
     std::string name() const override;
     std::string driver() const override;
+    std::string driver_version() const override;
     int depth_bits() const override {
         return depth_format_ == SDL_GPU_TEXTUREFORMAT_D32_FLOAT ? 32 : 16;
     }

@@ -1,0 +1,94 @@
+#pragma once
+// Playing a sequence and timing its frames. Frame `i` (from 1) is drawn at i/60 of a second of
+// the game's own time, whatever the machine does, so every machine runs the same ticks for the
+// same frames; only the time each takes is read from the machine.
+
+#include "core/frame_stages.h"
+#include "ext/event_bus.h"
+#include "games/common/benchmark/sequence_json.h"
+#include "games/common/session.h"
+#include "input/recording.h"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::benchmark {
+
+/// The pictures a second the frames are drawn at, in the game's time.
+inline constexpr std::uint64_t pictures_a_second = 60;
+
+/// How often a sequence's timed passes are run: at least `min_passes`, until `min_seconds` are
+/// measured, at most `max_passes`; after `max_seconds` measured no new pass starts.
+struct pass_rules {
+    int min_passes = 3;
+    double min_seconds = 10;
+    int max_passes = 20;
+    double max_seconds = 120;
+};
+inline constexpr pass_rules quick_rules{1, 0, 1, 120};
+
+/// Whether another timed pass starts after `done` of them that measured `seconds`.
+constexpr bool another_pass(const pass_rules& rules, int done, double seconds) {
+    if (done == 0)
+        return true;
+    if (done >= rules.max_passes || seconds >= rules.max_seconds)
+        return false;
+    return done < rules.min_passes || seconds < rules.min_seconds;
+}
+
+/// What the program that runs a sequence gives the run.
+struct stage_host {
+    /// A new session with the sequence's screens on it, the random stream started again; null with
+    /// `why` set where there can be none. Called once for each pass, after the last one's session
+    /// has gone.
+    std::function<std::unique_ptr<session>(std::string& why)> start;
+    /// Called after each tick (to close a page opened over a room, say); may be empty.
+    std::function<void(session&)> after_tick;
+    /// A hash of the game's state (the screens aside); may be empty.
+    std::function<std::uint64_t()> state;
+    /// A count that moves when what draws fails and something else draws in its place; may be
+    /// empty.
+    std::function<std::uint64_t()> faults;
+    /// Where the ticks are told of, as in the game's own loop (not owned).
+    ext::event_bus* events = nullptr;
+};
+
+struct run_options {
+    pass_rules rules;
+    int width = 1920, height = 1080; ///< the picture every frame must be
+    bool between_ticks = true;       ///< smooth motion
+    bool hash_pictures = false;      ///< the software path without anti-aliasing
+    int tick_rate = 70;
+    const input::recording* recording = nullptr; ///< a replay's input
+    /// The machine's clock in nanoseconds; empty: the steady clock.
+    std::function<std::uint64_t()> now_ns;
+};
+
+/// The pass that was run with the stage timers on.
+struct stage_pass {
+    core::stage_totals totals;
+    double frame_ms_mean = 0;
+};
+
+struct measured {
+    std::string error; ///< why the sequence failed (empty: it did not)
+    int width = 0, height = 0;
+    int frames_per_pass = 0;
+    std::uint64_t ticks_per_pass = 0;
+    std::vector<std::vector<double>> pass_frame_ms; ///< empty for a sequence that draws nothing
+    std::vector<double> tick_ms;                    ///< every tick of the timed passes
+    std::optional<stage_pass> stages;
+    std::string content = "unchecked"; ///< "ok", "differs" or "unchecked"
+    bool time_limit = false;           ///< the passes stopped short of the least asked for
+    bool faulted = false;              ///< `stage_host::faults` moved
+};
+
+/// Plays `seq`: an untimed pass that warms everything and checks what is expected, the timed
+/// passes, and a pass with the stage timers on.
+measured measure(const sequence& seq, stage_host& host, const run_options& options);
+
+} // namespace starspeed::games::benchmark

@@ -95,6 +95,16 @@ public:
                            manifest_.display->smooth};
     }
 
+    std::string pack_id() const override { return manifest_.id; }
+    // (Only a game drawn in true colour has screens that fill a picture of a size it is given.)
+    bool set_picture_size(int width, int height) override {
+        if (!manifest_.display || !manifest_.display->truecolour)
+            return false;
+        manifest_.display->width = width;
+        manifest_.display->height = height;
+        return true;
+    }
+
     // (The original games' models are not a pack's: asked for by name, the run is told so.
     // Nothing is said of the setting, which the games share.)
     bool offers_gpu_models(const gpu_models_run& run, const tell_line& tell) const override {

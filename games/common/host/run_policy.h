@@ -101,6 +101,16 @@ public:
     /// The picture the game names its own size for (none: a multiple of 320 x 200).
     virtual std::optional<own_picture> picture() const { return std::nullopt; }
 
+    /// The game's own name for saves and files, where it is a game made of files (empty: not).
+    virtual std::string pack_id() const { return {}; }
+    /// Has the game drawn in a picture of `width` x `height` pixels in place of the size it names,
+    /// each screen at the whole pixels to a unit that fill it: before the modules load. False for
+    /// a game whose picture's size cannot be chosen.
+    virtual bool set_picture_size(int width, int height) {
+        (void)width, (void)height;
+        return false;
+    }
+
     /// Whether `run` may draw the original games' models with the GPU, now or once the player asks
     /// for it in the settings; where it may not and they are asked for, `tell` is told so.
     virtual bool offers_gpu_models(const gpu_models_run& run, const tell_line& tell) const = 0;

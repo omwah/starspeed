@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -108,6 +109,12 @@ public:
     virtual std::string name() const = 0;
     /// The graphics driver's name ("vulkan"); empty when unknown.
     virtual std::string driver() const { return {}; }
+    /// The driver's version as it gives it; empty when unknown.
+    virtual std::string driver_version() const { return {}; }
+    /// The times a painter could not have this device draw what it asked: a layer it then drew
+    /// itself, or a model left out. A measure of the device's speed is none where this has moved.
+    std::uint64_t faults() const { return faults_; }
+    void note_fault() { ++faults_; }
     /// The bits of its depth: 32 (a float), or 16 where the device has no 32-bit depth (then a
     /// raised face, `present::raised_depth`, is not raised).
     virtual int depth_bits() const { return 32; }
@@ -143,6 +150,9 @@ public:
         (void)layer, (void)rgba;
         return core::fail(core::errc::unsupported, "gpu: this device draws no whole layer");
     }
+
+private:
+    std::atomic<std::uint64_t> faults_{0};
 };
 
 /// The words of the error that says a GPU device lacks a feature the game needs to draw on it (a

@@ -22,7 +22,7 @@ set(STARSPEED_LAYER_core
   # games/common
   game_animation game_world game_ui game_sequence game_dialog game_dialog_data game_controls
   game_trade game_survey game_space3d game_present game_flight game_combat game_screens game_combat_screen
-  game_session game_campaign_text game_campaign game_hooks game_script game_host game_module_common)
+  game_session game_benchmark game_campaign_text game_campaign game_hooks game_script game_host game_module_common)
 set(STARSPEED_LAYER_dos16
   # engine/dos16
   dos16_formats dos16_audio dos16_sim import

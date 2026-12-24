@@ -1,0 +1,129 @@
+#include "games/common/benchmark/stats.h"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <numeric>
+
+namespace starspeed::games::benchmark {
+
+double mean(std::span<const double> values) {
+    if (values.empty())
+        return 0;
+    return std::accumulate(values.begin(), values.end(), 0.0) / static_cast<double>(values.size());
+}
+
+double percentile(std::span<const double> values, double part) {
+    if (values.empty())
+        return 0;
+    std::vector<double> sorted(values.begin(), values.end());
+    std::ranges::sort(sorted);
+    // (A hair under, so that 0.99 of 100 is place 99 and not 100.)
+    const double place = std::ceil(part * static_cast<double>(sorted.size()) - 1e-9);
+    const auto at = static_cast<std::size_t>(std::max(1.0, place)) - 1;
+    return sorted[std::min(at, sorted.size() - 1)];
+}
+
+double fps_average(std::span<const double> frame_ms) {
+    const double total = std::accumulate(frame_ms.begin(), frame_ms.end(), 0.0);
+    return total > 0 ? static_cast<double>(frame_ms.size()) * 1000.0 / total : 0;
+}
+
+double fps_low1(std::span<const double> frame_ms) {
+    if (frame_ms.empty())
+        return 0;
+    std::vector<double> sorted(frame_ms.begin(), frame_ms.end());
+    std::ranges::sort(sorted, std::greater<>{});
+    sorted.resize(low1_count(sorted.size()));
+    const double slow = mean(sorted);
+    return slow > 0 ? 1000.0 / slow : 0;
+}
+
+double harmonic_mean(std::span<const double> values) {
+    double sum = 0;
+    for (const double v : values) {
+        if (!(v > 0))
+            return 0;
+        sum += 1.0 / v;
+    }
+    return sum > 0 ? static_cast<double>(values.size()) / sum : 0;
+}
+
+std::size_t hitches(const std::vector<std::vector<double>>& passes) {
+    if (passes.size() < 2)
+        return 0;
+    std::size_t frames = passes.front().size();
+    for (const auto& pass : passes)
+        frames = std::min(frames, pass.size());
+    std::size_t found = 0;
+    std::vector<double> same(passes.size());
+    for (std::size_t i = 0; i < frames; ++i) {
+        for (std::size_t p = 0; p < passes.size(); ++p)
+            same[p] = passes[p][i];
+        std::ranges::sort(same);
+        const std::size_t half = same.size() / 2;
+        const double median =
+            same.size() % 2 != 0 ? same[half] : (same[half - 1] + same[half]) / 2.0;
+        for (const double ms : same)
+            if (ms > 2 * median && ms >= median + 2.0)
+                ++found;
+    }
+    return found;
+}
+
+double pass_spread_percent(const std::vector<std::vector<double>>& passes) {
+    std::vector<double> rates;
+    for (const auto& pass : passes)
+        rates.push_back(fps_average(pass));
+    const double middle = mean(rates);
+    if (!(middle > 0))
+        return 0;
+    const auto [low, high] = std::ranges::minmax(rates);
+    return (high - low) * 100.0 / middle;
+}
+
+bool drifting(const std::vector<std::vector<double>>& passes) {
+    if (passes.size() < 2)
+        return false;
+    const double first = fps_average(passes.front());
+    const double last = fps_average(passes.back());
+    return first > 0 && std::abs(last - first) > 0.05 * first;
+}
+
+std::vector<scored_scene> as_scenes(std::span<const scored_scene> members) {
+    std::vector<scored_scene> out;
+    std::vector<bool> taken(members.size(), false);
+    for (std::size_t i = 0; i < members.size(); ++i) {
+        if (taken[i])
+            continue;
+        if (members[i].group.empty()) {
+            out.push_back(members[i]);
+            continue;
+        }
+        std::vector<double> fps, low1;
+        for (std::size_t j = i; j < members.size(); ++j)
+            if (members[j].group == members[i].group) {
+                taken[j] = true;
+                fps.push_back(members[j].fps);
+                low1.push_back(members[j].low1);
+            }
+        out.push_back(
+            {members[i].group, members[i].group, harmonic_mean(fps), harmonic_mean(low1)});
+    }
+    return out;
+}
+
+std::optional<score> score_of(std::span<const scored_scene> members) {
+    std::vector<double> fps, low1;
+    for (const auto& scene : as_scenes(members)) {
+        fps.push_back(scene.fps);
+        low1.push_back(scene.low1);
+    }
+    const double average = harmonic_mean(fps);
+    const double smooth = harmonic_mean(low1);
+    if (!(average > 0) || !(smooth > 0))
+        return std::nullopt;
+    return score{std::llround(100.0 * average), std::llround(100.0 * smooth)};
+}
+
+} // namespace starspeed::games::benchmark

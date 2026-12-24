@@ -663,6 +663,7 @@ void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> dr
     const bool laid =
         !gpu.lost() && gpu.draw_layer_over(target.width, target.height, cut, draws, target.rgba);
     if (!laid) {
+        gpu.note_fault();
         // (The GPU could not draw the layer, lost or refusing: the frame's meshes are drawn in
         // software.)
         const core::stage_scope painting(core::stage::mesh_paint);
@@ -1011,9 +1012,11 @@ private:
         }
         if (gpu_->lost())
             return nullptr;
-        if (!refused.empty())
+        if (!refused.empty()) {
+            gpu_->note_fault();
             std::fprintf(stderr, "warning: %s; a model is drawn without what was refused\n",
                          refused.c_str());
+        }
         return &uploaded_.emplace(&model, std::move(kept)).first->second;
     }
 

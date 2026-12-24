@@ -1,0 +1,332 @@
+// The benchmark's library: its arithmetic against numbers worked out by hand, the sequence files it
+// reads, the frame loop on a clock of the test's own, and the shape of what it writes. Nothing here
+// says how fast anything is.
+
+#include "games/common/benchmark/plan.h"
+#include "games/common/benchmark/report.h"
+#include "games/common/benchmark/run.h"
+#include "games/common/benchmark/sequence_json.h"
+#include "games/common/benchmark/stats.h"
+#include "games/common/session.h"
+#include "games/common/ui/ui.h"
+
+#include <gtest/gtest.h>
+#include <numeric>
+
+namespace {
+
+using namespace starspeed;
+using namespace starspeed::games;
+namespace bench = starspeed::games::benchmark;
+using nlohmann::json;
+
+TEST(benchmark_stats, averages_and_the_slowest_hundredth) {
+    // 198 frames of 10 ms and two of 40 ms: 200 frames in 2,060 ms.
+    std::vector<double> frames(198, 10.0);
+    frames.push_back(40);
+    frames.push_back(40);
+    EXPECT_DOUBLE_EQ(bench::fps_average(frames), 200 * 1000.0 / 2060);
+    EXPECT_EQ(bench::low1_count(200), 2u);
+    EXPECT_EQ(bench::low1_count(201), 3u);
+    EXPECT_EQ(bench::low1_count(3600), 36u);
+    EXPECT_DOUBLE_EQ(bench::fps_low1(frames), 25.0);
+    // Place 198 of 200 is still 10 ms; place 199 is the first of 40.
+    EXPECT_DOUBLE_EQ(bench::percentile(frames, 0.99), 10.0);
+    EXPECT_DOUBLE_EQ(bench::percentile(frames, 0.995), 40.0);
+    EXPECT_DOUBLE_EQ(bench::percentile(frames, 0.5), 10.0);
+    EXPECT_DOUBLE_EQ(bench::fps_average({}), 0);
+    EXPECT_DOUBLE_EQ(bench::fps_low1({}), 0);
+}
+
+TEST(benchmark_stats, hitches_spread_and_drift) {
+    const std::vector<std::vector<double>> passes{{5, 5, 8}, {5, 5, 8}, {5, 11, 8}};
+    EXPECT_EQ(bench::hitches(passes), 1u); // (11 ms where the same frame took 5: heavy 8s are not)
+    EXPECT_EQ(bench::hitches({{5, 50}}), 0u); // (one pass has nothing to compare with)
+    EXPECT_EQ(bench::hitches({{1, 1}, {1, 2.5}, {1, 1}}), 0u); // (not 2 ms more)
+    EXPECT_DOUBLE_EQ(bench::pass_spread_percent({{10}, {10}}), 0);
+    EXPECT_NEAR(bench::pass_spread_percent({{10}, {12.5}}), 20.0 * 100 / 90, 1e-9);
+    EXPECT_TRUE(bench::drifting({{10}, {12.5}}));
+    EXPECT_FALSE(bench::drifting({{10}, {13}, {10.1}}));
+}
+
+TEST(benchmark_stats, the_score_is_the_harmonic_mean_and_a_group_is_one_scene) {
+    const auto of = [](std::vector<bench::scored_scene> scenes) {
+        return bench::score_of(scenes).value();
+    };
+    EXPECT_EQ(of({{"a", "", 40, 20}, {"b", "", 1000, 500}}).performance, 7692);
+    EXPECT_EQ(of({{"a", "", 40, 20}, {"b", "", 1000, 500}}).smoothness, 3846);
+    EXPECT_EQ(of({{"a", "", 80, 1}, {"b", "", 1000, 1}}).performance, 14815);
+    EXPECT_EQ(of({{"a", "", 40, 1}, {"b", "", 2000, 1}}).performance, 7843);
+    // Three sequences of one group (40, 60 and 120, whose harmonic mean is 60) weigh as one scene
+    // beside one of 120: 2 / (1/60 + 1/120) = 80.
+    const auto grouped =
+        of({{"x", "g", 40, 40}, {"y", "g", 60, 60}, {"z", "", 120, 120}, {"w", "g", 120, 120}});
+    EXPECT_EQ(grouped.performance, 8000);
+    EXPECT_FALSE(bench::score_of({}));
+    EXPECT_FALSE(bench::score_of(std::vector<bench::scored_scene>{{"a", "", 0, 0}}));
+}
+
+TEST(benchmark_passes, at_least_three_and_ten_seconds_at_most_twenty) {
+    const bench::pass_rules rules;
+    EXPECT_TRUE(bench::another_pass(rules, 0, 0));
+    EXPECT_TRUE(bench::another_pass(rules, 2, 60));
+    EXPECT_FALSE(bench::another_pass(rules, 3, 60));
+    EXPECT_TRUE(bench::another_pass(rules, 3, 9));
+    EXPECT_FALSE(bench::another_pass(rules, 20, 1));
+    EXPECT_FALSE(bench::another_pass(rules, 1, 120));
+    EXPECT_FALSE(bench::another_pass(bench::quick_rules, 1, 0));
+}
+
+TEST(benchmark_sequence, is_read_and_what_is_wrong_is_refused) {
+    const auto read = bench::parse_sequence(
+        R"({"format": 1, "title": "Ark", "kind": "scene3d", "scene3d": "ark", "args": {"to": 1},
+            "answers": [2, 1], "frames": 1200, "group": "ladder",
+            "expect": [{"tick": 7, "picture": "0123456789abcdef"}]})",
+        "ark");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->name, "ark");
+    EXPECT_EQ(read->scene, "ark");
+    EXPECT_EQ(read->arguments, R"({"to":1})");
+    EXPECT_EQ(read->answers, (std::vector<int>{2, 1}));
+    EXPECT_EQ(read->group, "ladder");
+    EXPECT_FALSE(read->seed);
+    ASSERT_EQ(read->expect.size(), 1u);
+    EXPECT_TRUE(bench::counts(*read));
+
+    const auto fight = bench::parse_sequence(
+        R"({"format": 1, "title": "F", "kind": "replay", "recording": "a.input",
+            "fight": {"species": 2}, "frames": 599})",
+        "f");
+    ASSERT_TRUE(fight) << fight.error().message;
+    EXPECT_EQ(fight->fight->level, 2);
+    EXPECT_FALSE(bench::counts(*fight)); // (too short to be scored)
+
+    const std::string head = R"({"format": 1, "title": "t", "frames": 600, )";
+    for (const std::string rest :
+         {R"("kind": "scene3d"})",                              // no scene
+          R"("kind": "scene3d", "scene3d": "a", "room": "b"})", // another kind's key
+          R"("kind": "room", "room": "a", "colour": 1})",       // unknown
+          R"("kind": "room", "room": "a", "seed": -1})",        // out of range
+          R"("kind": "room", "room": "a", "draw": 1})",         // not a switch
+          R"("kind": "replay", "recording": "../a.input"})",    // outside recordings/
+          R"("kind": "replay", "recording": "a", "fight": 3})", // not a fight
+          R"("kind": "film", "scene3d": "a"})",                 // no such kind
+          R"("kind": "room", "room": "a", "expect": [{"tick": 1}]})"}) {
+        EXPECT_FALSE(bench::parse_sequence(head + rest, "bad")) << rest;
+    }
+    EXPECT_FALSE(bench::parse_sequence(
+        R"({"format": 2, "title": "t", "frames": 600, "kind": "room", "room": "a"})", "bad"));
+    EXPECT_FALSE(bench::parse_sequence(
+        R"({"format": 1, "title": "t", "frames": 59, "kind": "room", "room": "a"})", "bad"));
+    EXPECT_FALSE(bench::parse_sequence("[1]", "bad"));
+}
+
+TEST(benchmark_job, is_read_back_as_written) {
+    bench::job j;
+    j.data = "/a/pack";
+    j.sequence = "/a/pack/benchmarks/x.json";
+    j.out = "/t/result.json";
+    j.path = bench::draw_path::readback;
+    j.width = 2560;
+    j.height = 1440;
+    j.quick = true;
+    const auto read = bench::parse_job(bench::job_text(j));
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->data, j.data);
+    EXPECT_EQ(read->path, j.path);
+    EXPECT_EQ(read->width, 2560);
+    EXPECT_TRUE(read->quick);
+    EXPECT_FALSE(bench::parse_job("{}"));
+    EXPECT_EQ(bench::resolution_of("3840x2160"), (std::pair{3840, 2160}));
+    EXPECT_FALSE(bench::resolution_of("800x600"));
+}
+
+/// A screen that counts its ticks and draws a mark that moves with them; it may end itself, and
+/// may draw from a count that outlasts it.
+struct ticking_screen final : ui::screen {
+    ticking_screen(int lasts, int* kept) : lasts(lasts), kept(kept) {}
+    std::string_view name() const override { return "ticking"; }
+    ui::screen_action update(ui::screen_context&) override {
+        ++ticks;
+        if (kept)
+            ++*kept;
+        return ticks >= lasts ? ui::screen_action::quit() : ui::screen_action::none();
+    }
+    void draw(ui::screen_context& ctx) override {
+        const int at = (kept ? *kept : ticks) % 300;
+        ctx.renderer.fill_rect({}, {251}, {at, 10, 4, 4});
+    }
+    int lasts, ticks = 0;
+    int* kept;
+};
+
+struct loop {
+    std::uint64_t clock = 0;
+    int starts = 0;
+    int lasts = 1'000'000;
+    int* kept = nullptr;
+    bench::stage_host host;
+    bench::run_options options;
+    bench::sequence seq;
+    loop() {
+        host.start = [this](std::string&) {
+            ++starts;
+            auto s = std::make_unique<session>(content::font{}, ui::default_bindings());
+            s->screens().push(std::make_unique<ticking_screen>(lasts, kept));
+            return s;
+        };
+        options.width = 320;
+        options.height = 200;
+        options.hash_pictures = true;
+        options.now_ns = [this] { return clock += 1'000'000; };
+        seq.name = seq.title = "loop";
+        seq.frames = 1200;
+    }
+};
+
+TEST(benchmark_run, sixty_pictures_a_second_run_1400_ticks_in_1200_frames) {
+    loop l;
+    l.options.rules = {3, 0, 20, 120};
+    const auto m = bench::measure(l.seq, l.host, l.options);
+    ASSERT_EQ(m.error, "");
+    EXPECT_EQ(m.ticks_per_pass, 1400u);
+    EXPECT_EQ(m.frames_per_pass, 1200);
+    ASSERT_EQ(m.pass_frame_ms.size(), 3u);
+    EXPECT_EQ(m.pass_frame_ms[0].size(), 1200u);
+    EXPECT_EQ(m.tick_ms.size(), 3 * 1400u);
+    // (The screens made once and thrown away, a check pass, three timed ones and one with the stage
+    // timers, each on a session of its own.)
+    EXPECT_EQ(l.starts, 6);
+    ASSERT_TRUE(m.stages);
+    EXPECT_EQ(m.content, "unchecked");
+}
+
+TEST(benchmark_run, passes_go_on_until_ten_seconds_are_measured) {
+    loop l;
+    l.seq.frames = 600; // (the test's clock makes a frame at least 1 ms: about 2 s a pass)
+    const auto m = bench::measure(l.seq, l.host, l.options);
+    ASSERT_EQ(m.error, "");
+    double seconds = 0, but_last = 0;
+    for (std::size_t p = 0; p < m.pass_frame_ms.size(); ++p) {
+        const auto& pass = m.pass_frame_ms[p];
+        const double s = std::accumulate(pass.begin(), pass.end(), 0.0) / 1000.0;
+        seconds += s;
+        but_last += p + 1 < m.pass_frame_ms.size() ? s : 0;
+    }
+    EXPECT_GE(seconds, 10.0);
+    EXPECT_LT(but_last, 10.0);
+    EXPECT_FALSE(m.time_limit);
+}
+
+TEST(benchmark_run, says_why_a_sequence_fails_and_when_its_content_differs) {
+    {
+        loop l;
+        l.options.rules = bench::quick_rules;
+        l.lasts = 100;
+        const auto m = bench::measure(l.seq, l.host, l.options);
+        EXPECT_NE(m.error.find("ended at tick"), std::string::npos) << m.error;
+    }
+    {
+        loop l;
+        l.options.width = 640;
+        const auto m = bench::measure(l.seq, l.host, l.options);
+        EXPECT_NE(m.error.find("does not fill 640x200"), std::string::npos) << m.error;
+    }
+    {
+        loop l;
+        l.options.rules = bench::quick_rules;
+        l.seq.frames = 60;
+        int kept = 0;
+        l.kept = &kept; // (what a pass draws is then not what the one before drew)
+        const auto m = bench::measure(l.seq, l.host, l.options);
+        ASSERT_EQ(m.error, "");
+        EXPECT_EQ(m.content, "differs");
+    }
+    {
+        loop l;
+        l.options.rules = bench::quick_rules;
+        l.seq.frames = 60;
+        l.seq.expect = {{5, "0000000000000000", ""}};
+        EXPECT_EQ(bench::measure(l.seq, l.host, l.options).content, "differs");
+    }
+}
+
+TEST(benchmark_run, a_sequence_that_draws_nothing_times_its_ticks_alone) {
+    loop l;
+    l.options.rules = bench::quick_rules;
+    l.seq.draw = false;
+    const auto m = bench::measure(l.seq, l.host, l.options);
+    ASSERT_EQ(m.error, "");
+    EXPECT_TRUE(m.pass_frame_ms.empty());
+    EXPECT_FALSE(m.stages);
+    EXPECT_EQ(m.tick_ms.size(), 1400u);
+    const bench::job j;
+    const auto r = bench::result_of(l.seq, "set", j, m, 1);
+    EXPECT_FALSE(r.contains("fps_avg"));
+    EXPECT_EQ(r["passes"], 1);
+    EXPECT_FALSE(r["scored"].get<bool>());
+}
+
+TEST(benchmark_report, a_result_has_its_measures_and_a_score_says_why_it_is_none) {
+    loop l;
+    l.options.rules = {2, 0, 2, 120};
+    const bench::job j;
+    const auto r = bench::result_of(l.seq, "set", j, bench::measure(l.seq, l.host, l.options), 42);
+    for (const char* key : {"set",
+                            "scene",
+                            "title",
+                            "path",
+                            "profile",
+                            "purpose",
+                            "settings",
+                            "picture",
+                            "frames_per_pass",
+                            "ticks_per_pass",
+                            "passes",
+                            "fps_avg",
+                            "fps_low1",
+                            "low1_samples",
+                            "frame_ms",
+                            "cpu_ms_mean",
+                            "gpu_wait_ms_mean",
+                            "tick_ms",
+                            "stages_ms",
+                            "peak_memory_mib",
+                            "hitches",
+                            "pass_spread_percent",
+                            "content",
+                            "flags",
+                            "pass_frame_ms"})
+        EXPECT_TRUE(r.contains(key)) << key;
+    EXPECT_EQ(r["picture"], (json{320, 200})); // (the pictures measured)
+    EXPECT_EQ(r["low1_samples"], 24);
+    EXPECT_EQ(r["pass_frame_ms"].size(), 2u);
+    EXPECT_TRUE(r["gpu_wait_ms_mean"].is_null()); // (software waits for no GPU)
+
+    const std::vector<bench::draw_path> paths{bench::draw_path::software,
+                                              bench::draw_path::readback};
+    const std::vector<bench::draw_path> missing{bench::draw_path::readback};
+    auto results = json::array({r});
+    const auto why = [&](const std::string& unmeasured) {
+        return bench::scores_of(results, "set", paths, j, unmeasured, missing);
+    };
+    EXPECT_EQ(why("quick run")[0]["why_none"], "quick run");
+    EXPECT_EQ(why("quick run")[1]["why_none"], "not available");
+    // (A build with assertions, as the tests usually are, has no score.)
+    const bool assertions = bench::build_info()["assertions"].get<bool>();
+    EXPECT_EQ(why("")[0]["performance"].is_number(), !assertions);
+    results.push_back({{"set", "set"}, {"path", "software"}, {"error", "no"}, {"scored", true}});
+    EXPECT_TRUE(why("")[0]["performance"].is_null());
+}
+
+TEST(benchmark_report, numbers_are_grouped_and_places_are_not_told) {
+    EXPECT_EQ(bench::with_thousands(11319), "11,319");
+    EXPECT_EQ(bench::with_thousands(7), "7");
+    EXPECT_EQ(bench::with_thousands(1000000), "1,000,000");
+    const std::vector<std::pair<std::string, std::string>> places{{"/home/a/game", "<game>"},
+                                                                  {"/home/a", "<home>"}};
+    EXPECT_EQ(bench::without_places("no /home/a/game/x.json nor /home/a/y", places),
+              "no <game>/x.json nor <home>/y");
+}
+
+} // namespace

@@ -1,0 +1,682 @@
+#include "benchmark_command.h"
+
+#include "core/bytes.h"
+#include "core/process_stats.h"
+#include "core/sha256.h"
+#include "games/builtin_modules.h"
+#include "games/common/benchmark/report.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/hooks/front_end.h"
+#include "games/common/host/game_host.h"
+#include "games/common/host/run_policy.h"
+#include "games/common/module/front_end_requests.h"
+#include "games/common/present/presentation.h"
+#include "games/common/session.h"
+#include "games/wide/room/room_screen.h"
+#include "input/recording.h"
+#include "settings/settings_file.h"
+#include "vfs/vfs.h"
+
+#ifdef STARSPEED_HAVE_SDL
+#include "platform/child_process.h"
+#ifdef STARSPEED_HAVE_GPU
+#include "platform/gpu.h"
+#endif
+#endif
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+namespace starspeed::launcher {
+namespace {
+
+namespace fs = std::filesystem;
+namespace bench = games::benchmark;
+using nlohmann::json;
+
+std::string utf8(const fs::path& p) {
+    const auto text = p.u8string();
+    return std::string(text.begin(), text.end());
+}
+
+fs::path path_from(const std::string& text) {
+    return fs::path(std::u8string(text.begin(), text.end()));
+}
+
+std::optional<std::string> read_text(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return std::nullopt;
+    return std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+bool write_text(const fs::path& file, const std::string& text) {
+    std::ofstream out(file, std::ios::binary);
+    out << text;
+    return static_cast<bool>(out);
+}
+
+/// The text of a result or of a results file: bytes that are not UTF-8 are replaced.
+std::string json_text(const json& v) {
+    return v.dump(1, ' ', false, json::error_handler_t::replace) + "\n";
+}
+
+std::vector<std::string> list_of(const std::string& text) {
+    std::vector<std::string> out;
+    std::stringstream in(text);
+    for (std::string item; std::getline(in, item, ',');)
+        if (!item.empty())
+            out.push_back(item);
+    return out;
+}
+
+/// The places no result may tell, each with what stands for it.
+std::vector<std::pair<std::string, std::string>> private_places(const fs::path& data,
+                                                                const fs::path& temp) {
+    std::vector<std::pair<std::string, std::string>> out;
+    std::error_code ec;
+    const auto add = [&](const fs::path& p, const char* as) {
+        if (p.empty())
+            return;
+        out.emplace_back(utf8(fs::absolute(p, ec)), as);
+        out.emplace_back(utf8(p), as);
+    };
+    add(data, "<game>");
+    add(temp, "<temp>");
+    for (const char* name : {"HOME", "USERPROFILE"})
+        if (const char* home = std::getenv(name))
+            add(home, "<home>");
+    return out;
+}
+
+#ifdef STARSPEED_HAVE_SDL
+
+/// The standard set's folder, as it is named under the folders looked in.
+const fs::path standard_set = fs::path("packs") / "benchmark" / "standard-1";
+
+/// The standard set's folder: `named`, else under the current folder, beside the program, or in one
+/// of the five folders above it. `looked` is told each place.
+fs::path find_standard_set(const fs::path& named, const fs::path& program,
+                           std::vector<fs::path>& looked) {
+    std::error_code ec;
+    const auto holds = [&](const fs::path& dir) {
+        looked.push_back(dir);
+        return fs::is_regular_file(dir / "game.toml", ec);
+    };
+    if (!named.empty())
+        return holds(named) ? named : fs::path();
+    if (const auto here = fs::current_path(ec) / standard_set; holds(here))
+        return here;
+    fs::path at = program.parent_path();
+    for (int up = 0; up <= 5 && !at.empty(); ++up) {
+        if (holds(at / standard_set))
+            return at / standard_set;
+        if (at == at.parent_path())
+            break;
+        at = at.parent_path();
+    }
+    return {};
+}
+
+/// A hash of the set's files: of each file's name (from the set's folder) and its own hash, in the
+/// order of the names. Hidden files and Python's caches are no part of a set.
+std::string files_hash(const fs::path& dir) {
+    std::vector<std::pair<std::string, fs::path>> found;
+    std::error_code ec;
+    for (fs::recursive_directory_iterator at(dir, ec), end; !ec && at != end; at.increment(ec)) {
+        const auto name = utf8(at->path().filename());
+        if (name.starts_with(".") || name == "__pycache__") {
+            if (at->is_directory(ec))
+                at.disable_recursion_pending();
+            continue;
+        }
+        if (!at->is_symlink(ec) && at->is_regular_file(ec)) {
+            const auto relative = at->path().lexically_relative(dir).generic_u8string();
+            found.emplace_back(std::string(relative.begin(), relative.end()), at->path());
+        }
+    }
+    std::ranges::sort(found);
+    std::string list;
+    for (const auto& [name, file] : found) {
+        const auto text = read_text(file).value_or("");
+        list += name + '\n' +
+                core::sha256_hex(core::byte_view(reinterpret_cast<const std::uint8_t*>(text.data()),
+                                                 text.size())) +
+                '\n';
+    }
+    return core::sha256_hex(
+        core::byte_view(reinterpret_cast<const std::uint8_t*>(list.data()), list.size()));
+}
+
+/// The game in `dir`: its name for files and its title (none, and said, where it is not a pack
+/// whose picture can be `width` x `height`).
+std::optional<std::pair<std::string, std::string>> pack_in(const fs::path& dir, int width,
+                                                           int height) {
+    auto source = vfs::directory_source::open(dir);
+    if (!source) {
+        std::fprintf(stderr, "%s\n", source.error().message.c_str());
+        return std::nullopt;
+    }
+    vfs::vfs files;
+    files.mount("game", std::move(*source));
+    auto policy = games::run_policy_for(files);
+    if (!policy) {
+        std::fprintf(stderr, "%s\n", policy.error().message.c_str());
+        return std::nullopt;
+    }
+    if ((*policy)->pack_id().empty()) {
+        std::fprintf(stderr, "benchmark: only a game made of files (a pack) can be measured\n");
+        return std::nullopt;
+    }
+    if (!(*policy)->set_picture_size(width, height)) {
+        std::fprintf(stderr,
+                     "benchmark: %s is not drawn in true colour, so the size of its "
+                     "picture cannot be set: it cannot be measured\n",
+                     (*policy)->window_title().c_str());
+        return std::nullopt;
+    }
+    return std::pair{(*policy)->pack_id(), (*policy)->window_title()};
+}
+
+/// A folder of this run's own for the jobs, gone when the run ends.
+struct temp_folder {
+    fs::path path;
+    temp_folder() {
+        std::error_code ec;
+        const auto base = fs::temp_directory_path(ec);
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        for (int i = 0; !ec && i < 100; ++i) {
+            const auto made = base / ("starspeed-benchmark-" + std::to_string(stamp + i));
+            if (fs::create_directory(made, ec)) {
+                path = made;
+                break;
+            }
+        }
+    }
+    ~temp_folder() {
+        std::error_code ec;
+        if (!path.empty())
+            fs::remove_all(path, ec);
+    }
+    temp_folder(const temp_folder&) = delete;
+    temp_folder& operator=(const temp_folder&) = delete;
+};
+
+std::string now_text(const char* pattern) {
+    const std::time_t now = std::time(nullptr);
+    std::tm utc{};
+#ifdef _WIN32
+    gmtime_s(&utc, &now);
+#else
+    gmtime_r(&now, &utc);
+#endif
+    char out[32];
+    return std::strftime(out, sizeof(out), pattern, &utc) ? std::string(out) : std::string();
+}
+
+/// The version a set says it is (none: it does not say).
+json set_version(const fs::path& dir) {
+    const auto text = read_text(dir / "SET.json");
+    if (!text)
+        return json();
+    const auto set = json::parse(*text, nullptr, false);
+    return set.is_object() && set.contains("version") && set["version"].is_number_integer()
+               ? set["version"]
+               : json();
+}
+
+struct wanted_run {
+    std::vector<bench::draw_path> paths{bench::draw_path::software, bench::draw_path::readback};
+    int width = 1920, height = 1080;
+};
+
+/// The paths and the size asked for (none, and said, where the words are not ones).
+std::optional<wanted_run> wanted_of(const benchmark_options& o) {
+    wanted_run out;
+    if (!o.paths.empty()) {
+        out.paths.clear();
+        for (const auto& name : list_of(o.paths)) {
+            const auto path = bench::path_of(name);
+            if (!path) {
+                std::fprintf(stderr, "benchmark: there is no path '%s' (software, readback)\n",
+                             name.c_str());
+                return std::nullopt;
+            }
+            if (*path == bench::draw_path::executor) {
+                std::fprintf(stderr, "benchmark: the GPU executor's path is not measured yet\n");
+                return std::nullopt;
+            }
+            if (std::ranges::find(out.paths, *path) == out.paths.end())
+                out.paths.push_back(*path);
+        }
+        if (out.paths.empty())
+            return std::nullopt;
+    }
+    if (!o.profiles.empty())
+        for (const auto& name : list_of(o.profiles))
+            if (name != "standard") {
+                std::fprintf(stderr,
+                             "benchmark: only the standard profile is measured so far; "
+                             "'%s' is not\n",
+                             name.c_str());
+                return std::nullopt;
+            }
+    if (!o.resolution.empty()) {
+        const auto size = bench::resolution_of(o.resolution);
+        if (!size) {
+            std::fprintf(stderr, "benchmark: --benchmark-resolution is 1280x720, 1920x1080, "
+                                 "2560x1440 or 3840x2160\n");
+            return std::nullopt;
+        }
+        std::tie(out.width, out.height) = *size;
+    }
+    return out;
+}
+
+#endif
+
+} // namespace
+
+int run_benchmark(const benchmark_options& o) {
+#ifndef STARSPEED_HAVE_SDL
+    (void)o;
+    std::fprintf(stderr, "benchmark: this build has no SDL3, which the benchmark needs\n");
+    return 1;
+#else
+    const auto wanted = wanted_of(o);
+    if (!wanted)
+        return 2;
+    const auto program = path_from(platform::own_program());
+    if (program.empty()) {
+        std::fprintf(stderr, "benchmark: the program cannot find its own file\n");
+        return 1;
+    }
+
+    // What is measured: a game's own sequences, or the standard set's.
+    const bool standard = o.data.empty();
+    fs::path dir = o.data;
+    if (standard) {
+        std::vector<fs::path> looked;
+        dir = find_standard_set(o.set_dir, program, looked);
+        if (dir.empty()) {
+            std::fprintf(stderr, "benchmark: the standard set was not found. Looked in:\n");
+            for (const auto& place : looked)
+                std::fprintf(stderr, "  %s\n", place.string().c_str());
+            std::fprintf(stderr, "Name it with --benchmark-set, or measure a pack's own "
+                                 "sequences with --data.\n");
+            return 1;
+        }
+    } else if (!o.set_dir.empty()) {
+        std::fprintf(stderr, "benchmark: --data and --benchmark-set do not go together\n");
+        return 2;
+    }
+    std::error_code ec;
+    dir = fs::absolute(dir, ec);
+    const auto pack = pack_in(dir, wanted->width, wanted->height);
+    if (!pack)
+        return 1;
+    auto files = bench::sequence_files(dir / "benchmarks");
+    if (files.empty()) {
+        std::fprintf(stderr, "benchmark: %s has no sequences (benchmarks/*.json)\n",
+                     pack->second.c_str());
+        return 1;
+    }
+    const std::string set = standard ? "standard" : pack->first;
+
+    // Each file read, so that the order is the summary's and a bad one is said at once.
+    struct entry {
+        fs::path file;
+        std::optional<bench::sequence> read;
+        std::string error;
+        std::string name() const { return read ? read->name : utf8(file.stem()); }
+        int order() const { return read ? read->order : 0; }
+    };
+    std::vector<entry> entries;
+    for (const auto& file : files) {
+        entry e{file, std::nullopt, {}};
+        if (auto read = bench::read_sequence(file))
+            e.read = std::move(*read);
+        else {
+            e.error = read.error().message;
+            std::fprintf(stderr, "benchmark: %s\n", e.error.c_str());
+        }
+        entries.push_back(std::move(e));
+    }
+    std::ranges::stable_sort(entries, {},
+                             [](const entry& e) { return std::pair{e.order(), e.name()}; });
+    bool left_out = false;
+    if (!o.scenes.empty()) {
+        const auto names = list_of(o.scenes);
+        for (const auto& name : names)
+            if (std::ranges::none_of(entries, [&](const entry& e) { return e.name() == name; })) {
+                std::fprintf(stderr, "benchmark: there is no sequence '%s'\n", name.c_str());
+                return 2;
+            }
+        const auto before = entries.size();
+        std::erase_if(entries, [&](const entry& e) {
+            return std::ranges::find(names, e.name()) == names.end();
+        });
+        left_out = entries.size() != before;
+    }
+
+    const bool custom = o.antialias || o.interpolation;
+    bench::job base;
+    base.data = dir;
+    base.settings_of = custom ? bench::profile::custom : bench::profile::standard;
+    const auto settings = bench::settings_of(bench::profile::standard);
+    base.antialias = o.antialias.value_or(settings.antialias);
+    base.interpolation = o.interpolation.value_or(settings.interpolation);
+    base.width = wanted->width;
+    base.height = wanted->height;
+    base.quick = o.quick;
+    const std::string unmeasured = custom     ? "custom settings"
+                                   : o.quick  ? "quick run"
+                                   : left_out ? "scenes were left out"
+                                              : "";
+
+    const temp_folder temp;
+    if (temp.path.empty()) {
+        std::fprintf(stderr, "benchmark: no temporary folder can be made\n");
+        return 1;
+    }
+    const std::string id = now_text("%Y%m%d-%H%M%S");
+    fs::path out = o.out;
+    if (out.empty()) {
+        const auto folder = settings::default_data_dir() / "benchmarks";
+        fs::create_directories(folder, ec);
+        out = folder / (id + ".json");
+        for (int i = 2; fs::exists(out, ec); ++i)
+            out = folder / (id + "-" + std::to_string(i) + ".json");
+    }
+
+    json file{{"format", bench::results_format},
+              {"run",
+               {{"id", id},
+                {"utc", now_text("%Y-%m-%dT%H:%M:%SZ")},
+                {"custom", custom},
+                {"quick", o.quick},
+                {"complete", false},
+                {"resolution", {base.width, base.height}}}},
+              {"build", bench::build_info()},
+              {"machine",
+               {{"os", core::os_name()},
+                {"cpu", core::cpu_name()},
+                {"threads", core::cpu_threads()},
+                {"ram_mib", core::ram_mib()},
+                {"gpu", json()},
+                {"gpu_driver", json()},
+                {"software_gpu", json()}}},
+              {"definitions", bench::definitions()},
+              {"sets", json::array({{{"id", set},
+                                     {"version", set_version(dir)},
+                                     {"kind", standard ? "standard" : "pack"},
+                                     {"files_sha256", files_hash(dir)}}})},
+              {"scores", json::array()},
+              {"results", json::array()}};
+    std::string set_title = pack->second;
+    if (standard) {
+        set_title = "Standard set";
+        if (const auto version = file["sets"][0]["version"]; version.is_number_integer())
+            set_title += " " + std::to_string(version.get<int>());
+    }
+
+    // (Written once before anything is run: a file that cannot be written is found now.)
+    if (!write_text(out, json_text(file))) {
+        std::fprintf(stderr, "benchmark: cannot write %s\n", out.string().c_str());
+        return 1;
+    }
+    const auto places = private_places(dir, temp.path);
+    platform::child_environment environment;
+    environment.drop_prefix = "STARSPEED_";
+    environment.set = {{"SDL_AUDIODRIVER", "dummy"}};
+#ifdef __linux__
+    // (No window and no display: the GPU is opened on SDL's off-screen driver.)
+    environment.set.emplace_back("SDL_VIDEODRIVER", "offscreen");
+#endif
+
+    std::vector<bench::draw_path> unavailable;
+    bool failed = false;
+    int measured = 0, number = 0;
+    for (const auto path : wanted->paths) {
+        for (const auto& e : entries) {
+            bench::job j = base;
+            j.path = path;
+            j.sequence = e.file;
+            j.out = temp.path / ("result-" + std::to_string(++number) + ".json");
+            // What the result says where there is nothing measured.
+            const auto failure = [&](const std::string& why) {
+                bench::sequence unread;
+                unread.name = e.name();
+                unread.title = unread.name;
+                auto result = bench::result_head(e.read ? *e.read : unread, set, j);
+                if (!e.read)
+                    result["scored"] = true;
+                result["error"] = bench::without_places(why, places);
+                return result;
+            };
+            if (!e.read) {
+                file["results"].push_back(failure(e.error));
+                failed = true;
+                continue;
+            }
+            std::fprintf(stderr, "benchmark: %s: %s\n", std::string(bench::name_of(path)).c_str(),
+                         e.read->title.c_str());
+            const auto job_file = temp.path / ("job-" + std::to_string(number) + ".json");
+            if (!write_text(job_file, bench::job_text(j))) {
+                std::fprintf(stderr, "benchmark: cannot write a job\n");
+                return 1;
+            }
+            const auto status = platform::run_child(
+                {utf8(program), "--benchmark-child", utf8(job_file)}, environment);
+            const auto text = read_text(j.out);
+            const auto told = text ? json::parse(*text, nullptr, false) : json();
+            if (!status || !told.is_object()) {
+                const std::string why = !status ? status.error().message
+                                                : "its process ended without a result (status " +
+                                                      std::to_string(*status) +
+                                                      "): see the messages above";
+                std::fprintf(stderr, "benchmark: %s: %s\n", e.read->title.c_str(), why.c_str());
+                file["results"].push_back(failure(why));
+                failed = true;
+                continue;
+            }
+            if (told.contains("unavailable")) {
+                std::fprintf(stderr, "benchmark: %s is not available: %s\n",
+                             std::string(bench::words_of(path)).c_str(),
+                             told["unavailable"].get<std::string>().c_str());
+                unavailable.push_back(path);
+                break;
+            }
+            if (told.contains("gpu"))
+                for (const char* key : {"gpu", "gpu_driver", "software_gpu"})
+                    file["machine"][key] = told["gpu"].value(key, json());
+            auto result = told.value("result", failure("its result cannot be read"));
+            result["set"] = set;
+            if (result.contains("error")) {
+                result["error"] = bench::without_places(result["error"].get<std::string>(), places);
+                std::fprintf(stderr, "benchmark: %s: %s\n", e.read->title.c_str(),
+                             result["error"].get<std::string>().c_str());
+                failed = true;
+            } else {
+                ++measured;
+            }
+            file["results"].push_back(std::move(result));
+            file["scores"] = bench::scores_of(file["results"], set, wanted->paths, base, unmeasured,
+                                              unavailable);
+            write_text(out, json_text(file));
+        }
+    }
+    file["run"]["complete"] = true;
+    file["scores"] =
+        bench::scores_of(file["results"], set, wanted->paths, base, unmeasured, unavailable);
+    if (!write_text(out, json_text(file))) {
+        std::fprintf(stderr, "benchmark: cannot write %s\n", out.string().c_str());
+        return 1;
+    }
+    std::fputs(bench::summary(file, set_title).c_str(), stdout);
+    std::printf("Saved: %s\n", out.string().c_str());
+    return failed || measured == 0 ? 1 : 0;
+#endif
+}
+
+std::optional<bench::job> read_benchmark_job(const fs::path& path) {
+    const auto text = read_text(path);
+    if (!text) {
+        std::fprintf(stderr, "benchmark: cannot read the job %s\n", path.string().c_str());
+        return std::nullopt;
+    }
+    auto job = bench::parse_job(*text);
+    if (!job) {
+        std::fprintf(stderr, "benchmark: %s\n", job.error().message.c_str());
+        return std::nullopt;
+    }
+    return std::move(*job);
+}
+
+int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
+    const auto tell = [&job](const json& told) {
+        if (write_text(job.out, json_text(told)))
+            return 0;
+        std::fprintf(stderr, "benchmark: cannot write a result\n");
+        return 1;
+    };
+    const auto read = bench::read_sequence(job.sequence);
+    if (!read) {
+        std::fprintf(stderr, "benchmark: %s\n", read.error().message.c_str());
+        return 1;
+    }
+    const bench::sequence& seq = *read;
+    const auto fail = [&](const std::string& why) {
+        bench::measured m;
+        m.error = why;
+        // (The set is the parent's to say: it is put in as the result is gathered.)
+        return tell({{"result", bench::result_of(seq, "", job, m, 0)}});
+    };
+
+    std::shared_ptr<render::gpu_surface> gpu;
+    json gpu_told;
+    if (job.path == bench::draw_path::readback) {
+#if defined(STARSPEED_HAVE_SDL) && defined(STARSPEED_HAVE_GPU)
+        auto opened = platform::open_gpu();
+        if (!opened)
+            return tell({{"unavailable", opened.error().message}});
+        gpu = std::move(*opened);
+        stage.drawing.use_gpu(gpu);
+        std::string name = gpu->name();
+        std::string lower = name;
+        for (auto& c : lower)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const std::string driver = gpu->driver(), version = gpu->driver_version();
+        gpu_told = {{"gpu", name},
+                    {"gpu_driver", version.empty() ? driver : driver + " " + version},
+                    {"software_gpu", lower.find("llvmpipe") != std::string::npos ||
+                                         lower.find("lavapipe") != std::string::npos ||
+                                         lower.find("swiftshader") != std::string::npos}};
+#else
+        return tell({{"unavailable", "this build has no GPU path"}});
+#endif
+    } else if (job.path != bench::draw_path::software) {
+        return tell({{"unavailable", "this path is not measured yet"}});
+    }
+
+    if (!stage.engine)
+        return fail("the game cannot run a campaign: " + stage.host.why_no_campaign());
+
+    std::optional<input::recording> recording;
+    if (seq.kind == bench::sequence_kind::replay) {
+        const std::string name = "recordings/" + seq.recording;
+        const auto bytes = stage.files.read(name);
+        if (!bytes)
+            return fail(name + " cannot be read");
+        if (bytes->size() > input::max_recording_bytes)
+            return fail(name + " is larger than a recording may be");
+        auto parsed = input::parse_recording(std::string(bytes->begin(), bytes->end()), name);
+        if (!parsed)
+            return fail(parsed.error().message);
+        recording = std::move(*parsed);
+    }
+    const std::uint32_t seed = seq.seed                           ? *seq.seed
+                               : recording && recording->has_seed ? recording->seed
+                                                                  : 1;
+
+    bench::stage_host host;
+    host.events = &stage.host.events();
+    host.state = [&stage] { return stage.engine->state_hash(); };
+    if (gpu)
+        host.faults = [gpu] { return gpu->faults() + (gpu->lost() ? 1u : 0u); };
+    host.start = [&](std::string& why) -> std::unique_ptr<games::session> {
+        stage.host.random().seed(seed);
+        auto session = stage.make_session();
+        games::hooks::launch_request request;
+        request.intro = recording && recording->has_intro && recording->intro;
+        if (seq.fight) {
+            request.species = seq.fight->species;
+            request.level = seq.fight->level;
+        }
+        stage.engine->set_scene3d_answers(seq.answers);
+        stage.engine->set_room_answers(seq.answers);
+        auto screens = stage.front.start(stage.host, request);
+        if (!screens) {
+            why = screens.error().message;
+            return nullptr;
+        }
+        if (seq.kind == bench::sequence_kind::scene3d) {
+            auto scene = stage.engine->make_scene3d(seq.scene, seq.arguments, why);
+            if (!scene) {
+                why = "scene3d " + seq.scene + ": " + why;
+                return nullptr;
+            }
+            screens->clear();
+            screens->push_back(std::move(scene));
+        } else if (seq.kind == bench::sequence_kind::room) {
+            static_cast<void>(
+                stage.engine->start_new_game(games::common::walk_cluster_of(stage.files)));
+            auto room =
+                stage.engine->make_room(seq.scene, seq.arguments, why, {seq.entry, 0, nullptr});
+            if (!dynamic_cast<games::room::screen*>(room.get())) {
+                why = "room " + seq.scene + ": " + why;
+                return nullptr;
+            }
+            screens->clear();
+            screens->push_back(std::move(room));
+        }
+        for (auto& screen : *screens)
+            session->screens().push(std::move(screen));
+        return session;
+    };
+    // (With answers given, a page opened over a room is closed at once, as nobody is there.)
+    if (seq.kind == bench::sequence_kind::room && seq.answers)
+        host.after_tick = [](games::session& session) {
+            auto& stack = session.screens();
+            if (stack.size() > 1 && !dynamic_cast<const games::room::screen*>(stack.top()))
+                stack.pop();
+        };
+
+    bench::run_options options;
+    if (job.quick)
+        options.rules = bench::quick_rules;
+    options.width = job.width;
+    options.height = job.height;
+    options.between_ticks = job.interpolation;
+    options.hash_pictures = job.path == bench::draw_path::software && job.antialias == 0;
+    options.tick_rate = stage.tick_rate;
+    options.recording = recording ? &*recording : nullptr;
+    const auto measured = bench::measure(seq, host, options);
+
+    json told{{"result", bench::result_of(seq, "", job, measured, core::peak_memory_mib())}};
+    if (!gpu_told.is_null())
+        told["gpu"] = gpu_told;
+    return tell(told);
+}
+
+} // namespace starspeed::launcher

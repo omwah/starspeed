@@ -13,7 +13,7 @@ set(starspeed_core_test_libraries
   starspeed::game_session starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight
   starspeed::game_present starspeed::game_controls starspeed::game_combat starspeed::game_hooks
   starspeed::game_campaign starspeed::game_sequence starspeed::game_host starspeed_platform_codes
-  tomlplusplus::tomlplusplus GTest::gtest_main)
+  starspeed::game_benchmark tomlplusplus::tomlplusplus GTest::gtest_main)
 set(starspeed_dos16_test_libraries
   starspeed::port_files starspeed::dos16_sim starspeed::dos16_formats starspeed::dos16_audio starspeed::import
   starspeed::game_sound_data starspeed::game_dos16_combat starspeed::game_dos16_present starspeed::game_dos16_content
@@ -31,7 +31,8 @@ add_executable(starspeed_core_tests
   unit/conversation_graphs_test.cpp unit/audio_read_test.cpp unit/midi_read_test.cpp unit/game_data_list_test.cpp
   unit/input_test.cpp unit/settings_test.cpp unit/platform_codes_test.cpp unit/flight_controls_test.cpp
   unit/hooks_test.cpp unit/words_test.cpp unit/two_plane_test.cpp unit/dissolve_test.cpp
-  unit/graphics_report_test.cpp unit/sound_mixing_test.cpp unit/sequence_test.cpp unit/sky_test.cpp)
+  unit/graphics_report_test.cpp unit/sound_mixing_test.cpp unit/sequence_test.cpp unit/sky_test.cpp
+  unit/benchmark_test.cpp)
 add_executable(starspeed_dos16_tests original_names_environment.cpp
   unit/world_fields_test.cpp # (links only the core, but reads the places by the names the original games give them)
   unit/species_makers_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/opl_test.cpp
@@ -349,6 +350,19 @@ target_link_libraries(starspeed_pack_walk_tests PRIVATE starspeed::core GTest::g
 add_dependencies(starspeed_pack_walk_tests starspeed)
 starspeed_copy_runtime_dlls(starspeed_pack_walk_tests)
 gtest_discover_tests(starspeed_pack_walk_tests PROPERTIES LABELS wide)
+
+# `starspeed --benchmark` run as a program on a copy of an example pack (where the program is built with SDL3, which
+# the benchmark needs, and with Lua, which the example's script needs).
+if(TARGET starspeed::platform AND TARGET starspeed::lua)
+  add_executable(starspeed_benchmark_tests unit/benchmark_run_test.cpp)
+  target_include_directories(starspeed_benchmark_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  target_compile_definitions(starspeed_benchmark_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+                             STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")
+  target_link_libraries(starspeed_benchmark_tests PRIVATE starspeed::core nlohmann_json::nlohmann_json GTest::gtest_main)
+  add_dependencies(starspeed_benchmark_tests starspeed)
+  starspeed_copy_runtime_dlls(starspeed_benchmark_tests)
+  gtest_discover_tests(starspeed_benchmark_tests PROPERTIES LABELS wide)
+endif()
 
 # The layers of the libraries (cmake/layers.cmake): no file includes a header of a layer it may not reach,
 # and the configure-time check of the links fails where it should.

@@ -9,7 +9,7 @@ option(STARSPEED_GPU "Build the GPU path (SDL's GPU API, Vulkan and SPIR-V)" ON)
 if(SDL3_FOUND AND DEFINED SDL3_VERSION AND SDL3_VERSION VERSION_LESS 3.2)
   message(WARNING "SDL ${SDL3_VERSION} is older than 3.2: the platform layer and launcher are not built")
 elseif(SDL3_FOUND)
-  add_library(starspeed_platform STATIC sdl_platform.cpp)
+  add_library(starspeed_platform STATIC sdl_platform.cpp child_process.cpp)
   add_library(starspeed::platform ALIAS starspeed_platform)
   target_include_directories(starspeed_platform PUBLIC ${PROJECT_SOURCE_DIR}/engine)
   target_link_libraries(starspeed_platform PUBLIC starspeed::core starspeed::input

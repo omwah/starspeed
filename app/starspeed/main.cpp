@@ -13,6 +13,7 @@
 #include "audio/mt32_roms.h"
 #include "audio/mt32_synth.h"
 #include "audio/sound_switch.h"
+#include "benchmark_command.h"
 #include "content/content.h"
 #include "core/fnv.h"
 #include "core/frame_stages.h"
@@ -140,6 +141,8 @@ struct options {
     std::string room;                        // --room NAME: enter the room a script registered
     std::string room_entry;                  // --entry NAME: by this entry of its set file
     std::vector<std::pair<int, int>> clicks; // --clicks "x,y;...": clicks in the room's units
+    // --benchmark and its own options (benchmark_command.h)
+    launcher::benchmark_options benchmark;
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -207,6 +210,12 @@ int usage() {
         "with --shot or --ticks)\n"
         "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
         "[--shot FILE.png]   (headless)\n"
+        "       starspeed --benchmark [--data <pack-dir>] [--benchmark-resolution "
+        "1280x720|1920x1080|2560x1440|3840x2160] [--benchmark-paths software,readback] "
+        "[--benchmark-scenes a,b] [--benchmark-quick] [--benchmark-out FILE.json] "
+        "[--benchmark-set <dir>]\n"
+        "                 (measure the standard set's speed, or with --data that pack's own "
+        "benchmarks/*.json; no window)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");
@@ -438,9 +447,48 @@ bool parse_args(int argc, char** argv, options& o) {
             if (*v == '\0' || *end != '\0' || n < 0 || n > 2147483647ll)
                 return false;
             (a == "--ticks" ? o.scene3d_ticks : o.shot_tick) = n;
-        } else
+        } else if (a == "--benchmark")
+            o.benchmark.run = true;
+        else if (a == "--benchmark-quick")
+            o.benchmark.quick = true;
+        else if (a == "--benchmark-set" && (v = value()))
+            o.benchmark.set_dir = v;
+        else if (a == "--benchmark-out" && (v = value()))
+            o.benchmark.out = v;
+        else if (a == "--benchmark-paths" && (v = value()))
+            o.benchmark.paths = v;
+        else if (a == "--benchmark-profiles" && (v = value()))
+            o.benchmark.profiles = v;
+        else if (a == "--benchmark-scenes" && (v = value()))
+            o.benchmark.scenes = v;
+        else if (a == "--benchmark-resolution" && (v = value()))
+            o.benchmark.resolution = v;
+        else if (a == "--benchmark-child" && (v = value()))
+            o.benchmark.child = v;
+        else
             return false;
     }
+    // (A benchmark's process is given its job and nothing else; a benchmark takes its own options,
+    // --data, --antialias and --interpolation, and no other: what else it does it decides.)
+    if (!o.benchmark.child.empty())
+        return argc == 3;
+    if (o.benchmark.run) {
+        for (int i = 1; i < argc; ++i) {
+            const std::string_view a(argv[i]);
+            if (a == "--benchmark" || a == "--benchmark-quick")
+                continue;
+            if (a != "--data" && a != "--antialias" && a != "--interpolation" &&
+                !a.starts_with("--benchmark-"))
+                return false;
+            ++i; // (its value)
+        }
+        o.benchmark.data = o.data;
+        o.benchmark.antialias = o.antialias;
+        o.benchmark.interpolation = o.interpolation;
+        return true;
+    }
+    if (o.benchmark.any())
+        return false;
     // (A 3D scene or a room tried alone has no other input than its window's; their own options
     // need one of them.)
     const bool alone = !o.scene3d.empty() || !o.room.empty();
@@ -746,6 +794,22 @@ int launch(int argc, char** argv) {
     options o;
     if (!parse_args(argc, argv, o))
         return usage();
+    if (o.benchmark.run) {
+        const int status = launcher::run_benchmark(o.benchmark);
+        return status == 2 ? usage() : status;
+    }
+    // A benchmark's process: the job says which game, on which path and with which settings. It
+    // takes nothing from the player: no settings, no mods, no saved games, and no window.
+    std::optional<games::benchmark::job> job;
+    if (!o.benchmark.child.empty()) {
+        job = launcher::read_benchmark_job(o.benchmark.child);
+        if (!job)
+            return 1;
+        o.data = job->data;
+        o.save_dir = job->out.parent_path() / "saves";
+        o.mods_dir = job->out.parent_path() / "no-mods";
+        o.intro = false;
+    }
     // A recording to replay is read before anything starts, so that a bad one stops the run early.
     std::optional<input::recording> replaying;
     if (!o.replay.empty()) {
@@ -771,7 +835,7 @@ int launch(int argc, char** argv) {
         replaying = std::move(*parsed);
     }
     // (A run with no window changes no one's settings.)
-    const bool headless = !o.shot.empty() || replaying || o.walk ||
+    const bool headless = job || !o.shot.empty() || replaying || o.walk ||
                           ((!o.scene3d.empty() || !o.room.empty()) && o.scene3d_ticks);
     const bool save_dir_given = !o.save_dir.empty();
     if (o.save_dir.empty())
@@ -781,7 +845,7 @@ int launch(int argc, char** argv) {
     // program; the user's own is passed over (and left alone), so that a slip in it does not lock the game up.
     settings::settings prefs;
     const fs::path settings_path = o.settings_file.empty() ? settings::default_settings_file() : o.settings_file;
-    if (std::error_code ec; !o.settings_file.empty() || fs::exists(settings_path, ec)) {
+    if (std::error_code ec; !job && (!o.settings_file.empty() || fs::exists(settings_path, ec))) {
         std::ifstream in(settings_path);
         const std::string text((std::istreambuf_iterator<char>(in)),
                                std::istreambuf_iterator<char>());
@@ -825,6 +889,13 @@ int launch(int argc, char** argv) {
         games::present::choose_renderer(o.renderer, std::getenv("STARSPEED_RENDERER"),
                                         std::getenv("STARSPEED_SOFTWARE"), prefs.video.renderer);
     prefs.video.renderer = renderer.choice;
+    // (A benchmark measures the program's defaults with its own settings, whatever the player's.)
+    if (job) {
+        prefs = settings::settings{};
+        prefs.video.renderer = settings::renderer_choice::software;
+        prefs.video.antialias = job->antialias;
+        prefs.video.interpolation = job->interpolation;
+    }
     // (A run that only draws a picture changes no one's settings.)
     const auto preferences =
         std::make_shared<games::preferences>(prefs, headless ? fs::path() : settings_path);
@@ -859,6 +930,12 @@ int launch(int argc, char** argv) {
         return 1;
     }
     const auto policy = std::move(*picked);
+    // (A benchmark's picture is the size asked for, whatever the game's own.)
+    if (job && !policy->set_picture_size(job->width, job->height)) {
+        std::fprintf(stderr, "benchmark: the game is not drawn in true colour, so the size of its "
+                             "picture cannot be set\n");
+        return 1;
+    }
     const games::host::tell_line tell = [](const std::string& line) {
         std::fprintf(stderr, "%s\n", line.c_str());
     };
@@ -994,26 +1071,44 @@ int launch(int argc, char** argv) {
         {models_asked, prefs.video.gpu_models,
          renderer.choice == settings::renderer_choice::software, headless, !o.record.empty()},
         tell);
+    // What every session of the run is given (a benchmark makes one for each of its passes).
+    const auto set_up = [&](games::session& on, const std::shared_ptr<games::preferences>& kept) {
+        on.set_actions(actions);
+        on.set_preferences(kept);
+        on.set_quit_prompt(
+            [&](bool holds_mouse) { return front->quit_prompt(**host, holds_mouse); });
+        if (engine)
+            on.set_page_keys(
+                [engine](const input::input_state& in) { return engine->page_for_keys(in); });
+        // The screens' coming and going is told to the scripts, and what they ask for is done (a
+        // walk only reports it).
+        on.set_events(&(*host)->events());
+        if (o.walk || !engine)
+            on.set_requests((*host)->requests(), nullptr);
+        else
+            on.set_requests(
+                (*host)->requests(),
+                [engine](const games::hooks::script_request& request, std::string& why) {
+                    return engine->make_requested(request, why);
+                });
+    };
+    if (job) {
+        const launcher::benchmark_stage stage{
+            **host, engine, *front, *drawing, files, prefs.simulation.tick_rate, [&] {
+                // (Settings of its own, so that nothing of the last pass's session is told.)
+                auto kept = std::make_shared<games::preferences>(prefs, fs::path());
+                if (engine)
+                    engine->set_preferences(kept);
+                auto made = std::make_unique<games::session>(
+                    front->font(**host), bindings, front->cockpit_font(**host), &*drawing);
+                set_up(*made, kept);
+                return made;
+            }};
+        return launcher::run_benchmark_job(*job, stage);
+    }
     games::session session(front->font(**host), std::move(bindings), front->cockpit_font(**host),
                            &*drawing);
-    session.set_actions(actions);
-    session.set_preferences(preferences);
-    session.set_quit_prompt(
-        [&](bool holds_mouse) { return front->quit_prompt(**host, holds_mouse); });
-    if (engine)
-        session.set_page_keys(
-            [engine](const input::input_state& in) { return engine->page_for_keys(in); });
-    // The screens' coming and going is told to the scripts, and what they ask for is done (a walk
-    // only reports it).
-    session.set_events(&(*host)->events());
-    if (o.walk || !engine)
-        session.set_requests((*host)->requests(), nullptr);
-    else
-        session.set_requests(
-            (*host)->requests(),
-            [engine](const games::hooks::script_request& request, std::string& why) {
-                return engine->make_requested(request, why);
-            });
+    set_up(session, preferences);
     games::hooks::launch_request request;
     request.intro = o.intro && (!headless || o.intro_asked);
     if (replaying && replaying->has_intro && !o.intro_asked)

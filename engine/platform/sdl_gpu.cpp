@@ -193,6 +193,22 @@ std::string sdl_gpu_surface::driver() const {
     return driver ? driver : "";
 }
 
+std::string sdl_gpu_surface::driver_version() const {
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (device_) {
+        const auto properties = SDL_GetGPUDeviceProperties(device_);
+        const char* told =
+            SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING, nullptr);
+        if (!told)
+            told = SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_DRIVER_VERSION_STRING,
+                                         nullptr);
+        if (told)
+            return told;
+    }
+#endif
+    return {};
+}
+
 core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
                                            SDL_GPUBuffer* buffer, SDL_GPUTexture* texture,
                                            std::uint32_t w, std::uint32_t h) {
@@ -591,6 +607,8 @@ public:
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
     std::string name() const override { return gpu_->name(); }
+    std::string driver() const override { return gpu_->driver(); }
+    std::string driver_version() const override { return gpu_->driver_version(); }
     int depth_bits() const override { return gpu_->depth_bits(); }
     bool lost() const override { return gpu_->lost(); }
     core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,

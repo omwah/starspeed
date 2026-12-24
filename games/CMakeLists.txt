@@ -67,6 +67,22 @@ add_library(starspeed::game_session ALIAS starspeed_game_session)
 target_include_directories(starspeed_game_session PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_session PUBLIC starspeed::game_ui starspeed::game_present starspeed::render starspeed::input starspeed::settings)
 
+# The benchmark: its sequences, the timed run of one, the results and the scores. (What was built is
+# written into a header at each build, so that a result names the source it measured.)
+set(benchmark_build_header ${CMAKE_CURRENT_BINARY_DIR}/benchmark_build/benchmark_build.h)
+add_custom_target(starspeed_benchmark_build
+  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DOUT=${benchmark_build_header}
+          -DVERSION=${PROJECT_VERSION} -DCONFIG=$<CONFIG> -P ${PROJECT_SOURCE_DIR}/cmake/benchmark_build.cmake
+  BYPRODUCTS ${benchmark_build_header} VERBATIM)
+add_library(starspeed_game_benchmark STATIC common/benchmark/stats.cpp common/benchmark/sequence_json.cpp
+            common/benchmark/plan.cpp common/benchmark/run.cpp common/benchmark/report.cpp)
+add_library(starspeed::game_benchmark ALIAS starspeed_game_benchmark)
+add_dependencies(starspeed_game_benchmark starspeed_benchmark_build)
+target_include_directories(starspeed_game_benchmark PUBLIC ${PROJECT_SOURCE_DIR}
+                           PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/benchmark_build)
+target_link_libraries(starspeed_game_benchmark PUBLIC starspeed::game_session starspeed::sim starspeed::core
+                      starspeed::input nlohmann_json::nlohmann_json)
+
 include(embed_text)
 # The conversation graphs the build ships, from each game's folder.
 include(embed_text)
