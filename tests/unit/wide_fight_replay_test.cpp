@@ -135,7 +135,11 @@ played_struck play_struck(const input::recording& walk, toys::kind k, bool from_
     headless_run run(fight.run, fight.probe());
     auto* const wide = const_cast<combat::wide_fight*>(fight.screen->sim().wide());
     played_struck out;
+    // (A fight over before the walk is destroyed with its screen: `wide` is then no more.)
+    const auto fight_screen = run.screen_name();
     run.stop_when([&] {
+        if (run.screen_name() != fight_screen)
+            return false;
         auto& world = wide->world_ref();
         // (Before the fight's bodies are made there is no ship to be beside, and no eye.)
         if (from_outside)
