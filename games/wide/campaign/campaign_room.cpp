@@ -4,6 +4,7 @@
 #include "games/common/campaign/talks_subsystem.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/preferences.h"
+#include "games/common/screens/pilot_screen.h"
 #include "games/wide/campaign/wide_campaign.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_screen.h"
@@ -158,6 +159,19 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
             return at->second;
         return read->emplace(sprite, self->content_->sprite(sprite)).first->second;
     };
+    // (The pilot's suits, each in the colours the game holds for it, and which one is worn.)
+    if (const auto page = self->content_->pilot()) {
+        screens::pilot_choice chosen;
+        for (const auto [e, kept] : self->world().view<const variables, player_tag>().each())
+            chosen = screens::pilot_chosen(*page, kept.values, kept.texts);
+        for (std::size_t i = 0; i < page->suits.size(); ++i) {
+            const auto& suit = page->suits[i];
+            if (i == chosen.suit || !setup.dyes.contains(suit.costume))
+                setup.dyes[suit.costume] =
+                    screens::pilot_table(suit, i == chosen.suit ? chosen.scheme : 0);
+        }
+        setup.pilot_costume = page->suits[chosen.suit].costume;
+    }
     setup.cue_loops = [self](std::string_view cue) { return cue_loops(self->data().cues, cue); };
     // The words' and the strip's boxes: the pack's, each font they name one of the game's.
     if (const auto* boxes = self->content_->boxes())

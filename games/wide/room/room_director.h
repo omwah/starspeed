@@ -14,7 +14,9 @@
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/room/room_set.h"
+#include "render/renderer.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -161,6 +163,12 @@ struct room_setup {
     /// The sprite `name` (`sprites/<name>.json` or `.ase`), read, or why not.
     std::function<core::result<std::shared_ptr<const animation::sprite_sheet>>(const std::string&)>
         sprite;
+    /// The costume the chosen pilot wears, which an actor with 'pilot' takes in place of its own
+    /// (empty: the game has no pilot, and it wears its own).
+    std::string pilot_costume;
+    /// Sprites drawn in other colours, by name: each entry of a frame is put through the table
+    /// (the pilot's suits, each in its chosen colours).
+    std::map<std::string, std::array<render::color_index, 256>, std::less<>> dyes;
     /// Whether a cue of `cues.json` plays until it is stopped (none: none does).
     std::function<bool(std::string_view)> cue_loops;
     /// The pack's boxes (`layouts/boxes.json`): `speech` and `strip` lie over the room's.

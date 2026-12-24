@@ -97,6 +97,7 @@
         "facing": {"description": "The way it faces as the room is entered (default \"s\").", "$ref": "#/$defs/facing"},
         "speed": {"description": "Units a second it walks, at a scale of 100 percent (default 100).", "type": "integer", "minimum": 1, "maximum": 65536},
         "player": {"description": "true: the player's actor, walked by a click on the floor and to an object's 'walk_to'.", "type": "boolean"},
+        "pilot": {"description": "true: it wears the chosen pilot's costume (pilot.json), in its chosen colours, in place of 'costume', which a game without a pilot wears.", "type": "boolean"},
         "layer": {"type": "integer", "minimum": -65536, "maximum": 65536},
         "shown": {"type": "boolean"},
         "scaled": {"description": "false: always drawn at 100 percent (default true).", "type": "boolean"},

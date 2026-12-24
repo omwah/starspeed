@@ -29,39 +29,59 @@ content::image true_colour(const content::image& picture, bool clear) {
     return out;
 }
 
-namespace {
-
-long long light(const content::rgb& c) {
-    return 299LL * c.r + 587LL * c.g + 114LL * c.b;
-}
-
-} // namespace
-
-content::image pilot_picture(const pilot_suit& suit, std::size_t scheme) {
-    if (!suit.picture || !suit.picture->pal)
-        return {};
-    content::image painted = *suit.picture;
+std::array<render::color_index, 256> pilot_table(const pilot_suit& suit, std::size_t scheme) {
+    std::array<render::color_index, 256> table{};
+    for (std::size_t i = 0; i < table.size(); ++i)
+        table[i] = static_cast<render::color_index>(i);
     if (scheme < suit.schemes.size())
         for (const auto& ramp : suit.ramps) {
             const auto to = suit.schemes[scheme].colours.find(ramp.id);
-            const int first = std::clamp(ramp.first, 1, 255);
-            const int last = std::clamp(ramp.first + ramp.count, first, 256);
-            if (to == suit.schemes[scheme].colours.end() || last == first)
+            if (to == suit.schemes[scheme].colours.end())
                 continue;
-            long long sum = 0;
-            for (int i = first; i < last; ++i)
-                sum += light(suit.picture->pal->colors[static_cast<std::size_t>(i)]);
-            const long long mean = std::max<long long>(sum / (last - first), 1);
-            for (int i = first; i < last; ++i) {
-                const long long own = light(suit.picture->pal->colors[static_cast<std::size_t>(i)]);
-                const auto shade = [&](int value) {
-                    return static_cast<std::uint8_t>(std::min<long long>(value * own / mean, 255));
-                };
-                painted.pal->colors[static_cast<std::size_t>(i)] = {
-                    shade(to->second.r), shade(to->second.g), shade(to->second.b)};
-            }
+            for (std::size_t i = 0;
+                 i < to->second.size() && static_cast<std::size_t>(ramp.first) + i < table.size();
+                 ++i)
+                table[static_cast<std::size_t>(ramp.first) + i] =
+                    static_cast<render::color_index>(to->second[i]);
         }
-    return true_colour(painted, true);
+    return table;
+}
+
+content::image pilot_picture(const pilot_suit& suit, std::size_t scheme) {
+    if (!suit.sheet || !suit.sheet->palette)
+        return {};
+    const int tag = suit.sheet->tag_index(pilot_standing_tag);
+    if (tag < 0)
+        return {};
+    const auto& frame = suit.sheet->frames[static_cast<std::size_t>(
+        suit.sheet->tags[static_cast<std::size_t>(tag)].from)];
+    const auto& art = frame.picture;
+    if (art.format != content::pixel_format::indexed8 || !art.valid())
+        return {};
+    // (Cut to what is drawn, so that the figure fills its place whatever room the frame leaves.)
+    int left = art.width, top = art.height, right = -1, bottom = -1;
+    for (int y = 0; y < art.height; ++y)
+        for (int x = 0; x < art.width; ++x)
+            if (art.pixels[static_cast<std::size_t>(y) * art.width + x] != 0) {
+                left = std::min(left, x);
+                right = std::max(right, x);
+                top = std::min(top, y);
+                bottom = std::max(bottom, y);
+            }
+    if (right < 0)
+        return {};
+    const auto table = pilot_table(suit, scheme);
+    content::image cut;
+    cut.width = right - left + 1;
+    cut.height = bottom - top + 1;
+    cut.pal = suit.sheet->palette;
+    cut.pixels.reserve(static_cast<std::size_t>(cut.width) * cut.height);
+    for (int y = top; y <= bottom; ++y)
+        for (int x = left; x <= right; ++x) {
+            const auto entry = art.pixels[static_cast<std::size_t>(y) * art.width + x];
+            cut.pixels.push_back(entry ? static_cast<std::uint8_t>(table[entry]) : 0);
+        }
+    return true_colour(cut, true);
 }
 
 namespace {
@@ -280,14 +300,14 @@ void pilot_screen::draw(ui::screen_context& ctx) {
     ui::install_ui_palette(r);
     // The swatches: each scheme's first two colours, at entries of the palette of their own.
     std::array<content::rgb, swatches_most * 2> swatches{};
+    const auto* const colours = suit.sheet && suit.sheet->palette ? &*suit.sheet->palette : nullptr;
     const std::size_t shown = std::min(suit.schemes.size(), swatches_most);
     for (std::size_t i = 0; i < shown; ++i) {
         std::size_t n = 0;
-        for (const auto& ramp : suit.ramps) {
-            const auto found = suit.schemes[i].colours.find(ramp.id);
-            if (found != suit.schemes[i].colours.end() && n < 2)
-                swatches[i * 2 + n++] = found->second;
-        }
+        // (A ramp's colour is told by the middle of what it becomes.)
+        for (const auto& [ramp, to] : suit.schemes[i].colours)
+            if (colours && !to.empty() && n < 2)
+                swatches[i * 2 + n++] = colours->colors[to[to.size() / 2]];
         if (n == 1)
             swatches[i * 2 + 1] = swatches[i * 2];
     }

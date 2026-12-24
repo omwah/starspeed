@@ -5,6 +5,7 @@
 #include "games/common/screens/pilot_screen.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/pack/pilot_json.h"
+#include "games/wide/room/room_screen.h"
 
 #include <cstdlib>
 
@@ -125,7 +126,7 @@ TEST(long_ebb_new_pilot, keys_choose_the_suit_the_colours_and_the_name_and_the_g
     ASSERT_TRUE(skip_scenes(*game.walk));
     ASSERT_EQ(game.walk->screen_name(), "talk");
     EXPECT_EQ(game.held("pilot.suit"), "work");
-    EXPECT_EQ(game.held("pilot.scheme"), "midnight");
+    EXPECT_EQ(game.held("pilot.scheme"), "deep_blue");
     EXPECT_EQ(game.held("pilot.name"), "Ada O-Xxxxxxxxxx");
 
     // Saved and loaded, it is the same pilot; the dialog tells whose game each is.
@@ -185,7 +186,7 @@ TEST(long_ebb_new_pilot, the_pointer_chooses_and_an_emptied_name_takes_the_sugge
     ASSERT_TRUE(skip_scenes(*game.walk));
     EXPECT_EQ(game.held("pilot.name"), stepped);
     EXPECT_EQ(game.held("pilot.suit"), "patched");
-    EXPECT_EQ(game.held("pilot.scheme"), "moss");
+    EXPECT_EQ(game.held("pilot.scheme"), "tide_green");
 }
 
 /// The words the talk on top says, as a listener is told them.
@@ -210,7 +211,8 @@ TEST(long_ebb_new_pilot, the_words_name_the_pilot_and_a_game_begun_without_the_p
             const auto bytes = (*source)->read("words/warden.json");
             ASSERT_TRUE(bytes.has_value());
             auto words = nlohmann::json::parse(bytes->begin(), bytes->end());
-            words["labels"][10] = "{pilot} out.";
+            words["labels"].push_back("{pilot} out.");
+            words["nodes"][0]["right"] = {"{pilot} out."};
             auto changed = std::make_unique<vfs::memory_source>();
             changed->add("words/warden.json", words.dump());
             game.run.files.mount("named", std::move(changed));
@@ -237,38 +239,90 @@ TEST(long_ebb_new_pilot, the_words_name_the_pilot_and_a_game_begun_without_the_p
 }
 
 TEST(long_ebb_new_pilot, a_scheme_repaints_its_ramps_and_nothing_else) {
-    auto base = std::make_shared<content::image>();
-    base->width = 4;
-    base->height = 1;
-    base->pixels = {0, 1, 16, 17};
-    base->pal.emplace();
-    base->pal->colors[1] = {9, 8, 7};
-    base->pal->colors[16] = {50, 50, 50};
-    base->pal->colors[17] = {150, 150, 150};
+    auto sheet = std::make_shared<games::animation::sprite_sheet>();
+    sheet->palette.emplace();
+    sheet->palette->colors[1] = {9, 8, 7};
+    sheet->palette->colors[16] = {50, 50, 50};
+    sheet->palette->colors[40] = {200, 0, 0};
+    games::animation::sprite_frame frame;
+    frame.picture.width = 4;
+    frame.picture.height = 3;
+    frame.picture.pixels = {0, 0, 0, 0, 0, 1, 16, 0, 0, 0, 0, 0};
+    sheet->frames.push_back(frame);
+    sheet->tags.emplace_back();
+    sheet->tags.back().name = "stand_s";
     games::screens::pilot_suit suit;
-    suit.picture = base;
-    suit.ramps = {{"cloth", 16, 2}};
-    suit.schemes = {{"red", "Red", {{"cloth", {200, 0, 0}}}}};
+    suit.sheet = sheet;
+    suit.ramps = {{"first", 16, 1}};
+    suit.schemes = {{"red", "Red", {{"first", {40}}}}};
+    const auto table = games::screens::pilot_table(suit, 0);
+    EXPECT_EQ(table[16], 40);
+    EXPECT_EQ(table[1], 1);
+    EXPECT_EQ(table[17], 17);
+    // (Cut to the two pixels drawn.)
     const auto painted = games::screens::pilot_picture(suit, 0);
-    ASSERT_EQ(painted.pixels.size(), 16u);
-    EXPECT_EQ(painted.pixels[3], 0);    // (entry 0 is clear)
-    EXPECT_EQ(painted.pixels[4], 9);    // (an entry of no ramp keeps its colour)
-    EXPECT_EQ(painted.pixels[8], 100);  // (half as light as the ramp's mean)
-    EXPECT_EQ(painted.pixels[12], 255); // (half as light again, held at full)
-    EXPECT_EQ(painted.pixels[13], 0);
+    ASSERT_EQ(painted.width, 2);
+    ASSERT_EQ(painted.height, 1);
+    EXPECT_EQ(painted.pixels, (std::vector<std::uint8_t>{9, 8, 7, 255, 200, 0, 0, 255}));
+}
+
+/// A room of the pilot alone, on a plain floor.
+constexpr const char* pilot_room = R"({"format": 2, "space": [1920, 1080],
+  "walkable": [{"outline": [[0, 500], [1919, 500], [1919, 1079], [0, 1079]]}],
+  "actors": [{"id": "me", "costume": "bridge_pilot_1", "at": [960, 900], "player": true,
+              "pilot": true}]})";
+
+TEST(long_ebb_new_pilot, a_rooms_pilot_wears_the_chosen_suit_in_the_chosen_colours) {
+    SKIP_WITHOUT_LARGE_FILES();
+    std::vector<std::uint64_t> pictures;
+    for (const int scheme : {0, 1}) {
+        at_the_menu game(scheme ? "starspeed_pilot_room_b" : "starspeed_pilot_room_a");
+        auto source = std::make_unique<vfs::memory_source>();
+        source->add("rooms/dressing.json", pilot_room);
+        game.run.files.mount("dressing", std::move(source));
+        game.run.more_mods.push_back(script_mod(fresh_dir("starspeed_pilot_room_mod"),
+                                                "starspeed.room('dressing', {}, function(r) end)"));
+        ASSERT_TRUE(game.begin());
+        ASSERT_TRUE(game.open());
+        press(*game.walk, "key:up"); // (to "Another name")
+        press(*game.walk, "key:up"); // (the name)
+        press(*game.walk, "key:up"); // (the colours)
+        for (int i = 0; i < scheme; ++i)
+            press(*game.walk, "key:right");
+        press(*game.walk, "key:up"); // (the suit)
+        press(*game.walk, "key:right");
+        game.click(pilot_screen::begin_box());
+        ASSERT_TRUE(skip_scenes(*game.walk));
+        std::string why;
+        auto room = game.run.game->make_room("dressing", "", why);
+        ASSERT_NE(room, nullptr) << why;
+        auto* const made = dynamic_cast<games::room::screen*>(room.get());
+        ASSERT_NE(made, nullptr);
+        const auto& d = made->room();
+        const int me = d.find("me");
+        ASSERT_GE(me, 0);
+        EXPECT_EQ(d.at(me).record.sprite, "bridge_pilot_2");
+        ASSERT_TRUE(d.setup().dyes.contains("bridge_pilot_2"));
+        game.run.session->screens().push(std::move(room));
+        game.walk->run_ticks(4);
+        game.keep(scheme ? "pilot_room_second" : "pilot_room_first");
+        pictures.push_back(game.walk->picture_hash());
+    }
+    EXPECT_NE(pictures[0], pictures[1]);
 }
 
 TEST(long_ebb_new_pilot, a_file_that_says_wrong_is_refused_with_where) {
     SKIP_WITHOUT_LARGE_FILES();
-    vfs::vfs files;
-    auto source = vfs::directory_source::open(game_dir);
-    ASSERT_TRUE(source.has_value());
-    files.mount("pack", std::move(*source));
+    long_ebb_run run(fresh_dir("starspeed_pilot_file"));
+    ASSERT_TRUE(run.start());
+    const auto& files = run.files;
     const auto bytes = files.read("pilot.json");
     ASSERT_TRUE(bytes.has_value());
     const auto good = nlohmann::json::parse(bytes->begin(), bytes->end());
     const auto read = [&](const nlohmann::json& file) {
-        return games::pack::read_pilot_page(file.dump(), "pilot.json", files);
+        return games::pack::read_pilot_page(
+            file.dump(), "pilot.json", files,
+            [&](const std::string& name) { return run.game->content_of_game().sprite(name); });
     };
     ASSERT_TRUE(read(good).has_value()) << read(good).error().message;
     EXPECT_EQ(read(good)->names.size(), 20u);
@@ -276,10 +330,10 @@ TEST(long_ebb_new_pilot, a_file_that_says_wrong_is_refused_with_where) {
         [](auto& f) { f["name_length"] = 12; },
         [](auto& f) { f["names"].push_back("A name far too long to hold"); },
         [](auto& f) { f["names"] = nlohmann::json::array(); },
-        [](auto& f) { f["suits"][0]["picture"] = "no_such"; },
-        [](auto& f) { f["suits"][0]["ramps"]["cloth"] = {250, 16}; },
-        [](auto& f) { f["suits"][0]["schemes"][0]["colours"]["cloak"] = "#000000"; },
-        [](auto& f) { f["suits"][0]["schemes"][0]["colours"]["cloth"] = "red"; },
+        [](auto& f) { f["suits"][0]["costume"] = "no_such"; },
+        [](auto& f) { f["suits"][0]["ramps"]["first"] = {250, 16}; },
+        [](auto& f) { f["suits"][0]["schemes"][0]["colours"]["cloak"] = {1}; },
+        [](auto& f) { f["suits"][0]["schemes"][0]["colours"]["first"] = {1, 2}; },
         [](auto& f) { f["suits"][1]["id"] = "flight"; },
         [](auto& f) { f["words"].erase("begin"); },
         [](auto& f) { f["colour"] = 1; },

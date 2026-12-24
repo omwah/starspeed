@@ -60,21 +60,24 @@ core::result<int> director::add(const object_record& record) {
     object made;
     made.record = record;
     made.order = made_++;
-    if (!record.sprite.empty()) {
+    if (record.actor && record.actor->pilot && !setup_.pilot_costume.empty())
+        made.record.sprite = setup_.pilot_costume;
+    if (!made.record.sprite.empty()) {
         if (!setup_.sprite)
             return core::fail(core::errc::not_found, "the game has no sprites");
-        auto sheet = setup_.sprite(record.sprite);
+        auto sheet = setup_.sprite(made.record.sprite);
         if (!sheet)
             return core::fail(core::errc::not_found,
                               "the object " + in_quotes(record.id) + ": the sprite " +
-                                  in_quotes(record.sprite) + ": " + sheet.error().message);
+                                  in_quotes(made.record.sprite) + ": " + sheet.error().message);
         made.sheet = *sheet;
         for (const auto& [name, state] : record.states)
             if (made.sheet->tag_index(state.tag) < 0)
-                return core::fail(core::errc::invalid,
-                                  "the object " + in_quotes(record.id) + ": the state " +
-                                      in_quotes(name) + ": the sprite " + in_quotes(record.sprite) +
-                                      " has no tag " + in_quotes(state.tag));
+                return core::fail(core::errc::invalid, "the object " + in_quotes(record.id) +
+                                                           ": the state " + in_quotes(name) +
+                                                           ": the sprite " +
+                                                           in_quotes(made.record.sprite) +
+                                                           " has no tag " + in_quotes(state.tag));
         made.figure.emplace(made.sheet);
     }
     if (record.actor) {
@@ -82,9 +85,9 @@ core::result<int> director::add(const object_record& record) {
             return core::fail(core::errc::invalid,
                               "the actor " + in_quotes(record.id) + " needs a costume");
         if (const auto missing = costume_fault(*made.sheet); !missing.empty())
-            return core::fail(core::errc::invalid, "the actor " + in_quotes(record.id) +
-                                                       ": its costume " + in_quotes(record.sprite) +
-                                                       " " + missing);
+            return core::fail(core::errc::invalid,
+                              "the actor " + in_quotes(record.id) + ": its costume " +
+                                  in_quotes(made.record.sprite) + " " + missing);
         if (player() >= 0 && record.actor->player)
             return core::fail(core::errc::invalid,
                               "the actor " + in_quotes(record.id) +

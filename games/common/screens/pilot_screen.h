@@ -39,8 +39,8 @@ public:
     };
     box suit_box(std::size_t n) const;
     box colour_box(std::size_t n) const;
-    static box name_box() { return {380, 330, 300, 34}; }
-    static box another_box() { return {692, 330, 200, 34}; }
+    static box name_box() { return {380, 354, 300, 34}; }
+    static box another_box() { return {692, 354, 200, 34}; }
     static box begin_box() { return {692, 460, 200, 40}; }
     static box back_box() { return {380, 460, 160, 40}; }
 

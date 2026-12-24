@@ -2,9 +2,11 @@
 // The pilot a new game of a pack may ask for: what the pack offers (`pilot.json`), what the player
 // chose, and the game's text variables that hold the choice.
 
-#include "content/content.h"
+#include "games/common/animation/sprite.h"
 #include "games/common/world/text_variables.h"
+#include "render/renderer.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -27,7 +29,7 @@ inline constexpr std::string_view pilot_placeholder = "{pilot}";
 inline constexpr int longest_pilot_name = 24;
 inline constexpr int shortest_pilot_name_limit = 16;
 
-/// A run of a suit picture's palette entries that a colour scheme repaints.
+/// A run of a costume's palette entries that a colour scheme repaints.
 struct pilot_ramp {
     std::string id;
     int first = 0, count = 0;
@@ -35,12 +37,14 @@ struct pilot_ramp {
 
 struct pilot_scheme {
     std::string id, name;
-    std::map<std::string, content::rgb> colours; ///< by ramp: the colour of its middle shade
+    /// By ramp: the palette entry each entry of the run becomes, as many as the run is long.
+    std::map<std::string, std::vector<std::uint8_t>> colours;
 };
 
 struct pilot_suit {
     std::string id, name;
-    std::shared_ptr<const content::image> picture; ///< a palette picture; entry 0 is clear
+    std::string costume; ///< a sprite of the pack: what the page shows and a room's actor wears
+    std::shared_ptr<const animation::sprite_sheet> sheet; ///< that sprite, as read
     std::vector<pilot_ramp> ramps;
     std::vector<pilot_scheme> schemes;
 };
@@ -82,6 +86,30 @@ inline std::string pilot_name_held(const std::map<std::string, std::int64_t>& nu
     return name.empty() ? std::string(otherwise) : name;
 }
 
+/// The suit and colours the game's variables hold (the name is `pilot_name_held`'s): what is
+/// absent or no longer offered is the first.
+inline pilot_choice pilot_chosen(const pilot_page& page,
+                                 const std::map<std::string, std::int64_t>& numbers,
+                                 const text_map& texts) {
+    const auto held = [&](std::string_view variable) -> std::string {
+        const auto* const text = text_of(numbers, texts, std::string(variable));
+        return text ? *text : std::string();
+    };
+    pilot_choice out;
+    const auto suit = held(pilot_suit_variable);
+    for (std::size_t i = 0; i < page.suits.size(); ++i)
+        if (page.suits[i].id == suit)
+            out.suit = i;
+    if (out.suit < page.suits.size()) {
+        const auto scheme = held(pilot_scheme_variable);
+        const auto& schemes = page.suits[out.suit].schemes;
+        for (std::size_t i = 0; i < schemes.size(); ++i)
+            if (schemes[i].id == scheme)
+                out.scheme = i;
+    }
+    return out;
+}
+
 /// Puts the choice into the game's variables.
 inline void keep_pilot(const pilot_page& page, const pilot_choice& chosen,
                        std::map<std::string, std::int64_t>& numbers, text_map& texts) {
@@ -95,9 +123,15 @@ inline void keep_pilot(const pilot_page& page, const pilot_choice& chosen,
     (void)set_text(numbers, texts, std::string(pilot_name_variable), chosen.name);
 }
 
-/// The suit's picture in the colours of `scheme`, in true colour with coverage. Each entry of a
-/// ramp takes the scheme's colour as light or dark as that entry is beside the ramp's mean, so the
-/// picture keeps its own shading.
+/// The tag of a costume whose first frame the pilot page shows.
+inline constexpr std::string_view pilot_standing_tag = "stand_s";
+
+/// The table of 256 that puts a costume's entries in the colours of `scheme`: every entry is
+/// itself but those of the ramps the scheme names.
+std::array<render::color_index, 256> pilot_table(const pilot_suit& suit, std::size_t scheme);
+
+/// The suit's figure standing, in the colours of `scheme`, in true colour with coverage, cut to
+/// what is drawn of it (entry 0 is clear). Empty where the sheet has no colours of its own.
 content::image pilot_picture(const pilot_suit& suit, std::size_t scheme);
 
 /// A palette picture in true colour with coverage (entry 0 clear only where `clear` is set).

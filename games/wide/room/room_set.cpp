@@ -117,8 +117,8 @@ public:
         if (!one.is_object())
             return in_.fail(where, "an actor is an object, with 'id' and 'costume'");
         if (!in_.keys(one,
-                      {"id", "name", "costume", "at", "facing", "speed", "player", "layer", "shown",
-                       "scaled", "scale_speed"},
+                      {"id", "name", "costume", "at", "facing", "speed", "player", "pilot", "layer",
+                       "shown", "scaled", "scale_speed"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -152,6 +152,7 @@ public:
             !in_.number(one, "layer", -ceilings::place, ceilings::place, out.layer, inside) ||
             !in_.flag(one, "shown", out.shown, inside) ||
             !in_.flag(one, "player", a.player, inside) ||
+            !in_.flag(one, "pilot", a.pilot, inside) ||
             !in_.flag(one, "scaled", a.scaled, inside) ||
             !in_.flag(one, "scale_speed", a.scale_speed, inside))
             return false;

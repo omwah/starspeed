@@ -869,11 +869,13 @@ void screen::draw(ui::screen_context& ctx) {
         const auto& o = d.at(item.object);
         if (!o.record.shown || !o.figure)
             continue;
+        const auto dyed = d.setup().dyes.find(o.record.sprite);
+        const auto* const dye = dyed != d.setup().dyes.end() ? &dyed->second : nullptr;
         // (An actor at its scale, about its feet.)
         if (const int percent = d.scale_of(item.object); percent != 100)
-            o.figure->draw(r, {}, o.record.x, o.record.y, 0, 0, {percent, 100});
+            o.figure->draw(r, {}, o.record.x, o.record.y, 0, 0, {percent, 100}, dye);
         else
-            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y);
+            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y, {}, dye);
     }
     for (const auto& c : d.captions()) {
         render::text_style style;

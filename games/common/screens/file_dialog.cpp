@@ -258,7 +258,7 @@ void file_dialog_screen::draw(screen_context& ctx) {
                 std::min(right, beside.needed() ? beside.area.x - 1 - l.window.x : l.window.w - 1);
             const int wide = r.text_width(assets_.font, notes_[i]);
             const int room = right - x - wide - d.column_step / 14;
-            if (room >= d.column_step / 4) {
+            if (room >= std::min(r.text_width(assets_.font, name), d.column_step / 4)) {
                 name = present::ellipsize_to_width(name, assets_.font, room);
                 text(right - wide, y, notes_[i], colour);
             }

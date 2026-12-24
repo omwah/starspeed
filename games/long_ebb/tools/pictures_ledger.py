@@ -26,6 +26,16 @@ SPEAKER_SPRITES = "python3 tools/speaker_sprites.py ."
 FONT_INPUTS = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 
 
+# The three pilots: rendered frame by frame with the bridge's camera and light, then cut into sheets whose schemes'
+# colours are kept on entries of their own (tools/pilot_schemes.json).
+PILOTS = (BLENDER + "tools/bridge_pilots.py -- <A|B|C> tools/build/pilots frames && "
+          "python3 tools/bridge_pilot_sheets.py tools/build/pilots .")
+PILOT_INPUTS = ["tools/bridge_pilot_sheets.py", "tools/bridge_pilots.py", "tools/pilot_frames.py", "tools/pilot_rig.py",
+                "tools/pilot_schemes.json", "tools/pilots.py", "tools/parts.py", "tools/sdf.py", "tools/suit_a.py",
+                "tools/suit_b.py", "tools/suit_c.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py",
+                "tools/palette.json"]
+
+
 def entries():
     out = [("tools/palette.json", "tools/palette.py", "python3 tools/palette.py", [], None)]
     for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame"):
@@ -115,9 +125,9 @@ def entries():
     # the sets of the game's 3D scenes (scripts/scenes.lua), written by hand
     for n in SCENES_3D:
         out.append(("scenes/3d/%s.json" % n, HAND, "", [], None))
-    for n in ("flight", "work", "patched"):
-        out.append(("pictures/pilot_%s.png" % n, "tools/pilot_art.py", "python3 tools/pilot_art.py pictures",
-                    ["tools/pilot_art.py"], None))
+    for n in (1, 2, 3):
+        for kind in ("png", "json"):
+            out.append(("sprites/bridge_pilot_%d.%s" % (n, kind), "tools/bridge_pilot_sheets.py", PILOTS, PILOT_INPUTS, None))
     return out
 
 

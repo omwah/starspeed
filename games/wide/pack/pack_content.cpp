@@ -541,7 +541,9 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto page = read_pilot_page(**text, path, files_);
+        auto page = read_pilot_page(**text, path, files_, [this](const std::string& name) {
+            return read_sprite(name, true);
+        });
         if (!page)
             return std::unexpected(page.error());
         pilot_ = std::make_shared<const screens::pilot_page>(std::move(*page));

@@ -961,30 +961,6 @@ sha256 = "05cee27db23f934c838c31e049abdffeebf967846abf2ba68ea4db457340c36e"
 licence = "CC0-1.0"
 
 [[file]]
-path = "pictures/pilot_flight.png"
-generator = "tools/pilot_art.py"
-command = "python3 tools/pilot_art.py pictures"
-inputs = ["tools/pilot_art.py"]
-sha256 = "32d00c8be9d251a19d685126c3ec5508bc17d38d3bc3caa0b72c76ffe228699b"
-licence = "CC0-1.0"
-
-[[file]]
-path = "pictures/pilot_patched.png"
-generator = "tools/pilot_art.py"
-command = "python3 tools/pilot_art.py pictures"
-inputs = ["tools/pilot_art.py"]
-sha256 = "ce757a86ef651950d9664f11c340d45b213d8195fae803eabe32fe3191605759"
-licence = "CC0-1.0"
-
-[[file]]
-path = "pictures/pilot_work.png"
-generator = "tools/pilot_art.py"
-command = "python3 tools/pilot_art.py pictures"
-inputs = ["tools/pilot_art.py"]
-sha256 = "2ef1e709bd61541662643f717d7d2f678822696a750101497b475c0928cb1007"
-licence = "CC0-1.0"
-
-[[file]]
 path = "pictures/planets_sheet.png"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
@@ -1225,6 +1201,30 @@ command = "blender --background --factory-startup --python tools/rooms.py -- vel
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/vellid.py", "tools/orrow.py"]
 seed = 1171
 sha256 = "447fb9aefcd64b9cb6540ca5b88bfa18a3ea3ddce444437a28a94253422f4103"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bridge_pilot_1.png"
+generator = "tools/bridge_pilot_sheets.py"
+command = "blender --background --factory-startup --python tools/bridge_pilots.py -- <A|B|C> tools/build/pilots frames && python3 tools/bridge_pilot_sheets.py tools/build/pilots ."
+inputs = ["tools/bridge_pilot_sheets.py", "tools/bridge_pilots.py", "tools/pilot_frames.py", "tools/pilot_rig.py", "tools/pilot_schemes.json", "tools/pilots.py", "tools/parts.py", "tools/sdf.py", "tools/suit_a.py", "tools/suit_b.py", "tools/suit_c.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "5f6e05f53cd118f1938530db9b027a3bf1d513b7d1d4a5a415a6ee88c722f1b2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bridge_pilot_2.png"
+generator = "tools/bridge_pilot_sheets.py"
+command = "blender --background --factory-startup --python tools/bridge_pilots.py -- <A|B|C> tools/build/pilots frames && python3 tools/bridge_pilot_sheets.py tools/build/pilots ."
+inputs = ["tools/bridge_pilot_sheets.py", "tools/bridge_pilots.py", "tools/pilot_frames.py", "tools/pilot_rig.py", "tools/pilot_schemes.json", "tools/pilots.py", "tools/parts.py", "tools/sdf.py", "tools/suit_a.py", "tools/suit_b.py", "tools/suit_c.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "e1c4cc719a3432c317cf35fe456f18ecd312a259f20e7c28ed499f11f90dd307"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bridge_pilot_3.png"
+generator = "tools/bridge_pilot_sheets.py"
+command = "blender --background --factory-startup --python tools/bridge_pilots.py -- <A|B|C> tools/build/pilots frames && python3 tools/bridge_pilot_sheets.py tools/build/pilots ."
+inputs = ["tools/bridge_pilot_sheets.py", "tools/bridge_pilots.py", "tools/pilot_frames.py", "tools/pilot_rig.py", "tools/pilot_schemes.json", "tools/pilots.py", "tools/parts.py", "tools/sdf.py", "tools/suit_a.py", "tools/suit_b.py", "tools/suit_c.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "cf785b5186358ab6492fe366de7c6ebcb8f35159643070dda017613393c4c708"
 licence = "CC0-1.0"
 
 [[file]]

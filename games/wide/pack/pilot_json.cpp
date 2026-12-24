@@ -3,8 +3,6 @@
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
-#include <cctype>
-#include <cstdlib>
 #include <initializer_list>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -50,17 +48,6 @@ const json& list(const json& of, const char* key, std::size_t most, const std::s
     return of.at(key);
 }
 
-content::rgb colour(const json& value, const std::string& where) {
-    const auto text = value.is_string() ? value.get<std::string>() : std::string();
-    need(text.size() == 7 && text[0] == '#' &&
-             std::all_of(text.begin() + 1, text.end(),
-                         [](char c) { return std::isxdigit(static_cast<unsigned char>(c)) != 0; }),
-         where + "a colour is written \"#rrggbb\"");
-    const auto n = std::strtoul(text.c_str() + 1, nullptr, 16);
-    return {static_cast<std::uint8_t>(n >> 16), static_cast<std::uint8_t>(n >> 8),
-            static_cast<std::uint8_t>(n)};
-}
-
 std::shared_ptr<const content::image> picture(const std::string& name, const vfs::vfs& files,
                                               const std::string& where) {
     const std::string at = "pictures/" + name + ".png";
@@ -75,13 +62,21 @@ std::shared_ptr<const content::image> picture(const std::string& name, const vfs
     return std::make_shared<const content::image>(std::move(*image));
 }
 
-screens::pilot_suit read_suit(const json& given, const vfs::vfs& files) {
-    only(given, {"id", "name", "picture", "ramps", "schemes"}, "a suit: ");
+screens::pilot_suit read_suit(const json& given, const pilot_sprites& sprites) {
+    only(given, {"id", "name", "costume", "ramps", "schemes"}, "a suit: ");
     screens::pilot_suit suit;
     suit.id = words(given, "id", "a suit: ");
     const std::string where = "suit '" + suit.id + "': ";
     suit.name = words(given, "name", where);
-    suit.picture = picture(words(given, "picture", where), files, where);
+    suit.costume = words(given, "costume", where);
+    auto sheet = sprites(suit.costume);
+    need(sheet.has_value(), where + (sheet ? std::string() : sheet.error().message));
+    suit.sheet = std::move(*sheet);
+    need(suit.sheet->tag_index(screens::pilot_standing_tag) >= 0,
+         where + "its costume '" + suit.costume + "' has no tag '" +
+             std::string(screens::pilot_standing_tag) + "'");
+    need(suit.sheet->palette.has_value(),
+         where + "its costume '" + suit.costume + "' carries no colours");
     need(given.contains("ramps") && given.at("ramps").is_object() && !given.at("ramps").empty(),
          where + "'ramps' must name at least one run of palette entries");
     for (const auto& [id, run] : given.at("ramps").items()) {
@@ -102,9 +97,19 @@ screens::pilot_suit read_suit(const json& given, const vfs::vfs& files) {
         need(offered.contains("colours") && offered.at("colours").is_object(),
              where + "'colours' must be an object of ramps");
         for (const auto& [ramp, value] : offered.at("colours").items()) {
-            need(std::ranges::any_of(suit.ramps, [&](const auto& r) { return r.id == ramp; }),
-                 where + "there is no ramp '" + ramp + "'");
-            scheme.colours[ramp] = colour(value, where);
+            const auto run =
+                std::ranges::find_if(suit.ramps, [&](const auto& r) { return r.id == ramp; });
+            need(run != suit.ramps.end(), where + "there is no ramp '" + ramp + "'");
+            need(value.is_array() && value.size() == static_cast<std::size_t>(run->count) &&
+                     std::ranges::all_of(value,
+                                         [](const json& n) {
+                                             return n.is_number_integer() &&
+                                                    n.get<long long>() >= 1 &&
+                                                    n.get<long long>() <= 255;
+                                         }),
+                 where + "ramp '" + ramp + "' takes " + std::to_string(run->count) +
+                     " palette entries from 1 to 255");
+            scheme.colours[ramp] = value.get<std::vector<std::uint8_t>>();
         }
         suit.schemes.push_back(std::move(scheme));
     }
@@ -114,7 +119,8 @@ screens::pilot_suit read_suit(const json& given, const vfs::vfs& files) {
 } // namespace
 
 core::result<screens::pilot_page> read_pilot_page(const std::string& text, std::string_view path,
-                                                  const vfs::vfs& files) {
+                                                  const vfs::vfs& files,
+                                                  const pilot_sprites& sprites) {
     screens::pilot_page page;
     try {
         const auto file = json::parse(text);
@@ -150,7 +156,7 @@ core::result<screens::pilot_page> read_pilot_page(const std::string& text, std::
         }
         std::set<std::string> ids;
         for (const auto& given : list(file, "suits", most_suits, "")) {
-            auto suit = read_suit(given, files);
+            auto suit = read_suit(given, sprites);
             need(ids.insert(suit.id).second, "the suit '" + suit.id + "' is there twice");
             page.suits.push_back(std::move(suit));
         }

@@ -14,9 +14,9 @@ The Long Ebb's own [`pilot.json`](../../../games/long_ebb/pilot.json) is the exa
   "name_length": 16,
   "names": ["Ada Penn", "Tam Orrery"],
   "suits": [
-    {"id": "flight", "name": "Flight suit", "picture": "pilot_flight",
-     "ramps": {"cloth": [16, 16], "trim": [32, 16]},
-     "schemes": [{"id": "slate", "name": "Slate", "colours": {"cloth": "#6f7f96", "trim": "#c2a15c"}}]}
+    {"id": "flight", "name": "Flight suit", "costume": "pilot_flight",
+     "ramps": {"first": [144, 4]},
+     "schemes": [{"id": "blue", "name": "Blue", "colours": {"first": [17, 19, 21, 23]}}]}
   ]
 }
 ```
@@ -29,21 +29,29 @@ The Long Ebb's own [`pilot.json`](../../../games/long_ebb/pilot.json) is the exa
 | `names` | 1 to 200 suggested names, printable ASCII, none longer than `name_length`; one is filled in as the page opens, and "Another name" steps through them |
 | `suits` | 1 to 4 suits; the first is chosen as the page opens |
 | `suits[].id`, `name` | what the saved game holds, and what the player reads |
-| `suits[].picture` | a palette picture of `pictures/`, drawn to fit 260 by 420 with its feet at the bottom; entry 0 is clear |
-| `suits[].ramps` | the runs of the picture's palette that a scheme repaints, each `[first, count]` |
-| `suits[].schemes` | 1 to 8 colour schemes: an `id`, a `name`, and a colour for any of the ramps. The page's swatch shows the colours of the first two ramps in the order of their names |
+| `suits[].costume` | a [sprite](sprites.md) of `sprites/` with a `stand_s` tag, whose first frame the page shows, cut to what is drawn of it and fitted to 260 by 420; a room's pilot wears it (below), so it has the tags a [costume](rooms.md#walking) needs if a room is to walk it |
+| `suits[].ramps` | the runs of the sheet's palette entries that a scheme repaints, each `[first, count]` |
+| `suits[].schemes` | 1 to 8 colour schemes: an `id`, a `name`, and for any of the ramps the palette entry each of its entries becomes (as many as the run is long). The page's swatch shows the first two ramps in the order of their names |
 
-## A suit's picture
+## A suit's colours
 
-Draw the parts a scheme may repaint in runs of palette entries, each run one material from dark to light, and name the
-runs in `ramps`. An entry of a run takes the scheme's colour as light or dark as that entry is beside the mean of the
-run, so the picture keeps its shading; entries in no run keep their own colours.
+Keep the parts a scheme may repaint on runs of palette entries that nothing else of the costume uses, each run one
+material from dark to light, and name the runs in `ramps`. A scheme puts each run on other entries of
+[the game's palette](packs.md#the-games-palette); entries in no run keep their own colours. One sheet so serves every
+scheme.
 
 ## The name in the words
 
 `{pilot}` in a conversation's words ([`words/<speaker>.json`](dialogue.md)), in what is said or in a reply, is the
 pilot's name, in the lettering of whoever says it. A conversation's lines are broken by hand: leave room for
 `name_length` letters in a line that names the pilot.
+
+## The pilot in a room
+
+An actor of a [room](rooms.md#walking) with `"pilot": true` wears the chosen suit's costume in place of its own
+`costume` (which it wears in a game without a pilot). Every actor or object whose sprite is a suit's costume is drawn
+in that suit's colours: the chosen scheme for the chosen suit, the first for the others. The room takes the choice as
+it is entered.
 
 ## What is kept
 
