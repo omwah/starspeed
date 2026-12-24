@@ -42,10 +42,10 @@ ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
     talking = true
     r.thread(function()
       while true do
-        r.wait(210 + r.random(140))
+        r.wait(350 + r.random(210))
         if not talking then return end
         pilot:play("talk_" .. pilot:facing():gsub("^[ns](.)", "%1"))
-        r.wait(54)
+        r.wait(130)
         if not talking then return end
         pilot:face(pilot:facing())
       end

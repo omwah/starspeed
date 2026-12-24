@@ -215,12 +215,12 @@ def angles(which, what, k):
         a["breath"] = .005 * k
         a["nod"] = 1.5 * k
         a["elbow"] = [2 * k, 2 * k]
-    elif what == "talk":                          # a hand comes up, half open, and the head goes with the words
-        up = (.45, 1.0, .92, .4)[k]
-        a["swing"], a["elbow"] = [16 * up, 0], [82 * up, 3 * up]
-        a["inward"], a["wrist"], a["out"] = [-14 * up, 0], [(4, -10, 16, 4)[k], 0], [5 * up, 0]
-        a["nod"], a["look"], a["cock"] = (3, 9, 2, 1)[k], (-2, -4, 6, 3)[k], (1, 3, -3, -1)[k]
-        a["lean"], a["breath"] = 1.5 * up, .003 * up
+    elif what == "talk":                          # both hands turn out a little at the belt, one after the other
+        one, two = (.35, .75, 1.0, 1.0, .7, .3)[k], (.15, .5, .85, 1.0, .85, .4)[k]
+        a["swing"], a["elbow"] = [4 * one, 3 * two], [25 * one, 20 * two]
+        a["inward"] = [-5 * one, -3 * two]
+        a["wrist"] = [(0, 1, 3, 5, 3, 1)[k], (0, 0, 2, 4, 3, 1)[k]]
+        a["nod"], a["look"], a["cock"] = (1, 2.5, 4, 2.5, 1, 0)[k], (0, -1, -2, -1, 0, 0)[k], (0, .5, 1, 1, .5, 0)[k]
     elif what == "walk":
         g = STRIDE[which]
         for i in (0, 1):

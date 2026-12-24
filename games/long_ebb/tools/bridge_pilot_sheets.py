@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 from scipy.ndimage import gaussian_filter  # noqa: E402
 
 import quantise as Q  # noqa: E402
-from pilot_frames import FRAMES, KINDS, WALK  # noqa: E402
+from pilot_frames import FRAMES, KINDS, REST, WALK  # noqa: E402
 
 P = Q.pal()
 COLOURS = np.array(P["colours"], dtype=np.float32) / 255
@@ -151,10 +151,15 @@ def write(src, game, worn=None):
             sheet[y:y + h, x:x + w] = frame(src, which, name, span)
             what, way, step = name.split("_")
             frames.append({"cut": [x, y, w, h], "origin": list(FEET), "ticks": WALK[which] if what == "walk" else KINDS[what][int(step)]})
-            t = tags.setdefault("%s_%s" % (what, way), {"from": k})
-            t["to"] = k
+            t = tags.setdefault("%s_%s" % (what, way), {"from": len(frames) - 1})
+            t["to"] = len(frames) - 1
             if way == "e":
                 t["mirror_as"] = what + "_w"
+            if what == "stand" and step == "0":
+                still = [x, y, w, h]
+            if what == "talk" and int(step) == len(KINDS[what]) - 1:      # and it rests: the standing frame again
+                frames.append({"cut": still, "origin": list(FEET), "ticks": REST})
+                t["to"] += 1
         if worn:
             sheet = np.array(table(p["schemes"][worn - 1]), dtype=np.uint8)[sheet]
         Q.write_indexed(os.path.join(game, "sprites", p["sprite"] + ".png"), sheet, P)
