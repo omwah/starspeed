@@ -11,7 +11,6 @@
 #include "wide/formats/png_read.h"
 
 #include <chrono>
-#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -42,6 +41,18 @@ studio::studio_session opened(const fs::path& work) {
     auto made = studio::project::open(pack, work / "state");
     EXPECT_TRUE(made) << made.error().message;
     return {std::move(*made), STARSPEED_LAUNCHER, "test"};
+}
+
+/// A video driver with which a GPU can be had and no display is needed, as the GPU's own tests
+/// choose it: the check runs the tests with one that has none. On Linux the software Vulkan is
+/// taken where it is installed.
+void choose_drivers() {
+#ifndef _WIN32
+    setenv("SDL_VIDEODRIVER", "offscreen", 1);
+    const char* lavapipe = "/usr/share/vulkan/icd.d/lvp_icd.json";
+    if (!std::getenv("VK_ICD_FILENAMES") && fs::exists(lavapipe))
+        setenv("VK_ICD_FILENAMES", lavapipe, 1);
+#endif
 }
 
 std::vector<std::uint8_t> pixels_at(studio::stage& on, std::int64_t tick) {
@@ -102,6 +113,7 @@ TEST(StudioStage, GoingBackGivesTheSamePicture) {
 }
 
 TEST(StudioStage, GoingBackOnTheGpuGivesTheSamePicture) {
+    choose_drivers();
     auto gpu = starspeed::platform::open_gpu();
     if (!gpu) {
         const char* const required = std::getenv("STARSPEED_REQUIRE_GPU");
