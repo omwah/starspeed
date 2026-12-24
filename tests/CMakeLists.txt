@@ -105,6 +105,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/fight_sim_reads_test.cpp) # wha
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_test.cpp) # The Long Ebb, started from its directory
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_rules_test.cpp) # its rules and files
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_talk_test.cpp) # its conversations
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_captions_test.cpp) # its captions and their review
 target_sources(starspeed_wide_tests PRIVATE ../games/long_ebb/tests/long_ebb_soft_text_test.cpp) # its soft letters
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fine_text_test.cpp) # its body font drawn a pixel to a pixel on the 960 by 540 screens
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_menu_bars_test.cpp) # the bar behind its menus' chosen line covers the letters, tails included

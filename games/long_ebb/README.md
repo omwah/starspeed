@@ -451,6 +451,12 @@ calls from its own ship, and the talk is held over that ship from inside (`scene
 `sesh_ship`, the conversations' `ship_terrain`); no goods are traded on such a call, and the entries that offer a trade
 are not shown.
 
+A call fills the screen: a thin bezel with the caller's name and a signal light, the speaker, and what is said as
+captions, two lines at a time, in the people's own lettering. Return, Space, a click, the right arrow, Page Down, the
+wheel or a gamepad's south button turns the page, and the left arrow or Page Up goes back. The replies come under the
+last page. The **Review** button (or R, or a gamepad's west button) lists what has been said and answered in this talk;
+the same, or Escape, closes it ([the conversation's layout](../../docs/modding/experimental/layouts-talk.md#captions)).
+
 The speaker on the translator (the Warden, the Vellid keeper, the Orrow smith, the Sesh rider) is a sprite: it plays
 the frames of its figure with the jaw open (the Warden excepted, below) while a node's words come up, for a time the
 words' length gives (70 ticks and 4 for each letter, at most 20 seconds), and rests on its standing frame, breathing and looking about, while the

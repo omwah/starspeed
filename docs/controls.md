@@ -283,7 +283,8 @@ move a page in the program's menus, a pack's menu pages and the save and load di
 counts. A click, or Return, takes the line the page shows: a notch in the same moment is passed over. The other
 keys and the gamepad do what they always did. A list that fits its page has no bar, and the wheel does nothing
 there. In a talk with the translator the wheel over the page moves the words as its two scroll buttons do, where
-there are more of them.
+there are more of them. A pack's talk may show captions instead ([its
+keys](modding/experimental/layouts-talk.md#captions)), as The Long Ebb's does.
 
 In the ship viewer (a menu page, so the mouse is free) the left button held and dragged turns the model by hand:
 sideways turns it about its own vertical axis, up and down tips it about the screen's horizontal axis (dragging up lifts

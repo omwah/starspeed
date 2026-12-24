@@ -244,6 +244,58 @@ bool read_sprites(layout_reader& r, const json& in, layout& out) {
            r.rect(*at, "button_lit", out.button_lit_cut, where);
 }
 
+/// Reads `captions`, if given.
+bool read_captions(layout_reader& r, const json& in, layout& out) {
+    const auto at = in.find("captions");
+    if (at == in.end())
+        return true;
+    const std::string where = "'captions'";
+    auto& base = r.base();
+    layout::captions_look c;
+    const auto needed = [&](const char* key, int low, int high, int& to) {
+        return r.needed(*at, key, low, high, to, where);
+    };
+    const auto colour = [&](const char* key, int& to) { return needed(key, 0, colours, to); };
+    const auto keys = [&] {
+        const auto list = at->find("review_keys");
+        if (list == at->end() || !list->is_array() || list->size() > 8)
+            return base.fail(where, "'review_keys' must be a list of at most 8 input codes");
+        for (const auto& code : *list) {
+            if (!code.is_string())
+                return base.fail(where, "'review_keys' must be a list of at most 8 input codes");
+            c.review_keys.push_back(code.get<std::string>());
+        }
+        return true;
+    };
+    const bool ok =
+        base.keys(*at,
+                  {"bezel_top", "bezel_edge", "bezel_colour", "bezel_line", "name_colour",
+                   "light_colour", "scene", "width", "bottom", "line", "colour", "marks_colour",
+                   "shade_top", "shade_bottom", "shade_alpha", "choices_top", "choice_step",
+                   "choice_colour", "chosen_colour", "review_label", "review_button",
+                   "review_keys", "review_area", "review_panel", "review_line"},
+                  where) &&
+        needed("bezel_top", 0, far, c.bezel_top) && needed("bezel_edge", 0, far, c.bezel_edge) &&
+        colour("bezel_colour", c.bezel_colour) && colour("bezel_line", c.bezel_line) &&
+        colour("name_colour", c.name_colour) && colour("light_colour", c.light_colour) &&
+        r.point(*at, "scene", c.scene, where) && needed("width", 1, far, c.width) &&
+        needed("bottom", 0, far, c.bottom) && needed("line", 1, far, c.line) &&
+        colour("colour", c.colour) && colour("marks_colour", c.marks_colour) &&
+        needed("shade_top", 0, far, c.shade_top) &&
+        needed("shade_bottom", 0, far, c.shade_bottom) &&
+        needed("shade_alpha", 0, 255, c.shade_alpha) &&
+        needed("choices_top", 0, far, c.choices_top) &&
+        needed("choice_step", 1, far, c.choice_step) &&
+        colour("choice_colour", c.choice_colour) && colour("chosen_colour", c.chosen_colour) &&
+        base.words(*at, "review_label", c.review_label, where) &&
+        r.rect(*at, "review_button", c.review_button, where) && keys() &&
+        r.rect(*at, "review_area", c.review_area, where) &&
+        colour("review_panel", c.review_panel) && colour("review_line", c.review_line);
+    if (ok)
+        out.captions = std::move(c);
+    return ok;
+}
+
 /// What lies more than the space's size outside the space (a place may lie as far off as that
 /// on any side, and no further): its name, or nothing.
 std::string far_off_place(const layout& l) {
@@ -368,6 +420,32 @@ json talk_layout_to_json(const layout& l) {
     out["more_below"] = {{"area", rect_json(l.more_below.area)},
                          {"from", l.more_below.from},
                          {"to", l.more_below.to}};
+    if (const auto& c = l.captions)
+        out["captions"] = {{"bezel_top", c->bezel_top},
+                           {"bezel_edge", c->bezel_edge},
+                           {"bezel_colour", c->bezel_colour},
+                           {"bezel_line", c->bezel_line},
+                           {"name_colour", c->name_colour},
+                           {"light_colour", c->light_colour},
+                           {"scene", point_json(c->scene)},
+                           {"width", c->width},
+                           {"bottom", c->bottom},
+                           {"line", c->line},
+                           {"colour", c->colour},
+                           {"marks_colour", c->marks_colour},
+                           {"shade_top", c->shade_top},
+                           {"shade_bottom", c->shade_bottom},
+                           {"shade_alpha", c->shade_alpha},
+                           {"choices_top", c->choices_top},
+                           {"choice_step", c->choice_step},
+                           {"choice_colour", c->choice_colour},
+                           {"chosen_colour", c->chosen_colour},
+                           {"review_label", c->review_label},
+                           {"review_button", rect_json(c->review_button)},
+                           {"review_keys", c->review_keys},
+                           {"review_area", rect_json(c->review_area)},
+                           {"review_panel", c->review_panel},
+                           {"review_line", c->review_line}};
     return out;
 }
 
@@ -395,7 +473,8 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
                        "arrow_colour",    "arrow_flash",
                        "more_above",      "more_below",
                        "buttons_picture", "label_font",
-                       "right_label_dx",  "label_over_lit"},
+                       "right_label_dx",  "label_over_lit",
+                       "captions"},
                   "") &&
         base.space(in, out.space, "") && r.point(in, "scene", out.scene, "") &&
         base.number(in, "clear_colour", 0, colours, out.clear_colour, "") &&
@@ -428,7 +507,7 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
         r.needed(in, "arrow_colour", 0, colours, out.arrow_colour, "") &&
         r.needed(in, "arrow_flash", 0, colours, out.arrow_flash, "") &&
         r.swap(in, "more_above", out.more_above, "") &&
-        r.swap(in, "more_below", out.more_below, "");
+        r.swap(in, "more_below", out.more_below, "") && read_captions(r, in, out);
     if (!ok)
         return std::unexpected(base.error());
     if (const auto place = far_off_place(out); !place.empty())

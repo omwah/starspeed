@@ -74,6 +74,27 @@ past the window's right edge (`window`'s `x` plus its width) is cut off, and the
 `words/*.json` of a game's conversations, and every choice's label against its button, and warns of each that does
 not fit, naming the file, the node, the line and by how many units (see [the pack tool](pack-tool.md)).
 
+## Captions
+
+A layout may show the talk as a call with captions instead of the panel: `captions`, an object (the
+[schema](../schemas/talk_layout.schema.json) lists its keys, all needed but `review_label`). The other keys of the
+layout are still needed and checked, but the panel, its window and the scroll buttons are not drawn.
+
+The screen then has a thin bezel with the speaker's name, a signal light and the button of the list; the scene at
+`captions.scene`; and what the speaker says in two lines at a time over a soft shade, in the speaker's font of the
+`talk` fonts. The words are broken by their measured width (`width`), whatever line breaks the file gives them.
+Where they take more than one page, a figure says which page is shown: Return, Space, a click, the right arrow, Page
+Down, the wheel turned down or a gamepad's south button turns to the next, and the left arrow, Page Up or the wheel
+turned up goes back. Under the last page are the choices, one to a line, in the middle of the screen, in the font
+`label_font` names. The chosen one has a mark before it and another colour: Up and Down choose, Return takes it, and
+the pointer chooses the line it is over and takes it with a click.
+
+The list shows what the talk has said and what was answered since it was opened; a saved game does not keep it. Its
+button, or one of `review_keys` (input codes, such as `key:r`), opens it at its end, and either of them or Escape
+closes it. Up, Down, Page Up, Page Down and the wheel move it.
+
+The captions' colours are palette entries, and 240 to 255 hold the program's own colours while they are shown.
+
 ## Checks
 
 The file is read as the game starts. A key that is not known, a value of the wrong kind or out of range, a part that

@@ -290,6 +290,162 @@
       "minimum": 0,
       "maximum": 1
     },
+    "captions": {
+      "description": "The talk shown as a call with captions, in place of the panel.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+
+        "bezel_top",
+        "bezel_edge",
+        "bezel_colour",
+        "bezel_line",
+        "name_colour",
+        "light_colour",
+        "scene",
+        "width",
+        "bottom",
+        "line",
+        "colour",
+        "marks_colour",
+        "shade_top",
+        "shade_bottom",
+        "shade_alpha",
+        "choices_top",
+        "choice_step",
+        "choice_colour",
+        "chosen_colour",
+        "review_button",
+        "review_keys",
+        "review_area",
+        "review_panel",
+        "review_line"
+      ],
+      "properties": {
+        "bezel_top": {
+          "description": "The height of the bezel's strip along the top, which holds the name, the light and the button.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "bezel_edge": {
+          "description": "The bezel's width at the other three edges.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "bezel_colour": {
+          "description": "The bezel.",
+          "$ref": "#/$defs/colour"
+        },
+        "bezel_line": {
+          "description": "The line inside the bezel and round the button.",
+          "$ref": "#/$defs/colour"
+        },
+        "name_colour": {
+          "description": "The speaker's name, the button's label, and in the list the speaker's name and the bar.",
+          "$ref": "#/$defs/colour"
+        },
+        "light_colour": {
+          "description": "The signal light beside the name.",
+          "$ref": "#/$defs/colour"
+        },
+        "scene": {
+          "description": "Where the scene's corner is, in place of the top key `scene`.",
+          "$ref": "#/$defs/point"
+        },
+        "width": {
+          "description": "The widest a line of a caption may be.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "bottom": {
+          "description": "The foot of the lower line's room.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "line": {
+          "description": "From one line of a caption to the next.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "colour": {
+          "description": "The caption's words, and the speaker's words in the list.",
+          "$ref": "#/$defs/colour"
+        },
+        "marks_colour": {
+          "description": "The page's figure and its arrow.",
+          "$ref": "#/$defs/colour"
+        },
+        "shade_top": {
+          "description": "Where the soft shade behind the caption begins.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "shade_bottom": {
+          "description": "Where it ends.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "shade_alpha": {
+          "description": "How dark the shade grows: 0 clear, 255 black.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "choices_top": {
+          "description": "Where the first choice's line begins.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "choice_step": {
+          "description": "From one choice to the next.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "choice_colour": {
+          "description": "A choice.",
+          "$ref": "#/$defs/colour"
+        },
+        "chosen_colour": {
+          "description": "The chosen one and its mark, and the replies in the list.",
+          "$ref": "#/$defs/colour"
+        },
+        "review_label": {
+          "description": "The label of the button that opens the list (default \"Review\").",
+          "type": "string"
+        },
+        "review_button": {
+          "description": "The button, [x, y, width, height].",
+          "$ref": "#/$defs/rect"
+        },
+        "review_keys": {
+          "description": "The input codes that open and close the list.",
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "string" }
+        },
+        "review_area": {
+          "description": "Where the list is.",
+          "$ref": "#/$defs/rect"
+        },
+        "review_panel": {
+          "description": "The list's ground.",
+          "$ref": "#/$defs/colour"
+        },
+        "review_line": {
+          "description": "The list's frame.",
+          "$ref": "#/$defs/colour"
+        }
+      }
+    },
     "label_over_lit": {
       "description": "Whether the lit place's label is drawn again over its lit picture (for a lit picture that covers the whole button). Default false.",
       "type": "boolean"

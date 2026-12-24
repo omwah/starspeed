@@ -421,6 +421,28 @@ public:
     const sprite_speaker_view* speaker_sprite() const { return speaker_view_.get(); }
     /// The reply the cursor is on, from 0.
     int chosen_reply() const { return answers_.selected(); }
+    /// A line of what the talk has said and been answered, for its review.
+    struct heard {
+        bool reply = false; ///< the player's choice; else the speaker's words
+        std::string text;
+        friend bool operator==(const heard&, const heard&) = default;
+    };
+    /// What has been said and answered since the talk was opened (kept where the layout shows
+    /// captions; a saved game does not hold it).
+    const std::vector<heard>& transcript() const { return transcript_; }
+    /// The captions of the words shown (see `talk_layout::captions_look`): their lines, two to a
+    /// page, how many pages those are and the one shown. No lines where the talk has the panel.
+    const std::vector<std::string>& caption_lines() const { return caption_lines_; }
+    static constexpr int lines_of_a_caption = 2;
+    int caption_pages() const {
+        return (static_cast<int>(caption_lines_.size()) + lines_of_a_caption - 1) /
+               lines_of_a_caption;
+    }
+    int caption_page() const { return caption_page_; }
+    /// Whether the list of what was said is open over the talk.
+    bool review_open() const { return review_; }
+    /// The box the choice `k` of a talk with captions is clicked in, as last laid out.
+    render::rect choice_box(int k) const;
     /// Shows the talk through `presenter` (a room's) instead of on a page of its own: the talk
     /// draws nothing, takes no key of its own, steps no scene and opens no save, and the presenter
     /// is told each node's words and offers and gives the one chosen.
@@ -463,6 +485,32 @@ private:
     void tell_state() const;
     observer observer_;
     file_keys file_keys_;
+    // The talk with captions (translator_captions.cpp).
+    /// The layout's captions, where the talk is shown with them now.
+    const talk_layout::captions_look* captions() const {
+        return translated() && tr_->layout.captions ? &*tr_->layout.captions : nullptr;
+    }
+    /// Makes the captions of the words shown, and notes them for the review, where they are new.
+    void make_captions(const render::renderer& r);
+    /// Takes a tick's keys and pointer: `chosen` is set to the choice taken.
+    void captions_input(screen_context& ctx, int& chosen);
+    void draw_captions(screen_context& ctx);
+    void draw_review(screen_context& ctx);
+    void open_review(const render::renderer& r);
+    void scroll_review(int by);
+    /// A line of the list as it is drawn.
+    struct review_line {
+        std::string text;
+        int colour = 0;
+        bool reply = false, marked = false; ///< a choice of the player's; its first line
+    };
+    std::vector<heard> transcript_;
+    std::vector<std::string> caption_lines_;
+    std::vector<review_line> review_lines_;
+    content::image shade_; ///< the soft shade behind the captions
+    render::rect choices_{}; ///< the choices' boxes: the first one, a step of `h` apart
+    int caption_page_ = 0, captions_of_ = -1, review_first_ = 0, review_rows_ = 1;
+    bool review_ = false;
     bool untold_ = true; ///< the words shown have not been told yet
     std::function<std::string(int node)> insert_;
     /// The word for the node shown, asked once as the node comes up (a mod may be what answers, and
