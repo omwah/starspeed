@@ -15,7 +15,7 @@ elseif(SDL3_FOUND)
   target_link_libraries(starspeed_platform PUBLIC starspeed::core starspeed::input
                         starspeed::content starspeed::audio starspeed::render PRIVATE SDL3::SDL3 starspeed_platform_codes)
   if(STARSPEED_GPU)
-    target_sources(starspeed_platform PRIVATE sdl_gpu.cpp gpu_layer.cpp gpu_frames.cpp overlay_text.cpp)
+    target_sources(starspeed_platform PRIVATE sdl_gpu.cpp gpu_layer.cpp gpu_frames.cpp overlay_text.cpp gpu_offscreen.cpp)
     target_compile_definitions(starspeed_platform PUBLIC STARSPEED_HAVE_GPU)
   else()
     message(STATUS "STARSPEED_GPU is OFF: no GPU path; new models are drawn by the software painter")

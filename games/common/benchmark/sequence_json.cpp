@@ -16,9 +16,9 @@ namespace fs = std::filesystem;
 constexpr std::size_t most_bytes = 1024 * 1024;
 
 /// The keys of every kind, and those of one.
-constexpr std::array<std::string_view, 11> common_keys{"format",     "title",  "kind",  "seed",
-                                                       "skip_ticks", "frames", "draw",  "scored",
-                                                       "order",      "group",  "expect"};
+constexpr std::array<std::string_view, 12> common_keys{
+    "format", "title",  "kind",  "seed",  "skip_ticks", "frames",
+    "draw",   "scored", "order", "group", "expect",     "cost_of_interpolation"};
 
 bool belongs_to(std::string_view key, sequence_kind kind) {
     switch (kind) {
@@ -164,6 +164,11 @@ core::result<sequence> parse_sequence(std::string_view text, const std::string& 
         if (!words(top["group"], 40))
             return fail("'group' must be 1 to 40 characters");
         out.group = top["group"].get<std::string>();
+    }
+    if (top.contains("cost_of_interpolation")) {
+        if (!top["cost_of_interpolation"].is_boolean())
+            return fail("'cost_of_interpolation' must be true or false");
+        out.cost_of_interpolation = top["cost_of_interpolation"].get<bool>();
     }
     if (top.contains("expect")) {
         const auto& list = top["expect"];

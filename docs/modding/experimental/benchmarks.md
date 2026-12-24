@@ -10,7 +10,8 @@ measure. Experimental.
 | Option | What it does |
 |---|---|
 | `--benchmark-resolution` | the picture's size: `1280x720`, `1920x1080` (the default), `2560x1440` or `3840x2160` |
-| `--benchmark-paths` | `software`, `readback` (the GPU draws, the picture is read back), or both (the default) |
+| `--benchmark-paths` | `software`, `readback` (the GPU draws the meshes, the picture is read back), `executor` (the GPU puts the whole picture together, off screen); all three by default |
+| `--benchmark-profiles` | `standard` (no anti-aliasing), `medium` (4x), `high` (8x); all three by default, with smooth motion in each |
 | `--benchmark-scenes a,b` | only these sequences, by their files' names; there is no score then |
 | `--benchmark-quick` | one timed pass each, of every fourth frame, to see that everything runs; there is no score |
 | `--benchmark-out FILE.json` | where the results go (default: `benchmarks/` in the folder of saved games) |
@@ -25,6 +26,18 @@ The ticks of every frame are run every time. In software, where drawing takes th
 draws the first frame, the last, one in 20 and each tick `expect` names, and the pass with timers one in 10; the timed
 passes of a full run draw every frame. A GPU is given every frame, and draws the first one over and over for a second
 before a timed pass, untimed, so that it is at its pace.
+
+## Profiles and paths
+
+Each path has a score for each profile. A sequence that Medium or High does not touch (nothing it draws has edges to
+smooth: a room, the 2D screens, the ticks alone) is not run again for them: it takes the Standard result, marked
+`"reused_from": "standard"`. 3D scenes are touched. Running `--benchmark-profiles standard` alone is much the shorter,
+in software above all.
+
+The `executor` path is as the window draws with a GPU, one frame in flight, but the picture is not sent to a window.
+
+The summary gives, for the headline path, what each profile's anti-aliasing adds to each scene's frame and what smooth
+motion adds where a sequence asks for that, in milliseconds. A quick run has Standard alone and no such figures.
 
 ## A sequence
 
@@ -55,6 +68,7 @@ before a timed pass, untimed, so that it is at its pace.
 | `scored` | counts toward the score (default true); under 600 frames a sequence is not scored whatever this says |
 | `group` | sequences of one group count as one scene in the score |
 | `order` | its place in the summary, then by file name |
+| `cost_of_interpolation` | `true`: measured once more with smooth motion off, to tell what it costs (not scored; default false) |
 | `expect` | what is to be found at a tick: see below |
 
 The schema is [`benchmark.schema.json`](../schemas/benchmark.schema.json). A sequence waits for no one: a scene or

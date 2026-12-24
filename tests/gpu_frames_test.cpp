@@ -9,6 +9,7 @@
 #include "core/frame_stages.h"
 #include "games/common/screens/sprite_draw.h"
 #include "gpu_frame_check.h"
+#include "platform/gpu.h"
 #include "platform/letterbox.h"
 #include "platform/overlay_text.h"
 #include "platform/sdl_platform.h"
@@ -125,6 +126,36 @@ TEST_F(gpu_frame, the_planes_marks_and_palette_come_out_as_the_software_executor
         r.line({}, {77}, 0, 22, 36, 0);
         expect_same(r, "planes");
     }
+}
+
+TEST(gpu_offscreen, its_pictures_are_the_software_executors_frame_after_frame) {
+    test::choose_gpu_drivers();
+    auto gpu = platform::open_gpu();
+    if (!gpu) {
+        if (test::gpu_required())
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no GPU: " << gpu.error().message;
+        GTEST_SKIP() << "no GPU (" << gpu.error().message << ")";
+    }
+    auto made = platform::make_offscreen_executor(*gpu);
+    ASSERT_TRUE(made) << made.error().message;
+    auto& executor = **made;
+    EXPECT_FALSE(executor.picture()); // (no frame yet)
+    for (const int shift : {0, 40, 90}) {
+        two_plane_renderer r(2, space_of(37, 23));
+        r.set_palette(0, ramp(shift));
+        r.clear(0, 5);
+        r.fill_rect({}, {200}, {3 + shift / 10, 2, 10, 6});
+        r.draw_sprite({}, 8, 4, rgba_picture(9, 5, {10, 200, 30, 255}));
+        const auto f = r.describe_frame();
+        const auto presented = executor.present(f);
+        ASSERT_TRUE(presented) << presented.error().message;
+        // (One more before it is read: the frame before is waited for.)
+        ASSERT_TRUE(executor.present(f));
+        const auto picture = executor.picture();
+        ASSERT_TRUE(picture) << picture.error().message;
+        EXPECT_EQ(picture->pixels, software(f).pixels) << shift;
+    }
+    EXPECT_TRUE(executor.finish());
 }
 
 TEST_F(gpu_frame, sprites_flipped_scaled_remapped_and_a_talking_speaker_come_out_as_in_software) {

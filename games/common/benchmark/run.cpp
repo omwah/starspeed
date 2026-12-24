@@ -70,8 +70,26 @@ input::input_event placed(input::input_event event, session& run, const run_opti
     return event;
 }
 
+/// A picture made: its size, or why there is none.
+struct shown {
+    int width = 0, height = 0;
+    std::string error;
+};
+
+shown show(session& run, const stage_host& host, std::int32_t sub_tick) {
+    shown out;
+    if (host.show) {
+        out.error = host.show(run, sub_tick, out.width, out.height);
+    } else {
+        const auto& picture = run.draw(sub_tick);
+        out.width = picture.width;
+        out.height = picture.height;
+    }
+    return out;
+}
+
 /// Why the picture is not the one asked for.
-std::string wrong_size(session& run, const content::image& picture, const run_options& options) {
+std::string wrong_size(session& run, const shown& picture, const run_options& options) {
     const auto space = run.screens().layout();
     const auto asked = std::to_string(options.width) + "x" + std::to_string(options.height);
     return "the screen is laid out in " + std::to_string(space.width) + "x" +
@@ -106,6 +124,7 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
     ext::event_bus own_events;
     bool timing = false;
     std::optional<std::uint64_t> asked;
+    std::string unshown; ///< why a picture could not be made at an expected tick
     schedule.add("screens", [&](sim::world&) {
         if (!running)
             return;
@@ -143,10 +162,13 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
                     core::take_submitted();
                     if (!e.picture.empty() && options.hash_pictures) {
                         found.picture = core::hash_text(hashes.picture_hash());
-                        ++out.compared;
-                        out.expected = out.expected && found.picture == e.picture;
-                    } else {
-                        run.draw();
+                        if (options.judge_pictures) {
+                            ++out.compared;
+                            out.expected = out.expected && found.picture == e.picture;
+                        }
+                    } else if (const auto made = show(run, host, 65536); !made.error.empty()) {
+                        unshown = made.error;
+                        running = false;
                     }
                     const auto counts = core::take_submitted();
                     out.smoothable = out.smoothable || counts.smoothable;
@@ -169,6 +191,8 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
     });
     sim::simulation simulation(world, schedule, host.events ? *host.events : own_events);
     const auto ended = [&] {
+        if (!unshown.empty())
+            return unshown;
         if (asked)
             return "it waits for the player at tick " + std::to_string(*asked) +
                    ", and nobody is there: give it 'answers'";
@@ -204,10 +228,12 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
         std::uint64_t warming = 0;
         if (i == 1) {
             const std::uint64_t began = now();
-            run.draw(clock.sub_tick());
+            if (const auto made = show(run, host, clock.sub_tick()); !made.error.empty())
+                return made.error;
             if (kind != pass_kind::check)
                 for (int n = 1; n < most_warming && now() - began < options.warm_ns; ++n) {
-                    run.draw(clock.sub_tick());
+                    if (const auto made = show(run, host, clock.sub_tick()); !made.error.empty())
+                        return made.error;
                     if (host.beat)
                         host.beat();
                 }
@@ -216,12 +242,14 @@ std::string play(const sequence& seq, stage_host& host, const run_options& optio
         core::take_submitted();
         if (kind == pass_kind::stages)
             core::stages_begin();
-        const auto& picture = run.draw(clock.sub_tick());
+        const auto picture = show(run, host, clock.sub_tick());
         if (kind == pass_kind::stages)
             out.stages += core::stages_end();
         const auto counts = core::take_submitted();
         out.smoothable = out.smoothable || counts.smoothable;
         out.drawn.emplace(i, counts);
+        if (!picture.error.empty())
+            return picture.error;
         if (picture.width != options.width || picture.height != options.height)
             return wrong_size(run, picture, options);
         const std::uint64_t at = now();
@@ -316,7 +344,7 @@ measured measure(const sequence& seq, stage_host& host, const run_options& optio
     }
     out.time_limit = passes < options.rules.min_passes;
 
-    if (seq.draw) {
+    if (seq.draw && options.stage_timers) {
         pass_result staged;
         out.error = play(seq, host, options, pass_kind::stages, now, staged);
         if (!out.error.empty())

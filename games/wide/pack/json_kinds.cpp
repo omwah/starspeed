@@ -248,7 +248,8 @@ const written_kind written[] = {
     {"benchmark sequence", "a benchmark's sequence", "benchmark.schema.json", "benchmarks/*.json",
      false, "format title kind frames", "",
      "format:integer title:string kind:string seed skip_ticks frames draw scored order group "
-     "expect:objects scene3d:string room:string entry args answers recording:string fight:object"},
+     "cost_of_interpolation:boolean expect:objects scene3d:string room:string entry args answers "
+     "recording:string fight:object"},
     {"benchmark set list", "a benchmark set's list of its files", "", "SET.json", false,
      "format set version frozen files", "",
      "format:integer set:string version:integer frozen:boolean files:object"},

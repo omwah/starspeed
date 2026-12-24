@@ -10,5 +10,6 @@
   "seed": 1,
   "frames": 1200,
   "order": 3,
+  "cost_of_interpolation": true,
   "expect": [{"tick": 700, "picture": "fffcb56797f3b17a", "state": "049e7811938329d6", "bodies": 45, "draws": 542, "triangles": 109836}]
 }

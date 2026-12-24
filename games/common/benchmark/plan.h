@@ -14,7 +14,7 @@
 namespace starspeed::games::benchmark {
 
 /// How a frame is drawn: by the processor; with the meshes on the GPU and read back; or by the
-/// GPU's executor (not measured yet).
+/// GPU's executor, which puts the whole picture together on the device.
 enum class draw_path { software, readback, executor };
 
 inline constexpr std::array<std::string_view, 3> path_names{"software", "readback", "executor"};
@@ -38,6 +38,17 @@ constexpr profile_settings settings_of(profile p) {
     return {p == profile::medium ? 4 : p == profile::high ? 8 : 0, true};
 }
 
+/// The profiles a run may be asked for.
+inline constexpr std::array<profile, 3> scored_profiles{profile::standard, profile::medium,
+                                                        profile::high};
+std::optional<profile> profile_of(std::string_view name);
+
+/// Whether a sequence's result of `p` is its Standard one: the profile differs from it in
+/// anti-aliasing alone, which changes nothing of a sequence that drew nothing smoothable.
+constexpr bool reuses_standard(profile p, bool smoothable) {
+    return (p == profile::medium || p == profile::high) && !smoothable;
+}
+
 /// The picture sizes a benchmark may be asked for; the second is the one without the option.
 inline constexpr std::array<std::pair<int, int>, 4> resolutions{
     {{1280, 720}, {1920, 1080}, {2560, 1440}, {3840, 2160}}};
@@ -55,6 +66,7 @@ struct job {
     int antialias = 0;
     bool interpolation = true;
     bool quick = false;
+    bool feature = false; ///< one pass to tell what a setting costs, not for a score
 };
 
 std::string job_text(const job& j);

@@ -11,6 +11,7 @@
 #include <iterator>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <vector>
 
 #ifdef STARSPEED_LAUNCHER
 
@@ -132,6 +133,110 @@ TEST(benchmark_program, draws_with_the_gpu_and_reads_back) {
     EXPECT_TRUE(file["results"][0]["stages_ms"].contains("gpu_wait")) << file["results"][0].dump();
 }
 
+TEST(benchmark_program, the_executor_path_is_measured_off_screen) {
+    const char* require = std::getenv("STARSPEED_REQUIRE_GPU");
+    const bool required = require && std::string(require) == "1";
+    int status = 0;
+    std::string printed;
+    const json file = quick_run("executor", status, printed);
+    ASSERT_TRUE(file.is_object()) << printed;
+    if (file["results"].empty() && !required)
+        GTEST_SKIP() << "no GPU: " << printed;
+    ASSERT_EQ(status, 0) << printed;
+    ASSERT_EQ(file["results"].size(), 2u) << printed;
+    for (const auto& r : file["results"]) {
+        ASSERT_FALSE(r.contains("error")) << r["error"];
+        EXPECT_EQ(r["picture"], (json{1280, 720}));
+        EXPECT_EQ(r["flags"].dump().find("gpu_fault"), std::string::npos) << printed;
+        EXPECT_TRUE(r["stages_ms"].contains("compose")) << r["stages_ms"].dump();
+    }
+}
+
+/// The two sequences of `pack` in a folder of their own, each expecting something of a tick so that
+/// what is found there is told; the replay's smooth motion to be told apart.
+fs::path pack_that_expects() {
+    const fs::path dir = starspeed::test_files::temp_root() / "benchmark_expects";
+    if (fs::exists(dir))
+        return dir;
+    fs::copy(pack(), dir, fs::copy_options::recursive);
+    write(dir / "benchmarks/hail.json",
+          R"({"format": 1, "title": "Hail", "kind": "scene3d", "scene3d": "ashgate_hail",
+              "args": {"system": 2}, "answers": [1], "frames": 60, "order": 1,
+              "expect": [{"tick": 50, "picture": "0000000000000000"}]})");
+    write(dir / "benchmarks/fight.json",
+          R"({"format": 1, "title": "Fight", "kind": "replay", "recording": "fight.input",
+              "skip_ticks": 900, "frames": 60, "order": 2, "cost_of_interpolation": true,
+              "expect": [{"tick": 950, "picture": "0000000000000000"}]})");
+    return dir;
+}
+
+TEST(benchmark_program, a_profile_takes_standards_result_only_where_the_picture_does_not_change) {
+    // The pictures with anti-aliasing off and on: the 3D scene's differ, the fight's do not.
+    const auto run = [](const std::string& samples) {
+        const auto out = starspeed::test_files::temp_root() / ("benchmark_aa" + samples + ".json");
+        std::string printed;
+        // (What is expected is not there: the run tells what is.)
+        EXPECT_EQ(launch("--benchmark --data " + quoted(pack_that_expects()) +
+                             " --benchmark-quick --benchmark-paths software "
+                             "--benchmark-resolution 1280x720 --antialias " +
+                             samples + " --benchmark-out " + quoted(out),
+                         printed),
+                  0)
+            << printed;
+        return json::parse(text_of(out), nullptr, false);
+    };
+    const json off = run("0"), on = run("4");
+    ASSERT_TRUE(off.is_object() && on.is_object());
+    ASSERT_EQ(off["results"].size(), 2u);
+    ASSERT_EQ(on["results"].size(), 2u);
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto& a = off["results"][i];
+        const auto& b = on["results"][i];
+        ASSERT_FALSE(a.contains("error") || b.contains("error")) << a.dump() << b.dump();
+        const bool changes = a["seen"][0]["picture"] != b["seen"][0]["picture"];
+        EXPECT_EQ(a["smoothable"].get<bool>(), changes) << a["scene"];
+    }
+    EXPECT_TRUE(off["results"][0]["smoothable"].get<bool>());
+    EXPECT_FALSE(off["results"][1]["smoothable"].get<bool>());
+}
+
+TEST(benchmark_program, runs_each_profile_and_what_smooth_motion_costs) {
+    const char* require = std::getenv("STARSPEED_REQUIRE_GPU");
+    const bool required = require && std::string(require) == "1";
+    const auto out = starspeed::test_files::temp_root() / "benchmark_profiles.json";
+    std::string printed;
+    const int status = launch("--benchmark --data " + quoted(pack_that_expects()) +
+                                  " --benchmark-paths readback --benchmark-profiles high,standard "
+                                  "--benchmark-resolution 1280x720 --benchmark-out " +
+                                  quoted(out),
+                              printed);
+    const json file = json::parse(text_of(out), nullptr, false);
+    ASSERT_TRUE(file.is_object()) << printed;
+    if (file["results"].empty() && !required)
+        GTEST_SKIP() << "no GPU: " << printed;
+    ASSERT_EQ(status, 0) << printed;
+    std::vector<std::string> made;
+    for (const auto& r : file["results"]) {
+        ASSERT_FALSE(r.contains("error")) << r["error"];
+        made.push_back(r["scene"].get<std::string>() + " " + r["profile"].get<std::string>() + " " +
+                       r["purpose"].get<std::string>() +
+                       (r.contains("reused_from") ? " again" : ""));
+    }
+    EXPECT_EQ(made, (std::vector<std::string>{"hail standard score", "fight standard score",
+                                              "hail high score", "fight high score again",
+                                              "fight standard feature"}))
+        << printed;
+    EXPECT_EQ(file["results"][2]["settings"]["antialias"], 8);
+    EXPECT_FALSE(file["results"][4]["settings"]["interpolation"].get<bool>());
+    EXPECT_FALSE(file["results"][4]["scored"].get<bool>());
+    EXPECT_EQ(file["results"][4]["passes"], 1);
+    ASSERT_EQ(file["scores"].size(), 2u);
+    EXPECT_EQ(file["scores"][1]["profile"], "high");
+    EXPECT_NE(printed.find("feature costs"), std::string::npos) << printed;
+    EXPECT_NE(printed.find("AA 8x"), std::string::npos) << printed;
+    EXPECT_NE(printed.find("smooth motion"), std::string::npos) << printed;
+}
+
 TEST(benchmark_program, a_recording_with_the_pointer_plays_the_same_at_another_size) {
     // Small Rooms' chandlery, whose recording clicks about a room of a picture of 1280 by 720.
     const fs::path dir = starspeed::test_files::temp_root() / "benchmark_rooms";
@@ -186,8 +291,8 @@ TEST(benchmark_program, refuses_what_it_cannot_measure) {
     std::string printed;
     const std::string data = "--benchmark --data " + quoted(pack());
     EXPECT_EQ(launch(data + " --benchmark-resolution 800x600", printed), 2) << printed;
-    EXPECT_EQ(launch(data + " --benchmark-paths executor", printed), 2) << printed;
-    EXPECT_EQ(launch(data + " --benchmark-profiles high", printed), 2) << printed;
+    EXPECT_EQ(launch(data + " --benchmark-paths window", printed), 2) << printed;
+    EXPECT_EQ(launch(data + " --benchmark-profiles ultra", printed), 2) << printed;
     EXPECT_EQ(launch(data + " --shot x.png", printed), 2) << printed;
     EXPECT_EQ(launch("--data " + quoted(pack()) + " --benchmark-quick", printed), 2) << printed;
     EXPECT_EQ(launch(data + " --benchmark-scenes nothing", printed), 2) << printed;

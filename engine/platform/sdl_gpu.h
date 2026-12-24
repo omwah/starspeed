@@ -108,4 +108,7 @@ private:
     bool lost_ = false;
 };
 
+/// The device's own surface behind a GPU `open_gpu` made (null: `gpu` is no such GPU).
+sdl_gpu_surface* sdl_surface_of(render::gpu_surface& gpu);
+
 } // namespace starspeed::platform

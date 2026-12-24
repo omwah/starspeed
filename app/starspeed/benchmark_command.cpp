@@ -36,6 +36,7 @@
 #include <iterator>
 #include <sstream>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -225,7 +226,10 @@ std::chrono::seconds time_limit(const bench::sequence& seq) {
 constexpr std::chrono::minutes silence_limit{5};
 
 struct wanted_run {
-    std::vector<bench::draw_path> paths{bench::draw_path::software, bench::draw_path::readback};
+    std::vector<bench::draw_path> paths{bench::draw_path::software, bench::draw_path::readback,
+                                        bench::draw_path::executor};
+    std::vector<bench::profile> profiles{bench::scored_profiles.begin(),
+                                         bench::scored_profiles.end()};
     int width = 1920, height = 1080;
 };
 
@@ -237,12 +241,9 @@ std::optional<wanted_run> wanted_of(const benchmark_options& o) {
         for (const auto& name : list_of(o.paths)) {
             const auto path = bench::path_of(name);
             if (!path) {
-                std::fprintf(stderr, "benchmark: there is no path '%s' (software, readback)\n",
+                std::fprintf(stderr,
+                             "benchmark: there is no path '%s' (software, readback, executor)\n",
                              name.c_str());
-                return std::nullopt;
-            }
-            if (*path == bench::draw_path::executor) {
-                std::fprintf(stderr, "benchmark: the GPU executor's path is not measured yet\n");
                 return std::nullopt;
             }
             if (std::ranges::find(out.paths, *path) == out.paths.end())
@@ -251,15 +252,27 @@ std::optional<wanted_run> wanted_of(const benchmark_options& o) {
         if (out.paths.empty())
             return std::nullopt;
     }
-    if (!o.profiles.empty())
-        for (const auto& name : list_of(o.profiles))
-            if (name != "standard") {
+    if (!o.profiles.empty()) {
+        out.profiles.clear();
+        for (const auto& name : list_of(o.profiles)) {
+            const auto p = bench::profile_of(name);
+            if (!p) {
                 std::fprintf(stderr,
-                             "benchmark: only the standard profile is measured so far; "
-                             "'%s' is not\n",
+                             "benchmark: there is no profile '%s' (standard, medium, high)\n",
                              name.c_str());
                 return std::nullopt;
             }
+            if (std::ranges::find(out.profiles, *p) == out.profiles.end())
+                out.profiles.push_back(*p);
+        }
+        if (out.profiles.empty())
+            return std::nullopt;
+        // (Standard first: the others take from it what their settings do not touch.)
+        std::ranges::sort(out.profiles);
+    }
+    // (A quick run is of Standard alone.)
+    if (o.quick)
+        out.profiles = {bench::profile::standard};
     if (!o.resolution.empty()) {
         const auto size = bench::resolution_of(o.resolution);
         if (!size) {
@@ -488,11 +501,43 @@ int run_benchmark(const benchmark_options& o) {
     std::vector<bench::draw_path> unavailable;
     bool failed = false, gpu_lost = false;
     int measured = 0, number = 0;
+    // What is run of each path: every sequence with each profile's settings, then those whose
+    // smooth motion is told apart once more without it.
+    const std::vector<bench::profile> profiles =
+        custom ? std::vector<bench::profile>{bench::profile::custom} : wanted->profiles;
+    struct step {
+        bench::profile of;
+        bool feature;
+    };
+    std::vector<step> steps;
+    for (const auto p : profiles)
+        steps.push_back({p, false});
+    if (!o.quick && !custom && profiles.front() == bench::profile::standard)
+        steps.push_back({bench::profile::standard, true});
+    const auto scores = [&] {
+        return bench::scores_of(file["results"], set, wanted->paths, profiles, base, unmeasured,
+                                unavailable);
+    };
     for (const auto path : wanted->paths) {
         bool gpu_opened = false;
-        for (const auto& e : entries) {
+        for (const auto& [e, of, feature] : [&] {
+                 std::vector<std::tuple<const entry&, bench::profile, bool>> out;
+                 for (const auto& s : steps)
+                     for (const auto& each : entries)
+                         if (!s.feature ||
+                             (each.read && each.read->cost_of_interpolation && each.read->draw))
+                             out.emplace_back(each, s.of, s.feature);
+                 return out;
+             }()) {
             bench::job j = base;
             j.path = path;
+            j.settings_of = of;
+            j.feature = feature;
+            if (of != bench::profile::custom) {
+                const auto wants = bench::settings_of(of);
+                j.antialias = wants.antialias;
+                j.interpolation = wants.interpolation && !feature;
+            }
             j.sequence = e.file;
             j.out = temp.path / ("result-" + std::to_string(++number) + ".json");
             // What the result says where there is nothing measured.
@@ -511,8 +556,25 @@ int run_benchmark(const benchmark_options& o) {
                 failed = true;
                 continue;
             }
-            std::fprintf(stderr, "benchmark: %s: %s\n", std::string(bench::name_of(path)).c_str(),
-                         e.read->title.c_str());
+            // (What a profile's settings do not touch is not run again.)
+            const auto& results = file["results"];
+            const auto standard = std::ranges::find_if(results, [&](const json& r) {
+                return r.value("path", "") == bench::name_of(path) &&
+                       r.value("profile", "") == bench::name_of(bench::profile::standard) &&
+                       r.value("purpose", "") == "score" && r.value("scene", "") == e.name() &&
+                       !r.contains("error");
+            });
+            if (standard != results.end() &&
+                bench::reuses_standard(of, standard->value("smoothable", true))) {
+                json again = bench::reused_result(*standard, j);
+                file["results"].push_back(std::move(again));
+                file["scores"] = scores();
+                continue;
+            }
+            std::fprintf(stderr, "benchmark: %s: %s: %s%s\n",
+                         std::string(bench::name_of(path)).c_str(),
+                         std::string(bench::name_of(of)).c_str(), e.read->title.c_str(),
+                         feature ? " (smooth motion off)" : "");
             const auto job_file = temp.path / ("job-" + std::to_string(number) + ".json");
             if (!write_text(job_file, bench::job_text(j))) {
                 std::fprintf(stderr, "benchmark: cannot write a job\n");
@@ -572,15 +634,13 @@ int run_benchmark(const benchmark_options& o) {
             }
             file["results"].push_back(std::move(result));
             bench::mark_differing_states(file["results"]);
-            file["scores"] = bench::scores_of(file["results"], set, wanted->paths, base, unmeasured,
-                                              unavailable);
+            file["scores"] = scores();
             write_text(out, json_text(file));
         }
     }
     file["run"]["complete"] = !gpu_lost;
     bench::mark_differing_states(file["results"]);
-    file["scores"] =
-        bench::scores_of(file["results"], set, wanted->paths, base, unmeasured, unavailable);
+    file["scores"] = scores();
     if (!write_text(out, json_text(file))) {
         std::fprintf(stderr, "benchmark: cannot write %s\n", utf8(out).c_str());
         return 1;
@@ -635,7 +695,8 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
 
     std::shared_ptr<render::gpu_surface> gpu;
     json gpu_told;
-    if (job.path == bench::draw_path::readback) {
+    std::shared_ptr<platform::offscreen_executor> executor;
+    if (job.path != bench::draw_path::software) {
 #if defined(STARSPEED_HAVE_SDL) && defined(STARSPEED_HAVE_GPU)
         auto opened = platform::open_gpu();
         if (!opened)
@@ -652,11 +713,15 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
                     {"software_gpu", lower.find("llvmpipe") != std::string::npos ||
                                          lower.find("lavapipe") != std::string::npos ||
                                          lower.find("swiftshader") != std::string::npos}};
+        if (job.path == bench::draw_path::executor) {
+            auto made = platform::make_offscreen_executor(gpu);
+            if (!made)
+                return tell({{"unavailable", made.error().message}});
+            executor = std::move(*made);
+        }
 #else
         return tell({{"unavailable", "this build has no GPU path"}});
 #endif
-    } else if (job.path != bench::draw_path::software) {
-        return tell({{"unavailable", "this path is not measured yet"}});
     }
 
     if (!stage.engine)
@@ -737,8 +802,21 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         }
         for (auto& screen : *screens)
             session->screens().push(std::move(screen));
+        if (executor)
+            session->describe_frames(true);
         return session;
     };
+#if defined(STARSPEED_HAVE_SDL) && defined(STARSPEED_HAVE_GPU)
+    if (executor)
+        host.show = [executor](games::session& session, std::int32_t sub_tick, int& width,
+                               int& height) {
+            const auto frame = session.draw_frame(sub_tick);
+            width = frame.width;
+            height = frame.height;
+            const auto made = executor->present(frame);
+            return made ? std::string() : made.error().message;
+        };
+#endif
     // (With answers given, a page opened over a room is closed at once, as nobody is there.)
     if (seq.kind == bench::sequence_kind::room && seq.answers)
         host.after_tick = [](games::session& session) {
@@ -751,6 +829,10 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
     if (job.quick) {
         options.rules = bench::quick_rules;
         options.timed_every = 4;
+    }
+    if (job.feature) {
+        options.rules = {1, 0, 1, 120};
+        options.stage_timers = false;
     }
     // (Software drawing is what takes the run its time: the passes that measure nothing by the
     // frame draw some of them. A GPU is given every picture, and drawn to its pace first.)
@@ -765,10 +847,12 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
     options.own_width = stage.own_width;
     options.own_height = stage.own_height;
     options.between_ticks = job.interpolation;
-    // (An expected picture is of the size the game names for itself, without anti-aliasing.)
+    // (An expected picture is of the size the game names for itself, without anti-aliasing. One
+    // with it is hashed all the same, and told.)
     options.hash_pictures =
-        job.path == bench::draw_path::software && job.antialias == 0 &&
+        job.path == bench::draw_path::software &&
         (stage.own_width <= 0 || (job.width == stage.own_width && job.height == stage.own_height));
+    options.judge_pictures = job.antialias == 0;
     options.tick_rate = stage.tick_rate;
     options.recording = recording ? &*recording : nullptr;
     auto measured = bench::measure(seq, host, options);

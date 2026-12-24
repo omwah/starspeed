@@ -34,6 +34,7 @@
     "scored": {"description": "Counts toward the set's score (default true).", "type": "boolean"},
     "order": {"description": "Its place in the summary, then by file name (default 0).", "type": "integer", "minimum": -1000000, "maximum": 1000000},
     "group": {"description": "Sequences of one group count as one scene in the score.", "type": "string", "minLength": 1, "maxLength": 40},
+    "cost_of_interpolation": {"description": "Measured once more with smooth motion off, to tell what it costs (not scored).", "type": "boolean"},
     "expect": {
       "description": "What is to be found at a tick (ticks are counted from 0, with those skipped).",
       "type": "array", "maxItems": 1024,

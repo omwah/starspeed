@@ -632,12 +632,18 @@ public:
     core::result<void> draw_samples(const render::mesh_layer& layer, std::uint8_t* rgba) override {
         return gpu_->draw_samples(layer, rgba);
     }
+    sdl_gpu_surface* surface() const { return gpu_.get(); }
 
 private:
     std::unique_ptr<sdl_gpu_surface> gpu_;
 };
 
 } // namespace
+
+sdl_gpu_surface* sdl_surface_of(render::gpu_surface& gpu) {
+    const auto* const own = dynamic_cast<const own_gpu*>(&gpu);
+    return own ? own->surface() : nullptr;
+}
 
 core::result<std::shared_ptr<render::gpu_surface>> open_gpu() {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO))

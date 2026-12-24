@@ -5,10 +5,12 @@
 #include "games/common/benchmark/stats.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <map>
 #include <set>
+#include <tuple>
 
 namespace starspeed::games::benchmark {
 namespace {
@@ -57,10 +59,10 @@ json result_head(const sequence& seq, std::string_view set, const job& j) {
                 {"title", seq.title},
                 {"group", seq.group.empty() ? json() : json(seq.group)},
                 {"order", seq.order},
-                {"scored", counts(seq)},
+                {"scored", counts(seq) && !j.feature},
                 {"path", name_of(j.path)},
                 {"profile", name_of(j.settings_of)},
-                {"purpose", "score"},
+                {"purpose", j.feature ? "feature" : "score"},
                 {"settings", {{"antialias", j.antialias}, {"interpolation", j.interpolation}}}};
 }
 
@@ -134,6 +136,7 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
     out["state_hash"] = core::hash_text(m.state_hash);
     // What was given to draw, beside what the sequence says is.
     out["drawn_every"] = m.drawn_every;
+    out["smoothable"] = m.drawn.smoothable;
     out["bodies"] = seq.draw ? json(m.drawn.bodies) : json();
     out["draws"] = seq.draw ? json(m.drawn.draws) : json();
     json stated;
@@ -167,6 +170,16 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
         frames.push_back(std::move(one));
     }
     out["pass_frame_ms"] = std::move(frames);
+    return out;
+}
+
+json reused_result(const json& standard, const job& j) {
+    json out = standard;
+    out["profile"] = name_of(j.settings_of);
+    out["settings"] = {{"antialias", j.antialias}, {"interpolation", j.interpolation}};
+    out["reused_from"] = name_of(profile::standard);
+    // (The frames' times are under the Standard result.)
+    out.erase("pass_frame_ms");
     return out;
 }
 
@@ -226,16 +239,21 @@ void mark_differing_states(json& results) {
 }
 
 json scores_of(const json& results, std::string_view set, std::span<const draw_path> paths,
-               const job& j, const std::string& unmeasured,
+               std::span<const profile> profiles, const job& j, const std::string& unmeasured,
                std::span<const draw_path> unavailable) {
     json out = json::array();
-    for (const draw_path path : paths) {
+    std::vector<std::pair<draw_path, profile>> wanted;
+    for (const draw_path path : paths)
+        for (const profile p : profiles)
+            wanted.emplace_back(path, p);
+    for (const auto& [path, of_profile] : wanted) {
         std::vector<scored_scene> scenes;
         std::string why = unmeasured;
         bool failed = false, faulted = false, differs = false, assertions = false;
         bool drifted = false;
         for (const auto& r : results) {
-            if (text_of(r, "set") != set || text_of(r, "path") != name_of(path))
+            if (text_of(r, "set") != set || text_of(r, "path") != name_of(path) ||
+                text_of(r, "profile") != name_of(of_profile) || text_of(r, "purpose") != "score")
                 continue;
             if (r.contains("error")) {
                 failed = true;
@@ -267,7 +285,7 @@ json scores_of(const json& results, std::string_view set, std::span<const draw_p
             why = "no scene is scored";
         json one{{"set", set},
                  {"path", name_of(path)},
-                 {"profile", name_of(j.settings_of)},
+                 {"profile", name_of(of_profile)},
                  {"resolution", {j.width, j.height}},
                  {"performance", json()},
                  {"smoothness", json()},
@@ -314,11 +332,21 @@ std::string score_words(const json& score) {
     return "no score (" + text_of(score, "why_none") + ")";
 }
 
-/// The results of one path, a line to each scene and to each group over its members.
-std::string table_of(const json& results, std::string_view path) {
+/// The words a summary names a profile by.
+std::string profile_words(std::string_view name) {
+    std::string out(name);
+    if (!out.empty())
+        out[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(out[0])));
+    return out;
+}
+
+/// The scored results of one path and profile, a line to each scene and to each group over its
+/// members.
+std::string table_of(const json& results, std::string_view path, std::string_view of_profile) {
     std::vector<const json*> rows;
     for (const auto& r : results)
-        if (text_of(r, "path") == path)
+        if (text_of(r, "path") == path && text_of(r, "profile") == of_profile &&
+            text_of(r, "purpose") == "score")
             rows.push_back(&r);
     std::ranges::stable_sort(rows, {}, [](const json* r) {
         return std::pair{number_of(*r, "order"), text_of(*r, "scene")};
@@ -341,11 +369,11 @@ std::string table_of(const json& results, std::string_view path) {
     constexpr std::size_t names = 24;
     // (On a GPU path, the wait for the GPU stands beside the frames a second.)
     const bool gpu = path != name_of(draw_path::software);
-    std::string out = padded("by scene", names) + padded("avg FPS", 8, true) +
-                      (gpu ? padded("GPU ms", 8, true) : std::string()) +
-                      padded("1% low", 9, true) + padded("P99 ms", 9, true) +
-                      padded("tick ms", 9, true) + padded("triangles", 11, true) +
-                      padded("share", 7, true) + "\n";
+    std::string out =
+        padded(profile_words(of_profile) + ", by scene", names) + padded("avg FPS", 8, true) +
+        (gpu ? padded("GPU ms", 8, true) : std::string()) + padded("1% low", 9, true) +
+        padded("P99 ms", 9, true) + padded("tick ms", 9, true) + padded("triangles", 11, true) +
+        padded("share", 7, true) + "\n";
     const auto line = [&](const std::string& name, const json& r, const std::string& of_score) {
         out += padded(name, names);
         if (r.contains("error")) {
@@ -400,11 +428,13 @@ std::string table_of(const json& results, std::string_view path) {
 /// How far each scene's timed passes can be taken at their word, a column to each path.
 std::string steadiness_of(const json& results) {
     std::vector<std::string> paths;
-    std::map<std::pair<double, std::string>,
+    // (order of the profile, order, scene) -> the line's name and its cell of each path
+    std::map<std::tuple<int, double, std::string>,
              std::pair<std::string, std::map<std::string, std::string>>>
-        rows; // (order, scene) -> its title and its cell of each path
+        rows;
     for (const auto& r : results) {
-        if (r.contains("error") || !r.contains("fps_avg"))
+        if (r.contains("error") || !r.contains("fps_avg") || r.contains("reused_from") ||
+            text_of(r, "purpose") != "score")
             continue;
         const std::string path = text_of(r, "path");
         if (std::ranges::find(paths, path) == paths.end())
@@ -425,13 +455,18 @@ std::string steadiness_of(const json& results) {
             }
         if (!marks.empty())
             cell += " " + marks;
-        auto& row = rows[{number_of(r, "order"), text_of(r, "scene")}];
-        row.first = text_of(r, "title");
+        const std::string of_profile = text_of(r, "profile");
+        const auto known = profile_of(of_profile);
+        auto& row = rows[{known ? static_cast<int>(*known) : 3, number_of(r, "order"),
+                          text_of(r, "scene")}];
+        row.first = text_of(r, "title") + (known && *known != profile::standard
+                                               ? " (" + profile_words(of_profile) + ")"
+                                               : std::string());
         row.second[path] = std::move(cell);
     }
     if (rows.empty())
         return {};
-    constexpr std::size_t names = 24, column = 16;
+    constexpr std::size_t names = 34, column = 16;
     std::string out = "\n" + padded("passes: spread, count", names);
     for (const auto& path : paths)
         out += padded(path, column, true);
@@ -448,6 +483,58 @@ std::string steadiness_of(const json& results) {
         "  D drifting (first and last pass over 5% apart), T stopped at the time limit short of\n"
         "  three passes, F under 3,000 frames (the 1% low says little), G the GPU failed\n";
     return out;
+}
+
+/// What the settings that could be told apart cost each scene of one path, in milliseconds a frame:
+/// each profile's anti-aliasing, and smooth motion.
+std::string costs_of(const json& results, std::string_view path) {
+    struct row {
+        std::string title;
+        std::map<std::string, double> frame_ms; ///< by "standard", "medium", "high", "motion off"
+    };
+    std::map<std::pair<double, std::string>, row> rows;
+    std::set<std::string> columns;
+    for (const auto& r : results) {
+        if (text_of(r, "path") != path || r.contains("error") || !r.contains("frame_ms"))
+            continue;
+        const bool feature = text_of(r, "purpose") == "feature";
+        const std::string column = feature ? "motion off" : text_of(r, "profile");
+        auto& made = rows[{number_of(r, "order"), text_of(r, "scene")}];
+        made.title = text_of(r, "title");
+        if (r.contains("reused_from"))
+            continue;
+        made.frame_ms[column] = number_of(r["frame_ms"], "mean");
+        if (column != "standard")
+            columns.insert(column);
+    }
+    const std::vector<std::pair<std::string, std::string>> named{
+        {"medium", "AA 4x"}, {"high", "AA 8x"}, {"motion off", "smooth motion"}};
+    constexpr std::size_t names = 34, width = 15;
+    std::string out = "\n" + padded("feature costs, ms a frame", names);
+    for (const auto& [column, words] : named)
+        if (columns.contains(column))
+            out += padded(words, width, true);
+    out += "\n";
+    bool any = false;
+    for (const auto& [key, made] : rows) {
+        const auto standard = made.frame_ms.find("standard");
+        if (standard == made.frame_ms.end() || made.frame_ms.size() < 2)
+            continue;
+        any = true;
+        out += padded("  " + made.title, names);
+        for (const auto& [column, words] : named) {
+            if (!columns.contains(column))
+                continue;
+            const auto found = made.frame_ms.find(column);
+            // (Smooth motion costs what the frame takes with it less what it takes without.)
+            const double cost = found == made.frame_ms.end() ? 0
+                                : column == "motion off"     ? standard->second - found->second
+                                                             : found->second - standard->second;
+            out += padded(found == made.frame_ms.end() ? "-" : format("%+.2f", cost), width, true);
+        }
+        out += "\n";
+    }
+    return any ? out : std::string();
 }
 
 } // namespace
@@ -470,35 +557,48 @@ std::string summary(const json& file, std::string_view set_title) {
            text_of(build, "commit") + "\n";
 
     // The headline is the default path where it was measured, else the first that was.
-    const json* headline = nullptr;
+    std::string headline;
     for (const auto& score : file["scores"]) {
         if (text_of(score, "why_none") == "not available")
             continue;
-        if (!headline || text_of(score, "path") == name_of(draw_path::readback))
-            headline = &score;
+        if (headline.empty() || text_of(score, "path") == name_of(draw_path::readback))
+            headline = text_of(score, "path");
     }
-    if (headline) {
-        const std::string path = text_of(*headline, "path");
-        const auto p = path_of(path);
+    if (!headline.empty()) {
+        const auto p = path_of(headline);
         out += "\n" + std::string(p == draw_path::readback ? "DEFAULT PATH: " : "PATH: ") +
                std::string(p ? words_of(*p) : "") + "\n";
-        if ((*headline)["performance"].is_number())
-            out += "              Performance   Smoothness\n  " +
-                   padded(text_of(*headline, "profile"), 12) +
-                   padded(with_thousands((*headline)["performance"].get<long long>()), 11, true) +
-                   padded(with_thousands((*headline)["smoothness"].get<long long>()), 13, true) +
-                   (headline->value("drifting", false) ? drift_mark : "") + "\n";
-        else
-            out += "  " + score_words(*headline) + "\n";
-        out += "\n" + table_of(file["results"], path);
+        // Its score of each profile, and the table of the first.
+        std::string first, rows;
+        bool numbers = false;
+        for (const auto& score : file["scores"]) {
+            if (text_of(score, "path") != headline)
+                continue;
+            if (first.empty())
+                first = text_of(score, "profile");
+            rows += "  " + padded(profile_words(text_of(score, "profile")), 12);
+            if (score["performance"].is_number()) {
+                numbers = true;
+                rows += padded(with_thousands(score["performance"].get<long long>()), 11, true) +
+                        padded(with_thousands(score["smoothness"].get<long long>()), 13, true) +
+                        (score.value("drifting", false) ? drift_mark : "") + "\n";
+            } else {
+                rows += score_words(score) + "\n";
+            }
+        }
+        if (numbers)
+            out += "              Performance   Smoothness\n";
+        out += rows;
+        out += "\n" + table_of(file["results"], headline, first);
+        out += costs_of(file["results"], headline);
     }
     std::string others;
     for (const auto& score : file["scores"]) {
-        if (&score == headline)
-            continue;
-        const auto p = path_of(text_of(score, "path"));
-        if (p)
-            others += "  " + std::string(words_of(*p)) + ": " + score_words(score) + "\n";
+        const std::string path = text_of(score, "path");
+        const auto p = path_of(path);
+        if (p && path != headline)
+            others += "  " + std::string(words_of(*p)) + ", " +
+                      profile_words(text_of(score, "profile")) + ": " + score_words(score) + "\n";
     }
     if (!others.empty())
         out += "\nOther paths:\n" + others;

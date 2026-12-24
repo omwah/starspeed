@@ -37,6 +37,13 @@ std::string_view words_of(draw_path p) {
     return "GPU executor";
 }
 
+std::optional<profile> profile_of(std::string_view name) {
+    for (const profile p : scored_profiles)
+        if (name_of(p) == name)
+            return p;
+    return std::nullopt;
+}
+
 std::string_view name_of(profile p) {
     switch (p) {
     case profile::standard:
@@ -68,7 +75,8 @@ std::string job_text(const job& j) {
                              {"height", j.height},
                              {"antialias", j.antialias},
                              {"interpolation", j.interpolation},
-                             {"quick", j.quick}};
+                             {"quick", j.quick},
+                             {"feature", j.feature}};
     return out.dump(2);
 }
 
@@ -83,7 +91,7 @@ core::result<job> parse_job(std::string_view text) {
     for (const char* key : {"profile", "width", "height", "antialias"})
         if (!in.contains(key) || !in[key].is_number_integer())
             return bad();
-    for (const char* key : {"interpolation", "quick"})
+    for (const char* key : {"interpolation", "quick", "feature"})
         if (!in.contains(key) || !in[key].is_boolean())
             return bad();
     const auto path = path_of(in["path"].get<std::string>());
@@ -102,6 +110,7 @@ core::result<job> parse_job(std::string_view text) {
     out.settings_of = static_cast<profile>(settings);
     out.interpolation = in["interpolation"].get<bool>();
     out.quick = in["quick"].get<bool>();
+    out.feature = in["feature"].get<bool>();
     return out;
 }
 

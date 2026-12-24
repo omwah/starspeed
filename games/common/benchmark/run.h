@@ -53,6 +53,9 @@ struct stage_host {
     /// A count that moves when what draws fails and something else draws in its place; may be
     /// empty.
     std::function<std::uint64_t()> faults;
+    /// Makes the picture of the session as it stands, hands it on and tells its size, in place of
+    /// `session::draw` (empty: that). Why it could not, else empty.
+    std::function<std::string(session&, std::int32_t sub_tick, int& width, int& height)> show;
     /// Told that the run goes on, after each tick and each picture; may be empty.
     std::function<void()> beat;
     /// Where the ticks are told of, as in the game's own loop (not owned).
@@ -66,7 +69,9 @@ struct run_options {
     /// places (0: the same as `width` x `height`).
     int own_width = 0, own_height = 0;
     bool between_ticks = true;  ///< smooth motion
-    bool hash_pictures = false; ///< the software path without anti-aliasing
+    bool hash_pictures = false; ///< the software path at the size the game names
+    bool judge_pictures = true; ///< compared with `expect`'s: not where the edges are smoothed
+    bool stage_timers = true;   ///< run the pass with stage timers
     int tick_rate = 70;
     /// The pictures drawn of the frames: every one of 1, else the first, the last and every Nth.
     /// The ticks of every frame are run whatever these say. Of the pass that checks (which also

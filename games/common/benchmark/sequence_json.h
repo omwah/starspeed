@@ -47,6 +47,8 @@ struct sequence {
     int order = 0;
     std::string group; ///< sequences of one group count as one scene in the score
     std::vector<expectation> expect;
+    /// Measured once more with smooth motion off, to tell what it costs (not scored).
+    bool cost_of_interpolation = false;
 };
 
 /// The frames a sequence may measure, and the fewest of one that counts toward a score.

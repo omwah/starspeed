@@ -130,6 +130,28 @@ TEST(benchmark_sequence, is_read_and_what_is_wrong_is_refused) {
     EXPECT_FALSE(bench::parse_sequence("[1]", "bad"));
 }
 
+TEST(benchmark_plan, a_profile_takes_standards_result_only_where_it_changes_nothing) {
+    using bench::profile;
+    for (const bool smoothable : {false, true}) {
+        EXPECT_FALSE(bench::reuses_standard(profile::standard, smoothable));
+        EXPECT_FALSE(bench::reuses_standard(profile::custom, smoothable));
+        EXPECT_EQ(bench::reuses_standard(profile::medium, smoothable), !smoothable);
+        EXPECT_EQ(bench::reuses_standard(profile::high, smoothable), !smoothable);
+    }
+    EXPECT_EQ(bench::profile_of("high"), profile::high);
+    EXPECT_FALSE(bench::profile_of("custom"));
+    bench::job j;
+    j.settings_of = profile::medium;
+    j.antialias = 4;
+    const auto again = bench::reused_result(
+        {{"profile", "standard"}, {"fps_avg", 90}, {"pass_frame_ms", nlohmann::json::array()}}, j);
+    EXPECT_EQ(again["profile"], "medium");
+    EXPECT_EQ(again["settings"]["antialias"], 4);
+    EXPECT_EQ(again["reused_from"], "standard");
+    EXPECT_EQ(again["fps_avg"], 90);
+    EXPECT_FALSE(again.contains("pass_frame_ms"));
+}
+
 TEST(benchmark_job, is_read_back_as_written) {
     bench::job j;
     j.data = "/a/pack";
@@ -427,39 +449,48 @@ TEST(benchmark_report, a_result_has_its_measures_and_a_score_says_why_it_is_none
                                               bench::draw_path::readback};
     const std::vector<bench::draw_path> missing{bench::draw_path::readback};
     auto results = json::array({r});
+    const std::vector<bench::profile> profiles{bench::profile::standard};
     const auto why = [&](const std::string& unmeasured) {
-        return bench::scores_of(results, "set", paths, j, unmeasured, missing);
+        return bench::scores_of(results, "set", paths, profiles, j, unmeasured, missing);
     };
     EXPECT_EQ(why("quick run")[0]["why_none"], "quick run");
     EXPECT_EQ(why("quick run")[1]["why_none"], "not available");
     // (A build with assertions, as the tests usually are, has no score.)
     const bool assertions = bench::build_info()["assertions"].get<bool>();
     EXPECT_EQ(why("")[0]["performance"].is_number(), !assertions);
-    results.push_back({{"set", "set"}, {"path", "software"}, {"error", "no"}, {"scored", true}});
+    results.push_back({{"set", "set"},
+                       {"path", "software"},
+                       {"profile", "standard"},
+                       {"purpose", "score"},
+                       {"error", "no"},
+                       {"scored", true}});
     EXPECT_TRUE(why("")[0]["performance"].is_null());
 }
 
 TEST(benchmark_report, content_that_differs_withholds_the_score) {
     const auto result = [](const char* path, const char* content, const char* state) {
-        return json{{"set", "s"},         {"scene", "a"},       {"path", path},
-                    {"scored", true},     {"fps_avg", 100},     {"fps_low1", 50},
-                    {"content", content}, {"state_hash", state}};
+        return json{
+            {"set", "s"},         {"scene", "a"},       {"path", path},   {"profile", "standard"},
+            {"purpose", "score"}, {"scored", true},     {"fps_avg", 100}, {"fps_low1", 50},
+            {"content", content}, {"state_hash", state}};
     };
     const std::vector<bench::draw_path> paths{bench::draw_path::software,
                                               bench::draw_path::readback};
     const bench::job j;
+    const std::vector<bench::profile> profiles{bench::profile::standard};
     const bool assertions = bench::build_info()["assertions"].get<bool>();
 
     auto same = json::array({result("software", "ok", "1"), result("readback", "unchecked", "1")});
     bench::mark_differing_states(same);
     EXPECT_EQ(same[1]["content"], "unchecked");
-    EXPECT_EQ(bench::scores_of(same, "s", paths, j, "")[0]["performance"].is_number(), !assertions);
+    EXPECT_EQ(bench::scores_of(same, "s", paths, profiles, j, "")[0]["performance"].is_number(),
+              !assertions);
 
     auto apart = json::array({result("software", "ok", "1"), result("readback", "ok", "2")});
     bench::mark_differing_states(apart);
     EXPECT_EQ(apart[0]["content"], "differs");
     EXPECT_EQ(apart[1]["content"], "differs");
-    for (const auto& score : bench::scores_of(apart, "s", paths, j, "")) {
+    for (const auto& score : bench::scores_of(apart, "s", paths, profiles, j, "")) {
         EXPECT_TRUE(score["performance"].is_null());
         EXPECT_EQ(score["why_none"], assertions ? "built with assertions" : "content differs");
     }

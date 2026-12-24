@@ -38,12 +38,17 @@ nlohmann::json definitions();
 /// not the same on every path.
 void mark_differing_states(nlohmann::json& results);
 
-/// The scores of `set`'s results, one for each path in `paths` at `j`'s profile and size.
+/// The result of a sequence on a profile whose settings change nothing of it: `standard`'s taken
+/// again, under `j`'s profile.
+nlohmann::json reused_result(const nlohmann::json& standard, const job& j);
+
+/// The scores of `set`'s results, one for each path in `paths` and profile in `profiles` at `j`'s
+/// size.
 /// `unmeasured` says why no run of this kind has a score (empty: it may have one); `unavailable`
 /// names the paths the machine cannot draw by.
 nlohmann::json scores_of(const nlohmann::json& results, std::string_view set,
-                         std::span<const draw_path> paths, const job& j,
-                         const std::string& unmeasured,
+                         std::span<const draw_path> paths, std::span<const profile> profiles,
+                         const job& j, const std::string& unmeasured,
                          std::span<const draw_path> unavailable = {});
 
 /// The one-screen summary of a results file.
