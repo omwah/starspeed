@@ -662,7 +662,10 @@ struct window_scene {
 
 bool flagged(const json& r, std::string_view flag) {
     return r.contains("flags") &&
-           std::ranges::any_of(r["flags"], [&](const json& each) { return each == flag; });
+           std::ranges::any_of(r["flags"], [&](const json& each) {
+               // (MSVC finds two comparisons of a json with a string view, and takes neither.)
+               return each.is_string() && each.get_ref<const std::string&>() == flag;
+           });
 }
 
 /// Why a pass gives no figure to compare (empty: it gives one).
