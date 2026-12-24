@@ -172,6 +172,7 @@ TEST(benchmark_job, is_read_back_as_written) {
     j.quick = true;
     j.feature = true;
     j.passes = 7;
+    j.window = true;
     const auto read = bench::parse_job(bench::job_text(j));
     ASSERT_TRUE(read) << read.error().message;
     EXPECT_EQ(read->data, j.data);
@@ -180,6 +181,7 @@ TEST(benchmark_job, is_read_back_as_written) {
     EXPECT_TRUE(read->quick);
     EXPECT_TRUE(read->feature);
     EXPECT_EQ(read->passes, 7);
+    EXPECT_TRUE(read->window);
     EXPECT_FALSE(bench::parse_job("{}"));
     EXPECT_EQ(bench::resolution_of("3840x2160"), (std::pair{3840, 2160}));
     EXPECT_FALSE(bench::resolution_of("800x600"));
@@ -574,6 +576,154 @@ TEST(benchmark_report, a_cost_that_cannot_be_taken_at_its_word_is_marked) {
     const auto once = told("readback", 9.9, 3);
     EXPECT_TRUE(has(once, "+0.10 (1 pass)")) << once;
     EXPECT_FALSE(has(once, "within noise")) << once;
+}
+
+TEST(benchmark_stats, what_a_window_shows_of_the_display) {
+    // 100 pictures in the time of 130 refreshes of 10 ms: 30 showed nothing new. Pictures handed
+    // over early and late count for nothing while the whole time holds.
+    EXPECT_EQ(bench::missed_refreshes(1300, 100, 10), 30);
+    EXPECT_EQ(bench::missed_refreshes(996, 100, 10), 0);
+    EXPECT_EQ(bench::missed_refreshes(900, 100, 10), 0);
+    EXPECT_EQ(bench::missed_refreshes(1300, 100, 0), 0);
+    const std::vector<double> quick{0.2, 0.3, 16.0}, held{16.6, 16.7, 16.7};
+    EXPECT_FALSE(bench::paced_by_display(quick, 16.7));
+    EXPECT_TRUE(bench::paced_by_display(held, 16.7));
+    EXPECT_FALSE(bench::paced_by_display(held, 0)); // (the refresh not known)
+    EXPECT_TRUE(bench::waited_for_refresh(held, 16.7));
+    EXPECT_FALSE(bench::waited_for_refresh(quick, 16.7));
+}
+
+TEST(benchmark_stats, paths_are_ranked_by_frame_rate_unless_the_display_held_one) {
+    using path = bench::window_path;
+    const std::vector<path> free{{100.0, 0.5, 40}, {300.0, 0.0, 20}, {200.0, 0.0, 30}};
+    const auto by_rate = bench::rank_paths(free);
+    EXPECT_TRUE(by_rate.by_fps);
+    EXPECT_EQ(by_rate.order, (std::vector<std::size_t>{1, 2, 0}));
+    const std::vector<path> held{{100.0, 0.5, 40}, {std::nullopt, 0.0, 30}, {200.0, 0.0, 20}};
+    const auto by_missed = bench::rank_paths(held);
+    EXPECT_FALSE(by_missed.by_fps);
+    EXPECT_EQ(by_missed.order, (std::vector<std::size_t>{2, 1, 0}));
+}
+
+TEST(benchmark_run, a_window_is_presented_with_vsync_off_and_then_on) {
+    // The fake clock moves 2.5 ms a reading: with a refresh of 2 ms nothing is faster than it, and
+    // with one of 10 ms everything is.
+    for (const double refresh : {2.0, 10.0}) {
+        loop l;
+        std::vector<bool> asked;
+        int again = 0;
+        bench::window_hooks window;
+        window.set_vsync = [&](bool on) {
+            asked.push_back(on);
+            return true;
+        };
+        window.again = [&] {
+            ++again;
+            (void)l.options.now_ns();
+            return std::string();
+        };
+        window.refresh_ms = refresh;
+        l.options.most_frames = 120;
+        const auto passes = bench::measure_window(l.seq, l.host, window, l.options);
+        ASSERT_EQ(passes.size(), 2u);
+        EXPECT_EQ(asked, (std::vector<bool>{false, true}));
+        EXPECT_EQ(again, 60);
+        for (const auto& pass : passes) {
+            EXPECT_EQ(pass.error, "");
+            EXPECT_EQ(pass.frame_ms.size(), 120u);
+            EXPECT_EQ(pass.state_hash, 0u); // (not the whole sequence)
+        }
+        // (The probe's presents take one reading each, so a refresh of 2 ms holds them.)
+        EXPECT_EQ(passes[0].took_effect, refresh > 5);
+        EXPECT_EQ(passes[1].took_effect, refresh < 5);
+    }
+}
+
+TEST(benchmark_run, a_window_pass_stops_at_its_time_and_tells_why_it_has_no_figures) {
+    loop l;
+    bench::window_hooks window;
+    window.set_vsync = [](bool) { return false; };
+    window.again = [] { return std::string(); };
+    l.options.stop_after_ms = 25;
+    const auto stopped = bench::measure_window(l.seq, l.host, window, l.options);
+    ASSERT_EQ(stopped.size(), 2u);
+    EXPECT_TRUE(stopped[0].stopped);
+    EXPECT_LT(stopped[0].frame_ms.size(), 1200u);
+    EXPECT_FALSE(stopped[1].took_effect); // (asked for, and not had)
+
+    l.host.show = [](games::session&, std::int32_t, int&, int&) {
+        return std::string("the window was closed");
+    };
+    const auto closed = bench::measure_window(l.seq, l.host, window, l.options);
+    ASSERT_EQ(closed.size(), 1u);
+    EXPECT_EQ(closed[0].error, "the window was closed");
+}
+
+TEST(benchmark_report, a_window_pass_ranks_the_paths_and_says_what_it_could_not) {
+    const auto told = [](bool capped, const char* second_error) {
+        const bench::sequence seq = [] {
+            bench::sequence s;
+            s.name = "a";
+            s.title = "Scene";
+            s.frames = 600;
+            return s;
+        }();
+        const json window{{"picture", {1920, 1080}}, {"window", {1920, 1080}},
+                          {"pixels", {1920, 1080}},  {"display", {3840, 2160}},
+                          {"display_scale", 1.5},    {"desktop_zoom", 1.5},
+                          {"refresh_hz", 100.0},     {"fullscreen", false},
+                          {"video_driver", "test"},  {"presenter", "executor, mailbox"}};
+        json results = json::array();
+        for (const auto path : {bench::draw_path::software, bench::draw_path::executor}) {
+            const bool fast = path == bench::draw_path::executor;
+            bench::job j;
+            j.path = path;
+            j.window = true;
+            for (const bool vsync : {false, true}) {
+                bench::window_pass pass;
+                pass.vsync = vsync;
+                pass.took_effect = vsync || !(capped && fast);
+                // (The slow one takes two refreshes for every picture, the fast one a tenth of
+                // that with VSync off.)
+                pass.frame_ms.assign(100, vsync ? (fast ? 10.0 : 20.0) : (fast ? 2.0 : 20.0));
+                if (fast && second_error[0])
+                    pass.error = second_error;
+                results.push_back(bench::window_result(seq, "s", j, pass, window, 1));
+            }
+        }
+        json file{{"run", {{"resolution", {1920, 1080}}}},
+                  {"build", json::object()},
+                  {"machine", json::object()},
+                  {"scores", json::array()},
+                  {"results", results}};
+        return std::pair{bench::summary(file, "Set"), results};
+    };
+    const auto has = [](const std::string& in, const char* what) {
+        return in.find(what) != std::string::npos;
+    };
+    const auto [free, results] = told(false, "");
+    EXPECT_EQ(results[0]["purpose"], "window");
+    EXPECT_TRUE(results[0]["missed_refreshes"].is_null());
+    EXPECT_EQ(results[1]["missed_refreshes"], 100); // (software, VSync on)
+    EXPECT_EQ(results[3]["missed_refreshes"], 0);
+    EXPECT_EQ(results[1]["longest_gap_ms"], 20.0);
+    EXPECT_FALSE(has(free, "over a second")) << free;
+    EXPECT_TRUE(has(free, "1. GPU executor")) << free;
+    EXPECT_TRUE(has(free, "2. Software")) << free;
+    EXPECT_TRUE(has(free, "Ranked by frames a second")) << free;
+    EXPECT_TRUE(has(free, "50.0%")) << free;
+    EXPECT_TRUE(has(free, "mailbox")) << free;
+    EXPECT_TRUE(has(free, "desktop scale 1.5")) << free;
+    EXPECT_TRUE(has(free, "enlarges the window 1.5 times")) << free;
+
+    const auto [held, unused] = told(true, "");
+    EXPECT_TRUE(has(held, "capped")) << held;
+    EXPECT_TRUE(has(held, "Ranked by the refreshes missed")) << held;
+    EXPECT_FALSE(has(held, "500")) << held; // (no rate is printed of what the display held)
+
+    const auto [broken, also_unused] = told(false, "the window was closed");
+    EXPECT_TRUE(has(broken, "not ranked: executor (Scene: the window was closed)")) << broken;
+    EXPECT_TRUE(has(broken, "1. Software")) << broken;
 }
 
 TEST(benchmark_report, numbers_are_grouped_and_places_are_not_told) {

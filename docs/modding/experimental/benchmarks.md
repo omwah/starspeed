@@ -14,11 +14,12 @@ measure. Experimental.
 | `--benchmark-profiles` | `standard` (no anti-aliasing), `medium` (4x), `high` (8x); all three by default, with smooth motion in each |
 | `--benchmark-scenes a,b` | only these sequences, by their files' names; there is no score then |
 | `--benchmark-quick` | one timed pass each, of every fourth frame, to see that everything runs; there is no score |
+| `--benchmark-window` | after the other runs, each sequence that draws once more in a real window, VSync off and then on (see below) |
 | `--benchmark-out FILE.json` | where the results go (default: `benchmarks/` in the folder of saved games) |
 | `--benchmark-set DIR` | the folder of the standard set |
 | `--antialias`, `--interpolation` | custom settings; there is no score. `--antialias` also applies to a sequence that says `"antialias": false` |
 
-Nothing is shown on the screen, no sound is played, and the player's settings and mods are not used. Each sequence
+Without `--benchmark-window` nothing is shown on the screen. No sound is played, and the player's settings and mods are not used. Each sequence
 on each path is run by a process of its own; one that shows no sign of life for five minutes is stopped.
 
 A sequence is played once to check what it shows, then timed, then once more with timers in each stage of a frame.
@@ -46,6 +47,37 @@ figures.
 
 Each result of a GPU path also says the bytes copied back from the GPU a frame (`read_back_bytes_mean`) and the layers
 of meshes a frame with a part the processor drew (`cpu_layers_per_frame`).
+
+## In a window
+
+`--benchmark-window` opens a window for each path and sequence and presents the picture as the game does in play: the
+software and read-back paths through the window's renderer, the executor on the window itself. These are the only
+figures that compare the paths, since only they include handing the picture to the display. They are no part of a
+score.
+
+The window is made as large as the picture, or fills the display where that has no room for it. A desktop may scale
+windows (and, on a scaled Wayland desktop, enlarges them as it does in play): the results say what was got (the window's size and its pixels, the display, its refresh rate and scale, what
+presents the pictures), and the summary says where the picture was scaled.
+
+Each sequence is played twice, at the same 60 pictures a second of the game's time as elsewhere, after a second of
+warming:
+
+- **VSync off:** as fast as the path can hand pictures over: frames a second and the 1% low. Where the display holds
+  the pictures to its refresh all the same (a compositor or a driver may), this is found by presenting one kept picture
+  over and over, the figure reads `capped`, and no frame rate is given for the path. By mailbox, which the executor
+  uses where it can, a newer picture takes the place of one not yet shown: the rate is of pictures handed over.
+- **VSync on:** each picture waits for a refresh: the refreshes that showed no new picture, over the whole pass, and
+  the longest time between two pictures. Where the pictures did not wait, no refreshes are counted.
+
+The summary ranks the paths by the harmonic mean of the frame rates with VSync off (a `group` counting as one scene);
+where the display capped any, by the share of refreshes missed and then the longest gap. A path with a sequence that
+has no figures is not ranked.
+
+Leave the window alone while it is measured. A window that is minimised or covered gives no figures (it is waited for
+for ten seconds first), a picture that waited over a second to be shown is told (the screen may have locked), closing it ends the window pass (the rest of the results are kept), and a window without the
+focus is measured and marked. The screen is kept from sleeping and locking while a window is open. A pass stops after
+a minute. With `--benchmark-quick` the first 300 frames are presented. The window pass of the standard set adds
+roughly as long again as its sequences take to play twice on each path.
 
 ## A sequence
 

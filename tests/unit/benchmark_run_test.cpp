@@ -29,6 +29,17 @@ std::string text_of(const fs::path& file) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
+void set_variable(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    if (value[0])
+        setenv(name, value, 1);
+    else
+        unsetenv(name);
+#endif
+}
+
 void write(const fs::path& file, const std::string& text) {
     std::ofstream(file, std::ios::binary) << text;
 }
@@ -246,6 +257,45 @@ TEST(benchmark_program, runs_each_profile_and_what_smooth_motion_costs) {
     EXPECT_NE(printed.find("feature costs"), std::string::npos) << printed;
     EXPECT_NE(printed.find("AA 8x"), std::string::npos) << printed;
     EXPECT_NE(printed.find("smooth motion"), std::string::npos) << printed;
+}
+
+TEST(benchmark_program, presents_in_a_window_where_asked) {
+    // (On SDL's off-screen driver, which a machine with no desktop has: the file's shape and the
+    // progress told, nothing of how fast.)
+    const char* before = std::getenv("SDL_VIDEODRIVER");
+    const std::string kept = before ? before : "";
+    set_variable("SDL_VIDEODRIVER", "offscreen");
+    const fs::path out = starspeed::test_files::temp_root() / "benchmark_window.json";
+    std::string printed;
+    const int status = launch("--benchmark --data " + quoted(pack()) +
+                                  " --benchmark-quick --benchmark-window --benchmark-paths "
+                                  "software --benchmark-resolution 1280x720 --benchmark-out " +
+                                  quoted(out),
+                              printed);
+    set_variable("SDL_VIDEODRIVER", kept.c_str());
+    ASSERT_EQ(status, 0) << printed;
+    const json file = json::parse(text_of(out), nullptr, false);
+    ASSERT_TRUE(file.is_object()) << printed;
+    std::vector<std::string> made;
+    for (const auto& r : file["results"]) {
+        ASSERT_FALSE(r.contains("error")) << r["error"];
+        if (r["purpose"] != "window")
+            continue;
+        made.push_back(r["scene"].get<std::string>() +
+                       (r["settings"]["vsync"].get<bool>() ? " on" : " off"));
+        EXPECT_FALSE(r["scored"].get<bool>());
+        EXPECT_EQ(r["window"]["picture"], (json{1280, 720}));
+        for (const char* key : {"window", "pixels", "display", "display_scale", "desktop_zoom",
+                                "refresh_hz", "fullscreen", "video_driver", "presenter"})
+            EXPECT_TRUE(r["window"].contains(key)) << key;
+        for (const char* key : {"frames", "fps_avg", "fps_low1", "frame_ms", "longest_gap_ms",
+                                "missed_refreshes", "vsync_took_effect", "capped", "flags"})
+            EXPECT_TRUE(r.contains(key)) << key;
+    }
+    EXPECT_EQ(made, (std::vector<std::string>{"hail off", "hail on", "fight off", "fight on"}))
+        << printed;
+    EXPECT_NE(printed.find("IN A WINDOW"), std::string::npos) << printed;
+    EXPECT_NE(printed.find("[4/4,"), std::string::npos) << printed;
 }
 
 TEST(benchmark_program, a_recording_with_the_pointer_plays_the_same_at_another_size) {

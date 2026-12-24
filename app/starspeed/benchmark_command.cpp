@@ -21,12 +21,14 @@
 
 #ifdef STARSPEED_HAVE_SDL
 #include "platform/child_process.h"
+#include "platform/sdl_platform.h"
 #endif
 
 #include <algorithm>
 #include <array>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -35,6 +37,7 @@
 #include <memory>
 #include <sstream>
 #include <system_error>
+#include <thread>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -286,6 +289,147 @@ std::optional<wanted_run> wanted_of(const benchmark_options& o) {
 
 #endif
 
+#ifdef STARSPEED_HAVE_SDL
+
+/// The frames a quick run presents of a sequence in a window.
+constexpr int quick_window_frames = 300;
+/// How long one pass in a window may take.
+constexpr double window_pass_ms = 60'000;
+/// How long a window that cannot be seen is waited for.
+constexpr std::chrono::seconds hidden_wait{10};
+/// The pictures after which a window is taken to be measured: the first are its warming.
+constexpr int settled_pictures = 30;
+
+/// Runs a job in `window`, presenting as the program does in play, and tells what became of it.
+template <class Tell>
+int present_in_window(const bench::job& job, const bench::sequence& seq,
+                      const benchmark_stage& stage, bench::stage_host& host,
+                      platform::sdl_platform& window, render::gpu_surface* gpu,
+                      const json& gpu_told, const input::recording* recording, const Tell& tell) {
+    struct watched {
+        std::vector<input::input_event> events;
+        int shown = 0;
+        int width = 0, height = 0; ///< the window's pixels as it was first measured
+        bool closed = false, unfocused = false, resized = false;
+    };
+    watched seen;
+    // Takes the window's events and says why its pictures cannot be measured (empty: they can).
+    const auto attend = [&window, &seen]() -> std::string {
+        seen.events.clear(); // (what is typed or clicked is nobody's)
+        const auto closed = [&] {
+            seen.closed = true;
+            return std::string("the window was closed");
+        };
+        if (!window.poll(seen.events))
+            return closed();
+        const bool hidden = !window.window_visible();
+        const auto until = std::chrono::steady_clock::now() + hidden_wait;
+        while (!window.window_visible() && std::chrono::steady_clock::now() < until) {
+            if (!window.poll(seen.events))
+                return closed();
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        if (!window.window_visible() || (hidden && seen.shown >= settled_pictures))
+            return "the window was hidden, minimised or covered: not measured";
+        if (++seen.shown < settled_pictures)
+            return {};
+        const auto now = window.report();
+        if (seen.width == 0) {
+            seen.width = now.pixel_width;
+            seen.height = now.pixel_height;
+        }
+        seen.resized =
+            seen.resized || now.pixel_width != seen.width || now.pixel_height != seen.height;
+        seen.unfocused = seen.unfocused || !window.window_focused();
+        return {};
+    };
+    const bool on_executor = job.path == bench::draw_path::executor;
+    host.show = [&](games::session& session, std::int32_t sub_tick, int& width,
+                    int& height) -> std::string {
+        if (auto why = attend(); !why.empty())
+            return why;
+        core::result<void> presented;
+        if (on_executor) {
+            const auto frame = session.draw_frame(sub_tick);
+            width = frame.picture ? frame.picture->width : frame.width;
+            height = frame.picture ? frame.picture->height : frame.height;
+            presented = window.present_frame(frame);
+        } else {
+            const auto& picture = session.draw(sub_tick);
+            width = picture.width;
+            height = picture.height;
+            presented = window.present(picture);
+        }
+        if (!presented)
+            return presented.error().message;
+        if (on_executor && !window.executor_active())
+            return "the GPU executor was given up: " + window.executor_trouble();
+        return {};
+    };
+
+    std::vector<std::string> presenters;
+    bench::window_hooks hooks;
+    hooks.set_vsync = [&](bool on) {
+        const bool done = window.set_vsync(on);
+        presenters.push_back(window.report().presenter);
+        return done;
+    };
+    hooks.again = [&]() -> std::string {
+        if (auto why = attend(); !why.empty())
+            return why;
+        const auto presented = window.present_again();
+        return presented ? std::string() : presented.error().message;
+    };
+    hooks.refresh_ms = static_cast<double>(window.refresh_interval_ns()) / 1e6;
+
+    bench::run_options options;
+    options.most_frames = job.quick ? quick_window_frames : 0;
+    options.stop_after_ms = window_pass_ms;
+    options.warm_ns = 1'000'000'000;
+    options.width = job.width;
+    options.height = job.height;
+    options.own_width = stage.own_width;
+    options.own_height = stage.own_height;
+    options.between_ticks = job.interpolation;
+    options.judge_pictures = false;
+    options.tick_rate = stage.tick_rate;
+    options.recording = recording;
+    const std::uint64_t faults = gpu ? gpu->faults() : 0;
+    const auto passes = bench::measure_window(seq, host, hooks, options);
+
+    const auto made = window.report();
+    json info{{"picture", {job.width, job.height}},
+              {"window", {made.width, made.height}},
+              {"pixels", {made.pixel_width, made.pixel_height}},
+              {"display", {made.display_width, made.display_height}},
+              {"display_scale", made.display_scale},
+              {"desktop_zoom", std::round(made.desktop_zoom * 1000.0) / 1000.0},
+              {"refresh_hz", std::round(made.refresh_hz * 1000.0) / 1000.0},
+              {"fullscreen", made.fullscreen},
+              {"video_driver", made.video_driver}};
+    json results = json::array();
+    for (std::size_t i = 0; i < passes.size(); ++i) {
+        if (i < presenters.size())
+            info["presenter"] = presenters[i];
+        auto result = bench::window_result(seq, "", job, passes[i], info, core::peak_memory_mib());
+        if (result.contains("flags")) {
+            if (seen.unfocused)
+                result["flags"].push_back("unfocused");
+            if (seen.resized)
+                result["flags"].push_back("resized");
+            if (gpu && (gpu->faults() != faults || gpu->lost()))
+                result["flags"].push_back("gpu_fault");
+        }
+        results.push_back(std::move(result));
+    }
+    json told{{"results", std::move(results)}, {"closed", seen.closed}};
+    if (!gpu_told.is_null())
+        told["gpu"] = gpu_told;
+    return tell(told);
+}
+
+#endif
+
 } // namespace
 
 int run_benchmark(const benchmark_options& o) {
@@ -497,6 +641,11 @@ int run_benchmark(const benchmark_options& o) {
     environment.set.emplace_back("SDL_VIDEO_DRIVER", "offscreen");
 #endif
 
+    // (A window's process is on the desktop's own display, through whatever driver the player's
+    // environment names.)
+    platform::child_environment window_environment;
+    window_environment.drop_prefix = "STARSPEED_";
+    window_environment.set = {{"SDL_AUDIODRIVER", "dummy"}, {"SDL_AUDIO_DRIVER", "dummy"}};
     std::vector<bench::draw_path> unavailable;
     bool failed = false, gpu_lost = false;
     int measured = 0, number = 0;
@@ -508,6 +657,55 @@ int run_benchmark(const benchmark_options& o) {
     const auto scores = [&] {
         return bench::scores_of(file["results"], set, wanted->paths, profiles, base, unmeasured,
                                 unavailable);
+    };
+    // (For the progress lines: how many jobs there are at most; what a profile does not touch is
+    // taken from Standard and is over at once.)
+    const auto drawn = static_cast<std::size_t>(
+        std::ranges::count_if(entries, [](const entry& e) { return e.read && e.read->draw; }));
+    const auto told_apart =
+        static_cast<std::size_t>(std::ranges::count_if(entries, [](const entry& e) {
+            return e.read && e.read->draw && e.read->cost_of_interpolation;
+        }));
+    const std::size_t jobs =
+        wanted->paths.size() * (profiles.size() * entries.size() +
+                                (with_features ? told_apart : 0) + (o.window ? drawn : 0));
+    std::size_t at_job = 0;
+    const auto run_began = std::chrono::steady_clock::now();
+    const auto progress = [&](bench::draw_path path, const std::string& what) {
+        const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(
+                                 std::chrono::steady_clock::now() - run_began)
+                                 .count();
+        std::fprintf(stderr, "benchmark: [%zu/%zu, %lld:%02lld] %s: %s\n", at_job, jobs,
+                     static_cast<long long>(seconds / 60), static_cast<long long>(seconds % 60),
+                     std::string(bench::name_of(path)).c_str(), what.c_str());
+    };
+    // Runs one job in a process of its own: what it told, or why it told nothing.
+    const auto run_one = [&](bench::job& j, const bench::sequence& seq,
+                             const platform::child_environment& env,
+                             std::string& why) -> std::optional<json> {
+        j.out = temp.path / ("result-" + std::to_string(++number) + ".json");
+        const auto job_file = temp.path / ("job-" + std::to_string(number) + ".json");
+        if (!write_text(job_file, bench::job_text(j))) {
+            why = "cannot write a job";
+            return std::nullopt;
+        }
+        // (Read, not asked for its size: a folder may tell an old size of a file held open.)
+        const platform::child_watch watch{[beats = beat_file(j.out)] {
+                                              const auto told = read_text(beats);
+                                              return told ? std::uint64_t{told->size()} : 0;
+                                          },
+                                          silence_limit};
+        const auto status = platform::run_child(
+            {utf8(program), "--benchmark-child", utf8(job_file)}, env, time_limit(seq), watch);
+        const auto text = read_text(j.out);
+        auto told = text ? json::parse(*text, nullptr, false) : json();
+        if (!status || !told.is_object()) {
+            why = !status ? status.error().message
+                          : "its process ended without a result (status " +
+                                std::to_string(*status) + "): see the messages above";
+            return std::nullopt;
+        }
+        return told;
     };
     for (const auto path : wanted->paths) {
         bool gpu_opened = false;
@@ -533,7 +731,7 @@ int run_benchmark(const benchmark_options& o) {
                 j.interpolation = wants.interpolation && !feature;
             }
             j.sequence = e.file;
-            j.out = temp.path / ("result-" + std::to_string(++number) + ".json");
+            ++at_job;
             // What the result says where there is nothing measured.
             const auto failure = [&](const std::string& why) {
                 bench::sequence unread;
@@ -563,41 +761,24 @@ int run_benchmark(const benchmark_options& o) {
             if (standard != results.end() && !feature &&
                 bench::reuses_standard(of,
                                        standard->value("smoothable", true) && e.read->antialias)) {
+                progress(path,
+                         std::string(bench::name_of(of)) + ": " + e.read->title + ": as Standard");
                 json again = bench::reused_result(*standard, j);
                 file["results"].push_back(std::move(again));
                 file["scores"] = scores();
                 continue;
             }
-            std::fprintf(stderr, "benchmark: %s: %s: %s%s\n",
-                         std::string(bench::name_of(path)).c_str(),
-                         std::string(bench::name_of(of)).c_str(), e.read->title.c_str(),
-                         feature ? " (smooth motion off)" : "");
-            const auto job_file = temp.path / ("job-" + std::to_string(number) + ".json");
-            if (!write_text(job_file, bench::job_text(j))) {
-                std::fprintf(stderr, "benchmark: cannot write a job\n");
-                return 1;
-            }
-            // (Read, not asked for its size: a folder may tell an old size of a file held open.)
-            const platform::child_watch watch{[beats = beat_file(j.out)] {
-                                                  const auto told = read_text(beats);
-                                                  return told ? std::uint64_t{told->size()} : 0;
-                                              },
-                                              silence_limit};
-            const auto status =
-                platform::run_child({utf8(program), "--benchmark-child", utf8(job_file)},
-                                    environment, time_limit(*e.read), watch);
-            const auto text = read_text(j.out);
-            const auto told = text ? json::parse(*text, nullptr, false) : json();
-            if (!status || !told.is_object()) {
-                const std::string why = !status ? status.error().message
-                                                : "its process ended without a result (status " +
-                                                      std::to_string(*status) +
-                                                      "): see the messages above";
+            progress(path, std::string(bench::name_of(of)) + ": " + e.read->title +
+                               (feature ? " (smooth motion off)" : ""));
+            std::string why;
+            const auto answer = run_one(j, *e.read, environment, why);
+            if (!answer) {
                 std::fprintf(stderr, "benchmark: %s: %s\n", e.read->title.c_str(), why.c_str());
                 file["results"].push_back(failure(why));
                 failed = true;
                 continue;
             }
+            const json& told = *answer;
             if (told.contains("unavailable") && gpu_opened) {
                 // (It opened for a sequence before this one: it has been lost since.)
                 const std::string why =
@@ -628,6 +809,9 @@ int run_benchmark(const benchmark_options& o) {
                 failed = true;
             } else {
                 ++measured;
+                if (result.contains("fps_avg"))
+                    std::fprintf(stderr, "benchmark:   %.0f fps\n",
+                                 result["fps_avg"].get<double>());
             }
             file["results"].push_back(std::move(result));
             bench::mark_differing_states(file["results"]);
@@ -635,7 +819,77 @@ int run_benchmark(const benchmark_options& o) {
             write_text(out, json_text(file));
         }
     }
-    file["run"]["complete"] = !gpu_lost;
+    // The window pass: each sequence that draws, on each path, presented with VSync off and then
+    // on.
+    bool window_closed = false;
+    for (const auto path : o.window ? wanted->paths : std::vector<bench::draw_path>{}) {
+        if (window_closed || std::ranges::find(unavailable, path) != unavailable.end())
+            continue;
+        for (const auto& e : entries) {
+            if (!e.read || !e.read->draw)
+                continue;
+            bench::job j = base;
+            j.path = path;
+            j.window = true;
+            if (!custom && !e.read->antialias)
+                j.antialias = 0;
+            j.sequence = e.file;
+            ++at_job;
+            progress(path, "in a window: " + e.read->title);
+            std::string why;
+            const auto answer = run_one(j, *e.read, window_environment, why);
+            const auto add = [&](json result) {
+                result["set"] = set;
+                if (result.contains("error"))
+                    result["error"] =
+                        bench::without_places(result["error"].get<std::string>(), places);
+                file["results"].push_back(std::move(result));
+            };
+            // (With nothing measured, one result says why.)
+            const auto nothing = [&](const std::string& said) {
+                std::fprintf(stderr, "benchmark:   %s\n", said.c_str());
+                auto result = bench::result_head(*e.read, set, j);
+                result["purpose"] = "window";
+                result["scored"] = false;
+                result["error"] = said;
+                add(std::move(result));
+            };
+            if (!answer) {
+                nothing(why);
+                failed = true;
+            } else if (answer->contains("unavailable")) {
+                nothing("no window: " + (*answer)["unavailable"].get<std::string>());
+                break;
+            } else if (!answer->contains("results")) {
+                // (It failed before there was a window.)
+                nothing(answer->value("result", json::object())
+                            .value("error", std::string("its result cannot be read")));
+                failed = true;
+            } else {
+                for (const auto& result : (*answer)["results"]) {
+                    const bool vsync = result["settings"].value("vsync", false);
+                    if (result.contains("error"))
+                        std::fprintf(stderr, "benchmark:   VSync %s: %s\n", vsync ? "on" : "off",
+                                     result["error"].get<std::string>().c_str());
+                    else
+                        std::fprintf(stderr, "benchmark:   VSync %s: %.0f fps%s\n",
+                                     vsync ? "on" : "off", result["fps_avg"].get<double>(),
+                                     result.value("capped", false) ? " (capped by the display)"
+                                                                   : "");
+                    measured += result.contains("error") ? 0 : 1;
+                    add(result);
+                }
+                window_closed = answer->value("closed", false);
+            }
+            bench::mark_differing_states(file["results"]);
+            write_text(out, json_text(file));
+            if (window_closed) {
+                std::fprintf(stderr, "benchmark: the window was closed: no more are opened\n");
+                break;
+            }
+        }
+    }
+    file["run"]["complete"] = !gpu_lost && !window_closed;
     bench::mark_differing_states(file["results"]);
     file["scores"] = scores();
     if (!write_text(out, json_text(file))) {
@@ -690,15 +944,41 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         return tell({{"result", bench::result_of(seq, "", job, m, 0)}});
     };
 
+#ifdef STARSPEED_HAVE_SDL
+    // (Made before anything that draws on it, so that it goes after.)
+    std::unique_ptr<platform::sdl_platform> window;
+    if (job.window) {
+        platform::platform_config config;
+        config.title = "starspeed benchmark: " + seq.title;
+        config.logical_width = config.window_width = job.width;
+        config.logical_height = config.window_height = job.height;
+        config.sound = false;
+        config.gpu = job.path != bench::draw_path::software;
+        config.gpu_executor = job.path == bench::draw_path::executor;
+        config.vsync = false;
+        auto made = platform::sdl_platform::create(config);
+        if (!made)
+            return tell({{"unavailable", made.error().message}});
+        window = std::move(*made);
+        if (config.gpu && !window->gpu())
+            return tell({{"unavailable", window->gpu_trouble()}});
+        if (config.gpu_executor && !window->executor_active())
+            return tell({{"unavailable", window->executor_trouble()}});
+    }
+#endif
     std::shared_ptr<render::gpu_surface> gpu;
     json gpu_told;
     std::shared_ptr<platform::offscreen_executor> executor;
     if (job.path != bench::draw_path::software) {
 #if defined(STARSPEED_HAVE_SDL) && defined(STARSPEED_HAVE_GPU)
-        auto opened = platform::open_gpu();
-        if (!opened)
-            return tell({{"unavailable", opened.error().message}});
-        gpu = std::move(*opened);
+        if (window) {
+            gpu = window->gpu();
+        } else {
+            auto opened = platform::open_gpu();
+            if (!opened)
+                return tell({{"unavailable", opened.error().message}});
+            gpu = std::move(*opened);
+        }
         stage.drawing.use_gpu(gpu);
         std::string name = gpu->name();
         std::string lower = name;
@@ -710,7 +990,7 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
                     {"software_gpu", lower.find("llvmpipe") != std::string::npos ||
                                          lower.find("lavapipe") != std::string::npos ||
                                          lower.find("swiftshader") != std::string::npos}};
-        if (job.path == bench::draw_path::executor) {
+        if (job.path == bench::draw_path::executor && !window) {
             auto made = platform::make_offscreen_executor(gpu);
             if (!made)
                 return tell({{"unavailable", made.error().message}});
@@ -801,7 +1081,7 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         }
         for (auto& screen : *screens)
             session->screens().push(std::move(screen));
-        if (executor)
+        if (job.path == bench::draw_path::executor)
             session->describe_frames(true);
         return session;
     };
@@ -823,6 +1103,12 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
             if (stack.size() > 1 && !dynamic_cast<const games::room::screen*>(stack.top()))
                 stack.pop();
         };
+
+#ifdef STARSPEED_HAVE_SDL
+    if (window)
+        return present_in_window(job, seq, stage, host, *window, gpu.get(), gpu_told,
+                                 recording ? &*recording : nullptr, tell);
+#endif
 
     bench::run_options options;
     if (job.quick) {

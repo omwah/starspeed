@@ -112,6 +112,7 @@ struct sdl_platform::impl {
     std::vector<std::string> overlay; ///< lines drawn over the window (not the picture)
     bool vsync_wanted = true;         ///< presents asked to wait for the refresh
     bool vsync_working = false;       ///< and they do
+    std::string present_mode_told;    ///< the executor's swapchain's mode, as it was set
     bool window_changed = true;       ///< the picture is to be presented again (see `take_window_changed`)
 
     /// Puts the renderer's presents in the way asked for (`vsync_wanted`).
@@ -131,6 +132,7 @@ struct sdl_platform::impl {
                                                                      : SDL_GPU_PRESENTMODE_VSYNC;
             const bool done = SDL_SetGPUSwapchainParameters(gpu->device(), window,
                                                             SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode);
+            present_mode_told = present_mode_name(done ? choice.mode : present_mode::vsync);
             // (Only FIFO waits for the refresh: any other mode is paced by the loop's clock.)
             vsync_working = done && choice.waits;
             if (!done)
@@ -381,7 +383,13 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
         room = {};
     const int scale = fitting_scale(c.scale, shown.width, shown.height, room.w, room.h);
     const auto extent = window_size(shown.width, shown.height, scale, c.percent);
-    i.window = SDL_CreateWindow(c.title.c_str(), extent.width, extent.height, flags);
+    window_extent wanted = extent;
+    if (c.window_width > 0 && c.window_height > 0) {
+        wanted = {c.window_width, c.window_height};
+        if (c.window_width > room.w || c.window_height > room.h)
+            flags |= SDL_WINDOW_FULLSCREEN;
+    }
+    i.window = SDL_CreateWindow(c.title.c_str(), wanted.width, wanted.height, flags);
     if (!i.window)
         return fail(errc::io, std::string("SDL_CreateWindow: ") + SDL_GetError());
 #ifdef STARSPEED_HAVE_GPU
@@ -1014,6 +1022,46 @@ std::uint64_t sdl_platform::refresh_interval_ns() const {
 bool sdl_platform::window_visible() const {
     const SDL_WindowFlags flags = SDL_GetWindowFlags(impl_->window);
     return (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED)) == 0;
+}
+
+bool sdl_platform::window_focused() const {
+    return (SDL_GetWindowFlags(impl_->window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+}
+
+window_report sdl_platform::report() const {
+    const auto& i = *impl_;
+    window_report out;
+    SDL_GetWindowSize(i.window, &out.width, &out.height);
+    SDL_GetWindowSizeInPixels(i.window, &out.pixel_width, &out.pixel_height);
+    out.fullscreen = (SDL_GetWindowFlags(i.window) & SDL_WINDOW_FULLSCREEN) != 0;
+    if (const SDL_DisplayMode* mode =
+            SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(i.window))) {
+        const float density = mode->pixel_density > 0 ? mode->pixel_density : 1.0f;
+        out.display_width = static_cast<int>(std::lround(static_cast<float>(mode->w) * density));
+        out.display_height = static_cast<int>(std::lround(static_cast<float>(mode->h) * density));
+        // (A desktop that scales for windows of its own units tells it in the mode's density,
+        // one that leaves it to the program in the display's content scale.)
+        out.display_scale = density > 1.0f
+                                ? density
+                                : SDL_GetDisplayContentScale(SDL_GetDisplayForWindow(i.window));
+        // (A window that did not ask for the display's own pixels is enlarged by a desktop that
+        // counts in units of its own.)
+        if (density > 1.0f && out.width > 0 && out.pixel_width > 0)
+            out.desktop_zoom = static_cast<double>(density) * out.width / out.pixel_width;
+    }
+    if (const auto interval = refresh_interval_ns())
+        out.refresh_hz = 1e9 / static_cast<double>(interval);
+    if (const char* driver = SDL_GetCurrentVideoDriver())
+        out.video_driver = driver;
+#ifdef STARSPEED_HAVE_GPU
+    if (i.executor) {
+        out.presenter = "executor, " + i.present_mode_told;
+        return out;
+    }
+#endif
+    if (const char* name = i.renderer ? SDL_GetRendererName(i.renderer) : nullptr)
+        out.presenter = std::string(name) + " renderer";
+    return out;
 }
 
 bool sdl_platform::take_window_changed() {

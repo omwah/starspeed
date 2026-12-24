@@ -68,6 +68,7 @@ struct job {
     bool quick = false;
     bool feature = false; ///< measured to tell what a setting costs, not for a score
     int passes = 0;       ///< (`feature`) the timed passes, as many as it is compared with had
+    bool window = false;  ///< presented in a window, with VSync off and then on
 };
 
 std::string job_text(const job& j);

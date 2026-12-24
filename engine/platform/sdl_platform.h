@@ -47,6 +47,27 @@ struct platform_config {
     bool gpu_executor = false;
     /// The GPU is opened for the executor alone: `use_executor(false)` closes it with the executor.
     bool gpu_for_executor_alone = false;
+    /// Above 0 (both): the window is made this size in place of a multiple of the game's, or, where
+    /// the display has no room for it, filling the display.
+    int window_width = 0;
+    int window_height = 0;
+};
+
+/// What the window and its display are, as far as the system tells.
+struct window_report {
+    int width = 0, height = 0;                 ///< the window, in the desktop's units
+    int pixel_width = 0, pixel_height = 0;     ///< and in pixels
+    int display_width = 0, display_height = 0; ///< the display's mode, in pixels
+    double display_scale = 0;                  ///< the desktop's scaling (0: not told)
+    /// How much the desktop itself enlarges the window's pixels to show them (1: each is one of
+    /// the display's).
+    double desktop_zoom = 1;
+    double refresh_hz = 0; ///< (0: not told)
+    bool fullscreen = false;
+    std::string video_driver; ///< SDL's: "wayland", "x11", "windows", ...
+    /// What presents the pictures: the GPU executor's present mode, else the window renderer's
+    /// name.
+    std::string presenter;
 };
 
 /// The operating-system side of the game, on SDL3: one window showing the
@@ -183,6 +204,9 @@ public:
     /// present to one that cannot may block). When it is shown again it says it has changed
     /// (`take_window_changed`).
     bool window_visible() const;
+    /// Whether the window has the keyboard's focus.
+    bool window_focused() const;
+    window_report report() const;
 
     /// Wall-clock time since SDL started, in nanoseconds.
     std::uint64_t now_ns() const;
