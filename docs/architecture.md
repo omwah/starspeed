@@ -517,6 +517,16 @@ before them, and lays what they drew on the renderer after the layer (an indexed
 pack games keep their order (those under the meshes). The larger picture is shown
 4:3 where the 320x200 one is (`platform::shown_shape`, by the game's own size).
 
+Handing the window over while the game runs has two conditions, both kept in `sdl_platform`. On Wayland a window that
+has had an OpenGL renderer cannot become the GPU's: SDL keeps its EGL surface as long as the window, the surface holds
+the window's one explicit-sync (or FIFO) object, and the Vulkan swapchain's asking for another ends the connection to
+the display. So in a run that may switch (`platform_config::executor_switchable`), on Wayland with a hardware Vulkan
+device, the window's own renderer is made on Vulkan (SDL's `gpu` renderer) unless `SDL_RENDER_DRIVER` names another;
+a window that has been drawn with OpenGL all the same is refused (`use_executor` false, `executor_trouble`), and the
+setting is taken at the next start. And the window's renderer goes before a GPU device is opened for the executor:
+NVIDIA's driver was seen to crash on Wayland making the swapchain of a device opened while a renderer on a device of
+its own was still there.
+
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name
 the kinds `plugin` and `static` too: the files of such a mod are layered like a data mod's; the program does not run

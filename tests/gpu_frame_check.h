@@ -37,7 +37,9 @@ inline void choose_gpu_drivers() {
 #else
     set_environment("SDL_VIDEODRIVER", "offscreen");
     const char* lavapipe = "/usr/share/vulkan/icd.d/lvp_icd.json";
-    if (!std::getenv("VK_ICD_FILENAMES") && std::filesystem::exists(lavapipe))
+    // (A run that names a display's driver, by SDL_VIDEO_DRIVER, keeps the display's Vulkan.)
+    if (!std::getenv("VK_ICD_FILENAMES") && !std::getenv("SDL_VIDEO_DRIVER") &&
+        std::filesystem::exists(lavapipe))
         set_environment("VK_ICD_FILENAMES", lavapipe);
 #endif
 }
