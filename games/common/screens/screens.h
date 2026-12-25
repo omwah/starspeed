@@ -935,7 +935,32 @@ public:
         /// the wide world's numbers.
         combat::fight_world world_numbers;
         std::string enemy_name;
+        /// Another species fighting beside `species`, where an encounter places the ships of
+        /// several: its models are the file 2 and up, in the order of this list.
+        struct ally {
+            int species = 0;
+            std::shared_ptr<const formats::model_catalog> models;
+            combat::fight_traits traits;
+            std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+        };
+        std::vector<ally> allies;
+        /// The ally that is the species of this number, or null.
+        const ally* ally_of(int number) const {
+            for (const auto& one : allies)
+                if (one.species == number)
+                    return &one;
+            return nullptr;
+        }
+        /// Where the ship is as the cockpit opens, where not where every ship begins (the wide
+        /// world only): whole units from the middle of the space.
+        struct start_place {
+            std::array<int, 3> at{};
+            std::uint16_t heading = 0, pitch = 0;
+        };
+        std::optional<start_place> player_start;
         int level = 2; ///< which set-up of the enemy fleet
+        /// How fast the ship turns, in percent of what its parts give (an encounter may change it).
+        int turning_percent = 100;
         /// The number of the fight's system among its cluster's.
         int system_number = 0;
         /// Start in the approach (nobody has fired yet) instead of in the fight itself.
@@ -2030,6 +2055,8 @@ protected:
     void choose_next_target();
     std::string target_text() const;
     bool is_enemy_ship(const combat::sim_object& o) const;
+    /// The catalogue of the file a model is in (null where the game has none).
+    const formats::model_catalog* model_file(std::uint16_t model) const;
     void launch(int type);
     /// The spares of the ship's item `item`, or null where the ship has no such list (or no item).
     int* spares_of(int item);

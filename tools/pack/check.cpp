@@ -13,6 +13,7 @@
 #include "games/common/campaign/subsystem.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/dialog/shipped_dialogs.h"
+#include "games/common/hooks/fight_rules.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
@@ -40,8 +41,10 @@
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/scene3d/scene3d_set.h"
+#include "games/wide/combat/wide_species.h"
 #include "games/wide/supply/boxes_layout_json.h"
 #include "games/wide/supply/cinematic_layout_json.h"
+#include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
 #include "games/wide/supply/trade_refusals_json.h"
@@ -56,6 +59,7 @@
 #include <array>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -133,6 +137,7 @@ public:
             check_pictures();
             check_clusters();
             check_game_files();
+            check_encounters();
             check_cues();
             check_front_end();
             check_save_dialog();
@@ -177,6 +182,15 @@ private:
     std::unique_ptr<games::supply::content_source> whole_; ///< with every record read, if they are
     std::optional<audio::cue_map> cues_;
     std::optional<content::font> body_;
+    std::set<std::string> species_named_; ///< the game's species, once its data is read
+    /// For each species by name, the kinds of ship its script places, and its fleet's 64 colours
+    /// where it has colours of its own.
+    std::map<std::string, std::vector<games::combat::fleet_kind>> species_kinds_;
+    std::map<std::string, std::vector<std::uint8_t>> species_colours_;
+    long long player_radius_ = 0;
+    /// The player's ship and the fights' numbers, once the game's data is read.
+    std::shared_ptr<const games::combat::ship_layout> ship_layout_;
+    std::optional<games::combat::fight_world> fight_world_;
     std::set<int> cluster_numbers_;
     /// What the cinematic views are judged against (when the numbers were read).
     std::optional<games::supply::cinematic_game> cinematic_game_;
@@ -753,6 +767,10 @@ private:
         }
         // Every species a cluster's system names is one the game has (0 is no one, 1 the player's people).
         const auto& known = host->data();
+        ship_layout_ = known.ship_layout;
+        fight_world_ = known.fight_world;
+        for (const auto& traits : known.species_list)
+            species_named_.insert(traits.name);
         if (known.species_list.empty())
             return;
         for (const int n : cluster_numbers_) {
@@ -771,6 +789,245 @@ private:
                             " is not one of the species of species.json (0 is no one, 1 is the player's people)");
             }
         }
+    }
+
+    /// What the species' scripts say of the ships they place, for the encounters.
+    void note_species_ships(games::host::game_host& host) {
+        const auto& known = host.data();
+        player_radius_ = known.fight_numbers.player_radius;
+        for (const auto& traits : known.species_list)
+            species_named_.insert(traits.name);
+        auto& services = host.services();
+        if (!services.has<games::hooks::fight_rules>())
+            return;
+        const auto rules = ext::service_ref<games::hooks::fight_rules>(services);
+        const std::map<std::string, core::byte_vector> no_files;
+        for (const auto& traits : known.species_list) {
+            const auto made = rules->species(
+                traits.number,
+                {host.species_maker_catalog().stats(), no_files,
+                 [&known](games::hooks::species_number n) { return known.traits(n); }});
+            const auto* const wide = made ? made->wide() : nullptr;
+            if (wide && wide->places()) {
+                const auto kinds = wide->kinds();
+                species_kinds_[traits.name] = {kinds.begin(), kinds.end()};
+            }
+            const auto& files = traits.presentation.fleet_files;
+            if (files.empty())
+                continue;
+            if (const auto colours = game_content().colours("fleet." + files.front()))
+                for (std::size_t i = 192; i < 256; ++i) {
+                    const auto& c = colours->colors.colors[i];
+                    auto& kept = species_colours_[traits.name];
+                    kept.insert(kept.end(), {c.r, c.g, c.b});
+                }
+        }
+    }
+
+    /// The encounters of the pack (`encounters/<name>.json`): each reads, names systems of the
+    /// pack's clusters and species of the game's, and places ships their scripts can place, none
+    /// over another or over the player's.
+    void check_encounters() {
+        std::set<std::string> systems;
+        for (const int n : cluster_numbers_) {
+            if (lfs_.contains(vfs::normalise_path("clusters/" + std::to_string(n) + ".json")))
+                continue;
+            if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
+                for (const auto& system : (*cluster)->systems)
+                    systems.insert(system.name);
+        }
+        const auto files = in_folder("encounters", ".json");
+        // (The species as the game loads them: a pack on a module of the program has the module's.)
+        if (!files.empty() && manifest_)
+            if (auto* const game = loaded_game())
+                note_species_ships(*game);
+        for (const auto& path : files) {
+            const auto text = read_text(dir_ / path);
+            if (!text || lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            const auto read = games::supply::read_place_encounter(*text, stem_of(path), path);
+            if (!read) {
+                add_error(path, read.error());
+                continue;
+            }
+            for (const auto& system : read->at)
+                if (!systems.empty() && !systems.contains(system))
+                    add(path, "'at'",
+                        "no system of the pack is called '" + system +
+                            "', so the encounter would never happen. Use a system's name exactly "
+                            "as the pack's clusters spell it, for example \"Margin\".");
+            check_encounter_ships(path, *read);
+            check_encounter_numbers(path, read->numbers);
+        }
+    }
+
+    void check_encounter_ships(const std::string& path,
+                               const games::supply::place_encounter& met) {
+        if (species_named_.empty())
+            return;
+        const auto where = [](std::size_t i) { return "'ships', entry " + std::to_string(i + 1); };
+        std::map<std::pair<std::string, std::string>, int> count;
+        std::set<std::string> said;
+        for (std::size_t i = 0; i < met.ships.size(); ++i) {
+            const auto& one = met.ships[i];
+            if (!species_named_.contains(one.species)) {
+                add(path, where(i),
+                    "the game has no species called '" + one.species +
+                        "'. Use the name of a species the pack declares, for example "
+                        "\"vellid\".");
+                continue;
+            }
+            const auto kinds = species_kinds_.find(one.species);
+            if (kinds == species_kinds_.end() || kinds->second.empty()) {
+                if (said.insert(one.species).second)
+                    add(path, where(i),
+                        "the script of the species '" + one.species +
+                            "' places no ships, so it cannot be in an encounter. Give its "
+                            "ss.species or ss.species_maker table 'kinds' and 'placed', for "
+                            "example kinds = { kite = { size = 788 } }.");
+                continue;
+            }
+            const auto kind = std::ranges::find(kinds->second, one.ship.kind,
+                                                &games::combat::fleet_kind::name);
+            if (kind == kinds->second.end()) {
+                std::string known;
+                for (const auto& k : kinds->second)
+                    known += (known.empty() ? "" : ", ") + k.name;
+                add(path, where(i),
+                    "the species '" + one.species + "' has no kind of ship called '" +
+                        one.ship.kind + "'. Its kinds are: " + known + ".");
+                continue;
+            }
+            if (kind->most > 0 && ++count[{one.species, one.ship.kind}] == kind->most + 1)
+                add(path, where(i),
+                    "the species '" + one.species + "' can lead only " +
+                        std::to_string(kind->most) + " of the kind '" + one.ship.kind +
+                        "' in one fight. Take the others out, or make them another kind.");
+        }
+        check_encounter_room(path, met);
+        check_encounter_colours(path, met);
+    }
+
+    /// Ships over each other or over the player's are refused; close ones and far ones are told.
+    void check_encounter_room(const std::string& path,
+                              const games::supply::place_encounter& met) {
+        struct stand {
+            std::string what;
+            std::array<int, 3> at;
+            long long size;
+        };
+        std::vector<stand> stands{{"your ship",
+                                   met.player ? met.player->at : std::array<int, 3>{},
+                                   player_radius_}};
+        for (std::size_t i = 0; i < met.ships.size(); ++i) {
+            const auto& one = met.ships[i];
+            long long size = 0;
+            if (const auto kinds = species_kinds_.find(one.species); kinds != species_kinds_.end())
+                for (const auto& k : kinds->second)
+                    if (k.name == one.ship.kind)
+                        size = k.size;
+            stands.push_back({"ship " + std::to_string(i + 1), one.ship.at, size});
+        }
+        // (A ship far off takes long to come: this many units from yours is told.)
+        constexpr long long far_off = 60000;
+        const auto apart = [](const stand& a, const stand& b) {
+            double sum = 0;
+            for (std::size_t k = 0; k < 3; ++k) {
+                const double d = static_cast<double>(a.at[k]) - b.at[k];
+                sum += d * d;
+            }
+            return std::sqrt(sum);
+        };
+        for (std::size_t i = 1; i < stands.size(); ++i) {
+            const auto name = "'ships', entry " + std::to_string(i);
+            if (apart(stands[0], stands[i]) > static_cast<double>(far_off))
+                add_warning(path, name,
+                            "this ship is more than 60000 units from yours, so it needs a long "
+                            "time to arrive. Place it nearer unless that is meant.");
+            for (std::size_t j = 0; j < i; ++j) {
+                if (stands[i].size <= 0 || stands[j].size <= 0)
+                    continue;
+                const double between = apart(stands[i], stands[j]);
+                const auto sizes = static_cast<double>(stands[i].size + stands[j].size);
+                if (between < sizes)
+                    add(path, name,
+                        "this ship overlaps " + stands[j].what + ". Move it at least " +
+                            std::to_string(stands[i].size + stands[j].size) +
+                            " units from it, and better twice that.");
+                else if (between < 2 * sizes)
+                    add_warning(path, name,
+                                "this ship is close to " + stands[j].what + ". " +
+                                    std::to_string(2 * (stands[i].size + stands[j].size)) +
+                                    " units or more between them gives them room.");
+            }
+        }
+    }
+
+    /// One picture has one set of 64 colours for the enemy's ships, so fleets with different ones
+    /// cannot be drawn together.
+    void check_encounter_colours(const std::string& path,
+                                 const games::supply::place_encounter& met) {
+        auto there = met.species();
+        // (Only those whose ships can be placed are drawn.)
+        std::erase_if(there,
+                      [this](const std::string& name) { return !species_kinds_.contains(name); });
+        for (std::size_t i = 1; i < there.size(); ++i)
+            if (species_colours_[there[i]] != species_colours_[there[0]])
+                add(path, "'ships'",
+                    "the fleets of '" + there[0] + "' and '" + there[i] +
+                        "' have colours of their own that differ, and one fight is drawn with one "
+                        "set. Give both the same colours, or keep to one of them.");
+    }
+
+    /// What an encounter changes of the ship and the bodies can be given: the bays and items are
+    /// the ship's, and the game has what each number changes.
+    void check_encounter_numbers(const std::string& path,
+                                 const games::supply::encounter_numbers& numbers) {
+        if (!fight_world_)
+            return; // (the game's data did not read; that is told of already)
+        for (const auto& [name, ids] : numbers.fitted) {
+            const std::string where = "'player' 'fitted' '" + name + "'";
+            const games::combat::ship_layout::bay* bay = nullptr;
+            if (ship_layout_)
+                for (const auto& one : ship_layout_->bays)
+                    if (one.name == name)
+                        bay = &one;
+            if (!bay) {
+                add(path, where,
+                    "the ship has no bay called '" + name +
+                        "'. Use the name of a bay in rules/ship.json, for example \"power\".");
+                continue;
+            }
+            if (ids.size() > bay->sockets.size()) {
+                add(path, where,
+                    "this lists " + std::to_string(ids.size()) + " sockets, but the bay has " +
+                        std::to_string(bay->sockets.size()) +
+                        ". Give at most one entry for each socket of the bay.");
+                continue;
+            }
+            for (std::size_t i = 0; i < ids.size(); ++i)
+                if (!ids[i].empty() && std::ranges::none_of(bay->sockets[i].takes, [&](int item) {
+                        return static_cast<std::size_t>(item) < ship_layout_->item_ids.size() &&
+                               ship_layout_->item_ids[static_cast<std::size_t>(item)] == ids[i];
+                    }))
+                    add(path, where,
+                        "socket " + std::to_string(i + 1) + " does not take '" + ids[i] +
+                            "'. Give an item that rules/ship.json lists under 'takes' for that "
+                            "socket, or null to leave it empty.");
+        }
+        if ((numbers.hull || numbers.hull_strength_percent != 100) &&
+            !(ship_layout_ && ship_layout_->hull))
+            add(path, "'player'",
+                "the ship has no hull, so 'hull' and 'hull_strength_percent' would change "
+                "nothing. Remove them, or give the ship a 'hull' in rules/ship.json.");
+        if (numbers.thrust_percent != 100 && fight_world_->thrust_accel <= 0)
+            add(path, "'player' 'thrust_percent'",
+                "the ship of this game does not fly by thrust, so this would change nothing. "
+                "Remove it, or give thrust_accel in rules/fight_world.json.");
+        if (!numbers.body_mass_percent.empty() && fight_world_->gravity_constant <= 0)
+            add(path, "'bodies'",
+                "this game has no gravity, so the mass of a body would change nothing. Remove "
+                "'bodies', or give gravity_constant in rules/fight_world.json.");
     }
 
     /// Notes what loading the modules said. A bundled mod's data file that is wrong is said as

@@ -617,6 +617,28 @@ struct scene3d_ended {
     }
 };
 
+/// An encounter a pack places at a system has begun, as the ship arrives there.
+struct encounter_started {
+    std::string name; ///< the file's, without its ending
+    int system = -1;
+    static constexpr auto description() {
+        return describe("encounter_started", event_kind::notice,
+                        field("name", &encounter_started::name),
+                        field("system", &encounter_started::system));
+    }
+};
+/// An encounter is over: `outcome` is "won", "peace", "paid", "left" or "lost".
+struct encounter_ended {
+    std::string name;
+    int system = -1;
+    std::string outcome;
+    static constexpr auto description() {
+        return describe(
+            "encounter_ended", event_kind::notice, field("name", &encounter_ended::name),
+            field("system", &encounter_ended::system), field("outcome", &encounter_ended::outcome));
+    }
+};
+
 /// An answer of a choice in a 3D scene has been taken (by the player, by Escape or by its
 /// timeout): told before the scene's script goes on with it.
 struct scene3d_choice {
@@ -680,7 +702,8 @@ using all_events =
                ship_lost, ship_hit, enemy_destroyed, talk_left, trade_opened, trade_closed,
                trade_refused, mining_failed, hold_changed, part_fitted, part_removed,
                standing_changed, base_beaten, system_changed, scene3d_started, scene3d_ended,
-               scene3d_choice, room_entered, room_clicked, room_choice, room_left>;
+               scene3d_choice, room_entered, room_clicked, room_choice, room_left,
+               encounter_started, encounter_ended>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are
 /// experimental.

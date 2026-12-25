@@ -647,6 +647,7 @@ campaign::load_saved_game(const std::filesystem::path& file) {
                     if (auto* const info = world_.try_get<star_system_info>(at))
                         info->trailer[1] = 1;
     }
+    note_encounter_game(); // (a game saved before the pack had encounters)
     publish(hooks::game_loaded{});
     {
         auto seen = view();

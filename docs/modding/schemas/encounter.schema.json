@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "encounter",
+  "description": "A meeting a pack places at a system, in encounters/<name>.json: what an arrival there finds. Not encounters.json, the chance of meeting a fleet on the way. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["at"],
+  "properties": {
+    "at": {
+      "description": "The system it can be met at, or a list of them, by name.",
+      "oneOf": [
+        {"type": "string", "minLength": 1},
+        {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "maxItems": 64}
+      ]
+    },
+    "when": {
+      "description": "Conditions on the game's variables, all of which must hold, written as a conversation's are.",
+      "type": "array",
+      "items": {"$ref": "dialog.schema.json#/$defs/condition"}
+    },
+    "chance": {"description": "Percent, for each arrival (default 100).", "type": "integer", "minimum": 1, "maximum": 100},
+    "repeat": {
+      "description": "How often it may happen in a game (default \"once\").",
+      "oneOf": [
+        {"enum": ["once", "always"]},
+        {"type": "integer", "minimum": 1, "maximum": 1000000}
+      ]
+    },
+    "priority": {"description": "Where several could happen, the higher goes first, then by name (default 0).", "type": "integer", "minimum": -1000, "maximum": 1000},
+    "ships": {
+      "description": "Each enemy ship, placed by hand. None: nobody is there. At most 16 ships, of at most 4 species.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["species", "kind", "place"],
+        "properties": {
+          "species": {"description": "Whose ship it is, by the species' name.", "type": "string", "minLength": 1},
+          "kind": {"description": "A kind the species' script names (kinds).", "type": "string", "minLength": 1},
+          "place": {"$ref": "#/$defs/place"},
+          "heading": {"$ref": "#/$defs/heading"},
+          "pitch": {"$ref": "#/$defs/pitch"}
+        }
+      }
+    },
+    "speaks": {"description": "The species that answers a hail (default: that of the first ship).", "type": "string"},
+    "begins": {"description": "\"waiting\" (default): they are as an arrival finds a fleet, and can be hailed. \"fight\": the fight begins at once.", "enum": ["waiting", "fight"]},
+    "notice": {"description": "What the cockpit says as the ship arrives.", "type": "string"},
+    "player": {
+      "description": "Where your ship is as the cockpit opens (default: where every arrival puts it), and what is changed about it while the encounter is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": {"heading": ["place"], "pitch": ["place"]},
+      "properties": {
+        "place": {"$ref": "#/$defs/place"},
+        "heading": {"$ref": "#/$defs/heading"},
+        "pitch": {"$ref": "#/$defs/pitch"},
+        "fitted": {
+          "description": "For each bay named, what each of its sockets holds: an item's id, or null.",
+          "type": "object",
+          "maxProperties": 16,
+          "additionalProperties": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+          }
+        },
+        "top_speed_percent": {"type": "integer", "minimum": 10, "maximum": 1000},
+        "thrust_percent": {"type": "integer", "minimum": 10, "maximum": 1000},
+        "turning_percent": {"type": "integer", "minimum": 10, "maximum": 1000},
+        "hull": {"description": "How whole the hull is as it begins, in percent (default: as it is).", "type": "integer", "minimum": 1, "maximum": 100},
+        "hull_strength_percent": {"description": "Percent of the points that wear one percent of hull.", "type": "integer", "minimum": 10, "maximum": 1000}
+      }
+    },
+    "bodies": {
+      "description": "How hard bodies of the system pull while the encounter is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sys.world": {"$ref": "#/$defs/body"},
+        "sys.second": {"$ref": "#/$defs/body"},
+        "sys.sun": {"$ref": "#/$defs/body"}
+      }
+    },
+    "keeps": {
+      "description": "What stays once it is over. Each is true unless said otherwise.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "damage": {"type": "boolean"},
+        "cargo": {"type": "boolean"},
+        "losses": {"type": "boolean"}
+      }
+    }
+  },
+  "$defs": {
+    "place": {
+      "description": "Whole units from the middle of the space: across, ahead, up. Not changed by the pack's pace.",
+      "type": "array",
+      "items": {"type": "integer", "minimum": -1000000, "maximum": 1000000},
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "heading": {"description": "16-bit angle, 65536 to the turn: 0 faces ahead, 32768 back (default 0).", "type": "integer", "minimum": -32768, "maximum": 65535},
+    "pitch": {"description": "16-bit angle, nose up or down (default 0).", "type": "integer", "minimum": -16384, "maximum": 16384},
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mass_percent"],
+      "properties": {
+        "mass_percent": {"type": "integer", "minimum": 0, "maximum": 100000}
+      }
+    }
+  }
+}

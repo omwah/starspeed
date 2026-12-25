@@ -328,6 +328,9 @@ mod's own species can be given ships. Either function may be left out.
 `species` is what lets one `species_maker` serve several species that name it as their `fight`, each in its own
 way (`if species == 7 then ... end`), where otherwise each would need a maker of its own. A function that takes
 fewer arguments is called as before.
+
+In a pack's wide fights the table may also give `kinds` and `placed(ships, species)`, so that an
+[encounter](experimental/encounters.md) can place the species' ships one by one. Experimental.
 - `base()` does what the species underneath does, once in a call; `base(level, stage)` and `base(i, senses)` give it
   others. A name that no species had does nothing.
 

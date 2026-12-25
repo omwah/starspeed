@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace starspeed::games::combat {
 
@@ -68,6 +69,9 @@ struct environment {
     fight_shape shape;     ///< the size of the table of objects
     fight_numbers
         numbers; ///< the numbers the fight is made of (the originals' unless the game gives others)
+    /// The other species fighting beside `species`, where ships are placed one by one: the k-th's
+    /// ships are drawn and boxed from the models' file 2 + k. Empty for every other fight.
+    std::vector<int> allies{};
 };
 
 } // namespace starspeed::games::combat

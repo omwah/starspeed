@@ -122,6 +122,10 @@ public:
 /// Reads a graph from JSON; every target must name an existing node.
 core::result<graph> parse_graph(const nlohmann::json& document);
 
+/// Reads a list of conditions as a conversation's `when` writes them. `where` names the place in an
+/// error's message.
+core::result<std::vector<condition>> read_conditions(const nlohmann::json& list,
+                                                     const std::string& where);
 /// Evaluates conditions against variable values (and their texts, where given: without them no
 /// variable holds text).
 bool holds(const condition& c, const std::map<std::string, std::int64_t>& variables,

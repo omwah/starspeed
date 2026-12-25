@@ -282,6 +282,53 @@ public:
             [&] { beneath(index, s); });
     }
 
+    std::span<const combat::fleet_kind> kinds() const override {
+        if (mine_->usable() && !mine_->kinds().empty())
+            return mine_->kinds();
+        return below_ && below_->wide() ? below_->wide()->kinds()
+                                        : std::span<const combat::fleet_kind>{};
+    }
+    bool places() const override {
+        if (mine_->usable() && mine_->has_placed())
+            return true;
+        return below_ && below_->wide() && below_->wide()->places();
+    }
+    /// `placed` in a wide fight: each ship's `kind`, place, `heading` and `pitch`.
+    void place_wide(combat::wide::wide_world& w,
+                    std::span<const combat::placed_ship> ships) const override {
+        const auto beneath = [&] {
+            if (below_ && below_->wide())
+                below_->wide()->place_wide(w, ships);
+        };
+        if (!mine_->usable() || !mine_->has_placed())
+            return beneath();
+        wide_fight fight(w);
+        mine_->run_placed(
+            fight,
+            [&](lua_State* l) {
+                lua_createtable(l, static_cast<int>(ships.size()), 0);
+                for (std::size_t i = 0; i < ships.size(); ++i) {
+                    const auto& ship = ships[i];
+                    lua_createtable(l, 0, 6);
+                    lua_pushlstring(l, ship.kind.data(), ship.kind.size());
+                    lua_setfield(l, -2, "kind");
+                    const std::pair<const char*, int> numbers[] = {{"x", ship.at[0]},
+                                                                   {"y", ship.at[1]},
+                                                                   {"z", ship.at[2]},
+                                                                   {"heading", ship.heading},
+                                                                   {"pitch", ship.pitch}};
+                    for (const auto& [name, value] : numbers) {
+                        lua_pushinteger(l, value);
+                        lua_setfield(l, -2, name);
+                    }
+                    lua_rawseti(l, -2, static_cast<lua_Integer>(i + 1));
+                }
+                lua_pushinteger(l, number_);
+                return 2;
+            },
+            beneath);
+    }
+
     void before_remove_wide(combat::wide::wide_world& w, int index) const override {
         if (below_ && below_->wide())
             below_->wide()->before_remove_wide(w, index);
