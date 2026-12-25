@@ -14,7 +14,7 @@
 --   home_with_loan      the tug comes home to Harbour with a tide chart, a keel weld or a wake line aboard that it
 --                       has not come home with before: out of the drive, in past the ark, to the airlock
 --   leaving_the_shoal   before the Fair wind and the Cast off endings: the ark, her sails spread, goes from Harbour;
---                       for Fair wind the Marrow at her bow and, last, the world she was bound for; for Cast off
+--                       for Fair wind the Marrow beside her and, last, the world she was bound for; for Cast off
 --                       nobody by
 --
 -- Watched alone: starspeed --data games/long_ebb --scene3d <name> (first_sight with --args '{"system": 3}', and
@@ -174,16 +174,18 @@ end)
 -- is there: the two are models, as far off as makes them look as large as a system's own. The shot looks a way that
 -- has the light of a scene's bodies on its left, where the new sun is, and Harbour's world and sun out of the picture:
 -- a heading of 321 degrees and 40 down. The turns are those of the bodies as that way shows them.)
-local function landfall(s, ark)
+local function landfall(s, ark, tug)
   -- (A place by how far to the right, ahead and up it is in that view.)
   local function seen(x, y, z)
     return { (777 * x - 482 * y - 405 * z) // 1000, (629 * x + 595 * y + 500 * z) // 1000, (766 * z - 643 * y) // 1000 }
   end
   ark:place({ at = { 0, 0, 0 }, turn = { 16, -21, -32 } })
+  tug:place({ at = seen(730, -2800, 250), turn = { 16, -21, -32 } })
   s.spawn({ id = "far_world", model = "ships:far_world", at = seen(13000, 124300, 5500), turn = { 141, 24, -8 } })
   s.spawn({ id = "far_sun", model = "ships:far_sun", at = seen(-4130, 9960, 650), turn = { 110, 36, -20 } })
   s.wait(1)
   ark:move({ to = { of = ark, at = { 0, 900, 0 } }, ticks = 700, ease = "linear" })
+  tug:move({ to = { of = tug, at = { 0, 900, 0 } }, ticks = 700, ease = "linear" })
   local arrive = camera_at(s, "arrive", seen(750, -3900, 700), ark, 52)
   s.view(arrive)
   s.fade({ to = "black", ticks = 140, out = false })
@@ -192,9 +194,10 @@ local function landfall(s, ark)
   s.wait(140)
 end
 
--- 5. Leaving the Shoal (`args.outcome`: "fair_wind", with the Marrow at her bow, or "cast_off", alone). The ark and
+-- 5. Leaving the Shoal (`args.outcome`: "fair_wind", with the Marrow beside her, or "cast_off", alone). The ark and
 -- the tug are of the set `ships` at a seventeenth of their size (no set takes the ark at her own), seen as near as
--- makes them as large; the system's world and sun are in its sky and look the same from anywhere.
+-- makes them as large; the system's world and sun are in its sky and look the same from anywhere. (The tug keeps well
+-- on the eye's side of her in each shot, clear of her sails and her line: beside her it is a speck.)
 ss.scene3d("leaving_the_shoal", options({ walk_args = { { outcome = "fair_wind" }, { outcome = "cast_off" } } }),
   function(s, args)
     local ark = s.body("ark")
@@ -208,7 +211,7 @@ ss.scene3d("leaving_the_shoal", options({ walk_args = { { outcome = "fair_wind" 
     s.wait(2)
     if fair then
       tug:show()
-      tug:follow({ of = ark, offset = { 250, 1120, 100 } })
+      tug:follow({ of = ark, offset = { -670, 3050, 270 } })
     end
     local hum = s.sound("effect.drive.run")
     local before = camera_at(s, "before", { of = ark, at = { -1400, 4200, 600 } }, ark, 50)
@@ -217,12 +220,13 @@ ss.scene3d("leaving_the_shoal", options({ walk_args = { { outcome = "fair_wind" 
     s.wait(417)
     local astern = camera_at(s, "astern", { of = ark, at = { -600, -3400, 900 } }, ark, 45)
     s.view(astern)
+    if fair then tug:follow({ of = ark, offset = { -670, -2160, 770 } }) end
     ark:move({ to = { of = ark, at = { 0, 9000, 0 } }, ticks = 700, ease = "in" })
     s.wait(560)
     s.stop_sound(hum, 140)
     s.fade({ to = "black", ticks = 140 })
     s.wait(140)
-    if fair then landfall(s, ark) end
+    if fair then landfall(s, ark, tug) end
   end)
 
 -- What the ark shows of the loans brought home to her: `mod.long-ebb.ark_look`, a sum of 1 for the tide chart (the dome
