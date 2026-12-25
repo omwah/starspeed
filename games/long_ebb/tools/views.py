@@ -14,6 +14,7 @@ import bpy
 
 import blend as B
 from blend import pal
+import bridge_room
 import ending_art
 import orrow
 import places
@@ -28,7 +29,10 @@ _fx, _fy, _fw, _fh = places.TALK["figure"]
 FIGURE = (_fx * 2, _fy * 2, _fw * 2, _fh * 2)
 
 
-def stage(lens=28.0, z=1.6, back=9.2):
+UP, BACK = 1.6, 9.2    # where a hall is seen from: the eye's height, and how far it stands back
+
+
+def stage(lens=28.0, z=UP, back=BACK):
     return B.camera((0, -back, z), look=(0, 0, z), lens=lens)
 
 
@@ -136,10 +140,9 @@ def bridge_terrain():
                 (sx * 0.8, 0.97, 2.8), (sx, 0.95, 1.6)], r, cable)
     for z in (5.6, 4.3):
         B.cyl((0, 1.0, z), 0.26, 0.09, trim, verts=24, bevel=0.02)
-    # outside: Harbour's sun low in the dust
-    B.ball((-24, 80, 9), 5.0, B.glow("harbour", pal("glow", 27), 1.6))
-    B.ball((-24, 82, 9), 5.9, B.glow("harbour_haze", pal("glow", 20), 0.75))
-    B.ball((-24, 84, 9), 7.4, B.glow("harbour_dust", pal("dust", 9), 0.55))
+    # outside: Harbour's sun low in the dust and the world the ark lies at, the view of the bridge walked about: as large on
+    # the glass as there, both to the left of the Warden and of the world in light (bridge_planet.py)
+    bridge_room.outside(eye=(0, -BACK, UP), back=12.0, stood=(-5.0, 12.0 - 13.5, 2.25), sun_seen=(-9.6, 3.1))
     B.world(pal("dust", 2), 1.0, dust=pal("dust", 6), dust2=pal("dust", 10), scale=1.3, stars=3.0, seed=9.0)
     B.lamp((0, -5, 5), 500, pal("warden", 14), kind="AREA", size=5.0, rot=(R(40), 0, 0))
     B.sun((R(82), 0, R(-10)), 2.0, pal("glow", 24))

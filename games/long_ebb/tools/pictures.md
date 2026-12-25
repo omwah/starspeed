@@ -518,7 +518,8 @@ so that the desk and a still body do not crawl with the render's grain, and lets
 keys spill a little light.
 
 For the stage, the bridge's terrain has its widest pane in the middle (no mullion behind the head), Harbour's sun
-to the left of the figure's place, watch stations whose boards are mostly dark with their seats empty and turned
+and world to the left of the figure's place (the view of the bridge walked about, below, as large on the glass),
+watch stations whose boards are mostly dark with their seats empty and turned
 as they were left, and a plated deck.
 
 ## The Orrow's scene (`tools/orrow.py`)
@@ -943,8 +944,10 @@ zone names, buttons, messages and file prompts against their places.
 with no Blender, its set file (`rooms/bridge.json`). `tools/bridge_pilots.py` renders the three pilots (`suit_a.py`, `suit_b.py`, `suit_c.py`) in the same camera
 and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_1` to `_3`).
 
+    python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns
     blender --background --factory-startup --python "$PWD/tools/rooms.py" -- bridge_room "$PWD/tools/build" --gpu
     python3 tools/pictures.py tools/build . bridge_room
+    # then the picture with the world in light, which is laid into this one (tools/bridge_planet.py)
     python3 tools/bridge_room.py .          # the set file; --check: it is as written
     blender --background --factory-startup --python "$PWD/tools/bridge_pilots.py" -- A "$PWD/tools/build/pilots" frames   # and B, C
     python3 tools/bridge_pilot_sheets.py tools/build/pilots .
@@ -954,6 +957,15 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
   the pilot stands to act and what hides the pilot all come from it, so a thing moved in the picture moves in the set
   file too. `scripts/bridge.lua` copies the pilot's place at the desk and the places of the Warden's rounds, which
   `--check` compares.
+- **The window shows Harbour as the game has it.** `outside()`, which the bridge behind a talk (`views.py`) uses too
+  (`pictures.py tools/build . bridge_hall` packs that one without the Warden's frames), takes the system's own numbers from `content/cockpit.json`
+  (`harbour_from_the_ark`): the sun 25 degrees to the left of the world, how large each is, the side the world is lit
+  from, how its axis leans, and how the ark lies, whose decks are level across the glass. The world is the ball of
+  Harbour's page in its model's colours, the sun that of the title. They are drawn as one who stands at the near end of
+  the floor sees them (`STOOD`), not as the picture's far-off eye would, for which the world is wider than a pane and
+  its middle outside the window. One thing is not as it lies: she lies with her stern to both, so from a window that
+  looked ahead over her bow neither could be seen. This one is turned 120 degrees to her left and 20 down
+  (`turned_to_the_window` gives the two numbers for the place of the sun on the glass, `SUN_SEEN`).
 - **People and things to one measure.** The pilot and the Warden are both 2.45 units tall, and the furniture is made for
   them: the desk is that of `warden.py` brought down to a person's height.
 - **The Warden walks.** It is an actor as the pilot is, so its costume needs the same tags (`stand_`, `walk_` and `talk_`

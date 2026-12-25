@@ -7,7 +7,7 @@
   "objects": [
     {
       "id": "window",
-      "name": "The forward window",
+      "name": "The window",
       "area": {"box": [390, 14, 1140, 349]},
       "walk_to": [740, 536],
       "facing": "n",

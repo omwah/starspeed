@@ -475,6 +475,8 @@ MAKERS = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_
           "chart_table": chart_table.picture, "bridge_room": bridge_room}
 for _t in TERRAINS:
     MAKERS[_t] = (lambda src, game, t=_t: terrain(src, game, t))
+    # (the hall alone, its speaker's frames neither read nor written)
+    MAKERS[_t + "_hall"] = (lambda src, game, t=_t: backdrop(src, game, t, SPEAKERS[TERRAINS[t][0]], TERRAINS[t][3]))
 for _c in cabins.SHIPS:
     MAKERS[_c] = (lambda src, game, c=_c: ship(src, game, c))
 for _s in SYSTEMS + HARBOURS:
