@@ -124,13 +124,13 @@ const written_kind written[] = {
      "marks below stars:objects information plain:object steps:object eye:object mode map"},
     {"cinematic layout", "the views from outside", "cinematic.schema.json",
      "layouts/cinematic.json", false, "", "",
-     "muzzle glow:objects burn_glow:object free banner views"},
+     "muzzle glow:objects burn_glow:object free hud:object banner views"},
     {"cockpit layout", "a cockpit's layout", "cockpit_layout.schema.json",
      "layouts/cockpit.json layouts/cockpits/*.json", false, "", "",
      "space:array shape window:object star_field stars:integer streak eye:object windows "
      "indicators sky dust star_spread focal field_of_view_setting square_models radar_ranges "
      "blink_entries missiles_per_row radar:object display:object hull_bar message:object "
-     "view_label meter crosses slider fuel:object lights:object bars dials glow_first sight_colour "
+     "view_label dock_readout meter crosses slider fuel:object lights:object bars dials glow_first sight_colour "
      "target_mark flight_path glare_colour doors missile crafts plain:object"},
     {"ending layout", "the ending's layout", "ending_layout.schema.json", "layouts/ending.json",
      false,
