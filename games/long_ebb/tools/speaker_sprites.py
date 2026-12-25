@@ -75,9 +75,15 @@ def game_ticks(steps):
     return (steps * STEP_TICKS + STEP_PER // 2) // STEP_PER
 
 
+def place(figure):
+    """The part of the terrain's picture a figure's frames are: (x, y, width, height). The Warden, seen from nearer, has
+    its own."""
+    return getattr(figure, "PLACE", None) or tuple(v * 2 for v in places.TALK["figure"])
+
+
 def cells(figure):
     """Where each frame of the sheet is: [x, y, width, height]."""
-    _, _, fw, fh = (v * 2 for v in places.TALK["figure"])
+    _, _, fw, fh = place(figure)
     across = getattr(figure, "COLUMNS", ACROSS)
     count = len(figure.FRAMES)
     return [[(k % across) * fw, (k // across) * fh, fw, fh] for k in range(count)]
@@ -105,8 +111,8 @@ def sprite(name):
 
 def scene(name):
     """The speaker a conversation names, as scenes/2d/<name>.json holds it."""
-    _, spoken, species, terrain = SPEAKERS[name]
-    fx, fy, _, _ = (v * 2 for v in places.TALK["figure"])
+    figure, spoken, species, terrain = SPEAKERS[name]
+    fx, fy, _, _ = place(figure)
     return {"kind": "sprite", "speaker": spoken, "species": species, "terrain": terrain, "sprite": name,
             "at": [fx, fy], "space": [1920, 1080], "idle": "idle", "talk": "talk", "talk_ticks": dict(TALK_TICKS)}
 

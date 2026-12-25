@@ -60,7 +60,7 @@ def entries():
                     BLENDER + "tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && "
                               "python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .",
                     body + ["tools/%s" % n for n in ("sdf.py", "blend.py", "quantise.py", "palette.json", "bridge_room.py")], None))
-    # and behind its desk, for a talk or a call
+    # and seen from near at its desk, for a talk or a call
     figure = [n for n in body if "bridge_warden" not in n and "warden_frames" not in n]
     call = figure + ["tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/call_warden.py",
                      "tools/warden_body/call_warden_sheet.py", "tools/warden_call.py", "tools/speaker_sprites.py", "tools/vellid.py",
@@ -145,7 +145,7 @@ def entries():
     for terrain, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"), ("bridge", "warden")):
         inputs = ROOM_INPUTS + {"lectern": ["tools/vellid.py", "tools/orrow.py"], "anvil": ["tools/orrow.py"],
                                 "shepherd": ["tools/sesh.py", "tools/orrow.py"],
-                                "bridge": []}[terrain]
+                                "bridge": ["tools/warden.py"]}[terrain]
         hall, read = ROOMS, inputs
         if terrain == "bridge":
             hall = (WINDOW_FIRST + BLENDER + "tools/rooms.py -- bridge tools/build --gpu && "

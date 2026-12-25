@@ -492,7 +492,7 @@ the speaker's old loop showed it (the Warden excepted, below), so it moves at th
 affront, the Orrow's wronged look and the Sesh's sulk) stay in the sheets.
 
 The Warden's two tags are turns of their own ([pictures](tools/pictures.md#the-warden-toolswarden_body)): silent, it breathes,
-blinks, glances about and looks to the window; speaking, its jaw opens and shuts at the pace of speech and its hands move.
+blinks, glances about and looks to the window; speaking, its jaw opens and shuts at the pace of speech and its head turns. It is seen from near, at the size it has as it walks about the bridge: as tall as the pilots.
 
 To look at the game without a window:
 
