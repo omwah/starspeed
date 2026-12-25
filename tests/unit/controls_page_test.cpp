@@ -32,17 +32,29 @@ std::optional<std::vector<std::uint8_t>> file_of(const std::string& path) {
                                      std::istreambuf_iterator<char>()};
 }
 
+std::shared_ptr<const content::image> picture_of(std::string_view name) {
+    const auto bytes = file_of("pictures/" + std::string(name) + ".png");
+    if (!bytes)
+        return nullptr;
+    auto image = formats::decode_png(*bytes);
+    if (!image)
+        return nullptr;
+    return std::make_shared<const content::image>(std::move(*image));
+}
+
+/// The page read with `layout` for its layout file.
+core::result<screens::controls_test_setup> read_with(const std::string& layout) {
+    return screens::read_controls_test(
+        [&](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
+            if (path == "layouts/controls_test.json")
+                return std::vector<std::uint8_t>(layout.begin(), layout.end());
+            return file_of(path);
+        },
+        picture_of);
+}
+
 screens::controls_test_setup setup_of_the_pack() {
-    auto setup = screens::read_controls_test(
-        file_of, [](std::string_view name) -> std::shared_ptr<const content::image> {
-            const auto bytes = file_of("pictures/" + std::string(name) + ".png");
-            if (!bytes)
-                return nullptr;
-            auto image = formats::decode_png(*bytes);
-            if (!image)
-                return nullptr;
-            return std::make_shared<const content::image>(std::move(*image));
-        });
+    auto setup = screens::read_controls_test(file_of, picture_of);
     EXPECT_TRUE(setup) << setup.error().message;
     return setup ? std::move(*setup) : screens::controls_test_setup{};
 }
@@ -169,3 +181,77 @@ TEST(controls_page, a_recording_of_it_played_twice_gives_the_same_pictures) {
 }
 
 #endif
+
+namespace {
+
+std::string layout_of_the_pack() {
+    const auto bytes = file_of("layouts/controls_test.json").value_or(std::vector<std::uint8_t>{});
+    return {bytes.begin(), bytes.end()};
+}
+
+/// The pack's layout with `colours` for its theme.
+screens::controls_test_setup themed(const std::string& colours) {
+    auto layout = layout_of_the_pack();
+    const std::string empty = "\"theme\": {},";
+    const auto at = layout.find(empty);
+    EXPECT_NE(at, std::string::npos);
+    if (at != std::string::npos)
+        layout.replace(at, empty.size(), "\"theme\": {" + colours + "},");
+    auto setup = read_with(layout);
+    EXPECT_TRUE(setup) << setup.error().message;
+    return setup ? std::move(*setup) : screens::controls_test_setup{};
+}
+
+/// Every colour a skin draws in: its ground, its looks' and their pictures', and its backdrop's.
+std::vector<int> colours_of(const screens::controls_test_skin& skin) {
+    std::vector<int> out{skin.clear};
+    const auto pixels = [&](const content::image& image) {
+        for (const auto p : image.pixels)
+            out.push_back(p);
+    };
+    for (const auto& [name, states] : skin.looks.looks)
+        for (const auto& look : states) {
+            for (const auto& colour : {look.text, look.fill, look.frame, look.mark})
+                out.push_back(colour.value_or(-1));
+            if (look.picture)
+                for (const auto& part : look.picture->parts)
+                    pixels(part);
+        }
+    if (skin.backdrop)
+        pixels(*skin.backdrop);
+    return out;
+}
+
+} // namespace
+
+TEST(controls_page, the_theme_sets_every_colour_of_both_skins) {
+    std::string all;
+    for (const auto& [name, colour] : ui::default_theme())
+        all += (all.empty() ? "\"" : ", \"") + name + "\": 7";
+    const auto setup = themed(all);
+    ASSERT_EQ(setup.skins.size(), 2u);
+    for (const auto& skin : setup.skins)
+        for (const int colour : colours_of(skin))
+            ASSERT_TRUE(colour == 7 || colour == -1 || (colour == 0 && skin.backdrop))
+                << skin.name << ": " << colour;
+}
+
+TEST(controls_page, every_colour_of_the_theme_changes_something) {
+    const auto as_it_is = setup_of_the_pack();
+    ASSERT_EQ(as_it_is.skins.size(), 2u);
+    for (const auto& [name, colour] : ui::default_theme()) {
+        const auto setup = themed("\"" + name + "\": 7");
+        ASSERT_EQ(setup.skins.size(), 2u);
+        EXPECT_TRUE(colours_of(setup.skins[0]) != colours_of(as_it_is.skins[0]) ||
+                    colours_of(setup.skins[1]) != colours_of(as_it_is.skins[1]))
+            << name;
+    }
+}
+
+TEST(controls_page, a_colour_the_theme_does_not_have_is_told) {
+    auto layout = layout_of_the_pack();
+    layout.replace(layout.find("\"theme\": {},"), 13, "\"theme\": {\"buton\": 7},");
+    const auto setup = read_with(layout);
+    ASSERT_FALSE(setup);
+    EXPECT_NE(setup.error().message.find("'buton'"), std::string::npos) << setup.error().message;
+}

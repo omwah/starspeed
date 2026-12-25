@@ -67,8 +67,41 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 One page with words, buttons, a switch, a slider, a choice, a grid, tabs, a scrolling list, a table, a text field, a
 picture and tips, to try by pointer, keys and pad. "Skin" at the top changes between a plain skin and one cut from the
 pack's own pictures; Escape leaves. No screen of the game uses these controls. The skins are in
-`layouts/controls_test.json`: for each kind of control, its colours (entries of the palette of the picture `palette`
-names) and pictures at rest, with the focus, held and greyed.
+`layouts/controls_test.json`.
+
+### Changing the colours
+
+Every colour of both skins has a name, and `theme` at the top of `layouts/controls_test.json` sets it, as an entry of
+the palette of the picture `palette` names (0 to 255; -1 draws nothing):
+
+    "theme": { "button": 236, "button_edge": 235, "focus_edge": 233 }
+
+A name left out keeps its colour: the plain skin's is built in, and the picture skin says its own in its `theme`.
+The one at the top of the file goes over both.
+
+| What | Names |
+| --- | --- |
+| Ground and backdrop | `background`, `backdrop_mid`, `backdrop_low`, `star`, `star_dim` |
+| Words | `text`, `text_greyed`, `heading`, `mark` (the arrow at the focus, and a choice's arrows) |
+| Panels and tips | `panel`, `panel_edge`, `panel_shade`, `tip`, `tip_edge`, `tip_text` |
+| Buttons | `button`, `button_edge`, `button_text`, `highlight` |
+| With the focus | `focus`, `focus_edge`, `focus_text`, `focus_highlight` |
+| Held down | `pressed`, `pressed_edge`, `pressed_text` |
+| Greyed | `greyed`, `greyed_edge`, `greyed_highlight`, `text_greyed` |
+| A button of the look `danger` | `danger`, `danger_edge`, `danger_focus`, `danger_text` |
+| List rows and settings | `row_text`, `row_focus`, `row_focus_edge`, `row_focus_text`, `row_pressed`, `row_pressed_edge` |
+| Switch | `switch_off`, `switch_edge`, `switch_on`, `switch_on_edge`, `switch_knob`, `switch_knob_edge`, `switch_knob_focus` |
+| Slider | `slider_track`, `slider_edge`, `slider_thumb`, `slider_thumb_edge`, `slider_thumb_focus` |
+| Text field | `field`, `field_edge`, `field_focus_edge`, `field_typing`, `field_typing_edge`, `field_text` |
+| Tabs | `tab`, `tab_edge`, `tab_text`, `tab_current`, `tab_current_edge`, `tab_current_text`, `tab_focus`, `tab_focus_edge` |
+| Scroll bar | `scroll_bar`, `scroll_track` |
+
+Some names (`highlight`, `panel_shade`, the backdrop's, the `_highlight` ones) colour only what pictures have.
+
+A skin may also give `looks` of its own: for a part of a control (`button`, `toggle_knob`, `tab_current`), at rest
+(`normal`), `focused`, `held` and `greyed`, its `text`, `fill`, `frame` and `mark` (a number or a theme name), or a
+`picture` with its `cut` and the width of its `border`. A picture is recoloured by `tint`, which says for an entry of
+its palette the colour it is drawn in: `"tint": { "247": "button" }`.
 
 ## What the files are
 

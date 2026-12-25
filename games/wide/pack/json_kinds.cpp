@@ -177,7 +177,7 @@ const written_kind written[] = {
      "space shape window:array backdrop clear:integer menu:object file_dialog:object status_page "
      "mod_page quit_prompt"},
     {"controls page", "the page that shows the controls", "", "layouts/controls_test.json", false,
-     "", "", "space shape area:object palette icon:object skins:array"},
+     "", "", "space shape area:object palette icon:object theme:object skins:array"},
     {"cockpit content", "the cockpit's pictures and tables", "cockpit_content.schema.json",
      "content/cockpit.json", false, "", "",
      "picture:string bracket_picture stars:object radar:object blink lights:objects gauge_bars "

@@ -4,52 +4,75 @@
   "area": {"cut": [118, 50, 404, 262]},
   "palette": "frame",
   "icon": {"picture": "trade_sheet", "cut": [32, 0, 32, 32]},
+  "theme": {},
   "skins": [
-    {"name": "Plain", "row": 20, "pad": 6, "gap": 4, "clear": 216,
-     "looks": {
-       "default": {"normal": {"text": 224, "mark": 230}, "greyed": {"text": 227}},
-       "heads": {"normal": {"text": 233}},
-       "scroll_bar": {"normal": {"mark": 222, "fill": 227}},
-       "toggle": {"focused": {"fill": 219, "frame": 230}, "held": {"fill": 221, "frame": 232}},
-       "slider": {"focused": {"fill": 219, "frame": 230}, "held": {"fill": 221, "frame": 232}},
-       "choice": {"focused": {"fill": 219, "frame": 230}, "held": {"fill": 221, "frame": 232}},
-       "text_field": {"focused": {"fill": 219, "frame": 230}, "held": {"fill": 221, "frame": 232}},
-       "line": {"focused": {"fill": 219, "frame": 230}, "held": {"fill": 221, "frame": 232}},
-       "panel": {"normal": {"fill": 217, "frame": 223, "text": 233}},
-       "button": {"normal": {"fill": 219, "frame": 223}, "focused": {"fill": 221, "frame": 230}, "held": {"fill": 222, "frame": 232, "text": 216}, "greyed": {"fill": 217, "frame": 226}},
-       "button.danger": {"normal": {"fill": 236, "frame": 235}, "focused": {"fill": 235, "frame": 230}},
-       "toggle_track": {"normal": {"fill": 216, "frame": 223}},
-       "toggle_on": {"normal": {"fill": 234, "frame": 233}},
-       "toggle_knob": {"normal": {"fill": 229}, "focused": {"fill": 224}},
-       "slider_track": {"normal": {"fill": 216, "frame": 223}},
-       "slider_thumb": {"normal": {"fill": 229}, "focused": {"fill": 230}},
-       "field_box": {"normal": {"fill": 216, "frame": 223}, "focused": {"frame": 222}, "held": {"frame": 230}},
-       "tab": {"normal": {"fill": 217, "frame": 223, "text": 229}},
-       "tab_current": {"normal": {"fill": 220, "frame": 222}, "focused": {"fill": 221, "frame": 230}},
-       "tip": {"normal": {"fill": 216, "frame": 230}}
-     }},
+    {"name": "Plain", "row": 20, "pad": 6, "gap": 4},
     {"name": "Pictures", "row": 20, "pad": 6, "gap": 4, "backdrop": "frame",
+     "tint": {"216": "background", "217": "backdrop_mid", "218": "backdrop_low", "219": "panel_shade", "222": "panel_edge", "223": "star_dim", "224": "star"},
+     "theme": {"panel": 216, "panel_edge": 222, "tip": 216, "tip_edge": 222, "button": 247, "button_edge": 223, "greyed": 247, "greyed_edge": 223, "focus": 248, "focus_edge": 250, "pressed": 221, "pressed_edge": 230, "pressed_text": 224, "danger_text": 232, "danger": 247, "danger_edge": 223, "danger_focus": 248, "field_typing": 248, "row_focus": 248, "row_focus_edge": 250, "row_pressed": 248, "row_pressed_edge": 250, "switch_off": 247, "switch_on": 248, "switch_on_edge": 250, "switch_knob": 221, "switch_knob_edge": 230, "slider_track": 247, "slider_thumb": 248, "slider_thumb_edge": 250, "field": 247, "field_typing_edge": 250, "tab": 247, "tab_current": 248, "tab_current_edge": 250},
      "looks": {
-       "default": {"normal": {"text": 224, "mark": 230}, "greyed": {"text": 227}},
-       "heads": {"normal": {"text": 233}},
-       "scroll_bar": {"normal": {"mark": 222, "fill": 227}},
-       "toggle": {"focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}, "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}},
-       "slider": {"focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}, "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}},
-       "choice": {"focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}, "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}},
-       "text_field": {"focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}, "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}},
-       "line": {"focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}, "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}},
-       "panel": {"normal": {"picture": "frame", "cut": [110, 44, 420, 272], "border": 4, "text": 233}},
-       "button": {"normal": {"picture": "trade_sheet", "cut": [0, 40, 64, 24], "border": 4}, "focused": {"picture": "trade_sheet", "cut": [64, 40, 64, 24], "border": 4}, "held": {"picture": "trade_sheet", "cut": [128, 40, 64, 24], "border": 4}},
-       "button.danger": {"normal": {"text": 232}},
-       "toggle_track": {"normal": {"picture": "talk_buttons", "cut": [0, 0, 560, 28], "border": 2}},
-       "toggle_on": {"normal": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}},
-       "toggle_knob": {"normal": {"picture": "trade_sheet", "cut": [128, 40, 64, 24], "border": 4}},
-       "slider_track": {"normal": {"picture": "talk_buttons", "cut": [0, 0, 560, 28], "border": 2}},
-       "slider_thumb": {"normal": {"picture": "trade_sheet", "cut": [64, 40, 64, 24], "border": 4}},
-       "field_box": {"normal": {"picture": "talk_buttons", "cut": [0, 0, 560, 28], "border": 2}, "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2}},
-       "tab": {"normal": {"picture": "trade_sheet", "cut": [0, 40, 64, 24], "border": 4, "text": 229}},
-       "tab_current": {"normal": {"picture": "trade_sheet", "cut": [64, 40, 64, 24], "border": 4}, "focused": {"picture": "trade_sheet", "cut": [128, 40, 64, 24], "border": 4}},
-       "tip": {"normal": {"picture": "frame", "cut": [110, 44, 420, 272], "border": 4}}
+       "panel": {
+         "normal": {"picture": "frame", "cut": [110, 44, 420, 272], "border": 4, "tint": {"216": "panel", "222": "panel_edge", "219": "panel_shade"}}
+       },
+       "tip": {
+         "normal": {"picture": "frame", "cut": [110, 44, 420, 272], "border": 4, "tint": {"216": "tip", "222": "tip_edge", "219": "panel_shade"}}
+       },
+       "button": {
+         "normal": {"picture": "trade_sheet", "cut": [0, 40, 64, 24], "border": 4, "tint": {"247": "button", "223": "button_edge", "222": "highlight"}},
+         "focused": {"picture": "trade_sheet", "cut": [64, 40, 64, 24], "border": 4, "tint": {"248": "focus", "250": "focus_edge", "224": "focus_highlight"}},
+         "held": {"picture": "trade_sheet", "cut": [128, 40, 64, 24], "border": 4, "tint": {"221": "pressed", "230": "pressed_edge", "224": "focus_highlight"}},
+         "greyed": {"picture": "trade_sheet", "cut": [0, 40, 64, 24], "border": 4, "tint": {"247": "greyed", "223": "greyed_edge", "222": "greyed_highlight"}}
+       },
+       "toggle": {
+         "focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_focus", "250": "row_focus_edge"}},
+         "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_pressed", "250": "row_pressed_edge"}}
+       },
+       "slider": {
+         "focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_focus", "250": "row_focus_edge"}},
+         "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_pressed", "250": "row_pressed_edge"}}
+       },
+       "choice": {
+         "focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_focus", "250": "row_focus_edge"}},
+         "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_pressed", "250": "row_pressed_edge"}}
+       },
+       "text_field": {
+         "focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_focus", "250": "row_focus_edge"}},
+         "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_pressed", "250": "row_pressed_edge"}}
+       },
+       "line": {
+         "focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_focus", "250": "row_focus_edge"}},
+         "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_pressed", "250": "row_pressed_edge"}}
+       },
+       "toggle_track": {
+         "normal": {"picture": "talk_buttons", "cut": [0, 0, 560, 28], "border": 2, "tint": {"247": "switch_off", "223": "switch_edge"}}
+       },
+       "toggle_on": {
+         "normal": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "switch_on", "250": "switch_on_edge"}}
+       },
+       "toggle_knob": {
+         "normal": {"picture": "trade_sheet", "cut": [128, 40, 64, 24], "border": 4, "tint": {"221": "switch_knob", "230": "switch_knob_edge", "224": "focus_highlight"}}
+       },
+       "slider_track": {
+         "normal": {"picture": "talk_buttons", "cut": [0, 0, 560, 28], "border": 2, "tint": {"247": "slider_track", "223": "slider_edge"}}
+       },
+       "slider_thumb": {
+         "normal": {"picture": "trade_sheet", "cut": [64, 40, 64, 24], "border": 4, "tint": {"248": "slider_thumb", "250": "slider_thumb_edge", "224": "focus_highlight"}}
+       },
+       "field_box": {
+         "normal": {"picture": "talk_buttons", "cut": [0, 0, 560, 28], "border": 2, "tint": {"247": "field", "223": "field_edge"}},
+         "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "field_typing", "250": "field_typing_edge"}}
+       },
+       "tab": {
+         "normal": {"picture": "trade_sheet", "cut": [0, 40, 64, 24], "border": 4, "tint": {"247": "tab", "223": "tab_edge", "222": "highlight"}}
+       },
+       "tab_current": {
+         "normal": {"picture": "trade_sheet", "cut": [64, 40, 64, 24], "border": 4, "tint": {"248": "tab_current", "250": "tab_current_edge", "224": "focus_highlight"}},
+         "focused": {"picture": "trade_sheet", "cut": [128, 40, 64, 24], "border": 4, "tint": {"221": "tab_focus", "230": "tab_focus_edge", "224": "focus_highlight"}}
+       },
+       "button.danger": {
+         "normal": {"picture": "trade_sheet", "cut": [0, 40, 64, 24], "border": 4, "tint": {"247": "danger", "223": "danger_edge", "222": "highlight"}},
+         "focused": {"picture": "trade_sheet", "cut": [64, 40, 64, 24], "border": 4, "tint": {"248": "danger_focus", "250": "focus_edge", "224": "focus_highlight"}}
+       }
      }}
   ]
 }

@@ -54,4 +54,14 @@ struct control_skin {
     state_look look(std::string_view part, std::string_view variant, control_state state) const;
 };
 
+/// The colours of a skin by what they colour ("button", "button_edge", "switch_on"): entries of
+/// the page's palette, -1 for one that is not drawn.
+using control_theme = std::map<std::string, int, std::less<>>;
+
+/// Every colour there is a name for, at its default.
+const control_theme& default_theme();
+
+/// The skin of colours alone, in the colours of `theme` (the default's where it names none).
+control_skin themed_skin(const control_theme& theme);
+
 } // namespace starspeed::games::ui

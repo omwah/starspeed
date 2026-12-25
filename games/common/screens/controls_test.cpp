@@ -4,6 +4,9 @@
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/ui.h"
 
+#include <algorithm>
+#include <array>
+#include <charconv>
 #include <nlohmann/json.hpp>
 #include <utility>
 
@@ -14,6 +17,9 @@ namespace {
 using nlohmann::json;
 
 constexpr const char* file_name = "layouts/controls_test.json";
+
+/// What each palette entry of a picture is drawn as.
+using tint_map = std::array<std::uint8_t, 256>;
 
 bool read_picture(sequence::json_reader& in, const sequence::picture_source& from, const json& at,
                   std::string_view key, std::shared_ptr<const content::image>& out,
@@ -43,16 +49,78 @@ bool read_cut(sequence::json_reader& in, const json& at, render::rect& out,
     return true;
 }
 
+/// A colour: an entry of the palette, -1 for none, or the name of one of the theme's.
+bool read_colour(sequence::json_reader& in, const json& at, std::string_view key,
+                 const ui::control_theme& theme, int& out, const std::string& where) {
+    const auto found = at.find(key);
+    if (found == at.end() || !found->is_string())
+        return in.number(at, key, -1, 255, out, where);
+    const auto name = found->get<std::string>();
+    const auto named = theme.find(name);
+    if (named == theme.end())
+        return in.fail(where, "'" + name + "' is not a colour of the theme");
+    out = named->second;
+    return true;
+}
+
+/// A `theme`, over what `out` holds.
+bool read_theme(sequence::json_reader& in, const json& at, ui::control_theme& out,
+                const std::string& where) {
+    const auto theme = at.find("theme");
+    if (theme == at.end())
+        return true;
+    if (!theme->is_object())
+        return in.fail(where, "'theme' must be colours by name");
+    for (const auto& [name, value] : theme->items()) {
+        const auto named = out.find(name);
+        if (named == out.end())
+            return in.fail(where + ".theme", "'" + name + "' is not a colour of the theme");
+        if (!in.number(*theme, name, -1, 255, named->second, where + ".theme"))
+            return false;
+    }
+    return true;
+}
+
+/// A `tint`: which colour of the theme each colour of a picture is drawn in.
+bool read_tint(sequence::json_reader& in, const json& at, const ui::control_theme& theme,
+               tint_map& out, const std::string& where) {
+    for (int i = 0; i < 256; ++i)
+        out[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
+    const auto tint = at.find("tint");
+    if (tint == at.end())
+        return true;
+    if (!tint->is_object())
+        return in.fail(where, "'tint' must be colours by a picture's palette entry");
+    for (const auto& [entry, value] : tint->items()) {
+        int from = 0, to = 0;
+        const auto [end, error] = std::from_chars(entry.data(), entry.data() + entry.size(), from);
+        if (error != std::errc{} || end != entry.data() + entry.size() || from < 1 || from > 255)
+            return in.fail(where + ".tint", "'" + entry + "' is not a palette entry from 1 to 255");
+        if (!read_colour(in, *tint, entry, theme, to, where + ".tint"))
+            return false;
+        out[static_cast<std::size_t>(from)] = static_cast<std::uint8_t>(std::max(to, 0));
+    }
+    return true;
+}
+
+std::shared_ptr<const content::image> tinted(const std::shared_ptr<const content::image>& picture,
+                                             const tint_map& tint) {
+    auto out = std::make_shared<content::image>(*picture);
+    for (auto& p : out->pixels)
+        p = tint[p];
+    return out;
+}
+
 bool read_state(sequence::json_reader& in, const sequence::picture_source& from, const json& at,
-                ui::state_look& out, const std::string& where) {
-    if (!in.keys(at, {"text", "fill", "frame", "mark", "picture", "cut", "border"}, where))
+                const ui::control_theme& theme, ui::state_look& out, const std::string& where) {
+    if (!in.keys(at, {"text", "fill", "frame", "mark", "picture", "cut", "border", "tint"}, where))
         return false;
     for (const auto& [key, to] : {std::pair{"text", &out.text}, std::pair{"fill", &out.fill},
                                   std::pair{"frame", &out.frame}, std::pair{"mark", &out.mark}}) {
         if (!at.contains(key))
             continue;
         int colour = 0;
-        if (!in.number(at, key, -1, 255, colour, where))
+        if (!read_colour(in, at, key, theme, colour, where))
             return false;
         *to = colour;
     }
@@ -62,9 +130,11 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
     if (sheet) {
         render::rect cut{};
         int border = 1;
-        if (!read_cut(in, at, cut, where) || !in.number(at, "border", 1, 64, border, where))
+        tint_map tint{};
+        if (!read_cut(in, at, cut, where) || !in.number(at, "border", 1, 64, border, where) ||
+            !read_tint(in, at, theme, tint, where))
             return false;
-        out.picture = ui::cut_stretched(*sheet, cut, border);
+        out.picture = ui::cut_stretched(*tinted(sheet, tint), cut, border);
         if (!out.picture)
             return in.fail(where, "the cut is not inside the picture, or too small for its border");
     }
@@ -72,18 +142,32 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
 }
 
 bool read_skin(sequence::json_reader& in, const sequence::picture_source& from, const json& at,
-               controls_test_skin& out, const std::string& where) {
-    if (!in.keys(at, {"name", "row", "pad", "gap", "clear", "backdrop", "looks"}, where) ||
-        !in.words(at, "name", out.name, where, true) ||
+               const json& file, controls_test_skin& out, const std::string& where) {
+    if (!in.keys(at, {"name", "row", "pad", "gap", "clear", "backdrop", "tint", "theme", "looks"},
+                 where))
+        return false;
+    // (The skin's own colours, and the file's over them: the one place a pack changes both.)
+    auto theme = ui::default_theme();
+    if (!read_theme(in, at, theme, where) || !read_theme(in, file, theme, "the file"))
+        return false;
+    out.looks = ui::themed_skin(theme);
+    out.clear = theme.at("background");
+    tint_map tint{};
+    if (!in.words(at, "name", out.name, where, true) ||
         !in.number(at, "row", 8, 100, out.looks.row, where) ||
         !in.number(at, "pad", 0, 32, out.looks.pad, where) ||
         !in.number(at, "gap", 0, 32, out.looks.gap, where) ||
-        !in.number(at, "clear", 0, 255, out.clear, where) ||
+        (at.contains("clear") && !read_colour(in, at, "clear", theme, out.clear, where)) ||
+        !read_tint(in, at, theme, tint, where) ||
         !read_picture(in, from, at, "backdrop", out.backdrop, where))
         return false;
+    if (out.backdrop)
+        out.backdrop = tinted(out.backdrop, tint);
     const auto looks = at.find("looks");
-    if (looks == at.end() || !looks->is_object())
-        return in.fail(where, "'looks' must be given");
+    if (looks == at.end())
+        return true;
+    if (!looks->is_object())
+        return in.fail(where, "'looks' must be looks by the name of a control's part");
     for (const auto& [name, look] : looks->items()) {
         const std::string at_look = where + ".looks." + name;
         if (!in.keys(look, {"normal", "focused", "held", "greyed"}, at_look))
@@ -91,8 +175,8 @@ bool read_skin(sequence::json_reader& in, const sequence::picture_source& from, 
         constexpr const char* states[] = {"normal", "focused", "held", "greyed"};
         auto& kept = out.looks.looks[name];
         for (std::size_t i = 0; i < ui::control_states; ++i)
-            if (look.contains(states[i]) &&
-                !read_state(in, from, look.at(states[i]), kept[i], at_look + "." + states[i]))
+            if (look.contains(states[i]) && !read_state(in, from, look.at(states[i]), theme,
+                                                        kept[i], at_look + "." + states[i]))
                 return false;
     }
     return true;
@@ -115,7 +199,8 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
     controls_test_setup out;
     render::rect area{};
     const auto read = [&] {
-        if (!in.keys(doc, {"space", "shape", "area", "palette", "icon", "skins"}, "the file") ||
+        if (!in.keys(doc, {"space", "shape", "area", "palette", "icon", "theme", "skins"},
+                     "the file") ||
             !in.space(doc, out.space, "the file"))
             return false;
         if (!doc.contains("area") || !doc.at("area").is_object())
@@ -147,7 +232,7 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
             return in.fail("skins", "'skins' must be a list of 1 to 8");
         for (std::size_t i = 0; i < skins->size(); ++i) {
             out.skins.emplace_back();
-            if (!read_skin(in, from, (*skins)[i], out.skins.back(),
+            if (!read_skin(in, from, (*skins)[i], doc, out.skins.back(),
                            "skins[" + std::to_string(i) + "]"))
                 return false;
         }
