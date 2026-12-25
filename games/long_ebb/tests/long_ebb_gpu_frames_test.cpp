@@ -805,13 +805,13 @@ TEST_F(long_ebb_gpu_frames, the_long_ebbs_four_speakers_come_out_on_the_gpu_talk
                 continue;
             (speaker->talking() ? talking : resting) = true;
             if (species == 5 && !speaker->talking()) {
-                // The Warden rests with its mouth shut: what it shows is one of the first twelve
-                // frames of its sheet, six to a row.
+                // The Warden rests with its mouth shut: what it shows is one of the first ten
+                // frames of its sheet, five to a row.
                 const auto& cut =
                     speaker->speaker()
                         .sheet->frames[static_cast<std::size_t>(speaker->body().frame())];
-                const int shown = cut.y / 640 * 6 + cut.x / 640;
-                EXPECT_LT(shown, 12) << "tick " << tick << ": the Warden rests in a frame of its talk";
+                const int shown = cut.y / cut.h * 5 + cut.x / cut.w;
+                EXPECT_LT(shown, 10) << "tick " << tick << ": the Warden rests in a frame of its talk";
             }
             made.clear();
             c.log.where = "speaker " + std::to_string(species) + " tick " + std::to_string(tick);

@@ -10,50 +10,44 @@ import sys
 sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "warden_body", "lib"))
 import mouth_track  # noqa: E402
 
-COLUMNS = 6     # how many frames lie side by side in sprites/warden.png
-HOLD = 5        # ticks a shape of the mouth stays at the least
+COLUMNS = 5     # how many frames lie side by side in sprites/warden.png
+PLACE = (552, 4, 816, 816)  # the frames' part of the bridge's picture, 1920 x 820: left, top, width, height
+HOLD = 6        # ticks a shape of the mouth stays at the least
 
-# A frame is what differs from the figure standing at its desk, both hands on it, half breathed in (call_warden.py's
-# REST). An arm is a place of figure.ARMS and how far it has gone there from the desk.
-_HAND = dict(yaw=-.10, roll=.045, breath=.7, right=("three", 1.0), keys=2)
-_SIDE = dict(yaw=.11, bow=.02, roll=-.03, breath=.4, look=(.35, -.1), keys=4)
-_OPEN = dict(bow=-.13, breath=.9, lamp=1.4, lids=.08, keys=7, left=("offer", .62), right=("offer", .72))
+# A frame is what differs from the figure standing at its desk, both hands on it (below the picture), half breathed in
+# (call_warden.py's REST). An arm is a place of figure.ARMS and how far it has gone there from the desk.
 STILL = {
     "rest": dict(breath=0.0, lamp=1.0),
     "half": dict(),
-    "full": dict(breath=1.0, lamp=1.5, keys=1),
+    "full": dict(breath=1.0, lamp=1.5),
     "lids": dict(lids=.62),
     "blink": dict(lids=1.0),
     "left": dict(look=(-.8, -.1), yaw=-.04),
-    "right": dict(look=(.8, 0.0), yaw=.04, keys=1),
-    "turn": dict(yaw=-.26, turn=-.03, look=(-.6, 0.0), keys=4),
-    "window": dict(yaw=-.50, turn=-.07, look=(-.4, .1), lids=.24, brow=.2, lamp=.8, keys=4),
-    "grave": dict(bow=.12, lids=.46, brow=.35, lamp=.6, breath=.1, keys=3),
-    "heart_up": dict(left=("heart", .5), breath=.8, lamp=1.5, lids=.24, keys=7),
-    "heart": dict(left=("heart", 1.0), breath=1.0, lamp=1.9, lids=.40, brow=.25, roll=.08, yaw=.04, keys=7),
-    "hand_up": dict(yaw=-.05, roll=.02, right=("three", .45), keys=2),
-    "open_up": dict(bow=-.09, lids=.12, breath=.8, left=("offer", .3), right=("offer", .4), keys=7),
+    "right": dict(look=(.8, 0.0), yaw=.04),
+    "turn": dict(yaw=-.22, turn=-.02, look=(-.6, 0.0)),
+    "window": dict(yaw=-.42, turn=-.05, look=(-.4, .1), lids=.24, brow=.2, lamp=.8),
+    "grave": dict(bow=.07, lids=.36, brow=.35, lamp=.8, breath=.1),
 }
-WAYS = {"front": dict(keys=1), "hand": _HAND, "side": _SIDE, "open": _OPEN}
+WAYS = {"front": dict(), "tell": dict(yaw=-.10, roll=.045, breath=.7, right=("half", .42)),
+        "side": dict(yaw=.13, bow=-.01, roll=-.03, breath=.4, look=(.25, -.1))}
 # The mouth in each way: how far the jaw is open, how far the mouth is narrowed. (Shut, the front is `half`.)
 MOUTHS = {
-    "front": [(.2, 0), (.45, 0), (.7, 0), (1, 0), (.16, .55), (.58, 1)],
-    "hand": [(0, 0), (.2, 0), (.45, 0), (.75, 0), (1, 0), (.5, .9)],
+    "front": [(.2, 0), (.45, 0), (.7, 0), (1, 0), (.5, .9)],
+    "tell": [(0, 0), (.22, 0), (.5, 0), (.85, 0), (.5, .9)],
     "side": [(0, 0), (.22, 0), (.5, 0), (.85, 0), (.5, .9)],
-    "open": [(0, 0), (.25, 0), (.6, 0), (1, 0), (.5, .9)],
 }
 FRAMES = list(STILL.items()) + [("%s_%d" % (way, k), dict(WAYS[way], jaw=jaw, purse=purse))
                                 for way, shapes in MOUTHS.items() for k, (jaw, purse) in enumerate(shapes)]
 NUMBER = {name: k for k, (name, _) in enumerate(FRAMES)}
 
-IDLE = [("rest", 60), ("half", 26), ("full", 74), ("half", 26), ("rest", 50), ("half", 20), ("blink", 9), ("half", 14), ("full", 70),
-        ("left", 78), ("half", 30), ("rest", 54), ("half", 18), ("blink", 9), ("right", 84), ("blink", 8), ("half", 24), ("full", 66), ("half", 24), ("rest", 40),
-        ("turn", 14), ("window", 210), ("turn", 12), ("blink", 9), ("half", 40), ("rest", 56), ("lids", 7), ("grave", 170), ("lids", 7),
-        ("half", 26), ("full", 60), ("heart_up", 10), ("heart", 190), ("heart_up", 10), ("full", 50), ("half", 18), ("blink", 9), ("half", 24)]
-LINES = [("front", "Good, you made it up from the airlock."), ("hand", "Three things, each from one people."),
-         ("side", "The days are few and the way is long."), ("open", "Go well, and come home.")]
+IDLE = [("rest", 60), ("half", 26), ("full", 74), ("half", 26), ("rest", 50), ("blink", 9), ("half", 24), ("full", 70),
+        ("left", 78), ("half", 30), ("rest", 54), ("blink", 9), ("right", 84), ("blink", 8), ("half", 24), ("full", 66), ("half", 24),
+        ("turn", 12), ("window", 210), ("turn", 12), ("blink", 9), ("half", 40), ("rest", 56), ("lids", 7), ("grave", 170), ("lids", 7),
+        ("half", 26)]
+LINES = [("front", "Good, you made it up from the airlock."), ("tell", "Three things, each from one people."),
+         ("side", "The days are few and the way is long.")]
 # What is shown for a moment on the way into a line and out of it.
-BETWEEN = {"front": ("blink", 9), "hand": ("hand_up", 10), "side": ("half", 12), "open": ("open_up", 10)}
+BETWEEN = {"front": ("blink", 9), "tell": ("half", 10), "side": ("half", 12)}
 
 
 def idle():
