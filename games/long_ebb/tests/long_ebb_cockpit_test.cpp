@@ -2238,6 +2238,16 @@ arena_outcome arena_fight(const char* system, std::size_t which, int radius, int
         out.tug_clear = !games::combat::wide::touch(world.shape_of_body(0), world.pose_of(0), *hull,
                                                     {sphere.at, sphere.facing})
                              .hit;
+    // (A ship the test has put her over is on its way out of her; from then on it counts.)
+    std::set<int> covered;
+    const auto in_her = [&](int i) {
+        return games::combat::wide::touch(world.shape_of_body(i), world.pose_of(i), *hull,
+                                          {sphere.at, sphere.facing});
+    };
+    for (int i = 2; hull && i < world.count; ++i)
+        if (const auto& b = world.bodies[static_cast<std::size_t>(i)];
+            b.state() != 0 && b.category == 5 && b.owner >= 2 && in_her(i).hit)
+            covered.insert(i);
     for (int frame = 0; frame < 900; ++frame) {
         game.walk->run_ticks(4);
         for (int i = 2; i < world.count; ++i) {
@@ -2248,9 +2258,12 @@ arena_outcome arena_fight(const char* system, std::size_t which, int radius, int
                 {std::int64_t{b.at.x} - sphere.at.x, std::int64_t{b.at.y} - sphere.at.y,
                  std::int64_t{b.at.z} - sphere.at.z});
             if (hull) {
-                const auto hit = games::combat::wide::touch(
-                    world.shape_of_body(i), world.pose_of(i), *hull, {sphere.at, sphere.facing});
-                if (hit.hit) {
+                const auto hit = in_her(i);
+                if (!hit.hit)
+                    covered.erase(i);
+                else if (covered.contains(i))
+                    EXPECT_LT(frame, 60) << "a ship she was put over is still in her";
+                else {
                     ++out.touching;
                     out.deepest = std::max(out.deepest, hit.depth);
                 }
@@ -2382,9 +2395,11 @@ TEST(long_ebb_cockpit, the_pack_places_harbours_ark_as_the_cockpit_records_secon
     EXPECT_EQ(ark.at("model"), "ark");
     EXPECT_FALSE(ark.contains("picture"));
     EXPECT_EQ(ark.at("turn_seconds"), 0);
-    EXPECT_EQ(ark.at("turned"), 12124);
-    EXPECT_EQ(ark.at("light"), scenery.at("models").at("places").at("harbour").at("light"))
-        << "both are lit from the same side";
+    // (Her bow is to her sun and her world, as the window of her bridge looks; the side she shows
+    // a tug that arrives, with her airlock, is the lit one.)
+    EXPECT_EQ(ark.at("axis"), (json{66, 995, -81}));
+    EXPECT_EQ(ark.at("turned"), 33888);
+    EXPECT_EQ(ark.at("light"), (json{865, 0, 503}));
 
     cockpit_game game("starspeed_long_ebb_ark_placed", bodies::space);
     cockpit_game bare("starspeed_long_ebb_ark_none", bodies::space, without_the_ark);

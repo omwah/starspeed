@@ -179,7 +179,7 @@ pair's added:
 | Key | Meaning |
 |---|---|
 | `sun` | the name of the sun's mesh in the set. It is drawn where the sun's disc would be, in a pass of its own as the world's model is, sized by `sun.body_radius`, lit from the ship (it is bright in its middle and darker to its limb), its +y the world's up, turning once in `sun.turn_seconds`. Left out, or a mesh the set has not: the sun's disc |
-| `turned` | how far the world's model is turned about its +y already when the turn begins, a whole turn being 65536. Left out: 0. (No world has it; the ark, a second body, has: she lies still, a little bow-on.) |
+| `turned` | how far the world's model is turned about its +y already when the turn begins, a whole turn being 65536. Left out: 0. (No world has it; the ark, a second body, has: she lies still, her bow to the sun and the world.) |
 | `light` | as before: the way from the world to its sun as a level ship that faces the world sees it. For these seven it is the picture's own light, from the left (x under 0, y 0), so a model is lit as its disc is |
 
 The models' `light` is data and not `s`, on purpose. Seen from the ship, a body 25 degrees from its sun is a thin
@@ -192,7 +192,7 @@ cos(offset)` instead.
 Harbour has a world of its own, and the ark lies at it. So Harbour's sky has two bodies besides its sun: the
 **world**, which is the place's world as every other system has one (large and lit, `pictures/bodies/harbour.png`,
 the model `harbour_world`, placed and sized by everything above), and the **ark**, a second body: far smaller, near
-the ship, to the left of the sun as the tug arrives, lit from the same side.
+the ship, to the left of the sun as the tug arrives.
 
 **Her size and her place were changed on 2026-12-05** (the owner's decision: she was 1,826 units long against the
 tug's 1,040, and is to be a true ark, some thirty tugs long). Her `body_radius` is 17,000 and her `place`
@@ -214,7 +214,7 @@ then has its world and its sun only.
  "folder": "bodies",
  "places": {
   "harbour": {"picture": "harbour_ark", "model": "ark", "body_radius": 17000, "place": [-56000, -5000, -1200],
-              "axis": [100, 960, 260], "light": [-865, 0, 503], "turn_seconds": 0, "turned": 12124,
+              "axis": [66, 995, -81], "light": [865, 0, 503], "turn_seconds": 0, "turned": 33888,
               "body_mass": 5650000, "hull": [...], "dock": {...}}
  }
 }
@@ -279,9 +279,9 @@ In `draw_scenery`: the sun's disc, the world's disc over it, then the second bod
 over all, as now. It takes the same `fade` value as the other two. As models the order is the same, a pass for each
 (the ark's after the world's), or one space with depth if the bodies are placed as real things.
 
-Both of Harbour's bodies are lit from the sun's side: both pictures are lit from exactly the left
-(`bodies.cuts.json` says so for each), and the two models' `light` is the same `[-865, 0, 503]`. The ark keeps the
-pose her picture has (seen from off her right bow, her stern to the sun, her bow low) and lies still.
+Both pictures are lit from exactly the left (`bodies.cuts.json` says so for each), and so is the world's model. The
+ark's model lies otherwise than her picture shows her, still, with her bow to the sun and the world, and its light is
+from the right, `[865, 0, 503]` ("The ark as a second body", 3 and 4).
 
 ### Scale
 
@@ -392,14 +392,16 @@ is nothing there to mine. So the world is modest and bare, and everything about 
 2. Her model's unit is 17,000 units (`body_radius`), which makes her 31,050 long, thirty of the tug's 1,040: the
    owner's decision of 2026-12-05. The story gives her no size, only her look and that her people mean to wait
    out a hundred years in her.
-3. She keeps the attitude her picture has and lies still, as before. Seen from where the tug now arrives that
-   attitude shows her from off her bow, 20 degrees from bow-on: her ring whole behind her, her bow toward
-   the tug. Her wound and her airlock are on her right side, which the tug sees as it
-   arrives and as it flies down her.
-4. Her `light` is the world's, from the left as the tug arrives. The sun is drawn to her right there, so her lit
-   faces are not the ones turned to the sun's disc: the same licence the worlds' pictures take (a body 25 degrees
-   from its sun would be a thin crescent), and more easily seen on her. To light her from the sun's side give her
-   a `light` with x over 0.
+3. She lies still with her bow to the sun and the world, so that the window of her bridge, which looks ahead over her
+   bow, has both: the sun to the left of its middle and the world to the right of it (`ARK_LIES` in `bodies.py`, worked
+   out so that `turned_to_the_window` of `bridge_room.py` gives nothing to turn). So the tug arrives off her right
+   quarter, 41 degrees from her stern: her ring is before the rest of her, and her bow is away from the tug. Her wound
+   and her airlock are on her right side, which the tug sees as it arrives and as it flies up her. Her picture keeps
+   the attitude it was made in (`ARK_VIEW`).
+4. Her `light` is from the right as the tug arrives, the side the sun is drawn on there. It is not the sun's true
+   direction, by which the side the tug sees would be nearly dark: the same licence the worlds' pictures take (a
+   body 25 degrees from its sun would be a thin crescent). It falls on her right side, with her airlock, and on her
+   stern; her bow is in shadow.
 
 **The ark** (`tools/ark_mk2.py`, for her model, her boxes, her dock and her pictures: `tools/bodies3d.md`,
 "The ark". The story says only that she is an ark, human, named *Patient Hand*, crippled, with a spine that needs
@@ -543,8 +545,8 @@ drawn onto her hull and a docked tug stays docked.
 
 She is solid: ships, craft and the tug are kept out of her own hit boxes (`hull`), not out of a sphere of her
 radius (which would hold a ship 15,000 units off her flank amidships). A body that comes into a box is put out of it
-and slides along it; nothing is bumped, damaged or spun. She lies still (`turn_seconds` 0, `turned` 12124), is lit
-from the world's light as the world is, is drawn in the ships' pass with depth (a ship in front of her is in front,
+and slides along it; nothing is bumped, damaged or spun. She lies still (`turn_seconds` 0, `turned` 33888), has
+a light of her own from the right, is drawn in the ships' pass with depth (a ship in front of her is in front,
 one behind her is hidden), and is not a target or struck by shots. With the pack's sky taken out (`bodies::flat`
 and `bodies::space` in the tests) the world is a ball of 5,000 units 25,000 off, and she is 28,000 units from it.
 

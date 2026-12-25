@@ -504,10 +504,10 @@ inline std::filesystem::path fresh_dir(const char* name) {
 
 /// What a picture (1920 x 1080) of the ark's first shot shows where something was once drawn in
 /// front of what hides it: `far_lamps`, the pixels in the lamps' yellow on the near side of her
-/// ring at its left edge, as it stands at tick 104; `tugs_glass`, the pixels in the colour of the
-/// tug's windscreen on her lowest band, where the tug passes it at tick 488.
+/// ring at its upper right, before the lamp on its far side, as it stands at tick 104; `tugs_side`,
+/// the pixels in the colour of the tug's side where it is before her flank at tick 1000.
 struct ark_order {
-    int far_lamps = 0, tugs_glass = 0;
+    int far_lamps = 0, tugs_side = 0;
 };
 inline ark_order ark_order_seen(const content::image& picture) {
     ark_order out;
@@ -527,8 +527,8 @@ inline ark_order ark_order_seen(const content::image& picture) {
             }
         return n;
     };
-    out.far_lamps = count(685, 365, 705, 390, {254, 203, 82});
-    out.tugs_glass = count(620, 468, 708, 544, {102, 152, 187});
+    out.far_lamps = count(456, 594, 490, 632, {254, 203, 82});
+    out.tugs_side = count(620, 468, 708, 544, {110, 68, 32});
     return out;
 }
 

@@ -112,8 +112,8 @@ for _place, _look in LOOKS.items():
 PLACE_DISTANCE = 50000
 SECONDS = {
     "harbour": {"model": "ark", "body_radius": A.BODY["body_radius"],
-                "place": A.BODY["place"], "axis": B.ARK_VIEW["axis"], "light": B.LIGHTS[A.BODY["picture"]],
-                "turn_seconds": 0, "turned": B.ARK_VIEW["turned"],
+                "place": A.BODY["place"], "axis": B.ARK_LIES["axis"], "light": B.ARK_LIES["light"],
+                "turn_seconds": 0, "turned": B.ARK_LIES["turned"],
                 # (her pull on a ship, tools/combat_feel.md; her own hit boxes and where the tug docks, ark_mk2.py)
                 "body_mass": A.MASS, "hull": A2.hull(), "dock": A2.DOCK},
 }
