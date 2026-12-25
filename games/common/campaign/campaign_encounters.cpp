@@ -56,7 +56,9 @@ const supply::place_encounter* campaign::choose_encounter(entt::entity to) {
                 return dialog::holds(c, at.values, &at.texts);
             }))
             continue;
-        if (!is_alien(species_called(one->species)))
+        if (!std::ranges::all_of(one->species(), [this](const std::string& name) {
+                return is_alien(species_called(name));
+            }))
             continue; // (the pack's check says so)
         if (!supply::encounter_chance_passes(at.get(std::string(supply::encounter_game_variable)),
                                              arrival, one->name, one->chance))
@@ -68,6 +70,7 @@ const supply::place_encounter* campaign::choose_encounter(entt::entity to) {
 
 std::unique_ptr<ui::screen> campaign::begin_encounter(entt::entity to) {
     end_encounter("left");
+    encounter_ships_stay_.reset();
     if (!content_ || content_->place_encounters().empty() || !can_fly_fights())
         return nullptr;
     {
@@ -84,9 +87,14 @@ std::unique_ptr<ui::screen> campaign::begin_encounter(entt::entity to) {
     if (!chosen)
         return nullptr;
     const auto player = ensure_player(world_);
+    std::vector<int> peoples;
+    for (const auto& name : chosen->species())
+        peoples.push_back(species_called(name));
+    std::ranges::sort(peoples);
     encounter_on on{*chosen,
                     to,
-                    species_called(chosen->species),
+                    chosen->ships.empty() ? hooks::no_species : species_called(chosen->speaks),
+                    std::move(peoples),
                     ships().player_model(),
                     world_.get<trade::ship_cargo>(player),
                     mining_hold_of(player)};
@@ -95,7 +103,7 @@ std::unique_ptr<ui::screen> campaign::begin_encounter(entt::entity to) {
     ++values[supply::encounter_seen_variable(chosen->name)];
     values[supply::encounter_on_variable(chosen->name)] = 1;
     // (`make_combat` takes the encounter's ships and numbers while it is on.)
-    auto near = make_combat(encounter_->species, chosen->level, !chosen->fight, to);
+    auto near = make_combat(encounter_->species, 0, !chosen->fight, to);
     auto* const cockpit = dynamic_cast<screens::combat_screen*>(near.get());
     if (!cockpit) {
         --values[supply::encounter_seen_variable(chosen->name)];
@@ -156,7 +164,7 @@ void campaign::put_back_after(const encounter_on& on, std::string_view outcome) 
 void campaign::end_encounter(std::string_view outcome) {
     if (!encounter_)
         return;
-    const auto on = std::move(*encounter_);
+    auto on = std::move(*encounter_);
     encounter_.reset();
     if (const auto& keeps = on.def.keeps; !keeps.damage || !keeps.cargo || !keeps.losses) {
         put_back_after(on, outcome);
@@ -165,6 +173,21 @@ void campaign::end_encounter(std::string_view outcome) {
     world_.get<variables>(ensure_player(world_))
         .values[supply::encounter_on_variable(on.def.name)] = 0;
     publish(hooks::encounter_ended{on.def.name, system_number(on.system), std::string(outcome)});
+    // (At peace they are still there: the next cockpit of this stay has them where they were put.)
+    if (outcome == "peace")
+        encounter_ships_stay_ = std::move(on);
+}
+
+const campaign::encounter_on* campaign::encounter_ships_at(entt::entity system,
+                                                           int species) const {
+    if (system == entt::null)
+        return nullptr;
+    if (encounter_ && encounter_->system == system)
+        return &*encounter_;
+    if (encounter_ships_stay_ && encounter_ships_stay_->system == system &&
+        (species == hooks::no_species || species == encounter_ships_stay_->species))
+        return &*encounter_ships_stay_;
+    return nullptr;
 }
 
 } // namespace starspeed::games::common

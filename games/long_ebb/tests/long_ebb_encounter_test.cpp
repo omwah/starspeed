@@ -290,7 +290,9 @@ void a_fight_at_margin(met& game, games::supply::encounter_keeps keeps) {
     games::supply::place_encounter fight;
     fight.name = "ambush";
     fight.at = {"Margin"};
-    fight.species = "sesh";
+    fight.ships = {{"sesh", {"skiff", {-5000, 8500, 0}, 32768, 0}},
+                   {"sesh", {"skiff", {5000, 8500, 0}, 32768, 0}}};
+    fight.speaks = "sesh";
     fight.fight = true;
     fight.keeps = keeps;
     all = {fight};
@@ -375,15 +377,20 @@ TEST(long_ebb_encounter, a_wrong_file_is_refused) {
     const auto read = [](const std::string& text) {
         return games::supply::read_place_encounter(text, "x", "encounters/x.json");
     };
-    EXPECT_TRUE(read(R"({"at": "Margin", "species": "vellid"})"));
-    for (const char* bad :
-         {R"({"species": "vellid"})", R"({"at": "Margin"})", R"({"at": [], "species": "vellid"})",
-          R"({"at": "Margin", "species": "vellid", "chance": 0})",
-          R"({"at": "Margin", "species": "vellid", "repeat": "twice"})",
-          R"({"at": "Margin", "species": "vellid", "begins": "soon"})",
-          R"({"at": "Margin", "species": "vellid", "keeps": {"hull": true}})",
-          R"({"at": "Margin", "species": "vellid", "ships": []})",
-          R"({"at": "Margin", "species": "vellid", "when": [{"var": "a"}]})"})
+    const std::string kite = R"("ships": [{"species": "vellid", "kind": "kite", "place": [0, 6000, 0]}])";
+    EXPECT_TRUE(read(R"({"at": "Margin", )" + kite + "}"));
+    EXPECT_TRUE(read(R"({"at": "Margin"})"));
+    for (const std::string& bad : std::vector<std::string>{
+             "{" + kite + "}", R"({"at": [], )" + kite + "}",
+             R"({"at": "Margin", "chance": 0})", R"({"at": "Margin", "repeat": "twice"})",
+             R"({"at": "Margin", "begins": "soon"})", R"({"at": "Margin", "keeps": {"hull": true}})",
+             R"({"at": "Margin", "species": "vellid"})", R"({"at": "Margin", "level": 1})",
+             R"({"at": "Margin", "when": [{"var": "a"}]})",
+             R"({"at": "Margin", "ships": [{"species": "vellid", "kind": "kite"}]})",
+             R"({"at": "Margin", "ships": [{"species": "vellid", "place": [0, 1, 0]}]})",
+             R"({"at": "Margin", "ships": [{"species": "vellid", "kind": "kite", "place": [0, 1]}]})",
+             R"({"at": "Margin", "player": {"heading": 0}})",
+             R"({"at": "Margin", "speaks": "orrow", )" + kite + "}"})
         EXPECT_FALSE(read(bad)) << bad;
 }
 

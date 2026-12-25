@@ -18,8 +18,10 @@ Each encounter is a file of its own, `encounters/<name>.json`, with the schema
   ],
   "chance": 100,
   "repeat": "once",
-  "species": "vellid",
-  "level": 0,
+  "ships": [
+    {"species": "vellid", "kind": "kite", "place": [-2250, 5400, 600], "heading": 32768},
+    {"species": "vellid", "kind": "kite", "place": [2250, 6300, -500], "heading": 32768}
+  ],
   "begins": "waiting",
   "notice": "Two Vellid kites hold off your bow. Press O to hail them."
 }
@@ -28,8 +30,9 @@ Each encounter is a file of its own, `encounters/<name>.json`, with the schema
 | Field | What it says | If left out |
 |---|---|---|
 | `at` | the system's name, or a list of them | required |
-| `species` | whose ships are there, by name | required |
-| `level` | the size of their fleet (0 to 3), as their script sets it up | 0 |
+| `ships` | each enemy ship: its `species`, `kind`, `place`, `heading` and `pitch` (below) | nobody is there |
+| `speaks` | the species that answers a hail: one of the ships' | the first ship's |
+| `player` | where your ship is: `place`, `heading`, `pitch` | where every arrival puts it |
 | `begins` | `"waiting"`: they are as an arrival finds a fleet, and can be hailed. `"fight"`: they open fire | `"waiting"` |
 | `when` | conditions on the game's variables, written as a [conversation's](dialogue-graph.md) | always |
 | `chance` | percent, 1 to 100, for each arrival | 100 |
@@ -37,6 +40,56 @@ Each encounter is a file of its own, `encounters/<name>.json`, with the schema
 | `priority` | where several could happen, the higher goes first, then by name | 0 |
 | `notice` | what the cockpit says as the ship arrives | the usual greeting is not said |
 | `keeps` | what stays once it is over: `damage`, `cargo`, `losses` | all stay |
+
+## The ships
+
+```json
+"player": {"place": [0, -20000, 0], "heading": 0},
+"speaks": "orrow",
+"ships": [
+  {"species": "orrow", "kind": "hammer", "place": [0, 18000, 0], "heading": 32768},
+  {"species": "orrow", "kind": "spark", "place": [-5200, 18800, 1500], "heading": 32768},
+  {"species": "sesh", "kind": "skiff", "place": [9000, 15000, 0], "heading": 32768}
+]
+```
+
+A `place` is three whole numbers: across, ahead and up from the middle of the space. It is not changed by the pack's
+pace: a ship is where you put it. `heading` and `pitch` are 16-bit angles (65536 to the turn): heading 0 faces ahead,
+32768 back toward where an arrival puts you. There are at most 16 ships of at most 4 species. A kind may set a most
+of its own (The Long Ebb's hammers lead one hammer).
+
+`starspeed-pack check` refuses a species or kind there is not, ships that overlap each other or yours, and species
+whose fleets have different colours of their own. It tells of ships less than two sizes apart, and more than 60000
+units from yours.
+
+### A species that can be placed
+
+Its script names the kinds it has and places a list of them:
+
+```lua
+ss.species_maker("my_kites", {
+  kinds = { kite = { size = 788 } },        -- size: the radius in units; most: how many at most
+  placed = function(list)                   -- each: kind, x, y, z, heading, pitch
+    for _, p in ipairs(list) do ... end     -- set each up as `spawn` does
+  end,
+  spawn = ...,                              -- as ever, for usual fleets
+  think = ...,
+})
+```
+
+`placed` is called once, with that species' ships in the file's order, before any ship thinks. What a script keeps
+between frames is set afresh there. A script should count and lead only ships of its own species (by `owner`).
+
+## Several species
+
+They stand together against you: their ships and shots do not harm each other's (ships that run into each other are
+still bumped), there is one warning and one beginning, and the fight is won when every enemy ship is gone. Each ship
+is flown by its own species' script and drawn, struck and targeted as itself; its hits act as its species' hits do.
+A species that would run takes the fight into its retreat only when no other species has ships left. A treaty, or a
+species that forbids combat, keeps the peace only where every species there does. Wreckage is salvaged from the
+species of the ships destroyed, in turn. `fight_started` and `fight_ended` are told for each species, lowest number
+first, and each species' standing changes as after a fight with it. A talk with the species that `speaks` that ends
+in no fight ends the encounter for all of them.
 
 ## Whether one happens
 
@@ -57,20 +110,23 @@ The game's variables tell of it:
 
 ## While it is on, and how it ends
 
-The cockpit at that system has the encounter's ships, and a hail is answered by its species. (At the player's own
+The cockpit at that system has the encounter's ships, and a hail is answered by the species that `speaks`. (At the player's own
 system the encounter takes the place of the arrival's film.) The game cannot be
 saved: the save keys, the menus and the talk say what a place not to be saved at says.
 
 | It ends when | `outcome` |
 |---|---|
-| a talk with its species ends without a fight | `peace` |
+| a talk with the species that `speaks` ends without a fight | `peace` |
 | all its ships are destroyed or gone | `won` |
 | they are paid off | `paid` |
 | the ship sets out from the system | `left` |
 | the ship is lost, or left by the escape pod | `lost` |
 
+After `peace` the ships are still where they were put, until you leave. With no ships, the encounter ends when you
+leave (`left`).
+
 Winning is no victory over the place: nothing is taken over, no tank is filled, and the usual fleet is there on the
-next arrival. Standing changes as after any fight with that species.
+next arrival. Standing changes as after any fight with each of those species.
 
 Scripts hear `encounter_started` (`name`, `system`) and `encounter_ended` (`name`, `system`, `outcome`).
 
@@ -91,5 +147,5 @@ game holds none.
 
 ## Not yet
 
-Each enemy ship placed by hand, several species in one encounter, changes to the ship's numbers and the bodies, a
-script's own yes or no, and a command that starts an encounter at once.
+Changes to the ship's numbers and the bodies, a script's own yes or no, and a command that starts an encounter at
+once.

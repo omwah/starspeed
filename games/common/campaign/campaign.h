@@ -451,18 +451,23 @@ public:
     struct encounter_on {
         supply::place_encounter def;
         entt::entity system = entt::null;
-        int species = hooks::no_species;
+        int species = hooks::no_species; ///< who answers a hail (none: there are no ships)
+        std::vector<int> peoples;        ///< every species there, by number, lowest first
         combat::ship_holder ship;
         trade::ship_cargo cargo;
         survey::mining_hold mined;
     };
     std::optional<encounter_on> encounter_;
+    /// The encounter that ended at peace, while the ship stays: its cockpit keeps the same ships.
+    std::optional<encounter_on> encounter_ships_stay_;
     bool encounter_put_back_ = false; ///< the last end changed the ship: the cockpit takes it
     entt::entity encounter_back_to_ = entt::null; ///< where an escape pod that never left is
     /// Keeps the number the chances of this game's encounters are worked out from, where the pack
     /// has encounters and the game has none yet.
     void note_encounter_game();
     int species_called(const std::string& name) const;
+    /// The encounter whose ships the cockpit at `system` with `species` has, or null.
+    const encounter_on* encounter_ships_at(entt::entity system, int species) const;
     const supply::place_encounter* choose_encounter(entt::entity to);
     /// The cockpit of the encounter an arrival at `to` meets, or null for an arrival as ever.
     std::unique_ptr<ui::screen> begin_encounter(entt::entity to);

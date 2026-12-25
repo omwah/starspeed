@@ -342,6 +342,7 @@ void campaign::forget_game() {
     travel_part().journey_from = entt::null;
     fights_part().greeting.clear();
     encounter_.reset();
+    encounter_ships_stay_.reset();
     travelling().drive_frames() = 0;
     travelling().drive_next().reset();
     leaving_bay_ = false;

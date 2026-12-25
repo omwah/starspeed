@@ -8,8 +8,10 @@
   ],
   "chance": 100,
   "repeat": "once",
-  "species": "vellid",
-  "level": 0,
+  "ships": [
+    {"species": "vellid", "kind": "kite", "place": [-2250, 5400, 600], "heading": 32768},
+    {"species": "vellid", "kind": "kite", "place": [2250, 6300, -500], "heading": 32768}
+  ],
   "begins": "waiting",
   "notice": "Two Vellid kites hold off your bow. Press O to hail them."
 }

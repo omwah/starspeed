@@ -3,9 +3,13 @@
 // whether it happens. Not to be confused with `encounters.json`, the chance of meeting a fleet on
 // the way.
 
+#include "games/common/combat/placed_ship.h"
 #include "games/common/dialog/dialog.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,6 +23,19 @@ struct encounter_keeps {
     bool losses = true; ///< craft and stores used up; a lost ship is lost
 };
 
+/// One enemy ship of an encounter, of the species it names.
+struct encounter_ship {
+    std::string species;
+    combat::placed_ship ship;
+};
+
+/// Where the player's ship is as an encounter's cockpit opens: whole units from the middle of the
+/// space.
+struct encounter_start {
+    std::array<int, 3> at{};
+    std::uint16_t heading = 0, pitch = 0;
+};
+
 struct place_encounter {
     std::string name;            ///< the file's name
     std::vector<std::string> at; ///< the systems it can be met at, by name
@@ -26,11 +43,21 @@ struct place_encounter {
     int chance = 100;    ///< percent, for each arrival
     int repeat = 1;      ///< how often it may happen (0: every time)
     int priority = 0;    ///< the higher goes first
-    std::string species; ///< whose ships are there, by name
-    int level = 0;       ///< the size of their fleet, as their script sets it up (0 to 3)
-    bool fight = false;  ///< they open fire at once; else they wait and can be hailed
+    std::vector<encounter_ship> ships; ///< none: nobody is there
+    std::string speaks; ///< the species that answers a hail (empty only where there are no ships)
+    std::optional<encounter_start> player; ///< none: where every arrival puts the ship
+    bool fight = false; ///< they open fire at once; else they wait and can be hailed
     std::string notice;  ///< what the cockpit says as the ship arrives (may be empty)
     encounter_keeps keeps;
+
+    /// The species of the ships, each once, in the order the file first names them.
+    std::vector<std::string> species() const {
+        std::vector<std::string> out;
+        for (const auto& one : ships)
+            if (std::ranges::find(out, one.species) == out.end())
+                out.push_back(one.species);
+        return out;
+    }
 };
 
 /// The variables of an encounter: how often it has happened, and 1 while it is on.

@@ -220,14 +220,16 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // waiting ones where the file has them wait, and a fight where a talk led to one.)
     const bool in_encounter =
         encounter_ && !scratch && system != entt::null && system == encounter_->system;
-    if (in_encounter) {
-        approach = (approach || empty) && !encounter_->def.fight;
-        empty = false;
-        species = encounter_->species;
-        level = encounter_->def.level;
+    // (And so has one that ended at peace, while the ship stays.)
+    const auto* const met = scratch ? nullptr : encounter_ships_at(system, species);
+    if (met) {
+        approach = (approach || empty) && !met->def.fight;
+        empty = met->def.ships.empty();
+        species = met->species;
+        level = 0;
     }
     // (A fleet beaten in this visit is not there again: the cockpit has no ships near.)
-    if (approach && !empty && fleet_beaten_at(system))
+    if (!met && approach && !empty && fleet_beaten_at(system))
         return make_cockpit(system);
     if (species == hooks::no_species) {
         species = data().species_of(data().fights.cockpit);
@@ -255,6 +257,47 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     if (!fleet)
         return nullptr;
     screens::combat_screen::assets a;
+    // An encounter's ships are placed one by one, each species by its own script; the one that
+    // answers a hail stands for the fight, and the others are its allies.
+    std::shared_ptr<const combat::enemy_species> placed;
+    if (met && !met->def.ships.empty()) {
+        std::vector<combat::placed_species> peoples;
+        std::size_t speaks = 0;
+        for (const auto& name : met->def.species()) {
+            const int number = species_called(name);
+            combat::placed_species one;
+            one.rules = number == species
+                            ? rules
+                            : fight_service().species(
+                                  number, {fights_part().ship_stats, fights_part().species_files,
+                                           [this](int n) { return data().traits(n); }});
+            for (const auto& ship : met->def.ships)
+                if (ship.species == name)
+                    one.ships.push_back(ship.ship);
+            if (number == species) {
+                speaks = peoples.size();
+            } else {
+                auto theirs = load_fleet(number, 0);
+                if (!theirs)
+                    return nullptr;
+                screens::combat_screen::assets::ally ally{number, std::move(theirs->models), {}, {}};
+                if (const auto* traits = data().traits(number))
+                    ally.traits = *traits;
+                if (const auto at = static_cast<std::size_t>(number - 2) * ally.salvage.size();
+                    at + ally.salvage.size() <= fights_part().salvage_table.size())
+                    std::copy_n(fights_part().salvage_table.begin() +
+                                    static_cast<std::ptrdiff_t>(at),
+                                ally.salvage.size(), ally.salvage.begin());
+                a.allies.push_back(std::move(ally));
+            }
+            peoples.push_back(std::move(one));
+        }
+        if (services_ && services_->has<screens::cockpit_maker>())
+            placed = ext::service_ref<screens::cockpit_maker>(*services_)->place_ships(
+                std::move(peoples), speaks);
+        if (!placed)
+            return nullptr;
+    }
     a.stars = std::exchange(fights_part().carried_stars, nullptr);
     a.player = *ship_part().ship_assets;
     a.player.presentation = &presentation_service();
@@ -266,7 +309,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.math = fights_part().flight_math;
     a.boxes = fights_part().hit_boxes;
     a.shield_box = fights_part().shield_box;
-    a.species = rules;
+    a.species = placed ? placed : rules;
+    if (met && met->def.player)
+        a.player_start = {met->def.player->at, met->def.player->heading, met->def.player->pitch};
     a.weapons = fights_part().weapon_stats;
     a.options = data().rules.fight;
     a.numbers = data().fight_numbers;
@@ -300,6 +345,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         if (data().traits(species))
             a.treaty = vars.get("treaty." + std::to_string(species)) != 0 ||
                        vars.get(hooks::species_layout::named(species, "treaty")) != 0;
+        // (A treaty keeps the peace of a mixed fight only where each of them has one.)
+        for (const auto& ally : a.allies)
+            a.treaty = a.treaty &&
+                       (vars.get("treaty." + std::to_string(ally.species)) != 0 ||
+                        vars.get(hooks::species_layout::named(ally.species, "treaty")) != 0);
     }
     a.messages = fights_part().combat_messages;
     a.message_font = message_font_;
@@ -427,6 +477,13 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         combat::approach_from(approached ? static_cast<const combat::fight_traits&>(*approached)
                                          : combat::fight_traits{},
                               data().rules.refusal_halts_throttle));
+    // (A mixed fight may not be opened only where each species there forbids it.)
+    if (a.approach_rules_given && std::ranges::any_of(a.allies, [](const auto& ally) {
+            return ally.traits.refuses_combat == combat::refusal::no;
+        })) {
+        a.approach_rules_given->refuses = combat::refusal::no;
+        a.approach_rules_given->halts_throttle = false;
+    }
     a.hit_amount = [this](int by, int amount) { return combat_service().hit_amount(by, amount); };
     a.systems_hit = [this](combat::ship_model& ship, int by, combat::hit_effect effect, int amount,
                            core::rng& rng) {
@@ -467,9 +524,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // (An encounter's own line comes first; what the game has to say follows it, and is not
     // used up unsaid.)
     if (!scratch && !in_drive) {
-        const bool met = in_encounter && !encounter_->def.notice.empty();
+        const bool told = in_encounter && !encounter_->def.notice.empty();
         auto seen = view();
-        auto notice = met ? encounter_->def.notice : world_event_service().cockpit_notice(seen);
+        auto notice = told ? encounter_->def.notice : world_event_service().cockpit_notice(seen);
         if (!notice.empty()) {
             a.greeting = std::move(notice);
             if (data().rules.notices_follow_each_other)
@@ -533,9 +590,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             tell_compared("fitted");
         });
     };
-    a.on_file_dialog = [this, species, level, approach, system,
-                        empty](bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink,
-                               const screens::combat_screen& self) {
+    // (An encounter's ships that stay after it are not kept in a save: it opens the usual cockpit.)
+    a.on_file_dialog = [this, species, level, approach, system, empty, kept = met == nullptr](
+                           bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink,
+                           const screens::combat_screen& self) {
         // (A game that does not let the cockpit be saved at has no dialog for saving; loading is
         // not refused.)
         if (saving && !may_save_on("cockpit"))
@@ -543,7 +601,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // (A save made in a meeting, or near a fleet that has not turned on the ship, has it again
         // as it was.)
         // (So does one made in a warning in the drive, though its cockpit has nothing near.)
-        if (saving && data().saving.declared && (!empty || self.warning() || self.meeting_open())) {
+        if (saving && data().saving.declared && kept &&
+            (!empty || self.warning() || self.meeting_open())) {
             auto at = cockpit_resume(self, species, level, approach, system);
             if (!at.numbers.empty()) {
                 resume_point site{"cockpit", std::move(at), std::nullopt};
@@ -655,13 +714,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         a.probe_system = [this, system]() -> std::unique_ptr<ui::screen> {
             auto& info = world_.get<star_system_info>(system);
             // (At the place of an encounter it is those of the encounter who answer.)
-            const bool met = encounter_ && encounter_->system == system;
-            const int species = met ? encounter_->species : info.species;
+            const auto* const met = encounter_ships_at(system, hooks::no_species);
+            const int species = met ? met->species : info.species;
             if (!is_alien(species))
                 return nullptr;
             const int level =
-                met ? encounter_->def.level
-                    : fleet_level(info); // (as on arrival, before the contact is noted)
+                met ? 0 : fleet_level(info); // (as on arrival, before the contact is noted)
             // The contact is noted on the system.
             if (auto* state = world_.try_get<system_state>(system); state && state->bytes[34] != 0xFF) {
                 state->bytes[34] = 0xFF;
@@ -759,20 +817,26 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         return plain_spindrive(ship, missiles);
     };
     a.spindrive_in_fight = travel_words(14);
-    a.on_end = [this, system, species, level, opening, in_encounter](const combat::ship_model& ship,
-                                                                     int missiles, bool won) {
+    // (The species of the fight, lowest number first: what is told or changed for one is for
+    // each.)
+    const std::vector<int> there =
+        met && !met->peoples.empty() ? met->peoples : std::vector<int>{species};
+    a.on_end = [this, system, species, level, opening, placed_here = met != nullptr,
+                there](const combat::ship_model& ship, int missiles, bool won) {
         ships().player_model() = combat::ship_holder(ship.clone());
         spares_into_hold(); // (what was picked up and lost)
         tell_compared("fight");
         // What is left in the store goes with the ship.
         for (const auto entity : world_.view<trade::ship_cargo>())
             world_.get<trade::ship_cargo>(entity).missiles = missiles;
-        if (won && !in_encounter)
+        if (won && !placed_here)
             win_fight(system, species, level, opening);
         // (Winning an encounter is no victory over the place: nothing is taken or filled, and
         // its usual fleet is not marked as beaten.)
-        else if (won && is_alien(species))
-            take_stock_after_fight(species, level);
+        else if (won)
+            for (const int one : there)
+                if (is_alien(one))
+                    take_stock_after_fight(one, level);
     };
     // (What a win's rules put into the stores of a ship of the game's own shape, the cockpit's
     // ship gets too: it was handed over before them, and may be handed over again.)
@@ -792,31 +856,35 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // whose ships stay at peace (as one a probe talks from) is no fight.
     auto fighting = std::make_shared<bool>(false);
     if (!empty)
-        a.on_hostilities = [this, species, level, fighting] {
+        a.on_hostilities = [this, there, level, fighting] {
             *fighting = true;
-            publish(hooks::fight_started{species, level});
+            for (const int one : there)
+                publish(hooks::fight_started{one, level});
         };
     // How the fight ended (the cockpit says before it hands the ship back; left by the pod it is
     // lost).
     auto ended = std::make_shared<combat::fight_end>(combat::fight_end::lost);
     a.on_outcome = [ended](combat::fight_end end) { *ended = end; };
-    const auto over = [this, species, level, fighting, ended](bool won) {
+    const auto over = [this, there, level, fighting, ended](bool won) {
         if (!std::exchange(*fighting, false))
             return;
-        auto tell = [this, species, level, ended, won] {
-            publish(hooks::fight_ended{species, level, won,
-                                       *ended == combat::fight_end::won    ? "won"
-                                       : *ended == combat::fight_end::paid ? "paid"
-                                                                           : "lost"});
-            tell_base_beaten();
-            // What the species' data says this end does to its standing and the game's variables.
-            if (const auto* traits = data().traits(species))
-                if (const auto& effect = traits->outcomes.of(*ended); !effect.empty())
-                    for (const auto entity : world_.view<variables>()) {
-                        auto& vars = world_.get<variables>(entity).values;
-                        species_bytes bytes(vars, data().program.fight_counts_in_rows);
-                        apply_outcome(bytes, vars, species, effect, &data().layout);
-                    }
+        auto tell = [this, there, level, ended, won] {
+            for (const int species : there) {
+                publish(hooks::fight_ended{species, level, won,
+                                           *ended == combat::fight_end::won    ? "won"
+                                           : *ended == combat::fight_end::paid ? "paid"
+                                                                               : "lost"});
+                tell_base_beaten();
+                // What the species' data says this end does to its standing and the game's
+                // variables.
+                if (const auto* traits = data().traits(species))
+                    if (const auto& effect = traits->outcomes.of(*ended); !effect.empty())
+                        for (const auto entity : world_.view<variables>()) {
+                            auto& vars = world_.get<variables>(entity).values;
+                            species_bytes bytes(vars, data().program.fight_counts_in_rows);
+                            apply_outcome(bytes, vars, species, effect, &data().layout);
+                        }
+            }
         };
         // (An escape by the emergency spindrive has its damage drawn before the end is told: see
         // `hold_end_told`.)
