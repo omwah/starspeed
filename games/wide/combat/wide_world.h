@@ -118,6 +118,9 @@ struct dock_spec {
     std::int32_t speed = 2;             ///< speed units, 0 to 255
     std::int32_t lined = 2048;          ///< 16-bit angle units, 0 to 32767 (a half turn)
     std::int32_t hold = 15;             ///< frames, 1 to 65535
+    /// How near the mark the reading for the pilot begins (`read_port`), units; 0: `approach`.
+    /// Only the screen reads it.
+    std::int32_t guide = 0;
     bool clamp = false;                 ///< the ship is held on docking
     std::int32_t settle = 15;           ///< frames the clamp draws the ship in, 0 to 600
     std::int32_t release_speed = 13;    ///< speed units, 0 to 255
@@ -306,7 +309,23 @@ public:
         int body = 0, port = 0;
         friend bool operator==(const port_ref&, const port_ref&) = default;
     };
-    /// The port that holds the player's ship (see `dock_spec::clamp`), if one does.
+    /// The player's ship measured against a port: what the pilot is shown, and what the port
+    /// itself judges.
+    struct port_reading {
+        port_ref port;
+        /// Where the mark is from the ship, along the ship's own axes (right, ahead, up), fine
+        /// units.
+        std::array<std::int64_t, 3> off{};
+        std::int64_t distance = 0; ///< fine units from the ship's middle to the mark
+        /// The cosine (Q30) of the angle off: the worse of the nose's and the up's.
+        std::int32_t cosine = 0;
+        std::int64_t speed = 0;   ///< fine units a frame, against what the port measures from
+        std::int64_t closing = 0; ///< how much of it goes toward the mark (negative: away)
+        bool in_position = false, lined_up = false, slow_enough = false;
+    };
+    /// The nearest port, within its `guide`, that could take the ship: none for a port the ship
+    /// has docked at or been let go by, none while a clamp holds it. Changes nothing.
+    std::optional<port_reading> read_port() const;
     std::optional<port_ref> clamped_to() const;
     /// Lets the held ship go, at once, and begins the push away. False when no port holds it.
     /// `undocked` is told in the next frame.
@@ -819,6 +838,7 @@ private:
     void slide_off(body& o, const vec& n);
     void keep_out_of_hull(int i, int s, const shape& hull);
     vec64 dock_mark(const body& ark, const dock_spec& dock) const;
+    port_reading measure_port(int index, int port, const dock_spec& dock) const;
     void check_docks();
     void pull_by_gravity(); // (`wide_gravity.cpp`)
     vec64 pull_by_sky(const body& o) const;

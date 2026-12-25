@@ -39,6 +39,7 @@
 #include "games/common/screens/talk_presenter.h"
 #include "games/common/screens/trade_extras.h"
 #include "games/common/screens/trade_lines.h"
+#include "games/common/supply/fight_words.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
@@ -1153,6 +1154,8 @@ public:
             adopt_chart;
         /// What the console says when the drive is asked for while a docking port holds the ship.
         std::string undock_first;
+        /// The words of the readout that guides the pilot into a docking port.
+        supply::port_readout_words port_words;
         /// A docking port by the body's id and the port's id on it.
         struct held_port {
             std::string body, port;

@@ -37,6 +37,7 @@ placed_system place_system(combat::wide::wide_world& world, const wide_scenery_b
             dock.tolerance = port.tolerance, dock.approach = port.approach;
             dock.speed = port.speed, dock.lined = port.lined;
             dock.hold = port.hold;
+            dock.guide = port.guide;
             dock.clamp = port.clamp, dock.settle = port.settle_frames;
             dock.release_speed = port.release_speed, dock.release_frames = port.release_frames;
             for (std::size_t k = 0; k < 3; ++k)

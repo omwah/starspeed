@@ -6,6 +6,7 @@
 #include "games/common/combat/fight_pace.h"
 #include "games/common/flight/projection.h"
 #include "games/wide/combat/wide_math.h"
+#include "games/wide/screens/port_readout.h"
 #include "games/wide/screens/real_turns.h"
 #include "games/wide/screens/system_look.h"
 #include "games/wide/screens/wide_marks.h"
@@ -306,6 +307,27 @@ void wide_combat_screen::draw_death(render::renderer& r, const space3d::view_win
     // (The bursts are placed before the eye, whichever way it looks.)
     death_burst_.draw(r, {}, flight::matrix_from_angles(*assets_.math, 0, 0, 0), window,
                       assets_.layout.square_models);
+}
+
+void wide_combat_screen::draw(screen_context& ctx) {
+    combat_screen::draw(ctx);
+    // (In a cinematic view the readout is drawn with the view.)
+    if (assets_.cockpit && cinematic_now_ < 0 && assets_.layout.dock_readout &&
+        sim_->viewpoint() == 0)
+        draw_port_readout(ctx, *assets_.layout.dock_readout);
+}
+
+void wide_combat_screen::draw_port_readout(screen_context& ctx,
+                                           const port_readout_place& place) const {
+    const auto* const wide = sim_->wide();
+    if (!wide || dying_ >= 0)
+        return;
+    const auto reading = wide->world_ref().read_port();
+    if (!reading)
+        return;
+    screens::draw_port_readout(
+        ctx.renderer, assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font, place,
+        assets_.port_words, *reading, timing.rate);
 }
 
 void wide_combat_screen::draw_view(screen_context& ctx) {
@@ -1286,7 +1308,12 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
                           sim_->wide()->view_projection(viewer), whole,
                           assets_.layout.square_models, &body.facing);
     }
-    // The one thing drawn over the picture: the name of the view that has come up.
+    // What is drawn over the picture: the docking readout where the ship nears a port, and the
+    // name of the view that has come up.
+    if (viewer == 0)
+        if (const auto& place = assets_.cinematic->port_readout ? assets_.cinematic->port_readout
+                                                                : assets_.layout.dock_readout)
+            draw_port_readout(ctx, *place);
     draw_view_banner(ctx);
 }
 

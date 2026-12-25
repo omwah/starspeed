@@ -10,7 +10,7 @@ namespace starspeed::games::supply {
 
 /// What the file gives for one port; what it leaves out stays as the body's record has it.
 struct port_rule {
-    std::optional<int> tolerance, approach, speed, lined, hold;
+    std::optional<int> tolerance, approach, speed, lined, hold, guide;
     std::optional<bool> clamp; ///< `capture`: "clamp" or "none"
     std::optional<int> settle_frames, release_speed, release_frames;
     std::optional<std::string> docked;

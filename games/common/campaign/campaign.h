@@ -1020,6 +1020,7 @@ private:
     std::string wingman_tug_text_;         ///< and as it takes the ship
     std::string docked_text_;              ///< what the console says on docking
     std::string undock_first_text_;        ///< and when a held ship is asked to leave another way
+    supply::port_readout_words port_words_; ///< the docking readout's words
     /// The docking port that held the ship as its cockpit gave way to another screen (a talk, a
     /// page): the next cockpit at that system begins held there.
     struct held_at {

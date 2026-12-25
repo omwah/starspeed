@@ -124,6 +124,7 @@ new `id` and change `at`.
 | `glow` | up to 8 points of the ship its drive burns from (the throats of its bells): `at` `[x, y, z]`, `radius` (1 to 2000 units: the flame's width there), `colour` (palette entry, 0 to 255), `throttle` (true, the default: as strong as the throttle; false: always whole). A 3D scene draws them as flames (see `b:glow` in [3D scenes](scenes-3d.md)) | none |
 | `burn_glow` | how the glows of the burn's lamps (its white-hot throat and the band out of the bell) are drawn in a 3D scene: `strength`, `reach`, `most` and `each`, as a list of meshes' `lamp_glow` gives them for its models (see [the meshes](ship-content.md#models-as-meshes-modelssetjson)). With `"each": "lamp"` the throat glows once, about the middle of the nozzle, where its middle is in sight | as they always were: a glow at each triangle of the throat and the band in sight |
 | `free` | the free camera, see below | none: no free camera |
+| `hud` | what is drawn over a view: `port_readout`, see [docking ports](#docking-ports) | the cockpit's places |
 | `banner` | how the view's name is flashed when the view comes up, see below | shown, 5 seconds |
 
 The glow, the muzzle and the free camera are for the game's own ship. A craft's view shows no glow.
@@ -336,6 +337,16 @@ view of this file). A name that is no view of this file is refused:
     rules/ports.json: harbour.cradle: 'camera' names the view "dock", which layouts/cinematic.json does not have (its views: bow, stern)
 
 Nothing shows an approach yet, so the key is checked and has no effect.
+
+The [docking readout](ports.md#the-readout) is drawn over a view of the ship while it is near a port. It goes where
+the cockpit layout's `dock_readout` puts it, or where the views' own `hud.port_readout` does, which has the same keys
+([the docking readout](layouts-cockpit.md#the-docking-readout)):
+
+```json
+"hud": {"port_readout": {"x": 480, "y": 460, "line": 16, "colour": 14, "lit": 212, "shadow": 0}}
+```
+
+A game whose cockpit layout has no `dock_readout` and that gives no `hud.port_readout` shows none.
 
 ## What `starspeed-pack check` says
 

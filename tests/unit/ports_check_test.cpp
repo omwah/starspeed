@@ -72,3 +72,16 @@ TEST(ports_check, a_clamp_whose_push_outruns_the_approach_is_warned_of) {
                                          "release_speed": 60}}})");
     EXPECT_TRUE(has(check_pack(pack), true, "The push away from this clamp goes 225 units"));
 }
+
+TEST(ports_check, a_readout_given_no_words_is_warned_of) {
+    const auto pack = copy_of_pack("no_readout_words");
+    EXPECT_FALSE(has(check_pack(pack), true, "gives it no words"));
+    std::ifstream in(pack / "content/fight_words.json", std::ios::binary);
+    std::string words(std::istreambuf_iterator<char>(in), {});
+    in.close();
+    const auto from = words.find("  \"port_readout\": {");
+    ASSERT_NE(from, std::string::npos);
+    words.erase(from, words.find("},\n", from) + 3 - from);
+    write(pack / "content/fight_words.json", words);
+    EXPECT_TRUE(has(check_pack(pack), true, "gives it no words"));
+}

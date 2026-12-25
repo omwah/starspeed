@@ -56,6 +56,13 @@
                     "minimum": 1,
                     "maximum": 65535
                 },
+                "guide": {
+                    "description":
+                        "How near the mark the pilot's docking readout begins, in units; not under tolerance. Left out: approach.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65536
+                },
                 "capture": {
                     "description":
                         "\"clamp\" holds the ship on docking; \"none\" (the default) only says that it has docked.",

@@ -49,13 +49,15 @@ core::result<port_rule> read_rule(const json& in, const std::string& file,
                                                  "example {\"tolerance\": 72, \"speed\": 13}."));
     for (const auto& [key, value] : in.items())
         if (key != "tolerance" && key != "approach" && key != "speed" && key != "lined" &&
-            key != "hold" && key != "docked" && key != "camera" && key != "capture" &&
-            key != "settle_frames" && key != "release_speed" && key != "release_frames")
-            return std::unexpected(bad(file, place + ": The key '" + key +
-                                                 "' is not known here. A port may give "
-                                                 "tolerance, approach, speed, lined, hold, docked, "
-                                                 "camera, capture, settle_frames, release_speed "
-                                                 "and release_frames."));
+            key != "hold" && key != "guide" && key != "docked" && key != "camera" &&
+            key != "capture" && key != "settle_frames" && key != "release_speed" &&
+            key != "release_frames")
+            return std::unexpected(
+                bad(file, place + ": The key '" + key +
+                              "' is not known here. A port may give "
+                              "tolerance, approach, speed, lined, hold, guide, docked, "
+                              "camera, capture, settle_frames, release_speed "
+                              "and release_frames."));
     port_rule out;
     struct limit {
         const char* key;
@@ -65,7 +67,8 @@ core::result<port_rule> read_rule(const json& in, const std::string& file,
     for (const limit& l :
          {limit{"tolerance", 1, 65536, out.tolerance}, limit{"approach", 1, 65536, out.approach},
           limit{"speed", 0, 255, out.speed}, limit{"lined", 0, 32767, out.lined},
-          limit{"hold", 1, 65535, out.hold}, limit{"settle_frames", 0, 600, out.settle_frames},
+          limit{"hold", 1, 65535, out.hold}, limit{"guide", 1, 65536, out.guide},
+          limit{"settle_frames", 0, 600, out.settle_frames},
           limit{"release_speed", 0, 255, out.release_speed},
           limit{"release_frames", 0, 600, out.release_frames}})
         if (auto ok = whole(in, l.key, l.low, l.high, l.to, file, place); !ok)
@@ -150,6 +153,7 @@ joined_port(const cockpit_content::scenery_look::second_look::place::port_look& 
     out.speed = rule.speed.value_or(out.speed);
     out.lined = rule.lined.value_or(out.lined);
     out.hold = rule.hold.value_or(out.hold);
+    out.guide = rule.guide.value_or(out.guide);
     out.clamp = rule.clamp.value_or(out.clamp);
     out.settle_frames = rule.settle_frames.value_or(out.settle_frames);
     out.release_speed = rule.release_speed.value_or(out.release_speed);
@@ -203,6 +207,13 @@ core::result<port_rules> fit_ports(const port_rules& rules, const cockpit_conten
                               std::to_string(joined.approach) + ", is under its 'tolerance', " +
                               std::to_string(joined.tolerance) +
                               ". Give an 'approach' of at least the 'tolerance'."));
+        if (joined.guide > 0 && joined.guide < joined.tolerance)
+            return std::unexpected(
+                bad(file, "'ports' '" + name + "': The port's 'guide', " +
+                              std::to_string(joined.guide) + ", is under its 'tolerance', " +
+                              std::to_string(joined.tolerance) +
+                              ". Give a 'guide' of at least the 'tolerance', or leave it out to "
+                              "begin the readout at 'approach'."));
         if (!rule.camera.empty())
             if (auto why = port_camera_problem(layout, canonical, rule.camera); !why.empty())
                 return std::unexpected(core::error{core::errc::invalid, std::move(why)});

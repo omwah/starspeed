@@ -52,6 +52,7 @@ port's `id` on it (`port`).
 | `lined` | how far off the mark's attitude the nose and up may be, 65536 to the turn | 0 to 32767 | 2048 (11 degrees) |
 | `speed` | the most speed to dock at, in the fight's speed units | 0 to 255 | 2 |
 | `hold` | frames in a row the three must be met | 1 to 65535 | 15 |
+| `guide` | within this distance of the mark the pilot is shown [the readout](#the-readout); not under `tolerance` | 1 to 65536 | `approach` |
 | `approach` | within this distance of the mark the ship is not kept out of the hull boxes; `dock_approach` is told here | 1 to 65536 | 80 |
 | `capture` | `clamp`: the ship is held on docking; `none`: docking is only told | `clamp` or `none` | `none` |
 | `settle_frames` | frames the clamp takes to draw the ship to the mark | 0 to 600 | 15 |
@@ -65,6 +66,31 @@ pack without the file docks as its records say. A mod's `rules/ports.json` repla
 
 Once a ship has docked, it must go farther than twice `tolerance` from the mark before it can dock there again. A ship
 anywhere within `tolerance` should be clear of the hull, so give `approach` room for that.
+
+## The readout
+
+Where the cockpit layout gives a `dock_readout` ([the cockpit layout](layouts-cockpit.md#the-docking-readout)), the
+pilot is shown the nearest port within its `guide`, in the ship's own view. It reads, in three rows: the distance to
+the mark; how far the mark is to the right, above and ahead of the ship, along the ship's own axes (negative for left,
+below and behind); and the angle off and the speed toward the mark (negative going away). Under them three lamps,
+position, angle and speed, are filled when `tolerance`, `lined` and `speed` are met. All three lit for `hold` frames
+docks the ship. The position lamp is judged from the middle of the ship, the angle off is the worse of the nose's and
+the up's, and the speed lamp is judged by the ship's whole speed, not only the part toward the mark.
+
+Distances are in metres (24 units to one), speeds in metres a second and angles in degrees. The words are
+`port_readout` of `content/fight_words.json`; each one left out is said in English:
+
+```json
+"port_readout": {
+  "distance": "DIST", "right": "RIGHT", "up": "UP", "ahead": "AHEAD", "angle": "OFF", "closing": "CLOSING",
+  "metres": "m", "metres_a_second": "m/s", "degrees": "deg",
+  "position_lamp": "POS", "angle_lamp": "ANG", "speed_lamp": "SPD"
+}
+```
+
+No readout is shown while a clamp holds the ship, for a port the ship has docked at and not left, or for one that has
+let it go and that it has not yet cleared. A cinematic view shows it too, where `hud.port_readout` of
+[`layouts/cinematic.json`](layouts-cinematic.md#docking-ports) puts it, or where the cockpit's `dock_readout` does.
 
 ## Holding the ship
 
@@ -94,10 +120,10 @@ comes. A saved game does not yet keep the hold: it loads with the ship where it 
 ## What is refused and warned
 
 `starspeed-pack check` and the game refuse: a key the file does not know, a value of the wrong kind or out of range, a
-name that no body has, an `approach` under the `tolerance` (once the two files are joined), a `camera` that names no
-view, and the file in a game whose fights are not in the wide world.
+name that no body has, an `approach` or a `guide` under the `tolerance` (once the two files are joined), a `camera` that
+names no view, and the file in a game whose fights are not in the wide world.
 
-`starspeed-pack check` warns of a port on a body that is never placed: the fight's `scenery_bodies` or `sky_bodies`
+`starspeed-pack check` warns of a game that shows the readout and gives it no words (`port_readout`), and of a port on a body that is never placed: the fight's `scenery_bodies` or `sky_bodies`
 ([`rules/fight_world.json`](fight-world.md)) do not allow the system's bodies, or `scenery` has no `bodies`. It also
 warns of a `clamp` on a body with hull boxes whose push away goes farther than `approach`: the hull is solid again
 before the push is over.

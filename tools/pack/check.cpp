@@ -1545,6 +1545,18 @@ private:
                         "or give the port \"capture\": \"none\".");
     }
 
+    /// A game that shows the docking readout and gives it no words shows it in English.
+    void check_readout_words() {
+        const auto layout = whole_->cockpit_layout();
+        const auto views = whole_->cinematic_layout();
+        const bool shown = (layout && layout->dock_readout) || (views && views->port_readout);
+        if (shown && whole_->fight().port_readout == games::supply::port_readout_words{})
+            add_warning("content/fight_words.json", "'port_readout'",
+                        "The game shows the docking readout and gives it no words, so it is in "
+                        "English. Give 'port_readout', for example {\"distance\": \"DIST\", "
+                        "\"position_lamp\": \"POS\"}.");
+    }
+
     void check_ports() {
         if (!whole_ || !cinematic_game_)
             return;
@@ -1557,6 +1569,7 @@ private:
             return;
         }
         check_port_clamps();
+        check_readout_words();
         check_undock_key();
         const auto& scenery = whole_->cockpit().scenery;
         for (const auto& [system, second] : scenery.second.places) {

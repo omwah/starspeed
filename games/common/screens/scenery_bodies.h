@@ -39,6 +39,7 @@ struct wide_scenery_bodies {
             std::string id = "dock"; ///< unique on the body
             std::array<int, 3> at{}, turn{};
             int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
+            int guide = 0; ///< where the readout begins (0: `approach`)
             /// How it holds and lets go: see `dock_spec`. `out` all zero: from the body's middle.
             bool clamp = false;
             int settle_frames = 15, release_speed = 13, release_frames = 30;

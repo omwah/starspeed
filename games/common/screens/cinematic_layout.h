@@ -4,6 +4,7 @@
 // records are what the file says, kept as it was read (places in the ship's units, angles in whole
 // degrees, times in the units the file gives them). Nothing here moves a camera or draws.
 
+#include "games/common/screens/port_readout_layout.h"
 #include "render/gpu_surface.h"
 
 #include <array>
@@ -172,6 +173,9 @@ struct cinematic_layout {
     cinematic_burn_glow burn_glow;         ///< how the lamps of their burn glow
     std::optional<cinematic_free> free;    ///< none: no free camera
     cinematic_banner banner;               ///< the view-name banner
+    /// Where the views show the docking readout (`hud.port_readout`; none: where the cockpit's
+    /// layout puts it).
+    std::optional<port_readout_place> port_readout;
     std::vector<cinematic_view> views;
 
     /// The view named `id`, or none.

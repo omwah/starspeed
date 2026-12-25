@@ -218,6 +218,60 @@ bool wide_world::release_clamp() {
     return true;
 }
 
+wide_world::port_reading wide_world::measure_port(int index, int port,
+                                                  const dock_spec& dock) const {
+    const auto& ship = bodies[0];
+    const auto& ark = bodies[static_cast<std::size_t>(index)];
+    const vec64 mark = dock_mark(ark, dock);
+    const vec64 to{mark.x - ship.at.x, mark.y - ship.at.y, mark.z - ship.at.z};
+    port_reading r;
+    r.port = {index, port};
+    const vec64 off = unrotate(ship.facing, to);
+    r.off = {off.x, off.y, off.z};
+    r.distance = length(to);
+    // The ship lined up with the mark's orientation (the body's frame turned by the mark's own
+    // turn): its nose and its up against the mark's.
+    const mat aim = aim_of(ark, dock);
+    const auto along = [&](std::size_t column) {
+        return mul30(ship.facing[column], aim[column]) +
+               mul30(ship.facing[column + 3], aim[column + 3]) +
+               mul30(ship.facing[column + 6], aim[column + 6]);
+    };
+    r.cosine = narrowed(std::min<i64>(along(1), along(2)));
+    // The ship's speed with the drift: the nose's and the drift's together. For a clamp it is
+    // measured against the mark, which moves as its body turns.
+    const i64 along_nose = static_cast<i64>(ship.speed) * to_fine_speed(1);
+    const vec moving = dock.clamp ? mark_velocity(index, port) : vec{};
+    const vec64 velocity{mul30(along_nose, ship.facing[1]) + ship.drift.x - moving.x,
+                         mul30(along_nose, ship.facing[4]) + ship.drift.y - moving.y,
+                         mul30(along_nose, ship.facing[7]) + ship.drift.z - moving.z};
+    r.speed = length(velocity);
+    if (r.distance > 0)
+        r.closing = (velocity.x * to.x + velocity.y * to.y + velocity.z * to.z) / r.distance;
+    r.in_position = r.distance <= i64{dock.tolerance} << fine_shift;
+    r.lined_up = r.cosine >= cos30(static_cast<angle>(dock.lined) << 16);
+    r.slow_enough = r.speed <= static_cast<i64>(to_fine_speed(dock.speed));
+    return r;
+}
+
+std::optional<wide_world::port_reading> wide_world::read_port() const {
+    std::optional<port_reading> nearest;
+    if (count == 0 || bodies[0].state() == 0 || clamp_)
+        return nearest;
+    for (const auto& [index, extra] : extras_)
+        for (std::size_t port = 0; port < extra.ports.size(); ++port) {
+            const auto& state = extra.ports[port];
+            const auto& dock = state.dock;
+            if (state.docked || state.released || (dock.clamp && ship_is_ported()))
+                continue;
+            const auto r = measure_port(index, static_cast<int>(port), dock);
+            const i64 guide = i64{dock.guide > 0 ? dock.guide : dock.approach} << fine_shift;
+            if (r.distance <= guide && (!nearest || r.distance < nearest->distance))
+                nearest = r;
+        }
+    return nearest;
+}
+
 /// The player's ship against each docking port: the terms of `dock_spec` met for `hold` frames in
 /// a row emit `docked` once; the ship's leaving to twice the tolerance lets it dock again. A port
 /// with a clamp takes hold of the ship as it says so.
@@ -240,9 +294,8 @@ void wide_world::check_docks() {
             };
             if (clamp_ && clamp_->at == port_ref{index, static_cast<int>(port)})
                 continue; // (held here: it has not left, whatever the settling says)
-            const vec64 mark = dock_mark(ark, dock);
-            const i64 distance =
-                length({mark.x - ship.at.x, mark.y - ship.at.y, mark.z - ship.at.z});
+            const auto now = measure_port(index, static_cast<int>(port), dock);
+            const i64 distance = now.distance;
             const i64 tolerance = i64{dock.tolerance} << fine_shift;
             // (What is told of the approach and the leaving changes nothing in the fight.)
             const i64 approach = i64{dock.approach} << fine_shift;
@@ -272,24 +325,7 @@ void wide_world::check_docks() {
                 state.held = 0;
                 continue;
             }
-            // The ship lined up with the mark's orientation (the body's frame turned by the mark's
-            // own turn): its nose and its up within `lined` of the mark's.
-            const mat aim = aim_of(ark, dock);
-            const i64 cosine = cos30(static_cast<angle>(dock.lined) << 16);
-            const auto along = [&](std::size_t column) {
-                return mul30(ship.facing[column], aim[column]) +
-                       mul30(ship.facing[column + 3], aim[column + 3]) +
-                       mul30(ship.facing[column + 6], aim[column + 6]);
-            };
-            // The ship's speed with the drift: the nose's and the drift's together. For a clamp
-            // it is measured against the mark, which moves as its body turns.
-            const i64 along_nose = static_cast<i64>(ship.speed) * to_fine_speed(1);
-            const vec moving = dock.clamp ? mark_velocity(index, static_cast<int>(port)) : vec{};
-            const vec64 velocity{mul30(along_nose, ship.facing[1]) + ship.drift.x - moving.x,
-                                 mul30(along_nose, ship.facing[4]) + ship.drift.y - moving.y,
-                                 mul30(along_nose, ship.facing[7]) + ship.drift.z - moving.z};
-            const bool met = distance <= tolerance && along(1) >= cosine && along(2) >= cosine &&
-                             length(velocity) <= static_cast<i64>(to_fine_speed(dock.speed));
+            const bool met = now.in_position && now.lined_up && now.slow_enough;
             state.held = met ? std::min(state.held + 1, 65535) : 0;
             if (state.held >= dock.hold && !state.docked) {
                 state.docked = true;

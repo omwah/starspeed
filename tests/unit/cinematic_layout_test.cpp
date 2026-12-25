@@ -44,6 +44,7 @@ const char* const everything = R"({
   "free": {"allowed": true, "photo_mode": true, "speed": 480, "max_distance": 30000, "solid": false},
   "banner": {"show": false, "seconds": 7, "colour": 14, "outline": 3, "font": "small",
              "margin": 9},
+  "hud": {"port_readout": {"x": 1, "y": 2}},
   "views": [
     {"id": "bow", "label": "BOW SHOT", "at": [720, 1104, 360], "look_at": [0, 96, 24], "frame": "ship", "roll": -10,
      "fov": 50, "for": "ship", "mode": "steer", "shake": 60, "cycle": true, "avoid_hulls": false,
@@ -930,4 +931,28 @@ TEST(cinematic_layout, the_docs_page_gives_examples_the_reader_reads) {
         EXPECT_NE(page.find("| `" + key + "` |"), std::string::npos) << key;
     for (const auto& [key, v] : s.at("properties").at("banner").at("properties").items())
         EXPECT_NE(page.find("| `" + key + "` |"), std::string::npos) << key;
+}
+
+TEST(cinematic_layout, the_readouts_place_in_a_view_is_read_and_checked) {
+    const auto read = [](const std::string& hud) {
+        return supply::read_cinematic_layout(R"({"free": {"allowed": true}, "hud": )" + hud + "}",
+                                             "layouts/cinematic.json");
+    };
+    const auto none = read("{}");
+    ASSERT_TRUE(none) << none.error().message;
+    EXPECT_FALSE(none->port_readout);
+    const auto got = read(R"({"port_readout": {"x": 480, "y": 460, "line": 16, "colour": 14,
+                                              "lit": 212, "shadow": 0}})");
+    ASSERT_TRUE(got) << got.error().message;
+    ASSERT_TRUE(got->port_readout);
+    EXPECT_EQ(*got->port_readout,
+              (starspeed::games::screens::port_readout_place{480, 460, 16, 14, 212, 0}));
+    for (const char* bad : {R"({"radar": true})", R"({"port_readout": {"x": 1}})",
+                            R"({"port_readout": {"x": 1, "y": 2, "colour": 256}})",
+                            R"({"port_readout": {"x": 1, "y": 2, "size": 3}})"}) {
+        const auto refused = read(bad);
+        ASSERT_FALSE(refused) << bad;
+        EXPECT_NE(refused.error().message.find("layouts/cinematic.json: hud"), std::string::npos)
+            << refused.error().message;
+    }
 }

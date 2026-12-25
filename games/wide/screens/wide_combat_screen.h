@@ -79,6 +79,8 @@ public:
     /// a craft's or the turret's): it is drawn at the display's rate, between the ticks, on the
     /// render clock (see `world_on_clock`).
     bool moves_between_ticks() const override;
+    /// The cockpit, and over it the docking readout where the ship is near a port.
+    void draw(screen_context& ctx) override;
 
     // ---- the automatic shots ---------------------------------------------------------------
     //
@@ -246,6 +248,8 @@ private:
     void death_bursts_step() override;
     void draw_death(render::renderer& r, const space3d::view_window& window) const override;
     void draw_view(screen_context& ctx) override;
+    /// The docking readout at `place`, while the ship is flown within a port's `guide`.
+    void draw_port_readout(screen_context& ctx, const port_readout_place& place) const;
     /// Whether the blows are shown now: the fight keeps them, the pack has effects, and the
     /// player has not switched them off in the settings.
     bool hit_effects_shown() const;

@@ -60,7 +60,7 @@ std::string why_fit(const std::string& rules, const std::string& body_keys = two
 
 TEST(ports, a_file_with_every_key_is_read_as_it_was_given) {
     const auto got = read(R"({"ports": {"harbour.airlock": {"tolerance": 72, "approach": 120,
-        "speed": 13, "lined": 2731, "hold": 9, "docked": "Docked.", "camera": "bow",
+        "speed": 13, "lined": 2731, "hold": 9, "guide": 2400, "docked": "Docked.", "camera": "bow",
         "capture": "clamp", "settle_frames": 4, "release_speed": 20, "release_frames": 12},
         "harbour.cradle": {}}})");
     ASSERT_TRUE(got) << got.error().message;
@@ -71,6 +71,7 @@ TEST(ports, a_file_with_every_key_is_read_as_it_was_given) {
     EXPECT_EQ(a.speed, 13);
     EXPECT_EQ(a.lined, 2731);
     EXPECT_EQ(a.hold, 9);
+    EXPECT_EQ(a.guide, 2400);
     EXPECT_EQ(a.docked, "Docked.");
     EXPECT_EQ(a.camera, "bow");
     EXPECT_EQ(a.clamp, true);
@@ -129,8 +130,8 @@ TEST(ports, the_schema_and_the_reader_agree_on_the_keys_and_their_ranges) {
             EXPECT_FALSE(read(file(std::string(most + 1, 'a')))) << key;
         }
     }
-    EXPECT_EQ(names, (std::vector<std::string>{"approach", "camera", "capture", "docked", "hold",
-                                               "lined", "release_frames", "release_speed",
+    EXPECT_EQ(names, (std::vector<std::string>{"approach", "camera", "capture", "docked", "guide",
+                                               "hold", "lined", "release_frames", "release_speed",
                                                "settle_frames", "speed", "tolerance"}));
 }
 
@@ -273,4 +274,11 @@ TEST(ports, two_ports_on_one_body_each_dock_and_are_told_apart) {
     EXPECT_TRUE(w.is_docked(ark, 1));
     spec.ports.resize(9, port);
     EXPECT_EQ(w.add_scenery(spec), -1) << "at most eight";
+}
+
+TEST(ports, a_guide_under_the_tolerance_is_refused_and_one_left_out_is_not) {
+    EXPECT_NE(why_fit(R"({"ports": {"harbour.dock": {"tolerance": 72, "guide": 71}}})")
+                  .find("The port's 'guide', 71, is under its 'tolerance', 72"),
+              std::string::npos);
+    EXPECT_EQ(why_fit(R"({"ports": {"harbour.dock": {"guide": 2400}}})"), "");
 }

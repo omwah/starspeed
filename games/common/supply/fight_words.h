@@ -35,6 +35,15 @@ struct hail_lines {
     std::string warning;
 };
 
+/// The words of the readout that guides the pilot into a docking port; an empty one is said in
+/// English.
+struct port_readout_words {
+    std::string distance, right, up, ahead, angle, closing;
+    std::string metres, metres_a_second, degrees;
+    std::string position_lamp, angle_lamp, speed_lamp;
+    friend bool operator==(const port_readout_words&, const port_readout_words&) = default;
+};
+
 /// Content a game does not have is empty.
 struct fight_words {
     /// The approach as a game says it whose lines begin at the hail, and as one says it whose
@@ -73,6 +82,7 @@ struct fight_words {
     /// What the console says when the drive (or the return to the start) is asked for while a
     /// docking port holds the ship (empty: English).
     std::string undock_first;
+    port_readout_words port_readout;
     /// A ship with a hull (`rules/ship.json`): the console's line the first time in a fight that a
     /// hit wears it, its warning when it first falls low ("%d" for the percent left) and its last
     /// line as the ship breaks up (each empty: nothing is said).

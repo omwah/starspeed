@@ -3,6 +3,7 @@
 // moving the held ship, and lets it go with a push.
 #include "games/wide/combat/wide_math.h"
 #include "games/wide/combat/wide_world.h"
+#include "games/wide/screens/port_readout.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -324,4 +325,83 @@ TEST(wide_port, a_port_with_no_clamp_takes_no_ship_put_at_it) {
     port.clamp = false;
     sortie s(port);
     EXPECT_FALSE(s.w.dock_at(s.ark, 0));
+}
+
+TEST(wide_port, the_reading_begins_at_the_guide_and_gives_the_way_to_the_mark) {
+    auto port = clamp_port();
+    port.guide = 1000;
+    sortie s(port);
+    s.w.bodies[0].at = {0, mark_y - 1001 * 256, 0};
+    EXPECT_FALSE(s.w.read_port());
+    // (The mark 500 ahead, 100 to the left and 40 below.)
+    s.w.bodies[0].at = {100 * 256, mark_y - 500 * 256, 40 * 256};
+    const auto r = s.w.read_port();
+    ASSERT_TRUE(r);
+    EXPECT_EQ(r->off[0], -100 * 256);
+    EXPECT_EQ(r->off[1], 500 * 256);
+    EXPECT_EQ(r->off[2], -40 * 256);
+    EXPECT_EQ(r->distance, wide::length({100 * 256, 500 * 256, 40 * 256}));
+    EXPECT_FALSE(r->in_position);
+    EXPECT_TRUE(r->lined_up);
+    EXPECT_TRUE(r->slow_enough);
+    EXPECT_EQ(r->speed, 0);
+    // (Going ahead at more than the port allows: it closes.)
+    s.w.bodies[0].speed = 40;
+    const auto moving = s.w.read_port();
+    ASSERT_TRUE(moving);
+    EXPECT_FALSE(moving->slow_enough);
+    EXPECT_GT(moving->closing, 0);
+    EXPECT_LT(moving->closing, moving->speed);
+    s.w.bodies[0].speed = -40;
+    EXPECT_LT(s.w.read_port()->closing, 0);
+}
+
+TEST(wide_port, the_lamps_judge_as_the_port_does) {
+    sortie s;
+    s.w.bodies[0].at = {73 * 256, mark_y, 0};
+    ASSERT_TRUE(s.w.read_port());
+    EXPECT_FALSE(s.w.read_port()->in_position);
+    s.w.bodies[0].at = {72 * 256, mark_y, 0};
+    EXPECT_TRUE(s.w.read_port()->in_position);
+    const auto facing = s.w.bodies[0].facing;
+    s.w.bodies[0].set_facing(wide::from_angles(wide::angle{2800} << 16, 0, 0));
+    EXPECT_FALSE(s.w.read_port()->lined_up);
+    s.w.bodies[0].set_facing(wide::from_angles(wide::angle{2600} << 16, 0, 0));
+    EXPECT_TRUE(s.w.read_port()->lined_up);
+    s.w.bodies[0].set_facing(facing);
+}
+
+TEST(wide_port, there_is_no_reading_while_held_or_until_a_released_ship_has_cleared) {
+    sortie s;
+    ASSERT_FALSE(s.w.read_port()) << "beyond the approach, where the readout begins by default";
+    s.dock();
+    ASSERT_TRUE(s.w.clamped_to());
+    EXPECT_FALSE(s.w.read_port());
+    ASSERT_TRUE(s.w.release_clamp());
+    for (int f = 0; f < 10; ++f) {
+        s.frame();
+        EXPECT_FALSE(s.w.read_port()) << "frame " << f;
+    }
+    // (Beyond twice the tolerance and still within the approach, it may dock again.)
+    s.w.bodies[0].at = {0, mark_y - 150 * 256, 0};
+    for (int f = 0; f < 40; ++f)
+        s.frame();
+    s.w.bodies[0].at = {0, mark_y - 110 * 256, 0};
+    EXPECT_FALSE(s.w.being_released());
+    EXPECT_TRUE(s.w.read_port());
+}
+
+TEST(wide_port, the_readouts_rows_are_in_metres_and_degrees) {
+    wide::wide_world::port_reading r;
+    r.off = {-100 * 24 * 256, 41 * 24 * 256, 24 * 256 * 2 / 5};
+    r.distance = 423 * 24 * 256 / 10;
+    r.cosine = wide::cos30(wide::angle{2184} << 16); // (12 degrees)
+    r.closing = 32 * 10;                             // (10 speed units)
+    const auto rows = screens::port_readout_rows({}, r, 15);
+    EXPECT_EQ(rows[0], "DIST 42.3 m");
+    EXPECT_EQ(rows[1], "RIGHT -100.0   UP 0.4   AHEAD 41.0");
+    EXPECT_EQ(rows[2], "OFF 12 deg   CLOSING 0.8 m/s");
+    supply::port_readout_words words;
+    words.distance = "ENTFERNUNG";
+    EXPECT_EQ(screens::port_readout_rows(words, r, 15)[0], "ENTFERNUNG 42.3 m");
 }

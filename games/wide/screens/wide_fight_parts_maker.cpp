@@ -217,6 +217,7 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
                 port.tolerance = joined.tolerance, port.approach = joined.approach;
                 port.speed = joined.speed, port.lined = joined.lined;
                 port.hold = joined.hold;
+                port.guide = joined.guide;
                 port.clamp = joined.clamp, port.settle_frames = joined.settle_frames;
                 port.release_speed = joined.release_speed;
                 port.release_frames = joined.release_frames;

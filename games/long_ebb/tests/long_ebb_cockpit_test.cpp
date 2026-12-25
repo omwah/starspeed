@@ -6197,3 +6197,80 @@ TEST(long_ebb_cockpit, a_craft_has_no_label_and_the_setting_off_draws_nothing_an
     EXPECT_EQ(difference_of(without, with).count, 0) << "no label in a craft's view";
     drawn_with_label(game, true);
 }
+
+TEST(long_ebb_cockpit, nearing_the_arks_airlock_the_readout_and_its_lamps_guide_the_tug_in) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    cockpit_game game("starspeed_long_ebb_dock_readout", bodies::live);
+    ASSERT_TRUE(game.begin());
+    auto* const cockpit =
+        dynamic_cast<games::screens::wide_combat_screen*>(open_cockpit(game, "harbour"));
+    ASSERT_NE(cockpit, nullptr);
+    game.walk->run_ticks(700); // (the way in)
+    auto& world = wide_world_of(*cockpit);
+    int ark = -1;
+    for (int i = 0; i < world.count && ark < 0; ++i)
+        if (world.dock_place_of(i))
+            ark = i;
+    ASSERT_GE(ark, 0);
+    // The tug `back` units short of the airlock's mark, `left` of it and `low` under it, turned
+    // `turned` away from the way it asks, and still.
+    const auto put = [&](int back, int left, int low, int turned) {
+        const auto place = *world.dock_place_of(ark);
+        auto& tug = world.bodies[0];
+        const auto along = [&](std::size_t column, int units) {
+            return std::int64_t{place.facing[column]} * units * 256 >> 30;
+        };
+        const auto at = [&](std::int64_t mark, std::size_t row) {
+            return static_cast<std::int32_t>(mark - along(row + 1, back) - along(row, left) -
+                                             along(row + 2, low));
+        };
+        tug.at = tug.previous = {at(place.at.x, 0), at(place.at.y, 3), at(place.at.z, 6)};
+        tug.set_facing(wide::multiply(
+            place.facing, wide::from_angles(static_cast<wide::angle>(turned) << 16, 0, 0)));
+        tug.drift = {}, tug.speed = 0, tug.spin = {};
+    };
+    // (The lit lamp's colour, about the foot of the window where the layout puts the readout.)
+    const auto lamps = [&] {
+        const places p;
+        return count_of(game.walk->picture(), 2 * 300, 2 * 262, 2 * 360, 2 * 76, p.entry(212));
+    };
+    put(3000, 0, 0, 0); // (past the guide)
+    game.walk->run_ticks(4);
+    EXPECT_FALSE(world.read_port());
+    const int without = lamps();
+
+    put(1200, 200, 60, 5000);
+    game.walk->run_ticks(4);
+    ASSERT_TRUE(world.read_port());
+    EXPECT_FALSE(world.read_port()->lined_up);
+    shoot_full(game.walk->picture(), "readout_far.png");
+
+    put(300, 40, 20, 1000);
+    game.walk->run_ticks(4);
+    ASSERT_TRUE(world.read_port());
+    EXPECT_TRUE(world.read_port()->lined_up);
+    EXPECT_FALSE(world.read_port()->in_position);
+    EXPECT_GT(lamps(), without) << "the angle's and the speed's lamps are lit";
+    shoot_full(game.walk->picture(), "readout_near.png");
+
+    ASSERT_TRUE(press(*game.walk, "key:f2"));
+    game.walk->run_ticks(40);
+    put(300, 40, 20, 1000);
+    game.walk->run_ticks(4);
+    ASSERT_GE(cockpit->cinematic_shown(), 0);
+    shoot_full(game.walk->picture(), "readout_cinematic.png");
+    ASSERT_TRUE(press(*game.walk, "key:space"));
+    game.walk->run_ticks(8);
+
+    put(30, 10, 5, 0); // (within every term: held after its second)
+    game.walk->run_ticks(4);
+    ASSERT_TRUE(world.read_port());
+    EXPECT_TRUE(world.read_port()->in_position && world.read_port()->lined_up &&
+                world.read_port()->slow_enough);
+    shoot_full(game.walk->picture(), "readout_all_lit.png");
+    game.walk->run_ticks(300);
+    ASSERT_TRUE(world.clamped_to());
+    EXPECT_FALSE(world.read_port());
+    shoot_full(game.walk->picture(), "readout_gone_docked.png");
+}

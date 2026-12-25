@@ -111,6 +111,7 @@ struct cockpit_content {
                     /// the mark).
                     std::optional<std::array<int, 3>> out;
                     int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
+                    int guide = 0; ///< where the readout begins (0: `approach`)
                     /// How it holds and lets go (`rules/ports.json` alone gives these): see
                     /// `combat::wide::dock_spec`.
                     bool clamp = false;
