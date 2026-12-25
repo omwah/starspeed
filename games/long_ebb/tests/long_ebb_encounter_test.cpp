@@ -355,8 +355,17 @@ TEST(long_ebb_encounter, a_call_that_ends_at_peace_leaves_nothing_lent_on_the_sh
             ASSERT_NE(screen->call(), nullptr);
             flown(*screen).hull = 45; // (15 percent lost as the call goes on)
             if (hung_up) {
+                using state = games::screens::live_call::state;
+                const auto until = [&](state wanted) {
+                    for (int tick = 0; tick < 6000 && screen->call() &&
+                                       screen->call()->where() != wanted;
+                         ++tick)
+                        game.walk->run_ticks(1);
+                    return screen->call() && screen->call()->where() == wanted;
+                };
+                ASSERT_TRUE(until(state::waiting));
                 ASSERT_TRUE(press(*game.walk, "key:o"));
-                game.walk->run_ticks(60);
+                ASSERT_TRUE(until(state::full));
                 ASSERT_TRUE(press(*game.walk, "key:q"));
             } else {
                 ASSERT_TRUE(game.say_all({"Not today."}));
