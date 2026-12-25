@@ -83,6 +83,11 @@ struct walk_path {
     bool given_up = false; ///< the work ran past its most: nothing was found
 };
 
+/// Whether the straight line from `a` to `b` goes through the inside of none of `bars` (along an
+/// edge it may).
+bool clear_of(const std::vector<std::vector<walk_point>>& bars, walk_point a, walk_point b,
+              walk_work* work = nullptr);
+
 class walk_map {
 public:
     walk_map() = default;
@@ -117,7 +122,11 @@ public:
     /// reaches it, the way goes to the corner it reaches (or `from`) nearest to it in a straight
     /// line (of those as near, the one with the shorter way, then the one listed first).
     /// `reaches` says whether it ends at `to` itself; past `work`'s most it is given up.
-    walk_path find(walk_point from, walk_point to, walk_work& work) const;
+    /// With `bars` (convex polygons: the ground others keep), the way goes round each of them too,
+    /// by its corners that are in the area: along its edge, never inside it. A `from` inside a bar
+    /// is not let out of it (give a smaller one); a `to` inside one is a place no way reaches.
+    walk_path find(walk_point from, walk_point to, walk_work& work,
+                   const std::vector<std::vector<walk_point>>& bars = {}) const;
     walk_path find(walk_point from, walk_point to) const {
         walk_work unbounded;
         return find(from, to, unbounded);
@@ -133,6 +142,9 @@ private:
         /// For each node, the nodes it sees and the distance to each, in sixteenths.
         std::vector<std::vector<std::pair<int, std::int64_t>>> edges;
     };
+    /// The graph of area `area` with the bars in it: the corners not inside one, then the bars'
+    /// own.
+    graph barred(int area, const std::vector<std::vector<walk_point>>& bars, walk_work& work) const;
     /// Whether `p2`, a point in halves of a unit, is in the area.
     bool inside_halves(int area, std::int64_t x2, std::int64_t y2, walk_work* work = nullptr) const;
     std::vector<walk_area> areas_;

@@ -132,6 +132,7 @@ if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_scene3d_moments_test.cpp) # 3D scenes placed at its moments: before, after, instead; once; from a talk
 endif()
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_scenes_test.cpp) # its own 3D scenes in a game played through: the ark at Harbour, the first departure, each first sight, home with a loan
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_bridge_test.cpp) # the ark's bridge as a room: the first visit, every thing in it, and the desk before the pilot and behind
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fight_events_test.cpp) # what a script hears of a fight as its step goes: the blows and the enemies destroyed, the fight the same
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_world_events_test.cpp) # what it tells scripts of talks, trade, mining, the ship, the standings and the systems, once each and not on a load
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_items_test.cpp) # what its items do: pods mine, craft and buoys launch, plating takes the hits
@@ -280,6 +281,7 @@ if(UNIX)
   add_test(NAME long_ebb.box_coverage COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/box_coverage.py --check)
   set_tests_properties(long_ebb.box_coverage PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME long_ebb.log_words_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/log_words.py --check)
+  add_test(NAME long_ebb.bridge_files_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/bridge_room.py --check ${PROJECT_SOURCE_DIR}/games/long_ebb)
   add_test(NAME long_ebb.system_pictures COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/check_ledger_pictures.py --systems)
   set_tests_properties(long_ebb.system_pictures PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME long_ebb.compass_pictures COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/games/long_ebb/tools/check_ledger_pictures.py --compass)

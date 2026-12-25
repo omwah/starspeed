@@ -3409,10 +3409,9 @@ private:
                             (conversation_index_path().empty() ? std::string("it lists none")
                                                                : conversation_index_path()) +
                             ")");
-                if (set != read_sets.end() &&
-                    std::ranges::none_of(set->second.objects, [&](const rm::object_record& o) {
-                        return o.id == said.by;
-                    }))
+                const auto is_it = [&](const rm::object_record& o) { return o.id == said.by; };
+                if (set != read_sets.end() && std::ranges::none_of(set->second.objects, is_it) &&
+                    std::ranges::none_of(set->second.actors, is_it))
                     add_warning(file, place,
                                 "the talk is said by '" + said.by +
                                     "', which the set file has not: the room's script must make "

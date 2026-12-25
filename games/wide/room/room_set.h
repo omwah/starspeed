@@ -157,6 +157,7 @@ struct room_set {
     bool space_given = false;
     std::string backdrop;  ///< a picture of `pictures/` (empty: none)
     int colour = 0;        ///< the palette entry under everything
+    bool outline = true;   ///< a frame about what the keys or a pad chose
     std::int64_t seed = 1; ///< the room's own random numbers'
     std::vector<object_record> objects;
     /// The set file's format: 2 where it has anything of walking, 3 where it has entries or

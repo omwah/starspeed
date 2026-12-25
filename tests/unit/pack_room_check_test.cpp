@@ -329,6 +329,10 @@ TEST(pack_room_check, a_rooms_talks_name_a_species_the_game_talks_with_and_an_ob
                           "the talk is said by 'keeper', which the set file has not");
     ASSERT_NE(by, nullptr) << all_of(found);
     EXPECT_TRUE(by->warning);
+    // (An actor of the set says a talk as an object does.)
+    change(pack / "scripts/wheel.lua", R"(by = "keeper")", R"(by = "captain")");
+    EXPECT_EQ(told(check_pack(pack), "rooms/lamp_wheel.json", "talks.far", "the talk is said by"),
+              nullptr);
 }
 
 TEST(pack_room_check, the_boxes_a_room_lays_its_words_and_choices_in_must_be_of_their_kinds) {

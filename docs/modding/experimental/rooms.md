@@ -204,6 +204,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner | none |
 | `colour` | the palette entry under everything | 0 |
+| `outline` | `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
 | `objects` | the objects the room starts with, below | none |
 | `walkable`, `walk_behinds`, `scale`, `actors` | (format 2) where actors walk, the backdrop's parts drawn over them, how big they are drawn by where they stand, and the actors the room starts with: see [walking](#walking) | none |
@@ -409,6 +410,16 @@ costume, a [sprite](sprites.md) of `sprites/`, has its tags named `<action>_<way
 | `talk_s`, `talk_n`, `talk_e`, `talk_w` | saying words (`r.say`, a talk's node) | no: without the way's, it stands |
 | `walk_se`, `walk_sw`, `walk_ne`, `walk_nw` and the same of `stand_` and `talk_` | the ways between | no |
 
+**Turning.** With tags named `turn_<from>_<to>` (`turn_s_e`, `turn_e_n`, `turn_n_e`, `turn_e_s`, and the same of `w`) a
+costume turns through the views between: as the actor comes to face another straight way (it starts to walk, its way
+bends, it is turned by a script or to what it acts on), the tag is played once through, by its frames' own ticks, and
+then it walks, stands or talks. It stays where it is as it turns. Half round is two quarter turns, by the side it is
+to walk to, or by the front. Draw only the views between, and keep them short: some 10 ticks for a quarter turn. The
+east's are mirrored for the west's (`turn_s_e` with `mirror_as` `turn_s_w`), and `turn_e_s` may take the pictures of
+`turn_s_e` the other way round. Without the tags of a turn, the actor faces the other way at once. `a:facing()` tells
+the way it turns to, from the start of the turn; an actor does not turn so as the room is entered or loaded, hidden, or
+between two costumes.
+
 Three facings drawn are enough: draw `s`, `n` and `e`, and give each `_e` tag a `mirror_as` of its `_w` (the frames drawn
 flipped about each frame's origin), as small-trade's `sprites/captain.json` does. A costume with all four `walk_` tags
 of the ways between walks eight ways; one without walks four, and its walks face only the straight ways (the way across
@@ -510,6 +521,15 @@ walks in a tick, below), the click does nothing at all: the actor does not walk,
 | `a:moving()` | whether it walks |
 | `a:face(way)`, `a:face(x, y)`, `a:face(object)` | turns it at once: to a way (`"s"`, ..., `"se"`), or toward a place or an object's middle (a string that is a way is taken as one, not as an id) |
 | `a:facing()` | the way it faces |
+| `a:dress(costume)` | puts it in another costume, a sprite with the tags every costume has: it goes on standing, walking or talking where it is. An error where there is no such sprite or it lacks a tag; the costume is then as it was. A save does not keep it: the room's function dresses the actor again as a loaded game enters the room (the Long Ebb's bridge gives the pilot the player's choice of three so) |
+| `a:keep_ground(across, down)` | the other actors' walks go round the ground about its feet, `across` units to each side and `down` units up and down the picture (0 to 4096, at a scale of 100 percent; `0, 0`: none, as an actor is made): see below. A save does not keep it: the room's function gives it again |
+
+**Actors in each other's way.** Actors walk through one another unless one keeps its ground (`a:keep_ground`). The
+ground is a ring of eight corners about its feet. A walk goes round the ground of every actor that stands still, as it
+does round a hole; where one comes to stand on the way of a walk that goes on, or one that walks is about to be met, the
+way is found again from there. A place inside another's ground is walked toward, as a place out of reach is, and an
+object whose `walk_to` it is is acted on from there. An actor already inside another's ground walks out of it. A hidden
+actor keeps none.
 
 An actor has no states: `o:set_state` raises an error; `o:play(tag)` plays a tag of its costume until it walks, turns or
 talks. Every other object call works on an actor. A call of an actor's on an object that is none raises an error
@@ -690,7 +710,7 @@ and actors in their order with the walk-behinds among them (their sprites' frame
 top left corner scales to where its bottom right one does, each rounded down, and its hit test and the place of its
 words scaled the same), the captions, the words
 said in their boxes (in the order said), the strip of a choice, and over the object pointed at its name in a panel of
-the toolkit's colours (and a frame about it where the keys chose it). The
+the toolkit's colours (and a frame about it where the keys chose it, unless the set file says `"outline": false`). The
 software and the GPU pictures are the same. The palette is the backdrop's (or, with none, that of the first object's
 sprite that has one), with the toolkit's colours in entries 240 to 255: draw a room's pictures in entries below 240.
 
@@ -703,7 +723,7 @@ a warning. With the game's scripts loaded as the launcher loads them, it refuses
 is not there and a conversation action that names a room no script registers, and warns of a set file no room is
 entered with. A pack with rooms (a set file, or a room its scripts register) that does not say `format = 4` is a fault.
 A sprite that only a room's set file names is not one "no one shows". A room's `talks` are judged: a talk of a species
-the game's list of conversations has none of is a fault, and one said by an object its set file has not is a warning
+the game's list of conversations has none of is a fault, and one said by an object or actor its set file has not is a warning
 (its script may make it with `r.object` first). A box `speech` of `layouts/boxes.json` that is not a words box, or
 `strip` that is not an answers box, is a fault: the game would leave it out. What a call is given (an object, a tag,
 an answer, a default) is checked as it is called, and raises an error naming the call.
@@ -732,11 +752,12 @@ What a room's script does is known only by playing it. `starspeed --data <game> 
 file puts its actors and then by each of its entries, and from each acts on each object pointed at as it first waits for
 the player, as the keys act on it (the player's actor walking to its `walk_to` first): each choice met is answered at
 once (its default first, then each other answer shown, as a [3D scene's branches](scenes-3d.md#checking-scenes) are; a
-talk's offers the first first), words a handler waits on are skipped at once, and a page opened over the room (the trade
-page, a talk's own page) is closed at once. A room is `not made`, naming the entry, the object and the answers given,
-where it cannot be entered, its script fails, its picture is all one colour as it first waits for the player, the
-player's actor ends short of an object's `walk_to` (it cannot reach it), or its function or a handler has not returned
-after 36,000 ticks (`--walk-ticks N`: N), waiting for nothing the player does:
+talk's offers the first first, and each in turn where the talk comes back to them), words a handler waits on are skipped
+at once, and a page opened over the room (the trade page, a talk's own page) is closed at once. A room is `not made`,
+naming the entry, the object and the answers given, where it cannot be entered, its script fails, its picture is all one
+colour as it first waits for the player, the player's actor ends short of an object's `walk_to` (it cannot reach it), or
+its function or a handler has not returned after 36,000 ticks (`--walk-ticks N`: N), waiting for nothing the player
+does:
 
     walk: room (store_room): made (10 clicks)
     walk: room (store_room): not made: acting on 'ledger': the player's actor ends short of the walk_to of 'ledger' (it cannot reach it)
@@ -759,17 +780,18 @@ ceilings. Recordings cover what the walk does not.
 starspeed --data <game> --room <name> [--entry <entry>] [--args JSON] [--clicks "x,y;x,y;..."] [--answers N,N,...] [--ticks N] [--shot FILE.png [--shot-tick N]]
 ```
 
-enters the room alone in a new game (thrown away; the cluster the walk begins in), by `--entry` where one is given,
-with `--args` as its arguments, in a window or, with `--shot` or `--ticks`, with none. `--clicks` are clicks at places of
-the room (in its units, not the window's pixels), each made as the room next takes the player's clicks (at rest, the
-player's actor not on its way to something). `--answers` plays it with no player, as the walk does: its choices
-answered at once, in order (past their end, or for an answer not shown, the default; a talk's first offer), words a
-handler waits on skipped at once, and a page opened over it closed at once; without it the room waits for the player's
-keys, which a window has and a run without one has not. `--shot` writes the picture after the room's tick
-`--shot-tick` (0 by default); without `--ticks` the run ends as the picture is written, where the room then waits for
-the player, else as the room is left. It prints how it ended (`room store_room: left at tick N`, or `in the room after
-N ticks`, the ticks it played). Without `--ticks`, a run with no window stops after 360,000 ticks, a technical
-ceiling.
+enters the room alone in a new game (thrown away; the cluster the walk begins in; what the game's scripts ask to have
+opened as it begins, an opening scene, is not opened), by `--entry` where one is given, with `--args` as its arguments,
+in a window or, with `--shot` or `--ticks`, with none. `--clicks` are clicks at places of the room (in its units, not
+the window's pixels), each made as the room next takes the player's clicks (at rest, the player's actor not on its way
+to something). `--answers` plays it with no player, as the walk does: its choices answered at once, in order (past their
+end, or for an answer not shown, the default; a talk's first offer, and each in turn where the talk comes back to the
+same offers), words a handler waits on skipped at once, and a page opened over it closed at once; without it the room
+waits for the player's keys, which a window has and a run without one has not. `--shot` writes the picture after the
+room's tick `--shot-tick` (0 by default); without `--ticks` the run ends as the picture is written, where the room then
+waits for the player, else as the room is left. It prints how it ended (`room store_room: left at tick N`, or `in the
+room after N ticks`, the ticks it played). Without `--ticks`, a run with no window stops after 360,000 ticks, a
+technical ceiling.
 
 To see what a set file says without starting the game, `starspeed-pack room preview rooms/<name>.json` draws its
 walkable areas, holes, objects' areas, exits, entries, walk-behinds and scale line over its backdrop

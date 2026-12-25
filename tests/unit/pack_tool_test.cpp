@@ -382,11 +382,13 @@ TEST(pack_tool, the_example_packs_and_the_long_ebb_pack_have_no_glyph_cut) {
           "games/long_ebb"}) {
         auto found = check_pack(source / dir);
         // (Long Ebb's tools' and tests' own tables lie where no run reads them: the folder
-        // judgement warns of them.)
+        // judgement warns of them, and of the costumes only a room's script names.)
         std::erase_if(found, [](const problem& p) {
             return p.warning &&
                    (p.file == "content/ships.json" || p.file == "content/stations.json" ||
-                    p.file == "words/screens.json");
+                    p.file == "words/screens.json" || p.file == "sprites/bridge_pilot_2.json" ||
+                    p.file == "sprites/bridge_pilot_3.json" ||
+                    p.file == "sprites/automaton_porter_loaded.json");
         });
         EXPECT_TRUE(found.empty()) << dir << "\n" << all_of(found);
     }

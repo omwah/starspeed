@@ -311,14 +311,14 @@ TEST(room_import, entries_and_actors) {
 }
 
 TEST(room_import, the_maps_properties_give_its_backdrop_seed_colour_shape_and_scale_line) {
-    const auto set =
-        set_of(map_of(json::array(), json::array({prop("backdrop", "string", "store_room"),
-                                                  prop("seed", "int", 11), prop("colour", "int", 3),
-                                                  prop("shape", "string", "square"),
-                                                  prop("scale_far", "string", "284, 90"),
-                                                  prop("scale_near", "string", "354,108")})));
+    const auto set = set_of(map_of(
+        json::array(),
+        json::array({prop("backdrop", "string", "store_room"), prop("seed", "int", 11),
+                     prop("colour", "int", 3), prop("outline", "bool", false),
+                     prop("shape", "string", "square"), prop("scale_far", "string", "284, 90"),
+                     prop("scale_near", "string", "354,108")})));
     EXPECT_EQ(set, json::parse(R"({"format": 2, "space": [640, 360], "shape": "square",
-        "backdrop": "store_room", "colour": 3, "seed": 11,
+        "backdrop": "store_room", "colour": 3, "outline": false, "seed": 11,
         "scale": {"far": [284, 90], "near": [354, 108]}})"));
     // (The order the keys are written in.)
     const auto made = import(map_of(

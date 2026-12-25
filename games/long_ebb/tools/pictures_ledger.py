@@ -30,6 +30,37 @@ def entries():
     out = [("tools/palette.json", "tools/palette.py", "python3 tools/palette.py", [], None)]
     for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame"):
         out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
+    # the ark's bridge as a room: its picture, the three pilots in it, and its set file
+    bridge = BLENDER + "tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
+    inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
+    out.append(("pictures/bridge_room.png", "tools/pictures.py", bridge, inputs, sum(b"bridge_room")))
+    out.append(("rooms/bridge.json", "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py"], None))
+    figure = ["tools/%s" % n for n in ("bridge_pilots.py", "bridge_pilot_sheets.py", "pilots.py", "pilot_rig.py", "pilot_frames.py",
+                                       "pilot_schemes.json", "parts.py", "sdf.py", "blend.py", "quantise.py", "palette.json",
+                                       "bridge_room.py")]
+    for k, suit in enumerate("ABC", 1):
+        cmd = BLENDER + ("tools/bridge_pilots.py -- %s tools/build/pilots frames && "
+                         "python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1" % suit)
+        for end in ("png", "json"):
+            out.append(("sprites/bridge_pilot_%d.%s" % (k, end), "tools/bridge_pilot_sheets.py", cmd,
+                        figure + ["tools/suit_%s.py" % suit.lower()], None))
+    body = ["tools/warden_body/%s" % n for n in ("bridge_warden.py", "bridge_warden_sheet.py", "warden_frames.py", "figure.py", "eyes.py",
+                                                 "poses.py", "shots.py", "lib/warden.py", "lib/parts.py", "lib/mouth_track.py")]
+    for end in ("png", "json"):
+        out.append(("sprites/bridge_warden.%s" % end, "tools/warden_body/bridge_warden_sheet.py",
+                    BLENDER + "tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && "
+                              "python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .",
+                    body + ["tools/%s" % n for n in ("sdf.py", "blend.py", "quantise.py", "palette.json", "bridge_room.py")], None))
+    # the automatons: the porter's sheet has two costumes and the part it carries
+    for kind, names in (("fitter", ("fitter.png", "fitter.json")),
+                        ("porter", ("porter.png", "porter.json", "porter_loaded.json", "part.png", "part.json"))):
+        for n in names:
+            out.append(("sprites/automaton_" + n, "tools/automaton_sheets.py",
+                        BLENDER + "tools/automaton_frames.py -- %s tools/build/automatons && "
+                                  "python3 tools/automaton_sheets.py tools/build/automatons . %s" % (kind, kind),
+                        ["tools/%s" % t for t in ("automaton.py", "automaton_frames.py", "automaton_kit.py", "automaton_poses.py",
+                                                  "automaton_sheets.py", "bridge_pilots.py", "bridge_pilot_sheets.py", "pilots.py",
+                                                  "bridge_room.py", "blend.py", "quantise.py", "palette.json")], None))
     # the engine room's fans turning: the room built again for each step, with the room's own seed
     out.append(("pictures/room_fans.png", "tools/pictures.py",
                 BLENDER + "tools/rooms.py -- room_fans tools/build && python3 tools/pictures.py tools/build . room_fans",
@@ -121,7 +152,7 @@ def entries():
 def main():
     lines = ["# The pictures, scenes, sprites and fonts of the game: what makes each, and its hash.",
              "# Written by tools/pictures_ledger.py; checked by tools/check_ledger_pictures.py pictures.",
-             'area = "pictures"', 'directories = ["pictures", "scenes", "sprites", "fonts"]', ""]
+             'area = "pictures"', 'directories = ["pictures", "scenes", "sprites", "fonts", "rooms"]', ""]
     for path, gen, cmd, inputs, seed in entries():
         with open(os.path.join(GAME, path), "rb") as f:
             digest = hashlib.sha256(f.read()).hexdigest()

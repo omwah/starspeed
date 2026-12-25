@@ -931,3 +931,46 @@ The talk faces are in the order of the species' numbers (face = species - 2). A 
 with one pixel to a unit is drawn coarser, which is why `body` has a second entry of detail 1 for the 1920 x 1080
 screens: a record there should name `body` index 1. `check_fit.py` measures the design's choices, item names,
 zone names, buttons, messages and file prompts against their places.
+
+## The bridge as a room
+
+`tools/bridge_room.py` builds the bridge as a room of `rooms/`: `pictures/bridge_room.png` (1920 x 1080) and,
+with no Blender, its set file (`rooms/bridge.json`). `tools/bridge_pilots.py` renders the three pilots (`suit_a.py`, `suit_b.py`, `suit_c.py`) in the same camera
+and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_1` to `_3`).
+
+    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- bridge_room "$PWD/tools/build" --gpu
+    python3 tools/pictures.py tools/build . bridge_room
+    python3 tools/bridge_room.py .          # the set file; --check: it is as written
+    blender --background --factory-startup --python "$PWD/tools/bridge_pilots.py" -- A "$PWD/tools/build/pilots" frames   # and B, C
+    python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1
+
+- **One table of measures.** Where the desk, the table, the case, the seats and the hatch stand is written once, in the
+  room's own units, and the camera's sums are done in Python (`seen`). The walkable area, what may be pointed at, where
+  the pilot stands to act and what hides the pilot all come from it, so a thing moved in the picture moves in the set
+  file too. `scripts/bridge.lua` copies the pilot's place at the desk and the places of the Warden's rounds, which
+  `--check` compares.
+- **People and things to one measure.** The pilot and the Warden are both 2.45 units tall, and the furniture is made for
+  them: the desk is that of `warden.py` brought down to a person's height.
+- **The Warden walks.** It is an actor as the pilot is, so its costume needs the same tags (`stand_`, `walk_` and `talk_`
+  of s, n and e, the last mirrored) and no desk in its frames: the desk is in the room's picture, with an outline that hides who
+  stands behind it. `tools/warden_body/` makes its costume, `sprites/bridge_warden`: the whole figure, with its own head
+  (`lib/warden.py`; the calls' is `tools/warden.py`), and besides the tags every costume has, `look_`, `open_` and
+  `nod_`. Its walk is timed for a speed of 167 (`WARDEN_SPEED`).
+
+      blender --background --factory-startup --python "$PWD/tools/warden_body/bridge_warden.py" -- "$PWD/tools/build/warden_body" frames
+      python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .
+- **Three pilots.** `scripts/bridge.lua` gives the pilot one of the costumes `sprites/bridge_pilot_1` to `_3`, by the
+  variable `mod.long-ebb.pilot`. Their walks are timed for a speed of 290, and they turn through three views between (`turn_<from>_<to>`). The sheets are in each suit's first colour
+  scheme (`--worn 1`); the schemes are in `tools/pilot_schemes.json`, and without `--worn` a sheet keeps the three colours
+  a scheme changes on entries of their own.
+- **What hides who walks** is outlined part by part (a table's top, column and foot): one outline round a thing with a
+  waist takes in bare floor, which then covers them. A thing hides who stands farther off than its middle.
+- **The colours.** The backdrop keeps to the palette without its grey ramp, which breaks the dark blues into blotches.
+- **Two automatons work in it.** `tools/automaton_frames.py` renders them in the same camera and light and
+  `tools/automaton_sheets.py` packs them: a fitter at the closed panel, and a porter who carries a part between two low
+  cases (`BINS`). The porter wears a second costume while its hands are full, and the part set down is an actor of its
+  own, since only actors are drawn at the room's scale. Their walk is timed for a speed of 104 (`AUTOMATON_SPEED`).
+
+      blender --background --factory-startup --python "$PWD/tools/automaton_frames.py" -- fitter "$PWD/tools/build/automatons"   # and porter
+      python3 tools/automaton_sheets.py tools/build/automatons . fitter porter
+- `--gpu` renders with the graphics card; its grain differs from the processor's.
