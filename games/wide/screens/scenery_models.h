@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 namespace starspeed::games::screens {
 
@@ -50,5 +51,11 @@ space3d::mat3 mesh_orientation(const model_axes& axes, const flight::matrix& cam
 /// A direction of the world as `camera` sees it, in the axes the painter's light is given in (x
 /// right, y up, z towards the ship) and of length 16384.
 space3d::vec3 light_in_camera(const std::array<double, 3>& world, const flight::matrix& camera);
+
+/// The light of a body drawn in the ships' own pass, which the painter turns by the body's attitude
+/// in the world and not by the camera: the world's direction `light` as it is, whatever way the eye
+/// is turned, or (none) from the eye that `camera` is of. In the axes and of the length above.
+space3d::vec3 light_of_body(const std::optional<std::array<double, 3>>& light,
+                            const flight::matrix& camera);
 
 } // namespace starspeed::games::screens
