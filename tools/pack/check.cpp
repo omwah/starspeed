@@ -48,6 +48,7 @@
 #include "games/wide/supply/body_layout_json.h"
 #include "games/wide/supply/boxes_layout_json.h"
 #include "games/wide/supply/cinematic_layout_json.h"
+#include "games/wide/supply/encounter_base.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
@@ -851,11 +852,52 @@ private:
         if (!files.empty() && manifest_)
             if (auto* const game = loaded_game())
                 note_species_ships(*game);
+        std::map<std::string, std::string> texts; // name -> the file's text
         for (const auto& path : files) {
             const auto text = read_text(dir_ / path);
-            if (text && !lfs_.contains(vfs::normalise_path(path)))
+            if (text && !lfs_.contains(vfs::normalise_path(path))) {
                 check_encounter_text(path, *text, systems);
+                texts.emplace(stem_of(path), *text);
+            }
         }
+        check_improved_encounters(texts);
+    }
+
+    /// The improved versions among the encounters: each stands in for one that is there, no two
+    /// for the same one, and where the original has changed since it was copied, that is told.
+    void check_improved_encounters(const std::map<std::string, std::string>& texts) {
+        const auto file_of = [](const std::string& name) { return "encounters/" + name + ".json"; };
+        const auto same = [](const std::string& a, const std::string& b) {
+            return vfs::normalise_path(a) == vfs::normalise_path(b);
+        };
+        std::vector<games::supply::place_encounter> all;
+        for (const auto& [name, text] : texts)
+            if (auto read = games::supply::read_place_encounter(text, name, file_of(name)))
+                all.push_back(std::move(*read));
+        for (const auto& one : all) {
+            if (one.improves.empty())
+                continue;
+            const auto original = std::ranges::find_if(
+                texts, [&](const auto& it) { return same(it.first, one.improves); });
+            const auto path = file_of(one.name);
+            if (original == texts.end()) {
+                add_warning(path, "'improves'",
+                            "the pack has no encounter " + file_of(one.improves) +
+                                ", so this file stands in for nothing and plays as an encounter "
+                                "of its own, under the name '" + one.improves +
+                                "'. Name the encounter it was copied from, by its file without "
+                                ".json, or leave 'improves' out.");
+                continue;
+            }
+            std::optional<std::string> base;
+            if (std::error_code error; fs::is_regular_file(dir_ / (path + ".base"), error))
+                base = read_text(dir_ / (path + ".base"));
+            if (const auto told = games::supply::original_moved_on(
+                    path, texts.at(one.name), file_of(original->first), original->second, base))
+                add_warning(path, "(file)", *told);
+        }
+        if (const auto replaced = games::supply::replace_improved(all); !replaced)
+            add_error("encounters", replaced.error());
     }
 
     void check_encounter_text(const std::string& path, std::string_view text,
@@ -4993,6 +5035,9 @@ private:
             if (path.starts_with(folder))
                 return true;
         // (A Tiled map a room's set file is imported from: the game reads the set file.)
+        // (The kept copy of the version something was taken over or copied from.)
+        if (path.ends_with(".json.base"))
+            return true;
         if (path.ends_with(".tmj") &&
             (path.starts_with("rooms/") || path.find("/rooms/") != std::string::npos))
             return true;

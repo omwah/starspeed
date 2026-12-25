@@ -1,6 +1,8 @@
 // starspeed-studio's encounters: what the commands write is what the game reads, a file a person
 // wrote is only read, the checker's word comes with every change, and the game tries one.
+#include "games/wide/supply/encounter_base.h"
 #include "games/wide/supply/place_encounter_json.h"
+#include "pack/pack_tool.h"
 #include "studio/core/commands.h"
 #include "studio/core/ownership.h"
 #include "studio/core/project.h"
@@ -12,6 +14,8 @@
 #include <iterator>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -76,6 +80,74 @@ TEST(StudioEncounter, AHandWrittenOneIsOnlyReadAndCanBeCopied) {
     EXPECT_TRUE(copy["editable"].get<bool>());
     EXPECT_EQ(copy["encounter"]["chance"], 40);
     EXPECT_EQ(copy["encounter"]["notice"], shown["encounter"]["notice"]);
+}
+
+TEST(StudioEncounter, AnImprovedVersionStandsInForTheOriginal) {
+    auto on = opened("starspeed_studio_encounter_improved");
+    const fs::path file = on.pack.dir() / "encounters/last_copies.json";
+    const std::string written = slurp(file);
+    const json made = run(on, "encounter.improve", {{"name", "last_copies"}});
+    EXPECT_EQ(made["name"], "last_copies_improved");
+    run(on, "encounter.set",
+        {{"name", "last_copies_improved"}, {"values", {{"chance", 40}, {"notice", "Mine."}}}});
+    const auto second = refused(on, "encounter.improve", {{"name", "last_copies"}});
+    EXPECT_NE(second.find("last_copies_improved"), std::string::npos) << second;
+    run(on, "save");
+    EXPECT_EQ(slurp(file), written);
+
+    // (The original is out of the game, and the version goes by its name.)
+    std::vector<starspeed::games::supply::place_encounter> all;
+    for (const char* name : {"last_copies", "last_copies_improved"}) {
+        auto read = starspeed::games::supply::read_place_encounter(
+            slurp(on.pack.dir() / "encounters" / (std::string(name) + ".json")), name, name);
+        ASSERT_TRUE(read) << read.error().message;
+        all.push_back(std::move(*read));
+    }
+    auto two = all;
+    two.push_back(all.back());
+    two.back().name = "a_third";
+    const auto both = starspeed::games::supply::replace_improved(two);
+    ASSERT_FALSE(both);
+    EXPECT_NE(both.error().message.find("only one in its place"), std::string::npos)
+        << both.error().message;
+    ASSERT_TRUE(starspeed::games::supply::replace_improved(all));
+    ASSERT_EQ(all.size(), 1u);
+    EXPECT_EQ(all[0].name, "last_copies");
+    EXPECT_EQ(all[0].file, "last_copies_improved");
+    EXPECT_EQ(all[0].chance, 40);
+    const json why = run(on, "encounter.why", {{"name", "last_copies"}});
+    EXPECT_EQ(why["replaced_by"], "last_copies_improved");
+    // (A copy of the version is another encounter.)
+    run(on, "encounter.copy", {{"name", "last_copies_improved"}, {"to", "another"}});
+    EXPECT_FALSE(run(on, "encounter.show", {{"name", "another"}})["encounter"].contains("improves"));
+    const fs::path out = on.pack.dir().parent_path() / "tried.png";
+    run(on, "save");
+    for (const char* name : {"last_copies", "last_copies_improved"})
+        run(on, "render", {{"encounter", name}, {"out", out.string()}});
+
+    // (The original changes: that is told, and merged part by part.)
+    std::string changed = written;
+    changed.replace(changed.find("\"chance\": 100"), 13, "\"chance\": 70");
+    changed.replace(changed.find("\"once\""), 6, "3");
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << changed;
+    const json shown = run(on, "encounter.show", {{"name", "last_copies_improved"}});
+    EXPECT_TRUE(shown["original_changed"].get<bool>());
+    EXPECT_NE(problems_in(shown).find("Changed there: chance and repeat."), std::string::npos)
+        << problems_in(shown);
+    EXPECT_EQ(shown["merge"]["takes"], json::array({"repeat"}));
+    EXPECT_EQ(shown["merge"]["conflicts"], json::array({"chance"}));
+    bool warned = false;
+    for (const auto& one : starspeed::tools::pack::check_pack(on.pack.dir()))
+        warned = warned || (one.warning && one.file == "encounters/last_copies_improved.json" &&
+                            one.what.find("has changed since") != std::string::npos);
+    EXPECT_TRUE(warned);
+    run(on, "encounter.merge", {{"name", "last_copies_improved"}});
+    const json merged = run(on, "encounter.show", {{"name", "last_copies_improved"}});
+    EXPECT_EQ(merged["encounter"]["repeat"], 3);
+    EXPECT_EQ(merged["encounter"]["chance"], 40);
+    EXPECT_EQ(merged["encounter"]["notice"], "Mine.");
+    EXPECT_FALSE(merged["original_changed"].get<bool>());
+    refused(on, "encounter.seen_new", {{"name", "last_copies_improved"}});
 }
 
 TEST(StudioEncounter, TheCommandsWriteWhatTheGameReads) {

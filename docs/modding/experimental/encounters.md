@@ -42,6 +42,7 @@ A key that begins with `_` and holds text is a comment.
 | `priority` | where several could happen, the higher goes first, then by name | 0 |
 | `notice` | what the cockpit says as the ship arrives | the usual greeting is not said |
 | `keeps` | what stays once it is over: `damage`, `cargo`, `losses` | all stay |
+| `improves`, `base_print` | makes the file an [improved version](#improved-versions) of another | an encounter of its own |
 
 ## The ships
 
@@ -185,6 +186,20 @@ Each of `keeps` is true unless the file says otherwise.
 
 A conversation's words and choices may write `{pilot}`: the game's text variable `pilot.name`, or, where the game holds none, the first name of its pilot
 page, or "Pilot" in a game without one.
+
+## Improved versions
+
+A file with `"improves": "last_copies"` is an improved version of `encounters/last_copies.json`. The game plays it
+and not the original, under the original's name: `encounter.last_copies.seen` counts it, its chance is the
+original's, and saved games keep what they counted. `--encounter` takes either file's name. It is a whole
+encounter, not a list of changes: nothing of the original is read into it.
+
+An encounter has at most one improved version, and a version names an original, not another version; the game does
+not load a pack that breaks either rule. `starspeed-pack check` warns where the original is not there (the file
+then plays on its own, under the name it gives), and, where `base_print` says which version of the original was
+copied, warns once the original says something else (a change of layout or of a comment does not count).
+[The studio](studio.md#encounters) writes `base_print`, keeps the copied version as `<file>.json.base` and merges
+the original's later changes.
 
 ## Try one at once
 

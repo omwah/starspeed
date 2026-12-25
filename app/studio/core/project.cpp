@@ -178,7 +178,8 @@ core::result<void> judge(const file_change& change) {
     if (is_encounter_file(path)) {
         if (change.before && owner_of_encounter(*change.before) != script_owner::studio)
             return refuse("it was written or changed by hand, so the studio only reads it. The "
-                          "command encounter.copy makes a copy the studio can change");
+                          "command encounter.improve makes a copy that stands in for it, and "
+                          "encounter.copy one that is a new encounter");
         if (owner_of_encounter(*change.after) != script_owner::studio)
             return refuse("an encounter the studio writes says so under the key _studio");
         const auto name = path.substr(11, path.size() - 16);
@@ -195,8 +196,9 @@ core::result<void> judge(const file_change& change) {
             return refuse("the game would not read it (" + read.error().message + ")");
         return {};
     }
-    // (The kept copy of the generated version a room was taken over from.)
-    if (path.starts_with("rooms/") && path.ends_with(".json.base"))
+    // (The kept copy of the version a room was taken over from, or an encounter copied from.)
+    if ((path.starts_with("rooms/") || path.starts_with("encounters/")) &&
+        path.ends_with(".json.base"))
         return {};
     if (path.ends_with(".lua")) {
         if (!change.before) {

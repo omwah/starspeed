@@ -50,6 +50,7 @@ private:
     static constexpr int the_encounter = -1, the_player = 0; ///< else a ship's number
 
     void list_panel();
+    void link_panel();
     /// The layout views (layout_panel.cpp).
     void map_panel();
     void picture_panel();

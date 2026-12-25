@@ -84,6 +84,8 @@
         "sys.sun": {"$ref": "#/$defs/body"}
       }
     },
+    "improves": {"description": "Makes this file the improved version of another encounter, named by its file without .json. The game plays this one, under the other's name, and not the other.", "type": "string", "minLength": 1},
+    "base_print": {"description": "Which version of the encounter named by 'improves' this one was copied from, so that a change to it can be told. starspeed-studio writes it.", "type": "string"},
     "keeps": {
       "description": "What stays once it is over. Each is true unless said otherwise.",
       "type": "object",

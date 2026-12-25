@@ -1,9 +1,11 @@
 // The studio's commands for encounters, all named `encounter.`: see commands.h. An encounter is a
 // file of its own (`encounters/<name>.json`). The studio changes one only if it wrote it
 // (ownership.h); every change is read by the game's own reader, and the pack checker's rules say
-// what is wrong with the result.
+// what is wrong with the result. A file a person wrote is made better by an improved version of it
+// (encounter_base.h): a copy that stands in for it, with the version copied kept beside it.
 
 #include "games/common/dialog/dialog.h"
+#include "games/wide/supply/encounter_base.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "pack/pack_tool.h"
 #include "studio/core/command_table.h"
@@ -15,6 +17,8 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -110,6 +114,111 @@ json problems_of(studio_session& on, const std::string& file, const std::string&
     return out;
 }
 
+std::string path_of_name(const std::string& name) {
+    return std::string(folder) + name + ".json";
+}
+
+/// The text of a file of the pack with the changes held, if there is one.
+std::optional<std::string> file_text(const project& pack, const std::string& file) {
+    auto text = pack.read(file);
+    return text ? std::move(*text) : std::nullopt;
+}
+
+bool same_name(const std::string& a, const std::string& b) {
+    return std::ranges::equal(a, b, [](unsigned char x, unsigned char y) {
+        return std::tolower(x) == std::tolower(y);
+    });
+}
+
+/// What the encounter's file `name` says it is an improved version of (empty: nothing).
+std::string improves_of(const project& pack, const std::string& name) {
+    const auto text = file_text(pack, path_of_name(name));
+    if (!text)
+        return {};
+    const auto read = games::supply::read_place_encounter(*text, name, path_of_name(name));
+    return read ? read->improves : std::string();
+}
+
+/// The improved versions of the encounter `name`, by their files' names.
+std::vector<std::string> versions_of(const project& pack, const std::string& name) {
+    std::vector<std::string> out;
+    for (const auto& one : names_of(pack))
+        if (same_name(improves_of(pack, one), name))
+            out.push_back(one);
+    return out;
+}
+
+/// The name of the pack's file that `name` names, whatever the case (empty: there is none).
+std::string file_named(const project& pack, const std::string& name) {
+    for (const auto& one : names_of(pack))
+        if (same_name(one, name))
+            return one;
+    return {};
+}
+
+/// What an improved version's original has changed, if anything, and what there is to merge.
+struct link {
+    std::string original;                  ///< its file's name
+    std::optional<std::string> now, base;  ///< the original now, and the version copied
+};
+
+link link_of(const project& pack, const std::string& name, const std::string& improves) {
+    link out;
+    out.original = file_named(pack, improves);
+    if (!out.original.empty())
+        out.now = file_text(pack, path_of_name(out.original));
+    out.base = file_text(pack, path_of_name(name) + ".base");
+    return out;
+}
+
+/// What merging the original's changes into an improved version would do, part by part: what was
+/// not touched takes the original's, what was changed stays.
+struct merge_plan {
+    std::vector<std::pair<std::string, std::string>> takes; ///< part, its JSON (empty: taken away)
+    std::vector<std::string> changed, added, removed, conflicts;
+
+    json told() const {
+        return {{"takes", changed},
+                {"adds", added},
+                {"takes_away", removed},
+                {"conflicts", conflicts}};
+    }
+};
+
+merge_plan plan_merge(const std::string& base, const std::string& mine, const std::string& now) {
+    using games::supply::encounter_parts;
+    const auto was = encounter_parts(base), yours = encounter_parts(mine),
+               theirs = encounter_parts(now);
+    const auto at = [](const std::map<std::string, std::string>& parts, const std::string& name) {
+        const auto found = parts.find(name);
+        return found == parts.end() ? std::string() : found->second;
+    };
+    std::set<std::string> names;
+    for (const auto* parts : {&was, &theirs})
+        for (const auto& [name, value] : *parts)
+            names.insert(name);
+    merge_plan plan;
+    for (const auto& name : names) {
+        const std::string before = at(was, name), own = at(yours, name), made = at(theirs, name);
+        if (before == made || own == made)
+            continue;
+        if (own != before) {
+            plan.conflicts.push_back(name);
+            continue;
+        }
+        plan.takes.emplace_back(name, made);
+        (made.empty() ? plan.removed : before.empty() ? plan.added : plan.changed)
+            .push_back(name);
+    }
+    return plan;
+}
+
+/// Whether the original of `linked` is no longer the version that `doc` was copied from.
+bool moved_on(const link& linked, const json& doc) {
+    const std::string from = doc.value("base_print", std::string());
+    return linked.now && !from.empty() && games::supply::encounter_print(*linked.now) != from;
+}
+
 /// Holds `doc` as the encounter `name`, as one step, and says what is wrong with it now.
 result keep(studio_session& on, const std::string& command, const std::string& file,
             const json& doc) {
@@ -152,6 +261,11 @@ result list(studio_session& on, const std::string&, const json&) {
             one["at"] = found->doc.value("at", json());
             one["ships"] = found->doc.contains("ships") ? found->doc["ships"].size() : 0;
             one["editable"] = found->owner == script_owner::studio;
+            if (const auto original = found->doc.value("improves", std::string());
+                !original.empty())
+                one["improves"] = original;
+            else if (const auto versions = versions_of(on.pack, name); !versions.empty())
+                one["replaced_by"] = versions.front();
         }
         out.push_back(std::move(one));
     }
@@ -159,14 +273,56 @@ result list(studio_session& on, const std::string&, const json&) {
 }
 
 result show(studio_session& on, const std::string&, const json& args) {
-    const auto found = load(on.pack, text_arg(args, "name"));
+    const std::string name = text_arg(args, "name");
+    const auto found = load(on.pack, name);
     if (!found)
         return std::unexpected(found.error());
+    json problems = problems_of(on, found->file, found->text);
+    const auto tell = [&](const std::string& place, const std::string& what, bool warning) {
+        problems.push_back({{"place", place}, {"what", what}, {"warning", warning}});
+    };
+    json improves, replaced_by, merging;
+    bool changed = false;
+    const std::string original = found->doc.value("improves", std::string());
+    const auto versions = versions_of(on.pack, original.empty() ? name : original);
+    if (!original.empty()) {
+        improves = original;
+        const link linked = link_of(on.pack, name, original);
+        if (!linked.now)
+            tell("'improves'",
+                 "The pack has no encounter " + path_of_name(original) +
+                     ", so this file stands in for nothing and plays as an encounter of its own, "
+                     "under the name '" + original + "'.",
+                 true);
+        else if (moved_on(linked, found->doc)) {
+            changed = true;
+            if (const auto told = games::supply::original_moved_on(
+                    found->file, found->text, path_of_name(linked.original), *linked.now,
+                    linked.base))
+                tell("(file)", *told, true);
+            // (What encounter.merge would do, told before anybody asks for it.)
+            if (linked.base && games::supply::encounter_print(*linked.base) ==
+                                   found->doc.value("base_print", std::string()))
+                merging = plan_merge(*linked.base, found->text, *linked.now).told();
+        }
+    } else if (!versions.empty()) {
+        replaced_by = versions.front();
+    }
+    if (versions.size() > 1)
+        tell("'improves'",
+             "There are " + std::to_string(versions.size()) +
+                 " improved versions of this encounter, and the game can play only one in its "
+                 "place, so it will not load the pack. Keep one of them.",
+             false);
     return json{{"file", found->file},
                 {"owner", owner_words(found->owner)},
                 {"editable", found->owner == script_owner::studio},
+                {"improves", improves},
+                {"replaced_by", replaced_by},
+                {"original_changed", changed},
+                {"merge", merging},
                 {"encounter", found->doc},
-                {"problems", problems_of(on, found->file, found->text)}};
+                {"problems", problems}};
 }
 
 result options(studio_session& on, const std::string&, const json&) {
@@ -220,12 +376,138 @@ result copy(studio_session& on, const std::string& command, const json& args) {
     const auto file = free_file(on.pack, text_arg(args, "to"));
     if (!file)
         return std::unexpected(file.error());
-    return keep(on, command, *file, from->doc);
+    json doc = from->doc;
+    // (A copy is a new encounter, not another version of the same one.)
+    doc.erase("improves");
+    doc.erase("base_print");
+    return keep(on, command, *file, doc);
+}
+
+result improve(studio_session& on, const std::string& command, const json& args) {
+    const std::string name = text_arg(args, "name");
+    const auto from = load(on.pack, name);
+    if (!from)
+        return std::unexpected(from.error());
+    if (from->doc.contains("improves"))
+        return refuse(name + " is itself an improved version, of " +
+                      from->doc.value("improves", std::string()) +
+                      ". The studio improves an original only; use encounter.copy for a new "
+                      "encounter like this one.");
+    if (from->owner == script_owner::studio)
+        return refuse("The studio wrote " + name +
+                      " and may change it as it is, so it needs no improved version. Use "
+                      "encounter.set and the other commands on it.");
+    if (const auto versions = versions_of(on.pack, name); !versions.empty())
+        return refuse(name + " has an improved version already, " + versions.front() +
+                      ", and the game can play only one in its place. Change that one.");
+    const std::string to = args.contains("to") ? text_arg(args, "to") : name + "_improved";
+    const auto file = free_file(on.pack, to);
+    if (!file)
+        return std::unexpected(file.error());
+    json doc{{"improves", name}, {"base_print", games::supply::encounter_print(from->text)}};
+    for (const auto& [key, value] : from->doc.items())
+        doc[key] = value;
+    const std::string text = owned_encounter(doc);
+    auto held = hold(on, command, {{*file, text}, {*file + ".base", from->text}});
+    if (held) {
+        (*held)["name"] = to;
+        (*held)["problems"] = problems_of(on, *file, text);
+    }
+    return held;
+}
+
+/// An improved version the studio may write, with what its original is now.
+struct improved {
+    loaded version;
+    link linked;
+};
+
+core::result<improved> load_improved(const project& pack, const std::string& name) {
+    auto found = load(pack, name);
+    if (!found)
+        return std::unexpected(found.error());
+    const std::string original = found->doc.value("improves", std::string());
+    if (original.empty())
+        return refuse(name + " is not an improved version of another encounter, so it has no "
+                             "original to compare with. The command encounter.improve makes one.");
+    link linked = link_of(pack, name, original);
+    if (!linked.now)
+        return refuse("The pack has no encounter " + path_of_name(original) +
+                      " any more, so there is nothing to compare " + name + " with.");
+    return improved{std::move(*found), std::move(linked)};
+}
+
+result seen_new(studio_session& on, const std::string& command, const json& args) {
+    auto found = load_improved(on.pack, text_arg(args, "name"));
+    if (!found)
+        return std::unexpected(found.error());
+    json doc = found->version.doc;
+    if (!moved_on(found->linked, doc))
+        return refuse("The original has not changed since it was copied, so there is nothing new "
+                      "to have looked at.");
+    doc["base_print"] = games::supply::encounter_print(*found->linked.now);
+    return hold(on, command,
+                {{found->version.file, owned_encounter(doc)},
+                 {found->version.file + ".base", *found->linked.now}});
+}
+
+result merge_new(studio_session& on, const std::string& command, const json& args) {
+    auto found = load_improved(on.pack, text_arg(args, "name"));
+    if (!found)
+        return std::unexpected(found.error());
+    const auto& [version, linked] = *found;
+    json doc = version.doc;
+    if (!moved_on(linked, doc))
+        return refuse("There is nothing to merge: the original has not changed since it was "
+                      "copied.");
+    if (!linked.base || games::supply::encounter_print(*linked.base) !=
+                            doc.value("base_print", std::string()))
+        return refuse("Nothing was merged, because the version you copied was not kept in " +
+                      version.file +
+                      ".base, so what you changed cannot be told from what changed in the "
+                      "original. Copy what you want by hand, then run encounter.seen_new.");
+    const merge_plan plan = plan_merge(*linked.base, version.text, *linked.now);
+    for (const auto& [part, value] : plan.takes) {
+        const auto dot = part.find('.');
+        // (`bodies.sys.world` is the member `sys.world` of `bodies`.)
+        const bool inner = dot != std::string::npos;
+        const std::string key = part.substr(0, dot);
+        json& into = inner ? doc[key] : doc;
+        const std::string member = inner ? part.substr(dot + 1) : key;
+        if (value.empty()) {
+            if (into.is_object())
+                into.erase(member);
+        } else {
+            into[member] = json::parse(value);
+        }
+        if (inner && doc[key].empty())
+            doc.erase(key);
+    }
+    doc["base_print"] = games::supply::encounter_print(*linked.now);
+    const std::string text = owned_encounter(doc);
+    if (const auto read = games::supply::read_place_encounter(text, text_arg(args, "name"),
+                                                              version.file);
+        !read)
+        return refuse("Nothing was merged, because your changes and the original's do not fit "
+                      "together: the game would not read the result (" + read.error().message +
+                      "). Change your version first, or copy what you want by hand and run "
+                      "encounter.seen_new.");
+    auto held = hold(on, command, {{version.file, text}, {version.file + ".base", *linked.now}});
+    if (held) {
+        held->update(plan.told());
+        (*held)["problems"] = problems_of(on, version.file, text);
+    }
+    return held;
 }
 
 result set(studio_session& on, const std::string& command, const json& args) {
     return change(on, command, args, [&](json& doc) -> core::result<void> {
         for (const auto& [key, value] : args["values"].items()) {
+            if (key == "improves" || key == "base_print")
+                return refuse("The key '" + key +
+                              "' says which encounter a file is an improved version of. The "
+                              "commands encounter.improve, encounter.merge and encounter.seen_new "
+                              "write it.");
             if (key == "ships")
                 return refuse("Ships are changed one at a time, with encounter.add_ship, "
                               "encounter.set_ship and encounter.remove_ship.");
@@ -349,6 +631,12 @@ result why(studio_session& on, const std::string&, const json& args) {
         }
     const std::int64_t seen = args.value("seen", std::int64_t{0});
     const bool again = read->repeat == 0 || seen < read->repeat;
+    // (An improved version goes by its original's name; an original that has one never happens.)
+    const std::string known = read->improves.empty() ? name : read->improves;
+    json replaced_by;
+    if (read->improves.empty())
+        if (const auto versions = versions_of(on.pack, name); !versions.empty())
+            replaced_by = versions.front();
     json conditions = json::array();
     bool all = true;
     const json written = found->doc.value("when", json::array());
@@ -364,17 +652,20 @@ result why(studio_session& on, const std::string&, const json& args) {
     // (Those of the same places that are looked at first.)
     json before = json::array();
     for (const auto& other : names_of(on.pack)) {
-        if (other == name)
+        if (other == name || !versions_of(on.pack, other).empty())
             continue;
         const auto file = std::string(folder) + other + ".json";
         const auto text = on.pack.read(file);
         if (!text || !*text)
             continue;
         const auto them = games::supply::read_place_encounter(**text, other, file);
-        if (them &&
+        if (!them)
+            continue;
+        const std::string theirs = them->improves.empty() ? other : them->improves;
+        if (!same_name(theirs, known) &&
             std::ranges::find_first_of(them->at, read->at) != them->at.end() &&
             (them->priority > read->priority ||
-             (them->priority == read->priority && other < name)))
+             (them->priority == read->priority && theirs < known)))
             before.push_back(other);
     }
     return json{{"at", read->at},
@@ -382,7 +673,8 @@ result why(studio_session& on, const std::string&, const json& args) {
                 {"conditions", conditions},
                 {"chance", read->chance},
                 {"looked_at_first", before},
-                {"could_happen", again && all}};
+                {"replaced_by", replaced_by},
+                {"could_happen", replaced_by.is_null() && again && all}};
 }
 
 } // namespace
@@ -413,6 +705,23 @@ void add_encounter_commands(std::vector<command>& all) {
                    "copies an encounter as a new one the studio can change",
                    {name, {"to", type::text, true, "the new encounter's name"}},
                    copy});
+    all.push_back({"encounter.improve",
+                   true,
+                   "makes an improved version of a hand-written encounter, which the game plays "
+                   "in its place",
+                   {name, {"to", type::text, false, "the new file's name (without it, the name followed by _improved)"}},
+                   improve});
+    all.push_back({"encounter.merge",
+                   true,
+                   "takes into an improved version what changed in its original and you did not "
+                   "change (encounter.show says what it would do)",
+                   {name},
+                   merge_new});
+    all.push_back({"encounter.seen_new",
+                   true,
+                   "says you have looked at what changed in an improved version's original",
+                   {name},
+                   seen_new});
     all.push_back({"encounter.set",
                    true,
                    "sets members of an encounter, such as chance, player or keeps",

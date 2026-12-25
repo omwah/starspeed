@@ -344,6 +344,7 @@ void encounter_view::list_panel() {
     ImGui::EndDisabled();
 
     if (!info_.is_null()) {
+        link_panel();
         heading(tr("encounter.copy"));
         ImGui::SetNextItemWidth(-1);
         ImGui::InputTextWithHint("##copy", tr("encounter.new_name").c_str(), &copy_name_);
@@ -359,6 +360,59 @@ void encounter_view::list_panel() {
         ImGui::EndDisabled();
     }
     ImGui::End();
+}
+
+/// How the encounter shown and an improved version of it are linked, and what to do about it.
+void encounter_view::link_panel() {
+    if (const json replaced = info_["replaced_by"]; replaced.is_string()) {
+        const auto version = replaced.get<std::string>();
+        ImGui::Dummy(ImVec2(0, 4));
+        coloured(colour::amber, tr("encounter.replaced_by", {version}));
+        if (ImGui::Button(tr("encounter.open_improved").c_str(), ImVec2(-1, 0)))
+            open(version);
+        return;
+    }
+    if (const json improves = info_["improves"]; improves.is_string()) {
+        ImGui::Dummy(ImVec2(0, 4));
+        dim(tr("encounter.improves", {improves.get<std::string>()}));
+        if (info_["original_changed"] != true)
+            return;
+        // (What changed is in the checker's words below.)
+        coloured(colour::amber, tr("encounter.original_changed"));
+        if (const json merging = info_["merge"]; merging.is_object()) {
+            const auto told = [&](const char* list, const char* words) {
+                std::string names;
+                for (const auto& one : merging[list])
+                    names += (names.empty() ? "" : ", ") + one.get<std::string>();
+                if (!names.empty())
+                    dim(tr(words, {names}));
+            };
+            told("takes", "encounter.merge_changed");
+            told("adds", "encounter.merge_added");
+            told("takes_away", "encounter.merge_removed");
+            told("conflicts", "encounter.merge_conflicts");
+            ImGui::BeginDisabled(!editable_);
+            if (ImGui::Button(tr("encounter.merge").c_str(), ImVec2(-1, 0))) {
+                change("encounter.merge", {{"name", name_}});
+                ImGui::EndDisabled();
+                return;
+            }
+            ImGui::EndDisabled();
+        }
+        ImGui::BeginDisabled(!editable_);
+        if (ImGui::Button(tr("encounter.seen_new").c_str(), ImVec2(-1, 0)))
+            change("encounter.seen_new", {{"name", name_}});
+        ImGui::EndDisabled();
+        return;
+    }
+    if (editable_)
+        return;
+    ImGui::Dummy(ImVec2(0, 4));
+    if (ImGui::Button(tr("encounter.improve").c_str(), ImVec2(-1, 0)))
+        if (const auto made = owner_.run("encounter.improve", {{"name", name_}})) {
+            owner_.room_changed();
+            open((*made)["name"].get<std::string>());
+        }
 }
 
 void encounter_view::inspector_panel() {
@@ -739,6 +793,9 @@ void encounter_view::happens_panel() {
         for (const auto& one : why_["at"])
             at += (at.empty() ? "" : ", ") + one.get<std::string>();
         dim(tr("encounter.on_arrival", {at}));
+        if (why_["replaced_by"].is_string())
+            coloured(colour::amber,
+                     tr("encounter.replaced_by", {why_["replaced_by"].get<std::string>()}));
         ImGui::SetNextItemWidth(90);
         if (ImGui::InputInt(tr("encounter.seen").c_str(), &seen_)) {
             seen_ = std::max(seen_, 0);
