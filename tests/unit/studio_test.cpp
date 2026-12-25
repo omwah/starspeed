@@ -276,10 +276,8 @@ TEST(StudioFiles, ASceneCopiedIsTheStudiosAndTheCheckerTakesIt) {
     auto on = opened(work);
     const auto before = everything_in(work / "pack");
     const auto made = run(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
-    EXPECT_EQ(made["linked"], false);
     refused(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
     refused(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "ashgate_hail"}});
-    run(on, "script.link");
     run(on, "scene.shots",
         {{"scene", "quiet_hail"}, {"shots", json::array({{{"camera", "both"}, {"ticks", 30}}})}});
     refused(on, "scene.shots",
@@ -288,10 +286,8 @@ TEST(StudioFiles, ASceneCopiedIsTheStudiosAndTheCheckerTakesIt) {
     for (const auto& problem : saved["problems"])
         EXPECT_TRUE(problem.get<std::string>().starts_with("warning:")) << problem;
     EXPECT_EQ(run(on, "scene.shots", {{"scene", "quiet_hail"}})["shots"].size(), 1u);
-    EXPECT_EQ(run(on, "pack.info")["studio_scenes_linked"], true);
-    // (The hand-written script has only two lines more, at its end.)
-    const std::string script = slurp(work / "pack/scripts/raiders.lua");
-    EXPECT_TRUE(script.starts_with(before.at("scripts/raiders.lua")));
+    // (The game takes the scene with no line of the hand-written script changed.)
+    EXPECT_EQ(slurp(work / "pack/scripts/raiders.lua"), before.at("scripts/raiders.lua"));
     const auto log = run(on, "scene.log", {{"scene", "quiet_hail"}, {"args", {{"system", 2}}}});
     EXPECT_FALSE(log["lines"].empty());
     // (A script changed by hand is only read from then on.)
@@ -389,27 +385,36 @@ TEST(StudioFiles, RedoMakesTheLastTakenBackFirst) {
     EXPECT_NE(slurp(set).find("\"seed\": 12"), std::string::npos);
 }
 
-TEST(StudioFiles, TheMainScriptIsLinkedOnlyWhereItWouldRun) {
-    const fs::path work = fresh("linking");
+TEST(StudioFiles, TheGameLoadsTheStudiosScriptsItselfInTheOrderOfTheirNames) {
+    const fs::path work = fresh("loading");
     auto on = opened(work);
-    const fs::path script = work / "pack/scripts/raiders.lua";
-    const std::string first = slurp(script);
-    run(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
+    const fs::path pack = work / "pack";
+    for (const std::string name : {"b_second", "a_first"})
+        run(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", name}});
     run(on, "save");
-    for (const std::string end : {"return 1\n", "--[[ open\n", "local a = 'open\n"}) {
-        put(script, first + end);
-        refused(on, "script.link", json::object());
-        EXPECT_FALSE(on.pack.unsaved()) << end;
+    // (With the script of game.toml, and in a pack that names none.)
+    for (const bool with_script : {true, false}) {
+        if (!with_script) {
+            std::string toml = slurp(pack / "game.toml");
+            const auto at = toml.find("\nscript");
+            ASSERT_NE(at, std::string::npos);
+            toml.insert(at + 1, "# ");
+            put(pack / "game.toml", toml);
+            // (The pack's data needs what its script registers.)
+            fs::rename(pack / "scripts/raiders.lua", pack / "scripts/studio/raiders.lua");
+        }
+        const auto log = run(on, "scene.log", {{"scene", "a_first"}, {"args", {{"system", 2}}}});
+        EXPECT_FALSE(log["lines"].empty()) << with_script;
     }
-    // (A require in a comment or a string is none.)
-    for (const std::string none : {"-- require(\"scripts.studio.scenes\")\n",
-                                   "--[==[\nrequire(\"scripts.studio.scenes\")\n]==]\n",
-                                   "local a = [[require(\"scripts.studio.scenes\")]]\n"}) {
-        put(script, first + none);
-        EXPECT_EQ(run(on, "pack.info")["studio_scenes_linked"], false) << none;
-    }
-    run(on, "script.link");
-    EXPECT_EQ(run(on, "pack.info")["studio_scenes_linked"], true);
+    // (One name is registered first by the earlier file: the later one is the one refused.)
+    const std::string same = "starspeed.scene3d(\"twice\", {}, function() end)\n";
+    put(pack / "scripts/studio/b_twice.lua", same);
+    put(pack / "scripts/studio/a_twice.lua", same);
+    const auto refused_load =
+        studio::run_command(on, "scene.log", {{"scene", "a_first"}, {"args", {{"system", 2}}}});
+    ASSERT_FALSE(refused_load);
+    EXPECT_NE(refused_load.error().message.find("b_twice"), std::string::npos)
+        << refused_load.error().message;
 }
 
 TEST(StudioFiles, TheStateFolderMayHaveAnyName) {

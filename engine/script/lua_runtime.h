@@ -273,6 +273,9 @@ public:
     lua_mod& open(std::string id);
     /// Runs a file of the mod's directory as its main chunk.
     std::expected<void, script_error> run_main(lua_mod& mod, std::string_view path);
+    /// Requires the module `name` as the mod's own main chunk would: one it has required already
+    /// is not run again.
+    std::expected<void, script_error> run_required(lua_mod& mod, std::string_view name);
     /// A mod's state by its id (null: none).
     lua_mod* mod(std::string_view id);
 
@@ -326,9 +329,5 @@ private:
     sandbox_limits limits_;
     std::map<std::string, std::unique_ptr<lua_mod>, std::less<>> mods_;
 };
-
-/// Whether the Lua `source` compiles, as a mod's file is compiled (nothing of it is run); if not,
-/// Lua's message, which names `chunk`.
-core::result<void> compiles(std::string_view source, const std::string& chunk);
 
 } // namespace starspeed::script

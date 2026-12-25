@@ -5,7 +5,6 @@
 #include "games/wide/room/room_set.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "pack/pack_tool.h"
-#include "script/lua_runtime.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/preview.h"
@@ -33,8 +32,6 @@ namespace {
 
 /// Where the studio keeps the scripts it makes, and the script that takes them all.
 constexpr std::string_view own_scripts = "scripts/studio/";
-constexpr std::string_view own_index = "scripts/studio/scenes.lua";
-constexpr std::string_view index_require = "require(\"scripts.studio.scenes\")";
 /// How long a shot of a new copy is held, when none is said: 3 seconds of the game's clock.
 constexpr std::int64_t shot_ticks = 210;
 /// The most ticks a preview is played to.
@@ -347,85 +344,6 @@ std::vector<shot> shots_of(std::string_view script) {
     return out;
 }
 
-/// Where the long bracket that opens at `at` of `script` ("[[", "[=[") ends: past its closing
-/// bracket, or the script's end. 0 where none opens there.
-std::size_t past_long_bracket(std::string_view script, std::size_t at) {
-    if (at >= script.size() || script[at] != '[')
-        return 0;
-    auto open = at + 1;
-    while (open < script.size() && script[open] == '=')
-        ++open;
-    if (open >= script.size() || script[open] != '[')
-        return 0;
-    const std::string close = "]" + std::string(open - at - 1, '=') + "]";
-    const auto found = script.find(close, open + 1);
-    return found == std::string_view::npos ? script.size() : found + close.size();
-}
-
-/// Whether the Lua `script` has `call` in its code: not in a comment or a string.
-bool calls(std::string_view script, std::string_view call) {
-    for (std::size_t i = 0; i < script.size();) {
-        const char c = script[i];
-        if (script.substr(i).starts_with("--")) {
-            const auto past = past_long_bracket(script, i + 2);
-            const auto line = script.find('\n', i);
-            i = past ? past : line == std::string_view::npos ? script.size() : line;
-        } else if (const auto past = past_long_bracket(script, i)) {
-            i = past;
-        } else if (c == '"' || c == '\'') {
-            for (++i; i < script.size() && script[i] != c && script[i] != '\n'; ++i)
-                if (script[i] == '\\')
-                    ++i;
-            ++i;
-        } else if (script.substr(i).starts_with(call) &&
-                   (i == 0 ||
-                    (!name_char(script[i - 1]) && script[i - 1] != '.' && script[i - 1] != ':'))) {
-            return true;
-        } else {
-            ++i;
-        }
-    }
-    return false;
-}
-
-/// Whether the pack's main script takes the studio's scenes.
-core::result<bool> linked(const project& pack) {
-    const auto manifest = manifest_of(pack);
-    if (!manifest)
-        return std::unexpected(manifest.error());
-    if (manifest->script.empty())
-        return false;
-    const auto text = text_of(pack, manifest->script);
-    if (!text)
-        return std::unexpected(text.error());
-    return calls(*text, index_require);
-}
-
-/// The change that makes the pack's main script take the studio's scenes: two lines at its end.
-core::result<std::pair<std::string, std::string>> link_change(const project& pack) {
-    const auto manifest = manifest_of(pack);
-    if (!manifest)
-        return std::unexpected(manifest.error());
-    if (manifest->script.empty())
-        return refuse("the pack's game.toml names no script, so no script of the studio's would "
-                      "run: add `script = \"scripts/main.lua\"` and that file");
-    auto text = text_of(pack, manifest->script);
-    if (!text)
-        return std::unexpected(text.error());
-    if (!text->empty() && text->back() != '\n')
-        *text += '\n';
-    *text += "-- The scenes made in starspeed-studio.\n" + std::string(index_require) + "\n";
-    // (A script that ends in a `return`, or in a comment or a string left open, would not run
-    // with the lines added, or would not take the scenes.)
-    const auto compiled = script::compiles(*text, "@" + manifest->script);
-    if (!compiled || !calls(*text, index_require))
-        return refuse(manifest->script + " cannot be given `" + std::string(index_require) +
-                      "` at its end" +
-                      (compiled ? std::string() : " (" + compiled.error().message + ")") +
-                      "; add that line by hand where it runs");
-    return std::pair{manifest->script, std::move(*text)};
-}
-
 result copy_scene(studio_session& on, const std::string& command, const std::string& from,
                   const std::string& to, std::int64_t ticks) {
     const auto source = set_of(from, false), target = set_of(to, false);
@@ -442,7 +360,7 @@ result copy_scene(studio_session& on, const std::string& command, const std::str
         if (*there)
             return refuse("there is already a " + path);
     }
-    if (scripts->contains(to) || std::string(own_index).ends_with("/" + to + ".lua"))
+    if (scripts->contains(to))
         return refuse("the name '" + to + "' is taken");
     const auto text = text_of(on.pack, *source);
     if (!text)
@@ -454,32 +372,10 @@ result copy_scene(studio_session& on, const std::string& command, const std::str
     for (const auto& camera : set->cameras)
         shots.push_back({camera.id, ticks});
 
-    auto index = on.pack.read(std::string(own_index));
-    if (!index)
-        return std::unexpected(index.error());
-    std::string body;
-    if (*index) {
-        if (owner_of(**index) != script_owner::studio)
-            return refuse(std::string(own_index) +
-                          " was changed by hand, so the studio only reads it");
-        body = (*index)->substr((*index)->find('\n') + 1);
-        std::erase(body, '\r');
-    }
-    body += "require(\"scripts.studio." + to + "\")\n";
-
-    auto done = hold(on, command,
-                     {{*target, *text},
-                      {script, scene_script(to, shots)},
-                      {std::string(own_index), owned_script(body)}});
+    auto done = hold(on, command, {{*target, *text}, {script, scene_script(to, shots)}});
     if (!done)
         return done;
-    const auto taken = linked(on.pack);
-    if (!taken)
-        return std::unexpected(taken.error());
-    (*done)["linked"] = *taken;
     (*done)["note"] = "the set file is copied; the movements of a hand-written script are not";
-    if (!*taken)
-        (*done)["next"] = "run script.link so that the game takes the scene";
     return done;
 }
 
@@ -527,15 +423,11 @@ result info(const project& pack) {
     const auto manifest = manifest_of(pack);
     if (!manifest)
         return std::unexpected(manifest.error());
-    const auto taken = linked(pack);
-    if (!taken)
-        return std::unexpected(taken.error());
     const auto dir = pack.dir().generic_u8string();
     return json{{"id", manifest->id},
                 {"name", manifest->name},
                 {"dir", std::string(dir.begin(), dir.end())},
                 {"script", manifest->script},
-                {"studio_scenes_linked", *taken},
                 {"unsaved", pack.unsaved()}};
 }
 
@@ -642,25 +534,6 @@ core::result<preview_of> what_to_play(const json& args) {
     return out;
 }
 
-/// What a preview of a studio scene needs beside the pack as it is: the main script taking it.
-core::result<std::vector<file_change>> preview_changes(const project& pack,
-                                                       const preview_of& what) {
-    std::vector<file_change> out;
-    if (what.room)
-        return out;
-    const auto own = pack.read(std::string(own_scripts) + what.name + ".lua");
-    const auto taken = linked(pack);
-    if (!own || !taken)
-        return std::unexpected(!own ? own.error() : taken.error());
-    if (*own && !*taken) {
-        auto change = link_change(pack);
-        if (!change)
-            return std::unexpected(change.error());
-        out.push_back({change->first, std::nullopt, std::move(change->second)});
-    }
-    return out;
-}
-
 /// Whether `out` may be written as a picture: a .png file that is not one of the pack's, and is
 /// not there or is a PNG already.
 core::result<void> may_draw(const project& pack, const fs::path& out) {
@@ -706,10 +579,7 @@ result draw(studio_session& on, const json& args) {
         written.push_back(utf8(file));
         pictures.emplace_back(tick, std::move(file));
     }
-    const auto changes = preview_changes(on.pack, *what);
-    if (!changes)
-        return std::unexpected(changes.error());
-    if (auto ok = render(on.pack, on.game, *what, pictures, *changes); !ok)
+    if (auto ok = render(on.pack, on.game, *what, pictures); !ok)
         return std::unexpected(ok.error());
     return json{{"pictures", written}};
 }
@@ -718,10 +588,7 @@ result log_of(studio_session& on, const json& args) {
     const auto what = what_to_play(args);
     if (!what)
         return std::unexpected(what.error());
-    const auto changes = preview_changes(on.pack, *what);
-    if (!changes)
-        return std::unexpected(changes.error());
-    const auto lines = timeline(on.pack, on.game, *what, most_ticks, *changes);
+    const auto lines = timeline(on.pack, on.game, *what, most_ticks);
     if (!lines)
         return std::unexpected(lines.error());
     return json{{"lines", *lines}};
@@ -898,24 +765,6 @@ const std::vector<command>& commands() {
              [](studio_session& on, const std::string& n, const json& a) {
                  return shots_command(on, n, text_arg(a, "scene"),
                                       a.contains("shots") ? &a["shots"] : nullptr);
-             }},
-            {"script.link",
-             true,
-             "makes the pack's main script take the studio's scenes",
-             {},
-             [](studio_session& on, const std::string& n, const json&) -> result {
-                 const auto taken = linked(on.pack);
-                 if (!taken)
-                     return std::unexpected(taken.error());
-                 if (*taken)
-                     return json{{"changed", json::array()}};
-                 const auto index = on.pack.read(std::string(own_index));
-                 if (!index || !*index)
-                     return refuse("the studio has made no scene here yet (scene.copy)");
-                 auto change = link_change(on.pack);
-                 if (!change)
-                     return std::unexpected(change.error());
-                 return hold(on, n, {std::move(*change)});
              }},
             {"check",
              false,

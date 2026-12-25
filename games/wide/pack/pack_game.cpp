@@ -80,25 +80,69 @@ bundled_mod_dirs(const std::filesystem::path& pack_dir, const pack_manifest& man
     return out;
 }
 
+namespace {
+
+/// The modules of `scripts/studio/` of the pack at `pack_dir`, in the order of their names' bytes
+/// (none where there is no such folder).
+core::result<std::vector<std::string>> studio_modules(const std::filesystem::path& pack_dir) {
+    namespace fs = std::filesystem;
+    std::vector<std::string> out;
+    std::error_code error;
+    const auto root = fs::canonical(pack_dir, error);
+    const fs::path folder = pack_dir / "scripts" / "studio";
+    if (error || !fs::is_directory(folder, error))
+        return out;
+    for (fs::directory_iterator at(folder, error), end; !error && at != end; at.increment(error)) {
+        const auto name = at->path().filename().generic_u8string();
+        const std::string file(name.begin(), name.end());
+        if (file.starts_with(".") || !file.ends_with(".lua"))
+            continue;
+        std::error_code unread;
+        const auto real = fs::canonical(at->path(), unread);
+        const std::string stem = file.substr(0, file.size() - 4);
+        if (unread || !fs::is_regular_file(real, unread) || !is_under(root, real) ||
+            stem.find_first_not_of("abcdefghijklmnopqrstuvwxyz"
+                                   "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos)
+            return core::fail(core::errc::invalid,
+                              "scripts/studio/" + file +
+                                  ": not a script of the pack (a file of its own, named in "
+                                  "letters, digits, '_' and '-')");
+        out.push_back("scripts.studio." + stem);
+    }
+    if (error)
+        return core::fail(core::errc::io, "scripts/studio/: cannot be read");
+    std::ranges::sort(out);
+    return out;
+}
+
+} // namespace
+
 core::result<std::optional<ext::found_mod>> own_script_mod(const std::filesystem::path& pack_dir,
                                                            const pack_manifest& manifest) {
     namespace fs = std::filesystem;
-    if (manifest.script.empty())
+    auto studio = studio_modules(pack_dir);
+    if (!studio)
+        return std::unexpected(studio.error());
+    if (manifest.script.empty() && studio->empty())
         return std::optional<ext::found_mod>{};
-    // (Each call has its own error code, so that the first failure is not cleared by the next.)
-    std::error_code file_error, root_error, kind_error;
-    const auto file = fs::canonical(pack_dir / fs::path(manifest.script), file_error);
-    const auto root = fs::canonical(pack_dir, root_error);
-    if (file_error || root_error || !fs::is_regular_file(file, kind_error) || kind_error ||
-        !is_under(root, file))
-        return core::fail(core::errc::not_found, "game.toml: 'script' names '" + manifest.script +
-                                                     "', which is not a file of the pack");
+    if (!manifest.script.empty()) {
+        // (Each call has its own error code, so that the first failure is not cleared by the next.)
+        std::error_code file_error, root_error, kind_error;
+        const auto file = fs::canonical(pack_dir / fs::path(manifest.script), file_error);
+        const auto root = fs::canonical(pack_dir, root_error);
+        if (file_error || root_error || !fs::is_regular_file(file, kind_error) || kind_error ||
+            !is_under(root, file))
+            return core::fail(core::errc::not_found, "game.toml: 'script' names '" +
+                                                         manifest.script +
+                                                         "', which is not a file of the pack");
+    }
     ext::found_mod mod;
     mod.manifest.id = manifest.id;
     mod.manifest.name = manifest.name;
     mod.manifest.ver = {1, 0, 0};
     mod.manifest.kind = ext::mod_kind::lua;
     mod.manifest.entry = manifest.script;
+    mod.manifest.then_required = std::move(*studio);
     mod.manifest.api = ext::api_version;
     mod.manifest.experimental = true; // (the game's own script uses what packs offer, which is)
     mod.dir = pack_dir;

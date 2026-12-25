@@ -105,6 +105,12 @@ tell a mod to say so are not given. The file must be inside the pack (no `..`, n
 that ends in `.lua`); a name that is not stops the launcher. The script's files are the game's own, so the pack's
 directory is not mounted a second time over itself. A saved game does not list the script among the mods.
 
+Every `.lua` file of the pack's `scripts/studio/` (where [starspeed-studio](studio.md) writes its scenes) is part of
+that script too, with no line of the pack's naming it: after `script` has run, each is required as
+`scripts.studio.<name>`, in the order of the names' bytes, and one the script has required already is not run again.
+A pack with such files needs no `script`. A file's name is of letters, digits, `_` and `-` (with `.lua`); hidden
+files and folders within it are left alone. A pack without the folder loads as before.
+
 `mods` lists directories of the pack (at most 16), each with a `mod.toml` (of any kind of mod). They are mounted
 over the pack's files and enabled at launch whatever the player's settings enable, and each is listed at launch as
 the game's (`mod: <id> (the game's)`). Their ids may not be the pack's `id` or another mod's. A saved game lists

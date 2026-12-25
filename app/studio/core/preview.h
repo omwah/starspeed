@@ -20,17 +20,15 @@ struct preview_of {
     std::vector<int> answers; ///< the answers taken at its choices
 };
 
-/// Writes the pictures of `what` after each of `ticks` to the files of `ticks`. `changes` are
-/// held in a copy of the pack that the game is run on (none: the pack itself).
+/// Writes the pictures of `what` after each of `ticks` to the files of `ticks`. Changes held are
+/// in a copy of the pack that the game is run on (none held: the pack itself).
 core::result<void> render(const project& pack, const std::filesystem::path& game,
                           const preview_of& what,
-                          const std::vector<std::pair<std::int64_t, std::filesystem::path>>& ticks,
-                          const std::vector<file_change>& changes);
+                          const std::vector<std::pair<std::int64_t, std::filesystem::path>>& ticks);
 
 /// The calls a 3D scene makes, each with its tick, as the game prints them (`--log`).
 core::result<std::vector<std::string>> timeline(const project& pack,
                                                 const std::filesystem::path& game,
-                                                const preview_of& what, std::int64_t most_ticks,
-                                                const std::vector<file_change>& changes);
+                                                const preview_of& what, std::int64_t most_ticks);
 
 } // namespace starspeed::studio

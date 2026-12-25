@@ -1108,8 +1108,11 @@ void lua_mod_loader::give_game(lua_mod& mod) const {
 
 core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::context& ctx) {
     const std::string& id = manifest.id;
-    const std::string entry = manifest.entry.empty() ? "main.lua" : manifest.entry;
-    if (!stays_inside(entry))
+    // (A mod with no entry has `main.lua`, unless it is only modules to require.)
+    const std::string entry = !manifest.entry.empty()          ? manifest.entry
+                              : manifest.then_required.empty() ? "main.lua"
+                                                               : "";
+    if (!entry.empty() && !stays_inside(entry))
         return core::fail(core::errc::invalid,
                           "mod '" + id + "': its entry '" + entry + "' is not a file of its own");
     const auto host = sources_.make_host ? sources_.make_host(ctx) : nullptr;
@@ -1125,7 +1128,12 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
     lua_rawset(mod.state(), -3);
     lua_pop(mod.state(), 1);
     registering_ = host.get();
-    const auto ran = runtime_.run_main(mod, entry);
+    std::expected<void, starspeed::script::script_error> ran;
+    if (!entry.empty())
+        ran = runtime_.run_main(mod, entry);
+    for (const auto& name : manifest.then_required)
+        if (ran)
+            ran = runtime_.run_required(mod, name);
     registering_ = nullptr;
     if (!ran) {
         // (Nothing it registered before it failed is to run, and its scenes' and rooms' names are

@@ -47,31 +47,18 @@ private:
     fs::path dir_;
 };
 
-/// What every run of the game here is given: the pack (a copy with `changes`, where there are
-/// any), settings, saves and mods of its own so that the user's are not read, and one seed so
+/// What every run of the game here is given: the pack (a copy with the changes held, where there
+/// are any), settings, saves and mods of its own so that the user's are not read, and one seed so
 /// that the same scene gives the same picture.
 core::result<std::vector<std::string>> arguments(const project& pack, const scratch& room,
-                                                 const preview_of& what,
-                                                 const std::vector<file_change>& changes) {
+                                                 const preview_of& what) {
     if (room.dir().empty())
         return core::fail(core::errc::io, "no temporary folder can be made");
     fs::path data = pack.dir();
-    if (pack.unsaved() || !changes.empty()) {
+    if (pack.unsaved()) {
         data = room.dir() / "pack";
         if (auto ok = pack.copy_to(data); !ok)
             return std::unexpected(ok.error());
-        for (const auto& change : changes) {
-            if (!change.after)
-                continue;
-            const fs::path at =
-                data / fs::path(std::u8string(change.path.begin(), change.path.end()));
-            std::error_code error;
-            fs::create_directories(at.parent_path(), error);
-            std::ofstream out(at, std::ios::binary | std::ios::trunc);
-            out << *change.after;
-            if (!out)
-                return core::fail(core::errc::io, "cannot write the copy of the pack");
-        }
     }
     std::ofstream(room.dir() / "settings.toml").close();
     std::vector<std::string> out{"--data",
@@ -106,10 +93,9 @@ std::string last_words(const std::string& printed) {
 } // namespace
 
 core::result<void> render(const project& pack, const fs::path& game, const preview_of& what,
-                          const std::vector<std::pair<std::int64_t, fs::path>>& ticks,
-                          const std::vector<file_change>& changes) {
+                          const std::vector<std::pair<std::int64_t, fs::path>>& ticks) {
     const scratch room;
-    const auto given = arguments(pack, room, what, changes);
+    const auto given = arguments(pack, room, what);
     if (!given)
         return std::unexpected(given.error());
     for (const auto& [tick, file] : ticks) {
@@ -134,10 +120,9 @@ core::result<void> render(const project& pack, const fs::path& game, const previ
 }
 
 core::result<std::vector<std::string>> timeline(const project& pack, const fs::path& game,
-                                                const preview_of& what, std::int64_t most_ticks,
-                                                const std::vector<file_change>& changes) {
+                                                const preview_of& what, std::int64_t most_ticks) {
     const scratch room;
-    auto args = arguments(pack, room, what, changes);
+    auto args = arguments(pack, room, what);
     if (!args)
         return std::unexpected(args.error());
     args->insert(args->end(), {"--log", "--ticks", std::to_string(most_ticks)});

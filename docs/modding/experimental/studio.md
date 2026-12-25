@@ -35,7 +35,7 @@ A command that changes the pack saves it at once. `session` reads one command a 
 | `set.get`, `set.set`, `set.remove` | a place of a set file, as `bodies/courier/at` (a key; in a list, an index or an id) |
 | `scene.set_body`, `scene.set_camera` | changes a body or a camera, or adds one |
 | `scene.remove_body`, `scene.remove_camera` | takes one away, unless the scene's script names it |
-| `scene.copy`, `scene.shots`, `script.link` | a new scene of the studio's own (below) |
+| `scene.copy`, `scene.shots` | a new scene of the studio's own (below) |
 | `check` | what `starspeed-pack check` says of the pack |
 | `render` | the picture of a scene or a room after a tick, or after each of several |
 | `scene.log` | the calls a 3D scene makes, each with its tick (`--log`) |
@@ -49,8 +49,8 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 - Only set files (`scenes/3d/*.json`, `rooms/*.json`) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - A set file the game's own reader does not take is left alone, and so is any change that would make one.
-- A script a person wrote is only read. `script.link` adds two lines at the end of the pack's main script, so that
-  it takes the studio's scenes; `undo` takes them away.
+- A script a person wrote is only read: the studio never changes it. The set file of its scene is changed as any
+  other.
 - A script the studio wrote says so in its first line, with a checksum. Changed by hand, it is only read from then on.
 - A file something else changed since it was read is not written over.
 - The undo history is kept outside the pack: in `starspeed-studio` in the user's state folder
@@ -60,8 +60,8 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 
 `scene.copy scene=ashgate_hail to=quiet_hail` copies the set file and writes `scripts/studio/quiet_hail.lua`,
 which shows each camera of the set in turn; `scene.shots` changes which cameras, in what order and for how long.
-The movements, words and sounds of a hand-written script are not copied. `script.link` makes the game take the
-studio's scenes (`scripts/studio/scenes.lua`); a preview of one works before that.
+The movements, words and sounds of a hand-written script are not copied. The game loads every script of
+`scripts/studio/` itself ([packs](packs.md#a-games-own-module-script-and-mods)), so no other file is changed.
 
 ## The window
 

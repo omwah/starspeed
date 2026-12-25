@@ -149,11 +149,6 @@ core::result<void> judge(const file_change& change) {
         if (owner_of(*change.before) == script_owner::studio &&
             owner_of(*change.after) == script_owner::studio)
             return {};
-        // (Lines added at the end of a person's script leave all of theirs as it was.)
-        if (owner_of(*change.before) == script_owner::hand &&
-            change.after->size() > change.before->size() &&
-            change.after->starts_with(*change.before))
-            return {};
         return refuse("it was written or changed by hand, so the studio only reads it");
     }
     return refuse("the studio writes set files (scenes/3d/, rooms/) and scripts only");
