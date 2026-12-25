@@ -316,7 +316,7 @@ TEST_F(gpu_frame, random_drawing_over_kept_layers_comes_out_as_the_software_exec
         r.set_palette(0, ramp());
         const int pw = w * k, ph = h * k;
         for (int step = 0; step < 700; ++step) {
-            const int what = pick(12);
+            const int what = pick(14);
             const rect area{pick(w) - 1, pick(h) - 1, 1 + pick(8), 1 + pick(6)};
             const auto c = static_cast<color_index>(pick(256));
             const auto shade = colour();
@@ -367,6 +367,21 @@ TEST_F(gpu_frame, random_drawing_over_kept_layers_comes_out_as_the_software_exec
                 if (pick(40) == 0)
                     r.clear(0, c);
                 break;
+            case 10: {
+                // The screen shaken, whatever it holds by then.
+                const int dx = pick(7) - 3, dy = pick(7) - 3;
+                if (pick(3) == 0)
+                    r.shift_screen(w, h, dx, dy);
+                break;
+            }
+            case 11: {
+                view v;
+                v.origin_x = area.x, v.origin_y = area.y;
+                v.max_x = area.w, v.max_y = area.h;
+                if (!r.keep_effect(v, {c}, 1, 1, 1, 1, false))
+                    r.plot(v, {c}, 1, 1);
+                break;
+            }
             default:
                 break;
             }
@@ -385,6 +400,39 @@ TEST_F(gpu_frame, random_drawing_over_kept_layers_comes_out_as_the_software_exec
     std::printf("random frames: %d compared, %d with colours laid on by the GPU, worst channel "
                 "difference %d\n",
                 compared, with_blends, worst);
+}
+
+TEST_F(gpu_frame, a_shaken_frame_keeps_its_layers_and_comes_out_as_the_software_executor_makes_it) {
+    const int w = 30, h = 20, k = 3;
+    for (const auto& [dx, dy] : std::vector<std::pair<int, int>>{{3, -2}, {-4, 0}, {0, 5}}) {
+        SCOPED_TRACE(std::to_string(dx) + "," + std::to_string(dy));
+        two_plane_renderer r(k, space_of(w, h));
+        r.set_layers_kept(true);
+        r.set_palette(0, ramp());
+        r.clear(0, 0);
+        // The world's brushes: a row of units, its stroke from the first's middle to the last's.
+        world_brushes world;
+        world.units = {0, 0, w, h};
+        world.open.assign(static_cast<std::size_t>(w * h), 1);
+        world.colours.assign(static_cast<std::size_t>(w * h), 0);
+        for (int x = 4; x <= 20; ++x)
+            world.colours[static_cast<std::size_t>(8 * w + x)] = 77;
+        world.strokes.add({0, 0, w, h}, {4.5f, 8.5f, 20.5f, 8.5f, 77});
+        r.keep_world(world);
+        mesh_layer layer;
+        layer.start(w * k, h * k);
+        layer.add(dots({{10, 10}, {11, 10}, {w * k - 2, h * k - 2}, {1, 1}}, {200, 100, 50, 255}));
+        r.place_layer({}, 0, 0, w, h, layer);
+        ASSERT_TRUE(r.keep_effect({}, {99}, 6, 12, 6, 12, false));
+        r.fill_rect({}, {5}, {0, 15, w, 3});
+        r.shift_screen(w, h, dx, dy);
+        r.fill_rect({}, {6}, {2, 2, 3, 3}); // (drawn after: not moved)
+        const auto f = r.describe_frame();
+        ASSERT_NE(f.meshes, nullptr) << "nothing was drawn early";
+        ASSERT_NE(f.world, nullptr);
+        ASSERT_NE(f.effects, nullptr);
+        expect_same(r, "shaken");
+    }
 }
 
 TEST_F(gpu_frame, only_the_rows_that_changed_are_sent_and_the_palettes_only_when_they_change) {

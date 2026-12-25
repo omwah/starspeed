@@ -459,10 +459,9 @@ template <class T>
 void shift_plane(std::vector<T>& plane, int width, int height, int channels, int dx, int dy,
                  std::optional<T> fill) {
     const auto row = static_cast<std::size_t>(width) * static_cast<std::size_t>(channels);
-    const auto kept = static_cast<std::size_t>(width - std::abs(dx)) *
-                      static_cast<std::size_t>(channels);
-    const auto gap =
-        static_cast<std::size_t>(std::abs(dx)) * static_cast<std::size_t>(channels);
+    const auto kept =
+        static_cast<std::size_t>(width - std::abs(dx)) * static_cast<std::size_t>(channels);
+    const auto gap = static_cast<std::size_t>(std::abs(dx)) * static_cast<std::size_t>(channels);
     for (int n = 0; n < height; ++n) {
         // (Rows from the side the picture moves to, so that each is read before it is written.)
         const int y = dy > 0 ? height - 1 - n : n;
@@ -503,11 +502,10 @@ void two_plane_renderer::shift_screen(int width, int height, int dx, int dy) {
     const int px = dx * k_, py = dy * k_;
     // (Colours waiting in an earlier palette are blended first: they are told apart by their
     // number alone. So is a layer that the move would take off the picture.)
-    if (held_ > 0 ||
-        (kept_ && (std::max(0, layer_at_.x + px) >=
-                       std::min(page(0).width, layer_at_.x + px + layer_at_.w) ||
-                   std::max(0, layer_at_.y + py) >=
-                       std::min(page(0).height, layer_at_.y + py + layer_at_.h))))
+    if (held_ > 0 || (kept_ && (std::max(0, layer_at_.x + px) >=
+                                    std::min(page(0).width, layer_at_.x + px + layer_at_.w) ||
+                                std::max(0, layer_at_.y + py) >=
+                                    std::min(page(0).height, layer_at_.y + py + layer_at_.h))))
         settle();
     const auto move = [px, py](page_data& pg) {
         shift_plane<std::uint8_t>(pg.index, pg.width, pg.height, 1, px, py, 0);
@@ -536,8 +534,12 @@ void two_plane_renderer::shift_screen(int width, int height, int dx, int dy) {
     const int left = std::max(0, layer_at_.x + px), top = std::max(0, layer_at_.y + py);
     const int right = std::min(screen.width, layer_at_.x + px + layer_at_.w);
     const int bottom = std::min(screen.height, layer_at_.y + py + layer_at_.h);
-    layer_at_ = {left, top, layer_at_.from_x + left - (layer_at_.x + px),
-                 layer_at_.from_y + top - (layer_at_.y + py), right - left, bottom - top};
+    layer_at_ = {left,
+                 top,
+                 layer_at_.from_x + left - (layer_at_.x + px),
+                 layer_at_.from_y + top - (layer_at_.y + py),
+                 right - left,
+                 bottom - top};
 
     std::erase_if(blends_, [&](pending_blend& b) {
         const int x = static_cast<int>(b.at % static_cast<std::size_t>(screen.width)) + px;
@@ -634,16 +636,59 @@ std::optional<rect> two_plane_renderer::draw_sprite_scaled(const view& given, in
         return raster::scaled_area(v, x, y, w, h);
     }
     // (Sampled at the picture's pixels; the part drawn is told in units.)
-    raster::scaled(fine(v), x * k_, y * k_, w * k_, h * k_, sprite.width, sprite.height,
-                   [&](int px, int py, int col, int row) {
-                       const auto i = at(col, row, sprite.width);
-                       if (rgba) {
-                           blend_pixel(pg, px, py, &sprite.pixels[i * 4]);
-                       } else if (const auto c = sprite.pixels[i]) {
-                           put_pixel(pg, px, py, {c, color_op::replace});
-                       }
-                   });
+    stretch(pg, fine(v), x * k_, y * k_, w * k_, h * k_, sprite);
     return raster::scaled_area(v, x, y, w, h);
+}
+
+void two_plane_renderer::stretch(page_data& pg, const view& v, int x, int y, int w, int h,
+                                 const content::image& sprite) {
+    const int dst_w = std::abs(w), dst_h = std::abs(h);
+    const auto c = raster::clip(v.max_x, v.max_y, x, y, dst_w, dst_h);
+    if (!c)
+        return;
+    // Which columns and rows of the picture each of the page's shows, worked out once.
+    const auto across = raster::stretched_axis(x, dst_w, sprite.width, c->left, c->right, w < 0,
+                                               v.origin_x, pg.width);
+    const auto down = raster::stretched_axis(y, dst_h, sprite.height, c->top, c->bottom, h < 0,
+                                             v.origin_y, pg.height);
+    const auto cols = across.source.size();
+    if (cols == 0)
+        return;
+    const bool covering = !pg.covers.empty();
+    const bool rgba = sprite.format == content::pixel_format::rgba8;
+    for (std::size_t r = 0; r < down.source.size(); ++r) {
+        const int py = down.first + static_cast<int>(r);
+        const auto line = at(across.first, py, pg.width);
+        const auto from = at(0, down.source[r], sprite.width);
+        std::uint8_t* index = pg.index.data() + line;
+        std::uint8_t* mark = pg.indexed.data() + line;
+        if (!rgba) {
+            const std::uint8_t* src = sprite.pixels.data() + from;
+            for (std::size_t n = 0; n < cols; ++n)
+                if (const auto colour = src[across.source[n]]) {
+                    index[n] = colour;
+                    mark[n] = 1;
+                    if (covering)
+                        took_index(pg, line + n, py);
+                }
+            continue;
+        }
+        const std::uint8_t* src = sprite.pixels.data() + from * 4;
+        std::uint8_t* to = pg.rgba.data() + line * 4;
+        for (std::size_t n = 0; n < cols; ++n) {
+            const std::uint8_t* s = src + static_cast<std::size_t>(across.source[n]) * 4;
+            if (s[3] == 255) {
+                // (An opaque colour is all the pixel holds, whatever it held.)
+                std::memcpy(to + n * 4, s, 4);
+                index[n] = 0;
+                mark[n] = 0;
+                if (covering)
+                    took_whole(pg, line + n, py);
+            } else if (s[3] != 0) {
+                blend_at(pg, line + n, py, s);
+            }
+        }
+    }
 }
 
 int two_plane_renderer::draw_text(const view& given, const content::font& coarse,

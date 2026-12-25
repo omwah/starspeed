@@ -546,12 +546,14 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
                     ASSERT_EQ(kept.planes().indexed, at_once.planes().indexed);
                     // (A pixel that shows its index leaves its colour unread.)
                     const auto mine = kept.planes(), theirs = at_once.planes();
-                    for (std::size_t i = 0; i < mine.indexed.size(); ++i)
-                        if (!mine.indexed[i])
-                            ASSERT_TRUE(std::equal(mine.rgba.begin() + static_cast<long>(i * 4),
-                                                   mine.rgba.begin() + static_cast<long>(i * 4 + 4),
-                                                   theirs.rgba.begin() + static_cast<long>(i * 4)))
-                                << "step " << step << ", pixel " << i;
+                    for (std::size_t i = 0; i < mine.indexed.size(); ++i) {
+                        if (mine.indexed[i])
+                            continue;
+                        ASSERT_TRUE(std::equal(mine.rgba.begin() + static_cast<long>(i * 4),
+                                               mine.rgba.begin() + static_cast<long>(i * 4 + 4),
+                                               theirs.rgba.begin() + static_cast<long>(i * 4)))
+                            << "step " << step << ", pixel " << i;
+                    }
                 }
             }
         }

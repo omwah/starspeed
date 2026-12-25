@@ -3,6 +3,7 @@
 // than a unit.
 #include "content/convert.h"
 #include "render/indexed_renderer.h"
+#include "render/raster.h"
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
@@ -818,4 +819,92 @@ TEST(two_plane, points_and_lines_are_cut_to_the_view_only_when_it_says) {
     EXPECT_EQ(fine_differing, 0);
     EXPECT_GT(spilled, 0) << "without it they go on to the page's edges";
     EXPECT_GT(inside_drawn, 20);
+}
+
+// A stretched picture is put on the page by rows, its source columns and rows worked out once. It
+// is held here to the stepping taken pixel by pixel (`raster::scaled`), each pixel written by
+// itself: flipped, cut by the view and by the page, with clear, partly clear and opaque pixels, at
+// several pixels to a unit, and over a kept layer.
+TEST(two_plane, a_stretched_picture_is_the_stepping_taken_pixel_by_pixel) {
+    std::mt19937 random(20260101);
+    const auto pick = [&](int below) {
+        return static_cast<int>(random() % static_cast<std::uint32_t>(below));
+    };
+    constexpr int w = 23, h = 17;
+    int drawn = 0, kept_drawn = 0;
+    for (int step = 0; step < 3000; ++step) {
+        const int k = 1 + pick(3);
+        const bool kept = k == 1 && pick(2) == 0;
+        // (The reference has a unit to each of the other's pixels.)
+        two_plane_renderer r(k, {w, h}), ref(1, {w * k, h * k});
+        for (auto* each : {&r, &ref}) {
+            each->set_palette(0, ramp());
+            each->clear(0, 3);
+            if (kept) {
+                each->set_layers_kept(true);
+                mesh_layer layer;
+                layer.start(w, h);
+                each->place_layer({}, 0, 0, w, h, layer);
+                each->fill_rect({}, {9}, {2, 2, 7, 5});
+            }
+        }
+        content::image sprite;
+        sprite.width = 1 + pick(9), sprite.height = 1 + pick(9);
+        const bool rgba = pick(2) == 0;
+        if (rgba)
+            sprite.format = content::pixel_format::rgba8;
+        for (int n = 0; n < sprite.width * sprite.height; ++n) {
+            if (!rgba) {
+                sprite.pixels.push_back(static_cast<std::uint8_t>(pick(3) == 0 ? 0 : pick(256)));
+                continue;
+            }
+            const int a = pick(3);
+            for (int c = 0; c < 3; ++c)
+                sprite.pixels.push_back(static_cast<std::uint8_t>(pick(256)));
+            sprite.pixels.push_back(static_cast<std::uint8_t>(a == 0   ? 0
+                                                              : a == 1 ? 255
+                                                                       : 1 + pick(254)));
+        }
+        view v;
+        v.origin_x = pick(9) - 4, v.origin_y = pick(9) - 4;
+        v.max_x = pick(w + 6), v.max_y = pick(h + 6);
+        const int x = pick(w + 20) - 14, y = pick(h + 20) - 14;
+        const int sw = (pick(2) ? 1 : -1) * (1 + pick(40)),
+                  sh = (pick(2) ? 1 : -1) * (1 + pick(30));
+        // (A picture of the page's own pixels goes another way, told of elsewhere.)
+        if (rgba && sw * k == sprite.width && sh * k == sprite.height)
+            continue;
+        r.draw_sprite_scaled(v, x, y, sw, sh, sprite);
+        view fine = v;
+        fine.origin_x *= k, fine.origin_y *= k;
+        fine.max_x = (v.max_x + 1) * k - 1, fine.max_y = (v.max_y + 1) * k - 1;
+        raster::scaled(fine, x * k, y * k, sw * k, sh * k, sprite.width, sprite.height,
+                       [&](int px, int py, int col, int row) {
+                           const auto i = static_cast<std::size_t>(row * sprite.width + col);
+                           content::image one;
+                           one.width = one.height = 1;
+                           one.format = sprite.format;
+                           const auto n = rgba ? std::size_t{4} : std::size_t{1};
+                           one.pixels.assign(sprite.pixels.begin() + static_cast<long>(i * n),
+                                             sprite.pixels.begin() + static_cast<long>(i * n + n));
+                           ref.draw_sprite({}, px, py, one);
+                           ++drawn;
+                       });
+        if (kept) {
+            ++kept_drawn;
+            const auto a = r.describe_frame(), b = ref.describe_frame();
+            ASSERT_TRUE(
+                std::equal(a.covers.begin(), a.covers.end(), b.covers.begin(), b.covers.end()))
+                << "step " << step;
+            ASSERT_EQ(a.over_top, b.over_top) << "step " << step;
+            ASSERT_EQ(a.over_bottom, b.over_bottom) << "step " << step;
+            ASSERT_EQ(a.blends.size(), b.blends.size()) << "step " << step;
+        }
+        const auto mine = r.planes(), theirs = ref.planes();
+        ASSERT_EQ(mine.index, theirs.index) << "step " << step;
+        ASSERT_EQ(mine.indexed, theirs.indexed) << "step " << step;
+        ASSERT_EQ(mine.rgba, theirs.rgba) << "step " << step;
+    }
+    EXPECT_GT(drawn, 100000);
+    EXPECT_GT(kept_drawn, 100);
 }

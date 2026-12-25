@@ -502,7 +502,7 @@ painter does, coplanar faces and all. Their colours are palette indices, carried
 and the pass says so (`mesh_layer::pass::indices`). A layer of such passes alone (`mesh_layer::indices_only`) is laid on the
 under planes as indices, by the executor's compose and on the processor alike (`render::lay_indices`), so that a palette
 change later in the frame (a fade, a flash) reaches the models as it does what else is drawn by index. A frame made whole
-on the processor (a blow's shake copies the screen) reads the pass back from the GPU; where the GPU cannot draw it (none,
+on the processor (the original games' shake along the rows copies the screen) reads the pass back from the GPU; where the GPU cannot draw it (none,
 a lost device) the pass's own drawing is the original renderer's picture of the same models, a block of k by k pixels a
 pixel, and the picture the default path's. The screens that draw their models into a picture of their own (the opening
 and the arrival, Hyperspeed's briefing) keep that picture as it was without them, and the models

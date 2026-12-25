@@ -192,6 +192,10 @@ private:
     void put_unit(page_data& pg, int ux, int uy, const pen& p);
     /// Applies `p` to pixel (x, y) of `pg`, marking it.
     static void put_pixel(page_data& pg, int x, int y, const pen& p);
+    /// `sprite` stretched over `pg` as `raster::scaled` tells it, all told in pixels: the source
+    /// of each column and row worked out once, then the page written row by row.
+    void stretch(page_data& pg, const view& v, int x, int y, int w, int h,
+                 const content::image& sprite);
     /// Lays colour `c` (r, g, b, a) over pixel (x, y) of `pg`: a clear one leaves it, an opaque
     /// one replaces it, one between blends with what the pixel shows now.
     void blend_pixel(page_data& pg, int x, int y, const std::uint8_t* c);
