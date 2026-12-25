@@ -327,6 +327,8 @@ reader of Aseprite files, `third_party/cute_aseprite`, is cute_aseprite.h by Ran
 in the public domain, as one chooses (see `third_party/cute_aseprite/LICENSE`). Dear
 ImGui, in `third_party/imgui`, which the window of starspeed-studio is made with, is by Omar Cornut, under the MIT
 licence (see `third_party/imgui/LICENSE.txt`). The
+window's fonts, in `app/studio/fonts`, are Noto Sans, under the SIL Open Font License 1.1, and DejaVu Sans Mono,
+under the Bitstream Vera licence with DejaVu's changes in the public domain (the licence files are beside them). The
 libraries the build finds or downloads (EnTT, toml++, nlohmann/json, GoogleTest, SDL3) have their own licences.
 libmt32emu, when the build has it, is under the GNU Lesser General Public License 2.1 or later and is linked as a
 shared library; a copy of the program passed on with it must come with that licence and say where its source is.

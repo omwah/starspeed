@@ -1,9 +1,11 @@
 #include "studio/window/app.h"
 
+#include "studio/window/strings.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -55,6 +57,37 @@ std::string typed(const std::string& command, const json& args) {
 
 } // namespace
 
+std::string panel(const char* which) {
+    // (The id is the English name, which a saved layout knows the panel by.)
+    std::string id = which;
+    id[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(id[0])));
+    return tr(std::string("panel.") + which) + "###" + id;
+}
+
+std::string seconds(std::int64_t tick, int places) {
+    char out[32];
+    std::snprintf(out, sizeof out, "%.*f", places, static_cast<double>(tick) / ticks_a_second);
+    return out;
+}
+
+std::string track_name(const timeline_track& track) {
+    switch (track.kind) {
+    case track_kind::camera:
+        return tr("track.camera");
+    case track_kind::sound:
+        return tr("track.sound");
+    case track_kind::screen:
+        return tr("track.screen");
+    case track_kind::words:
+        return tr("track.words");
+    case track_kind::effect:
+        return tr("track.effects");
+    case track_kind::body:
+        break;
+    }
+    return track.name;
+}
+
 app::app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
          std::shared_ptr<render::gpu_surface> gpu)
     : on_(on), window_(window), renderer_(renderer), gpu_(std::move(gpu)) {
@@ -96,12 +129,12 @@ void app::read_pack() {
     // (The files themselves, for the browser: the commands name them without their endings.)
     for (const auto& file : on_.pack.files()) {
         const auto in = [&file](std::string_view folder) { return file.starts_with(folder); };
-        const char* kind = in("rooms/") && file.ends_with(".json")     ? "Rooms"
-                           : in("dialog/") && file.ends_with(".json")  ? "Conversations"
-                           : in("models/") && file.ends_with(".glb")   ? "Models"
-                           : in("pictures/") && file.ends_with(".png") ? "Pictures"
-                           : in("audio/") || in("music/")              ? "Sounds"
-                           : file.ends_with(".lua")                    ? "Scripts"
+        const char* kind = in("rooms/") && file.ends_with(".json")     ? "browser.rooms"
+                           : in("dialog/") && file.ends_with(".json")  ? "browser.conversations"
+                           : in("models/") && file.ends_with(".glb")   ? "browser.models"
+                           : in("pictures/") && file.ends_with(".png") ? "browser.pictures"
+                           : in("audio/") || in("music/")              ? "browser.sounds"
+                           : file.ends_with(".lua")                    ? "browser.scripts"
                                                                        : nullptr;
         if (kind)
             assets_[kind].push_back(file);
@@ -166,7 +199,7 @@ void app::read_scene() {
     if (!given_.empty()) {
         const json given = json::parse(given_, nullptr, false);
         if (!given.is_object()) {
-            timeline_trouble_ = stage_trouble_ = "what the script is given is no JSON object";
+            timeline_trouble_ = stage_trouble_ = tr("error.given_not_object");
             return;
         }
         args["args"] = given;
@@ -209,7 +242,7 @@ void app::save() {
         const auto keep_command = last_command_;
         changed();
         last_command_ = keep_command;
-        hint_ = "Saved.";
+        hint_ = tr("hint.saved");
     }
 }
 
@@ -285,7 +318,7 @@ void app::watch_files() {
     if (error || at == *set_time_)
         return;
     changed();
-    hint_ = "The scene's set file was changed outside this window, and is read again.";
+    hint_ = tr("hint.changed_outside");
 }
 
 void app::upload(texture& into, const content::image& from) {
@@ -336,10 +369,10 @@ void app::play_in_game() {
     args.push_back(nullptr);
     if (SDL_Process* const run_it = SDL_CreateProcess(args.data(), false)) {
         SDL_DestroyProcess(run_it); // (it goes on by itself)
-        hint_ = "The game is started with " + scene_ + ".";
+        hint_ = tr("hint.game_started", {scene_});
         hint_bad_ = false;
     } else {
-        hint_ = std::string("The game cannot be started: ") + SDL_GetError();
+        hint_ = tr("hint.game_not_started", {SDL_GetError()});
         hint_bad_ = true;
     }
 }

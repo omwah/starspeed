@@ -1,38 +1,25 @@
 #include "studio/window/theme.h"
 
-#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <system_error>
-#include <vector>
 
 namespace starspeed::studio {
 
 namespace {
 
-ImFont* load(const std::vector<std::filesystem::path>& places, float size) {
+ImFont* load(const std::filesystem::path& file, float size) {
     std::error_code error;
-    for (const auto& place : places)
-        if (std::filesystem::is_regular_file(place, error)) {
-            const auto name = place.u8string();
-            const std::string utf8(name.begin(), name.end());
-            if (ImFont* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(utf8.c_str(), size))
-                return font;
-        }
-    return nullptr;
-}
-
-std::vector<std::filesystem::path> named(const std::string& linux_path,
-                                         const std::string& windows_name) {
-    std::vector<std::filesystem::path> out{linux_path};
-    if (const char* const windows = std::getenv("WINDIR"))
-        out.push_back(std::filesystem::path(windows) / "Fonts" / windows_name);
-    return out;
+    if (!std::filesystem::is_regular_file(file, error))
+        return nullptr;
+    const auto name = file.u8string();
+    const std::string utf8(name.begin(), name.end());
+    return ImGui::GetIO().Fonts->AddFontFromFileTTF(utf8.c_str(), size);
 }
 
 } // namespace
 
-fonts set_theme() {
+fonts set_theme(const std::filesystem::path& dir) {
     ImGui::StyleColorsDark();
     ImGuiStyle& s = ImGui::GetStyle();
     s.WindowRounding = 5;
@@ -92,13 +79,11 @@ fonts set_theme() {
 
     fonts out;
     s.FontSizeBase = 15;
-    out.text =
-        load(named("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "segoeui.ttf"), 15);
+    out.text = load(dir / "NotoSans-Regular.ttf", 15);
     if (!out.text)
         out.text = ImGui::GetIO().Fonts->AddFontDefault();
-    out.bold = load(named("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", "segoeuib.ttf"), 15);
-    out.mono =
-        load(named("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", "consola.ttf"), 15);
+    out.bold = load(dir / "NotoSans-Bold.ttf", 15);
+    out.mono = load(dir / "DejaVuSansMono.ttf", 15);
     if (!out.bold)
         out.bold = out.text;
     if (!out.mono)

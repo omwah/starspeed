@@ -27,6 +27,15 @@ using json = nlohmann::ordered_json;
 /// The ticks of the game's clock in a second.
 inline constexpr double ticks_a_second = 70.0;
 
+/// A panel's name to Dear ImGui: its words, and an id that stays the same in every language.
+std::string panel(const char* which);
+
+/// `tick` in seconds, to `places` places.
+std::string seconds(std::int64_t tick, int places = 2);
+
+/// A track's name: a body's id, else the words of its kind.
+std::string track_name(const timeline_track& track);
+
 /// What is chosen, and so what the inspector shows.
 struct selection {
     enum class kind { nothing, body, camera, call, asset };

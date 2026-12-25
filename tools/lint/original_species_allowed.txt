@@ -5,3 +5,4 @@ games/common/supply/words_json.cpp         # the words file's keys, which the sc
 games/common/supply/world_names.h          # (the same keys, as fields)
 games/wide/pack/json_kinds.cpp             # (the same keys, in the folder classifier's table of the schemas' keys)
 games/common/screens/screens.cpp           # "HUMAN" is the word for the player's own species (in both games), which a test pins
+app/studio/fonts/LICENSE-NotoSans.txt      # a font licence as its holders wrote it ("human-readable")

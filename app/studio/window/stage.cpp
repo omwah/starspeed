@@ -12,6 +12,7 @@
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
 #include "settings/settings.h"
+#include "studio/window/strings.h"
 #include "vfs/vfs.h"
 
 #include <chrono>
@@ -74,7 +75,7 @@ core::result<void> stage::state::load(const project& pack,
             own = at_path;
     }
     if (own.empty())
-        return core::fail(core::errc::io, "no temporary folder can be made");
+        return core::fail(core::errc::io, tr("error.no_temporary_folder"));
 
     auto source = vfs::directory_source::open(pack.dir());
     if (!source)
@@ -132,7 +133,7 @@ core::result<void> stage::state::load(const project& pack,
     engine = host->campaign();
     if (!engine)
         return core::fail(core::errc::unsupported,
-                          "the game cannot play this pack's scenes: " + host->why_no_campaign());
+                          tr("error.cannot_play_pack", {host->why_no_campaign()}));
     const ext::service_ref<games::hooks::front_end> front(host->services());
     if (std::string why; !front->ready(*host, why))
         return core::fail(core::errc::invalid, why);
@@ -183,7 +184,7 @@ core::result<void> stage::state::start() {
     std::string why;
     auto scene = engine->make_scene3d(name, args, why);
     if (!scene)
-        return core::fail(core::errc::invalid, "the scene " + name + " cannot be played: " + why);
+        return core::fail(core::errc::invalid, tr("error.cannot_play_scene", {name, why}));
     session->screens().push(std::move(scene));
     at = -1;
     ended = false;
@@ -213,7 +214,7 @@ core::result<void> stage::play(const std::string& name, const std::string& args,
 core::result<void> stage::seek(std::int64_t tick) {
     state& s = *state_;
     if (s.name.empty() || !s.session)
-        return core::fail(core::errc::invalid, "no scene is being played");
+        return core::fail(core::errc::invalid, tr("error.no_scene_played"));
     if (tick < s.at)
         if (auto ok = s.start(); !ok)
             return ok;

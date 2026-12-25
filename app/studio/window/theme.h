@@ -1,6 +1,7 @@
 #pragma once
 // The window's look: dark, slightly violet greys and one colour for each kind of thing.
 
+#include <filesystem>
 #include <imgui.h>
 
 namespace starspeed::studio {
@@ -31,8 +32,8 @@ struct fonts {
     ImFont* mono = nullptr;
 };
 
-/// Sets the style, and loads the system's Noto Sans and DejaVu Sans Mono where it has them
-/// (else ImGui's own font serves).
-fonts set_theme();
+/// Sets the style, and loads Noto Sans and DejaVu Sans Mono from `dir` (the fonts the studio
+/// brings; where a file is not there, ImGui's own font serves).
+fonts set_theme(const std::filesystem::path& dir);
 
 } // namespace starspeed::studio

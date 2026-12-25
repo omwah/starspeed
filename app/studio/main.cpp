@@ -42,7 +42,8 @@ constexpr std::string_view usage =
     "       starspeed-studio [options] <pack dir> session\n"
     "       starspeed-studio [options] <pack dir> [window [scene=NAME] [tick=N]]\n"
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
-    "picture with no window shown (also select=camera:ID or body:ID, width=N, height=N).\n"
+    "picture with no window shown (also select=camera:ID or body:ID, width=N, height=N,\n"
+    "language=CODE).\n"
     "A value that reads as JSON is taken so (7, [1,2], {\"fov\":40}), else as text.\n"
     "A command that changes the pack saves it at once. `session` reads a line of JSON for each\n"
     "command, {\"command\": \"...\", \"args\": {...}}, and holds the changes until `save`.\n"
@@ -125,6 +126,8 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.tick = number;
         else if (key == "select")
             options.select = value;
+        else if (key == "language")
+            options.language = value;
         else if (key == "shot")
             options.shot = path_of(value);
         else if (key == "width" && number >= 640 && number <= 8192)

@@ -1,6 +1,7 @@
 // The playlist: what the scene does, track by track, on a ruler of bars. It is read only.
 
 #include "studio/window/app.h"
+#include "studio/window/strings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -38,9 +39,9 @@ ImU32 colour_of(const timeline_track& track, const json& set) {
 } // namespace
 
 void app::playlist() {
-    ImGui::Begin("Playlist", nullptr, ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::Begin(panel("playlist").c_str(), nullptr, ImGuiWindowFlags_NoScrollWithMouse);
     if (!timeline_trouble_.empty()) {
-        ImGui::TextWrapped("The scene's timeline cannot be read: %s", timeline_trouble_.c_str());
+        ImGui::TextWrapped("%s", tr("playlist.no_timeline", {timeline_trouble_}).c_str());
         ImGui::End();
         return;
     }
@@ -48,11 +49,11 @@ void app::playlist() {
         ImGui::End();
         return;
     }
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim),
-                       "Read only, as the game plays it.   %.1f s%s   Ctrl+wheel: nearer or "
-                       "farther",
-                       static_cast<double>(timeline_.length) / ticks_a_second,
-                       timeline_.ends ? "" : " and still playing");
+    ImGui::TextColored(
+        ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+        tr("playlist.header", {seconds(timeline_.length, 1),
+                               timeline_.ends ? std::string() : tr("playlist.still_playing")})
+            .c_str());
 
     ImGui::BeginChild("tracks", ImVec2(0, 0), ImGuiChildFlags_None,
                       ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -151,8 +152,8 @@ void app::playlist() {
             }
             if (under) {
                 on_item = true;
-                ImGui::SetTooltip("tick %lld: %s", static_cast<long long>(item.tick),
-                                  item.call.c_str());
+                ImGui::SetTooltip(
+                    "%s", tr("playlist.tick_call", {std::to_string(item.tick), item.call}).c_str());
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
                     chosen_ = {selection::kind::call, {}, t, i};
                     playing_ = false;
@@ -173,7 +174,8 @@ void app::playlist() {
     // the names
     d->PushClipRect(ImVec2(corner.x, top), ImVec2(right, bottom), true);
     d->AddRectFilled(ImVec2(origin.x + scroll_x, top), ImVec2(grid_left, bottom), colour::panel);
-    d->AddText(ImVec2(origin.x + scroll_x + 12, top + 6), colour::dim, "Tracks");
+    d->AddText(ImVec2(origin.x + scroll_x + 12, top + 6), colour::dim,
+               tr("playlist.tracks").c_str());
     d->PushClipRect(ImVec2(corner.x, top + ruler_height), ImVec2(grid_left, bottom), true);
     for (std::size_t t = 0; t < timeline_.tracks.size(); ++t) {
         const auto& track = timeline_.tracks[t];
@@ -184,7 +186,7 @@ void app::playlist() {
                          ImVec2(origin.x + scroll_x + 4, y + row_height - 1),
                          colour_of(track, set_));
         d->AddText(font.bold, 15, ImVec2(origin.x + scroll_x + 14, y + 8), colour::text,
-                   track.name.c_str());
+                   track_name(track).c_str());
     }
     d->PopClipRect();
     d->PopClipRect();

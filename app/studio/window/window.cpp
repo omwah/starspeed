@@ -4,6 +4,7 @@
 #include "formats/modern/png.h"
 #include "studio/core/project.h"
 #include "studio/window/app.h"
+#include "studio/window/strings.h"
 
 #include <SDL3/SDL.h>
 #include <cstdio>
@@ -52,6 +53,12 @@ bool write_shot(SDL_Renderer* renderer, const std::filesystem::path& file) {
 
 int run_window(studio_session& on, const window_options& options) {
     const bool shot = !options.shot.empty();
+    // (The fonts and the language files the studio brings, where the build puts them.)
+    const char* const base = SDL_GetBasePath();
+    const std::filesystem::path data =
+        std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : "")) / "studio-data";
+    if (const auto ok = load_language(data / "lang", options.language); !ok)
+        std::fprintf(stderr, "starspeed-studio: %s\n", ok.error().message.c_str());
     // (A picture of the window needs no display.)
     if (shot)
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
@@ -61,7 +68,7 @@ int run_window(studio_session& on, const window_options& options) {
     }
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
-    if (!SDL_CreateWindowAndRenderer("starspeed-studio", options.width, options.height,
+    if (!SDL_CreateWindowAndRenderer(tr("app.name").c_str(), options.width, options.height,
                                      SDL_WINDOW_RESIZABLE | (shot ? SDL_WINDOW_HIDDEN : 0u),
                                      &window, &renderer)) {
         std::fprintf(stderr, "starspeed-studio: %s\n", SDL_GetError());
@@ -86,7 +93,7 @@ int run_window(studio_session& on, const window_options& options) {
         layout.assign(name.begin(), name.end());
         io.IniFilename = layout.c_str();
     }
-    const fonts loaded = set_theme();
+    const fonts loaded = set_theme(data / "fonts");
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
@@ -95,8 +102,7 @@ int run_window(studio_session& on, const window_options& options) {
     if (auto opened = platform::open_gpu())
         gpu = std::move(*opened);
     else
-        std::fprintf(stderr, "starspeed-studio: no GPU (%s): the preview is drawn in software\n",
-                     opened.error().message.c_str());
+        std::fprintf(stderr, "%s\n", tr("error.no_gpu", {opened.error().message}).c_str());
 
     int status = 0;
     {
@@ -132,7 +138,7 @@ int run_window(studio_session& on, const window_options& options) {
             ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
             if (shot && ++frames == frames_before_shot) {
                 if (!write_shot(renderer, options.shot)) {
-                    std::fprintf(stderr, "starspeed-studio: cannot write the picture\n");
+                    std::fprintf(stderr, "%s\n", tr("error.shot").c_str());
                     status = 1;
                 }
                 break;

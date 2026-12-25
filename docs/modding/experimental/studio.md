@@ -86,7 +86,18 @@ undo and redo; F5 reads the pack again. A set file changed by something else is 
 be dragged to dock elsewhere or float in the window, and are found as they were left.
 
 There is no free view of the stage, no moving of things with the mouse, and no rooms, conversations or encounters
-yet. The window uses the system's Noto Sans and DejaVu Sans Mono where it has them.
+yet. The window brings its own fonts, Noto Sans and DejaVu Sans Mono
+([their licences](../../../app/studio/fonts/README.md)).
 
 `window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID` or
-`select=body:ID`, `width=N`, `height=N`).
+`select=body:ID`, `width=N`, `height=N`, `language=CODE`).
+
+### Words
+
+Every word the window shows of its own is in `app/studio/lang/en.json`, one text for each key; `{0}`, `{1}` stand
+for what is put in. The English is built into the program. The build also puts the file in `studio-data/lang/`
+beside the program, where it can be changed with no new build. Another language is a file of the same form there,
+`<code>.json`, chosen with `language=CODE`; a key it has not is shown in English. There is English only.
+
+Not in these files: the names of the script's calls in the playlist, key names, and what the commands answer
+(errors and `describe`), which the command line shares.

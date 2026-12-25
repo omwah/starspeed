@@ -1,0 +1,10 @@
+#pragma once
+// Made from app/studio/lang/en.json by the build: the studio's English words.
+
+#include <string_view>
+
+namespace starspeed::studio {
+
+inline constexpr std::string_view english_words = R"lang(@STUDIO_ENGLISH@)lang";
+
+} // namespace starspeed::studio

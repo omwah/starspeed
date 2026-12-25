@@ -26,7 +26,13 @@ if(TARGET starspeed::platform)
   endif()
 
   # What the window shows that needs no window: the preview by the game, and the timeline.
-  add_library(starspeed_studio_stage STATIC window/stage.cpp window/timeline.cpp)
+  # The window's English words are built in, from the file they are written in.
+  file(READ lang/en.json STUDIO_ENGLISH)
+  configure_file(window/lang_en.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/studio_lang_en.h @ONLY)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lang/en.json)
+
+  add_library(starspeed_studio_stage STATIC window/stage.cpp window/strings.cpp window/timeline.cpp)
+  target_include_directories(starspeed_studio_stage PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
   add_library(starspeed::studio_stage ALIAS starspeed_studio_stage)
   target_include_directories(starspeed_studio_stage PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
   target_link_libraries(starspeed_studio_stage PUBLIC starspeed::studio_core
@@ -38,6 +44,15 @@ if(TARGET starspeed::platform)
   target_link_libraries(starspeed-studio PRIVATE starspeed::studio_stage starspeed::platform
                         starspeed::formats starspeed::wide_formats starspeed_imgui)
   target_compile_definitions(starspeed-studio PRIVATE STARSPEED_STUDIO_HAS_WINDOW)
+
+  # The fonts and language files the window brings, put beside the program.
+  add_custom_target(starspeed-studio-data
+      COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts
+              $<TARGET_FILE_DIR:starspeed-studio>/studio-data/fonts
+      COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/lang
+              $<TARGET_FILE_DIR:starspeed-studio>/studio-data/lang
+      VERBATIM)
+  add_dependencies(starspeed-studio starspeed-studio-data)
 endif()
 # (Beside the game, which it runs to draw its previews.)
 set_target_properties(starspeed-studio PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/app)

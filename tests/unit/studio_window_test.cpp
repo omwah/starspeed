@@ -6,6 +6,7 @@
 #include "studio/core/commands.h"
 #include "studio/core/preview.h"
 #include "studio/window/stage.h"
+#include "studio/window/strings.h"
 #include "studio/window/timeline.h"
 #include "temp_root.h"
 #include "wide/formats/png_read.h"
@@ -17,6 +18,7 @@
 #include <gtest/gtest.h>
 #include <iterator>
 #include <nlohmann/json.hpp>
+#include <regex>
 #include <string>
 #include <vector>
 
@@ -99,6 +101,41 @@ TEST(StudioTimeline, TheCallsOfALogBecomeTracks) {
     EXPECT_EQ(read.tracks[2].items[0].label, "effect.hum");
     EXPECT_EQ(read.tracks[3].items[0].end, 50); // the words, until they are taken away
     EXPECT_EQ(read.tracks[4].items[0].end, 70); // the fade
+}
+
+TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
+    const std::regex key(
+        "\"((app|menu|workspace|button|transport|check|browser|preview|inspector|playlist|track|"
+        "hint|close|error)\\.[a-z_]+)\"");
+    int found = 0;
+    for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
+        std::ifstream in(entry.path(), std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(in),
+                               std::istreambuf_iterator<char>()};
+        for (std::sregex_iterator at(text.begin(), text.end(), key), end; at != end; ++at, ++found)
+            EXPECT_TRUE(studio::has_words((*at)[1].str()))
+                << (*at)[1] << " in " << entry.path().filename();
+    }
+    EXPECT_GT(found, 80);
+    // (The panels' keys are put together from these.)
+    for (const char* panel : {"browser", "preview", "inspector", "playlist"})
+        EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
+}
+
+TEST(StudioWords, AKeyALanguageHasNotIsShownInEnglish) {
+    const auto dir = fresh("studio_words");
+    std::ofstream(dir / "xx.json") << R"({"menu.file": "Fichier", "check.one": "{0} chose"})";
+    ASSERT_TRUE(studio::load_language(dir, "xx"));
+    EXPECT_EQ(studio::tr("menu.file"), "Fichier");
+    EXPECT_EQ(studio::tr("menu.edit"), "Edit");
+    EXPECT_EQ(studio::tr("check.one", {"1"}), "1 chose");
+    EXPECT_EQ(studio::tr("no.such_key"), "no.such_key");
+    std::ofstream(dir / "yy.json") << "[1]";
+    EXPECT_FALSE(studio::load_language(dir, "yy"));
+    EXPECT_EQ(studio::tr("menu.file"), "Fichier"); // (left as it was)
+    EXPECT_FALSE(studio::load_language(dir, "../x"));
+    ASSERT_TRUE(studio::load_language(dir, "en"));
+    EXPECT_EQ(studio::tr("menu.file"), "File");
 }
 
 TEST(StudioStage, GoingBackGivesTheSamePicture) {

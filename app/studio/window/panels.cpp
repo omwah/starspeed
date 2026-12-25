@@ -1,6 +1,7 @@
 // The window's frame and its panels other than the playlist.
 
 #include "studio/window/app.h"
+#include "studio/window/strings.h"
 
 #include <algorithm>
 #include <cctype>
@@ -96,37 +97,38 @@ bool row(const std::string& label, const std::string& id, ImU32 mark, bool chose
 
 void app::menu_and_transport() {
     if (ImGui::BeginMainMenuBar()) {
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::teal), "starspeed-studio");
-        if (ImGui::BeginMenu("File")) {
-            if (ImGui::MenuItem("Save", "Ctrl+S", false, on_.pack.unsaved()))
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::teal), "%s",
+                           tr("app.name").c_str());
+        if (ImGui::BeginMenu(tr("menu.file").c_str())) {
+            if (ImGui::MenuItem(tr("menu.save").c_str(), "Ctrl+S", false, on_.pack.unsaved()))
                 save();
-            if (ImGui::MenuItem("Read the pack again", "F5"))
+            if (ImGui::MenuItem(tr("menu.read_again").c_str(), "F5"))
                 reload();
-            if (ImGui::MenuItem("Close"))
+            if (ImGui::MenuItem(tr("menu.close").c_str()))
                 close_asked();
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Edit")) {
-            if (ImGui::MenuItem("Undo", "Ctrl+Z", false, can_undo_))
+        if (ImGui::BeginMenu(tr("menu.edit").c_str())) {
+            if (ImGui::MenuItem(tr("button.undo").c_str(), "Ctrl+Z", false, can_undo_))
                 undo();
-            if (ImGui::MenuItem("Redo", "Ctrl+Y", false, can_redo_))
+            if (ImGui::MenuItem(tr("button.redo").c_str(), "Ctrl+Y", false, can_redo_))
                 redo();
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("View")) {
-            if (ImGui::MenuItem("Put the panels back"))
+        if (ImGui::BeginMenu(tr("menu.view").c_str())) {
+            if (ImGui::MenuItem(tr("menu.reset_layout").c_str()))
                 reset_layout_ = true;
             ImGui::EndMenu();
         }
         // the workspaces: the first only is built
         ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() / 2 - 150));
-        ImGui::MenuItem("Scene", nullptr, true);
-        for (const char* name : {"Room", "Talk", "Encounter"}) {
+        ImGui::MenuItem(tr("workspace.scene").c_str(), nullptr, true);
+        for (const char* key : {"workspace.room", "workspace.talk", "workspace.encounter"}) {
             ImGui::BeginDisabled();
-            ImGui::MenuItem(name);
+            ImGui::MenuItem(tr(key).c_str());
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("Not built yet");
+                ImGui::SetTooltip("%s", tr("workspace.not_built").c_str());
         }
         const std::string where =
             pack_name_ + (scene_.empty() ? std::string() : "   scenes/3d/" + scene_);
@@ -144,16 +146,16 @@ void app::menu_and_transport() {
                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
     constexpr float h = 30;
-    if (sign_button("start", icon::start, ImVec2(34, h), false, "To the start (Home)")) {
+    if (sign_button("start", icon::start, ImVec2(34, h), false, tr("transport.to_start").c_str())) {
         playing_ = false;
         seek(0);
     }
     ImGui::SameLine(0, 4);
     if (sign_button("play", playing_ ? icon::pause : icon::play, ImVec2(50, h), playing_,
-                    "Play or pause (Space)"))
+                    tr("transport.play").c_str()))
         play_or_pause();
     ImGui::SameLine(0, 4);
-    if (sign_button("loop", icon::loop, ImVec2(34, h), loop_, "Play it over and over"))
+    if (sign_button("loop", icon::loop, ImVec2(34, h), loop_, tr("transport.loop").c_str()))
         loop_ = !loop_;
 
     // the moment: bar, beat and tick of the beat
@@ -168,34 +170,36 @@ void app::menu_and_transport() {
     ImGui::PopFont();
     ImGui::SameLine(0, 12);
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%.2f s   tick %lld of %lld",
-                       static_cast<double>(tick_) / ticks_a_second, static_cast<long long>(tick_),
-                       static_cast<long long>(timeline_.length));
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                       tr("transport.moment",
+                          {seconds(tick_), std::to_string(tick_), std::to_string(timeline_.length)})
+                           .c_str());
     ImGui::SameLine(0, 24);
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "Beats a minute");
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                       tr("transport.tempo").c_str());
     ImGui::SameLine();
     ImGui::SetNextItemWidth(56);
     ImGui::DragFloat("##tempo", &beats_a_minute_, 1, 30, 240, "%.0f");
     ImGui::SameLine(0, 24);
     ImGui::BeginDisabled(!can_undo_);
-    if (ImGui::Button("Undo", ImVec2(0, h - 2)))
+    if (ImGui::Button(tr("button.undo").c_str(), ImVec2(0, h - 2)))
         undo();
     ImGui::EndDisabled();
     ImGui::SameLine(0, 4);
     ImGui::BeginDisabled(!can_redo_);
-    if (ImGui::Button("Redo", ImVec2(0, h - 2)))
+    if (ImGui::Button(tr("button.redo").c_str(), ImVec2(0, h - 2)))
         redo();
     ImGui::EndDisabled();
 
     // on the right: saving, the checker, the game
-    const std::string checked =
-        problems_.empty() ? "Check: all good"
-                          : std::to_string(problems_.size()) +
-                                (problems_.size() == 1 ? " thing" : " things") + " to look at";
+    const std::string checked = problems_.empty()
+                                    ? tr("check.good")
+                                    : tr(problems_.size() == 1 ? "check.one" : "check.many",
+                                         {std::to_string(problems_.size())});
     const float right = ImGui::CalcTextSize(checked.c_str()).x +
-                        ImGui::CalcTextSize("Play in the game").x + ImGui::CalcTextSize("Save").x +
-                        100;
+                        ImGui::CalcTextSize(tr("button.play_in_game").c_str()).x +
+                        ImGui::CalcTextSize(tr("button.save").c_str()).x + 100;
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() - right));
     ImGui::AlignTextToFramePadding();
     ImGui::TextColored(
@@ -214,7 +218,7 @@ void app::menu_and_transport() {
         ImGui::PushStyleColor(ImGuiCol_Button, colour::amber);
         ImGui::PushStyleColor(ImGuiCol_Text, colour::back);
     }
-    if (ImGui::Button("Save", ImVec2(0, h - 2)))
+    if (ImGui::Button(tr("button.save").c_str(), ImVec2(0, h - 2)))
         save();
     if (unsaved)
         ImGui::PopStyleColor(2);
@@ -223,7 +227,7 @@ void app::menu_and_transport() {
     ImGui::BeginDisabled(scene_.empty() || unsaved);
     ImGui::PushStyleColor(ImGuiCol_Button, colour::cream);
     ImGui::PushStyleColor(ImGuiCol_Text, colour::back);
-    if (ImGui::Button("Play in the game", ImVec2(0, h - 2)))
+    if (ImGui::Button(tr("button.play_in_game").c_str(), ImVec2(0, h - 2)))
         play_in_game();
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
@@ -247,8 +251,7 @@ void app::hint_bar() {
     std::string hint = hint_;
     std::replace(hint.begin(), hint.end(), '\n', ' ');
     if (hint.empty())
-        hint = "Space plays. Drag along the ruler to move in time. Choose a camera or a body to "
-               "see and change it.";
+        hint = tr("hint.start");
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(hint_bad_ ? colour::bad : colour::text), "%s",
                        hint.c_str());
     if (!last_command_.empty()) {
@@ -257,8 +260,9 @@ void app::hint_bar() {
             command = command.substr(0, 87) + "...";
         ImGui::PushFont(font.mono, 13);
         const float width = ImGui::CalcTextSize(command.c_str()).x;
-        ImGui::SameLine(ImGui::GetWindowWidth() - width - 120);
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::faint), "last command");
+        const std::string& last = tr("hint.last_command");
+        ImGui::SameLine(ImGui::GetWindowWidth() - width - ImGui::CalcTextSize(last.c_str()).x - 24);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::faint), "%s", last.c_str());
         ImGui::SameLine(ImGui::GetWindowWidth() - width - 12);
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::teal), "%s", command.c_str());
         ImGui::PopFont();
@@ -294,10 +298,10 @@ void app::dock() {
             ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .44f, nullptr, &middle);
         const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right,
                                                           332 / (size.x - 264), nullptr, &middle);
-        ImGui::DockBuilderDockWindow("Browser", left);
-        ImGui::DockBuilderDockWindow("Playlist", bottom);
-        ImGui::DockBuilderDockWindow("Inspector", right);
-        ImGui::DockBuilderDockWindow("Preview", middle);
+        ImGui::DockBuilderDockWindow(panel("browser").c_str(), left);
+        ImGui::DockBuilderDockWindow(panel("playlist").c_str(), bottom);
+        ImGui::DockBuilderDockWindow(panel("inspector").c_str(), right);
+        ImGui::DockBuilderDockWindow(panel("preview").c_str(), middle);
         ImGui::DockBuilderFinish(space);
     }
     ImGui::DockSpace(space, ImVec2(0, 0), ImGuiDockNodeFlags_NoWindowMenuButton);
@@ -305,21 +309,21 @@ void app::dock() {
 }
 
 void app::browser() {
-    ImGui::Begin("Browser");
+    ImGui::Begin(panel("browser").c_str());
     ImGui::SetNextItemWidth(-1);
-    ImGui::InputTextWithHint("##find", "Find in this pack", &find_);
-    const auto section = [this](const char* name, std::size_t count, bool open) {
+    ImGui::InputTextWithHint("##find", tr("browser.find").c_str(), &find_);
+    const auto section = [this](const char* key, std::size_t count, bool open) {
         ImGui::SetNextItemOpen(open || !find_.empty(),
                                find_.empty() ? ImGuiCond_Once : ImGuiCond_Always);
         ImGui::PushFont(font.bold, 0);
         const bool shown = ImGui::TreeNodeEx(
-            name, ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
-            "%s  (%zu)", name, count);
+            key, ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
+            "%s  (%zu)", tr(key).c_str(), count);
         ImGui::PopFont();
         return shown;
     };
 
-    if (section("Scenes", scenes_.size(), true))
+    if (section("browser.scenes", scenes_.size(), true))
         for (const auto& one : scenes_)
             if (matches(one.name, find_) &&
                 row(one.name, "scene" + one.name, colour::screen, one.name == scene_) &&
@@ -329,7 +333,7 @@ void app::browser() {
     if (set_.is_object()) {
         const json bodies = set_.value("bodies", json::array());
         const json cameras = set_.value("cameras", json::object());
-        if (section("Bodies of this scene", bodies.size(), true))
+        if (section("browser.bodies", bodies.size(), true))
             for (const auto& body : bodies) {
                 const auto id = body.value("id", std::string());
                 if (matches(id, find_) &&
@@ -338,7 +342,7 @@ void app::browser() {
                         chosen_.what == selection::kind::body && chosen_.name == id))
                     chosen_ = {selection::kind::body, id};
             }
-        if (section("Cameras of this scene", cameras.size(), true))
+        if (section("browser.cameras", cameras.size(), true))
             for (const auto& [id, camera] : cameras.items())
                 if (matches(id, find_) &&
                     row(id, "camera" + id, colour::camera,
@@ -350,9 +354,10 @@ void app::browser() {
         const char* name;
         ImU32 mark;
     };
-    for (const kind k : {kind{"Models", colour::ship}, kind{"Pictures", colour::effect},
-                         kind{"Sounds", colour::sound}, kind{"Rooms", colour::words},
-                         kind{"Conversations", hex(0xEE7E9B)}, kind{"Scripts", colour::faint}}) {
+    for (const kind k :
+         {kind{"browser.models", colour::ship}, kind{"browser.pictures", colour::effect},
+          kind{"browser.sounds", colour::sound}, kind{"browser.rooms", colour::words},
+          kind{"browser.conversations", hex(0xEE7E9B)}, kind{"browser.scripts", colour::faint}}) {
         const auto found = assets_.find(k.name);
         const std::size_t count = found == assets_.end() ? 0 : found->second.size();
         if (!section(k.name, count, false) || found == assets_.end())
@@ -367,26 +372,29 @@ void app::browser() {
 }
 
 void app::preview() {
-    ImGui::Begin("Preview", nullptr, ImGuiWindowFlags_NoScrollbar);
+    ImGui::Begin(panel("preview").c_str(), nullptr, ImGuiWindowFlags_NoScrollbar);
     if (!scene_.empty()) {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "Scene's own cameras");
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                           tr("preview.own_cameras").c_str());
         ImGui::SameLine(0, 20);
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "Given to the script");
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                           tr("preview.given").c_str());
         ImGui::SameLine();
         ImGui::SetNextItemWidth(std::max(120.0f, ImGui::GetContentRegionAvail().x - 260));
         std::string typed = given_;
-        if (ImGui::InputTextWithHint("##given", "nothing (JSON, as {\"system\": 2})", &typed,
+        if (ImGui::InputTextWithHint("##given", tr("preview.given_hint").c_str(), &typed,
                                      ImGuiInputTextFlags_EnterReturnsTrue)) {
             given_ = typed;
             read_scene();
         }
         ImGui::SameLine(0, 20);
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "Answers");
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                           tr("preview.answers").c_str());
         ImGui::SameLine();
         ImGui::SetNextItemWidth(-1);
         std::string answers = answers_;
-        if (ImGui::InputTextWithHint("##answers", "the defaults (as 1,2)", &answers,
+        if (ImGui::InputTextWithHint("##answers", tr("preview.answers_hint").c_str(), &answers,
                                      ImGuiInputTextFlags_EnterReturnsTrue)) {
             answers_ = answers;
             read_scene();
@@ -395,7 +403,7 @@ void app::preview() {
     refresh_picture();
     const ImVec2 room = ImGui::GetContentRegionAvail();
     if (!stage_trouble_.empty() || scene_.empty()) {
-        dim(scene_.empty() ? "This pack has no 3D scene to show." : stage_trouble_);
+        dim(scene_.empty() ? tr("preview.no_scene") : stage_trouble_);
     } else if (picture_.held && room.x > 0 && room.y > 0) {
         const float scale = std::min(room.x / static_cast<float>(picture_.width),
                                      room.y / static_cast<float>(picture_.height));
@@ -410,7 +418,7 @@ void app::preview() {
 }
 
 void app::inspector() {
-    ImGui::Begin("Inspector");
+    ImGui::Begin(panel("inspector").c_str());
     const auto title = [this](ImU32 mark, const std::string& name, const std::string& sub) {
         const ImVec2 at = ImGui::GetCursorScreenPos();
         ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + 3),
@@ -513,14 +521,13 @@ void app::inspector() {
     if (member) {
         const bool camera = chosen_.what == selection::kind::camera;
         title(camera ? colour::camera : body_colour(*member), chosen_.name,
-              (camera ? "A camera of " : "A body of ") + scene_);
+              tr(camera ? "inspector.camera_of" : "inspector.body_of", {scene_}));
         const std::string at = (camera ? "cameras/" : "bodies/") + chosen_.name;
         for (const auto& [key, value] : member->items())
             if (key != "id")
                 field(field, key, value, at + "/" + key);
         ImGui::Dummy(ImVec2(0, 6));
-        dim("A change is held, and seen in the preview, until Save. Drag a number, or click it "
-            "twice to type.");
+        dim(tr("inspector.held"));
     } else if (chosen_.what == selection::kind::call && chosen_.track < timeline_.tracks.size() &&
                chosen_.item < timeline_.tracks[chosen_.track].items.size()) {
         const auto& track = timeline_.tracks[chosen_.track];
@@ -531,16 +538,16 @@ void app::inspector() {
                            : track.kind == track_kind::words  ? colour::words
                            : track.kind == track_kind::screen ? colour::screen
                                                               : colour::craft;
-        title(mark, item.label, track.name);
-        ImGui::Text("From tick %lld (%.2f s)", static_cast<long long>(item.tick),
-                    static_cast<double>(item.tick) / ticks_a_second);
+        title(mark, item.label, track_name(track));
+        ImGui::TextUnformatted(
+            tr("inspector.from_tick", {std::to_string(item.tick), seconds(item.tick)}).c_str());
         if (item.end > item.tick)
-            ImGui::Text("to tick %lld (%.2f s)", static_cast<long long>(item.end),
-                        static_cast<double>(item.end) / ticks_a_second);
-        heading(font, "The call");
+            ImGui::TextUnformatted(
+                tr("inspector.to_tick", {std::to_string(item.end), seconds(item.end)}).c_str());
+        heading(font, tr("inspector.the_call").c_str());
         dim(item.call);
         ImGui::Dummy(ImVec2(0, 6));
-        dim("The playlist is read only: it shows what the scene's script does.");
+        dim(tr("inspector.read_only"));
     } else if (chosen_.what == selection::kind::asset) {
         title(colour::effect, leaf(chosen_.name), chosen_.name);
         std::error_code error;
@@ -549,7 +556,7 @@ void app::inspector() {
                 std::filesystem::path(std::u8string(chosen_.name.begin(), chosen_.name.end())),
             error);
         if (!error)
-            ImGui::Text("%llu bytes", static_cast<unsigned long long>(bytes));
+            ImGui::TextUnformatted(tr("inspector.bytes", {std::to_string(bytes)}).c_str());
         if (chosen_.name.ends_with(".png")) {
             if (asset_shown_ != chosen_.name) {
                 asset_shown_ = chosen_.name;
@@ -567,27 +574,27 @@ void app::inspector() {
             }
         }
     } else if (!scene_.empty()) {
-        title(colour::screen, scene_, "A 3D scene");
+        title(colour::screen, scene_, tr("inspector.scene").c_str());
         for (const auto& one : scenes_) {
             if (one.name != scene_)
                 continue;
-            heading(font, "Its script");
+            heading(font, tr("inspector.its_script").c_str());
             if (one.script.empty())
-                dim("No script registers it.");
+                dim(tr("inspector.no_script"));
             else {
                 dim(one.script);
-                dim(one.script_is == "studio" ? "Written by the studio."
-                                              : "Written by hand, so the studio only reads it.");
+                dim(tr(one.script_is == "studio" ? "inspector.script_studio"
+                                                 : "inspector.script_hand"));
             }
         }
-        heading(font, "Its set file");
+        heading(font, tr("inspector.its_set").c_str());
         dim(file);
         if (set_.is_object()) {
             for (const auto& [key, value] : set_.items())
                 if (key != "bodies" && key != "cameras" && key != "format")
                     field(field, key, value, key);
         } else {
-            dim("It has no set file.");
+            dim(tr("inspector.no_set"));
         }
     }
     ImGui::End();
@@ -596,34 +603,35 @@ void app::inspector() {
         changed();
         last_command_ = command;
         can_undo_ = true;
-        hint_ = "Changed. Save writes it to the pack.";
+        hint_ = tr("hint.changed");
     }
 }
 
 void app::close_question() {
     if (asking_)
-        ImGui::OpenPopup("Changes not saved");
+        ImGui::OpenPopup("###close");
     const ImVec2 middle = ImGui::GetMainViewport()->GetCenter();
     ImGui::SetNextWindowPos(middle, ImGuiCond_Appearing, ImVec2(.5f, .5f));
-    if (!ImGui::BeginPopupModal("Changes not saved", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (!ImGui::BeginPopupModal((tr("close.title") + "###close").c_str(), nullptr,
+                                ImGuiWindowFlags_AlwaysAutoResize))
         return;
-    ImGui::TextUnformatted("There are changes that are not saved.");
+    ImGui::TextUnformatted(tr("close.words").c_str());
     const auto done = [this](bool close) {
         asking_ = false;
         open_ = !close;
         ImGui::CloseCurrentPopup();
     };
-    if (ImGui::Button("Save and close")) {
+    if (ImGui::Button(tr("close.save").c_str())) {
         save();
         done(!on_.pack.unsaved());
     }
     ImGui::SameLine();
-    if (ImGui::Button("Close without saving")) {
+    if (ImGui::Button(tr("close.discard").c_str())) {
         run("discard", json::object());
         done(true);
     }
     ImGui::SameLine();
-    if (ImGui::Button("Stay"))
+    if (ImGui::Button(tr("close.stay").c_str()))
         done(false);
     ImGui::EndPopup();
 }
