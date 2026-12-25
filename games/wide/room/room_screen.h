@@ -79,6 +79,12 @@ public:
         /// Makes the trade page with the species `species` to open over the room (`r.trade`):
         /// its screen, or null with `why` (none: the game has no trade pages for rooms).
         std::function<std::unique_ptr<ui::screen>(int species, std::string& why)> trade;
+        /// Makes the page that changes the pilot's looks to open over the room (`r.pilot_looks`):
+        /// its screen, or null with `why`. As the player keeps a choice, `kept` is given what the
+        /// pilot wears now (none: this program opens no such page).
+        std::function<std::unique_ptr<ui::screen>(
+            std::shared_ptr<std::optional<pilot_worn>> kept, std::string& why)>
+            looks;
         /// Opens the save dialog (`saving`) or the load dialog over the room: a save made from
         /// it keeps the room as `kept` (its name, arguments and state, as JSON) and resumes in it.
         /// A loaded game's first screen is put in `sink`. Null where no dialog is made (the game
@@ -271,6 +277,13 @@ private:
         std::make_shared<std::unique_ptr<ui::screen>>();
     /// The keys' dialog to put over the room, or the game loaded (none: neither).
     std::optional<ui::screen_action> file_keys(ui::screen_context& ctx);
+    /// The page of the pilot's looks a script asked for is open over the room: its serial, and
+    /// what the pilot wears once the player has kept a choice.
+    bool looks_page_ = false;
+    std::uint64_t looks_serial_ = 0;
+    std::shared_ptr<std::optional<pilot_worn>> looks_kept_;
+    /// Opens that page (put in `page`); false where it cannot be.
+    bool start_looks(std::uint64_t serial, std::unique_ptr<ui::screen>& page);
     /// The trade page a script asked for is open over the room: its serial, its trader and the
     /// deals made all told as it opened.
     bool trade_page_ = false;

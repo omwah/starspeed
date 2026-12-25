@@ -116,6 +116,11 @@ ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
   look("seats_right", LINES.seats_right)
   for _, id in ipairs({ "bottle", "painting", "plants", "cargo", "mending" }) do look(id, LINES[id]) end
 
+  -- (The pilot's looks are changed at the locker; the pilot turns round in what was chosen.)
+  r.object("locker").on_click = function()
+    if r.pilot_looks() then pilot:face("s") end
+  end
+
   -- (Who walked here from the tug walks back to it.)
   r.object("hatch").on_click = function()
     if r.entry() == "walked" then r.go_to("ark_lock", { entry = "back" }) end

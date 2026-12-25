@@ -33,6 +33,8 @@ std::string example_of(std::string_view key) {
                                    : key == "costume"    ? "pilot_1"
                                    : key == "background" ? "pilot_room"
                                    : key == "title"      ? "Select your character"
+                                   : key == "looks_title" ? "Change your suit"
+                                   : key == "looks_done"  ? "Done"
                                                          : "Begin";
     return "\"" + std::string(key) + "\": \"" + std::string(value) + "\"";
 }
@@ -181,11 +183,18 @@ core::result<screens::pilot_page> read_pilot_page(const std::string& text, std::
              "'words' is missing. It gives what the page says, for example \"words\": {\"title\": "
              "\"Select your character\", \"suit\": \"Suit\", ...}.");
         const auto& said = file.at("words");
-        only(said, {"title", "suit", "colours", "name", "another", "begin", "back"}, "words: ");
+        only(said,
+             {"title", "suit", "colours", "name", "another", "begin", "back", "looks_title",
+              "looks_done"},
+             "words: ");
         page.words = {words(said, "title", "words: "),   words(said, "suit", "words: "),
                       words(said, "colours", "words: "), words(said, "name", "words: "),
                       words(said, "another", "words: "), words(said, "begin", "words: "),
-                      words(said, "back", "words: ")};
+                      words(said, "back", "words: "),  {}, {}};
+        if (said.contains("looks_title"))
+            page.words.looks_title = words(said, "looks_title", "words: ");
+        if (said.contains("looks_done"))
+            page.words.looks_done = words(said, "looks_done", "words: ");
         if (file.contains("name_length")) {
             const auto& n = file.at("name_length");
             need(n.is_number_integer() &&

@@ -197,6 +197,12 @@ def entries():
               "ark_elevator_over"):
         for kind in ("png", "json"):
             out.append(("sprites/boarding_%s.%s" % (n, kind), "tools/boarding_sheets.py", walk, inputs, None))
+    # the suit locker of the ark's bridge, laid over the room's picture
+    locker = BLENDER + "tools/bridge_locker.py -- tools/build/locker all && python3 tools/bridge_locker.py tools/build/locker ."
+    inputs = ["tools/%s" % n for n in ("bridge_locker.py", "bridge_room.py", "warden.py", "pictures.py", "blend.py", "quantise.py", "palette.json")]
+    for n in ("bridge_locker", "bridge_locker_floor"):
+        for kind in ("png", "json"):
+            out.append(("sprites/%s.%s" % (n, kind), "tools/bridge_locker.py", locker, inputs, sum(b"bridge_locker")))
     # the sets of the game's 3D scenes (scripts/scenes.lua), written by hand
     for n in SCENES_3D:
         out.append(("scenes/3d/%s.json" % n, HAND, "", [], None))

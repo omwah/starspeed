@@ -658,6 +658,12 @@ function r.var(name) end
 ---@param value integer
 function r.set_var(name, value) end
 
+---Opens the pilot page (pilot.json) over the room to change the suit and the colours, not the name, and waits until it
+---closes: whether the player kept a choice. The pilot in the room then wears it. For the room's function or an on_click
+---only.
+---@return boolean
+function r.pilot_looks() end
+
 ---Opens the trade page with a species over the room and waits until it closes: the deals made on it. The trader `by`
 ---(an object, its handle or id) is told as it opens and closes (its on_trade). For the room's function or an
 ---on_click only.

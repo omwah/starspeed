@@ -58,6 +58,19 @@ int depth_of(const nlohmann::json& value, int most) {
     return deepest + 1;
 }
 
+/// What the pilot of `chosen` wears in a room: every suit in the colours the game holds for it.
+room::pilot_worn worn_by(const screens::pilot_page& page, const screens::pilot_choice& chosen) {
+    room::pilot_worn out;
+    for (std::size_t i = 0; i < page.suits.size(); ++i) {
+        const auto& suit = page.suits[i];
+        if (i == chosen.suit || !out.dyes.contains(suit.costume))
+            out.dyes[suit.costume] =
+                screens::pilot_table(suit, i == chosen.suit ? chosen.scheme : 0);
+    }
+    out.costume = page.suits[chosen.suit].costume;
+    return out;
+}
+
 } // namespace
 
 core::result<saved_room> read_saved_room(const nlohmann::json& in) {
@@ -167,13 +180,9 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         screens::pilot_choice chosen;
         for (const auto [e, kept] : self->world().view<const variables, player_tag>().each())
             chosen = screens::pilot_chosen(*page, kept.values, kept.texts);
-        for (std::size_t i = 0; i < page->suits.size(); ++i) {
-            const auto& suit = page->suits[i];
-            if (i == chosen.suit || !setup.dyes.contains(suit.costume))
-                setup.dyes[suit.costume] =
-                    screens::pilot_table(suit, i == chosen.suit ? chosen.scheme : 0);
-        }
-        setup.pilot_costume = page->suits[chosen.suit].costume;
+        auto worn = worn_by(*page, chosen);
+        setup.pilot_costume = std::move(worn.costume);
+        setup.dyes = std::move(worn.dyes);
     }
     setup.cue_loops = [self](std::string_view cue) { return cue_loops(self->data().cues, cue); };
     // The words' and the strip's boxes: the pack's, each font they name one of the game's.
@@ -277,6 +286,31 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
             why_not = "the species " + std::to_string(species) +
                       " has no prices to trade at (prices.json)";
         return page;
+    };
+    a.looks = [self](std::shared_ptr<std::optional<room::pilot_worn>> kept,
+                     std::string& why_not) -> std::unique_ptr<ui::screen> {
+        const auto page = self->content_->pilot();
+        if (!page) {
+            why_not = "the game has no pilot to change the looks of (pilot.json)";
+            return nullptr;
+        }
+        const auto view = self->world().view<variables, player_tag>();
+        if (view.begin() == view.end()) {
+            why_not = "no game is being played";
+            return nullptr;
+        }
+        const auto& now = view.get<variables>(*view.begin());
+        auto held = screens::pilot_chosen(*page, now.values, now.texts);
+        held.name = screens::pilot_name_held(now.values, now.texts,
+                                             page->names.empty() ? "Pilot" : page->names.front());
+        return std::make_unique<screens::pilot_screen>(
+            page, std::move(held),
+            [self, page, kept](const screens::pilot_choice& chosen) -> std::unique_ptr<ui::screen> {
+                for (const auto [e, vars] : self->world().view<variables, player_tag>().each())
+                    screens::keep_pilot_looks(*page, chosen, vars.values, vars.texts);
+                *kept = worn_by(*page, chosen);
+                return nullptr;
+            });
     };
     a.deals = [self] { return self->deals_made_; };
     // (The save and load keys, in a game that says where it may be saved: a save from the room

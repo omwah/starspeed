@@ -105,6 +105,7 @@ MENDING = dict(x=-1.9, y=5.6, w=1.9, d=0.66)    # the cloth of things to mend, b
 BIN = dict(w=0.62, d=0.5, h=0.53)               # the low cases a part is fetched from and set down on
 BINS = ((2.5, 5.6), (6.35, 2.5))                # one between the consoles, one before the closed panel
 PAINTING = dict(x=7.45, z=4.55, w=1.9, h=1.25)  # Harbour's world, on the right bulkhead
+LOCKER = dict(x=-7.29, y=-0.35, w=1.0, d=0.66, h=2.5, turn=22)   # the suit locker, by the left wall (tools/bridge_locker.py)
 BOTTLE = dict(x=-0.99, y=-0.4)                  # the ship in a bottle, on the desk's left wing
 SILL = 1.35
 WINDOW_TOP = 5.6
@@ -138,12 +139,14 @@ AUTOMATON_SPEED = 104         # what their walk is timed for
 FITTER = ((7.72, 3.1), "nw")
 PORTER = (("spares", (BINS[0][0] - 0.65, BINS[0][1]), "e"), ("panel", (BINS[1][0] - 0.65, BINS[1][1]), "e"))
 
+BY_LOCKER = (-6.2, -1.3)  # where the pilot stands to change at the locker
 BY_HATCH = (HATCH["x"], 3.3)  # where the pilot comes in
 
 # The floor, and what stands on it: an outline and its holes (feet are kept a little off things).
 FLOOR = [(-5.35, NEAR), (5.35, NEAR), (6.3, -1.5), (6.12, -0.5), (6.12, 1.2), (7.35, 1.3),
          (8.0, 3.45), (6.0, 3.45), (6.0, 4.1), (3.1, 4.1), (3.1, FAR), (-3.1, FAR),
-         (-3.1, 4.1), (-5.5, 4.1), (-5.5, 2.95), (-6.7, 2.95), (-6.7, 3.45), (-8.35, 3.45), (-6.5, -1.5)]
+         (-3.1, 4.1), (-5.5, 4.1), (-5.5, 2.95), (-6.7, 2.95), (-6.7, 3.45), (-8.35, 3.45),
+         (-7.4, 0.7), (-6.6, 0.35), (-6.38, -1.0), (-6.5, -1.5)]
 DESK_HOLE = [(-1.5, -1.0), (1.5, -1.0), (1.5, 0.3), (-1.5, 0.3)]
 TABLE_HOLE = [(TABLE["x"] + 1.12 * math.cos(R(a)), TABLE["y"] + 1.05 * math.sin(R(a))) for a in range(0, 360, 45)]
 CASE_HOLE = [(CASE["x"] + sx * (CASE["w"] / 2 + 0.2), CASE["y"] + sy * (CASE["d"] / 2 + 0.2))
@@ -289,6 +292,10 @@ def set_file():
         spot("cargo", "Cargo containers", box_of(solid_box(CRATES["x"], CRATES["y"], 0, CRATES["w"], CRATES["d"], 1.65)), (6.1, -1.75), "n"),
         spot("mending", "Things to mend", box_of(solid_box(MENDING["x"], MENDING["y"], 0, MENDING["w"], MENDING["d"], 0.4)),
              (-0.7, 5.5), "w"),
+        # (Its picture is its own, laid over the room's, with what it changes of the floor under those who walk there.)
+        {"id": "locker_floor", "sprite": "bridge_locker_floor", "baseline": 1},
+        {"id": "locker", "name": "The suit locker", "sprite": "bridge_locker", "baseline": at(0, LOCKER["y"])[1],
+         "walk_to": at(*BY_LOCKER), "facing": "w"},
     ]
     # What stands before those who walk: the chart desk (its top, its column with the struts, its foot: an outline round all
     # three would take in bare floor), the case and the Warden's desk. A thing hides who is farther than its middle.

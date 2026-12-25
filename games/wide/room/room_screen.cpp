@@ -180,6 +180,23 @@ bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
     return true;
 }
 
+bool screen::start_looks(std::uint64_t serial, std::unique_ptr<ui::screen>& page) {
+    if (!assets_.looks) {
+        failure_ = "r.pilot_looks: this program opens no page of the pilot's looks over rooms";
+        return false;
+    }
+    std::string why;
+    looks_kept_ = std::make_shared<std::optional<pilot_worn>>();
+    page = assets_.looks(looks_kept_, why);
+    if (!page) {
+        failure_ = "r.pilot_looks: " + why;
+        return false;
+    }
+    looks_page_ = true;
+    looks_serial_ = serial;
+    return true;
+}
+
 bool screen::start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& page) {
     if (!assets_.trade) {
         failure_ = "r.trade: this program opens no trade pages over rooms";
@@ -620,7 +637,7 @@ void screen::point(ui::screen_context& ctx) {
 bool screen::at_rest() const {
     const auto& d = *assets_.room;
     return begun_ && !over_ && !assets_.script->blocking() && !d.choice() && !talk_ &&
-           !talk_page_ && !trade_page_ && !d.talking() && !d.leaving() && pending_act_ < 0;
+           !talk_page_ && !trade_page_ && !looks_page_ && !d.talking() && !d.leaving() && pending_act_ < 0;
 }
 
 bool screen::asks_player() const {
@@ -713,6 +730,17 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         // (A talk on its own page has ended as the room comes back.)
         if (std::exchange(talk_page_, false))
             d.talk_ended(talk_serial_);
+        // (The page of the pilot's looks has closed: the pilot stands there in what was kept.)
+        if (std::exchange(looks_page_, false)) {
+            const bool changed = looks_kept_->has_value();
+            if (changed)
+                if (auto worn = d.wear(std::move(**looks_kept_)); !worn) {
+                    failure_ = "r.pilot_looks: " + worn.error().message;
+                    return finish(ctx);
+                }
+            looks_kept_.reset();
+            d.looks_ended(looks_serial_, changed);
+        }
         // (The trade page has closed as the room comes back: its trader is told, then the thread
         // that asked for it goes on with the deals made.)
         if (std::exchange(trade_page_, false)) {
@@ -758,6 +786,10 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     std::unique_ptr<ui::screen> page;
     if (auto asked = d.take_talk(); asked && !d.leaving())
         if (!start_talk(ctx, *asked, page))
+            return finish(ctx);
+    // The page of the pilot's looks a script asked for: over the room.
+    if (const auto asked = d.take_looks(); asked && !d.leaving() && !page)
+        if (!start_looks(*asked, page))
             return finish(ctx);
     // A trade page a script asked for: over the room.
     if (auto asked = d.take_trade(); asked && !d.leaving() && !page) {

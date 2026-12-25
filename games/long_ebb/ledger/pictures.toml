@@ -70,7 +70,7 @@ path = "rooms/bridge.json"
 generator = "tools/bridge_room.py"
 command = "python3 tools/bridge_room.py ."
 inputs = ["tools/bridge_room.py"]
-sha256 = "a8c8fbd705534f833518b5ab520e2d0dc9ddf913350c6660f1329f7562b3c794"
+sha256 = "eec30f755119e3149438e9dca134bf08981436a6a4cfe65cb03e9211af959514"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1055,6 +1055,42 @@ generator = "tools/boarding_sheets.py"
 command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
 sha256 = "e74567d21d122eff5c1cd4dfafa1364ca9c967f2ea7ed5dbffa3bdf74eacf27b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bridge_locker.png"
+generator = "tools/bridge_locker.py"
+command = "blender --background --factory-startup --python tools/bridge_locker.py -- tools/build/locker all && python3 tools/bridge_locker.py tools/build/locker ."
+inputs = ["tools/bridge_locker.py", "tools/bridge_room.py", "tools/warden.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1356
+sha256 = "459eff51da3f4908887b0882581ea28b2e91d3692f99023f9815093f9a98c02a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bridge_locker.json"
+generator = "tools/bridge_locker.py"
+command = "blender --background --factory-startup --python tools/bridge_locker.py -- tools/build/locker all && python3 tools/bridge_locker.py tools/build/locker ."
+inputs = ["tools/bridge_locker.py", "tools/bridge_room.py", "tools/warden.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1356
+sha256 = "2dd9d5bcac100dc96d8d1b88601df33c6b0b27d390eca53b90216d2141554fab"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bridge_locker_floor.png"
+generator = "tools/bridge_locker.py"
+command = "blender --background --factory-startup --python tools/bridge_locker.py -- tools/build/locker all && python3 tools/bridge_locker.py tools/build/locker ."
+inputs = ["tools/bridge_locker.py", "tools/bridge_room.py", "tools/warden.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1356
+sha256 = "1d436b89e062558ef760b2e6a1b17364fae5628812d8126bed622763561a8fbd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/bridge_locker_floor.json"
+generator = "tools/bridge_locker.py"
+command = "blender --background --factory-startup --python tools/bridge_locker.py -- tools/build/locker all && python3 tools/bridge_locker.py tools/build/locker ."
+inputs = ["tools/bridge_locker.py", "tools/bridge_room.py", "tools/warden.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1356
+sha256 = "2ac383aa6a7237cb33cc318c175c31560c7b920f4543a35c0f7ce0ad93cfb77b"
 licence = "CC0-1.0"
 
 [[file]]

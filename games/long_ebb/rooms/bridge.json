@@ -1,7 +1,7 @@
 {
   "format": 3,
   "made_by": "tools/bridge_room.py",
-  "made_print": "c7a445925fca7a86645c68abc2b36bc47976bc87e5ef9cf566ea2cc2a3cf1c0d",
+  "made_print": "d726f3dbf0d09944142fad0a98ec415508de996e9deb5a2c22078ee2ed8e822c",
   "space": [1920, 1080],
   "backdrop": "bridge_room",
   "outline": false,
@@ -84,6 +84,15 @@
       "area": {"box": [684, 546, 187, 56]},
       "walk_to": [893, 594],
       "facing": "w"
+    },
+    {"id": "locker_floor", "sprite": "bridge_locker_floor", "baseline": 1},
+    {
+      "id": "locker",
+      "name": "The suit locker",
+      "sprite": "bridge_locker",
+      "baseline": 811,
+      "walk_to": [193, 856],
+      "facing": "w"
     }
   ],
   "entries": [{"id": "hatch", "at": [179, 665], "facing": "s"}, {"id": "walked", "at": [179, 665], "facing": "s"}],
@@ -108,6 +117,9 @@
         [259, 677],
         [271, 660],
         [101, 660],
+        [117, 764],
+        [197, 779],
+        [181, 841],
         [149, 866]
       ],
       "holes": [

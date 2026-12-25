@@ -52,6 +52,9 @@ struct pilot_suit {
 /// The words of the pilot screen.
 struct pilot_words {
     std::string title, suit, colours, name, another, begin, back;
+    /// The title and the button of the page as it changes the looks alone (`r.pilot_looks`; empty:
+    /// `title` and `begin`).
+    std::string looks_title, looks_done;
 };
 
 /// What a pack offers at a new game.
@@ -110,9 +113,9 @@ inline pilot_choice pilot_chosen(const pilot_page& page,
     return out;
 }
 
-/// Puts the choice into the game's variables.
-inline void keep_pilot(const pilot_page& page, const pilot_choice& chosen,
-                       std::map<std::string, std::int64_t>& numbers, text_map& texts) {
+/// Puts the suit and the colours of the choice into the game's variables, and leaves the name.
+inline void keep_pilot_looks(const pilot_page& page, const pilot_choice& chosen,
+                             std::map<std::string, std::int64_t>& numbers, text_map& texts) {
     if (chosen.suit >= page.suits.size())
         return;
     const auto& suit = page.suits[chosen.suit];
@@ -120,6 +123,14 @@ inline void keep_pilot(const pilot_page& page, const pilot_choice& chosen,
     if (chosen.scheme < suit.schemes.size())
         (void)set_text(numbers, texts, std::string(pilot_scheme_variable),
                        suit.schemes[chosen.scheme].id);
+}
+
+/// Puts the choice into the game's variables.
+inline void keep_pilot(const pilot_page& page, const pilot_choice& chosen,
+                       std::map<std::string, std::int64_t>& numbers, text_map& texts) {
+    if (chosen.suit >= page.suits.size())
+        return;
+    keep_pilot_looks(page, chosen, numbers, texts);
     (void)set_text(numbers, texts, std::string(pilot_name_variable), chosen.name);
 }
 
