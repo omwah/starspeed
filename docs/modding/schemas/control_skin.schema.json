@@ -11,14 +11,20 @@
     },
     "row": {
       "type": "integer",
+      "minimum": 8,
+      "maximum": 100,
       "description": "How tall a control of one line is."
     },
     "pad": {
       "type": "integer",
+      "minimum": 0,
+      "maximum": 32,
       "description": "The room inside a control or a panel."
     },
     "gap": {
       "type": "integer",
+      "minimum": 0,
+      "maximum": 32,
       "description": "The room between controls."
     },
     "clear": {
@@ -41,7 +47,7 @@
     },
     "theme": {
       "type": "object",
-      "description": "Colours by name (button, focus_edge...) that go over the skin's and the scheme's.",
+      "description": "Colours by name (button, focus_edge...) that go over the default's. A scheme other than midnight goes over these, and the page's own theme over all.",
       "additionalProperties": {
         "$ref": "#/$defs/colour"
       }
@@ -171,7 +177,8 @@
         },
         "border": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 1,
+          "maximum": 64
         },
         "tint": {
           "$ref": "#/$defs/tint"

@@ -214,7 +214,9 @@ bool control_set::set(control_page page, const render::renderer& r, const conten
         focus_index_ = now;
     if (follow_focus())
         lay_out(r, font, skin, area);
-    if (index_of(typing_) < 0)
+    // (Nor is a field typed in that has gone, or is greyed.)
+    if (const int typed = index_of(typing_);
+        typed < 0 || !placed_[static_cast<std::size_t>(typed)].focusable)
         typing_.clear();
     return true;
 }
@@ -784,8 +786,9 @@ void control_set::release_button(const input::input_state& in, int pointed,
     held_ = over ? pressing_ : std::string();
     if (in.code_down("mouse:left"))
         return;
-    // (Let go here, that is: one the game took from under the player's finger does nothing.)
-    if (over && in.released("ui.select"))
+    // (Let go here, that is, by the pointer's own button, whatever else is held: one the game took
+    // from under the player's finger does nothing.)
+    if (over && in.code_released("mouse:left"))
         activate(pointed, out);
     pressing_.clear();
 }
@@ -814,8 +817,17 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
         else if (moved)
             drag_bar(y);
     }
-    const bool busy = !dragging_.empty() || !bar_dragged_.empty() || !pressing_.empty();
     const int pointed = under(x, y);
+    // (A button let go and the pointer pressed again within one tick: the first press acts before
+    // the next is taken.)
+    if (clicked && !pressing_.empty()) {
+        if (pointed >= 0 && placed_[static_cast<std::size_t>(pointed)].focusable &&
+            placed_[static_cast<std::size_t>(pointed)].id == pressing_ &&
+            in.code_released("mouse:left"))
+            activate(pointed, out);
+        pressing_.clear();
+    }
+    const bool busy = !dragging_.empty() || !bar_dragged_.empty() || !pressing_.empty();
     if (moved) {
         pointer_hover_ = true;
         hover_ = pointed < 0 ? std::string() : placed_[static_cast<std::size_t>(pointed)].id;
@@ -836,7 +848,6 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
 
     const bool taken_by_bar = scroll_input(in);
     if (clicked) {
-        pressing_.clear();
         pointer_hover_ = true;
         if (!taken_by_bar && pointed >= 0 && placed_[static_cast<std::size_t>(pointed)].focusable) {
             focus_on(placed_[static_cast<std::size_t>(pointed)].id);

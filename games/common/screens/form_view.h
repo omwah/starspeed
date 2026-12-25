@@ -46,7 +46,7 @@ public:
         std::vector<work> worked;
     };
     asked handle(ui::screen_context& ctx);
-    /// Lays the page out as it now is, at the end of the tick.
+    /// Lays the page out as it now is, at the end of every tick that may have changed it.
     void settle(ui::screen_context& ctx);
     /// Does what the player did: the page keeps the value, and the number of the function to run is
     /// given back (-1: there is none), or nothing where the item is not there to be worked now.

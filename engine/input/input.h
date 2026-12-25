@@ -113,6 +113,9 @@ public:
         const auto it = press_counts_.find(code);
         return it == press_counts_.end() ? 0 : it->second;
     }
+    /// Whether the input named `code` was let go since the last `end_tick`. One let go after
+    /// `ignore_held` set it aside is not.
+    bool code_released(const input_code& code) const { return released_codes_.contains(code); }
     /// Every input that went down since the last `end_tick`.
     const std::set<input_code>& codes_pressed() const { return pressed_codes_; }
     /// The same in the order they went down (one let go and pressed again within the tick is there
@@ -182,7 +185,7 @@ private:
     std::set<input_code> held_;
     std::set<input_code> ignored_; ///< held, but not since the screen changed (see `ignore_held`)
     std::set<std::string> pressed_, released_, repeated_;
-    std::set<input_code> pressed_codes_;
+    std::set<input_code> pressed_codes_, released_codes_;
     std::vector<input_code> ordered_codes_;
     std::map<input_code, int> press_counts_; ///< how many times each of them went down
     pointer_space space_;

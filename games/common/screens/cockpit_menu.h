@@ -204,6 +204,7 @@ private:
     ui::control_set waiting_; ///< what says a key is waited for (`set_` keeps its place meanwhile)
     ui::control_skin skin_;
     bool dressed_ = false; ///< the skin's colours are in the palette
+    bool ticked_ = false;  ///< the controls have been laid out by a tick
     void dress();
     int row_height() const;
     /// The panel and, of it, how many lines show at once.

@@ -277,7 +277,8 @@ void form_view::lay_out(ui::screen_context& ctx) {
 }
 
 form_view::asked form_view::handle(ui::screen_context& ctx) {
-    if (!set_.laid_out())
+    // (A page asked anew since it was last laid out is judged by what it now says.)
+    if (changed_ || !set_.laid_out())
         lay_out(ctx);
     const auto& in = ctx.input;
     stir_ = in.any_pressed() || !in.codes_pressed().empty() || in.pointer_dx() != 0 ||
@@ -354,9 +355,9 @@ std::optional<int> form_view::take(const asked::work& work) {
 }
 
 void form_view::draw(ui::screen_context& ctx) {
+    // (As last laid out, by a tick: drawing changes nothing, so that a page plays the same whether
+    // or not it is drawn.)
     auto& r = ctx.renderer;
-    if (changed_)
-        lay_out(ctx);
     ui::install_image_palette(r, *look_.palette);
     r.clear(0, static_cast<render::color_index>(look_.look.clear));
     if (look_.look.backdrop)

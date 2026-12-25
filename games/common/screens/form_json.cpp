@@ -65,20 +65,28 @@ std::string in_marks(std::string_view name) {
     return "'" + std::string(name) + "'";
 }
 
-/// Whether `in` is a script's list with a hole in it (`{"Fuel", nil, "Tea"}`), which comes as a
-/// table by its numbers.
-bool has_hole(const json& in) {
+/// What keeps a script's table that holds entries in order from being a list, as a sentence, or
+/// nothing. Such a table comes by its numbers: it has a hole (`{"Fuel", nil, "Tea"}`), which
+/// `hole` says what to do about, or an entry with a name among them.
+std::string list_fault(const json& in, const char* hole = "Give every entry a value, for example "
+                                                         "\"\" for an empty cell.") {
     if (!in.is_object())
-        return false;
-    for (auto at = in.begin(); at != in.end(); ++at) {
-        const std::string& key = at.key();
-        if (key.size() > 1 && key[0] == '#' && key[1] >= '0' && key[1] <= '9')
-            return true;
-    }
-    return false;
+        return {};
+    bool numbered = false;
+    std::string name;
+    for (auto at = in.begin(); at != in.end(); ++at)
+        if (entry_number(at.key()).empty())
+            name = at.key();
+        else
+            numbered = true;
+    if (!numbered)
+        return {};
+    if (name.empty())
+        return std::string("the list has a hole: one of its entries is nil. ") + hole;
+    return "the list has an entry called '" + form_letters(name) +
+           "' among its entries. A list takes only values in order, without names, for example "
+           "{\"Quay\", \"Ember\"}: take the name away, or move it out of the list.";
 }
-constexpr const char* hole = "the list has a hole: one of its entries is nil. Give every entry a "
-                             "value, for example \"\" for an empty cell.";
 
 /// A list, or the empty table of a script, which may be either.
 bool is_list(const json& in) {
@@ -95,11 +103,12 @@ public:
     bool items(const json& at, std::string_view key, std::vector<form_item>& out,
                const std::string& where, form_part inside, int depth) {
         const auto list = at.find(key);
-        if (list != at.end() && has_hole(*list))
-            return in_.fail(where, in_marks(key) +
-                                       ": the list has a hole: one of its entries is nil. For an item "
-                                       "that is only there at times, write false, for example docked "
-                                       "and {button = \"Undock\"} or false.");
+        if (list != at.end())
+            if (const auto fault = list_fault(*list, "For an item that is only there at times, write "
+                                                     "false, for example docked and {button = "
+                                                     "\"Undock\"} or false.");
+                !fault.empty())
+                return in_.fail(where, in_marks(key) + ": " + fault);
         if (list == at.end() || !is_list(*list))
             return in_.fail(where, in_marks(key) + " must be a list of items, for example " +
                                        std::string(key) + " = {{button = \"Done\"}}.");
@@ -150,8 +159,8 @@ public:
 
     bool names(const json& in, std::vector<std::string>& out, const std::string& where,
                const std::string& what, int most) {
-        if (has_hole(in))
-            return in_.fail(where, what + ": " + hole);
+        if (const auto fault = list_fault(in); !fault.empty())
+            return in_.fail(where, what + ": " + fault);
         if (!in.is_array() || in.empty() || in.size() > static_cast<std::size_t>(most))
             return in_.fail(where, what + " must be a list of 1 to " + std::to_string(most) +
                                        " names, for example {\"Quay\", \"Ember\"}.");
@@ -165,8 +174,8 @@ public:
 
     bool rows(const json& in, std::size_t columns, std::vector<form_row>& out,
               const std::string& where) {
-        if (has_hole(in))
-            return in_.fail(where, std::string("the rows: ") + hole);
+        if (const auto fault = list_fault(in); !fault.empty())
+            return in_.fail(where, "the rows: " + fault);
         if (!is_list(in) || in.size() > static_cast<std::size_t>(ceilings::rows))
             return in_.fail(where, "the rows must be a list of at most " +
                                        std::to_string(ceilings::rows) +
@@ -183,9 +192,16 @@ public:
 private:
     bool row(const json& in, std::size_t columns, form_row& out, const std::string& where) {
         const json* cells = &in;
-        if (has_hole(in))
-            return in_.fail(where, hole);
         if (in.is_object() && !in.empty()) {
+            bool numbered = false, named = false;
+            for (auto at = in.begin(); at != in.end(); ++at)
+                (entry_number(at.key()).empty() ? named : numbered) = true;
+            if (numbered && named)
+                return in_.fail(where, "a row is either a list of words or a table with 'cells', not "
+                                       "both at once, and no word of it may be nil: write, for "
+                                       "example, {cells = {\"Fuel\", 4}, enabled = false}.");
+            if (numbered)
+                return in_.fail(where, list_fault(in));
             if (!known_keys(in_, in, {"cells", "enabled", "why", "tip"}, where) ||
                 !in_.flag(in, "enabled", out.enabled, where) ||
                 !words(in, "why", out.why, where, false, true) ||
@@ -196,8 +212,8 @@ private:
                 return in_.fail(where, "'cells' is needed: the words of the row, for example "
                                        "{cells = {\"Fuel\", 4}, enabled = false}.");
             cells = &*found;
-            if (has_hole(*cells))
-                return in_.fail(where, std::string("'cells': ") + hole);
+            if (const auto fault = list_fault(*cells); !fault.empty())
+                return in_.fail(where, "'cells': " + fault);
         }
         if (!cells->is_array()) {
             out.cells.emplace_back();
@@ -272,6 +288,12 @@ private:
         if (at.contains("id"))
             return in_.fail(where, "it has the same id as " + first->second + ": " + in_marks(id) +
                                        ". Give each an id of its own.");
+        if (out.part == form_part::list || out.part == form_part::tabs)
+            return in_.fail(where, "it is the second " +
+                                       std::string(out.part == form_part::list ? "list" : "strip of tabs") +
+                                       " with no 'id', as " + first->second +
+                                       " is, and the page could not tell them apart. Give one of "
+                                       "them an id, for example id = \"second\".");
         return in_.fail(where, "it is the same as " + first->second +
                                    ", " + a_part(out.part) +
                                    " with the same words, and the page could not tell them apart. Give "
@@ -334,7 +356,12 @@ private:
             std::string all;
             for (const auto k : own)
                 all += std::string(k) + ", ";
-            return in_.fail(where, a_part(part) + " has nothing called " + in_marks(form_letters(key)) +
+            const auto number = entry_number(key);
+            return in_.fail(where, a_part(part) +
+                                       (number.empty()
+                                            ? " has nothing called " + in_marks(form_letters(key))
+                                            : " takes no value without a name, as its entry " +
+                                                  std::string(number) + " is") +
                                        ". It takes " + all +
                                        "id, enabled, why, tip, width, at and look.");
         }
@@ -460,8 +487,8 @@ private:
             const auto& list = at.at("tabs");
             if (!only(at, part, {"value", "change"}, where))
                 return false;
-            if (has_hole(list))
-                return in_.fail(where, std::string("'tabs': ") + hole);
+            if (const auto fault = list_fault(list); !fault.empty())
+                return in_.fail(where, "'tabs': " + fault);
             if (!list.is_array() || list.empty() || list.size() > ceilings::tabs)
                 return in_.fail(where, "'tabs' must be a list of 1 to " +
                                            std::to_string(ceilings::tabs) +
@@ -511,8 +538,8 @@ private:
             !in_.number(at, "lines", 1, 100, out.count, where))
             return false;
         if (const auto columns = at.find("columns"); columns != at.end()) {
-            if (has_hole(*columns))
-                return in_.fail(where, std::string("'columns': ") + hole);
+            if (const auto fault = list_fault(*columns); !fault.empty())
+                return in_.fail(where, "'columns': " + fault);
             if (!columns->is_array() || columns->empty() || columns->size() > ceilings::columns)
                 return in_.fail(where, "'columns' must be a list of 1 to " +
                                            std::to_string(ceilings::columns) +
@@ -704,7 +731,11 @@ core::result<form_item> read_form_items(const json& form, const core::layout_spa
         for (auto at = form.begin(); at != form.end(); ++at)
             if (at.key() != "kind" && at.key() != "title" && at.key() != "layout" &&
                 at.key() != "items" && std::ranges::find(look_keys, at.key()) == std::end(look_keys))
-                return in.fail("", "a form has nothing called " + in_marks(form_letters(at.key())) +
+                return in.fail("", (entry_number(at.key()).empty()
+                                        ? "a form has nothing called " +
+                                              in_marks(form_letters(at.key()))
+                                        : "a form takes no value without a name, as its entry " +
+                                              std::string(entry_number(at.key())) + " is") +
                                        ". It takes title, items, layout, palette, skin, scheme, "
                                        "theme, space, shape and area.");
         item_reader reader(in, pictures, space);

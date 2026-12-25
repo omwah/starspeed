@@ -87,3 +87,16 @@ TEST(pack_form_check, a_form_in_a_pack_of_an_older_format_is_an_error) {
     const auto found = check_pack(pack);
     EXPECT_NE(told(found, "pack format 7 brought: say format = 7"), nullptr) << all_of(found);
 }
+
+TEST(pack_form_check, a_skin_only_a_script_names_is_read_and_so_is_one_nothing_names) {
+    const auto pack = copy_of("skin");
+    std::ofstream(pack / "layouts/control_skins/scripted.json") << R"({"row": 3})";
+    std::ofstream(pack / "layouts/control_skins/unused.json") << R"({"pad": 99})";
+    std::ofstream(pack / "scripts/wheel.lua", std::ios::app) << "\n-- skin = 'scripted'\n";
+    const auto found = check_pack(pack);
+    for (const std::string name : {"scripted", "unused"}) {
+        const auto* p = told(found, "layouts/control_skins/" + name + ".json: '");
+        ASSERT_NE(p, nullptr) << name << "\n" << all_of(found);
+        EXPECT_FALSE(p->warning);
+    }
+}

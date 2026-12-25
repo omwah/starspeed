@@ -6,8 +6,12 @@
 #include "games/common/screens/form_json.h"
 #include "games/common/screens/form_view.h"
 #include "games/common/screens/mod_page.h"
+#include "games/common/ui/control_skin.h"
+#include "games/common/ui/controls.h"
+#include "games/common/ui/ui.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "input/recording.h"
+#include "render/indexed_renderer.h"
 #include "temp_root.h"
 
 #include <filesystem>
@@ -396,4 +400,173 @@ TEST(lua_form, the_order_book_is_kept_in_the_saved_game_and_replays_the_same) {
         EXPECT_EQ(wanted(other), row);
     }
     EXPECT_EQ(states[0], states[1]);
+}
+
+namespace {
+
+/// The page "next", a form of one button, which does `does` and closes.
+std::string next_page(const std::string& does) {
+    return "\nss.page('next', function() return {kind = 'form', palette = 'frame', items = {\n"
+           "{button = 'Add', choose = function() " +
+           does + "; return 'close' end}}} end)\n";
+}
+
+/// The form "t" after a page opened over it has closed and `codes` are pressed, drawn after every
+/// tick or never: the slider's value and the focus.
+std::string after_a_page_closes(bool drawn, const std::string& items, const std::string& first,
+                                const std::vector<std::string>& codes) {
+    const std::string name = std::string(drawn ? "drawn_" : "undrawn_") + first.substr(4);
+    auto p = run_form(name, form_of(items, "local total = 1" + next_page("total = 10")), {first});
+    const auto tick = [&] {
+        p.walk->tick();
+        if (drawn)
+            p.walk->picture();
+    };
+    const auto press = [&](const std::string& code) {
+        p.walk->feed({input::input_event::kind::button, code, true, 0, 0});
+        tick();
+        p.walk->feed({input::input_event::kind::button, code, false, 0, 0});
+    };
+    EXPECT_EQ(p.walk->screen_name(), "mod.small-trade.next");
+    press("key:return");
+    EXPECT_EQ(p.walk->screen_name(), "mod.small-trade.t");
+    tick(); // (the page is asked anew)
+    for (const auto& code : codes)
+        press(code);
+    tick();
+    return p.form() ? std::to_string(item(p, "slider:S").value) + " " + p.form()->controls().focus()
+                    : "none";
+}
+
+} // namespace
+
+TEST(lua_form, drawing_changes_nothing_after_a_page_opened_over_the_form_has_closed) {
+    const std::string opener =
+        R"({button = "Open", choose = function() total = 1; return {open = "next"} end},
+           {slider = "S", min = 0, max = 20, value = total, change = function(v) total = v end})";
+    const std::vector<std::string> moves{"key:down", "key:right"};
+    EXPECT_EQ(after_a_page_closes(true, opener, "key:return", moves), "11 slider:S");
+    EXPECT_EQ(after_a_page_closes(false, opener, "key:return", moves), "11 slider:S");
+    const std::string slider = R"({slider = "S", min = 0, max = 20, value = total,
+        change = function(v) total = v; if v == 2 then return {open = "next"} end end})";
+    EXPECT_EQ(after_a_page_closes(true, slider, "key:right", {"key:right"}), "11 slider:S");
+    EXPECT_EQ(after_a_page_closes(false, slider, "key:right", {"key:right"}), "11 slider:S");
+}
+
+TEST(lua_form, a_whole_number_a_script_holds_with_a_fraction_is_taken_as_whole) {
+    auto p = run_form("floats", form_of(R"({slider = "S", min = 0.0, max = 200 / 2, value = 40 / 2},
+      {words = 10 / 2})"));
+    ASSERT_TRUE(p.form());
+    EXPECT_EQ(item(p, "slider:S").value, 20);
+    EXPECT_EQ(item(p, "slider:S").high, 100);
+    EXPECT_EQ(p.form()->items().children.back().text, "5");
+    EXPECT_NE(refusal(form_of("{slider = 'S', min = 0, max = 5, value = 5 / 2}"))
+                  .find("'value' must be a whole number from 0 to 5"),
+              std::string::npos);
+}
+
+TEST(lua_form, a_name_among_a_lists_entries_is_not_told_as_a_hole) {
+    for (const auto& [items, words] : std::vector<std::pair<std::string, std::string>>{
+             {R"({"row": {"#1": {"button": "x"}, "foo": 1}})", "an entry called 'foo'"},
+             {R"({"choice": "x", "choices": {"#1": "a", "foo": "b"}})", "an entry called 'foo'"},
+             {R"({"button": "x", "#1": "y"})", "takes no value without a name, as its entry 1 is"},
+             {R"({"list": [{"#1": "a", "#2": "b", "tip": "t"}]})",
+              "either a list of words or a table with 'cells'"},
+             {R"({"list": ["a"]}, {"list": ["b"]})", "the second list with no 'id'"},
+             {R"({"tabs": [{"text": "a", "items": []}]}, {"tabs": [{"text": "b", "items": []}]})",
+              "the second strip of tabs with no 'id'"},
+             {R"({"slider": "x", "min": 0, "max": 5, "step": 0})", ", for example 1."},
+             {R"({"button": "x", "enabled": 1})", "true or false, for example true."}}) {
+        const auto said = wrong_with(items);
+        EXPECT_NE(said.find(words), std::string::npos) << items << "\n" << said;
+        EXPECT_EQ(said.find("#1"), std::string::npos) << said;
+        EXPECT_EQ(said.find("is nil"), std::string::npos) << said;
+    }
+}
+
+namespace {
+
+/// A set of controls worked by hand: a button "Go" over a text field "T".
+struct worked_controls {
+    render::indexed_renderer renderer;
+    content::font font;
+    input::bindings bound = ui::default_bindings();
+    input::input_state in{bound};
+    ui::control_set set;
+    bool greyed = false;
+
+    worked_controls() {
+        font.first_char = 32, font.glyph_count = 95, font.height = 8, font.fixed_width = 6;
+        font.glyphs.assign(95, std::vector<std::uint8_t>(8, 0xF8));
+        renderer.begin_frame({640, 360, core::layout_space::pixel_shape::square});
+        in.set_space({640, 360, 1});
+        lay_out();
+        const auto a = set.find("button:Go") ? set.find("button:Go")->area : set.find("Go")->area;
+        in.handle({input::input_event::kind::pointer, {}, false, a.x + a.w / 2, a.y + a.h / 2});
+        tick();
+    }
+    void lay_out() {
+        ui::control_page page;
+        page.button("Go");
+        page.text_field("T", "", 8, {.enabled = !greyed});
+        set.set(std::move(page), renderer, font, ui::control_skin{}, {0, 0, 640, 360});
+    }
+    void code(const char* name, bool down) {
+        in.handle({input::input_event::kind::button, name, down, 0, 0});
+    }
+    /// One tick: how many times a button was taken.
+    int tick() {
+        int taken = 0;
+        for (const auto& e : set.handle(in))
+            taken += e.what == ui::control_event::kind::chosen;
+        in.end_tick();
+        lay_out();
+        return taken;
+    }
+};
+
+} // namespace
+
+TEST(controls, a_button_let_go_and_pressed_again_in_one_tick_is_taken_each_time) {
+    worked_controls c;
+    c.code("mouse:left", true);
+    EXPECT_EQ(c.tick(), 0);
+    c.code("mouse:left", false);
+    c.code("mouse:left", true);
+    EXPECT_EQ(c.tick(), 1);
+    c.code("mouse:left", false);
+    EXPECT_EQ(c.tick(), 1);
+}
+
+TEST(controls, the_pointers_own_release_takes_a_button_whatever_else_is_held) {
+    worked_controls c;
+    c.code("mouse:left", true);
+    EXPECT_EQ(c.tick(), 0);
+    c.code("key:return", true);
+    EXPECT_EQ(c.tick(), 0);
+    c.code("mouse:left", false);
+    EXPECT_EQ(c.tick(), 1);
+    c.code("key:return", false);
+    EXPECT_EQ(c.tick(), 0);
+    // (A press the game takes from under the player's finger does nothing.)
+    c.code("mouse:left", true);
+    EXPECT_EQ(c.tick(), 0);
+    c.in.ignore_held();
+    EXPECT_EQ(c.tick(), 0);
+    c.code("mouse:left", false);
+    EXPECT_EQ(c.tick(), 0);
+}
+
+TEST(controls, a_text_field_greyed_while_typed_in_is_typed_in_no_longer) {
+    worked_controls c;
+    c.code("key:down", true);
+    c.tick();
+    c.code("key:down", false);
+    c.code("key:return", true);
+    c.tick();
+    c.code("key:return", false);
+    ASSERT_TRUE(c.set.typing());
+    c.greyed = true;
+    c.lay_out();
+    EXPECT_FALSE(c.set.typing());
 }

@@ -119,8 +119,12 @@ screen_action cockpit_menu_screen::take(screen_context& ctx, std::size_t line) {
 }
 
 screen_action cockpit_menu_screen::update_controls(screen_context& ctx) {
-    if (!set_.laid_out())
+    // (The first tick lays the page out afresh: one drawn before it was laid out from the lines as
+    // they were then, and a click is not to be judged by that.)
+    if (!std::exchange(ticked_, true)) {
+        set_ = {};
         lay_out(ctx.renderer);
+    }
     for (const auto& event : set_.handle(ctx.input)) {
         if (event.what == ui::control_event::kind::back) {
             if (!has_back_)

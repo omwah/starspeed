@@ -15,6 +15,25 @@ namespace starspeed::games::screens {
 
 using nlohmann::json;
 
+std::string_view entry_number(std::string_view key) {
+    if (key.size() < 2 || key[0] != '#' ||
+        !std::ranges::all_of(key.substr(1), [](char c) { return c >= '0' && c <= '9'; }))
+        return {};
+    return key.substr(1);
+}
+
+namespace {
+
+/// That there is nothing called `key` here: a script's table gives an entry with no name one of
+/// its number, which is told as such.
+std::string not_here(std::string_view key) {
+    const auto number = entry_number(key);
+    return number.empty() ? "there is nothing called '" + std::string(key) + "' here"
+                          : "there is a value without a name here, the entry " + std::string(number);
+}
+
+} // namespace
+
 bool known_keys(sequence::json_reader& reader, const json& in,
                 std::initializer_list<std::string_view> known, const std::string& where) {
     std::string all;
@@ -24,8 +43,8 @@ bool known_keys(sequence::json_reader& reader, const json& in,
         return reader.fail(where, "this must be an object, which may have " + all + ".");
     for (const auto& [key, value] : in.items())
         if (std::ranges::find(known, std::string_view(key)) == known.end())
-            return reader.fail(where, "there is nothing called '" + key +
-                                          "' here. What there may be is " + all + ".");
+            return reader.fail(where, not_here(key) + ". What there may be is " + all +
+                                          ", for example {" + std::string(*known.begin()) + " = ...}.");
     return true;
 }
 
@@ -113,8 +132,10 @@ namespace {
 using tint_map = std::array<std::uint8_t, 256>;
 
 bool no_such_colour(sequence::json_reader& in, const std::string& name, const std::string& where) {
-    return in.fail(where, "'" + name +
-                              "' is not a colour of the theme. A colour is a palette entry from 0 "
+    return in.fail(where, (entry_number(name).empty()
+                               ? "'" + name + "' is not a colour of the theme"
+                               : not_here(name)) +
+                              ". A colour is a palette entry from 0 "
                               "to 255, -1 for one that is not drawn, or a name such as "
                               "\"button\", \"panel_edge\" or \"text\".");
 }
@@ -296,8 +317,11 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
             std::string all;
             for (const auto part : ui::look_parts())
                 all += (all.empty() ? "" : ", ") + std::string(part);
-            return in.fail(where + ".looks", "no control has a part called '" + name +
-                                                 "'. The parts a look can be given for are " + all +
+            return in.fail(where + ".looks",
+                           (entry_number(name).empty()
+                                ? "no control has a part called '" + name + "'"
+                                : not_here(name)) +
+                               ". The parts a look can be given for are " + all +
                                                  ".");
         }
         if (!known_keys(in, look, {"normal", "focused", "held", "greyed"}, at_look))

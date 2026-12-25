@@ -81,6 +81,8 @@ void input_state::handle(const input_event& e) {
     }
     if (e.pressed && !held_.contains(e.code))
         pressed_codes_.insert(e.code), ordered_codes_.push_back(e.code), ++press_counts_[e.code];
+    if (!e.pressed && code_down(e.code))
+        released_codes_.insert(e.code);
     if (e.pressed)
         held_.insert(e.code);
     else
@@ -114,6 +116,7 @@ void input_state::end_tick() {
     released_.clear();
     repeated_.clear();
     pressed_codes_.clear();
+    released_codes_.clear();
     ordered_codes_.clear();
     press_counts_.clear();
     const auto rest = [](int value, int by) { return value - divided(value, by) * by; };

@@ -4046,6 +4046,17 @@ private:
             const auto asked = [&](const std::string& file) {
                 return named(read_text(dir_ / file).value_or(std::string()), path);
             };
+            // (A skin a look's file names was read with it; any other is read here, named by a
+            // script or by none.)
+            if (const auto text = read_text(dir_ / path);
+                text && !json::parse(*text, nullptr, false).is_discarded() &&
+                std::ranges::none_of(files, asked)) {
+                sc::form_look_asked look;
+                look.keys = json::object({{"skin", stem_of(path)}});
+                look.what = "the look of a form";
+                if (const auto read = sc::read_form_look(look, sources); !read)
+                    add(path, "(file)", read.error().message);
+            }
             if (!named(scripts, path) && std::ranges::none_of(files, asked) &&
                 !(has("layouts/controls_test.json") && asked("layouts/controls_test.json")))
                 add_warning(path, "(file)",

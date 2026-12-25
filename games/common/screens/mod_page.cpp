@@ -171,7 +171,11 @@ screen_action mod_page_screen::update(screen_context& ctx) {
     // (What a page opened from this one did may show here.)
     if (!shown_ || std::exchange(covered_, false)) {
         shown_ = true;
-        return refresh(ctx.renderer) ? screen_action::none() : screen_action::pop();
+        if (!refresh(ctx.renderer))
+            return screen_action::pop();
+        if (shows_form())
+            form_->settle(ctx);
+        return screen_action::none();
     }
     if (shows_form())
         return update_form(ctx);
@@ -270,6 +274,7 @@ screen_action mod_page_screen::update_form(screen_context& ctx) {
                 return screen_action::pop();
             if (answer.then == page_answer::what::open && answer.next) {
                 covered_ = true;
+                form_->settle(ctx);
                 return screen_action::push(std::move(answer.next));
             }
         }

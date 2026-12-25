@@ -46,11 +46,15 @@ bool json_reader::fail(std::string_view where, std::string_view why) {
 
 bool json_reader::keys(const nlohmann::json& in, std::initializer_list<std::string_view> known,
                        std::string_view where) {
+    std::string all;
+    for (const auto key : known)
+        all += (all.empty() ? "" : ", ") + in_quotes(key);
     if (!in.is_object())
-        return fail(where, "must be an object");
+        return fail(where, "must be an object, which may have " + all + ", for example {}.");
     for (const auto& [key, value] : in.items())
         if (std::ranges::find(known, std::string_view(key)) == known.end())
-            return fail(where, "there is nothing called " + in_quotes(key));
+            return fail(where, "there is nothing called " + in_quotes(key) +
+                                   " here. What there may be is " + all + ".");
     return true;
 }
 
@@ -58,10 +62,14 @@ bool json_reader::number(const nlohmann::json& in, std::string_view key, int low
                          int& out, std::string_view where, bool needed) {
     const auto at = in.find(key);
     if (at == in.end())
-        return needed ? fail(where, in_quotes(key) + " is needed") : true;
+        return needed ? fail(where, in_quotes(key) + " is needed: give a whole number from " +
+                                        std::to_string(low) + " to " + std::to_string(high) +
+                                        ", for example " + std::to_string(low) + ".")
+                      : true;
     if (!whole_between(*at, low, high))
         return fail(where, in_quotes(key) + " must be a whole number from " + std::to_string(low) +
-                               " to " + std::to_string(high));
+                               " to " + std::to_string(high) + ", for example " +
+                               std::to_string(low) + ".");
     out = at->get<int>();
     return true;
 }
@@ -70,13 +78,17 @@ bool json_reader::words(const nlohmann::json& in, std::string_view key, std::str
                         std::string_view where, bool needed, bool plain) {
     const auto at = in.find(key);
     if (at == in.end())
-        return needed ? fail(where, in_quotes(key) + " is needed") : true;
+        return needed ? fail(where, in_quotes(key) +
+                                        " is needed: give words in quotes, for example \"Fuel\".")
+                      : true;
     if (!at->is_string() || at->get<std::string>().size() > 1000)
-        return fail(where, in_quotes(key) + " must be words (at most 1000 bytes)");
+        return fail(where, in_quotes(key) +
+                               " must be words (at most 1000 bytes) in quotes, for example \"Fuel\".");
     const auto value = at->get<std::string>();
     if (plain && !plain_name(value))
-        return fail(where,
-                    in_quotes(key) + " must be a plain name (letters, digits, '.', '-', '_')");
+        return fail(where, in_quotes(key) +
+                               " must be a plain name (letters, digits, '.', '-', '_'), for example "
+                               "\"cargo_1\".");
     out = value;
     return true;
 }
@@ -87,7 +99,7 @@ bool json_reader::flag(const nlohmann::json& in, std::string_view key, bool& out
     if (at == in.end())
         return true;
     if (!at->is_boolean())
-        return fail(where, in_quotes(key) + " must be true or false");
+        return fail(where, in_quotes(key) + " must be true or false, for example true.");
     out = at->get<bool>();
     return true;
 }
@@ -106,7 +118,8 @@ bool json_reader::alignment(const nlohmann::json& in, std::string_view key, alig
     else if (value == "right")
         out = align::right;
     else
-        return fail(where, in_quotes(key) + " must be \"left\", \"centre\" or \"right\"");
+        return fail(where, in_quotes(key) + " must be \"left\", \"centre\" or \"right\", for "
+                                            "example \"centre\".");
     return true;
 }
 
@@ -114,7 +127,8 @@ bool json_reader::space(const nlohmann::json& in, core::layout_space& out, std::
     if (const auto at = in.find("space"); at != in.end()) {
         const auto fits = [](const nlohmann::json& v) { return whole_between(v, 16, 4096); };
         if (!at->is_array() || at->size() != 2 || !fits((*at)[0]) || !fits((*at)[1]))
-            return fail(where, "'space' must be two whole numbers from 16 to 4096 (across, down)");
+            return fail(where, "'space' must be two whole numbers from 16 to 4096 (across, down), "
+                               "for example [640, 360].");
         out.width = (*at)[0].get<int>();
         out.height = (*at)[1].get<int>();
     }
@@ -126,7 +140,7 @@ bool json_reader::space(const nlohmann::json& in, core::layout_space& out, std::
     else if (shape == "tall")
         out.shape = core::layout_space::pixel_shape::tall;
     else if (in.contains("shape"))
-        return fail(where, "'shape' must be \"tall\" or \"square\"");
+        return fail(where, "'shape' must be \"tall\" or \"square\", for example \"square\".");
     return true;
 }
 

@@ -68,6 +68,9 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
 /// a few).
 sequence::picture_source once_each(sequence::picture_source from);
 
+/// The number of a key a script's table gives an entry with no name ("#2": "2"), or nothing.
+std::string_view entry_number(std::string_view key);
+
 /// Whether `in` is an object with no keys but `known`; else says so, and which there are.
 bool known_keys(sequence::json_reader& reader, const nlohmann::json& in,
                 std::initializer_list<std::string_view> known, const std::string& where);

@@ -8,6 +8,8 @@
 #include "games/common/world/components.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <expected>
 #include <lauxlib.h>
 #include <lua.h>
@@ -43,6 +45,19 @@ std::string lettering(std::string_view text) {
             out += '?';
     }
     return out;
+}
+
+/// Makes each number of `value` that is exactly whole a whole one: Lua holds what a division
+/// gives (40 / 2) with a fraction, and a form takes it as the 20 it is.
+void whole_numbers(nlohmann::json& value) {
+    constexpr double most = 9007199254740992.0; // (above it a number stands for more than one)
+    if (value.is_structured())
+        for (auto& child : value)
+            whole_numbers(child);
+    else if (value.is_number_float())
+        if (const double number = value.get<double>();
+            std::abs(number) <= most && std::trunc(number) == number)
+            value = static_cast<std::int64_t>(number);
 }
 
 /// Pushes the field `name` of the table at `table`, read raw.
@@ -310,6 +325,7 @@ read_result<page_content> open_page::read(lua_State* l) {
                                    form.error() +
                                    ". A form is made of words, numbers, true and false, functions, "
                                    "and tables of those.");
+        whole_numbers(*form);
         out.form = std::make_shared<const nlohmann::json>(std::move(*form));
     } else {
         return std::unexpected("there is no kind of page '" + lettering(*kind) + "'");
