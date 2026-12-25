@@ -1,11 +1,13 @@
 #include "studio/window/app.h"
 
+#include "games/wide/scene3d/scene3d_set.h"
 #include "studio/window/strings.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <exception>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -103,10 +105,15 @@ app::~app() {
 std::optional<json> app::run(const std::string& command, const json& args, bool shown) {
     if (shown)
         last_command_ = typed(command, args);
-    auto done = run_command(on_, command, args);
+    core::result<json> done;
+    // (What a command throws, as the standard library does, is told: the changes held are kept.)
+    try {
+        done = run_command(on_, command, args);
+    } catch (const std::exception& thrown) {
+        done = core::fail(core::errc::io, tr("error.command_failed", {command, thrown.what()}));
+    }
     if (!done) {
-        hint_ = done.error().message;
-        hint_bad_ = true;
+        tell(done.error().message);
         return std::nullopt;
     }
     if (shown) {
@@ -114,6 +121,11 @@ std::optional<json> app::run(const std::string& command, const json& args, bool 
         hint_bad_ = false;
     }
     return std::move(*done);
+}
+
+void app::tell(std::string trouble) {
+    hint_ = std::move(trouble);
+    hint_bad_ = true;
 }
 
 void app::read_pack() {
@@ -175,14 +187,30 @@ void app::open_scene(const std::string& name) {
 /// The set, the timeline and the preview of the scene chosen, read afresh.
 void app::read_scene() {
     set_ = json();
+    set_trouble_.clear();
     timeline_ = {};
     timeline_trouble_.clear();
     shown_ = -1;
     set_time_.reset();
     if (scene_.empty())
         return;
-    if (const auto shown = run("scene.show", {{"scene", scene_}}, false))
-        set_ = shown->value("set", json());
+    // (Only a set the game reads is taken in: the panels rely on its values being of their kinds.)
+    if (const auto shown = run("scene.show", {{"scene", scene_}}, false)) {
+        const std::string file = "scenes/3d/" + scene_ + ".json";
+        const auto text = on_.pack.read(file);
+        std::string why;
+        if (!text)
+            why = text.error().message;
+        else if (*text)
+            if (const auto read = games::scene3d::read_set(**text, file); !read)
+                why = read.error().message;
+        if (why.empty())
+            set_ = shown->value("set", json());
+        else
+            set_trouble_ = tr("error.set_unreadable", {scene_, why});
+    }
+    if (!set_trouble_.empty())
+        tell(set_trouble_);
     // (A scene set where its trigger was cannot be played with nothing given: the first system is
     // given, and the field above the picture says so.)
     if (given_.empty() && set_.is_object() && set_.contains("system") &&
@@ -193,6 +221,11 @@ void app::read_scene() {
         fs::last_write_time(on_.pack.dir() / path_of("scenes/3d/" + scene_ + ".json"), error);
     if (!error)
         set_time_ = at;
+
+    if (!set_trouble_.empty()) {
+        timeline_trouble_ = stage_trouble_ = set_trouble_;
+        return;
+    }
 
     const auto answers = answers_of(answers_);
     json args{{"scene", scene_}, {"answers", answers}};

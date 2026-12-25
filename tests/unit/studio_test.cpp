@@ -493,4 +493,27 @@ TEST(StudioCommandLine, AChangeIsSavedAndAnsweredAsOneLine) {
               std::string::npos);
 }
 
+TEST(studio_words, what_is_refused_is_said_in_whole_sentences) {
+    auto on = opened(fresh("studio_sentences"));
+    const std::vector<std::pair<std::string, json>> asked{
+        {"no.such", json::object()},
+        {"undo", json::object()},
+        {"redo", json::object()},
+        {"pack.list", {{"kind", "clouds"}}},
+        {"scene.show", {{"scene", "nowhere"}}},
+        {"scene.copy", {{"scene", "ashgate_hail"}, {"to", "ashgate_hail"}}},
+        {"scene.copy", {{"scene", "ashgate_hail"}, {"to", "other"}, {"ticks", 0}}},
+        {"scene.log", json::object()},
+        {"scene.log", {{"scene", "ashgate_hail"}, {"answers", json::array({"a"})}}},
+        {"scene.show", {{"scene", 5}}},
+        {"scene.show", json::object()}};
+    for (const auto& [command, args] : asked) {
+        const auto said = refused(on, command, args);
+        ASSERT_FALSE(said.empty()) << command;
+        EXPECT_TRUE(std::isupper(static_cast<unsigned char>(said.front())))
+            << command << ": " << said;
+        EXPECT_EQ(said.back(), '.') << command << ": " << said;
+    }
+}
+
 } // namespace

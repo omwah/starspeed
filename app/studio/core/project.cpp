@@ -171,8 +171,10 @@ struct stored_history {
         const json doc = json::parse(**text, nullptr, false);
         const auto broken = [&]() {
             return core::fail(core::errc::bad_format,
-                              utf8(dir / "history.json") +
-                                  ": the undo history cannot be read; move it away to go on");
+                              "The studio cannot read the undo history in " +
+                                  utf8(dir / "history.json") +
+                                  ". Move that file away to go on; the pack itself is not "
+                                  "changed.");
         };
         if (!doc.is_object())
             return broken();
@@ -239,9 +241,11 @@ public:
         fs::create_directories(state, error);
         const fs::path held = state / "lock";
         if (!fs::create_directory(held, error) || error)
-            return core::fail(core::errc::io,
-                              "another starspeed-studio is writing this pack (if none is, remove " +
-                                  utf8(held) + ")");
+            return core::fail(
+                core::errc::io,
+                "Another starspeed-studio is writing this pack, so nothing was written. "
+                "Wait for it to finish. If none is running, remove the folder " +
+                    utf8(held) + " and try again.");
         return lock(held);
     }
     lock(lock&& other) noexcept : held_(std::exchange(other.held_, {})) {}
@@ -267,14 +271,22 @@ core::result<std::optional<std::string>> read_text(const fs::path& path) {
     if (status.type() == fs::file_type::not_found)
         return std::optional<std::string>();
     if (error || status.type() != fs::file_type::regular)
-        return core::fail(core::errc::io, utf8(path) + ": is not a file that can be read");
+        return core::fail(core::errc::io, "The studio cannot read " + utf8(path) +
+                                              ", because it is not an ordinary file.");
     const auto size = fs::file_size(path, error);
-    if (error || size > largest_file)
-        return core::fail(core::errc::io, utf8(path) + ": is too large or cannot be read");
+    if (error)
+        return core::fail(core::errc::io, "The studio cannot read " + utf8(path) +
+                                              ". The system says: " + error.message() + ".");
+    if (size > largest_file)
+        return core::fail(core::errc::io, "The studio did not read " + utf8(path) +
+                                              ", because it has " + std::to_string(size) +
+                                              " bytes and the studio reads at most " +
+                                              std::to_string(largest_file) + ".");
     std::ifstream in(path, std::ios::binary);
     std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     if (!in || text.size() != size)
-        return core::fail(core::errc::io, utf8(path) + ": cannot be read");
+        return core::fail(core::errc::io, "The studio cannot read " + utf8(path) +
+                                              ". Check that you may read the file.");
     return std::optional(std::move(text));
 }
 
@@ -311,7 +323,9 @@ core::result<project> project::open(const fs::path& dir, const fs::path& state_d
     const fs::path real = fs::canonical(dir, error);
     if (error || !fs::is_regular_file(real / "game.toml", error))
         return core::fail(core::errc::not_found,
-                          utf8(dir) + ": is not a pack (a folder with a game.toml)");
+                          utf8(dir) +
+                              " is not a pack. Give the folder of a pack, which has a file named "
+                              "game.toml in it.");
     project out;
     out.dir_ = real;
     out.state_ = fs::absolute(state_dir) / hash_of(utf8(real)).substr(0, 16);
@@ -435,8 +449,9 @@ core::result<std::vector<std::string>> project::save() {
             return std::unexpected(now.error());
         if (*now != change.before)
             return core::fail(core::errc::invalid,
-                              path + ": it was changed by something else since it was read; "
-                                     "nothing is written (discard, then make the change again)");
+                              "The studio wrote nothing, because " + path +
+                                  " was changed by something else since the studio read it. "
+                                  "Discard the changes held, then make them again.");
     }
     // (The history first: a change the history does not hold could not be taken back.)
     const auto done_before = history.done;
@@ -496,9 +511,9 @@ core::result<void> apply(const fs::path& dir, const step& change, bool back) {
             return std::unexpected(now.error());
         if (*now != (back ? file.after : file.before))
             return core::fail(core::errc::invalid,
-                              file.path + ": it was changed by something else since; " +
-                                  (back ? "it cannot be undone" : "it cannot be redone") +
-                                  " and nothing is written");
+                              std::string("The studio did not ") + (back ? "undo" : "redo") +
+                                  " the change, because " + file.path +
+                                  " was changed by something else since. Nothing was written.");
     }
     for (std::size_t i = 0; i < change.changes.size(); ++i) {
         const auto& file = change.changes[i];
@@ -529,7 +544,10 @@ core::result<step> project::undo() {
     if (auto ok = history.load(); !ok)
         return std::unexpected(ok.error());
     if (history.done.empty())
-        return core::fail(core::errc::not_found, "there is nothing to undo");
+        return core::fail(
+            core::errc::not_found,
+            "There is nothing to undo, because no saved change to this pack is left to take "
+            "back.");
     const step last = history.done.back();
     for (const auto& file : last.changes)
         if (const auto at = place_of(file.path); !at)
@@ -554,7 +572,10 @@ core::result<step> project::redo() {
         return staged_.back();
     }
     if (!staged_.empty())
-        return core::fail(core::errc::not_found, "there is nothing to redo");
+        return core::fail(
+            core::errc::not_found,
+            "There is nothing to redo, because a new change is held. Save or discard it "
+            "first.");
     const auto held = lock::take(state_);
     if (!held)
         return std::unexpected(held.error());
@@ -562,7 +583,10 @@ core::result<step> project::redo() {
     if (auto ok = history.load(); !ok)
         return std::unexpected(ok.error());
     if (history.undone.empty())
-        return core::fail(core::errc::not_found, "there is nothing to redo");
+        return core::fail(
+            core::errc::not_found,
+            "There is nothing to redo, because no change has been undone since the last "
+            "new one.");
     const step next = history.undone.back();
     for (const auto& file : next.changes)
         if (const auto at = place_of(file.path); !at)
@@ -605,7 +629,10 @@ core::result<void> project::copy_to(const fs::path& to) const {
             break;
     }
     if (error)
-        return core::fail(core::errc::io, "cannot copy the pack: " + error.message());
+        return core::fail(
+            core::errc::io,
+            "The studio could not copy the pack to check or preview it. The system says: " +
+                error.message() + ".");
     for (const auto& s : staged_)
         for (const auto& change : s.changes)
             if (change.after)

@@ -463,8 +463,11 @@ void app::inspector() {
         bool touched = false;
         if (now.is_boolean()) {
             bool on = now.get<bool>();
+            // (A click is the whole edit: written once, with no value held until it is left.)
             if (ImGui::Checkbox("##v", &on))
                 write(at, on);
+            ImGui::PopID();
+            return;
         } else if (now.is_number_integer()) {
             auto number = now.get<std::int64_t>();
             if (ImGui::DragScalar("##v", ImGuiDataType_S64, &number, 1.0f))
@@ -594,7 +597,7 @@ void app::inspector() {
                 if (key != "bodies" && key != "cameras" && key != "format")
                     field(field, key, value, key);
         } else {
-            dim(tr("inspector.no_set"));
+            dim(set_trouble_.empty() ? tr("inspector.no_set") : set_trouble_);
         }
     }
     ImGui::End();

@@ -156,7 +156,15 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             return 2;
         }
     }
-    return studio::run_window(on, options);
+    try {
+        return studio::run_window(on, options);
+    } catch (const std::exception& thrown) {
+        std::fprintf(stderr,
+                     "starspeed-studio: the window stopped because of an error, and changes that "
+                     "were not saved are lost. The system says: %s\n",
+                     thrown.what());
+        return 1;
+    }
 }
 #endif
 

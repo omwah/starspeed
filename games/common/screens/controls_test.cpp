@@ -40,10 +40,14 @@ bool read_cut(sequence::json_reader& in, const json& at, render::rect& out,
               const std::string& where) {
     const auto found = at.find("cut");
     if (found == at.end() || !found->is_array() || found->size() != 4)
-        return in.fail(where, "'cut' must be four numbers: x, y, width and height");
+        return in.fail(where,
+                       "'cut' must be a list of four numbers, the x, y, width and height of a "
+                       "part of the picture, for example [0, 0, 16, 16].");
     for (const auto& v : *found)
         if (!sequence::whole_between(v, 0, 4096))
-            return in.fail(where, "'cut' must be four numbers from 0 to 4096");
+            return in.fail(where,
+                           "each of the four numbers of 'cut' must be a whole number from 0 to "
+                           "4096, for example [0, 0, 16, 16].");
     out = {(*found)[0].get<int>(), (*found)[1].get<int>(), (*found)[2].get<int>(),
            (*found)[3].get<int>()};
     return true;
@@ -136,7 +140,9 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
             return false;
         out.picture = ui::cut_stretched(*tinted(sheet, tint), cut, border);
         if (!out.picture)
-            return in.fail(where, "the cut is not inside the picture, or too small for its border");
+            return in.fail(
+                where, "the 'cut' does not fit: it must lie inside the picture, and be wider and "
+                       "higher than twice the 'border'.");
     }
     return true;
 }
@@ -217,7 +223,10 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
                 return false;
             if (!sheet || cut.w < 1 || cut.h < 1 || cut.x + cut.w > sheet->width ||
                 cut.y + cut.h > sheet->height)
-                return in.fail("icon", "the cut is not inside the picture");
+                return in.fail(
+                    "icon",
+                    "the 'cut' does not fit: give x, y, width and height of a part that lies "
+                    "inside the picture, at least 1 wide and high.");
             content::image part;
             part.width = cut.w, part.height = cut.h;
             for (int y = cut.y; y < cut.y + cut.h; ++y) {

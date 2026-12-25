@@ -61,7 +61,7 @@ core::result<std::string> text_of(const project& pack, const std::string& path) 
     if (!text)
         return std::unexpected(text.error());
     if (!*text)
-        return missing("the pack has no " + path);
+        return missing("The pack has no file named " + path + ".");
     return std::move(**text);
 }
 
@@ -135,8 +135,8 @@ std::vector<std::string> names_in(const project& pack, std::string_view folder,
 core::result<std::string> set_of(const std::string& name, bool room) {
     if (!s3::scene_name(name))
         return refuse("'" + name +
-                      "' is no name: 1 to 24 lower case letters, digits and '_', "
-                      "starting with a letter");
+                      "' cannot be used as a name. A name has 1 to 24 lower case letters, digits "
+                      "and '_', and starts with a letter, for example quiet_hail.");
     return room ? games::room::set_path(name) : s3::set_path(name);
 }
 
@@ -193,8 +193,9 @@ core::result<void> keeps_names(const project& pack, const std::string& path,
         if (std::ranges::find(kept, name) == kept.end() &&
             (script->find("\"" + name + "\"") != std::string::npos ||
              script->find("'" + name + "'") != std::string::npos))
-            return refuse("'" + name + "' is named in " + found->second.script +
-                          ", which would then not run; it is kept");
+            return refuse("'" + name + "' was not removed, because " + found->second.script +
+                          " names it and would then not run. Take the name out of the script "
+                          "first.");
     return {};
 }
 
@@ -243,7 +244,8 @@ result change_member(studio_session& on, const std::string& command, const std::
     if (!text)
         return std::unexpected(text.error());
     if (!s3::scene_name(id))
-        return refuse("'" + id + "' is no name for one of a scene's " + list);
+        return refuse("'" + id + "' cannot be used as a name among a scene's " + list +
+                      ". Use lower case letters, digits and '_', for example wide_view.");
     const auto at = member_of(*text, list, id);
     if (!at)
         return std::unexpected(at.error());
@@ -268,7 +270,9 @@ result change_member(studio_session& on, const std::string& command, const std::
     } else {
         for (const auto& [key, value] : values.items()) {
             if (key == "id" || key.find('/') != std::string::npos)
-                return refuse("'" + key + "' cannot be changed here");
+                return refuse("'" + key +
+                              "' cannot be changed with this command. Remove the member and add "
+                              "it again under the new value.");
             const std::string place = *at + "/" + key;
             if (value.is_null() && !json_at(*text, place))
                 continue;
@@ -293,7 +297,8 @@ result remove_member(studio_session& on, const std::string& command, const std::
     if (!at)
         return std::unexpected(at.error());
     if (at->empty())
-        return missing("the scene " + scene + " has no '" + id + "' among its " + list);
+        return missing("The scene " + scene + " has no '" + id + "' among its " + list +
+                       ". The command scene.show lists what it has.");
     auto made = json_remove(*text, *at);
     if (!made)
         return std::unexpected(made.error());
@@ -358,10 +363,12 @@ result copy_scene(studio_session& on, const std::string& command, const std::str
         if (!there)
             return std::unexpected(there.error());
         if (*there)
-            return refuse("there is already a " + path);
+            return refuse("The pack already has a file named " + path +
+                          ". Choose another name for the new scene.");
     }
     if (scripts->contains(to))
-        return refuse("the name '" + to + "' is taken");
+        return refuse("A script already registers a scene named '" + to +
+                      "'. Choose another name for the new scene.");
     const auto text = text_of(on.pack, *source);
     if (!text)
         return std::unexpected(text.error());
@@ -382,12 +389,14 @@ result copy_scene(studio_session& on, const std::string& command, const std::str
 result shots_command(studio_session& on, const std::string& command, const std::string& scene,
                      const json* wanted) {
     if (!s3::scene_name(scene))
-        return refuse("'" + scene + "' is no scene's name");
+        return refuse("'" + scene +
+                      "' cannot be a scene's name. The command pack.list shows the pack's scenes.");
     const std::string script = std::string(own_scripts) + scene + ".lua";
     const auto text = text_of(on.pack, script);
     if (!text || owner_of(*text) != script_owner::studio)
-        return refuse("the shots of '" + scene + "' are not the studio's to change (" + script +
-                      " is not there, or was changed by hand); scene.copy makes a scene that is");
+        return refuse("The studio cannot change the shots of '" + scene + "', because " + script +
+                      " is not there or was changed by hand. The command scene.copy makes a new "
+                      "scene whose shots the studio can change.");
     if (!wanted) {
         json out = json::array();
         for (const auto& one : shots_of(*text))
@@ -406,12 +415,17 @@ result shots_command(studio_session& on, const std::string& command, const std::
         if (!one.is_object() || !one.contains("camera") || !one["camera"].is_string() ||
             (one.contains("ticks") && !one["ticks"].is_number_integer()) ||
             one.size() > (one.contains("ticks") ? 2u : 1u))
-            return refuse("a shot is {\"camera\": <a camera of the set>, \"ticks\": <how long>}");
+            return refuse(
+                "Each shot must be an object with a \"camera\" of the set and, if wanted, "
+                "\"ticks\" as a whole number, for example {\"camera\": \"wide\", "
+                "\"ticks\": 210}.");
         shot made{one["camera"].get<std::string>(), one.value("ticks", shot_ticks)};
         if (std::ranges::none_of(set->cameras, [&](const auto& c) { return c.id == made.camera; }))
-            return refuse("the set of '" + scene + "' has no camera '" + made.camera + "'");
+            return refuse("The set of '" + scene + "' has no camera named '" + made.camera +
+                          "'. The command scene.show lists its cameras.");
         if (made.ticks < 1 || made.ticks > most_ticks)
-            return refuse("a shot is held from 1 to " + std::to_string(most_ticks) + " ticks");
+            return refuse("A shot's ticks must be a whole number from 1 to " +
+                          std::to_string(most_ticks) + ", for example 210 for three seconds.");
         shots.push_back(std::move(made));
     }
     return hold(on, command, {{script, scene_script(scene, shots)}});
@@ -466,9 +480,9 @@ result list(const project& pack, const std::string& kind) {
             out[std::string(f.kind)] = names_in(pack, f.dir, f.ending);
         }
     if (!known)
-        return refuse("there is no kind '" + kind +
-                      "': scenes, rooms, conversations, scenes2d, "
-                      "layouts, scripts, models, pictures, sprites");
+        return refuse("There is no kind named '" + kind +
+                      "'. The kinds are scenes, rooms, conversations, scenes2d, layouts, scripts, "
+                      "models, pictures and sprites.");
     return out;
 }
 
@@ -518,40 +532,24 @@ result check(const project& pack) {
 core::result<preview_of> what_to_play(const json& args) {
     preview_of out;
     if (args.contains("scene") == args.contains("room"))
-        return refuse("name a scene or a room, one of them");
+        return refuse("Give either scene or room, and not both, for example scene=quiet_hail.");
     out.room = args.contains("room");
     out.name = args[out.room ? "room" : "scene"].get<std::string>();
     if (!s3::scene_name(out.name))
-        return refuse("'" + out.name + "' is no name of a scene or a room");
+        return refuse("'" + out.name +
+                      "' cannot be the name of a scene or a room. The command pack.list shows "
+                      "the pack's scenes and rooms.");
     if (args.contains("args"))
         out.args = args["args"].dump();
     if (args.contains("answers"))
         for (const auto& one : args["answers"]) {
             if (!one.is_number_integer())
-                return refuse("answers are whole numbers");
+                return refuse(
+                    "The answers must be a list of whole numbers, one for each choice, for "
+                    "example [1,2].");
             out.answers.push_back(one.get<int>());
         }
     return out;
-}
-
-/// Whether `out` may be written as a picture: a .png file that is not one of the pack's, and is
-/// not there or is a PNG already.
-core::result<void> may_draw(const project& pack, const fs::path& out) {
-    std::error_code error;
-    const fs::path real = fs::weakly_canonical(fs::absolute(out, error), error);
-    if (error || out.extension() != ".png")
-        return refuse("The picture can only be written to a file whose name ends in .png.");
-    const auto inside = real.lexically_relative(pack.dir());
-    if (!inside.empty() && *inside.begin() != "..")
-        return refuse("The studio does not write a picture into the pack.");
-    if (fs::exists(out, error)) {
-        std::ifstream in(out, std::ios::binary);
-        char head[8] = {};
-        if (!in.read(head, 8) || std::string_view(head, 8) != "\x89PNG\r\n\x1a\n")
-            return refuse("The studio did not write " + utf8(out) +
-                          ", because a file is already there and it is not a PNG picture.");
-    }
-    return {};
 }
 
 result draw(studio_session& on, const json& args) {
@@ -563,11 +561,12 @@ result draw(studio_session& on, const json& args) {
     for (const auto& one : given.is_array() ? given : json::array({given})) {
         if (!one.is_number_integer() || one.get<std::int64_t>() < 0 ||
             one.get<std::int64_t>() > most_ticks)
-            return refuse("a tick is a whole number from 0 to " + std::to_string(most_ticks));
+            return refuse("A tick must be a whole number from 0 to " + std::to_string(most_ticks) +
+                          ", for example 70 for one second.");
         ticks.push_back(one.get<std::int64_t>());
     }
     if (ticks.empty() || ticks.size() > 64)
-        return refuse("name from 1 to 64 ticks");
+        return refuse("Give from 1 to 64 ticks, for example tick=70 or tick=[0,70].");
     const fs::path out = path_of(args["out"].get<std::string>());
     std::vector<std::pair<std::int64_t, fs::path>> pictures;
     json written = json::array();
@@ -756,7 +755,8 @@ const std::vector<command>& commands() {
              [](studio_session& on, const std::string& n, const json& a) -> result {
                  const std::int64_t ticks = a.value("ticks", shot_ticks);
                  if (ticks < 1 || ticks > most_ticks)
-                     return refuse("ticks are from 1 to " + std::to_string(most_ticks));
+                     return refuse("The number of ticks must be a whole number from 1 to " +
+                                   std::to_string(most_ticks) + ", for example 210.");
                  return copy_scene(on, n, text_arg(a, "scene"), text_arg(a, "to"), ticks);
              }},
             {"scene.shots",
@@ -852,6 +852,24 @@ bool is_of(const json& value, type kind) {
 
 } // namespace
 
+core::result<void> may_draw(const project& pack, const fs::path& out) {
+    std::error_code error;
+    const fs::path real = fs::weakly_canonical(fs::absolute(out, error), error);
+    if (error || out.extension() != ".png")
+        return refuse("The picture can only be written to a file whose name ends in .png.");
+    const auto inside = real.lexically_relative(pack.dir());
+    if (!inside.empty() && *inside.begin() != "..")
+        return refuse("The studio does not write a picture into the pack.");
+    if (fs::exists(out, error)) {
+        std::ifstream in(out, std::ios::binary);
+        char head[8] = {};
+        if (!in.read(head, 8) || std::string_view(head, 8) != "\x89PNG\r\n\x1a\n")
+            return refuse("The studio did not write " + utf8(out) +
+                          ", because a file is already there and it is not a PNG picture.");
+    }
+    return {};
+}
+
 json command_list() {
     json out = json::array();
     for (const auto& c : commands()) {
@@ -871,21 +889,26 @@ result run_command(studio_session& on, const std::string& name, const json& args
     const auto& all = commands();
     const auto found = std::ranges::find_if(all, [&](const command& c) { return c.name == name; });
     if (found == all.end())
-        return missing("there is no command '" + name + "' (describe lists them)");
+        return missing("There is no command named '" + name +
+                       "'. The command describe lists the commands.");
     if (!args.is_object())
-        return refuse("a command's arguments are an object");
+        return refuse("A command's arguments must be a JSON object, for example "
+                      "{\"scene\": \"quiet_hail\"}.");
     for (const auto& [key, value] : args.items()) {
         const auto takes =
             std::ranges::find_if(found->takes, [&](const argument& a) { return a.name == key; });
         if (takes == found->takes.end())
-            return refuse(name + " takes no argument '" + key + "'");
+            return refuse("The command " + name + " takes no argument named '" + key +
+                          "'. The command describe lists what each command takes.");
         if (!is_of(value, takes->kind))
-            return refuse(name + ": '" + key +
-                          "' is to be: " + std::string(type_words(takes->kind)));
+            return refuse("The argument '" + key + "' of " + name +
+                          " must be of this kind: " + std::string(type_words(takes->kind)) +
+                          ". The command describe lists what each command takes.");
     }
     for (const auto& a : found->takes)
         if (a.required && !args.contains(std::string(a.name)))
-            return refuse(name + " needs '" + std::string(a.name) + "': " + std::string(a.what));
+            return refuse("The command " + name + " needs the argument '" + std::string(a.name) +
+                          "', which is " + std::string(a.what) + ".");
     return found->run(on, name, args);
 }
 

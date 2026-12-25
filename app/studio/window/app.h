@@ -70,6 +70,9 @@ public:
     /// The window asked to close: it does at once, or asks first about changes not saved.
     void close_asked();
     bool open() const { return open_; }
+    /// Shows `trouble` in the hint bar.
+    void tell(std::string trouble);
+    const std::string& hint() const { return hint_; }
 
     void open_scene(const std::string& name);
     void seek(std::int64_t tick);
@@ -125,7 +128,8 @@ private:
 
     // the scene shown
     std::string scene_;
-    json set_;            ///< its set file (null: none)
+    json set_;                ///< its set file (null: none, or one the game does not read)
+    std::string set_trouble_; ///< why the game does not read it
     std::string given_;   ///< what its script is given, as JSON text
     std::string answers_; ///< the answers taken at its choices, as `1,2` (empty: the defaults)
     scene_timeline timeline_;

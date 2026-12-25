@@ -367,20 +367,32 @@ std::string heading_of(const compared_result& r) {
 
 core::result<json> parse_results(std::string_view text) {
     if (!shallow(text))
-        return core::fail(core::errc::bad_format, "it is nested too deeply to be a results file");
+        return core::fail(
+            core::errc::bad_format,
+            "The file is nested too deeply to be a results file. Give a JSON file that "
+            "--benchmark wrote.");
     json file = json::parse(text, nullptr, false);
     if (!file.is_object() || !member(file, "format").is_number_integer())
-        return core::fail(core::errc::bad_format, "it is not a benchmark's results file");
+        return core::fail(core::errc::bad_format,
+                          "The file is not a benchmark's results file. Give a JSON file that "
+                          "--benchmark wrote.");
     if (member(file, "format") != results_format)
         return core::fail(core::errc::unsupported,
-                          "its format is " + plain(member(file, "format").dump()) +
-                              ", and this program reads " + std::to_string(results_format));
+                          "The file's format is " + plain(member(file, "format").dump()) +
+                              ", and this program reads format " + std::to_string(results_format) +
+                              ". Compare it with the program that wrote it, or run the benchmark "
+                              "again.");
     if (!member(file, "results").is_array() || !member(file, "sets").is_array() ||
         !member(file, "run").is_object())
-        return core::fail(core::errc::bad_format, "it lacks 'results', 'sets' or 'run'");
+        return core::fail(core::errc::bad_format,
+                          "The file lacks 'results', 'sets' or 'run', so it is not a whole results "
+                          "file. Run the benchmark again to make one.");
     for (const auto& r : member(file, "results"))
         if (!r.is_object())
-            return core::fail(core::errc::bad_format, "one of its results is not an object");
+            return core::fail(
+                core::errc::bad_format,
+                "One of the entries in the file's 'results' is not a JSON object, so the "
+                "file is damaged. Run the benchmark again.");
     return file;
 }
 

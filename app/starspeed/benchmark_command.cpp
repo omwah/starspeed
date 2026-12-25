@@ -158,7 +158,9 @@ std::optional<std::pair<std::string, std::string>> pack_in(const fs::path& dir, 
         return std::nullopt;
     }
     if ((*policy)->pack_id().empty()) {
-        std::fprintf(stderr, "benchmark: only a game made of files (a pack) can be measured\n");
+        std::fprintf(stderr,
+                     "benchmark: Only a game made of files (a pack) can be measured. Give the "
+                     "folder of a pack with --data.\n");
         return std::nullopt;
     }
     if (!(*policy)->set_picture_size(width, height)) {
@@ -247,9 +249,11 @@ std::optional<wanted_run> wanted_of(const benchmark_options& o) {
         for (const auto& name : list_of(o.paths)) {
             const auto path = bench::path_of(name);
             if (!path) {
-                std::fprintf(stderr,
-                             "benchmark: there is no path '%s' (software, readback, executor)\n",
-                             name.c_str());
+                std::fprintf(
+                    stderr,
+                    "benchmark: There is no drawing path named '%s'. The paths are software, "
+                    "readback and executor, as in --benchmark-paths software,readback.\n",
+                    name.c_str());
                 return std::nullopt;
             }
             if (std::ranges::find(out.paths, *path) == out.paths.end())
@@ -263,9 +267,11 @@ std::optional<wanted_run> wanted_of(const benchmark_options& o) {
         for (const auto& name : list_of(o.profiles)) {
             const auto p = bench::profile_of(name);
             if (!p) {
-                std::fprintf(stderr,
-                             "benchmark: there is no profile '%s' (standard, medium, high)\n",
-                             name.c_str());
+                std::fprintf(
+                    stderr,
+                    "benchmark: There is no profile named '%s'. The profiles are standard, medium "
+                    "and high, as in --benchmark-profiles standard,high.\n",
+                    name.c_str());
                 return std::nullopt;
             }
             if (std::ranges::find(out.profiles, *p) == out.profiles.end())
@@ -282,8 +288,8 @@ std::optional<wanted_run> wanted_of(const benchmark_options& o) {
     if (!o.resolution.empty()) {
         const auto size = bench::resolution_of(o.resolution);
         if (!size) {
-            std::fprintf(stderr, "benchmark: --benchmark-resolution is 1280x720, 1920x1080, "
-                                 "2560x1440 or 3840x2160\n");
+            std::fprintf(stderr, "benchmark: --benchmark-resolution takes one of 1280x720, "
+                                 "1920x1080, 2560x1440 or 3840x2160.\n");
             return std::nullopt;
         }
         std::tie(out.width, out.height) = *size;
@@ -460,7 +466,9 @@ int run_benchmark(const benchmark_options& o) {
         return 2;
     const auto program = path_from(platform::own_program());
     if (program.empty()) {
-        std::fprintf(stderr, "benchmark: the program cannot find its own file\n");
+        std::fprintf(stderr,
+                     "benchmark: The program cannot find its own file, so it cannot start the "
+                     "processes that measure. Start it by its full path.\n");
         return 1;
     }
 
@@ -479,7 +487,10 @@ int run_benchmark(const benchmark_options& o) {
             return 1;
         }
     } else if (!o.set_dir.empty()) {
-        std::fprintf(stderr, "benchmark: --data and --benchmark-set do not go together\n");
+        std::fprintf(
+            stderr, "benchmark: --data and --benchmark-set cannot be given together. Use --data to "
+                    "measure a pack's own sequences, or --benchmark-set to name the "
+                    "standard set.\n");
         return 2;
     }
     std::error_code ec;
@@ -487,7 +498,9 @@ int run_benchmark(const benchmark_options& o) {
     // (A job names its files as text, which is to be UTF-8.)
     const temp_folder temp;
     if (temp.path.empty()) {
-        std::fprintf(stderr, "benchmark: no temporary folder can be made\n");
+        std::fprintf(
+            stderr, "benchmark: No temporary folder can be made, so nothing can be measured. Check "
+                    "that the system's temporary folder can be written to.\n");
         return 1;
     }
     const std::array<std::pair<fs::path, const char*>, 3> named{
@@ -647,7 +660,11 @@ int run_benchmark(const benchmark_options& o) {
 
     // (Written once before anything is run: a file that cannot be written is found now.)
     if (!write_text(out, json_text(file))) {
-        std::fprintf(stderr, "benchmark: cannot write %s\n", utf8(out).c_str());
+        std::fprintf(stderr,
+                     "benchmark: The results file %s cannot be written. Check that its folder "
+                     "exists and can be written to, or name another place with "
+                     "--benchmark-out.\n",
+                     utf8(out).c_str());
         return 1;
     }
     const auto places = private_places(dir, temp.path);
@@ -917,7 +934,11 @@ int run_benchmark(const benchmark_options& o) {
     bench::mark_differing_states(file["results"]);
     file["scores"] = scores();
     if (!write_text(out, json_text(file))) {
-        std::fprintf(stderr, "benchmark: cannot write %s\n", utf8(out).c_str());
+        std::fprintf(stderr,
+                     "benchmark: The results file %s cannot be written. Check that its folder "
+                     "exists and can be written to, or name another place with "
+                     "--benchmark-out.\n",
+                     utf8(out).c_str());
         return 1;
     }
     std::fputs(bench::summary(file, set_title).c_str(), stdout);
@@ -933,8 +954,11 @@ int compare_benchmarks(const fs::path& a, const fs::path& b) {
         const auto size = fs::file_size(*path, ec);
         const auto text = !ec && size <= bench::max_results_bytes ? read_text(*path) : std::nullopt;
         if (!text) {
-            std::fprintf(stderr, "benchmark: cannot read %s%s\n", utf8(*path).c_str(),
-                         !ec && size > bench::max_results_bytes ? ": it is too large" : "");
+            std::fprintf(stderr, "benchmark: The results file %s cannot be read. %s\n",
+                         utf8(*path).c_str(),
+                         !ec && size > bench::max_results_bytes
+                             ? "It is larger than any results file this program reads."
+                             : "Check that it is there and that you may read it.");
             return 1;
         }
         auto read = bench::parse_results(*text);
@@ -961,7 +985,9 @@ fs::path benchmark_argument_path(int at, const char* given) {
 std::optional<bench::job> read_benchmark_job(const fs::path& path) {
     const auto text = read_text(path);
     if (!text) {
-        std::fprintf(stderr, "benchmark: cannot read the job %s\n", utf8(path).c_str());
+        std::fprintf(
+            stderr, "benchmark: The job file %s cannot be read, so this measuring process stops.\n",
+            utf8(path).c_str());
         return std::nullopt;
     }
     auto job = bench::parse_job(*text);
@@ -976,7 +1002,9 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
     const auto tell = [&job](const json& told) {
         if (write_text(job.out, json_text(told)))
             return 0;
-        std::fprintf(stderr, "benchmark: cannot write a result\n");
+        std::fprintf(stderr,
+                     "benchmark: This measuring process could not write its result. Check that the "
+                     "system's temporary folder can be written to.\n");
         return 1;
     };
     const auto read = bench::read_sequence(job.sequence);
@@ -1053,16 +1081,19 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
     }
 
     if (!stage.engine)
-        return fail("the game cannot run a campaign: " + stage.host.why_no_campaign());
+        return fail("The game cannot run a campaign, so it cannot be measured. The game says: " +
+                    stage.host.why_no_campaign());
 
     std::optional<input::recording> recording;
     if (seq.kind == bench::sequence_kind::replay) {
         const std::string name = "recordings/" + seq.recording;
         const auto bytes = stage.files.read(name);
         if (!bytes)
-            return fail(name + " cannot be read");
+            return fail("The recording " + name + " cannot be read. Check that the pack has it.");
         if (bytes->size() > input::max_recording_bytes)
-            return fail(name + " is larger than a recording may be");
+            return fail("The recording " + name + " has more than " +
+                        std::to_string(input::max_recording_bytes) +
+                        " bytes, the most a recording may have.");
         auto parsed = input::parse_recording(std::string(bytes->begin(), bytes->end()), name);
         if (!parsed)
             return fail(parsed.error().message);

@@ -53,7 +53,10 @@ private:
 core::result<std::vector<std::string>> arguments(const project& pack, const scratch& room,
                                                  const preview_of& what) {
     if (room.dir().empty())
-        return core::fail(core::errc::io, "no temporary folder can be made");
+        return core::fail(core::errc::io,
+                          "The studio could not make a temporary folder, so it cannot run the game "
+                          "for a preview. Check that the system's temporary folder can be "
+                          "written to.");
     fs::path data = pack.dir();
     if (pack.unsaved()) {
         data = room.dir() / "pack";
@@ -109,12 +112,14 @@ core::result<void> render(const project& pack, const fs::path& game, const previ
         if (!ran)
             return std::unexpected(ran.error());
         if (ran->status != 0 || !fs::is_regular_file(picture, error))
-            return core::fail(core::errc::invalid, "the game gave no picture at tick " +
-                                                       std::to_string(tick) + ":\n" +
+            return core::fail(core::errc::invalid, "The game gave no picture at tick " +
+                                                       std::to_string(tick) + ". The game says:\n" +
                                                        last_words(ran->printed));
         fs::copy_file(picture, file, fs::copy_options::overwrite_existing, error);
         if (error)
-            return core::fail(core::errc::io, utf8(file) + ": cannot be written");
+            return core::fail(core::errc::io,
+                              "The studio cannot write " + utf8(file) +
+                                  ". Check that its folder exists and can be written to.");
     }
     return {};
 }
@@ -131,7 +136,8 @@ core::result<std::vector<std::string>> timeline(const project& pack, const fs::p
         return std::unexpected(ran.error());
     if (ran->status != 0)
         return core::fail(core::errc::invalid,
-                          "the game could not play it:\n" + last_words(ran->printed));
+                          "The game could not play the scene. The game says:\n" +
+                              last_words(ran->printed));
     std::vector<std::string> lines;
     for (std::size_t from = 0; from < ran->printed.size();) {
         auto to = ran->printed.find('\n', from);

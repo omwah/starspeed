@@ -53,17 +53,26 @@ bool write_shot(SDL_Renderer* renderer, const std::filesystem::path& file) {
 
 int run_window(studio_session& on, const window_options& options) {
     const bool shot = !options.shot.empty();
+    // (The window's picture is written where a rendered one may be, and said before it opens.)
+    if (shot)
+        if (const auto ok = may_draw(on.pack, options.shot); !ok) {
+            std::fprintf(stderr, "starspeed-studio: %s\n", ok.error().message.c_str());
+            return 1;
+        }
     // (The fonts and the language files the studio brings, where the build puts them.)
     const char* const base = SDL_GetBasePath();
     const std::filesystem::path data =
         std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : "")) / "studio-data";
-    if (const auto ok = load_language(data / "lang", options.language); !ok)
-        std::fprintf(stderr, "starspeed-studio: %s\n", ok.error().message.c_str());
+    std::string language_trouble;
+    if (const auto ok = load_language(data / "lang", options.language); !ok) {
+        language_trouble = ok.error().message;
+        std::fprintf(stderr, "starspeed-studio: %s\n", language_trouble.c_str());
+    }
     // (A picture of the window needs no display.)
     if (shot)
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
     if (!SDL_Init(SDL_INIT_VIDEO)) {
-        std::fprintf(stderr, "starspeed-studio: %s\n", SDL_GetError());
+        std::fprintf(stderr, "%s\n", tr("error.window", {SDL_GetError()}).c_str());
         return 1;
     }
     SDL_Window* window = nullptr;
@@ -71,7 +80,7 @@ int run_window(studio_session& on, const window_options& options) {
     if (!SDL_CreateWindowAndRenderer(tr("app.name").c_str(), options.width, options.height,
                                      SDL_WINDOW_RESIZABLE | (shot ? SDL_WINDOW_HIDDEN : 0u),
                                      &window, &renderer)) {
-        std::fprintf(stderr, "starspeed-studio: %s\n", SDL_GetError());
+        std::fprintf(stderr, "%s\n", tr("error.window", {SDL_GetError()}).c_str());
         SDL_Quit();
         return 1;
     }
@@ -119,6 +128,8 @@ int run_window(studio_session& on, const window_options& options) {
             panels.open_scene(first);
         panels.seek(options.tick);
         panels.select_member(options.select);
+        if (!language_trouble.empty())
+            panels.tell(language_trouble);
 
         int frames = 0;
         while (panels.open()) {
@@ -138,7 +149,9 @@ int run_window(studio_session& on, const window_options& options) {
             ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
             if (shot && ++frames == frames_before_shot) {
                 if (!write_shot(renderer, options.shot)) {
-                    std::fprintf(stderr, "%s\n", tr("error.shot").c_str());
+                    const auto name = options.shot.u8string();
+                    std::fprintf(stderr, "%s\n",
+                                 tr("error.shot", {std::string(name.begin(), name.end())}).c_str());
                     status = 1;
                 }
                 break;

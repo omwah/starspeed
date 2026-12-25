@@ -39,10 +39,14 @@ if(TARGET starspeed::platform)
                         PRIVATE starspeed::game_host starspeed::game_modules starspeed::game_campaign
                         starspeed::ext starspeed::settings)
 
-  target_sources(starspeed-studio PRIVATE window/app.cpp window/panels.cpp window/playlist.cpp
-                 window/theme.cpp window/window.cpp)
-  target_link_libraries(starspeed-studio PRIVATE starspeed::studio_stage starspeed::platform
-                        starspeed::formats starspeed::wide_formats starspeed_imgui)
+  # The window itself: a library, so that its tests drive the panels too.
+  add_library(starspeed_studio_ui STATIC window/app.cpp window/panels.cpp window/playlist.cpp
+              window/theme.cpp window/window.cpp)
+  add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
+  target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
+                        PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats
+                        starspeed::game_wide_scenes)
+  target_link_libraries(starspeed-studio PRIVATE starspeed::studio_ui)
   target_compile_definitions(starspeed-studio PRIVATE STARSPEED_STUDIO_HAS_WINDOW)
 
   # The fonts and language files the window brings, put beside the program.

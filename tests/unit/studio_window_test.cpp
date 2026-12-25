@@ -5,6 +5,7 @@
 #include "run_program.h"
 #include "studio/core/commands.h"
 #include "studio/core/preview.h"
+#include "studio/window/app.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
 #include "studio/window/timeline.h"
@@ -16,6 +17,8 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <imgui.h>
+#include <imgui_internal.h>
 #include <iterator>
 #include <nlohmann/json.hpp>
 #include <regex>
@@ -74,6 +77,56 @@ std::unique_ptr<studio::stage> staged(const studio::project& pack) {
     EXPECT_TRUE(played) << played.error().message;
     return std::move(*made);
 }
+
+std::string bytes_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+/// The window's panels with no window: drawn into nothing, the pointer fed by the test.
+class panels_alone {
+public:
+    explicit panels_alone(studio::studio_session& on) {
+        surface_ = SDL_CreateSurface(1280, 800, SDL_PIXELFORMAT_RGBA32);
+        renderer_ = SDL_CreateSoftwareRenderer(surface_);
+        ImGui::CreateContext();
+        ImGuiIO& io = ImGui::GetIO();
+        io.IniFilename = nullptr;
+        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+        io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures; // (nothing is drawn)
+        io.DisplaySize = ImVec2(1280, 800);
+        const auto fonts = studio::set_theme(source / "app/studio/fonts");
+        panels = std::make_unique<studio::app>(on, nullptr, renderer_, nullptr);
+        panels->font = fonts;
+    }
+    ~panels_alone() {
+        panels.reset();
+        ImGui::DestroyContext();
+        SDL_DestroyRenderer(renderer_);
+        SDL_DestroySurface(surface_);
+    }
+    void frame() {
+        ImGui::GetIO().DeltaTime = 1.0f / 60;
+        ImGui::NewFrame();
+        panels->frame();
+        ImGui::Render();
+    }
+    void click(float x, float y) {
+        ImGuiIO& io = ImGui::GetIO();
+        io.AddMousePosEvent(x, y);
+        frame();
+        io.AddMouseButtonEvent(0, true);
+        frame();
+        io.AddMouseButtonEvent(0, false);
+        frame();
+        frame();
+    }
+    std::unique_ptr<studio::app> panels;
+
+private:
+    SDL_Surface* surface_ = nullptr;
+    SDL_Renderer* renderer_ = nullptr;
+};
 
 TEST(StudioTimeline, TheCallsOfALogBecomeTracks) {
     const auto read = studio::read_timeline({
@@ -226,6 +279,77 @@ TEST(StudioWindow, IsDrawnIntoAPictureWithNoDisplay) {
     EXPECT_EQ(ran, 0) << starspeed::test_files::printed_text(work / "printed.txt");
     ASSERT_TRUE(fs::is_regular_file(shot));
     EXPECT_GT(fs::file_size(shot), 10000u);
+}
+
+TEST(StudioWords, ALanguageWithNoFileIsSaidToBeShownInEnglish) {
+    const auto dir = fresh("studio_words_missing");
+    const auto done = studio::load_language(dir, "fr");
+    ASSERT_FALSE(done);
+    EXPECT_NE(done.error().message.find("There is no language file fr.json, so the window is "
+                                        "shown in English."),
+              std::string::npos)
+        << done.error().message;
+    EXPECT_EQ(studio::tr("menu.file"), "File");
+    EXPECT_TRUE(studio::load_language(dir, "en"));
+    EXPECT_TRUE(studio::load_language(dir, ""));
+}
+
+TEST(StudioPanels, ACheckboxWritesItsNewValueOnce) {
+    auto on = opened(fresh("studio_panels_checkbox"));
+    const auto stars = [&] {
+        const auto shown = studio::run_command(on, "scene.show", {{"scene", "ashgate_hail"}});
+        return shown && (*shown)["set"]["sky"]["stars"].get<bool>();
+    };
+    ASSERT_TRUE(stars());
+    panels_alone window(on);
+    window.panels->open_scene("ashgate_hail");
+    for (int i = 0; i < 4; ++i)
+        window.frame();
+    const ImGuiWindow* const inspector =
+        ImGui::FindWindowByName(studio::panel("inspector").c_str());
+    ASSERT_NE(inspector, nullptr);
+    // (Down the column of the fields until a click changes the pack: the first box is the stars'.)
+    const float x = inspector->Pos.x + 122;
+    for (float y = inspector->Pos.y + 40; y < inspector->Pos.y + inspector->Size.y && stars();
+         y += 6)
+        window.click(x, y);
+    EXPECT_FALSE(stars());
+}
+
+TEST(StudioPanels, ASetTheGameDoesNotReadIsNotTakenIn) {
+    const auto work = fresh("studio_panels_bad_set");
+    auto on = opened(work);
+    const auto file = work / "pack/scenes/3d/ashgate_hail.json";
+    auto set = json::parse(bytes_of(file));
+    set["bodies"][0]["id"] = 5;
+    std::ofstream(file, std::ios::binary) << set.dump(2);
+    panels_alone window(on);
+    window.panels->open_scene("ashgate_hail");
+    for (int i = 0; i < 4; ++i)
+        window.frame();
+    EXPECT_NE(window.panels->hint().find("the game does not read its set file"), std::string::npos)
+        << window.panels->hint();
+}
+
+TEST(StudioWindow, ItsPictureIsNotWrittenOverAFileOfThePackOrAnotherFile) {
+    const auto work = fresh("studio_window_keeps");
+    auto on = opened(work);
+    const auto quoted = [](const fs::path& path) { return "\"" + path.string() + "\""; };
+    std::ofstream(work / "notes.png") << "not a picture";
+    for (const auto& target :
+         {work / "pack/game.toml", work / "pack/window.png", work / "notes.png"}) {
+        const bool there = fs::exists(target);
+        const auto before = there ? bytes_of(target) : std::string();
+        const auto ran = starspeed::test_files::run_program(
+            quoted(STARSPEED_STUDIO) + " --history " + quoted(work / "state") + " " +
+                quoted(work / "pack") + " window " + quoted("shot=" + target.string()),
+            work / "printed.txt");
+        EXPECT_NE(ran, 0) << target;
+        EXPECT_EQ(fs::exists(target), there) << target;
+        if (there) {
+            EXPECT_EQ(bytes_of(target), before) << target;
+        }
+    }
 }
 
 } // namespace

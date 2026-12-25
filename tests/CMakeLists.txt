@@ -435,7 +435,7 @@ if(TARGET starspeed::studio_stage)
   target_include_directories(starspeed_studio_window_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_compile_definitions(starspeed_studio_window_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                              STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>" STARSPEED_STUDIO="$<TARGET_FILE:starspeed-studio>")
-  target_link_libraries(starspeed_studio_window_tests PRIVATE starspeed::studio_stage starspeed::wide_formats
+  target_link_libraries(starspeed_studio_window_tests PRIVATE starspeed::studio_ui starspeed::wide_formats
                         starspeed::platform nlohmann_json::nlohmann_json GTest::gtest_main)
   add_dependencies(starspeed_studio_window_tests starspeed starspeed-studio)
   starspeed_copy_runtime_dlls(starspeed_studio_window_tests)

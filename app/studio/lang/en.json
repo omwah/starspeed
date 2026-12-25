@@ -94,13 +94,17 @@
   "close.discard": "Close without saving",
   "close.stay": "Stay",
 
-  "error.given_not_object": "what the script is given is no JSON object",
-  "error.no_scene_played": "no scene is being played",
-  "error.no_temporary_folder": "no temporary folder can be made",
-  "error.cannot_play_pack": "the game cannot play this pack's scenes: {0}",
-  "error.cannot_play_scene": "the scene {0} cannot be played: {1}",
-  "error.no_gpu": "starspeed-studio: no GPU ({0}): the preview is drawn in software",
-  "error.shot": "starspeed-studio: cannot write the picture",
+  "error.given_not_object": "What the script is given must be a JSON object, such as {\"system\": 2}. Change the text in the field above the picture and press Enter.",
+  "error.no_scene_played": "No scene is being played, so there is no picture to move in time. Choose a scene in the browser.",
+  "error.no_temporary_folder": "The studio could not make a temporary folder, so it cannot show the preview. Check that the system's temporary folder can be written to.",
+  "error.cannot_play_pack": "The game cannot play this pack's scenes. The game says: {0}",
+  "error.cannot_play_scene": "The scene {0} cannot be played. The game says: {1}",
+  "error.no_gpu": "starspeed-studio found no GPU it can use, so the preview is drawn in software, which is slower. The system says: {0}",
+  "error.shot": "starspeed-studio could not write the picture of the window to {0}. Check that the folder exists and can be written to.",
   "error.language_name": "Can't use the language '{0}'. A language code may contain only letters, hyphens and underscores, such as en or pt_BR.",
-  "error.language_file": "Can't read the language file {0}.json. It must be a JSON object that pairs each text's key with its translation, like {\"key\": \"text\"}."
+  "error.language_file": "Can't read the language file {0}.json. It must be a JSON object that pairs each text's key with its translation, like {\"key\": \"text\"}.",
+  "error.window": "starspeed-studio could not open its window. Check that a display is available. The system says: {0}",
+  "error.command_failed": "The command {0} failed. The system says: {1}",
+  "error.set_unreadable": "The scene {0} cannot be shown, because the game does not read its set file. Correct the file, and it is read again. {1}",
+  "error.language_missing": "There is no language file {0}.json, so the window is shown in English. To add a language, put its file, such as fr.json, in {1}."
 }

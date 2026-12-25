@@ -74,6 +74,7 @@ core::result<void> load_language(const std::filesystem::path& dir, const std::st
             return core::fail(core::errc::invalid, tr("error.language_name", {language}));
     table made = english();
     std::string last;
+    bool missing = false;
     for (const std::string& name : {std::string("en"), language}) {
         if (name.empty() || name == last)
             continue;
@@ -82,10 +83,18 @@ core::result<void> load_language(const std::filesystem::path& dir, const std::st
         const auto text = read_text(file);
         if (!text)
             return std::unexpected(text.error());
+        if (!*text && name == language && name != "en")
+            missing = true;
         if (*text && !lay_over(made, **text))
             return core::fail(core::errc::bad_format, tr("error.language_file", {name}));
     }
     words() = std::move(made);
+    if (missing) {
+        const auto folder = dir.u8string();
+        return core::fail(
+            core::errc::not_found,
+            tr("error.language_missing", {language, std::string(folder.begin(), folder.end())}));
+    }
     return {};
 }
 

@@ -19,6 +19,10 @@ struct studio_session {
     std::string author;         ///< whose changes these are, as the history tells them
 };
 
+/// Whether `out` may be written as a picture: a .png file that is not one of the pack's, and is
+/// not there or is a PNG already.
+core::result<void> may_draw(const project& pack, const std::filesystem::path& out);
+
 /// The commands, each with what it does, its arguments and whether it changes the pack.
 nlohmann::ordered_json command_list();
 
