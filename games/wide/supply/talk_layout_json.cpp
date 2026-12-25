@@ -302,6 +302,38 @@ bool read_captions(layout_reader& r, const json& in, layout& out) {
     return ok;
 }
 
+/// Reads `live_call`, if given: a layout with it needs `captions`, which the full screen shows the
+/// talk by.
+bool read_live_call(layout_reader& r, const json& in, layout& out) {
+    const auto at = in.find("live_call");
+    if (at == in.end())
+        return true;
+    const std::string where = "'live_call'";
+    auto& base = r.base();
+    if (!out.captions)
+        return base.fail(where, "needs 'captions'");
+    layout::live_call_look c;
+    const bool ok = base.keys(*at,
+                              {"captions_bottom", "letters_per_second", "connect_ticks",
+                               "grow_ticks", "hold_ticks", "answer_words", "seat_words",
+                               "hang_up_words", "pause_words", "tap_words", "holding_words"},
+                              where) &&
+                    base.number(*at, "captions_bottom", 0, far, c.captions_bottom, where) &&
+                    base.number(*at, "letters_per_second", 1, 100, c.letters_per_second, where) &&
+                    base.number(*at, "connect_ticks", 0, 700, c.connect_ticks, where) &&
+                    base.number(*at, "grow_ticks", 0, 700, c.grow_ticks, where) &&
+                    base.number(*at, "hold_ticks", 1, 700, c.hold_ticks, where) &&
+                    base.words(*at, "answer_words", c.answer_words, where) &&
+                    base.words(*at, "seat_words", c.seat_words, where) &&
+                    base.words(*at, "hang_up_words", c.hang_up_words, where) &&
+                    base.words(*at, "pause_words", c.pause_words, where) &&
+                    base.words(*at, "tap_words", c.tap_words, where) &&
+                    base.words(*at, "holding_words", c.holding_words, where);
+    if (ok)
+        out.call = std::move(c);
+    return ok;
+}
+
 /// What lies more than the space's size outside the space (a place may lie as far off as that
 /// on any side, and no further): its name, or nothing.
 std::string far_off_place(const layout& l) {
@@ -453,6 +485,14 @@ json talk_layout_to_json(const layout& l) {
                            {"review_area", rect_json(c->review_area)},
                            {"review_panel", c->review_panel},
                            {"review_line", c->review_line}};
+    if (const auto& c = l.call)
+        out["live_call"] = {
+            {"captions_bottom", c->captions_bottom}, {"letters_per_second", c->letters_per_second},
+            {"connect_ticks", c->connect_ticks},     {"grow_ticks", c->grow_ticks},
+            {"hold_ticks", c->hold_ticks},           {"answer_words", c->answer_words},
+            {"seat_words", c->seat_words},           {"hang_up_words", c->hang_up_words},
+            {"pause_words", c->pause_words},         {"tap_words", c->tap_words},
+            {"holding_words", c->holding_words}};
     return out;
 }
 
@@ -481,7 +521,7 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
                        "more_above",      "more_below",
                        "buttons_picture", "label_font",
                        "right_label_dx",  "label_over_lit",
-                       "captions"},
+                       "captions",        "live_call"},
                   "") &&
         base.space(in, out.space, "") && r.point(in, "scene", out.scene, "") &&
         base.number(in, "clear_colour", 0, colours, out.clear_colour, "") &&
@@ -514,7 +554,8 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
         r.needed(in, "arrow_colour", 0, colours, out.arrow_colour, "") &&
         r.needed(in, "arrow_flash", 0, colours, out.arrow_flash, "") &&
         r.swap(in, "more_above", out.more_above, "") &&
-        r.swap(in, "more_below", out.more_below, "") && read_captions(r, in, out);
+        r.swap(in, "more_below", out.more_below, "") && read_captions(r, in, out) &&
+        read_live_call(r, in, out);
     if (!ok)
         return std::unexpected(base.error());
     if (const auto place = far_off_place(out); !place.empty())

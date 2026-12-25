@@ -8,6 +8,7 @@
 #include "ext/mod_discovery.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/campaign/game_internal.h"
 #include "games/common/combat/fight_world.h"
 #include "games/common/hooks/front_end.h"
 #include "games/common/hooks/game_data.h"
@@ -441,6 +442,18 @@ inline bool past_the_menu(games::headless_run& walk) {
 /// offers them, and skips the scene of the ark that plays before the Warden's first talk.
 inline bool new_game(games::headless_run& walk) {
     return past_the_menu(walk) && skip_scenes(walk);
+}
+
+/// The talk in progress, wherever it is (null: none): a talk on its own page, or the one inside a
+/// screen that goes on to something else as the talk ends (a system's page's, or a hail's).
+inline games::screens::conversation_screen* talk_in_progress(games::session& session) {
+    auto* top = session.screens().top();
+    if (auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(top);
+        cockpit && cockpit->call() && cockpit->call()->talking())
+        return cockpit->call()->talk();
+    if (auto* const wrapped = dynamic_cast<games::common::then_screen*>(top))
+        top = wrapped->inner();
+    return dynamic_cast<games::screens::conversation_screen*>(top);
 }
 
 /// Ends the conversation on top of the session by taking the last option of each state it comes to

@@ -107,6 +107,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_rul
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_talk_test.cpp) # its conversations
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_captions_test.cpp) # its captions and their review
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_new_pilot_test.cpp) # the pilot a new game asks for: the page by keys, pad and pointer, what is kept, the name in the words
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_live_call_test.cpp) # a talk held over the live cockpit
 target_sources(starspeed_wide_tests PRIVATE ../games/long_ebb/tests/long_ebb_soft_text_test.cpp) # its soft letters
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fine_text_test.cpp) # its body font drawn a pixel to a pixel on the 960 by 540 screens
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_menu_bars_test.cpp) # the bar behind its menus' chosen line covers the letters, tails included

@@ -562,6 +562,7 @@ def talk():
         "more_below": {"area": [scroll_down["left"], scroll_down["top"], 56, 64],
                        "from": colours["arrow_colour"], "to": colours["arrow_flash"]},
         "captions": captions(),
+        "live_call": {},
     }
 
 

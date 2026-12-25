@@ -61,6 +61,9 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
     if (name == "cockpit") {
         // (By a system, or in open space; with `approach` as an arrival finds it. A saved game may
         // also say the fleet that was near, or the meeting on a journey it was made in.)
+        saved_call_.reset();
+        if (args.numbers.contains("call"))
+            saved_call_ = args;
         if (args.numbers.contains("meeting"))
             return resume_meeting(args);
         if (args.numbers.contains("warning"))

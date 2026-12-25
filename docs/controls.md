@@ -467,6 +467,9 @@ settings still override them as ever.
 | `room.previous` | `pad:left_shoulder` | Rooms: point at the thing before |
 | `room.act` | `key:return`, `key:space`, `pad:south`, `mouse:left` | Rooms: act on what is pointed at (a click: on what is under the pointer); skip the words a handler waits on |
 | `room.leave` | `key:escape`, `pad:east` | Rooms: leave the room |
+| `talk.hang_up_hold` | `key:escape`, `pad:east` | A call at full screen: held, hang up |
+| `talk.hang_up` | `key:q` | A call at full screen: hang up |
+| `talk.pause` | `key:p`, `pad:start` | A call at full screen: the Pause menu |
 | `flight.pitch_up` | `key:up`, `key:keypad_8` | Fight: nose up (the ship, or the craft or turret looked from) |
 | `flight.pitch_down` | `key:down`, `key:keypad_2` | Fight: nose down |
 | `flight.left` | `key:left`, `key:keypad_4` | Fight: turn left (with Shift: roll) |

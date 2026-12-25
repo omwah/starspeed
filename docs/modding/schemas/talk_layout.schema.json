@@ -452,6 +452,24 @@
         }
       }
     },
+    "live_call": {
+      "description": "Talks placed by the hail key held over the live cockpit. Needs captions.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "captions_bottom": { "description": "Where a caption's lower line ends on the view screen, from the top of the cockpit's space.", "type": "integer", "minimum": 0, "maximum": 4096 },
+        "letters_per_second": { "description": "A page stays for its letters at this rate, at least two seconds.", "type": "integer", "minimum": 1, "maximum": 100 },
+        "connect_ticks": { "description": "The ticks from the hail to the first words.", "type": "integer", "minimum": 0, "maximum": 700 },
+        "grow_ticks": { "description": "The ticks the call takes to fill the screen.", "type": "integer", "minimum": 0, "maximum": 700 },
+        "hold_ticks": { "description": "The ticks the held hang-up is held.", "type": "integer", "minimum": 1, "maximum": 700 },
+        "answer_words": { "description": "Shown while the caller waits for an answer.", "type": "string" },
+        "seat_words": { "description": "Said when a call is answered away from the pilot's seat.", "type": "string" },
+        "hang_up_words": { "description": "Shown at full screen.", "type": "string" },
+        "pause_words": { "description": "Shown at full screen.", "type": "string" },
+        "tap_words": { "description": "Shown after Escape is only tapped.", "type": "string" },
+        "holding_words": { "description": "Shown beside the bar while it fills.", "type": "string" }
+      }
+    },
     "label_over_lit": {
       "description": "Whether the lit place's label is drawn again over its lit picture (for a lit picture that covers the whole button). Default false.",
       "type": "boolean"

@@ -144,12 +144,7 @@ struct hail_game {
                                                                                     : nullptr;
     }
     /// The talk on top, which a hail wraps.
-    games::screens::conversation_screen* talk() {
-        auto* top = run.session->screens().top();
-        if (auto* const wrapped = dynamic_cast<games::common::then_screen*>(top))
-            top = wrapped->inner();
-        return dynamic_cast<games::screens::conversation_screen*>(top);
-    }
+    games::screens::conversation_screen* talk() { return talk_in_progress(*run.session); }
     /// Runs until `done` or the ticks are spent.
     template <class Done> bool until(int ticks, Done done) {
         for (int t = 0; t < ticks; t += 5) {
@@ -2815,7 +2810,8 @@ TEST(long_ebb_hail, o_at_a_system_with_people_opens_their_talk_at_once_and_costs
     ASSERT_TRUE(game.until(300, [&] { return game.talk() != nullptr; }))
         << "the people of the system answer";
     EXPECT_EQ(game.held("hail_buoy"), buoys) << "a hail by radio costs no buoy";
-    EXPECT_NE(game.run.session->screens().top(), cockpit);
+    EXPECT_EQ(game.run.session->screens().top(), cockpit) << "the talk is on the view screen";
+    EXPECT_NE(cockpit->call(), nullptr);
 }
 
 TEST(long_ebb_hail, o_does_nothing_where_the_game_has_no_journey_meetings_and_costs_no_buoy) {

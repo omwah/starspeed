@@ -187,6 +187,8 @@ private:
     void wingman_tug_frame();
     void track_forward_view() override;
     void next_window() override;
+    bool looks_ahead() const override;
+    void look_ahead() override;
     void sync_window() override;
     void show_strikes() override;
     void draw_hit_effects(render::renderer& r, int eye,

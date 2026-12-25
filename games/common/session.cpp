@@ -405,6 +405,8 @@ bool session::tick() {
     settle(ctx);
     state_.end_tick();
     note_screen(before);
+    if (auto* const top = stack_.top(); top && top->take_input_break())
+        state_.ignore_held();
     return running;
 }
 

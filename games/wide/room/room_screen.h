@@ -26,6 +26,7 @@
 // where the player has asked for talks as menus, on the talk's own page over the room.
 
 #include "content/content.h"
+#include "games/common/screens/talk_host.h"
 #include "games/common/screens/talk_presenter.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
@@ -135,7 +136,7 @@ public:
     /// The voices the screen has playing for the room's sounds (for tests).
     std::size_t voices() const { return voices_.size(); }
     /// The talk shown in the room (null: none), and whether one is on its own page over it.
-    const ui::screen* talk() const { return talk_.get(); }
+    const ui::screen* talk() const { return talk_.talk(); }
     bool talk_on_page() const { return talk_page_; }
     /// Whether the room is at a point it may be saved at: entered, no handler blocks, no choice
     /// is up, no talk or trade page is up, the player's actor is not on its way to something to
@@ -250,8 +251,7 @@ private:
     std::map<std::string, std::shared_ptr<const content::font>, std::less<>> fonts_;
     class presenter;
     std::shared_ptr<presenter> presenter_;
-    std::unique_ptr<ui::screen> talk_;
-    ui::screen::shown_tells talk_tells_;
+    screens::talk_host talk_;
     std::uint64_t talk_serial_ = 0;
     bool talk_page_ = false; ///< a talk is on its own page over the room
     std::vector<std::pair<int, int>> clicks_;

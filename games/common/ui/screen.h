@@ -74,6 +74,10 @@ struct screen_context {
 class screen {
 public:
     virtual ~screen() = default;
+    /// Whether what is held now is to count as not held until it has been let go, as when the
+    /// screen changes (a screen that changes what its keys do, without leaving the display); told
+    /// once.
+    virtual bool take_input_break() { return false; }
     /// Which screen of the game this is: a name that stays the same from run to run. (A screen that only plays
     /// another in its place answers with that one's.)
     virtual std::string_view name() const = 0;

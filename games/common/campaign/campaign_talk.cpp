@@ -234,7 +234,7 @@ bool campaign::has_talk_with(int species) const {
 }
 
 std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, bool flow_after,
-                                                        bool between_ships) {
+                                                        bool between_ships, bool in_call) {
     // (A game without talks has no conversations, whatever its data files list.)
     if (!has_subsystem(subsystem_names::talks))
         return nullptr;
@@ -375,7 +375,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     // (A game that says where it may be saved has the keys in a talk, which a game loaded from
     // there opens again at the state it was in; a call between ships on a journey is not one to
     // resume.)
-    if (data().saving.declared && !between_ships)
+    if (data().saving.declared && !between_ships && !in_call)
         talk->set_file_dialog(page_file_keys([species, kind, shown = talk.get()] {
                                   hooks::screen_args at;
                                   at.numbers["species"] = species;

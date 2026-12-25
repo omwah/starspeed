@@ -59,6 +59,12 @@ inline constexpr std::array<name, 3> ending_outcome{
     "music.ending.outcome_1", "music.ending.outcome_2", "music.ending.outcome_3"};
 inline constexpr name ending_page = "music.ending.page";
 
+// A call held over the live cockpit (a game may have none of these): as it is placed, as it takes
+// the screen, and as it is hung up.
+inline constexpr name call_placed = "effect.call.placed";
+inline constexpr name call_answered = "effect.call.answered";
+inline constexpr name call_hung_up = "effect.call.hung_up";
+
 /// The tune of a conversation with a species is this, followed by the species' name.
 inline constexpr std::string_view talk_prefix = "music.talk.";
 
