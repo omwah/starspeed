@@ -5,7 +5,10 @@
 #include "run_program.h"
 #include "studio/core/commands.h"
 #include "studio/core/preview.h"
+#include "formats/modern/png.h"
 #include "studio/window/app.h"
+#include "studio/window/encounter_view.h"
+#include "studio/window/layout_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
 #include "studio/window/timeline.h"
@@ -17,8 +20,11 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <set>
+#include <array>
 #include <gtest/gtest.h>
 #include <imgui.h>
+#include <imgui_impl_sdlrenderer3.h>
 #include <imgui_internal.h>
 #include <iterator>
 #include <nlohmann/json.hpp>
@@ -87,21 +93,23 @@ std::string bytes_of(const fs::path& file) {
 /// The window's panels with no window: drawn into nothing, the pointer fed by the test.
 class panels_alone {
 public:
-    explicit panels_alone(studio::studio_session& on) {
-        surface_ = SDL_CreateSurface(1280, 800, SDL_PIXELFORMAT_RGBA32);
+    explicit panels_alone(studio::studio_session& on, int width = 1280, int height = 800) {
+        surface_ = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
         renderer_ = SDL_CreateSoftwareRenderer(surface_);
         ImGui::CreateContext();
         ImGuiIO& io = ImGui::GetIO();
         io.IniFilename = nullptr;
         io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures; // (nothing is drawn)
-        io.DisplaySize = ImVec2(1280, 800);
+        io.DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
         const auto fonts = studio::set_theme(source / "app/studio/fonts");
         panels = std::make_unique<studio::app>(on, nullptr, renderer_, nullptr);
         panels->font = fonts;
     }
     ~panels_alone() {
         panels.reset();
+        if (painting_)
+            ImGui_ImplSDLRenderer3_Shutdown();
         ImGui::DestroyContext();
         SDL_DestroyRenderer(renderer_);
         SDL_DestroySurface(surface_);
@@ -111,6 +119,8 @@ public:
         ImGui::NewFrame();
         panels->frame();
         ImGui::Render();
+        if (painting_)
+            ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer_);
     }
     void click(float x, float y) {
         ImGuiIO& io = ImGui::GetIO();
@@ -122,11 +132,62 @@ public:
         frame();
         frame();
     }
+    /// Presses at `from`, moves to `to` by steps and lets go.
+    void drag(ImVec2 from, ImVec2 to, int button = 0) {
+        ImGuiIO& io = ImGui::GetIO();
+        rest();
+        io.AddMousePosEvent(from.x, from.y);
+        frame();
+        io.AddMouseButtonEvent(button, true);
+        frame();
+        for (int i = 1; i <= 8; ++i) {
+            const float t = static_cast<float>(i) / 8;
+            io.AddMousePosEvent(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+            frame();
+        }
+        io.AddMouseButtonEvent(button, false);
+        frame();
+        frame();
+    }
+    /// Long enough that the next press is no double click.
+    void rest() {
+        for (int i = 0; i < 24; ++i)
+            frame();
+    }
+    /// Draws the panels for real from here on, so that a picture of them can be saved.
+    void paint() {
+        ImGui::GetIO().BackendFlags &= ~ImGuiBackendFlags_RendererHasTextures;
+        ImGui_ImplSDLRenderer3_Init(renderer_);
+        painting_ = true;
+    }
+    void save(const fs::path& file) {
+        for (int i = 0; i < 4; ++i)
+            frame();
+        SDL_SetRenderDrawColor(renderer_, 0x15, 0x13, 0x1a, 255);
+        SDL_RenderClear(renderer_);
+        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer_);
+        SDL_RenderPresent(renderer_);
+        starspeed::content::image shot;
+        shot.width = surface_->w;
+        shot.height = surface_->h;
+        shot.format = starspeed::content::pixel_format::rgba8;
+        for (int y = 0; y < surface_->h; ++y) {
+            const auto* row = static_cast<const std::uint8_t*>(surface_->pixels) +
+                              static_cast<std::ptrdiff_t>(y) * surface_->pitch;
+            shot.pixels.insert(shot.pixels.end(), row, row + surface_->w * 4);
+        }
+        const auto png = starspeed::formats::encode_png(shot);
+        ASSERT_TRUE(png);
+        std::ofstream out(file, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(png->data()),
+                  static_cast<std::streamsize>(png->size()));
+    }
     std::unique_ptr<studio::app> panels;
 
 private:
     SDL_Surface* surface_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
+    bool painting_ = false;
 };
 
 TEST(StudioTimeline, TheCallsOfALogBecomeTracks) {
@@ -556,3 +617,235 @@ TEST(StudioWindow, ItsPictureIsNotWrittenOverAFileOfThePackOrAnotherFile) {
 }
 
 } // namespace
+
+// ---- the Encounter view's layout, driven by the pointer -----------------------------------------
+
+using grip = studio::layout_view::grip;
+
+/// A session on a copy of The Long Ebb with an encounter `layout` of three ships at Margin.
+studio::studio_session laid_out(const std::string& name) {
+    const auto work = fresh(name);
+    fs::copy(source / "games/long_ebb", work / "pack", fs::copy_options::recursive);
+    auto made = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    studio::studio_session on{std::move(*made), STARSPEED_LAUNCHER, "test"};
+    const auto run = [&on](const char* command, const nlohmann::ordered_json& args) {
+        const auto done = studio::run_command(on, command, args);
+        EXPECT_TRUE(done) << command << ": " << done.error().message;
+    };
+    run("encounter.new", {{"name", "layout"}, {"at", "Margin"}});
+    const auto ship = [&](const char* species, const char* kind, int x, int y, int z) {
+        run("encounter.add_ship", {{"name", "layout"},
+                                   {"species", species},
+                                   {"kind", kind},
+                                   {"place", {x, y, z}},
+                                   {"heading", 32768}});
+    };
+    ship("orrow", "hammer", -3000, 9000, 1200);
+    ship("orrow", "spark", 2000, 5000, -600);
+    ship("vellid", "kite", 3500, 8500, 400);
+    return on;
+}
+
+nlohmann::ordered_json laid(studio::studio_session& on) {
+    const auto done = studio::run_command(on, "encounter.show", {{"name", "layout"}});
+    EXPECT_TRUE(done) << done.error().message;
+    return done ? (*done)["encounter"] : nlohmann::ordered_json();
+}
+
+std::array<int, 3> place(const nlohmann::ordered_json& encounter, std::size_t ship) {
+    const auto& at = encounter["ships"][ship - 1]["place"];
+    return {at[0].get<int>(), at[1].get<int>(), at[2].get<int>()};
+}
+
+/// Where the layout takes hold of `what` of `who`, which it must.
+ImVec2 held(panels_alone& window, grip what, int who, bool map = false) {
+    window.frame();
+    const auto at = window.panels->encounters()->layout().handle(what, who, map);
+    EXPECT_TRUE(at) << "no handle of kind " << static_cast<int>(what) << " for " << who;
+    return at.value_or(ImVec2(0, 0));
+}
+
+TEST(StudioLayout, TheShipsAreDrawnWithTheirModels) {
+    auto on = laid_out("studio_layout_models");
+    panels_alone window(on);
+    window.panels->open_encounter("layout");
+    window.frame();
+    window.frame();
+    auto& view = window.panels->encounters()->layout();
+    ASSERT_NE(view.scene(), nullptr);
+    EXPECT_EQ(view.scene()->trouble(), "");
+    EXPECT_EQ(view.scene()->model("orrow", "hammer"), "fleet.hammers:0");
+    EXPECT_EQ(view.scene()->model("orrow", "spark"), "fleet.hammers:1");
+    EXPECT_EQ(view.scene()->model("vellid", "kite"), "fleet.kites:0");
+    EXPECT_GE(view.scene()->bodies().size(), 2u); // (Margin has a world and a sun)
+}
+
+TEST(StudioLayout, DraggingInTheThreeDViewMovesRaisesAndTurns) {
+    auto on = laid_out("studio_layout_drag");
+    panels_alone window(on);
+    window.panels->open_encounter("layout");
+    window.frame();
+    window.frame();
+    auto& view = window.panels->encounters()->layout();
+    view.set_mode(studio::layout_view::mode::space);
+
+    // Across the grid: the height stays.
+    const auto before = place(laid(on), 2);
+    ImVec2 at = held(window, grip::move, 2);
+    window.drag(at, ImVec2(at.x + 60, at.y));
+    auto now = place(laid(on), 2);
+    EXPECT_NE(now, before);
+    EXPECT_GT(now[0], before[0]);
+    EXPECT_EQ(now[2], before[2]);
+    EXPECT_EQ(window.panels->encounters()->chosen(), 2);
+
+    // Up, by the double arrow: the place over the grid stays.
+    const auto low = now;
+    at = held(window, grip::raise, 2);
+    window.drag(at, ImVec2(at.x, at.y - 40));
+    now = place(laid(on), 2);
+    EXPECT_EQ(now[0], low[0]);
+    EXPECT_EQ(now[1], low[1]);
+    EXPECT_GT(now[2], low[2]);
+
+    // Round, by the knob on the level ring.
+    at = held(window, grip::heading, 2);
+    window.drag(at, held(window, grip::move, 1));
+    const auto turned = laid(on);
+    EXPECT_NE(turned["ships"][1]["heading"], 32768);
+    EXPECT_EQ(place(turned, 2), now);
+
+    // Nose up, by the knob on the arc.
+    at = held(window, grip::pitch, 2);
+    window.drag(at, ImVec2(at.x, at.y - 70));
+    EXPECT_GT(laid(on)["ships"][1].value("pitch", 0), 0);
+
+    // Looking about changes nothing of the encounter.
+    const auto kept = laid(on);
+    const double yaw = view.camera().yaw;
+    const ImVec2 empty(at.x - 200, at.y - 120);
+    window.drag(empty, ImVec2(empty.x + 90, empty.y + 30));
+    EXPECT_NE(view.camera().yaw, yaw);
+    EXPECT_EQ(laid(on), kept);
+
+    // Each drag is one step to undo.
+    const auto undone = studio::run_command(on, "undo", nlohmann::ordered_json::object());
+    ASSERT_TRUE(undone) << undone.error().message;
+    EXPECT_EQ(laid(on)["ships"][1].value("pitch", 0), 0);
+}
+
+TEST(StudioLayout, SeveralShipsChosenOnAFlatMapMoveTogetherAndStayChosenInTheThreeDView) {
+    auto on = laid_out("studio_layout_maps");
+    panels_alone window(on);
+    window.panels->open_encounter("layout");
+    window.frame();
+    window.frame();
+    auto& view = window.panels->encounters()->layout();
+    view.set_mode(studio::layout_view::mode::maps);
+    window.frame();
+
+    const auto one = place(laid(on), 1), two = place(laid(on), 2), three = place(laid(on), 3);
+    window.drag(held(window, grip::move, 1, true), held(window, grip::move, 1, true));
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, true);
+    window.rest();
+    const ImVec2 second = held(window, grip::move, 2, true);
+    window.click(second.x, second.y);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, false);
+    window.frame();
+    EXPECT_EQ(view.chosen_all(), (std::set<int>{1, 2}));
+
+    const ImVec2 at = held(window, grip::move, 2, true);
+    window.drag(at, ImVec2(at.x + 40, at.y - 30));
+    const auto a = place(laid(on), 1), b = place(laid(on), 2);
+    EXPECT_GT(a[0], one[0]);
+    EXPECT_GT(a[1], one[1]);
+    EXPECT_EQ(a[2], one[2]);
+    for (std::size_t i = 0; i < 3; ++i)
+        EXPECT_EQ(a[i] - one[i], b[i] - two[i]);
+    EXPECT_EQ(place(laid(on), 3), three);
+
+    view.set_mode(studio::layout_view::mode::space);
+    window.frame();
+    window.frame();
+    EXPECT_EQ(view.chosen_all(), (std::set<int>{1, 2}));
+}
+
+TEST(StudioLayout, TheSunAndWorldsStayWhereTheyAreUntilUnlocked) {
+    auto on = laid_out("studio_layout_lock");
+    panels_alone window(on);
+    window.panels->open_encounter("layout");
+    window.frame();
+    window.frame();
+    auto& view = window.panels->encounters()->layout();
+    view.set_mode(studio::layout_view::mode::maps);
+    window.frame();
+    EXPECT_TRUE(view.locked());
+
+    /// The studio's place for a moved body, recorded.
+    struct recorder final : studio::layout_bodies {
+        std::vector<std::string>& moved;
+        explicit recorder(std::vector<std::string>& into) : moved(into) {}
+        std::vector<studio::layout_body> get(const std::vector<studio::layout_body>&) const override {
+            return {{"sys.world", {4000, 3000, 0}, 500}};
+        }
+        bool move(const std::string& encounter, const std::string& id,
+                  const std::array<double, 3>& to, std::string&) override {
+            moved.push_back(encounter + " " + id + (to[0] > 4000 ? " right" : " left"));
+            return true;
+        }
+    };
+    std::vector<std::string> moved;
+    view.set_bodies(std::make_unique<recorder>(moved));
+    const auto kept = laid(on);
+    ImVec2 at = held(window, grip::body, 0, true);
+    window.drag(at, ImVec2(at.x + 30, at.y));
+    EXPECT_TRUE(moved.empty());
+
+    view.lock(false);
+    at = held(window, grip::body, 0, true);
+    window.drag(at, ImVec2(at.x + 30, at.y));
+    EXPECT_EQ(moved, std::vector<std::string>{"layout sys.world right"});
+    EXPECT_EQ(laid(on), kept);
+}
+
+/// Pictures of the layout, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioLayout, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_layout_stills");
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    window.panels->open_encounter("layout", "ship:1");
+    window.frame();
+    window.frame();
+    auto& view = window.panels->encounters()->layout();
+    window.save(out / "3d_1_view.png");
+    using from = studio::layout_view::view_from;
+    view.look(from::above);
+    window.save(out / "3d_2_from_above.png");
+    view.look(from::side);
+    window.save(out / "3d_3_from_the_side.png");
+    view.look(from::front);
+    window.save(out / "3d_4_from_the_front.png");
+    view.look(from::seat);
+    window.save(out / "3d_5_your_seat.png");
+    view.fit();
+    view.set_mode(studio::layout_view::mode::maps);
+    window.save(out / "3d_6_flat_maps.png");
+    window.click(440, 141); // (the upper map's button that shows the sun and worlds)
+    window.save(out / "3d_7_sun_and_worlds.png");
+}
+
+TEST(StudioLayout, IsPicturedSideBySideForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    auto on = laid_out("studio_layout_stills_broad");
+    panels_alone window(on, 1920, 1080);
+    window.paint();
+    window.panels->open_encounter("layout", "ship:3");
+    window.save(fs::path(into) / "3d_8_side_by_side.png");
+}

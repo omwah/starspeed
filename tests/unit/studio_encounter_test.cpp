@@ -166,4 +166,24 @@ TEST(StudioEncounter, TheGameTriesOne) {
     EXPECT_NE(why.find("Its encounters are: last_copies."), std::string::npos) << why;
 }
 
+TEST(StudioEncounter, ShipsAreMovedTogetherAsOneStep) {
+    auto on = opened("starspeed_studio_encounter_move");
+    run(on, "encounter.copy", {{"name", "last_copies"}, {"to", "moved"}});
+    run(on, "encounter.move", {{"name", "moved"}, {"ships", {0, 2}}, {"by", {100, -20, 5}}});
+    json shown = run(on, "encounter.show", {{"name", "moved"}})["encounter"];
+    EXPECT_EQ(shown["player"]["place"], json({100, -20, 5}));
+    EXPECT_EQ(shown["ships"][0]["place"], json({-2250, 5400, 600}));
+    EXPECT_EQ(shown["ships"][1]["place"], json({2350, 6280, -495}));
+
+    const auto why = refused(on, "encounter.move",
+                             {{"name", "moved"}, {"ships", {3}}, {"by", {1, 1, 1}}});
+    EXPECT_NE(why.find("no ship number 3"), std::string::npos) << why;
+    refused(on, "encounter.move", {{"name", "moved"}, {"ships", {1}}, {"by", {1, 1}}});
+    refused(on, "encounter.move", {{"name", "last_copies"}, {"ships", {1}}, {"by", {1, 1, 1}}});
+
+    run(on, "undo");
+    shown = run(on, "encounter.show", {{"name", "moved"}})["encounter"];
+    EXPECT_EQ(shown["ships"][1]["place"], json({2250, 6300, -500}));
+}
+
 } // namespace

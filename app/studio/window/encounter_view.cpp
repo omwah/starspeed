@@ -1,6 +1,7 @@
 #include "studio/window/encounter_view.h"
 
 #include "studio/window/app.h"
+#include "studio/window/layout_view.h"
 #include "studio/window/strings.h"
 #include "wide/formats/png_read.h"
 
@@ -13,7 +14,6 @@
 #include <imgui_internal.h>
 #include <imgui_stdlib.h>
 #include <iterator>
-#include <numbers>
 #include <system_error>
 
 namespace starspeed::studio {
@@ -63,10 +63,6 @@ ImU32 species_colour(const json& options, const std::string& name) {
     return colour::bad;
 }
 
-double radians(int angle) {
-    return angle * 2 * std::numbers::pi / turn;
-}
-
 int degrees_of(int angle) {
     const int out = static_cast<int>(std::lround(angle * 360.0 / turn)) % 360;
     return out < 0 ? out + 360 : out;
@@ -113,7 +109,8 @@ bool number(const char* label, int& value, json& held, int low, int high, float 
 } // namespace
 
 encounter_view::encounter_view(app& owner, studio_session& on, SDL_Renderer* renderer)
-    : owner_(owner), on_(on), renderer_(renderer) {}
+    : owner_(owner), on_(on), renderer_(renderer),
+      layout_(std::make_unique<layout_view>(on.pack, renderer, owner.gpu())) {}
 
 encounter_view::~encounter_view() {
     SDL_DestroyTexture(picture_);
@@ -132,7 +129,7 @@ void encounter_view::open(const std::string& name) {
     if (wanted != name_) {
         name_ = wanted;
         chosen_ = the_encounter;
-        fit_ = true;
+        layout_->fit();
         draw_picture_ = true;
         tried_.clear();
         seen_ = 0;
@@ -159,7 +156,7 @@ void encounter_view::read() {
     why_ = json();
     trouble_.clear();
     edited_ = json();
-    drag_ = drag::none;
+    layout_->cancel();
     editable_ = false;
     picture_old_ = picture_ != nullptr;
     if (name_.empty())
@@ -213,8 +210,6 @@ std::size_t encounter_view::ships() const {
 }
 
 std::array<int, 3> encounter_view::place_of(int who) const {
-    if (drag_ == drag::move && who == chosen_)
-        return drag_at_;
     const json* stand = nullptr;
     if (who == the_player) {
         if (doc_.contains("player"))
@@ -238,6 +233,14 @@ long long encounter_view::size_of(const json& ship) const {
     return 0;
 }
 
+ImU32 encounter_view::species_ink(const std::string& name) const {
+    return species_colour(options_, name);
+}
+
+void encounter_view::forget_layout() {
+    layout_->forget();
+}
+
 /// Whether the checker says something is wrong of ship `who`.
 bool encounter_view::wrong(int who) const {
     const std::string place = "'ships', entry " + std::to_string(who);
@@ -245,19 +248,6 @@ bool encounter_view::wrong(int who) const {
         if (one["place"] == place && !one["warning"].get<bool>())
             return true;
     return false;
-}
-
-void encounter_view::fit() {
-    std::array<int, 3> low = place_of(the_player), high = low;
-    for (std::size_t i = 1; i <= ships(); ++i) {
-        const auto at = place_of(static_cast<int>(i));
-        for (std::size_t k = 0; k < 3; ++k) {
-            low[k] = std::min(low[k], at[k]);
-            high[k] = std::max(high[k], at[k]);
-        }
-    }
-    for (std::size_t k = 0; k < 3; ++k)
-        middle_[k] = static_cast<float>(low[k] + high[k]) / 2;
 }
 
 void encounter_view::add_ship(int x, int y) {
@@ -369,223 +359,6 @@ void encounter_view::list_panel() {
         ImGui::EndDisabled();
     }
     ImGui::End();
-}
-
-void encounter_view::map_panel() {
-    ImGui::Begin(panel("map").c_str(), nullptr,
-                 ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    if (info_.is_null()) {
-        dim(name_.empty() ? tr("encounter.none") : trouble_);
-        ImGui::End();
-        return;
-    }
-    if (ImGui::Button(tr("encounter.fit").c_str()))
-        fit_ = true;
-    ImGui::SameLine();
-    ImGui::BeginDisabled(!editable_);
-    if (ImGui::Button(tr("encounter.add_ship").c_str())) {
-        // (Ahead of the player, each further along the row than the last.)
-        const auto from = place_of(the_player);
-        const int along = static_cast<int>(ships()) * 1600;
-        add_ship(from[0] + along, from[1] + 6000);
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine(0, 16);
-    dim(tr(editable_ ? "encounter.map_hint" : "encounter.read_only_short"));
-    const ImVec2 room = ImGui::GetContentRegionAvail();
-    const float above = std::floor(room.y * .66f);
-    map(false, ImVec2(room.x, above));
-    map(true, ImVec2(room.x, std::max(40.0f, room.y - above - 6)));
-    ImGui::End();
-}
-
-void encounter_view::map(bool side, ImVec2 size) {
-    const ImVec2 at = ImGui::GetCursorScreenPos();
-    ImGui::InvisibleButton(side ? "##side" : "##above", size,
-                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight |
-                               ImGuiButtonFlags_MouseButtonMiddle);
-    const bool hovered = ImGui::IsItemHovered();
-    // (From above: across to the right, ahead up. From the side: ahead to the right, up up.)
-    const int right_axis = side ? 1 : 0, up_axis = side ? 2 : 1;
-    // (Every frame until moved by hand, as the panel finds its size only after a few.)
-    if (!side && fit_ && drag_ == drag::none) {
-        fit();
-        float across = 8000, ahead = 8000;
-        for (std::size_t i = 0; i <= ships(); ++i) {
-            const auto p = place_of(static_cast<int>(i));
-            across = std::max(across, 2 * std::abs(static_cast<float>(p[0]) - middle_[0]) + 5000);
-            ahead = std::max(ahead, 2 * std::abs(static_cast<float>(p[1]) - middle_[1]) + 5000);
-        }
-        scale_ = std::min(size.x / across, size.y / ahead);
-    }
-    const ImVec2 centre(at.x + size.x / 2, at.y + size.y / 2);
-    const auto screen = [&](const std::array<int, 3>& p) {
-        return ImVec2(
-            centre.x + (static_cast<float>(p[static_cast<std::size_t>(right_axis)]) -
-                        middle_[static_cast<std::size_t>(right_axis)]) *
-                           scale_,
-            centre.y - (static_cast<float>(p[static_cast<std::size_t>(up_axis)]) -
-                        middle_[static_cast<std::size_t>(up_axis)]) *
-                           scale_);
-    };
-    const ImVec2 mouse = ImGui::GetIO().MousePos;
-    const auto world = [&](int axis, float pixels) {
-        return std::clamp(
-            static_cast<int>(std::lround(
-                (middle_[static_cast<std::size_t>(axis)] + pixels / scale_) / 10)) *
-                10,
-            -farthest, farthest);
-    };
-
-    ImDrawList* const d = ImGui::GetWindowDrawList();
-    const ImVec2 end(at.x + size.x, at.y + size.y);
-    d->AddRectFilled(at, end, colour::back, 4);
-    d->PushClipRect(at, end, true);
-    // a grid of round distances, about 80 pixels apart
-    float step = 500;
-    while (step * scale_ < 70)
-        step *= 2;
-    for (int axis = 0; axis < 2; ++axis) {
-        const auto k = static_cast<std::size_t>(axis == 0 ? right_axis : up_axis);
-        const float half = (axis == 0 ? size.x : size.y) / 2 / scale_;
-        for (float v = std::ceil((middle_[k] - half) / step) * step; v <= middle_[k] + half;
-             v += step) {
-            const float off = (v - middle_[k]) * scale_;
-            const ImU32 ink = std::abs(v) < step / 2 ? colour::line : faded(colour::line, .45f);
-            if (axis == 0)
-                d->AddLine(ImVec2(centre.x + off, at.y), ImVec2(centre.x + off, end.y), ink);
-            else
-                d->AddLine(ImVec2(at.x, centre.y - off), ImVec2(end.x, centre.y - off), ink);
-        }
-    }
-    char scale_words[32];
-    std::snprintf(scale_words, sizeof scale_words, "%.0f", static_cast<double>(step));
-    d->AddText(ImVec2(at.x + 8, at.y + 6), colour::faint,
-               tr(side ? "encounter.from_side" : "encounter.from_above", {scale_words}).c_str());
-
-    int under = the_encounter;
-    bool on_handle = false;
-    for (std::size_t i = 0; i <= ships(); ++i) {
-        const int who = static_cast<int>(i);
-        const auto p = place_of(who);
-        const ImVec2 c = screen(p);
-        const json empty = json::object();
-        const json& stand = who == the_player
-                                ? (doc_.contains("player") ? doc_["player"] : empty)
-                                : doc_["ships"][i - 1];
-        const long long units = who == the_player ? options_.value("player_size", 300LL)
-                                                  : size_of(stand);
-        const float r = std::max(4.0f, static_cast<float>(units) * scale_);
-        const int heading_now = drag_ == drag::turn && who == chosen_ ? drag_heading_
-                                                                      : stand.value("heading", 0);
-        const int pitch = stand.value("pitch", 0);
-        const ImU32 ink = who == the_player ? colour::ship
-                          : wrong(who)      ? colour::bad
-                                            : species_colour(options_,
-                                                             stand.value("species", std::string()));
-        d->AddCircleFilled(c, r, faded(ink, .28f), 0);
-        d->AddCircle(c, r, ink, 0, who == chosen_ ? 3.0f : 1.5f);
-        if (who != the_player && wrong(who)) // (not by colour alone)
-            d->AddText(ImVec2(c.x - 3, c.y - 7), colour::cream, "!");
-        // the nose
-        const double h = radians(heading_now), u = radians(pitch);
-        const ImVec2 nose(static_cast<float>(side ? std::cos(h) * std::cos(u) : std::sin(h)),
-                          static_cast<float>(side ? -std::sin(u) : -std::cos(h)));
-        const float length = std::max(r + 14, 20.0f);
-        const ImVec2 tip(c.x + nose.x * length, c.y + nose.y * length);
-        d->AddLine(c, tip, ink, 2);
-        d->AddCircleFilled(tip, who == chosen_ && !side ? 5.0f : 2.5f, ink);
-        const std::string label =
-            who == the_player ? tr("encounter.your_ship")
-                              : std::to_string(who) + "  " + stand.value("species", std::string()) +
-                                    " " + stand.value("kind", std::string());
-        d->AddText(ImVec2(c.x + r + 4, c.y + 2), who == chosen_ ? colour::cream : colour::dim,
-                   label.c_str());
-        const auto near = [&](ImVec2 to, float within) {
-            return std::hypot(mouse.x - to.x, mouse.y - to.y) <= within;
-        };
-        if (near(c, std::max(r, 9.0f)))
-            under = who, on_handle = false;
-        else if (!side && who == chosen_ && near(tip, 8))
-            under = who, on_handle = true;
-    }
-    d->PopClipRect();
-
-    if (hovered && ImGui::GetIO().MouseWheel != 0) {
-        fit_ = false;
-        const float by = std::pow(1.2f, ImGui::GetIO().MouseWheel);
-        scale_ = std::clamp(scale_ * by, 0.00001f, 2.0f);
-    }
-    if (ImGui::IsItemActivated()) {
-        drag_side_ = side;
-        if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-            drag_ = drag::pan;
-        } else if (on_handle && editable_) {
-            drag_ = drag::turn;
-            drag_heading_ = under == the_player
-                                ? doc_.value("player", json::object()).value("heading", 0)
-                                : doc_["ships"][static_cast<std::size_t>(under - 1)].value(
-                                      "heading", 0);
-        } else {
-            chosen_ = under;
-            if (under != the_encounter && editable_) {
-                drag_at_ = place_of(under);
-                const ImVec2 c = screen(drag_at_);
-                drag_off_ = {mouse.x - c.x, mouse.y - c.y};
-                drag_ = drag::move;
-            }
-        }
-    }
-    if (drag_ != drag::none && drag_side_ == side) {
-        const ImVec2 moved = ImGui::GetIO().MouseDelta;
-        const bool dragged = ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left, 3);
-        // (The map stays as it is while something is put in its place.)
-        if (drag_ == drag::pan || dragged)
-            fit_ = false;
-        if (drag_ == drag::pan) {
-            middle_[static_cast<std::size_t>(right_axis)] -= moved.x / scale_;
-            middle_[static_cast<std::size_t>(up_axis)] += moved.y / scale_;
-        } else if (drag_ == drag::move && dragged) {
-            drag_at_[static_cast<std::size_t>(right_axis)] =
-                world(right_axis, mouse.x - drag_off_[0] - centre.x);
-            drag_at_[static_cast<std::size_t>(up_axis)] =
-                world(up_axis, centre.y - (mouse.y - drag_off_[1]));
-        } else if (drag_ == drag::turn) {
-            const ImVec2 c = screen(place_of(chosen_));
-            const double h = std::atan2(mouse.x - c.x, c.y - mouse.y);
-            // (To the nearest 5 degrees.)
-            const int degrees =
-                static_cast<int>(std::lround(h * 180 / std::numbers::pi / 5)) * 5;
-            drag_heading_ = angle_of((degrees + 360) % 360);
-        }
-        if (ImGui::IsItemDeactivated()) {
-            const auto was = drag_;
-            const auto to = drag_at_;
-            drag_ = drag::none;
-            const bool player = chosen_ == the_player;
-            const auto apply = [&](const char* key, const json& value) {
-                if (player)
-                    set_player(key, value);
-                else
-                    change("encounter.set_ship", {{"name", name_},
-                                                  {"ship", chosen_},
-                                                  {"values", {{key, value}}}});
-            };
-            if (was == drag::move && to != place_of(chosen_))
-                apply("place", json{to[0], to[1], to[2]});
-            else if (was == drag::turn) {
-                if (player && !doc_.value("player", json::object()).contains("place")) {
-                    const auto p = place_of(the_player);
-                    set("player", json{{"place", {p[0], p[1], p[2]}}, {"heading", drag_heading_}});
-                } else {
-                    apply("heading", drag_heading_);
-                }
-            }
-        }
-    }
-    if (!side && editable_ && hovered && under == the_encounter &&
-        ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-        add_ship(world(0, mouse.x - centre.x), world(1, centre.y - mouse.y));
 }
 
 void encounter_view::inspector_panel() {
