@@ -30,7 +30,9 @@ if(TARGET starspeed::platform)
 
   # What the window shows that needs no window: the preview by the game, and the timeline.
   # The window's English words are built in, from the file they are written in.
-  file(READ lang/en.json STUDIO_ENGLISH)
+  # Byte by byte: Microsoft's compiler refuses a string literal as long as this file.
+  file(READ lang/en.json studio_english_hex HEX)
+  string(REGEX REPLACE "([0-9a-f][0-9a-f])" "'\\\\x\\1'," STUDIO_ENGLISH "${studio_english_hex}")
   configure_file(window/lang_en.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/studio_lang_en.h @ONLY)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lang/en.json)
 

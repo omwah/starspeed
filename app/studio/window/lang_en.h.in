@@ -5,6 +5,7 @@
 
 namespace starspeed::studio {
 
-inline constexpr std::string_view english_words = R"lang(@STUDIO_ENGLISH@)lang";
+inline constexpr char english_bytes[] = {@STUDIO_ENGLISH@};
+inline constexpr std::string_view english_words{english_bytes, sizeof english_bytes};
 
 } // namespace starspeed::studio
