@@ -277,8 +277,8 @@ TEST(ports, two_ports_on_one_body_each_dock_and_are_told_apart) {
 }
 
 TEST(ports, a_guide_under_the_tolerance_is_refused_and_one_left_out_is_not) {
-    EXPECT_NE(why_fit(R"({"ports": {"harbour.dock": {"tolerance": 72, "guide": 71}}})")
+    EXPECT_NE(why_fit(R"({"ports": {"harbour.airlock": {"tolerance": 72, "guide": 71}}})")
                   .find("The port's 'guide', 71, is under its 'tolerance', 72"),
               std::string::npos);
-    EXPECT_EQ(why_fit(R"({"ports": {"harbour.dock": {"guide": 2400}}})"), "");
+    EXPECT_EQ(why_fit(R"({"ports": {"harbour.airlock": {"guide": 2400}}})"), "");
 }

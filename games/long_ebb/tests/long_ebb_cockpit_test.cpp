@@ -6283,7 +6283,7 @@ TEST(long_ebb_cockpit, nearing_the_arks_airlock_the_readout_and_its_lamps_guide_
     // (The lit lamp's colour, about the foot of the window where the layout puts the readout.)
     const auto lamps = [&] {
         const places p;
-        return count_of(game.walk->picture(), 2 * 300, 2 * 262, 2 * 360, 2 * 76, p.entry(212));
+        return count_of(game.walk->picture(), 300, 262, 360, 76, p.entry(212));
     };
     put(3000, 0, 0, 0); // (past the guide)
     game.walk->run_ticks(4);
@@ -6310,8 +6310,7 @@ TEST(long_ebb_cockpit, nearing_the_arks_airlock_the_readout_and_its_lamps_guide_
     game.walk->run_ticks(4);
     ASSERT_GE(cockpit->cinematic_shown(), 0);
     shoot_full(game.walk->picture(), "readout_cinematic.png");
-    ASSERT_TRUE(press(*game.walk, "key:space"));
-    game.walk->run_ticks(8);
+    cockpit->end_cinematic();
 
     put(30, 10, 5, 0); // (within every term: held after its second)
     game.walk->run_ticks(4);

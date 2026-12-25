@@ -84,7 +84,7 @@ void draw_port_readout(render::renderer& r, const content::font& font,
         {{&w.position_lamp, reading.in_position},
          {&w.angle_lamp, reading.lined_up},
          {&w.speed_lamp, reading.slow_enough}}};
-    const int side = std::max(5, font.height - 2), gap = side / 2 + 2, apart = 2 * side;
+    const int side = std::max(5, font.height * 2 / 3), gap = side / 2 + 2, apart = 2 * side;
     int width = -apart;
     for (const auto& [word, lit] : lamps)
         width += side + gap + r.text_width(font, *word) + apart;

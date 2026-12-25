@@ -343,7 +343,10 @@ the cockpit layout's `dock_readout` puts it, or where the views' own `hud.port_r
 ([the docking readout](layouts-cockpit.md#the-docking-readout)):
 
 ```json
-"hud": {"port_readout": {"x": 480, "y": 460, "line": 16, "colour": 14, "lit": 212, "shadow": 0}}
+{
+  "hud": {"port_readout": {"x": 480, "y": 460, "line": 16, "colour": 14, "lit": 212, "shadow": 0}},
+  "views": [{"id": "bow", "at": [720, 1104, 360]}]
+}
 ```
 
 A game whose cockpit layout has no `dock_readout` and that gives no `hud.port_readout` shows none.

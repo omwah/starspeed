@@ -283,9 +283,7 @@ void wide_world::check_docks() {
     }
     if (count == 0 || bodies[0].state() == 0)
         return;
-    const auto& ship = bodies[0];
     for (auto& [index, extra] : extras_) {
-        const auto& ark = bodies[static_cast<std::size_t>(index)];
         for (std::size_t port = 0; port < extra.ports.size(); ++port) {
             auto& state = extra.ports[port];
             const auto& dock = state.dock;

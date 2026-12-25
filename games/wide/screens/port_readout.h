@@ -4,7 +4,6 @@
 // docking. It only shows the fight.
 
 #include "engine/content/content.h"
-#include "engine/content/font.h"
 #include "engine/render/renderer.h"
 #include "games/common/screens/port_readout_layout.h"
 #include "games/common/supply/fight_words.h"

@@ -308,7 +308,7 @@ TEST(cinematic_layout, every_refusal_names_the_file_the_place_and_what_is_wrong)
         return view(R"("motion": {)" + body + "}");
     };
     const std::vector<std::pair<std::string, std::string>> more{
-        {R"({"views": [], "hud": {}})", "there is nothing called 'hud'"},
+        {R"({"views": [], "cockpit": {}})", "there is nothing called 'cockpit'"},
         {"[1]", "must be an object"},
         {view(R"("name": "BOW")"), "views[0]: there is nothing called 'name'"},
         {R"({"views": [{"at": [0, 0, 0]}]})", "views[0]: 'id' is needed"},
