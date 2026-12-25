@@ -246,8 +246,8 @@ std::string timeline_script(const std::string& scene, const json& timeline) {
             "local player = require(\"starspeed.timeline\")\n"
             "starspeed.scene3d(\"" +
             scene +
-            "\", player.options(timeline), function(s)\n"
-            "  player.play(s, timeline)\n"
+            "\", player.options(timeline), function(s, args)\n"
+            "  player.play(s, timeline, args)\n"
             "end)\n";
     return owned_script(body);
 }

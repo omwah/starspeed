@@ -12,8 +12,10 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <initializer_list>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace starspeed::studio {
@@ -161,6 +163,10 @@ core::result<void> judge_params(const world& w, const std::string& who, const js
                               ", which is out of range. It must be from " +
                               param->value("min", json(std::int64_t{-4000000})).dump() + " to " +
                               param->value("max", json(std::int64_t{4000000})).dump() + ".");
+        } else if (kind == "choice") {
+            const json& choices = (*param)["choices"];
+            if (std::ranges::find(choices, value) == choices.end())
+                return refuse(who + ": '" + key + "' must be one of " + choices.dump() + ".");
         } else if (kind == "flag") {
             if (!value.is_boolean())
                 return refuse(who + ": '" + key + "' must be true or false.");
@@ -190,32 +196,167 @@ bool quarters(const json& v) {
     return x >= 0 && x <= most_beats * 4 && x == std::floor(x);
 }
 
+/// The kinds of clip, with the keys each may have beside `id`, `at` and `kind`.
+const std::vector<std::string>* keys_of_kind(const std::string& kind) {
+    static const std::map<std::string, std::vector<std::string>> kinds{
+        {"move", {"beats", "body", "movement", "version", "params"}},
+        {"camera", {"camera", "blend"}},
+        {"cockpit", {"cockpit", "hud"}},
+        {"sound", {"beats", "cue", "fade_in", "fade_out", "row"}},
+        {"music", {"beats", "cue", "fade_in", "fade_out", "row"}},
+        {"words", {"beats", "text", "speaker"}},
+        {"choice", {"answers", "default", "words", "speaker", "name", "timeout"}},
+        {"fade", {"beats", "fade", "to"}},
+        {"values", {"beats", "cockpit", "body", "values"}},
+        {"glow", {"beats", "body", "level"}},
+        {"drive", {"beats", "level", "ease", "along"}},
+        {"blow", {"body", "weapon", "result", "from", "damage"}},
+        {"blast", {"body"}},
+        {"shake", {"beats", "amount"}},
+        {"pattern", {"pattern"}}};
+    const auto found = kinds.find(kind);
+    return found == kinds.end() ? nullptr : &found->second;
+}
+
+core::result<void> judge_body(const world& w, const std::string& who, const json& clip,
+                              const char* key) {
+    const std::string body = clip.value(key, std::string());
+    if (!has_body(w, body) && !body.starts_with("sys."))
+        return refuse(who + ": the scene has no body named '" + body + "'. It has " +
+                      ids_of_bodies(w) + ".");
+    return {};
+}
+
+core::result<void> judge_cockpit(const world& w, const std::string& who, const json& clip) {
+    const std::string cockpit = clip.value("cockpit", std::string());
+    std::string have;
+    for (const auto& c : w.set.cockpits) {
+        if (c.id == cockpit)
+            return {};
+        have += (have.empty() ? "" : ", ") + c.id;
+    }
+    return refuse(who + ": the scene has no cockpit named '" + cockpit + "'. " +
+                  (have.empty() ? "Its set file has none; add one under \"cockpits\"."
+                                : "It has " + have + "."));
+}
+
+core::result<void> judge_word(const std::string& who, const json& clip, const char* key,
+                              std::initializer_list<std::string_view> words) {
+    if (!clip.contains(key))
+        return {};
+    std::string list;
+    for (const std::string_view word : words) {
+        if (clip[key].is_string() && clip[key].get<std::string>() == word)
+            return {};
+        list += (list.empty() ? "\"" : ", \"") + std::string(word) + "\"";
+    }
+    return refuse(who + ": '" + key + "' must be one of " + list + ".");
+}
+
+core::result<void> judge_whole(const std::string& who, const json& value, const std::string& key,
+                               std::int64_t least, std::int64_t most) {
+    if (value.is_number_integer() && value.get<std::int64_t>() >= least &&
+        value.get<std::int64_t>() <= most)
+        return {};
+    return refuse(who + ": '" + key + "' must be a whole number from " + std::to_string(least) +
+                  " to " + std::to_string(most) + ".");
+}
+
+core::result<void> judge_text(const std::string& who, const json& clip, const char* key,
+                              bool needed) {
+    if (!clip.contains(key) && !needed)
+        return {};
+    if (!clip.contains(key) || !clip[key].is_string() || clip[key].get<std::string>().empty() ||
+        clip[key].get<std::string>().size() > 2000)
+        return refuse(who + ": '" + key + "' must be words, from 1 to 2000 letters.");
+    return {};
+}
+
+/// What a "values" clip gives a cockpit's instruments, or a body.
+core::result<void> judge_values(const world& w, const std::string& who, const json& clip) {
+    const json values = clip.value("values", json::object());
+    if (!values.is_object() || values.empty())
+        return refuse(who + ": 'values' must be an object such as {\"speed\": 40}.");
+    if (clip.contains("body") == clip.contains("cockpit"))
+        return refuse(who + ": a values clip is for a 'cockpit' or for a 'body', one of the two.");
+    if (clip.contains("body")) {
+        if (auto ok = judge_body(w, who, clip, "body"); !ok)
+            return ok;
+        for (const auto& [key, value] : values.items())
+            if (key != "lights")
+                return refuse(who + ": a body has no value named '" + key + "'. It takes lights.");
+        return judge_whole(who, values["lights"], "lights", 0, 255);
+    }
+    if (auto ok = judge_cockpit(w, who, clip); !ok)
+        return ok;
+    constexpr std::int64_t most = 2147483647;
+    for (const auto& [key, value] : values.items()) {
+        core::result<void> ok{};
+        const bool none = value.is_boolean() && !value.get<bool>();
+        if (key == "speed" || key == "throttle" || key == "fuel" || key == "missiles" ||
+            key == "gun_wait")
+            ok = judge_whole(who, value, key, -most - 1, most);
+        else if (key == "hull" || key == "target_hull" || key == "charge")
+            ok = judge_whole(who, value, key, 0, 100);
+        else if (key == "shields")
+            ok = value.is_array() && value.size() == 2 && value[0].is_number_integer() &&
+                         value[1].is_number_integer()
+                     ? core::result<void>{}
+                     : refuse(who + ": 'shields' must be two whole numbers, such as [80, 100].");
+        else if (key == "flight_path")
+            ok = none || three_whole(value)
+                     ? core::result<void>{}
+                     : refuse(who + ": 'flight_path' must be three whole numbers, or false.");
+        else if (key == "lamps")
+            ok = none || (value.is_array() &&
+                          std::ranges::all_of(value, [](const json& v) { return v.is_boolean(); }))
+                     ? core::result<void>{}
+                     : refuse(who + ": 'lamps' must be a list of true and false, or false.");
+        else if (key == "label_dim")
+            ok = value.is_boolean() ? core::result<void>{}
+                                    : refuse(who + ": 'label_dim' must be true or false.");
+        else if (key == "message" || key == "label" || key == "target")
+            ok = value.is_string() || none
+                     ? core::result<void>{}
+                     : refuse(who + ": '" + key + "' must be words, or false.");
+        else if (key == "compass")
+            ok = none || (value.is_object() &&
+                          (value.contains("name") || value.contains("from_arg")))
+                     ? core::result<void>{}
+                     : refuse(who + ": 'compass' must be false, or an object such as "
+                                    "{\"bearing\": 0, \"elevation\": 0, \"name\": \"Harbour\", "
+                                    "\"in_sight\": true}.");
+        else
+            ok = refuse(who + ": a cockpit has no value named '" + key +
+                        "'. It takes speed, throttle, hull, shields, fuel, missiles, gun_wait, "
+                        "target, target_hull, message, lamps, charge, flight_path, label, "
+                        "label_dim and compass.");
+        if (!ok)
+            return ok;
+    }
+    return {};
+}
+
 /// One clip, within `length` beats (`inside`: a pattern's, which holds no pattern).
 core::result<void> judge_clip(const world& w, const json& timeline, const json& clip,
                               double length, bool inside) {
     const std::string who =
         "Clip " + std::to_string(clip.value("id", std::int64_t{0}));
     const std::string kind = clip.value("kind", std::string());
-    std::vector<std::string> keys{"id", "at", "kind"};
-    if (kind == "move")
-        keys.insert(keys.end(), {"beats", "body", "movement", "version", "params"});
-    else if (kind == "camera")
-        keys.insert(keys.end(), {"beats", "camera", "blend"});
-    else if (kind == "sound" || kind == "music")
-        keys.insert(keys.end(), {"beats", "cue", "fade_in", "fade_out", "row"});
-    else if (kind == "pattern" && !inside)
-        keys.insert(keys.end(), {"pattern"});
-    else
+    const auto* const keys = keys_of_kind(kind);
+    if (!keys || (inside && kind == "pattern"))
         return refuse(who + ": '" + kind +
-                      "' is not a kind of clip here. The kinds are move, camera, sound, music and, "
+                      "' is not a kind of clip here. The kinds are move, camera, cockpit, sound, "
+                      "music, words, choice, fade, values, glow, drive, blow, blast, shake and, "
                       "outside a pattern, pattern.");
     for (const auto& [key, value] : clip.items())
-        if (std::ranges::find(keys, key) == keys.end())
+        if (key != "id" && key != "at" && key != "kind" &&
+            std::ranges::find(*keys, key) == keys->end())
             return refuse(who + ": a " + kind + " clip has no '" + key + "'.");
     if (!clip.contains("at") || !quarters(clip["at"]))
         return refuse(who + ": 'at' must be a time in beats from 0, to a quarter of a beat, such "
                             "as 4 or 2.25.");
-    for (const char* key : {"beats", "blend", "fade_in", "fade_out"})
+    for (const char* key : {"beats", "blend", "fade_in", "fade_out", "timeout"})
         if (clip.contains(key) && !quarters(clip[key]))
             return refuse(who + ": '" + key +
                           "' must be a number of beats, to a quarter of a beat, such as 4 or 0.5.");
@@ -227,18 +368,19 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
             return refuse(who + ": the timeline has no pattern named '" + name + "'.");
         beats = timeline["patterns"][name]["beats"].get<double>();
     }
-    if (at + beats > length || at >= length)
+    // (A movement may be cut off by the end.)
+    if ((kind != "move" && at + beats > length) || at >= length)
         return refuse(who + " would end at beat " + beats_text(at + beats) + ", after the " +
                       (inside ? "pattern" : "scene") + " ends at beat " + beats_text(length) +
                       ". Move or shorten it, or make the " + (inside ? "pattern" : "scene") +
                       " longer.");
+    if ((kind == "move" || kind == "fade" || kind == "shake") && beats <= 0)
+        return refuse(who + ": a " + kind + " clip needs 'beats', how long it lasts, such as 4.");
     if (kind == "move") {
         const std::string body = clip.value("body", std::string());
         if (!has_body(w, body))
             return refuse(who + ": the scene has no body named '" + body + "' to move. It has " +
                           ids_of_bodies(w) + ".");
-        if (beats <= 0)
-            return refuse(who + ": a movement needs 'beats', how long it lasts, such as 4.");
         const std::string name = clip.value("movement", std::string());
         const auto version = clip.value("version", std::int64_t{1});
         const json* const movement = movement_of(w, name, version);
@@ -262,6 +404,76 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
         return refuse(who + ": the scene has no camera named '" + camera + "'. It has " +
                       (cameras.empty() ? "none" : cameras) + ".");
     }
+    if (kind == "cockpit") {
+        if (auto ok = judge_word(who, clip, "hud", {"layout", "plain", "none"}); !ok)
+            return ok;
+        return judge_cockpit(w, who, clip);
+    }
+    if (kind == "words") {
+        if (auto ok = judge_text(who, clip, "text", true); !ok)
+            return ok;
+        return judge_text(who, clip, "speaker", false);
+    }
+    if (kind == "choice") {
+        const json answers = clip.value("answers", json::array());
+        if (!answers.is_array() || answers.empty() || answers.size() > 64 ||
+            !std::ranges::all_of(answers, [](const json& a) {
+                return a.is_string() && !a.get<std::string>().empty() &&
+                       a.get<std::string>().size() <= 2000;
+            }))
+            return refuse(who + ": 'answers' must be a list of 1 to 64 answers, such as "
+                                "[\"Yes\", \"No\"].");
+        if (auto ok = judge_whole(who, clip.value("default", json()), "default", 1,
+                                  static_cast<std::int64_t>(answers.size()));
+            !ok)
+            return ok;
+        for (const char* key : {"words", "speaker"})
+            if (auto ok = judge_text(who, clip, key, false); !ok)
+                return ok;
+        if (clip.contains("name") &&
+            (!clip["name"].is_string() || !s3::scene_name(clip["name"].get<std::string>())))
+            return refuse(who + ": 'name' must be 1 to 24 lower case letters, digits and '_', "
+                                "starting with a letter.");
+        return {};
+    }
+    if (kind == "fade") {
+        if (auto ok = judge_word(who, clip, "fade", {"in", "out"}); !ok)
+            return ok;
+        return judge_word(who, clip, "to", {"black", "white"});
+    }
+    if (kind == "values")
+        return judge_values(w, who, clip);
+    if (kind == "glow") {
+        if (auto ok = judge_body(w, who, clip, "body"); !ok)
+            return ok;
+        return judge_whole(who, clip.value("level", json()), "level", 0, 100);
+    }
+    if (kind == "drive") {
+        if (auto ok = judge_word(who, clip, "ease", {"linear", "in", "out", "in_out"}); !ok)
+            return ok;
+        if (clip.contains("along"))
+            if (auto ok = judge_body(w, who, clip, "along"); !ok)
+                return ok;
+        return judge_whole(who, clip.value("level", json()), "level", 0, 100);
+    }
+    if (kind == "blow") {
+        if (auto ok = judge_body(w, who, clip, "body"); !ok)
+            return ok;
+        if (clip.contains("from"))
+            if (auto ok = judge_body(w, who, clip, "from"); !ok)
+                return ok;
+        if (auto ok = judge_word(who, clip, "weapon", {"bolt", "missile", "ram", "beam", "ray"});
+            !ok)
+            return ok;
+        if (clip.contains("damage"))
+            if (auto ok = judge_whole(who, clip["damage"], "damage", 0, 1000000); !ok)
+                return ok;
+        return judge_word(who, clip, "result", {"hull", "shield", "turned"});
+    }
+    if (kind == "blast")
+        return judge_body(w, who, clip, "body");
+    if (kind == "shake")
+        return judge_whole(who, clip.value("amount", json()), "amount", 0, 256);
     if (kind == "sound" || kind == "music") {
         const std::string cue = clip.value("cue", std::string());
         const bool music = kind == "music";
@@ -310,8 +522,12 @@ core::result<void> judge_overlaps(const json& timeline) {
     for (std::size_t i = 0; i < clips.size(); ++i)
         for (std::size_t j = i + 1; j < clips.size(); ++j) {
             const json &a = clips[i], &b = clips[j];
-            const std::string kind = a["kind"];
-            if (b["kind"] != kind)
+            const auto kind_of = [](const json& c) {
+                const std::string k = c["kind"];
+                return k == "cockpit" ? std::string("camera") : k;
+            };
+            const std::string kind = kind_of(a);
+            if (kind_of(b) != kind)
                 continue;
             const double from = a["at"].get<double>(), other = b["at"].get<double>();
             const double to = from + a.value("beats", 0.0), end = other + b.value("beats", 0.0);
@@ -323,6 +539,14 @@ core::result<void> judge_overlaps(const json& timeline) {
                 why = "two tunes would play";
             else if (kind == "camera" && from == other)
                 why = "two cameras would be cut to";
+            else if (kind == "words" && (across || from == other))
+                why = "two lines of words would be up";
+            else if (kind == "fade" && (across || from == other))
+                why = "the picture would make two fades";
+            else if (kind == "glow" && a["body"] == b["body"] && (across || from == other))
+                why = "the body '" + a["body"].get<std::string>() + "' would have two glows";
+            else if (kind == "drive" && (across || from == other))
+                why = "the drive would do two things";
             if (!why.empty())
                 return refuse("At beat " + beats_text(std::max(from, other)) + " " + why +
                               " at once (clips " + std::to_string(a.value("id", std::int64_t{0})) +
@@ -437,13 +661,17 @@ core::result<std::pair<json*, std::size_t>> find_clip(json& timeline, std::int64
 /// A clip as it is written: its keys in one order, whole beats as whole numbers.
 json tidy(const json& clip) {
     json out = json::object();
-    for (const char* key : {"id", "at", "beats", "kind", "body", "movement", "version", "params",
-                            "camera", "blend", "cue", "fade_in", "fade_out", "row", "pattern"})
+    for (const char* key :
+         {"id",     "at",      "beats",   "kind",   "body",    "movement", "version", "params",
+          "camera", "blend",   "cockpit", "hud",    "cue",     "fade_in",  "fade_out", "row",
+          "text",   "speaker", "words",   "answers", "default", "name",    "timeout",  "fade",
+          "to",     "values",  "level",   "ease",   "along",   "weapon",   "result",   "from",
+          "damage", "amount",  "pattern"})
         if (clip.contains(key) && !clip[key].is_null()) {
             const json& v = clip[key];
             const std::string_view name = key;
             const bool beats = name == "at" || name == "beats" || name == "blend" ||
-                               name == "fade_in" || name == "fade_out";
+                               name == "fade_in" || name == "fade_out" || name == "timeout";
             out[key] = beats && v.is_number() ? beats_value(v.get<double>()) : v;
         }
     // (What is not one of these is kept, so that the judge names it.)

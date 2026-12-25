@@ -8,8 +8,8 @@
 --   }
 --
 -- `params` is a list, in the order a form shows them; each has a `name`, a `type` ("place",
--- "number", "body" or "flag"), and may have a `default`, a `min`, a `max` and `optional = true`
--- (one with no default may be left out only so). `run` is given the scene, the body, the values
+-- "number", "body", "flag" or "choice", which also has `choices`, a list of words), and may have a
+-- `default`, a `min`, a `max` and `optional = true` (one with no default may be left out only so). `run` is given the scene, the body, the values
 -- and the ticks the movement lasts; `later(offset, fn)` calls `fn` so many ticks after the start.
 -- It never waits. A movement starts from where the body is and as it goes, and says how it goes as
 -- it ends (`body:move{..., arrive = velocity}`), so that two joined neither jump nor jerk.
@@ -24,7 +24,7 @@ local ss = starspeed
 
 local M = { registered = {} }
 
-local kinds = { place = true, number = true, body = true, flag = true }
+local kinds = { place = true, number = true, body = true, flag = true, choice = true }
 
 local function wrong(name, what)
   error("register_movement" .. (name and (" '" .. name .. "'") or "") .. ": " .. what, 3)
@@ -42,7 +42,10 @@ function M.register(def)
   if def.params ~= nil and type(def.params) ~= "table" then wrong(def.name, "'params' must be a list.") end
   for _, p in ipairs(def.params or {}) do
     if type(p) ~= "table" or type(p.name) ~= "string" or not kinds[p.type] then
-      wrong(def.name, "each of 'params' needs a 'name' and a 'type': \"place\", \"number\", \"body\" or \"flag\".")
+      wrong(def.name, "each of 'params' needs a 'name' and a 'type': \"place\", \"number\", \"body\", \"flag\" or \"choice\".")
+    end
+    if p.type == "choice" and (type(p.choices) ~= "table" or type(p.choices[1]) ~= "string") then
+      wrong(def.name, "a parameter of type \"choice\" needs 'choices', a list of words.")
     end
   end
   local key = def.name .. "@" .. def.version
@@ -111,6 +114,18 @@ M.register{
     if not to then return end
     local docking = type(p.to) == "table" and p.to.dock ~= nil and p.to.turn ~= nil
     body:move{ to = p.to, ticks = ticks, arrive = arriving(s, p, from, to), nose = p.nose and not docking }
+  end,
+}
+
+M.register{
+  name = "starspeed.move_to", version = 1, title = "Move to",
+  params = {
+    { name = "to", type = "place" },
+    { name = "ease", type = "choice", choices = { "linear", "in", "out", "in_out" }, default = "linear" },
+    { name = "nose", type = "flag", default = false },
+  },
+  run = function(s, body, p, ticks)
+    if s.where(p.to) then body:move{ to = p.to, ticks = ticks, ease = p.ease, nose = p.nose } end
   end,
 }
 

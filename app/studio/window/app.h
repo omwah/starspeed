@@ -137,6 +137,7 @@ private:
     void read_model();
     void timeline_playlist();
     void clip_inspector();
+    void other_clip_fields(const json& clip, json& values) const;
     void new_scene_question();
     void add_menu(const std::string& row, double beat);
     void hear();
