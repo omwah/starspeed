@@ -1,0 +1,5 @@
+{
+  "speech": {"kind": "words", "w": 1160},
+  "aside": {"kind": "words", "w": 640},
+  "strip": {"kind": "answers", "x": 860, "w": 1020, "arrows": "left"}
+}

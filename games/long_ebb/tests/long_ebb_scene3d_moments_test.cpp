@@ -306,7 +306,7 @@ TEST(long_ebb_scene3d_moments, before_the_game_starts_the_first_talk_is_held_bac
         ASSERT_TRUE(s.game.run.start());
         s.game.walk = std::make_unique<games::headless_run>(*s.game.run.session);
         ASSERT_TRUE(through_the_title(*s.game.walk));
-        ASSERT_TRUE(press(*s.game.walk, "key:return"));
+        ASSERT_TRUE(past_the_menu(*s.game.walk));
         ASSERT_EQ(s.top(), "scene3d.moment");
         EXPECT_EQ(s.on_stack("talk"), std::string(where) == "after");
         ASSERT_TRUE(s.until(200, [&] { return s.top() != "scene3d.moment"; }));
@@ -333,7 +333,7 @@ TEST(long_ebb_scene3d_moments, a_talk_plays_its_scenes_as_it_opens_as_it_ends_an
     ASSERT_TRUE(s.game.run.start());
     s.game.walk = std::make_unique<games::headless_run>(*s.game.run.session);
     ASSERT_TRUE(through_the_title(*s.game.walk));
-    ASSERT_TRUE(press(*s.game.walk, "key:return"));
+    ASSERT_TRUE(past_the_menu(*s.game.walk));
     ASSERT_TRUE(s.until(5, [&] { return s.top() == "scene3d.moment"; }))
         << "the opening's scene plays as the talk opens";
     EXPECT_TRUE(s.on_stack("talk"));

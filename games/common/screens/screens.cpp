@@ -1,6 +1,7 @@
 #include "games/common/screens/screens.h"
 
 #include "core/frame_stages.h"
+#include "games/common/screens/pilot.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/quit_prompt.h"
@@ -812,12 +813,19 @@ const std::string& conversation_screen::word_for(int node) const {
 
 std::string conversation_screen::inserted(std::string text) const {
     auto at = text.find("%s");
-    if (at == std::string::npos || !insert_ || runner_.node() < 0)
-        return text;
-    // (The original sets the same word at every "%s" of the text.)
-    const auto& word = word_for(runner_.node());
-    for (; at != std::string::npos; at = text.find("%s", at + word.size()))
-        text.replace(at, 2, word);
+    if (at != std::string::npos && insert_ && runner_.node() >= 0) {
+        // (The original sets the same word at every "%s" of the text.)
+        const auto& word = word_for(runner_.node());
+        for (; at != std::string::npos; at = text.find("%s", at + word.size()))
+            text.replace(at, 2, word);
+    }
+    // (The name is set last, so that nothing in it is read as a place for a word.)
+    if (pilot_name_ && text.find(pilot_placeholder) != std::string::npos) {
+        const auto name = pilot_name_();
+        for (at = text.find(pilot_placeholder); at != std::string::npos;
+             at = text.find(pilot_placeholder, at + name.size()))
+            text.replace(at, pilot_placeholder.size(), name);
+    }
     return text;
 }
 

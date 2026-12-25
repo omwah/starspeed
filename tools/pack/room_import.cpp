@@ -237,7 +237,7 @@ const std::map<std::string, std::vector<std::string>, std::less<>>& allowed_prop
         {"walkable", {}},
         {"walk_behinds", {"baseline"}},
         {"marks", {}},
-        {"(map)", {"seed", "colour", "shape", "backdrop", "scale_far", "scale_near"}},
+        {"(map)", {"seed", "colour", "outline", "shape", "backdrop", "scale_far", "scale_near"}},
     };
     return allowed;
 }
@@ -252,8 +252,8 @@ std::string_view kind_of_property(std::string_view name) {
         {"scale_far", "string"}, {"scale_near", "string"}, {"at", "place"},
         {"walk_to", "place"},    {"layer", "int"},         {"baseline", "int"},
         {"speed", "int"},        {"seed", "int"},          {"colour", "int"},
-        {"shown", "bool"},       {"player", "bool"},       {"scaled", "bool"},
-        {"scale_speed", "bool"},
+        {"outline", "bool"},     {"shown", "bool"},        {"player", "bool"},
+        {"scaled", "bool"},      {"scale_speed", "bool"},
     };
     const auto at = kinds.find(name);
     return at == kinds.end() ? std::string_view("string") : std::string_view(at->second);
@@ -901,6 +901,8 @@ private:
         for (const char* key : {"colour", "seed"})
             if (const auto* p = find(map_properties_, key))
                 doc[key] = *whole_of(p->value);
+        if (const auto* p = find(map_properties_, "outline"))
+            doc["outline"] = p->value;
 
         std::set<std::string> ids;
         const auto take_id = [&](const tiled_object& o) -> core::result<void> {

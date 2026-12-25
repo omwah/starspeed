@@ -20,7 +20,10 @@
     {
       "name": "brief",
       "prose": [
-        "Good, you made it up from the airlock.",
+        "Good morning, {pilot}.",
+        "Standard protocol is a briefing before",
+        "you begin.",
+        "You made it up from the airlock.",
         "The Patient Hand cannot move, and the Ebb is",
         "forty days out. When that dust comes in,",
         "every drive in the Shoal goes still for a",
@@ -111,6 +114,21 @@
       "prose": [
         "Go and look over your engine room before you",
         "fly. Key Tab."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "farewell_one",
+      "prose": [
+        "Bring her home whole, {pilot}."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "farewell_two",
+      "prose": [
+        "May the prophets show you fortune,",
+        "{pilot}."
       ],
       "right": ["Go on"]
     }

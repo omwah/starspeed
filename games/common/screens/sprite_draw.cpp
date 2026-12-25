@@ -98,7 +98,8 @@ void sprite_figure::step() {
 }
 
 void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int y, int origin_x,
-                         int origin_y, sprite_scale scale) const {
+                         int origin_y, sprite_scale scale,
+                         const std::array<render::color_index, 256>* remap) const {
     const auto& sheet = *sheet_;
     const int frame = body_.frame();
     if (static_cast<std::size_t>(frame) >= sheet.frames.size())
@@ -107,7 +108,7 @@ void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int 
     const bool flipped = body_.flipped();
     const auto [dx, dy] = corner_of(f, flipped);
     const int left = origin_x + dx, top = origin_y + dy;
-    draw_at(r, v, x, y, left, top, sheet, frame, flipped, nullptr, scale);
+    draw_at(r, v, x, y, left, top, sheet, frame, flipped, remap, scale);
     for (std::size_t i = 0; i < layers_.size(); ++i) {
         const auto& layer = sheet.layers[i];
         const auto at = sheet.point(layer.at_point, frame);
@@ -120,8 +121,8 @@ void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int 
             continue;
         const bool lflip = flipped != player.flipped();
         const auto [ldx, ldy] = corner_of(layer.sheet->frames[static_cast<std::size_t>(lf)], lflip);
-        draw_at(r, v, x, y, left + px + ldx, top + at->second + ldy, *layer.sheet, lf, lflip,
-                nullptr, scale);
+        draw_at(r, v, x, y, left + px + ldx, top + at->second + ldy, *layer.sheet, lf, lflip, remap,
+                scale);
     }
 }
 

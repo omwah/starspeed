@@ -474,6 +474,15 @@ TEST(dialog_schema, the_example_packs_rooms_sprites_speakers_and_saving_are_as_t
         EXPECT_GT(k.checked, 0) << "no example gives a file of " << k.schema;
 }
 
+// (No example pack asks for a pilot: the game's own file is what is judged.)
+TEST(dialog_schema, a_pilot_file_is_as_its_schema_says) {
+    const auto schema_dir = source / "docs/modding/schemas";
+    const auto schema = read_json(schema_dir / "pilot.schema.json");
+    checker c(schema, schema_dir);
+    const auto problems = c.check(read_json(source / "games/long_ebb/pilot.json"));
+    EXPECT_TRUE(problems.empty()) << joined(problems);
+}
+
 TEST(dialog_schema, the_standard_sets_sequences_are_as_their_schema_says) {
     const auto schema_dir = source / "docs/modding/schemas";
     const auto schema = read_json(schema_dir / "benchmark.schema.json");

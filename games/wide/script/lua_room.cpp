@@ -2,6 +2,7 @@
 #include "games/wide/script/lua_room.h"
 
 #include "games/common/script/lua_store.h"
+#include "games/common/sequence/front_json.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/room_state.h"
 #include "games/wide/script/lua_args.h"
@@ -846,6 +847,31 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const auto [x, y, took] = place_at(l, 2, call, false);
         static_cast<void>(took);
         d->face_toward(slot, x, y);
+        return 0;
+    });
+    method("dress", [actor_at](lua_State* l) {
+        constexpr const char* call = "a:dress";
+        const auto [d, slot] = actor_at(l, 1, call);
+        const auto costume = text_at(l, 2, call, "a costume (a sprite of sprites/)");
+        if (!sequence::plain_name(costume))
+            return luaL_error(l, "%s: a costume is a sprite of sprites/ (letters, digits, _ and -)",
+                              call);
+        if (auto done = d->dress(slot, costume); !done)
+            return luaL_error(l, "%s: %s", call, done.error().message.c_str());
+        return 0;
+    });
+    method("keep_ground", [actor_at](lua_State* l) {
+        constexpr const char* call = "a:keep_ground";
+        const auto [d, slot] = actor_at(l, 1, call);
+        int half[2] = {};
+        for (int k = 0; k < 2; ++k) {
+            if (!lua_isinteger(l, 2 + k) || lua_tointeger(l, 2 + k) < 0 ||
+                lua_tointeger(l, 2 + k) > 4096)
+                return luaL_error(l, "%s: how far across and down are whole numbers, 0 to 4096",
+                                  call);
+            half[k] = static_cast<int>(lua_tointeger(l, 2 + k));
+        }
+        d->keep_ground(slot, half[0], half[1]);
         return 0;
     });
     method("facing", [actor_at](lua_State* l) {

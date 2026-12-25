@@ -366,6 +366,11 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             scene != talks_part().talk_scenes.end() && !scene->second.empty())
             talk->set_scene_sprite(content_->sprite_speaker(scene->second));
     }
+    if (const auto page = content_->pilot())
+        talk->set_pilot_name([this, player, page] {
+            const auto& kept = world_.get<variables>(player);
+            return screens::pilot_name_held(kept.values, kept.texts, page->names.front());
+        });
     // (A game that says where it may be saved has the keys in a talk, which a game loaded from
     // there opens again at the state it was in; a call between ships on a journey is not one to
     // resume.)

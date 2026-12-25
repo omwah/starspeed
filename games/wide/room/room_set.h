@@ -104,6 +104,7 @@ struct actor_record {
     facing faces = facing::s; ///< the way it faces as it is made
     int speed = 100;          ///< units a second it walks (at a scale of 100 percent)
     bool player = false;      ///< the player's actor: a click on the floor walks it there
+    bool pilot = false;       ///< wears the chosen pilot's costume, where the game has a pilot
     bool scaled = true;       ///< drawn at the room's scale for where it stands, where it has one
     bool scale_speed = true;  ///< and walks as much slower or faster
 };
@@ -157,6 +158,7 @@ struct room_set {
     bool space_given = false;
     std::string backdrop;  ///< a picture of `pictures/` (empty: none)
     int colour = 0;        ///< the palette entry under everything
+    bool outline = true;   ///< a frame about what the keys or a pad chose
     std::int64_t seed = 1; ///< the room's own random numbers'
     std::vector<object_record> objects;
     /// The set file's format: 2 where it has anything of walking, 3 where it has entries or

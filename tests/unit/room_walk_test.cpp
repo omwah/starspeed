@@ -628,6 +628,80 @@ TEST(room_actor, a_walk_goes_its_speed_a_tick_round_the_hole_and_ends_at_its_pla
     EXPECT_EQ(a->at(ca).record.y, 5);
 }
 
+TEST(walkable, a_way_goes_round_the_ground_others_keep_and_not_through_it) {
+    const auto m = square_with_hole();
+    room::walk_work work;
+    const std::vector<std::vector<walk_point>> post{{{40, 5}, {60, 5}, {60, 25}, {40, 25}}};
+    EXPECT_FALSE(room::clear_of(post, {10, 15}, {90, 15}));
+    EXPECT_TRUE(room::clear_of(post, {10, 5}, {90, 5})) << "along its edge";
+    EXPECT_TRUE(room::clear_of(post, {40, 5}, {40, 25})) << "along its side";
+    EXPECT_FALSE(room::clear_of(post, {40, 5}, {60, 25})) << "from corner to corner";
+    // Over it (nearer than between it and the hole's edge, where both ways are as open).
+    const auto round = m.find({10, 10}, {90, 10}, work, post);
+    EXPECT_TRUE(round.reaches);
+    EXPECT_EQ(round.points, (std::vector<walk_point>{{40, 5}, {60, 5}, {90, 10}}));
+    // A place in it: as near as the way comes.
+    const auto near = m.find({10, 10}, {45, 15}, work, post);
+    EXPECT_FALSE(near.reaches);
+    ASSERT_FALSE(near.points.empty());
+    EXPECT_EQ(near.points.back(), (walk_point{40, 5}));
+    // One that shuts the way above the hole: round by the other side.
+    const std::vector<std::vector<walk_point>> shut{{{40, -10}, {60, -10}, {60, 35}, {40, 35}}};
+    const auto other = m.find({10, 10}, {90, 10}, work, shut);
+    EXPECT_TRUE(other.reaches);
+    for (const auto& p : other.points)
+        EXPECT_TRUE(p.second >= 70 || p == (walk_point{90, 10})) << p.first << ", " << p.second;
+}
+
+TEST(room_actor, a_walk_goes_round_an_actor_that_keeps_its_ground) {
+    // How near (across, or three times down) the two come as the captain walks across under the
+    // hole, the mate standing in the way, coming to stand in it, or walking the other way.
+    enum class mate { stands, comes, meets };
+    for (const bool keeps : {false, true})
+        for (const auto way : {mate::stands, mate::comes, mate::meets}) {
+            auto d = walking_room();
+            const int cap = actor_in(*d, R"({"id": "captain", "costume": "captain",
+                                             "at": [10, 100], "speed": 70})");
+            const int other = actor_in(*d, R"({"id": "mate", "costume": "mate",
+                                               "at": [80, 100], "speed": 70})");
+            if (keeps) {
+                d->keep_ground(other, 18, 6);
+                d->keep_ground(cap, 18, 6);
+            }
+            if (way != mate::stands)
+                d->place(other, way == mate::comes ? 80 : 150, way == mate::comes ? 118 : 100);
+            auto walk = d->walk(cap, 150, 100, true);
+            ASSERT_TRUE(walk);
+            if (way != mate::stands) {
+                ASSERT_TRUE(d->walk(other, way == mate::comes ? 80 : 10, 100, false));
+            }
+            bool through = false;
+            int ticks = 0;
+            for (; ticks < 400 && d->moving(cap); ++ticks) {
+                d->step();
+                const auto& a = d->at(cap).record;
+                const auto& b = d->at(other).record;
+                through |= std::abs(a.x - b.x) < 12 && std::abs(a.y - b.y) < 4;
+            }
+            EXPECT_EQ(through, !keeps) << static_cast<int>(way);
+            EXPECT_LT(ticks, 200) << static_cast<int>(way);
+            EXPECT_EQ(d->take_walk_end(*walk), room::walk_end::arrived) << static_cast<int>(way);
+        }
+    // An actor put inside the ground walks out of it, and one hidden keeps none.
+    auto d = walking_room();
+    const int cap =
+        actor_in(*d, R"({"id": "c", "costume": "captain", "at": [84, 101], "speed": 70})");
+    const int other = actor_in(*d, R"({"id": "m", "costume": "mate", "at": [80, 100]})");
+    d->keep_ground(other, 18, 6);
+    ASSERT_TRUE(d->walk(cap, 150, 100, false));
+    for (int k = 0; k < 200 && d->moving(cap); ++k)
+        d->step();
+    EXPECT_EQ(d->at(cap).record.x, 150);
+    d->show(other, false);
+    ASSERT_TRUE(d->walk(cap, 10, 100, false));
+    EXPECT_EQ(d->at(cap).path.size(), 1u);
+}
+
 TEST(room_actor, a_costume_with_the_ways_between_walks_them_and_one_without_does_not) {
     auto d = walking_room();
     const int mate = actor_in(*d, R"({"id": "mate", "costume": "mate", "at": [10, 10]})");
@@ -748,6 +822,94 @@ TEST(room_actor, walks_asked_for_in_a_tick_are_held_to_their_ceiling) {
               std::string::npos);
     d->step();
     EXPECT_TRUE(d->walk(cap, 10, 10, false)) << "a new tick";
+}
+
+TEST(room_actor, a_costume_with_turning_tags_turns_through_them_and_one_without_at_once) {
+    // The captain's costume with two frames of 3 ticks for each quarter turn on the east's side,
+    // mirrored for the west's.
+    auto turning = std::make_shared<animation::sprite_sheet>(*costume(false));
+    const int first = static_cast<int>(turning->frames.size());
+    for (int k = 0; k < 8; ++k) {
+        turning->frames.push_back(turning->frames.front());
+        turning->frames.back().ticks = 3;
+    }
+    const std::pair<const char*, const char*> quarters[] = {{"turn_s_e", "turn_s_w"},
+                                                            {"turn_e_s", "turn_w_s"},
+                                                            {"turn_e_n", "turn_w_n"},
+                                                            {"turn_n_e", "turn_n_w"}};
+    int from = first;
+    for (const auto& [east, west] : quarters) {
+        animation::sprite_tag tag;
+        tag.from = from, tag.to = from + 1;
+        tag.name = east;
+        turning->tags.push_back(tag);
+        tag.name = west;
+        tag.mirrored = true;
+        turning->tags.push_back(tag);
+        from += 2;
+    }
+    std::ranges::sort(turning->tags, {}, &animation::sprite_tag::name);
+    room::room_setup s;
+    s.space = {200, 120};
+    s.sprite = [turning](const std::string&)
+        -> core::result<std::shared_ptr<const animation::sprite_sheet>> { return turning; };
+    room::director d(std::move(s));
+    room::room_set set;
+    set.walks = std::make_shared<const room::walk_map>(
+        map_of({{{{0, 0}, {200, 0}, {200, 120}, {0, 120}}, {}}}));
+    ASSERT_TRUE(d.take_set(set));
+    const int cap =
+        actor_in(d, R"({"id": "captain", "costume": "captain", "at": [40, 60], "speed": 70})");
+    EXPECT_EQ(tag_of(d, cap), "stand_s");
+    const auto after = [&](int ticks) {
+        for (int k = 0; k < ticks; ++k)
+            d.step();
+        return tag_of(d, cap);
+    };
+    // A quarter turn is six ticks, on the spot, and then it walks.
+    ASSERT_TRUE(d.walk(cap, 60, 60, false));
+    EXPECT_EQ(d.at(cap).faces, room::facing::e);
+    EXPECT_EQ(tag_of(d, cap), "turn_s_e");
+    EXPECT_EQ(after(5), "turn_s_e");
+    EXPECT_EQ(d.at(cap).record.x, 40);
+    EXPECT_EQ(after(1), "walk_e");
+    EXPECT_EQ(after(1), "walk_e");
+    EXPECT_EQ(d.at(cap).record.x, 41);
+    EXPECT_EQ(after(19), "stand_e");
+    EXPECT_EQ(d.at(cap).record.x, 60);
+    // Half round by the front, and another way asked for in the middle: from where it has come.
+    d.face(cap, room::facing::w);
+    EXPECT_EQ(tag_of(d, cap), "turn_e_s");
+    EXPECT_EQ(after(6), "turn_s_w");
+    d.face(cap, room::facing::n);
+    EXPECT_EQ(after(5), "turn_s_w");
+    EXPECT_EQ(after(1), "turn_w_n");
+    EXPECT_EQ(after(6), "stand_n");
+    // Turned back while it turns: round again.
+    d.face(cap, room::facing::e);
+    d.face(cap, room::facing::n);
+    EXPECT_EQ(after(6), "turn_e_n");
+    EXPECT_EQ(after(6), "stand_n");
+    // Words begun as it turns are talked when it has come round, and a played tag ends the turn.
+    d.face(cap, room::facing::e);
+    room::line words;
+    words.object = cap;
+    words.text = "Aye.";
+    words.tag = d.costume_tag(cap, "talk");
+    words.talk_until = d.tick() + 20;
+    words.until = d.tick() + 30;
+    ASSERT_TRUE(d.say(words));
+    EXPECT_EQ(tag_of(d, cap), "turn_n_e");
+    EXPECT_EQ(after(6), "talk_e");
+    EXPECT_EQ(after(14), "stand_e");
+    d.face(cap, room::facing::s);
+    ASSERT_TRUE(d.play(cap, "talk_s"));
+    EXPECT_EQ(after(12), "talk_s");
+    // A hidden actor turns at once, as one without the tags does (the tests above).
+    d.show(cap, false);
+    ASSERT_TRUE(d.play(cap, "stand_s"));
+    d.face(cap, room::facing::e);
+    EXPECT_EQ(tag_of(d, cap), "stand_e");
 }
 
 TEST(room_actor, an_actor_talks_the_way_it_faces_then_stands_again) {
@@ -1260,4 +1422,36 @@ TEST(room_walk_script, a_script_makes_an_actor_walks_it_and_turns_it) {
     const int mate = d.find("mate");
     ASSERT_GE(mate, 0);
     EXPECT_EQ(d.at(mate).path.back(), (walk_point{537, 294})) << "the window's walk_to";
+}
+
+TEST(room_walk_script, a_script_puts_an_actor_in_another_costume_where_it_stands) {
+    const auto pack =
+        script_copy("dress", "local me = r.player()\n"
+                             "local x, y = me:at()\n"
+                             "local ok, why = pcall(function() me:dress('nobody') end)\n"
+                             "r.caption({text = tostring(why), x = 0, y = 0})\n"
+                             "ok, why = pcall(function() r.object('wheel'):dress('keeper') end)\n"
+                             "r.caption({text = tostring(why), x = 0, y = 20})\n"
+                             "me:walk_to(x + 60, y, {wait = false})\n"
+                             "r.wait(5)\n"
+                             "me:dress('keeper')\n");
+    walk_run w("dress", pack, "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    ASSERT_TRUE(w.walk->run_ticks(10));
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr) << w.failure;
+    const auto& d = room->room();
+    ASSERT_GE(d.captions().size(), 2u) << w.failure;
+    EXPECT_NE(d.captions()[0].text.find("a:dress: the actor 'captain': its costume 'nobody'"),
+              std::string::npos)
+        << d.captions()[0].text;
+    EXPECT_NE(d.captions()[1].text.find("a:dress: the object \"wheel\" is no actor"),
+              std::string::npos)
+        << d.captions()[1].text;
+    // (The walk it was on goes on in the new costume, from the way it faced.)
+    const auto& captain = d.at(d.player());
+    EXPECT_EQ(captain.record.sprite, "keeper");
+    ASSERT_TRUE(captain.figure);
+    EXPECT_EQ(captain.figure->tag(), "walk_e");
+    EXPECT_NE(captain.walk, 0);
 }

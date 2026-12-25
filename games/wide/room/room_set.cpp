@@ -117,8 +117,8 @@ public:
         if (!one.is_object())
             return in_.fail(where, "an actor is an object, with 'id' and 'costume'");
         if (!in_.keys(one,
-                      {"id", "name", "costume", "at", "facing", "speed", "player", "layer", "shown",
-                       "scaled", "scale_speed"},
+                      {"id", "name", "costume", "at", "facing", "speed", "player", "pilot", "layer",
+                       "shown", "scaled", "scale_speed"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -152,6 +152,7 @@ public:
             !in_.number(one, "layer", -ceilings::place, ceilings::place, out.layer, inside) ||
             !in_.flag(one, "shown", out.shown, inside) ||
             !in_.flag(one, "player", a.player, inside) ||
+            !in_.flag(one, "pilot", a.pilot, inside) ||
             !in_.flag(one, "scaled", a.scaled, inside) ||
             !in_.flag(one, "scale_speed", a.scale_speed, inside))
             return false;
@@ -656,8 +657,8 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     sequence::json_reader in(file);
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
     if (!in.keys(doc,
-                 {"format", "space", "shape", "backdrop", "colour", "seed", "objects", "walkable",
-                  "walk_behinds", "scale", "actors", "entries"},
+                 {"format", "space", "shape", "backdrop", "colour", "outline", "seed", "objects",
+                  "walkable", "walk_behinds", "scale", "actors", "entries"},
                  ""))
         return bad();
     room_set out;
@@ -681,7 +682,8 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     if (!in.space(doc, out.space, ""))
         return bad();
     if (!in.words(doc, "backdrop", out.backdrop, "", false, true) ||
-        !in.number(doc, "colour", 0, 255, out.colour, ""))
+        !in.number(doc, "colour", 0, 255, out.colour, "") ||
+        !in.flag(doc, "outline", out.outline, ""))
         return bad();
     if (const auto seed = doc.find("seed"); seed != doc.end()) {
         if (!sequence::whole_between(*seed, 0, 2147483647)) {

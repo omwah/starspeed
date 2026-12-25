@@ -320,6 +320,9 @@ public:
 
     /// Keeps the variables and the ship in step: called before a choice is taken and after it (with `true`).
     void set_sync(std::function<void(bool after)> sync) { sync_ = std::move(sync); }
+    /// The pilot's name, which the talk's words write as "{pilot}" (none: the game has no pilot,
+    /// and the words stand as they are). Asked for as the words are shown.
+    void set_pilot_name(std::function<std::string()> name) { pilot_name_ = std::move(name); }
     /// Runs once, as the talk is over and the screen is left.
     void set_ended(std::function<void()> ended) { ended_ = std::move(ended); }
     /// What follows the talk when it is left: the screen to put in its place, or null to go back as
@@ -519,6 +522,7 @@ private:
     bool review_ = false;
     bool untold_ = true; ///< the words shown have not been told yet
     std::function<std::string(int node)> insert_;
+    std::function<std::string()> pilot_name_;
     /// The word for the node shown, asked once as the node comes up (a mod may be what answers, and
     /// is not to be asked as the screen draws).
     mutable std::optional<std::pair<int, std::string>> word_;

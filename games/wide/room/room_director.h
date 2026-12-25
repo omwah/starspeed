@@ -14,7 +14,9 @@
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/room/room_set.h"
+#include "render/renderer.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -161,6 +163,12 @@ struct room_setup {
     /// The sprite `name` (`sprites/<name>.json` or `.ase`), read, or why not.
     std::function<core::result<std::shared_ptr<const animation::sprite_sheet>>(const std::string&)>
         sprite;
+    /// The costume the chosen pilot wears, which an actor with 'pilot' takes in place of its own
+    /// (empty: the game has no pilot, and it wears its own).
+    std::string pilot_costume;
+    /// Sprites drawn in other colours, by name: each entry of a frame is put through the table
+    /// (the pilot's suits, each in its chosen colours).
+    std::map<std::string, std::array<render::color_index, 256>, std::less<>> dyes;
     /// Whether a cue of `cues.json` plays until it is stopped (none: none does).
     std::function<bool(std::string_view)> cue_loops;
     /// The pack's boxes (`layouts/boxes.json`): `speech` and `strip` lie over the room's.
@@ -197,12 +205,20 @@ public:
         std::int64_t talk_until = 0;
         // ---- an actor's
         facing faces = facing::s;
+        /// The way it is seen to face: `faces`, but while it turns the way it has come round to.
+        facing seen = facing::s;
+        std::vector<facing> turning;  ///< the quarter turns it makes, by the way each ends (none)
+        std::int64_t turned_at = 0;   ///< the tick the first of them ends at
         bool eight = false;           ///< its costume walks the ways between the straight ones
         std::int64_t fx = 0, fy = 0;  ///< its place, in 256ths of a unit
         std::vector<walk_point> path; ///< the walk's points, to go through in turn
         std::size_t leg = 0;          ///< the point it walks to now
         std::int64_t walk = 0;        ///< the walk it is on (0: none)
         bool walk_reaches = false;    ///< whether the walk ends at the place asked for
+        walk_point walk_goal{0, 0};   ///< the place asked for
+        /// The ground about its feet that other actors' walks go round, half its size across and
+        /// down at a scale of 100 percent (0: none).
+        int ground_x = 0, ground_y = 0;
     };
     int count() const { return static_cast<int>(objects_.size()); }
     const object& at(int index) const { return objects_[static_cast<std::size_t>(index)]; }
@@ -240,6 +256,9 @@ public:
     /// (`take_walk_end`). Why not (the walk it was on going on): not an actor, no walkable areas,
     /// or past the ceilings of ways found in a tick and of their work.
     core::result<std::int64_t> walk(int index, int x, int y, bool waited);
+    /// The actor keeps the ground about its feet, `across` and `down` to each side of them (0 and
+    /// 0: none, as it is made): the walks of the others go round it. A saved game does not keep it.
+    void keep_ground(int index, int across, int down);
     /// Stops the actor where it is (its walk ends, stopped).
     void stop(int index);
     bool moving(int index) const { return at(index).walk != 0; }
@@ -250,6 +269,10 @@ public:
     /// Turns the actor at once: to a way, or toward a place (of the four ways, or the eight where
     /// its costume walks them).
     void face(int index, facing way);
+    /// Puts the actor in another costume (a sprite's name): it goes on standing, walking or talking
+    /// in it where it is, at the tag's start. Why not, its costume as it was: not an actor, no such
+    /// sprite, or one that lacks a tag a costume needs. A saved game does not keep it.
+    core::result<void> dress(int index, std::string_view costume);
     void face_toward(int index, int x, int y);
     /// The tag of the actor's costume for `action` the way it faces: `action_<way>`, or for a way
     /// between two straight ones, the one across then the one up or down (empty: none).
@@ -400,8 +423,25 @@ private:
     /// An actor shows the tag of what it does (talks, walks or stands) the way it faces, where it
     /// shows another.
     void pose(int index);
+    /// The quarter turns from one straight way to another that the actor's costume has the tags
+    /// of (`turn_<from>_<to>`), by the way each ends; none: it turns at once.
+    std::vector<facing> turns_between(int index, facing from, facing to) const;
+    /// Plays the first of the actor's turns.
+    void begin_turn(int index);
+    /// The turn under way has ended: the next, or what the actor does, the way it now faces.
+    void end_turn(int index);
+    /// Turns the actor with no turning seen (as the room is entered).
+    void face_at_once(int index, facing way);
     /// The actor's walk ends, as `how` says.
     void end_walk(int index, walk_end how);
+    /// The ground the other actors shown keep (with `standing`, those that stand still alone), each
+    /// an eight-cornered ring; one the actor at `index` is inside is made smaller until it is not.
+    std::vector<std::vector<walk_point>> grounds_about(int index, bool standing) const;
+    /// Finds the actor's way again where another's ground has come into it: whether it may step
+    /// on (no: it waits this tick).
+    bool way_clear(int index);
+    /// The ways found in this tick, and their work, counted from none as a tick begins.
+    void count_ways();
     /// The actors walk on, a tick's worth.
     void walk_on();
     std::shared_ptr<const walk_map> walks_;
