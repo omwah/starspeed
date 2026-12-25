@@ -843,23 +843,95 @@ private:
                 note_species_ships(*game);
         for (const auto& path : files) {
             const auto text = read_text(dir_ / path);
-            if (!text || lfs_.contains(vfs::normalise_path(path)))
-                continue;
-            const auto read = games::supply::read_place_encounter(*text, stem_of(path), path);
-            if (!read) {
-                add_error(path, read.error());
-                continue;
-            }
-            for (const auto& system : read->at)
-                if (!systems.empty() && !systems.contains(system))
-                    add(path, "'at'",
-                        "no system of the pack is called '" + system +
-                            "', so the encounter would never happen. Use a system's name exactly "
-                            "as the pack's clusters spell it, for example \"Margin\".");
-            check_encounter_ships(path, *read);
-            check_encounter_numbers(path, read->numbers);
+            if (text && !lfs_.contains(vfs::normalise_path(path)))
+                check_encounter_text(path, *text, systems);
         }
     }
+
+    void check_encounter_text(const std::string& path, std::string_view text,
+                              const std::set<std::string>& systems) {
+        const auto read = games::supply::read_place_encounter(text, stem_of(path), path);
+        if (!read) {
+            add_error(path, read.error());
+            return;
+        }
+        for (const auto& system : read->at)
+            if (!systems.empty() && !systems.contains(system))
+                add(path, "'at'",
+                    "no system of the pack is called '" + system +
+                        "', so the encounter would never happen. Use a system's name exactly "
+                        "as the pack's clusters spell it, for example \"Margin\".");
+        check_encounter_ships(path, *read);
+        check_encounter_numbers(path, read->numbers);
+    }
+
+public:
+    /// Reads what the encounters are judged by, without the rest of the checks.
+    encounter_facts prepare_encounters() {
+        encounter_facts facts;
+        std::error_code error;
+        if (!fs::is_directory(dir_, error))
+            return facts;
+        list_files();
+        mount();
+        check_manifest();
+        if (!manifest_)
+            return facts;
+        check_mods();
+        open_content();
+        check_clusters();
+        check_game_files();
+        for (const int n : cluster_numbers_) {
+            if (lfs_.contains(vfs::normalise_path("clusters/" + std::to_string(n) + ".json")))
+                continue;
+            if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
+                for (const auto& system : (*cluster)->systems) {
+                    facts.systems.push_back({system.name, n});
+                    encounter_systems_.insert(system.name);
+                }
+        }
+        if (auto* const game = loaded_game()) {
+            note_species_ships(*game);
+            for (const auto& traits : game->data().species_list) {
+                const auto kinds = species_kinds_.find(traits.name);
+                encounter_facts::species one{traits.name, {}};
+                if (kinds != species_kinds_.end())
+                    for (const auto& k : kinds->second)
+                        one.kinds.push_back({k.name, k.size, k.most});
+                facts.peoples.push_back(std::move(one));
+            }
+        }
+        facts.player_radius = player_radius_;
+        if (ship_layout_) {
+            facts.has_hull = static_cast<bool>(ship_layout_->hull);
+            for (const auto& bay : ship_layout_->bays) {
+                encounter_facts::bay one{bay.name, {}};
+                for (const auto& socket : bay.sockets) {
+                    std::vector<std::string> takes;
+                    for (const int item : socket.takes)
+                        if (static_cast<std::size_t>(item) < ship_layout_->item_ids.size())
+                            takes.push_back(
+                                ship_layout_->item_ids[static_cast<std::size_t>(item)]);
+                    one.sockets.push_back(std::move(takes));
+                }
+                facts.bays.push_back(std::move(one));
+            }
+        }
+        if (fight_world_) {
+            facts.has_thrust = fight_world_->thrust_accel > 0;
+            facts.has_gravity = fight_world_->gravity_constant > 0;
+        }
+        return facts;
+    }
+
+    std::vector<problem> check_one_encounter(const std::string& path, std::string_view text) {
+        found_.clear();
+        check_encounter_text(path, text, encounter_systems_);
+        return found_;
+    }
+
+private:
+    std::set<std::string> encounter_systems_;
 
     void check_encounter_ships(const std::string& path,
                                const games::supply::place_encounter& met) {
@@ -4746,6 +4818,24 @@ private:
 };
 
 } // namespace
+
+struct encounter_checker::held {
+    checker rules;
+    encounter_facts facts;
+};
+
+encounter_checker::encounter_checker(const fs::path& dir)
+    : held_(new held{checker(dir, {}), {}}) {
+    held_->facts = held_->rules.prepare_encounters();
+}
+
+encounter_checker::~encounter_checker() = default;
+
+const encounter_facts& encounter_checker::facts() const { return held_->facts; }
+
+std::vector<problem> encounter_checker::check(const std::string& path, std::string_view text) {
+    return held_->rules.check_one_encounter(path, text);
+}
 
 std::vector<problem> check_pack(const fs::path& dir) {
     return checker(dir, {}).run();

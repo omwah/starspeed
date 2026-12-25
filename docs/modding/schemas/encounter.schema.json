@@ -5,6 +5,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["at"],
+  "patternProperties": {"^_": {"description": "A comment: not read.", "type": "string"}},
   "properties": {
     "at": {
       "description": "The system it can be met at, or a list of them, by name.",

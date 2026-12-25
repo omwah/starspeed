@@ -184,6 +184,9 @@ core::result<place_encounter> read_place_encounter(std::string_view text, std::s
                     "\"kind\": \"kite\", \"place\": [0, 6000, 0]}]}.");
         return bad();
     }
+    // (A key that begins with `_` and holds text is a comment.)
+    for (auto it = doc.begin(); it != doc.end();)
+        it = it.key().starts_with("_") && it->is_string() ? doc.erase(it) : std::next(it);
     std::string begins = "waiting";
     if (!in.keys(doc,
                  {"at", "when", "chance", "repeat", "priority", "ships", "speaks", "player",

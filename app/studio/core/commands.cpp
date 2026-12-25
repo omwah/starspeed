@@ -461,6 +461,7 @@ result list(const project& pack, const std::string& kind) {
     };
     constexpr folder folders[] = {
         {"rooms", "rooms/", ".json"},        {"conversations", "dialog/", ".json"},
+        {"encounters", "encounters/", ".json"},
         {"scenes2d", "scenes/2d/", ".json"}, {"layouts", "layouts/", ".json"},
         {"scripts", "scripts/", ".lua"},     {"models", "models/", ".glb"},
         {"pictures", "pictures/", ".png"},   {"sprites", "sprites/", ".json"}};
@@ -541,10 +542,11 @@ result check(const project& pack) {
 
 core::result<preview_of> what_to_play(const json& args) {
     preview_of out;
-    if (args.contains("scene") == args.contains("room"))
-        return refuse("Give either scene or room, and not both, for example scene=quiet_hail.");
+    if (args.contains("scene") + args.contains("room") + args.contains("encounter") != 1)
+        return refuse("Give one of scene, room and encounter, for example scene=quiet_hail.");
     out.room = args.contains("room");
-    out.name = args[out.room ? "room" : "scene"].get<std::string>();
+    out.encounter = args.contains("encounter");
+    out.name = args[out.encounter ? "encounter" : out.room ? "room" : "scene"].get<std::string>();
     if (!s3::scene_name(out.name))
         return refuse("'" + out.name +
                       "' cannot be the name of a scene or a room. The command pack.list shows "
@@ -567,7 +569,7 @@ result draw(studio_session& on, const json& args) {
     if (!what)
         return std::unexpected(what.error());
     std::vector<std::int64_t> ticks;
-    const json& given = args.contains("tick") ? args["tick"] : json(0);
+    const json& given = args.contains("tick") ? args["tick"] : json(what->encounter ? 140 : 0);
     for (const auto& one : given.is_array() ? given : json::array({given})) {
         if (!one.is_number_integer() || one.get<std::int64_t>() < 0 ||
             one.get<std::int64_t>() > most_ticks)
@@ -650,6 +652,8 @@ const std::vector<command>& commands() {
         {"answers", type::list, false, "the answers taken at its choices"}};
     static const std::vector<command> all = [] {
         std::vector<argument> drawn = play;
+        drawn.push_back({"encounter", type::text, false,
+                         "an encounter's name: its cockpit as the game draws it, 140 ticks in"});
         drawn.push_back({"tick", type::any, false, "the tick, or a list of them (70 a second)"});
         drawn.push_back(
             {"out", type::text, true, "the .png file (with several ticks, _<tick> is added)"});
@@ -772,7 +776,7 @@ const std::vector<command>& commands() {
              [](studio_session& on, const std::string&, const json&) { return check(on.pack); }},
             {"scene.log", false, "what a scene does, tick by tick, as the game plays it", play,
              [](studio_session& on, const std::string&, const json& a) { return log_of(on, a); }},
-            {"render", false, "a picture of a scene or a room at a tick", drawn,
+            {"render", false, "a picture of a scene, a room or an encounter at a tick", drawn,
              [](studio_session& on, const std::string&, const json& a) { return draw(on, a); }},
             {"history",
              false,
@@ -830,6 +834,7 @@ const std::vector<command>& commands() {
              }}};
         add_timeline_commands(made);
         add_room_commands(made);
+        add_encounter_commands(made);
         return made;
     }();
     return all;

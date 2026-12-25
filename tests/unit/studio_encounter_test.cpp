@@ -1,0 +1,159 @@
+// starspeed-studio's encounters: what the commands write is what the game reads, a file a person
+// wrote is only read, the checker's word comes with every change, and the game tries one.
+#include "games/wide/supply/place_encounter_json.h"
+#include "studio/core/commands.h"
+#include "studio/core/ownership.h"
+#include "studio/core/project.h"
+#include "temp_root.h"
+
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <nlohmann/json.hpp>
+#include <string>
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace studio = starspeed::studio;
+using json = nlohmann::ordered_json;
+
+std::string slurp(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+/// A session on a copy of The Long Ebb.
+studio::studio_session opened(const std::string& name) {
+    const fs::path work = starspeed::test_files::temp_root() / name;
+    fs::remove_all(work);
+    fs::create_directories(work);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "games/long_ebb", work / "pack",
+             fs::copy_options::recursive);
+    auto made = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    return {std::move(*made), STARSPEED_LAUNCHER, "test"};
+}
+
+json run(studio::studio_session& on, const std::string& command,
+         const json& args = json::object()) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_TRUE(done) << command << ": " << done.error().message;
+    return done ? *done : json();
+}
+
+std::string refused(studio::studio_session& on, const std::string& command, const json& args) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_FALSE(done) << command << " was not refused";
+    return done ? std::string() : done.error().message;
+}
+
+std::string problems_in(const json& answer) {
+    std::string out;
+    for (const auto& one : answer.value("problems", json::array()))
+        out += one.dump() + "\n";
+    return out;
+}
+
+TEST(StudioEncounter, AHandWrittenOneIsOnlyReadAndCanBeCopied) {
+    auto on = opened("starspeed_studio_encounter_hand");
+    const fs::path file = on.pack.dir() / "encounters/last_copies.json";
+    const std::string written = slurp(file);
+    const json shown = run(on, "encounter.show", {{"name", "last_copies"}});
+    EXPECT_FALSE(shown["editable"].get<bool>());
+    EXPECT_EQ(shown["owner"], "hand-written");
+    EXPECT_EQ(shown["encounter"]["ships"].size(), 2u);
+    const auto why = refused(on, "encounter.set",
+                             {{"name", "last_copies"}, {"values", {{"chance", 40}}}});
+    EXPECT_NE(why.find("encounter.copy"), std::string::npos) << why;
+
+    run(on, "encounter.copy", {{"name", "last_copies"}, {"to", "copies_again"}});
+    run(on, "encounter.set", {{"name", "copies_again"}, {"values", {{"chance", 40}}}});
+    run(on, "save");
+    EXPECT_EQ(slurp(file), written);
+    const json copy = run(on, "encounter.show", {{"name", "copies_again"}});
+    EXPECT_TRUE(copy["editable"].get<bool>());
+    EXPECT_EQ(copy["encounter"]["chance"], 40);
+    EXPECT_EQ(copy["encounter"]["notice"], shown["encounter"]["notice"]);
+}
+
+TEST(StudioEncounter, TheCommandsWriteWhatTheGameReads) {
+    auto on = opened("starspeed_studio_encounter_made");
+    run(on, "encounter.new", {{"name", "made"}, {"at", "Margin"}});
+    run(on, "encounter.add_ship", {{"name", "made"},
+                                   {"species", "vellid"},
+                                   {"kind", "kite"},
+                                   {"place", {0, 6000, 0}},
+                                   {"heading", 32768}});
+    const json two = run(on, "encounter.add_ship", {{"name", "made"},
+                                                    {"species", "sesh"},
+                                                    {"kind", "skiff"},
+                                                    {"place", {0, 6100, 0}}});
+    EXPECT_NE(problems_in(two).find("this ship overlaps ship 1"), std::string::npos)
+        << problems_in(two);
+    const json moved = run(on, "encounter.set_ship",
+                           {{"name", "made"}, {"ship", 2}, {"values", {{"place", {5000, 9000, 0}}}}});
+    EXPECT_EQ(problems_in(moved).find("overlaps"), std::string::npos) << problems_in(moved);
+    run(on, "encounter.set",
+        {{"name", "made"},
+         {"values",
+          {{"speaks", "sesh"},
+           {"player", {{"place", {0, -2000, 0}}, {"thrust_percent", 150}}},
+           {"keeps", {{"losses", false}}},
+           {"when", json::array({{{"var", "ebb.showed_chart"}, {"op", "=="}, {"value", 0}}})}}}});
+    const auto bad = refused(on, "encounter.set", {{"name", "made"}, {"values", {{"chance", 0}}}});
+    EXPECT_NE(bad.find("chance"), std::string::npos) << bad;
+    run(on, "save");
+
+    const std::string text = slurp(on.pack.dir() / "encounters/made.json");
+    const auto read = starspeed::games::supply::read_place_encounter(text, "made", "made.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->ships.size(), 2u);
+    EXPECT_EQ(read->ships[1].ship.at[0], 5000);
+    EXPECT_EQ(read->speaks, "sesh");
+    ASSERT_TRUE(read->player);
+    EXPECT_EQ(read->player->at[1], -2000);
+    EXPECT_EQ(read->numbers.thrust_percent, 150);
+    EXPECT_FALSE(read->keeps.losses);
+    EXPECT_EQ(studio::owner_of_encounter(text), studio::script_owner::studio);
+
+    // (The ship that answers a hail is taken out: so is what named it.)
+    run(on, "encounter.remove_ship", {{"name", "made"}, {"ship", 2}});
+    EXPECT_FALSE(run(on, "encounter.show", {{"name", "made"}})["encounter"].contains("speaks"));
+    run(on, "undo");
+    EXPECT_EQ(slurp(on.pack.dir() / "encounters/made.json"), text);
+
+    // (Changed by hand, it is only read.)
+    std::string other = text;
+    other.replace(other.find("5000"), 4, "5500");
+    std::ofstream(on.pack.dir() / "encounters/made.json", std::ios::binary | std::ios::trunc)
+        << other;
+    EXPECT_EQ(run(on, "encounter.show", {{"name", "made"}})["owner"], "changed by hand");
+    refused(on, "encounter.remove_ship", {{"name", "made"}, {"ship", 1}});
+}
+
+TEST(StudioEncounter, WhyAnswersEachQuestion) {
+    auto on = opened("starspeed_studio_encounter_why");
+    const json none = run(on, "encounter.why", {{"name", "last_copies"}});
+    EXPECT_FALSE(none["could_happen"].get<bool>());
+    EXPECT_EQ(none["conditions"].size(), 4u);
+    const json day = run(on, "encounter.why",
+                         {{"name", "last_copies"}, {"values", {{"mod.long-ebb.day", 12}}}});
+    EXPECT_TRUE(day["could_happen"].get<bool>()) << day.dump();
+    const json again = run(on, "encounter.why", {{"name", "last_copies"},
+                                                 {"values", {{"mod.long-ebb.day", 12}}},
+                                                 {"seen", 1}});
+    EXPECT_FALSE(again["could_happen"].get<bool>());
+}
+
+TEST(StudioEncounter, TheGameTriesOne) {
+    auto on = opened("starspeed_studio_encounter_try");
+    const fs::path out = on.pack.dir().parent_path() / "tried.png";
+    run(on, "render", {{"encounter", "last_copies"}, {"out", out.string()}});
+    EXPECT_GT(fs::file_size(out), 1000u);
+    const auto why = refused(on, "render", {{"encounter", "nothing"}, {"out", out.string()}});
+    EXPECT_NE(why.find("Its encounters are: last_copies."), std::string::npos) << why;
+}
+
+} // namespace

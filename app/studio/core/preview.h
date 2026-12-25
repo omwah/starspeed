@@ -20,6 +20,7 @@ struct preview_of {
     std::vector<int> answers; ///< the answers taken at its choices
     std::string entry{};      ///< a room: the entry it is entered by (empty: none)
     std::string clicks{};     ///< a room: the places clicked, as `x,y;x,y` (empty: none)
+    bool encounter = false;   ///< an encounter of the pack, tried: `name` is its file's
 };
 
 /// Writes the pictures of `what` after each of `ticks` to the files of `ticks`. Changes held are

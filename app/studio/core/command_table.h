@@ -41,6 +41,9 @@ core::result<nlohmann::ordered_json> hold(studio_session& on, const std::string&
 /// Adds the commands of timelines (timeline_commands.cpp).
 void add_timeline_commands(std::vector<command>& all);
 
+/// Adds the commands of encounters (encounter_commands.cpp).
+void add_encounter_commands(std::vector<command>& all);
+
 /// Adds the commands of rooms (room_commands.cpp).
 void add_room_commands(std::vector<command>& all);
 

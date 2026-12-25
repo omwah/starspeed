@@ -2,8 +2,8 @@
 
 The editor of packs' scenes. It works on a pack's own files and has no format of its own. What there is of it so far
 is its core and its command line: it looks at a pack, changes the set files of 3D scenes and rooms, edits conversations, takes a change
-back, copies a 3D scene, checks the pack and draws a moment of a scene or a room to a picture. It has a first window for
-3D scenes, conversations and rooms, described [below](#the-window).
+back, copies a 3D scene, checks the pack and draws a moment of a scene or a room to a picture. It edits encounters too. It has a first window for
+3D scenes, conversations, rooms and encounters, described [below](#the-window).
 
 ```
 starspeed-studio [--by NAME] [--game FILE] [--history DIR] <pack dir> <command> [name=value ...]
@@ -45,6 +45,7 @@ A command that changes the pack saves it at once. `session` reads one command a 
 | `scene.log` | the calls a 3D scene makes, each with its tick (`--log`) |
 | `room.info`, `room.click` and the others | what a [room](#rooms) holds and does |
 | `talk.list`, `talk.show` and the others | the [conversations](#conversations) |
+| `encounter.list`, `encounter.show` and the others | the [encounters](#encounters) |
 | `history`, `undo`, `redo`, `save`, `discard` | the changes made |
 
 The pictures and the log are made by `starspeed` itself (the one beside `starspeed-studio`, or `--game`), with no
@@ -52,7 +53,7 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 
 ## What it writes and what it leaves alone
 
-- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`) and scripts. A change to a set file keeps the rest of the
+- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - A set file the game's own reader does not take is left alone, and so is any change that would make one.
 - A script a person wrote is only read: the studio never changes it. The set file of its scene is changed as any
@@ -93,6 +94,31 @@ to try them with, a graph of the states, their words with a mark where one capti
 talk screen as the game draws it with the answers offered under it, and an inspector of the state chosen. An answer
 clicked under the picture goes on to where it leads. It shows a talk as a call only, not as a room shows it, and it
 cannot make a new conversation or edit a call's settings.
+
+## Encounters
+
+[Encounters](encounters.md) are files of their own, and these commands look at and change them:
+
+| Command | What it does |
+|---|---|
+| `encounter.list`, `encounter.show name=N` | the encounters; one of them, whether the studio may change it, and what the checker says of it |
+| `encounter.options` | what one can name: systems, species and their kinds of ship, the ship's bays |
+| `encounter.new name=N at=SYSTEM`, `encounter.copy name=N to=M` | a new one; a copy |
+| `encounter.set name=N values={...}` | any member but the ships; `player`, `keeps` and `bodies` are merged, and `null` takes a member away |
+| `encounter.add_ship name=N species=S kind=K place=[x,y,z]` | one more ship, with `heading` and `pitch` if wanted |
+| `encounter.set_ship name=N ship=1 values={...}`, `encounter.remove_ship name=N ship=1` | ships are counted from 1, as the checker counts them |
+| `encounter.why name=N values={"var": 1} seen=0` | whether it would happen, question by question |
+| `render encounter=N out=FILE.png` | the cockpit as the game draws it, 140 ticks in |
+
+The studio changes an encounter only if it wrote the file: it says so under the key `_studio`, with a checksum of the
+rest. A file written or changed by hand is only read; `encounter.copy` makes one the studio can change. To try one, run
+`starspeed --data <pack> --encounter N`.
+
+```
+starspeed-studio my-pack encounter.new name=ambush at=Margin
+starspeed-studio my-pack encounter.add_ship name=ambush species=vellid kind=kite place=[0,6000,0] heading=32768
+starspeed-studio my-pack render encounter=ambush out=ambush.png
+```
 
 ## A scene of the studio's own
 
@@ -206,10 +232,11 @@ starspeed-studio my-pack
 starspeed-studio [options] my-pack window [scene=NAME] [tick=N]
 starspeed-studio [options] my-pack window talk=NAME [state=NAME]
 starspeed-studio [options] my-pack window room=NAME [select=ID]
+starspeed-studio [options] my-pack window encounter=NAME [select=player|ship:N]
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
-runs at the bottom. It has one workspace each for scenes, conversations and rooms, chosen at the top; each keeps its
+runs at the bottom. It has one workspace each for scenes, conversations, rooms and encounters, chosen at the top; each keeps its
 own arrangement of panels. The scene's:
 
 - **Browser:** the pack's scenes, the bodies and cameras of the scene chosen, and its files.
@@ -236,13 +263,22 @@ to use it, an entry, or a corner of the floor or of what hides. Add a thing draw
 click does draws the room after the click. With no thing chosen, the inspector has the room's outline setting, what
 happens by itself and Copy. What the studio may not change is greyed, with the reason.
 
-There is no free view of a scene's stage, no moving of a scene's things with the mouse, and no encounters yet.
+**Encounter** (at the top) shows a map of an encounter from above and from the side, with each ship at its true size
+and a line for its nose. Drag a ship or yours to move it, the dot at its nose to turn it, and double-click to place
+one more. The inspector holds the ship or yours, or with neither chosen the encounter: where, how often, the
+conditions, what stays and what is changed while it lasts. **Would it happen?** answers each question with the values
+you give it, under what the checker says. The wheelhouse picture is the game's own. **Try it now** (or Play in the
+game) starts the game on the encounter, once it is saved. Worlds and suns are not on the map: an encounter changes only
+how hard they pull, and cannot move them.
+
+There is no free view of a scene's stage and no moving of a scene's things with the mouse.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
 Mono ([their licences](../../../app/studio/fonts/README.md)).
 
 `window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID`,
 `select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `language=CODE`), with `talk=NAME [state=NAME]` the
-Talk workspace, and with `room=NAME [select=ID]` the Room workspace.
+Talk workspace, with `room=NAME [select=ID]` the Room workspace, and with `encounter=NAME [select=ship:N]` the
+Encounter workspace.
 
 ### Words
 

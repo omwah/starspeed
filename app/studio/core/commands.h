@@ -10,7 +10,12 @@
 #include <filesystem>
 #include <functional>
 #include <nlohmann/json.hpp>
+#include <memory>
 #include <string>
+
+namespace starspeed::tools::pack {
+class encounter_checker;
+} // namespace starspeed::tools::pack
 
 namespace starspeed::studio {
 
@@ -23,6 +28,8 @@ struct studio_session {
     std::function<core::result<void>(const project&, const talk::picture_request&,
                                      const std::filesystem::path&)>
         draw_talk = {};
+    /// The pack checker's rules for encounters, made the first time they are asked for.
+    std::shared_ptr<tools::pack::encounter_checker> encounters = {};
 };
 
 /// Whether `out` may be written as a picture: a .png file that is not one of the pack's, and is

@@ -4,6 +4,7 @@
 #include "core/utf8.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/scene3d/scene3d_set.h"
+#include "games/wide/supply/place_encounter_json.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/room_model.h"
@@ -124,6 +125,13 @@ bool is_set_file(std::string_view path) {
     return in("scenes/3d/") || in("rooms/");
 }
 
+bool is_encounter_file(std::string_view path) {
+    constexpr std::string_view folder = "encounters/";
+    return path.starts_with(folder) && path.ends_with(".json") &&
+           path.size() > folder.size() + 5 &&
+           path.find('/', folder.size()) == std::string_view::npos;
+}
+
 /// Whether a room's set file says a person has taken it over from what made it.
 bool takes_over(std::string_view after) {
     const auto set = parse_json(after);
@@ -160,6 +168,17 @@ core::result<void> judge(const file_change& change) {
             return refuse("the game would not read it (" + *why + ")");
         return {};
     }
+    if (is_encounter_file(path)) {
+        if (change.before && owner_of_encounter(*change.before) != script_owner::studio)
+            return refuse("it was written or changed by hand, so the studio only reads it. The "
+                          "command encounter.copy makes a copy the studio can change");
+        if (owner_of_encounter(*change.after) != script_owner::studio)
+            return refuse("an encounter the studio writes says so under the key _studio");
+        const auto name = path.substr(11, path.size() - 16);
+        if (const auto read = games::supply::read_place_encounter(*change.after, name, path); !read)
+            return refuse("the game would not read it (" + read.error().message + ")");
+        return {};
+    }
     // (The kept copy of the generated version a room was taken over from.)
     if (path.starts_with("rooms/") && path.ends_with(".json.base"))
         return {};
@@ -175,7 +194,7 @@ core::result<void> judge(const file_change& change) {
         return refuse("it was written or changed by hand, so the studio only reads it");
     }
     return refuse("the studio writes set files (scenes/3d/, rooms/), conversations (dialog/, "
-                  "words/) and scripts only");
+                  "words/), encounters (encounters/) and scripts only");
 }
 
 /// The undo history on disk: the changes done and taken back, their texts kept in files named by
