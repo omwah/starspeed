@@ -83,7 +83,8 @@ controls::flight_situation wide_combat_screen::situation() const {
             world.bodies[flown].turn_rate,
             world.held,
             flown == 0 ? turn_percent_ : 100,
-            true};
+            true,
+            pointer_free()};
 }
 
 /// The turn this frame asks for, made as the original's is (a share of a second's turn, or the

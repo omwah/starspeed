@@ -23,6 +23,7 @@ struct flight_orders {
     bool hail = false;
     bool undock = false; ///< let go of a docking port that holds the ship
     bool board = false;  ///< go through the docking port that holds the ship
+    bool hoist = false;  ///< leave the helm by the cockpit's hoist, to the room it goes to
     bool spindrive = false, emergency_spindrive = false;
     bool next_view = false, match_speed = false, return_chassis = false;
     bool next_window =
@@ -67,6 +68,8 @@ struct flight_situation {
     /// and of a step of turn, carried to the next frame, rather than whole units of steering a
     /// frame (a fight in the wide world; the original games' fights keep the whole units).
     bool fine_mouse = false;
+    /// The mouse points at things in the cockpit, and what it moves is no steering.
+    bool pointing = false;
 };
 
 /// What a layer's `take_turn` answers with.

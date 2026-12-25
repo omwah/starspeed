@@ -1,0 +1,63 @@
+{
+  "format": 3,
+  "made_by": "tools/boarding_sheets.py",
+  "made_print": "d0604312b8513f88539b0b3a5dc079fb0eac1786d12ee6505bf9a57a83054427",
+  "space": [1920, 1080],
+  "backdrop": "tug_bridge_room",
+  "outline": false,
+  "seed": 5,
+  "objects": [
+    {"id": "adrift", "sprite": "tug_adrift", "baseline": 0, "shown": false},
+    {
+      "id": "hoist",
+      "sprite": "boarding_hoist_tug_bridge",
+      "at": [390, 734],
+      "baseline": 1,
+      "name": "The hoist",
+      "walk_to": [390, 734],
+      "facing": "s"
+    },
+    {
+      "id": "controls",
+      "sprite": "tug_chair",
+      "baseline": 695,
+      "name": "The helm",
+      "walk_to": [1109, 728],
+      "facing": "nw",
+      "area": {
+        "poly": [
+          [480, 632],
+          [463, 554],
+          [473, 406],
+          [1447, 406],
+          [1457, 554],
+          [1440, 632],
+          [1076, 632],
+          [1056, 695],
+          [912, 695],
+          [904, 632]
+        ]
+      }
+    }
+  ],
+  "entries": [{"id": "seat", "at": [1109, 728], "facing": "s"}, {"id": "hoist", "at": [390, 734], "facing": "s"}],
+  "walkable": [
+    {
+      "outline": [[329, 752], [1478, 752], [1436, 665], [381, 665]],
+      "holes": [[[873, 720], [1080, 720], [1075, 677], [876, 677]]]
+    }
+  ],
+  "walk_behinds": [{"poly": [[199, 772], [496, 772], [495, 752], [500, 742], [204, 742]], "baseline": 1080}],
+  "scale": {"far": [665, 72], "near": [1043, 100]},
+  "actors": [
+    {
+      "id": "pilot",
+      "costume": "bridge_pilot_1",
+      "at": [1109, 728],
+      "facing": "s",
+      "speed": 290,
+      "pilot": true,
+      "player": true
+    }
+  ]
+}

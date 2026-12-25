@@ -810,7 +810,27 @@ def console_instruments(K, L, vent, craft):
         K.fastener(px, 536.5, ysk, 1.1)
 
 
-def console_room(common, L, vent, craft):
+PILLAR_FACE = 9.2         # the depth of the pillars' face (console_canopy)
+
+
+def hoist_call(K):
+    """The hoist's call plate on the left pillar's face (places.HOIST): an orange plate with an arrow up and an arrow down,
+    the one down lit, as the hoist waits up here, and a hazard band at its foot."""
+    V, M = K.V, K.M
+    x, y, w, h = places.HOIST
+    yf = K.raised(chamfered(x, y, w, h, 3), PILLAR_FACE, 0.06, 1.2, M["orange"], name="hoist_plate")
+    for sx in (x + 3, x + w - 3):
+        K.fastener(sx, y + 3.6, yf, 0.8, M["bare"])
+    middle = x + w / 2
+    for top, way, m in ((y + 6.5, -1, M["steel_light"]), (y + 21.5, 1, B.glow("hoist_down", pal("glow", 26), 2.2))):
+        K.raised(chamfered(x + 3, top, w - 6, 13, 2), yf, 0.03, 0.7, M["gun_dark"], name="hoist_button")
+        tip, base = (top + 2.6, top + 10.4) if way < 0 else (top + 10.4, top + 2.6)
+        arrow = [V.S(middle, tip, yf - 0.05), V.S(middle + 4.6, base, yf - 0.05), V.S(middle - 4.6, base, yf - 0.05)]
+        mesh(arrow, [(0, 1, 2)], m, name="hoist_arrow")
+    K.hazard((x + 2.5, y + h - 9.5, w - 5, 5.5), yf - 0.01, 3.6)
+
+
+def console_room(common, L, vent, craft, hoist=True):
     """The tug's cockpit from the seat, made for a set of places (places.COCKPIT, its vent bars and its
     craft bars): says how to render it."""
     win = L["window"]
@@ -822,6 +842,8 @@ def console_room(common, L, vent, craft):
                 lean=-0.2)
     console_pad(K, cols)
     console_instruments(K, L, vent, craft)
+    if hoist:
+        hoist_call(K)
     V.camera()
     # the cabin's lamp in the brow, warm on the tops of things; the star through the glass; the instruments'
     # glow from below, faint, so that the foot of the dash is the darker
@@ -839,10 +861,10 @@ def console_room(common, L, vent, craft):
     return dict(width=1920, height=1080, samples=64, clear=True)
 
 
-def cockpit(common):
+def cockpit(common, hoist=True):
     """The tug's cockpit from the seat, made for the live places: says how to render it."""
     assert places.NEXT_IS_LIVE, "the room of the console that was is no longer built (see places.py)"
-    return console_room(common, places.COCKPIT, places.VENT_BARS, places.CRAFT_BARS)
+    return console_room(common, places.COCKPIT, places.VENT_BARS, places.CRAFT_BARS, hoist)
 
 
 # ---------------------------------------------------------------------------------------------

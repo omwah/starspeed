@@ -36,6 +36,7 @@ flight_orders original_orders(const input::input_state& in) {
     o.hail = in.pressed("flight.hail");
     o.undock = in.pressed("flight.undock");
     o.board = !alt && in.pressed("flight.board");
+    o.hoist = in.pressed("flight.hoist");
     o.navigate = in.pressed("flight.navigate");
     const bool drive_key =
         in.pressed("flight.spindrive") && !(ctrl && shares("flight.spindrive", "flight.jettison"));
@@ -146,13 +147,17 @@ flight_orders original_flight_controls::orders(const input::input_state& in, con
     return original_orders(in);
 }
 
-throttle_orders original_flight_controls::fly(const input::input_state& in, const flight_situation&) {
+throttle_orders original_flight_controls::fly(const input::input_state& in,
+                                              const flight_situation& now) {
     thrusters_.note(in);
     take_steering_key(in, keys_, key_taken_);
     const auto t = original_throttle(in, key_taken_);
     // (The joystick also moves the pointer, for the menus: that movement does not steer here.)
-    mouse_dx_ += in.mouse_steer_dx();
-    mouse_dy_ += in.mouse_steer_dy();
+    const int dx = in.mouse_steer_dx(), dy = in.mouse_steer_dy();
+    if (!now.pointing) {
+        mouse_dx_ += dx;
+        mouse_dy_ += dy;
+    }
     mouse_rolls_ = in.down("flight.mouse_roll");
     stick_x_ = in.stick_x();
     stick_y_ = in.stick_y();

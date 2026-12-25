@@ -300,6 +300,9 @@ public:
     /// A line for the cockpit's console, said when it is free (`starspeed.notice`): false with no
     /// game, or with too many waiting.
     bool leave_notice(std::string_view line);
+    /// The name, `<system>.<port id>`, of the docking port that holds the ship now, which a saved
+    /// game keeps and `starspeed.docked_port` gives (empty: none holds it).
+    std::string docked_port_name();
     /// Where a line for each call of a 3D scene's script goes (`--log`; none: nowhere).
     void set_scene3d_log(std::function<void(const std::string&)> log) {
         scene3d_log_ = std::move(log);
@@ -1128,6 +1131,7 @@ private:
     supply::port_readout_words port_words_; ///< the docking readout's words
     std::string undock_hint_text_;          ///< and after the docking line, to name the undock key
     std::string board_hint_text_;           ///< and after that, to name the board key
+    supply::hoist_words hoist_words_;       ///< the words of the cockpit's hoist
     /// The docking port that held the ship as its cockpit gave way to another screen (a talk, a
     /// page): the next cockpit at that system begins held there.
     struct held_at {
@@ -1135,9 +1139,6 @@ private:
         std::string body, port;
     };
     std::optional<held_at> held_at_;
-    /// The name, `<system>.<port id>`, of the docking port that holds the ship now, which a saved
-    /// game keeps (empty: none holds it).
-    std::string docked_port_name();
     /// As a saved game made docked is loaded: the next cockpit at the ship's system begins held at
     /// the port named. A port the game no longer has is warned of, and the ship begins free.
     void hold_as_saved(const std::string& port_name);
@@ -1310,6 +1311,8 @@ private:
     /// where there is none (empty: the game names no item).
     std::function<bool()> probe_payment();
     void spares_into_hold();
+    /// Before a save: a ship with a hull is kept as the cockpit has it now.
+    void take_ship_of(const screens::combat_screen& cockpit);
     void load_talk_tables();
     void read_approach_lines();
     std::string refit_text_, doors_picture_name_; ///< the line said when the refit ends, and the picture of the bay's doors (Hyperspeed)

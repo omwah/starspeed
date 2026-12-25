@@ -138,6 +138,7 @@ protected:
             why = "no such port";
             return port == "home.dock";
         };
+        sources.docked_port = [this] { return port_; };
         sources.variables = [this] { return playing_ ? &vars_ : nullptr; };
         sources.texts = [this] { return playing_ ? &texts_ : nullptr; };
         sources.hold_count = [this](std::string_view item) -> std::optional<long long> {
@@ -195,6 +196,7 @@ protected:
     starspeed::games::text_map texts_;
     std::map<std::string, long long> hold_; ///< what `ss.hold.count` sees, by item id
     bool playing_ = true;
+    std::string port_; ///< the docking port that holds the ship
     std::set<std::string, std::less<>> models_{"ships:1"}; ///< what `ss.has_model` finds
     std::vector<std::string> log_;
 };
@@ -3258,6 +3260,17 @@ TEST_F(lua_mods, dock_the_ship_or_are_told_why_not) {
     EXPECT_EQ(log_[1], "m: false\tno such port");
 }
 
+TEST_F(lua_mods, are_told_the_port_that_holds_the_ship_or_nil) {
+    ASSERT_TRUE(load_experimental(R"(
+        starspeed.on("game_loaded", function() print(starspeed.docked_port()) end))"));
+    publish(hooks::game_loaded{});
+    port_ = "home.dock";
+    publish(hooks::game_loaded{});
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_EQ(log_[0], "m: nil");
+    EXPECT_EQ(log_[1], "m: home.dock");
+}
+
 TEST_F(lua_mods, ask_for_a_scene_as_a_request_once_a_game) {
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed
@@ -3811,7 +3824,8 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
                                      "room_add",    "room_open", "system_name",    "system_visited",
                                      "ship_system", "has_model", "has_sound",      "vars.set_any",
                                      "vars.add_any", "dock_ship", "offer_call",
-                                     "offered_call", "cancel_call",    "notice"}));
+                                     "offered_call", "cancel_call",    "notice",
+                                     "docked_port"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);

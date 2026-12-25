@@ -945,6 +945,7 @@ measures (`bridge_room.py`), and `tools/boarding_sheets.py` makes the game's fil
 
     blender --background --factory-startup --python "$PWD/tools/boarding_rooms.py" -- "$PWD/tools/build/boarding" all
     python3 tools/boarding_sheets.py tools/build/boarding .
+    python3 tools/boarding_sheets.py tools/build/boarding --only tug_lock .     # one room's, from its renders alone (tug_lock_up, tug_lock.0 to .12)
     python3 tools/boarding_sheets.py --places .     # the set files and scripts/boarding_places.lua alone; --check: they are as written
 
 - **A backdrop for each room** (`pictures/tug_bridge_room.png`, `tug_lock_room.png`, `ark_lock_room.png`, 1920 x 1080), its
@@ -954,6 +955,24 @@ measures (`bridge_room.py`), and `tools/boarding_sheets.py` makes the game's fil
 - **Each door has two sprites** of thirteen pictures: `sprites/boarding_<door>` is what changes as it opens, under
   whoever walks there, and `boarding_<door>_over` the wall and the leaf, over whoever is beyond it. So the pilot shows
   through the opening alone.
+- **The suit locker** of the tug's airlock room (`tools/suit_locker.py`, its place `LOCKER` in `boarding_rooms.py`) is two
+  sprites and not in the room's picture: `sprites/suit_locker`, which hides who stands farther off, and
+  `sprites/suit_locker_floor`, its shadow, under whoever walks there.
+
+      blender --background --factory-startup --python "$PWD/tools/suit_locker.py" -- "$PWD/tools/build/locker" all
+      python3 tools/suit_locker.py tools/build/locker .
+- **The rooms the player goes about in**, `rooms/tug_cockpit.json` (the bridge) and `rooms/tug_below.json` (the airlock room),
+  are written with the walk's, over the same pictures. The bridge has two sprites more (`tools/tug_cockpit.py`):
+  `sprites/tug_chair`, the seat, which hides who stands beyond it, and `sprites/tug_adrift`, the windows without the ark, for
+  a tug that is not docked at her.
+
+      blender --background --factory-startup --python "$PWD/tools/tug_cockpit.py" -- "$PWD/tools/build/tug_cockpit" all
+      python3 tools/tug_cockpit.py tools/build/tug_cockpit .
+- **The hoist's plate in the cockpit** (`places.HOIST`, `hoist_call` in `cockpit_art.py`) is part of the cockpit's picture.
+  `tools/cockpit_hoist.py` renders the pillar with and without it and paints the plate alone on the picture as it stands:
+
+      blender --background --factory-startup --python "$PWD/tools/cockpit_hoist.py" -- "$PWD/tools/build/hoist" all
+      python3 tools/cockpit_hoist.py tools/build/hoist .
 - `tools/boarding_clip.py` puts the same walk together as a video without the game, and `tools/boarding_plan.py` draws where
   the rooms are in the tug.
 

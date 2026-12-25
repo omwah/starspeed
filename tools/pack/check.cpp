@@ -4175,6 +4175,12 @@ private:
                         std::string(games::supply::ports_path), "'ports' '" + name + "' 'board'",
                         rule.board_room +
                             (rule.board_entry.empty() ? std::string() : ":" + rule.board_entry));
+        if (const auto layout = whole_ ? whole_->cockpit_layout() : std::nullopt;
+            layout && layout->hoist)
+            named.emplace_back("layouts/cockpit.json", "'hoist'",
+                               layout->hoist->room + (layout->hoist->entry.empty()
+                                                          ? std::string()
+                                                          : ":" + layout->hoist->entry));
         const auto registered = scripts->names();
         std::set<std::string> used;
         for (const auto& name : registered) {

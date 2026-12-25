@@ -44,6 +44,14 @@ struct port_readout_words {
     friend bool operator==(const port_readout_words&, const port_readout_words&) = default;
 };
 
+/// The words of the cockpit's hoist (`hoist` of the cockpit layout): its name as the pointer is on
+/// it, and what the console says where the pilot may not leave the helm by it: with a fleet
+/// near, in the drive, with a craft or a probe out, and in a call. An empty one is said in English.
+struct hoist_words {
+    std::string name, fleet, drive, craft, call;
+    friend bool operator==(const hoist_words&, const hoist_words&) = default;
+};
+
 /// Content a game does not have is empty.
 struct fight_words {
     /// The approach as a game says it whose lines begin at the hail, and as one says it whose
@@ -89,6 +97,7 @@ struct fight_words {
     /// What follows that where the port can be boarded through (`port_rule::board_room`), "%s" for
     /// the key or pad control of the board action (empty: English).
     std::string board_hint;
+    hoist_words hoist;
     /// A ship with a hull (`rules/ship.json`): the console's line the first time in a fight that a
     /// hit wears it, its warning when it first falls low ("%d" for the percent left) and its last
     /// line as the ship breaks up (each empty: nothing is said).

@@ -120,6 +120,34 @@ core::result<int> director::add(const object_record& record) {
     return index;
 }
 
+std::uint64_t director::ask_looks() {
+    looks_ = ++looks_asked_;
+    return looks_asked_;
+}
+
+std::optional<std::uint64_t> director::take_looks() {
+    return std::exchange(looks_, std::nullopt);
+}
+
+void director::looks_ended(std::uint64_t serial, bool changed) {
+    looks_ended_ = std::max(looks_ended_, serial);
+    if (serial == looks_ended_)
+        looks_changed_ = changed;
+}
+
+core::result<void> director::wear(pilot_worn worn) {
+    const std::string before = std::exchange(setup_.pilot_costume, worn.costume);
+    setup_.dyes = std::move(worn.dyes);
+    if (before == worn.costume)
+        return {};
+    for (int i = 0; i < count(); ++i)
+        if (const auto& record = at(i).record;
+            record.actor && record.actor->pilot && record.sprite == before)
+            if (auto dressed = dress(i, worn.costume); !dressed)
+                return dressed;
+    return {};
+}
+
 std::uint64_t director::ask_trade(int species, int object) {
     trade_ = trade_asked{species, object, ++trades_asked_};
     return trades_asked_;

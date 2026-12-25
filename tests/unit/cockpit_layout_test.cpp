@@ -222,6 +222,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.message.in_turret = true, moved.message.turret_x = 3, moved.message.turret_y = 4;
     moved.view_label = {true, 40, 8, 3, 2, 1, 4};  // (and the view's label, with every key)
     moved.dock_readout = games::screens::port_readout_place{100, 60, 14, 7, 8, 0};
+    moved.hoist = {{1, 2, 3, 4}, "hold", "down"};  // (and the hoist)
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.meter_shown = false, moved.crosses_shown = false, moved.fuel_shown = false;
     moved.slider.true_speed.shown = true;          // (and the true speed and the flight path)
@@ -2988,4 +2989,34 @@ TEST(cockpit_layout, a_meter_crosses_or_fuel_gauge_left_out_leaves_the_picture_a
         EXPECT_NE(refused.error().message.find("'shown' must be true or false"), std::string::npos)
             << refused.error().message;
     }
+}
+
+TEST(cockpit_layout, the_hoist_is_read_back_as_written_and_a_wrong_one_is_refused_with_an_example) {
+    cockpit_layout made;
+    made.hoist = {{12, 60, 20, 30}, "hold", "down"};
+    const auto text = games::screens::write_cockpit_layout(made);
+    const auto back = games::screens::read_cockpit_layout(text, "layouts/cockpit.json");
+    ASSERT_TRUE(back) << back.error().message;
+    ASSERT_TRUE(back->hoist);
+    EXPECT_EQ(back->hoist->area.x, 12);
+    EXPECT_EQ(back->hoist->area.h, 30);
+    EXPECT_EQ(back->hoist->room, "hold");
+    EXPECT_EQ(back->hoist->entry, "down");
+    for (const auto& [key, wrong] : std::vector<std::pair<std::string, nlohmann::json>>{
+             {"room", nullptr}, {"room", "The Hold"}, {"room", 3}, {"entry", ""}}) {
+        auto doc = nlohmann::json::parse(text);
+        if (wrong.is_null())
+            doc["hoist"].erase(key);
+        else
+            doc["hoist"][key] = wrong;
+        const auto read = games::screens::read_cockpit_layout(doc.dump(), "layouts/cockpit.json");
+        ASSERT_FALSE(read) << key << " " << wrong;
+        EXPECT_NE(read.error().message.find("for example"), std::string::npos)
+            << read.error().message;
+    }
+    auto outside = nlohmann::json::parse(text);
+    outside["hoist"]["area"]["x"] = 5000;
+    const auto read = games::screens::read_cockpit_layout(outside.dump(), "layouts/cockpit.json");
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().message.find("hoist"), std::string::npos) << read.error().message;
 }

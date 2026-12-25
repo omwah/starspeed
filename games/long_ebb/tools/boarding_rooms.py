@@ -61,6 +61,11 @@ def below(x, y):
 LANDED = below(HOIST["x"], HOIST["y"])              # where the hoist stands there
 ROOM = dict(x0=-4.75, x1=5.72, z=3.7)             # that room between its two walls, and how high
 HULL = [(-0.13, 4.2), (3.72, 3.43), (5.72, 2.78)]                 # the hull's side, drawn in a little to the bow
+# The suit locker (tools/suit_locker.py), its back to the farther length of the hull's side, under the caged lamp; and the
+# rack of air bottles, its back to the left wall between the crew's lock and the crate (a place on that wall, and its turn).
+LOCKER = dict(x=4.57, y=2.67, w=1.0, d=0.66, h=2.5, turn=-18, scale=1.07)
+BOTTLES = (-4.75, -0.55, 90)
+CRATE = (-3.8, -2.4, 1.3, 1.05, 0.85, 5)              # the crate there: its middle, its sizes, its turn
 TUBE = 7.2 / METRE                                # how far the ark lies off: a tube between the two hatches
 CAR = dict(x=-7.55, w=1.9, h=3.0)                 # the ark's elevator, in the bulkhead left of her airlock
 ARK_WALL = 6.0                                    # the ark's room: the wall her airlock is in
@@ -103,8 +108,8 @@ def sky(light=0.6, col=("steel", 4), seen_as=1.0):
 # ---------------------------------------------------------------------------------------------
 # What the tug's windows show
 
-def outside(which):
-    """The ark's model seen from the tug as it lies docked, its left side to her and its nose to her bow: the room's own ahead is
+def outside(which, ark=True):
+    """The ark's model (with `ark`; without it there is the sky alone) seen from the tug as it lies docked, its left side to her and its nose to her bow: the room's own ahead is
     the model's -y as Blender reads it in, and the room's right its -x."""
     import bpy
     import blend as B
@@ -114,7 +119,8 @@ def outside(which):
     dock = ark_mk2.dock()["at"]
     metre = (ark_mk2.TUG["ahead"] + ark_mk2.TUG["behind"]) / 43.5
     ahead, up = 19.1, 6.3                             # where the wheelhouse is on the tug
-    bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, "..", "models", "ark.glb"))
+    if ark:
+        bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, "..", "models", "ark.glb"))
     for m in bpy.data.materials:                      # her lamps burn; her plate has its own colour
         for n in m.node_tree.nodes if m.node_tree else ():
             if n.type == "BSDF_PRINCIPLED":
@@ -609,6 +615,25 @@ def tube(M, x, y0, y1):
         B.lamp((x, y0 + long * (i + 0.5) / 3, 2.9), 55, pal("grey", 15), radius=0.25)
 
 
+def bottles(M, x, y, turn):
+    """Three air bottles in their rack, whose back is at a place of a wall."""
+    import blend as B
+    a = R(turn)
+
+    def spot(u, out, z):
+        return (x + u * math.cos(a) + out * math.sin(a), y + u * math.sin(a) - out * math.cos(a), z)
+
+    def put(size, z, m, bevel):
+        B.box(spot(0, 0.42, z), size, m, bevel, rot=(0, 0, a))
+    for u in (-0.6, 0.0, 0.6):
+        B.cyl(spot(u, 0.42, 0.95), 0.25, 1.6, M["tank"], verts=28, bevel=0.1)
+        B.cyl(spot(u, 0.42, 1.84), 0.08, 0.22, M["brass"], verts=14)
+        B.cyl(spot(u, 0.42, 1.98), 0.13, 0.06, M["red"], verts=14)
+    for z in (0.5, 1.4):
+        put((1.9, 0.6, 0.09), z, M["black"], 0.02)
+    put((1.95, 0.7, 0.14), 0.07, M["gun_low"], 0.03)
+
+
 def tug_lock(k=0, there=True):
     """`k` of STEPS: the hatch's wheel turns, then it swings into the room, to its left. `there`: whether the hoist is down."""
     import blend as B
@@ -715,7 +740,7 @@ def tug_lock(k=0, there=True):
     B.box((bx, y - 0.1, 3.05), (0.86, 0.26, 0.3), M["black"], 0.05)
     B.box((bx, y - 0.24, 3.05), (0.62, 0.06, 0.14), glow("lock_lamp", lamp, 4.0), 0.02)
     B.lamp((bx, y - 0.9, 3.05), 24, lamp, radius=0.15)
-    # forward of it: a shelf with a suit's empty helmet, then the air bottles in their rack
+    # forward of it: a shelf with a suit's empty helmet
     long, turn, spot, put = slant(0)
     put(0.2, 0.2, 2.85, (2.5, 0.36, 0.1), M["trim"], 0.02)
     B.ball(spot(-0.5, 0.3, 3.2), 0.33, M["white"], segs=32)
@@ -741,15 +766,8 @@ def tug_lock(k=0, there=True):
         for a in (-1, 1):
             put(0.92 + a * 0.1, 0.24, 1.76 + e * 0.52, (0.09, 0.08, 0.22), M["trim"], 0.02)
         put(0.92, 0.24, 1.76 + e * 0.43, (0.28, 0.08, 0.1), M["trim"], 0.02)
+    bottles(M, *BOTTLES)
     long, turn, spot, put = slant(1)
-    for i in range(3):
-        u = -0.6 + i * 0.6
-        B.cyl(spot(u, 0.42, 0.95), 0.25, 1.6, M["tank"], verts=28, bevel=0.1)
-        B.cyl(spot(u, 0.42, 1.84), 0.08, 0.22, M["brass"], verts=14)
-        B.cyl(spot(u, 0.42, 1.98), 0.13, 0.06, M["red"], verts=14)
-    for z in (0.5, 1.4):
-        put(0, 0.42, z, (1.9, 0.6, 0.09), M["black"], 0.02)
-    put(0, 0.42, 0.07, (1.95, 0.7, 0.14), M["gun_low"], 0.03)
     put(0, 0.2, 3.1, (0.9, 0.2, 0.22), M["gun_low"], 0.05)                    # and a lamp in a cage
     put(0, 0.34, 3.07, (0.74, 0.1, 0.12), glow("t_cage", pal("glow", 28), 2.4), 0.03)
     B.lamp(spot(0, 1.2, 3.1), 70, pal("grey", 15), radius=0.35)
@@ -781,7 +799,8 @@ def tug_lock(k=0, there=True):
     # the deck: the marks before the hatch; a crate and a tool box
     hazard(M, x - 1.0, x + 1.0, y - 0.95, 0.014, 0.4, step=0.3, flat=True)
     B.lamp((-1.5, 0.6, 4.2), 100, pal("grey", 15), radius=0.4)
-    room._crate(-3.8, -2.4, 0, 1.3, 1.05, 0.85, M["paint"], dict(M, line=M["hazard"]), turn=R(5))
+    cx, cy, cw, cd, ch, ct = CRATE
+    room._crate(cx, cy, 0, cw, cd, ch, M["paint"], dict(M, line=M["hazard"]), turn=R(ct))
     B.box((-3.8, -2.45, 1.02), (0.85, 0.4, 0.3), M["red"], 0.05, rot=(0, 0, R(-7)))
     B.tube([(-4.1, -2.42, 1.15), (-4.02, -2.42, 1.32), (-3.58, -2.48, 1.32), (-3.5, -2.48, 1.15)], 0.025, M["trim"])
     roof(M["gun"])

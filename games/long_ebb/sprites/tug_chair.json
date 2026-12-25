@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "sheet": "tug_chair.png",
+  "frames": [{"cut": [0, 0, 138, 238], "origin": [-907, -474], "ticks": 70}],
+  "tags": {"idle": {"from": 0, "to": 0}},
+  "hit": "box"
+}

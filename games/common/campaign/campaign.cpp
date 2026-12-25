@@ -478,6 +478,15 @@ void campaign::load_ship_assets() {
     port_words_ = fight.port_readout;
     undock_hint_text_ = fight.undock_hint.empty() ? std::string("%s undocks.") : fight.undock_hint;
     board_hint_text_ = fight.board_hint.empty() ? std::string("%s goes aboard.") : fight.board_hint;
+    const auto said = [](const std::string& given, const char* english) {
+        return given.empty() ? std::string(english) : given;
+    };
+    hoist_words_ = {
+        said(fight.hoist.name, "Hoist"),
+        said(fight.hoist.fleet, "You cannot leave the helm while a fleet is near."),
+        said(fight.hoist.drive, "You cannot leave the helm in the drive."),
+        said(fight.hoist.craft, "You cannot leave the helm while a craft or a probe is out."),
+        said(fight.hoist.call, "You cannot leave the helm during a call.")};
     undock_first_text_ =
         fight.undock_first.empty() ? std::string("Undock first. %s undocks.") : fight.undock_first;
     hull_text_ = {fight.hull_hit,        fight.hull_low,       fight.hull_breached,

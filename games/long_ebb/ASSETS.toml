@@ -1367,7 +1367,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 749
-sha256 = "847677d388312789211d17b4232f62c6c4f1e6c9c80edce2962a04d17c6a51a8"
+sha256 = "0a53770662751406daed1f07617d548f51cb4917f94027e3389a4dbdeba9fd8d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1690,7 +1690,7 @@ path = "pictures/tug_lock_room.png"
 generator = "tools/boarding_sheets.py"
 command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
-sha256 = "ca8560d16b90692a62d85c933861d8dec54d9ecc09123fdebd0236e2a90d1a7d"
+sha256 = "f0b2254dc9c1c40506fb28d6ef13fe92e730177b985a8ccece65fe294cf006ef"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1861,7 +1861,7 @@ path = "sprites/boarding_hoist_tug_lock.png"
 generator = "tools/boarding_sheets.py"
 command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
-sha256 = "008bd142f5ad4c95d92341e57c8aee117478f58f3b1d170a8de38a6c67ca6c65"
+sha256 = "54a26efcad7a564df0732e938fe44b81b717014775452d123a7ec7cf9c3e2c17"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1869,7 +1869,7 @@ path = "sprites/boarding_tug_hatch.png"
 generator = "tools/boarding_sheets.py"
 command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
-sha256 = "0cb81253de284899440479cb993b10ec1f2d39181a2d38b1f3849f5d4e81ca99"
+sha256 = "5843d947f36737725a352a4d97485892882f92b10ecfb7e748a98c7007deb37f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1877,7 +1877,7 @@ path = "sprites/boarding_tug_hatch_over.png"
 generator = "tools/boarding_sheets.py"
 command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
-sha256 = "3a90a882c9292c0bab5fbaff64d232aa499cd972d619d32ffa62a15e3d68c301"
+sha256 = "d5a92390dfde4c52f38a415d553de7b231ec029a48288313b77d7033f2482d16"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1928,6 +1928,42 @@ command = "blender --background --factory-startup --python tools/rooms.py -- all
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/sesh.py", "tools/orrow.py"]
 seed = 851
 sha256 = "b5183cea15c76ad51f9c7b76fda320b6a9833726dbe3721ab9a22fcceec474eb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/suit_locker.png"
+generator = "tools/suit_locker.py"
+command = "blender --background --factory-startup --python tools/suit_locker.py -- tools/build/locker all && python3 tools/suit_locker.py tools/build/locker ."
+inputs = ["tools/suit_locker.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 856
+sha256 = "d5063eb45a68d81681fed4fbe7682e1e90c840fb3694b7e4b73ff31e1eb9d6c2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/suit_locker_floor.png"
+generator = "tools/suit_locker.py"
+command = "blender --background --factory-startup --python tools/suit_locker.py -- tools/build/locker all && python3 tools/suit_locker.py tools/build/locker ."
+inputs = ["tools/suit_locker.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 856
+sha256 = "a57dc5ddb61abb24d8c04f7b8949b7e7c4c608b17a96246346015cc5f5e5ea7a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/tug_adrift.png"
+generator = "tools/tug_cockpit.py"
+command = "blender --background --factory-startup --python tools/tug_cockpit.py -- tools/build/tug_cockpit all && python3 tools/tug_cockpit.py tools/build/tug_cockpit ."
+inputs = ["tools/tug_cockpit.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/cockpit_art.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1052
+sha256 = "1c691806c67737fa384a1f3ea82da5e408654e0a9938e38ec034b80575e7f7e5"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/tug_chair.png"
+generator = "tools/tug_cockpit.py"
+command = "blender --background --factory-startup --python tools/tug_cockpit.py -- tools/build/tug_cockpit all && python3 tools/tug_cockpit.py tools/build/tug_cockpit ."
+inputs = ["tools/tug_cockpit.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/cockpit_art.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1052
+sha256 = "4763785747fee847cb30a54fa89ae338a1ccc7d4376e27111777c6528e2f7c20"
 licence = "CC0-1.0"
 
 [[file]]

@@ -667,6 +667,15 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         lua_pushboolean(l, sources_.notice && sources_.notice({text, size}));
         return 1;
     });
+    mod.define("docked_port", [this, unsettled](lua_State* l) {
+        unsettled("docked_port");
+        const auto port = sources_.docked_port ? sources_.docked_port() : std::string();
+        if (port.empty())
+            lua_pushnil(l);
+        else
+            lua_pushlstring(l, port.data(), port.size());
+        return 1;
+    });
     mod.define("has_model", [this, unsettled](lua_State* l) {
         unsettled("has_model");
         const char* const model = luaL_checkstring(l, 1);

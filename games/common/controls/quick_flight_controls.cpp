@@ -29,7 +29,8 @@ flight_orders quick_flight_controls::orders(const input::input_state& in, const 
     return original_orders(in);
 }
 
-throttle_orders quick_flight_controls::fly(const input::input_state& in, const flight_situation&) {
+throttle_orders quick_flight_controls::fly(const input::input_state& in,
+                                           const flight_situation& now) {
     const bool shift = in.down("flight.shift");
     // A steering key counts in every frame in which it is held, however briefly.
     const auto steer = [&](const char* action, bool& counted, int& axis, int way) {
@@ -47,10 +48,14 @@ throttle_orders quick_flight_controls::fly(const input::input_state& in, const f
     bool throttle_key_taken = false;
     const auto t = original_throttle(in, throttle_key_taken);
     // (The joystick also moves the pointer, for the menus: that movement does not steer here.)
-    mouse_dx_ += in.mouse_steer_dx();
-    mouse_dy_ += in.mouse_steer_dy();
-    fine_dx_ += in.mouse_steer_fine_dx();
-    fine_dy_ += in.mouse_steer_fine_dy();
+    const int dx = in.mouse_steer_dx(), dy = in.mouse_steer_dy();
+    const int fine_dx = in.mouse_steer_fine_dx(), fine_dy = in.mouse_steer_fine_dy();
+    if (!now.pointing) {
+        mouse_dx_ += dx;
+        mouse_dy_ += dy;
+        fine_dx_ += fine_dx;
+        fine_dy_ += fine_dy;
+    }
     mouse_rolls_ = in.down("flight.mouse_roll");
     stick_x_ = in.stick_x();
     stick_y_ = in.stick_y();

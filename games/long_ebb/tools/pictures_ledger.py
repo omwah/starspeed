@@ -193,10 +193,25 @@ def entries():
         out.append(("pictures/%s_room.png" % n, "tools/boarding_sheets.py", walk, inputs, None))
         out.append(("rooms/%s.json" % n, "tools/boarding_sheets.py", "python3 tools/boarding_sheets.py --places .",
                     ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"], None))
+    for n in ("tug_below", "tug_cockpit"):
+        out.append(("rooms/%s.json" % n, "tools/boarding_sheets.py", "python3 tools/boarding_sheets.py --places .",
+                    ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"], None))
     for n in ("hoist_tug_bridge", "hoist_tug_lock", "tug_hatch", "tug_hatch_over", "ark_hatch", "ark_hatch_over", "ark_elevator",
               "ark_elevator_over"):
         for kind in ("png", "json"):
             out.append(("sprites/boarding_%s.%s" % (n, kind), "tools/boarding_sheets.py", walk, inputs, None))
+    # the suit locker of the tug's airlock room, laid over the room's picture
+    locker = BLENDER + "tools/suit_locker.py -- tools/build/locker all && python3 tools/suit_locker.py tools/build/locker ."
+    inputs = ["tools/%s" % n for n in ("suit_locker.py", "boarding_rooms.py", "boarding_clip.py", "bridge_room.py", "pictures.py", "blend.py", "quantise.py", "palette.json")]
+    for n in ("suit_locker", "suit_locker_floor"):
+        for kind in ("png", "json"):
+            out.append(("sprites/%s.%s" % (n, kind), "tools/suit_locker.py", locker, inputs, sum(b"tug_lock")))
+    # the seat of the tug's bridge, and its windows where the ark is not outside
+    about = BLENDER + "tools/tug_cockpit.py -- tools/build/tug_cockpit all && python3 tools/tug_cockpit.py tools/build/tug_cockpit ."
+    inputs = ["tools/%s" % n for n in ("tug_cockpit.py", "boarding_rooms.py", "boarding_clip.py", "bridge_room.py", "cockpit_art.py", "pictures.py", "ark_mk2.py", "blend.py", "quantise.py", "palette.json")]
+    for n in ("tug_chair", "tug_adrift"):
+        for kind in ("png", "json"):
+            out.append(("sprites/%s.%s" % (n, kind), "tools/tug_cockpit.py", about, inputs, sum(b"tug_bridge")))
     # the sets of the game's 3D scenes (scripts/scenes.lua), written by hand
     for n in SCENES_3D:
         out.append(("scenes/3d/%s.json" % n, HAND, "", [], None))

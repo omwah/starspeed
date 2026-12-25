@@ -1301,8 +1301,10 @@ public:
         /// What follows that where the port can be boarded through, "%s" for the board action's key
         /// or pad control (empty: nothing), and what the console says where a fleet is near.
         std::string board_hint, board_refused;
+        /// The words of the cockpit's hoist (`cockpit_layout::hoist`).
+        supply::hoist_words hoist_words;
         /// Makes the room, entered by an entry (empty: its own place), that the board action opens
-        /// over the cockpit while a port with one holds the ship.
+        /// over the cockpit while a port with one holds the ship, or that the hoist goes to.
         std::function<std::unique_ptr<screen>(const std::string& room, const std::string& entry)>
             on_board;
         /// A docking port by the body's id and the port's id on it.
@@ -1552,7 +1554,11 @@ public:
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    bool captures_mouse() const override { return !call_full(); }
+    bool captures_mouse() const override { return !call_full() && !pointer_free(); }
+    /// Whether the pointer is free to point at the cockpit's hoist: at the ship's own controls with
+    /// no fleet near, while a docking port holds the ship or the player holds `flight.point`.
+    bool pointer_free() const;
+    std::optional<std::pair<int, int>> take_pointer_place() override;
     /// (With Shift Escape is the pod's key: see the session.)
     bool uses_escape() const override { return practice_ || call_full() || can_pause(); }
     /// (A page waits for the same moments as the pause does.)
@@ -1697,6 +1703,19 @@ protected:
         return std::nullopt;
     }
     screen_action step(screen_context& ctx);
+    /// Why the pilot may not leave the helm by the hoist now (empty: they may).
+    std::string hoist_refusal() const;
+    /// Whether the hoist is asked for by its key, or on a pad by the board action's button.
+    bool hoist_asked(const screen_context& ctx, const controls::flight_orders& asked) const;
+    /// The hoist asked for in the drive, or as a fleet comes near: the console says why not.
+    void refuse_hoist_away(screen_context& ctx);
+    /// The hoist is asked for, or clicked: the room it goes to, opened over the cockpit, or null
+    /// (not asked for, or refused, which the console says).
+    std::unique_ptr<ui::screen> take_hoist(screen_context& ctx, controls::flight_orders& asked);
+    /// The frame and the name of the hoist while the free pointer is on it.
+    void draw_hoist_pointed(screen_context& ctx);
+    bool point_held_ = false;       ///< `flight.point` is held
+    bool pointer_was_free_ = false; ///< (for the pointer to be put in the view as it is let go)
     screen_action drive_hit_step(screen_context& ctx);
     /// What a change of view sounds like: silence, then the engines of what is flown if it is moving.
     void view_sound();
