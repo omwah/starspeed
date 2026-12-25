@@ -249,6 +249,10 @@ core::result<std::unique_ptr<stage>> stage::open(const project& pack,
     return std::unique_ptr<stage>(new stage(std::move(held)));
 }
 
+games::host::game_host& stage::host() {
+    return *state_->host;
+}
+
 core::result<void> stage::play(const std::string& name, const std::string& args,
                                const std::vector<int>& answers) {
     state_->maker = {};

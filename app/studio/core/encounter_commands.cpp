@@ -296,6 +296,40 @@ result remove_ship(studio_session& on, const std::string& command, const json& a
     });
 }
 
+/// Moves several ships together, each as far as the others (0 is the player's).
+result move_ships(studio_session& on, const std::string& command, const json& args) {
+    return change(on, command, args, [&](json& doc) -> core::result<void> {
+        const auto& by = args["by"];
+        if (by.size() != 3 || !std::ranges::all_of(by, [](const json& v) {
+                return v.is_number_integer();
+            }))
+            return refuse("'by' must be three whole numbers [across, ahead, up], for example "
+                          "[100, 0, -50].");
+        const auto moved = [&by](json& ship) {
+            json place = ship.contains("place") ? ship["place"] : json{0, 0, 0};
+            for (std::size_t i = 0; i < 3; ++i)
+                place[i] = place[i].get<std::int64_t>() + by[i].get<std::int64_t>();
+            ship["place"] = std::move(place);
+        };
+        for (const json& one : args["ships"]) {
+            if (!one.is_number_integer())
+                return refuse("Each entry of 'ships' must be a ship's number, counted from 1, "
+                              "or 0 for the player's ship, for example [0, 2].");
+            if (one.get<std::int64_t>() == 0) {
+                if (!doc.contains("player"))
+                    doc["player"] = json::object();
+                moved(doc["player"]);
+                continue;
+            }
+            const auto at = ship_of(doc, json{{"ship", one}});
+            if (!at)
+                return std::unexpected(at.error());
+            moved(doc["ships"][*at]);
+        }
+        return {};
+    });
+}
+
 /// Whether the encounter would happen, question by question, with the values given.
 result why(studio_session& on, const std::string&, const json& args) {
     const std::string name = text_arg(args, "name");
@@ -400,6 +434,13 @@ void add_encounter_commands(std::vector<command>& all) {
                    {name, ship, values},
                    set_ship});
     all.push_back({"encounter.remove_ship", true, "takes a ship out", {name, ship}, remove_ship});
+    all.push_back({"encounter.move",
+                   true,
+                   "moves ships together by the same distance, as one step",
+                   {name,
+                    {"ships", type::list, true, "their numbers from 1; 0 is the player's ship"},
+                    {"by", type::list, true, "[across, ahead, up] in units"}},
+                   move_ships});
     all.push_back({"encounter.why",
                    false,
                    "whether an encounter would happen with these variables, question by question",

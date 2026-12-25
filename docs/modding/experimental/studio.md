@@ -116,6 +116,7 @@ cannot make a new conversation or edit a call's settings.
 | `encounter.set name=N values={...}` | any member but the ships; `player`, `keeps` and `bodies` are merged, and `null` takes a member away |
 | `encounter.add_ship name=N species=S kind=K place=[x,y,z]` | one more ship, with `heading` and `pitch` if wanted |
 | `encounter.set_ship name=N ship=1 values={...}`, `encounter.remove_ship name=N ship=1` | ships are counted from 1, as the checker counts them |
+| `encounter.move name=N ships=[0,2] by=[x,y,z]` | several ships moved together as far, as one step; 0 is your ship |
 | `encounter.why name=N values={"var": 1} seen=0` | whether it would happen, question by question |
 | `render encounter=N out=FILE.png` | the cockpit as the game draws it, 140 ticks in |
 
@@ -295,9 +296,24 @@ to use it, an entry, or a corner of the floor or of what hides. Add a thing draw
 click does draws the room after the click. With no thing chosen, the inspector has the room's outline setting, what
 happens by itself and Copy. What the studio may not change is greyed, with the reason.
 
-**Encounter** (at the top) shows a map of an encounter from above and from the side, with each ship at its true size
-and a line for its nose. Drag a ship or yours to move it, the dot at its nose to turn it, and double-click to place
-one more. The inspector holds the ship or yours, or with neither chosen the encounter: where, how often, the
+**Encounter** (at the top) shows where your ship and each enemy ship stand, in a **3D view** and on **flat maps**, one
+of them or **Both** side by side (both at first where the window is wide enough). The ships chosen stay chosen from one
+view to the other.
+
+- The 3D view draws the ships with their models. Drag empty space to look around, right-drag to slide, turn the wheel
+  to come nearer. **From above**, **From the side**, **From the front** and **Your seat** look from there; **Show all**
+  comes back. A level grid lies at height 0, with a line from each ship down to it and the ship's height beside it.
+  Drag a ship to move it over the grid. The chosen ship has three handles: the double arrow above it raises and lowers
+  it, the knob on the level ring turns it, and the square on the arc puts its nose up or down.
+- The flat maps are for placing many ships. Each is seen from above, the side or the front, or at **Any angle** (turned
+  and tilted), and dragging moves along the map as it is seen. Shift-click, or Shift-drag a box over empty space, to
+  choose several and move them together. Drag the dot at a ship's nose to turn it, and double-click a map seen from
+  above (or the grid) to place one more.
+- The sun and worlds are shown with how far they are from your ship, at a map's edge when they are off it; **Show sun
+  and worlds** draws the map to take them in. **Lock sun and worlds** is ticked, so that placing ships cannot disturb
+  them. Unticked, they can be dragged, but a moved one cannot be saved yet.
+
+The inspector holds the ship or yours, or with neither chosen the encounter: where, how often, the
 conditions, what stays and what is changed while it lasts. **Would it happen?** answers each question with the values
 you give it, under what the checker says. The wheelhouse picture is the game's own. **Try it now** (or Play in the
 game) starts the game on the encounter, once it is saved. Worlds and suns are not on this map; the

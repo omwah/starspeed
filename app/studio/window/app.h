@@ -77,6 +77,11 @@ struct texture {
 
 class app {
 public:
+    /// What draws the previews (null: software).
+    std::shared_ptr<render::gpu_surface> gpu() const { return gpu_; }
+    /// The Encounter view (null: not opened yet).
+    encounter_view* encounters() { return encounters_.get(); }
+
     app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
         std::shared_ptr<render::gpu_surface> gpu);
     ~app();
