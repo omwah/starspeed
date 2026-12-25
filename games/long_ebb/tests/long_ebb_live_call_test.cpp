@@ -444,6 +444,32 @@ TEST(long_ebb_live_call, with_all_three_aboard_the_warden_offers_the_bridge) {
     EXPECT_EQ(g.game.var("mod.long-ebb.cut_warden"), 0);
 }
 
+TEST(long_ebb_live_call, the_bridge_is_not_opened_for_a_tug_that_has_left_harbour) {
+    SKIP_WITHOUT_LARGE_FILES();
+    call_game g("starspeed_long_ebb_call_third_away");
+    ASSERT_TRUE(g.game.begin());
+    for (const char* const loan : {"tide_chart", "keel_weld", "wake_line"})
+        g.game.view().cargo().add(g.game.item(loan), 1);
+    ASSERT_TRUE(g.game.fly_to(1));
+    ASSERT_TRUE(g.game.fly_to(0));
+    ASSERT_TRUE(cockpit_here(g));
+    ASSERT_TRUE(g.full_screen());
+    ASSERT_EQ(g.call()->talk()->runner().current()->id, "hail_aboard");
+    auto& world = g.game.run.game->world();
+    auto& at = world.get<games::location>(g.game.player()).system;
+    const auto harbour = at;
+    for (const auto e : world.view<games::star_system_info>())
+        if (world.get<games::star_system_info>(e).index == 1)
+            at = e;
+    ASSERT_NE(at, harbour);
+    ASSERT_TRUE(g.game.say("I'll come aboard."));
+    g.run(300);
+    EXPECT_EQ(g.call(), nullptr) << "the call has ended";
+    world.get<games::location>(g.game.player()).system = harbour;
+    g.run(300);
+    EXPECT_EQ(g.game.walk->screen_name(), "cockpit") << "nothing was left waiting";
+}
+
 TEST(long_ebb_live_call, a_call_ringing_rings_out_and_a_story_call_tries_again) {
     SKIP_WITHOUT_LARGE_FILES();
     call_game with("starspeed_long_ebb_call_ring_a"), without("starspeed_long_ebb_call_ring_b");

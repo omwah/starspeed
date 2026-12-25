@@ -46,6 +46,7 @@ std::shared_ptr<lua_rooms> make_room_state(starspeed::script::lua_runtime& runti
                                            std::shared_ptr<hooks::script_requests> requests,
                                            const hooks::game_data* data,
                                            std::function<hooks::variable_map*()> variables,
+                                           std::function<std::optional<int>()> ship_system,
                                            std::weak_ptr<const void> there);
 
 /// Gives a mod `ss.room` and `ss.room_open`, and the calls of its rooms. `unsettled` is told of a

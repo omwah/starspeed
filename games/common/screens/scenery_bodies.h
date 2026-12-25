@@ -95,8 +95,6 @@ struct wide_sky_bodies {
     std::vector<item> items;
 };
 
-/// A star system's bodies, as a flight there has them (both empty: the system shows none): see
-/// system_look.h.
 /// The direction the world of the system named `name` (in small letters) lies in, out of the
 /// scenery's `directions` (none: it gives none): a sum of the name's letters picks it, which does
 /// not change from run to run or machine to machine.
@@ -110,6 +108,8 @@ system_direction(const std::vector<std::array<int, 3>>& directions, const std::s
     return directions[sum % directions.size()];
 }
 
+/// A star system's bodies, as a flight there has them (both empty: the system shows none): see
+/// system_look.h.
 struct system_look {
     wide_scenery_bodies bodies;
     wide_sky_bodies sky;

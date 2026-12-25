@@ -161,6 +161,7 @@ void session::settle(ui::screen_context& ctx) {
     if (!requests_)
         return;
     requests_->end_tick();
+    requests_->drop_unwanted();
     for (const auto& asked : requests_->take_presentation())
         ctx.play(asked.what == hooks::script_request::kind::music && asked.name == "stop"
                      ? cues::silence
@@ -171,6 +172,7 @@ void session::settle(ui::screen_context& ctx) {
     // waits for the next tick. A scene placed at a moment is opened over whatever is on top, one
     // at a time.)
     for (std::size_t left = requests_->openings().size(); left > 0; --left) {
+        requests_->drop_unwanted();
         // (Not over a fight under the screen on top: a chart opened from a fight's cockpit.)
         auto* const top = stack_.top();
         if (!top || requests_->fight_on())

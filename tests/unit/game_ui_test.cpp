@@ -1016,6 +1016,33 @@ TEST(session, opens_nothing_over_a_screen_that_takes_requests_while_one_under_it
     EXPECT_EQ(made, std::vector<std::string>{"talk"}) << "the fight is over";
 }
 
+TEST(session, drops_a_request_wanted_only_where_it_was_asked_once_the_ship_has_left) {
+    using kind = hooks::script_request::kind;
+    hooks::script_requests requests;
+    bool there = true, fight = false;
+    requests.set_fight_probe([&] { return fight; });
+    const auto ask = [&](const char* name, bool only_here) {
+        hooks::script_request r{kind::room, name, 0, {}, {}, -1, "m", 0};
+        if (only_here)
+            r.still = [&] { return there; };
+        requests.ask(std::move(r));
+    };
+    ask("kept", false);
+    ask("here", true);
+    requests.drop_unwanted();
+    EXPECT_EQ(requests.openings().size(), 2u);
+    there = false;
+    requests.drop_unwanted();
+    ASSERT_EQ(requests.openings().size(), 1u);
+    EXPECT_EQ(requests.openings().front().name, "kept");
+    there = true;
+    ask("here", true);
+    fight = true;
+    requests.drop_unwanted();
+    ASSERT_EQ(requests.openings().size(), 1u);
+    EXPECT_EQ(requests.openings().front().name, "kept");
+}
+
 TEST(session, counts_no_fight_of_the_game_a_load_leaves) {
     using starspeed::games::ui::screen_action;
     told_session s;

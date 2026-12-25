@@ -5173,10 +5173,10 @@ private:
         for (const std::string_view folder : {"tests/", "tools/", "recordings/", "docs/"})
             if (path.starts_with(folder))
                 return true;
-        // (A Tiled map a room's set file is imported from: the game reads the set file.)
         // (The kept copy of the version something was taken over or copied from.)
         if (path.ends_with(".json.base"))
             return true;
+        // (A Tiled map a room's set file is imported from: the game reads the set file.)
         if (path.ends_with(".tmj") &&
             (path.starts_with("rooms/") || path.find("/rooms/") != std::string::npos))
             return true;

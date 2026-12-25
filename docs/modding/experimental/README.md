@@ -315,8 +315,9 @@ done as they are called (and none may be made by the main script). Each is queue
 - `flow.raise(name)`: the game's flow is told of the `named` event `name`, at the system the ship is at; the screen
   it answers with is opened, and with no answer nothing is.
 - `room_open(name, args, opts)`: the room a script registered as `name`, its function given a copy of `args` (a table
-  of plain values; none: an empty one), entered by the entry `opts.entry` where one is given. A room takes no request
-  itself: what its script asks for waits until it is left.
+  of plain values; none: an empty one), entered by the entry `opts.entry` where one is given. With `opts.here = true`
+  the request is dropped, and not kept waiting, once a fight is on or the ship has left the system it was asked at. A
+  room takes no request itself: what its script asks for waits until it is left.
 - `sound(cue)` and `music(cue)` play at the end of the tick they were asked in, in a fight too. They are only heard:
   nothing the game keeps depends on them, and with the sound off nothing plays. A name the game's `cues.json` does
   not have plays nothing, and the log says so once.

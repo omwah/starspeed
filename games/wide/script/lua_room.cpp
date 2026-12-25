@@ -80,6 +80,8 @@ struct lua_rooms {
     std::map<lua_mod*, mod_calls> calls;
     /// The game's variables (null: no game is being played).
     std::function<hooks::variable_map*()> variables;
+    /// The place of the system the ship is at (none: no game is being played).
+    std::function<std::optional<int>()> ship_system;
 
     /// The room being run now: by a thread of its script's (its place among the playing's threads,
     /// from 1), or by a plain call (an `on_frame` or an `on_leave`: it cannot wait).
@@ -1524,9 +1526,11 @@ std::shared_ptr<lua_rooms> make_room_state(lua_runtime& runtime,
                                            std::shared_ptr<hooks::script_requests> requests,
                                            const hooks::game_data* data,
                                            std::function<hooks::variable_map*()> variables,
+                                           std::function<std::optional<int>()> ship_system,
                                            std::weak_ptr<const void> there) {
     auto made = std::make_shared<lua_rooms>(runtime, std::move(requests), data, std::move(there));
     made->variables = std::move(variables);
+    made->ship_system = std::move(ship_system);
     return made;
 }
 
@@ -1707,10 +1711,23 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
             luaL_checktype(l, 2, LUA_TTABLE);
             request.texts["arguments"] = json_at(l, 2, call).dump();
         }
-        // (Its options: the entry it is entered by.)
+        // (Its options: the entry it is entered by, and whether it is wanted only here and now.)
         if (!lua_isnoneornil(l, 3)) {
             luaL_checktype(l, 3, LUA_TTABLE);
-            only_keys(l, 3, {"entry"}, call);
+            only_keys(l, 3, {"entry", "here"}, call);
+            lua_getfield(l, 3, "here");
+            if (!lua_isnil(l, -1) && !lua_isboolean(l, -1))
+                return luaL_error(l,
+                                  "%s: 'here' must be true or false, for example "
+                                  "{entry = \"hatch\", here = true}.",
+                                  call);
+            if (lua_toboolean(l, -1) != 0) {
+                const auto where = [at = st->ship_system] {
+                    return at ? at() : std::optional<int>();
+                };
+                request.still = [where, asked_at = where()] { return where() == asked_at; };
+            }
+            lua_pop(l, 1);
             if (const auto entry = string_field(l, 3, "entry", call)) {
                 if (!room::room_name(*entry))
                     return luaL_error(l, "%s: 'entry' must be the name of an entry of the room",
@@ -1728,7 +1745,7 @@ class room_part final : public lua_part {
 public:
     explicit room_part(const lua_part_sources& sources)
         : state_(make_room_state(*sources.runtime, sources.requests, sources.data,
-                                 sources.variables, sources.there)) {}
+                                 sources.variables, sources.ship_system, sources.there)) {}
     void give(lua_mod& mod, const std::function<void(std::string_view)>& unsettled) override {
         give_rooms(state_, mod, unsettled);
     }

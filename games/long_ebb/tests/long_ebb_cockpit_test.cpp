@@ -6133,6 +6133,15 @@ content::image drawn_with_label(cockpit_game& game, bool on) {
     return game.walk->picture();
 }
 
+TEST(long_ebb_cockpit, with_no_key_to_undock_a_held_ship_is_not_told_one) {
+    using games::screens::undock_first_line;
+    EXPECT_EQ(undock_first_line("Undock first. %s undocks.", "U"), "Undock first. U undocks.");
+    EXPECT_EQ(undock_first_line("Undock first. %s undocks.", ""), "Undock first.");
+    EXPECT_EQ(undock_first_line("%s undocks. Not while held.", ""), "Not while held.");
+    EXPECT_EQ(undock_first_line("Press %s to undock.", ""), "Undock first.");
+    EXPECT_EQ(undock_first_line("Held fast.", ""), "Held fast.");
+}
+
 } // namespace
 
 TEST(long_ebb_cockpit, the_view_is_named_at_the_windows_top_left_in_each_window_and_the_turret) {

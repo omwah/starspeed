@@ -150,15 +150,19 @@ std::optional<campaign::held_at> campaign::holding_port(std::string_view port_na
 bool campaign::dock_ship(std::string_view port_name, std::string& why) {
     const auto port = holding_port(port_name);
     if (!port) {
-        why = "the system the ship is at has no port called '" + printable(std::string(port_name)) +
+        why = "The ship was not docked, because the system it is at has no port called '" +
+              printable(std::string(port_name)) +
               "' that holds a ship. Name a port of that system whose \"capture\" is \"clamp\" in "
-              "rules/ports.json, for example \"harbour.dock\"";
+              "rules/ports.json, for example \"harbour.dock\".";
         return false;
     }
     if (const auto shown = cockpits().cockpit_shown().lock())
         if (auto* const cockpit = *shown) {
             if (cockpit->may_fight() || cockpit->driving()) {
-                why = "the ship is in a fight, or in the drive, or a fleet is near";
+                why = "The ship was not docked, because it is in a fight or in the drive, or a "
+                      "fleet is near. A ship is docked only while its flight is quiet, for example "
+                      "as a scene ends at a station. Ask again when the fight or the drive is over "
+                      "and the fleet has gone.";
                 return false;
             }
             if (cockpit->dock_now({port->body, port->port}))

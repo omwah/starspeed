@@ -81,6 +81,9 @@ struct environment {
 /// The name of a species by its number (0 none, 1 the player's people, 2.. the aliens), from the
 /// string table's `species.name` entries; a placeholder if unknown.
 std::string species_name(const content::string_table& strings, int species);
+/// What a held ship is told when asked to leave another way: `line` with `%s` in it replaced by
+/// the key that undocks. With no key bound, the sentence that would name it is left out.
+std::string undock_first_line(std::string line, const std::string& control);
 
 /// A title screen: an optional backdrop, a heading, and a list of entries.
 class title_screen final : public screen {

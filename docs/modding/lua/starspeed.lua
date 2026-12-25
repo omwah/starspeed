@@ -781,7 +781,8 @@ function starspeed.room_add(name, fn) end
 ---Asks for a room to be entered (a request; not in the main chunk).
 ---@param name string
 ---@param args? table what its function is given (copied)
----@param opts? {entry?: string} the entry of its set file it is entered by
+---@param opts? {entry?: string, here?: boolean} `entry`: the entry of its set file it is entered by; `here`: the
+--- request is dropped once a fight is on or the ship has left the system it was asked at
 function starspeed.room_open(name, args, opts) end
 
 -- The program's arrival at home ------------------------------------------------------------------------------------

@@ -4267,6 +4267,7 @@ TEST_F(lua_mods, register_rooms_in_their_main_chunk_and_ask_for_one_as_a_request
             print(pcall(ss.room, "b", function() end))
             ss.room_open("hall", { n = 2 })
             print(pcall(ss.room_open, "nothing"))
+            print(pcall(ss.room_open, "hall", nil, { here = 1 }))
             print(pcall(kept.wait, 3))
         end))"));
     const auto options = loader_->rooms()->options("hall");
@@ -4281,10 +4282,11 @@ TEST_F(lua_mods, register_rooms_in_their_main_chunk_and_ask_for_one_as_a_request
     ASSERT_TRUE(run.ticks(2));
     log_.clear();
     publish(hooks::game_loaded{});
-    ASSERT_EQ(log_.size(), 3u);
+    ASSERT_EQ(log_.size(), 4u);
     EXPECT_NE(log_[0].find("for the mod's main chunk"), std::string::npos) << log_[0];
     EXPECT_NE(log_[1].find("there is no room 'nothing'"), std::string::npos) << log_[1];
-    EXPECT_NE(log_[2].find("is for a room that is being played"), std::string::npos) << log_[2];
+    EXPECT_NE(log_[2].find("'here' must be true or false"), std::string::npos) << log_[2];
+    EXPECT_NE(log_[3].find("is for a room that is being played"), std::string::npos) << log_[3];
     const auto& asked = loader_->requests()->openings();
     ASSERT_EQ(asked.size(), 1u);
     EXPECT_EQ(asked[0].what, hooks::script_request::kind::room);

@@ -13,6 +13,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 namespace starspeed::script {
@@ -30,6 +31,8 @@ struct lua_part_sources {
     /// The game's variables, at the time of a call (null: no game is being played).
     std::function<hooks::variable_map*()> variables;
     std::weak_ptr<const void> there; ///< gone when the loader is
+    /// The place of the system the ship is at (`ss.ship_system`; none: no game is being played).
+    std::function<std::optional<int>()> ship_system{};
 };
 
 class lua_part {

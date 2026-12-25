@@ -39,6 +39,9 @@ constexpr int most_ship_rules = 64;  ///< a mod's
 constexpr int most_handlers = 16; ///< a mod's, for one event or one rule
 constexpr int most_pages = 32;    ///< a mod's
 constexpr int most_lines = 8;     ///< a mod's, in the menus
+constexpr const char* species_wanted =
+    "A species is given by its number in the game, a whole number from 0 to 2147483647, for "
+    "example 5.";
 
 /// Whether `path` names a file inside a directory it is joined to.
 bool stays_inside(std::string_view path) {
@@ -470,7 +473,9 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     const auto variables = [this](lua_State* l) -> hooks::variable_map& {
         auto* const values = sources_.variables ? sources_.variables() : nullptr;
         if (!values)
-            luaL_error(l, "no game is being played");
+            luaL_error(l, "The game's variables cannot be used, because no game is being played. "
+                          "Use them from a handler of an event of a game, for example "
+                          "ss.on(\"arrived\", ...), and not from the script's main chunk.");
         return *values;
     };
     const auto name_of = [](lua_State* l) {
@@ -578,7 +583,9 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     mod.define("dock_ship", [this, unsettled](lua_State* l) {
         unsettled("dock_ship");
         const char* const port = luaL_checkstring(l, 1);
-        std::string why = "no game is being played";
+        std::string why = "The ship was not docked, because no game is being played. Call "
+                          "ss.dock_ship with a port's name while a game runs, for example "
+                          "ss.dock_ship(\"harbour.dock\") in a handler of \"arrived\".";
         const bool docked = sources_.dock_ship && sources_.dock_ship(port, why);
         lua_pushboolean(l, docked);
         if (docked)
@@ -589,7 +596,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     mod.define("offer_call", [this, unsettled](lua_State* l) {
         unsettled("offer_call");
         const lua_Integer species = luaL_checkinteger(l, 1);
-        luaL_argcheck(l, species >= 0 && species <= 2147483647, 1, "a species' number");
+        luaL_argcheck(l, species >= 0 && species <= 2147483647, 1, species_wanted);
         bool story = false;
         int system = -1, ring = 2100, again = 4200;
         if (!lua_isnoneornil(l, 2)) {
@@ -654,7 +661,9 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
         luaL_argcheck(l, size > 0 && size <= 200, 1,
-                      "a notice is one line of 1 to 200 bytes, for example \"The line dropped.\"");
+                      "The notice was not left, because its text is empty or too long. A notice "
+                      "is one line of 1 to 200 bytes, for example \"The line dropped.\". Give a "
+                      "line of that length.");
         lua_pushboolean(l, sources_.notice && sources_.notice({text, size}));
         return 1;
     });
@@ -674,7 +683,11 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         const char* const item = luaL_checkstring(l, 1);
         const auto count = sources_.hold_count ? sources_.hold_count(item) : std::nullopt;
         if (!count)
-            luaL_error(l, "no game is being played, or the game has no item '%s'", item);
+            luaL_error(l,
+                       "The hold cannot be counted for '%s', because no game is being played or "
+                       "the game has no item of that name. Give the name of an item of the game "
+                       "while a game runs, for example ss.hold.count(\"tide_chart\").",
+                       item);
         lua_pushinteger(l, *count);
         return 1;
     });
@@ -1059,7 +1072,7 @@ void lua_mod_loader::give_requests(lua_mod& mod,
         request.what = hooks::script_request::kind::talk;
         const lua_Integer species = luaL_checkinteger(l, 1);
         luaL_argcheck(l, species >= 0 && species <= std::numeric_limits<int>::max(), 1,
-                      "a species' number");
+                      species_wanted);
         request.species = static_cast<int>(species);
         return ask(l, std::move(request));
     });

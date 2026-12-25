@@ -1213,6 +1213,24 @@ void combat_screen::warp_frame() {
     move_stars(true);
 }
 
+std::string undock_first_line(std::string line, const std::string& control) {
+    const auto at = line.find("%s");
+    if (at == std::string::npos)
+        return line;
+    if (!control.empty())
+        return line.replace(at, 2, control);
+    // (With no key to name, the sentence that would name it is left out.)
+    constexpr std::string_view stops = ".!?";
+    const auto before = line.find_last_of(stops, at);
+    const auto from = before == std::string::npos ? 0 : before + 1;
+    const auto after = line.find_first_of(stops, at + 2);
+    line.erase(from, after == std::string::npos ? std::string::npos : after + 1 - from);
+    const auto first = line.find_first_not_of(' ');
+    if (first == std::string::npos)
+        return "Undock first."; // (the whole line was that sentence)
+    return line.substr(first, line.find_last_not_of(' ') + 1 - first);
+}
+
 std::string combat_screen::docked_words(int body, int port) {
     std::string said = docked_line(body, port);
     if (said.empty() || !held_now() || undock_control_.empty() || assets_.undock_hint.empty())
@@ -2147,9 +2165,7 @@ screen_action combat_screen::step(screen_context& ctx) {
     }
     const bool held = held_now().has_value();
     const auto refuse_while_held = [this] {
-        banner_ = assets_.undock_first; // (`%s` in it: the control that undocks)
-        if (const auto at = banner_.find("%s"); at != std::string::npos)
-            banner_.replace(at, 2, undock_control_);
+        banner_ = undock_first_line(assets_.undock_first, undock_control_);
         banner_clock_ = banner_seconds * 15;
     };
     if (asked.escape_pod && assets_.on_pod && pod_phase_ < 0) {

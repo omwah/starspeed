@@ -193,7 +193,8 @@ or to one no script registers.
   (`starspeed.game.playing()` says whether there is a game), and the room is not counted as entered.
 - `starspeed.room_open(name, args, opts)` asks for it as a [request](README.md#what-a-handler-may-ask-for): at the next
   safe point (over the star chart, the page of a system or a cockpit with no fight on), never over a fight. `opts.entry`
-  names the entry it is entered by.
+  names the entry it is entered by. With `opts.here = true` the request is dropped, and not kept waiting, once a fight
+  is on or the ship has left the system it was asked at.
 - `r.go_to(name, opts)` and an object's `exit` go from one room to another: see [entries and
   exits](#entries-and-exits).
 

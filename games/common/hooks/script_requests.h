@@ -69,6 +69,9 @@ struct script_request {
     /// For one placed `instead`: what puts it in place of the moment's own part, done once it has
     /// been made on the tick it was asked in (later, the moment's part has been shown).
     std::function<void()> replaced{};
+    /// For one that is only wanted where it was asked (a room's `here`): whether the ship is still
+    /// there. It is dropped, and not kept waiting, once this says no or a fight is on.
+    std::function<bool()> still{};
 };
 
 class script_requests {
@@ -124,6 +127,12 @@ public:
                                         std::make_move_iterator(presentation_.end()));
         presentation_.clear();
         return out;
+    }
+    /// Drops what was only wanted where it was asked and is not wanted any more (`still`).
+    void drop_unwanted() {
+        std::erase_if(openings_, [this](const script_request& r) {
+            return r.still && (fight_on() || !r.still());
+        });
     }
     /// Drops what waits to be opened (a saved game is being loaded).
     void drop_openings() { openings_.clear(); }

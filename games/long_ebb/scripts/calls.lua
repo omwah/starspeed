@@ -43,7 +43,8 @@ ss.on("room_entered", function(e)
   if ss.vars.get("mod.long-ebb.hail") >= #loans then ss.vars.set("hail", 0) end
 end)
 
--- "I'll come aboard.": the bridge opens as the call ends, as the system page's "Go aboard" opens it.
+-- "I'll come aboard.": the bridge opens as the call ends, as the system page's "Go aboard" opens it. Only while the
+-- tug is still at Harbour with no fight on: otherwise the request is dropped, not kept to open somewhere else.
 local coming = false
 ss.on("talk_chose", function(e)
   if e.species == WARDEN and e.text == ABOARD then coming = true end
@@ -52,7 +53,9 @@ ss.on("talk_opened", function() coming = false end)
 ss.on("talk_closed", function(e)
   if e.species == WARDEN and coming then
     coming = false
-    ss.room_open("bridge", nil, { entry = "hatch" })
+    if ss.ship_system() == HARBOUR then
+      ss.room_open("bridge", nil, { entry = "hatch", here = true })
+    end
   end
 end)
 
