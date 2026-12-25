@@ -190,7 +190,8 @@ const written_kind written[] = {
      "detail_level frame_rate probe_launched probe_no_reply hail_no_reply fleet_near probe_none "
      "hold_on hold_off assist_on assist_off leash recall_on recall_off recall_failed gunner "
      "wingman wingman_tug hull_hit hull_low hull_breached destroyed_title destroyed_load "
-     "destroyed_menu destroyed_quit docked window_views view_fore view_starboard view_aft "
+     "destroyed_menu destroyed_quit docked undock_first window_views view_fore view_starboard "
+     "view_aft "
      "view_port view_turret hails former_name new_name salvage"},
     {"screen words", "the screens' words", "screen_words.schema.json", "content/screen_words.json",
      false, "", "",

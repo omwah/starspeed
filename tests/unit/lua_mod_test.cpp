@@ -348,9 +348,9 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::meeting{3, 2, false});
     publish(hooks::drive_exit{4});
     publish(hooks::arrived{4, 1, true});
-    publish(hooks::dock_approach{4, "sys.second"});
-    publish(hooks::docked{4, "sys.second"});
-    publish(hooks::undocked{4, "sys.bay"});
+    publish(hooks::dock_approach{4, "sys.second", "dock"});
+    publish(hooks::docked{4, "sys.second", "dock"});
+    publish(hooks::undocked{4, "sys.bay", ""});
     publish(hooks::craft_launched{2, 7});
     publish(hooks::craft_recalled{2, 7});
     publish(hooks::cockpit_opened{4, true});
@@ -407,9 +407,9 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: meeting\tattacks=false level=2 species=3",
                         "m: drive_exit\treplaceable=false system=4",
                         "m: arrived\thome=true replaceable=false species=1 system=4",
-                        "m: dock_approach\tbody=sys.second system=4",
-                        "m: docked\tbody=sys.second system=4",
-                        "m: undocked\tbody=sys.bay system=4",
+                        "m: dock_approach\tbody=sys.second port=dock system=4",
+                        "m: docked\tbody=sys.second port=dock system=4",
+                        "m: undocked\tbody=sys.bay port= system=4",
                         "m: craft_launched\tindex=7 launch_type=2",
                         "m: craft_recalled\tindex=7 launch_type=2",
                         "m: cockpit_opened\tquiet=true system=4",

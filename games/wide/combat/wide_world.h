@@ -311,6 +311,10 @@ public:
     /// Lets the held ship go, at once, and begins the push away. False when no port holds it.
     /// `undocked` is told in the next frame.
     bool release_clamp();
+    /// Puts the player's ship at the port of the body of scenery `index`, held, as if it had
+    /// docked there before: nothing is told of it. False where the port is not there or has no
+    /// clamp.
+    bool dock_at(int index, int port);
     /// Whether the push away from a port is still on: the ship's engines and thrusters are not
     /// heard until it is over (it may be turned).
     bool being_released() const { return release_left_ > 0; }

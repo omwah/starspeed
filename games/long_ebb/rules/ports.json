@@ -1,8 +1,8 @@
 {
   "ports": {
-    "harbour.dock": {"tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120},
-    "lectern.dock": {"tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120},
-    "anvil.dock": {"tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120},
-    "shepherd.dock": {"tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120}
+    "harbour.dock": {"capture": "clamp", "tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120},
+    "lectern.dock": {"capture": "clamp", "tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120},
+    "anvil.dock": {"capture": "clamp", "tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120},
+    "shepherd.dock": {"capture": "clamp", "tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120}
   }
 }

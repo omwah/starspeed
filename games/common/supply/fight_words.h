@@ -70,6 +70,9 @@ struct fight_words {
     /// What the console says when the ship docks at a docking place of the system's scenery (empty:
     /// nothing is said).
     std::string docked;
+    /// What the console says when the drive (or the return to the start) is asked for while a
+    /// docking port holds the ship (empty: English).
+    std::string undock_first;
     /// A ship with a hull (`rules/ship.json`): the console's line the first time in a fight that a
     /// hit wears it, its warning when it first falls low ("%d" for the percent left) and its last
     /// line as the ship breaks up (each empty: nothing is said).

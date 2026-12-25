@@ -1529,6 +1529,22 @@ private:
             }
         }
     }
+    /// A clamp holds the ship until the undock key is pressed: a game whose modules leave that
+    /// action without a key holds the ship for good, unless the player binds one.
+    void check_undock_key() {
+        const auto* const ports = whole_->ports();
+        if (!ports || std::ranges::none_of(*ports, [](const auto& port) {
+                return port.second.clamp.value_or(false);
+            }))
+            return;
+        const auto* const game = loaded_game();
+        if (game && game->actions()->defaults().codes("flight.undock").empty())
+            add_warning(std::string(games::supply::ports_path), "'ports'",
+                        "A port holds the ship, and the action 'flight.undock' has no key, so a "
+                        "docked ship cannot leave. Give the action a key, for example 'key:u', "
+                        "or give the port \"capture\": \"none\".");
+    }
+
     void check_ports() {
         if (!whole_ || !cinematic_game_)
             return;
@@ -1541,6 +1557,7 @@ private:
             return;
         }
         check_port_clamps();
+        check_undock_key();
         const auto& scenery = whole_->cockpit().scenery;
         for (const auto& [system, second] : scenery.second.places) {
             const auto model = scenery.models.places.find(system);

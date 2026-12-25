@@ -303,3 +303,25 @@ TEST(wide_port, the_same_fight_holds_and_lets_go_the_same_way) {
         a.frame(), b.frame();
     EXPECT_EQ(a.w.hash(), b.w.hash());
 }
+
+TEST(wide_port, a_ship_put_at_a_port_is_held_there_and_nothing_is_told) {
+    sortie s;
+    ASSERT_FALSE(s.w.dock_at(s.ark, 1));
+    ASSERT_TRUE(s.w.dock_at(s.ark, 0));
+    ASSERT_TRUE(s.w.clamped_to());
+    EXPECT_EQ(s.from_mark(), 0);
+    for (int f = 0; f < 60; ++f)
+        s.frame(180);
+    EXPECT_EQ(s.from_mark(), 0);
+    EXPECT_TRUE(s.told.empty());
+    ASSERT_TRUE(s.w.release_clamp());
+    s.frame();
+    EXPECT_EQ(s.count_of(event::kind::undocked), 1);
+}
+
+TEST(wide_port, a_port_with_no_clamp_takes_no_ship_put_at_it) {
+    auto port = clamp_port();
+    port.clamp = false;
+    sortie s(port);
+    EXPECT_FALSE(s.w.dock_at(s.ark, 0));
+}

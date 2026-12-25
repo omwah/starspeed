@@ -32,8 +32,8 @@ from](ship-content.md)). It gives one port by `dock`, or one to eight by the lis
 A port's full name is `<system>.<id>` (`harbour.airlock`, or `harbour.dock` for a `dock`), at most 64 characters. In
 [3D scenes](scenes-3d.md), `sys.second.dock` is the body's first port, whatever its id.
 
-Each port of a body is met and left by itself. `dock_approach`, `docked` and `undocked` name the body and not yet the
-port.
+Each port of a body is met and left by itself. `dock_approach`, `docked` and `undocked` name the body (`body`) and the
+port's `id` on it (`port`).
 
 ## The terms: `rules/ports.json`
 
@@ -78,8 +78,14 @@ With `"capture": "clamp"` the port holds the ship once it has docked:
   are not heard. Scripts are told `undocked` then, and the port cannot take the ship again until it has been farther
   than twice `tolerance` from the mark.
 
-The game does not yet give the player a key that lets the ship go, so a game played by others should not use
-`clamp` yet.
+The player lets the ship go with the action `flight.undock` (U, or the gamepad's right stick click; see
+[the controls](../../controls.md)), from any view. The throttle is at zero as the ship is the pilot's again. Nothing
+else lets it go: the spindrive and the emergency spindrive are refused with the line `undock_first` of
+`content/fight_words.json` ("Undock first" if absent). The guns, the craft, the hail, the engine room, the chart,
+saving and the escape pod work as ever, and a held ship may be attacked.
+
+A ship that is held stays held as the cockpit gives way to a talk or a page and another cockpit of the same system
+comes. A saved game does not yet keep the hold: it loads with the ship where it comes into the system.
 
 ```json
 {"ports": {"harbour.airlock": {"capture": "clamp", "release_speed": 13, "release_frames": 30}}}

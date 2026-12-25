@@ -4106,6 +4106,94 @@ TEST(long_ebb_cockpit, a_station_pulls_the_tug_at_arrival_as_the_ark_does_and_ge
     }
 }
 
+TEST(long_ebb_cockpit, a_docked_tug_is_held_until_u_and_stays_held_across_the_pages) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    cockpit_game game("starspeed_long_ebb_docked_hold", bodies::live);
+    ASSERT_TRUE(game.begin());
+    auto* cockpit = open_cockpit(game, "lectern");
+    ASSERT_NE(cockpit, nullptr);
+    game.walk->run_ticks(700); // (the way in)
+    { // (The player is there too, as after a journey: the probe's page leads back to them.)
+        auto& entities = game.run.game->world();
+        for (const auto system : entities.view<games::star_system_info>())
+            if (entities.get<games::star_system_info>(system).name == "Lectern")
+                for (const auto player : entities.view<games::player_tag, games::location>())
+                    entities.get<games::location>(player).system = system;
+    }
+    const auto record = second_body_of("lectern").at("dock");
+    const auto turn = [&](std::size_t k) {
+        const auto t = record.value("turn", json{0, 0, 0});
+        return static_cast<wide::angle>(static_cast<std::uint16_t>(t.at(k).get<int>())) << 16;
+    };
+    {
+        auto& world = wide_world_of(*cockpit);
+        const auto* const station = station_of(*cockpit, stations[0].radius);
+        ASSERT_NE(station, nullptr);
+        auto& tug = world.bodies[0];
+        tug.at = tug.previous =
+            from_the_arks_frame(*station, record.at("at").at(0).get<int>(),
+                                record.at("at").at(1).get<int>(), record.at("at").at(2).get<int>());
+        tug.set_facing(
+            wide::multiply(station->facing, wide::from_angles(turn(0), turn(1), turn(2))));
+        tug.drift = {}, tug.speed = 0, tug.spin = {};
+    }
+    game.walk->run_ticks(300); // (held for its second, and drawn to the mark)
+    ASSERT_TRUE(wide_world_of(*cockpit).clamped_to()) << cockpit->banner();
+    const auto held_at = wide_world_of(*cockpit).bodies[0].at;
+    const auto still_there = [&](const games::screens::wide_combat_screen& c) {
+        const auto& at = wide_world_of(c).bodies[0].at;
+        return at.x == held_at.x && at.y == held_at.y && at.z == held_at.z;
+    };
+
+    // Neither the throttle nor the drive moves it, and the drive says why.
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    game.walk->run_ticks(60);
+    EXPECT_TRUE(still_there(*cockpit));
+    ASSERT_TRUE(press(*game.walk, "key:j"));
+    game.walk->run_ticks(8);
+    EXPECT_EQ(cockpit->banner(), "Undock first");
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+
+    // The engine room and the chart are over the same fight.
+    ASSERT_TRUE(press(*game.walk, "key:tab"));
+    game.walk->run_ticks(8);
+    ASSERT_EQ(game.walk->screen_name(), "engine_room");
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(8);
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    ASSERT_TRUE(press(*game.walk, "key:n"));
+    game.walk->run_ticks(8);
+    ASSERT_EQ(game.walk->screen_name(), "chart");
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(8);
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    EXPECT_TRUE(wide_world_of(*cockpit).clamped_to());
+
+    // The probe's page takes the cockpit's place: the cockpit that follows it is held still.
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    for (int i = 0; i < 100 && game.walk->screen_name() == "cockpit"; ++i)
+        game.walk->run_ticks(8);
+    ASSERT_NE(game.walk->screen_name(), "cockpit");
+    for (int i = 0; i < 40 && game.walk->screen_name() != "cockpit"; ++i) {
+        ASSERT_TRUE(press(*game.walk, "key:escape")) << game.walk->screen_name();
+        game.walk->run_ticks(30);
+    }
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    cockpit = dynamic_cast<games::screens::wide_combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    game.walk->run_ticks(8);
+    ASSERT_TRUE(wide_world_of(*cockpit).clamped_to());
+    EXPECT_TRUE(still_there(*cockpit));
+
+    // U lets it go: it is pushed away, its throttle at zero.
+    ASSERT_TRUE(press(*game.walk, "key:u"));
+    game.walk->run_ticks(200);
+    EXPECT_FALSE(wide_world_of(*cockpit).clamped_to());
+    EXPECT_FALSE(still_there(*cockpit));
+    EXPECT_EQ(wide_world_of(*cockpit).bodies[0].speed, 0);
+}
+
 TEST(long_ebb_cockpit, flown_in_from_its_right_the_tug_docks_in_the_bay_of_shepherds_station) {
     SKIP_WITHOUT_LARGE_FILES();
     namespace wide = games::combat::wide;

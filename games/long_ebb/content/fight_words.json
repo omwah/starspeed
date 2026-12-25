@@ -42,6 +42,7 @@
   "wingman": "The %s is flying the Hornet.",
   "wingman_tug": "The %s has the tug.",
   "docked": "Docked with the ark.",
+  "undock_first": "Undock first",
   "window_views": ["Looking ahead.", "Looking right.", "Looking astern.", "Looking left."],
   "view_fore": "FORE",
   "view_starboard": "STARBOARD",

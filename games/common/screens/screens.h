@@ -1151,10 +1151,21 @@ public:
         std::function<std::shared_ptr<int>(screen& chart, const combat::ship_model&, bool fighting,
                                            bool no_save, bool held)>
             adopt_chart;
+        /// What the console says when the drive is asked for while a docking port holds the ship.
+        std::string undock_first;
+        /// A docking port by the body's id and the port's id on it.
+        struct held_port {
+            std::string body, port;
+        };
+        /// The port that holds the ship as the cockpit begins (none: the ship is free). Its
+        /// docking is not told again.
+        std::optional<held_port> start_held;
+        /// Told, as the fight's ship is handed back, of the port that holds it (or of none).
+        std::function<void(const std::optional<held_port>&)> on_held;
         /// Told of the ship at a docking place of the system's bodies: `what` is 0 come within its
         /// approach, 1 docked, 2 left it; `body` is the body's id
-        /// (`scenery_bodies_look::item::id`).
-        std::function<void(int what, const std::string& body)> on_docking;
+        /// (`scenery_bodies_look::item::id`), `port` the port's id on it.
+        std::function<void(int what, const std::string& body, const std::string& port)> on_docking;
         /// Told of a craft (or missile) launched (`launched`) or a recalled one back in its bay:
         /// its kind and its object in the fight.
         std::function<void(bool launched, int type, int index)> on_craft;
@@ -1488,7 +1499,7 @@ public:
     virtual const std::vector<flight::dust::speck>& drawn_dust() const = 0;
     /// Tells `assets::on_docking` of the docking place of the body of scenery at `body` (only a
     /// world with scenery bodies has one).
-    virtual void tell_docking(int /*what*/, int /*body*/) const {}
+    virtual void tell_docking(int /*what*/, int /*body*/, int /*port*/) const {}
 
 protected:
     /// Puts the enemy colours of ships that are fading from sight at their levels.
@@ -1504,6 +1515,10 @@ protected:
     virtual void stepped() {}
     /// What the console says as the ship docks at body `body` of the fight.
     virtual std::string docked_line(int /*body*/, int /*port*/) const { return assets_.docked; }
+    /// The docking port that holds the ship, and letting it go (false: none holds it). Only a
+    /// world with scenery bodies has ports.
+    virtual std::optional<assets::held_port> held_now() const { return std::nullopt; }
+    virtual bool release_port() { return false; }
     screen_action step(screen_context& ctx);
     screen_action drive_hit_step(screen_context& ctx);
     /// What a change of view sounds like: silence, then the engines of what is flown if it is moving.

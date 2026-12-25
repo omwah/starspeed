@@ -136,6 +136,27 @@ void wide_world::engage_clamp(int index, int port) {
     still_ported_ship();
 }
 
+bool wide_world::dock_at(int index, int port) {
+    const auto found = extras_.find(index);
+    if (count == 0 || found == extras_.end() || index < 0 || index >= count || port < 0 ||
+        static_cast<std::size_t>(port) >= found->second.ports.size())
+        return false;
+    auto& state = found->second.ports[static_cast<std::size_t>(port)];
+    if (!state.dock.clamp)
+        return false;
+    state.docked = state.looked = state.approached = true;
+    state.released = state.there_at_start = false;
+    state.held = state.dock.hold;
+    engage_clamp(index, port);
+    // (Settled already: at the mark and its attitude.)
+    clamp_->frames = state.dock.settle;
+    clamp_->off = {};
+    clamp_->lean = {};
+    place_held_ship();
+    bodies[0].previous = bodies[0].at;
+    return true;
+}
+
 void wide_world::place_held_ship() {
     const auto& c = *clamp_;
     const auto found = extras_.find(c.at.body);

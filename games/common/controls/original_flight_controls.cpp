@@ -34,6 +34,7 @@ flight_orders original_orders(const input::input_state& in) {
     o.engine_room = in.pressed("flight.engine_room") && !(alt && in.code_pressed("key:tab"));
     o.probe = in.pressed("flight.probe");
     o.hail = in.pressed("flight.hail");
+    o.undock = in.pressed("flight.undock");
     o.navigate = in.pressed("flight.navigate");
     const bool drive_key =
         in.pressed("flight.spindrive") && !(ctrl && shares("flight.spindrive", "flight.jettison"));

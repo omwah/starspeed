@@ -1019,6 +1019,14 @@ private:
     std::string wingman_text_;             ///< what the console says as the fighter's mind fires
     std::string wingman_tug_text_;         ///< and as it takes the ship
     std::string docked_text_;              ///< what the console says on docking
+    std::string undock_first_text_;        ///< and when a held ship is asked to leave another way
+    /// The docking port that held the ship as its cockpit gave way to another screen (a talk, a
+    /// page): the next cockpit at that system begins held there.
+    struct held_at {
+        entt::entity system = entt::null;
+        std::string body, port;
+    };
+    std::optional<held_at> held_at_;
     /// The words of a ship with a hull and of the page after it is destroyed (`fight_words`).
     struct hull_words {
         std::string hit, low, breached, title, load, menu, quit;

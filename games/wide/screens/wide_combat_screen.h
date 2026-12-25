@@ -31,7 +31,7 @@ public:
 
     compass_reading compass_reading_now() const override;
     std::optional<flight_path_place> flight_path_now() const override;
-    void tell_docking(int what, int body) const override;
+    void tell_docking(int what, int body, int port) const override;
     /// A hostile ship is within the radar's longest range (what keeps the shots away).
     bool hostile_near() const;
     // ---- the cinematic views ---------------------------------------------------------------
@@ -238,6 +238,10 @@ private:
     void clock_ticks() override;
     void stepped() override;
     std::string docked_line(int body, int port) const override;
+    std::optional<assets::held_port> held_now() const override;
+    bool release_port() override;
+    /// Puts the ship in the port that held it in the cockpit before this one.
+    void hold_as_before();
     void explosion_begins() override;
     void death_bursts_step() override;
     void draw_death(render::renderer& r, const space3d::view_window& window) const override;
