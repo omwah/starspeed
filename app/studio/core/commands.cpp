@@ -364,6 +364,10 @@ result copy_scene(studio_session& on, const std::string& command, const std::str
     const auto source = set_of(from, false), target = set_of(to, false);
     if (!source || !target)
         return std::unexpected(!source ? source.error() : target.error());
+    if (to.starts_with("room_"))
+        return refuse("'" + to +
+                      "' cannot be a new scene's name, because names that start with room_ are "
+                      "kept for the scripts of rooms. Choose another, for example quiet_hail.");
     const std::string script = std::string(own_scripts) + to + ".lua";
     const auto scripts = definitions(on.pack);
     if (!scripts)
@@ -407,6 +411,15 @@ result shots_command(studio_session& on, const std::string& command, const std::
         return refuse("The studio cannot change the shots of '" + scene + "', because " + script +
                       " is not there or was changed by hand. The command scene.copy makes a new "
                       "scene whose shots the studio can change.");
+    // (The studio writes timelines and rooms into the same folder: a shots script is one that
+    // writing its own shots again gives back.)
+    std::string plain = *text;
+    std::erase(plain, '\r');
+    if (scene_script(scene, shots_of(plain)) != plain)
+        return refuse("The studio cannot change the shots of '" + scene + "', because " + script +
+                      " is not a script of shots: it is a timeline or a room's script. The "
+                      "commands timeline.show and room.info show those, and scene.copy makes a "
+                      "new scene of shots.");
     if (!wanted) {
         json out = json::array();
         for (const auto& one : shots_of(*text))

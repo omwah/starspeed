@@ -17,6 +17,10 @@ namespace starspeed::studio {
 /// `value` on one line, with a space after each comma and colon.
 std::string one_line(const nlohmann::ordered_json& value);
 
+/// Whether the lists and objects of `text` go deeper inside each other than the studio takes (it
+/// goes down a level a call for each, so what comes from outside is judged before it is read).
+bool nests_too_deep(std::string_view text);
+
 /// `text` as a value. Refused: what is not JSON, a key given twice in one object, lists and
 /// objects more than 256 deep.
 core::result<nlohmann::ordered_json> parse_json(std::string_view text);

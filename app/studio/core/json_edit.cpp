@@ -104,26 +104,9 @@ private:
 core::result<node> scan(std::string_view text) {
     // (Judged as JSON first: the scanner then has only to find where its values lie. Its depth
     // is counted before, as the parser goes down a level a call.)
-    int depth = 0;
-    bool in_string = false, escaped = false;
-    for (const char c : text) {
-        if (in_string) {
-            if (escaped)
-                escaped = false;
-            else if (c == '\\')
-                escaped = true;
-            else if (c == '"')
-                in_string = false;
-        } else if (c == '"') {
-            in_string = true;
-        } else if (c == '{' || c == '[') {
-            if (++depth > most_nesting)
-                return core::fail(core::errc::bad_format,
-                                  "its lists and objects go too deep inside each other");
-        } else if (c == '}' || c == ']') {
-            --depth;
-        }
-    }
+    if (nests_too_deep(text))
+        return core::fail(core::errc::bad_format,
+                          "its lists and objects go too deep inside each other");
     if (!json::accept(text.begin(), text.end()))
         return core::fail(core::errc::bad_format, "is not JSON" + core::json_fault_note(text));
     return scanner(text).value(0);
@@ -201,6 +184,29 @@ std::optional<std::string> indent_of(std::string_view text, std::size_t at) {
 }
 
 } // namespace
+
+bool nests_too_deep(std::string_view text) {
+    int depth = 0;
+    bool in_string = false, escaped = false;
+    for (const char c : text) {
+        if (in_string) {
+            if (escaped)
+                escaped = false;
+            else if (c == '\\')
+                escaped = true;
+            else if (c == '"')
+                in_string = false;
+        } else if (c == '"') {
+            in_string = true;
+        } else if (c == '{' || c == '[') {
+            if (++depth > most_nesting)
+                return true;
+        } else if (c == '}' || c == ']') {
+            --depth;
+        }
+    }
+    return false;
+}
 
 std::string one_line(const json& value) {
     if (value.is_object()) {
