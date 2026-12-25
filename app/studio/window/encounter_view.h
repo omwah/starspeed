@@ -84,7 +84,6 @@ private:
     std::array<int, 3> drag_at_{};
     std::array<float, 2> drag_off_{};
     int drag_heading_ = 0;
-    std::array<int, 3> menu_at_{};
 
     SDL_Texture* picture_ = nullptr;
     int picture_w_ = 0, picture_h_ = 0;

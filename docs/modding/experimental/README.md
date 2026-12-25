@@ -217,6 +217,8 @@ The screens a game goes to after a talk, a fight, a journey or a new game are it
 
 A pack may place [encounters](encounters.md) at its systems. Scripts hear of them:
 
+### Events
+
 | Event | Its fields |
 |---|---|
 | `encounter_started` | `name`, `system`: told as the ship arrives and the encounter begins |

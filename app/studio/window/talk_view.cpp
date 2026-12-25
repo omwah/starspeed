@@ -17,7 +17,6 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr ImU32 person = hex(0xEE7E9B);
 
 ImVec4 ink(ImU32 colour) {
     return ImGui::ColorConvertU32ToFloat4(colour);

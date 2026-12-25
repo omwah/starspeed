@@ -291,6 +291,9 @@ TEST_F(long_ebb_gpu_frames, the_ark_holds_still_on_the_gpu_as_the_camera_comes_i
     // pixel at whole units) and each face of her bulkheads and stringers written once (the two
     // faces of a plate lay in one plane and took turns): what is left is the edges of her windows
     // and lamps, a pixel or less across out there, the tug's flame and the stars.
+    // Harbour's world behind her, painted from a picture, adds about 3,700 of its own where the
+    // thin edges of its painting cross pixels (2,755 pixels flicker with the world drawn from its
+    // faces, 6,449 with it painted), so the bound is that much higher than the ark alone needs.
     SKIP_WITHOUT_LARGE_FILES();
     checked_run c("gpu_frames_ark_still", game_dir);
     check_on_gpu(c, true);
@@ -337,7 +340,7 @@ TEST_F(long_ebb_gpu_frames, the_ark_holds_still_on_the_gpu_as_the_camera_comes_i
     }
     std::printf("the ark as the camera comes in: %zu pixels flicker over %zu pictures\n",
                 flickering, made.size());
-    EXPECT_LT(flickering, 5000u);
+    EXPECT_LT(flickering, 8000u);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }

@@ -79,7 +79,9 @@ struct mesh_model {
     render::glow_look glows{};
     /// Coarser forms of it, each shown under fewer pixels than the one before it (`detail_of`).
     /// The painters draw one in its place; what the model covers (`extent_of`) is its own.
-    std::vector<struct mesh_level> levels{};
+    /// (No initialiser here: `mesh_level` holds a `mesh_model`, so it is not whole yet, and Clang
+    /// takes `{}` to ask for that.)
+    std::vector<struct mesh_level> levels;
 };
 
 /// A coarser form of a model, drawn in its place while the model's radius on the picture is under
