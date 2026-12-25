@@ -3026,7 +3026,7 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
             game.walk->run_ticks(4);
             out.in_a_box +=
                 wide::touch(world.shape_of_body(0), world.pose_of(0), hull, ark_pose).hit;
-            if (cockpit->banner() == "Docked with the ark.") {
+            if (cockpit->banner() == "Docked with the ark. U undocks.") {
                 if (shots && !out.docked)
                     shoot(game.walk->picture(), "ark_airlock_docked_from_the_tug.png");
                 out.docked = true;
@@ -3073,7 +3073,7 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
             game.walk->feed(key("key:d", false));
         for (int rest = 0; rest < 60; ++rest) {
             game.walk->run_ticks(4);
-            const bool told = cockpit->banner() == "Docked with the ark.";
+            const bool told = cockpit->banner() == "Docked with the ark. U undocks.";
             if (shots && told && !out.docked)
                 shoot(game.walk->picture(), "ark_airlock_docked_from_the_tug.png");
             out.docked = out.docked || told;
@@ -4140,6 +4140,11 @@ TEST(long_ebb_cockpit, a_docked_tug_is_held_until_u_and_stays_held_across_the_pa
     }
     game.walk->run_ticks(300); // (held for its second, and drawn to the mark)
     ASSERT_TRUE(wide_world_of(*cockpit).clamped_to()) << cockpit->banner();
+    // The docking line says how to leave, on one line of the console.
+    const auto said = record.at("docked").get<std::string>() + " U undocks.";
+    EXPECT_EQ(cockpit->banner(), said);
+    std::fprintf(stderr, "DBG shown=%d\n", cockpit->cinematic_shown());
+    shoot(game.walk->picture(), "docked_line_as_it_docks.png");
     const auto held_at = wide_world_of(*cockpit).bodies[0].at;
     const auto still_there = [&](const games::screens::wide_combat_screen& c) {
         const auto& at = wide_world_of(c).bodies[0].at;
@@ -4192,6 +4197,33 @@ TEST(long_ebb_cockpit, a_docked_tug_is_held_until_u_and_stays_held_across_the_pa
     EXPECT_FALSE(wide_world_of(*cockpit).clamped_to());
     EXPECT_FALSE(still_there(*cockpit));
     EXPECT_EQ(wide_world_of(*cockpit).bodies[0].speed, 0);
+
+    // With a pad used last, the line names the pad's control.
+    ASSERT_TRUE(press(*game.walk, "pad:left_shoulder"));
+    {
+        auto& world = wide_world_of(*cockpit);
+        const auto* const station = station_of(*cockpit, stations[0].radius);
+        ASSERT_NE(station, nullptr);
+        auto& tug = world.bodies[0];
+        const auto put = [&](int out) {
+            tug.at = tug.previous = from_the_arks_frame(
+                *station, record.at("at").at(0).get<int>() + out, record.at("at").at(1).get<int>(),
+                record.at("at").at(2).get<int>());
+            tug.set_facing(
+                wide::multiply(station->facing, wide::from_angles(turn(0), turn(1), turn(2))));
+            tug.drift = {}, tug.speed = 0, tug.spin = {};
+        };
+        put(2000);
+        game.walk->run_ticks(20);
+        put(0);
+    }
+    const auto with_pad = record.at("docked").get<std::string>() + " Pad right stick undocks.";
+    for (int i = 0; i < 100 && cockpit->banner() != with_pad; ++i)
+        game.walk->run_ticks(4);
+    EXPECT_EQ(cockpit->banner(), with_pad);
+    cockpit->end_cinematic();
+    game.walk->run_ticks(2);
+    shoot(game.walk->picture(), "docked_line_with_a_pad.png");
 }
 
 TEST(long_ebb_cockpit, flown_in_from_its_right_the_tug_docks_in_the_bay_of_shepherds_station) {
@@ -4245,7 +4277,7 @@ TEST(long_ebb_cockpit, flown_in_from_its_right_the_tug_docks_in_the_bay_of_sheph
         const wide::pose body_pose{station->at, station->facing};
         if (!press(*game.walk, "key:+"))
             return out;
-        const std::string says = dock.at("docked").get<std::string>();
+        const std::string says = dock.at("docked").get<std::string>() + " U undocks.";
         dock_hand hand;
         for (; out.frames < 2400; ++out.frames) {
             game.walk->run_ticks(4);
@@ -4274,7 +4306,8 @@ TEST(long_ebb_cockpit, flown_in_from_its_right_the_tug_docks_in_the_bay_of_sheph
     };
     const auto real = fly("starspeed_long_ebb_station_dock_real", {});
     EXPECT_TRUE(real.docked) << "the console said: " << real.banner;
-    EXPECT_EQ(real.banner, dock.at("docked").get<std::string>()) << "the station's own words";
+    EXPECT_EQ(real.banner, dock.at("docked").get<std::string>() + " U undocks.")
+        << "the station's own words, then how to leave";
     EXPECT_LE(real.from_mark, std::int64_t{40} * 256) << "within the dock's tolerance";
     EXPECT_EQ(real.in_a_box, 0) << "it flew into the bay and touched no wall";
     // It rests inside the bay, all of its 1,040 by 430 by 373 within the walls (its nose to the
@@ -4331,7 +4364,8 @@ long_approach dock_from_afar(const char* saves, const std::string& system, std::
     const auto place = second_body_of(system);
     const auto& dock = place.at("dock");
     const std::string says =
-        ark ? std::string("Docked with the ark.") : dock.at("docked").get<std::string>();
+        (ark ? std::string("Docked with the ark.") : dock.at("docked").get<std::string>()) +
+        " U undocks.";
     const auto turn = [&](std::size_t k) {
         return static_cast<wide::angle>(
                    static_cast<std::uint16_t>(dock.at("turn").at(k).get<int>()))

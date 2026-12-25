@@ -169,6 +169,10 @@
       "description": "The console line when the spindrive is asked for while a docking port holds the ship (`capture` `clamp` of `rules/ports.json`). English if absent.",
       "type": "string"
     },
+    "undock_hint": {
+      "description": "What follows the docking line, on the same line, where the port holds the ship (`capture` `clamp`), with `%s` for the name of the key, or of the pad control where a pad was used last, that undocks. `%s undocks.` if absent.",
+      "type": "string"
+    },
     "window_views": {
       "description": "The console line for each window of the cockpit layout's `windows` (in their order) when the view goes to it; it is up for a second and a half, over the line that was up but not over a warning. The window past the list says nothing; nothing is said if absent.",
       "type": "array",

@@ -579,6 +579,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.docked = docked_text_;
     a.undock_first = undock_first_text_;
+    a.undock_hint = undock_hint_text_;
     // (A ship that a docking port held as its last cockpit gave way to a talk or a page is still
     // held there. The drive leaves it behind, and so does coming to another system.)
     if (!scratch) {

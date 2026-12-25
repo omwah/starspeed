@@ -39,6 +39,8 @@ void input_state::handle(const input_event& e) {
     if (e.type == input_event::kind::stick) {
         stick_x_ = e.x;
         stick_y_ = e.y;
+        if (stick_step(e.x) != 0 || stick_step(e.y) != 0)
+            pad_last_ = true;
         return;
     }
     if (e.type == input_event::kind::pointer) {
@@ -66,6 +68,8 @@ void input_state::handle(const input_event& e) {
         return; // (still the press from before the screen changed)
     if (e.pressed && !e.code.starts_with("mouse:") && !is_modifier(e.code))
         any_pressed_ = true;
+    if (e.pressed && (e.code.starts_with("pad:") || e.code.starts_with("key:")))
+        pad_last_ = e.code.starts_with("pad:");
     // Which actions use this code, and were they down before?
     std::vector<std::string> affected;
     std::vector<bool> was_down;

@@ -475,6 +475,7 @@ void campaign::load_ship_assets() {
     wingman_text_ = fight.wingman;
     wingman_tug_text_ = fight.wingman_tug;
     docked_text_ = fight.docked;
+    undock_hint_text_ = fight.undock_hint.empty() ? std::string("%s undocks.") : fight.undock_hint;
     undock_first_text_ =
         fight.undock_first.empty() ? std::string("Undock first") : fight.undock_first;
     hull_text_ = {fight.hull_hit,        fight.hull_low,       fight.hull_breached,

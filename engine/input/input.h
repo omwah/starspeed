@@ -99,6 +99,11 @@ public:
     /// Whether any key or pad button went down since the last `end_tick` (whatever it is
     /// bound to). The mouse's buttons do not count, and nor does a modifier key by itself.
     bool any_pressed() const { return any_pressed_; }
+    /// Whether the last key or pad input was the pad's (a button pressed, or a stick pushed
+    /// out of its dead zone), so that a line of the game may name the pad's control.
+    bool pad_last() const { return pad_last_; }
+    /// What the actions are bound to.
+    const bindings& bound() const { return *bindings_; }
     /// Whether the input named `code` ("key:a") went down since the last `end_tick`, whatever it is
     /// bound to (for typing).
     bool code_pressed(const input_code& code) const { return pressed_codes_.contains(code); }
@@ -187,6 +192,7 @@ private:
     int stick_dx_ = 0, stick_dy_ = 0; ///< the part of this tick's pointer movement that a stick made
     int stick_steer_x_ = 0, stick_steer_y_ = 0; ///< and as steering counts it
     bool seen_pointer_ = false;
+    bool pad_last_ = false;
     bool any_pressed_ = false;
 };
 

@@ -1153,6 +1153,9 @@ public:
             adopt_chart;
         /// What the console says when the drive is asked for while a docking port holds the ship.
         std::string undock_first;
+        /// What follows the docking line where the port holds the ship, "%s" for the name of the
+        /// undock action's key or pad control (empty: nothing).
+        std::string undock_hint;
         /// A docking port by the body's id and the port's id on it.
         struct held_port {
             std::string body, port;
@@ -1848,6 +1851,9 @@ protected:
     /// The bursts of the ship breaking up, over the view in `window`.
     virtual void draw_death(render::renderer& /*r*/, const space3d::view_window& /*window*/) const {
     }
+    /// The undock action's control by name, as of the last step: the pad's where a pad was used
+    /// last (empty: it has none).
+    std::string undock_control_;
     std::unique_ptr<screen> probe_next_, probe_chart_;
     std::shared_ptr<std::unique_ptr<screen>> loaded_ = std::make_shared<std::unique_ptr<screen>>(); ///< the screen the probe found to open
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for
