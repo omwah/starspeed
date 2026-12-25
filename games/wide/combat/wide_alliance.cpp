@@ -29,7 +29,9 @@ public:
         const int owner = w.bodies[static_cast<std::size_t>(index)].owner;
         for (std::size_t i = 0; i < species_.size(); ++i)
             if (species_[i].rules->number() == owner) {
+                w.thinking = owner;
                 wide_rules_of(*species_[i].rules).think_wide(w, index, s);
+                w.thinking = 0;
                 take_models(w, i);
                 return;
             }

@@ -82,10 +82,12 @@ between frames is set afresh there. A script should count and lead only ships of
 
 ## Several species
 
-They stand together against you: their ships and shots do not harm each other's (ships that run into each other are
-still bumped), there is one warning and one beginning, and the fight is won when every enemy ship is gone. Each ship
-is flown by its own species' script and drawn, struck and targeted as itself; its hits act as its species' hits do.
-A species that would run takes the fight into its retreat only when no other species has ships left. A treaty, or a
+They stand together against you: there is one warning and one beginning, and the fight is won when every enemy ship is
+gone. Each ship is flown by its own species' script and drawn, struck and targeted as itself; its hits act as its
+species' hits do. A shot of one species that reaches another's ship hits and damages it; a ship destroyed that way is
+no kill of yours (it adds nothing to the salvage), and nobody changes sides. Ships that run into each other are bumped.
+A species runs when it would if it were alone, while the others fight on; its script then reads `fight.phase` as 3.
+The whole fight is in its retreat once every species with ships left has run. A treaty, or a
 species that forbids combat, keeps the peace only where every species there does. Wreckage is salvaged from the
 species of the ships destroyed, in turn. `fight_started` and `fight_ended` are told for each species, lowest number
 first, and each species' standing changes as after a fight with it. A talk with the species that `speaks` that ends
