@@ -1,7 +1,7 @@
 # The wide side: the wide world and the libraries only the packs' games run on (layer wide, cmake/layers.cmake).
 
 # The wide world: whole-number maths (exact roots, a sine table, an arctangent, Q30 rotation matrices), contacts and the world itself.
-add_library(starspeed_game_combat_wide STATIC combat/wide_math.cpp combat/contact.cpp combat/gyro.cpp combat/wide_impulse.cpp combat/wide_gravity.cpp combat/wide_tug.cpp combat/manifold.cpp combat/wide_world.cpp combat/wide_fight.cpp)
+add_library(starspeed_game_combat_wide STATIC combat/wide_math.cpp combat/contact.cpp combat/gyro.cpp combat/wide_impulse.cpp combat/wide_gravity.cpp combat/wide_tug.cpp combat/manifold.cpp combat/wide_world.cpp combat/wide_fight.cpp combat/wide_alliance.cpp)
 add_library(starspeed::game_combat_wide ALIAS starspeed_game_combat_wide)
 target_include_directories(starspeed_game_combat_wide PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)

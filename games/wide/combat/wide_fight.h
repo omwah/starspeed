@@ -28,6 +28,8 @@ public:
     const wide_fight* wide() const override { return this; }
 
     void begin(const fight_setup& setup, const enemy_species* species) override;
+    void place_player(const std::array<int, 3>& at, std::uint16_t heading,
+                      std::uint16_t pitch) override;
 
     int count() const override { return w_.count; }
     int capacity() const override { return w_.capacity(); }

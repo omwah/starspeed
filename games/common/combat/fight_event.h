@@ -47,7 +47,8 @@ struct event {
                    ///< `player_struck`, what struck (a `blow`) and `shielded` where the shields
                    ///< took it; for `ship_destroyed`, the model of what was destroyed
     /// For `ship_destroyed`: the species of the enemy whose ship (or part of a ship) it was, or 0
-    /// where it was no enemy's ship (one of the player's craft or missiles, a missile, a shot).
+    /// where it was no enemy's ship (one of the player's craft or missiles, a missile, a shot). For
+    /// `player_struck` and `player_hit` of a fight of several species, whose blow it was (else 0).
     int species = 0;
     /// What struck the player's ship, as the fight's record of a blow names it (`strike::weapon`).
     enum class blow : std::uint8_t { bolt, missile, ram, beam, ray };

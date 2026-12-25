@@ -35,10 +35,14 @@ std::uint64_t square_of(const std::array<std::int32_t, 3>& d) {
 } // namespace
 
 combat::wide::mat drawn_facing(const combat::wide::body& b, tipped_ships tipped) {
-    if (b.owner != tipped.owner) // (some species' ships ride nose down)
+    // (Some species' ships ride nose down.)
+    int pitch = b.owner == tipped.owner ? tipped.pitch : 0;
+    for (const auto& [owner, tip] : tipped.more)
+        if (b.owner == owner)
+            pitch = tip;
+    if (pitch == 0)
         return b.facing;
-    return combat::wide::turned(b.facing, 0, static_cast<combat::wide::angle>(tipped.pitch) << 16,
-                                0);
+    return combat::wide::turned(b.facing, 0, static_cast<combat::wide::angle>(pitch) << 16, 0);
 }
 
 void turn_seen(seen_wide& s, const combat::wide::mat& facing) {

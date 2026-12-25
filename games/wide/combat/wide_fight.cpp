@@ -90,6 +90,14 @@ void wide_fight::begin(const fight_setup& setup, const enemy_species* species) {
     w_.begin(setup, species);
 }
 
+void wide_fight::place_player(const std::array<int, 3>& at, std::uint16_t heading,
+                              std::uint16_t pitch) {
+    w_.to_origin(0);
+    auto& p = body_at(w_, 0);
+    p.at = p.previous = {at[0] * 256, at[1] * 256, at[2] * 256};
+    w_.face(0, heading, pitch, 0);
+}
+
 /// A copy of the fields the screen reads; the angles are the attitude's, in 16 bits.
 sim_object wide_fight::at(int index) const {
     const auto& b = body_at(w_, index);

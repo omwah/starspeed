@@ -1,3 +1,4 @@
+#include "games/wide/combat/wide_alliance.h"
 #include "games/builtin_modules.h"
 
 #include "games/dos16/campaign/original_campaign.h"
@@ -43,6 +44,10 @@ public:
         if (a.world_numbers.world == combat::fight_world::kind::wide)
             return std::make_unique<screens::wide_combat_screen>(std::move(a), std::move(chance));
         return std::make_unique<screens::dos_combat_screen>(std::move(a), std::move(chance));
+    }
+    std::shared_ptr<const combat::enemy_species>
+    place_ships(std::vector<combat::placed_species> species, std::size_t speaks) const override {
+        return combat::make_alliance(std::move(species), speaks);
     }
 };
 

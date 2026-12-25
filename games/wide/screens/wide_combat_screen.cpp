@@ -2,6 +2,8 @@
 // `wide_combat_screen`).
 #include "games/wide/screens/wide_combat_screen.h"
 
+#include "games/wide/combat/wide_alliance.h"
+
 #include "core/frame_stages.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/flight/projection.h"
@@ -1296,6 +1298,10 @@ public:
         if (a.world_numbers.world != combat::fight_world::kind::wide)
             throw std::logic_error("the game flies no fight of the original games' world");
         return std::make_unique<wide_combat_screen>(std::move(a), std::move(chance));
+    }
+    std::shared_ptr<const combat::enemy_species>
+    place_ships(std::vector<combat::placed_species> species, std::size_t speaks) const override {
+        return combat::make_alliance(std::move(species), speaks);
     }
 };
 } // namespace

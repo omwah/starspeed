@@ -116,7 +116,7 @@ void combat_screen::fade_enemy_colours() {
 }
 
 combat::environment combat_screen::fight_environment(const assets& a, core::rng* rng) {
-    return combat::environment{a.math.get(),
+    combat::environment made{a.math.get(),
                                a.player.trig.get(),
                                a.boxes.get(),
                                rng,
@@ -128,6 +128,9 @@ combat::environment combat_screen::fight_environment(const assets& a, core::rng*
                                a.options,
                                a.shape,
                                a.numbers};
+    for (const auto& one : a.allies)
+        made.allies.push_back(one.species);
+    return made;
 }
 
 combat_screen::combat_screen(assets a, core::shared_rng chance, fight_maker make)
@@ -237,11 +240,16 @@ void combat_screen::start() {
         setup.level = assets_.level;
         setup.treaty = assets_.treaty;
         setup.salvage = assets_.salvage;
+        for (const auto& one : assets_.allies)
+            setup.ally_salvage.push_back(one.salvage);
         setup.approach = assets_.approach;
         setup.empty =
             assets_.empty; // (an empty cockpit has nothing hostile: the drive works in it)
         sim_->begin(setup, assets_.species.get());
         place_scenery_bodies();
+        // (After the scenery, which stands where it does whatever the ship's place.)
+        if (const auto& at = assets_.player_start)
+            sim_->place_player(at->at, at->heading, at->pitch);
     }
     if (sim_->status().fade_stretch == 64 && assets_.cloak_palette) {
         assets_.enemy_palette = *assets_.cloak_palette;
@@ -1433,11 +1441,17 @@ void combat_screen::frame() {
             // The hit breaks things on the ship; what finds nothing left to break does nothing (the
             // original's ship is never lost by damage).
             {
-                const int by = assets_.empty ? 0 : assets_.species->number();
+                // (Where several species fight, the blow is weighed and acts as its own species'.)
+                const auto* const ally = assets_.ally_of(e.species);
+                const int by = assets_.empty ? 0
+                               : ally        ? ally->species
+                                             : assets_.species->number();
                 const int amount = assets_.hit_amount ? assets_.hit_amount(by, e.value) : e.value;
                 hits_ += amount;
                 const auto effect =
-                    assets_.empty ? combat::hit_effect::breaks : assets_.traits.hits;
+                    assets_.empty ? combat::hit_effect::breaks
+                    : ally        ? ally->traits.hits
+                                  : assets_.traits.hits;
                 const auto* const hulled = hulled_ship();
                 const int hull_before = hulled ? hulled->hull : 0;
                 const int left = assets_.systems_hit
@@ -1625,9 +1639,20 @@ void combat_screen::apply_sky_colours(render::renderer& r) const {
     }
 }
 
+// File 0 is the player's ships, 1 the fleet met, and each one after that an ally's of it.
+const formats::model_catalog* combat_screen::model_file(std::uint16_t model) const {
+    const auto file = static_cast<std::size_t>(model >> 8);
+    if (file == 1)
+        return assets_.enemy.get();
+    if (file >= 2 && file - 2 < assets_.allies.size())
+        return assets_.allies[file - 2].models.get();
+    return assets_.player.models.get();
+}
+
 bool combat_screen::is_enemy_ship(const combat::sim_object& o) const {
     // Ships, fighters and carriers of the enemy species (kinds 3 to 6), not the parts riding on them.
-    return o.category >= 3 && o.category <= 6 && (o.owner & 0x7F) == assets_.species->number();
+    return o.category >= 3 && o.category <= 6 &&
+           ((o.owner & 0x7F) == assets_.species->number() || assets_.ally_of(o.owner & 0x7F));
 }
 
 std::string combat_screen::target_text() const {
@@ -2337,8 +2362,10 @@ void combat_screen::draw_target_model_into(std::uint8_t* pixels, int stride) {
     if (!now)
         return;
     const shown_target& shown = *now;
-    const formats::model_catalog& catalog =
-        (shown.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
+    const auto* const found = model_file(shown.model);
+    if (!found)
+        return;
+    const formats::model_catalog& catalog = *found;
     const std::size_t object = shown.model & 0x7F;
     if (object >= catalog.objects.size() || catalog.objects[object].detail.empty())
         return;

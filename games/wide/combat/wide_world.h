@@ -7,6 +7,7 @@
 #include "games/wide/combat/manifold.h"
 #include "games/wide/combat/wide_species.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -654,11 +655,29 @@ public:
     void emit(event::kind what, int value = 0, int other = 0) {
         events.push_back({what, value, other});
     }
+    /// Whether a ship or shot of this owner is the enemy's: of the fight's species, or of one
+    /// fighting beside it. (Not of an explosion's owner.)
+    bool is_enemy(int owner) const {
+        return owner == env_.species ||
+               std::find(env_.allies.begin(), env_.allies.end(), owner) != env_.allies.end();
+    }
+    /// The species whose boxes a model has: its file's (`environment::allies`), else the fight's.
+    int box_species(std::uint16_t model) const {
+        const auto file = static_cast<std::size_t>(model >> 8);
+        return file >= 2 && file - 2 < env_.allies.size() ? env_.allies[file - 2] : env_.species;
+    }
+    /// The species of each enemy ship destroyed, in order, where several fight (their wreckage is
+    /// salvaged by turns).
+    std::vector<std::uint8_t> wrecks;
+    std::vector<std::array<std::uint8_t, 8>> ally_salvage;
+
     /// Tells that the body at `index` is destroyed (`ship_destroyed`), with its model and, where it
     /// is an enemy's ship or a part of one, the enemy's species. (Only told: nothing changes.)
     void emit_destroyed(int index) {
         const auto& o = bodies[static_cast<std::size_t>(index)];
         const int owner = o.owner & 0x7F;
+        if (!env_.allies.empty() && o.category > 2 && is_enemy(owner))
+            wrecks.push_back(static_cast<std::uint8_t>(owner));
         events.push_back({event::kind::ship_destroyed, index, static_cast<int>(o.model),
                           o.category > 2 && owner > 1 ? owner : 0});
     }

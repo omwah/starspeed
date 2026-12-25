@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace starspeed::games::combat {
 class dos_fight;
@@ -57,6 +58,8 @@ struct fight_setup {
     /// Where the player's eye is from the ship's centre, along the ship's own axes (x right, y
     /// ahead, z up).
     std::array<std::int16_t, 3> eye{};
+    /// What the wreckage of each species of `environment::allies` can give, in that order.
+    std::vector<std::array<std::uint8_t, 8>> ally_salvage{};
 };
 
 /// What a frame brings in from the ship.
@@ -132,6 +135,10 @@ public:
     /// Writes the fight's start into the world: the player's two objects, the setup's fields, the
     /// phase and the species' encounter (`species` is null for an empty cockpit).
     virtual void begin(const fight_setup& setup, const enemy_species* species) = 0;
+
+    /// Puts the player's ship at a place (whole units) with a heading and pitch, after `begin`
+    /// (the wide world only).
+    virtual void place_player(const std::array<int, 3>&, std::uint16_t, std::uint16_t) {}
 
     // The table.
     virtual int count() const = 0;
