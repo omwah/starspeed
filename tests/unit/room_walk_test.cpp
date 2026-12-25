@@ -672,10 +672,9 @@ TEST(room_actor, a_walk_goes_round_an_actor_that_keeps_its_ground) {
                 d->place(other, way == mate::comes ? 80 : 150, way == mate::comes ? 118 : 100);
             auto walk = d->walk(cap, 150, 100, true);
             ASSERT_TRUE(walk);
-            if (way == mate::comes)
-                ASSERT_TRUE(d->walk(other, 80, 100, false));
-            if (way == mate::meets)
-                ASSERT_TRUE(d->walk(other, 10, 100, false));
+            if (way != mate::stands) {
+                ASSERT_TRUE(d->walk(other, way == mate::comes ? 80 : 10, 100, false));
+            }
             bool through = false;
             int ticks = 0;
             for (; ticks < 400 && d->moving(cap); ++ticks) {
