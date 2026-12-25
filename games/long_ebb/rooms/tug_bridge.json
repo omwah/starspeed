@@ -1,7 +1,7 @@
 {
-  "format": 3,
+  "format": 4,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "a90fe66a7cc523dcd14dc3b7d0a90e953e8387ef160a19bf07ee997c8fcf34ca",
+  "made_print": "f4668595023c6d3cc2848e4e3119c9dc3c25945af9137e5c4e1cc8340a6c14ca",
   "space": [1920, 1080],
   "backdrop": "tug_bridge_room",
   "outline": false,
@@ -9,6 +9,38 @@
   "objects": [{"id": "hoist", "sprite": "boarding_hoist_tug_bridge", "at": [390, 734], "baseline": 1}],
   "entries": [{"id": "out", "at": [1109, 728], "facing": "s"}, {"id": "back", "at": [390, 734], "facing": "s"}],
   "walkable": [{"outline": [[329, 752], [1208, 752], [1198, 709], [355, 709]]}],
+  "windows": [
+    {
+      "id": "ahead",
+      "corners": [[420, 257], [1500, 257], [1490, 434], [430, 434]],
+      "glass": "tug_glass_ahead",
+      "on": "ship",
+      "eye": [0, 458, 151],
+      "faces": [0, -2],
+      "wide": 98,
+      "high": 22
+    },
+    {
+      "id": "left",
+      "corners": [[172, 396], [310, 273], [325, 493], [195, 658]],
+      "glass": "tug_glass_left",
+      "on": "ship",
+      "eye": [0, 458, 151],
+      "faces": [-79, -3],
+      "wide": 41,
+      "high": 20
+    },
+    {
+      "id": "right",
+      "corners": [[1610, 273], [1748, 396], [1725, 658], [1595, 493]],
+      "glass": "tug_glass_right",
+      "on": "ship",
+      "eye": [0, 458, 151],
+      "faces": [79, -3],
+      "wide": 41,
+      "high": 20
+    }
+  ],
   "walk_behinds": [{"poly": [[199, 772], [496, 772], [495, 752], [500, 742], [204, 742]], "baseline": 1080}],
   "scale": {"far": [728, 77], "near": [1043, 100]},
   "actors": [{"id": "pilot", "costume": "bridge_pilot_1", "at": [1109, 728], "facing": "s", "speed": 290, "pilot": true}]

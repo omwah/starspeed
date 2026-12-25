@@ -172,8 +172,7 @@ local ABOUT = { leave_hint = "%s to return to the helm." }
 
 ss.room("tug_cockpit", ABOUT, function(r)
   local pilot, way = r.player(), places.tug_bridge
-  -- (The picture has the ark outside its windows, where the tug lies docked at her.)
-  if ss.docked_port() ~= "harbour.dock" then r.object("adrift"):show() end
+  -- (What is outside its windows is the flight as it stood: `windows` of its set file.)
   r.object("controls").on_click = function() r.leave() end
   r.object("hoist").on_click = function()
     ride(r, pilot, way, 3, 182, false)

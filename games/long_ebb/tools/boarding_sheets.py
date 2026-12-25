@@ -131,6 +131,8 @@ def set_file(name):
                   {"id": "fitter", "costume": "automaton_fitter", "at": room.at(*way.FITTER[0]), "facing": "n", "speed": slow}]
     out = {"format": 3, "made_by": "tools/boarding_sheets.py", "made_print": room.NO_PRINT, "space": [room.WIDTH, room.HEIGHT],
            "backdrop": name + "_room", "outline": False, "seed": 5, "objects": objects, "entries": entries, "walkable": floor}
+    if name == "tug_bridge":
+        out["format"], out["windows"] = 4, [window for window, _ in way.windows().values()]
     if behinds:
         out["walk_behinds"] = behinds
     out["scale"] = {"far": [int(round(room.seen(0, far)[1])), int(round(100 * room.unit(far) / room.unit(near)))],
@@ -182,7 +184,6 @@ def cockpit():
     console = [(-4.75, 3.98, 0.1), (-4.85, 3.85, 0.95), (-4.85, 4.8, 2.2), (4.85, 4.8, 2.2), (4.85, 3.85, 0.95), (4.75, 3.98, 0.1),
                (x + 1.0, 3.98, 0.1), (x + 0.75, y, 0.0), (x - 0.6, y, 0.0), (x - 0.7, 3.98, 0.1)]
     out["objects"] = [
-        {"id": "adrift", "sprite": "tug_adrift", "baseline": 0, "shown": False},
         dict(out["objects"][0], name="The hoist", walk_to=landed, facing="s"),
         {"id": "controls", "sprite": "tug_chair", "baseline": room.at(0, y)[1], "name": "The helm", "walk_to": by_seat, "facing": "nw",
          "area": {"poly": [[int(round(v)) for v in room.seen(*p)] for p in console]}}]

@@ -2,8 +2,8 @@
 
     blender --background --factory-startup --python tools/boarding_rooms.py -- <out dir> <name,...|all> [--quick N]
 
-writes <out dir>/<name>.png, in this order: `out_ahead`, `out_left`, `out_right` (what the tug's windows show, docked: the
-ark's own model from where the tug lies at her airlock), then `tug_bridge` and `tug_bridge_down` (its hoist there, and gone
+writes <out dir>/<name>.png, in this order: `out_ahead`, `out_left`, `out_right` (what the tug's windows throw into it, docked:
+the ark's own model from where the tug lies at her airlock), then `tug_bridge` and `tug_bridge_down` (its hoist there, and gone
 down), `tug_lock.<k>` (the hatch opening from 0, closed, to STEPS, open) and `tug_lock_up` (the hoist gone up), `ark_lock.<k>`
 (her hatch opening) and `ark_elevator.<k>` (the door of her elevator opening, her hatch open). tools/boarding_clip.py puts them on the
 palette and has the pilot walk them.
@@ -47,6 +47,7 @@ GLASS = [(-5.1, 1.7), (-5.3, 2.3), (-5.15, 2.9), (-4.8, 3.12), (4.8, 3.12), (5.1
 PANE = (-5.6, 5.6, 1.5, 3.4)                      # the picture behind the window (x, x, z, z), a little beyond it
 SIDE_PANE = (0.4, 5.5, 1.1, 3.4)                  # and behind the side windows (y, y, z, z)
 STOOD = (0.0, 1.5, 2.6)                           # who the view is drawn for
+WHEELHOUSE = (0, 458, 151)                        # and where that is on the tug, in the game's units from its middle
 DECKS = 4.45 / METRE                              # how far below the bridge the airlock room is
 HOIST = dict(x=-5.15, y=1.65, w=1.6)               # the hoist in the bridge's deck: its middle, how wide it is each way
 LOCK = dict(y=4.2, x=-2.9, w=2.0, h=3.1)          # the crew's lock, in the back wall of its room
@@ -70,6 +71,27 @@ TUBE = 7.2 / METRE                                # how far the ark lies off: a 
 CAR = dict(x=-7.55, w=1.9, h=3.0)                 # the ark's elevator, in the bulkhead left of her airlock
 ARK_WALL = 6.0                                    # the ark's room: the wall her airlock is in
 GATE = dict(z=2.2, half=2.2, frame=3.05)          # her hatch: an octagon, its middle's height and half its width; its collar's
+
+def windows():
+    """The tug's three windows as the game shows them (`windows` of a set file), and the box each one's mask is as large as:
+    bridge_room.pane_window's, by the names of the views painted behind them. They are seen by the eyes at STOOD, which on
+    the tug are the cockpit's own (`eye` of layouts/cockpit.json), and look to the middle of their panes."""
+    out = {}
+    y0, y1, z0, z1 = SIDE_PANE
+    x, y = SIDE + 0.4, FRONT + 0.36
+    for name, corners, far, along, up, turn in (
+            ("ahead", [(PANE[0], y, PANE[3]), (PANE[1], y, PANE[3]), (PANE[1], y, PANE[2]), (PANE[0], y, PANE[2])],
+             FRONT + 0.35 - STOOD[1], PANE[:2], PANE[2:], 0),
+            ("left", [(-x, y0, z1), (-x, y1, z1), (-x, y1, z0), (-x, y0, z0)],
+             SIDE + 0.35, (y0 - STOOD[1], y1 - STOOD[1]), (z0, z1), -90),
+            ("right", [(x, y1, z1), (x, y0, z1), (x, y0, z0), (x, y1, z0)],
+             SIDE + 0.35, (STOOD[1] - y1, STOOD[1] - y0), (z0, z1), 90)):
+        a, b, c, d = (math.degrees(math.atan2(v, far)) for v in (*along, up[0] - STOOD[2], up[1] - STOOD[2]))
+        out["out_" + name] = room.pane_window(
+            name, corners, glass="tug_glass_" + name, on="ship", eye=list(WHEELHOUSE),
+            faces=[turn + round((a + b) / 2), round((c + d) / 2)], wide=round(b - a), high=round(d - c))
+    return out
+
 
 # Where the pilot walks (x, y on the floor), for the clip; the floor each may be walked on is all round these.
 WALKS = {
@@ -143,7 +165,8 @@ def outside(which, ark=True):
     cam = B.camera(eye, rot=(R(90), 0, R(turn)), lens=36.0 * far / wide)
     cam.data.sensor_fit, cam.data.clip_start = "HORIZONTAL", 0.0005
     cam.data.shift_x, cam.data.shift_y = (u0 + u1) / 2 / wide, (v0 + v1) / 2 / wide
-    # Harbour's sun, from where the game has it: off her stern to her left and below her, so behind her from here.
+    # A sun off her stern to her left and below her, so behind her from here. (It is not where the game has Harbour's now
+    # that she is turned; these views only light the room, whose light is kept as it was made.)
     a, low = R(137), R(15)
     way = (math.sin(a) * math.cos(low), -math.cos(a) * math.cos(low), -math.sin(low))
     from mathutils import Vector
@@ -157,7 +180,8 @@ def outside(which, ark=True):
 
 
 def pane(name, corners):
-    """A picture of what lies outside, hung behind a window: its corners from the lower left round by the right."""
+    """A picture of what lies outside, hung behind a window: its corners from the lower left round by the right. It lights
+    the room; the eye sees black there, over which the game shows what is truly outside (windows())."""
     import bpy
     import blend as B
     o = B.poly(corners, [(0, 1, 2, 3)], name=name)
@@ -172,7 +196,13 @@ def pane(name, corners):
     picture.image = bpy.data.images.load(os.path.join(OUT["dir"], name + ".png"))
     e = nt.nodes.new("ShaderNodeEmission")
     nt.links.new(picture.outputs[0], e.inputs[0])
-    nt.links.new(e.outputs[0], nt.nodes.new("ShaderNodeOutputMaterial").inputs[0])
+    black = nt.nodes.new("ShaderNodeEmission")
+    black.inputs[1].default_value = 0.0
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(nt.nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"], mix.inputs[0])
+    nt.links.new(e.outputs[0], mix.inputs[1])
+    nt.links.new(black.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], nt.nodes.new("ShaderNodeOutputMaterial").inputs[0])
     o.data.materials.append(m)
 
 

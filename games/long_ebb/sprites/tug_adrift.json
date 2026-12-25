@@ -1,7 +1,0 @@
-{
-  "format": 1,
-  "sheet": "tug_adrift.png",
-  "frames": [{"cut": [0, 0, 1578, 370], "origin": [-171, -288], "ticks": 70}],
-  "tags": {"idle": {"from": 0, "to": 0}},
-  "hit": "box"
-}

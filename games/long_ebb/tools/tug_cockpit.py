@@ -1,15 +1,18 @@
-"""The two sprites of the tug's bridge as the pilot goes about in it (rooms/tug_cockpit.json), laid over its picture.
+"""The seat of the tug's bridge as the pilot goes about in it (rooms/tug_cockpit.json), and the glass of its windows.
 
     blender --background --factory-startup --python tools/tug_cockpit.py -- tools/build/tug_cockpit all # its renders
-    python3 tools/tug_cockpit.py tools/build/tug_cockpit .                                              # its sprites
+    python3 tools/tug_cockpit.py tools/build/tug_cockpit .                                              # its pictures
 
-The room is boarding_rooms.py's, in the same camera and light, and pictures/tug_bridge_room.png stays as it is.
+The room is boarding_rooms.py's, in the same camera and light.
 
-    sprites/tug_chair     the pilot's seat, cut out of that picture: whoever stands beyond it is hidden by it
-    sprites/tug_adrift    what is seen through the windows where the tug is not docked at the ark: the sky alone
+    sprites/tug_chair             the pilot's seat, cut out of pictures/tug_bridge_room.png: whoever stands beyond it is
+                                  hidden by it
+    pictures/tug_glass_<window>   the masks of the glass of its windows, ahead, left and right, through which the game
+                                  shows what is outside (`windows` of the two rooms that have that picture)
+    pictures/tug_bridge_room.png  its windows alone are painted anew, black; the rest of it stays as it is
 
-The renders are the views without the ark (`out_*.png`), the room with them (`adrift.png`), and how much of each pixel is
-the seat's (`chair.png`) and the windows' (`panes.png`)."""
+The renders are what the windows throw into the room (`out_*.png`), the room (`dark.png`), and how much of each pixel is
+the seat's (`chair.png`) and each window's (`glass_*.png`)."""
 import os
 import sys
 
@@ -30,7 +33,7 @@ def render(out):
     for name in VIEWS:
         B.reset(seed=sum(name.encode()))
         rooms.use_gpu()
-        made = way.outside(name, ark=False)
+        made = way.outside(name)
         B.render(os.path.join(out, name + ".png"), made["width"], made["height"], made["samples"], False)
     B.reset(seed=sum(b"tug_bridge"))
     rooms.use_gpu()
@@ -42,11 +45,13 @@ def render(out):
         seat.update(set(bpy.data.objects) - before)
     way.chair = chair
     made = way.tug_bridge()
-    B.render(os.path.join(out, "adrift.png"), room.WIDTH, room.HEIGHT, made["samples"], False)
-    panes = {o for o in bpy.data.objects if o.name.split(".")[0] in VIEWS}
-    for name, shown in (("chair", seat), ("panes", panes)):
+    B.render(os.path.join(out, "dark.png"), room.WIDTH, room.HEIGHT, made["samples"], False)
+    shown = {"chair": seat}
+    for view in VIEWS:
+        shown["glass_" + view[4:]] = {o for o in bpy.data.objects if o.name.split(".")[0] == view}
+    for name, these in shown.items():
         for o in bpy.data.objects:                    # (what stands before it still hides it)
-            o.is_holdout = o not in shown
+            o.is_holdout = o not in these
         B.render(os.path.join(out, name + ".png"), room.WIDTH, room.HEIGHT, 64, True)
 
 
@@ -56,22 +61,31 @@ def draw(src, game):
     import boarding_clip as clip
     import quantise as Q
     P = Q.pal()
-    have = Q.read_indexed(os.path.join(game, "pictures", "tug_bridge_room.png"))
+
+    def cover(name):
+        return Q.read_rgba(os.path.join(src, name + ".png"))[..., 3]
+    path = os.path.join(game, "pictures", "tug_bridge_room.png")
+    have = np.array(Q.read_indexed(path))
     # (Named as the room's own render is, so that it is brought to the palette as that was.)
-    adrift = clip.picture(src, "adrift", room_of="tug_bridge")[0]
-    # (Of the windows whatever shows any of what is outside, or a line of the ark would be left along their edges.)
-    for name, mask, picture, least in (("tug_chair", "chair", have, 0.5), ("tug_adrift", "panes", adrift, 0.02)):
-        mask = Q.read_rgba(os.path.join(src, mask + ".png"))[..., 3] >= least
-        ys, xs = np.nonzero(mask)
-        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-        cut = np.where(mask, picture, 0)[y0:y1, x0:x1].astype(np.uint8)
-        Q.write_indexed(os.path.join(game, "sprites", name + ".png"), cut, P)
-        sheet = {"format": 1, "sheet": name + ".png",
-                 "frames": [{"cut": [0, 0, int(x1 - x0), int(y1 - y0)], "origin": [-int(x0), -int(y0)], "ticks": 70}],
-                 "tags": {"idle": {"from": 0, "to": 0}}, "hit": "box"}
-        with open(os.path.join(game, "sprites", name + ".json"), "w", encoding="utf-8") as f:
-            f.write(room.text(sheet) + "\n")
-        print(name, cut.shape[::-1], "at", (int(x0), int(y0)))
+    dark = clip.picture(src, "dark", room_of="tug_bridge")[0]
+    for view, (window, box) in way.windows().items():
+        glass = cover("glass_" + view[4:])
+        # (Whatever shows any of what is outside, or a line of what was painted there would be left along the edges.)
+        have = np.where(glass >= 0.02, dark, have).astype(np.uint8)
+        room.write_glass(os.path.join(game, "pictures", window["glass"] + ".png"), glass, box)
+        print(window["glass"], "%d x %d" % (box[2] - box[0], box[3] - box[1]))
+    Q.write_indexed(path, have, P, clear=False)
+    mask = cover("chair") >= 0.5
+    ys, xs = np.nonzero(mask)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    cut = np.where(mask, have, 0)[y0:y1, x0:x1].astype(np.uint8)
+    Q.write_indexed(os.path.join(game, "sprites", "tug_chair.png"), cut, P)
+    sheet = {"format": 1, "sheet": "tug_chair.png",
+             "frames": [{"cut": [0, 0, int(x1 - x0), int(y1 - y0)], "origin": [-int(x0), -int(y0)], "ticks": 70}],
+             "tags": {"idle": {"from": 0, "to": 0}}, "hit": "box"}
+    with open(os.path.join(game, "sprites", "tug_chair.json"), "w", encoding="utf-8") as f:
+        f.write(room.text(sheet) + "\n")
+    print("tug_chair", cut.shape[::-1], "at", (int(x0), int(y0)))
 
 
 if __name__ == "__main__":

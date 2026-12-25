@@ -104,7 +104,9 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
 | `pictures/systems/harbour_<loans>.png` | 864 x 552 | Harbour's, with the ark as each set of loans brought home leaves her (seven; `content/stand_ins.json` says when) |
 | `pictures/bridge_room_planet.png` | 1920 x 1080 | the bridge walked about once the tide chart is home: its picture with the world in light over the right-hand desk (`tools/bridge_planet.py`) |
+| `pictures/bridge_glass.png`, `bridge_glass_planet.png` | 1272 x 380 | the mask of the glass of the bridge's window, grey, through which the game shows what is outside; and with the world in light before it |
 | `pictures/tug_bridge_room.png`, `tug_lock_room.png`, `ark_lock_room.png` | 1920 x 1080 | the three rooms of the walk from the tug's cockpit to the ark's bridge |
+| `pictures/tug_glass_ahead.png`, `tug_glass_left.png`, `tug_glass_right.png` | 1080 x 177, 153 x 385 | the masks of the glass of the tug's three windows (`tools/tug_cockpit.py`) |
 | `scenes/2d/<terrain>.png` | 1920 x 820 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
 | `scenes/2d/bridge_planet.png` | 1920 x 820 | the terrain `bridge` once the tide chart is home: the world the ark is bound for in light to the right of the Warden (`tools/bridge_planet.py`, from `models/far_world.glb`) |
 | `scenes/2d/<people>_ship.png` | 1920 x 820 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
@@ -962,9 +964,13 @@ measures (`bridge_room.py`), and `tools/boarding_sheets.py` makes the game's fil
       blender --background --factory-startup --python "$PWD/tools/suit_locker.py" -- "$PWD/tools/build/locker" all
       python3 tools/suit_locker.py tools/build/locker .
 - **The rooms the player goes about in**, `rooms/tug_cockpit.json` (the bridge) and `rooms/tug_below.json` (the airlock room),
-  are written with the walk's, over the same pictures. The bridge has two sprites more (`tools/tug_cockpit.py`):
-  `sprites/tug_chair`, the seat, which hides who stands beyond it, and `sprites/tug_adrift`, the windows without the ark, for
-  a tug that is not docked at her.
+  are written with the walk's, over the same pictures. The bridge has a sprite more (`tools/tug_cockpit.py`):
+  `sprites/tug_chair`, the seat, which hides who stands beyond it.
+- **The tug's windows** show what is outside: `windows` of `rooms/tug_bridge.json` and `rooms/tug_cockpit.json`, worked out
+  from the room's measures by `windows()` of `boarding_rooms.py`. The same script makes the masks of their glass,
+  `pictures/tug_glass_ahead.png`, `tug_glass_left.png` and `tug_glass_right.png`, and paints the glass of
+  `pictures/tug_bridge_room.png` black. The views `out_*` only light the room. After `boarding_sheets.py` has written the
+  room's picture, `tug_cockpit.py` is run again.
 
       blender --background --factory-startup --python "$PWD/tools/tug_cockpit.py" -- "$PWD/tools/build/tug_cockpit" all
       python3 tools/tug_cockpit.py tools/build/tug_cockpit .
@@ -983,8 +989,8 @@ with no Blender, its set file (`rooms/bridge.json`). `tools/bridge_pilots.py` re
 and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_1` to `_3`).
 
     python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns
-    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- bridge_room "$PWD/tools/build" --gpu
-    python3 tools/pictures.py tools/build . bridge_room
+    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- bridge_room,bridge_glass "$PWD/tools/build" --gpu
+    python3 tools/pictures.py tools/build . bridge_room        # and the mask of its window's glass
     # then the picture with the world in light, which is laid into this one (tools/bridge_planet.py)
     python3 tools/bridge_room.py .          # the set file; --check: it is as written
     blender --background --factory-startup --python "$PWD/tools/bridge_pilots.py" -- A "$PWD/tools/build/pilots" frames   # and B, C
@@ -1001,9 +1007,12 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
   from, how its axis leans, and how the ark lies, whose decks are level across the glass. The world is the ball of
   Harbour's page in its model's colours, the sun that of the title. They are drawn as one who stands at the near end of
   the floor sees them (`STOOD`), not as the picture's far-off eye would, for which the world is wider than a pane and
-  its middle outside the window. One thing is not as it lies: she lies with her stern to both, so from a window that
-  looked ahead over her bow neither could be seen. This one is turned 120 degrees to her left and 20 down
-  (`turned_to_the_window` gives the two numbers for the place of the sun on the glass, `SUN_SEEN`).
+  its middle outside the window. She lies with her bow to both (`ARK_LIES` in `bodies.py`), so a window that looks
+  ahead over her bow has them where they are painted: `turned_to_the_window`, which gives how the window would have to be
+  turned for the sun to be at its place on the glass (`SUN_SEEN`), gives 0 degrees both ways.
+- **In the game the window is not painted.** `windows` of the set file (`ark_window`) has it show what is outside the ark's
+  bow as the room is entered, through the mask `pictures/bridge_glass.png`. What the picture has there, on a black sky, is
+  seen only where the game cannot look out: a program that shows the picture alone. The sky's colour still lights the room.
 - **People and things to one measure.** The pilot and the Warden are both 2.45 units tall, and the furniture is made for
   them: the desk is that of `warden.py` brought down to a person's height.
 - **The Warden walks.** It is an actor as the pilot is, so its costume needs the same tags (`stand_`, `walk_` and `talk_`

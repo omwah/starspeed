@@ -12,6 +12,7 @@
 #include "formats/modern/png.h"
 #include "games/common/hooks/screen_catalog.h"
 #include "games/common/screens/screens.h"
+#include "games/wide/room/room_screen.h"
 #include "games/wide/screens/burst_effects.h"
 #include "games/wide/screens/hit_effects.h"
 #include "games/wide/supply/talk_layout_json.h"
@@ -373,6 +374,50 @@ TEST_F(long_ebb_gpu_frames, the_tug_passes_in_front_of_the_ark_on_the_gpu_as_in_
     EXPECT_GE(ark_order_seen(made[1]).tugs_side, 500);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+}
+
+TEST_F(long_ebb_gpu_frames, the_windows_of_the_rooms_show_the_same_on_the_gpu_as_in_software) {
+    // The rooms with windows, entered in a new game: what is outside is drawn once, off the
+    // screen, by the painters of the path the game is on, and then laid in the room's picture.
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const char* const room : {"bridge", "tug_cockpit"}) {
+        SCOPED_TRACE(room);
+        std::vector<games::room::pane> panes[2];
+        for (const bool on_gpu : {false, true}) {
+            SCOPED_TRACE(on_gpu ? "meshes on the GPU" : "meshes in software");
+            checked_run c("gpu_frames_windows", game_dir);
+            check_on_gpu(c, on_gpu);
+            ASSERT_TRUE(c.run.start());
+            static_cast<void>(c.run.game->start_new_game(1));
+            c.run.host->requests()->drop_openings();
+            std::string why;
+            auto made = c.run.game->make_room(room, "{}", why, {});
+            auto* const shown = dynamic_cast<games::room::screen*>(made.get());
+            ASSERT_NE(shown, nullptr) << why;
+            auto& stack = c.run.session->screens();
+            while (!stack.empty())
+                stack.pop();
+            stack.push(std::move(made));
+            ASSERT_TRUE(c.run.session->tick());
+            c.log.where = room;
+            c.run.session->draw();
+            ASSERT_TRUE(shown->panes());
+            panes[on_gpu] = *shown->panes();
+            EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+            EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+        }
+        ASSERT_EQ(panes[0].size(), room == std::string("bridge") ? 1u : 3u);
+        ASSERT_EQ(panes[1].size(), panes[0].size());
+        for (std::size_t i = 0; i < panes[0].size(); ++i) {
+            const auto &one = panes[0][i].picture, &other = panes[1][i].picture;
+            ASSERT_EQ(one.pixels.size(), other.pixels.size());
+            // (An edge may fall a sample to the other side, and no more.)
+            std::size_t off = 0;
+            for (std::size_t k = 0; k < one.pixels.size(); ++k)
+                off += std::abs(int{one.pixels[k]} - int{other.pixels[k]}) > 40;
+            EXPECT_LT(off, one.pixels.size() / 500) << "pane " << i;
+        }
+    }
 }
 
 TEST_F(long_ebb_gpu_frames, the_drives_burn_is_hidden_by_the_hull_on_the_gpu_as_in_software) {

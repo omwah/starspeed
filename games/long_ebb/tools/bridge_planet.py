@@ -10,7 +10,9 @@ lines across it, a glow about it, and a cone of light up to it from the desk, be
 scenes/2d/bridge_planet.json, the bridge's own terrain scene with that picture. Every pixel the light does not reach
 keeps the entry it has in the bridge, so the colours that turn there turn here too. It also lays the world, smaller, into
 the room's picture (pictures/bridge_room.png) as pictures/bridge_room_planet.png, on none of the entries that the
-pilots' colour schemes change (tools/pilot_schemes.json). content/stand_ins.json says when each is shown.
+pilots' colour schemes change (tools/pilot_schemes.json), and takes what the light reaches out of the mask of the window's
+glass (pictures/bridge_glass.png) as pictures/bridge_glass_planet.png, so that the world in light stands before what the
+game shows in the window. content/stand_ins.json says when each is shown.
 """
 import json
 import os
@@ -19,6 +21,7 @@ import sys
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import bridge_room  # noqa: E402
 
 # The middle of the world in the picture behind the Warden, its radius, and where the cone of light starts: on the desk's
 # glass, which is below the picture.
@@ -27,6 +30,7 @@ GLASS = (1650, 900)
 # The same in the room's picture, where the cone of light ends above the chairs that stand before the desk.
 ROOM_MIDDLE, ROOM_RADIUS, ROOM_GLASS = (1376, 275), 70, (1376, 424)
 # How many of the world's radii the render is across.
+LIGHT_HIDES = 96       # how bright the light is (of 255) that hides what is outside the window behind it
 ACROSS = 3.0
 
 
@@ -149,7 +153,15 @@ def room(src, game):
     with open(os.path.join(HERE, "pilot_schemes.json"), encoding="utf-8") as f:
         ranges = json.load(f)["ranges"]
     worn = {e for first in ranges.values() for e in range(first, first + 16)}
-    on_steady_colours(back, made, worn).save(os.path.join(game, "pictures", "bridge_room_planet.png"), optimize=True)
+    shown = on_steady_colours(back, made, worn)
+    shown.save(os.path.join(game, "pictures", "bridge_room_planet.png"), optimize=True)
+    x0, y0, x1, y1 = bridge_room.ark_window()[1]
+    glass = np.zeros(made.shape[:2])
+    glass[y0:y1, x0:x1] = np.asarray(Image.open(os.path.join(game, "pictures", "bridge_glass.png"))) / 255
+    # (It is light: what is outside is seen through it as far as it is faint.)
+    light = np.abs(np.asarray(shown.convert("RGB"), dtype=int) - np.asarray(back.convert("RGB"), dtype=int)).max(axis=2)
+    glass *= 1 - np.clip(light / LIGHT_HIDES, 0, 1)
+    bridge_room.write_glass(os.path.join(game, "pictures", "bridge_glass_planet.png"), glass, (x0, y0, x1, y1))
 
 
 if __name__ == "__main__":

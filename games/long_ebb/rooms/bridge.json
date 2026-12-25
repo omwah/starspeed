@@ -1,11 +1,24 @@
 {
-  "format": 3,
+  "format": 4,
   "made_by": "tools/bridge_room.py",
-  "made_print": "c7a445925fca7a86645c68abc2b36bc47976bc87e5ef9cf566ea2cc2a3cf1c0d",
+  "made_print": "bf684cd33397c850548394da8f0bd89e7a149a1f99a6e38f80751ac227e3ab67",
   "space": [1920, 1080],
   "backdrop": "bridge_room",
   "outline": false,
   "seed": 5,
+  "windows": [
+    {
+      "id": "ahead",
+      "corners": [[324, 12], [1596, 12], [1571, 392], [349, 392]],
+      "glass": "bridge_glass",
+      "on": "sys.second",
+      "system": "Harbour",
+      "eye": [0, 15000, 0],
+      "faces": [0, 5],
+      "wide": 55,
+      "high": 18
+    }
+  ],
   "objects": [
     {
       "id": "window",

@@ -376,6 +376,23 @@ struct by_the_hoist : aboard {
         return game.run.game->world().get<games::variables>(game.player()).texts;
     }
     /// Writes the picture into the folder LOCKER_SHOTS names, if it names one.
+    /// The panes of the room, ahead, left and right, once it has been drawn.
+    const std::vector<games::room::pane>& panes() {
+        game.run.session->draw();
+        return *room()->panes();
+    }
+    /// How much of the glass of a pane shows something bright, in percent: a hull near by, a
+    /// world. (The stars come to much less than one.)
+    int lit(std::size_t which) {
+        const auto& p = panes().at(which).picture;
+        int glass = 0, bright = 0;
+        for (std::size_t i = 0; i < p.pixels.size(); i += 4)
+            if (p.pixels[i + 3] == 255) {
+                ++glass;
+                bright += p.pixels[i] + p.pixels[i + 1] + p.pixels[i + 2] > 60;
+            }
+        return glass ? bright * 100 / glass : -1;
+    }
     void keep(const std::string& name) {
         if (const char* const folder = std::getenv("LOCKER_SHOTS")) {
             const auto png = formats::encode_png(game.run.session->draw());
@@ -412,7 +429,9 @@ TEST(long_ebb_hoist, the_free_pointer_of_a_docked_cockpit_gets_up_goes_below_and
     ASSERT_EQ(a.shown(), "room.tug_cockpit");
     ASSERT_TRUE(a.up());
     EXPECT_FALSE(a.game.run.session->captures_mouse());
-    EXPECT_FALSE(a.thing("adrift").record.shown) << "the ark is outside";
+    ASSERT_EQ(a.panes().size(), 3u);
+    EXPECT_GT(a.lit(1), 50) << "the ark lies off the left side";
+    EXPECT_LT(a.lit(2), 5) << "and nothing off the right";
     EXPECT_EQ(a.room()->room().key_order().size(), 2u); // (the hoist and the controls)
     EXPECT_EQ(a.room()->options().leave_hint, "%s to return to the helm.");
     a.keep("2_up_from_the_helm_docked");
@@ -462,7 +481,7 @@ TEST(long_ebb_hoist, a_ship_in_flight_is_left_by_the_key_a_pad_and_the_pointer_h
     a.click_hoist();
     a.game.walk->feed(key("mouse:middle", false));
     ASSERT_TRUE(a.up());
-    EXPECT_TRUE(a.thing("adrift").record.shown) << "no ark outside";
+    ASSERT_EQ(a.panes().size(), 3u);
     a.keep("6_up_from_the_helm_adrift");
     ASSERT_TRUE(a.point_by("key:right", "controls"));
     press(*a.game.walk, "key:return");
@@ -510,7 +529,7 @@ TEST(long_ebb_hoist, a_pad_of_a_docked_ship_goes_aboard_and_with_the_shoulder_he
     EXPECT_EQ(a.shown(), "room.tug_bridge");
 }
 
-TEST(long_ebb_hoist, a_game_saved_about_the_bridge_is_loaded_there_with_the_same_windows) {
+TEST(long_ebb_hoist, a_game_saved_about_the_bridge_is_loaded_there_with_what_is_outside_then) {
     SKIP_WITHOUT_LARGE_FILES();
     for (const bool docked : {true, false}) {
         SCOPED_TRACE(docked);
@@ -524,17 +543,58 @@ TEST(long_ebb_hoist, a_game_saved_about_the_bridge_is_loaded_there_with_the_same
         with_alt(a.game, "key:g");
         ASSERT_TRUE(name_it(a.game, "about"));
         a.game.walk->run_ticks(20);
+        EXPECT_GT(a.lit(1), 50) << "the ark is alongside, held or let go a moment ago";
         with_alt(a.game, "key:l");
         ASSERT_TRUE(name_it(a.game, "about"));
         a.game.walk->run_ticks(20);
         ASSERT_TRUE(a.up());
-        EXPECT_EQ(a.thing("adrift").record.shown, !docked);
+        // (Adrift, a loaded ship is where one arrives, far off the ark, as its cockpit then is.)
+        EXPECT_EQ(a.lit(1) > 50, docked);
         press(*a.game.walk, "key:escape");
         a.game.walk->run_ticks(10);
         ASSERT_EQ(a.shown(), "cockpit");
         press(*a.game.walk, "key:b");
         EXPECT_EQ(a.shown(), docked ? "room.tug_bridge" : "cockpit");
     }
+}
+
+TEST(long_ebb_hoist, the_windows_show_the_flight_as_it_stands_and_change_nothing_of_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    by_the_hoist a("starspeed_long_ebb_hoist_windows");
+    ASSERT_TRUE(a.begin());
+    a.cast_off();
+    auto* const flight = a.cockpit();
+    ASSERT_NE(flight, nullptr);
+    auto& world = const_cast<games::combat::wide::wide_world&>(
+        dynamic_cast<const games::combat::wide_fight&>(flight->sim()).world_ref());
+    // Seen from a place in the open: the world ahead of the bow, then astern of it.
+    int before = 0;
+    for (const bool ahead : {true, false}) {
+        SCOPED_TRACE(ahead);
+        auto& tug = world.bodies[0];
+        tug.at = tug.previous = {0, 0, 0};
+        tug.set_angles(ahead ? 0u : 0x80000000u, 0, 0);
+        tug.drift = {};
+        tug.spin = {};
+        tug.speed = 0;
+        press(*a.game.walk, "key:y");
+        ASSERT_TRUE(a.up());
+        const auto hash = flight->sim().hash();
+        const auto shown = a.panes();
+        EXPECT_EQ(flight->sim().hash(), hash);
+        ASSERT_EQ(shown.size(), 3u);
+        if (ahead)
+            before = a.lit(0);
+        else
+            EXPECT_LT(a.lit(0), before / 2 + 1) << "turned about, the world is behind the ship";
+        // Nothing in them moves while the room is up.
+        a.game.walk->run_ticks(200);
+        EXPECT_EQ(a.panes()[0].picture.pixels, shown[0].picture.pixels);
+        press(*a.game.walk, "key:escape");
+        a.until("cockpit", 200);
+        ASSERT_EQ(a.shown(), "cockpit");
+    }
+    EXPECT_GT(before, 0);
 }
 
 TEST(long_ebb_hoist, the_suit_locker_changes_the_looks_and_not_the_name_and_the_game_keeps_them) {

@@ -1,13 +1,12 @@
 {
-  "format": 3,
+  "format": 4,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "d0604312b8513f88539b0b3a5dc079fb0eac1786d12ee6505bf9a57a83054427",
+  "made_print": "d1b4ccdfdbc716c867dfa52529e499d269ba2dc099d0f98571fbe26a3406e8e8",
   "space": [1920, 1080],
   "backdrop": "tug_bridge_room",
   "outline": false,
   "seed": 5,
   "objects": [
-    {"id": "adrift", "sprite": "tug_adrift", "baseline": 0, "shown": false},
     {
       "id": "hoist",
       "sprite": "boarding_hoist_tug_bridge",
@@ -45,6 +44,38 @@
     {
       "outline": [[329, 752], [1478, 752], [1436, 665], [381, 665]],
       "holes": [[[873, 720], [1080, 720], [1075, 677], [876, 677]]]
+    }
+  ],
+  "windows": [
+    {
+      "id": "ahead",
+      "corners": [[420, 257], [1500, 257], [1490, 434], [430, 434]],
+      "glass": "tug_glass_ahead",
+      "on": "ship",
+      "eye": [0, 458, 151],
+      "faces": [0, -2],
+      "wide": 98,
+      "high": 22
+    },
+    {
+      "id": "left",
+      "corners": [[172, 396], [310, 273], [325, 493], [195, 658]],
+      "glass": "tug_glass_left",
+      "on": "ship",
+      "eye": [0, 458, 151],
+      "faces": [-79, -3],
+      "wide": 41,
+      "high": 20
+    },
+    {
+      "id": "right",
+      "corners": [[1610, 273], [1748, 396], [1725, 658], [1595, 493]],
+      "glass": "tug_glass_right",
+      "on": "ship",
+      "eye": [0, 458, 151],
+      "faces": [79, -3],
+      "wide": 41,
+      "high": 20
     }
   ],
   "walk_behinds": [{"poly": [[199, 772], [496, 772], [495, 752], [500, 742], [204, 742]], "baseline": 1080}],
