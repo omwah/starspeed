@@ -33,14 +33,22 @@ def blue(size=64, seed=7):
 GRAIN = blue()
 COLOURS = np.array(P["colours"], dtype=np.float32) / 255
 LIGHT = Q.oklab(COLOURS)[:, 0]
+BROWN = Q.entries(P, only=["paint"]) + Q.entries(P, only=["vellid"])[13:]      # (mixed of all the ramps, tan comes out speckled blue and orange)
 
 
-def mixed(rgb, grain, parts=4, strength=.6):
+def browns(rgb):
+    """Where the picture is brown, tan or cream: the glaze of the mask and the limbs."""
+    lab = Q.oklab(rgb)
+    hue, much = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])), np.hypot(lab[..., 1], lab[..., 2])
+    return (hue > 42) & (hue < 100) & (much > .022) & (much < .125)
+
+
+def mixed(rgb, grain, parts=4, strength=.6, allowed=None):
     """Entries whose fine mixture comes near a colour the palette lacks (the grey-green of the coat, the ivory of the enamel in
     shade): of each pixel, `parts` entries that together make up for each other's error, one of them taken by the grain."""
     off, got = np.zeros_like(rgb), []
     for _ in range(parts):
-        e = Q.quantise(np.clip(rgb + off * strength, 0, 1), dither=0, p=P)
+        e = Q.quantise(np.clip(rgb + off * strength, 0, 1), allowed, dither=0, p=P)
         off += rgb - COLOURS[e]
         got.append(e)
     got = np.stack(got, -1)
@@ -56,7 +64,8 @@ def frame(src, name):
     rgb, a = a[..., :3] / np.maximum(a[..., 3:], 1e-3), a[..., 3]
     h, w = a.shape
     grain = np.tile(GRAIN, (h // 64 + 1, w // 64 + 1))[:h, :w] - .5
-    idx = mixed(np.clip(rgb, 0, 1), grain + .5)
+    rgb = np.clip(rgb, 0, 1)
+    idx = np.where(browns(rgb), mixed(rgb, grain + .5, 2, .8, BROWN), mixed(rgb, grain + .5))
     y, x = np.mgrid[0:h, 0:w]
     out = np.hypot((x - FEET[0]) / 66.0, (y - FEET[1] - 2) / 19.0)
     shadow = np.where(out + .45 * (grain + .5) < 1.0, SHADOW, 0)
