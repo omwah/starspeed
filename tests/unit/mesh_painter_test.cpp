@@ -1851,3 +1851,48 @@ TEST(mesh_painter, a_ball_is_a_disc_showing_the_face_of_its_cube_turned_to_the_e
     EXPECT_EQ(opposite, 2);
     EXPECT_EQ(same, 1);
 }
+
+TEST(mesh_painter, a_coarser_form_is_drawn_while_the_model_is_small_and_left_a_little_later) {
+    auto model = test::square(20, {1, 0, 0, 1});
+    present::bound_mesh(model);
+    for (const float under : {60.0F, 20.0F}) {
+        auto coarse = test::square(20, under > 30 ? std::array<float, 4>{0, 1, 0, 1}
+                                                  : std::array<float, 4>{0, 0, 1, 1});
+        present::bound_mesh(coarse);
+        model.levels.push_back({std::move(coarse), under});
+    }
+    EXPECT_EQ(present::detail_of(model, 61, 0), 0u);
+    EXPECT_EQ(present::detail_of(model, 59, 0), 1u);
+    EXPECT_EQ(present::detail_of(model, 68, 1), 1u); // within the margin of its limit
+    EXPECT_EQ(present::detail_of(model, 70, 1), 0u);
+    EXPECT_EQ(present::detail_of(model, 68, 0), 0u);
+    EXPECT_EQ(present::detail_of(model, 5, 0), 2u);
+    EXPECT_EQ(present::detail_of(model, 22, 2), 2u);
+    EXPECT_EQ(present::detail_of(model, 24, 2), 1u);
+    EXPECT_EQ(present::detail_of(model, 500, 2), 0u);
+
+    const present::mesh_model* shown = &model;
+    const auto painter = present::make_software_painter(always(shown));
+    const auto view = test::straight_view(64, 40);
+    // (The same painter, frame after frame: which of red, green and blue is seen at each depth.)
+    const auto seen = [&](std::int16_t dy) {
+        rgba_canvas canvas(64, 40, 2);
+        painter->begin(view, canvas.target());
+        painter->draw(test::object_at(0, dy, 0, test::identity_q15()));
+        painter->end();
+        const auto colour = canvas.at(canvas.width / 2, canvas.height / 2);
+        return colour[0] ? 0 : colour[1] ? 1 : colour[2] ? 2 : -1;
+    };
+    const present::mesh_placement at =
+        present::place_mesh(view, test::object_at(0, 1000, 0, test::identity_q15()), 128, 80, 2);
+    const double of_a_thousand = present::radius_on_picture(model, at);
+    const auto depth_of = [&](double radius) {
+        return static_cast<std::int16_t>(1000 * of_a_thousand / radius);
+    };
+    EXPECT_EQ(seen(depth_of(80)), 0);
+    EXPECT_EQ(seen(depth_of(50)), 1);
+    EXPECT_EQ(seen(depth_of(65)), 1);
+    EXPECT_EQ(seen(depth_of(80)), 0);
+    EXPECT_EQ(seen(depth_of(65)), 0);
+    EXPECT_EQ(seen(depth_of(10)), 2);
+}

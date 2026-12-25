@@ -5,14 +5,26 @@
    "file": "hornet.glb",
    "scale": 24.0,
    "radius": 91,
-   "closed": true
+   "closed": true,
+   "levels": [
+    {
+     "file": "hornet_far.glb",
+     "under": 40
+    }
+   ]
   },
   {
    "name": "tug",
    "file": "tug.glb",
    "scale": 24.0,
    "radius": 566,
-   "closed": true
+   "closed": true,
+   "levels": [
+    {
+     "file": "tug_far.glb",
+     "under": 40
+    }
+   ]
   },
   {
    "name": "missile",
@@ -117,7 +129,13 @@
    "file": "hornet.glb",
    "scale": 24.0,
    "radius": 91,
-   "closed": true
+   "closed": true,
+   "levels": [
+    {
+     "file": "hornet_far.glb",
+     "under": 40
+    }
+   ]
   },
   {
    "name": "heavy_bolt",
@@ -131,19 +149,41 @@
    "file": "ark.glb",
    "scale": 1000.0,
    "radius": 925,
-   "decal_gap": 0.004
+   "decal_gap": 0.004,
+   "levels": [
+    {
+     "file": "ark_mid.glb",
+     "under": 120
+    },
+    {
+     "file": "ark_far.glb",
+     "under": 40
+    }
+   ]
   },
   {
    "name": "lectern_station",
    "file": "lectern_station.glb",
    "scale": 1000.0,
-   "radius": 985
+   "radius": 985,
+   "levels": [
+    {
+     "file": "lectern_station_far.glb",
+     "under": 40
+    }
+   ]
   },
   {
    "name": "anvil_station",
    "file": "anvil_station.glb",
    "scale": 1000.0,
-   "radius": 979
+   "radius": 979,
+   "levels": [
+    {
+     "file": "anvil_station_far.glb",
+     "under": 40
+    }
+   ]
   },
   {
    "name": "shepherd_station",
@@ -156,7 +196,17 @@
    "file": "ark_unfurled.glb",
    "scale": 1000.0,
    "radius": 1501,
-   "decal_gap": 0.004
+   "decal_gap": 0.004,
+   "levels": [
+    {
+     "file": "ark_unfurled_mid.glb",
+     "under": 120
+    },
+    {
+     "file": "ark_unfurled_far.glb",
+     "under": 40
+    }
+   ]
   },
   {
    "name": "far_world",
@@ -178,7 +228,13 @@
    "file": "tug.glb",
    "scale": 1.4118,
    "radius": 34,
-   "closed": true
+   "closed": true,
+   "levels": [
+    {
+     "file": "tug_far.glb",
+     "under": 40
+    }
+   ]
   }
  ],
  "lamp_glow": {

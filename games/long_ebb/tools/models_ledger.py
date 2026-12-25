@@ -7,6 +7,11 @@
 
 import hashlib
 import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import detail_levels  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt", "tug"]
@@ -89,10 +94,23 @@ def main():
                   "sha256 = \"%s\"" % digest("models/%s_ball.png" % name),
                   "licence = \"CC0-1.0\"",
                   ""]
+    # and the coarser forms of the models
+    for name, levels in detail_levels.LEVELS.items():
+        for level in detail_levels.levels_of(ROOT, name):
+            path = "models/" + level["file"]
+            lines += ["[[file]]",
+                      "path = \"%s\"" % path,
+                      "generator = \"tools/detail_levels.py\"",
+                      "command = \"python3 tools/detail_levels.py .\"",
+                      "inputs = [\"models/%s.glb\"]" % name,
+                      "seed = 0",
+                      "sha256 = \"%s\"" % digest(path),
+                      "licence = \"CC0-1.0\"",
+                      ""]
     os.makedirs(os.path.join(ROOT, "ledger"), exist_ok=True)
     with open(os.path.join(ROOT, "ledger", "models.toml"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines))
-    print("wrote ledger/models.toml,", len(files) + len(tables) + len(made) + 5, "files")
+    print("wrote ledger/models.toml,", sum(line == "[[file]]" for line in lines), "files")
 
 
 main()

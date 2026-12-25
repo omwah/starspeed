@@ -5,7 +5,13 @@
    "file": "hammer.glb",
    "scale": 36.0,
    "radius": 1812,
-   "closed": true
+   "closed": true,
+   "levels": [
+    {
+     "file": "hammer_far.glb",
+     "under": 40
+    }
+   ]
   },
   {
    "name": "spark",

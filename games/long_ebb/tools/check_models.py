@@ -43,6 +43,7 @@ sys.path.insert(0, HERE)
 import glb_read  # noqa: E402
 import ark_mk2  # noqa: E402
 import bodies3d  # noqa: E402
+import detail_levels  # noqa: E402
 import stations  # noqa: E402
 
 NAMES = ["hammer", "spark", "skiff", "kite", "gnat", "hornet", "maul", "hail_buoy", "bolt", "tug"]
@@ -323,14 +324,16 @@ def closed_meshes():
     for listed in sorted(glob.glob(os.path.join(ROOT, "models", "*.json"))):
         with open(listed, encoding="utf-8") as f:
             meshes = json.load(f)["meshes"]
-        for mesh in (m for m in meshes if m.get("closed")):
+        forms = [(m["name"], file) for m in meshes if m.get("closed")
+                 for file in [m["file"]] + [level["file"] for level in m.get("levels", ())]]
+        for name, file in forms:
             edges = collections.Counter()
-            for part in glb_read.read(os.path.join(ROOT, "models", mesh["file"])):
+            for part in glb_read.read(os.path.join(ROOT, "models", file)):
                 for triangle in part["triangles"]:
                     at = [tuple(round(float(c), 5) for c in part["points"][i]) for i in triangle]
                     edges.update((at[k], at[(k + 1) % 3]) for k in range(3))
             if any(edges[(b, a)] != count for (a, b), count in edges.items()):
-                failures.append("%s: %s is marked closed and is open" % (os.path.basename(listed), mesh["name"]))
+                failures.append("%s: %s is marked closed and is open" % (os.path.basename(listed), name))
     return failures
 
 
@@ -347,7 +350,9 @@ def main():
         failures.append("ships.json does not list exactly the ten models in order")
     # (The lists of the sets, models/<set>.json, stand beside the models: tools/fight_tables.py writes the fleets'.)
     found = sorted(n for n in os.listdir(os.path.join(ROOT, "models")) if n.endswith(".glb"))
-    if found != sorted(n + ".glb" for n in NAMES + list(bodies3d.MODELS + bodies3d.BESIDE) + ["far_world", "far_sun"]):
+    coarser = [level["file"] for n in detail_levels.LEVELS for level in detail_levels.levels_of(ROOT, n)]
+    if found != sorted([n + ".glb" for n in NAMES + list(bodies3d.MODELS + bodies3d.BESIDE) + ["far_world", "far_sun"]]
+                       + coarser):
         failures.append("models/ holds %s" % found)
     for name in NAMES:
         path = os.path.join(ROOT, "models", name + ".glb")

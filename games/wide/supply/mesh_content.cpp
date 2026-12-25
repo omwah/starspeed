@@ -63,6 +63,33 @@ core::result<void> read_lamp_glow(const json& in, mesh_lamp_glow& out, const std
     return {};
 }
 
+/// Reads a mesh's `levels` into `out`.
+core::result<void> read_levels(const json& in, std::vector<mesh_level_entry>& out,
+                               const std::string& where, const std::string& here) {
+    const auto wrong = [&] {
+        return std::unexpected(bad(
+            where, here + ": 'levels' must be a list of at most 8 coarser forms, each with the "
+                          "plain name of a .glb file and a whole number of pixels from 1 to 100000 "
+                          "less than the one before, for example \"levels\": [{\"file\": "
+                          "\"hull_mid.glb\", \"under\": 120}, {\"file\": \"hull_far.glb\", "
+                          "\"under\": 40}]"));
+    };
+    if (!in.is_array() || in.size() > mesh_levels_most)
+        return wrong();
+    for (const auto& one : in) {
+        if (!one.is_object() || one.size() != 2 || !one.contains("file") ||
+            !one.contains("under") || !one.at("file").is_string() ||
+            !plain_file(one.at("file").get<std::string>(), ".glb") ||
+            !one.at("under").is_number_integer() || one.at("under").get<long long>() < 1 ||
+            one.at("under").get<long long>() > 100000 ||
+            (!out.empty() && one.at("under").get<long long>() >= out.back().under))
+            return wrong();
+        out.push_back({one.at("file").get<std::string>(),
+                       static_cast<int>(one.at("under").get<long long>())});
+    }
+    return {};
+}
+
 } // namespace
 
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where) {
@@ -91,7 +118,7 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
             return std::unexpected(bad(where, here + " must be an object"));
         for (const auto& [key, value] : entry.items())
             if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
-                key != "decal_gap" && key != "closed" && key != "ball")
+                key != "decal_gap" && key != "closed" && key != "ball" && key != "levels")
                 return std::unexpected(bad(where, here + ": '" + key + "' is not a key of a mesh"));
         mesh_entry made;
         if (!entry.contains("name") || !entry.at("name").is_string() ||
@@ -141,6 +168,9 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
                                   "ball is painted from, for example \"ball\": \"world.png\""));
             made.ball = entry.at("ball").get<std::string>();
         }
+        if (entry.contains("levels"))
+            if (auto read = read_levels(entry.at("levels"), made.levels, where, here); !read)
+                return std::unexpected(read.error());
         out.entries.push_back(std::move(made));
     }
     return out;

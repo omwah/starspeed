@@ -227,20 +227,41 @@ private:
             auto model = file ? formats::decode_gltf(*file) : std::unexpected(file.error());
             if (!model)
                 return {};
-            auto made = present::make_mesh_model(*model, entry.scale);
-            // (A list's settings of depth and glow, each of which changes nothing where it is
-            // not given.)
-            // (The lamps are found first, so that a lamp is raised whole.)
-            made.glows = list->lamp_glow.look;
-            if (list->lamp_glow.each_lamp)
-                present::glow_each_lamp(made);
-            present::raise_decals(made, entry.decal_gap * entry.scale);
-            made.closed = entry.closed;
+            auto made = finished(*model, entry, list->lamp_glow);
             if (!entry.ball.empty())
                 make_ball(made, entry.ball, path);
+            for (const auto& level : entry.levels) {
+                const auto coarse = files_->read("models/" + level.file);
+                auto read =
+                    coarse ? formats::decode_gltf(*coarse) : std::unexpected(coarse.error());
+                if (!read) {
+                    std::fprintf(stderr,
+                                 "warning: %s: the coarser form models/%s cannot be read: %s. The "
+                                 "forms before it are drawn in its place.\n",
+                                 path.c_str(), level.file.c_str(), read.error().message.c_str());
+                    break;
+                }
+                made.levels.push_back(
+                    {finished(*read, entry, list->lamp_glow), static_cast<float>(level.under)});
+            }
             models.push_back(std::move(made));
         }
         return models;
+    }
+
+    /// The mesh decoded as `model` made ready as the list's entry and its lamps' glows say.
+    static present::mesh_model finished(const formats::gltf_model& model,
+                                        const supply::mesh_entry& entry,
+                                        const supply::mesh_lamp_glow& glow) {
+        auto made = present::make_mesh_model(model, entry.scale);
+        // (A list's settings of depth and glow, each of which changes nothing where it is not
+        // given. The lamps are found first, so that a lamp is raised whole.)
+        made.glows = glow.look;
+        if (glow.each_lamp)
+            present::glow_each_lamp(made);
+        present::raise_decals(made, entry.decal_gap * entry.scale);
+        made.closed = entry.closed;
+        return made;
     }
 
     /// Puts the ball painted from the picture `file` in the place of `made`, which the list `list`

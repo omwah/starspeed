@@ -63,6 +63,7 @@ PLAYER_SIDE = [
 # the others fill it; in a fight she is the set `bodies`' mesh at her own size. Each is (name, file, scale, radius).
 sys.path.insert(0, HERE)
 import ark_mk2  # noqa: E402
+import detail_levels  # noqa: E402
 import stations  # noqa: E402
 
 SHOWN_SCALE = 1000.0
@@ -156,8 +157,13 @@ def marked(meshes):
     out = []
     for m in meshes:
         model = m["file"][:-len(".glb")]
-        m = dict(m, closed=True) if model in CLOSED else m
-        out.append(dict(m, ball=model + "_ball.png") if model in BALLS else m)
+        m = dict(m, closed=True) if model in CLOSED else dict(m)
+        if model in BALLS:
+            m["ball"] = model + "_ball.png"
+        coarser = detail_levels.levels_of(ROOT, model)
+        if coarser:
+            m["levels"] = coarser
+        out.append(m)
     return out
 
 

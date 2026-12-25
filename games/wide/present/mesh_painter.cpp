@@ -873,6 +873,37 @@ void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> dr
 /// The meshes placed for a pass, in the order drawn.
 using placed_meshes = std::vector<std::pair<const mesh_model*, mesh_placement>>;
 
+/// Which form each model with coarser ones was last drawn in: by the model and by which of its
+/// draws of a picture it is, so that two ships of a kind each keep their own (a ship that goes may
+/// move the others' places, which matters only to one within the margin of a limit).
+class detail_memory {
+public:
+    void begin() {
+        for (auto& [model, kept] : kept_)
+            kept.drawn = 0;
+    }
+
+    /// The form of `model`, placed so, to draw now.
+    const mesh_model& choose(const mesh_model& model, const mesh_placement& place) {
+        if (model.levels.empty())
+            return model;
+        auto& kept = kept_[&model];
+        const auto n = kept.drawn++;
+        if (n >= kept.was.size())
+            kept.was.resize(n + 1, 0);
+        const auto form = detail_of(model, radius_on_picture(model, place), kept.was[n]);
+        kept.was[n] = form;
+        return form == 0 ? model : model.levels[form - 1].model;
+    }
+
+private:
+    struct kept_forms {
+        std::vector<std::size_t> was;
+        std::size_t drawn = 0;
+    };
+    std::map<const mesh_model*, kept_forms> kept_;
+};
+
 /// The samples a pixel of what a painter is given to draw on (one but on a layer of several).
 std::size_t samples_of(const paint_target& target) {
     return target.layer ? static_cast<std::size_t>(std::max(1, target.layer->samples())) : 1;
@@ -910,6 +941,7 @@ public:
         target_ = target;
         depth_ready_ = false;
         placed_.assign(samples_of(target), {});
+        detail_.begin();
     }
 
     void draw(const draw_object& object) override {
@@ -919,6 +951,9 @@ public:
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         core::stage_scope placing(core::stage::mesh_build);
+        if (!model->levels.empty())
+            model = &detail_.choose(
+                *model, place_mesh(view_, object, target_.width, target_.height, target_.per_unit));
         const auto& drawn = count_of(*model);
         core::count_body(drawn.parts, drawn.triangles);
         if (target_.layer) {
@@ -994,6 +1029,7 @@ public:
 private:
     mesh_source meshes_;
     view3d view_{};
+    detail_memory detail_;
     /// The parts of a model that are drawn and their triangles, counted once for the model (and
     /// again where another has taken its place): telling which are reads every index.
     struct counted {
@@ -1037,6 +1073,7 @@ public:
         view_ = view;
         target_ = target;
         samples_.assign(samples_of(target), {});
+        detail_.begin();
     }
 
     void draw(const draw_object& object) override {
@@ -1044,6 +1081,9 @@ public:
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         const core::stage_scope building(core::stage::mesh_build);
+        if (!model->levels.empty())
+            model = &detail_.choose(
+                *model, place_mesh(view_, object, target_.width, target_.height, target_.per_unit));
         for (std::size_t s = 0; s < samples_.size(); ++s)
             samples_[s].placed.emplace_back(
                 model, place_in_sample(view_, object, target_, s, samples_.size()));
@@ -1265,6 +1305,7 @@ private:
     view3d view_{};
     paint_target target_{};
     std::vector<sample_draws> samples_; ///< one, or one for each sample of the target's layer
+    detail_memory detail_;
     std::map<const mesh_model*, kept_model> uploaded_;
 };
 
@@ -1692,8 +1733,34 @@ core::result<mesh_model> make_ball_model(const content::image& picture, float ra
     out.textures = std::move(*levels);
     out.ball = radius;
     out.closed = true;
-    out.box = mesh_model::mesh_box{{-radius, -radius, -radius}, {radius, radius, radius}};
+    out.box = mesh_model::mesh_box{{-radius, -radius, -radius}, {radius, radius, radius}, radius};
     return out;
+}
+
+double radius_on_picture(const mesh_model& model, const mesh_placement& place) {
+    if (!model.box)
+        return std::numeric_limits<double>::infinity();
+    std::array<float, 3> middle{};
+    for (std::size_t k = 0; k < 3; ++k)
+        middle[k] = (model.box->lo[k] + model.box->hi[k]) / 2;
+    const double depth = place.camera_of(middle)[2];
+    if (!(depth > near_depth))
+        return std::numeric_limits<double>::infinity();
+    double across = 0;
+    for (const auto& axis : place.axes)
+        across += axis[0] * axis[0];
+    return static_cast<double>(place.focal) * place.per_unit * model.box->radius *
+           std::sqrt(across) / depth;
+}
+
+std::size_t detail_of(const mesh_model& model, double radius, std::size_t was) {
+    // (The coarsest form the radius asks for at once, and the coarsest it may still keep.)
+    std::size_t asked = 0, kept = 0;
+    for (const auto& level : model.levels) {
+        asked += radius < level.under ? 1u : 0u;
+        kept += radius < level.under * level_return ? 1u : 0u;
+    }
+    return std::clamp(was, asked, kept);
 }
 
 void bound_mesh(mesh_model& model) {
@@ -1702,12 +1769,26 @@ void bound_mesh(mesh_model& model) {
         for (const auto& p : part.points) {
             const std::array<float, 3> at{p.x, p.y, p.z};
             if (!model.box)
-                model.box = mesh_model::mesh_box{at, at};
+                model.box = mesh_model::mesh_box{at, at, 0};
             for (std::size_t k = 0; k < 3; ++k) {
                 model.box->lo[k] = std::min(model.box->lo[k], at[k]);
                 model.box->hi[k] = std::max(model.box->hi[k], at[k]);
             }
         }
+    if (!model.box)
+        return;
+    double farthest = 0;
+    for (const auto& part : model.parts)
+        for (const auto& p : part.points) {
+            const std::array<float, 3> at{p.x, p.y, p.z};
+            double sum = 0;
+            for (std::size_t k = 0; k < 3; ++k) {
+                const double off = at[k] - (model.box->lo[k] + model.box->hi[k]) / 2.0;
+                sum += off * off;
+            }
+            farthest = std::max(farthest, sum);
+        }
+    model.box->radius = static_cast<float>(std::sqrt(farthest));
 }
 
 namespace {
