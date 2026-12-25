@@ -528,7 +528,7 @@ inline ark_order ark_order_seen(const content::image& picture) {
         return n;
     };
     out.far_lamps = count(685, 365, 705, 390, {254, 203, 82});
-    out.tugs_glass = count(1254, 705, 1264, 712, {102, 152, 187});
+    out.tugs_glass = count(620, 468, 708, 544, {102, 152, 187});
     return out;
 }
 

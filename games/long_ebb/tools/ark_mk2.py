@@ -812,7 +812,7 @@ def dock():
     is hers and its left side, with the crew door, is to her), and the terms of having docked (content/cockpit.json's
     `dock`). The tug lies alongside her right flank at the airlock, outside every box of hers: its left side DOCK_GAP
     units off the collar's face and the middle of its crew door at the middle of the airlock. It comes up her right
-    side from astern, keeping a little farther out than the mark until it is past her drive block. It has docked when its middle has been within `tolerance`
+    side from astern, passing under the ring's spoke to her right and outside her drive block. It has docked when its middle has been within `tolerance`
     units of the mark, its nose and its up within `lined` (2,048: 11 degrees) of the mark's and its speed at most
     `speed`, for `hold` frames; within `approach` of the mark her boxes do not keep it out (they do not touch it
     there in any case)."""

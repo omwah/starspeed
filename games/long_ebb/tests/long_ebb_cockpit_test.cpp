@@ -4396,16 +4396,17 @@ long_approach dock_from_afar(const char* saves, const std::string& system, std::
                             dock.at("at").at(2).get<int>());
     const auto aim = wide::multiply(body->facing, wide::from_angles(turn(0), turn(1), turn(2)));
     auto& tug = world.bodies[0];
-    // (At the ark the straight way in from astern runs through her drive block: the tug starts
-    // farther out from her and comes in on a slant, its nose on the mark, 2.4 degrees off the
-    // dock's line.)
-    const std::int64_t out_by = ark ? 1000 : 0;
-    const auto back = wide::rotate(aim, {out_by * 256, -away * 256, 0});
+    // (At the ark the level way in from astern runs through her drive block and the ring's spoke
+    // to her right: the tug starts farther out and lower, and comes in on a slant, its nose on
+    // the mark, 2.4 degrees out and 3.6 degrees up of the dock's line.)
+    const std::int64_t out_by = ark ? 1000 : 0, under = ark ? 1500 : 0;
+    const auto back = wide::rotate(aim, {out_by * 256, -away * 256, -under * 256});
     tug.at = tug.previous = {static_cast<std::int32_t>(mark.x + back.x),
                              static_cast<std::int32_t>(mark.y + back.y),
                              static_cast<std::int32_t>(mark.z + back.z)};
     const auto slant = static_cast<wide::angle>(static_cast<std::uint16_t>(ark ? -434 : 0)) << 16;
-    tug.set_facing(wide::multiply(aim, wide::from_angles(slant, 0, 0)));
+    const auto rise = static_cast<wide::angle>(static_cast<std::uint16_t>(ark ? 652 : 0)) << 16;
+    tug.set_facing(wide::multiply(aim, wide::from_angles(slant, rise, 0)));
     tug.drift = {}, tug.speed = 0, tug.spin = {};
     const auto hull = ark ? hull_of_the_ark() : hull_of_the_place(place);
     const wide::pose body_pose{body->at, body->facing};
