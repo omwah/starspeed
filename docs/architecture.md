@@ -345,17 +345,19 @@ own picture (`session::draw`) is made the same way. The original games' renderer
 
 The GPU executor (`platform::gpu_frame_executor`, engine/platform/gpu_frames.h) makes the picture of a frame on the
 GPU, for a window that is the GPU device's own (its swapchain: 8-bit colour, not converted, one frame in flight, the
-present mode the vsync setting asks for, as SDL's GPU renderer had it). It is used only where asked for
-(`--gpu-executor` or `STARSPEED_GPU_EXECUTOR=1`, with the GPU in use); otherwise the software path is the one above.
-The original games, which draw nothing on the GPU, open one only for it (`games::present::gpu_opened`): their frame is
+present mode the vsync setting asks for, as SDL's GPU renderer had it). It is how a pack game's pictures are made
+with the GPU in use, unless refused (`--no-gpu-executor` or `STARSPEED_GPU_EXECUTOR=0`: the GPU then draws the meshes
+alone and the picture is finished on the processor, as it is where the executor cannot be had).
+The original games, which draw nothing on the GPU, open one only when asked for it (`--gpu-executor` or
+`STARSPEED_GPU_EXECUTOR=1`, or their models drawn by the GPU; `games::present::gpu_opened`): their frame is
 the indexed renderer's whole picture of 320x200 palette indices, sent as the index plane (only the rows that changed)
 with its palette, and composed by the same pass (`compose.frag` looks the palette up), so that their picture is the
 default path's byte for byte; a lost device or a picture it cannot take leaves them to the window's own renderer as it
 does a pack game. The renderer the player chooses (`[video] renderer`, `--renderer`,
 `STARSPEED_RENDERER`: auto, gpu or software; `games::present::choose_renderer`) decides only whether the GPU is
 opened; whether the executor makes the pictures on that path is asked of one function,
-`games::present::executor_on_gpu_path`, which today brings it only where it was asked for by itself, and is where it
-will become the GPU path's own (for `gpu`, then for `auto`). Each plane of the frame is a texture of the picture's size (indices and marks as 8-bit
+`games::present::executor_on_gpu_path`: never for `software`; else as asked for or refused, and where nothing was said,
+for a game that draws on the GPU. Each plane of the frame is a texture of the picture's size (indices and marks as 8-bit
 whole numbers, colours as four, read with `texelFetch`, so no sampler rounds an index); each frame the executor
 compares every row it would send with a copy of what the texture holds and sends only the rows that changed, through
 one transfer buffer cycled by SDL, and the two palettes (the frame's, and the one the meshes were put in under) only
@@ -382,7 +384,7 @@ picture is the mean of them in whole numbers: the colour of the samples that dre
 of all, so that a smoothed edge is laid over the stars behind it with no dark fringe. In software the samples are drawn on
 several threads. On the GPU one drawer records them all (`platform::gpu_layer_drawer`, engine/platform/gpu_layer.h): each
 sample is drawn on the layer's target, added to a target of half floats (add.frag), and the sums divided (average.frag,
-the same arithmetic), for the executor in the frame's command buffer, and for the default path by
+the same arithmetic), for the executor in the frame's command buffer, and for the read-back path by
 `gpu_surface::draw_samples`, which reads one picture back; a layer of one sample is drawn by it too, so that its glows
 have the pass's depth to be hidden by. A device that cannot blend on half floats has each sample of several read back
 and the mean made on the processor, and there, as where a layer has a pass the processor draws, the glows are laid with
@@ -429,7 +431,7 @@ lamp's middle). A pixel a pass draws fully clear (a texture's clear texel) also
 covers what an earlier pass drew there, where the read back left that pixel as it was.
 
 The world's brushes are drawn by the executor too, where the renderer keeps them (it does while it keeps layers for
-the executor: `renderer::keeps_brushes`; the default path and the software path never do, and draw exactly as before).
+the executor: `renderer::keeps_brushes`; the read-back path and the software path never do, and draw exactly as before).
 The combat screen's sky and dust (`combat_screen::draw_sky`) are then drawn on the cockpit's picture as ever and also
 told as strokes (`render::brush_stroke`: from one unit's middle to another's, a unit thick, in a palette entry, 20
 bytes) at their finer places; `cockpit_compositor::show` shows each unit of the view that still holds what the brushes

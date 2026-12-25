@@ -7,7 +7,7 @@ with gamepad buttons beside them. A game may give some actions other keys; [The 
 ## Frame times
 
 **F3** shows or hides the frame-time readout over the window: the path that draws, which executor makes the pictures
-(`frames made by the gpu executor`, with `--gpu-executor`, `STARSPEED_GPU_EXECUTOR=1` or an original game's models drawn by
+(`frames made by the gpu executor`, in a pack game on a GPU, or with `--gpu-executor`, `STARSPEED_GPU_EXECUTOR=1` or an original game's models drawn by
 the GPU, and the GPU in use, or `frames made in software`), the frame time (average and worst of the last
 second) with the frames per second (counted from the times of the frames of that second; a dash until there are two), and the
 split between simulation, drawing and present. Two more lines count the game's ticks over the last second: the ticks run, the
@@ -168,8 +168,12 @@ first step that fails gives the reason the game falls back to software, told onc
 `(forced)` from the command line or the environment, `(chosen)` from the settings) with the line after it saying the
 choice and where it was made (`graphics: renderer auto (default)`). The Display page's Graphics line shows the path in
 use; its Renderer line (only in a window, and only in a game that draws on the GPU) chooses Auto, GPU or Software, which
-holds from the next start (the line says `(next start)` until then). The GPU executor (`--gpu-executor`) is still asked
-for by itself, on `auto` or `gpu` alike. The original games draw their 320x200 pictures in software and open no GPU;
+holds from the next start (the line says `(next start)` until then).
+
+On the GPU, on `auto` or `gpu` alike, a pack game's whole picture is made there too, by the GPU executor. It differs very
+slightly from the software painter's: partly clear colours by a shade, lamps' glows and the stars a little softer.
+`--no-gpu-executor` (or `STARSPEED_GPU_EXECUTOR=0`) keeps the GPU for the models alone and finishes the picture on the
+processor, which is slower. Where the executor cannot be had the game does that by itself and the log says why. The original games draw their 320x200 pictures in software and open no GPU;
 asked for the executor (and not `software`), they open one for it alone: the GPU looks up the palette of each picture
 and scales it to the window, the picture the same as without it (at the nearest pixel, pixel for pixel at a whole
 multiple of its size). A run with no window (`--shot`, `--replay`, `--walk`) never opens a GPU, whatever is asked for:

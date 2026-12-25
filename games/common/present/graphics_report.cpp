@@ -40,8 +40,12 @@ bool software_forced(bool flag, const char* environment_value) {
     return !v.empty() && v != "0" && v != "false" && v != "no" && v != "off";
 }
 
-bool gpu_executor_wanted(bool flag, const char* environment_value) {
-    return software_forced(flag, environment_value);
+std::optional<bool> gpu_executor_asked(std::optional<bool> flag, const char* environment_value) {
+    if (flag)
+        return flag;
+    if (!environment_value || !*environment_value)
+        return std::nullopt;
+    return software_forced(false, environment_value);
 }
 
 renderer_decision choose_renderer(std::optional<settings::renderer_choice> command_line,
@@ -96,15 +100,15 @@ std::string renderer_words(const renderer_decision& decision) {
     return "renderer " + settings::renderer_word(decision.choice) + " (" + where + ")";
 }
 
-bool executor_on_gpu_path(settings::renderer_choice choice, bool asked) {
-    // (The executor is not yet the GPU path's own: only asking for it brings it.)
-    return choice != settings::renderer_choice::software && asked;
+bool executor_on_gpu_path(settings::renderer_choice choice, std::optional<bool> asked,
+                          bool game_draws_on_gpu) {
+    return choice != settings::renderer_choice::software && asked.value_or(game_draws_on_gpu);
 }
 
 bool gpu_opened(bool game_draws_on_gpu, settings::renderer_choice choice, bool executor_asked) {
     if (choice == settings::renderer_choice::software)
         return false;
-    return game_draws_on_gpu || executor_on_gpu_path(choice, executor_asked);
+    return game_draws_on_gpu || executor_asked;
 }
 
 settings::scaling_choice scaling_in_use(settings::scaling_choice chosen, bool game_smooth) {

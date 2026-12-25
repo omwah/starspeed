@@ -117,7 +117,9 @@ struct options {
     // --renderer=auto|gpu|software (--software: software): the graphics path, over the
     // environment's and the settings' (see games::present::choose_renderer)
     std::optional<settings::renderer_choice> renderer;
-    bool gpu_executor = false; // --gpu-executor: the GPU makes the pictures and shows them (also STARSPEED_GPU_EXECUTOR=1)
+    // --gpu-executor, --no-gpu-executor: whether the GPU makes the pictures and shows them (also
+    // STARSPEED_GPU_EXECUTOR=1 or 0); neither: it does for a pack game, not for the original games
+    std::optional<bool> gpu_executor;
     fs::path record;                     // --record FILE: write the input of the run down
     fs::path replay;                     // --replay FILE: play a recording, with no window
     fs::path hashes;                     // --hashes FILE: with --replay, where the marks' hashes go
@@ -191,8 +193,10 @@ int usage() {
         "                 [--software]             (the same as --renderer=software; also "
         "STARSPEED_SOFTWARE=1)\n"
         "                 [--gpu-executor]         (with the GPU: it makes each picture from the "
-        "frame's layers and shows it on the window, the original games' 320x200 picture too; "
-        "also STARSPEED_GPU_EXECUTOR=1; not yet the default)\n"
+        "frame's layers and shows it on the window; a pack game does so without being asked, the "
+        "original games' 320x200 picture only when asked; also STARSPEED_GPU_EXECUTOR=1)\n"
+        "                 [--no-gpu-executor]      (a pack game's pictures are finished on the "
+        "processor, the GPU drawing its models only; also STARSPEED_GPU_EXECUTOR=0)\n"
         "                 [--vsync on|low-latency] (pictures wait for the display's refresh, or "
         "do not and may tear; also STARSPEED_VSYNC; over the settings)\n"
         "                 [--interpolation on|off] (pictures drawn between the game's ticks at the "
@@ -370,6 +374,8 @@ bool parse_args(int argc, char** argv, options& o) {
                 return false;
         } else if (a == "--gpu-executor")
             o.gpu_executor = true;
+        else if (a == "--no-gpu-executor")
+            o.gpu_executor = false;
         else if (a == "--no-sound")
             o.no_sound = true;
         else if (a == "--record" && (v = value()))
@@ -1098,11 +1104,12 @@ int launch(int argc, char** argv) {
     for (const auto& clash : games::ui::binding_conflicts(bindings, actions->table()))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     const ext::service_ref<games::present::presentation> drawing((*host)->services());
-    // (The executor is asked for alone, until it is proven: the window then is the GPU's, and it
-    // makes the frames. `executor_on_gpu_path` is where it will become the GPU path's own. A game
-    // that does not draw on the GPU, as the original games, opens it only for the executor.)
-    const bool executor_asked =
-        games::present::gpu_executor_wanted(o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR"));
+    // (With the executor the window is the GPU's, and the GPU makes the frames: a pack game's way
+    // unless said otherwise. A game that does not draw on the GPU, as the original games, opens it
+    // only when the executor is asked for.)
+    const auto executor_said = games::present::gpu_executor_asked(
+        o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR"));
+    const bool executor_asked = executor_said == true;
     // Whether the original games' models may be drawn by the GPU (Settings, Display;
     // STARSPEED_GPU_MODELS): only in an original game, in a window, on a path that is not software.
     // The session begins with the game's own renderer, and turns to them once the executor is in
@@ -1408,11 +1415,14 @@ int launch(int argc, char** argv) {
     if (!renderer.warning.empty())
         std::fprintf(stderr, "graphics: %s\n", renderer.warning.c_str());
     const bool software_forced = renderer.choice == settings::renderer_choice::software;
-    // (The original games' models drawn by the GPU need the executor too.)
-    const bool executor_wanted = executor_asked || (models_offered && prefs.video.gpu_models);
-    pc.gpu = games::present::gpu_opened(drawing->wants_gpu(), renderer.choice, executor_wanted);
+    // (The original games' models drawn by the GPU need the executor too, whatever was said of it;
+    // they are offered on no software path.)
+    const bool models_drawn = models_offered && prefs.video.gpu_models;
+    pc.gpu = games::present::gpu_opened(drawing->wants_gpu(), renderer.choice,
+                                        executor_asked || models_drawn);
     pc.gpu_executor =
-        pc.gpu && games::present::executor_on_gpu_path(renderer.choice, executor_wanted);
+        pc.gpu && (models_drawn || games::present::executor_on_gpu_path(
+                                       renderer.choice, executor_said, drawing->wants_gpu()));
     pc.gpu_for_executor_alone = !drawing->wants_gpu() && !executor_asked;
     pc.executor_switchable = models_offered;
     pc.vsync = prefs.video.vsync;
@@ -1442,10 +1452,14 @@ int launch(int argc, char** argv) {
     // Which executor makes the pictures: the GPU's keeps the frame's layers apart for it.
     bool on_gpu_executor = (*plat)->executor_active();
     session.describe_frames(on_gpu_executor);
-    if (pc.gpu_executor) {
+    // (Without a GPU the line above has said software and why: more is said of the executor only
+    // where it was asked for.)
+    if (pc.gpu_executor && (gpu || executor_asked)) {
         std::fprintf(stderr, "graphics: %s\n", games::present::executor_words(on_gpu_executor).c_str());
         if (!on_gpu_executor)
-            std::fprintf(stderr, "graphics: the gpu executor was asked for: %s\n",
+            std::fprintf(stderr, "graphics: %s: %s\n",
+                         executor_asked ? "the gpu executor was asked for"
+                                        : "the gpu executor cannot be had",
                          (*plat)->executor_trouble().c_str());
     }
     preferences->set_graphics(
