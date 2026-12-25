@@ -40,8 +40,8 @@ TEST(ports_check, what_is_wrong_with_the_file_is_refused) {
     const auto pack = copy_of_pack("wrong");
     write(pack / "rules/ports.json", R"({"ports": {"harbour.cradle": {}}})");
     EXPECT_TRUE(has(check_pack(pack), false, "No body has this port"));
-    write(pack / "rules/ports.json", R"({"ports": {"harbour.dock": {"capture": "clamp"}}})");
-    EXPECT_TRUE(has(check_pack(pack), false, "'capture' is not known"));
+    write(pack / "rules/ports.json", R"({"ports": {"harbour.dock": {"capture": "hold"}}})");
+    EXPECT_TRUE(has(check_pack(pack), false, "Give \"clamp\", which holds the ship"));
     write(pack / "rules/ports.json", R"({"ports": {"harbour.dock": {"camera": "nowhere"}}})");
     EXPECT_TRUE(has(check_pack(pack), false, "'camera' names the view \"nowhere\""));
 }
@@ -59,4 +59,16 @@ TEST(ports_check, a_port_on_a_body_that_is_never_placed_is_warned_of) {
     const auto found = check_pack(pack);
     EXPECT_TRUE(has(found, true, "has a docking port but is never placed"));
     EXPECT_TRUE(has(found, true, "scenery.second.places.harbour"));
+}
+
+TEST(ports_check, a_clamp_whose_push_outruns_the_approach_is_warned_of) {
+    const auto pack = copy_of_pack("push_past_approach");
+    write(pack / "rules/ports.json",
+          R"({"ports": {"harbour.dock": {"capture": "clamp", "approach": 120}}})");
+    EXPECT_FALSE(has(check_pack(pack), true, "The push away from this clamp"));
+    // (60 speed units for 30 frames is 225 units.)
+    write(pack / "rules/ports.json",
+          R"({"ports": {"harbour.dock": {"capture": "clamp", "approach": 120,
+                                         "release_speed": 60}}})");
+    EXPECT_TRUE(has(check_pack(pack), true, "The push away from this clamp goes 225 units"));
 }

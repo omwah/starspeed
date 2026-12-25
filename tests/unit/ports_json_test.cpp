@@ -60,7 +60,8 @@ std::string why_fit(const std::string& rules, const std::string& body_keys = two
 
 TEST(ports, a_file_with_every_key_is_read_as_it_was_given) {
     const auto got = read(R"({"ports": {"harbour.airlock": {"tolerance": 72, "approach": 120,
-        "speed": 13, "lined": 2731, "hold": 9, "docked": "Docked.", "camera": "bow"},
+        "speed": 13, "lined": 2731, "hold": 9, "docked": "Docked.", "camera": "bow",
+        "capture": "clamp", "settle_frames": 4, "release_speed": 20, "release_frames": 12},
         "harbour.cradle": {}}})");
     ASSERT_TRUE(got) << got.error().message;
     ASSERT_EQ(got->size(), 2u);
@@ -72,6 +73,10 @@ TEST(ports, a_file_with_every_key_is_read_as_it_was_given) {
     EXPECT_EQ(a.hold, 9);
     EXPECT_EQ(a.docked, "Docked.");
     EXPECT_EQ(a.camera, "bow");
+    EXPECT_EQ(a.clamp, true);
+    EXPECT_EQ(a.settle_frames, 4);
+    EXPECT_EQ(a.release_speed, 20);
+    EXPECT_EQ(a.release_frames, 12);
     EXPECT_FALSE(got->at("harbour.cradle").tolerance);
     EXPECT_FALSE(got->at("harbour.cradle").docked);
 }
@@ -88,7 +93,8 @@ TEST(ports, what_is_wrong_with_a_file_is_told_with_its_place) {
     told(R"({"ports": {}, "bumps": 1})", "'bumps' is not known");
     told(R"({"ports": []})", "'ports': Give an object");
     told(R"({"ports": {"a.b": 3}})", "A port must be an object");
-    told(R"({"ports": {"a.b": {"capture": "clamp"}}})", "'capture' is not known");
+    told(R"({"ports": {"a.b": {"capture": "hold"}}})", "'capture': The value \"hold\"");
+    told(R"({"ports": {"a.b": {"bump": 1}}})", "'bump' is not known");
     told(R"({"ports": {"a.b": {"speed": "fast"}}})", "Give a whole number from 0 to 255");
     told(R"({"ports": {"a.b": {"hold": 1.5}}})", "'hold': The value 1.5 is not accepted");
     told(R"({"ports": {"a.b": {"docked": 5}}})", "'docked': Give the console line");
@@ -106,21 +112,26 @@ TEST(ports, the_schema_and_the_reader_agree_on_the_keys_and_their_ranges) {
         const auto file = [&](const json& value) {
             return json{{"ports", {{"a.b", {{key, value}}}}}}.dump();
         };
-        if (part.at("type") == "integer") {
+        if (part.value("type", "") == "integer") {
             const auto low = part.at("minimum").get<long long>();
             const auto high = part.at("maximum").get<long long>();
             EXPECT_TRUE(read(file(low))) << key;
             EXPECT_TRUE(read(file(high))) << key;
             EXPECT_FALSE(read(file(low - 1))) << key;
             EXPECT_FALSE(read(file(high + 1))) << key;
+        } else if (part.contains("enum")) {
+            for (const auto& value : part.at("enum"))
+                EXPECT_TRUE(read(file(value))) << key;
+            EXPECT_FALSE(read(file("other"))) << key;
         } else {
             const auto most = part.at("maxLength").get<std::size_t>();
             EXPECT_TRUE(read(file(std::string(most, 'a')))) << key;
             EXPECT_FALSE(read(file(std::string(most + 1, 'a')))) << key;
         }
     }
-    EXPECT_EQ(names, (std::vector<std::string>{"approach", "camera", "docked", "hold", "lined",
-                                               "speed", "tolerance"}));
+    EXPECT_EQ(names, (std::vector<std::string>{"approach", "camera", "capture", "docked", "hold",
+                                               "lined", "release_frames", "release_speed",
+                                               "settle_frames", "speed", "tolerance"}));
 }
 
 TEST(ports, a_body_lists_its_ports_or_gives_one_by_dock) {

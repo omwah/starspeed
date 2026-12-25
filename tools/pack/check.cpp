@@ -1509,6 +1509,26 @@ private:
     /// The docking ports: the file `rules/ports.json` is for a game in the wide world (what else
     /// is wrong with it the reading of the content has told), and a port on a body that is never
     /// placed is probably not meant.
+    /// A clamp's push away that ends past `approach` of the mark, on a body with hull boxes: the
+    /// hull is solid again while the ship is still being pushed, and may throw it aside.
+    void check_port_clamps() {
+        for (const auto& [system, second] : whole_->cockpit().scenery.second.places) {
+            if (second.hull.empty())
+                continue;
+            for (const auto& record : second.ports) {
+                const auto port = games::supply::joined_port(record, system, whole_->ports());
+                // (A speed unit is an eighth of a unit of distance a frame.)
+                const int pushed = port.release_speed * port.release_frames / 8;
+                if (port.clamp && pushed > port.approach)
+                    add_warning(std::string(games::supply::ports_path), "'ports' '" + system + "." + port.id + "'",
+                        "The push away from this clamp goes " + std::to_string(pushed) +
+                            " units, and the hull is solid again " + std::to_string(port.approach) +
+                            " units from the mark, so a released ship may be thrown aside. Give an "
+                            "'approach' of at least " + std::to_string(pushed) +
+                            ", or a smaller 'release_speed' or 'release_frames'.");
+            }
+        }
+    }
     void check_ports() {
         if (!whole_ || !cinematic_game_)
             return;
@@ -1520,6 +1540,7 @@ private:
                     "rules/fight_world.json \"world\": \"wide\", or remove this file.");
             return;
         }
+        check_port_clamps();
         const auto& scenery = whole_->cockpit().scenery;
         for (const auto& [system, second] : scenery.second.places) {
             const auto model = scenery.models.places.find(system);

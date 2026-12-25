@@ -49,11 +49,13 @@ core::result<port_rule> read_rule(const json& in, const std::string& file,
                                                  "example {\"tolerance\": 72, \"speed\": 13}."));
     for (const auto& [key, value] : in.items())
         if (key != "tolerance" && key != "approach" && key != "speed" && key != "lined" &&
-            key != "hold" && key != "docked" && key != "camera")
+            key != "hold" && key != "docked" && key != "camera" && key != "capture" &&
+            key != "settle_frames" && key != "release_speed" && key != "release_frames")
             return std::unexpected(bad(file, place + ": The key '" + key +
                                                  "' is not known here. A port may give "
-                                                 "tolerance, approach, speed, lined, hold, docked "
-                                                 "and camera."));
+                                                 "tolerance, approach, speed, lined, hold, docked, "
+                                                 "camera, capture, settle_frames, release_speed "
+                                                 "and release_frames."));
     port_rule out;
     struct limit {
         const char* key;
@@ -63,9 +65,20 @@ core::result<port_rule> read_rule(const json& in, const std::string& file,
     for (const limit& l :
          {limit{"tolerance", 1, 65536, out.tolerance}, limit{"approach", 1, 65536, out.approach},
           limit{"speed", 0, 255, out.speed}, limit{"lined", 0, 32767, out.lined},
-          limit{"hold", 1, 65535, out.hold}})
+          limit{"hold", 1, 65535, out.hold}, limit{"settle_frames", 0, 600, out.settle_frames},
+          limit{"release_speed", 0, 255, out.release_speed},
+          limit{"release_frames", 0, 600, out.release_frames}})
         if (auto ok = whole(in, l.key, l.low, l.high, l.to, file, place); !ok)
             return std::unexpected(ok.error());
+    if (const auto at = in.find("capture"); at != in.end()) {
+        if (!at->is_string() ||
+            (at->get<std::string>() != "clamp" && at->get<std::string>() != "none"))
+            return std::unexpected(
+                bad(file, place + " 'capture': The value " + at->dump() +
+                              " is not accepted. Give \"clamp\", which holds the ship, or "
+                              "\"none\", which only says that it has docked."));
+        out.clamp = at->get<std::string>() == "clamp";
+    }
     if (const auto at = in.find("docked"); at != in.end()) {
         if (!at->is_string() || at->get<std::string>().size() > 80)
             return std::unexpected(
@@ -137,6 +150,10 @@ joined_port(const cockpit_content::scenery_look::second_look::place::port_look& 
     out.speed = rule.speed.value_or(out.speed);
     out.lined = rule.lined.value_or(out.lined);
     out.hold = rule.hold.value_or(out.hold);
+    out.clamp = rule.clamp.value_or(out.clamp);
+    out.settle_frames = rule.settle_frames.value_or(out.settle_frames);
+    out.release_speed = rule.release_speed.value_or(out.release_speed);
+    out.release_frames = rule.release_frames.value_or(out.release_frames);
     out.docked = rule.docked.value_or(out.docked);
     return out;
 }

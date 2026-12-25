@@ -67,6 +67,7 @@ target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ex
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
 # The system view's layout record.
 target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
+target_sources(starspeed_wide_tests PRIVATE unit/wide_port_test.cpp) # a docking port's clamp: the drawing in, the hold on a turning body, the release
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_layout_test.cpp) # the cinematic views' layout record: reading, refusals, warnings, schema and docs
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_camera_test.cpp) # the cinematic views' camera: each motion at set ticks, chase lag, flyby, framing, keeping out of hulls, shake, determinism, edges of the world
 target_sources(starspeed_unit_tests PRIVATE unit/wide_view_painter_test.cpp) # the wide view's painter: the fight's pictures as they were drawn before it was taken out of the combat screen, a window for any body's view, a world of bodies placed by hand drawn with no screen, one cinematic view read alone

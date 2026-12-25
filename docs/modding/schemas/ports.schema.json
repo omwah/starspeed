@@ -56,6 +56,30 @@
                     "minimum": 1,
                     "maximum": 65535
                 },
+                "capture": {
+                    "description":
+                        "\"clamp\" holds the ship on docking; \"none\" (the default) only says that it has docked.",
+                    "enum": ["clamp", "none"]
+                },
+                "settle_frames": {
+                    "description": "How many frames the clamp takes to draw the ship to the mark.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                },
+                "release_speed": {
+                    "description":
+                        "The speed of the push away when a held ship is let go, in the fight's speed units.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                },
+                "release_frames": {
+                    "description": "How many frames the push away lasts.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                },
                 "docked": {
                     "description": "What the console says on docking here (up to 80 characters).",
                     "type": "string",

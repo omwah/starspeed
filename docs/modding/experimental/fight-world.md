@@ -848,8 +848,9 @@ body's frame (it turns with the body): the player's ship has docked when for `ho
 within `tolerance` units of the mark, its nose and up within `lined` (16-bit units) of the mark's, and its speed
 (nose and drift together) at most `speed` (speed units); the event `docked` (value: the body's index) comes once, and
 again only after the ship has been farther than twice the tolerance. Within `approach` units of the mark the player's
-ship is not kept out of the hull. Nothing else happens: the ship is not held, moved or removed. With several ports,
-each is met and left by itself. A body with neither is
+ship is not kept out of the hull. Nothing else happens, unless the port has a clamp, which holds the ship and later
+lets it go with a push ([holding the ship](ports.md#holding-the-ship)). With several ports, each is met and left by
+itself. A body with neither is
 the sphere it was, and a fight without them hashes as it did.
 
 ## Sky

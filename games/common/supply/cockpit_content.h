@@ -108,9 +108,13 @@ struct cockpit_content {
                     std::array<int, 3> at{};
                     std::array<int, 3> turn{};
                     /// The way a released ship is pushed (none: from the body's middle through
-                    /// the mark). Kept only: nothing holds or releases a ship.
+                    /// the mark).
                     std::optional<std::array<int, 3>> out;
                     int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
+                    /// How it holds and lets go (`rules/ports.json` alone gives these): see
+                    /// `combat::wide::dock_spec`.
+                    bool clamp = false;
+                    int settle_frames = 15, release_speed = 13, release_frames = 30;
                     /// What the console says on docking here (empty: the pack's `docked` word).
                     std::string docked;
                 };
