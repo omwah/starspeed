@@ -83,6 +83,9 @@ struct fight_words {
     /// docking port holds the ship (empty: English).
     std::string undock_first;
     port_readout_words port_readout;
+    /// What follows the docking line where the port holds the ship, "%s" for the name of the key
+    /// or pad control that undocks (empty: English).
+    std::string undock_hint;
     /// A ship with a hull (`rules/ship.json`): the console's line the first time in a fight that a
     /// hit wears it, its warning when it first falls low ("%d" for the percent left) and its last
     /// line as the ship breaks up (each empty: nothing is said).

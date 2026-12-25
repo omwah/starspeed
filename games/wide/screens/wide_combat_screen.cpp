@@ -1055,6 +1055,13 @@ void wide_combat_screen::note_turned(const flight::asked_turn& asked) {
 }
 
 void wide_combat_screen::end_automatic() {
+    // (The shot of a docking has no console: where the port holds the ship, the line that says how
+    // to undock is said again as the console comes back, unless another line is up.)
+    if (cinematic_timed_ && cinematic_event_ == cinematic_event::docked && held_now() &&
+        !held_line_.empty() && (banner_clock_ == 0 || banner_ == held_line_)) {
+        banner_ = held_line_;
+        banner_clock_ = 3 * 15;
+    }
     const int back = cinematic_before_;
     end_cinematic();
     // (The view the pilot had comes back if it can be shown still.)
@@ -1072,6 +1079,10 @@ std::optional<cinematic_event> wide_combat_screen::cinematic_shot_event() const 
         return std::nullopt;
     return cinematic_event_;
 }
+
+/// How long the shot of a docking lasts where the port holds the ship and the view asks for as long
+/// as the docking does.
+constexpr int held_shot_seconds = 4;
 
 bool wide_combat_screen::begin_shot(const cinematic_note& n) {
     const bool loss = n.what == cinematic_event::destroyed;
@@ -1102,10 +1113,13 @@ bool wide_combat_screen::begin_shot(const cinematic_note& n) {
         cinematic_timed_ = true;
         cinematic_event_ = n.what;
         cinematic_event_body_ = n.body;
-        cinematic_limit_ =
-            at->seconds * (assets_.cinematic_chosen
-                               ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
-                               : cinematic_camera::default_ticks_per_second);
+        // (A port that holds the ship would hold the shot of its docking for good: it is timed.)
+        const int seconds = at->seconds == 0 && n.what == cinematic_event::docked && held_now()
+                                ? held_shot_seconds
+                                : at->seconds;
+        cinematic_limit_ = seconds * (assets_.cinematic_chosen
+                                          ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                                          : cinematic_camera::default_ticks_per_second);
         return true;
     }
     return false;

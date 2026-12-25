@@ -8,6 +8,7 @@
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
+#include "games/common/ui/ui.h"
 
 #include <algorithm>
 #include <array>
@@ -1372,6 +1373,15 @@ void combat_screen::frame() {
             // The ship is at a docking place of the system's scenery: said where the pack words it
             // (the port's own words, if it has them, before the pack's).
             std::string said = docked_line(e.value, e.port);
+            // (A port that holds the ship: the line says how to leave.)
+            if (!said.empty() && held_now() && !undock_control_.empty()) {
+                if (auto hint = assets_.undock_hint; !hint.empty()) {
+                    if (const auto at = hint.find("%s"); at != std::string::npos)
+                        hint.replace(at, 2, undock_control_);
+                    said += " " + hint;
+                    held_line_ = said;
+                }
+            }
             if (!said.empty()) {
                 banner_ = said;
                 banner_clock_ = 3 * 15;
@@ -1933,12 +1943,22 @@ screen_action combat_screen::step(screen_context& ctx) {
         }
         paused_.reset();
     }
+    {
+        const auto& codes = ctx.input.bound().codes("flight.undock");
+        const std::string_view wanted = ctx.input.pad_last() ? "pad:" : "key:";
+        const auto at =
+            std::ranges::find_if(codes, [&](const auto& code) { return code.starts_with(wanted); });
+        undock_control_ =
+            codes.empty() ? std::string() : ui::code_words(at != codes.end() ? *at : codes.front());
+    }
     // A ship that a docking port holds is let go by the undock key alone, from whatever view; its
     // throttle is at zero as it is the pilot's again. While it is held nothing else moves it.
     if (asked.undock && pod_phase_ < 0 && release_port()) {
         throttle_.target = 0;
         thrust_throttle_ = 0;
         sim_->set_speed(0, 0);
+        if (banner_ == held_line_)
+            banner_clock_ = 0; // (the line is of a ship that is held)
     }
     const bool held = held_now().has_value();
     const auto refuse_while_held = [this] {
