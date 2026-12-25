@@ -18,6 +18,17 @@ namespace starspeed::games::supply {
 /// The most meshes in a list: a model's number is seven bits.
 constexpr std::size_t mesh_list_most = 128;
 
+/// The most coarser forms one mesh has.
+constexpr std::size_t mesh_levels_most = 8;
+
+/// A coarser form of a mesh: the file of its glTF model, and the radius in pixels of the picture
+/// under which it is drawn in the mesh's place.
+struct mesh_level_entry {
+    std::string file;
+    int under = 0;
+    friend bool operator==(const mesh_level_entry&, const mesh_level_entry&) = default;
+};
+
 /// One mesh of a list: what it is called, the file of its glTF model (a plain name, a `.glb`), the
 /// scale that turns its points into the game's units, and its radius in those units (what the
 /// ship viewer sizes it by).
@@ -28,6 +39,15 @@ struct mesh_entry {
     /// How far in front of another face, in the file's own units (before `scale`), a face lies
     /// over it and is drawn as on it (`present::raise_decals`); 0: none is.
     double decal_gap = 0;
+    /// Its surface closes on itself everywhere, each face's corners running anticlockwise as seen
+    /// from outside: the painters leave out the faces turned away from the eye.
+    bool closed = false;
+    /// The picture the mesh is painted from as a smooth ball (a plain name, a `.png`; see
+    /// `present::ball_levels`), or none: its radius is that of the mesh's farthest point from its
+    /// middle, and the mesh's own triangles and colours are not drawn.
+    std::string ball{};
+    /// Its coarser forms, each shown under fewer pixels than the one before it.
+    std::vector<mesh_level_entry> levels{};
 };
 
 /// How the lamps of a set's meshes glow: how strongly and how far (`look`), and whether one glow
@@ -51,12 +71,14 @@ struct mesh_list {
 ///      "lamp_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"}}
 ///
 /// `scale` (above 0, at most 1000) may be left out (1); so may a mesh's `decal_gap` (0 to 1, in
-/// the file's own units: 0, the default, raises no face). `lamp_glow` may be left out, and each
-/// of its keys: `strength` (0 to 100 per cent of the glow's weight, 100), `reach` (10 to 400 per
-/// cent of its size, 100), `most` (0 to 1000 pixels a glow reaches at most past the lamp's own
-/// size, 0: no limit) and `each` ("triangle", the default, or "lamp"). A key not named, a value of
-/// the wrong kind or out of range, a file name that is not a plain `.glb`, a name used twice or
-/// more than `mesh_list_most` meshes is refused, naming `where` and the place.
+/// the file's own units: 0, the default, raises no face), its `closed` (false), its `ball` and its
+/// `levels` (at most `mesh_levels_most`, each `{"file": "hull_far.glb", "under": 40}` with `under`
+/// 1 to 100000 and less than the one before). `lamp_glow` may be left out, and each of its keys:
+/// `strength` (0 to 100 per cent of the glow's weight, 100), `reach` (10 to 400 per cent of its
+/// size, 100), `most` (0 to 1000 pixels a glow reaches at most past the lamp's own size, 0: no
+/// limit) and `each` ("triangle", the default, or "lamp"). A key not named, a value of the wrong
+/// kind or out of range, a file name that is not a plain `.glb`, a name used twice or more than
+/// `mesh_list_most` meshes is refused, naming `where` and the place.
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where);
 
 /// A mesh decoded: its model, with the scale and radius its list gives.

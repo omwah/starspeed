@@ -11,7 +11,9 @@
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "games/wide/supply/ports_json.h"
 #include "wide/formats/gltf_read.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cctype>
@@ -82,14 +84,15 @@ bundled_mod_dirs(const std::filesystem::path& pack_dir, const pack_manifest& man
 
 namespace {
 
-/// The modules of `scripts/studio/` of the pack at `pack_dir`, in the order of their names' bytes
+/// The modules of `scripts/<kind>/` of the pack at `pack_dir`, in the order of their names' bytes
 /// (none where there is no such folder).
-core::result<std::vector<std::string>> studio_modules(const std::filesystem::path& pack_dir) {
+core::result<std::vector<std::string>> folder_modules(const std::filesystem::path& pack_dir,
+                                                      const std::string& kind) {
     namespace fs = std::filesystem;
     std::vector<std::string> out;
     std::error_code error;
     const auto root = fs::canonical(pack_dir, error);
-    const fs::path folder = pack_dir / "scripts" / "studio";
+    const fs::path folder = pack_dir / "scripts" / kind;
     if (error || !fs::is_directory(folder, error))
         return out;
     for (fs::directory_iterator at(folder, error), end; !error && at != end; at.increment(error)) {
@@ -105,15 +108,15 @@ core::result<std::vector<std::string>> studio_modules(const std::filesystem::pat
                                    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos)
             return core::fail(
                 core::errc::invalid,
-                "The game cannot use scripts/studio/" + file +
+                "The game cannot use scripts/" + kind + "/" + file +
                     ", because it is not a script of the pack. A script there must be a "
                     "file of the pack's own, with a name made of letters, digits, '_' and "
                     "'-'.");
-        out.push_back("scripts.studio." + stem);
+        out.push_back("scripts." + kind + "." + stem);
     }
     if (error)
         return core::fail(core::errc::io,
-                          "The game cannot read the folder scripts/studio/ of the pack.");
+                          "The game cannot read the folder scripts/" + kind + "/ of the pack.");
     std::ranges::sort(out);
     return out;
 }
@@ -123,9 +126,17 @@ core::result<std::vector<std::string>> studio_modules(const std::filesystem::pat
 core::result<std::optional<ext::found_mod>> own_script_mod(const std::filesystem::path& pack_dir,
                                                            const pack_manifest& manifest) {
     namespace fs = std::filesystem;
-    auto studio = studio_modules(pack_dir);
+    auto studio = folder_modules(pack_dir, "studio");
     if (!studio)
         return std::unexpected(studio.error());
+    // (The movements first, with the module that takes them: the studio's scenes are made of them.)
+    auto movements = folder_modules(pack_dir, "movements");
+    if (!movements)
+        return std::unexpected(movements.error());
+    if (!movements->empty()) {
+        movements->insert(movements->begin(), "starspeed.movements");
+        studio->insert(studio->begin(), movements->begin(), movements->end());
+    }
     if (manifest.script.empty() && studio->empty())
         return std::optional<ext::found_mod>{};
     if (!manifest.script.empty()) {
@@ -226,17 +237,68 @@ private:
             auto model = file ? formats::decode_gltf(*file) : std::unexpected(file.error());
             if (!model)
                 return {};
-            auto made = present::make_mesh_model(*model, entry.scale);
-            // (A list's settings of depth and glow, each of which changes nothing where it is
-            // not given.)
-            // (The lamps are found first, so that a lamp is raised whole.)
-            made.glows = list->lamp_glow.look;
-            if (list->lamp_glow.each_lamp)
-                present::glow_each_lamp(made);
-            present::raise_decals(made, entry.decal_gap * entry.scale);
+            auto made = finished(*model, entry, list->lamp_glow);
+            if (!entry.ball.empty())
+                make_ball(made, entry.ball, path);
+            for (const auto& level : entry.levels) {
+                const auto coarse = files_->read("models/" + level.file);
+                auto read =
+                    coarse ? formats::decode_gltf(*coarse) : std::unexpected(coarse.error());
+                if (!read) {
+                    std::fprintf(stderr,
+                                 "warning: %s: the coarser form models/%s cannot be read: %s. The "
+                                 "forms before it are drawn in its place.\n",
+                                 path.c_str(), level.file.c_str(), read.error().message.c_str());
+                    break;
+                }
+                made.levels.push_back(
+                    {finished(*read, entry, list->lamp_glow), static_cast<float>(level.under)});
+            }
             models.push_back(std::move(made));
         }
         return models;
+    }
+
+    /// The mesh decoded as `model` made ready as the list's entry and its lamps' glows say.
+    static present::mesh_model finished(const formats::gltf_model& model,
+                                        const supply::mesh_entry& entry,
+                                        const supply::mesh_lamp_glow& glow) {
+        auto made = present::make_mesh_model(model, entry.scale);
+        // (A list's settings of depth and glow, each of which changes nothing where it is not
+        // given. The lamps are found first, so that a lamp is raised whole.)
+        made.glows = glow.look;
+        if (glow.each_lamp)
+            present::glow_each_lamp(made);
+        present::raise_decals(made, entry.decal_gap * entry.scale);
+        made.closed = entry.closed;
+        return made;
+    }
+
+    /// Puts the ball painted from the picture `file` in the place of `made`, which the list `list`
+    /// names it for; where the picture cannot be had, says why and leaves the mesh as it is.
+    void make_ball(present::mesh_model& made, const std::string& file,
+                   const std::string& list) const {
+        float radius = 0;
+        for (const auto& part : made.parts)
+            for (const auto& p : part.points)
+                radius = std::max(radius, std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z));
+        const auto refused = [&](const std::string& why) {
+            std::fprintf(stderr,
+                         "warning: %s: the ball's picture models/%s cannot be used: %s. The mesh "
+                         "is drawn in its place.\n",
+                         list.c_str(), file.c_str(), why.c_str());
+        };
+        const auto bytes = files_->read("models/" + file);
+        if (!bytes)
+            return refused(bytes.error().message);
+        const auto picture = formats::decode_png(*bytes);
+        if (!picture)
+            return refused(picture.error().message);
+        auto ball = present::make_ball_model(*picture, radius);
+        if (!ball)
+            return refused(ball.error().message);
+        ball->glows = made.glows;
+        made = std::move(*ball);
     }
 
     const vfs::vfs* files_;
@@ -700,6 +762,13 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
                 std::string(supply::cinematic_layout_path));
             !fits)
             return std::unexpected(fits.error());
+    // (A port is a place in the wide world.)
+    if ((*content)->ports() && from.data.fight_world.world != combat::fight_world::kind::wide)
+        return core::fail(core::errc::invalid,
+                          std::string(supply::ports_path) +
+                              ": Docking ports work only where the fights are flown in the wide "
+                              "world. Give rules/fight_world.json \"world\": \"wide\", or remove "
+                              "this file.");
     from.content = std::move(*content);
     auto campaign =
         common::campaign::load_with(files, save_dir, std::move(from), std::move(chance));

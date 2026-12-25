@@ -5,6 +5,7 @@
 #include "engine/formats/original/model.h"
 #include "games/common/combat/hit_boxes.h"
 
+#include <utility>
 #include <array>
 #include <cstdint>
 
@@ -32,6 +33,8 @@ struct seen_object {
 struct tipped_ships {
     int owner = -1;
     std::uint16_t pitch = 0;
+    /// The species fighting beside it, each with its own tip (-1: none).
+    std::array<std::pair<int, std::uint16_t>, 3> more{{{-1, 0}, {-1, 0}, {-1, 0}}};
 };
 
 /// An explosion seen from `eye` is drawn as if the whole scene were smaller: where it is then.

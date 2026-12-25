@@ -66,7 +66,9 @@ core::result<std::vector<std::string>> arguments(const project& pack, const scra
     std::ofstream(room.dir() / "settings.toml").close();
     std::vector<std::string> out{"--data",
                                  utf8(data),
-                                 what.room ? "--room" : "--scene3d",
+                                 what.encounter ? "--encounter"
+                                 : what.room    ? "--room"
+                                                : "--scene3d",
                                  what.name,
                                  "--settings",
                                  utf8(room.dir() / "settings.toml"),
@@ -76,6 +78,10 @@ core::result<std::vector<std::string>> arguments(const project& pack, const scra
                                  utf8(room.dir() / "mods"),
                                  "--seed",
                                  "1"};
+    if (!what.entry.empty())
+        out.insert(out.end(), {"--entry", what.entry});
+    if (!what.clicks.empty())
+        out.insert(out.end(), {"--clicks", what.clicks});
     if (!what.args.empty())
         out.insert(out.end(), {"--args", what.args});
     if (!what.answers.empty()) {
@@ -106,8 +112,9 @@ core::result<void> render(const project& pack, const fs::path& game, const previ
         const fs::path picture = room.dir() / "picture.png";
         std::error_code error;
         fs::remove(picture, error);
-        args.insert(args.end(), {"--shot", utf8(picture), "--shot-tick", std::to_string(tick),
-                                 "--ticks", std::to_string(tick + 1)});
+        args.insert(args.end(), {"--shot", utf8(picture), "--shot-tick", std::to_string(tick)});
+        if (!what.encounter)
+            args.insert(args.end(), {"--ticks", std::to_string(tick + 1)});
         const auto ran = run_program(game, args, room.dir() / "printed.txt", longest_run);
         if (!ran)
             return std::unexpected(ran.error());
@@ -143,9 +150,11 @@ core::result<std::vector<std::string>> timeline(const project& pack, const fs::p
         auto to = ran->printed.find('\n', from);
         if (to == std::string::npos)
             to = ran->printed.size();
-        // (The calls only: what else the game says of the run is left out.)
-        if (ran->printed.compare(from, 8, "scene3d ") == 0)
-            lines.push_back(ran->printed.substr(from, to - from));
+        // (The calls, and what went wrong in a script; what else the game says of the run is
+        // left out.)
+        const std::string line = ran->printed.substr(from, to - from);
+        if (line.starts_with("scene3d ") || line.find(": a thread ended: ") != std::string::npos)
+            lines.push_back(line);
         from = to + 1;
     }
     return lines;

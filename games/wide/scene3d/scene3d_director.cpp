@@ -705,7 +705,7 @@ void director::set_fade(fade f) {
     fade_ = f;
 }
 
-core::result<int> director::start_sound(std::string cue) {
+core::result<int> director::start_sound(std::string cue, std::int64_t fade_in_ticks) {
     // (Only a sound that plays until it is stopped stays: one that ends by itself, and a name with
     // no sound, are not counted. Told from the game's data, not from what is heard.)
     const bool loops = !cue.empty() && setup_.cue_loops && setup_.cue_loops(cue);
@@ -717,7 +717,7 @@ core::result<int> director::start_sound(std::string cue) {
     if (loops)
         playing_.push_back(handle);
     if (!cue.empty())
-        sound_orders_.push_back({sound_order::kind::start, handle, std::move(cue), 0});
+        sound_orders_.push_back({sound_order::kind::start, handle, std::move(cue), fade_in_ticks});
     return handle;
 }
 
@@ -731,8 +731,8 @@ void director::stop_sound(int handle, std::int64_t fade_ticks) {
     sound_orders_.push_back({sound_order::kind::stop, handle, {}, fade_ticks});
 }
 
-void director::music(std::string cue) {
-    sound_orders_.push_back({sound_order::kind::music, 0, std::move(cue), 0});
+void director::music(std::string cue, std::int64_t fade_ticks) {
+    sound_orders_.push_back({sound_order::kind::music, 0, std::move(cue), fade_ticks});
 }
 
 std::vector<sound_order> director::take_sounds() {

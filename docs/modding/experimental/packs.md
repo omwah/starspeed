@@ -109,7 +109,8 @@ directory is not mounted a second time over itself. A saved game does not list t
 Every `.lua` file of the pack's `scripts/studio/` (where [starspeed-studio](studio.md) writes its scenes) is part of
 that script too, with no line of the pack's naming it: after `script` has run, each is required as
 `scripts.studio.<name>`, in the order of the names' bytes, and one the script has required already is not run again.
-A pack with such files needs no `script`. A file's name is of letters, digits, `_` and `-` (with `.lua`); hidden
+Its `scripts/movements/`, which registers [movements](scenes-3d.md#movements-and-timelines), is loaded the same way,
+before them. A pack with such files needs no `script`. A file's name is of letters, digits, `_` and `-` (with `.lua`); hidden
 files and folders within it are left alone. A pack without the folder loads as before.
 
 `mods` lists directories of the pack (at most 16), each with a `mod.toml` (of any kind of mod). They are mounted
@@ -658,6 +659,7 @@ two to a cell, with no cell for the plating.
 | `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`, and `detail` for a font [finer than a unit](drawing.md#fonts). A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0; with `"soft": 1` it is instead how much ink, 0 to 16 (a colour picture's alpha scaled to that), which a truecolour game blends at the edges of the letters ([fonts](drawing.md#fonts)) (so draw the glyphs on a clear
   background in a colour picture) | [fonts](../schemas/fonts.schema.json) |
 | `pictures/<name>.png` | a picture | |
+| `encounters/<name>.json` | a meeting that an arrival at a system finds, one file each: see [encounters](encounters.md) | [encounter](../schemas/encounter.schema.json) |
 | `dialog/conversations.json` (the name is `[program] conversations`), `dialog/<graph>.json`, `words/<speaker>.json` | the list of conversations, each one's graph (which node is shown, what each choice does, the variables it reads and sets) and its words: see [a conversation's graph](dialogue-graph.md) and [its words](dialogue.md) | [index](../schemas/conversations.schema.json), [graph](../schemas/dialog.schema.json), [words](../schemas/dialogue.schema.json) |
 | `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json`, `game.json` | the game's species, clusters' data, journeys' encounters, prices, talk prices and rules, for a game on the common module; see [the game's own data files](#the-games-own-data-files) | [talk prices](../schemas/talk_prices.schema.json) |
 | `rules/numbers.json` | the numbers of the game's rules the program used to fix: `tank`, `craft_store`, `component_places`, `resource_places`, `starting_pods`; see [rule numbers](#rule-numbers-and-own-rules) | [rule numbers](../schemas/rule_numbers.schema.json) |
@@ -667,6 +669,7 @@ two to a cell, with no cell for the plating.
 | `rules/fight.json` | the numbers of a fight: see [fight numbers](#fight-numbers) | [fight numbers](../schemas/fight_numbers.schema.json) |
 | `rules/fight_shape.json` | the places of the table of objects and the launched craft: see [fight shape](#fight-shape) | [fight shape](../schemas/fight_shape.schema.json) |
 | `rules/fight_world.json` | that the fights are flown in the wide world (`"world": "wide"`: a pack without it flies none; the original games' world is refused) and its numbers: see [the wide world](fight-world.md) | [fight world](../schemas/fight_world.schema.json) |
+| `rules/ports.json` | the docking ports of the bodies of the systems: the terms of docking at each; wide-world games only ([docking ports](ports.md)) | [ports](../schemas/ports.schema.json) |
 | `rules/saving.json` | where the game may be saved: its checkpoints, the pages inside them and where a save made elsewhere resumes; see [the saved game](saves.md) | [saving](../schemas/saving.schema.json) |
 | `rules/ship.json` | the player's ship: bays, sockets and what they take, a new ship's fitting and stores, the table of hits: see [the ship](#the-ship) | [ship](../schemas/ship.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file (on a SoundFont, or on the MT-32) or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |

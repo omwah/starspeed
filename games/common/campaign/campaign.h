@@ -451,6 +451,44 @@ public:
                                             bool empty = false, bool opening = false,
                                             bool scratch = false);
 
+    /// The encounter on now: what the pack's file says, where it is, whose ships are there, and
+    /// what the ship and its hold had as it began (for what the file does not keep).
+    struct encounter_on {
+        supply::place_encounter def;
+        entt::entity system = entt::null;
+        int species = hooks::no_species; ///< who answers a hail (none: there are no ships)
+        std::vector<int> peoples;        ///< every species there, by number, lowest first
+        combat::ship_holder ship;
+        trade::ship_cargo cargo;
+        survey::mining_hold mined;
+        /// The ship as it was before what the encounter changes was lent to it, while it is.
+        std::optional<combat::declared_ship> own;
+    };
+    std::optional<encounter_on> encounter_;
+    /// The encounter that ended at peace, while the ship stays: its cockpit keeps the same ships.
+    std::optional<encounter_on> encounter_ships_stay_;
+    std::string tried_encounter_; ///< the encounter `try_encounter` asks for (else empty)
+    bool throwaway_ = false;      ///< a game made to try an encounter: nothing of it is saved
+    bool encounter_put_back_ = false; ///< the last end changed the ship: the cockpit takes it
+    bool call_cut_ = false; ///< a live call is being cut short: its talk's end leads to nothing
+    entt::entity encounter_back_to_ = entt::null; ///< where an escape pod that never left is
+    /// Keeps the number the chances of this game's encounters are worked out from, where the pack
+    /// has encounters and the game has none yet.
+    void note_encounter_game();
+    int species_called(const std::string& name) const;
+    /// The encounter whose ships the cockpit at `system` with `species` has, or null.
+    const encounter_on* encounter_ships_at(entt::entity system, int species) const;
+    const supply::place_encounter* choose_encounter(entt::entity to);
+    /// The cockpit of the encounter an arrival at `to` meets, or null for an arrival as ever.
+    std::unique_ptr<ui::screen> begin_encounter(entt::entity to);
+    void put_back_after(const encounter_on& on, std::string_view outcome);
+    /// Fits and wears the ship as the encounter on says, once; and takes that back (true if
+    /// there was anything to take).
+    void lend_to_encounter();
+    bool take_back_from_encounter();
+    /// Ends the encounter on, if one is: `outcome` as `encounter_ended` tells it.
+    void end_encounter(std::string_view outcome);
+
     /// Starts a new game in cluster `index` (1 or 2): fills the world and returns the chart screen.
     std::unique_ptr<ui::screen> start_new_game(int cluster_index);
     /// What the menus start: a new game as the original begins it, in the cockpit with the opening
@@ -460,6 +498,12 @@ public:
     /// What a menu's new game opens: where the game asks for a pilot (`pilot.json`), the page that
     /// makes one, which then begins the game with it; else as `begin_new_game`.
     std::unique_ptr<ui::screen> new_game_from_menu(int cluster_index);
+
+    /// A try of the pack's encounter `name`: a new game that is thrown away, the ship at the
+    /// first place the encounter names, and the encounter begun there whatever its conditions,
+    /// chance and count say. Nothing of such a game is saved. Null with `why` where it cannot be
+    /// made.
+    std::unique_ptr<ui::screen> try_encounter(const std::string& name, std::string& why);
 
     /// Saves to / loads from the quick-save file in the save directory.
     core::result<void> save_game();
@@ -512,12 +556,13 @@ public:
     /// Whether the game may be saved on the screen or page named (see `hooks::save_points`): a game
     /// that declares where it may be saved allows it at its checkpoints and the pages inside them;
     /// the original games' rule is decided by the cockpit.
+    /// (Never while an encounter is on.)
     /// (Never while a room is in the stack, whatever is over it, but from the room itself
     /// (`room`), where the game names it inside a checkpoint and one room is up.)
     bool may_save_on(std::string_view screen) const {
         if (screen == "room")
             return room_save_refusal().empty();
-        return *rooms_open_ == 0 && data().saving.allows(screen);
+        return !encounter_ && !throwaway_ && *rooms_open_ == 0 && data().saving.allows(screen);
     }
     /// Saves the game to `file` from the screen or page named `screen`. Where saving is not allowed
     /// it is refused, naming the screen. The saved game resumes at the checkpoint the screen is, or
@@ -1064,6 +1109,22 @@ private:
     std::string wingman_text_;             ///< what the console says as the fighter's mind fires
     std::string wingman_tug_text_;         ///< and as it takes the ship
     std::string docked_text_;              ///< what the console says on docking
+    std::string undock_first_text_;        ///< and when a held ship is asked to leave another way
+    supply::port_readout_words port_words_; ///< the docking readout's words
+    std::string undock_hint_text_;          ///< and after the docking line, to name the undock key
+    /// The docking port that held the ship as its cockpit gave way to another screen (a talk, a
+    /// page): the next cockpit at that system begins held there.
+    struct held_at {
+        entt::entity system = entt::null;
+        std::string body, port;
+    };
+    std::optional<held_at> held_at_;
+    /// The name, `<system>.<port id>`, of the docking port that holds the ship now, which a saved
+    /// game keeps (empty: none holds it).
+    std::string docked_port_name();
+    /// As a saved game made docked is loaded: the next cockpit at the ship's system begins held at
+    /// the port named. A port the game no longer has is warned of, and the ship begins free.
+    void hold_as_saved(const std::string& port_name);
     /// The words of a ship with a hull and of the page after it is destroyed (`fight_words`).
     struct hull_words {
         std::string hit, low, breached, title, load, menu, quit;

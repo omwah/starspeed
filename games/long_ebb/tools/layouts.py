@@ -853,6 +853,8 @@ def cockpit(which=None):
         "square_models": True,
         "radar": dict(zip("xywh", c["radar"]), **({"field": [100, 75]} if which == "next" else {})),
         "display": dict(zip("xywh", c["display"]), **({"focal": 410} if which == "next" else {})),
+        # (The docking readout stands low in the middle of the window, its lamps in the green of the panel's.)
+        "dock_readout": {"x": 480, "y": 266, "line": 16, "colour": 14, "lit": GO, "shadow": 0},
         "hull_bar": {"y": y + 3, "middle": x + w // 2, "clear_from": x, "clear_to": x + w - 1,
                      "whole_colour": GO, "left_colour": MARK_ALT},
         "message": {"clear": dict(zip("xywh", c["message"])), "text": [c["message"][0] + 4, c["message"][1] + 2],

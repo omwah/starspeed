@@ -43,6 +43,7 @@ Edit a file, then run all three. Each must end as shown.
 | `game.toml` | id, name, `format`, `subsystems`, `[display]` | [packs](packs.md) |
 | `species.json`, `clusters/`, ... | people, systems | [data](packs.md#the-games-own-data-files) |
 | `rules/items.json` | the goods | [items](items.md) |
+| `rules/ports.json` | where a ship can dock, for a game that flies | [docking ports](ports.md) |
 | `layouts/*.json` | where each screen puts things | [trade](layouts-trade.md) |
 | `dialog/`, `words/` | talks | [files](packs.md#what-a-packs-files-hold) |
 | `scenes/2d/` | 2D scenes (format 2) | [format](packs.md#which-starspeed-a-pack-needs) |

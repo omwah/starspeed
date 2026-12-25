@@ -15,6 +15,7 @@ it wears, which tools/warden_body makes in this room's camera and light. The pla
 (PILOTS, the suits of pilot.json) as a game is begun, and the room's pilot wears it; bridge_pilots.py renders them with
 this room's camera and light and bridge_pilot_sheets.py packs them.
 """
+import hashlib
 import json
 import math
 import os
@@ -111,6 +112,11 @@ MULLIONS = (2.9, 6.3)
 NEAR = -4.55          # the nearest and the farthest the pilot walks: the scale's two ends
 FAR = 8.1
 
+# Who the view out of the window is drawn for: the eyes of one who stands at the near end of the floor, in the middle.
+# And where on the glass Harbour's sun is for them (across, up); its world falls where the game has it from there.
+STOOD = (0.0, -4.5, 2.25)
+SUN_SEEN = (-4.6, 2.9)
+
 TALL = 2.45           # a person's height, the pilot's and the Warden's
 # The desk of warden.py brought down to that height: its figure's cap's top (3.44 there) at a person's, its back edge
 # (0.98 there) at a standing desk's height.
@@ -164,6 +170,89 @@ PILOT_FEET = (150, 385)
 PILOT_SPEED = 290      # what their walks are timed for (tools/pilot_frames.py)
 
 # ---------------------------------------------------------------------------------------------
+# What lies outside: Harbour's sun and world as the game has them from where the ark lies
+
+def _dot(a, b):
+    return sum(p * q for p, q in zip(a, b))
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _unit(a):
+    n = math.sqrt(_dot(a, a))
+    return tuple(p / n for p in a)
+
+
+def _sum(weights, axes):
+    return tuple(sum(w * a[i] for w, a in zip(weights, axes)) for i in range(3))
+
+
+def _axes_of(axis, turned, level):
+    """A body's own axes (x, y, z) in the fight's, as the game sets them (scenery_facing): +y the way `axis` is seen,
+    +z toward the arriving ship, then turned about +y (65536 to a turn). `level` is that ship's right, up and back."""
+    y = _unit(_sum(axis, level))
+    z = _unit(_sum((1, -_dot(level[2], y)), (level[2], y)))
+    x, a = _cross(y, z), turned / 65536 * 2 * math.pi
+    return _sum((math.cos(a), -math.sin(a)), (x, z)), y, _sum((math.cos(a), math.sin(a)), (z, x))
+
+
+def harbour_from_the_ark():
+    """Harbour's sun and world by the cockpit's own numbers (content/cockpit.json), in the ark's axes: x to her right, y
+    to her bow, z up. The way to each, how large each is seen (the sine of half its width; the sun's with its corona),
+    the way the world's light comes from and the world's own axes."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "content", "cockpit.json"), encoding="utf-8") as f:
+        scenery = json.load(f)["scenery"]
+    number = 2166136261                                  # (the system's direction: campaign::scenery_direction)
+    for letter in b"harbour":
+        number = ((number ^ letter) * 16777619) & 0xFFFFFFFF
+    ahead = _unit(scenery["directions"][number % len(scenery["directions"])])
+    right = _unit(_cross(ahead, (0, 0, 1)))
+    level = (right, _cross(right, ahead), tuple(-v for v in ahead))
+    off = R(scenery["sun"]["offsets"].get("harbour", scenery["sun"]["offset_degrees"]))
+    side = _unit(_sum(scenery["world"]["sun_side"], level[:2]))
+    world, ark = scenery["models"]["places"]["harbour"], scenery["second"]["places"]["harbour"]
+    left, up, bow = _axes_of(ark["axis"], ark["turned"], level)
+
+    def hers(way):
+        return (-_dot(way, left), _dot(way, bow), _dot(way, up))
+    # (The two are so far off that the way to each is the same from her as from the tug as it arrives.)
+    far = scenery["bodies"]["world_distance"]
+    return dict(sun=hers(_sum((math.cos(off), math.sin(off)), (ahead, side))), world=hers(ahead),
+                sun_size=scenery["sun"]["body_radius"] / far, world_size=scenery["world"]["body_radius"] / far,
+                light=hers(_unit(_sum(world["light"], level))),
+                axes=[hers(a) for a in _axes_of(world["axis"], world.get("turned", 0), level)])
+
+
+def turned_to_the_window(sky, back=BACK, stood=STOOD, sun_seen=SUN_SEEN):
+    """`sky` with its ways in the room's axes, and how the window has to be turned from the ark's bow for its sun to be
+    at `sun_seen`: (degrees to her right, degrees up). Her decks stay level across the glass."""
+    want = _unit((sun_seen[0] - stood[0], back - stood[1], sun_seen[1] - stood[2]))
+    heading = pitch = 0.0
+
+    def seen_by(way):
+        c, s = math.cos(heading), math.sin(heading)
+        x, y, z = way[0] * c - way[1] * s, way[0] * s + way[1] * c, way[2]
+        c, s = math.cos(pitch), math.sin(pitch)
+        return (x, y * c + z * s, z * c - y * s)
+    for _ in range(60):
+        got = seen_by(sky["sun"])
+        heading += math.atan2(got[0], got[1]) - math.atan2(want[0], want[1])
+        got = seen_by(sky["sun"])
+        pitch += math.atan2(got[2], got[1]) - math.atan2(want[2], want[1])
+    out = dict(sky, sun=seen_by(sky["sun"]), world=seen_by(sky["world"]), light=seen_by(sky["light"]),
+               axes=[seen_by(a) for a in sky["axes"]])
+    return out, (math.degrees(heading), math.degrees(pitch))
+
+
+def on_the_glass(way, back=BACK, stood=STOOD):
+    """Where on the window (across, up) one at `stood` sees what lies that way."""
+    k = (back - stood[1]) / way[1]
+    return stood[0] + way[0] * k, stood[2] + way[2] * k
+
+
+# ---------------------------------------------------------------------------------------------
 # The files
 
 DESK_LINE = at(0, DESK_Y)[1]  # who stands nearer than this is before the desk
@@ -183,7 +272,7 @@ def set_file():
         return out
 
     objects = [
-        spot("window", "The forward window", box_of(window), (-2.45, 7.6), "n", layer=-1),
+        spot("window", "The window", box_of(window), (-2.45, 7.6), "n", layer=-1),
         spot("hatch", "The hatch to the airlock", box_of(solid_box(HATCH["x"], BULKHEAD, 0, HATCH["w"], 0, HATCH["h"])),
              (HATCH["x"], 3.4), "n", exit="leave"),
         spot("seats_left", "Empty seats", seats(left), (-3.0, 4.0), "w"),
@@ -229,7 +318,7 @@ def set_file():
                     for p in polys]
     far, near = seen(0, FAR)[1], seen(0, NEAR)[1]
     return {
-        "format": 3, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "objects": objects,
+        "format": 3, "made_by": "tools/bridge_room.py", "made_print": NO_PRINT, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "objects": objects,
         "entries": [{"id": "hatch", "at": at(*BY_HATCH), "facing": "s"}],
         "walkable": [{"outline": [at(*p) for p in FLOOR],
                       "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE, MENDING_HOLE, *BIN_HOLES)]}],
@@ -260,6 +349,83 @@ def text(value, depth=0):
 
 
 FILES = {"rooms/bridge.json": set_file}
+
+# The place of the fingerprint as it is worked out (see "made_print" in docs/modding/schemas/room.schema.json).
+NO_PRINT = "0" * 64
+
+
+def fingerprint(written):
+    return hashlib.sha256(written.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+
+
+def stamped(written):
+    """`written`, which holds NO_PRINT, with its own fingerprint there."""
+    return written.replace(NO_PRINT, fingerprint(written), 1)
+
+
+def version_of(written):
+    """Which version of a generated set file `written` is."""
+    made = json.loads(written).get("made_print")
+    return made if isinstance(made, str) else fingerprint(written)
+
+
+def improved(have):
+    """Why the file holding `have` is a person's and not to be written over, or None."""
+    try:
+        doc = json.loads(have)
+        if "improved_from" in doc:
+            return "it is marked as an improved version of what %s wrote" % doc["improved_from"]
+        made = doc.get("made_print")
+    except (ValueError, TypeError, AttributeError):
+        return "it cannot be read as JSON, so somebody has been changing it"
+    if isinstance(made, str) and fingerprint(have.replace(made, NO_PRINT, 1)) != made:
+        return "it was changed by hand since it was made"
+    return None
+
+
+def differences(was, now):
+    """What differs between two versions of a set file, as sentences ("": nothing)."""
+    def things(doc):
+        return {("the entry " if name == "entries" else "") + one.get("id", ""): one
+                for name in ("objects", "actors", "entries") for one in doc.get(name, [])}
+
+    def listed(names):
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+    was, now = json.loads(was), json.loads(now)
+    before, after = things(was), things(now)
+    other = set(was) | set(now)
+    other -= {"objects", "actors", "entries", "made_by", "made_print", "improved_from", "base_print"}
+    out = ""
+    for told, names in (("Changed", [i for i in after if i in before and before[i] != after[i]]),
+                        ("Added", [i for i in after if i not in before]),
+                        ("Taken away", [i for i in before if i not in after]),
+                        ("The room's own values that changed", [k for k in other if was.get(k) != now.get(k)])):
+        if names:
+            out += " %s: %s." % (told, listed(sorted(names)))
+    return out
+
+
+def moved_on(name, path, have, want):
+    """What to tell where the file is a person's and what is made now is not the version they started from."""
+    try:
+        doc = json.loads(have)
+        origin = doc.get("base_print") if "improved_from" in doc else doc.get("made_print")
+    except (ValueError, TypeError, AttributeError):
+        return None
+    if not isinstance(origin, str) or version_of(want) == origin:
+        return None
+    what = " The version you started from was not kept, so which objects changed cannot be told."
+    if os.path.exists(path + ".base"):
+        with open(path + ".base", encoding="utf-8") as f:
+            base = f.read()
+        if version_of(base) == origin:
+            what = differences(base, want)
+            if not what:
+                return None
+    return ("Warning: %s is your own version, and what tools/bridge_room.py makes has changed since you started from it.%s "
+            "Nothing is merged by itself: the studio's command room.merge takes what you did not change, or copy what "
+            "you want by hand and then run room.seen_new." % (name, what))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -723,19 +889,82 @@ def shell():
     # overhead, never seen: it keeps the sky's light off the floor
     roof = B.box((0, 0, 7.3), (30, 34, 0.2), M["wall"])
     roof.visible_camera = False
-    # outside: Harbour's sun low in the dust
-    def beyond(x, z, far):
-        """A place `far` from the eye, seen through (x, z) of the window."""
-        k = far / (BACK - EYE[1])
-        return (EYE[0] + (x - EYE[0]) * k, EYE[1] + far, EYE[2] + (z - EYE[2]) * k)
-    for far, r, name, col, power in ((100, 2.5, "harbour", pal("glow", 27), 1.5), (101, 2.62, "harbour_limb", pal("glow", 23), 1.1),
-                                     (102, 2.9, "harbour_haze", pal("glow", 17), 0.6), (103, 3.3, "harbour_haze2", pal("dust", 9), 0.62),
-                                     (104, 3.9, "harbour_dust", pal("dust", 9), 0.45)):
-        B.ball(beyond(-4.3, 3.9, far), r, B.glow(name, col, power))
+    # outside: the dust of the Shoal (the sun and the world in it are outside()'s)
     B.world(pal("dust", 2), 1.0, dust=pal("dust", 6), dust2=pal("dust", 10), scale=2.2, stars=3.0, seed=9.0)
     light()
     B.camera(EYE, rot=(R(90 - DOWN), 0, 0), lens=LENS)
     return bpy
+
+
+def outside(eye=EYE, back=BACK, stood=STOOD, sun_seen=SUN_SEEN):
+    """Harbour's sun and the world the ark lies at, seen through the window as the game has them: the sun of the system
+    pages and the title (system_bodies.py) and the ball of Harbour's page (harbour_world.py --page), in the colours its
+    model has in the cockpit. Light alone: they throw none into the room. The room's own eye, its window's
+    wall, who the view is drawn for and where the sun is on the glass are this room's, or those given: the bridge behind
+    a talk (views.py) has its own."""
+    import bmesh
+    import bpy
+    import numpy as np
+    from mathutils import Matrix, Vector
+    import blend as B
+    import far_world
+    import systems as S
+    from blend import pal
+    sky, _ = turned_to_the_window(harbour_from_the_ark(), back, stood, sun_seen)
+    eye, stood = Vector(eye), Vector(stood)
+
+    def stand(way, sine, far):
+        """The middle and the radius of a ball `far` off that covers of the window, from the room's eye, what one of
+        that size covers from `stood`; and the turn from the one's way of seeing it to the other's."""
+        x, z = on_the_glass(way, back, stood)
+        glass = Vector((x, back, z))
+        across = (glass - stood).length * math.tan(math.asin(sine))
+        near = (glass - eye).length
+        turn = Vector(way).rotation_difference(glass - eye).to_matrix()
+        return eye + (glass - eye) * (far / near), far * across / math.hypot(across, near), turn
+
+    at, radius, _ = stand(sky["sun"], sky["sun_size"], 160.0)
+    sun = S.flat("sun_harbour", (0, 0, 0), radius)
+    # Its streamers are gold and thin out into the dust: drawn as they are for a black sky, near black at their ends, they
+    # would stand before the lit dust as a cog.
+    nt = sun.data.materials[0].node_tree
+    parts = {n.type: n for n in nt.nodes}
+    picture = parts["TEX_IMAGE"].outputs
+    gold = S.node(nt, "ShaderNodeVectorMath", {"operation": "MAXIMUM"}, {0: picture["Color"], 1: B.lin(pal("glow", 18))[:3]})
+    nt.links.new(gold.outputs[0], parts["EMISSION"].inputs[0])
+    bright = S.node(nt, "ShaderNodeSeparateColor", None, {0: picture["Color"]}).outputs[0]
+    nt.links.new(S.calc(nt, "MULTIPLY", picture["Alpha"], S.calc(nt, "MULTIPLY", bright, 6.0, True)), parts["MIX_SHADER"].inputs[0])
+    sun.matrix_world = Matrix.Translation(at) @ (at - eye).to_track_quat("Y", "Z").to_matrix().to_4x4()
+    made = np.load(os.path.join(S.BUILD, "harbour_world.npz"))
+    at, radius, turn = stand(sky["world"], sky["world_size"] * float(made["radius"]), 120.0)
+    axes = np.array([list(turn @ Vector(a)) for a in sky["axes"]])
+    light = turn @ Vector(sky["light"])
+    mesh = bpy.data.meshes.new("harbour_world")
+    mesh.from_pydata((made["points"] @ axes * radius).tolist(), [], made["faces"].tolist())
+    for name, colour in zip(made["names"], made["colours"]):
+        m = bpy.data.materials.new("harbour_" + str(name))
+        nt = S.new_tree(m)
+        # (lit as a round ball, as its model is: the walls of the rift do not catch the sun by night)
+        up = S.node(nt, "ShaderNodeVectorMath", {"operation": "NORMALIZE"}, {0: S.node(nt, "ShaderNodeTexCoord").outputs["Object"]})
+        lit = S.dot(nt, up.outputs[0], light)
+        # (its dusk kept warm: the palette has no such dull blues, and they come out in blots of ice and green)
+        tones = [(shade, far_world.tone(colour, shade)) for shade in far_world.SHADES]
+        stops = [(shade, B.lin((r, min(g, 0.8 * r), min(b, 0.5 * r)))) for shade, (r, g, b) in tones]
+        glow = S.node(nt, "ShaderNodeEmission", None, {0: S.ramp(nt, lit, stops), 1: 1.0})
+        nt.links.new(glow.outputs[0], S.node(nt, "ShaderNodeOutputMaterial").inputs[0])
+        mesh.materials.append(m)
+    mesh.polygons.foreach_set("material_index", made["grounds"].tolist())
+    mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+    world = bpy.data.objects.new("harbour_world", mesh)
+    world.location = at
+    bpy.context.collection.objects.link(world)
+    S.ghost(world)
+    air = S.air(tuple(at), radius * 1.012, pal("glow", 19), tuple(light), 0.6, 5.0)
+    shape = bmesh.new()                                  # (its far half, seen from inside, would be lit on the night's edge)
+    shape.from_mesh(air.data)
+    bmesh.ops.delete(shape, geom=[f for f in shape.faces if f.normal.dot(at - eye) > 0], context="FACES")
+    shape.to_mesh(air.data)
+    shape.free()
 
 
 def light():
@@ -753,7 +982,8 @@ def desk(M):
     import bpy
     import blend as B
     before = set(bpy.data.objects)
-    warden_figure.build(0)
+    warden_figure.build({})
+    warden_figure.lamps()
     made = set(bpy.data.objects) - before
     # (Its figure is all that hangs from a joint: it is not of the desk.)
     for o in [o for o in made if o.parent or (o.type == "EMPTY" and o.children)]:
@@ -781,6 +1011,7 @@ def desk(M):
 def bridge_room():
     """The room's picture, nobody in it."""
     shell()
+    outside()
     desk(_materials())
     return dict(width=WIDTH, height=HEIGHT, samples=96)
 
@@ -792,12 +1023,37 @@ def main():
     game = sys.argv[-1]
     wrong = 0
     for name, make in FILES.items():
-        path, want = os.path.join(game, name), text(make()) + "\n"
+        path, want = os.path.join(game, name), stamped(text(make()) + "\n")
+        have = None
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                have = f.read()
+        why = None if have is None else improved(have)
         if "--check" in sys.argv[1:-1]:
-            have = open(path, encoding="utf-8").read() if os.path.exists(path) else None
-            if have != want:
-                print("%s is not what tools/bridge_room.py writes" % name)
+            if why and not why.startswith("it cannot be read"):
+                print("%s was not compared with what tools/bridge_room.py writes, because %s." % (name, why))
+                told = moved_on(name, path, have, want)
+                if told:
+                    print(told)
+            elif have != want:
+                print("%s is not what tools/bridge_room.py writes." % name)
                 wrong = 1
+            continue
+        if why is None and have is not None and have != want and '"made_print"' not in have:
+            why = "it has no fingerprint, so it cannot be told whether somebody changed it"
+        if why:
+            with open(path + ".new", "w", encoding="utf-8") as f:
+                f.write(want)
+            print("%s was left as it is, because %s. What the generator makes now was written to %s.new: "
+                  "copy what you want from it into %s." % (name, why, name, name))
+            # (Changed by hand and not yet taken over: where what is made now is still the version
+            # it started from, a copy of that is kept while it can be.)
+            if not os.path.exists(path + ".base") and '"made_print": "%s"' % version_of(want) in have:
+                with open(path + ".base", "w", encoding="utf-8") as f:
+                    f.write(want)
+            told = moved_on(name, path, have, want)
+            if told:
+                print(told)
             continue
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:

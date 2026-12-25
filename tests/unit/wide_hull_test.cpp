@@ -68,7 +68,8 @@ struct sortie {
         spec.radius = radius;
         spec.model = 4;
         spec.hull = std::move(hull);
-        spec.dock = dock;
+        if (dock)
+            spec.ports = {*dock};
         return w.add_scenery(spec);
     }
     void frame(int throttle) {
@@ -362,13 +363,13 @@ TEST(wide_hull, a_dock_or_hull_the_pack_made_wrong_is_refused_and_a_dock_is_hash
     spec.radius = 100;
     wide::dock_spec bad;
     bad.tolerance = 0;
-    spec.dock = bad;
+    spec.ports = {bad};
     EXPECT_EQ(s.w.add_scenery(spec), -1);
     bad = {};
     bad.approach = 1; // under the default tolerance of 20
-    spec.dock = bad;
+    spec.ports = {bad};
     EXPECT_EQ(s.w.add_scenery(spec), -1);
-    spec.dock = std::nullopt;
+    spec.ports.clear();
     spec.hull.assign(65, box(0, 0, 0, 1, 1, 1));
     EXPECT_EQ(s.w.add_scenery(spec), -1);
     // A dock changes the hash only through its own words: it is the same fight otherwise.
@@ -406,18 +407,18 @@ TEST(wide_hull, the_packs_hull_and_dock_keys_are_read_and_checked_and_left_out_m
     const auto bare = with("");
     ASSERT_TRUE(bare) << bare.error().message;
     EXPECT_TRUE(bare->scenery.second.places.at("harbour").hull.empty());
-    EXPECT_FALSE(bare->scenery.second.places.at("harbour").dock);
+    EXPECT_TRUE(bare->scenery.second.places.at("harbour").ports.empty());
     const auto given = with(R"(, "hull": [{"from": [-10, -20, -5], "size": [20, 40, 10],
             "turn": [0, 0, 8192]}], "dock": {"at": [0, -300, 40], "tolerance": 25, "hold": 9})");
     ASSERT_TRUE(given) << given.error().message;
     const auto& ark = given->scenery.second.places.at("harbour");
     ASSERT_EQ(ark.hull.size(), 1u);
     EXPECT_EQ(ark.hull[0].roll, 8192);
-    ASSERT_TRUE(ark.dock);
-    EXPECT_EQ(ark.dock->at, (std::array<int, 3>{0, -300, 40}));
-    EXPECT_EQ(ark.dock->tolerance, 25);
-    EXPECT_EQ(ark.dock->hold, 9);
-    EXPECT_EQ(ark.dock->approach, 80); // (the default)
+    ASSERT_EQ(ark.ports.size(), 1u);
+    EXPECT_EQ(ark.ports[0].at, (std::array<int, 3>{0, -300, 40}));
+    EXPECT_EQ(ark.ports[0].tolerance, 25);
+    EXPECT_EQ(ark.ports[0].hold, 9);
+    EXPECT_EQ(ark.ports[0].approach, 80); // (the default)
     EXPECT_FALSE(with(R"(, "dock": {"tolerance": 25})")) << "'at' is needed";
     EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "tolerance": 50, "approach": 10})"));
     EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "speed": 256})"));
@@ -443,9 +444,9 @@ TEST(wide_hull, a_hull_unit_and_a_docked_word_are_read_and_checked) {
     ASSERT_TRUE(given) << given.error().message;
     const auto& place = given->scenery.second.places.at("harbour");
     EXPECT_EQ(place.hull_unit, 16);
-    ASSERT_TRUE(place.dock);
-    EXPECT_EQ(place.dock->docked, "Docked.");
-    EXPECT_TRUE(bare->scenery.second.places.at("harbour").dock == std::nullopt);
+    ASSERT_EQ(place.ports.size(), 1u);
+    EXPECT_EQ(place.ports[0].docked, "Docked.");
+    EXPECT_TRUE(bare->scenery.second.places.at("harbour").ports.empty());
     EXPECT_FALSE(with(R"(, "hull_unit": 0)"));
     EXPECT_FALSE(with(R"(, "hull_unit": 65)"));
     EXPECT_FALSE(with(R"(, "hull_unit": 1.5)"));
@@ -455,4 +456,138 @@ TEST(wide_hull, a_hull_unit_and_a_docked_word_are_read_and_checked) {
     EXPECT_TRUE(
         with(R"(, "hull_unit": 16, "hull": [{"from": [-16000, 0, 0], "size": [32000, 1, 1]}])"));
     EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "docked": 5})"));
+}
+
+// ---- what a hull does to a ship that runs into it ---------------------------------------------
+
+namespace {
+
+/// A tug of 512 mass units coasting at a block with a port whose mark is just inside its near
+/// face, with the rules a ram goes by: 80 points at a speed of 330 for a reduced mass of 441.
+struct bumping {
+    rig r;
+    wide::wide_world w;
+    int ark = -1;
+    static fight_world numbers_of() {
+        auto n = numbers();
+        n.damage_ref = 80, n.damage_ref_speed = 330, n.damage_ref_mass = 441;
+        n.damage_cap = 120, n.damage_floor_speed = 220, n.damage_by_energy = 1;
+        n.player_mass = 512, n.bump_rest_frames = 10;
+        return n;
+    }
+    explicit bumping(int bump_speed, int percent = 100, bool ported = true)
+        : w(r.env, numbers_of()) {
+        wide::spawn_player(w);
+        w.bodies[0].at = {0, 0, 0};
+        w.bodies[0].top_speed = 200;
+        w.bodies[0].radius = 20;
+        w.damage_unit = 1;
+        wide::scenery_spec spec;
+        spec.at = {0, 1000 * 256, 0};
+        spec.radius = 200;
+        spec.model = 4;
+        spec.hull = block();
+        if (ported) {
+            auto dock = dock_before_the_block();
+            dock.at = {0, -90, 0};
+            dock.approach = 120;
+            spec.ports = {dock};
+        }
+        spec.bump_speed = bump_speed;
+        spec.bump_percent = percent;
+        ark = w.add_scenery(spec);
+    }
+    void coast(int speed) {
+        w.bodies[0].drift = {0, 1 << 16, 0};
+        const int unit = (1 << 16) / w.velocity_in_speed_units(0)[1];
+        w.bodies[0].drift = {0, speed * unit, 0};
+    }
+    /// Frames of flight; the damage points of the blows struck in them, and how many there were.
+    std::pair<int, int> fly(int frames, int push = 0) {
+        int points = 0, blows = 0;
+        for (int f = 0; f < frames; ++f) {
+            if (push != 0)
+                coast(push);
+            w.events.clear();
+            frame_input in;
+            w.step(in, nullptr);
+            for (const auto& e : w.events)
+                if (e.what == event::kind::player_struck)
+                    points += e.value, ++blows;
+        }
+        return {points, blows};
+    }
+    /// How far ahead of where it began the tug is, in units.
+    int ahead() const { return w.bodies[0].at.y / 256; }
+};
+
+} // namespace
+
+TEST(wide_hull, a_slow_ship_passes_the_hull_near_a_port_and_is_not_hurt) {
+    bumping b(26);
+    b.coast(20);
+    const auto [points, blows] = b.fly(400);
+    EXPECT_EQ(blows, 0);
+    EXPECT_GT(b.ahead(), 1000 - 100) << "it went into the block, as the final approach lets it";
+}
+
+TEST(wide_hull, a_fast_ship_is_stopped_at_the_hull_beside_a_port_and_struck_once) {
+    bumping b(26);
+    b.coast(64);
+    const auto [points, blows] = b.fly(200);
+    EXPECT_EQ(blows, 1);
+    EXPECT_EQ(points, 3);
+    EXPECT_LT(b.ahead(), 900) << "the face of the block is 900 units ahead";
+}
+
+TEST(wide_hull, the_blow_is_as_hard_as_the_speed_and_the_percent_make_it) {
+    const auto struck = [](int speed, int percent) {
+        bumping b(26, percent);
+        b.coast(speed);
+        return b.fly(speed < 40 ? 500 : 200);
+    };
+    EXPECT_EQ(struck(26, 100), (std::pair<int, int>{1, 1}));
+    EXPECT_EQ(struck(26, 300), (std::pair<int, int>{2, 1}));
+    EXPECT_EQ(struck(64, 300), (std::pair<int, int>{10, 1}));
+    EXPECT_EQ(struck(180, 100), (std::pair<int, int>{28, 1})) << "no floor of a ram's applies";
+}
+
+TEST(wide_hull, pushing_on_the_hull_is_one_blow_until_the_ship_has_been_clear_of_it) {
+    bumping b(26);
+    EXPECT_EQ(b.fly(150, 64).second, 1) << "pushed at it in every frame";
+    b.w.bodies[0].drift = {0, 0, 0};
+    b.w.bodies[0].at = {0, 700 * 256, 0};
+    EXPECT_EQ(b.fly(11).second, 0);
+    EXPECT_EQ(b.fly(100, 64).second, 1) << "clear for the rest's frames: a new blow";
+}
+
+TEST(wide_hull, a_body_with_no_port_or_no_bump_speed_never_hurts) {
+    for (auto [speed, ported] : {std::pair{0, true}, std::pair{26, false}}) {
+        bumping b(speed, 100, ported);
+        b.coast(180);
+        EXPECT_EQ(b.fly(200).second, 0) << speed << ' ' << ported;
+    }
+    bumping plain(0), unasked(0, 300);
+    plain.coast(64), unasked.coast(64);
+    plain.fly(200), unasked.fly(200);
+    EXPECT_EQ(plain.w.hash(), unasked.w.hash());
+}
+
+TEST(wide_hull, a_blow_is_told_to_the_screen_as_a_ram_is) {
+    bumping b(26);
+    b.coast(64);
+    bool rammed = false, bumped = false, felt = false;
+    for (int f = 0; f < 200; ++f) {
+        b.w.events.clear();
+        frame_input in;
+        b.w.step(in, nullptr);
+        for (const auto& e : b.w.events) {
+            rammed = rammed || e.what == event::kind::rammed;
+            bumped = bumped || e.what == event::kind::bumped;
+            felt = felt || (e.what == event::kind::impact && (e.value & 0xA00) == 0xA00);
+        }
+    }
+    EXPECT_TRUE(rammed);
+    EXPECT_TRUE(bumped);
+    EXPECT_TRUE(felt);
 }

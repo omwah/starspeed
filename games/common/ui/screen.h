@@ -43,16 +43,21 @@ struct screen_context {
     std::int32_t sub_tick = 65536;
 
     /// Starts the sound of this name (`games/common/audio/cue_names.h`), if there is a player.
-    void play(std::string_view name) const {
+    void play(std::string_view name, double fade_in = 0) const {
         if (sound)
-            sound->play(name);
+            sound->play(name, fade_in);
+    }
+    /// Fades the tune playing out over `seconds`.
+    void fade_music(double seconds) const {
+        if (sound)
+            sound->fade_out_music(seconds);
     }
     /// Whether the game has a cue of this name (false with no player: nothing would be heard).
     bool has_cue(std::string_view name) const { return sound && sound->has_cue(name); }
     /// Starts the sound of this name as a voice that can be stopped (see `stop_voice`); 0 when
     /// nothing was started.
-    audio::voice_id start_voice(std::string_view name) const {
-        return sound ? sound->play_voice(name) : 0;
+    audio::voice_id start_voice(std::string_view name, double fade_in = 0) const {
+        return sound ? sound->play_voice(name, fade_in) : 0;
     }
     /// Fades a voice `start_voice` returned out over `fade_seconds` and stops it. (Without a player
     /// there is nothing to stop; a sound switched off has stopped what it played already.)

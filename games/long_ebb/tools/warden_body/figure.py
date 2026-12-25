@@ -1,4 +1,4 @@
-"""The Warden at a person's size, whole: the approved head and jaw (lib/warden.py) on a body with arms and legs.
+"""The Warden at a person's size, whole: the approved head and jaw (tools/warden.py) on a body with arms and legs.
 
 Metres; the feet stand on z = 0 and it looks along -y. `Warden()` builds it once; `pose(p)` moves it: the coat, the
 mantle and the sleeve are cloth whose points are worked out anew, the rest are stiff parts on joints. A pose is a
@@ -18,6 +18,9 @@ from blend import pal
 
 R = math.radians
 EYES = "dark"                    # which eyes (eyes.py): amber, dark, tall
+FACE = "feather"                 # the face (owl.py): heart, feather, rings; None: the first mask, with EYES
+SHAPE = "square1"                # that face's head (owl.SHAPES)
+COLOUR = "tawny"                  # the glaze of the mask and the limbs (owl.COLOURS); None: white
 HEAD = .360                      # metres to a unit of the head's own space
 NECK = (0.0, .012, 1.512)        # the head's pivot: the top of the neck, at the chin's height
 SHOULDER = (.180, .012, 1.392)
@@ -100,19 +103,29 @@ def enamel(name, chips=.60, stain=.74):
     """The mask's glaze on a limb: white, crazed, stained, and chipped to the iron here and there."""
     N = S.Nodes(name)
     nt, lin = N.nt, B.lin
-    base = N.mix(N.ramp(N.noise(13.0, 5), .42, stain), lin(pal("vellid", 14)), lin(pal("paint", 13)))
-    base = N.mix(N.math("MULTIPLY", N.ramp(N.noise(5.0, 6), .52, .72), .55), base, lin(pal("vellid", 9)))
+    import owl
+    C = owl.COLOURS[COLOUR] if FACE and COLOUR else None          # the limbs wear the mask's colours, and its spots
+    light, patch, deep, line = (C["limb"], C["face"], C["stain"], C["crack"]) if C else (pal("vellid", 14), pal("paint", 13), pal("vellid", 9), pal("paint", 8))
+    base = N.mix(N.ramp(N.noise(13.0, 5), .42, stain), lin(light), lin(patch))
+    base = N.mix(N.math("MULTIPLY", N.ramp(N.noise(5.0, 6), .52, .72), .55), base, lin(deep))
+    if C:
+        d = nt.nodes.new("ShaderNodeTexVoronoi")
+        d.inputs["Scale"].default_value, d.inputs["Randomness"].default_value = 36.0, .55
+        nt.links.new(N.co, d.inputs["Vector"])
+        base = N.mix(N.math("MULTIPLY", N.ramp(d.outputs["Distance"], .46, .36), .6), base, lin(C["rim"]))
+        base = N.mix(N.ramp(d.outputs["Distance"], .30, .24), base, lin(C["spot"]))
     v = nt.nodes.new("ShaderNodeTexVoronoi")
     v.feature = "DISTANCE_TO_EDGE"
     v.inputs["Scale"].default_value = 58.0
     nt.links.new(N.co, v.inputs["Vector"])
-    base = N.mix(N.ramp(v.outputs["Distance"], .030, 0.0), base, lin(pal("paint", 8)))
+    base = N.mix(N.ramp(v.outputs["Distance"], .030, 0.0), base, lin(line))
     n = N.noise(24.0, 7, .62)
     rim, chip = N.ramp(n, chips + .045, chips + .055), N.ramp(n, chips + .060, chips + .068)
     base = N.mix(rim, base, lin(pal("paint", 7)))
     base = N.mix(chip, base, lin(pal("grey", 3)))
     base = N.mix(N.math("MULTIPLY", N.ramp(N.hollow(.03), .9, .3), .7), base, (.010, .007, .005, 1))
     b = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    b.inputs["Metallic"].default_value = C["metal"] if C else 0
     N.put(b.inputs["Base Color"], base)
     N.put(b.inputs["Roughness"], N.math("ADD", .22, N.math("MULTIPLY", chip, .35)))
     N.put(b.inputs["Coat Weight"], N.math("SUBTRACT", .35, N.math("MULTIPLY", chip, .35)))
@@ -350,6 +363,9 @@ class Warden:
 
     # ---- the head, as approved
     def _head(self):
+        old.FACE = FACE
+        import owl
+        owl.SHAPE, owl.COLOUR = SHAPE, COLOUR if FACE else None
         old.build(dict(right="desk", left="desk", lids=.18))
         self.head = bpy.data.objects["head"]
         for o in old.figure_parts:
@@ -368,7 +384,7 @@ class Warden:
         for o in old.eye_parts:                                  # (its first eyes; eyes.py makes the new ones)
             bpy.data.objects.remove(o)
         import eyes
-        self.eyes = eyes.Eyes(self.head, bpy.data.materials["enamel"], EYES)
+        self.eyes = eyes.Eyes(self.head, bpy.data.materials["enamel"], EYES if not FACE else old._owl().K["look"], old._owl() if FACE else None)
         for o in self.head.children:
             if o.type == "LIGHT":
                 self.lights.append((o, o.data.energy * (HEAD / 1.55) ** 2, None))

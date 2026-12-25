@@ -1,13 +1,16 @@
 # starspeed-studio
 
+New to it? [The guide](studio-guide.md) makes a first scene and a first encounter, step by step.
+
 The editor of packs' scenes. It works on a pack's own files and has no format of its own. What there is of it so far
-is its core and its command line: it looks at a pack, changes the set files of 3D scenes and rooms, takes a change
-back, copies a 3D scene, checks the pack and draws a moment of a scene or a room to a picture. It has a first window for
-3D scenes, described [below](#the-window).
+is its core and its command line: it looks at a pack, changes the set files of 3D scenes and rooms, edits conversations, takes a change
+back, copies a 3D scene, checks the pack and draws a moment of a scene or a room to a picture. It edits encounters too. It has a first window for
+3D scenes, conversations, rooms and encounters, described [below](#the-window).
 
 ```
 starspeed-studio [--by NAME] [--game FILE] [--history DIR] <pack dir> <command> [name=value ...]
 starspeed-studio [options] <pack dir> session
+starspeed-studio [options] <pack dir> agent
 ```
 
 Every answer is one line of JSON: `{"ok": true, "result": ...}` or `{"ok": false, "error": "..."}`. A value that
@@ -26,6 +29,11 @@ A command that changes the pack saves it at once. `session` reads one command a 
 `{"command": "scene.set_camera", "args": {...}}`, and holds the changes until `save`; `render`, `scene.log` and
 `check` then work on the changes held, in a copy of the pack.
 
+`agent` serves the commands to an AI agent's program by the Model Context Protocol, one JSON message a line on the
+input and output. Each command is a tool, named with `_` for the dot (`scene_set_camera`); `save`, `discard` and
+`describe` are not tools, since every change is saved at once and the protocol lists the tools itself. Its changes are
+kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai-agent).
+
 ## Commands
 
 | Command | What it does |
@@ -37,8 +45,15 @@ A command that changes the pack saves it at once. `session` reads one command a 
 | `scene.remove_body`, `scene.remove_camera` | takes one away, unless the scene's script names it |
 | `scene.copy`, `scene.shots` | a new scene of the studio's own (below) |
 | `check` | what `starspeed-pack check` says of the pack |
+| `movement.list`, `sound.list` | the movements and the values each takes; the pack's sounds and tunes |
+| `timeline.new`, `timeline.show`, `timeline.set` | a new [timeline scene](#timeline-scenes); its clips; its tempo and length |
+| `clip.add`, `clip.set`, `clip.remove` | a clip of a timeline: a movement, a camera shot, a sound, music or a pattern's use |
+| `pattern.add`, `pattern.set`, `pattern.copy`, `pattern.remove` | patterns: clips used in several places |
 | `render` | the picture of a scene or a room after a tick, or after each of several |
 | `scene.log` | the calls a 3D scene makes, each with its tick (`--log`) |
+| `room.info`, `room.click` and the others | what a [room](#rooms) holds and does |
+| `talk.list`, `talk.show` and the others | the [conversations](#conversations) |
+| `encounter.list`, `encounter.show` and the others | the [encounters](#encounters) |
 | `history`, `undo`, `redo`, `save`, `discard` | the changes made |
 
 The pictures and the log are made by `starspeed` itself (the one beside `starspeed-studio`, or `--game`), with no
@@ -46,7 +61,7 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 
 ## What it writes and what it leaves alone
 
-- Only set files (`scenes/3d/*.json`, `rooms/*.json`) and scripts. A change to a set file keeps the rest of the
+- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - A set file the game's own reader does not take is left alone, and so is any change that would make one.
 - A script a person wrote is only read: the studio never changes it. The set file of its scene is changed as any
@@ -56,41 +71,224 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 - The undo history is kept outside the pack: in `starspeed-studio` in the user's state folder
   (`XDG_STATE_HOME`, `~/.local/state`, `%LOCALAPPDATA%`), or `STARSPEED_STUDIO_STATE`, or `--history`.
 
+## Conversations
+
+A conversation is named as the [index](dialogue-graph.md#the-index) names its graph. A change writes the graph and
+the words together as one step, keeps the rest of both files as it was, and is made only if the game's own readers
+take both.
+
+```
+starspeed-studio my-pack talk.list
+starspeed-studio my-pack talk.show talk=wickers
+starspeed-studio my-pack talk.add_state talk=wickers state=berth_later text="Come back when you have thought." then=hub
+starspeed-studio my-pack talk.add_answer talk=wickers state=berth values='{"text": "Let me think.", "target": "berth_later"}'
+starspeed-studio my-pack talk.play talk=wickers state=berth
+starspeed-studio my-pack talk.render talk=wickers state=berth out=berth.png
+```
+
+| Command | What it does |
+|---|---|
+| `talk.list`, `talk.show` | the conversations; one conversation's states, what each says and offers, and its variables |
+| `talk.check` | states never reached, states that may leave the player with no answer, answers that do nothing, words that take more than three captions, words and replies never used |
+| `talk.play` | walks it with the game's own walker: `state=` to start at, `values=` set by hand, `picks=` the answers taken; says what is offered and why anything is left out |
+| `talk.render` | the talk screen at a state, drawn by the game: `values=`, `caption=` (needs a studio built with its window) |
+| `talk.set_words` | what a state says |
+| `talk.set_answer`, `talk.add_answer`, `talk.remove_answer` | an answer: a `line` of the list, which may have a condition (`when`), or a `button` |
+| `talk.add_state`, `talk.remove_state`, `talk.rename_state`, `talk.set_state`, `talk.set_start` | the states and where the talk starts |
+| `talk.place` | where the window draws each state's box, kept in the graph file under `_studio`, which the game passes over |
+
+In the window, the **Talk** workspace (`window talk=NAME [state=NAME]` opens it) shows the conversations, the values
+to try them with, a graph of the states, their words with a mark where one caption ends and the next begins, the
+talk screen as the game draws it with the answers offered under it, and an inspector of the state chosen. An answer
+clicked under the picture goes on to where it leads. It shows a talk as a call only, not as a room shows it, and it
+cannot make a new conversation or edit a call's settings.
+
+## Encounters
+
+[Encounters](encounters.md) are files of their own, and these commands look at and change them:
+
+| Command | What it does |
+|---|---|
+| `encounter.list`, `encounter.show name=N` | the encounters; one of them, whether the studio may change it, and what the checker says of it |
+| `encounter.options` | what one can name: systems, species and their kinds of ship, the ship's bays |
+| `encounter.new name=N at=SYSTEM`, `encounter.copy name=N to=M` | a new one; a copy |
+| `encounter.set name=N values={...}` | any member but the ships; `player`, `keeps` and `bodies` are merged, and `null` takes a member away |
+| `encounter.add_ship name=N species=S kind=K place=[x,y,z]` | one more ship, with `heading` and `pitch` if wanted |
+| `encounter.set_ship name=N ship=1 values={...}`, `encounter.remove_ship name=N ship=1` | ships are counted from 1, as the checker counts them |
+| `encounter.why name=N values={"var": 1} seen=0` | whether it would happen, question by question |
+| `render encounter=N out=FILE.png` | the cockpit as the game draws it, 140 ticks in |
+
+The studio changes an encounter only if it wrote the file: it says so under the key `_studio`, with a checksum of the
+rest. A file written or changed by hand is only read; `encounter.copy` makes one the studio can change. To try one, run
+`starspeed --data <pack> --encounter N`.
+
+```
+starspeed-studio my-pack encounter.new name=ambush at=Margin
+starspeed-studio my-pack encounter.add_ship name=ambush species=vellid kind=kite place=[0,6000,0] heading=32768
+starspeed-studio my-pack render encounter=ambush out=ambush.png
+```
+
 ## A scene of the studio's own
 
 `scene.copy scene=ashgate_hail to=quiet_hail` copies the set file and writes `scripts/studio/quiet_hail.lua`,
 which shows each camera of the set in turn; `scene.shots` changes which cameras, in what order and for how long.
 The movements, words and sounds of a hand-written script are not copied. The game loads every script of
 `scripts/studio/` itself ([packs](packs.md#a-games-own-module-script-and-mods)), so no other file is changed.
+A new scene's name may not start with `room_`: the studio keeps those file names for the scripts of rooms.
+
+## Timeline scenes
+
+A timeline scene is made of clips on beats (to a quarter of a beat; 120 beats a minute unless told otherwise). The
+studio writes it as `scripts/studio/NAME.lua`, a table that the game's `starspeed.timeline` module plays
+([3D scenes](scenes-3d.md#movements-and-timelines)).
+
+```
+starspeed-studio my-pack timeline.new scene=fly_by beats=20
+starspeed-studio my-pack scene.set_body scene=fly_by id=tug values='{"model": "ships:tug", "at": [0, -4800, 0]}'
+starspeed-studio my-pack clip.add scene=fly_by clip='{"at": 0, "beats": 8, "kind": "move", "body": "tug",
+    "movement": "starspeed.fly_to", "params": {"to": [600, -1000, 100], "speed": 600}}'
+starspeed-studio my-pack clip.add scene=fly_by clip='{"at": 0, "kind": "music", "cue": "music.title",
+    "beats": 20, "fade_in": 2, "fade_out": 4}'
+```
+
+`timeline.new` also takes `from=SCENE`, which copies that scene's set file (its bodies and cameras, not its script).
+The kinds of clip, each with `at` (its beat) and what follows:
+
+| Kind | Keys |
+|---|---|
+| `move` | `body`, `movement`, `version`, `params`, `beats` (a movement may run past the scene's end, which cuts it off) |
+| `camera` | `camera`, `blend` |
+| `cockpit` | `cockpit` (of the set file), `hud` |
+| `sound` | `cue`, `beats`, `fade_in`, `fade_out`, `row` |
+| `music` | `cue`, `beats`, `fade_in`, `fade_out` |
+| `words` | `text`, `speaker`, `beats` (left out: until other words) |
+| `choice` | `answers`, `default`, `words`, `speaker`, `name`, `timeout` |
+| `fade` | `fade` (`"out"` or `"in"`), `to` (`"black"` or `"white"`), `beats` |
+| `values` | `cockpit` and `values` (the readings of `s.readings`), or `body` and `values` (`lights`); with `beats` the numbers go to their new values over that time |
+| `glow` | `body`, `level`, `beats` (to go to it over a time) |
+| `drive` | `level`, `beats`, `ease`, `along` |
+| `blow` | `body`, `weapon`, `result`, `from`, `damage` |
+| `blast` | `body` |
+| `shake` | `amount`, `beats` |
+| `pattern` | `pattern` |
+
+A body cannot make two movements at once, nor two tunes play, two lines of words be up or two fades run. At a choice
+the timeline holds until it is answered, and every later clip comes that much later; what was chosen is told to the
+pack's script by `scene3d_choice`. In the window the default answer is taken unless answers are given; `render` and
+`scene.log` wait at a choice with no `timeout` unless they are given `answers=[1]`. A compass may name a system given to the scene:
+`"compass": {"from_arg": "to", "bearing": 0, "elevation": 0, "in_sight": true}`. A pattern is changed in one place
+for all its uses; `pattern.copy` makes one that can be changed for one use. The sounds and tunes are the pack's own,
+by their names in `cues.json`: making them is done outside the studio.
+
+A timeline has no clips yet for pictures and captions over the picture, shots, beams or boxes of its own, and a
+choice cannot lead to different clips: a scene that needs those is written by hand.
+
+## Rooms
+
+| Command | What it does |
+|---|---|
+| `room.info` | a room's set, its things (objects and actors), what a click on each does, and what is wrong |
+| `room.set_thing`, `room.remove_thing` | changes, adds or takes away an object, an actor (it has a `costume`) or, with `entry=true`, an entry |
+| `room.set` | the room's own keys: `outline`, `backdrop`, `walkable`, `walk_behinds`, `scale` |
+| `room.click` | the steps a click on a thing takes (without `steps`, shows them; an empty list takes them away) |
+| `room.triggers` | what happens by itself: as the room is entered, or again and again |
+| `room.take_over`, `room.merge`, `room.seen_new` | makes a generated room yours; merges what the generator changed; says you have looked |
+| `room.copy`, `room.new` | a room of the studio's own, from another room or on a picture of `pictures/` |
+| `room.try` | a picture of the room after a click on a thing, as the game plays it |
+
+```
+starspeed-studio my-pack room.set_thing room=bridge id=brass_lamp values='{"name": "A brass lamp", "area": {"box": [1050, 800, 90, 90]}, "walk_to": [1010, 900]}'
+starspeed-studio my-pack room.click room=bridge id=brass_lamp steps='[{"do": "say", "text": "Somebody keeps it polished."}]'
+starspeed-studio my-pack room.try room=bridge id=brass_lamp out=lamp.png
+```
+
+A **step** is one of `say` (`text`, `by`), `face` (`who`, `facing`), `walk` (`who`, `to`), `state` (`of`, `state`),
+`play` (`of`, `tag`, `wait`), `show` and `hide` (`of`), `sound` (`cue`), `wait` (`ticks`), `set` (a room variable:
+`var`, `to`), `go` (`room`, `entry`), `leave` and `talk` (`with`, `species`). Any step takes `"if": {"var": name,
+"is": n}` (or `"not"`, `"at_least"`, `"below"`); a name with a `.` in it is a game variable, any other one of the
+room's own. A **trigger** is `{"when": "enter", "entry": name, "first": true, "steps": [...]}` or `{"when": "every",
+"ticks": 700, "steps": [...]}`. With `first`, the entry's name has at most 19 letters. A thing that a click or a trigger
+names cannot be removed until that step is taken out. Nothing happens yet when somebody walks to a place.
+
+The studio keeps a room's steps and triggers in `scripts/studio/room_<name>.lua`: plain Lua, with the same held as
+data in its second line. Where a script a person wrote registers the room, the studio's script adds to it with
+[`room_add`](rooms.md#registering-a-room): it can answer clicks on things that script does not answer (where both
+do, the person's script wins), and it cannot declare talks.
+
+**Set files made by something else.** A set file with `made_by` (a generator writes it) or with a Tiled map beside it
+(`rooms/<name>.tmj`) would be written over, so the studio does not change it as it stands. New objects for such a
+room go into the studio's script.
+
+**Improving a generated room.** `room.take_over` (**Improve this room** in the window) makes the set file yours:
+`made_by` gives way to `"improved_from"`, the studio changes it freely, and a copy of the version you started from is
+kept beside it as `rooms/<name>.json.base`, named by `base_print`. The generator then leaves your file alone and
+writes what it makes now as `rooms/<name>.json.new`; so does `starspeed-pack room import` for a Tiled map. A
+generator that records a fingerprint (`made_print`) treats a file changed by hand in any editor the same way.
+
+When what is made now is no longer the version you started from, the generator, `check` and `room.info` say so and
+name what was changed, added or taken away. Nothing is merged by itself. `room.merge` (**Merge the new version**)
+goes thing by thing (objects, actors, entries, and each of the room's own values): what you did not touch takes the
+new version, what only you changed stays, and what both changed stays yours and is listed. `room.info` and the window
+say beforehand what it would do, and `undo` takes it back. Floor outlines and walk-behinds have no names, so each is
+merged as a whole list. The room's pictures are not made again: where things moved, make them yourself. Or copy what
+you want by hand and run `room.seen_new` (**I have looked at the new version**), so that the newer version is the one
+compared with. The studio
+and the pack check see a generator's changes only once it has been run; for a Tiled map the check imports it itself.
 
 ## The window
 
 ```
 starspeed-studio my-pack
 starspeed-studio [options] my-pack window [scene=NAME] [tick=N]
+starspeed-studio [options] my-pack window talk=NAME [state=NAME]
+starspeed-studio [options] my-pack window room=NAME [select=ID]
+starspeed-studio [options] my-pack window encounter=NAME [select=player|ship:N]
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
-runs at the bottom. What there is of it:
+runs at the bottom. It has one workspace each for scenes, conversations, rooms and encounters, chosen at the top; each keeps its
+own arrangement of panels. The scene's:
 
 - **Browser:** the pack's scenes, the bodies and cameras of the scene chosen, and its files.
-- **Preview:** the scene's own cameras, drawn by the game itself at the moment chosen, without sound. The fields
+- **Preview:** the scene's own cameras, drawn by the game itself at the moment chosen, with its sounds and music
+  while it plays (the Sound box turns them off; music made only for the MT-32 is silent here). The fields
   above the picture hold what the scene's script is given (a scene set where its trigger was is given the first
   system, until told otherwise) and the answers taken at its choices (else the defaults). No key is waited for.
 - **Inspector:** the values of the camera or body chosen. A change is held and shown, and written by Save.
-- **Playlist:** what the scene does, taken from `scene.log`, on a ruler of bars at the tempo chosen. It is read only.
+- **Playlist:** for a timeline scene, its clips, one row for the camera (and cockpits), each body and its effects, each
+  cockpit's instruments, the patterns, words, fades, the drive, shakes, sounds and music. Right-click a row to add, drag a clip to move it and its right end to make it longer, Delete removes it,
+  and the Inspector holds its values. It can show the scene or one pattern. New timeline scene (in the Browser) makes
+  one; it is saved at once. For any other scene the playlist shows what the scene does, taken from `scene.log`, and
+  is read only.
 - **Transport:** play, pause, loop, undo, redo, what the checker says, and Play in the game (with the pack as saved).
 
-Space plays; Home goes to the start; the arrows step a tick, a second with Shift; Ctrl+S saves; Ctrl+Z and Ctrl+Y
-undo and redo; F5 reads the pack again. A set file changed by something else is noticed and read again. Panels can
+In the scene's workspace Space plays, Home goes to the start and the arrows step a tick, a second with Shift. In
+every workspace Ctrl+S saves, Ctrl+Z and Ctrl+Y undo and redo, and F5 reads the pack again. A scene's set file or a
+conversation changed by something else is noticed and read again; a room is read again with F5. Panels can
 be dragged to dock elsewhere or float in the window, and are found as they were left.
 
-There is no free view of the stage, no moving of things with the mouse, and no rooms, conversations or encounters
-yet. The window brings its own fonts, Noto Sans and DejaVu Sans Mono
-([their licences](../../../app/studio/fonts/README.md)).
+**Room** (at the top) shows a room as the game draws it, with its floor (and holes), its things and what hides the
+pilot laid over it. Choose a thing to see its values and the steps a click takes; drag it, the place the pilot stands
+to use it, an entry, or a corner of the floor or of what hides. Add a thing draws a new one with a box; Show what a
+click does draws the room after the click. With no thing chosen, the inspector has the room's outline setting, what
+happens by itself and Copy. What the studio may not change is greyed, with the reason.
 
-`window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID` or
-`select=body:ID`, `width=N`, `height=N`, `language=CODE`).
+**Encounter** (at the top) shows a map of an encounter from above and from the side, with each ship at its true size
+and a line for its nose. Drag a ship or yours to move it, the dot at its nose to turn it, and double-click to place
+one more. The inspector holds the ship or yours, or with neither chosen the encounter: where, how often, the
+conditions, what stays and what is changed while it lasts. **Would it happen?** answers each question with the values
+you give it, under what the checker says. The wheelhouse picture is the game's own. **Try it now** (or Play in the
+game) starts the game on the encounter, once it is saved. Worlds and suns are not on the map: an encounter changes only
+how hard they pull, and cannot move them.
+
+There is no free view of a scene's stage and no moving of a scene's things with the mouse.
+Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
+Mono ([their licences](../../../app/studio/fonts/README.md)).
+
+`window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID`,
+`select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `language=CODE`), with `talk=NAME [state=NAME]` the
+Talk workspace, with `room=NAME [select=ID]` the Room workspace, and with `encounter=NAME [select=ship:N]` the
+Encounter workspace.
 
 ### Words
 

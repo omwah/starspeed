@@ -333,6 +333,63 @@ TEST(mesh_list, reads_a_meshs_decal_gap_and_how_the_lamps_glow) {
         EXPECT_TRUE(supply::read_mesh_list_json(glow(R"("most": )" + std::to_string(bound)), "x"));
 }
 
+TEST(mesh_list, reads_whether_a_mesh_is_closed) {
+    const auto plain = supply::read_mesh_list_json(two_meshes, "models/ships.json");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_FALSE(plain->entries[0].closed);
+    const auto closed = supply::read_mesh_list_json(
+        R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5, "closed": true}]})", "x");
+    ASSERT_TRUE(closed) << closed.error().message;
+    EXPECT_TRUE(closed->entries[0].closed);
+    const auto bad = supply::read_mesh_list_json(
+        R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5, "closed": 1}]})", "x");
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("mesh 0: 'closed' must be true or false"), std::string::npos)
+        << bad.error().message;
+}
+
+TEST(mesh_list, reads_the_picture_a_ball_is_painted_from) {
+    const auto list = [](const std::string& ball) {
+        return supply::read_mesh_list_json(
+            R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5, "ball": )" + ball + "}]}",
+            "x");
+    };
+    const auto read = list(R"("world.png")");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->entries[0].ball, "world.png");
+    for (const auto* wrong : {"1", R"("world.jpg")", R"("../world.png")"}) {
+        const auto refused = list(wrong);
+        ASSERT_FALSE(refused) << wrong;
+        EXPECT_NE(refused.error().message.find("mesh 0: 'ball' must be the plain name"),
+                  std::string::npos)
+            << refused.error().message;
+    }
+}
+
+TEST(mesh_list, reads_the_coarser_forms_of_a_mesh_and_their_order) {
+    const auto list = [](const std::string& levels) {
+        return supply::read_mesh_list_json(
+            R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5, "levels": )" + levels +
+                "}]}",
+            "x");
+    };
+    const auto read =
+        list(R"([{"file": "a_mid.glb", "under": 120}, {"file": "a_far.glb", "under": 40}])");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->entries[0].levels,
+              (std::vector<supply::mesh_level_entry>{{"a_mid.glb", 120}, {"a_far.glb", 40}}));
+    for (const auto* wrong :
+         {"1", R"([{"file": "b.glb"}])", R"([{"file": "b.png", "under": 4}])",
+          R"([{"file": "b.glb", "under": 0}])",
+          R"([{"file": "b.glb", "under": 40}, {"file": "c.glb", "under": 40}])"}) {
+        const auto refused = list(wrong);
+        ASSERT_FALSE(refused) << wrong;
+        EXPECT_NE(refused.error().message.find("mesh 0: 'levels' must be a list"),
+                  std::string::npos)
+            << refused.error().message;
+    }
+}
+
 TEST(mesh_list, the_schema_names_the_keys_and_bounds_the_reader_takes) {
     std::ifstream file(std::string(STARSPEED_SOURCE_DIR) +
                        "/docs/modding/schemas/meshes.schema.json");

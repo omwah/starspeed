@@ -543,6 +543,59 @@
                                             }
                                         }
                                     },
+                                    "ports": {
+                                        "description": "The places the ship can dock at on the body, in place of dock (giving both is refused): 1 to 8, each with its name and mark. Their terms are the engine's defaults unless rules/ports.json gives them (docs/modding/experimental/ports.md).",
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 8,
+                                        "items": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "id",
+                                                "at"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "description": "The port's name, unique on the body; the port is <system>.<id>, at most 64 characters.",
+                                                    "type": "string",
+                                                    "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$",
+                                                    "maxLength": 64
+                                                },
+                                                "at": {
+                                                    "type": "array",
+                                                    "minItems": 3,
+                                                    "maxItems": 3,
+                                                    "items": {
+                                                        "type": "integer",
+                                                        "minimum": -1048576,
+                                                        "maximum": 1048576
+                                                    }
+                                                },
+                                                "turn": {
+                                                    "type": "array",
+                                                    "minItems": 3,
+                                                    "maxItems": 3,
+                                                    "items": {
+                                                        "type": "integer",
+                                                        "minimum": -32768,
+                                                        "maximum": 32767
+                                                    }
+                                                },
+                                                "out": {
+                                                    "description": "The way a released ship is to be pushed, in the body's frame, not all zero. Checked, and not used yet.",
+                                                    "type": "array",
+                                                    "minItems": 3,
+                                                    "maxItems": 3,
+                                                    "items": {
+                                                        "type": "integer",
+                                                        "minimum": -32768,
+                                                        "maximum": 32767
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
                                     "picture": {
                                         "deprecated": true,
                                         "description": "Passed over: once read for the flat discs the bodies were drawn as, now not read (see ship-content.md, Migrating from the flat discs)."

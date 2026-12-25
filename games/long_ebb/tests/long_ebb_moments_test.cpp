@@ -357,7 +357,8 @@ TEST(long_ebb_moments, docking_at_the_ark_tells_the_approach_the_docking_and_the
         set(0);
         game.walk->run_ticks(1);
     }
-    // Then far off.
+    // Let go of the airlock's hold, then far off.
+    EXPECT_TRUE(world.release_clamp());
     for (int t = 0; t < 10; ++t) {
         set(40000);
         game.walk->run_ticks(1);
@@ -575,7 +576,8 @@ TEST(long_ebb_moments, a_cockpit_begun_at_a_dock_tells_nothing_of_it_until_the_s
     EXPECT_TRUE(world.is_docked(ark)) << "it is docked there";
     auto told = since(moments(game), before);
     EXPECT_EQ(count(told, "dock_approach") + count(told, "docked"), 0u) << all(told);
-    // It leaves, and comes in again: told as ever.
+    // It is let go, leaves, and comes in again: told as ever.
+    EXPECT_TRUE(world.release_clamp());
     for (int t = 0; t < 10; ++t) {
         set(40000);
         game.walk->run_ticks(1);

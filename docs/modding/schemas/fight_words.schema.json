@@ -165,6 +165,33 @@
       "description": "The console line when the ship docks at a docking place of the system's scenery (`scenery.second` place with `dock`; wide fights). Nothing is said if absent.",
       "type": "string"
     },
+    "undock_first": {
+      "description": "The console line when the spindrive is asked for while a docking port holds the ship (`capture` `clamp` of `rules/ports.json`). English if absent.",
+      "type": "string"
+    },
+    "port_readout": {
+      "description": "The words of the readout that guides the pilot into a docking port (`dock_readout` of the cockpit layout). Each one left out or empty is said in English.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "distance": {"description": "Before the distance to the mark (DIST).", "type": "string"},
+        "right": {"description": "Before how far the mark is to the right, negative for left (RIGHT).", "type": "string"},
+        "up": {"description": "Before how far the mark is above, negative for below (UP).", "type": "string"},
+        "ahead": {"description": "Before how far the mark is ahead, negative for behind (AHEAD).", "type": "string"},
+        "angle": {"description": "Before the angle off (OFF).", "type": "string"},
+        "closing": {"description": "Before the speed toward the mark, negative going away (CLOSING).", "type": "string"},
+        "metres": {"description": "After a distance (m).", "type": "string"},
+        "metres_a_second": {"description": "After a speed (m/s).", "type": "string"},
+        "degrees": {"description": "After an angle (deg).", "type": "string"},
+        "position_lamp": {"description": "By the lamp of the position (POS).", "type": "string"},
+        "angle_lamp": {"description": "By the lamp of the angle (ANG).", "type": "string"},
+        "speed_lamp": {"description": "By the lamp of the speed (SPD).", "type": "string"}
+      }
+    },
+    "undock_hint": {
+      "description": "What follows the docking line, on the same line, where the port holds the ship (`capture` `clamp`), with `%s` for the name of the key, or of the pad control where a pad was used last, that undocks. `%s undocks.` if absent.",
+      "type": "string"
+    },
     "window_views": {
       "description": "The console line for each window of the cockpit layout's `windows` (in their order) when the view goes to it; it is up for a second and a half, over the line that was up but not over a warning. The window past the list says nothing; nothing is said if absent.",
       "type": "array",

@@ -26,8 +26,9 @@ directory = "fonts"             # the font atlases (the .json beside each is its
 extensions = [".png"]
 
 [[rule]]
-directory = "models"            # the ships and stations (the .json tables there are data, not art)
-extensions = [".glb"]
+directory = "models"            # the ships, stations and worlds, and the pictures worlds are painted from (the .json
+                                # tables there are data, not art)
+extensions = [".glb", ".png"]
 
 [[rule]]
 directory = "audio"             # the sounds, and the composed pieces' recordings

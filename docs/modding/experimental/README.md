@@ -24,6 +24,7 @@ What is on this page is not settled: a later version may change it, and it is no
 | `scene3d(name, opts, fn)` | registers a [3D scene](scenes-3d.md) (`opts` may be left out); in the main script only |
 | `play_scene3d(name, args, opts)` | asks for a 3D scene to be played (a [request](#what-a-handler-may-ask-for)); answers whether it asked |
 | `room(name, opts, fn)` | registers a [room](rooms.md) (`opts` may be left out); in the main script only |
+| `room_add(name, fn)` | adds to a [room](rooms.md#registering-a-room) another of the mod's scripts registers; in the main chunk only |
 | `room_open(name, args, opts)` | asks for a room to be entered (a [request](#what-a-handler-may-ask-for)), by `opts.entry` where given |
 | `controls(name, opts, fn)` | registers a [page of controls](controls.md), the screen `controls.<name>` (`opts` may be left out); in the main script only |
 | `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in |
@@ -214,6 +215,17 @@ its opening runs, nor the words it shows): what it says and what is chosen from 
 
 The screens a game goes to after a talk, a fight, a journey or a new game are its [flow](game-flow.md).
 
+## Encounters
+
+A pack may place [encounters](encounters.md) at its systems. Scripts hear of them:
+
+### Events
+
+| Event | Its fields |
+|---|---|
+| `encounter_started` | `name`, `system`: told as the ship arrives and the encounter begins |
+| `encounter_ended` | `name`, `system`, `outcome`: `won`, `peace`, `paid`, `left` or `lost` |
+
 ## Events of the screens, and of the scripts' own
 
 `fight_ended` also gives `outcome`: `"won"` (the enemy cleared or fled), `"lost"` (left, or the ship abandoned) or
@@ -334,9 +346,9 @@ nothing else of the screens it makes (a cockpit a load opens tells no `cockpit_o
 | `meeting` | `species`, `level`, `attacks`: the fleet decided as it was met to attack (false where it decided not to, or decides later by what the ship does) | moment: once the screen the fleet is met in has been made, before it is shown (a fleet with no screen to meet the ship in, which lets it pass, is not met); told while a fight is on where `attacks` is true |
 | `drive_exit` | `system`: where the ship comes out, `replaceable`: a cockpit where no fight may come shows the ship coming out, which a scene placed `instead` replaces | moment: as the screen it comes out into comes on display (the cockpit at a system, a meeting's, a fight's on the way, the talk a hail from the drive opens, the ship adrift, or whatever an arrival opens) |
 | `arrived` | `system`, `species`: the system's owner (0: none), `home`: the system is the player's own people's, `replaceable`: the arrival is a home base's docking movie (only in a game with `fights`), which a scene placed `instead` replaces | moment: as the screen of the arrival comes on display, before anything of it is shown |
-| `dock_approach` | `system`, `body`: the body by its id (`sys.second` for a second body, such as a station, that has a docking place) | notice: the ship has come within the docking place's `approach` (where it is as a cockpit is begun or loaded is no coming: a ship that begins within the approach, or at the docking place, is told nothing of it until it has left and comes again; its leaving is told) |
-| `docked` | `system`, `body` | moment: the ship has docked (at the home's bay in the original games' arrival, `body` is `sys.bay`, told as the arrival's pictures end) |
-| `undocked` | `system`, `body` | notice: the ship, docked, has gone more than twice the docking place's tolerance from it (from the home's bay: as the cockpit that leaves it comes) |
+| `dock_approach` | `system`, `body`: the body by its id (`sys.second` for a second body, such as a station, that has a docking place), `port`: the [docking port](ports.md)'s id on it | notice: the ship has come within the docking place's `approach` (where it is as a cockpit is begun or loaded is no coming: a ship that begins within the approach, or at the docking place, is told nothing of it until it has left and comes again; its leaving is told) |
+| `docked` | `system`, `body`, `port` (empty at a home's bay) | moment: the ship has docked (at the home's bay in the original games' arrival, `body` is `sys.bay`, told as the arrival's pictures end) |
+| `undocked` | `system`, `body`, `port` | notice: the ship, docked, has gone more than twice the docking place's tolerance from it, or the pilot has let it go from a port that held it (from the home's bay: as the cockpit that leaves it comes) |
 | `craft_launched` | `launch_type`: its kind, from 0, `index`: its object in the cockpit's world | notice (a missile is one too) |
 | `craft_recalled` | `launch_type`, `index`: the object it was | notice: a recalled craft is back in its bay |
 | `cockpit_opened` | `system`, `quiet`: no fight is on in it as it opens | notice: as a cockpit comes on display that is not in the drive (the drive's rush, a warning or a meeting held in the drive is not one; nor is a practice fight) |
@@ -628,6 +640,7 @@ The layout records a game's content may give, one page each:
 - [the star chart](layouts-chart.md) (`layouts/chart.json`)
 - [the cockpit](layouts-cockpit.md) (`layouts/cockpit.json`)
 - [the cinematic views](layouts-cinematic.md) (`layouts/cinematic.json`)
+- [the docking ports](ports.md) (`rules/ports.json`)
 - [the engine room](layouts-engine_room.md) (`layouts/engine_room.json`)
 - [the ending](layouts-ending.md) (`layouts/ending.json`)
 - [the system view](layouts-system_view.md) (`layouts/system_view.json`)
@@ -639,6 +652,7 @@ The layout records a game's content may give, one page each:
 - [the tables a fight is made from](ship-content.md) (`content/hit_boxes.json`, `content/cockpit.json`, `models/<set>.json`, `content/starting_goods.json`, `content/ship_stats.json`, `content/cockpit.json`), and [what stands in for a picture or a model as the game goes on](ship-content.md#what-stands-in-for-a-picture-or-a-model-as-the-game-goes-on-contentstand_insjson) (`content/stand_ins.json`)
 - [a conversation's words](dialogue.md) (`words/<speaker>.json`)
 - [a conversation's graph](dialogue-graph.md) (`dialog/<graph>.json` and the index of conversations)
+- [encounters at a system](encounters.md) (`encounters/<name>.json`)
 - [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)
 - [the pilot of a new game](pilot.md) (`pilot.json`)
 - [the words and choice boxes of 3D scenes](layouts-boxes.md) (`layouts/boxes.json`)
@@ -655,7 +669,7 @@ so.
 A game made wholly of files, with no original, is a [pack](packs.md); its sounds are named in a `cues.json` ([sounds by name](sound.md)).
 
 A pack is checked, and its files' provenance is checked, with [the pack tool](pack-tool.md) (`starspeed-pack`).
-Its scenes' set files can be changed, and a moment of one drawn, with [starspeed-studio](studio.md).
+Its scenes' set files can be changed, and a moment of one drawn, with [starspeed-studio](studio.md) ([a first scene and encounter](studio-guide.md)).
 
 A game is tested with [recorded input, replay, state hashes and a list of the files a run may read](testing.md).
 

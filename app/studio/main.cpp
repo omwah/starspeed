@@ -4,8 +4,11 @@
 //   starspeed-studio [options] <pack dir> <command> [name=value ...]
 //   starspeed-studio [options] <pack dir> session     (one command a line on the input)
 
+#include "studio/core/agent.h"
 #include "studio/core/commands.h"
+#include "studio/core/json_edit.h"
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
+#include "studio/window/talk_stage.h"
 #include "studio/window/window.h"
 #endif
 
@@ -44,14 +47,20 @@ using json = nlohmann::ordered_json;
 constexpr std::string_view usage =
     "usage: starspeed-studio [options] <pack dir> <command> [name=value ...]\n"
     "       starspeed-studio [options] <pack dir> session\n"
+    "       starspeed-studio [options] <pack dir> agent\n"
     "       starspeed-studio [options] <pack dir> [window [scene=NAME] [tick=N]]\n"
+    "       starspeed-studio [options] <pack dir> window talk=NAME [state=NAME]\n"
+    "       starspeed-studio [options] <pack dir> window room=NAME [select=ID]\n"
+    "       starspeed-studio [options] <pack dir> window encounter=NAME [select=player|ship:N]\n"
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
-    "picture with no window shown (also select=camera:ID or body:ID, width=N, height=N).\n"
+    "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
+    "height=N).\n"
     "language=CODE shows the window in that language, from the file CODE.json; anything the file\n"
     "leaves out stays in English.\n"
     "A value that reads as JSON is taken so (7, [1,2], {\"fov\":40}), else as text.\n"
     "A command that changes the pack saves it at once. `session` reads a line of JSON for each\n"
     "command, {\"command\": \"...\", \"args\": {...}}, and holds the changes until `save`.\n"
+    "`agent` serves an AI agent's program: the Model Context Protocol on the input and output.\n"
     "The command `describe` lists the commands.\n"
     "options: --by NAME      whose changes these are (kept in the history)\n"
     "         --game FILE    the starspeed program that draws (else the one beside this one)\n"
@@ -119,6 +128,11 @@ starspeed::core::result<json> command(studio::studio_session& on, const std::str
 }
 
 starspeed::core::result<json> run_line(studio::studio_session& on, const std::string& line) {
+    if (studio::nests_too_deep(line))
+        return starspeed::core::fail(
+            starspeed::core::errc::bad_format,
+            "The line was not read, because its lists and objects go more than 256 deep inside "
+            "each other. A command goes a few deep.");
     const json asked = json::parse(line, nullptr, false);
     if (!asked.is_object() || !asked.contains("command") || !asked["command"].is_string())
         return starspeed::core::fail(starspeed::core::errc::bad_format,
@@ -139,8 +153,16 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
         const auto number = std::atoll(value.c_str());
         if (key == "scene")
             options.scene = value;
+        else if (key == "room")
+            options.room = value;
+        else if (key == "encounter")
+            options.encounter = value;
         else if (key == "tick")
             options.tick = number;
+        else if (key == "talk")
+            options.talk = value;
+        else if (key == "state")
+            options.state = value;
         else if (key == "select")
             options.select = value;
         else if (key == "language")
@@ -196,6 +218,9 @@ int main(int argc, char** argv) {
         return 1;
     }
     studio::studio_session on{std::move(*pack), std::move(game), std::move(author)};
+#ifdef STARSPEED_STUDIO_HAS_WINDOW
+    on.draw_talk = studio::draw_talk;
+#endif
     const std::string name = args.size() > at + 1 ? args[at + 1] : "window";
 
     if (name == "window") {
@@ -207,6 +232,15 @@ int main(int argc, char** argv) {
         std::fputs("starspeed-studio: this copy was built without its window\n", stderr);
         return 2;
 #endif
+    }
+
+    if (name == "agent") {
+        if (on.author == "command line")
+            on.author = "agent";
+        for (std::string line; std::getline(std::cin, line);)
+            if (const auto reply = studio::agent_reply(on, line))
+                std::cout << *reply << std::endl;
+        return 0;
     }
 
     if (name == "session") {
@@ -233,7 +267,8 @@ int main(int argc, char** argv) {
             return 2;
         }
         const std::string text = args[i].substr(equals + 1);
-        json value = json::parse(text, nullptr, false);
+        json value = studio::nests_too_deep(text) ? json(json::value_t::discarded)
+                                                   : json::parse(text, nullptr, false);
         given[args[i].substr(0, equals)] = value.is_discarded() ? json(text) : std::move(value);
     }
     auto done = command(on, name, given);

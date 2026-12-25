@@ -159,15 +159,9 @@ def call_pose(t, hands):
 
 def room(G):
     """The new bridge, with the desk that is made for a standing person, and nobody in it."""
-    import bpy
     import bridge_room as BR
     BR.shell()
-    M = BR._materials()
-    figure, desk = BR.steward(0, M)
-    gone = [o for o in bpy.data.objects if o in figure or (o.type == "LIGHT" and o.parent is not None and o.parent.name != "steward")]
-    gone += [bpy.data.objects[n] for n in ("head", "warden")]
-    for o in gone:
-        bpy.data.objects.remove(o)
+    BR.desk(BR._materials())
     return BR
 
 
@@ -215,7 +209,8 @@ def more(what, a, G):
             shoot(os.path.join(OUT, "row_%s.png" % n), 2400, 1230)
         return
     BR = room(G)
-    F.EYES = opt.get("eyes", F.EYES)
+    F.EYES, F.FACE = opt.get("eyes", F.EYES), opt.get("face", F.FACE)
+    F.SHAPE, F.COLOUR = opt.get("shape", F.SHAPE), opt.get("colour", F.COLOUR)
     W = F.Warden()
     for o in W.desk:
         bpy.data.objects.remove(o)
@@ -254,7 +249,7 @@ def more(what, a, G):
         lamps_on_mask(B, pal, head, .307, 1.0)
         G["gpu"](samples)
         base = dict(STAND, left=hands, right=hands, lean=.06, turn=0, bow=-.06, tilt=0, breath=.4)
-        k = F.EYES
+        k = (F.SHAPE + (F.COLOUR or "")) if F.FACE else F.EYES
         cam.location = BR.EYE
         cam.rotation_euler, cam.data.lens = (R(90 - BR.DOWN), 0, 0), BR.LENS
         W.pose(dict(base, bow=-.20))
@@ -265,9 +260,19 @@ def more(what, a, G):
         cam.rotation_euler, cam.data.lens = (V((0, .2, mid)) - V(cam.location)).to_track_quat("-Z", "Y").to_euler(), 36 * 7.2 / wide
         W.pose(base)
         shoot(os.path.join(OUT, "eyes_%s_call.png" % k), 1920, 1080)
+        if F.FACE and "quick" not in opt:
+            W.pose(dict(base, yaw=.55, bow=-.04))
+            shoot(os.path.join(OUT, "eyes_%s_quarter.png" % k), 1920, 1080)
+        if F.FACE:                                                # the whole head, close
+            cam.rotation_euler, cam.data.lens = (V((0, .1, head[2] - .01)) - V(cam.location)).to_track_quat("-Z", "Y").to_euler(), 36 * 7.2 / .52
+            for n, q in (("front", {}), ("three", dict(yaw=.55, bow=-.04))):
+                W.pose(dict(base, **q))
+                shoot(os.path.join(OUT, "eyes_%s_%s.png" % (k, n)), 1100, 1000)
         cam.rotation_euler, cam.data.lens = (V((0, .1, head[2] + .035)) - V(cam.location)).to_track_quat("-Z", "Y").to_euler(), 36 * 7.2 / .40
-        for n, q in (("rest", {}), ("half", dict(lids=.62)), ("shut", dict(lids=1.0)), ("glad", dict(lids=.30, brow=.30)), ("glance", dict(look=(-1, -.2), yaw=-.10)),
+        for n, q in (("rest", {}), ("half", dict(lids=.62)), ("shut", dict(lids=1.0)), ("glad", dict(lids=.30, brow=.30)), ("glance", dict(look=(-1, -.2), yaw=-.10)), ("speak", dict(jaw=.55)),
                      ("turned", dict(yaw=.55))):
+            if n not in opt.get("views", n).split(","):
+                continue
             W.pose(dict(base, **q))
             shoot(os.path.join(OUT, "eyes_%s_%s.png" % (k, n)), 900, 560)
         return
@@ -286,6 +291,14 @@ def more(what, a, G):
         shoot(os.path.join(OUT, "room_near.png"), 1920, 1080)
         return
     if what == "call":
+        import bpy
+        for o in bpy.data.objects:                                # the sill's middle pot would grow out of its shoulder
+            if o.type == "MESH":
+                c = [o.matrix_world @ V(p) for p in o.bound_box]
+                x, y, z = ([p[i] for p in c] for i in range(3))
+                m, far = (min(x) + max(x)) / 2, BR.BACK - .22
+                if .12 < m < .9 and max(x) - min(x) < 1 and min(z) > BR.SILL and max(z) < 2.6 and abs((min(y) + max(y)) / 2 - far) < .45:
+                    o.hide_render = True
         W.settle(call_pose(0, hands), steps=20)
         lamps_on_mask(B, pal, head, .307, 1.0)
         # the picture is 1.48 m wide at the face, the cap's top a little under its upper edge
@@ -315,10 +328,11 @@ def more(what, a, G):
         s.render.use_border = s.render.use_crop_to_border = True
         s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = 990 / 1920, 1570 / 1920, 0, 1
     only = [int(v) for v in opt["only"].split(",")] if "only" in opt else None
+    part, parts = (int(v) for v in opt.get("part", "0/1").split("/"))      # (several at once share the frames)
     for i in range(int(length * FPS)):
         f = os.path.join(d, "%04d.png" % i)
         W.pose(pose(i / FPS))
-        if (only and i not in only) or (not only and os.path.exists(f)):
+        if (only and i not in only) or (not only and (os.path.exists(f) or i % parts != part)):
             continue
         shoot(f if not only else os.path.join(OUT, "%s_%04d.png" % (what, i)), 1920, 1080)
         bpy.ops.outliner.orphans_purge(do_recursive=True) if i % 50 == 49 else None

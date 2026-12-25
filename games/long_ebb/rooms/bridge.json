@@ -1,5 +1,7 @@
 {
   "format": 3,
+  "made_by": "tools/bridge_room.py",
+  "made_print": "a18cd678bb78423633233bfd8a699085ccb6ffeeb20c28c685b4e0050526a7d1",
   "space": [1920, 1080],
   "backdrop": "bridge_room",
   "outline": false,
@@ -7,7 +9,7 @@
   "objects": [
     {
       "id": "window",
-      "name": "The forward window",
+      "name": "The window",
       "area": {"box": [390, 14, 1140, 349]},
       "walk_to": [740, 536],
       "facing": "n",

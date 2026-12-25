@@ -54,8 +54,8 @@ NARRATION_LINES = 3
 # Minutes of reading each speaker may take in all, from the play-through's timeline: the Warden's
 # briefing and hand-over; Margin and Lectern; Anvil; a toll party and Shepherd. The trade page and
 # the engine room share those minutes, so the text is to stay well inside them.
-MINUTES = {"warden": 2.0, "vellid": 4.2, "orrow": 3.0, "sesh": 4.0}
-MOST_MINUTES_IN_ALL = 10.0
+MINUTES = {"warden": 2.0, "vellid": 4.8, "orrow": 3.0, "sesh": 4.0}
+MOST_MINUTES_IN_ALL = 11.5
 MOST_WORDS_A_NODE = 60
 
 TOP_KEYS = {"bin", "on_start", "init", "start", "states", "on_end", "derived"}
@@ -67,7 +67,7 @@ LINE_KEYS = CHOICE_KEYS | {"text", "when"}
 FLAGS_OF_THE_GRAPHS = {"saw_brief", "knows_days", "knows_debt", "knows_name", "archive_aboard", "sold_herd",
                        "betrayal_told", "bounty", "bounty_paid", "oath", "oath_broken", "toll_paid", "toll_now",
                        "showed_chart", "gauntlet", "saw_herd", "even", "respect", "sheltered_by", "parley",
-                       "wing_wager"}
+                       "wing_wager", "case_copies", "copies_delivered", "copies_late", "vellid_name"}
 FLAGS_OF_THE_CODE = {"place", "drowned", "day", "skiffs_beaten", "skiffs_broken"}
 DERIVED = {"day_tens", "day_ones", "left_tens", "left_ones"}
 
@@ -221,6 +221,9 @@ def check_variable_names(name, variables, items, derived):
         elif v.startswith("ebb.") and v[4:] in known_flags:
             if v[4:] in FLAGS_OF_THE_CODE and v in variables["written"]:
                 bad(name, "%s is the game's code's to set" % v)
+        elif v.startswith("encounter."):
+            if v in variables["written"]:
+                bad(name, "%s is the game's to set" % v)
         else:
             bad(name, "variable %s is not one tools/words.md lists" % v)
 

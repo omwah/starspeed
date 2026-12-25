@@ -17,6 +17,7 @@ U0, V0, DU, DV = old.EYE                       # the middle of an eye on the mas
 OUTER = 1.20                                   # how far the socket's glaze reaches over the hole's edge
 # half width, half height, squareness; the iris's half width and height in the eye; the pupil in the iris
 KINDS = dict(amber=(.066, .068, 2.15, .93, .95, .64), dark=(.0545, .0555, 2.1, .97, .97, .80), tall=(.063, .077, 2.25, .80, .84, .54))
+OWL = dict(owl_dark=(2.0, .98, .98, .86), owl_warm=(2.0, .97, .97, .74), owl_amber=(2.0, .96, .96, .68))
 INK = (22, 13, 12)
 
 
@@ -52,23 +53,40 @@ def lin(c):
 
 
 class Eyes:
-    def __init__(self, head, glaze, kind):
+    def __init__(self, head, glaze, kind, owl=None):
         self.head, self.kind, self.made = head, kind, []
-        self.rx, self.ry, self.e, *self.iris = KINDS[kind]
+        if owl:
+            self.rx = self.ry = owl.K["eye"]
+            self.e, *self.iris = OWL[kind]
+        else:
+            self.rx, self.ry, self.e, *self.iris = KINDS[kind]
+        self.kind = kind = kind.replace("owl_", "") if owl else kind
         self.lid = B.mat("eye_lid", pal("vellid", 14), .32, bump=.03, bscale=60, wear=pal("paint", 13), wscale=9, wamount=.66)
+        if owl and owl.COLOUR:
+            C = owl.COLOURS[owl.COLOUR]
+            self.lid = B.mat("eye_lid", C["bar"], .34, .5 * C["metal"], bump=.03, bscale=60)
         self.lash = B.mat("eye_lash", (66, 40, 26), .5)
         self.paint, self.panes, self.frame = painted("eye_paint"), [], {}
         before = set(bpy.data.objects)
         for side in (-1, 1):
             c = np.array(old.face_point(side * U0, V0, .012))
             d = np.array((side * .27, -1.0, -.02))                # it looks ahead and a little out, as the mask is round
+            if owl:                                               # flat on the bottom of its dish
+                c = np.array((side * owl.CX, owl.plane(owl.CX, owl.CZ) + .004, owl.CZ))
+                d = np.array((side * owl.AIM, -1.0, .02))
             d /= np.linalg.norm(d)
             ex = np.cross(d, (0, 0, 1.0))
             ex *= np.sign(ex[0] * side) / np.linalg.norm(ex)      # to the temple
             ey = np.cross(ex, d)
             ey *= np.sign(ey[2])
             self.frame[side] = (c, ex, ey, d)
-            self._socket(side, glaze)
+            if owl:
+                brass = bpy.data.materials["wbrass"]
+                ring = np.linspace(0, 2 * math.pi, 97)[:-1]
+                B.tube([tuple(self.on(side, 1.075 * math.cos(a), 1.075 * math.sin(a), .008)) for a in ring], .0085, brass, cyclic=True)
+                B.tube([tuple(self.on(side, 1.0 * math.cos(a), 1.0 * math.sin(a), .010)) for a in ring], .0030, self.lash, cyclic=True)
+            else:
+                self._socket(side, glaze)
             self._pane(side)
         for o in set(bpy.data.objects) - before:
             o.parent = head
@@ -130,7 +148,7 @@ class Eyes:
             x, y = X - side * gx * .13 + .05, Y - gy * .10            # (a hair to the nose, as eyes that look at someone)
             r = np.hypot(x / ix, y / iy)                              # 1 at the iris's edge
             down = step(.7, -.9, y / iy)
-            if self.kind == "dark":
+            if self.kind in ("dark", "warm"):
                 c = lin((44, 24, 17)) * (1 - down)[:, None] + lin((178, 104, 44)) * down[:, None]
                 c = c * (1 - .55 * step(.86, 1.0, r))[:, None]
                 p = step(1.0, .52, np.hypot(x / (ix * pupil), (y - .13) / (iy * pupil)))

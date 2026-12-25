@@ -36,6 +36,7 @@ import numpy as np
 import ark as A
 import ark_mk2 as A2
 import bodies as B
+import detail_levels
 import stations as T
 import suns as S
 
@@ -890,11 +891,30 @@ def glb(name, mesh):
 DECAL_GAP = {name: 0.004 for name in ARKS}
 
 
+def closed(name):
+    """Whether the surface of the model `name` closes on itself everywhere (a mesh's `closed`: its faces turned away
+    are not drawn). The arks and stations have open parts; Lowwater's ring is one face thick; Harbour's world is open
+    at its rift (the game paints it as a ball, which is closed). tools/check_models.py checks each."""
+    return name not in ARKS and name != "lowwater" and not name.endswith("_station") and name != "harbour_world"
+
+
+# The smooth worlds, painted as balls from a picture beside their model (<name>_ball.png).
+BALLS = ("harbour_world",)
+
+
+def levels(name):
+    """The `levels` of the model `name` in a set's list: its coarser forms (tools/detail_levels.py), where it has any."""
+    found = detail_levels.levels_of(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."), name)
+    return ", \"levels\": " + json.dumps(found) if found else ""
+
+
 def set_list():
     """models/bodies.json: the set's list, as the game reads a set of models, and how their lamps glow
     (tools/lamp_glow.json, as tools/fight_tables.py writes it into the other sets' lists)."""
     rows = ["  {\"name\": \"%s\", \"file\": \"%s.glb\", \"scale\": %.1f, \"radius\": %d%s}"
-            % (m, m, SCALE, SCALE, ", \"decal_gap\": %s" % DECAL_GAP[m] if m in DECAL_GAP else "") for m in MODELS]
+            % (m, m, SCALE, SCALE, (", \"decal_gap\": %s" % DECAL_GAP[m] if m in DECAL_GAP else "") +
+               (", \"closed\": true" if closed(m) else "") +
+               (", \"ball\": \"%s_ball.png\"" % m if m in BALLS else "") + levels(m)) for m in MODELS]
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lamp_glow.json"), encoding="utf-8") as f:
         glow = json.load(f)
     return ("{\n \"meshes\": [\n" + ",\n".join(rows) + "\n ],\n \"lamp_glow\": " +

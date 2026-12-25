@@ -19,6 +19,8 @@
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
 #include "games/common/supply/opening_content.h"
+#include "games/common/supply/place_encounter.h"
+#include "games/common/supply/ports.h"
 #include "games/common/supply/room_content.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/supply/ship_tables.h"
@@ -50,6 +52,11 @@ public:
     virtual const opening_content& opening() const = 0;
     virtual const ending_content& ending() const = 0;
     virtual const ship_tables& ships() const = 0;
+    /// The encounters met on arriving at a place, by name (`encounters/<name>.json`).
+    virtual const std::vector<place_encounter>& place_encounters() const {
+        static const std::vector<place_encounter> none;
+        return none;
+    }
     virtual const trade_content& trading() const = 0;
     virtual const std::optional<engine_room_content>& engine_room() const = 0;
     virtual const translator_content& translator() const = 0;
@@ -174,6 +181,9 @@ public:
     virtual std::optional<screens::cinematic_layout> cinematic_layout() const {
         return std::nullopt;
     }
+    /// The docking ports' rules (`rules/ports.json`); null where the game gives no file (the
+    /// original games', and every pack's without it).
+    virtual const port_rules* ports() const { return nullptr; }
     /// Where the pages drawn in the cockpit's window (the menus, Pause, Settings, the file dialog,
     /// the status page, mods' pages) and the quit question put what they show: the original
     /// games' own record unless the game gives its own.

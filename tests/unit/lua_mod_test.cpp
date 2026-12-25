@@ -317,7 +317,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "hold_changed", "part_fitted", "part_removed", "standing_changed",
                               "base_beaten", "system_changed", "scene3d_started",
                               "scene3d_ended", "scene3d_choice", "room_entered", "room_clicked",
-                              "room_choice", "room_left"} do show(name) end)");
+                              "room_choice", "room_left", "encounter_started",
+                              "encounter_ended"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -348,9 +349,9 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::meeting{3, 2, false});
     publish(hooks::drive_exit{4});
     publish(hooks::arrived{4, 1, true});
-    publish(hooks::dock_approach{4, "sys.second"});
-    publish(hooks::docked{4, "sys.second"});
-    publish(hooks::undocked{4, "sys.bay"});
+    publish(hooks::dock_approach{4, "sys.second", "dock"});
+    publish(hooks::docked{4, "sys.second", "dock"});
+    publish(hooks::undocked{4, "sys.bay", ""});
     publish(hooks::craft_launched{2, 7});
     publish(hooks::craft_recalled{2, 7});
     publish(hooks::cockpit_opened{4, true});
@@ -376,6 +377,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::room_clicked{"hall", "door"});
     publish(hooks::room_choice{"hall", "again", 1});
     publish(hooks::room_left{"hall"});
+    publish(hooks::encounter_started{"ambush", 4});
+    publish(hooks::encounter_ended{"ambush", 4, "won"});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
                         "m: game_loaded\t",
@@ -407,9 +410,9 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: meeting\tattacks=false level=2 species=3",
                         "m: drive_exit\treplaceable=false system=4",
                         "m: arrived\thome=true replaceable=false species=1 system=4",
-                        "m: dock_approach\tbody=sys.second system=4",
-                        "m: docked\tbody=sys.second system=4",
-                        "m: undocked\tbody=sys.bay system=4",
+                        "m: dock_approach\tbody=sys.second port=dock system=4",
+                        "m: docked\tbody=sys.second port=dock system=4",
+                        "m: undocked\tbody=sys.bay port= system=4",
                         "m: craft_launched\tindex=7 launch_type=2",
                         "m: craft_recalled\tindex=7 launch_type=2",
                         "m: cockpit_opened\tquiet=true system=4",
@@ -435,6 +438,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: room_clicked\tobject=door room=hall",
                         "m: room_choice\tanswer=1 choice=again room=hall",
                         "m: room_left\tname=hall",
+                        "m: encounter_started\tname=ambush system=4",
+                        "m: encounter_ended\tname=ambush outcome=won system=4",
                     }));
     // (Every event the scripts hear was told, with every field its description names.)
     std::set<std::string> told;
@@ -2956,8 +2961,8 @@ TEST_F(lua_mods, a_scene_is_set_in_a_star_system_and_finds_places_from_its_bodie
     second.radius = 900;
     second.at = {8000 * 256, 0, 0};
     second.turn_seconds = 20;
-    second.dock = screens::wide_scenery_bodies::item::dock_item{};
-    second.dock->at = {0, 500, 0};
+    second.ports = {screens::wide_scenery_bodies::item::port_item{}};
+    second.ports[0].at = {0, 500, 0};
     second.id = "sys.second";
     look.bodies.items.push_back(second);
     screens::wide_sky_bodies::item sun;
@@ -3780,12 +3785,12 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
                 experimental.contains("arrived"));
     EXPECT_FALSE(experimental.contains("leg_flown"));
     EXPECT_EQ(guide::table(unsettled, "## Functions"),
-              (std::set<std::string>{
-                  "menu_line",    "page",       "species_traits", "emit",         "screen.open",
-                  "talk.open",    "flow.raise", "sound",          "music",        "scene3d",
-                  "play_scene3d", "room",       "room_open",      "system_name",  "system_visited",
-                  "ship_system",  "has_model",  "has_sound",      "vars.set_any", "vars.add_any",
-                  "controls"}));
+              (std::set<std::string>{"menu_line",   "page",      "species_traits", "emit",
+                                     "screen.open", "talk.open", "flow.raise",     "sound",
+                                     "music",       "scene3d",   "play_scene3d",   "room",
+                                     "room_add",    "room_open", "system_name",    "system_visited",
+                                     "ship_system", "has_model", "has_sound",      "vars.set_any",
+                                     "vars.add_any", "controls"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);

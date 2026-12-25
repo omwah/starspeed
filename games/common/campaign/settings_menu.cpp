@@ -186,6 +186,9 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     offer.cinematic = cinematic_views_offered();
     offer.hold = world.hold_torque > 0;
     offer.meetings = data().rules.journey_meetings;
+    if (const auto* const ports = content_->ports())
+        offer.undock = std::ranges::any_of(
+            ports->ports, [](const auto& port) { return port.second.clamp.value_or(false); });
     offer.thrust = world.thrust_accel > 0;
     offer.thrusters = (offer.thrust && (world.thruster_sway > 0 || world.thruster_heave > 0 ||
                                         world.thruster_roll > 0 || world.thruster_surge > 0)) ||

@@ -155,6 +155,7 @@ const std::vector<binding_entry>& binding_table() {
          "Fight: hail by radio, free (the fleet that is meeting the tug, in a game that has them)",
          1},
         {"flight.pause", {"key:escape", "pad:start"}, "Fight: the Pause menu", 1},
+        {"flight.undock", {"key:u", "pad:right_stick"}, "Undock", 1},
         {"flight.escape_pod",
          {"key:escape"},
          "Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new "
@@ -390,7 +391,7 @@ std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& tab
         if ((!offer.windows && a == "flight.window_next") ||
             (!offer.cinematic && a == "flight.cinematic_next") ||
             (!offer.hold && a == "flight.attitude_hold") ||
-            (!offer.meetings && a == "flight.hail") ||
+            (!offer.meetings && a == "flight.hail") || (!offer.undock && a == "flight.undock") ||
             (!offer.thrust && a == "flight.flight_assist") || (!ctrl_used && a == "flight.ctrl") ||
             (!offer.thrusters && (a.starts_with("flight.sway_") || a.starts_with("flight.heave_") ||
                                   a.starts_with("flight.roll_") || a.starts_with("flight.surge_"))))
@@ -461,6 +462,7 @@ std::string binding_label(const std::string& action) {
         {"flight.right", "Turn right"},
         {"flight.shift", "Roll (hold)"},
         {"flight.navigate", "Star chart"},
+        {"flight.undock", "Undock"},
         {"flight.alt", "Alt (hold)"},
         {"flight.ctrl", "Ctrl (hold)"},
         {"flight.fire", "Fire"},

@@ -171,6 +171,13 @@ lower case letters, digits and `_`, starting with a letter; no two rooms of the 
 
 A room whose set file is missing (and that does not say `set = false`) is not entered: the error stream says why.
 
+`starspeed.room_add(name, fn)` adds to a room that another script of the same mod or pack registers, without changing
+that script: `fn(r, args)` runs as the room is entered, before the room's own function, with the same `r` and `args`.
+It may give handlers to objects the room's script does not know, make objects (`r.object{...}`) and start threads;
+where both give an object a handler, the room's own function has the last word. It is how
+[starspeed-studio](studio.md#rooms) adds a thing to a room a person wrote. It adds nothing to a room of another mod,
+or to one no script registers.
+
 ## Entering a room
 
 - A conversation's action `room:<name>` (in a [graph](dialogue-graph.md#actions)'s `actions`, as small-trade's Pell has
@@ -206,6 +213,9 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 | `colour` | the palette entry under everything | 0 |
 | `outline` | `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
+| `made_by` | the script or tool that writes the file, such as `"tools/bridge_room.py"`. The game does nothing with it; [starspeed-studio](studio.md#rooms) then leaves the file alone until [the room is improved](studio.md#rooms) | none |
+| `made_print` | the generator's fingerprint of what it wrote, by which a change by hand is seen | none |
+| `improved_from`, `base_print` | in place of `made_by` for a person's improved version: what wrote the first one, and which version that was | none |
 | `objects` | the objects the room starts with, below | none |
 | `walkable`, `walk_behinds`, `scale`, `actors` | (format 2) where actors walk, the backdrop's parts drawn over them, how big they are drawn by where they stand, and the actors the room starts with: see [walking](#walking) | none |
 | `entries` | (format 3) where the room may be entered: see [entries and exits](#entries-and-exits) | none |

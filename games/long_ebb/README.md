@@ -83,7 +83,7 @@ ark in, how each people stands; `long_ebb_ending.cpp`, with the words listed in 
 [docs/modding/experimental/rooms.md](../../docs/modding/experimental/rooms.md)) is not in the game yet: nothing leads
 there. `starspeed --data games/long_ebb --room bridge --entry hatch` opens it alone. The pilot comes in by the hatch, walks to the desk and is briefed in the Warden's own conversation, shown in the room; Return, the
 other act keys or a click end the walk. The Warden then goes
-round between its desk, the window, the seed case and the hatch, stops and turns to a pilot who comes near, and goes on as they leave. The Warden, the chart desk, the forward window, the case of garden seed, the two pairs of
+round between its desk, the window, the seed case and the hatch, stops and turns to a pilot who comes near, and goes on as they leave. The Warden, the chart desk, the window, the case of garden seed, the two pairs of
 empty seats, a ship in a bottle, a painting of Harbour, plants from it, cargo and some things to mend can be walked to, by the pointer, the keys or a gamepad, and the hatch leaves. The picture and the set file are
 made from one table of measures ([pictures](tools/pictures.md#the-bridge-as-a-room)). The pilot's figure and colours
 are those chosen as the game was begun (`pilot.json`; none: the first suit), and the Warden's is `sprites/bridge_warden`.
@@ -282,6 +282,14 @@ it; no ship of the three fleets has a turret). `tests/long_ebb_gnat_test.cpp` la
 the tug facing the ship, abeam of it and away from it, and asks that 95 in 100 reach the ship they were sent at; set
 `EBB_GNAT_REPORT` to see each fleet's counts and `EBB_GNAT_TRIALS` to fly more. The maul and the hornet are not changed.
 
+## The last copies
+
+Arriving at Margin from day 12 to day 28, with the Vellid not set against the tug and no chart of theirs read by the
+Sesh, two Vellid kites hold station (`encounters/last_copies.json`). Hailed, they ask the tug to carry one case of
+Margin's copies to Lectern, where the grievance falls; a case taken and not brought by day 30 is entered against the
+tug. The Vellid ask the pilot's name there, or at Lectern ("My name, for your record."). To have them ask nowhere,
+take the two lines with text 24 out of `dialog/vellid.json` and point `copies_take` at `copies_unnamed`.
+
 ## Running it
 
 From the root of the repository, with the program built:
@@ -475,17 +483,16 @@ last page. The **Review** button (or R, or a gamepad's west button) lists what h
 the same, or Escape, closes it ([the conversation's layout](../../docs/modding/experimental/layouts-talk.md#captions)).
 
 The speaker on the translator (the Warden, the Vellid keeper, the Orrow smith, the Sesh rider) is a sprite: it plays
-the frames of its figure with the jaw open (the Warden excepted, below) while a node's words come up, for a time the
+the frames of its figure with the jaw open while a node's words come up, for a time the
 words' length gives (70 ticks and 4 for each letter, at most 20 seconds), and rests on its standing frame, breathing and looking about, while the
 player chooses. Its frames are the rendered ones of `sprites/<speaker>.png`, cut by `sprites/<speaker>.json` into the
 tags `talk` and `idle`; `scenes/2d/<speaker>.json` puts it where it stands on its hall or its ship
 ([pictures](tools/pictures.md), [sprites](../../docs/modding/experimental/sprites.md)). Each frame is shown as long as
-the speaker's old loop showed it, so it moves at the pace it did. The frames no talk plays yet (the Vellid's
+the speaker's old loop showed it (the Warden excepted, below), so it moves at the pace it did. The frames no talk plays yet (the Vellid's
 affront, the Orrow's wronged look and the Sesh's sulk) stay in the sheets.
 
-The Warden's mouth is kept shut on purpose: its `talk` plays the same jaw-shut frames as its `idle` (it breathes,
-blinks, bows its head and looks to the window at its old pace, talking or not), and its jaw-open frames stay unused in
-its sheet.
+The Warden's two tags are turns of their own ([pictures](tools/pictures.md#the-warden-toolswarden_body)): silent, it breathes,
+blinks, glances about and looks to the window; speaking, its jaw opens and shuts at the pace of speech and its head turns. It is seen from near, at the size it has as it walks about the bridge: as tall as the pilots.
 
 To look at the game without a window:
 

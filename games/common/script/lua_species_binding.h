@@ -5,6 +5,7 @@
 // and how a call is run; the original games' side flies the flat world (lua_flat_fight.cpp), the
 // wide side the wide one (lua_wide_fight.cpp), each with its species' rules over the mod's.
 
+#include "games/common/combat/placed_ship.h"
 #include "games/common/script/lua_species.h"
 
 #include <cstdint>
@@ -75,6 +76,13 @@ public:
     virtual bool usable() const = 0;
     virtual bool has_think() const = 0;
     virtual bool has_spawn() const = 0;
+    /// Whether it gives `placed`, and the kinds of ship it names (`kinds`).
+    virtual bool has_placed() const = 0;
+    virtual std::span<const combat::fleet_kind> kinds() const = 0;
+    /// Calls `placed` with what `push` pushes (there is no `base` in it); `below` runs where it
+    /// fails.
+    virtual void run_placed(lua_fight& fight, const std::function<int(lua_State*)>& push,
+                            const std::function<void()>& below) = 0;
     /// Calls `think` (or `spawn`) in `fight` with `base` and what `push` pushes. `asked` reads
     /// what `base` was given and says what the species underneath is then to do; `below` is what
     /// it does of itself, which runs once where the function does not ask for it and fails.

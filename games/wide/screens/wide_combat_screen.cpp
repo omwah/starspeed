@@ -2,10 +2,13 @@
 // `wide_combat_screen`).
 #include "games/wide/screens/wide_combat_screen.h"
 
+#include "games/wide/combat/wide_alliance.h"
+
 #include "core/frame_stages.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/flight/projection.h"
 #include "games/wide/combat/wide_math.h"
+#include "games/wide/screens/port_readout.h"
 #include "games/wide/screens/real_turns.h"
 #include "games/wide/screens/system_look.h"
 #include "games/wide/screens/wide_marks.h"
@@ -168,7 +171,8 @@ void wide_combat_screen::take_impact(int bits, const combat::impact* blow) {
     // a closing slower than the speed below which a ram costs nothing.
     if (n.shake_frames <= 0 || !announced || (scrape && strength == 0))
         return;
-    if (blow && blow->strength < n.damage_floor_speed)
+    // (A station's hull hurts from its own, lower speed, and marks its blow so.)
+    if (blow && blow->strength < n.damage_floor_speed && (bits & 0x800) == 0)
         return;
     // The first jolt goes away from the blow: a blow from the right throws the view to the left,
     // one from above throws it down (with no side to it the pattern starts one way).
@@ -222,15 +226,50 @@ void wide_combat_screen::stepped() {
     outside_clock_.step(outside_tick_);
 }
 
-std::string wide_combat_screen::docked_line(int body) const {
-    // (The body's own words, if it has them, before the pack's.)
+std::string wide_combat_screen::docked_line(int body, int port) const {
+    // (The port's own words, if it has them, before the pack's.)
     std::string said = assets_.docked;
     for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
-         ++k)
-        if (scenery_index_[k] == body && assets_.scenery_bodies.items[k].dock &&
-            !assets_.scenery_bodies.items[k].dock->docked.empty())
-            said = assets_.scenery_bodies.items[k].dock->docked;
+         ++k) {
+        const auto& ports = assets_.scenery_bodies.items[k].ports;
+        if (scenery_index_[k] == body && port >= 0 &&
+            static_cast<std::size_t>(port) < ports.size() &&
+            !ports[static_cast<std::size_t>(port)].docked.empty())
+            said = ports[static_cast<std::size_t>(port)].docked;
+    }
     return said;
+}
+
+std::optional<wide_combat_screen::assets::held_port> wide_combat_screen::held_now() const {
+    const auto* const wide = sim_->wide();
+    const auto at = wide ? wide->world_ref().clamped_to() : std::nullopt;
+    if (!at)
+        return std::nullopt;
+    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
+         ++k) {
+        const auto& item = assets_.scenery_bodies.items[k];
+        if (scenery_index_[k] == at->body && static_cast<std::size_t>(at->port) < item.ports.size())
+            return assets::held_port{item.id, item.ports[static_cast<std::size_t>(at->port)].id};
+    }
+    return std::nullopt;
+}
+
+bool wide_combat_screen::release_port() {
+    auto* const wide = sim_->wide();
+    return wide && wide->world_ref().release_clamp();
+}
+
+void wide_combat_screen::hold_as_before() {
+    if (!assets_.start_held)
+        return;
+    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
+         ++k) {
+        const auto& item = assets_.scenery_bodies.items[k];
+        for (std::size_t port = 0; item.id == assets_.start_held->body && port < item.ports.size();
+             ++port)
+            if (item.ports[port].id == assets_.start_held->port)
+                sim_->wide()->world_ref().dock_at(scenery_index_[k], static_cast<int>(port));
+    }
 }
 
 void wide_combat_screen::explosion_begins() {
@@ -271,6 +310,27 @@ void wide_combat_screen::draw_death(render::renderer& r, const space3d::view_win
     // (The bursts are placed before the eye, whichever way it looks.)
     death_burst_.draw(r, {}, flight::matrix_from_angles(*assets_.math, 0, 0, 0), window,
                       assets_.layout.square_models);
+}
+
+void wide_combat_screen::draw(screen_context& ctx) {
+    combat_screen::draw(ctx);
+    // (In a cinematic view the readout is drawn with the view.)
+    if (assets_.cockpit && cinematic_now_ < 0 && assets_.layout.dock_readout &&
+        sim_->viewpoint() == 0)
+        draw_port_readout(ctx, *assets_.layout.dock_readout);
+}
+
+void wide_combat_screen::draw_port_readout(screen_context& ctx,
+                                           const port_readout_place& place) const {
+    const auto* const wide = sim_->wide();
+    if (!wide || dying_ >= 0)
+        return;
+    const auto reading = wide->world_ref().read_port();
+    if (!reading)
+        return;
+    screens::draw_port_readout(
+        ctx.renderer, assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font, place,
+        assets_.port_words, *reading, timing.rate);
 }
 
 void wide_combat_screen::draw_view(screen_context& ctx) {
@@ -314,6 +374,64 @@ void wide_combat_screen::place_scenery_bodies() {
     auto placed = place_system(fight->world_ref(), set, sky, timing.rate);
     scenery_index_ = std::move(placed.scenery);
     sky_index_ = std::move(placed.sky);
+    hold_as_before();
+}
+
+std::optional<wide_combat_screen::approach_view> wide_combat_screen::approach_view_now() const {
+    if (!cinematic_possible() || sim_->viewpoint() != 0 || hostile_near())
+        return std::nullopt;
+    const auto reading = sim_->wide()->world_ref().read_port();
+    if (!reading)
+        return std::nullopt;
+    const auto& views = assets_.cinematic->views;
+    // (The port's own `camera`, else the first view that names the approach.)
+    std::string camera;
+    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
+         ++k) {
+        const auto& ports = assets_.scenery_bodies.items[k].ports;
+        if (scenery_index_[k] == reading->port.body &&
+            static_cast<std::size_t>(reading->port.port) < ports.size())
+            camera = ports[static_cast<std::size_t>(reading->port.port)].camera;
+    }
+    for (std::size_t i = 0; !camera.empty() && i < views.size(); ++i)
+        if (views[i].id == camera && cinematic_fits(views[i]))
+            return approach_view{static_cast<int>(i), reading->port};
+    for (std::size_t i = 0; i < views.size(); ++i)
+        if (cinematic_fits(views[i]) && std::ranges::any_of(views[i].autos, [](const auto& t) {
+                return t.on == cinematic_event::dock_approach;
+            }))
+            return approach_view{static_cast<int>(i), reading->port};
+    return std::nullopt;
+}
+
+bool wide_combat_screen::approach_over() const {
+    if (!approach_)
+        return false;
+    const auto& world = sim_->wide()->world_ref();
+    const auto range = world.port_range_of(approach_->body, approach_->port);
+    // (A quarter beyond the guide: a ship that hovers at the edge keeps its view.)
+    return !range || range->distance > range->guide + range->guide / 4 ||
+           world.is_docked(approach_->body, approach_->port) || hostile_near();
+}
+
+std::optional<combat::wide::vec> wide_combat_screen::docking_mark() const {
+    const auto* const wide = sim_->wide();
+    if (!wide)
+        return std::nullopt;
+    const auto& world = wide->world_ref();
+    auto at = world.clamped_to();
+    if (!at)
+        if (const auto reading = world.read_port())
+            at = reading->port;
+    for (const auto& port : world.docking_ports())
+        if (!at && world.is_docked(port.body, port.port))
+            at = port;
+    const auto place = at ? world.dock_place_of(at->body, at->port) : std::nullopt;
+    if (!place)
+        return std::nullopt;
+    return combat::wide::vec{static_cast<std::int32_t>(place->at.x),
+                             static_cast<std::int32_t>(place->at.y),
+                             static_cast<std::int32_t>(place->at.z)};
 }
 
 void wide_combat_screen::track_forward_view() {
@@ -457,13 +575,16 @@ bool wide_combat_screen::hostile_near() const {
     return false;
 }
 
-void wide_combat_screen::tell_docking(int what, int body) const {
+void wide_combat_screen::tell_docking(int what, int body, int port) const {
     if (!assets_.on_docking)
         return;
     for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
          ++k)
         if (scenery_index_[k] == body) {
-            assets_.on_docking(what, assets_.scenery_bodies.items[k].id);
+            const auto& item = assets_.scenery_bodies.items[k];
+            const auto at = static_cast<std::size_t>(port);
+            assets_.on_docking(what, item.id,
+                               at < item.ports.size() ? item.ports[at].id : std::string());
             return;
         }
 }
@@ -819,6 +940,9 @@ void wide_combat_screen::step_outside_views() {
         (cinematic_blocked() || sim_->viewpoint() != cinematic_viewer_ || !cinematic_possible()))
         end_cinematic();
     answer_cinematic_events();
+    // (The pilot needs the cockpit; the docking's own shot has taken over before this.)
+    if (approach_over())
+        end_cinematic();
     if (!std::exchange(cinematic_fresh_, false))
         step_cinematic();
     if (shot_over())
@@ -915,7 +1039,8 @@ std::vector<int> wide_combat_screen::cinematic_cycle() const {
 }
 
 bool wide_combat_screen::cinematic_looks_only() const {
-    if (cinematic_now_ < 0 || cinematic_auto_)
+    // (An approach is flown, whatever its view's mode.)
+    if (cinematic_now_ < 0 || cinematic_auto_ || approach_)
         return false;
     return cinematic_mode_look(assets_.cinematic->views[static_cast<std::size_t>(cinematic_now_)]);
 }
@@ -941,6 +1066,7 @@ bool wide_combat_screen::begin_cinematic(int index, bool automatic, bool loss) {
                          ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
                          : cinematic_camera::default_ticks_per_second;
     cinematic_cameras_[static_cast<std::size_t>(index)].reset(view, 0, rate);
+    approach_.reset();
     cinematic_now_ = index;
     cinematic_auto_ = automatic;
     cinematic_viewer_ = sim_->viewpoint();
@@ -975,6 +1101,7 @@ void wide_combat_screen::end_cinematic() {
     if (cinematic_now_ < 0)
         return;
     cinematic_now_ = -1;
+    approach_.reset();
     cinematic_auto_ = false;
     cinematic_fresh_ = false;
     cinematic_moved_ = false;
@@ -1011,6 +1138,13 @@ void wide_combat_screen::note_turned(const flight::asked_turn& asked) {
 }
 
 void wide_combat_screen::end_automatic() {
+    // (The shot of a docking has no console: where the port holds the ship, the line that says how
+    // to undock is said again as the console comes back, unless another line is up.)
+    if (cinematic_timed_ && cinematic_event_ == cinematic_event::docked && held_now() &&
+        !held_line_.empty() && (banner_clock_ == 0 || banner_ == held_line_)) {
+        banner_ = held_line_;
+        banner_clock_ = 3 * 15;
+    }
     const int back = cinematic_before_;
     end_cinematic();
     // (The view the pilot had comes back if it can be shown still.)
@@ -1029,16 +1163,22 @@ std::optional<cinematic_event> wide_combat_screen::cinematic_shot_event() const 
     return cinematic_event_;
 }
 
+/// How long the shot of a docking lasts where the port holds the ship and the view asks for as long
+/// as the docking does.
+constexpr int held_shot_seconds = 4;
+
 bool wide_combat_screen::begin_shot(const cinematic_note& n) {
     const bool loss = n.what == cinematic_event::destroyed;
-    // (Nothing shows a docking's approach yet: the event is read and kept.)
+    // (An approach is shown only when the pilot picks it.)
     if (!cinematic_possible() || n.what == cinematic_event::dock_approach)
         return false;
     if (assets_.cinematic_chosen && !assets_.cinematic_chosen->automatic)
         return false;
     // One shot at a time; only the loss of the ship goes over one, and is shown with a hostile
-    // near.
+    // near. Nothing but the docking and the loss goes over an approach the pilot flies.
     if (cinematic_now_ >= 0 && cinematic_auto_ && !loss)
+        return false;
+    if (approach_ && !loss && n.what != cinematic_event::docked)
         return false;
     if (!loss && hostile_near())
         return false;
@@ -1050,18 +1190,32 @@ bool wide_combat_screen::begin_shot(const cinematic_note& n) {
                                      [&](const auto& t) { return t.on == n.what; });
         if (at == views[i].autos.end())
             continue;
-        // (The view the pilot picked is covered by the shot, and comes back after it.)
-        const int before = !loss && cinematic_now_ >= 0 && !cinematic_auto_ ? cinematic_now_ : -1;
-        if (!begin_cinematic(static_cast<int>(i), true, loss))
+        const int index = static_cast<int>(i);
+        // (The view the pilot picked is covered by the shot, and comes back after it; an
+        // approach is done with, so the docking's shot gives the cockpit back.)
+        const int before =
+            !loss && !approach_ && cinematic_now_ >= 0 && !cinematic_auto_ ? cinematic_now_ : -1;
+        // (A view that showed the approach and shows the docking goes on as it stands: its
+        // camera does not jump and its name is not flashed again.)
+        const bool goes_on = approach_ && index == cinematic_now_ && !loss;
+        if (goes_on) {
+            approach_.reset();
+            cinematic_auto_ = true;
+        } else if (!begin_cinematic(index, true, loss)) {
             return false;
+        }
         cinematic_before_ = before;
         cinematic_timed_ = true;
         cinematic_event_ = n.what;
         cinematic_event_body_ = n.body;
-        cinematic_limit_ =
-            at->seconds * (assets_.cinematic_chosen
-                               ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
-                               : cinematic_camera::default_ticks_per_second);
+        // (A port that holds the ship would hold the shot of its docking for good: it is timed.)
+        const int seconds = at->seconds == 0 && n.what == cinematic_event::docked && held_now()
+                                ? held_shot_seconds
+                                : at->seconds;
+        const int rate = assets_.cinematic_chosen
+                             ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                             : cinematic_camera::default_ticks_per_second;
+        cinematic_limit_ = seconds > 0 ? (goes_on ? cinematic_ticks_ : 0) + seconds * rate : 0;
         return true;
     }
     return false;
@@ -1089,20 +1243,24 @@ void wide_combat_screen::next_cinematic() {
     // (A shot by itself is left first: the key goes on from the view the pilot had.)
     if (cinematic_now_ >= 0 && cinematic_auto_)
         end_automatic();
-    const auto cycle = cinematic_cycle();
-    if (cycle.empty())
-        return;
-    // From the ordinary view to the first; from a view to the next of the cycle after it; from the
-    // last (or from a view that is not in the cycle and has none after it) back to the ordinary
-    // view.
-    const auto next =
-        std::find_if(cycle.begin(), cycle.end(), [&](int i) { return i > cinematic_now_; });
-    if (next == cycle.end()) {
-        end_cinematic();
+    const auto near = approach_view_now();
+    // From the cockpit near a port: first its approach.
+    if (cinematic_now_ < 0 && near) {
+        if (show_cinematic(near->index))
+            approach_ = near->port;
         return;
     }
+    const auto cycle = cinematic_cycle();
+    // From the ordinary view to the first; from a view to the next of the cycle after it; from the
+    // last (or from a view that is not in the cycle and has none after it) back to the ordinary
+    // view. An approach goes on to the first view of the cycle that is not its own.
+    const int shown = cinematic_now_;
+    const bool from_approach = approach_.has_value();
+    const auto next = std::find_if(cycle.begin(), cycle.end(),
+                                   [&](int i) { return from_approach ? i != shown : i > shown; });
     end_cinematic();
-    show_cinematic(*next);
+    if (next != cycle.end())
+        show_cinematic(*next);
 }
 
 std::optional<combat::wide::free_eye> wide_combat_screen::cinematic_eye() const {
@@ -1131,8 +1289,11 @@ void wide_combat_screen::step_cinematic() {
     now.at = me.at;
     now.facing = me.facing;
     now.resumed = std::exchange(cinematic_covered_, false);
-    if (view.frame == cinematic_frame::ship_and_target && target_ >= 0 && target_ < world.count &&
-        target_ != cinematic_viewer_ &&
+    // (What the tug is docking with is framed before its target.)
+    if (view.frame == cinematic_frame::ship_and_target && cinematic_viewer_ == 0)
+        now.target = docking_mark();
+    if (view.frame == cinematic_frame::ship_and_target && !now.target && target_ >= 0 &&
+        target_ < world.count && target_ != cinematic_viewer_ &&
         world.bodies[static_cast<std::size_t>(target_)].state() != 0)
         now.target = world.bodies[static_cast<std::size_t>(target_)].at;
     // The bodies the camera is kept out of: ships, craft and the solid bodies of the scenery.
@@ -1264,7 +1425,12 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
                           sim_->wide()->view_projection(viewer), whole,
                           assets_.layout.square_models, &body.facing);
     }
-    // The one thing drawn over the picture: the name of the view that has come up.
+    // What is drawn over the picture: the docking readout where the ship nears a port, and the
+    // name of the view that has come up.
+    if (viewer == 0)
+        if (const auto& place = assets_.cinematic->port_readout ? assets_.cinematic->port_readout
+                                                                : assets_.layout.dock_readout)
+            draw_port_readout(ctx, *place);
     draw_view_banner(ctx);
 }
 
@@ -1313,6 +1479,10 @@ public:
         if (a.world_numbers.world != combat::fight_world::kind::wide)
             throw std::logic_error("the game flies no fight of the original games' world");
         return std::make_unique<wide_combat_screen>(std::move(a), std::move(chance));
+    }
+    std::shared_ptr<const combat::enemy_species>
+    place_ships(std::vector<combat::placed_species> species, std::size_t speaks) const override {
+        return combat::make_alliance(std::move(species), speaks);
     }
 };
 } // namespace

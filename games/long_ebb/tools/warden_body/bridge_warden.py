@@ -12,7 +12,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib"), os.path.dirname(HERE)]
 import bpy  # noqa: E402
 
-import warden  # noqa: E402,F401  (lib's own, before bridge_room.py asks for the calls' one)
 import blend as B  # noqa: E402
 import bridge_room as room  # noqa: E402
 from blend import pal  # noqa: E402

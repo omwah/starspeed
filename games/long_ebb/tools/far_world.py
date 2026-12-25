@@ -3,7 +3,8 @@ and its sun.
 
     far_world.py <game dir>
 
-Writes <game dir>/models/far_world.glb and far_sun.glb. They are seen in the last shot of a Fair wind (`landfall` in
+Writes <game dir>/models/far_world.glb and far_sun.glb, and far_world_ball.png, the picture the game paints the
+world from. They are seen in the last shot of a Fair wind (`landfall` in
 scripts/scenes.lua), and the world as the light picture over the right-hand desk of the ark's bridge
 (tools/bridge_planet.py). Both are of the set `ships`, as a scene's own bodies: no system of the Shoal has them.
 
@@ -21,6 +22,7 @@ import os
 import random
 import struct
 import sys
+import zlib
 
 import numpy as np
 
@@ -104,8 +106,12 @@ def globe(n):
 
 def grounds_of(faces):
     """What each face is of, by its name in GROUNDS."""
+    return grounds_at(unit(faces.sum(axis=1)))
+
+
+def grounds_at(p):
+    """What the ball is of at each of the places p (N x 3, of length 1), by its name in GROUNDS."""
     noise, warp, cloud = Noise(SEED), Noise(SEED + 1), Noise(SEED + 2)
-    p = unit(faces.sum(axis=1))
     bent = np.stack([warp.sum(p + shift, 3, 2.0) for shift in ((0, 0, 0), (3, 0, 0), (0, 3, 0))], axis=1)
     height = noise.sum(p + bent * 0.35, 6, 1.6) * 1.9
     names = np.array(["deep", "sea", "shoal", "sand", "land", "high"])
@@ -113,6 +119,48 @@ def grounds_of(faces):
     drawn = p * (1.0, 2.6, 1.0) + 0.6 * warp.sum(p, 4, 3.1)[:, None]
     made = np.where(np.abs(p[:, 1]) > 0.86 + 0.1 * noise.sum(p, 3, 6.0), "ice", made)
     return np.where(cloud.sum(drawn, 6, 1.9) * 1.7 > 0.36, "cloud", made)
+
+
+# The side of each of the six squares of a ball's picture (see ball_picture).
+BALL_SIDE = 1024
+
+
+def cube_places(face, side):
+    """The places on the unit ball (side*side x 3) the pixels of one side of a cube look at, row by row: the sides
+    in the order +x, -x, +y, -y, +z, -z, each as a cube map's."""
+    step = (np.arange(side) + 0.5) / side * 2 - 1
+    u, v = (a.ravel() for a in np.meshgrid(step, step))
+    one = np.ones_like(u)
+    xyz = ((one, -v, -u), (-one, -v, u), (u, one, v), (u, -one, -v), (u, -v, one), (-u, -v, -one))[face]
+    return unit(np.stack(xyz, axis=1))
+
+
+def png(pixels, palette):
+    """The bytes of a PNG of one byte a pixel into `palette`, a list of colours."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    height, width = pixels.shape
+    rows = np.zeros((height, width + 1), np.uint8)
+    rows[:, 1:] = pixels
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0)) + \
+        chunk(b"PLTE", bytes(c for colour in palette for c in colour)) + \
+        chunk(b"IDAT", zlib.compress(rows.tobytes(), 9)) + chunk(b"IEND", b"")
+
+
+def ball_picture(at, runs, side=BALL_SIDE):
+    """The picture the game paints a ball from (a mesh's "ball"): the six sides of a cube, one under another, each
+    `side` pixels square. `at` says what the ball is of at many places, by name; `runs` gives each ground its run of
+    eight tones. The palette holds the runs one after another, and a pixel is its ground's brightest tone, so that
+    the picture shows the ball in full sun."""
+    names = sorted(runs)
+    pixels = np.empty((6 * side, side), np.uint8)
+    for face in range(6):
+        places = cube_places(face, side)
+        made = np.concatenate([at(places[i:i + 200000]) for i in range(0, len(places), 200000)])
+        for number, name in enumerate(names):
+            pixels[face * side:(face + 1) * side].reshape(-1)[made == name] = number * 8 + 7
+    return png(pixels, [tone_ for name in names for tone_ in runs[name]])
 
 
 def sun_faces(path):
@@ -180,6 +228,8 @@ def main():
     runs = {name: [tone(rgb, shade) for shade in SHADES] for name, rgb in GROUNDS.items()}
     with open(os.path.join(models, "far_world.glb"), "wb") as f:
         f.write(glb("far_world", faces, made, runs, dict.fromkeys(GROUNDS, RADIUS)))
+    with open(os.path.join(models, "far_world_ball.png"), "wb") as f:
+        f.write(ball_picture(grounds_at, runs))
     print("far_world %d triangles: %s" % (len(faces), ", ".join("%s %d" % (g, (made == g).sum()) for g in GROUNDS)))
     faces, colours = sun_faces(os.path.join(models, "margin_sun.glb"))
     made = np.array(["c%02x%02x%02x" % c for c in colours])

@@ -41,9 +41,12 @@ std::array<float, 3> parts_of(const seen_wide& item) {
             -static_cast<float>(item.part[1]) / 256.0f};
 }
 
-/// The number of the species met (-1 where there is none), as the view tips ships by.
-int species_number_of(const combat_screen::assets& a) {
-    return a.species ? a.species->number() : -1;
+/// The ships the view tips: the species met and those fighting beside it.
+tipped_ships tipped_of(const combat_screen::assets& a) {
+    tipped_ships tipped{a.species ? a.species->number() : -1, a.traits.view_tipped};
+    for (std::size_t i = 0; i < a.allies.size() && i < tipped.more.size(); ++i)
+        tipped.more[i] = {a.allies[i].species, a.allies[i].traits.view_tipped};
+    return tipped;
 }
 } // namespace
 
@@ -53,6 +56,10 @@ int species_number_of(const combat_screen::assets& a) {
 void wide_combat_screen::bind_view() {
     wide_view_assets view;
     view.catalogs = {assets_.player.models.get(), assets_.enemy.get()};
+    for (const auto& one : assets_.allies) {
+        view.catalogs.push_back(one.models.get());
+        view.box_allies.push_back(one.species);
+    }
     view.shield_box = assets_.shield_box.get();
     view.boxes = assets_.boxes.get();
     view.box_species = assets_.species ? assets_.species->number() : 0;
@@ -252,7 +259,7 @@ wide_combat_screen::view_of_frame wide_combat_screen::look_out_wide(combat::wide
         return int{rng_.below(static_cast<std::int16_t>(n))};
     };
     auto seen = wide_view_.look(fight, from.eye, from.window,
-                                {species_number_of(assets_), assets_.traits.view_tipped}, advance,
+                                tipped_of(assets_), advance,
                                 drawing_between_, rays ? &chance : nullptr);
     view_of_frame view;
     view.eye = from.eye;
@@ -279,7 +286,7 @@ void wide_combat_screen::take_frame_view(const scene_eye& from) {
 /// in steps 15 times a second).
 void wide_combat_screen::keep_frames_lights(view_of_frame& now) const {
     const auto& world = sim_->wide()->world_ref();
-    const tipped_ships tipped{species_number_of(assets_), assets_.traits.view_tipped};
+    const tipped_ships tipped = tipped_of(assets_);
     std::vector<const seen_wide*> was;
     for (const auto& item : view_.wide_seen) {
         if (item.sky || item.scenery)
@@ -388,7 +395,7 @@ wide_combat_screen::target_extent_wide(int eye, const space3d::view_window& scen
     const auto& body = fight.world_ref().bodies[static_cast<std::size_t>(target_)];
     if (body.state() == 0x8000)
         return std::nullopt;
-    const auto& catalog = (body.model >> 8) == 1 ? assets_.enemy : assets_.player.models;
+    const auto* const catalog = model_file(body.model);
     const std::size_t object = body.model & 0x7F;
     if (!catalog || object >= catalog->objects.size() || catalog->objects[object].detail.empty())
         return std::nullopt;
@@ -402,7 +409,7 @@ wide_combat_screen::target_extent_wide(int eye, const space3d::view_window& scen
         model.part = parts_of(parted);
     }
     const auto facing =
-        drawn_facing(body, {species_number_of(assets_), assets_.traits.view_tipped});
+        drawn_facing(body, tipped_of(assets_));
     model.orientation = combat::orientation_of(facing);
     model.real_orientation = real_orientation_of(facing);
     auto view = scene_view_;

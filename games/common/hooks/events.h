@@ -372,29 +372,32 @@ struct arrived {
 struct dock_approach {
     int system = -1;
     std::string body; ///< the body whose docking place it is, by its `sys.` id
+    std::string port; ///< the port's id on the body (empty at a home base's bay)
     static constexpr auto description() {
         return describe("dock_approach", event_kind::notice,
                         field("system", &dock_approach::system),
-                        field("body", &dock_approach::body));
+                        field("body", &dock_approach::body), field("port", &dock_approach::port));
     }
 };
 /// The ship has docked.
 struct docked {
     int system = -1;
     std::string body;
+    std::string port;
     scene_placing placing{};
     static constexpr auto description() {
         return describe("docked", event_kind::moment, field("system", &docked::system),
-                        field("body", &docked::body));
+                        field("body", &docked::body), field("port", &docked::port));
     }
 };
 /// The ship has left the docking place it was docked at.
 struct undocked {
     int system = -1;
     std::string body;
+    std::string port;
     static constexpr auto description() {
         return describe("undocked", event_kind::notice, field("system", &undocked::system),
-                        field("body", &undocked::body));
+                        field("body", &undocked::body), field("port", &undocked::port));
     }
 };
 /// A craft (or missile) has left its bay.
@@ -617,6 +620,28 @@ struct scene3d_ended {
     }
 };
 
+/// An encounter a pack places at a system has begun, as the ship arrives there.
+struct encounter_started {
+    std::string name; ///< the file's, without its ending
+    int system = -1;
+    static constexpr auto description() {
+        return describe("encounter_started", event_kind::notice,
+                        field("name", &encounter_started::name),
+                        field("system", &encounter_started::system));
+    }
+};
+/// An encounter is over: `outcome` is "won", "peace", "paid", "left" or "lost".
+struct encounter_ended {
+    std::string name;
+    int system = -1;
+    std::string outcome;
+    static constexpr auto description() {
+        return describe(
+            "encounter_ended", event_kind::notice, field("name", &encounter_ended::name),
+            field("system", &encounter_ended::system), field("outcome", &encounter_ended::outcome));
+    }
+};
+
 /// An answer of a choice in a 3D scene has been taken (by the player, by Escape or by its
 /// timeout): told before the scene's script goes on with it.
 struct scene3d_choice {
@@ -680,7 +705,8 @@ using all_events =
                ship_lost, ship_hit, enemy_destroyed, talk_left, trade_opened, trade_closed,
                trade_refused, mining_failed, hold_changed, part_fitted, part_removed,
                standing_changed, base_beaten, system_changed, scene3d_started, scene3d_ended,
-               scene3d_choice, room_entered, room_clicked, room_choice, room_left>;
+               scene3d_choice, room_entered, room_clicked, room_choice, room_left,
+               encounter_started, encounter_ended>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are
 /// experimental.

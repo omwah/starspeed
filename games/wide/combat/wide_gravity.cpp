@@ -182,7 +182,7 @@ void wide_world::pull_by_gravity() {
         return;
     for (int i = 0; i < count; ++i) {
         auto& o = bodies[static_cast<std::size_t>(i)];
-        if (!feels_gravity(o))
+        if (!feels_gravity(o) || (i == 0 && ship_is_ported()))
             continue;
         vec64 sum = pull_by_sky(o);
         for (const int s : pulls_) {

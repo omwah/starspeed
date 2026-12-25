@@ -839,7 +839,7 @@ scenery, the ships' thinking does not see it, the target key skips it, and nothi
 hash of a fight gains words only while bodies exist.
 
 A body may also be given hit boxes of its own (`hull`, up to 64 boxes in the body's frame, whole units, each box
-optionally turned) and a docking place (`dock`). With a hull the body keeps ships, craft and the player's ship out of
+optionally turned) and docking ports (`dock`, or a list `ports`; see [docking ports](ports.md)). With a hull the body keeps ships, craft and the player's ship out of
 its boxes and not out of the sphere: a body that overlaps a box is put out along the deepest overlap and loses the
 drift it had into the hull (it slides along it), so it passes through a gap between boxes and is stopped at a face
 where the sphere would have kept it far off; a frame is cut into enough parts that no body goes through a box. The
@@ -848,7 +848,9 @@ body's frame (it turns with the body): the player's ship has docked when for `ho
 within `tolerance` units of the mark, its nose and up within `lined` (16-bit units) of the mark's, and its speed
 (nose and drift together) at most `speed` (speed units); the event `docked` (value: the body's index) comes once, and
 again only after the ship has been farther than twice the tolerance. Within `approach` units of the mark the player's
-ship is not kept out of the hull. Nothing else happens: the ship is not held, moved or removed. A body with neither is
+ship is not kept out of the hull. Nothing else happens, unless the port has a clamp, which holds the ship and later
+lets it go with a push ([holding the ship](ports.md#holding-the-ship)). With several ports, each is met and left by
+itself. A body with neither is
 the sphere it was, and a fight without them hashes as it did.
 
 ## Sky

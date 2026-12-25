@@ -114,21 +114,29 @@ const written_kind written[] = {
      "rules/fight_effects.json", false, "", "", "sheet dealt taken viewport destroyed"},
     {"saving", "where the game may be saved", "saving.schema.json", "rules/saving.json", false,
      "checkpoints", "", "checkpoints inside refusal"},
+    {"docking ports", "the docking ports", "ports.schema.json", "rules/ports.json", false, "ports",
+     "", "ports:object bump_speed:integer bump_percent:integer"},
     {"ship", "the ship", "ship.schema.json", "rules/ship.json", false, "bays", "",
      "bays new_ship above_count practice roles refit_saved_ships numbers hit_table hull:object"},
     {"chart layout", "the chart's layout", "chart_layout.schema.json", "layouts/chart.json", false,
      "", "",
      "space shape cockpit view centre bar:object fuel_required fuel_onboard clear_colour:integer "
      "marks below stars:objects information plain:object steps:object eye:object mode map"},
+    {"place encounter", "an encounter at a place", "encounter.schema.json", "encounters/*.json",
+     false, "at", "",
+     "at when:array chance:integer repeat priority:integer speaks:string player:object "
+     "begins notice:string ships:objects bodies:object keeps:object",
+     false, true},
     {"cinematic layout", "the views from outside", "cinematic.schema.json",
      "layouts/cinematic.json", false, "", "",
-     "muzzle glow:objects burn_glow:object free banner views"},
+     "muzzle glow:objects burn_glow:object free hud:object banner views"},
     {"cockpit layout", "a cockpit's layout", "cockpit_layout.schema.json",
      "layouts/cockpit.json layouts/cockpits/*.json", false, "", "",
      "space:array shape window:object star_field stars:integer streak eye:object windows "
      "indicators sky dust star_spread focal field_of_view_setting square_models radar_ranges "
      "blink_entries missiles_per_row radar:object display:object hull_bar message:object "
-     "view_label meter crosses slider fuel:object lights:object bars dials glow_first sight_colour "
+     "view_label dock_readout meter crosses slider fuel:object lights:object bars dials glow_first "
+     "sight_colour "
      "target_mark flight_path glare_colour doors missile crafts plain:object"},
     {"ending layout", "the ending's layout", "ending_layout.schema.json", "layouts/ending.json",
      false,
@@ -202,7 +210,10 @@ const written_kind written[] = {
      "detail_level frame_rate probe_launched probe_no_reply hail_no_reply fleet_near probe_none "
      "hold_on hold_off assist_on assist_off leash recall_on recall_off recall_failed gunner "
      "wingman wingman_tug hull_hit hull_low hull_breached destroyed_title destroyed_load "
-     "destroyed_menu destroyed_quit docked window_views view_fore view_starboard view_aft "
+     "destroyed_menu destroyed_quit docked undock_first undock_hint port_readout window_views "
+     "view_fore "
+     "view_starboard "
+     "view_aft "
      "view_port view_turret hails former_name new_name salvage"},
     {"screen words", "the screens' words", "screen_words.schema.json", "content/screen_words.json",
      false, "", "",
@@ -253,7 +264,9 @@ const written_kind written[] = {
      "bodies:objects cameras:object cockpits:object boxes:object paths:object"},
     {"room", "a room", "room.schema.json", "rooms/*.json", false, "format",
      "objects backdrop walkable actors entries",
-     "format:integer space:array shape backdrop:string colour:integer outline seed objects:objects "
+     "format:integer made_by:string made_print:string improved_from:string base_print:string "
+     "space:array shape backdrop:string colour:integer outline seed "
+     "objects:objects "
      "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects"},
     {"sequence", "a sequence", "sequence.schema.json", "sequences/*.json", false, "steps", "",
      "space:array shape steps:array"},

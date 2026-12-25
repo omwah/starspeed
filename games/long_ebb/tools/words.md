@@ -88,6 +88,8 @@ Set by the graphs (the game's code may read them; `ebb.oath_broken` and `ebb.res
 | `ebb.knows_days` | the Vellid have told when each system drowns (the Log then shows it) |
 | `ebb.knows_debt`, `ebb.knows_name` | the Vellid have told how to answer the Orrow, and whose name the Sesh honour |
 | `ebb.archive_aboard` | a seed case was left with the Vellid, whose archive was carried |
+| `ebb.case_copies`, `ebb.copies_delivered`, `ebb.copies_late` | the last case of Margin's copies was taken aboard; it was brought to Lectern; the Vellid have entered that it was not (after day 30) |
+| `ebb.vellid_name` | the pilot has given the Vellid their name (at Margin with the case, or asked for at Lectern); their words may then write `{pilot}`, the pilot's name |
 | `ebb.saw_herd`, `ebb.sold_herd` | the Sesh said where the herd is; the player told the Vellid |
 | `ebb.showed_chart`, `ebb.betrayal_told` | the Sesh read a tide chart; the Vellid have since said what they think of it |
 | `ebb.oath`, `ebb.oath_broken` | the Oath of Cold Barrels is sworn; it is broken |
@@ -105,6 +107,8 @@ Sesh, a broken oath, a fight won against a people whose loan is held, a weld bou
 (the deposits of Slag already added to the Orrow's grievance), and under `mod.long-ebb.`: `day`, `slag_mined`,
 `oath_breaches`, `loan_vellid`, `loan_orrow`, `loan_sesh` (the loan has come aboard), `stolen_weld`, `fought_orrow`,
 `fought_sesh`, `wagers_won` and `wagers_lost`.
+
+Set by the engine while an encounter of `encounters/` is on (the graphs only read it): `encounter.<name>.on`.
 
 Derived in the Warden's graph from `ebb.day`: `ebb.day_tens`, `ebb.day_ones`, `ebb.left_tens`, `ebb.left_ones`.
 

@@ -471,12 +471,39 @@ sha256 = "4cf1a0dca05afa64e4ffa1798b87c36500f2bbe491177bb9fadab0a3cc6cd048"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/anvil_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/anvil.glb"]
+seed = 0
+sha256 = "b4fe7ca53b93ec16a427f6cb1d6d5d4539b4147d67ad034fda1e2a08a401c64f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/anvil_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/anvil.glb"]
+seed = 0
+sha256 = "69bd49d5a77f892069ca41d0b77c7e04ae7b809e2482f51921870be2a533a9a4"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/anvil_station.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . anvil"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
 sha256 = "ce971f871569288816a712526a915871f3b24ce6caa3627bb298736b24b369fc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/anvil_station_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/anvil_station.glb"]
+seed = 0
+sha256 = "7bd9aab13d10086ceeeb89e0fe018b3a4de04498ed8722b70a6bbaebb1ab7a2a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -507,12 +534,48 @@ sha256 = "d7b4dcace65eed9d7e265b1bb566dc1a794e904cd38a572cbbb0e48cecdf9dd8"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/ark_chart_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_chart.glb"]
+seed = 0
+sha256 = "7b4bab053927c797824693d43e45f12452ea23ca9b55c8c382328bbc5839d65f"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/ark_chart_line.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 211
 sha256 = "c2edc06f89a11f88802bf2187765bfea94b8c6b0fd6674bab6c57bb6b457fdeb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_chart_line_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_chart_line.glb"]
+seed = 0
+sha256 = "e2460b606537604127d33f2c03424d3d2779dc7acea1be4e073a15ab353b1972"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_chart_line_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_chart_line.glb"]
+seed = 0
+sha256 = "1060f445a39bf438471318f338e8b9958b8cdd5ce2b3730043d4676ed48d9bf2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_chart_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_chart.glb"]
+seed = 0
+sha256 = "8ca4fb365b28140cb5b9f2da7d857cdbc7939be793a81fc26af179d983d6cf62"
 licence = "CC0-1.0"
 
 [[file]]
@@ -525,12 +588,57 @@ sha256 = "e406995c8625570a6152a5ee5586016cf4a0244d6717b1065c16662e780a52aa"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/ark_chart_weld_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_chart_weld.glb"]
+seed = 0
+sha256 = "a1992c2e5c785091b08196c1e03576397ccf2ce94062e94a0856c22b930f6ae2"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/ark_chart_weld_line.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 211
 sha256 = "9d274723321d6b3599340100d0d72cb9aaa4d5262b0b88265799ec505f75b8a3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_chart_weld_line_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_chart_weld_line.glb"]
+seed = 0
+sha256 = "1c357d8a1ff335b443df91c2f5b2945375704f162bb5ee795242056fe1e8a543"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_chart_weld_line_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_chart_weld_line.glb"]
+seed = 0
+sha256 = "5484a74a5467a78af243ad22af35304c9eeb1ac43a0e9afddab918bd238f6752"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_chart_weld_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_chart_weld.glb"]
+seed = 0
+sha256 = "30e80ac95da0798b0ea469378303623a375949685bc164358de423026139be3d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark.glb"]
+seed = 0
+sha256 = "da711ccc43ccb8b66b3a6727ee2bccf3f79c523ce8b5b985f144ef343b4ebb64"
 licence = "CC0-1.0"
 
 [[file]]
@@ -543,12 +651,57 @@ sha256 = "a6cfd76b77c1a1918eba042c3046798f4da437490b0ed9a19ec50256302d27dd"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/ark_line_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_line.glb"]
+seed = 0
+sha256 = "66c5d40b6831db67bd0626b79446cb53a33b00d65beff7011be6c5e72828cc8b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_line_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_line.glb"]
+seed = 0
+sha256 = "2e4d8b6f2a00e5c6afd41a73b1a44a438eb1ac7316889bd6695860f5e7f9c175"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark.glb"]
+seed = 0
+sha256 = "d4a3ee9fc7ca86038eca0e85cc017b9f57e0072731d1cd32cc3bea370c442215"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/ark_unfurled.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 211
 sha256 = "d5b5edbcf22d1fd76ad7e03a557c0896c9c0f32a860d4cb36004fd83294a29a8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_unfurled_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_unfurled.glb"]
+seed = 0
+sha256 = "640c316322910c0590d03c451df438732c8c3ab1bbfe771b91c3dc9d9c6f7a7c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_unfurled_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_unfurled.glb"]
+seed = 0
+sha256 = "acdcee650bf9492c51535e587bf537a64a2e685183ab4cc0ce3ebd236c6d4383"
 licence = "CC0-1.0"
 
 [[file]]
@@ -561,12 +714,48 @@ sha256 = "0a0421c46621f611e3aa02205b55c01c73b2b9d32d7c4bec6e2e2d535ba3b05e"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/ark_weld_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_weld.glb"]
+seed = 0
+sha256 = "5280dd68fdcba7210c97fd3f0f9039f74ab66663bd1724f0d84c48696917bca9"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/ark_weld_line.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 211
 sha256 = "0c4669adf88321dbcfb128c472ab9fbeae794252b94fa1b5aae3e7437dceee99"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_weld_line_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_weld_line.glb"]
+seed = 0
+sha256 = "9a7f0bdb63093c1652b74b89157232e9d0e7c727dd2dca0dd2ec0af659d02d4f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_weld_line_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_weld_line.glb"]
+seed = 0
+sha256 = "32242a7c945ba3d5fbdb0722f1d4d0b889c3f94f05860ad84e98a7600673410a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ark_weld_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/ark_weld.glb"]
+seed = 0
+sha256 = "71580444629b9f45bcb09ddb0758e278e4065fc603f2c1ef96495bc5c93e5d47"
 licence = "CC0-1.0"
 
 [[file]]
@@ -593,6 +782,14 @@ generator = "tools/far_world.py"
 command = "python3 tools/far_world.py ."
 seed = 31
 sha256 = "97618cb4d34efac5130161c97f5f7ca1baf130dd59bdda14315708bb783c3cc3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/far_world_ball.png"
+generator = "tools/far_world.py"
+command = "python3 tools/far_world.py ."
+seed = 31
+sha256 = "ff11686dfd9c1ce08e0b552e06ef0bf7ae8b8e33d816efd126e371a12e10f7b8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -623,6 +820,15 @@ sha256 = "30868c58163c7b4593bf664d0514c2b0bbd06fea8b773012dc0e1d32e8a61bc8"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/hammer_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/hammer.glb"]
+seed = 0
+sha256 = "5b0e27d13efeab223c9f148f1d5b94f3a150ef3da6620ce9898ced96494b3881"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/harbour_sun.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
@@ -641,12 +847,30 @@ sha256 = "f94d4f68d88a614f67c40391d94f74ab96af8d1b000ed2ad098881afa0c93152"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/harbour_world_ball.png"
+generator = "tools/harbour_world.py"
+command = "python3 tools/harbour_world.py ."
+inputs = ["tools/far_world.py", "tools/bodies.py"]
+seed = 31
+sha256 = "1845ba125f932c29abb21e047334812ba9a4a3d74059964b2182bf5057a0ab25"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/hornet.glb"
 generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- hornet"
 inputs = ["tools/ships_colours.json"]
 seed = 0
 sha256 = "dfb37e34a39dd98c1e1086260fff837a77835c464ce5af61bf1af58a7f7bdaa9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/hornet_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/hornet.glb"]
+seed = 0
+sha256 = "bc253b241e5087ec4d12f1055465270b69e61120023eb4898a97939c1e53373f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -659,6 +883,15 @@ sha256 = "61dc469d4c5043f34edb2a748489ad6cc0590825d75b94fac73433b0949909c8"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/kite_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/kite.glb"]
+seed = 0
+sha256 = "fc2c4bee42651bbaa8de793679e20dab7dd493c9aebf5312f774e886e91ac2bd"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/lectern.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
@@ -668,12 +901,39 @@ sha256 = "10478e3ab6cb78c08483d1da05bd229cb77a2b2d224b0abdc52d4ae5ec368731"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/lectern_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/lectern.glb"]
+seed = 0
+sha256 = "370a6713fae32029897e06a3da9e3832124360a24bfacaffdc470801e99c7c25"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/lectern_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/lectern.glb"]
+seed = 0
+sha256 = "d2875641e565b00c5232ae25e82743eabf3d64848fe95e03d7148b113ae6d8f8"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/lectern_station.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 0
 sha256 = "fcb46e79e0958288e404d812da190dee89e825d1296e2087d00ef48594ff2798"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/lectern_station_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/lectern_station.glb"]
+seed = 0
+sha256 = "35ead77e97030e45cb1135c5a3dab92008001e30c2fb88eff264b997de33ae84"
 licence = "CC0-1.0"
 
 [[file]]
@@ -695,6 +955,24 @@ sha256 = "64d71135b61e60a073a88ec1676578725489105bd56cd23df22edec2387cef42"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/lowwater_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/lowwater.glb"]
+seed = 0
+sha256 = "112b7268609bdbf040c886e5889135e7b67aa4afd6ea92ce581baa1090db4031"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/lowwater_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/lowwater.glb"]
+seed = 0
+sha256 = "3e2f4d4b33e246c735b72dc1d8d947e305ef7fed59dfef01d675fc6a9592fff1"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/lowwater_sun.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lowwater"
@@ -710,6 +988,24 @@ command = "python3 tools/bodies3d.py . margin"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 252
 sha256 = "e15783cc537c4cb22da9da750c90ca8bc5bb3f6693e715dc378f5bb17f3e3628"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/margin_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/margin.glb"]
+seed = 0
+sha256 = "6fca0e21b594cba80e95d68cf6ecd7ddbadc4df26c9aa15961dad045f58ce523"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/margin_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/margin.glb"]
+seed = 0
+sha256 = "9795e4cb6724e90a4c98b94d82d8761fd51951b3bc14ae6bab793c6ef73591fb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -737,6 +1033,15 @@ command = "python3 tools/bodies3d.py . shepherd"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 416
 sha256 = "a0a114eaab246ac7c147dacaaee5a692536312bf93aaf110c4fd5eb82be50e64"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/shepherd_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/shepherd.glb"]
+seed = 0
+sha256 = "fd37f2b0befa359009620922fba14dd4c4891a1d13c17277d882b7fb39379b97"
 licence = "CC0-1.0"
 
 [[file]]
@@ -776,12 +1081,39 @@ sha256 = "cfccbb62b0ca623f42bcd1ad4fb4c12391db7e43f07da5d5e5cc8b518727b9bb"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/skiff_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/skiff.glb"]
+seed = 0
+sha256 = "d64ebd3aedc0c07bb60f3856e0b7324ae7cc2236faa869b9ae02cc0ba70f31f1"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/slag.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . slag"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 375
 sha256 = "e4559a9d862c3291d732661495c3b526c42be7ceaa7e142cfea1059303d4236c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/slag_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/slag.glb"]
+seed = 0
+sha256 = "e6d849df048dbcc0f4909bdd19e1c3c903e2f3252b5f059950cbe89b4a929b15"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/slag_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/slag.glb"]
+seed = 0
+sha256 = "3772a16d48a1e9bb65fe73bef46531da85e649a4da8fa8c6a6bd0e1f234c71bb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -809,6 +1141,15 @@ command = "blender --background --factory-startup --python tools/ships.py -- tug
 inputs = ["tools/ships_colours.json"]
 seed = 0
 sha256 = "f78adf5881a42fa88d19f0ea7f0534c3710623b74ca59ddcd53227e7bf62c5f8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/tug_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/tug.glb"]
+seed = 0
+sha256 = "f2db87d9d9909bbacee109a025878268ea6a2721d89b25556902ffdd1b1e21bd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -910,10 +1251,10 @@ licence = "CC0-1.0"
 [[file]]
 path = "pictures/bridge_room.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
+command = "python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns && blender --background --factory-startup --python tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/warden.py", "clusters/1.json", "content/cockpit.json", "tools/systems.py", "tools/system_bodies.py", "tools/suns.py", "tools/bodies.py", "tools/harbour_world.py", "tools/far_world.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py"]
 seed = 1161
-sha256 = "d04c4a27929cdc935bd9420c5f99b4b129cd7e1cda0e50bcffcf00c474a663e1"
+sha256 = "b06bfae8412a3215f5280203b62e733318ad3c9700eba16b0597a72bc7cc4a97"
 licence = "CC0-1.0"
 
 [[file]]
@@ -922,7 +1263,7 @@ generator = "tools/bridge_planet.py"
 command = "blender --background --factory-startup --python tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build ."
 inputs = ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb", "pictures/bridge_room.png", "tools/pilot_schemes.json", "tools/palette.json"]
 seed = 1
-sha256 = "6beedf80cd6035ed18695356c467a0d8a9df6628c9c607253fc3cb218276ec37"
+sha256 = "cd83c059cfa596349c2f4e1293cd977647326a4243f37a47d20799012d917a52"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1286,10 +1627,10 @@ licence = "CC0-1.0"
 [[file]]
 path = "scenes/2d/bridge.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py"]
+command = "python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns && blender --background --factory-startup --python tools/rooms.py -- bridge tools/build --gpu && python3 tools/pictures.py tools/build . bridge_hall"
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py", "tools/bridge_room.py", "content/cockpit.json", "tools/systems.py", "tools/system_bodies.py", "tools/suns.py", "tools/bodies.py", "tools/harbour_world.py", "tools/far_world.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py"]
 seed = 621
-sha256 = "5a3570964c0369830d40fe6a793fd188fcd09779c96ecc52fd77c2b6dd900c49"
+sha256 = "824759658303080647d9db89ac17d03141a05f15b0c6792c0c1df7f6320e372e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1298,7 +1639,7 @@ generator = "tools/bridge_planet.py"
 command = "blender --background --factory-startup --python tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build ."
 inputs = ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb", "scenes/2d/bridge.png", "scenes/2d/bridge.json", "tools/palette.json"]
 seed = 1
-sha256 = "6bb43d60618cb4d264257769836412893d7439820a54c4ca44a51e04f691ad49"
+sha256 = "e0b12b53d6f981b4f441479d7e8f3b4e5bb80b50b29d9e34d5887d36ac42210d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1425,8 +1766,8 @@ licence = "CC0-1.0"
 path = "sprites/bridge_warden.png"
 generator = "tools/warden_body/bridge_warden_sheet.py"
 command = "blender --background --factory-startup --python tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body ."
-inputs = ["tools/warden_body/bridge_warden.py", "tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/figure.py", "tools/warden_body/eyes.py", "tools/warden_body/poses.py", "tools/warden_body/shots.py", "tools/warden_body/lib/warden.py", "tools/warden_body/lib/parts.py", "tools/warden_body/lib/mouth_track.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py"]
-sha256 = "99b8e7241a84b590ed855170efc76f957d02f1dc6c728f65781eb2ccc43ed698"
+inputs = ["tools/warden_body/bridge_warden.py", "tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/figure.py", "tools/warden_body/owl.py", "tools/warden_body/eyes.py", "tools/warden_body/poses.py", "tools/warden_body/shots.py", "tools/warden_body/lib/parts.py", "tools/warden_body/lib/mouth_track.py", "tools/warden.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py"]
+sha256 = "42337a694df8edfa0c04d411ae19e31ce15f8b0e0d76bb88e5bd500cbb5c6ef5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1458,9 +1799,9 @@ licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/warden.png"
-generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py"]
+generator = "tools/warden_body/call_warden_sheet.py"
+command = "python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns && blender --background --factory-startup --python tools/warden_body/call_warden.py -- tools/build frames && python3 tools/warden_body/call_warden_sheet.py tools/build ."
+inputs = ["tools/warden_body/figure.py", "tools/warden_body/owl.py", "tools/warden_body/eyes.py", "tools/warden_body/poses.py", "tools/warden_body/shots.py", "tools/warden_body/lib/parts.py", "tools/warden_body/lib/mouth_track.py", "tools/warden.py", "tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/call_warden.py", "tools/warden_body/call_warden_sheet.py", "tools/warden_call.py", "tools/speaker_sprites.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py", "tools/sdf.py", "tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "content/cockpit.json", "tools/systems.py", "tools/system_bodies.py", "tools/suns.py", "tools/bodies.py", "tools/harbour_world.py", "tools/far_world.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py"]
 seed = 621
-sha256 = "d1020dd4a2f47420a2c0b27f8362cb31943d9d60bdcdfa60f15d7a40999653e0"
+sha256 = "698dc3d6068bc5ebe778914e35b3bbc844b5f3032ad9c585e21ef685f323f00f"
 licence = "CC0-1.0"

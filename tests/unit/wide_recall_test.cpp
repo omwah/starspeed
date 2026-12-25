@@ -538,7 +538,7 @@ TEST(wide_recall, a_craft_recalled_to_a_ship_in_the_final_approach_flies_through
         dock.at = {0, 0, 0};
         dock.tolerance = 40, dock.approach = approach, dock.speed = 2, dock.lined = 2048;
         dock.hold = 15;
-        spec.dock = dock;
+        spec.ports = {dock};
         EXPECT_GE(a.w.add_scenery(spec), 0);
         const auto done = recall_run(a, 2, {0, 0, -1200}, false, false, 1500);
         return std::pair{done.frames >= 0, a.failed};

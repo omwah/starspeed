@@ -742,6 +742,7 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                   "hull_bar",
                   "message",
                   "view_label",
+                  "dock_readout",
                   "meter",
                   "crosses",
                   "slider",
@@ -919,6 +920,18 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
             !in.number(*v, "font", 0, 1, b.font, "view_label") ||
             !in.number(*v, "fore_fade_seconds", 0, 3600, b.fore_fade_seconds, "view_label"))
             return false;
+    }
+    if (const auto d = at.find("dock_readout"); d != at.end()) {
+        port_readout_place p;
+        if (!in.keys(*d, {"x", "y", "line", "colour", "lit", "shadow"}, "dock_readout") ||
+            !in.number(*d, "x", 0, most_units, p.x, "dock_readout") ||
+            !in.number(*d, "y", 0, most_units, p.y, "dock_readout") ||
+            !in.number(*d, "line", 1, 200, p.line, "dock_readout") ||
+            !in.colour(*d, "colour", p.colour, "dock_readout") ||
+            !in.colour(*d, "lit", p.lit, "dock_readout") ||
+            !in.number(*d, "shadow", 0, 255, p.shadow, "dock_readout"))
+            return false;
+        l.dock_readout = p;
     }
     if (const auto s = at.find("slider"); s != at.end()) {
         auto& b = l.slider;
@@ -1243,6 +1256,12 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
             out["view_label"]["font"] = v.font;
         if (v.fore_fade_seconds != default_fore_fade_seconds)
             out["view_label"]["fore_fade_seconds"] = v.fore_fade_seconds;
+    }
+    if (const auto& d = l.dock_readout) {
+        out["dock_readout"] = {
+            {"x", d->x}, {"y", d->y}, {"line", d->line}, {"colour", d->colour}, {"lit", d->lit}};
+        if (d->shadow >= 0)
+            out["dock_readout"]["shadow"] = d->shadow;
     }
     out["meter"] = rect_json(l.meter);
     if (l.meter_full > 0)

@@ -30,6 +30,11 @@ std::array<float, 3> parts_of(const seen_wide& item) {
 
 } // namespace
 
+int wide_view_assets::box_species_of(std::uint16_t model) const {
+    const auto file = static_cast<std::size_t>(model >> 8);
+    return file >= 2 && file - 2 < box_allies.size() ? box_allies[file - 2] : box_species;
+}
+
 const formats::model_catalog* wide_view_assets::catalog_of(std::uint16_t model) const {
     const std::size_t slot = model >> 8;
     if (catalogs.empty())
@@ -151,7 +156,8 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
             const auto boxes =
                 own ? std::vector<combat::hit_box>{}
                 : assets_.boxes
-                    ? assets_.boxes->boxes_for(fight.at(item.index).model, assets_.box_species)
+                    ? assets_.boxes->boxes_for(fight.at(item.index).model,
+                                                 assets_.box_species_of(fight.at(item.index).model))
                     : std::vector<combat::hit_box>{};
             for (const auto& box : own ? *own : boxes) {
                 const auto shape = box_shape(assets_.shield_box->objects[0], box);

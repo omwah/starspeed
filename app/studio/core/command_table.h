@@ -1,0 +1,50 @@
+#pragma once
+// What the files of commands share: how a command is written down, and how a change is held. The
+// commands are listed and run by studio/core/commands.h.
+
+#include "studio/core/commands.h"
+
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace starspeed::studio {
+
+/// The kind of an argument of a command.
+enum class type { text, whole, object, list, flag, any };
+
+struct argument {
+    std::string_view name;
+    type kind;
+    bool required;
+    std::string_view what;
+};
+
+struct command {
+    std::string_view name;
+    bool changes;
+    std::string_view what;
+    std::vector<argument> takes;
+    core::result<nlohmann::ordered_json> (*run)(studio_session&, const std::string&,
+                                                const nlohmann::ordered_json&);
+};
+
+/// The text of the pack's file `path` with the changes held; an error where it has none.
+core::result<std::string> text_of(const project& pack, const std::string& path);
+
+/// Holds the change of the files of `after` (path, text) as one step of `command`, and says which
+/// files it changed.
+core::result<nlohmann::ordered_json> hold(studio_session& on, const std::string& command,
+                                          std::vector<std::pair<std::string, std::string>> after);
+
+/// Adds the commands of timelines (timeline_commands.cpp).
+void add_timeline_commands(std::vector<command>& all);
+
+/// Adds the commands of encounters (encounter_commands.cpp).
+void add_encounter_commands(std::vector<command>& all);
+
+/// Adds the commands of rooms (room_commands.cpp).
+void add_room_commands(std::vector<command>& all);
+
+} // namespace starspeed::studio

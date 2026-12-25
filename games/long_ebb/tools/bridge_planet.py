@@ -1,4 +1,4 @@
-"""The world the ark is bound for, shown in light over the right-hand desk of her bridge once the tide chart is home,
+"""The world the ark is bound for, shown in light over a desk at the right of her bridge once the tide chart is home,
 in both pictures of the bridge: a conversation's terrain and the room walked about.
 
     blender --background --factory-startup --python tools/bridge_planet.py -- tools/build
@@ -6,8 +6,7 @@ in both pictures of the bridge: a conversation's terrain and the room walked abo
 
 The first renders models/far_world.glb (tools/far_world.py) as a picture in light, clear round it, with two thin rings
 about it, to <build>/bridge_planet.png. The second lays that into the bridge as it is (scenes/2d/bridge.png): scan
-lines across it, a glow about it, a cone of light up to it from the desk's glass, and the light it throws on the desk,
-the ledge and the chair. It writes scenes/2d/bridge_planet.png, on the shared palette's steady colours, and
+lines across it, a glow about it, and a cone of light up to it from the desk, below the picture. It writes scenes/2d/bridge_planet.png, on the shared palette's steady colours, and
 scenes/2d/bridge_planet.json, the bridge's own terrain scene with that picture. Every pixel the light does not reach
 keeps the entry it has in the bridge, so the colours that turn there turn here too. It also lays the world, smaller, into
 the room's picture (pictures/bridge_room.png) as pictures/bridge_room_planet.png, on none of the entries that the
@@ -21,11 +20,10 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-# The middle of the world in the bridge's picture and its radius, the top of the desk's glass, where the cone of light
-# starts, and the left edge of the chair, which stands before all of it.
-MIDDLE, RADIUS = (1452, 232), 96
-GLASS = (1470, 372)
-CHAIR = 1598
+# The middle of the world in the picture behind the Warden, its radius, and where the cone of light starts: on the desk's
+# glass, which is below the picture.
+MIDDLE, RADIUS = (1650, 430), 84
+GLASS = (1650, 900)
 # The same in the room's picture, where the cone of light ends above the chairs that stand before the desk.
 ROOM_MIDDLE, ROOM_RADIUS, ROOM_GLASS = (1376, 275), 70, (1376, 424)
 # How many of the world's radii the render is across.
@@ -134,13 +132,7 @@ def terrain(src, game):
     scenes = os.path.join(game, "scenes", "2d")
     bridge = Image.open(os.path.join(scenes, "bridge.png"))
     base = np.asarray(bridge.convert("RGB")).astype(float) / 255
-    made, cover = lit_world(src, base, MIDDLE, RADIUS, GLASS)
-    high, wide = base.shape[:2]
-    yy, xx = np.mgrid[0:high, 0:wide]
-    gx, gy = GLASS
-    near = np.exp(-(((xx - gx) / 210.0) ** 2 + ((yy - gy - 28) / 90.0) ** 2))[..., None]
-    made += base * near * np.array([0.1, 0.75, 0.95]) * 0.8 * (1 - cover)
-    made = np.where((xx > CHAIR)[..., None], base * (1 + 0.35 * near), made)
+    made, _ = lit_world(src, base, MIDDLE, RADIUS, GLASS)
     kept = {"transparency": bridge.info["transparency"]} if "transparency" in bridge.info else {}
     on_steady_colours(bridge, made).save(os.path.join(scenes, "bridge_planet.png"), optimize=True, **kept)
     with open(os.path.join(scenes, "bridge.json"), encoding="utf-8") as f:

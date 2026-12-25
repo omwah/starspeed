@@ -67,6 +67,7 @@ target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ex
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
 # The system view's layout record.
 target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
+target_sources(starspeed_wide_tests PRIVATE unit/wide_port_test.cpp) # a docking port's clamp: the drawing in, the hold on a turning body, the release
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_layout_test.cpp) # the cinematic views' layout record: reading, refusals, warnings, schema and docs
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_camera_test.cpp) # the cinematic views' camera: each motion at set ticks, chase lag, flyby, framing, keeping out of hulls, shake, determinism, edges of the world
 target_sources(starspeed_unit_tests PRIVATE unit/wide_view_painter_test.cpp) # the wide view's painter: the fight's pictures as they were drawn before it was taken out of the combat screen, a window for any body's view, a world of bodies placed by hand drawn with no screen, one cinematic view read alone
@@ -99,6 +100,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/room_speech_test.cpp) # speech 
 target_sources(starspeed_wide_tests PRIVATE unit/sprite_ase_test.cpp) # sprites drawn in Aseprite: the reader against the same sprite as JSON, refusals, files cut short or spoilt, the import's text
 target_sources(starspeed_wide_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_wide_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place
+target_sources(starspeed_wide_tests PRIVATE unit/ports_json_test.cpp) # the docking ports' record, a body's list of ports and several ports in the wide world
 target_sources(starspeed_wide_tests PRIVATE unit/ship_content_test.cpp) # the boxes, meshes and tables a pack gives
 target_sources(starspeed_core_tests PRIVATE unit/recording_test.cpp unit/vfs_allow_test.cpp) # recorded input, replay and state hashes
 target_sources(starspeed_dos16_tests PRIVATE unit/dos_fight_test.cpp) # the fight behind an interface: the original world driven through it
@@ -156,6 +158,9 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_smo
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_screens_test.cpp) # no screen of a journey is left a bare picture
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_playtest_test.cpp) # what the owner met on playing: highlight, unvisited systems, fly, ship view, Escape on the chart
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_saving_test.cpp) # saving and loading a run with the keys a player uses
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_encounter_test.cpp) # the encounters met on arriving, and the last copies
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_placed_ships_test.cpp) # ships an encounter places one by one, of one species or several
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_encounter_numbers_test.cpp) # what an encounter changes while it is on
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flow_test.cpp) # the play flow around the cockpit: chart pointer, journey, arrival, probe, scan, talks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tide_test.cpp) # the Ebb's stages: the Log key, approaching, stranded and drowned systems, the console's warnings, the chart's marks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_keepsakes_test.cpp) # the loans shown in the engine room while they are aboard, and the console's line when each comes
@@ -311,7 +316,7 @@ if(UNIX)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
-add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp unit/control_schemes_test.cpp unit/pack_controls_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp)
+add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp unit/control_schemes_test.cpp unit/pack_controls_check_test.cpp unit/ports_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp ../games/long_ebb/tests/long_ebb_encounter_check_test.cpp)
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")
@@ -423,7 +428,7 @@ endforeach()
 
 # starspeed-studio's core: its changes to set files, its history and what it will not write, and the previews it has
 # the game draw.
-add_executable(starspeed_studio_tests unit/studio_test.cpp)
+add_executable(starspeed_studio_tests unit/studio_test.cpp unit/studio_room_test.cpp unit/studio_encounter_test.cpp)
 target_include_directories(starspeed_studio_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_studio_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>" STARSPEED_STUDIO="$<TARGET_FILE:starspeed-studio>")
@@ -432,6 +437,20 @@ target_link_libraries(starspeed_studio_tests PRIVATE starspeed::studio_core star
 add_dependencies(starspeed_studio_tests starspeed starspeed-studio)
 starspeed_copy_runtime_dlls(starspeed_studio_tests)
 gtest_discover_tests(starspeed_studio_tests PROPERTIES LABELS wide)
+
+# starspeed-studio's conversations: every shipped one opens and is saved unchanged, changes are ones the game's
+# readers take and are undone to the byte, and, where the window is built, the game draws a talk at a state.
+add_executable(starspeed_studio_talk_tests unit/studio_talk_test.cpp)
+target_include_directories(starspeed_studio_talk_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(starspeed_studio_talk_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_libraries(starspeed_studio_talk_tests PRIVATE starspeed::studio_core starspeed::pack_tool
+                      nlohmann_json::nlohmann_json GTest::gtest_main)
+if(TARGET starspeed::studio_stage)
+  target_link_libraries(starspeed_studio_talk_tests PRIVATE starspeed::studio_stage starspeed::formats)
+  target_compile_definitions(starspeed_studio_talk_tests PRIVATE STARSPEED_STUDIO_HAS_WINDOW)
+endif()
+starspeed_copy_runtime_dlls(starspeed_studio_talk_tests)
+gtest_discover_tests(starspeed_studio_talk_tests PROPERTIES LABELS wide)
 
 # The studio's window, where it is built: its playlist, its preview against the game's own pictures, and a picture of
 # the window drawn with no display.

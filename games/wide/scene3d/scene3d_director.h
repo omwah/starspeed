@@ -382,9 +382,10 @@ public:
     /// Asks for a sound: the scene's own number of it (none past the technical ceiling of sounds
     /// that loop and have not been stopped; one that does not loop ends by itself and is not
     /// counted; an empty name plays nothing and is not counted).
-    core::result<int> start_sound(std::string cue);
+    core::result<int> start_sound(std::string cue, std::int64_t fade_in_ticks = 0);
     void stop_sound(int handle, std::int64_t fade_ticks);
-    void music(std::string cue);
+    /// A tune, rising over `fade_ticks` (`stop`: the tune playing fades out over them).
+    void music(std::string cue, std::int64_t fade_ticks = 0);
     /// What was asked since the last time, taken.
     std::vector<sound_order> take_sounds();
     /// The sounds that loop the scene started and has not stopped.

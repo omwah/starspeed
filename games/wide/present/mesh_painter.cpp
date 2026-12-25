@@ -4,6 +4,7 @@
 #include "core/frame_stages.h"
 #include "games/common/space3d/matrix.h"
 #include "games/common/space3d/real_matrix.h"
+#include "games/wide/present/ball_picture.h"
 #include "render/two_plane_renderer.h"
 #include "wide/formats/png_read.h"
 
@@ -247,6 +248,13 @@ std::uint64_t shape_of(const mesh_model& model) {
     };
     mix(model.parts.size());
     mix(model.textures.size());
+    if (model.ball) {
+        mix_float(*model.ball);
+        // (A ball's picture may be all that another has changed.)
+        const auto& pixels = model.textures.front().pixels;
+        for (std::size_t at = 0; at < pixels.size(); at += 997)
+            mix(pixels[at]);
+    }
     for (const auto& t : model.textures) {
         mix(static_cast<std::uint64_t>(t.width));
         mix(static_cast<std::uint64_t>(t.height));
@@ -285,10 +293,182 @@ bool turned_to(const std::array<double, 3>& eye, const std::array<std::array<dou
     return sum >= 0;
 }
 
+/// How far past the window's edges, in pixels, a model's box is still taken to reach into it.
+constexpr double cut_margin = 2.0;
+
+/// Whether nothing of `model`, placed so, can fall inside `cut`: its box is wholly beyond one of
+/// the window's edges, or wholly nearer than the original draws. A model with no box is never. (Its
+/// lamps' glows need no margin of their own: a glow is drawn only for a lamp whose middle and
+/// whose colour are inside `cut`: see `for_lamps` and `lamps_in_sight`.)
+bool wholly_outside(const mesh_model& model, const mesh_placement& place, const render::rect& cut) {
+    if (!model.box)
+        return false;
+    const double unit = place.per_unit, focal = place.focal;
+    const double left = (cut.x - cut_margin) / unit, right = (cut.x + cut.w + cut_margin) / unit;
+    const double top = (cut.y - cut_margin) / unit, bottom = (cut.y + cut.h + cut_margin) / unit;
+    // (Each side of what can be seen, as `w . camera + w[3] >= 0`.)
+    const std::array<std::array<double, 4>, 5> sides{{
+        {0, 0, 1, -near_depth},
+        {focal, 0, place.centre_x - left, 0},
+        {-focal, 0, right - place.centre_x, 0},
+        {0, focal, place.centre_y - top, 0},
+        {0, -focal, bottom - place.centre_y, 0},
+    }};
+    for (const auto& w : sides) {
+        double most = w[3];
+        for (std::size_t c = 0; c < 3; ++c)
+            most += w[c] * place.centre[c];
+        for (std::size_t r = 0; r < 3; ++r) {
+            double rise = 0;
+            for (std::size_t c = 0; c < 3; ++c)
+                rise += place.axes[r][c] * w[c];
+            most += rise * (rise > 0 ? model.box->hi[r] : model.box->lo[r]);
+        }
+        if (most < 0)
+            return true;
+    }
+    return false;
+}
+
+/// Which way round the faces of `model`, placed so, are turned to the eye where its faces turned
+/// away are left out: 1 where the placing keeps the model's hand, -1 where it mirrors it, 0 where
+/// no face is left out (the model is not closed, some of its box is nearer than the original draws,
+/// or it is placed flat).
+int culled_hand(const mesh_model& model, const mesh_placement& place) {
+    if (!model.closed || !model.box)
+        return 0;
+    double nearest = place.centre[2];
+    for (std::size_t r = 0; r < 3; ++r)
+        nearest +=
+            std::min(place.axes[r][2] * model.box->lo[r], place.axes[r][2] * model.box->hi[r]);
+    if (!(nearest >= near_depth))
+        return 0;
+    const auto side = cross(place.axes[1], place.axes[2]);
+    const double volume =
+        place.axes[0][0] * side[0] + place.axes[0][1] * side[1] + place.axes[0][2] * side[2];
+    return volume > 0 ? 1 : volume < 0 ? -1 : 0;
+}
+
+/// Whether a face with the corners `at` (model space), anticlockwise as seen from its front, shows
+/// its back to `eye`, or neither side.
+bool turned_away(const std::array<double, 3>& eye, const std::array<std::array<double, 3>, 3>& at) {
+    const auto normal = cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
+                              {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
+    return !(normal[0] * (eye[0] - at[0][0]) + normal[1] * (eye[1] - at[0][1]) +
+                 normal[2] * (eye[2] - at[0][2]) >
+             0);
+}
+
+/// The level of a ball's picture to draw it from, placed so: the smallest with two pixels of a
+/// side to each pixel of the ball's radius on the picture (about one of the picture's to one of its
+/// own at its middle), else the largest.
+std::size_t ball_level(const mesh_model& model, const mesh_placement& place) {
+    double across = 0;
+    for (const auto& axis : place.axes)
+        across += axis[0] * axis[0];
+    const double radius = place.centre[2] > near_depth
+                              ? static_cast<double>(place.focal) * place.per_unit * *model.ball *
+                                    std::sqrt(across) / place.centre[2]
+                              : std::numeric_limits<double>::infinity();
+    std::size_t level = model.textures.size() - 1;
+    while (level > 0 && ball_side_of(model.textures[level]) < 2 * radius)
+        --level;
+    return level;
+}
+
+/// Draws a ball (`mesh_model::ball`) placed so: at each pixel of `cut` whose ray meets it, the
+/// colour its picture has there in the tone of how far it faces the light, where it is the nearest.
+void paint_ball(const mesh_model& model, const mesh_placement& place, const paint_target& target,
+                const render::rect& cut, std::vector<float>& depth) {
+    using vec = std::array<double, 3>;
+    const auto& a = place.axes;
+    const std::array<vec, 3> minors{cross(a[1], a[2]), cross(a[2], a[0]), cross(a[0], a[1])};
+    const double volume = a[0][0] * minors[0][0] + a[0][1] * minors[0][1] + a[0][2] * minors[0][2];
+    if (volume == 0 || model.textures.empty())
+        return;
+    // (A ray from the eye through the camera's (x, y, 1) is, in model space, `x * of[0] + y * of[1]
+    // + of[2]`: the rows of the axes' inverse; how far along it is the camera's depth.)
+    std::array<vec, 3> of{};
+    for (std::size_t c = 0; c < 3; ++c)
+        for (std::size_t r = 0; r < 3; ++r)
+            of[c][r] = minors[r][c] / volume;
+    const auto dot = [](const vec& p, const vec& q) {
+        return p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    };
+    const double radius = *model.ball;
+    const vec eye = place.eye;
+    const double outside = dot(eye, eye) - radius * radius;
+    if (!(outside > 0))
+        return; // (the eye is inside it)
+    const auto& level = model.textures[ball_level(model, place)];
+    const bool lit = place.light != std::array<float, 3>{};
+    const vec light{place.light[0], place.light[1], place.light[2]};
+    const double step = 1.0 / (static_cast<double>(place.focal) * place.per_unit);
+    vec across{};
+    for (std::size_t k = 0; k < 3; ++k)
+        across[k] = of[0][k] * step;
+    for (int y = cut.y; y < cut.y + cut.h; ++y) {
+        const double dy = ((y + 0.5) / place.per_unit - place.centre_y) / place.focal;
+        const double dx = ((0.5) / place.per_unit - place.centre_x) / place.focal;
+        // (The ray of the row's pixel `x` is `first + x * across`.)
+        vec first{};
+        for (std::size_t k = 0; k < 3; ++k)
+            first[k] = dx * of[0][k] + dy * of[1][k] + of[2][k];
+        // (It meets the ball where `(eye . ray)^2 - outside * ray . ray >= 0`, a quadratic in x.)
+        const double b0 = dot(eye, first), b1 = dot(eye, across);
+        const double qa = b1 * b1 - outside * dot(across, across);
+        const double qb = b0 * b1 - outside * dot(first, across);
+        const double qc = b0 * b0 - outside * dot(first, first);
+        int from = cut.x, to = cut.x + cut.w - 1;
+        if (qa < 0) {
+            const double under = qb * qb - qa * qc;
+            if (!(under >= 0))
+                continue;
+            const double root = std::sqrt(under);
+            const double lo = (-qb + root) / qa, hi = (-qb - root) / qa;
+            if (!(hi >= from && lo <= to))
+                continue;
+            from = std::max(from, static_cast<int>(std::floor(std::max(lo, 0.0))));
+            to = std::min(to, static_cast<int>(std::ceil(std::min(hi, static_cast<double>(to)))));
+        }
+        for (int x = from; x <= to; ++x) {
+            const vec ray{first[0] + x * across[0], first[1] + x * across[1],
+                          first[2] + x * across[2]};
+            const double length = dot(ray, ray), towards = dot(eye, ray);
+            const double under = towards * towards - length * outside;
+            if (!(under >= 0))
+                continue;
+            const double t = (-towards - std::sqrt(under)) / length;
+            if (!(t >= near_depth))
+                continue;
+            const auto d = static_cast<float>(near_depth / t * place.nearer);
+            const auto i = static_cast<std::size_t>(y) * static_cast<std::size_t>(target.width) +
+                           static_cast<std::size_t>(x);
+            if (d <= depth[i])
+                continue;
+            depth[i] = d;
+            const vec at{eye[0] + t * ray[0], eye[1] + t * ray[1], eye[2] + t * ray[2]};
+            const std::size_t tone =
+                lit ? run_entry(ball_tones, dot(at, light) / radius) : ball_tones - 1;
+            // (The picture's axes are the file's: half a turn about the up axis from the game's.)
+            const auto colour = ball_colour(level, -at[0], at[1], -at[2], tone);
+            auto* p = target.rgba + i * 4;
+            p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
+        }
+    }
+}
+
 /// Draws `model` placed so on `target`'s RGBA picture, flat-shaded, inside `cut`.
 void paint_flat(const mesh_model& model, const mesh_placement& place, const paint_target& target,
                 const render::rect& cut, std::vector<float>& depth) {
+    if (wholly_outside(model, place, cut))
+        return;
+    if (model.ball) {
+        paint_ball(model, place, target, cut, depth);
+        return;
+    }
     const bool lit = place.light != std::array<float, 3>{};
+    const bool cull = culled_hand(model, place) != 0;
     for (const auto& part : model.parts) {
         if (!well_formed(part))
             continue;
@@ -299,10 +479,15 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
             bool behind = false, ahead = false;
             for (std::size_t n = 0; n < 3; ++n) {
                 const auto& p = part.points[part.indices[t + n]];
-                cam[n] = place.camera_of({p.x, p.y, p.z});
-                (cam[n][2] < near_depth ? behind : ahead) = true;
                 at[n] = {p.x, p.y, p.z};
                 facing = {facing[0] + p.nx, facing[1] + p.ny, facing[2] + p.nz};
+            }
+            if (cull && turned_away(place.eye, at))
+                continue;
+            for (std::size_t n = 0; n < 3; ++n) {
+                const auto& p = part.points[part.indices[t + n]];
+                cam[n] = place.camera_of({p.x, p.y, p.z});
+                (cam[n][2] < near_depth ? behind : ahead) = true;
             }
             if (!ahead)
                 continue; // (a triangle wholly nearer than the original draws is left out)
@@ -442,6 +627,8 @@ using sight_pixels = std::array<std::array<int, 2>, 4>;
 template <class Seen>
 void for_lamps(const mesh_model& model, const mesh_placement& place, const render::rect& cut,
                Seen&& seen) {
+    if (wholly_outside(model, place, cut))
+        return;
     const auto inside = [&](int cx, int cy) {
         return cx >= cut.x && cy >= cut.y && cx < cut.x + cut.w && cy < cut.y + cut.h;
     };
@@ -686,6 +873,37 @@ void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> dr
 /// The meshes placed for a pass, in the order drawn.
 using placed_meshes = std::vector<std::pair<const mesh_model*, mesh_placement>>;
 
+/// Which form each model with coarser ones was last drawn in: by the model and by which of its
+/// draws of a picture it is, so that two ships of a kind each keep their own (a ship that goes may
+/// move the others' places, which matters only to one within the margin of a limit).
+class detail_memory {
+public:
+    void begin() {
+        for (auto& [model, kept] : kept_)
+            kept.drawn = 0;
+    }
+
+    /// The form of `model`, placed so, to draw now.
+    const mesh_model& choose(const mesh_model& model, const mesh_placement& place) {
+        if (model.levels.empty())
+            return model;
+        auto& kept = kept_[&model];
+        const auto n = kept.drawn++;
+        if (n >= kept.was.size())
+            kept.was.resize(n + 1, 0);
+        const auto form = detail_of(model, radius_on_picture(model, place), kept.was[n]);
+        kept.was[n] = form;
+        return form == 0 ? model : model.levels[form - 1].model;
+    }
+
+private:
+    struct kept_forms {
+        std::vector<std::size_t> was;
+        std::size_t drawn = 0;
+    };
+    std::map<const mesh_model*, kept_forms> kept_;
+};
+
 /// The samples a pixel of what a painter is given to draw on (one but on a layer of several).
 std::size_t samples_of(const paint_target& target) {
     return target.layer ? static_cast<std::size_t>(std::max(1, target.layer->samples())) : 1;
@@ -723,6 +941,7 @@ public:
         target_ = target;
         depth_ready_ = false;
         placed_.assign(samples_of(target), {});
+        detail_.begin();
     }
 
     void draw(const draw_object& object) override {
@@ -732,6 +951,9 @@ public:
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         core::stage_scope placing(core::stage::mesh_build);
+        if (!model->levels.empty())
+            model = &detail_.choose(
+                *model, place_mesh(view_, object, target_.width, target_.height, target_.per_unit));
         const auto& drawn = count_of(*model);
         core::count_body(drawn.parts, drawn.triangles);
         if (target_.layer) {
@@ -807,6 +1029,7 @@ public:
 private:
     mesh_source meshes_;
     view3d view_{};
+    detail_memory detail_;
     /// The parts of a model that are drawn and their triangles, counted once for the model (and
     /// again where another has taken its place): telling which are reads every index.
     struct counted {
@@ -850,6 +1073,7 @@ public:
         view_ = view;
         target_ = target;
         samples_.assign(samples_of(target), {});
+        detail_.begin();
     }
 
     void draw(const draw_object& object) override {
@@ -857,6 +1081,9 @@ public:
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         const core::stage_scope building(core::stage::mesh_build);
+        if (!model->levels.empty())
+            model = &detail_.choose(
+                *model, place_mesh(view_, object, target_.width, target_.height, target_.per_unit));
         for (std::size_t s = 0; s < samples_.size(); ++s)
             samples_[s].placed.emplace_back(
                 model, place_in_sample(view_, object, target_, s, samples_.size()));
@@ -944,6 +1171,8 @@ private:
     /// Adds the draws and the glows of `model`, on the device as `kept`, placed so, to `sample`.
     void add_draws(const mesh_model& model, const kept_model& kept, const mesh_placement& place,
                    sample_draws& sample) const {
+        if (wholly_outside(model, place, window_pixels(view_, target_)))
+            return;
         std::array<float, 4> light{0, 0, 0, 1};
         const bool lit = place.light != std::array<float, 3>{};
         if (lit)
@@ -958,6 +1187,19 @@ private:
                     ? kept.textures[static_cast<std::size_t>(part.texture)]
                     : -1;
             d.clip = place.clip;
+            d.cull = culled_hand(model, place);
+            if (model.ball) {
+                const auto level = ball_level(model, place);
+                if (level >= kept.textures.size() || kept.textures[level] < 0)
+                    continue;
+                d.texture = kept.textures[level];
+                d.ball = ball_side_of(model.textures[level]);
+                d.light =
+                    lit ? std::array<float, 4>{place.light[0], place.light[1], place.light[2], 0}
+                        : std::array<float, 4>{0, 0, 0, 1};
+                sample.draws.push_back(d);
+                continue;
+            }
             // (A depth of 16 bits holds nothing of a body as far as one drawn nearer truly is: it
             // keeps the depth of where it is drawn.)
             if (gpu_->depth_bits() < 32 && place.nearer != 1)
@@ -1063,6 +1305,7 @@ private:
     view3d view_{};
     paint_target target_{};
     std::vector<sample_draws> samples_; ///< one, or one for each sample of the target's layer
+    detail_memory detail_;
     std::map<const mesh_model*, kept_model> uploaded_;
 };
 
@@ -1349,6 +1592,12 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
     return out;
 }
 
+namespace {
+
+using vec3_of_ball = std::array<double, 3>;
+
+} // namespace
+
 mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
     mesh_model out;
     std::vector<int> texture_of(model.images.size(), -1);
@@ -1417,7 +1666,129 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
         }
         out.parts.push_back(std::move(part));
     }
+    bound_mesh(out);
     return out;
+}
+
+core::result<mesh_model> make_ball_model(const content::image& picture, float radius) {
+    auto levels = ball_levels(picture);
+    if (!levels)
+        return std::unexpected(levels.error());
+    // (An icosahedron, each face cut `cuts` ways, its corners pushed out onto the ball.)
+    constexpr int cuts = 14;
+    const double g = (1 + std::sqrt(5.0)) / 2;
+    const std::array<vec3_of_ball, 12> corners{{{-1, g, 0},
+                                                {1, g, 0},
+                                                {-1, -g, 0},
+                                                {1, -g, 0},
+                                                {0, -1, g},
+                                                {0, 1, g},
+                                                {0, -1, -g},
+                                                {0, 1, -g},
+                                                {g, 0, -1},
+                                                {g, 0, 1},
+                                                {-g, 0, -1},
+                                                {-g, 0, 1}}};
+    constexpr std::array<std::array<int, 3>, 20> faces{
+        {{0, 11, 5},  {0, 5, 1},  {0, 1, 7},  {0, 7, 10}, {0, 10, 11}, {1, 5, 9}, {5, 11, 4},
+         {11, 10, 2}, {10, 7, 6}, {7, 1, 8},  {3, 9, 4},  {3, 4, 2},   {3, 2, 6}, {3, 6, 8},
+         {3, 8, 9},   {4, 9, 5},  {2, 4, 11}, {6, 2, 10}, {8, 6, 7},   {9, 8, 1}}};
+    mesh_model::part part;
+    for (const auto& face : faces) {
+        const auto first = static_cast<std::uint32_t>(part.points.size());
+        // (Rows from the face's first corner: row `i` has `cuts + 1 - i` points.)
+        std::vector<std::uint32_t> row;
+        for (int i = 0, at = 0; i <= cuts; ++i) {
+            row.push_back(first + static_cast<std::uint32_t>(at));
+            for (int j = 0; j <= cuts - i; ++j, ++at) {
+                vec3_of_ball p{};
+                double length = 0;
+                for (std::size_t k = 0; k < 3; ++k) {
+                    p[k] = corners[static_cast<std::size_t>(face[0])][k] * (cuts - i - j) +
+                           corners[static_cast<std::size_t>(face[1])][k] * i +
+                           corners[static_cast<std::size_t>(face[2])][k] * j;
+                    length += p[k] * p[k];
+                }
+                length = std::sqrt(length);
+                render::gpu_vertex v;
+                v.nx = static_cast<float>(p[0] / length);
+                v.ny = static_cast<float>(p[1] / length);
+                v.nz = static_cast<float>(p[2] / length);
+                v.x = v.nx * radius, v.y = v.ny * radius, v.z = v.nz * radius;
+                part.points.push_back(v);
+            }
+        }
+        for (int i = 0; i < cuts; ++i)
+            for (int j = 0; j < cuts - i; ++j) {
+                const auto here = row[static_cast<std::size_t>(i)] + static_cast<std::uint32_t>(j);
+                const auto next =
+                    row[static_cast<std::size_t>(i) + 1] + static_cast<std::uint32_t>(j);
+                part.indices.insert(part.indices.end(), {here, next, here + 1});
+                if (j < cuts - i - 1)
+                    part.indices.insert(part.indices.end(), {next, next + 1, here + 1});
+            }
+    }
+    mesh_model out;
+    out.parts.push_back(std::move(part));
+    out.textures = std::move(*levels);
+    out.ball = radius;
+    out.closed = true;
+    out.box = mesh_model::mesh_box{{-radius, -radius, -radius}, {radius, radius, radius}, radius};
+    return out;
+}
+
+double radius_on_picture(const mesh_model& model, const mesh_placement& place) {
+    if (!model.box)
+        return std::numeric_limits<double>::infinity();
+    std::array<float, 3> middle{};
+    for (std::size_t k = 0; k < 3; ++k)
+        middle[k] = (model.box->lo[k] + model.box->hi[k]) / 2;
+    const double depth = place.camera_of(middle)[2];
+    if (!(depth > near_depth))
+        return std::numeric_limits<double>::infinity();
+    double across = 0;
+    for (const auto& axis : place.axes)
+        across += axis[0] * axis[0];
+    return static_cast<double>(place.focal) * place.per_unit * model.box->radius *
+           std::sqrt(across) / depth;
+}
+
+std::size_t detail_of(const mesh_model& model, double radius, std::size_t was) {
+    // (The coarsest form the radius asks for at once, and the coarsest it may still keep.)
+    std::size_t asked = 0, kept = 0;
+    for (const auto& level : model.levels) {
+        asked += radius < level.under ? 1u : 0u;
+        kept += radius < level.under * level_return ? 1u : 0u;
+    }
+    return std::clamp(was, asked, kept);
+}
+
+void bound_mesh(mesh_model& model) {
+    model.box.reset();
+    for (const auto& part : model.parts)
+        for (const auto& p : part.points) {
+            const std::array<float, 3> at{p.x, p.y, p.z};
+            if (!model.box)
+                model.box = mesh_model::mesh_box{at, at, 0};
+            for (std::size_t k = 0; k < 3; ++k) {
+                model.box->lo[k] = std::min(model.box->lo[k], at[k]);
+                model.box->hi[k] = std::max(model.box->hi[k], at[k]);
+            }
+        }
+    if (!model.box)
+        return;
+    double farthest = 0;
+    for (const auto& part : model.parts)
+        for (const auto& p : part.points) {
+            const std::array<float, 3> at{p.x, p.y, p.z};
+            double sum = 0;
+            for (std::size_t k = 0; k < 3; ++k) {
+                const double off = at[k] - (model.box->lo[k] + model.box->hi[k]) / 2.0;
+                sum += off * off;
+            }
+            farthest = std::max(farthest, sum);
+        }
+    model.box->radius = static_cast<float>(std::sqrt(farthest));
 }
 
 namespace {

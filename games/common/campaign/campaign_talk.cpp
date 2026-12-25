@@ -367,11 +367,6 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             scene != talks_part().talk_scenes.end() && !scene->second.empty())
             talk->set_scene_sprite(content_->sprite_speaker(scene->second));
     }
-    if (const auto page = content_->pilot())
-        talk->set_pilot_name([this, player, page] {
-            const auto& kept = world_.get<variables>(player);
-            return screens::pilot_name_held(kept.values, kept.texts, page->names.front());
-        });
     // (A game that says where it may be saved has the keys in a talk, which a game loaded from
     // there opens again at the state it was in; a call between ships on a journey is not one to
     // resume.)
@@ -388,6 +383,13 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
                               }),
                               page_refusal());
     using talk_screen = screens::conversation_screen;
+    // The words may write the pilot's name (`{pilot}`): the game's text variable `pilot.name`,
+    // and where the game holds none the first name of its pilot page, else "Pilot".
+    talk->set_pilot_name([this, player, page = content_->pilot()] {
+        const auto& kept = world_.get<variables>(player);
+        return screens::pilot_name_held(kept.values, kept.texts,
+                                        page ? page->names.front() : std::string("Pilot"));
+    });
     // A talk left before its end tells where it was left (one a load opens again tells nothing as
     // it goes: the session tells nothing of such a screen's leaving).
     const bool tells_left = events_ && !untold_ && events_->heard<hooks::talk_left>();
@@ -439,6 +441,15 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         hold_standings(values, data());
         values[hooks::species_layout::named(species, "met")] = 1;
         publish(hooks::talk_closed{species});
+        // (A talk with those of an encounter that ends in no fight ends the encounter. A call
+        // cut short has not ended: the fight, the loss or the departure that cut it ends the
+        // encounter in its own way.)
+        const auto hostile = values.find("hostile");
+        const auto meeting = values.find(hooks::journey_meeting_variable);
+        if (encounter_ && !call_cut_ && species == encounter_->species &&
+            (hostile == values.end() || hostile->second != 2) &&
+            (meeting == values.end() || meeting->second == 0))
+            end_encounter("peace");
     });
     // (What the talk's end leads to: the flow's answer; a 3D scene an action asked to have played
     // after the talk comes first, and the flow is asked once it has ended. A talk that ends in a
@@ -870,9 +881,17 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     const int row = species - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= trading().prices().size())
         return nullptr;
-    const auto prices = trade::with_special_prices(
+    auto prices = trade::with_special_prices(
         trade_service().prices(species, trading().prices()[static_cast<std::size_t>(row)]),
         special);
+    // (Parts an encounter lends are not the player's to sell: while they are aboard, nothing of
+    // their kind is bought.)
+    if (encounter_ && encounter_->own && data().items)
+        for (const auto& [bay, ids] : encounter_->def.numbers.fitted)
+            for (const auto& id : ids)
+                if (const int item = id.empty() ? -1 : data().items->find(id);
+                    item >= 0 && static_cast<std::size_t>(item) < prices.buys.size())
+                    prices.buys[static_cast<std::size_t>(item)] = 0;
     const bool trades =
         std::any_of(prices.sells.begin(), prices.sells.end(), [](auto p) { return p != 0; }) ||
         std::any_of(prices.buys.begin(), prices.buys.end(), [](auto p) { return p != 0; });

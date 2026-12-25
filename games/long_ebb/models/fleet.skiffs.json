@@ -4,7 +4,14 @@
    "name": "skiff",
    "file": "skiff.glb",
    "scale": 36.0,
-   "radius": 410
+   "radius": 410,
+   "closed": true,
+   "levels": [
+    {
+     "file": "skiff_far.glb",
+     "under": 40
+    }
+   ]
   }
  ],
  "lamp_glow": {

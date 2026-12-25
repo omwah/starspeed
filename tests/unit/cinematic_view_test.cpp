@@ -1333,7 +1333,7 @@ int a_dock(fight& f) {
     combat::wide::dock_spec dock;
     dock.at = {0, -300, 0};
     dock.tolerance = 20, dock.approach = 60, dock.speed = 2, dock.lined = 2048, dock.hold = 3;
-    spec.dock = dock;
+    spec.ports = {dock};
     return f.world().add_scenery(spec);
 }
 
@@ -1362,12 +1362,123 @@ TEST(cinematic_auto, docking_shows_its_view_for_as_long_as_the_ship_stays_docked
     EXPECT_EQ(f->screen->cinematic_shown(), -1);
 }
 
-TEST(cinematic_auto, the_approach_of_a_dock_is_read_and_shows_nothing_yet) {
-    auto f = a_fight({a_shot("near", cinematic_for::ship, {{cinematic_event::dock_approach, 0}})});
+namespace {
+
+/// A fight with a port whose mark is `ahead` units in front of the ship as it starts, on a body
+/// that is no obstacle: it guides from 200 units and docks within 20.
+std::unique_ptr<fight> a_port_fight(std::vector<cinematic_view> views, options o, int ahead = 1000,
+                                    bool clamp = false, std::string camera = {}) {
+    o.numbers.scenery_bodies = 1;
+    o.change_assets = [=](screens::wide_combat_screen::assets& a) {
+        screens::wide_scenery_bodies::item body;
+        body.id = "sys.second";
+        body.radius = 50;
+        body.solid = false;
+        body.at = {0, ahead * 256, 0};
+        body.facing = {1 << 30, 0, 0, 0, 1 << 30, 0, 0, 0, 1 << 30};
+        screens::wide_scenery_bodies::item::port_item port;
+        port.tolerance = 20, port.approach = 60, port.guide = 200, port.hold = 3;
+        port.clamp = clamp;
+        port.camera = camera;
+        body.ports = {port};
+        a.scenery_bodies.items = {body};
+    };
+    auto f = a_fight(std::move(views), o);
+    f->frames(3);
+    return f;
+}
+
+/// Sets the ship down `units` ahead of where it started.
+void put_ship(fight& f, int units) {
+    auto& ship = f.world().bodies[0];
+    ship.at = ship.previous = {0, units * 256, 0};
+}
+
+cinematic_view a_near_shot(std::string id = "near") {
+    return a_shot(std::move(id), cinematic_for::ship, {{cinematic_event::dock_approach, 0}});
+}
+
+} // namespace
+
+TEST(cinematic_auto, coming_in_to_a_port_shows_nothing_until_the_pilot_picks_the_approach) {
+    auto f = a_port_fight({a_view("behind", 0, -1500, 200), a_near_shot()}, armed());
+    put_ship(*f, 850);
+    f->frames(5);
+    EXPECT_EQ(f->screen->cinematic_shown(), -1) << "the cockpit stays";
     f->screen->note_cinematic_event(cinematic_event::dock_approach);
     f->frames(3);
+    EXPECT_EQ(f->screen->cinematic_shown(), -1) << "nor by the event";
+    // Near a port the cinematic key goes to the approach first, flown though the player's choice
+    // is to look only.
+    f->tap("key:f2");
+    ASSERT_EQ(f->screen->cinematic_shown(), 1);
+    EXPECT_FALSE(f->screen->cinematic_automatic());
+    EXPECT_FALSE(f->screen->cinematic_looks_only());
+    const auto facing = f->world().bodies[0].facing;
+    f->key("key:left", true);
+    f->frames(10);
+    f->key("key:left", false);
+    EXPECT_NE(f->world().bodies[0].facing, facing) << "the key turned the ship";
+    EXPECT_EQ(f->screen->cinematic_shown(), 1);
+    // Then the other views, and the cockpit.
+    f->tap("key:f2");
+    EXPECT_EQ(f->screen->cinematic_shown(), 0);
+    EXPECT_TRUE(f->screen->cinematic_looks_only());
+    f->tap("key:f2");
     EXPECT_EQ(f->screen->cinematic_shown(), -1);
-    EXPECT_FALSE(f->screen->cinematic_shot_event());
+    // Going off ends it; far from the port the key goes through the views as ever.
+    f->tap("key:f2");
+    ASSERT_EQ(f->screen->cinematic_shown(), 1);
+    put_ship(*f, 500);
+    f->frames(2);
+    EXPECT_EQ(f->screen->cinematic_shown(), -1);
+    f->tap("key:f2");
+    EXPECT_EQ(f->screen->cinematic_shown(), 0);
+}
+
+TEST(cinematic_auto, a_hostile_ends_the_approach_the_pilot_picked) {
+    auto f = a_port_fight({a_near_shot()}, armed({{0, 30000, 0}}));
+    put_ship(*f, 850);
+    f->frames(2);
+    f->tap("key:f2");
+    ASSERT_EQ(f->screen->cinematic_shown(), 0);
+    f->world().bodies[2].at = f->world().bodies[2].previous = {900 * 256, 1800 * 256, 0};
+    f->frames(2);
+    EXPECT_EQ(f->screen->cinematic_shown(), -1) << "the pilot needs the cockpit";
+}
+
+TEST(cinematic_auto, the_docking_takes_over_from_a_picked_approach_and_gives_the_cockpit_back) {
+    for (const bool one_view : {false, true}) {
+        auto f = a_port_fight(
+            one_view ? std::vector<cinematic_view>{a_shot(
+                           "both", cinematic_for::ship,
+                           {{cinematic_event::dock_approach, 0}, {cinematic_event::docked, 0}})}
+                     : std::vector<cinematic_view>{a_near_shot(),
+                                                   a_shot("moored", cinematic_for::ship,
+                                                          {{cinematic_event::docked, 0}})},
+            armed(), 1000, true);
+        put_ship(*f, 850);
+        f->frames(2);
+        f->tap("key:f2");
+        ASSERT_EQ(f->screen->cinematic_shown(), 0);
+        put_ship(*f, 1000);
+        f->frames(20);
+        ASSERT_TRUE(f->world().clamped_to());
+        ASSERT_EQ(f->screen->cinematic_shown(), one_view ? 0 : 1);
+        EXPECT_EQ(f->screen->cinematic_shot_event(), cinematic_event::docked);
+        f->frames(5 * tick_rate);
+        EXPECT_EQ(f->screen->cinematic_shown(), -1) << "a clamp's shot is timed";
+    }
+}
+
+TEST(cinematic_auto, a_ports_own_camera_shows_its_approach) {
+    auto berth = a_view("berth", 0, -900, 400, 60, cinematic_mode::player, false);
+    auto f = a_port_fight({a_near_shot(), berth}, armed(), 1000, false, "berth");
+    put_ship(*f, 850);
+    f->frames(2);
+    EXPECT_EQ(f->screen->cinematic_shown(), -1);
+    f->tap("key:f2");
+    EXPECT_EQ(f->screen->cinematic_shown(), 1);
 }
 
 TEST(cinematic_auto, no_shot_begins_while_a_hostile_ship_is_within_the_radars_longest_range) {

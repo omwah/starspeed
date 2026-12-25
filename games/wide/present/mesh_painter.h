@@ -53,11 +53,46 @@ struct mesh_model {
         /// Where its glows are drawn one to a lamp, its lamps (empty: a glow to each triangle).
         std::vector<mesh_lamp> lamps;
     };
+    /// The box about all its points, in model space, and the radius of the sphere about the box's
+    /// middle that holds them.
+    struct mesh_box {
+        std::array<float, 3> lo{}, hi{};
+        float radius = 0;
+    };
     std::vector<part> parts;
+    /// Set by `make_mesh_model` (and `bound_mesh`): the painters leave out a model whose box is
+    /// wholly outside the picture. Without it they work through every triangle. A model whose
+    /// points are moved afterwards is to be bounded again.
+    std::optional<mesh_box> box;
+    /// Its surface closes on itself everywhere, each face's corners running anticlockwise as seen
+    /// from outside: both painters leave out the faces turned away from the eye, while all of its
+    /// box is in front of what the original draws (a model the eye may be inside shows all its
+    /// faces). Needs `box`.
+    bool closed = false;
+    /// A smooth ball painted from a picture (`make_ball_model`): its radius in model units, about
+    /// the model's origin. The software painter draws it pixel by pixel and the GPU's from the
+    /// model's one part, looking the colours up in `textures`, which are the picture's levels
+    /// (`ball_levels`), the largest first.
+    std::optional<float> ball;
     std::vector<content::image> textures; ///< RGBA pictures
     /// How the glows of its lamps are drawn.
     render::glow_look glows{};
+    /// Coarser forms of it, each shown under fewer pixels than the one before it (`detail_of`).
+    /// The painters draw one in its place; what the model covers (`extent_of`) is its own.
+    /// (No initialiser here: `mesh_level` holds a `mesh_model`, so it is not whole yet, and Clang
+    /// takes `{}` to ask for that.)
+    std::vector<struct mesh_level> levels;
 };
+
+/// A coarser form of a model, drawn in its place while the model's radius on the picture is under
+/// `under` pixels.
+struct mesh_level {
+    mesh_model model;
+    float under = 0;
+};
+
+/// How much over a level's limit a model's radius is to be before the finer form comes back.
+inline constexpr double level_return = 1.15;
 
 /// The depth (as both painters keep it, see `screen_point`) a face is tested nearer by for each
 /// layer it is raised (`mesh_model::part::raised`): 2^-23. In units of the world that is about
@@ -77,6 +112,17 @@ inline constexpr double raised_depth = 1.0 / 8388608.0;
 /// The most layers a face is raised.
 inline constexpr int most_raised = 2;
 
+struct mesh_placement;
+
+/// The radius in pixels of the sphere about `model`'s box, placed so; without a box, or with its
+/// middle nearer than the original draws, larger than any limit.
+double radius_on_picture(const mesh_model& model, const mesh_placement& place);
+
+/// The form of `model` to draw at `radius` pixels where `was` was last drawn: 0 the model itself,
+/// n its `levels[n - 1]`. A coarser form is taken as soon as the radius is under its limit; a finer
+/// one only once the radius is `level_return` times the limit that was passed.
+std::size_t detail_of(const mesh_model& model, double radius, std::size_t was);
+
 /// Finds the faces of `model` that lie over a face of another part (facing the same way, every
 /// corner in front of that face's plane by more than nothing and no more than `gap` units, and
 /// covering some of it, by more than an edge, as seen along its normal: a window or a lamp on a
@@ -94,6 +140,14 @@ std::size_t raise_decals(mesh_model& model, double gap);
 /// and as large as the box, and it is drawn where a point on the lamp's own faces is in sight.
 /// Run before `raise_decals`.
 void glow_each_lamp(mesh_model& model);
+
+/// A smooth ball of `radius` model units about the origin painted from `picture` (see
+/// `ball_picture.h`): one part of 3,920 triangles for the GPU, closed. A picture of another form is
+/// refused, saying what is wrong.
+core::result<mesh_model> make_ball_model(const content::image& picture, float radius);
+
+/// Gives `model` the box about its points (`mesh_model::box`); none where it has no point.
+void bound_mesh(mesh_model& model);
 
 /// A glTF model's meshes as a `mesh_model`, each point times `scale`, its pictures decoded (one
 /// that cannot be read is left out: its parts are drawn in their colour). The model's axes are

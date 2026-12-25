@@ -7,6 +7,7 @@
 
 #include <filesystem>
 #include <iosfwd>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -48,6 +49,50 @@ struct check_options {
 /// a fault (see `problem`).
 std::vector<problem> check_pack(const std::filesystem::path& dir);
 std::vector<problem> check_pack(const std::filesystem::path& dir, const check_options& options);
+
+/// What the encounters of a pack can be made of.
+struct encounter_facts {
+    struct place {
+        std::string system;
+        int cluster = 0;
+    };
+    struct kind {
+        std::string name;
+        long long size = 0; ///< the radius, in units
+        int most = 0;       ///< how many one fight can have (0: any number)
+    };
+    struct species {
+        std::string name;
+        std::vector<kind> kinds; ///< empty: its script places no ships
+    };
+    struct bay {
+        std::string name;
+        std::vector<std::vector<std::string>> sockets; ///< the item ids each socket takes
+    };
+    std::vector<place> systems;
+    std::vector<species> peoples;
+    std::vector<bay> bays;
+    long long player_radius = 0;
+    bool has_hull = false, has_thrust = false, has_gravity = false;
+};
+
+/// The checker's rules for encounters on their own, with the pack's game loaded once: for a
+/// program that changes one and wants to know what is wrong with it.
+class encounter_checker {
+public:
+    explicit encounter_checker(const std::filesystem::path& dir);
+    ~encounter_checker();
+    encounter_checker(const encounter_checker&) = delete;
+    encounter_checker& operator=(const encounter_checker&) = delete;
+
+    const encounter_facts& facts() const;
+    /// What is wrong with `text` as the pack's file `path` (`encounters/<name>.json`).
+    std::vector<problem> check(const std::string& path, std::string_view text);
+
+private:
+    struct held;
+    std::unique_ptr<held> held_;
+};
 
 /// Checks the files of the pack in `dir` against the provenance ledger in `ledger` (see
 /// docs/modding/experimental/pack-tool.md): every shipped file is listed with its hash, a licence
