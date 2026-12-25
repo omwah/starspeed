@@ -1,11 +1,12 @@
 #pragma once
 // A part of the scripts' API that a side of the program gives, beside what every game's scripts
-// have: the wide side gives the packs' 3D scenes (`ss.scene3d`, lua_scene3d.h) and rooms
-// (`ss.room`, lua_room.h). The loader makes each part once, from what all mods' parts share, in the
+// have: the wide side gives the packs' 3D scenes (`ss.scene3d`, lua_scene3d.h), rooms
+// (`ss.room`, lua_room.h) and pages of controls (`ss.controls`, lua_controls.h). The loader makes each part once, from what all mods' parts share, in the
 // order the top level gives them (`lua_sources::parts`), gives each mod each part's functions in
-// that order, and asks them for the scenes and rooms the scripts registered.
+// that order, and asks them for the scenes, rooms and pages the scripts registered.
 
 #include "games/common/hooks/campaign_view.h"
+#include "games/common/hooks/control_pages.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
@@ -45,6 +46,9 @@ public:
     virtual std::unique_ptr<hooks::scene3d_scripts> scenes3d() const { return nullptr; }
     /// The rooms registered through the part, as the game finds them (null: it has none).
     virtual std::unique_ptr<hooks::room_scripts> rooms() const { return nullptr; }
+    /// The pages of controls registered through the part, as the game finds them (null: it has
+    /// none).
+    virtual std::unique_ptr<hooks::control_pages> control_pages() const { return nullptr; }
 };
 
 /// What makes a part (one of the side's, given by the top level).

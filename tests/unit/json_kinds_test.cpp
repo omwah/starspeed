@@ -183,6 +183,9 @@ TEST(JsonKinds, PlacesAreTheReadersPaths) {
     EXPECT_EQ(names("rules/saving.json"), v{"saving"});
     EXPECT_EQ(names("layouts/cockpit.json"), v{"cockpit layout"});
     EXPECT_EQ(names("layouts/cockpits/seat.json"), v{"cockpit layout"});
+    EXPECT_EQ(names("layouts/controls_test.json"), v{"controls page"});
+    EXPECT_EQ(names("layouts/controls/stores.json"), v{"control page"});
+    EXPECT_EQ(names("layouts/control_skins/pictures.json"), v{"control skin"});
     EXPECT_EQ(names("sequences/title.json"), v{"sequence"});
     EXPECT_EQ(names("clusters/1.json"), v{"cluster"});
     EXPECT_EQ(names("clusters/12.json"), v{"cluster"});

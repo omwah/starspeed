@@ -183,7 +183,15 @@ const written_kind written[] = {
      "space shape window:array backdrop clear:integer menu:object file_dialog:object status_page "
      "mod_page quit_prompt"},
     {"controls page", "the page that shows the controls", "", "layouts/controls_test.json", false,
-     "", "", "space shape area:object palette icon:object theme:object skins:array"},
+     "", "", "space shape area:object palette icon:object theme:object scheme:string skins:array"},
+    {"control page", "a script's page of controls", "control_page.schema.json",
+     "layouts/controls/*.json", false, "", "",
+     "space:array shape area:array palette:string skin scheme:string theme:object "
+     "controls:objects"},
+    {"control skin", "a look of the controls", "control_skin.schema.json",
+     "layouts/control_skins/*.json", false, "", "",
+     "name:string row:integer pad:integer gap:integer clear backdrop:string tint:object "
+     "theme:object scheme:string looks:object"},
     {"cockpit content", "the cockpit's pictures and tables", "cockpit_content.schema.json",
      "content/cockpit.json", false, "", "",
      "picture:string bracket_picture stars:object radar:object blink lights:objects gauge_bars "

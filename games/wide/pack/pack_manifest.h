@@ -104,6 +104,11 @@ inline constexpr int room_exits_format = 6;
 /// talk layout's `live_call`, and the room keys `outline` and, of an actor, `pilot`.
 inline constexpr int trade_refusals_format = 7;
 
+/// The pack format that brought the scripts' pages of controls (`ss.controls`, with
+/// `layouts/controls/` and `layouts/control_skins/`): a pack that has them needs it, as a starspeed
+/// from before switches its script off at `ss.controls`.
+inline constexpr int control_pages_format = 7;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 

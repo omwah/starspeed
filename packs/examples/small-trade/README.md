@@ -1,10 +1,10 @@
 # Small Trade
 
-A small, complete example pack: a game made of data files and one short script, with no module. You fly a cargo ship
+A small, complete example pack: a game made of data files and two short scripts, with no module. You fly a cargo ship
 between five systems of one cluster, talk to the people at two of them, trade lamp oil, glassware, copper wire, moss
 tea and spun cloth, try your luck at a lamp wheel in the back room of a stall, trade with the stall's storekeeper in
-the store room behind it, and end the game by taking a berth at a colony. Everything but the lamp wheel and the store
-room is data alone; they are rooms, run by the script.
+the store room behind it, and end the game by taking a berth at a colony. Everything but the lamp wheel, the store
+room and the order book is data alone; the first two are rooms and the third a page of controls, run by scripts.
 
 It shows one of each part a pack can give:
 
@@ -22,7 +22,8 @@ It shows one of each part a pack can give:
 | A room drawn in the Tiled editor and imported | `rooms/store_room.tmj`, `tools/tiled_rooms.py` |
 | Sounds | `cues.json`, `audio/` |
 | Recordings that prove each part | `recordings/` |
-| A page to try the game's controls, in two skins | `layouts/controls_test.json` |
+| A page of controls run by a script: a table, a slider, a text field, a choice | `layouts/controls/order_book.json`, `scripts/order_book.lua` |
+| A page to try the game's controls, in two skins and twelve colour schemes | `layouts/controls_test.json`, `layouts/control_skins/pictures.json` |
 
 ## Try it
 
@@ -59,6 +60,7 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 | `wheel.input` | the lamp wheel's room | the talk's third choice enters the room; the pointer shows the wheel's name, a click pulls it, Return skips its words, a click on "Pull again." pulls it again, Return leaves it be, then Tab twice and Return read its rules |
 | `walk.input` | the lamp wheel's room | the captain walks: a click on the floor walks round the wheel's foot, a click on the wheel walks back to its lever and pulls it, Return twice, a click on the window walks there and the captain says what is out there, a click on the floor walks to the right |
 | `store.input` | the store room | the way at the lamp hall's right edge goes on to the store room; a click on Dobb walks to the counter, "Show me the goods." opens the trade page over the room, a deal, Escape, and Dobb goes along the counter; Alt+G saves the game in the room as "room", Alt+L loads it, the room comes back as it stood, and a click reads the ledger |
+| `order.input` | the order book | W opens the order book over the chart; Glassware is chosen in its table, eight are wanted, a note is typed, and the page is put in another colour scheme |
 
 ## The controls' test page
 
@@ -66,18 +68,20 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 
 One page with words, buttons, a switch, a slider, a choice, a grid, tabs, a scrolling list, a table, a text field, a
 picture and tips, to try by pointer, keys and pad. "Skin" at the top changes between a plain skin and one cut from the
-pack's own pictures; Escape leaves. No screen of the game uses these controls. The skins are in
-`layouts/controls_test.json`.
+pack's own pictures, and "Scheme" at the bottom between the twelve
+[colour schemes](../../../docs/modding/experimental/controls.md#colour-schemes); Escape leaves. The page is
+`layouts/controls_test.json`, which holds the plain skin and names the other, `layouts/control_skins/pictures.json`.
+The game's own page of these controls is [the order book](#the-order-book).
 
 ### Changing the colours
 
-Every colour of both skins has a name, and `theme` at the top of `layouts/controls_test.json` sets it, as an entry of
+`"scheme": "ember"` at the top of `layouts/controls_test.json` opens the page in a ready-made scheme. Every colour of both skins has a name, and `theme` at the top of `layouts/controls_test.json` sets it, as an entry of
 the palette of the picture `palette` names (0 to 255; -1 draws nothing):
 
     "theme": { "button": 236, "button_edge": 235, "focus_edge": 233 }
 
 A name left out keeps its colour: the plain skin's is built in, and the picture skin says its own in its `theme`.
-The one at the top of the file goes over both.
+The one at the top of the file goes over both, and over the scheme.
 
 | What | Names |
 | --- | --- |
@@ -122,6 +126,7 @@ its palette the colour it is drawn in: `"tint": { "247": "button" }`.
   `ASSETS.toml`. The scripts use
   only the Python 3 standard library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.
 - `rooms/`, `sprites/`, `scripts/wheel.lua`: the lamp wheel and the store room (see below).
+- `layouts/controls/`, `scripts/order_book.lua`: the order book (see below).
 - `rules/saving.json`: where the game may be saved: the chart, a system's page, and a room inside a system's page.
 - `ASSETS.toml`, `LICENSE`: where each file comes from and its licence. The pack is CC0-1.0, except the font atlases,
   which are made from DejaVu fonts (`fonts/LICENSE-DejaVu.txt`).
@@ -188,6 +193,21 @@ says, and runs their `on_click` as the captain arrives, so the wheel is pulled w
 window the script turns the captain back to the room (`a:face`) and the captain says what is out there (`r.say` by
 the captain: its `talk_s` plays). See [rooms](../../../docs/modding/experimental/rooms.md#walking).
 
+## The order book
+
+W over the star chart opens a [page of controls](../../../docs/modding/experimental/controls.md): a book in which the
+captain writes how many of each good they mean to have aboard. The page's file, `layouts/controls/order_book.json`, says
+what is on it: a table of the goods, a panel with a slider and a text field for the good chosen in the table, a choice
+of the page's colours, and two buttons. It takes the look of the controls' test page
+(`"skin": "pictures"`).
+
+The script, `scripts/order_book.lua` (which `scripts/wheel.lua` requires), registers the page with
+`starspeed.controls` and gives the key its page with `register_action`. The page's function runs as it opens: it fills
+the table (`p.fill`) with what the hold carries (`hold.count`) and what is wanted, puts the first good in the panel
+(`p.set`), and says with `p.on` what each control does. Moving the slider writes the number down, fills the table again
+and counts what is still to buy; "Clear all" is greyed (`p.enable`) while nothing is written. What is written is in
+`starspeed.store.orders`, so it is saved with the game; the page itself keeps nothing.
+
 ## The store room
 
 The lamp hall's right edge is a way to Pell's store room: a hotspot (`back`) whose `exit` names the room `store_room`
@@ -210,7 +230,7 @@ The backdrops and the wheel's sprite are drawn by `tools/room_art.py`, and the c
 `tools/actor_art.py` (a figure of filled shapes, lit from the upper left, outlined, six frames to a walk; Dobb the same
 figure in other colours), on the pack's palette, in entries below 240 (in a room the game puts the toolkit's colours in
 240 to 255). Rooms came with pack format 4, walking in them with format 5, and entries, exits, saving in a room and the
-trade page over it with format 6, which `game.toml` says.
+trade page over it with format 6, which `game.toml` says (its 7 is for the order book).
 
 The store room's set file is made from a map of the [Tiled](https://www.mapeditor.org/) editor:
 `rooms/store_room.tmj`, which `tools/tiled_rooms.py` writes (open it in Tiled to see the room's floor, counter,

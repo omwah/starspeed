@@ -1466,7 +1466,8 @@ TEST(pack_tool, the_trading_tables_refusals_are_checked) {
                   R"("], "message": "NO TEA FOR OIL"}]})");
     };
     rows("tea");
-    // (The example is of a format from before the refusals.)
+    // (Said to be of a format from before the refusals.)
+    edit_all(to / "game.toml", "format = 7", "format = 6");
     EXPECT_NE(all_of(check_pack(to)).find("format = 7"), std::string::npos);
     edit_all(to / "game.toml", "format = 6", "format = 7");
     const auto found = check_pack(to);

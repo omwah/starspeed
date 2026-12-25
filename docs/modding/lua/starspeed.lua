@@ -416,6 +416,43 @@ function starspeed.has_model(name) end
 ---@return boolean
 function starspeed.has_sound(cue) end
 
+-- Pages of controls ------------------------------------------------------------------------------------------------
+
+---@alias starspeed.scheme "midnight"|"ember"|"lagoon"|"forest"|"orchid"|"slate"|"brass"|"rose"|"phosphor"|"paper"|"glacier"|"contrast"
+
+---What describes a page of controls: a file of layouts/controls/, and any of the file's own keys over it.
+---@class starspeed.controls_options
+---@field layout? string|false the name of its file in layouts/controls/ (default: the page's name), or false: none
+---@field palette? string the picture of pictures/ whose palette the page is drawn in
+---@field controls? table[] its controls, from the top, as the file writes them
+---@field skin? string|table a file of layouts/control_skins/, or the skin itself
+---@field scheme? starspeed.scheme the colour scheme it opens in (default "midnight")
+---@field theme? table<string, integer> single colours by name, over the scheme's
+---@field space? integer[] the units it is laid out in, {across, down} (default {640, 360})
+---@field shape? "square"|"tall"
+---@field area? integer[] {x, y, width, height} of the part the controls fill
+
+---A row of a list: words, a list of words (one for each column), or a table that also says whether it can be taken.
+---@alias starspeed.controls_row string|integer|(string|integer)[]|{cells: string|integer|(string|integer)[], enabled?: boolean, why?: string, tip?: string}
+
+---The calls of a page of controls, by the ids of its controls. They work only while one of the page's functions runs.
+---@class starspeed.controls_page
+---@field get fun(id: string): boolean|integer|string the control's value (a choice's and tabs': which, from 1)
+---@field set fun(id: string, value: boolean|integer|string) gives it that value, or words, a button or a panel its words
+---@field fill fun(id: string, list: starspeed.controls_row[]) new rows for a list, or new names for a choice
+---@field enable fun(id: string, on: boolean, why?: string) greys a control (false) or brings it back
+---@field show fun(id: string, on: boolean) takes a control and all in it off the page (false) or puts it back
+---@field on fun(id: string, fn: nil|fun(value: any)) run as the player works it: given its new value, or a list's row
+---@field scheme fun(name?: starspeed.scheme): starspeed.scheme draws the page in the scheme; gives back its name
+---@field close fun() leaves the page
+
+---Registers a page of controls, the screen "controls.<name>" (in the main chunk only).
+---@overload fun(name: string, fn: fun(p: starspeed.controls_page, args: table))
+---@param name string 1 to 24 lower case letters, digits and '_', starting with a letter
+---@param opts starspeed.controls_options
+---@param fn fun(p: starspeed.controls_page, args: table)
+function starspeed.controls(name, opts, fn) end
+
 -- Rooms ------------------------------------------------------------------------------------------------------------
 
 ---@class starspeed.room_options

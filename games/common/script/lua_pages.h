@@ -40,6 +40,10 @@ struct lua_pages {
 /// has none). Raises a Lua error for another mod's.
 std::string own_page(lua_State* l, const std::string& mod, int argument);
 
+/// The page of controls (hooks/control_pages.h) a whole name of the mod `mod`'s stands for:
+/// "stores" for `mod.<id>.controls.stores` (empty: none).
+std::string control_page_named(const std::string& mod, std::string_view page);
+
 /// `ss.menu_line`: lays a line that opens `page` under the lines of the menu `menu`.
 void lay_menu_line(hooks::mod_host& host, std::shared_ptr<lua_pages> pages, std::string menu,
                    std::string label, std::string page);

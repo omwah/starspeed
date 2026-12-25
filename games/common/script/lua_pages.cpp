@@ -1,5 +1,6 @@
 #include "games/common/script/lua_pages.h"
 
+#include "games/common/hooks/control_pages.h"
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/page_keys.h"
 #include "games/common/screens/mod_page.h"
@@ -20,6 +21,7 @@ using screens::page_content;
 using screens::page_words;
 using starspeed::script::lua_mod;
 using maker_of_pages = std::function<std::unique_ptr<ui::screen>(screens::page_source)>;
+using maker_of_controls = std::function<std::unique_ptr<ui::screen>(const std::string&)>;
 
 constexpr std::size_t most_entries = 4000; ///< lines, rows or cells of a page
 constexpr std::size_t most_letters = 2000; ///< of one piece of words
@@ -371,6 +373,22 @@ page_answer open_page::choose(std::size_t index) {
     return bad("a choice returns nothing, \"close\" or {open = <page>}");
 }
 
+/// Opens the page `name` of a menu's line or a key (`action`; empty: none): the mod's own page of
+/// that name, or else its page of controls.
+std::unique_ptr<ui::screen> open_page_named(const std::shared_ptr<lua_pages>& pages,
+                                            const std::string& name, const std::string& action,
+                                            const maker_of_pages& maker,
+                                            const maker_of_controls& controls) {
+    if (!pages->functions.contains(name))
+        if (const auto page = control_page_named(pages->mod->id(), name); !page.empty())
+            return controls ? controls(page) : nullptr;
+    if (!maker)
+        return nullptr;
+    auto source = source_of(pages, name, LUA_REFNIL, maker);
+    source.close_action = action; // (the key that opened the page closes it too)
+    return maker(std::move(source));
+}
+
 /// A mod's line under a menu's own.
 class mods_line final : public hooks::menu_lines_forward {
 public:
@@ -387,8 +405,10 @@ public:
         auto maker = view.page_maker();
         if (!maker)
             return lines;
-        lines.push_back({{label_, true}, [pages = pages_, page = page_, maker = std::move(maker)] {
-                             auto screen = maker(source_of(pages, page, LUA_REFNIL, maker));
+        lines.push_back({{label_, true},
+                         [pages = pages_, page = page_, maker = std::move(maker),
+                          controls = view.control_page_maker()] {
+                             auto screen = open_page_named(pages, page, {}, maker, controls);
                              return screen ? ui::screen_action::push(std::move(screen))
                                            : ui::screen_action::none();
                          }});
@@ -413,12 +433,9 @@ public:
         // (A key with Alt held is the program's.)
         const bool alt = in.code_down("key:left_alt") || in.code_down("key:right_alt");
         if (!alt && !pages_->there.expired() && pages_->mod->active() && in.pressed(action_))
-            if (auto maker = view.page_maker()) {
-                auto source = source_of(pages_, page_, LUA_REFNIL, maker);
-                source.close_action = action_; // (the key that opened the page closes it too)
-                if (auto screen = maker(std::move(source)))
-                    return screen;
-            }
+            if (auto screen = open_page_named(pages_, page_, action_, view.page_maker(),
+                                              view.control_page_maker()))
+                return screen;
         return base().pressed(view, in);
     }
 
@@ -428,6 +445,11 @@ private:
 };
 
 } // namespace
+
+std::string control_page_named(const std::string& mod, std::string_view page) {
+    const std::string own = "mod." + mod + "." + std::string(hooks::control_pages::screen_prefix);
+    return page.starts_with(own) ? std::string(page.substr(own.size())) : std::string();
+}
 
 std::string own_page(lua_State* l, const std::string& mod, int argument) {
     std::size_t size = 0;

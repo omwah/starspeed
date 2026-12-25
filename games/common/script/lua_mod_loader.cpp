@@ -1143,8 +1143,14 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
             part->forget(mod);
         return core::fail(core::errc::invalid, "mod '" + id + "': " + ran.error().message);
     }
+    // (A line or a key opens a page of the mod's, or its page of controls `controls.<name>`.)
+    const auto controls = control_pages();
+    const auto opens_controls = [&](const std::string& opened) {
+        const auto name = control_page_named(mod.id(), opened);
+        return controls && !name.empty() && controls->mod_of(name) == mod.id();
+    };
     for (const auto& opened : pages->opened)
-        if (!pages->functions.contains(opened)) {
+        if (!pages->functions.contains(opened) && !opens_controls(opened)) {
             const std::string why = "it opens the page '" + opened + "', which it never registered";
             mod.switch_off({id, starspeed::script::script_error_kind::host, why, {}});
             for (const auto& part : parts_)
@@ -1167,6 +1173,13 @@ std::unique_ptr<hooks::scene3d_scripts> lua_mod_loader::scenes3d() const {
     for (const auto& part : parts_)
         if (auto scenes = part->scenes3d())
             return scenes;
+    return nullptr;
+}
+
+std::unique_ptr<hooks::control_pages> lua_mod_loader::control_pages() const {
+    for (const auto& part : parts_)
+        if (auto pages = part->control_pages())
+            return pages;
     return nullptr;
 }
 

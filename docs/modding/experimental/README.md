@@ -5,8 +5,8 @@ What is on this page is not settled: a later version may change it, and it is no
 `experimental = true` in its `mod.toml`: one that gives `species.json`, `clusters.json` or more of `game.json` than its
 `rules`, or whose script uses `species_traits`, `page`, `menu_line`, `talk_said`, `talk_chose`, `screen_opened`,
 `screen_closed`, an event of [the game's moments](#events-of-the-games-moments), `emit`, `named:` events, a
-[request](#what-a-handler-may-ask-for), a [3D scene](#3d-scenes), a [room](#rooms) or `vars.set_any`. One that does not is told in the
-terminal.
+[request](#what-a-handler-may-ask-for), a [3D scene](#3d-scenes), a [room](#rooms), a
+[page of controls](controls.md) or `vars.set_any`. One that does not is told in the terminal.
 
 ## Functions
 
@@ -25,6 +25,7 @@ terminal.
 | `play_scene3d(name, args, opts)` | asks for a 3D scene to be played (a [request](#what-a-handler-may-ask-for)); answers whether it asked |
 | `room(name, opts, fn)` | registers a [room](rooms.md) (`opts` may be left out); in the main script only |
 | `room_open(name, args, opts)` | asks for a room to be entered (a [request](#what-a-handler-may-ask-for)), by `opts.entry` where given |
+| `controls(name, opts, fn)` | registers a [page of controls](controls.md), the screen `controls.<name>` (`opts` may be left out); in the main script only |
 | `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in |
 | `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
 | `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
@@ -36,7 +37,8 @@ terminal.
 The table `game` has `playing()`, whether a game is in hand, whose variables `vars` reads and writes: false in the
 menus before one is begun (a [3D scene](scenes-3d.md#from-menus-sequences-and-talks) a menu line plays has none).
 
-`register_action(name, codes, where, page)` takes the name of a page as a fourth argument: the key then opens it.
+`register_action(name, codes, where, page)` takes the name of a page as a fourth argument (its own, or a
+[page of controls](controls.md)'s, `controls.<name>`): the key then opens it.
 
 ## Variables that hold text
 
@@ -290,7 +292,8 @@ done as they are called (and none may be made by the main script). Each is queue
   or loading a game drops what was asked before (what the handlers of `game_started` and `game_loaded` ask for is
   kept), and going back to the title (from the pause menu, or as a game is lost) drops what was asked in earlier
   ticks, except on the way to a loaded game's screen.
-- `screen.open(name, with)`: `name` is a screen of the catalogue, as a [flow](game-flow.md) names them; `with` holds
+- `screen.open(name, with)`: `name` is a screen of the catalogue, as a [flow](game-flow.md) names them, or a [page of
+  controls](controls.md), `controls.<name>`; `with` holds
   what it is opened with, by name: whole numbers (`species`, `level`, `cluster`, `kind`, ...), words (`table`,
   `outcome`, ...), and `system`, a system by its place in the cluster's file.
 - `talk.open(species)`: the talk with that species, at the system the ship is at (with the scene of a home world

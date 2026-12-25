@@ -1,0 +1,350 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A page of controls (layouts/controls/<name>.json)",
+  "description": "What is on a page of controls a script opens (starspeed.controls). The script may give any of these keys itself, which go over the file's.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "space": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 16,
+        "maximum": 4096
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "The units the page is laid out in, across and down (640 by 360 if left out)."
+    },
+    "shape": {
+      "enum": [
+        "square",
+        "tall"
+      ]
+    },
+    "area": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "x, y, width and height of the part the controls are laid out in (the whole space less a margin if left out)."
+    },
+    "palette": {
+      "type": "string",
+      "description": "The picture of pictures/ whose palette the page is drawn in. Needed, here or from the script."
+    },
+    "skin": {
+      "description": "The look: the name of a file of layouts/control_skins/, or the skin itself. Colours alone if left out.",
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "scheme": {
+      "type": "string",
+      "enum": [
+        "midnight",
+        "ember",
+        "lagoon",
+        "forest",
+        "orchid",
+        "slate",
+        "brass",
+        "rose",
+        "phosphor",
+        "paper",
+        "glacier",
+        "contrast"
+      ],
+      "description": "The colour scheme the page opens in (midnight if left out: the skin's own colours)."
+    },
+    "theme": {
+      "type": "object",
+      "description": "Colours by name (button, focus_edge...) that go over the skin's and the scheme's.",
+      "additionalProperties": {
+        "$ref": "#/$defs/colour"
+      }
+    },
+    "controls": {
+      "$ref": "#/$defs/controls"
+    }
+  },
+  "$defs": {
+    "colour": {
+      "description": "A colour: an entry of the page's palette, 0 to 255, -1 for one that is not drawn.",
+      "type": "integer",
+      "minimum": -1,
+      "maximum": 255
+    },
+    "text": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "description": "Words the page shows, in plain ASCII."
+    },
+    "control": {
+      "type": "object",
+      "description": "One control, or a container with others in it.",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "words",
+            "button",
+            "toggle",
+            "slider",
+            "choice",
+            "text_field",
+            "picture",
+            "tabs",
+            "list",
+            "column",
+            "row",
+            "grid",
+            "panel"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,23}$",
+          "description": "The name the script calls it by; needed by every control the player works."
+        },
+        "text": {
+          "$ref": "#/$defs/text",
+          "description": "Its words, its label, or a panel's title."
+        },
+        "shown": {
+          "type": "boolean",
+          "default": true
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "False: greyed."
+        },
+        "why": {
+          "$ref": "#/$defs/text",
+          "description": "Why it is greyed, shown when it is pointed at."
+        },
+        "tip": {
+          "$ref": "#/$defs/text",
+          "description": "Shown when it is pointed at, or after a while with the focus."
+        },
+        "look": {
+          "const": "danger",
+          "description": "A button's look."
+        },
+        "width": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            },
+            {
+              "const": "fit"
+            }
+          ],
+          "description": "Its width in a row: units, or \"fit\" for as wide as its words. Left out, it shares what the others leave."
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4096
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "An exact place on the page (x, y, width, height), outside the rows and columns."
+        },
+        "value": {
+          "description": "What it holds as the page opens: true or false of a toggle, a whole number of a slider, which one (from 1) of a choice or tabs, words of a text field.",
+          "type": [
+            "boolean",
+            "integer",
+            "string"
+          ]
+        },
+        "low": {
+          "type": "integer",
+          "default": 0
+        },
+        "high": {
+          "type": "integer",
+          "default": 100
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        },
+        "letters": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 24,
+          "description": "The most letters a text field takes."
+        },
+        "picture": {
+          "type": "string",
+          "description": "The name of a picture of pictures/."
+        },
+        "cut": {
+          "type": "array",
+          "description": "x, y, width and height of the part of the picture that is used.",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "tabs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": [
+              "text",
+              "controls"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "$ref": "#/$defs/text"
+              },
+              "controls": {
+                "$ref": "#/$defs/controls"
+              }
+            }
+          }
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 6,
+          "description": "How many rows of a list are shown at once."
+        },
+        "columns": {
+          "description": "Of a grid: how many controls stand side by side (2 if left out). Of a list: its columns, which make it a table.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "share": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/row"
+          }
+        },
+        "controls": {
+          "$ref": "#/$defs/controls"
+        }
+      }
+    },
+    "controls": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/control"
+      },
+      "maxItems": 500
+    },
+    "row": {
+      "description": "A row of a list: its words, a list of its cells, or an object that also says whether it can be taken.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "maxItems": 12
+        },
+        {
+          "type": "object",
+          "required": [
+            "cells"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "cells": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/text"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "maxItems": 12
+                }
+              ]
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "why": {
+              "$ref": "#/$defs/text"
+            },
+            "tip": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

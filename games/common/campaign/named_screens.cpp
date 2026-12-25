@@ -1,4 +1,5 @@
 #include "games/common/campaign/game_internal.h"
+#include "games/common/hooks/control_pages.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/credits_screen.h"
 
@@ -41,6 +42,11 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
     if (args.system != entt::null &&
         (!world_.valid(args.system) || !world_.all_of<star_system_info>(args.system)))
         return nullptr; // (not a system of the world as it is now)
+    if (name.starts_with(hooks::control_pages::screen_prefix)) {
+        std::string why;
+        return make_control_page(name.substr(hooks::control_pages::screen_prefix.size()), args,
+                                 why);
+    }
     if (name == "intro")
         return make_intro();
     if (name == "opening")
@@ -170,6 +176,11 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
 
 std::unique_ptr<ui::screen> campaign::screen_of_step(const hooks::flow_step& step,
                                                      std::string& why) {
+    // (A page of controls of a script's: the catalogue holds the game's own alone.)
+    if (step.screen.starts_with(hooks::control_pages::screen_prefix))
+        return make_control_page(
+            std::string_view(step.screen).substr(hooks::control_pages::screen_prefix.size()),
+            step.args, why);
     const auto names = screen_names();
     if (std::ranges::find(names, step.screen) == names.end()) {
         why = "there is no screen named \"" + step.screen + "\"";
