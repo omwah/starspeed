@@ -917,6 +917,15 @@ sha256 = "d04c4a27929cdc935bd9420c5f99b4b129cd7e1cda0e50bcffcf00c474a663e1"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/bridge_room_planet.png"
+generator = "tools/bridge_planet.py"
+command = "blender --background --factory-startup --python tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build ."
+inputs = ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb", "pictures/bridge_room.png", "tools/pilot_schemes.json", "tools/palette.json"]
+seed = 1
+sha256 = "6beedf80cd6035ed18695356c467a0d8a9df6628c9c607253fc3cb218276ec37"
+licence = "CC0-1.0"
+
+[[file]]
 path = "pictures/chart_dial.png"
 generator = "tools/chart_dial.py"
 command = "python3 tools/chart_dial.py ."
@@ -1289,7 +1298,7 @@ generator = "tools/bridge_planet.py"
 command = "blender --background --factory-startup --python tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build ."
 inputs = ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb", "scenes/2d/bridge.png", "scenes/2d/bridge.json", "tools/palette.json"]
 seed = 1
-sha256 = "87bc5f2f6e3b86465a547b7351ffb5da8794b5d08fb3cfe231c3e702e69c23e7"
+sha256 = "6bb43d60618cb4d264257769836412893d7439820a54c4ca44a51e04f691ad49"
 licence = "CC0-1.0"
 
 [[file]]

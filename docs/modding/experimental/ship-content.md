@@ -268,7 +268,7 @@ game.
 | Key | What it stands in for | When it is looked up |
 |---|---|---|
 | `models` | the `model` of a [second body](#the-far-off-bodies-of-a-system-scenery), by its name in the scenery's set; its place, radius, boxes and dock stay as they are, so a stand-in is made to the same scale (the same `radius` in the set's list) | as a cockpit or a 3D scene at the system is made |
-| `pictures` | the picture of a system (its page's, and a plain talk's), by its name under `pictures/` without `.png` | as the page or the talk is made |
+| `pictures` | the picture of a system (its page's, and a plain talk's) and the `backdrop` of a [room](rooms.md), by its name under `pictures/` without `.png`; a room's stand-in is a picture of the same size and colours | as the page, the talk or the room is made |
 | `terrains` | the `terrain` of a [conversation](layouts-talk.md#the-scene-a-pack-gives), by the scene's name; not its `ship_terrain`. A stand-in is a terrain scene of the same size | as the talk is made |
 
 What is on display does not change until it is made again. Every key is optional; a list has 1 to 256 names. A key the

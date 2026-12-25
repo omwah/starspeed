@@ -1,4 +1,5 @@
-"""The world the ark is bound for, shown in light over the right-hand desk of her bridge once the tide chart is home.
+"""The world the ark is bound for, shown in light over the right-hand desk of her bridge once the tide chart is home,
+in both pictures of the bridge: a conversation's terrain and the room walked about.
 
     blender --background --factory-startup --python tools/bridge_planet.py -- tools/build
     python3 tools/bridge_planet.py tools/build .
@@ -8,7 +9,9 @@ about it, to <build>/bridge_planet.png. The second lays that into the bridge as 
 lines across it, a glow about it, a cone of light up to it from the desk's glass, and the light it throws on the desk,
 the ledge and the chair. It writes scenes/2d/bridge_planet.png, on the shared palette's steady colours, and
 scenes/2d/bridge_planet.json, the bridge's own terrain scene with that picture. Every pixel the light does not reach
-keeps the entry it has in the bridge, so the colours that turn there turn here too.
+keeps the entry it has in the bridge, so the colours that turn there turn here too. It also lays the world, smaller, into
+the room's picture (pictures/bridge_room.png) as pictures/bridge_room_planet.png, on none of the entries that the
+pilots' colour schemes change (tools/pilot_schemes.json). content/stand_ins.json says when each is shown.
 """
 import json
 import os
@@ -23,6 +26,8 @@ sys.path.insert(0, HERE)
 MIDDLE, RADIUS = (1452, 232), 96
 GLASS = (1470, 372)
 CHAIR = 1598
+# The same in the room's picture, where the cone of light ends above the chairs that stand before the desk.
+ROOM_MIDDLE, ROOM_RADIUS, ROOM_GLASS = (1376, 275), 70, (1376, 424)
 # How many of the world's radii the render is across.
 ACROSS = 3.0
 
@@ -74,15 +79,13 @@ def render(out):
     bpy.ops.render.render(write_still=True)
 
 
-def picture(src, game):
+def lit_world(src, base, middle, radius, glass):
+    """`base` with the rendered world in light about `middle`, its cone of light up from `glass`; and where it is."""
     import numpy as np
     from PIL import Image, ImageFilter
-    scenes = os.path.join(game, "scenes", "2d")
-    bridge = Image.open(os.path.join(scenes, "bridge.png"))
-    base = np.asarray(bridge.convert("RGB")).astype(float) / 255
     high, wide = base.shape[:2]
-    (cx, cy), (gx, gy) = MIDDLE, GLASS
-    size = int(RADIUS * ACROSS)
+    (cx, cy), (gx, gy) = middle, glass
+    size = int(radius * ACROSS)
     shown = Image.open(os.path.join(src, "bridge_planet.png")).convert("RGBA").resize((size, size), Image.LANCZOS)
     shown = np.asarray(shown).astype(float) / 255
     world, cover = np.zeros((high, wide, 3)), np.zeros((high, wide, 1))
@@ -91,42 +94,75 @@ def picture(src, game):
     cover[y0:y0 + size, x0:x0 + size] = shown[..., 3:]
     yy, xx = np.mgrid[0:high, 0:wide]
     lines = (0.72 + 0.28 * (yy // 3 % 2))[..., None]
-    glow = Image.fromarray((world * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(26))
+    glow = Image.fromarray((world * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(26 * radius / RADIUS))
     glow = np.asarray(glow).astype(float) / 255
     up = np.clip((gy - yy) / (gy - cy), 0, 1)
-    across = 10 + (RADIUS * 0.95 - 10) * up
+    across = 10 + (radius * 0.95 - 10) * up
     cone = np.clip(1 - np.abs(xx - (gx + (cx - gx) * up)) / across, 0, 1) ** 0.6 * 0.42 * (1 - 0.7 * up)
     cone = (cone * ((yy < gy) & (yy > cy)))[..., None]
     made = base * (1 - 0.88 * cover) + world * lines + glow * 0.35 + cone * np.array([0.3, 0.9, 1.0]) * (1 - cover)
-    near = np.exp(-(((xx - gx) / 210.0) ** 2 + ((yy - gy - 28) / 90.0) ** 2))[..., None]
-    made += base * near * np.array([0.1, 0.75, 0.95]) * 0.8 * (1 - cover)
-    made = np.where((xx > CHAIR)[..., None], base * (1 + 0.35 * near), made)
-    made = Image.fromarray((np.clip(made, 0, 1) * 255).astype("uint8"))
+    return made, cover
+
+
+def on_steady_colours(of, made, without=()):
+    """The indexed picture `of` with what `made` changes of it, on the shared palette's steady colours."""
+    import numpy as np
+    from PIL import Image
     with open(os.path.join(HERE, "palette.json"), encoding="utf-8") as f:
         palette = json.load(f)
     # the steady colours: not the clear entry, nor those that turn, nor what lies past the ramps
     turning = {e for name in ("shimmer_warm", "shimmer_cool") for e in range(palette["ramps"][name][0], sum(palette["ramps"][name]))}
-    steady = [e for e in range(1, 225) if e not in turning]
+    steady = [e for e in range(1, 225) if e not in turning and e not in without]
     chosen = Image.new("P", (1, 1))
-    colours = [tuple(bridge.getpalette()[3 * e:3 * e + 3]) for e in steady]
+    colours = [tuple(of.getpalette()[3 * e:3 * e + 3]) for e in steady]
     chosen.putpalette([v for c in colours + [colours[0]] * (256 - len(colours)) for v in c])
+    base = np.asarray(of.convert("RGB")).astype(float) / 255
+    made = Image.fromarray((np.clip(made, 0, 1) * 255).astype("uint8"))
     near_to = np.asarray(made.quantize(palette=chosen, dither=Image.FLOYDSTEINBERG))
     near_to = np.array(steady + [steady[0]] * (256 - len(steady)), dtype=np.uint8)[near_to]
-    entries = np.asarray(bridge).copy()
+    entries = np.asarray(of).copy()
     lit = np.abs(np.asarray(made).astype(float) / 255 - base).max(2) > 0.02
     entries[lit] = near_to[lit]
     out = Image.fromarray(entries, "P")
-    out.putpalette(bridge.getpalette())
+    out.putpalette(of.getpalette())
+    return out
+
+
+def terrain(src, game):
+    import numpy as np
+    from PIL import Image
+    scenes = os.path.join(game, "scenes", "2d")
+    bridge = Image.open(os.path.join(scenes, "bridge.png"))
+    base = np.asarray(bridge.convert("RGB")).astype(float) / 255
+    made, cover = lit_world(src, base, MIDDLE, RADIUS, GLASS)
+    high, wide = base.shape[:2]
+    yy, xx = np.mgrid[0:high, 0:wide]
+    gx, gy = GLASS
+    near = np.exp(-(((xx - gx) / 210.0) ** 2 + ((yy - gy - 28) / 90.0) ** 2))[..., None]
+    made += base * near * np.array([0.1, 0.75, 0.95]) * 0.8 * (1 - cover)
+    made = np.where((xx > CHAIR)[..., None], base * (1 + 0.35 * near), made)
     kept = {"transparency": bridge.info["transparency"]} if "transparency" in bridge.info else {}
-    out.save(os.path.join(scenes, "bridge_planet.png"), optimize=True, **kept)
+    on_steady_colours(bridge, made).save(os.path.join(scenes, "bridge_planet.png"), optimize=True, **kept)
     with open(os.path.join(scenes, "bridge.json"), encoding="utf-8") as f:
         text = f.read()
     with open(os.path.join(scenes, "bridge_planet.json"), "w", encoding="utf-8", newline="\n") as f:
         f.write(text.replace('"bridge.png"', '"bridge_planet.png"'))
 
 
+def room(src, game):
+    import numpy as np
+    from PIL import Image
+    back = Image.open(os.path.join(game, "pictures", "bridge_room.png"))
+    made, _ = lit_world(src, np.asarray(back.convert("RGB")).astype(float) / 255, ROOM_MIDDLE, ROOM_RADIUS, ROOM_GLASS)
+    with open(os.path.join(HERE, "pilot_schemes.json"), encoding="utf-8") as f:
+        ranges = json.load(f)["ranges"]
+    worn = {e for first in ranges.values() for e in range(first, first + 16)}
+    on_steady_colours(back, made, worn).save(os.path.join(game, "pictures", "bridge_room_planet.png"), optimize=True)
+
+
 if __name__ == "__main__":
     if "--" in sys.argv:
         render(sys.argv[sys.argv.index("--") + 1])
     else:
-        picture(sys.argv[1], sys.argv[2])
+        terrain(sys.argv[1], sys.argv[2])
+        room(sys.argv[1], sys.argv[2])

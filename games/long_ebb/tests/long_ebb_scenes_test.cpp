@@ -217,6 +217,10 @@ TEST(long_ebb_scenes, the_ark_shows_each_loan_brought_home_and_no_loan_that_is_g
     const auto bridge = [&] {
         return games::supply::stand_in_for(content.stood_in().terrains, "bridge", &s.game.vars());
     };
+    const auto room = [&] {
+        return games::supply::stand_in_for(content.stood_in().pictures, "bridge_room",
+                                           &s.game.vars());
+    };
     const auto lend = [&](const char* id) { s.game.view().cargo().add(s.game.item(id), 1); };
     const auto home = [&] {
         s.game.run.game->world().get<games::trade::ship_cargo>(s.game.player()).fuel = 360;
@@ -238,6 +242,7 @@ TEST(long_ebb_scenes, the_ark_shows_each_loan_brought_home_and_no_loan_that_is_g
     EXPECT_EQ(look(), 3);
     EXPECT_EQ(ark(), "ark_chart_weld");
     EXPECT_EQ(bridge(), "bridge_planet");
+    EXPECT_EQ(room(), "bridge_room_planet");
     lend("wake_line");
     ASSERT_TRUE(home());
     EXPECT_EQ(look(), 7);

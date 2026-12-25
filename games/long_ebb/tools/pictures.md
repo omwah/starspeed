@@ -103,6 +103,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
 | `pictures/systems/harbour_<loans>.png` | 864 x 552 | Harbour's, with the ark as each set of loans brought home leaves her (seven; `content/stand_ins.json` says when) |
+| `pictures/bridge_room_planet.png` | 1920 x 1080 | the bridge walked about once the tide chart is home: its picture with the world in light over the right-hand desk (`tools/bridge_planet.py`) |
 | `scenes/2d/<terrain>.png` | 1920 x 820 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
 | `scenes/2d/bridge_planet.png` | 1920 x 820 | the terrain `bridge` once the tide chart is home: the world the ark is bound for in light over the right-hand desk (`tools/bridge_planet.py`, from `models/far_world.glb`) |
 | `scenes/2d/<people>_ship.png` | 1920 x 820 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |

@@ -130,10 +130,12 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     }
     room::screen::assets a;
     if (!set.backdrop.empty()) {
-        a.backdrop = self->content_->picture(set.backdrop);
+        // (Another picture may stand in for it: content/stand_ins.json.)
+        const auto shown = self->stood_in(self->content_->stood_in().pictures, set.backdrop);
+        a.backdrop = self->content_->picture(shown);
         if (!a.backdrop) {
             why = room::set_path(script->options().set.value_or(room_name)) +
-                  ": 'backdrop': the game has no picture pictures/" + set.backdrop + ".png";
+                  ": 'backdrop': the game has no picture pictures/" + shown + ".png";
             return nullptr;
         }
     }

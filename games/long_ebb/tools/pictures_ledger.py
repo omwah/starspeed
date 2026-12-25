@@ -149,6 +149,11 @@ def entries():
                     BLENDER + "tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build .",
                     ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb",
                      "scenes/2d/bridge.png", "scenes/2d/bridge.json", "tools/palette.json"], 1))
+    # and laid into the picture of the room walked about
+    out.append(("pictures/bridge_room_planet.png", "tools/bridge_planet.py",
+                BLENDER + "tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build .",
+                ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb",
+                 "pictures/bridge_room.png", "tools/pilot_schemes.json", "tools/palette.json"], 1))
     # the three peoples' ships from inside: a second terrain for each speaker (cabins.py builds them
     # round the thing the speaker's own file stands before it)
     for people, files in (("vellid", ["tools/vellid.py", "tools/orrow.py"]), ("orrow", ["tools/orrow.py"]),
