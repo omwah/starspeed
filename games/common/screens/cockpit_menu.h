@@ -135,8 +135,8 @@ public:
     bool capturing() const { return static_cast<bool>(capture_); }
     /// Adds a line the original's menu has not, below its own, which answer the pointer as before.
     void add_line(item line, std::function<screen_action()> on_choose);
-    /// The lines as controls (ui/controls.h) on a panel in the view, in place of the words: a
-    /// pack game's new pages. Everything else of the menu stays (what a line does, the title, the
+    /// The lines as controls (ui/controls.h) on a page that fills the view, in place of the words:
+    /// a pack game's new pages, in the layout's colours (`menu_controls`). Everything else of the menu stays (what a line does, the title, the
     /// note, the way back, the taking of a key).
     struct controls_form {
         /// Adds the control of line `i` under `id` (none, or nothing added by it: a button with
@@ -146,7 +146,7 @@ public:
             describe;
         /// The control of line `i` has a new value.
         std::function<void(std::size_t i, int value)> changed;
-        bool full_height = false; ///< the panel fills the view, however few its lines
+        bool full_height = false; ///< the lines stand as close as on a full page, however few
         bool stops = false;       ///< Up and Down stop at the ends
     };
     void use_controls(controls_form form) { form_ = std::move(form); }
@@ -205,9 +205,16 @@ private:
     ui::control_skin skin_;
     bool dressed_ = false; ///< the skin's colours are in the palette
     void dress();
-    int row_height() const;
-    /// The panel and, of it, how many lines show at once.
-    std::pair<render::rect, int> panel_area(const render::renderer* r) const;
+    /// Where the parts of a page of controls stand in the view, which it fills.
+    struct controls_places {
+        render::rect title, rule, lines;
+        int shown = 1;        ///< the lines shown at once
+        int row = 0, gap = 1; ///< how high each is, and what is between them
+        int note_y = 0;
+    };
+    controls_places places(const render::renderer* r) const;
+    /// The middle of the first line.
+    std::pair<int, int> first_line_place() const;
     void lay_out(const render::renderer& r);
     screen_action update_controls(screen_context& ctx);
     screen_action take(screen_context& ctx, std::size_t line);

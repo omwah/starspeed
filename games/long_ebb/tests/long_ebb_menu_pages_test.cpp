@@ -126,6 +126,9 @@ TEST(long_ebb_menu_pages, every_line_of_every_old_page_is_a_control_of_the_new_o
         before.take_line(page);
         after.take_line(page);
         EXPECT_EQ(before.labels(), after.labels()) << pages[page];
+        const auto* const whole = after.top()->controls().find("page");
+        ASSERT_NE(whole, nullptr);
+        EXPECT_EQ(whole->area, after.top()->page_layout().window) << pages[page];
         const int count = static_cast<int>(after.labels().size());
         for (int i = 0; i < count; ++i)
             EXPECT_NE(after.control(i), nullptr) << pages[page] << " line " << i;

@@ -1,5 +1,6 @@
 #pragma once
-// The ready-made colour schemes of the controls (controls.h): twelve, by name. A scheme is written
+// The ready-made colour schemes of the controls (controls.h): twelve, by name (a pack may
+// write one of its own: `scheme_colours`). A scheme is written
 // in the colours it means, and drawn in the entries of a page's own palette that come nearest to
 // them, so that it works over any palette: where the nearest would leave words hard to read on what
 // they are drawn on, the nearest that does not is taken.
@@ -16,6 +17,38 @@ namespace starspeed::games::ui {
 /// The scheme a look has where none is asked for: the colours the controls have always had.
 inline constexpr std::string_view default_scheme = "midnight";
 
+/// The few colours all the names of a theme are made of.
+struct scheme_colours {
+    content::rgb ground{};  ///< the page's, and the wells: a switch, a track, a field
+    content::rgb panel{};   ///< panels, tabs and greyed buttons
+    content::rgb raised{};  ///< buttons, and the row with the focus
+    content::rgb lit{};     ///< a button with the focus, the tab on show
+    content::rgb edge{};    ///< round all of these
+    content::rgb text{};    ///< words
+    content::rgb dim{};     ///< greyed words
+    content::rgb quiet{};   ///< the words of the other tabs, and the knobs
+    content::rgb heading{}; ///< a panel's title and a table's headings
+    content::rgb accent{};  ///< round what has the focus, the mark at it, and what is held down
+    content::rgb on{};      ///< a switch that is on
+    content::rgb danger{};  ///< a button of the look `danger`
+    content::rgb risk{};    ///< and that one with the focus
+    friend constexpr bool operator==(const scheme_colours&, const scheme_colours&) = default;
+};
+
+/// The names of those as a file writes them, in the order above.
+struct scheme_colour_name {
+    std::string_view name;
+    content::rgb scheme_colours::*colour;
+};
+inline constexpr scheme_colour_name scheme_colour_names[] = {
+    {"ground", &scheme_colours::ground},   {"panel", &scheme_colours::panel},
+    {"raised", &scheme_colours::raised},   {"lit", &scheme_colours::lit},
+    {"edge", &scheme_colours::edge},       {"text", &scheme_colours::text},
+    {"dim", &scheme_colours::dim},         {"quiet", &scheme_colours::quiet},
+    {"heading", &scheme_colours::heading}, {"accent", &scheme_colours::accent},
+    {"on", &scheme_colours::on},           {"danger", &scheme_colours::danger},
+    {"risk", &scheme_colours::risk}};
+
 struct control_scheme {
     std::string_view name;  ///< as a file and a script write it: "midnight"
     std::string_view label; ///< as a player reads it: "Midnight"
@@ -31,6 +64,11 @@ std::string no_such_scheme(std::string_view name);
 /// Every colour of a theme in the scheme `name` (the default's for one there is not), as entries
 /// of `palette`; entry 0, which a picture leaves clear, is not used.
 control_theme scheme_theme(std::string_view name, const content::palette& palette);
+/// The same of a scheme a pack writes itself.
+control_theme scheme_theme(const scheme_colours& colours, const content::palette& palette);
+
+/// The colours `name` is made of (null for the default, which is its own theme, and for no scheme).
+const scheme_colours* colours_of_scheme(std::string_view name);
 
 /// The colours of the default scheme, which the default theme (`default_theme`) keeps in the
 /// entries from `first_default_entry`.

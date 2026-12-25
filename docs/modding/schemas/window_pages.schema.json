@@ -181,6 +181,115 @@
         }
       }
     },
+    "menu_controls": {
+      "description": "The colours of the menus made of the interface's controls (Settings and Pause, where the player has asked for the new pages): a ready-made scheme, or the pack's own (one of `scheme` and `colours`, not both).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scheme": {
+          "description": "A ready-made colour scheme.",
+          "type": "string",
+          "enum": [
+            "midnight",
+            "ember",
+            "lagoon",
+            "forest",
+            "orchid",
+            "slate",
+            "brass",
+            "rose",
+            "phosphor",
+            "paper",
+            "glacier",
+            "contrast"
+          ],
+          "default": "midnight"
+        },
+        "colours": {
+          "description": "A scheme of the pack's own, in place of a ready-made one: every colour of it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ground",
+            "panel",
+            "raised",
+            "lit",
+            "edge",
+            "text",
+            "dim",
+            "quiet",
+            "heading",
+            "accent",
+            "on",
+            "danger",
+            "risk"
+          ],
+          "properties": {
+            "ground": {
+              "description": "Behind the switches and tracks.",
+              "$ref": "#/$defs/rgb"
+            },
+            "panel": {
+              "description": "The page's ground, and greyed buttons.",
+              "$ref": "#/$defs/rgb"
+            },
+            "raised": {
+              "description": "Buttons, and the row with the focus.",
+              "$ref": "#/$defs/rgb"
+            },
+            "lit": {
+              "description": "A button with the focus.",
+              "$ref": "#/$defs/rgb"
+            },
+            "edge": {
+              "description": "Round all of these.",
+              "$ref": "#/$defs/rgb"
+            },
+            "text": {
+              "description": "Words.",
+              "$ref": "#/$defs/rgb"
+            },
+            "dim": {
+              "description": "Greyed words.",
+              "$ref": "#/$defs/rgb"
+            },
+            "quiet": {
+              "description": "The knobs.",
+              "$ref": "#/$defs/rgb"
+            },
+            "heading": {
+              "description": "The page's title and the line under it.",
+              "$ref": "#/$defs/rgb"
+            },
+            "accent": {
+              "description": "Round what has the focus, the mark at it, and what is held down.",
+              "$ref": "#/$defs/rgb"
+            },
+            "on": {
+              "description": "A switch that is on.",
+              "$ref": "#/$defs/rgb"
+            },
+            "danger": {
+              "description": "A button that warns.",
+              "$ref": "#/$defs/rgb"
+            },
+            "risk": {
+              "description": "That button with the focus.",
+              "$ref": "#/$defs/rgb"
+            }
+          }
+        },
+        "theme": {
+          "description": "Single colours by name (button, panel_edge...) that go over the scheme's: an entry of the backdrop's palette, or -1 for one that is not drawn.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 255
+          }
+        }
+      }
+    },
     "file_dialog": {
       "description": "The save and load dialog. Places are from the window's top left corner.",
       "type": "object",
@@ -1041,6 +1150,19 @@
           "maximum": 256,
           "default": 8
         }
+      }
+    }
+  },
+  "$defs": {
+    "rgb": {
+      "description": "A colour: red, green and blue.",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
       }
     }
   }

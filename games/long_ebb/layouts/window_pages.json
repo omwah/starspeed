@@ -10,6 +10,16 @@
     "raised": 15, "line_room": 33, "green": 250, "white": 252,
     "faint_from": 239
   },
+  "menu_controls": {
+    "colours": {
+      "ground": [6, 6, 9], "panel": [29, 29, 34], "raised": [52, 53, 60],
+      "lit": [107, 55, 22], "edge": [169, 104, 50], "text": [246, 238, 214],
+      "dim": [124, 125, 132], "quiet": [215, 204, 197], "heading": [64, 190, 196],
+      "accent": [250, 190, 73], "on": [0, 93, 106], "danger": [129, 18, 19],
+      "risk": [176, 26, 26]
+    },
+    "theme": {"panel_edge": -1}
+  },
   "file_dialog": {
     "title_y": 20, "title_w": 600, "prompt": [20, 70], "typed_x": 170, "list": [20, 120],
     "rows": 8, "columns": 2, "column_step": 280, "row_step": 30, "error": [20, 340],

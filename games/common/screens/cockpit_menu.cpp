@@ -44,9 +44,7 @@ std::optional<std::pair<int, int>> cockpit_menu_screen::take_pointer_place() {
     const auto& m = assets_.layout.menu;
     if (form_) {
         // (On the first line, which has the focus.)
-        const auto panel = panel_area(nullptr).first;
-        return std::pair{panel.x + panel.w / 2,
-                         panel.y + 2 * skin_.pad + assets_.font.rows_in_units() + skin_.row / 2};
+        return first_line_place();
     }
     const auto lines = static_cast<int>(std::min(items_.size(), page_));
     return std::pair{m.text_x + m.text_w / 2, m.first_y - raised_ + lines * m.line_step / 2};

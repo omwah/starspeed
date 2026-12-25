@@ -9,14 +9,13 @@
 
 #include <algorithm>
 #include <charconv>
+#include <vector>
 
 namespace starspeed::games::screens {
 
 namespace {
 constexpr const char* list_id = "lines";
 constexpr const char* line_prefix = "line";
-/// The widest the panel is, in letters' heights, so that a wide view does not stretch it.
-constexpr int widest = 28;
 
 /// The room inside a button or the panel: enough for the focus's mark beside the words.
 int pad_of(const content::font& font) {
@@ -24,15 +23,11 @@ int pad_of(const content::font& font) {
 }
 } // namespace
 
-int cockpit_menu_screen::row_height() const {
-    return std::max(14, assets_.font.rows_in_units() + 6);
-}
-
 void cockpit_menu_screen::dress() {
     if (std::exchange(dressed_, true))
         return;
-    // The default scheme's own colours, in entries the picture does not use; the theme then finds
-    // the nearest entry to each, which is the colour itself wherever there was room.
+    // The scheme's own colours, in entries the picture does not use; the theme then finds the
+    // nearest entry to each, which is the colour itself wherever there was room.
     bool used[256] = {};
     const auto picture =
         window_backdrop(assets_.layout, panel_.get(), assets_.instruments, assets_.backdrop);
@@ -41,7 +36,15 @@ void cockpit_menu_screen::dress() {
             used[pixel] = true;
     // (Nor in the menu's own colours, which the rest of the menu is written in.)
     used[assets_.layout.menu.green] = used[assets_.layout.menu.white] = true;
-    const auto colours = ui::default_scheme_colours();
+    const auto& asked = assets_.layout.menu_controls;
+    const auto* const scheme =
+        asked.colours ? &*asked.colours : ui::colours_of_scheme(asked.scheme);
+    std::vector<content::rgb> colours;
+    if (scheme)
+        for (const auto& c : ui::scheme_colour_names)
+            colours.push_back(scheme->*c.colour);
+    else
+        colours.assign(ui::default_scheme_colours().begin(), ui::default_scheme_colours().end());
     int entry = 255;
     for (std::size_t i = colours.size(); i-- > 0;) {
         while (entry > 0 && used[entry])
@@ -50,52 +53,81 @@ void cockpit_menu_screen::dress() {
             break;
         assets_.palette.colors[static_cast<std::size_t>(entry--)] = colours[i];
     }
-    skin_ = ui::themed_skin(ui::scheme_theme(ui::default_scheme, assets_.palette));
-    skin_.row = row_height();
-    skin_.pad = pad_of(assets_.font);
-    skin_.gap = skin_.pad;
+    auto theme = scheme ? ui::scheme_theme(*scheme, assets_.palette)
+                        : ui::scheme_theme(ui::default_scheme, assets_.palette);
+    for (const auto& [name, own] : asked.theme)
+        theme[name] = own;
+    skin_ = ui::themed_skin(theme);
+    skin_.pad = skin_.gap = pad_of(assets_.font);
+    // (The page's title is words in a heading's colour, with a line under them.)
+    constexpr auto normal = static_cast<std::size_t>(ui::control_state::normal);
+    skin_.looks["words.title"][normal].text = theme.at("heading");
+    skin_.looks["panel.rule"][normal].fill = theme.at("heading");
+    skin_.looks["panel.rule"][normal].frame = -1;
     // (A line that only says why it cannot be had is written as a greyed one is.)
     auto& faint = skin_.looks["button.faint"];
     const auto greyed = skin_.look("default", {}, ui::control_state::greyed).text;
-    faint[static_cast<std::size_t>(ui::control_state::normal)].text = greyed;
+    faint[normal].text = greyed;
 }
 
-std::pair<render::rect, int> cockpit_menu_screen::panel_area(const render::renderer* r) const {
+cockpit_menu_screen::controls_places
+cockpit_menu_screen::places(const render::renderer* r) const {
     const auto& view = assets_.layout.window;
-    const int text = assets_.font.rows_in_units();
-    const int row = row_height(), pad = pad_of(assets_.font);
-    const int width = std::min(view.w - 2 * pad, widest * text);
-    const int note = note_.empty() || !r ? 0
-                                         : static_cast<int>(ui::wrap_text(*r, assets_.font, note_,
-                                                                          width - 2 * pad)
-                                                                .size()) *
-                                                   text +
-                                               pad;
-    const int around = 2 * pad + text + pad + note;
-    const int fit = std::max(1, (view.h - 2 * pad - around + 1) / (row + 1));
-    const int shown = std::max(1, std::min(fit, static_cast<int>(items_.size())));
-    const int lines = form_ && form_->full_height ? fit : shown;
-    const int height = around + lines * (row + 1) - 1;
-    return {{view.x + (view.w - width) / 2, view.y + std::max(0, (view.h - height) / 2), width,
-             height},
-            lines};
+    const int text = assets_.font.rows_in_units(), pad = pad_of(assets_.font);
+    controls_places out;
+    const int left = view.x + 2 * pad, width = std::max(1, view.w - 4 * pad);
+    out.title = {left, view.y + pad, width, text};
+    out.rule = {left, out.title.y + text + pad / 2, width, 1};
+    const int top = out.rule.y + 1 + pad;
+    const int note = note_.empty() || !r
+                         ? 0
+                         : static_cast<int>(
+                               ui::wrap_text(*r, assets_.font, note_, width).size()) *
+                                   text +
+                               pad;
+    const int high = std::max(1, view.y + view.h - pad - note - top);
+    // As many lines as there is room for; fewer of them stand further apart and are higher, up to
+    // about twice as far.
+    const int least = std::max(14, text + 2);
+    const int fit = std::max(1, (high + 1) / (least + 1));
+    out.shown = form_ && form_->full_height
+                    ? fit
+                    : std::clamp(static_cast<int>(items_.size()), 1, fit);
+    const int step = std::clamp((high + 1) / out.shown, least + 1, least * 7 / 4);
+    out.gap = std::max(1, (step - least) / 3);
+    out.row = step - out.gap;
+    out.lines = {left, top, width, high};
+    out.note_y = view.y + view.h - note;
+    return out;
+}
+
+std::pair<int, int> cockpit_menu_screen::first_line_place() const {
+    const auto at = places(nullptr);
+    return {at.lines.x + at.lines.w / 2, at.lines.y + at.row / 2};
 }
 
 void cockpit_menu_screen::lay_out(const render::renderer& r) {
     dress();
-    const auto [area, lines] = panel_area(&r);
+    const auto at = places(&r);
+    skin_.row = at.row, skin_.line_gap = at.gap;
+    const auto& view = assets_.layout.window;
     ui::control_page page;
+    // The page is the whole of the view, with its title at the top.
+    page.panel("", {.id = "page", .at = view});
+    page.words(capture_ ? capture_title_ : title_, {.look = "title", .at = at.title});
+    page.panel("", {.look = "rule", .at = at.rule});
+    page.end();
+    page.column({.at = at.lines});
     if (capture_) {
-        // (While a key or button is waited for, the panel says so.)
-        page.panel(capture_title_, {.id = "page", .at = area});
+        // (While a key or button is waited for, the page says so.)
         page.words("Press a key or button");
         page.words("Escape cancels");
         page.end();
-        waiting_.set(std::move(page), r, assets_.font, skin_, area);
+        page.end();
+        waiting_.set(std::move(page), r, assets_.font, skin_, view);
         return;
     }
-    page.panel(title_, {.id = "page", .at = area});
-    page.scroll(list_id, lines, {.stops = form_->stops});
+    page.scroll(list_id, at.shown, {.stops = form_->stops});
     for (std::size_t i = 0; i < items_.size(); ++i) {
         const auto id = line_prefix + std::to_string(i);
         if (!form_->describe || !form_->describe(i, page, id, r, assets_.font))
@@ -103,10 +135,12 @@ void cockpit_menu_screen::lay_out(const render::renderer& r) {
                         {.id = id, .look = items_[i].dim ? "faint" : ""});
     }
     page.end();
-    if (!note_.empty())
-        page.words(note_);
     page.end();
-    set_.set(std::move(page), r, assets_.font, skin_, area);
+    if (!note_.empty())
+        page.words(note_, {.at = render::rect{at.lines.x, at.note_y, at.lines.w,
+                                              view.y + view.h - at.note_y}});
+    page.end();
+    set_.set(std::move(page), r, assets_.font, skin_, view);
 }
 
 screen_action cockpit_menu_screen::take(screen_context& ctx, std::size_t line) {

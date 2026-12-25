@@ -44,6 +44,7 @@ struct control_skin {
     int row = 18; ///< how tall a control of one line is
     int pad = 6;  ///< the room inside a control or a panel
     int gap = 4;  ///< between controls
+    int line_gap = 1; ///< between the lines of a scrolling area
     /// By name: "default", a part of a control (`look_parts`), or a kind and a variant
     /// ("button.danger").
     std::map<std::string, std::array<state_look, control_states>, std::less<>> looks;
