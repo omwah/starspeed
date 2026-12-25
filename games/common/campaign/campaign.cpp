@@ -483,10 +483,10 @@ void campaign::load_ship_assets() {
     };
     hoist_words_ = {
         said(fight.hoist.name, "Hoist"),
-        said(fight.hoist.fleet, "You cannot leave the controls while a fleet is near."),
-        said(fight.hoist.drive, "You cannot leave the controls in the drive."),
-        said(fight.hoist.craft, "You cannot leave the controls while a craft or a probe is out."),
-        said(fight.hoist.call, "You cannot leave the controls during a call.")};
+        said(fight.hoist.fleet, "You cannot leave the helm while a fleet is near."),
+        said(fight.hoist.drive, "You cannot leave the helm in the drive."),
+        said(fight.hoist.craft, "You cannot leave the helm while a craft or a probe is out."),
+        said(fight.hoist.call, "You cannot leave the helm during a call.")};
     undock_first_text_ =
         fight.undock_first.empty() ? std::string("Undock first. %s undocks.") : fight.undock_first;
     hull_text_ = {fight.hull_hit,        fight.hull_low,       fight.hull_breached,

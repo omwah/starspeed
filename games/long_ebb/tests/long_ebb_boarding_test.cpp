@@ -2,7 +2,7 @@
 // ends; the board key opens the walk over the cockpit, and says so; the walk goes through the tug's
 // two rooms and the ark's airlock to her bridge, and back by the bridge's hatch to the cockpit,
 // still docked; a key goes straight to the end of either way; a game saved on the way is loaded in
-// the room it was saved in. And getting up from the controls, docked or not, by the key, the pointer and
+// the room it was saved in. And getting up from the helm, docked or not, by the key, the pointer and
 // a pad: about the tug's bridge, down by its hoist to the airlock room and up again, and back to the
 // controls; the suit locker below, where the pilot's looks are changed and the name is not; and
 // where the pilot may not get up.
@@ -339,7 +339,7 @@ struct by_the_hoist : aboard {
     }
     ::testing::AssertionResult up() { return rests_in("room.tug_cockpit"); }
     ::testing::AssertionResult below() { return rests_in("room.tug_below"); }
-    /// Up from the controls by the key, and down by the hoist with the keys.
+    /// Up from the helm by the key, and down by the hoist with the keys.
     ::testing::AssertionResult go_below() {
         press(*game.walk, "key:y");
         if (auto ok = up(); !ok)
@@ -387,9 +387,9 @@ struct by_the_hoist : aboard {
     }
 };
 
-const char* const fleet_line = "You cannot leave the controls while a fleet is near.";
-const char* const drive_line = "You cannot leave the controls in the drive.";
-const char* const craft_line = "You cannot leave the controls while a craft or a probe is out.";
+const char* const fleet_line = "You cannot leave the helm while a fleet is near.";
+const char* const drive_line = "You cannot leave the helm in the drive.";
+const char* const craft_line = "You cannot leave the helm while a craft or a probe is out.";
 
 } // namespace
 
@@ -414,7 +414,8 @@ TEST(long_ebb_hoist, the_free_pointer_of_a_docked_cockpit_gets_up_goes_below_and
     EXPECT_FALSE(a.game.run.session->captures_mouse());
     EXPECT_FALSE(a.thing("adrift").record.shown) << "the ark is outside";
     EXPECT_EQ(a.room()->room().key_order().size(), 2u); // (the hoist and the controls)
-    a.keep("2_up_from_the_controls_docked");
+    EXPECT_EQ(a.room()->options().leave_hint, "%s to return to the helm.");
+    a.keep("2_up_from_the_helm_docked");
     // About the deck: a click on it walks there.
     const auto from = a.thing("pilot").fx;
     a.game.walk->feed({input::input_event::kind::pointer, {}, false, 700, 715});
@@ -427,6 +428,7 @@ TEST(long_ebb_hoist, the_free_pointer_of_a_docked_cockpit_gets_up_goes_below_and
     a.click_thing("hoist");
     ASSERT_TRUE(a.below());
     EXPECT_EQ(a.room()->room().key_order().size(), 2u); // (the hoist and the locker)
+    EXPECT_EQ(a.room()->options().leave_hint, "%s to return to the helm.");
     a.keep("4_below");
     a.click_thing("hoist");
     ASSERT_TRUE(a.up());
@@ -435,7 +437,8 @@ TEST(long_ebb_hoist, the_free_pointer_of_a_docked_cockpit_gets_up_goes_below_and
     a.game.walk->feed({input::input_event::kind::pointer, {}, false, 780, 490});
     a.game.walk->run_ticks(2);
     EXPECT_EQ(a.room()->pointed(), a.room()->room().find("controls"));
-    a.keep("5_the_controls_pointed_at");
+    EXPECT_EQ(a.thing("controls").record.name, "The helm");
+    a.keep("5_the_helm_pointed_at");
     press(*a.game.walk, "mouse:left");
     a.until("cockpit", 1500);
     ASSERT_EQ(a.shown(), "cockpit");
@@ -460,7 +463,7 @@ TEST(long_ebb_hoist, a_ship_in_flight_is_left_by_the_key_a_pad_and_the_pointer_h
     a.game.walk->feed(key("mouse:middle", false));
     ASSERT_TRUE(a.up());
     EXPECT_TRUE(a.thing("adrift").record.shown) << "no ark outside";
-    a.keep("6_up_from_the_controls_adrift");
+    a.keep("6_up_from_the_helm_adrift");
     ASSERT_TRUE(a.point_by("key:right", "controls"));
     press(*a.game.walk, "key:return");
     a.until("cockpit", 1500);
@@ -685,6 +688,7 @@ TEST(long_ebb_hoist, the_console_says_why_the_pilot_may_not_leave_the_controls) 
     press(*a.game.walk, "key:y");
     ASSERT_EQ(a.shown(), "cockpit");
     EXPECT_EQ(a.cockpit()->banner(), fleet_line);
+    a.keep("10_refused_near_a_fleet");
 }
 
 TEST(long_ebb_hoist, the_drive_keeps_the_pilot_at_the_controls) {

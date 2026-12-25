@@ -23,7 +23,7 @@ struct flight_orders {
     bool hail = false;
     bool undock = false; ///< let go of a docking port that holds the ship
     bool board = false;  ///< go through the docking port that holds the ship
-    bool hoist = false;  ///< leave the controls by the cockpit's hoist, to the room it goes to
+    bool hoist = false;  ///< leave the helm by the cockpit's hoist, to the room it goes to
     bool spindrive = false, emergency_spindrive = false;
     bool next_view = false, match_speed = false, return_chassis = false;
     bool next_window =

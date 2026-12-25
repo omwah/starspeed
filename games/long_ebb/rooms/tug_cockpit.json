@@ -1,7 +1,7 @@
 {
   "format": 3,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "c7b74067840adfacb3c7be3b90ee1d88a725da5badcca430fd0de451b97df802",
+  "made_print": "d0604312b8513f88539b0b3a5dc079fb0eac1786d12ee6505bf9a57a83054427",
   "space": [1920, 1080],
   "backdrop": "tug_bridge_room",
   "outline": false,
@@ -21,7 +21,7 @@
       "id": "controls",
       "sprite": "tug_chair",
       "baseline": 695,
-      "name": "The controls",
+      "name": "The helm",
       "walk_to": [1109, 728],
       "facing": "nw",
       "area": {

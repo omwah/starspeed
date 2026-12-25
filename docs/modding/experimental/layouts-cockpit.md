@@ -302,7 +302,7 @@ port's `guide`. Without `dock_readout` nothing is shown.
 
 ## The hoist
 
-`hoist` gives the pilot a way to leave the controls and go about in the ship, as by a hoist: a place of the cockpit's picture (`area`)
+`hoist` gives the pilot a way to leave the helm and go about in the ship, as by a hoist: a place of the cockpit's picture (`area`)
 and the [room](rooms.md) it goes to, with the entry it is entered by (`entry`; left out, the room's first). The picture
 has its own drawing there; with the pointer on it, it is framed and named (`hoist` `name` of `content/fight_words.json`).
 

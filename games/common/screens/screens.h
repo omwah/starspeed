@@ -1662,7 +1662,7 @@ protected:
         return std::nullopt;
     }
     screen_action step(screen_context& ctx);
-    /// Why the pilot may not leave the controls by the hoist now (empty: they may).
+    /// Why the pilot may not leave the helm by the hoist now (empty: they may).
     std::string hoist_refusal() const;
     /// Whether the hoist is asked for by its key, or on a pad by the board action's button.
     bool hoist_asked(const screen_context& ctx, const controls::flight_orders& asked) const;

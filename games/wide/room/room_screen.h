@@ -139,6 +139,8 @@ public:
     /// was, where its script failed (empty: it did not).
     bool over() const { return over_; }
     const std::string& failure() const { return failure_; }
+    /// What the room was registered with (for tests).
+    const room_options& options() const { return assets_.script->options(); }
     /// The voices the screen has playing for the room's sounds (for tests).
     std::size_t voices() const { return voices_.size(); }
     /// The talk shown in the room (null: none), and whether one is on its own page over it.

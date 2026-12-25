@@ -10,7 +10,7 @@
     sprites/boarding_<door>             a door as it opens and shuts: what changes, drawn under who walks there
     sprites/boarding_<door>_over        and what stands before whoever is beyond it: the wall round it and its leaf
     rooms/<room>.json                   what stands where (the camera is the bridge's: tools/bridge_room.py)
-    rooms/tug_cockpit.json              the tug's bridge as the pilot goes about in it, up from the controls
+    rooms/tug_cockpit.json              the tug's bridge as the pilot goes about in it, up from the helm
     rooms/tug_below.json                and the airlock room, down by the hoist from there
     scripts/boarding_places.lua         the places scripts/boarding.lua walks by
 
@@ -175,7 +175,7 @@ def below():
 
 
 def cockpit():
-    """The set file of the tug's bridge where the pilot is the player's: the seat and the console lead back to the controls."""
+    """The set file of the tug's bridge where the pilot is the player's: the seat and the console lead back to the helm."""
     out = set_file("tug_bridge")
     landed, by_seat = room.at(*way.WALKS["tug_bridge"][-1]), room.at(*BY_SEAT)
     x, y = SEAT
@@ -184,7 +184,7 @@ def cockpit():
     out["objects"] = [
         {"id": "adrift", "sprite": "tug_adrift", "baseline": 0, "shown": False},
         dict(out["objects"][0], name="The hoist", walk_to=landed, facing="s"),
-        {"id": "controls", "sprite": "tug_chair", "baseline": room.at(0, y)[1], "name": "The controls", "walk_to": by_seat, "facing": "nw",
+        {"id": "controls", "sprite": "tug_chair", "baseline": room.at(0, y)[1], "name": "The helm", "walk_to": by_seat, "facing": "nw",
          "area": {"poly": [[int(round(v)) for v in room.seen(*p)] for p in console]}}]
     out["entries"] = [{"id": "seat", "at": by_seat, "facing": "s"}, {"id": "hoist", "at": landed, "facing": "s"}]
     far = 3.3

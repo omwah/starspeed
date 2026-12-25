@@ -942,7 +942,7 @@ path = "rooms/tug_cockpit.json"
 generator = "tools/boarding_sheets.py"
 command = "python3 tools/boarding_sheets.py --places ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
-sha256 = "3cd12235244664cd887365b2737a835da15e77746e72d5362f7447328549a845"
+sha256 = "5021be209ddc0e62127193084404d2f8815c6822a047027c4042a8a46e518933"
 licence = "CC0-1.0"
 
 [[file]]

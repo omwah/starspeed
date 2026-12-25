@@ -202,10 +202,10 @@
       "additionalProperties": false,
       "properties": {
         "name": {"description": "Beside it while the pointer is on it (Hoist).", "type": "string"},
-        "fleet": {"description": "Where a fleet is near, or in a practice fight (You cannot leave the controls while a fleet is near.).", "type": "string"},
-        "drive": {"description": "In the drive (You cannot leave the controls in the drive.).", "type": "string"},
-        "craft": {"description": "While a craft is flown or a probe is out (You cannot leave the controls while a craft or a probe is out.).", "type": "string"},
-        "call": {"description": "During a call (You cannot leave the controls during a call.).", "type": "string"}
+        "fleet": {"description": "Where a fleet is near, or in a practice fight (You cannot leave the helm while a fleet is near.).", "type": "string"},
+        "drive": {"description": "In the drive (You cannot leave the helm in the drive.).", "type": "string"},
+        "craft": {"description": "While a craft is flown or a probe is out (You cannot leave the helm while a craft or a probe is out.).", "type": "string"},
+        "call": {"description": "During a call (You cannot leave the helm during a call.).", "type": "string"}
       }
     },
     "window_views": {

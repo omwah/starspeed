@@ -13,9 +13,9 @@
 -- the places walked by are made by tools/boarding_sheets.py. A game saved on the way is loaded at the start of the room
 -- it was saved in, going the same way.
 --
--- And two the pilot goes about in as the player likes, docked or not, up from the controls (layouts/cockpit.json, `hoist`):
+-- And two the pilot goes about in as the player likes, docked or not, up from the helm (layouts/cockpit.json, `hoist`):
 --
---   tug_cockpit  the tug's bridge again: its seat and console go back to the controls, and its hoist down
+--   tug_cockpit  the tug's bridge again: its seat and console go back to the helm, and its hoist down
 --   tug_below    the airlock room under it: the suit locker, where the pilot's looks are changed, and the hoist back up
 local ss = starspeed
 local places = require("scripts.boarding_places")
@@ -168,7 +168,7 @@ end, function(r, pilot, way)
 end)
 
 -- The rooms the pilot goes about in, over the cockpit: the leave key goes back to it from either.
-local ABOUT = { leave_hint = "%s to return to the controls." }
+local ABOUT = { leave_hint = "%s to return to the helm." }
 
 ss.room("tug_cockpit", ABOUT, function(r)
   local pilot, way = r.player(), places.tug_bridge

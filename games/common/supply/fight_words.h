@@ -45,7 +45,7 @@ struct port_readout_words {
 };
 
 /// The words of the cockpit's hoist (`hoist` of the cockpit layout): its name as the pointer is on
-/// it, and what the console says where the pilot may not leave the controls by it: with a fleet
+/// it, and what the console says where the pilot may not leave the helm by it: with a fleet
 /// near, in the drive, with a craft or a probe out, and in a call. An empty one is said in English.
 struct hoist_words {
     std::string name, fleet, drive, craft, call;
