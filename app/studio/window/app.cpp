@@ -322,8 +322,13 @@ void app::select_member(const std::string& what) {
     if (colon == std::string::npos)
         return;
     chosen_ = {};
-    chosen_.what =
-        what.substr(0, colon) == "camera" ? selection::kind::camera : selection::kind::body;
+    const std::string of = what.substr(0, colon);
+    if (of == "clip") {
+        chosen_.what = selection::kind::clip;
+        chosen_.clip = std::strtoll(what.c_str() + colon + 1, nullptr, 10);
+        return;
+    }
+    chosen_.what = of == "camera" ? selection::kind::camera : selection::kind::body;
     chosen_.name = what.substr(colon + 1);
 }
 

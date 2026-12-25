@@ -37,6 +37,10 @@ A command that changes the pack saves it at once. `session` reads one command a 
 | `scene.remove_body`, `scene.remove_camera` | takes one away, unless the scene's script names it |
 | `scene.copy`, `scene.shots` | a new scene of the studio's own (below) |
 | `check` | what `starspeed-pack check` says of the pack |
+| `movement.list`, `sound.list` | the movements and the values each takes; the pack's sounds and tunes |
+| `timeline.new`, `timeline.show`, `timeline.set` | a new [timeline scene](#timeline-scenes); its clips; its tempo and length |
+| `clip.add`, `clip.set`, `clip.remove` | a clip of a timeline: a movement, a camera shot, a sound, music or a pattern's use |
+| `pattern.add`, `pattern.set`, `pattern.copy`, `pattern.remove` | patterns: clips used in several places |
 | `render` | the picture of a scene or a room after a tick, or after each of several |
 | `scene.log` | the calls a 3D scene makes, each with its tick (`--log`) |
 | `history`, `undo`, `redo`, `save`, `discard` | the changes made |
@@ -63,6 +67,31 @@ which shows each camera of the set in turn; `scene.shots` changes which cameras,
 The movements, words and sounds of a hand-written script are not copied. The game loads every script of
 `scripts/studio/` itself ([packs](packs.md#a-games-own-module-script-and-mods)), so no other file is changed.
 
+## Timeline scenes
+
+A timeline scene is made of clips on beats (to a quarter of a beat; 120 beats a minute unless told otherwise). The
+studio writes it as `scripts/studio/NAME.lua`, a table that the game's `starspeed.timeline` module plays
+([3D scenes](scenes-3d.md#movements-and-timelines)).
+
+```
+starspeed-studio my-pack timeline.new scene=fly_by beats=20
+starspeed-studio my-pack scene.set_body scene=fly_by id=tug values='{"model": "ships:tug", "at": [0, -4800, 0]}'
+starspeed-studio my-pack clip.add scene=fly_by clip='{"at": 0, "beats": 8, "kind": "move", "body": "tug",
+    "movement": "starspeed.fly_to", "params": {"to": [600, -1000, 100], "speed": 600}}'
+starspeed-studio my-pack clip.add scene=fly_by clip='{"at": 0, "kind": "music", "cue": "music.title",
+    "beats": 20, "fade_in": 2, "fade_out": 4}'
+```
+
+`timeline.new` also takes `from=SCENE`, which copies that scene's set file (its bodies and cameras, not its script).
+The kinds of clip are `move` (`body`, `movement`, `version`, `params`, `beats`), `camera` (`camera`, `blend`),
+`sound` (`cue`, `beats`, `fade_in`, `fade_out`, `row`), `music` (`cue`, `beats`, `fade_in`, `fade_out`) and
+`pattern` (`pattern`). A body cannot make two movements at once, nor two tunes play at once. A pattern is changed in
+one place for all its uses; `pattern.copy` makes one that can be changed for one use. The sounds and tunes are the
+pack's own, by their names in `cues.json`: making them is done outside the studio.
+
+A timeline has no clips yet for words, choices, fades of the picture, cockpits, blows or the drive's glow: a scene
+that needs them is written by hand.
+
 ## The window
 
 ```
@@ -74,11 +103,16 @@ The window is built where the game has SDL3. It does everything through the comm
 runs at the bottom. What there is of it:
 
 - **Browser:** the pack's scenes, the bodies and cameras of the scene chosen, and its files.
-- **Preview:** the scene's own cameras, drawn by the game itself at the moment chosen, without sound. The fields
+- **Preview:** the scene's own cameras, drawn by the game itself at the moment chosen, with its sounds and music
+  while it plays (the Sound box turns them off; music made only for the MT-32 is silent here). The fields
   above the picture hold what the scene's script is given (a scene set where its trigger was is given the first
   system, until told otherwise) and the answers taken at its choices (else the defaults). No key is waited for.
 - **Inspector:** the values of the camera or body chosen. A change is held and shown, and written by Save.
-- **Playlist:** what the scene does, taken from `scene.log`, on a ruler of bars at the tempo chosen. It is read only.
+- **Playlist:** for a timeline scene, its clips, one row for the camera, each body, the patterns, the sounds and the
+  music. Right-click a row to add, drag a clip to move it and its right end to make it longer, Delete removes it,
+  and the Inspector holds its values. It can show the scene or one pattern. New timeline scene (in the Browser) makes
+  one; it is saved at once. For any other scene the playlist shows what the scene does, taken from `scene.log`, and
+  is read only.
 - **Transport:** play, pause, loop, undo, redo, what the checker says, and Play in the game (with the pack as saved).
 
 Space plays; Home goes to the start; the arrows step a tick, a second with Shift; Ctrl+S saves; Ctrl+Z and Ctrl+Y
@@ -90,7 +124,7 @@ yet. The window brings its own fonts, Noto Sans and DejaVu Sans Mono
 ([their licences](../../../app/studio/fonts/README.md)).
 
 `window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID` or
-`select=body:ID`, `width=N`, `height=N`, `language=CODE`).
+`select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `language=CODE`).
 
 ### Words
 

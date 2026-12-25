@@ -104,12 +104,13 @@ M.register{
     number("speed", 0, 0, 1000000),
     number("heading", nil, -360, 360, true),
     number("pitch", nil, -90, 90, true),
+    { name = "nose", type = "flag", default = true },
   },
   run = function(s, body, p, ticks)
     local from, to = body:where(), s.where(p.to)
     if not to then return end
     local docking = type(p.to) == "table" and p.to.dock ~= nil and p.to.turn ~= nil
-    body:move{ to = p.to, ticks = ticks, arrive = arriving(s, p, from, to), nose = not docking }
+    body:move{ to = p.to, ticks = ticks, arrive = arriving(s, p, from, to), nose = p.nose and not docking }
   end,
 }
 

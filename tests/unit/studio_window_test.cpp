@@ -309,6 +309,23 @@ TEST(StudioStage, ATimelineIsDrawnAsTheGameDrawsItAndIsHeard) {
     EXPECT_EQ(*std::max_element(loudest.begin() + 215, loudest.end()), 0);
 }
 
+TEST(StudioPanels, AClipIsShownChosenAndDeletedByItsKey) {
+    auto on = flying(fresh("studio_panels_clip"));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    ASSERT_FALSE(window.panels->timeline_model().is_null());
+    window.panels->select_member("clip:2");
+    window.frame();
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, false);
+    window.frame();
+    EXPECT_EQ(window.panels->timeline_model()["clips"].size(), 2u);
+    EXPECT_TRUE(on.pack.unsaved());
+}
+
 TEST(StudioStage, AChangeNotYetSavedIsShown) {
     auto on = opened(fresh("studio_stage_change"));
     auto before = staged(on.pack);

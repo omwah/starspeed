@@ -33,7 +33,7 @@ core::result<std::vector<std::filesystem::path>>
 bundled_mod_dirs(const std::filesystem::path& pack_dir, const pack_manifest& manifest);
 
 /// The pack's own scripts as a mod of the game's (empty: it has none): its id is the pack's, it
-/// runs the script named in the manifest and then requires each script of `scripts/studio/`, in the
+/// runs the script named in the manifest and then requires each script of `scripts/movements/` and then of `scripts/studio/`, in the
 /// order of their names, and its directory is the pack's. Checks that the files are there.
 core::result<std::optional<ext::found_mod>> own_script_mod(const std::filesystem::path& pack_dir,
                                                            const pack_manifest& manifest);
