@@ -88,12 +88,14 @@ empty seats, a ship in a bottle, a painting of Harbour, plants from it, cargo an
 made from one table of measures ([pictures](tools/pictures.md#the-bridge-as-a-room)). The pilot's figure and colours
 are those chosen as the game was begun (`pilot.json`; none: the first suit), or since then at the tug's suit locker (below), and the Warden's is `sprites/bridge_warden`.
 
-**The tug's lower room** (`rooms/tug_below.json`, `scripts/boarding.lua`). The plate with the two arrows on the cockpit's
-left pillar is the hoist: a click on it, Y or a pad's left stick click goes down to the airlock room under the bridge,
-docked or not, where the pilot walks about as on the ark's bridge. At the suit locker there the suit and its colours can
-be changed, and the name cannot. The hoist goes back up to the cockpit, which has waited as it was. While the tug is
-docked the pointer is free to click the plate; in flight the middle mouse button, held, frees it. With a fleet near, in
-the drive, with a craft or a probe out and in a call the console says that the pilot cannot leave the controls.
+**About the tug on foot** (`rooms/tug_cockpit.json` and `tug_below.json`, `scripts/boarding.lua`). A click on the plate with
+the two arrows on the cockpit's left pillar, Y or a pad's left stick click gets the pilot up from the controls, docked or
+not, to walk about the tug's bridge as on the ark's. The seat and the console go back to the controls; the hoist goes down
+to the airlock room under the bridge and up again. At the suit locker there the suit and its colours can be changed, and
+the name cannot. Escape (a pad's East) returns to the controls from either room, as a line at the foot of both says; the
+cockpit has waited as it was. While the tug is docked the pointer is free to click the plate; in flight the middle mouse
+button, held, frees it. With a fleet near, in the drive, with a craft or a probe out and in a call the console says that
+the pilot cannot leave the controls.
 
 **Going aboard on foot** (`scripts/boarding.lua`, `rooms/tug_bridge.json`, `tug_lock.json` and `ark_lock.json`). While the
 tug lies docked at the ark, B (a pad's left stick click) starts a walk that is watched: across the tug's bridge and down

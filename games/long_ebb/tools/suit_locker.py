@@ -23,7 +23,7 @@ import boarding_rooms as way  # noqa: E402
 import bridge_room as room  # noqa: E402
 
 R = math.radians
-PART = (100, 400, 620, 580)    # the part of the room's picture that it may change (x, y, w, h)
+PART = (1140, 280, 620, 540)    # the part of the room's picture that it may change (x, y, w, h)
 FAINT = 6                      # a change of light of fewer levels than this, of 255, is not kept
 SPECK = 60                     # fewer changed points than this, alone, are not kept
 

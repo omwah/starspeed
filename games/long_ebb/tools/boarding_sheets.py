@@ -1,6 +1,7 @@
 """Makes the three rooms of the boarding walk as the game has them, from the renders of tools/boarding_rooms.py.
 
     python3 tools/boarding_sheets.py <renders dir> <game dir>     # all of it
+    python3 tools/boarding_sheets.py <renders dir> --only tug_lock <game dir> # one room's pictures (or more: a,b)
     python3 tools/boarding_sheets.py --places <game dir>          # the set files and the script's places alone
     python3 tools/boarding_sheets.py --check <game dir>           # whether those are what this writes (exit code 1: no)
 
@@ -9,7 +10,8 @@
     sprites/boarding_<door>             a door as it opens and shuts: what changes, drawn under who walks there
     sprites/boarding_<door>_over        and what stands before whoever is beyond it: the wall round it and its leaf
     rooms/<room>.json                   what stands where (the camera is the bridge's: tools/bridge_room.py)
-    rooms/tug_below.json                the tug's airlock room as the pilot goes about in it, down by the cockpit's hoist
+    rooms/tug_cockpit.json              the tug's bridge as the pilot goes about in it, up from the controls
+    rooms/tug_below.json                and the airlock room, down by the hoist from there
     scripts/boarding_places.lua         the places scripts/boarding.lua walks by
 
 Needs numpy, scipy and Pillow for the pictures, and nothing for the rest."""
@@ -144,10 +146,12 @@ def suit_locker():
             {"id": "locker", "sprite": "suit_locker", "baseline": line}]
 
 
-BY_LOCKER = (-3.1, -1.0)      # where the pilot stands to change
-# The floor there: from the hoist to the back wall, round the crate and the locker, before the rack of bottles.
-BELOW = [(-2.65, -4.0), (5.1, -4.0), (5.1, 1.5), (3.4, 2.4), (-0.1, 3.3), (-3.6, 3.3), (-3.6, 1.0), (-2.95, 0.0),
-         (-3.2, -0.95), (-3.0, -1.4), (-2.65, -1.7)]
+BY_LOCKER = (3.95, 1.45)      # where the pilot stands to change
+# The floor there: from the hoist to the back wall, round the crate, beside the rack of bottles, before the locker.
+BELOW = [(-2.65, -4.0), (5.1, -4.0), (5.1, 1.3), (3.4, 1.9), (3.1, 2.6), (-0.1, 3.3), (-3.6, 3.3), (-3.6, -1.4),
+         (-2.65, -1.7)]
+SEAT = (0.15, 2.45)           # the pilot's seat on the bridge (boarding_rooms.tug_bridge)
+BY_SEAT = (1.35, 1.6)         # and where the pilot stands up from it: the walk's own first place
 
 
 def below():
@@ -158,7 +162,7 @@ def below():
     out["objects"] = [
         dict(out["objects"][0], name="The hoist", walk_to=landed, facing="s"),
         floor,
-        dict(locker, name="The suit locker", walk_to=room.at(*BY_LOCKER), facing="nw")]
+        dict(locker, name="The suit locker", walk_to=room.at(*BY_LOCKER), facing="n")]
     out["entries"] = [{"id": "down", "at": landed, "facing": "s"}]
     out["walkable"] = [{"outline": [room.at(*p) for p in BELOW]}]
     cx, cy, w, d, h, turn = way.CRATE
@@ -170,9 +174,31 @@ def below():
     return out
 
 
+def cockpit():
+    """The set file of the tug's bridge where the pilot is the player's: the seat and the console lead back to the controls."""
+    out = set_file("tug_bridge")
+    landed, by_seat = room.at(*way.WALKS["tug_bridge"][-1]), room.at(*BY_SEAT)
+    x, y = SEAT
+    console = [(-4.75, 3.98, 0.1), (-4.85, 3.85, 0.95), (-4.85, 4.8, 2.2), (4.85, 4.8, 2.2), (4.85, 3.85, 0.95), (4.75, 3.98, 0.1),
+               (x + 1.0, 3.98, 0.1), (x + 0.75, y, 0.0), (x - 0.6, y, 0.0), (x - 0.7, 3.98, 0.1)]
+    out["objects"] = [
+        {"id": "adrift", "sprite": "tug_adrift", "baseline": 0, "shown": False},
+        dict(out["objects"][0], name="The hoist", walk_to=landed, facing="s"),
+        {"id": "controls", "sprite": "tug_chair", "baseline": room.at(0, y)[1], "name": "The controls", "walk_to": by_seat, "facing": "nw",
+         "area": {"poly": [[int(round(v)) for v in room.seen(*p)] for p in console]}}]
+    out["entries"] = [{"id": "seat", "at": by_seat, "facing": "s"}, {"id": "hoist", "at": landed, "facing": "s"}]
+    far = 3.3
+    out["walkable"] = [{"outline": [room.at(*p) for p in ((-5.6, 1.0), (4.6, 1.0), (4.6, far), (-5.6, far))],
+                        "holes": [[room.at(x + u, y + v) for u, v in ((-0.95, -0.65), (0.95, -0.65), (0.95, 0.5), (-0.95, 0.5))]]}]
+    out["scale"]["far"] = [int(round(room.seen(0, far)[1])), int(round(100 * room.unit(far) / room.unit(room.NEAR)))]
+    out["actors"][0]["player"] = True
+    return out
+
+
 def written():
     """The files that need no renders, by path."""
     out = {"rooms/%s.json" % n: room.stamped(room.text(set_file(n)) + "\n") for n in way.WALKS}
+    out["rooms/tug_cockpit.json"] = room.stamped(room.text(cockpit()) + "\n")
     out["rooms/tug_below.json"] = room.stamped(room.text(below()) + "\n")
     out["scripts/boarding_places.lua"] = place_file()
     return out
@@ -180,14 +206,14 @@ def written():
 
 # ---------------------------------------------------------------------------------------------
 
-def draw(src, game):
+def draw(src, game, only=None):
     import numpy as np
     from PIL import Image
     from scipy import ndimage
     import boarding_clip as clip
     import quantise as Q
     P = Q.pal()
-    rooms = clip.Rooms(src)
+    rooms = clip.Rooms(src, only=only)
     colours = np.array(P["colours"], dtype=int)[1:240].sum(axis=1)
     black = 1 + int(colours.argmin())
 
@@ -248,7 +274,7 @@ def draw(src, game):
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         return np.where(mask, solid(pic), 0)[y0:y1, x0:x1], int(x0), int(y0)
 
-    for name in way.WALKS:
+    for name in only or way.WALKS:
         back = rooms.hoist[name].gone if name in rooms.hoist else rooms.at[name][0]
         Q.write_indexed(os.path.join(game, "pictures", name + "_room.png"), back, P, clear=False)
         if name in rooms.hoist:
@@ -258,6 +284,8 @@ def draw(src, game):
             sx, sy = room.at(*way.WALKS[name][-1 if name == "tug_bridge" else 0])
             sprite("boarding_hoist_" + name, {0: (pic, x - sx, y - sy)}, {"idle": [(0, TICKS)]})
     for door, d in DOORS.items():
+        if only and d["room"] not in only:
+            continue
         steps, through = rooms.at[d["steps"]], rooms.through[d["steps"]]
         # Where the picture stands before whoever is beyond the wall: as far as they are seen there.
         x0 = y0 = 9999
@@ -296,7 +324,7 @@ def main():
         with open(os.path.join(game, name), "w", encoding="utf-8") as f:
             f.write(want)
     if sys.argv[1] != "--places":
-        draw(sys.argv[1], game)
+        draw(sys.argv[1], game, sys.argv[3].split(",") if sys.argv[2] == "--only" else None)
     return 0
 
 

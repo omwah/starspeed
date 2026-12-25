@@ -111,6 +111,9 @@ struct lua_sources {
     /// Puts the ship in a docking port of the system it is at, by the port's name
     /// (`ss.dock_ship`): false with why it is not put there. None: no game is being played.
     std::function<bool(std::string_view port, std::string& why)> dock_ship;
+    /// The name of the docking port that holds the ship now (`ss.docked_port`): empty where none
+    /// does, or no game is being played.
+    std::function<std::string()> docked_port;
     /// Whether the game has the model `<set>:<mesh>` (`ss.has_model`; none: it has none).
     std::function<bool(std::string_view model)> has_model;
     const hooks::game_data* data = nullptr; ///< the game's data, which `ss.game` shows

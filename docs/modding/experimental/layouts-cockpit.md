@@ -302,12 +302,12 @@ port's `guide`. Without `dock_readout` nothing is shown.
 
 ## The hoist
 
-`hoist` gives the pilot a way to leave the controls and go about in the ship: a place of the cockpit's picture (`area`)
+`hoist` gives the pilot a way to leave the controls and go about in the ship, as by a hoist: a place of the cockpit's picture (`area`)
 and the [room](rooms.md) it goes to, with the entry it is entered by (`entry`; left out, the room's first). The picture
-has the hoist's own drawing there; with the pointer on it, it is framed and named.
+has its own drawing there; with the pointer on it, it is framed and named (`hoist` `name` of `content/fight_words.json`).
 
 ```json
-"hoist": {"area": {"x": 18, "y": 236, "w": 20, "h": 48}, "room": "tug_below", "entry": "down"}
+"hoist": {"area": {"x": 18, "y": 236, "w": 20, "h": 48}, "room": "tug_cockpit", "entry": "seat"}
 ```
 
 The action `flight.hoist` (Y) goes to the room, and so does a click on the place. The pointer is free for that while a

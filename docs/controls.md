@@ -431,7 +431,7 @@ at their whole force is full), eases back after them; while the fighter is flown
 | `flight.match_speed` | Ctrl-M | M |
 | `flight.undock` (leave a docking port) | U, gamepad right stick click | no docking ports |
 | `flight.board` (go aboard through the docking port that holds the ship) | B, gamepad left stick click (Alt-B is still the flight assist) | no docking ports |
-| `flight.hoist` (down to the room under the bridge) | Y, or a click on the plate with the two arrows on the left pillar; on a gamepad the left stick click where there is nothing to board, and with the left shoulder button held anywhere | no hoist |
+| `flight.hoist` (up from the controls, to walk about the tug's bridge) | Y, or a click on the plate with the two arrows on the left pillar; on a gamepad the left stick click where there is nothing to board, and with the left shoulder button held anywhere | no hoist |
 | `flight.point` (free the pointer) | the middle mouse button, held | no hoist |
 | `flight.detail` | Ctrl-D (not Alt-D) | Alt-D |
 | `flight.airplane` | no key: Settings, Controls, Airplane control | Alt-A |
@@ -504,7 +504,7 @@ settings still override them as ever.
 | `flight.pause` | `key:escape`, `pad:start` | Fight: the Pause menu |
 | `flight.undock` | `key:u`, `pad:right_stick` | Undock |
 | `flight.board` | `key:b`, `pad:left_stick` | Go aboard |
-| `flight.hoist` | `key:y` | Take the hoist |
+| `flight.hoist` | `key:y` | Leave the controls |
 | `flight.point` | `mouse:middle` | Free the pointer (hold) |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) (The Long Ebb: J) |

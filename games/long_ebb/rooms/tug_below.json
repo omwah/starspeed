@@ -1,7 +1,7 @@
 {
   "format": 3,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "3990550a927e877fcaf917a3c9744daf15bd6cd6d220f80ebc131c8d9e3cfd53",
+  "made_print": "9bc11d22ca9866a39b4076bd4f8579f4d985697ed99aa62caace344917e7a989",
   "space": [1920, 1080],
   "backdrop": "tug_lock_room",
   "outline": false,
@@ -20,10 +20,10 @@
     {
       "id": "locker",
       "sprite": "suit_locker",
-      "baseline": 818,
+      "baseline": 687,
       "name": "The suit locker",
-      "walk_to": [581, 841],
-      "facing": "nw"
+      "walk_to": [1397, 734],
+      "facing": "n"
     }
   ],
   "entries": [{"id": "down", "at": [1583, 967], "facing": "s"}],
@@ -32,14 +32,12 @@
       "outline": [
         [590, 1007],
         [1673, 1007],
-        [1523, 732],
-        [1323, 697],
+        [1528, 740],
+        [1330, 716],
+        [1289, 690],
         [950, 665],
         [588, 665],
-        [555, 752],
-        [614, 795],
-        [570, 839],
-        [587, 861],
+        [513, 861],
         [627, 876]
       ]
     }

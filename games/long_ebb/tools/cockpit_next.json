@@ -144,8 +144,8 @@
    "w": 20,
    "h": 48
   },
-  "room": "tug_below",
-  "entry": "down"
+  "room": "tug_cockpit",
+  "entry": "seat"
  },
  "hull_bar": {
   "y": 383,

@@ -2,9 +2,10 @@
 // ends; the board key opens the walk over the cockpit, and says so; the walk goes through the tug's
 // two rooms and the ark's airlock to her bridge, and back by the bridge's hatch to the cockpit,
 // still docked; a key goes straight to the end of either way; a game saved on the way is loaded in
-// the room it was saved in. And going down by the cockpit's hoist to the tug's airlock room, docked
-// or not, by the key, the pointer and a pad: the suit locker there, where the pilot's looks are
-// changed and the name is not, the hoist back up, and where the hoist is refused.
+// the room it was saved in. And getting up from the controls, docked or not, by the key, the pointer and
+// a pad: about the tug's bridge, down by its hoist to the airlock room and up again, and back to the
+// controls; the suit locker below, where the pilot's looks are changed and the name is not; and
+// where the pilot may not get up.
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/screens/pilot_screen.h"
@@ -327,18 +328,26 @@ struct by_the_hoist : aboard {
         press(*game.walk, "key:u");
         game.walk->run_ticks(10);
     }
-    /// Ticks until the room waits for the player.
-    ::testing::AssertionResult below(int most = 1500) {
-        if (shown() != "room.tug_below")
-            return ::testing::AssertionFailure() << "not below: " << shown();
+    /// Ticks until the room `name` is on top and waits for the player.
+    ::testing::AssertionResult rests_in(const std::string& name, int most = 1500) {
         for (int t = 0; t < most; ++t) {
-            game.walk->run_ticks(1);
-            if (shown() != "room.tug_below")
-                return ::testing::AssertionFailure() << "left for " << shown();
-            if (room()->waits_for_player())
+            if (shown() == name && room()->waits_for_player())
                 return ::testing::AssertionSuccess();
+            game.walk->run_ticks(1);
         }
-        return ::testing::AssertionFailure() << "no rest below: " << room()->failure();
+        return ::testing::AssertionFailure() << "at " << shown() << ", not at rest in " << name;
+    }
+    ::testing::AssertionResult up() { return rests_in("room.tug_cockpit"); }
+    ::testing::AssertionResult below() { return rests_in("room.tug_below"); }
+    /// Up from the controls by the key, and down by the hoist with the keys.
+    ::testing::AssertionResult go_below() {
+        press(*game.walk, "key:y");
+        if (auto ok = up(); !ok)
+            return ok;
+        if (!point_by("key:right", "hoist"))
+            return ::testing::AssertionFailure() << "the keys do not reach the hoist";
+        press(*game.walk, "key:return");
+        return below();
     }
     const games::room::director::object& thing(const char* id) {
         return room()->room().at(room()->room().find(id));
@@ -384,41 +393,56 @@ const char* const craft_line = "You cannot leave the controls while a craft or a
 
 } // namespace
 
-TEST(long_ebb_hoist, the_free_pointer_of_a_docked_cockpit_clicks_the_hoist_down_and_it_comes_back_up) {
+TEST(long_ebb_hoist, the_free_pointer_of_a_docked_cockpit_gets_up_goes_below_and_comes_back) {
     SKIP_WITHOUT_LARGE_FILES();
     by_the_hoist a("starspeed_long_ebb_hoist_docked");
     ASSERT_TRUE(a.begin());
     ASSERT_TRUE(a.docked());
     a.game.walk->run_ticks(5);
     EXPECT_FALSE(a.game.run.session->captures_mouse());
-    a.keep("1_the_cockpit");
-    // Beside it a click does nothing, and fires nothing.
+    // Beside the plate a click does nothing, and fires nothing.
     a.cockpit_pointer(300, 200, true);
     a.game.walk->run_ticks(10);
     EXPECT_EQ(a.shown(), "cockpit");
     const auto plain = a.game.walk->picture().pixels;
     a.cockpit_pointer(28, 260, false);
     EXPECT_NE(a.game.walk->picture().pixels, plain);
-    a.keep("2_the_hoist_pointed_at");
+    a.keep("1_the_plate_pointed_at");
     a.click_hoist();
-    ASSERT_EQ(a.shown(), "room.tug_below");
+    ASSERT_EQ(a.shown(), "room.tug_cockpit");
+    ASSERT_TRUE(a.up());
     EXPECT_FALSE(a.game.run.session->captures_mouse());
-    EXPECT_EQ(a.room()->room().entry(), "down");
-    a.game.walk->run_ticks(140);
-    a.keep("3_riding_down");
+    EXPECT_FALSE(a.thing("adrift").record.shown) << "the ark is outside";
+    EXPECT_EQ(a.room()->room().key_order().size(), 2u); // (the hoist and the controls)
+    a.keep("2_up_from_the_controls_docked");
+    // About the deck: a click on it walks there.
+    const auto from = a.thing("pilot").fx;
+    a.game.walk->feed({input::input_event::kind::pointer, {}, false, 700, 715});
+    a.game.walk->run_ticks(2);
+    press(*a.game.walk, "mouse:left");
+    a.game.walk->run_ticks(280);
+    EXPECT_NE(a.thing("pilot").fx, from);
+    EXPECT_EQ(a.shown(), "room.tug_cockpit");
+    a.keep("3_about_the_bridge");
+    a.click_thing("hoist");
     ASSERT_TRUE(a.below());
     EXPECT_EQ(a.room()->room().key_order().size(), 2u); // (the hoist and the locker)
     a.keep("4_below");
     a.click_thing("hoist");
+    ASSERT_TRUE(a.up());
+    EXPECT_EQ(a.room()->room().entry(), "hoist");
+    // The console is the controls as well as the seat.
+    a.game.walk->feed({input::input_event::kind::pointer, {}, false, 780, 490});
+    a.game.walk->run_ticks(2);
+    EXPECT_EQ(a.room()->pointed(), a.room()->room().find("controls"));
+    a.keep("5_the_controls_pointed_at");
+    press(*a.game.walk, "mouse:left");
     a.until("cockpit", 1500);
     ASSERT_EQ(a.shown(), "cockpit");
     EXPECT_TRUE(a.docked());
-    a.game.walk->run_ticks(30);
-    a.click_hoist();
-    EXPECT_EQ(a.shown(), "room.tug_below");
 }
 
-TEST(long_ebb_hoist, a_ship_in_flight_takes_it_by_the_key_a_pad_and_the_pointer_held_free) {
+TEST(long_ebb_hoist, a_ship_in_flight_is_left_by_the_key_a_pad_and_the_pointer_held_free) {
     SKIP_WITHOUT_LARGE_FILES();
     by_the_hoist a("starspeed_long_ebb_hoist_flight");
     ASSERT_TRUE(a.begin());
@@ -434,8 +458,10 @@ TEST(long_ebb_hoist, a_ship_in_flight_takes_it_by_the_key_a_pad_and_the_pointer_
     EXPECT_FALSE(a.game.run.session->captures_mouse());
     a.click_hoist();
     a.game.walk->feed(key("mouse:middle", false));
-    ASSERT_TRUE(a.below());
-    ASSERT_TRUE(a.point_by("key:right", "hoist"));
+    ASSERT_TRUE(a.up());
+    EXPECT_TRUE(a.thing("adrift").record.shown) << "no ark outside";
+    a.keep("6_up_from_the_controls_adrift");
+    ASSERT_TRUE(a.point_by("key:right", "controls"));
     press(*a.game.walk, "key:return");
     a.until("cockpit", 1500);
     ASSERT_EQ(a.shown(), "cockpit");
@@ -445,15 +471,20 @@ TEST(long_ebb_hoist, a_ship_in_flight_takes_it_by_the_key_a_pad_and_the_pointer_
     for (const char* const code : {"key:y", "pad:left_stick"}) {
         SCOPED_TRACE(code);
         press(*a.game.walk, code);
-        ASSERT_TRUE(a.below());
-        // (The leave key goes straight back up.)
+        ASSERT_TRUE(a.up());
+        // (The leave key goes straight back.)
         press(*a.game.walk, "key:escape");
         a.game.walk->run_ticks(10);
         ASSERT_EQ(a.shown(), "cockpit");
     }
+    // From below as well.
+    ASSERT_TRUE(a.go_below());
+    press(*a.game.walk, "key:escape");
+    a.game.walk->run_ticks(10);
+    EXPECT_EQ(a.shown(), "cockpit");
 }
 
-TEST(long_ebb_hoist, a_pad_of_a_docked_ship_goes_aboard_and_with_the_shoulder_held_goes_below) {
+TEST(long_ebb_hoist, a_pad_of_a_docked_ship_goes_aboard_and_with_the_shoulder_held_gets_up) {
     SKIP_WITHOUT_LARGE_FILES();
     by_the_hoist a("starspeed_long_ebb_hoist_pad");
     ASSERT_TRUE(a.begin());
@@ -461,13 +492,46 @@ TEST(long_ebb_hoist, a_pad_of_a_docked_ship_goes_aboard_and_with_the_shoulder_he
     a.game.walk->run_ticks(2);
     press(*a.game.walk, "pad:left_stick");
     a.game.walk->feed(key("pad:left_shoulder", false));
+    ASSERT_TRUE(a.up());
+    ASSERT_TRUE(a.point_by("pad:right_shoulder", "hoist"));
+    press(*a.game.walk, "pad:south");
     ASSERT_TRUE(a.below());
     ASSERT_TRUE(a.point_by("pad:right_shoulder", "hoist"));
+    press(*a.game.walk, "pad:south");
+    ASSERT_TRUE(a.up());
+    ASSERT_TRUE(a.point_by("pad:right_shoulder", "controls"));
     press(*a.game.walk, "pad:south");
     a.until("cockpit", 1500);
     ASSERT_EQ(a.shown(), "cockpit");
     press(*a.game.walk, "pad:left_stick");
     EXPECT_EQ(a.shown(), "room.tug_bridge");
+}
+
+TEST(long_ebb_hoist, a_game_saved_about_the_bridge_is_loaded_there_with_the_same_windows) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const bool docked : {true, false}) {
+        SCOPED_TRACE(docked);
+        by_the_hoist a(docked ? "starspeed_long_ebb_hoist_up_docked"
+                              : "starspeed_long_ebb_hoist_up_adrift");
+        ASSERT_TRUE(a.begin());
+        if (!docked)
+            a.cast_off();
+        press(*a.game.walk, "key:y");
+        ASSERT_TRUE(a.up());
+        with_alt(a.game, "key:g");
+        ASSERT_TRUE(name_it(a.game, "about"));
+        a.game.walk->run_ticks(20);
+        with_alt(a.game, "key:l");
+        ASSERT_TRUE(name_it(a.game, "about"));
+        a.game.walk->run_ticks(20);
+        ASSERT_TRUE(a.up());
+        EXPECT_EQ(a.thing("adrift").record.shown, !docked);
+        press(*a.game.walk, "key:escape");
+        a.game.walk->run_ticks(10);
+        ASSERT_EQ(a.shown(), "cockpit");
+        press(*a.game.walk, "key:b");
+        EXPECT_EQ(a.shown(), docked ? "room.tug_bridge" : "cockpit");
+    }
 }
 
 TEST(long_ebb_hoist, the_suit_locker_changes_the_looks_and_not_the_name_and_the_game_keeps_them) {
@@ -477,12 +541,11 @@ TEST(long_ebb_hoist, the_suit_locker_changes_the_looks_and_not_the_name_and_the_
     a.texts()["pilot.suit"] = "work";
     a.texts()["pilot.scheme"] = "red_lead";
     a.texts()["pilot.name"] = "Ada Penn";
-    press(*a.game.walk, "key:y");
-    ASSERT_TRUE(a.below());
+    ASSERT_TRUE(a.go_below());
     EXPECT_EQ(a.thing("pilot").record.sprite, "bridge_pilot_2");
     // By the keys: through the things to the locker, and Return.
     ASSERT_TRUE(a.point_by("key:right", "locker"));
-    a.keep("5_the_locker_pointed_at");
+    a.keep("7_the_locker_pointed_at");
     press(*a.game.walk, "key:return");
     ASSERT_TRUE(a.page_opens()) << a.shown();
     EXPECT_TRUE(a.page()->looks_only());
@@ -490,7 +553,7 @@ TEST(long_ebb_hoist, the_suit_locker_changes_the_looks_and_not_the_name_and_the_
     EXPECT_EQ(a.page()->choice().scheme, 1u);
     EXPECT_EQ(a.page()->choice().name, "Ada Penn");
     EXPECT_EQ(a.page()->focus(), pilot_screen::part::suit);
-    a.keep("6_the_page_as_it_opens");
+    a.keep("8_the_page");
     // Letters do not reach the name.
     press(*a.game.walk, "key:x");
     EXPECT_EQ(a.page()->choice().name, "Ada Penn");
@@ -510,10 +573,10 @@ TEST(long_ebb_hoist, the_suit_locker_changes_the_looks_and_not_the_name_and_the_
     EXPECT_EQ(a.texts()["pilot.scheme"], "tide_green");
     EXPECT_EQ(a.texts()["pilot.name"], "Ada Penn");
     a.game.walk->run_ticks(60);
-    a.keep("7_changed");
+    a.keep("9_changed");
     // So in every other room the pilot is drawn in.
     const auto dyes = a.room()->room().setup().dyes.at("bridge_pilot_3");
-    for (const char* const name : {"bridge", "tug_bridge", "tug_lock", "ark_lock"}) {
+    for (const char* const name : {"bridge", "tug_bridge", "tug_lock", "ark_lock", "tug_cockpit"}) {
         std::string why;
         const auto made = a.game.run.game->make_room(name, "", why);
         const auto* const other = dynamic_cast<games::room::screen*>(made.get());
@@ -534,7 +597,9 @@ TEST(long_ebb_hoist, the_suit_locker_changes_the_looks_and_not_the_name_and_the_
     EXPECT_EQ(a.texts()["pilot.suit"], "patched");
     EXPECT_EQ(a.thing("pilot").record.sprite, "bridge_pilot_3");
     a.click_thing("hoist");
-    a.until("cockpit", 1500);
+    ASSERT_TRUE(a.up());
+    press(*a.game.walk, "key:escape");
+    a.until("cockpit", 100);
     ASSERT_EQ(a.shown(), "cockpit");
     // (Still docked: the ark is gone aboard from it.)
     press(*a.game.walk, "key:b");
@@ -547,8 +612,7 @@ TEST(long_ebb_hoist, the_suit_locker_works_by_the_pointer_and_a_pad_and_backing_
     ASSERT_TRUE(a.begin());
     a.texts()["pilot.suit"] = "work";
     a.texts()["pilot.scheme"] = "red_lead";
-    press(*a.game.walk, "key:y");
-    ASSERT_TRUE(a.below());
+    ASSERT_TRUE(a.go_below());
     a.click_thing("locker");
     ASSERT_TRUE(a.page_opens());
     const auto b = a.page()->suit_box(0);
@@ -580,8 +644,7 @@ TEST(long_ebb_hoist, a_ship_worn_since_its_cockpit_opened_is_saved_below_as_it_i
     auto* const ship = const_cast<games::combat::declared_ship*>(a.cockpit()->ship_model().declared());
     ASSERT_TRUE(ship);
     ship->hull = 61;
-    press(*a.game.walk, "key:y");
-    ASSERT_TRUE(a.below());
+    ASSERT_TRUE(a.go_below());
     with_alt(a.game, "key:g");
     ASSERT_TRUE(name_it(a.game, "worn"));
     a.game.walk->run_ticks(20);
@@ -592,7 +655,9 @@ TEST(long_ebb_hoist, a_ship_worn_since_its_cockpit_opened_is_saved_below_as_it_i
     a.game.walk->run_ticks(20);
     ASSERT_TRUE(a.below());
     a.click_thing("hoist");
-    a.until("cockpit", 1500);
+    ASSERT_TRUE(a.up());
+    press(*a.game.walk, "key:escape");
+    a.until("cockpit", 100);
     ASSERT_EQ(a.shown(), "cockpit");
     press(*a.game.walk, "key:b");
     EXPECT_EQ(a.shown(), "cockpit"); // (adrift, as it was)
@@ -620,7 +685,6 @@ TEST(long_ebb_hoist, the_console_says_why_the_pilot_may_not_leave_the_controls) 
     press(*a.game.walk, "key:y");
     ASSERT_EQ(a.shown(), "cockpit");
     EXPECT_EQ(a.cockpit()->banner(), fleet_line);
-    a.keep("8_refused");
 }
 
 TEST(long_ebb_hoist, the_drive_keeps_the_pilot_at_the_controls) {

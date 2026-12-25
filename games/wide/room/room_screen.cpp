@@ -924,7 +924,7 @@ void screen::draw(ui::screen_context& ctx) {
         const auto& font = font_of(ctx, up->look.font);
         strip_.draw(r, font, strip_look(font, ctx.colors, *up));
     }
-    draw_skip_hint(ctx);
+    draw_foot_hint(ctx);
     // What is pointed at: its name over it, and a frame about it where the keys chose it and
     // the room has one.
     if (assets_.script->blocking() || pointed_ < 0 || pointed_ >= d.count() ||
@@ -956,11 +956,12 @@ void screen::draw(ui::screen_context& ctx) {
     r.draw_text({}, ctx.font, style, x + 6, y + 2, text);
 }
 
-// The small line at the foot of a room that is watched, naming the control that skips it, over a
-// shadow of itself so that it reads on any picture.
-void screen::draw_skip_hint(ui::screen_context& ctx) const {
+// The small line at the foot of a room, naming the control that skips it (where it is watched) or
+// leaves it, over a shadow of itself so that it reads on any picture.
+void screen::draw_foot_hint(ui::screen_context& ctx) const {
     const auto& options = assets_.script->options();
-    if (!options.skips || options.skip_hint.empty())
+    const auto& hint = options.skips ? options.skip_hint : options.leave_hint;
+    if (hint.empty() || (!options.skips && !options.leave_by_key))
         return;
     const auto& codes = ctx.input.bound().codes("room.leave");
     const std::string_view wanted = ctx.input.pad_last() ? "pad:" : "key:";
@@ -968,11 +969,12 @@ void screen::draw_skip_hint(ui::screen_context& ctx) const {
         std::ranges::find_if(codes, [&](const auto& code) { return code.starts_with(wanted); });
     if (codes.empty())
         return;
-    std::string said = options.skip_hint;
+    std::string said = hint;
     if (const auto name = said.find("%s"); name != std::string::npos)
         said.replace(name, 2, ui::code_words(at != codes.end() ? *at : codes.front()));
     auto& r = ctx.renderer;
-    const auto& font = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    // (Small under what is watched; as large as the things' names where the player goes about.)
+    const auto& font = options.skips && ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
     const auto& space = assets_.room->setup().space;
     const int high = std::max(ctx.line_height, font.rows_in_units());
     const int x = std::max(0, (space.width - r.text_width(font, said)) / 2);

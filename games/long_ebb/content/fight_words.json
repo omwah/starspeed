@@ -60,7 +60,7 @@
   "undock_hint": "%s undocks.",
   "board_hint": "%s goes aboard.",
   "hoist": {
-    "name": "Hoist",
+    "name": "Leave the controls",
     "fleet": "You cannot leave the controls while a fleet is near.",
     "drive": "You cannot leave the controls in the drive.",
     "craft": "You cannot leave the controls while a craft or a probe is out.",

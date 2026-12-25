@@ -439,6 +439,10 @@ function starspeed.ship_system() end
 ---@return string? why
 function starspeed.dock_ship(port) end
 
+---The name of the docking port that holds the ship now ("<system>.<port id>"), nil where none does.
+---@return string?
+function starspeed.docked_port() end
+
 ---Whether the game has the model `name`, "<set>:<mesh>" (a mesh by its name, or its number from 0), as a scene's
 ---bodies find theirs; false where no game is loaded.
 ---@param name string
@@ -459,6 +463,8 @@ function starspeed.has_sound(cue) end
 ---@field seed? integer its own random numbers' seed, 0 to 2147483647 (default 1)
 ---@field leave? "key"|"script" "key" (the default): the leave key leaves it; "script": only r.leave does
 ---@field skip? fun(r: starspeed.room, args: table) called when the player presses the leave or act key, or clicks, which then do nothing else; it cannot wait
+---@field skip_hint? string for a room with a `skip`: a small line at the foot of the picture, "%s" in it being the control that skips
+---@field leave_hint? string the same for a room without a `skip`, "%s" being the control that leaves it
 ---@field on_leave? fun(r: starspeed.room, args: table) run once as it is left (not by an error); it cannot wait
 ---@field talks? table<string, {by: string, species: integer}> the game's talks it shows (`r.talk`), by name: the id of the object that says each one's words, and the species (0 to 255) whose conversation it is
 

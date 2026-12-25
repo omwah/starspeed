@@ -30,10 +30,11 @@ TICKS = 70                # the game's to a second
 PACE = room.PILOT_SPEED / room.unit(room.NEAR)      # units of the floor to a second
 
 
-def picture(src, name, first=None):
+def picture(src, name, first=None, room_of=None):
     """A render on the palette. The ark's is cooled as her bridge's is (pictures.bridge_room). With `first`, whatever
     has not moved since that render is taken from it, so that nothing crawls as a hatch opens."""
     rgb = Q.read_rgba(os.path.join(src, name + ".png"), (room.WIDTH, room.HEIGHT))[..., :3].copy()
+    name = room_of or name                            # (the room it is of, where its file is named otherwise)
     if name.startswith("tug_bridge"):                 # (past the cut ends of its side walls a sliver of the views outside shows)
         for e in (-1, 1):
             x, y = e * (way.SIDE + 0.3), way.REAR - 0.15
@@ -174,18 +175,15 @@ class Hoist:
 
 
 class Rooms:
-    def __init__(self, src, steps=True):
-        self.through = {}
-        there, first = picture(src, "tug_bridge")
-        self.at = {"tug_bridge": [there]}
-        gone = picture(src, "tug_bridge_down", first)[0]
-        # Who goes down by the bridge's hoist passes behind the sill of its back wall.
-        x, half, y = way.HOIST["x"], way.HOIST["w"] / 2 + 0.3, way.REAR - 0.12
-        self.sill = ~polygon([room.seen(*p) for p in ((x - half - 0.4, y, -0.02), (x + half, y, -0.02), (x + half, y, 0.16), (x + half, y + 0.24, 0.16),
-                                                      (x - half - 0.4, y + 0.24, 0.16), (x - half - 0.4, y, 0.16))])
-        self.hoist = {"tug_bridge": Hoist(src, ("tug_bridge", "tug_bridge_down"), there, gone, (way.HOIST["x"], way.HOIST["y"]))}
+    def __init__(self, src, steps=True, only=None):
+        """`only`: the rooms there are renders of, where not all are wanted."""
+        self.through, self.at, self.hoist = {}, {}, {}
         base = {}
+        if only is None or "tug_bridge" in only:
+            self.bridge(src)
         for name in ("tug_lock", "ark_lock", "ark_elevator"):
+            if only is not None and name not in only:
+                continue
             if name == "ark_elevator":                    # (it starts as the ark's room is with her hatch open)
                 shut, first = self.at["ark_lock"][-1], base["ark_lock"]
             else:
@@ -204,7 +202,7 @@ class Rooms:
                 self.hoist[name] = Hoist(src, ("tug_lock.0", "tug_lock_up"), shut, gone, way.LANDED)
         self.wall = {"tug_lock": way.LOCK["y"], "ark_lock": way.ARK_WALL, "ark_elevator": room.BULKHEAD + 0.1}
         # The crates in the ark's room hide who passes behind them.
-        self.clear = np.ones_like(self.sill)
+        self.clear = np.ones((room.HEIGHT, room.WIDTH), dtype=bool)
         for cx, cy, cz, w, d, h, turn in way.CRATES:
             a = math.radians(turn)
             at = [(cx + u * w / 2 * math.cos(a) - v * d / 2 * math.sin(a), cy + u * w / 2 * math.sin(a) + v * d / 2 * math.cos(a))
@@ -216,6 +214,16 @@ class Rooms:
         self.pilot = Sprite("bridge_pilot_1", 0)
         self.fitter, self.porter = Sprite("automaton_fitter"), Sprite("automaton_porter")
         self.loaded, self.part = Sprite("automaton_porter_loaded"), Sprite("automaton_part")
+
+    def bridge(self, src):
+        there, first = picture(src, "tug_bridge")
+        self.at["tug_bridge"] = [there]
+        gone = picture(src, "tug_bridge_down", first)[0]
+        # Who goes down by the bridge's hoist passes behind the sill of its back wall.
+        x, half, y = way.HOIST["x"], way.HOIST["w"] / 2 + 0.3, way.REAR - 0.12
+        self.sill = ~polygon([room.seen(*p) for p in ((x - half - 0.4, y, -0.02), (x + half, y, -0.02), (x + half, y, 0.16), (x + half, y + 0.24, 0.16),
+                                                      (x - half - 0.4, y + 0.24, 0.16), (x - half - 0.4, y, 0.16))])
+        self.hoist["tug_bridge"] = Hoist(src, ("tug_bridge", "tug_bridge_down"), there, gone, (way.HOIST["x"], way.HOIST["y"]))
 
     @staticmethod
     def raw(src, name):

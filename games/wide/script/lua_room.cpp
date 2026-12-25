@@ -1623,7 +1623,8 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
         room.options.set = name;
         if (with_options) {
             only_keys(l, 2,
-                      {"set", "music", "music_after", "seed", "leave", "on_leave", "skip", "skip_hint", "talks"},
+                      {"set", "music", "music_after", "seed", "leave", "on_leave", "skip", "skip_hint", "leave_hint",
+                       "talks"},
                       call);
             room.options.music = string_field(l, 2, "music", call).value_or("keep");
             if (room.options.music.empty())
@@ -1696,6 +1697,7 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
                 if (leaving != LUA_TNIL)
                     return luaL_error(l, "%s: 'on_leave' must be a function", call);
             }
+            room.options.leave_hint = string_field(l, 2, "leave_hint", call).value_or("");
             const int skipping = field(l, 2, "skip");
             if (skipping == LUA_TFUNCTION) {
                 room.skip = luaL_ref(l, LUA_REGISTRYINDEX);

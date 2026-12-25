@@ -142,6 +142,9 @@ the cockpit shown, where a ship coming out of the drive stands still at once, an
 It is for a scene that ends with the ship docked. No `docked` or `drive_exit` is told for it. It answers true, or false
 and a sentence saying why the ship was not put there: the system has no such port, or there is a fight.
 
+`starspeed.docked_port()` gives the name of the port that holds the ship now, as `dock_ship` takes it, or `nil` where
+none does. In a room opened over the cockpit it tells whether the ship waits docked.
+
 ## Hitting the hull
 
 Two keys of `rules/ports.json`, beside `ports`, say what running into a station does:

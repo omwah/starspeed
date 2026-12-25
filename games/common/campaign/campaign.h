@@ -283,6 +283,9 @@ public:
     /// must be one that holds a ship: in the cockpit shown, or in the next one there. No docking is
     /// told (`starspeed.dock_ship`). False with `why`: it is not put there.
     bool dock_ship(std::string_view port_name, std::string& why);
+    /// The name, `<system>.<port id>`, of the docking port that holds the ship now, which a saved
+    /// game keeps and `starspeed.docked_port` gives (empty: none holds it).
+    std::string docked_port_name();
     /// Where a line for each call of a 3D scene's script goes (`--log`; none: nowhere).
     void set_scene3d_log(std::function<void(const std::string&)> log) {
         scene3d_log_ = std::move(log);
@@ -1118,9 +1121,6 @@ private:
         std::string body, port;
     };
     std::optional<held_at> held_at_;
-    /// The name, `<system>.<port id>`, of the docking port that holds the ship now, which a saved
-    /// game keeps (empty: none holds it).
-    std::string docked_port_name();
     /// As a saved game made docked is loaded: the next cockpit at the ship's system begins held at
     /// the port named. A port the game no longer has is warned of, and the ship begins free.
     void hold_as_saved(const std::string& port_name);

@@ -47,6 +47,8 @@ struct room_options {
     /// For a room that skips: a small line at the foot of its picture, `%s` in it being the name
     /// of the leave key, or of the pad's control where a pad was used last (empty: none).
     std::string skip_hint;
+    /// The same line for a room that does not skip and that the leave key leaves (empty: none).
+    std::string leave_hint;
 };
 
 class room_script {

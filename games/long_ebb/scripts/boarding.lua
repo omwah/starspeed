@@ -13,10 +13,10 @@
 -- the places walked by are made by tools/boarding_sheets.py. A game saved on the way is loaded at the start of the room
 -- it was saved in, going the same way.
 --
--- And one the pilot goes about in as the player likes:
+-- And two the pilot goes about in as the player likes, docked or not, up from the controls (layouts/cockpit.json, `hoist`):
 --
---   tug_below    the airlock room again, down by the hoist from the cockpit (layouts/cockpit.json, `hoist`), docked or
---                not: the suit locker, where the pilot's looks are changed, and the hoist back up to the cockpit
+--   tug_cockpit  the tug's bridge again: its seat and console go back to the controls, and its hoist down
+--   tug_below    the airlock room under it: the suit locker, where the pilot's looks are changed, and the hoist back up
 local ss = starspeed
 local places = require("scripts.boarding_places")
 local automatons = require("scripts.automatons")
@@ -167,7 +167,25 @@ end, function(r, pilot, way)
   r.go_to("tug_lock", { entry = "back" })
 end)
 
-ss.room("tug_below", function(r)
+-- The rooms the pilot goes about in, over the cockpit: the leave key goes back to it from either.
+local ABOUT = { leave_hint = "%s to return to the controls." }
+
+ss.room("tug_cockpit", ABOUT, function(r)
+  local pilot, way = r.player(), places.tug_bridge
+  -- (The picture has the ark outside its windows, where the tug lies docked at her.)
+  if ss.docked_port() ~= "harbour.dock" then r.object("adrift"):show() end
+  r.object("controls").on_click = function() r.leave() end
+  r.object("hoist").on_click = function()
+    ride(r, pilot, way, 3, 182, false)
+    r.go_to("tug_below", { entry = "down" })
+  end
+  if r.entry() == "hoist" and not r.loaded() then
+    ride(r, pilot, way, 3, 182, true)
+    pilot:raise(0)
+  end
+end)
+
+ss.room("tug_below", ABOUT, function(r)
   local pilot, way = r.player(), places.tug_lock
   -- (The pilot turns round in what was chosen.)
   r.object("locker").on_click = function()
@@ -175,7 +193,7 @@ ss.room("tug_below", function(r)
   end
   r.object("hoist").on_click = function()
     ride(r, pilot, way, 1, 196, false)
-    r.leave()
+    r.go_to("tug_cockpit", { entry = "hoist" })
   end
   if r.entry() and not r.loaded() then
     ride(r, pilot, way, 1, 196, true)

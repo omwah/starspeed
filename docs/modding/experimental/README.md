@@ -30,6 +30,7 @@ terminal.
 | `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
 | `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
 | `dock_ship(port)` | puts the ship in a [docking port](ports.md#docking-by-a-script) that holds it, `"<system>.<port id>"`, at the system it is at; true, or false and why not |
+| `docked_port()` | the name of the [docking port](ports.md#docking-by-a-script) that holds the ship now, `"<system>.<port id>"`; `nil` where none does |
 | `has_model(name)` | whether the game has the model `name`, `"<set>:<mesh>"` (a mesh by its name, or its number from 0), as a [3D scene](scenes-3d.md)'s bodies find theirs; false where no game is loaded |
 | `has_sound(cue)` | whether the game has the sound `cue` of its `cues.json` |
 | `vars.set_any(name, value)` | the game's own script only: sets any of the game's variables by its whole name (`story.met`), as a conversation's effects may. `value` is a whole number or a text ([below](#variables-that-hold-text)) |

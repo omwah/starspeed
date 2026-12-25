@@ -856,7 +856,7 @@ def cockpit(which=None):
         # (The docking readout stands low in the middle of the window, its lamps in the green of the panel's.)
         "dock_readout": {"x": 480, "y": 266, "line": 16, "colour": 14, "lit": GO, "shadow": 0},
         # (The plate on the left pillar goes down to the room under the bridge: scripts/boarding.lua.)
-        "hoist": {"area": dict(zip("xywh", places.HOIST)), "room": "tug_below", "entry": "down"},
+        "hoist": {"area": dict(zip("xywh", places.HOIST)), "room": "tug_cockpit", "entry": "seat"},
         "hull_bar": {"y": y + 3, "middle": x + w // 2, "clear_from": x, "clear_to": x + w - 1,
                      "whole_colour": GO, "left_colour": MARK_ALT},
         "message": {"clear": dict(zip("xywh", c["message"])), "text": [c["message"][0] + 4, c["message"][1] + 2],
