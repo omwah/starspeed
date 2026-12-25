@@ -4,7 +4,8 @@
    "name": "kite",
    "file": "kite.glb",
    "scale": 36.0,
-   "radius": 788
+   "radius": 788,
+   "closed": true
   }
  ],
  "lamp_glow": {

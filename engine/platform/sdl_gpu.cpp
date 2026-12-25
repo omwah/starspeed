@@ -110,10 +110,15 @@ core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
     pipe.target_info.has_depth_stencil_target = true;
     pipe.target_info.depth_stencil_format = s->depth_format_;
     s->pipeline_ = SDL_CreateGPUGraphicsPipeline(s->device_, &pipe);
+    // (And two that leave out the faces turned away: see `gpu_draw::cull`.)
+    pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_BACK;
+    s->pipeline_kept_ = SDL_CreateGPUGraphicsPipeline(s->device_, &pipe);
+    pipe.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
+    s->pipeline_mirrored_ = SDL_CreateGPUGraphicsPipeline(s->device_, &pipe);
     SDL_ReleaseGPUShader(s->device_, vertex);
     SDL_ReleaseGPUShader(s->device_, fragment);
-    if (!s->pipeline_)
-        return std::unexpected(s->device_failed("the mesh pipeline"));
+    if (!s->pipeline_ || !s->pipeline_kept_ || !s->pipeline_mirrored_)
+        return std::unexpected(s->device_failed("the mesh pipelines"));
 
     SDL_GPUSamplerCreateInfo sampler{};
     sampler.min_filter = SDL_GPU_FILTER_NEAREST;
@@ -163,14 +168,15 @@ void sdl_gpu_surface::shut_down() {
         SDL_ReleaseGPUTexture(device_, white_);
     if (sampler_)
         SDL_ReleaseGPUSampler(device_, sampler_);
-    if (pipeline_)
-        SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
+    for (auto* pipeline : {pipeline_, pipeline_kept_, pipeline_mirrored_})
+        if (pipeline)
+            SDL_ReleaseGPUGraphicsPipeline(device_, pipeline);
     SDL_DestroyGPUDevice(device_);
     meshes_.clear();
     textures_.clear();
     white_ = nullptr;
     sampler_ = nullptr;
-    pipeline_ = nullptr;
+    pipeline_ = pipeline_kept_ = pipeline_mirrored_ = nullptr;
     device_ = nullptr;
 }
 
@@ -396,7 +402,7 @@ core::result<void> sdl_gpu_surface::size_layer(int width, int height) {
 void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, int width,
                                    int height, const render::rect& scissor,
                                    std::span<const render::gpu_draw> draws) const {
-    SDL_BindGPUGraphicsPipeline(pass, pipeline_);
+    SDL_GPUGraphicsPipeline* bound = nullptr;
     SDL_Rect cut{std::max(0, scissor.x), std::max(0, scissor.y), 0, 0};
     cut.w = std::max(0, std::min(scissor.x + scissor.w, width) - cut.x);
     cut.h = std::max(0, std::min(scissor.y + scissor.h, height) - cut.y);
@@ -405,6 +411,11 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
         const auto mesh = meshes_.find(d.mesh);
         if (mesh == meshes_.end() || cut.w == 0 || cut.h == 0)
             continue;
+        auto* const wanted = d.cull > 0 ? pipeline_kept_
+                             : d.cull < 0 ? pipeline_mirrored_
+                                          : pipeline_;
+        if (wanted != bound)
+            SDL_BindGPUGraphicsPipeline(pass, bound = wanted);
         const auto texture = textures_.find(d.texture);
         SDL_GPUBufferBinding points{mesh->second.points, 0};
         SDL_BindGPUVertexBuffers(pass, 0, &points, 1);

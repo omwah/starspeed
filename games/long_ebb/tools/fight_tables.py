@@ -89,6 +89,11 @@ with open(os.path.join(HERE, "lamp_glow.json"), encoding="utf-8") as f:
     LAMP_GLOW = json.load(f)
 DECAL_GAP = {"ark": 0.004, "ark_unfurled": 0.004}
 
+# The meshes whose surface closes on itself everywhere (a mesh's `closed`: its faces turned away are not drawn).
+# tools/check_models.py checks each.
+CLOSED = {"tug", "hornet", "gnat", "bolt", "hail_buoy", "maul", "kite", "hammer", "spark", "skiff", "far_sun",
+          "far_world"}
+
 FLEETS = {
     "kites": ["kite"],
     "hammers": ["hammer", "spark"],
@@ -142,6 +147,11 @@ def with_masses(boxes):
     return [dict(b, mass=round(1000 * e / biggest)) for b, e in zip(boxes, exclusive)]
 
 
+def marked(meshes):
+    """Each of `meshes`, with `closed` where its file's model is in CLOSED."""
+    return [dict(m, closed=True) if m["file"][:-len(".glb")] in CLOSED else m for m in meshes]
+
+
 def files():
     out = {}
     shown = []
@@ -149,9 +159,11 @@ def files():
         shown.append({"name": name, "file": file, "scale": scale, "radius": radius})
         if name in DECAL_GAP:
             shown[-1]["decal_gap"] = DECAL_GAP[name]
-    out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE] + shown, "lamp_glow": LAMP_GLOW}
+    out["models/ships.json"] = {"meshes": marked([mesh(*entry) for entry in PLAYER_SIDE] + shown),
+                                "lamp_glow": LAMP_GLOW}
     for fleet, models in FLEETS.items():
-        out["models/fleet.%s.json" % fleet] = {"meshes": [mesh(m, m, ENEMY) for m in models], "lamp_glow": LAMP_GLOW}
+        out["models/fleet.%s.json" % fleet] = {"meshes": marked([mesh(m, m, ENEMY) for m in models]),
+                                               "lamp_glow": LAMP_GLOW}
     # The player's side's boxes: the boxes of the tug and of the craft that are flown or launched, none for the
     # rest. A shot or a ship touches the tug where its model is: its hull, its two keels, its stern and its cabin.
     player = [[] for _ in PLAYER_SIDE]

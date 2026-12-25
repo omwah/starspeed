@@ -1740,3 +1740,53 @@ TEST(mesh_painter, a_model_wholly_outside_the_picture_is_not_given_to_the_gpu) {
     EXPECT_FALSE(drawn_at(2000, 300)); // off to the side
     EXPECT_FALSE(drawn_at(0, -300));   // behind the eye
 }
+
+TEST(mesh_painter, a_closed_model_leaves_out_the_faces_turned_away) {
+    const auto view = test::straight_view(64, 40);
+    // A square facing +z, seen from behind (the eye looks along -z at dy, so it is turned to face
+    // the camera's axis first): an open model shows from both sides, a closed one from its front.
+    auto plate = test::square(20, {1, 0, 0, 1});
+    present::bound_mesh(plate);
+    auto marked = plate;
+    marked.closed = true;
+    const auto drawn = [&](const present::mesh_model& model, const present::draw_object& object) {
+        const present::mesh_model* shown = &model;
+        auto painter = present::make_software_painter(always(shown));
+        rgba_canvas canvas(64, 40, 1);
+        painter->begin(view, canvas.target());
+        painter->draw(object);
+        painter->end();
+        int pixels = 0;
+        for (int y = 0; y < canvas.height; ++y)
+            for (int x = 0; x < canvas.width; ++x)
+                pixels += canvas.drawn(x, y);
+        return std::pair{pixels, canvas.rgba};
+    };
+    // (Unturned, the square faces one way; half a turn about its x axis, the other.)
+    int fronts = 0;
+    for (const double turn : {1.0, -1.0}) {
+        auto object = test::object_at(0, 300, 0, test::identity_q15());
+        object.real_orientation = games::space3d::real_mat3{{{1, 0, 0}, {0, turn, 0}, {0, 0, turn}}};
+        const auto open = drawn(plate, object), closed = drawn(marked, object);
+        EXPECT_GT(open.first, 20) << turn;
+        EXPECT_TRUE(closed.first == 0 || closed.second == open.second) << turn;
+        fronts += closed.first > 0;
+    }
+    EXPECT_EQ(fronts, 1);
+    // A cube is the same picture either way, from every side.
+    auto box = test::cube(30, {0, 1, 0, 1});
+    present::bound_mesh(box);
+    auto whole = box;
+    whole.closed = true;
+    for (const int dx : {-90, 0, 60})
+        for (const int dz : {-70, 0, 50}) {
+            const auto object = test::object_at(static_cast<std::int16_t>(dx), 300,
+                                                static_cast<std::int16_t>(dz), test::identity_q15());
+            const auto open = drawn(box, object), closed = drawn(whole, object);
+            EXPECT_GT(open.first, 20);
+            EXPECT_EQ(closed.second, open.second) << dx << "," << dz;
+        }
+    // With the eye inside it, its faces show from within.
+    const auto inside = test::object_at(0, 0, 0, test::identity_q15());
+    EXPECT_EQ(drawn(whole, inside).second, drawn(box, inside).second);
+}

@@ -234,6 +234,7 @@ private:
             if (list->lamp_glow.each_lamp)
                 present::glow_each_lamp(made);
             present::raise_decals(made, entry.decal_gap * entry.scale);
+            made.closed = entry.closed;
             models.push_back(std::move(made));
         }
         return models;

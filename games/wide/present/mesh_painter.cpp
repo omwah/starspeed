@@ -322,12 +322,42 @@ bool wholly_outside(const mesh_model& model, const mesh_placement& place, const 
     return false;
 }
 
+/// Which way round the faces of `model`, placed so, are turned to the eye where its faces turned
+/// away are left out: 1 where the placing keeps the model's hand, -1 where it mirrors it, 0 where no
+/// face is left out (the model is not closed, some of its box is nearer than the original draws, or
+/// it is placed flat).
+int culled_hand(const mesh_model& model, const mesh_placement& place) {
+    if (!model.closed || !model.box)
+        return 0;
+    double nearest = place.centre[2];
+    for (std::size_t r = 0; r < 3; ++r)
+        nearest += std::min(place.axes[r][2] * model.box->lo[r], place.axes[r][2] * model.box->hi[r]);
+    if (!(nearest >= near_depth))
+        return 0;
+    const auto side = cross(place.axes[1], place.axes[2]);
+    const double volume =
+        place.axes[0][0] * side[0] + place.axes[0][1] * side[1] + place.axes[0][2] * side[2];
+    return volume > 0 ? 1 : volume < 0 ? -1 : 0;
+}
+
+/// Whether a face with the corners `at` (model space), anticlockwise as seen from its front, shows
+/// its back to `eye`, or neither side.
+bool turned_away(const std::array<double, 3>& eye,
+                 const std::array<std::array<double, 3>, 3>& at) {
+    const auto normal = cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
+                              {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
+    return !(normal[0] * (eye[0] - at[0][0]) + normal[1] * (eye[1] - at[0][1]) +
+                 normal[2] * (eye[2] - at[0][2]) >
+             0);
+}
+
 /// Draws `model` placed so on `target`'s RGBA picture, flat-shaded, inside `cut`.
 void paint_flat(const mesh_model& model, const mesh_placement& place, const paint_target& target,
                 const render::rect& cut, std::vector<float>& depth) {
     if (wholly_outside(model, place, cut))
         return;
     const bool lit = place.light != std::array<float, 3>{};
+    const bool cull = culled_hand(model, place) != 0;
     for (const auto& part : model.parts) {
         if (!well_formed(part))
             continue;
@@ -338,10 +368,15 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
             bool behind = false, ahead = false;
             for (std::size_t n = 0; n < 3; ++n) {
                 const auto& p = part.points[part.indices[t + n]];
-                cam[n] = place.camera_of({p.x, p.y, p.z});
-                (cam[n][2] < near_depth ? behind : ahead) = true;
                 at[n] = {p.x, p.y, p.z};
                 facing = {facing[0] + p.nx, facing[1] + p.ny, facing[2] + p.nz};
+            }
+            if (cull && turned_away(place.eye, at))
+                continue;
+            for (std::size_t n = 0; n < 3; ++n) {
+                const auto& p = part.points[part.indices[t + n]];
+                cam[n] = place.camera_of({p.x, p.y, p.z});
+                (cam[n][2] < near_depth ? behind : ahead) = true;
             }
             if (!ahead)
                 continue; // (a triangle wholly nearer than the original draws is left out)
@@ -1001,6 +1036,7 @@ private:
                     ? kept.textures[static_cast<std::size_t>(part.texture)]
                     : -1;
             d.clip = place.clip;
+            d.cull = culled_hand(model, place);
             // (A depth of 16 bits holds nothing of a body as far as one drawn nearer truly is: it
             // keeps the depth of where it is drawn.)
             if (gpu_->depth_bits() < 32 && place.nearer != 1)

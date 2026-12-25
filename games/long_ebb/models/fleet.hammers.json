@@ -4,13 +4,15 @@
    "name": "hammer",
    "file": "hammer.glb",
    "scale": 36.0,
-   "radius": 1812
+   "radius": 1812,
+   "closed": true
   },
   {
    "name": "spark",
    "file": "spark.glb",
    "scale": 36.0,
-   "radius": 338
+   "radius": 338,
+   "closed": true
   }
  ],
  "lamp_glow": {

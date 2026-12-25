@@ -90,6 +90,8 @@ private:
 
     SDL_GPUDevice* device_ = nullptr;
     SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
+    SDL_GPUGraphicsPipeline* pipeline_kept_ = nullptr;     ///< `gpu_draw::cull` of 1
+    SDL_GPUGraphicsPipeline* pipeline_mirrored_ = nullptr; ///< and of -1
     SDL_GPUSampler* sampler_ = nullptr;
     SDL_GPUTexture* white_ = nullptr;
     SDL_GPUTextureFormat depth_format_ = SDL_GPU_TEXTUREFORMAT_D16_UNORM;

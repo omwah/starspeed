@@ -108,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "49c3b468127bee699d6b3864faef9ca2fad682481d43e144a1c7fe67d5db7c80"
+sha256 = "0307f74c9fe2dc67c5f0619595e79581ac84285fbf9b4c6aa90cb672ef7cec7b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -117,7 +117,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "c46dfa7fd88f3051eca4b8f36e63131271472ea47c26be6f396500d227687f7e"
+sha256 = "98960e701dbf2d18da0ac3ef25153dacda54e90ace09f4275dc862f0a3115ec3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -126,7 +126,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "b2201c8dd35033824b255e808c9d1a5aac4212a2562d386153d29e6446597a11"
+sha256 = "42f2877fc5aa2958baf83f5e58348467cf04b8c0cf7759fa771f0f1ea8d4849b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -135,7 +135,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "08b9c7d4f64e0586379d3b0f75bd09f5ebb6350bbdeeaa38c46697a069e73b07"
+sha256 = "0fb73072f8d77b63f7ae3a73de033af96db358f3c08c7cc6b89d19ebf8cf8834"
 licence = "CC0-1.0"
 
 [[file]]
@@ -378,7 +378,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "051adce5c3806586063e3a50e7de5a6a9fa3fdf88ea0953ee6b989bc7d2bdf68"
+sha256 = "5ba76b6cbe337eaa2b4ab1fcd218de5454c19b463ab8a490d4b1123755692733"
 licence = "CC0-1.0"
 
 [[file]]

@@ -28,6 +28,9 @@ struct mesh_entry {
     /// How far in front of another face, in the file's own units (before `scale`), a face lies
     /// over it and is drawn as on it (`present::raise_decals`); 0: none is.
     double decal_gap = 0;
+    /// Its surface closes on itself everywhere, each face's corners running anticlockwise as seen
+    /// from outside: the painters leave out the faces turned away from the eye.
+    bool closed = false;
 };
 
 /// How the lamps of a set's meshes glow: how strongly and how far (`look`), and whether one glow
@@ -51,7 +54,7 @@ struct mesh_list {
 ///      "lamp_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"}}
 ///
 /// `scale` (above 0, at most 1000) may be left out (1); so may a mesh's `decal_gap` (0 to 1, in
-/// the file's own units: 0, the default, raises no face). `lamp_glow` may be left out, and each
+/// the file's own units: 0, the default, raises no face) and its `closed` (false). `lamp_glow` may be left out, and each
 /// of its keys: `strength` (0 to 100 per cent of the glow's weight, 100), `reach` (10 to 400 per
 /// cent of its size, 100), `most` (0 to 1000 pixels a glow reaches at most past the lamp's own
 /// size, 0: no limit) and `each` ("triangle", the default, or "lamp"). A key not named, a value of

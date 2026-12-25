@@ -36,6 +36,10 @@ struct gpu_draw {
     /// (0: none is).
     float raise = 0;
     std::array<float, 3> eye{};
+    /// Which faces are left out. 0: none. Else those turned away, taking a face whose corners
+    /// run anticlockwise in the model as its front: 1 where `clip` keeps the model's hand (they
+    /// run anticlockwise on the picture too), -1 where it mirrors it.
+    int cull = 0;
     /// Towards the light in model space, times the light's strength (x, y, z), and the light
     /// every face has (w). (0, 0, 0, 1): unlit, the colour as it is.
     std::array<float, 4> light{0, 0, 0, 1};

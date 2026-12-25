@@ -333,6 +333,21 @@ TEST(mesh_list, reads_a_meshs_decal_gap_and_how_the_lamps_glow) {
         EXPECT_TRUE(supply::read_mesh_list_json(glow(R"("most": )" + std::to_string(bound)), "x"));
 }
 
+TEST(mesh_list, reads_whether_a_mesh_is_closed) {
+    const auto plain = supply::read_mesh_list_json(two_meshes, "models/ships.json");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_FALSE(plain->entries[0].closed);
+    const auto closed = supply::read_mesh_list_json(
+        R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5, "closed": true}]})", "x");
+    ASSERT_TRUE(closed) << closed.error().message;
+    EXPECT_TRUE(closed->entries[0].closed);
+    const auto bad = supply::read_mesh_list_json(
+        R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5, "closed": 1}]})", "x");
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("mesh 0: 'closed' must be true or false"), std::string::npos)
+        << bad.error().message;
+}
+
 TEST(mesh_list, the_schema_names_the_keys_and_bounds_the_reader_takes) {
     std::ifstream file(std::string(STARSPEED_SOURCE_DIR) +
                        "/docs/modding/schemas/meshes.schema.json");

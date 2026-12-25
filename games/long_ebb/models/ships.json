@@ -4,109 +4,127 @@
    "name": "hornet",
    "file": "hornet.glb",
    "scale": 24.0,
-   "radius": 91
+   "radius": 91,
+   "closed": true
   },
   {
    "name": "tug",
    "file": "tug.glb",
    "scale": 24.0,
-   "radius": 566
+   "radius": 566,
+   "closed": true
   },
   {
    "name": "missile",
    "file": "gnat.glb",
    "scale": 24.0,
-   "radius": 52
+   "radius": 52,
+   "closed": true
   },
   {
    "name": "cannon_bolt",
    "file": "bolt.glb",
    "scale": 12.0,
-   "radius": 30
+   "radius": 30,
+   "closed": true
   },
   {
    "name": "lance_bolt",
    "file": "bolt.glb",
    "scale": 9.6,
-   "radius": 24
+   "radius": 24,
+   "closed": true
   },
   {
    "name": "glance",
    "file": "bolt.glb",
    "scale": 4.8,
-   "radius": 12
+   "radius": 12,
+   "closed": true
   },
   {
    "name": "explosion_0",
    "file": "bolt.glb",
    "scale": 12.0,
-   "radius": 30
+   "radius": 30,
+   "closed": true
   },
   {
    "name": "explosion_1",
    "file": "bolt.glb",
    "scale": 24.0,
-   "radius": 61
+   "radius": 61,
+   "closed": true
   },
   {
    "name": "explosion_2",
    "file": "bolt.glb",
    "scale": 36.0,
-   "radius": 91
+   "radius": 91,
+   "closed": true
   },
   {
    "name": "explosion_3",
    "file": "bolt.glb",
    "scale": 48.0,
-   "radius": 121
+   "radius": 121,
+   "closed": true
   },
   {
    "name": "explosion_4",
    "file": "bolt.glb",
    "scale": 60.0,
-   "radius": 151
+   "radius": 151,
+   "closed": true
   },
   {
    "name": "explosion_5",
    "file": "bolt.glb",
    "scale": 72.0,
-   "radius": 182
+   "radius": 182,
+   "closed": true
   },
   {
    "name": "explosion_6",
    "file": "bolt.glb",
    "scale": 84.0,
-   "radius": 212
+   "radius": 212,
+   "closed": true
   },
   {
    "name": "hail_buoy",
    "file": "hail_buoy.glb",
    "scale": 24.0,
-   "radius": 38
+   "radius": 38,
+   "closed": true
   },
   {
    "name": "maul",
    "file": "maul.glb",
    "scale": 24.0,
-   "radius": 83
+   "radius": 83,
+   "closed": true
   },
   {
    "name": "gnat",
    "file": "gnat.glb",
    "scale": 24.0,
-   "radius": 52
+   "radius": 52,
+   "closed": true
   },
   {
    "name": "hornet_flown",
    "file": "hornet.glb",
    "scale": 24.0,
-   "radius": 91
+   "radius": 91,
+   "closed": true
   },
   {
    "name": "heavy_bolt",
    "file": "bolt.glb",
    "scale": 24.0,
-   "radius": 61
+   "radius": 61,
+   "closed": true
   },
   {
    "name": "ark",
@@ -144,19 +162,22 @@
    "name": "far_world",
    "file": "far_world.glb",
    "scale": 1000.0,
-   "radius": 19000
+   "radius": 19000,
+   "closed": true
   },
   {
    "name": "far_sun",
    "file": "far_sun.glb",
    "scale": 1000.0,
-   "radius": 760
+   "radius": 760,
+   "closed": true
   },
   {
    "name": "tug_beside_ark",
    "file": "tug.glb",
    "scale": 1.4118,
-   "radius": 34
+   "radius": 34,
+   "closed": true
   }
  ],
  "lamp_glow": {

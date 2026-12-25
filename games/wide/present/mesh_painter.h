@@ -62,6 +62,11 @@ struct mesh_model {
     /// wholly outside the picture. Without it they work through every triangle. A model whose
     /// points are moved afterwards is to be bounded again.
     std::optional<mesh_box> box;
+    /// Its surface closes on itself everywhere, each face's corners running anticlockwise as seen
+    /// from outside: both painters leave out the faces turned away from the eye, while all of its
+    /// box is in front of what the original draws (a model the eye may be inside shows all its
+    /// faces). Needs `box`.
+    bool closed = false;
     std::vector<content::image> textures; ///< RGBA pictures
     /// How the glows of its lamps are drawn.
     render::glow_look glows{};

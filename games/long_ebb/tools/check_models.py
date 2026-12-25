@@ -25,6 +25,8 @@ place, and the ark as Harbour's second body; and a second body is lit as its wor
 between it and the arriving ship.
 """
 
+import collections
+import glob
 import json
 import os
 import subprocess
@@ -314,6 +316,24 @@ def round_worlds():
     return failures
 
 
+def closed_meshes():
+    """A mesh a set's list marks `closed` closes on itself everywhere: each edge between two places is run along as
+    often one way as the other, so that leaving out the faces turned away leaves no hole."""
+    failures = []
+    for listed in sorted(glob.glob(os.path.join(ROOT, "models", "*.json"))):
+        with open(listed, encoding="utf-8") as f:
+            meshes = json.load(f)["meshes"]
+        for mesh in (m for m in meshes if m.get("closed")):
+            edges = collections.Counter()
+            for part in glb_read.read(os.path.join(ROOT, "models", mesh["file"])):
+                for triangle in part["triangles"]:
+                    at = [tuple(round(float(c), 5) for c in part["points"][i]) for i in triangle]
+                    edges.update((at[k], at[(k + 1) % 3]) for k in range(3))
+            if any(edges[(b, a)] != count for (a, b), count in edges.items()):
+                failures.append("%s: %s is marked closed and is open" % (os.path.basename(listed), mesh["name"]))
+    return failures
+
+
 def main():
     with open(os.path.join(ROOT, "content", "ships.json"), encoding="utf-8") as f:
         written = json.load(f)
@@ -374,6 +394,7 @@ def main():
     failures += round_worlds()
     failures += the_ark()
     failures += the_stations()
+    failures += closed_meshes()
     for f in failures:
         print("FAIL", f)
     sys.exit(1 if failures else 0)
