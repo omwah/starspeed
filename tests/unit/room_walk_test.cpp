@@ -824,6 +824,94 @@ TEST(room_actor, walks_asked_for_in_a_tick_are_held_to_their_ceiling) {
     EXPECT_TRUE(d->walk(cap, 10, 10, false)) << "a new tick";
 }
 
+TEST(room_actor, a_costume_with_turning_tags_turns_through_them_and_one_without_at_once) {
+    // The captain's costume with two frames of 3 ticks for each quarter turn on the east's side,
+    // mirrored for the west's.
+    auto turning = std::make_shared<animation::sprite_sheet>(*costume(false));
+    const int first = static_cast<int>(turning->frames.size());
+    for (int k = 0; k < 8; ++k) {
+        turning->frames.push_back(turning->frames.front());
+        turning->frames.back().ticks = 3;
+    }
+    const std::pair<const char*, const char*> quarters[] = {{"turn_s_e", "turn_s_w"},
+                                                            {"turn_e_s", "turn_w_s"},
+                                                            {"turn_e_n", "turn_w_n"},
+                                                            {"turn_n_e", "turn_n_w"}};
+    int from = first;
+    for (const auto& [east, west] : quarters) {
+        animation::sprite_tag tag;
+        tag.from = from, tag.to = from + 1;
+        tag.name = east;
+        turning->tags.push_back(tag);
+        tag.name = west;
+        tag.mirrored = true;
+        turning->tags.push_back(tag);
+        from += 2;
+    }
+    std::ranges::sort(turning->tags, {}, &animation::sprite_tag::name);
+    room::room_setup s;
+    s.space = {200, 120};
+    s.sprite = [turning](const std::string&)
+        -> core::result<std::shared_ptr<const animation::sprite_sheet>> { return turning; };
+    room::director d(std::move(s));
+    room::room_set set;
+    set.walks = std::make_shared<const room::walk_map>(
+        map_of({{{{0, 0}, {200, 0}, {200, 120}, {0, 120}}, {}}}));
+    ASSERT_TRUE(d.take_set(set));
+    const int cap =
+        actor_in(d, R"({"id": "captain", "costume": "captain", "at": [40, 60], "speed": 70})");
+    EXPECT_EQ(tag_of(d, cap), "stand_s");
+    const auto after = [&](int ticks) {
+        for (int k = 0; k < ticks; ++k)
+            d.step();
+        return tag_of(d, cap);
+    };
+    // A quarter turn is six ticks, on the spot, and then it walks.
+    ASSERT_TRUE(d.walk(cap, 60, 60, false));
+    EXPECT_EQ(d.at(cap).faces, room::facing::e);
+    EXPECT_EQ(tag_of(d, cap), "turn_s_e");
+    EXPECT_EQ(after(5), "turn_s_e");
+    EXPECT_EQ(d.at(cap).record.x, 40);
+    EXPECT_EQ(after(1), "walk_e");
+    EXPECT_EQ(after(1), "walk_e");
+    EXPECT_EQ(d.at(cap).record.x, 41);
+    EXPECT_EQ(after(19), "stand_e");
+    EXPECT_EQ(d.at(cap).record.x, 60);
+    // Half round by the front, and another way asked for in the middle: from where it has come.
+    d.face(cap, room::facing::w);
+    EXPECT_EQ(tag_of(d, cap), "turn_e_s");
+    EXPECT_EQ(after(6), "turn_s_w");
+    d.face(cap, room::facing::n);
+    EXPECT_EQ(after(5), "turn_s_w");
+    EXPECT_EQ(after(1), "turn_w_n");
+    EXPECT_EQ(after(6), "stand_n");
+    // Turned back while it turns: round again.
+    d.face(cap, room::facing::e);
+    d.face(cap, room::facing::n);
+    EXPECT_EQ(after(6), "turn_e_n");
+    EXPECT_EQ(after(6), "stand_n");
+    // Words begun as it turns are talked when it has come round, and a played tag ends the turn.
+    d.face(cap, room::facing::e);
+    room::line words;
+    words.object = cap;
+    words.text = "Aye.";
+    words.tag = d.costume_tag(cap, "talk");
+    words.talk_until = d.tick() + 20;
+    words.until = d.tick() + 30;
+    ASSERT_TRUE(d.say(words));
+    EXPECT_EQ(tag_of(d, cap), "turn_n_e");
+    EXPECT_EQ(after(6), "talk_e");
+    EXPECT_EQ(after(14), "stand_e");
+    d.face(cap, room::facing::s);
+    ASSERT_TRUE(d.play(cap, "talk_s"));
+    EXPECT_EQ(after(12), "talk_s");
+    // A hidden actor turns at once, as one without the tags does (the tests above).
+    d.show(cap, false);
+    ASSERT_TRUE(d.play(cap, "stand_s"));
+    d.face(cap, room::facing::e);
+    EXPECT_EQ(tag_of(d, cap), "stand_e");
+}
+
 TEST(room_actor, an_actor_talks_the_way_it_faces_then_stands_again) {
     auto d = walking_room();
     const int cap = actor_in(*d, R"({"id": "captain", "costume": "captain", "at": [20, 20],

@@ -96,7 +96,7 @@ core::result<int> director::add(const object_record& record) {
             return core::fail(core::errc::invalid,
                               "the actor " + in_quotes(record.id) +
                                   " is the player's, and the room has a player's actor already");
-        made.faces = record.actor->faces;
+        made.faces = made.seen = record.actor->faces;
         made.eight = walks_eight_ways(*made.sheet);
         made.fx = static_cast<std::int64_t>(record.x) * 256;
         made.fy = static_cast<std::int64_t>(record.y) * 256;
@@ -141,7 +141,7 @@ core::result<void> director::enter_by(const room_set& set, std::string_view id) 
     if (const int p = player(); p >= 0) {
         place(p, entry->x, entry->y);
         if (entry->faces)
-            face(p, *entry->faces);
+            face_at_once(p, *entry->faces);
     }
     return {};
 }
@@ -190,7 +190,7 @@ void director::apply(int index, const kept_object& saved) {
     place(index, saved.x, saved.y);
     rename(index, saved.name);
     if (o.record.actor && saved.faces)
-        face(index, *saved.faces);
+        face_at_once(index, *saved.faces);
 }
 
 nlohmann::json kept_json(const kept_room& kept) {
@@ -345,6 +345,8 @@ core::result<void> director::play(int index, std::string_view tag) {
         return core::fail(core::errc::invalid, "the sprite " + in_quotes(o.record.sprite) +
                                                    " has no tag " + in_quotes(tag));
     o.talk_line = 0; // (the script takes the object over from its talking)
+    o.turning.clear();
+    o.seen = o.faces;
     show(index, tag);
     return {};
 }
@@ -569,6 +571,10 @@ void director::step() {
         else
             ++at;
     }
+    for (int i = 0; i < count(); ++i)
+        if (const auto& o = objects_[static_cast<std::size_t>(i)];
+            !o.turning.empty() && o.turned_at <= tick_)
+            end_turn(i);
     // (An object whose words have gone stopped talking as they went.)
     for (int i = 0; i < count(); ++i)
         if (const auto& o = objects_[static_cast<std::size_t>(i)];
@@ -620,7 +626,9 @@ core::result<std::int64_t> director::say(line words) {
         if (o.figure && o.figure->sheet().tag_index(words.tag) >= 0) {
             if (auto room = room_for_events(); !room)
                 return std::unexpected(room.error());
-            show(words.object, words.tag);
+            // (One that turns talks as it has come round.)
+            if (o.turning.empty())
+                show(words.object, words.tag);
             o.talk_line = words.id;
             o.talk_tag = words.tag;
             o.talk_until = words.talk_until;
@@ -946,10 +954,88 @@ std::string director::costume_tag(int index, std::string_view action) const {
     return {};
 }
 
+std::vector<facing> director::turns_between(int index, facing from, facing to) const {
+    const auto& o = objects_[static_cast<std::size_t>(index)];
+    const auto has = [&o](facing a, facing b) {
+        return o.sheet && o.sheet->tag_index("turn_" + std::string(facing_name(a)) + "_" +
+                                             std::string(facing_name(b))) >= 0;
+    };
+    if (from == to)
+        return {};
+    if (has(from, to))
+        return {to};
+    // Half round: through the side it is to walk to (else by the right of the picture), or, from
+    // one side to the other, by the front.
+    const auto by = [&](facing way) {
+        return has(from, way) && has(way, to) ? std::vector<facing>{way, to}
+                                              : std::vector<facing>{};
+    };
+    if ((from == facing::s && to == facing::n) || (from == facing::n && to == facing::s)) {
+        const bool left = o.walk != 0 && o.leg < o.path.size() &&
+                          static_cast<std::int64_t>(o.path[o.leg].first) * 256 < o.fx;
+        return by(left ? facing::w : facing::e);
+    }
+    if ((from == facing::e && to == facing::w) || (from == facing::w && to == facing::e))
+        return by(facing::s);
+    return {};
+}
+
+void director::begin_turn(int index) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    const std::string tag = "turn_" + std::string(facing_name(o.seen)) + "_" +
+                            std::string(facing_name(o.turning.front()));
+    const auto& run = o.sheet->tags[static_cast<std::size_t>(o.sheet->tag_index(tag))];
+    // (Once through its frames, whatever the tag says of going round again.)
+    o.turned_at = tick_;
+    for (int k = run.from; k <= run.to; ++k)
+        o.turned_at += o.sheet->frames[static_cast<std::size_t>(k)].ticks;
+    show(index, tag);
+}
+
+void director::end_turn(int index) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    o.seen = o.turning.front();
+    o.turning.erase(o.turning.begin());
+    if (o.turning.empty())
+        pose(index);
+    else
+        begin_turn(index);
+}
+
+void director::face_at_once(int index, facing way) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.record.actor)
+        return;
+    o.turning.clear();
+    o.faces = o.seen = way;
+    if (room_for_events())
+        pose(index);
+}
+
 void director::pose(int index) {
     auto& o = objects_[static_cast<std::size_t>(index)];
     if (!o.record.actor || !o.figure)
         return;
+    // (The way it now faces is come round to first, where its costume has the frames of it; one
+    // that turns already goes on from the turn it makes.)
+    if (!o.turning.empty()) {
+        if (o.turning.back() != o.faces) {
+            const facing on = o.turning.front();
+            auto more = turns_between(index, on, o.faces);
+            o.turning.resize(1);
+            o.turning.insert(o.turning.end(), more.begin(), more.end());
+        }
+        return;
+    }
+    if (o.seen != o.faces) {
+        if (o.record.shown)
+            o.turning = turns_between(index, o.seen, o.faces);
+        if (!o.turning.empty()) {
+            begin_turn(index);
+            return;
+        }
+        o.seen = o.faces;
+    }
     std::string want;
     if (o.talk_line != 0) {
         want = costume_tag(index, "talk");
@@ -984,6 +1070,8 @@ core::result<void> director::dress(int index, std::string_view costume) {
     o.eight = walks_eight_ways(*o.sheet);
     o.figure.emplace(o.sheet);
     o.talk_tag.clear();
+    o.turning.clear();
+    o.seen = o.faces;
     pose(index);
     return {};
 }
@@ -1191,7 +1279,8 @@ void director::walk_on() {
             budget = budget * scale_of(i) / 100;
         budget = std::max<std::int64_t>(budget, 1);
         const facing before = o.faces;
-        if (!way_clear(i))
+        // (It turns where it stands, then walks.)
+        if (!o.turning.empty() || !way_clear(i))
             continue;
         while (budget > 0 && o.leg < o.path.size()) {
             const std::int64_t tx = static_cast<std::int64_t>(o.path[o.leg].first) * 256;

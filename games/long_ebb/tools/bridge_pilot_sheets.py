@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 from scipy.ndimage import gaussian_filter  # noqa: E402
 
 import quantise as Q  # noqa: E402
-from pilot_frames import FRAMES, KINDS, REST, WALK  # noqa: E402
+from pilot_frames import FRAMES, KINDS, REST, TURNING, WALK  # noqa: E402
 
 P = Q.pal()
 COLOURS = np.array(P["colours"], dtype=np.float32) / 255
@@ -153,11 +153,14 @@ def write(src, game, worn=None):
     for which, p in SCHEMES["pilots"].items():
         span = ends(src, which)
         sheet = np.zeros((h * -(-len(FRAMES) // ACROSS), w * ACROSS), dtype=np.uint8)
-        frames, tags = [], OrderedDict()
+        frames, tags, turns = [], OrderedDict(), OrderedDict()
         for k, name in enumerate(FRAMES):
             x, y = k % ACROSS * w, k // ACROSS * h
             sheet[y:y + h, x:x + w] = cell(frame(src, which, name, span), name)
             what, way, step = name.split("_")
+            if what == "turn":
+                turns.setdefault(way, []).append({"cut": [x, y, w, h], "origin": feet, "ticks": TURNING[int(step)]})
+                continue
             frames.append({"cut": [x, y, w, h], "origin": feet, "ticks": WALK[which] if what == "walk" else KINDS[what][int(step)]})
             t = tags.setdefault("%s_%s" % (what, way), {"from": len(frames) - 1})
             t["to"] = len(frames) - 1
@@ -168,6 +171,11 @@ def write(src, game, worn=None):
             if what not in ("stand", "walk") and int(step) == len(KINDS[what]) - 1:      # and it rests: the standing frame again
                 frames.append({"cut": still, "origin": feet, "ticks": REST})
                 t["to"] += 1
+        for (a, b), cuts in turns.items():                 # a quarter turn there, and back by the same pictures
+            for x, y, row in ((a, b, cuts), (b, a, cuts[::-1])):
+                tags["turn_%s_%s" % (x, y)] = {"from": len(frames), "to": len(frames) + len(row) - 1,
+                                               "mirror_as": "turn_%s_%s" % (x.replace("e", "w"), y.replace("e", "w"))}
+                frames += row
         if worn:
             sheet = np.array(table(p["schemes"][worn - 1]), dtype=np.uint8)[sheet]
         Q.write_indexed(os.path.join(game, "sprites", p["sprite"] + ".png"), sheet, P)

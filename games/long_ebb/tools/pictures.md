@@ -960,7 +960,7 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
       blender --background --factory-startup --python "$PWD/tools/warden_body/bridge_warden.py" -- "$PWD/tools/build/warden_body" frames
       python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .
 - **Three pilots.** `scripts/bridge.lua` gives the pilot one of the costumes `sprites/bridge_pilot_1` to `_3`, by the
-  variable `mod.long-ebb.pilot`. Their walks are timed for a speed of 290. The sheets are in each suit's first colour
+  variable `mod.long-ebb.pilot`. Their walks are timed for a speed of 290, and they turn through three views between (`turn_<from>_<to>`). The sheets are in each suit's first colour
   scheme (`--worn 1`); the schemes are in `tools/pilot_schemes.json`, and without `--worn` a sheet keeps the three colours
   a scheme changes on entries of their own.
 - **What hides who walks** is outlined part by part (a table's top, column and foot): one outline round a thing with a

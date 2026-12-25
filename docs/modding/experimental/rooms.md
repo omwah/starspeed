@@ -409,6 +409,16 @@ costume, a [sprite](sprites.md) of `sprites/`, has its tags named `<action>_<way
 | `talk_s`, `talk_n`, `talk_e`, `talk_w` | saying words (`r.say`, a talk's node) | no: without the way's, it stands |
 | `walk_se`, `walk_sw`, `walk_ne`, `walk_nw` and the same of `stand_` and `talk_` | the ways between | no |
 
+**Turning.** With tags named `turn_<from>_<to>` (`turn_s_e`, `turn_e_n`, `turn_n_e`, `turn_e_s`, and the same of `w`) a
+costume turns through the views between: as the actor comes to face another straight way (it starts to walk, its way
+bends, it is turned by a script or to what it acts on), the tag is played once through, by its frames' own ticks, and
+then it walks, stands or talks. It stays where it is as it turns. Half round is two quarter turns, by the side it is
+to walk to, or by the front. Draw only the views between, and keep them short: some 10 ticks for a quarter turn. The
+east's are mirrored for the west's (`turn_s_e` with `mirror_as` `turn_s_w`), and `turn_e_s` may take the pictures of
+`turn_s_e` the other way round. Without the tags of a turn, the actor faces the other way at once. `a:facing()` tells
+the way it turns to, from the start of the turn; an actor does not turn so as the room is entered or loaded, hidden, or
+between two costumes.
+
 Three facings drawn are enough: draw `s`, `n` and `e`, and give each `_e` tag a `mirror_as` of its `_w` (the frames drawn
 flipped about each frame's origin), as small-trade's `sprites/captain.json` does. A costume with all four `walk_` tags
 of the ways between walks eight ways; one without walks four, and its walks face only the straight ways (the way across

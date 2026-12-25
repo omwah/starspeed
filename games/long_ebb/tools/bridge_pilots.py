@@ -17,7 +17,7 @@ import numpy as np  # noqa: E402
 import blend as B  # noqa: E402
 import bridge_room as room  # noqa: E402
 from blend import pal  # noqa: E402
-from pilot_frames import FRAMES, TURN  # noqa: E402
+from pilot_frames import FRAMES, heading  # noqa: E402
 
 R = room.R
 SIZE = 1.30        # units of the bridge to a metre of the pilot
@@ -161,9 +161,9 @@ def main():
         path = os.path.join(d, name + ".npz")
         if os.path.exists(path):
             continue
-        way = name.split("_")[1]
+        _, way, step = name.split("_")
         rig.pose(name)
-        root.rotation_euler = (0, 0, R(TURN[way]))
+        root.rotation_euler = (0, 0, R(heading(way, int(step))))
         bpy.context.scene.render.filepath = os.path.join(d, "frame.exr")
         bpy.ops.render.render(write_still=True)
         keep(os.path.join(d, "frame.exr"), path)

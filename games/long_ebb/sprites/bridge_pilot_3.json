@@ -166,7 +166,19 @@
     {"cut": [3570, 3150, 210, 450], "origin": [105, 385], "ticks": 12},
     {"cut": [3780, 3150, 210, 450], "origin": [105, 385], "ticks": 16},
     {"cut": [0, 3600, 210, 450], "origin": [105, 385], "ticks": 20},
-    {"cut": [1470, 2250, 210, 450], "origin": [105, 385], "ticks": 350}
+    {"cut": [1470, 2250, 210, 450], "origin": [105, 385], "ticks": 350},
+    {"cut": [210, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [420, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [630, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [630, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [420, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [210, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [840, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [1050, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [1260, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [1260, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [1050, 3600, 210, 450], "origin": [105, 385], "ticks": 4},
+    {"cut": [840, 3600, 210, 450], "origin": [105, 385], "ticks": 4}
   ],
   "tags": {
     "stand_s": {"from": 0, "to": 1},
@@ -186,7 +198,11 @@
     "talk_e": {"from": 120, "to": 132, "mirror_as": "talk_w"},
     "open_e": {"from": 133, "to": 143, "mirror_as": "open_w"},
     "weigh_e": {"from": 144, "to": 155, "mirror_as": "weigh_w"},
-    "nod_e": {"from": 156, "to": 164, "mirror_as": "nod_w"}
+    "nod_e": {"from": 156, "to": 164, "mirror_as": "nod_w"},
+    "turn_s_e": {"from": 165, "to": 167, "mirror_as": "turn_s_w"},
+    "turn_e_s": {"from": 168, "to": 170, "mirror_as": "turn_w_s"},
+    "turn_e_n": {"from": 171, "to": 173, "mirror_as": "turn_w_n"},
+    "turn_n_e": {"from": 174, "to": 176, "mirror_as": "turn_n_w"}
   },
   "points": {"head": {"at": [105, 40]}},
   "hit": "pixels"

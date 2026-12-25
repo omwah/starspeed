@@ -197,6 +197,10 @@ public:
         std::int64_t talk_until = 0;
         // ---- an actor's
         facing faces = facing::s;
+        /// The way it is seen to face: `faces`, but while it turns the way it has come round to.
+        facing seen = facing::s;
+        std::vector<facing> turning;  ///< the quarter turns it makes, by the way each ends (none)
+        std::int64_t turned_at = 0;   ///< the tick the first of them ends at
         bool eight = false;           ///< its costume walks the ways between the straight ones
         std::int64_t fx = 0, fy = 0;  ///< its place, in 256ths of a unit
         std::vector<walk_point> path; ///< the walk's points, to go through in turn
@@ -411,6 +415,15 @@ private:
     /// An actor shows the tag of what it does (talks, walks or stands) the way it faces, where it
     /// shows another.
     void pose(int index);
+    /// The quarter turns from one straight way to another that the actor's costume has the tags
+    /// of (`turn_<from>_<to>`), by the way each ends; none: it turns at once.
+    std::vector<facing> turns_between(int index, facing from, facing to) const;
+    /// Plays the first of the actor's turns.
+    void begin_turn(int index);
+    /// The turn under way has ended: the next, or what the actor does, the way it now faces.
+    void end_turn(int index);
+    /// Turns the actor with no turning seen (as the room is entered).
+    void face_at_once(int index, facing way);
     /// The actor's walk ends, as `how` says.
     void end_walk(int index, walk_end how);
     /// The ground the other actors shown keep (with `standing`, those that stand still alone), each

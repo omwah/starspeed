@@ -181,8 +181,8 @@ class Rig:
         return np.array([np.array(down @ M[b]) for b in BONES])
 
     def pose(self, name):
-        what, _, k = name.split("_")
-        self.set(angles(self.which, what, int(k)))
+        what, way, k = name.split("_")
+        self.set(turning(way, int(k)) if what == "turn" else angles(self.which, what, int(k)))
 
     def set(self, a):
         M = self.bones(a)
@@ -260,9 +260,23 @@ def along(points, t):
             return u + (v - u) * s ** 3 * (10 - 15 * s + 6 * s * s)
 
 
+def turning(way, k):
+    """A turn on the spot, one foot raised a little and set down again: the one for `se`, the other for `en`."""
+    a = still()
+    i, up = ("se", "en").index(way), (.6, 1.0, .5)[k]
+    a["thigh"][i], a["knee"][i], a["foot"][i] = 13 * up, 27 * up, -10 * up
+    a["swing"][1 - i], a["elbow"] = 5 * up, [4 * up, 4 * up]
+    a["lean"], a["nod"] = 1.5 * up, 1.5 * up
+    return a
+
+
+def still():
+    return dict(sway=0.0, yaw=0.0, roll=0.0, tilt=0.0, lean=0.0, twist=0.0, look=0.0, cock=0.0, nod=0.0, breath=0.0,
+                out=[0, 0], swing=[0, 0], inward=[0, 0], elbow=[0, 0], palm=[0, 0], wrist=[0, 0], thigh=[0, 0], knee=[0, 0], foot=[0, 0])
+
+
 def angles(which, what, k):
-    a = dict(sway=0.0, yaw=0.0, roll=0.0, tilt=0.0, lean=0.0, twist=0.0, look=0.0, cock=0.0, nod=0.0, breath=0.0,
-             out=[0, 0], swing=[0, 0], inward=[0, 0], elbow=[0, 0], palm=[0, 0], wrist=[0, 0], thigh=[0, 0], knee=[0, 0], foot=[0, 0])
+    a = still()
     if what == "stand":
         a["breath"] = .005 * k
         a["nod"] = 1.5 * k
