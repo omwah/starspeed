@@ -443,42 +443,68 @@ function starspeed.has_model(name) end
 ---@return boolean
 function starspeed.has_sound(cue) end
 
--- Pages of controls ------------------------------------------------------------------------------------------------
+-- Forms ------------------------------------------------------------------------------------------------------------
 
 ---@alias starspeed.scheme "midnight"|"ember"|"lagoon"|"forest"|"orchid"|"slate"|"brass"|"rose"|"phosphor"|"paper"|"glacier"|"contrast"
 
----What describes a page of controls: a file of layouts/controls/, and any of the file's own keys over it.
----@class starspeed.controls_options
----@field layout? string|false the name of its file in layouts/controls/ (default: the page's name), or false: none
----@field palette? string the picture of pictures/ whose palette the page is drawn in
----@field controls? table[] its controls, from the top, as the file writes them
----@field skin? string|table a file of layouts/control_skins/, or the skin itself
----@field scheme? starspeed.scheme the colour scheme it opens in (default "midnight")
----@field theme? table<string, integer> single colours by name, over the scheme's
----@field space? integer[] the units it is laid out in, {across, down} (default {640, 360})
----@field shape? "square"|"tall"
----@field area? integer[] {x, y, width, height} of the part the controls fill
+---What an item's function returns: nothing (the page is made anew), "close", or another page to open over this one.
+---@alias starspeed.form_answer nil|"close"|{open: string, arg?: any}
 
 ---A row of a list: words, a list of words (one for each column), or a table that also says whether it can be taken.
----@alias starspeed.controls_row string|integer|(string|integer)[]|{cells: string|integer|(string|integer)[], enabled?: boolean, why?: string, tip?: string}
+---@alias starspeed.form_row string|integer|(string|integer)[]|{cells: string|integer|(string|integer)[], enabled?: boolean, why?: string, tip?: string}
 
----The calls of a page of controls, by the ids of its controls. They work only while one of the page's functions runs.
----@class starspeed.controls_page
----@field get fun(id: string): boolean|integer|string the control's value (a choice's and tabs': which, from 1)
----@field set fun(id: string, value: boolean|integer|string) gives it that value, or words, a button or a panel its words
----@field fill fun(id: string, list: starspeed.controls_row[]) new rows for a list, or new names for a choice
----@field enable fun(id: string, on: boolean, why?: string) greys a control (false) or brings it back
----@field show fun(id: string, on: boolean) takes a control and all in it off the page (false) or puts it back
----@field on fun(id: string, fn: nil|fun(value: any)) run as the player works it: given its new value, or a list's row
----@field scheme fun(name?: starspeed.scheme): starspeed.scheme draws the page in the scheme; gives back its name
----@field close fun() leaves the page
+---An item of a form. One of `words` to `panel` says what it is.
+---@class starspeed.form_item
+---@field words? string|integer
+---@field button? string its words; `choose` runs as it is taken
+---@field toggle? string its label; `value` and `change` have true or false
+---@field slider? string its label; needs `min` and `max`
+---@field choice? string its label; `choices` are the names, `value` and `change` have which, from 1
+---@field text_field? string its label; `value` and `change` have the text
+---@field list? starspeed.form_row[] `choose` has the row taken, from 1; `value` is the row marked as chosen (0: none)
+---@field tabs? {text: string, items: (starspeed.form_item|false)[]}[] `value` and `change` have which is on show, from 1
+---@field picture? string a picture of pictures/, or its `cut`
+---@field row? (starspeed.form_item|false)[] side by side
+---@field column? (starspeed.form_item|false)[] one under another
+---@field grid? (starspeed.form_item|false)[] in `columns` columns, items of one line each
+---@field panel? string its title, over its `items`
+---@field items? (starspeed.form_item|false)[] a panel's
+---@field id? string what the page knows it by where its words repeat or change: 1 to 24 lower case letters, digits, '_'
+---@field value? boolean|integer|string always shown as given; left out, the page keeps the player's while it is up
+---@field change? fun(value: any): starspeed.form_answer
+---@field choose? fun(row?: integer): starspeed.form_answer
+---@field min? integer
+---@field max? integer
+---@field step? integer (default 1)
+---@field choices? string[]
+---@field letters? integer the most a text field takes (default 24)
+---@field lines? integer how many rows of a list show at once (default 6)
+---@field columns? integer|{text: string, share?: integer}[] a grid's number (default 2), or a table's headings
+---@field cut? integer[] {x, y, width, height} of the part of the picture shown
+---@field enabled? boolean false greys it; a row, column, grid or panel greys all in it
+---@field why? string why it is greyed
+---@field tip? string shown as it is pointed at
+---@field look? "danger" of a button
+---@field width? integer|"fit" directly in a row
+---@field at? integer[] {x, y, width, height}: an exact place on the page
 
----Registers a page of controls, the screen "controls.<name>" (in the main chunk only).
----@overload fun(name: string, fn: fun(p: starspeed.controls_page, args: table))
----@param name string 1 to 24 lower case letters, digits and '_', starting with a letter
----@param opts starspeed.controls_options
----@param fn fun(p: starspeed.controls_page, args: table)
-function starspeed.controls(name, opts, fn) end
+---What the function of a page of the kind "form" returns.
+---@class starspeed.form
+---@field kind "form"
+---@field title? string
+---@field items (starspeed.form_item|false)[] from the top; false is no item
+---@field layout? string a file of layouts/controls/ with any of the keys below, which go over the file's
+---@field palette? string the picture of pictures/ whose palette the page is drawn in
+---@field skin? string|table a file of layouts/control_skins/, or the skin itself
+---@field scheme? starspeed.scheme the colour scheme (default "midnight")
+---@field theme? table<string, integer> single colours by name, over the scheme's
+---@field space? integer[] the units it is laid out in, {across, down}
+---@field shape? "square"|"tall"
+---@field area? integer[] {x, y, width, height} of the part the items fill
+
+---The ready-made colour schemes a form can have, in order; `label` is what a player reads.
+---@return {name: starspeed.scheme, label: string}[]
+function starspeed.control_schemes() end
 
 -- Rooms ------------------------------------------------------------------------------------------------------------
 

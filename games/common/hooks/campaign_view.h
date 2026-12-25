@@ -72,11 +72,6 @@ public:
     virtual std::function<std::unique_ptr<ui::screen>(screens::page_source)> page_maker() {
         return {};
     }
-    /// What puts up the page of controls of that name (hooks/control_pages.h) (empty: the game
-    /// cannot). Good for as long as the campaign is.
-    virtual std::function<std::unique_ptr<ui::screen>(const std::string&)> control_page_maker() {
-        return {};
-    }
 };
 
 } // namespace starspeed::games::hooks

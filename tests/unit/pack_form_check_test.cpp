@@ -1,6 +1,6 @@
-// What `starspeed-pack check` says of a pack's pages of controls (layouts/controls/, the looks of
-// layouts/control_skins/, and the scripts' `ss.controls`): each made by changing one file of the
-// example pack small-trade, whose order book is such a page.
+// What `starspeed-pack check` says of the looks of a pack's forms (layouts/controls/ and
+// layouts/control_skins/, which the scripts' pages of the kind "form" name): each made by changing
+// one file of the example pack small-trade, whose order book is such a page.
 #include "pack/pack_tool.h"
 #include "temp_root.h"
 
@@ -19,7 +19,7 @@ namespace fs = std::filesystem;
 using namespace starspeed::tools::pack;
 
 fs::path copy_of(const std::string& name) {
-    const fs::path to = starspeed::test_files::temp_root() / ("controls_check_" + name);
+    const fs::path to = starspeed::test_files::temp_root() / ("form_check_" + name);
     fs::remove_all(to);
     fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-trade", to,
              fs::copy_options::recursive);
@@ -51,50 +51,39 @@ const problem* told(const std::vector<problem>& found, std::string_view what) {
 
 } // namespace
 
-TEST(pack_controls_check, a_page_that_cannot_be_read_is_an_error_naming_the_place) {
+TEST(pack_form_check, a_look_that_cannot_be_read_is_an_error_naming_the_file) {
     const auto pack = copy_of("unread");
-    change(pack / "layouts/controls/order_book.json", R"("kind": "slider")", R"("kind": "slidr")");
+    const auto look = pack / "layouts/controls/order_book.json";
+    change(look, R"("skin")", R"("scheme": "mauve", "skin")");
     auto found = check_pack(pack);
-    const auto* p = told(found, "layouts/controls/order_book.json");
+    const auto* p = told(found, "there is no colour scheme called 'mauve'");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_FALSE(p->warning);
-    EXPECT_NE(told(found, "controls[3].controls[1]: a control needs a 'kind', which is one of"),
-              nullptr)
-        << all_of(found);
-    change(pack / "layouts/controls/order_book.json", R"("kind": "slidr")", R"("kind": "slider")");
-    change(pack / "layouts/controls/order_book.json", R"("skin")", R"("scheme": "mauve", "skin")");
+    EXPECT_EQ(p->file, "layouts/controls/order_book.json");
+    change(look, R"("scheme": "mauve")", R"("controls": [])");
     found = check_pack(pack);
-    EXPECT_NE(told(found, "there is no colour scheme called 'mauve'"), nullptr) << all_of(found);
+    EXPECT_NE(told(found, "'controls'"), nullptr) << all_of(found);
 }
 
-TEST(pack_controls_check, a_page_with_no_file_and_a_file_with_no_page_are_told) {
+TEST(pack_form_check, a_look_nothing_names_is_a_warning) {
     const auto pack = copy_of("files");
-    fs::rename(pack / "layouts/controls/order_book.json", pack / "layouts/controls/ledger.json");
+    fs::copy_file(pack / "layouts/controls/order_book.json", pack / "layouts/controls/spare_book.json");
     fs::copy_file(pack / "layouts/control_skins/pictures.json",
                   pack / "layouts/control_skins/spare.json");
     const auto found = check_pack(pack);
-    const auto* p = told(found, "has no file layouts/controls/order_book.json");
-    ASSERT_NE(p, nullptr) << all_of(found);
-    EXPECT_FALSE(p->warning);
-    p = told(found, "no script registers a page of controls with this file");
+    const auto* p = told(found, "no script names this look");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_TRUE(p->warning);
-    p = told(found, "no page of controls has this look");
+    EXPECT_EQ(p->file, "layouts/controls/spare_book.json");
+    p = told(found, "no page has this look");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_TRUE(p->warning);
     EXPECT_EQ(p->file, "layouts/control_skins/spare.json");
 }
 
-TEST(pack_controls_check, a_page_opened_that_none_registers_and_an_old_format_are_errors) {
-    const auto pack = copy_of("opened");
+TEST(pack_form_check, a_form_in_a_pack_of_an_older_format_is_an_error) {
+    const auto pack = copy_of("format");
     change(pack / "game.toml", "format = 7", "format = 6");
-    change(pack / "scripts/order_book.lua", "ss.register_action(",
-           "ss.on('chart_closed', function() ss.screen.open('controls.stores') end)\n"
-           "ss.register_action(");
     const auto found = check_pack(pack);
-    EXPECT_NE(told(found, "opens a page of controls no script registers; those registered are: "
-                          "order_book"),
-              nullptr)
-        << all_of(found);
     EXPECT_NE(told(found, "pack format 7 brought: say format = 7"), nullptr) << all_of(found);
 }

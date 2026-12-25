@@ -20,7 +20,6 @@
 #include "games/wide/screens/wide_fight_parts_maker.h"
 #ifdef STARSPEED_HAVE_LUA
 #include "games/dos16/script/lua_flat_fight.h"
-#include "games/wide/script/lua_controls.h"
 #include "games/wide/script/lua_room.h"
 #include "games/wide/script/lua_scene3d.h"
 #include "games/wide/script/lua_wide_fight.h"
@@ -30,11 +29,9 @@ namespace starspeed::games {
 
 namespace {
 #ifdef STARSPEED_HAVE_LUA
-/// The parts of the scripts' API the wide side gives: the 3D scenes, the rooms, then the
-/// pages of controls.
+/// The parts of the scripts' API the wide side gives: the 3D scenes, then the rooms.
 constexpr script_part_maker wide_script_parts[] = {script::make_lua_scene3d_part,
-                                                   script::make_lua_room_part,
-                                                   script::make_lua_controls_part};
+                                                   script::make_lua_room_part};
 #endif
 
 /// The cockpits of both worlds: the wide one's where the fight's assets ask for it, the original

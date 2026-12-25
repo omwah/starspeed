@@ -86,6 +86,21 @@ const control_theme& default_theme() {
     return theme;
 }
 
+bool always_drawn(std::string_view name) {
+    return name == "background" || name == "heading" || name == "scroll_bar" ||
+           name == "text_greyed" || name.ends_with("text");
+}
+
+std::span<const std::string_view> look_parts() {
+    static constexpr std::string_view all[] = {
+        "default",      "words",       "panel",        "tip",         "button",
+        "button.danger", "toggle",     "toggle_track", "toggle_on",   "toggle_knob",
+        "slider",       "slider_track", "slider_thumb", "choice",     "text_field",
+        "field_box",    "line",        "line_chosen",  "heads",       "tab",
+        "tab_current",  "scroll_bar"};
+    return all;
+}
+
 control_skin themed_skin(const control_theme& theme) {
     control_skin out;
     const auto colour = [&](const char* name) -> std::optional<int> {
@@ -118,6 +133,8 @@ control_skin themed_skin(const control_theme& theme) {
         set(row, focused, "row_focus_text", "row_focus", "row_focus_edge");
         set(row, held, nullptr, "row_pressed", "row_pressed_edge");
     }
+    // (An edge and a bar, no ground: the line with the focus is told by its ground and an arrow.)
+    set("line_chosen", normal, "row_text", nullptr, "panel_edge", "mark");
     set("toggle_track", normal, nullptr, "switch_off", "switch_edge");
     set("toggle_on", normal, nullptr, "switch_on", "switch_on_edge");
     set("toggle_knob", normal, nullptr, "switch_knob");

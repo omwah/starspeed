@@ -83,6 +83,10 @@ TEST(control_schemes, each_names_every_colour_and_can_be_read) {
             EXPECT_TRUE(theme.at(name) == -1 || (theme.at(name) > 0 && theme.at(name) < 256));
         }
         EXPECT_EQ(too_near(theme, palette), "");
+        // (A scroll bar is told from the track it runs on.)
+        EXPECT_GE(ui::contrast(palette.colors[static_cast<std::size_t>(theme.at("scroll_bar"))],
+                               palette.colors[static_cast<std::size_t>(theme.at("scroll_track"))]),
+                  150);
     }
 }
 
@@ -175,6 +179,12 @@ TEST(control_schemes, a_look_takes_one_from_its_file_and_the_theme_goes_over_it)
     const auto over = read(R"("scheme": "ember", "theme": {"button": 7},)");
     ASSERT_TRUE(over) << over.error().message;
     EXPECT_EQ(fill(over->skins[0]), 7);
+    // (Words have a colour always, and a name of a look or a colour that is none is refused.)
+    const auto bare = read(R"("theme": {"text": -1},)");
+    ASSERT_FALSE(bare);
+    EXPECT_NE(bare.error().message.find("'text'"), std::string::npos) << bare.error().message;
+    EXPECT_FALSE(read(R"("theme": {"buton": 7},)"));
+    EXPECT_TRUE(read(R"("theme": {"button": -1},)"));
     const auto wrong = read(R"("scheme": "mauve",)");
     ASSERT_FALSE(wrong);
     EXPECT_NE(wrong.error().message.find("no colour scheme called 'mauve'"), std::string::npos)

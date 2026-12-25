@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "4af2427e6f3d2831353623ad44d9bf7ed8c8ea520442daa5b157e4b9486a97c7"
+sha256 = "52bc7de7a06c27f2f349833ddae0446c906a03185973a7ed6cea4b83fd0cec57"
 licence = "CC0-1.0"
 
 [[file]]
@@ -183,7 +183,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "50e22a3d248cd7c113a8242f8ccbcb5d5b20382405737701dac83fe057c3aeaa"
+sha256 = "1bff9a17cbf0926ddddbc4c724eadfd33628f3bc49b240455425db77d9990a5c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -201,7 +201,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/controls/order_book.json"
 generator = "hand-written"
-sha256 = "30440179d0ca3f7635058a79a4ee8ce1849f7e71d56ca4134e67251872d5c6be"
+sha256 = "617d702352fade660a1a58ec9097ac8086dac19b8b6323b5e0470a59132e94e2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -393,7 +393,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/order.input"
 generator = "hand-written"
-sha256 = "bb3fb2cd5deddc05df2db7f88f8a50ca07f19f756662c46b7655e85918a22e28"
+sha256 = "3cc21356c5dc575278c075e31be1302fe2c38a311afd2f77e926d8193f5932ac"
 licence = "CC0-1.0"
 
 [[file]]
@@ -547,13 +547,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/order_book.lua"
 generator = "hand-written"
-sha256 = "dc7068ee93774216899e6d36dc87024853c3d1cac3af6889aebf713ae4ec01d7"
+sha256 = "4788010401397f3049172a98139f0eb0878b7e3231638f20add8b7df8dccf865"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scripts/wheel.lua"
 generator = "hand-written"
-sha256 = "9baf4b7d3d642c00c73342bc0f8dc370ad6f6d159abca3d63276438484446d1e"
+sha256 = "ef9e11294f1131b440861646024e6518639bcc08b8c7980102688c8535ea6810"
 licence = "CC0-1.0"
 
 [[file]]

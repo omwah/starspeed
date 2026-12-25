@@ -15,11 +15,11 @@
 #include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/hooks/fight_rules.h"
 #include "games/common/hooks/game_data.h"
-#include "games/common/hooks/control_pages.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
+#include "games/common/screens/form_json.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/trade_lines.h"
 #include "games/common/screens/trade_page_record.h"
@@ -71,6 +71,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -157,7 +158,7 @@ public:
             check_sprites();
             check_scenes3d();
             check_rooms();
-            check_control_pages();
+            check_forms();
             check_benchmarks();
             check_dialogs();
             check_palettes();
@@ -3691,10 +3692,12 @@ private:
                         "), or take the map away");
     }
 
-    /// The pages of controls: every file of layouts/controls/ is a page a script registered, and
-    /// every page registered can be read as opening it does; every look of layouts/control_skins/
-    /// is one a page uses.
-    void check_control_pages() {
+    /// The looks of forms (a script's page of the interface's controls, `kind = "form"`): every file
+    /// of layouts/controls/ reads as a form's look and is one a script names, and every look of
+    /// layouts/control_skins/ is one a page uses. What is on a form only its function says: the walk
+    /// opens each.
+    void check_forms() {
+        namespace sc = games::screens;
         std::vector<std::string> files, skins;
         for (const auto& [folder, into] :
              {std::pair{std::string("layouts/controls"), &files},
@@ -3707,87 +3710,70 @@ private:
                     if (!lfs_.contains(vfs::normalise_path(path)))
                         into->push_back(path);
         }
-        // (Said by the pack's scripts: a page is opened by `controls.<name>`.)
         std::string scripts;
+        bool has_form = false;
         for (const auto& n : names_)
-            if (n.ends_with(".lua") && !lfs_.contains(vfs::normalise_path(n)))
-                scripts += read_text(dir_ / n).value_or(std::string()) + "\n";
-        if (files.empty() && skins.empty() && scripts.find("controls") == std::string::npos)
+            if (n.ends_with(".lua") && !lfs_.contains(vfs::normalise_path(n))) {
+                const auto text = read_text(dir_ / n).value_or(std::string());
+                static const std::regex form(R"(kind\s*=\s*["']form["'])");
+                has_form = has_form || std::regex_search(text, form);
+                scripts += text + "\n";
+            }
+        if (files.empty() && skins.empty() && !has_form)
             return;
+        if (manifest_ && has_form && manifest_->format < gp::forms_format)
+            add(std::string(gp::manifest_file), "format",
+                "a script of the game has a page of the kind \"form\", which pack format " +
+                    std::to_string(gp::forms_format) +
+                    " brought: say format = " + std::to_string(gp::forms_format) +
+                    " (a starspeed from before it switches the game's script off as the page "
+                    "opens)");
         auto* const game = loaded_game();
         if (!game)
             return;
-        if (!game->services().has<games::hooks::control_pages>()) {
-            for (const auto& path : files)
-                add(path, "(file)",
-                    "describes a page of controls, and this program runs no scripts to open one");
-            return;
-        }
-        const auto& pages = *ext::service_ref<games::hooks::control_pages>(game->services());
-        const auto registered = pages.names();
-        if (manifest_ && !registered.empty() && manifest_->format < gp::control_pages_format)
-            add(std::string(gp::manifest_file), "format",
-                "the game has pages of controls ('" + registered.front() +
-                    "', registered by its scripts), which pack format " +
-                    std::to_string(gp::control_pages_format) +
-                    " brought: say format = " + std::to_string(gp::control_pages_format) +
-                    " (a starspeed from before them switches the game's script off at "
-                    "starspeed.controls)");
-        const games::hooks::control_page_sources sources{
-            [game](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
-                auto bytes = game->files().read(path);
-                if (!bytes)
-                    return std::nullopt;
-                return std::move(*bytes);
-            },
-            [this](std::string_view name) { return content().picture(name); }};
-        for (const auto& name : registered)
-            if (const auto read = pages.check(name, sources); !read)
-                add("the page of controls '" + name + "' (mod " + pages.mod_of(name) + ")", "(page)",
-                    read.error().message);
-        std::set<std::string> read_by_pages;
-        for (const auto& name : registered)
-            read_by_pages.insert(pages.file_of(name));
-        for (const auto& path : files)
-            // (A bundled mod's file lies under its folder.)
-            if (std::ranges::none_of(read_by_pages, [&](const std::string& file) {
-                    return !file.empty() && (path == file || path.ends_with("/" + file));
-                }))
+        const auto named = [](const std::string& text, const std::string& path) {
+            const auto name = stem_of(path);
+            return text.find('"' + name + '"') != std::string::npos ||
+                   text.find('\'' + name + '\'') != std::string::npos;
+        };
+        sc::form_sources sources;
+        sources.files = [game](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
+            auto bytes = game->files().read(path);
+            if (!bytes)
+                return std::nullopt;
+            return std::move(*bytes);
+        };
+        sources.pictures = [this](std::string_view name) { return content().picture(name); };
+        // (A look that names no palette is drawn in the one of the game's pages: any will do here.)
+        auto any = std::make_shared<content::image>();
+        any->pal.emplace();
+        sources.palette = std::move(any);
+        for (const auto& path : files) {
+            const auto text = read_text(dir_ / path);
+            if (!text)
+                continue;
+            sc::form_look_asked asked;
+            asked.keys = json::parse(*text, nullptr, false);
+            asked.what = "the look of a form";
+            if (asked.keys.is_discarded())
+                continue; // (told as every file that is not JSON is)
+            if (const auto read = sc::read_form_look(asked, sources); !read)
+                add(path, "(file)", read.error().message);
+            if (!named(scripts, path))
                 add_warning(path, "(file)",
-                            "no script registers a page of controls with this file "
-                            "(starspeed.controls(\"" +
-                                stem_of(path) + "\", ...), or layout = \"" + stem_of(path) +
-                                "\" in a page's options): it is never opened");
+                            "no script names this look (layout = \"" + stem_of(path) +
+                                "\" in the table of a page of the kind \"form\"): it is never used");
+        }
         for (const auto& path : skins) {
-            const auto name = '"' + stem_of(path) + '"';
             const auto asked = [&](const std::string& file) {
-                return read_text(dir_ / file).value_or(std::string()).find(name) !=
-                       std::string::npos;
+                return named(read_text(dir_ / file).value_or(std::string()), path);
             };
-            if (scripts.find(name) == std::string::npos && std::ranges::none_of(files, asked) &&
+            if (!named(scripts, path) && std::ranges::none_of(files, asked) &&
                 !(has("layouts/controls_test.json") && asked("layouts/controls_test.json")))
                 add_warning(path, "(file)",
-                            "no page of controls has this look (\"skin\": " + name +
-                                " in a file of layouts/controls/): it is never used");
-        }
-        // The pages the scripts ask for by name.
-        std::string all;
-        for (const auto& r : registered)
-            all += (all.empty() ? "" : ", ") + r;
-        for (std::size_t at = 0;
-             (at = scripts.find("screen.open", at)) != std::string::npos; ++at) {
-            const auto open = scripts.find_first_of("\"'\n", at);
-            if (open == std::string::npos || scripts[open] == '\n')
-                continue;
-            const auto close = scripts.find(scripts[open], open + 1);
-            const auto opened = scripts.substr(open + 1, close - open - 1);
-            const auto prefix = games::hooks::control_pages::screen_prefix;
-            if (opened.starts_with(prefix) &&
-                std::ranges::find(registered, opened.substr(prefix.size())) == registered.end())
-                add("the scripts", "starspeed.screen.open(\"" + opened + "\")",
-                    "opens a page of controls no script registers" +
-                        (registered.empty() ? std::string()
-                                            : "; those registered are: " + all));
+                            "no page has this look (\"skin\": \"" + stem_of(path) +
+                                "\" in a file of layouts/controls/, or skin = \"" + stem_of(path) +
+                                "\" in a form's table): it is never used");
         }
     }
 

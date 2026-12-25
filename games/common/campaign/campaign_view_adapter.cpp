@@ -3,27 +3,12 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/screens/mod_page.h"
 
-#include <cstdio>
-#include <string>
-
 namespace starspeed::games::common {
 
 std::function<std::unique_ptr<ui::screen>(screens::page_source)>
 campaign_view_adapter::page_maker() {
     return [campaign = &game_](screens::page_source source) {
         return campaign->make_mod_page(std::move(source));
-    };
-}
-
-std::function<std::unique_ptr<ui::screen>(const std::string&)>
-campaign_view_adapter::control_page_maker() {
-    return [campaign = &game_](const std::string& name) {
-        std::string why;
-        auto page = campaign->make_control_page(name, {}, why);
-        if (!page)
-            std::fprintf(stderr, "the page of controls '%s' did not open: %s\n", name.c_str(),
-                         why.c_str());
-        return page;
     };
 }
 

@@ -1,5 +1,6 @@
 #include "games/common/screens/mod_page.h"
 
+#include "games/common/screens/form_view.h"
 #include "games/common/screens/window_backdrop.h"
 
 #include <algorithm>
@@ -58,8 +59,23 @@ std::vector<std::string> wrapped(render::renderer& r, const content::font& font,
 } // namespace
 
 mod_page_screen::mod_page_screen(cockpit_menu_screen::assets a, page_source source)
+    : mod_page_screen(std::move(a), std::move(source), {}) {}
+
+mod_page_screen::mod_page_screen(cockpit_menu_screen::assets a, page_source source,
+                                 form_sources forms)
     : assets_(std::move(a)), source_(std::move(source)) {
     panel_ = window_panel(assets_.layout, assets_.cockpit, assets_.palette, assets_.instruments);
+    auto colours = std::make_shared<content::image>();
+    colours->pal = assets_.palette;
+    forms.palette = std::move(colours);
+    forms.space = assets_.layout.space;
+    form_ = std::make_unique<form_view>(std::move(forms));
+}
+
+mod_page_screen::~mod_page_screen() = default;
+
+core::layout_space mod_page_screen::layout() const {
+    return shows_form() ? form_->look().space : assets_.layout.space;
 }
 
 void mod_page_screen::lay_out(render::renderer& r) {
@@ -116,6 +132,16 @@ bool mod_page_screen::refresh(render::renderer& r) {
     auto now = source_.show ? source_.show() : std::nullopt;
     if (!now)
         return false;
+    if (now->what == page_content::kind::form) {
+        const auto read = form_->show(*now->form);
+        if (!read) {
+            if (source_.refuse)
+                source_.refuse(read.error().message);
+            return false;
+        }
+        content_ = std::move(*now);
+        return true;
+    }
     content_ = std::move(*now);
     lay_out(r);
     const auto lines = content_.lines.size();
@@ -147,6 +173,8 @@ screen_action mod_page_screen::update(screen_context& ctx) {
         shown_ = true;
         return refresh(ctx.renderer) ? screen_action::none() : screen_action::pop();
     }
+    if (shows_form())
+        return update_form(ctx);
     const auto& in = ctx.input;
     if (in.pressed("ui.back"))
         return screen_action::pop();
@@ -223,7 +251,40 @@ screen_action mod_page_screen::update(screen_context& ctx) {
     return refresh(ctx.renderer) ? screen_action::none() : screen_action::pop();
 }
 
+screen_action mod_page_screen::update_form(screen_context& ctx) {
+    const auto& in = ctx.input;
+    // (The key that opened the page may be a letter being typed.)
+    if (!form_->typing() && !source_.close_action.empty() && in.pressed(source_.close_action) &&
+        !in.code_down("key:left_alt") && !in.code_down("key:right_alt"))
+        return screen_action::pop();
+    const auto asked = form_->handle(ctx);
+    for (const auto& work : asked.worked) {
+        const auto function = form_->take(work);
+        if (!function)
+            continue;
+        if (work.chosen)
+            ctx.play(cues::confirm);
+        if (*function >= 0 && source_.act) {
+            auto answer = source_.act(*function, work.value);
+            if (answer.then == page_answer::what::close)
+                return screen_action::pop();
+            if (answer.then == page_answer::what::open && answer.next) {
+                covered_ = true;
+                return screen_action::push(std::move(answer.next));
+            }
+        }
+        if (!refresh(ctx.renderer) || !shows_form())
+            return shows_form() ? screen_action::pop() : screen_action::none();
+    }
+    if (asked.back)
+        return screen_action::pop();
+    form_->settle(ctx);
+    return screen_action::none();
+}
+
 void mod_page_screen::draw(screen_context& ctx) {
+    if (shows_form())
+        return form_->draw(ctx);
     auto& r = ctx.renderer;
     const auto& pl = assets_.layout.page;
     r.set_palette(0, assets_.palette.colors);

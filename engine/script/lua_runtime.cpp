@@ -521,6 +521,7 @@ lua_mod::lua_mod(lua_runtime& owner, std::string id) : owner_(owner), id_(std::m
             return luaL_error(l, "no random number is drawn while a mod loads");
         if (const char* const why = mod.owner_.random_refused())
             return luaL_error(l, "%s", why);
+        ++mod.owner_.random_drawn_;
         lua_pushinteger(l, mod.owner_.stream().next15());
         return 1;
     });
@@ -532,6 +533,7 @@ lua_mod::lua_mod(lua_runtime& owner, std::string id) : owner_(owner), id_(std::m
             return luaL_error(l, "no random number is drawn while a mod loads");
         if (const char* const why = mod.owner_.random_refused())
             return luaL_error(l, "%s", why);
+        ++mod.owner_.random_drawn_;
         lua_pushinteger(l, mod.owner_.stream().below(static_cast<std::int16_t>(below)));
         return 1;
     });

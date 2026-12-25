@@ -77,8 +77,6 @@ struct kept_room;
 namespace hooks {
 class scene3d_scripts;
 class room_scripts;
-class control_pages;
-struct control_page_sources;
 }
 namespace screens {
 struct system_look;
@@ -694,14 +692,8 @@ public:
     std::optional<long long> hold_count_of(std::string_view item) const;
     /// A mod's page over the game being played (null if it cannot be drawn).
     std::unique_ptr<ui::screen> make_mod_page(screens::page_source source);
-    /// The page of controls a script registered as `name` (hooks/control_pages.h), its function
-    /// given what `args` names. Null where it cannot be opened (`why` says why).
-    std::unique_ptr<ui::screen> make_control_page(std::string_view name,
-                                                  const hooks::screen_args& args, std::string& why);
-    /// The pages of controls the scripts registered (null: the program runs no scripts that can).
-    const hooks::control_pages* control_pages() const;
-    /// The game's files and pictures, as such a page is read from them.
-    hooks::control_page_sources control_page_sources() const;
+    /// The pages of the mods a key or a line of a menu opens, each once, as it opens them.
+    std::vector<std::unique_ptr<ui::screen>> mod_pages();
     /// The page this tick's keys ask for, over a cockpit or a chart (null: none).
     std::unique_ptr<ui::screen> page_for_keys(const input::input_state& in);
     /// Takes airplane control and the graphics detail from the player's settings, and keeps there what the cockpit's

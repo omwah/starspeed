@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "A look of the controls (layouts/control_skins/<name>.json)",
-  "description": "The measures, colours and pictures the controls are drawn with, for pages of controls and the controls' test page.",
+  "description": "The measures, colours and pictures the controls are drawn with, for the scripts' forms and the controls' test page.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -84,6 +84,32 @@
             "$ref": "#/$defs/state"
           }
         }
+      },
+      "propertyNames": {
+        "enum": [
+          "default",
+          "words",
+          "panel",
+          "tip",
+          "button",
+          "button.danger",
+          "toggle",
+          "toggle_track",
+          "toggle_on",
+          "toggle_knob",
+          "slider",
+          "slider_track",
+          "slider_thumb",
+          "choice",
+          "text_field",
+          "field_box",
+          "line",
+          "line_chosen",
+          "heads",
+          "tab",
+          "tab_current",
+          "scroll_bar"
+        ]
       }
     }
   },

@@ -5,14 +5,18 @@
 /// A page's function is given the value the page was opened with (or nil), each time the page is
 /// shown, and returns a table:
 ///
-/// - `title`, a string, and `kind`: `"text"` (the default), `"list"`, `"table"` or `"free"`;
+/// - `title`, a string, and `kind`: `"text"` (the default), `"list"`, `"table"`, `"free"` or
+///   `"form"`;
 /// - `"text"`: `lines`, each a string or words `{text=, bold=, colour=}`;
 /// - `"list"`: `lines` as above, each of which may have `choose`, a function run when the player
 /// takes the line.
 ///   It returns nothing (the page is made anew), `"close"`, or `{open=<page>, arg=<value>}`;
 /// - `"table"`: `columns`, each `{title=, width=}` (in cells), and `rows`, each a list of strings
 /// or words;
-/// - `"free"`: `cells`, each words with `row` and `column`, from 1.
+/// - `"free"`: `cells`, each words with `row` and `column`, from 1;
+/// - `"form"`: `items`, the interface's controls (screens/form_json.h), with functions `change` and
+///   `choose` that return what a line's `choose` does. Its function only says what is on the page:
+///   it draws no random number (the items' functions may).
 ///
 /// The colours are `"green"` (the default), `"white"`, `"red"`, `"yellow"`, `"blue"` and `"grey"`.
 /// The lettering has plain ASCII: any other byte shows as `?`.
@@ -30,6 +34,7 @@ namespace starspeed::games::script {
 /// What one mod has registered about pages.
 struct lua_pages {
     starspeed::script::lua_mod* mod = nullptr;
+    const starspeed::script::lua_runtime* runtime = nullptr;
     std::weak_ptr<const void> there; ///< gone with the loader, and the mod's state with it
     std::map<std::string, int, std::less<>>
         functions;                   ///< the pages by their whole names, in the registry
@@ -39,10 +44,6 @@ struct lua_pages {
 /// A page's whole name, `mod.<id>.<name>`, from the name the mod wrote (given the beginning if it
 /// has none). Raises a Lua error for another mod's.
 std::string own_page(lua_State* l, const std::string& mod, int argument);
-
-/// The page of controls (hooks/control_pages.h) a whole name of the mod `mod`'s stands for:
-/// "stores" for `mod.<id>.controls.stores` (empty: none).
-std::string control_page_named(const std::string& mod, std::string_view page);
 
 /// `ss.menu_line`: lays a line that opens `page` under the lines of the menu `menu`.
 void lay_menu_line(hooks::mod_host& host, std::shared_ptr<lua_pages> pages, std::string menu,

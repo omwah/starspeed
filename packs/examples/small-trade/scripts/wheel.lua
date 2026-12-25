@@ -149,5 +149,5 @@ ss.room("store_room", function(r, args)
   end
 end)
 
--- The order book, a page of controls opened over the star chart: scripts/order_book.lua.
+-- The order book, a form opened over the star chart: scripts/order_book.lua.
 require("scripts.order_book")

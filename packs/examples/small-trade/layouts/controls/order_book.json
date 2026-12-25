@@ -1,25 +1,5 @@
 {
   "area": [118, 50, 404, 262],
   "palette": "frame",
-  "skin": "pictures",
-  "controls": [
-    {"kind": "row", "controls": [
-      {"kind": "words", "text": "Order book"},
-      {"kind": "choice", "id": "colours", "text": "Colours", "choices": ["Midnight"], "width": 200,
-       "tip": "The colours of this page."}
-    ]},
-    {"kind": "list", "id": "goods", "lines": 5,
-     "columns": [{"text": "Goods", "share": 3}, {"text": "Aboard", "share": 2}, {"text": "Wanted", "share": 2}]},
-    {"kind": "panel", "id": "chosen", "text": "Lamp oil", "controls": [
-      {"kind": "slider", "id": "wanted", "text": "Wanted", "low": 0, "high": 20,
-       "tip": "How many you mean to have aboard."},
-      {"kind": "text_field", "id": "note", "text": "Note", "letters": 24}
-    ]},
-    {"kind": "row", "controls": [
-      {"kind": "words", "id": "short", "text": ""},
-      {"kind": "button", "id": "clear", "text": "Clear all", "look": "danger", "width": 100,
-       "why": "There is nothing to clear."},
-      {"kind": "button", "id": "done", "text": "Done", "width": 100}
-    ]}
-  ]
+  "skin": "pictures"
 }

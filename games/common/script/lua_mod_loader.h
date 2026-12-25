@@ -159,8 +159,6 @@ public:
     /// The 3D scenes the scripts register (`ss.scene3d`), as the game finds them by name (null:
     /// no part the loader was given registers them).
     std::unique_ptr<hooks::scene3d_scripts> scenes3d() const;
-    /// The pages of controls the mods registered (null: no part of the scripts' API has any).
-    std::unique_ptr<hooks::control_pages> control_pages() const;
     /// The rooms the scripts register (`ss.room`), as the game finds them by name (null: no part
     /// the loader was given registers them).
     std::unique_ptr<hooks::room_scripts> rooms() const;

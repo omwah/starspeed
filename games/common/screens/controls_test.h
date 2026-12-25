@@ -47,6 +47,7 @@ struct controls_test_values {
     bool lamps = false;
     std::string ship = "Test ship";
     std::string last = "nothing yet"; ///< what was last taken
+    std::string crate, good;          ///< the line chosen of each list
 };
 
 class controls_test_screen final : public ui::screen {

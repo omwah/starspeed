@@ -4,7 +4,7 @@ A small, complete example pack: a game made of data files and two short scripts,
 between five systems of one cluster, talk to the people at two of them, trade lamp oil, glassware, copper wire, moss
 tea and spun cloth, try your luck at a lamp wheel in the back room of a stall, trade with the stall's storekeeper in
 the store room behind it, and end the game by taking a berth at a colony. Everything but the lamp wheel, the store
-room and the order book is data alone; the first two are rooms and the third a page of controls, run by scripts.
+room and the order book is data alone; the first two are rooms and the third a form, run by scripts.
 
 It shows one of each part a pack can give:
 
@@ -22,7 +22,7 @@ It shows one of each part a pack can give:
 | A room drawn in the Tiled editor and imported | `rooms/store_room.tmj`, `tools/tiled_rooms.py` |
 | Sounds | `cues.json`, `audio/` |
 | Recordings that prove each part | `recordings/` |
-| A page of controls run by a script: a table, a slider, a text field, a choice | `layouts/controls/order_book.json`, `scripts/order_book.lua` |
+| A form, a page of controls a script describes: a table, a slider, a text field, a choice | `scripts/order_book.lua`, `layouts/controls/order_book.json` |
 | A page to try the game's controls, in two skins and twelve colour schemes | `layouts/controls_test.json`, `layouts/control_skins/pictures.json` |
 
 ## Try it
@@ -75,8 +75,9 @@ The game's own page of these controls is [the order book](#the-order-book).
 
 ### Changing the colours
 
-`"scheme": "ember"` at the top of `layouts/controls_test.json` opens the page in a ready-made scheme. Every colour of both skins has a name, and `theme` at the top of `layouts/controls_test.json` sets it, as an entry of
-the palette of the picture `palette` names (0 to 255; -1 draws nothing):
+`"scheme": "ember"` at the top of `layouts/controls_test.json` opens the page in a ready-made scheme. Every colour of
+both skins has a name, and `theme` in the same place sets it, as an entry of the palette of the picture `palette` names
+(0 to 255; -1 draws nothing, but words, the background and the scroll bar must have a colour):
 
     "theme": { "button": 236, "button_edge": 235, "focus_edge": 233 }
 
@@ -195,18 +196,18 @@ the captain: its `talk_s` plays). See [rooms](../../../docs/modding/experimental
 
 ## The order book
 
-W over the star chart opens a [page of controls](../../../docs/modding/experimental/controls.md): a book in which the
-captain writes how many of each good they mean to have aboard. The page's file, `layouts/controls/order_book.json`, says
-what is on it: a table of the goods, a panel with a slider and a text field for the good chosen in the table, a choice
-of the page's colours, and two buttons. It takes the look of the controls' test page
-(`"skin": "pictures"`).
+W over the star chart opens a [form](../../../docs/modding/experimental/controls.md): a book in which the captain writes
+how many of each good they mean to have aboard. The script, `scripts/order_book.lua` (which `scripts/wheel.lua`
+requires), registers it with `starspeed.page` and gives the key its page with `register_action`.
 
-The script, `scripts/order_book.lua` (which `scripts/wheel.lua` requires), registers the page with
-`starspeed.controls` and gives the key its page with `register_action`. The page's function runs as it opens: it fills
-the table (`p.fill`) with what the hold carries (`hold.count`) and what is wanted, puts the first good in the panel
-(`p.set`), and says with `p.on` what each control does. Moving the slider writes the number down, fills the table again
-and counts what is still to buy; "Clear all" is greyed (`p.enable`) while nothing is written. What is written is in
-`starspeed.store.orders`, so it is saved with the game; the page itself keeps nothing.
+The page's function describes the whole page each time it is asked, as the page opens and after everything the player
+does: a table of the goods with what the hold carries (`hold.count`) and what is wanted, a panel with a slider and a text
+field for the good chosen in the table, a choice of the page's colours, and two buttons. The items' functions only write
+down what the player did; the words at the foot, the panel's title and whether "Clear all" is greyed follow by themselves.
+What is written is in `starspeed.store.orders`, so it is saved with the game.
+
+How the page looks is `layouts/controls/order_book.json`: where on the screen it lies, its palette, and the look of the
+controls' test page (`"skin": "pictures"`).
 
 ## The store room
 

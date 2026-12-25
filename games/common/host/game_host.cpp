@@ -257,8 +257,6 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
         services_.provide<hooks::scene3d_scripts>("starspeed.scripts", std::move(scenes));
     if (auto rooms = lua->rooms())
         services_.provide<hooks::room_scripts>("starspeed.scripts", std::move(rooms));
-    if (auto pages = lua->control_pages())
-        services_.provide<hooks::control_pages>("starspeed.scripts", std::move(pages));
 #endif
     for (const auto& id : loader_.player_loaded())
         for (const auto& mod : mods.mods)

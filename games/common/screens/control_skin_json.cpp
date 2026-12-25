@@ -15,6 +15,20 @@ namespace starspeed::games::screens {
 
 using nlohmann::json;
 
+bool known_keys(sequence::json_reader& reader, const json& in,
+                std::initializer_list<std::string_view> known, const std::string& where) {
+    std::string all;
+    for (const auto key : known)
+        all += (all.empty() ? "'" : ", '") + std::string(key) + "'";
+    if (!in.is_object())
+        return reader.fail(where, "this must be an object, which may have " + all + ".");
+    for (const auto& [key, value] : in.items())
+        if (std::ranges::find(known, std::string_view(key)) == known.end())
+            return reader.fail(where, "there is nothing called '" + key +
+                                          "' here. What there may be is " + all + ".");
+    return true;
+}
+
 bool read_control_picture(sequence::json_reader& in, const sequence::picture_source& from, const json& at,
                   std::string_view key, std::shared_ptr<const content::image>& out,
                   const std::string& where) {
@@ -25,8 +39,10 @@ bool read_control_picture(sequence::json_reader& in, const sequence::picture_sou
         return true;
     out = from(name);
     if (!out || out->format != content::pixel_format::indexed8 || !out->pal)
-        return in.fail(where,
-                       "pictures/" + name + ".png is not there, or is not a palette picture");
+        return in.fail(where, "'" + std::string(key) + "' names pictures/" + name +
+                                  ".png, which is not there or is not a picture with a palette. "
+                                  "Give the name of an indexed PNG file of pictures/ without its "
+                                  "ending, for example \"frame\".");
     return true;
 }
 
@@ -96,6 +112,13 @@ namespace {
 /// What each palette entry of a picture is drawn as.
 using tint_map = std::array<std::uint8_t, 256>;
 
+bool no_such_colour(sequence::json_reader& in, const std::string& name, const std::string& where) {
+    return in.fail(where, "'" + name +
+                              "' is not a colour of the theme. A colour is a palette entry from 0 "
+                              "to 255, -1 for one that is not drawn, or a name such as "
+                              "\"button\", \"panel_edge\" or \"text\".");
+}
+
 /// A colour: an entry of the palette, -1 for none, or the name of one of the theme's.
 bool read_colour(sequence::json_reader& in, const json& at, std::string_view key,
                  const ui::control_theme& theme, int& out, const std::string& where) {
@@ -105,7 +128,7 @@ bool read_colour(sequence::json_reader& in, const json& at, std::string_view key
     const auto name = found->get<std::string>();
     const auto named = theme.find(name);
     if (named == theme.end())
-        return in.fail(where, "'" + name + "' is not a colour of the theme");
+        return no_such_colour(in, name, where);
     out = named->second;
     return true;
 }
@@ -117,13 +140,20 @@ bool read_theme(sequence::json_reader& in, const json& at, ui::control_theme& ou
     if (theme == at.end())
         return true;
     if (!theme->is_object())
-        return in.fail(where, "'theme' must be colours by name");
+        return in.fail(where, "'theme' must be an object of colours by their names, for example "
+                              "{\"button\": 236, \"focus_edge\": 233}.");
+    const std::string inside = where.empty() ? "theme" : where + ".theme";
     for (const auto& [name, value] : theme->items()) {
         const auto named = out.find(name);
         if (named == out.end())
-            return in.fail(where + ".theme", "'" + name + "' is not a colour of the theme");
-        if (!in.number(*theme, name, -1, 255, named->second, where + ".theme"))
+            return no_such_colour(in, name, inside);
+        if (!in.number(*theme, name, -1, 255, named->second, inside))
             return false;
+        if (named->second < 0 && ui::always_drawn(name))
+            return in.fail(inside, "'" + name +
+                                       "' cannot be -1, as it is always drawn: give a palette "
+                                       "entry from 0 to 255, for example \"" +
+                                       name + "\": 224.");
     }
     return true;
 }
@@ -137,12 +167,17 @@ bool read_tint(sequence::json_reader& in, const json& at, const ui::control_them
     if (tint == at.end())
         return true;
     if (!tint->is_object())
-        return in.fail(where, "'tint' must be colours by a picture's palette entry");
+        return in.fail(where, "'tint' must be an object that gives, for a palette entry of the "
+                              "picture, the colour it is drawn in, for example {\"216\": "
+                              "\"panel\"}.");
     for (const auto& [entry, value] : tint->items()) {
         int from = 0, to = 0;
         const auto [end, error] = std::from_chars(entry.data(), entry.data() + entry.size(), from);
         if (error != std::errc{} || end != entry.data() + entry.size() || from < 1 || from > 255)
-            return in.fail(where + ".tint", "'" + entry + "' is not a palette entry from 1 to 255");
+            return in.fail(where + ".tint", "'" + entry +
+                                                "' is not a palette entry: a 'tint' is by whole "
+                                                "numbers from 1 to 255, for example {\"216\": "
+                                                "\"panel\"}.");
         if (!read_colour(in, *tint, entry, theme, to, where + ".tint"))
             return false;
         out[static_cast<std::size_t>(from)] = static_cast<std::uint8_t>(std::max(to, 0));
@@ -157,7 +192,8 @@ void put_tint(content::image& picture, const tint_map& tint) {
 
 bool read_state(sequence::json_reader& in, const sequence::picture_source& from, const json& at,
                 const ui::control_theme& theme, ui::state_look& out, const std::string& where) {
-    if (!in.keys(at, {"text", "fill", "frame", "mark", "picture", "cut", "border", "tint"}, where))
+    if (!known_keys(in, at, {"text", "fill", "frame", "mark", "picture", "cut", "border", "tint"},
+                    where))
         return false;
     for (const auto& [key, to] : {std::pair{"text", &out.text}, std::pair{"fill", &out.fill},
                                   std::pair{"frame", &out.frame}, std::pair{"mark", &out.mark}}) {
@@ -166,6 +202,9 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
         int colour = 0;
         if (!read_colour(in, at, key, theme, colour, where))
             return false;
+        if (colour < 0 && std::string_view(key) == "text")
+            return in.fail(where, "'text' cannot be -1, as words are always drawn: give a palette "
+                                  "entry from 0 to 255, or the name of a colour of the theme.");
         *to = colour;
     }
     std::shared_ptr<const content::image> sheet;
@@ -197,10 +236,10 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
 bool read_controls_look(sequence::json_reader& in, const sequence::picture_source& from,
                         const json& at, const look_colours& colours, controls_look& out,
                         const std::string& where, bool named) {
-    if (!in.keys(at,
-                 {"name", "row", "pad", "gap", "clear", "backdrop", "tint", "theme", "scheme",
-                  "looks"},
-                 where))
+    if (!known_keys(in, at,
+                    {"name", "row", "pad", "gap", "clear", "backdrop", "tint", "theme", "scheme",
+                     "looks"},
+                    where))
         return false;
     std::string scheme;
     if (!in.words(at, "scheme", scheme, where))
@@ -210,7 +249,8 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
     if (scheme.empty())
         scheme = ui::default_scheme;
     if (ui::scheme_index(scheme) < 0)
-        return in.fail(where, ui::no_such_scheme(scheme));
+        return in.fail(where, "'scheme': " + ui::no_such_scheme(scheme));
+    out.scheme = scheme;
     const bool own = scheme == ui::default_scheme; // (which leaves a skin the colours it has)
     if (!own && !colours.palette)
         return in.fail(where, "a colour scheme is found in the page's palette: give 'palette' the "
@@ -236,6 +276,9 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
         !read_tint(in, at, theme, tint, where) ||
         !read_control_picture(in, from, at, "backdrop", out.backdrop, where))
         return false;
+    if (out.clear < 0)
+        return in.fail(where, "'clear' cannot be -1, as the page always has a ground: give a "
+                              "palette entry from 0 to 255, or the name of a colour of the theme.");
     if (out.backdrop) {
         auto drawn = std::make_shared<content::image>(*out.backdrop);
         put_tint(*drawn, tint);
@@ -245,10 +288,19 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
     if (looks == at.end())
         return true;
     if (!looks->is_object())
-        return in.fail(where, "'looks' must be looks by the name of a control's part");
+        return in.fail(where, "'looks' must be an object of looks by the names of a control's "
+                              "parts, for example {\"button\": {\"normal\": {\"fill\": 219}}}.");
     for (const auto& [name, look] : looks->items()) {
         const std::string at_look = where + ".looks." + name;
-        if (!in.keys(look, {"normal", "focused", "held", "greyed"}, at_look))
+        if (std::ranges::find(ui::look_parts(), std::string_view(name)) == ui::look_parts().end()) {
+            std::string all;
+            for (const auto part : ui::look_parts())
+                all += (all.empty() ? "" : ", ") + std::string(part);
+            return in.fail(where + ".looks", "no control has a part called '" + name +
+                                                 "'. The parts a look can be given for are " + all +
+                                                 ".");
+        }
+        if (!known_keys(in, look, {"normal", "focused", "held", "greyed"}, at_look))
             return false;
         constexpr const char* states[] = {"normal", "focused", "held", "greyed"};
         auto& kept = out.looks.looks[name];

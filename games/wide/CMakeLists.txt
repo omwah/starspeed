@@ -28,7 +28,7 @@ add_library(starspeed_game_wide_layouts STATIC
     supply/pack_palette.cpp supply/starting_goods_json.cpp supply/trade_refusals_json.cpp supply/system_view_layout_json.cpp
     supply/boxes_layout_json.cpp supply/place_encounter_json.cpp supply/encounter_numbers_json.cpp supply/cinematic_layout_json.cpp supply/talk_layout_json.cpp
     supply/ports_json.cpp
-    supply/chart_layout_json.cpp supply/control_page_json.cpp screens/control_page_screen.cpp screens/cockpit_layout_json.cpp
+    supply/chart_layout_json.cpp screens/cockpit_layout_json.cpp
     pack/pack_manifest.cpp pack/json_kinds.cpp pack/window_layout_json.cpp pack/font_atlas.cpp
     pack/pilot_json.cpp)
 add_library(starspeed::game_wide_layouts ALIAS starspeed_game_wide_layouts)
@@ -77,7 +77,7 @@ target_link_libraries(starspeed_game_wide_run PUBLIC starspeed::game_host starsp
 if(TARGET starspeed::game_script)
   # The parts of the scripts' API the wide side gives (the packs' 3D scenes and rooms), and the wide
   # world as the scripts' species fly it.
-  add_library(starspeed_game_wide_script STATIC script/lua_scene3d.cpp script/lua_room.cpp script/lua_controls.cpp
+  add_library(starspeed_game_wide_script STATIC script/lua_scene3d.cpp script/lua_room.cpp
               script/lua_wide_fight.cpp script/lua_wide_fields.cpp)
   add_library(starspeed::game_wide_script ALIAS starspeed_game_wide_script)
   target_include_directories(starspeed_game_wide_script PUBLIC ${PROJECT_SOURCE_DIR})

@@ -95,6 +95,8 @@ constexpr rgb default_colours[] = {
     {120, 38, 36}};
 
 constexpr int words_apart = 450, marks_apart = 300;
+/// Of the thumb of a scroll bar from the line it runs on, which is only to be seen beside it.
+constexpr int track_apart = 150;
 
 /// A colour's lightness, in 65535ths of white's. (Rounded to a whole number, so that every
 /// machine chooses the same entries.)
@@ -135,6 +137,9 @@ public:
         return best;
     }
 
+    /// The contrast of two entries.
+    int apart(int a, int b) const { return contrast(at(a), at(b)); }
+
 private:
     const rgb& at(int entry) const { return palette_.colors[static_cast<std::size_t>(entry)]; }
 
@@ -155,7 +160,7 @@ control_theme default_in(const chooser& find) {
         std::vector<int> against;
         int least = 0;
         for (const auto& pair : legible_colours())
-            if ((ground ? pair.ground : pair.mark) == name && (!ground || pair.least == words_apart)) {
+            if (pair.least != track_apart && (ground ? pair.ground : pair.mark) == name && (!ground || pair.least == words_apart)) {
                 against.push_back(out.find(ground ? pair.mark : pair.ground)->second);
                 least = std::max(least, pair.least);
             }
@@ -167,6 +172,9 @@ control_theme default_in(const chooser& find) {
         settle(pair.ground, true);
     for (const auto& pair : legible_colours())
         settle(pair.mark, false);
+    out.find("scroll_track")->second =
+        find.nearest(wanted(default_theme().find("scroll_track")->second),
+                     {out.find("scroll_bar")->second}, track_apart);
     return out;
 }
 
@@ -213,6 +221,7 @@ std::span<const legible_colour> legible_colours() {
         {"slider_thumb", "slider_track", marks_apart},
         {"slider_thumb_focus", "slider_track", marks_apart},
         {"scroll_bar", "panel", marks_apart},
+        {"scroll_bar", "scroll_track", track_apart},
     };
     return all;
 }
@@ -262,6 +271,9 @@ control_theme scheme_theme(std::string_view name, const content::palette& palett
     const int accent = find.nearest(s.accent, {ground, panel, raised, lit}, marks);
     const int pressed = find.nearest(s.ground, {accent}, words);
     const int edge = find.nearest(s.edge, {ground, panel}, marks);
+    const int track = find.apart(edge, dim) >= track_apart
+                          ? dim
+                          : find.nearest(s.raised, {edge}, track_apart);
     return {{"background", ground},
             {"backdrop_mid", panel},
             {"backdrop_low", raised},
@@ -328,7 +340,7 @@ control_theme scheme_theme(std::string_view name, const content::palette& palett
             {"tab_focus", lit},
             {"tab_focus_edge", accent},
             {"scroll_bar", edge},
-            {"scroll_track", dim}};
+            {"scroll_track", track}};
 }
 
 } // namespace starspeed::games::ui

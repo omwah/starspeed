@@ -1,5 +1,5 @@
 starspeed-input 1
-# expect-screen: controls.order_book
+# expect-screen: mod.small-trade.order_book
 # Small Trade: New game, then W opens the order book over the chart. Down twice and Return choose Glassware in the
 # table; Down past the rows below reaches the slider, and Right eight times wants eight. Down and Return take the text
 # field, a note is typed, and Return ends it. Up goes back to the top, where Right puts the page in the next colours.

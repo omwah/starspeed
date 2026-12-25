@@ -192,10 +192,8 @@ const written_kind written[] = {
      "mod_page quit_prompt"},
     {"controls page", "the page that shows the controls", "", "layouts/controls_test.json", false,
      "", "", "space shape area:object palette icon:object theme:object scheme:string skins:array"},
-    {"control page", "a script's page of controls", "control_page.schema.json",
-     "layouts/controls/*.json", false, "", "",
-     "space:array shape area:array palette:string skin scheme:string theme:object "
-     "controls:objects"},
+    {"form look", "how a script's form looks", "form_look.schema.json", "layouts/controls/*.json",
+     false, "", "", "space:array shape area:array palette:string skin scheme:string theme:object"},
     {"control skin", "a look of the controls", "control_skin.schema.json",
      "layouts/control_skins/*.json", false, "", "",
      "name:string row:integer pad:integer gap:integer clear backdrop:string tint:object "

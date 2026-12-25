@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
@@ -30,6 +31,7 @@ using control_files = std::function<std::optional<std::vector<std::uint8_t>>(con
 /// How a page of controls looks.
 struct controls_look {
     std::string name;
+    std::string scheme; ///< the colour scheme it is in
     int clear = 0;                                  ///< the page's ground
     std::shared_ptr<const content::image> backdrop; ///< over it, if any
     ui::control_skin looks;
@@ -65,6 +67,10 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
 /// `from`, each picture read once however often it is asked for (a skin cuts most of its parts from
 /// a few).
 sequence::picture_source once_each(sequence::picture_source from);
+
+/// Whether `in` is an object with no keys but `known`; else says so, and which there are.
+bool known_keys(sequence::json_reader& reader, const nlohmann::json& in,
+                std::initializer_list<std::string_view> known, const std::string& where);
 
 /// Reads the palette picture `key` names, if it is there.
 bool read_control_picture(sequence::json_reader& in, const sequence::picture_source& from,

@@ -1,8 +1,9 @@
--- The order book: a page of controls (docs/modding/experimental/controls.md), opened over the star
--- chart with the key W. The captain writes in it how many of each good they mean to have aboard.
+-- The order book: a form (docs/modding/experimental/controls.md), opened over the star chart with
+-- the key W. The captain writes in it how many of each good they mean to have aboard.
 --
--- What is on the page is layouts/controls/order_book.json; this script fills its table, answers the
--- controls and keeps what is written in the saved game (starspeed.store, as `orders`).
+-- The page's function describes all of the page from what is written, each time it is asked: as the
+-- page opens and after everything the player does there. What is written is kept in the saved game
+-- (starspeed.store, as `orders`). How the page looks is layouts/controls/order_book.json.
 local ss = starspeed
 
 local GOODS = {
@@ -12,74 +13,80 @@ local GOODS = {
   { id = "tea", name = "Moss tea" },
   { id = "cloth", name = "Spun cloth" },
 }
--- The ready-made colour schemes, and what the page calls them.
-local SCHEMES = { "midnight", "ember", "lagoon", "forest", "orchid", "slate",
-                  "brass", "rose", "phosphor", "paper", "glacier", "contrast" }
-local COLOURS = { "Midnight", "Ember", "Lagoon", "Forest", "Orchid", "Slate",
-                  "Brass", "Rose", "Phosphor", "Paper", "Glacier", "High contrast" }
 
-ss.controls("order_book", function(p)
-  -- (Read each time the page opens: a game loaded since has another store.)
+local SCHEMES = ss.control_schemes() -- the ready-made colour schemes, each { name =, label = }
+local COLOURS = {}                   -- what the player reads for each
+for i, scheme in ipairs(SCHEMES) do
+  COLOURS[i] = scheme.label
+end
+
+local at = 1 -- the good chosen in the table
+
+-- What is written of a good. (Read afresh each time: a game loaded since has another store.)
+local function order_of(good)
   local orders = ss.store.orders or {}
+  return orders[good.id] or { wanted = 0, note = "" }
+end
+
+local function write(good, key, value)
+  local orders = ss.store.orders or {}
+  local order = order_of(good)
+  order[key] = value
+  orders[good.id] = order
   ss.store.orders = orders
-  local at = 1 -- the good chosen in the table
+end
 
-  local function kept(good)
-    orders[good.id] = orders[good.id] or { wanted = 0, note = "" }
-    return orders[good.id]
+ss.page("order_book", function()
+  local rows, short, any = {}, 0, false
+  for i, good in ipairs(GOODS) do
+    local aboard, order = ss.hold.count(good.id) or 0, order_of(good)
+    rows[i] = { good.name, aboard, order.wanted > 0 and order.wanted or "-" }
+    short = short + math.max(0, order.wanted - aboard)
+    any = any or order.wanted > 0 or order.note ~= ""
   end
+  local good = GOODS[at]
+  local colours = ss.store.orders and ss.store.orders.scheme or 1
 
-  -- What follows from what is written: the table, the words at the foot and the Clear button.
-  local function show()
-    local rows, short, any = {}, 0, false
-    for i, good in ipairs(GOODS) do
-      local aboard, order = ss.hold.count(good.id) or 0, kept(good)
-      rows[i] = { good.name, aboard, order.wanted > 0 and order.wanted or "-" }
-      short = short + math.max(0, order.wanted - aboard)
-      any = any or order.wanted > 0 or order.note ~= ""
-    end
-    p.fill("goods", rows)
-    p.set("short", short > 0 and ("Still to buy: %d"):format(short) or "Nothing left to buy.")
-    p.enable("clear", any, "There is nothing to clear.")
-  end
-
-  local function choose(row)
-    at = row
-    local order = kept(GOODS[at])
-    p.set("chosen", GOODS[at].name)
-    p.set("wanted", order.wanted)
-    p.set("note", order.note)
-  end
-
-  local function colour(which)
-    orders.scheme = which
-    p.scheme(SCHEMES[which])
-  end
-
-  p.fill("colours", COLOURS)
-  p.set("colours", orders.scheme or 1)
-  colour(orders.scheme or 1)
-  choose(1)
-  show()
-
-  p.on("colours", colour)
-  p.on("goods", choose)
-  p.on("wanted", function(count)
-    kept(GOODS[at]).wanted = count
-    show()
-  end)
-  p.on("note", function(text)
-    kept(GOODS[at]).note = text
-    show()
-  end)
-  p.on("clear", function()
-    for _, good in ipairs(GOODS) do
-      orders[good.id] = nil
-    end
-    choose(at)
-    show()
-  end)
-  p.on("done", p.close)
+  return {
+    kind = "form",
+    layout = "order_book",
+    scheme = SCHEMES[colours].name,
+    items = {
+      { row = {
+        { words = "Order book" },
+        { choice = "Colours", choices = COLOURS, value = colours, width = 240,
+          tip = "The colours of this page.",
+          change = function(which)
+            local orders = ss.store.orders or {}
+            orders.scheme = which
+            ss.store.orders = orders
+          end },
+      } },
+      { list = rows, lines = 5, value = at,
+        columns = {
+          { text = "Goods", share = 3 }, { text = "Aboard", share = 2 }, { text = "Wanted", share = 2 },
+        },
+        choose = function(row) at = row end },
+      { panel = good.name, items = {
+        { slider = "Wanted", min = 0, max = 20, value = order_of(good).wanted,
+          tip = "How many you mean to have aboard.",
+          change = function(count) write(good, "wanted", count) end },
+        { text_field = "Note", letters = 24, value = order_of(good).note,
+          change = function(text) write(good, "note", text) end },
+      } },
+      { row = {
+        { words = short > 0 and ("Still to buy: %d"):format(short) or "Nothing left to buy." },
+        { button = "Clear all", look = "danger", width = 100,
+          enabled = any, why = "There is nothing to clear.",
+          choose = function()
+            for _, each in ipairs(GOODS) do
+              ss.store.orders[each.id] = nil
+            end
+          end },
+        { button = "Done", width = 100, choose = function() return "close" end },
+      } },
+    },
+  }
 end)
 
-ss.register_action("mod.small-trade.order_book", { "key:w" }, "chart", "controls.order_book")
+ss.register_action("mod.small-trade.order_book", { "key:w" }, "chart", "order_book")

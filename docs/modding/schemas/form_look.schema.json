@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The look of a form (layouts/controls/<name>.json)",
+  "description": "How a script's form (a page of the kind \"form\") looks and where it is laid out. The page's own table may give any of these keys itself, which go over the file's.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "space": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 16,
+        "maximum": 4096
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "The units the page is laid out in, across and down (those of the game's own pages if left out)."
+    },
+    "shape": {
+      "enum": [
+        "square",
+        "tall"
+      ]
+    },
+    "area": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "x, y, width and height of the part the controls are laid out in (the whole space less a margin if left out)."
+    },
+    "palette": {
+      "type": "string",
+      "description": "The picture of pictures/ whose palette the page is drawn in (that of the game's own pages if left out)."
+    },
+    "skin": {
+      "description": "The look: the name of a file of layouts/control_skins/, or the skin itself. Colours alone if left out.",
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "scheme": {
+      "type": "string",
+      "enum": [
+        "midnight",
+        "ember",
+        "lagoon",
+        "forest",
+        "orchid",
+        "slate",
+        "brass",
+        "rose",
+        "phosphor",
+        "paper",
+        "glacier",
+        "contrast"
+      ],
+      "description": "The colour scheme the page opens in (midnight if left out: the skin's own colours)."
+    },
+    "theme": {
+      "type": "object",
+      "description": "Colours by name (button, focus_edge...) that go over the skin's and the scheme's.",
+      "additionalProperties": {
+        "$ref": "#/$defs/colour"
+      }
+    }
+  },
+  "$defs": {
+    "colour": {
+      "description": "A colour: an entry of the page's palette, 0 to 255, -1 for one that is not drawn.",
+      "type": "integer",
+      "minimum": -1,
+      "maximum": 255
+    }
+  }
+}

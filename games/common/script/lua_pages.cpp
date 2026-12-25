@@ -1,9 +1,10 @@
 #include "games/common/script/lua_pages.h"
 
-#include "games/common/hooks/control_pages.h"
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/page_keys.h"
+#include "games/common/screens/form_json.h"
 #include "games/common/screens/mod_page.h"
+#include "games/common/script/lua_store.h"
 
 #include <algorithm>
 #include <expected>
@@ -21,7 +22,6 @@ using screens::page_content;
 using screens::page_words;
 using starspeed::script::lua_mod;
 using maker_of_pages = std::function<std::unique_ptr<ui::screen>(screens::page_source)>;
-using maker_of_controls = std::function<std::unique_ptr<ui::screen>(const std::string&)>;
 
 constexpr std::size_t most_entries = 4000; ///< lines, rows or cells of a page
 constexpr std::size_t most_letters = 2000; ///< of one piece of words
@@ -165,6 +165,13 @@ public:
 
     std::optional<page_content> show();
     page_answer choose(std::size_t index);
+    page_answer act(int function, const screens::form_value& value);
+    void refuse(const std::string& why) {
+        pages_->mod->switch_off({pages_->mod->id(),
+                                 starspeed::script::script_error_kind::host,
+                                 "page '" + name_ + "': " + why,
+                                 {}});
+    }
     const std::string& name() const { return name_; }
 
 private:
@@ -174,19 +181,15 @@ private:
             luaL_unref(pages_->mod->state(), LUA_REGISTRYINDEX, choice);
         choices_.clear();
     }
-    void refuse(const std::string& why) {
-        pages_->mod->switch_off({pages_->mod->id(),
-                                 starspeed::script::script_error_kind::host,
-                                 "page '" + name_ + "': " + why,
-                                 {}});
-    }
+    /// Runs the function `choices_[index]`, given `value`, and reads what it returns.
+    page_answer run(std::size_t index, const screens::form_value& value);
     read_result<page_content> read(lua_State* l);
 
     std::shared_ptr<lua_pages> pages_;
     std::string name_;
     int argument_; ///< in the registry (`LUA_REFNIL` for none)
     maker_of_pages maker_;
-    std::vector<int> choices_; ///< of a list's lines, in the registry
+    std::vector<int> choices_; ///< of a list's lines or a form's items, in the registry
 };
 
 /// The screen's source for a page; `argument` is a reference in the registry, which the page takes
@@ -199,6 +202,10 @@ screens::page_source source_of(std::shared_ptr<lua_pages> pages, std::string nam
     source.name = page->name();
     source.show = [page] { return page->show(); };
     source.choose = [page](std::size_t index) { return page->choose(index); };
+    source.act = [page](int function, const screens::form_value& value) {
+        return page->act(function, value);
+    };
+    source.refuse = [page](const std::string& why) { page->refuse(why); };
     return source;
 }
 
@@ -294,6 +301,15 @@ read_result<page_content> open_page::read(lua_State* l) {
             out.cells.push_back({*row - 1, *column - 1, std::move(*words)});
             return {};
         });
+    } else if (*kind == "form") {
+        out.what = page_content::kind::form;
+        auto form = store_to_json(l, table, false, nullptr, &choices_);
+        if (!form)
+            return std::unexpected("the table its function returned cannot be shown: " +
+                                   form.error() +
+                                   ". A form is made of words, numbers, true and false, functions, "
+                                   "and tables of those.");
+        out.form = std::make_shared<const nlohmann::json>(std::move(*form));
     } else {
         return std::unexpected("there is no kind of page '" + lettering(*kind) + "'");
     }
@@ -313,6 +329,7 @@ std::optional<page_content> open_page::show() {
     lua_State* const l = mod.state();
     lua_rawgeti(l, LUA_REGISTRYINDEX, function->second);
     lua_rawgeti(l, LUA_REGISTRYINDEX, argument_);
+    const auto drawn = pages_->runtime ? pages_->runtime->random_drawn() : 0;
     if (const auto ran = mod.call(1, 1); !ran) {
         mod.switch_off(ran.error());
         return std::nullopt;
@@ -323,10 +340,25 @@ std::optional<page_content> open_page::show() {
         refuse(content.error());
         return std::nullopt;
     }
+    if (content->what == page_content::kind::form && pages_->runtime &&
+        pages_->runtime->random_drawn() != drawn) {
+        refuse("its function drew a random number. The function of a form only says what is on the "
+               "page, and runs again after every change: draw the number in an item's 'change' or "
+               "'choose', and keep it in a variable the page shows.");
+        return std::nullopt;
+    }
     return std::move(*content);
 }
 
 page_answer open_page::choose(std::size_t index) {
+    return run(index, {});
+}
+
+page_answer open_page::act(int function, const screens::form_value& value) {
+    return run(static_cast<std::size_t>(function), value);
+}
+
+page_answer open_page::run(std::size_t index, const screens::form_value& value) {
     const auto close = [] { return page_answer{page_answer::what::close, nullptr}; };
     if (!live())
         return close();
@@ -335,7 +367,16 @@ page_answer open_page::choose(std::size_t index) {
     lua_mod& mod = *pages_->mod;
     lua_State* const l = mod.state();
     lua_rawgeti(l, LUA_REGISTRYINDEX, choices_[index]);
-    if (const auto ran = mod.call(0, 1); !ran) {
+    int given = 1;
+    if (const auto* const on = std::get_if<bool>(&value))
+        lua_pushboolean(l, *on ? 1 : 0);
+    else if (const auto* const number = std::get_if<int>(&value))
+        lua_pushinteger(l, *number);
+    else if (const auto* const text = std::get_if<std::string>(&value))
+        lua_pushlstring(l, text->data(), text->size());
+    else
+        given = 0;
+    if (const auto ran = mod.call(given, 1); !ran) {
         mod.switch_off(ran.error());
         return close();
     }
@@ -373,22 +414,6 @@ page_answer open_page::choose(std::size_t index) {
     return bad("a choice returns nothing, \"close\" or {open = <page>}");
 }
 
-/// Opens the page `name` of a menu's line or a key (`action`; empty: none): the mod's own page of
-/// that name, or else its page of controls.
-std::unique_ptr<ui::screen> open_page_named(const std::shared_ptr<lua_pages>& pages,
-                                            const std::string& name, const std::string& action,
-                                            const maker_of_pages& maker,
-                                            const maker_of_controls& controls) {
-    if (!pages->functions.contains(name))
-        if (const auto page = control_page_named(pages->mod->id(), name); !page.empty())
-            return controls ? controls(page) : nullptr;
-    if (!maker)
-        return nullptr;
-    auto source = source_of(pages, name, LUA_REFNIL, maker);
-    source.close_action = action; // (the key that opened the page closes it too)
-    return maker(std::move(source));
-}
-
 /// A mod's line under a menu's own.
 class mods_line final : public hooks::menu_lines_forward {
 public:
@@ -405,10 +430,8 @@ public:
         auto maker = view.page_maker();
         if (!maker)
             return lines;
-        lines.push_back({{label_, true},
-                         [pages = pages_, page = page_, maker = std::move(maker),
-                          controls = view.control_page_maker()] {
-                             auto screen = open_page_named(pages, page, {}, maker, controls);
+        lines.push_back({{label_, true}, [pages = pages_, page = page_, maker = std::move(maker)] {
+                             auto screen = maker(source_of(pages, page, LUA_REFNIL, maker));
                              return screen ? ui::screen_action::push(std::move(screen))
                                            : ui::screen_action::none();
                          }});
@@ -433,10 +456,22 @@ public:
         // (A key with Alt held is the program's.)
         const bool alt = in.code_down("key:left_alt") || in.code_down("key:right_alt");
         if (!alt && !pages_->there.expired() && pages_->mod->active() && in.pressed(action_))
-            if (auto screen = open_page_named(pages_, page_, action_, view.page_maker(),
-                                              view.control_page_maker()))
-                return screen;
+            if (auto maker = view.page_maker()) {
+                auto source = source_of(pages_, page_, LUA_REFNIL, maker);
+                source.close_action = action_; // (the key that opened the page closes it too)
+                if (auto screen = maker(std::move(source)))
+                    return screen;
+            }
         return base().pressed(view, in);
+    }
+
+    std::vector<std::unique_ptr<ui::screen>> all(hooks::campaign_view& view) override {
+        auto out = base().all(view);
+        if (!pages_->there.expired() && pages_->mod->active())
+            if (auto maker = view.page_maker())
+                if (auto screen = maker(source_of(pages_, page_, LUA_REFNIL, maker)))
+                    out.push_back(std::move(screen));
+        return out;
     }
 
 private:
@@ -445,11 +480,6 @@ private:
 };
 
 } // namespace
-
-std::string control_page_named(const std::string& mod, std::string_view page) {
-    const std::string own = "mod." + mod + "." + std::string(hooks::control_pages::screen_prefix);
-    return page.starts_with(own) ? std::string(page.substr(own.size())) : std::string();
-}
 
 std::string own_page(lua_State* l, const std::string& mod, int argument) {
     std::size_t size = 0;

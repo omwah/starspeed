@@ -3,7 +3,6 @@
 #include "games/wide/module/screen_walk.h"
 
 #include "games/common/campaign/campaign.h"
-#include "games/common/hooks/control_pages.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/screens/screens.h"
@@ -616,16 +615,11 @@ walk_report walk_screens(campaign& engine, int cluster, const screen_probe& prob
         else
             walk.not_made("ending", "not made: the game's pages gave no ending");
     }
-    // (Each page of controls a script registered, opened with nothing.)
-    if (const auto* const pages = engine.control_pages())
-        for (const auto& name : pages->names()) {
-            const std::string label = "controls (" + name + ")";
-            std::string why;
-            if (auto page = engine.make_control_page(name, {}, why))
-                walk.judge(label, std::move(page));
-            else
-                walk.not_made(label, "not made: " + why);
-        }
+    // (Each page of a mod's that a key or a menu's line opens.)
+    for (auto& page : engine.mod_pages()) {
+        const std::string label = "page (" + std::string(page->name()) + ")";
+        walk.judge(label, std::move(page));
+    }
     if (scenes)
         walk_scenes(walk, engine, *scenes, systems);
     if (rooms)

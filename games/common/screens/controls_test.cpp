@@ -40,7 +40,8 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
             !in.space(doc, out.space, "the file"))
             return false;
         if (!doc.contains("area") || !doc.at("area").is_object())
-            return in.fail("area", "'area' must be given");
+            return in.fail("area", "'area' is needed: the part of the page the controls are laid out in, "
+                                   "for example {\"cut\": [20, 20, 600, 320]}.");
         if (!read_control_cut(in, doc.at("area"), area, "area") ||
             !read_control_picture(in, from, doc, "palette", out.palette, "the file"))
             return false;
@@ -60,12 +61,16 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
         }
         const auto skins = doc.find("skins");
         if (skins == doc.end() || !skins->is_array() || skins->empty() || skins->size() > 8)
-            return in.fail("skins", "'skins' must be a list of 1 to 8");
+            return in.fail("skins", "'skins' must be a list of 1 to 8 skins, each written here or the "
+                                    "name of a file of layouts/control_skins/, for example "
+                                    "[\"pictures\"].");
         look_colours colours;
         colours.palette = out.palette ? &*out.palette->pal : nullptr;
         colours.over = &doc;
         if (!in.words(doc, "scheme", colours.scheme, "the file"))
             return false;
+        if (!colours.scheme.empty() && ui::scheme_index(colours.scheme) < 0)
+            return in.fail("the file", "'scheme': " + ui::no_such_scheme(colours.scheme));
         // (A skin is written here, or named: a file of layouts/control_skins/.)
         std::vector<json> written;
         for (std::size_t i = 0; i < skins->size(); ++i) {
@@ -138,7 +143,7 @@ ui::control_page controls_test_screen::describe() const {
         page.scroll("Crates", 6);
         for (int i = 1; i <= 12; ++i) {
             const auto name = "Crate " + std::to_string(i);
-            page.line(name, {name}, {1});
+            page.line(name, {name}, {1}, {.chosen = name == values_.crate});
         }
         page.end();
         page.end();
@@ -152,7 +157,8 @@ ui::control_page controls_test_screen::describe() const {
                      {"Glassware", "30", "0"}, {"Copper wire", "18", "5"},
                      {"Moss tea", "9", "1"},   {"Spun cloth", "22", "2"}};
         for (const auto& g : goods)
-            page.line(g.item, {g.item, g.price, g.held}, shares);
+            page.line(g.item, {g.item, g.price, g.held}, shares,
+                      {.chosen = g.item == values_.good});
         page.end();
         page.end();
         page.end();
@@ -199,6 +205,10 @@ ui::screen_action controls_test_screen::update(ui::screen_context& ctx) {
             break;
         case ui::control_event::kind::chosen:
             values_.last = name;
+            if (e.id.find("/Crates/") != std::string::npos)
+                values_.crate = name;
+            else if (e.id.find("/Goods/") != std::string::npos)
+                values_.good = name;
             if (name == "Reset name")
                 values_.ship = controls_test_values{}.ship;
             break;

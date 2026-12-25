@@ -9,6 +9,7 @@
 #include "games/common/script/lua_pages.h"
 #include "games/common/script/lua_species.h"
 #include "games/common/script/lua_store.h"
+#include "games/common/ui/control_schemes.h"
 
 // (Lua is built here as C++: its headers are included as they are.)
 #include <algorithm>
@@ -718,6 +719,21 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         pages->functions[name] = luaL_ref(l, LUA_REGISTRYINDEX);
         return 0;
     });
+    // (The colour schemes a form may be drawn in.)
+    mod.define("control_schemes", [unsettled](lua_State* l) {
+        unsettled("control_schemes");
+        lua_newtable(l);
+        lua_Integer at = 0;
+        for (const auto& scheme : ui::control_schemes()) {
+            lua_createtable(l, 0, 2);
+            lua_pushlstring(l, scheme.name.data(), scheme.name.size());
+            lua_setfield(l, -2, "name");
+            lua_pushlstring(l, scheme.label.data(), scheme.label.size());
+            lua_setfield(l, -2, "label");
+            lua_rawseti(l, -2, ++at);
+        }
+        return 1;
+    });
     mod.define("menu_line", [this, &mod, registered, pages, unsettled](lua_State* l) {
         unsettled("menu_line");
         static constexpr const char* menus[] = {"main_menu", "pause_menu", nullptr};
@@ -1120,6 +1136,7 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
     const auto pages = std::make_shared<lua_pages>();
     pages->mod = &mod;
     pages->there = there_;
+    pages->runtime = &runtime_;
     give_functions(mod, pages, manifest.experimental);
     give_game(mod);
     mod.push_program_table();
@@ -1143,14 +1160,8 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
             part->forget(mod);
         return core::fail(core::errc::invalid, "mod '" + id + "': " + ran.error().message);
     }
-    // (A line or a key opens a page of the mod's, or its page of controls `controls.<name>`.)
-    const auto controls = control_pages();
-    const auto opens_controls = [&](const std::string& opened) {
-        const auto name = control_page_named(mod.id(), opened);
-        return controls && !name.empty() && controls->mod_of(name) == mod.id();
-    };
     for (const auto& opened : pages->opened)
-        if (!pages->functions.contains(opened) && !opens_controls(opened)) {
+        if (!pages->functions.contains(opened)) {
             const std::string why = "it opens the page '" + opened + "', which it never registered";
             mod.switch_off({id, starspeed::script::script_error_kind::host, why, {}});
             for (const auto& part : parts_)
@@ -1173,13 +1184,6 @@ std::unique_ptr<hooks::scene3d_scripts> lua_mod_loader::scenes3d() const {
     for (const auto& part : parts_)
         if (auto scenes = part->scenes3d())
             return scenes;
-    return nullptr;
-}
-
-std::unique_ptr<hooks::control_pages> lua_mod_loader::control_pages() const {
-    for (const auto& part : parts_)
-        if (auto pages = part->control_pages())
-            return pages;
     return nullptr;
 }
 
