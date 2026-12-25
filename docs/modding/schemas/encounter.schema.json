@@ -75,7 +75,7 @@
       }
     },
     "bodies": {
-      "description": "How hard bodies of the system pull while the encounter is on.",
+      "description": "How hard bodies of the system pull while the encounter is on, and where they stand then.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -84,6 +84,8 @@
         "sys.sun": {"$ref": "#/$defs/body"}
       }
     },
+    "improves": {"description": "Makes this file the improved version of another encounter, named by its file without .json. The game plays this one, under the other's name, and not the other.", "type": "string", "minLength": 1},
+    "base_print": {"description": "Which version of the encounter named by 'improves' this one was copied from, so that a change to it can be told. starspeed-studio writes it.", "type": "string"},
     "keeps": {
       "description": "What stays once it is over. Each is true unless said otherwise.",
       "type": "object",
@@ -108,9 +110,10 @@
     "body": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["mass_percent"],
+      "anyOf": [{"required": ["mass_percent"]}, {"required": ["place"]}],
       "properties": {
-        "mass_percent": {"type": "integer", "minimum": 0, "maximum": 100000}
+        "mass_percent": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "place": {"$ref": "system_bodies.schema.json#/$defs/place"}
       }
     }
   }

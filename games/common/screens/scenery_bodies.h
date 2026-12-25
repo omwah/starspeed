@@ -56,6 +56,10 @@ struct wide_scenery_bodies {
         /// What the scripts call it: `sys.world`, `sys.world_still`, `sys.second` or `sys.sun`
         /// (told as its docking place is used, and the name a 3D scene gives it).
         std::string id;
+        /// Where it is on the map of the system, and its radius there: whole units from the
+        /// middle of the space, as a pack's layout places it (body_layout.h).
+        std::array<int, 3> map_at{};
+        std::int64_t map_radius = 0;
     };
     std::string set;
     std::vector<item> items;
@@ -83,12 +87,29 @@ struct wide_sky_bodies {
         std::array<double, 3> light{0, 0, 1};
         /// What the scripts call it: `sys.world`, `sys.world_still` or `sys.sun`.
         std::string id;
+        /// As `wide_scenery_bodies::item` has them: a sky body stands farther off than the map
+        /// shows it, in the same direction and looking as large.
+        std::array<int, 3> map_at{};
+        std::int64_t map_radius = 0;
     };
     std::vector<item> items;
 };
 
 /// A star system's bodies, as a flight there has them (both empty: the system shows none): see
 /// system_look.h.
+/// The direction the world of the system named `name` (in small letters) lies in, out of the
+/// scenery's `directions` (none: it gives none): a sum of the name's letters picks it, which does
+/// not change from run to run or machine to machine.
+inline std::optional<std::array<int, 3>>
+system_direction(const std::vector<std::array<int, 3>>& directions, const std::string& name) {
+    if (directions.empty())
+        return std::nullopt;
+    std::uint32_t sum = 2166136261u;
+    for (const unsigned char ch : name)
+        sum = (sum ^ ch) * 16777619u;
+    return directions[sum % directions.size()];
+}
+
 struct system_look {
     wide_scenery_bodies bodies;
     wide_sky_bodies sky;

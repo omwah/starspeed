@@ -1,0 +1,286 @@
+#include "studio/window/layout_scene.h"
+
+#include "games/common/campaign/campaign.h"
+#include "games/common/combat/placed_ship.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/hooks/fight_rules.h"
+#include "games/common/host/game_host.h"
+#include "games/common/ui/screen.h"
+#include "games/wide/combat/wide_fight.h"
+#include "games/wide/combat/wide_species.h"
+#include "games/wide/scene3d/scene3d_script.h"
+#include "studio/window/stage.h"
+#include "studio/window/strings.h"
+
+#include <map>
+#include <optional>
+#include <span>
+#include <utility>
+
+namespace starspeed::studio {
+
+namespace {
+
+namespace s3d = games::scene3d;
+
+/// What the game is asked for and what it says, shared with the scene being played.
+struct shared {
+    layout_shot shot;
+    std::string system;
+    games::supply::body_places moved;
+    /// `<species>/<kind>` to the set and number of its model.
+    std::map<std::string, std::pair<std::string, std::string>> models;
+    std::vector<layout_body> bodies;
+    std::string trouble;
+    games::host::game_host* host = nullptr;
+};
+
+/// The model each kind of each species is placed with: its script places one ship of the kind in a
+/// world of its own, which is then looked at.
+void find_models(shared& on, const s3d::director& d) {
+    auto& host = *on.host;
+    const auto& known = host.data();
+    auto& services = host.services();
+    if (!services.has<games::hooks::fight_rules>())
+        return;
+    const auto rules = ext::service_ref<games::hooks::fight_rules>(services);
+    const std::map<std::string, core::byte_vector> no_files;
+    for (const auto& traits : known.species_list) {
+        const auto made = rules->species(
+            traits.number,
+            {host.species_maker_catalog().stats(), no_files,
+             [&known](games::hooks::species_number n) { return known.traits(n); }});
+        const auto* const wide = made ? made->wide() : nullptr;
+        if (!wide || !wide->places())
+            continue;
+        for (const auto& kind : wide->kinds()) {
+            s3d::world scratch(d.setup().env, d.setup().ticks_per_second);
+            auto& w = scratch.fight().world_ref();
+            const games::combat::placed_ship one{kind.name, {0, 5000, 0}, 0, 0};
+            wide->place_wide(w, std::span(&one, 1));
+            for (int i = 0; i < w.count; ++i) {
+                const auto object = scratch.fight().at(i);
+                if (object.category != 5 || object.owner != traits.number)
+                    continue;
+                const auto& files = traits.presentation.fleet_files;
+                const bool fleet = (object.model >> 8) != 0 && !files.empty();
+                on.models[traits.name + "/" + kind.name] = {
+                    fleet ? "fleet." + files.front() : std::string("ships"),
+                    std::to_string(object.model & 0x7F)};
+                break;
+            }
+        }
+    }
+}
+
+class arranging final : public s3d::scene_script {
+public:
+    explicit arranging(std::shared_ptr<shared> on) : on_(std::move(on)) {
+        options_.skip = s3d::scene_options::skip_by::none;
+    }
+    const std::string& name() const override { return name_; }
+    const s3d::scene_options& options() const override { return options_; }
+    state resume(s3d::director& d) override {
+        if (!begun_) {
+            begun_ = true;
+            begin(d);
+        }
+        sync(d);
+        d.wait_ticks(1);
+        return state::waiting;
+    }
+    void skipped(s3d::director&) override {}
+    void ended(s3d::director&) override {}
+    void drop() override {}
+
+private:
+    int add(s3d::director& d, const std::string& id, const std::string& set,
+            const std::string& entry, const std::string& owner, bool shown) {
+        s3d::body_record b;
+        b.id = id;
+        b.set = set;
+        b.entry = entry;
+        b.owner = owner;
+        b.shown = shown;
+        const auto made = d.bodies().add(b, d.setup().models, d.tick());
+        if (!made) {
+            on_->trouble = made.error().message;
+            return -1;
+        }
+        return *made;
+    }
+
+    void begin(s3d::director& d) {
+        find_models(*on_, d);
+        if (!on_->system.empty()) {
+            s3d::system_record at;
+            at.at = s3d::system_record::at_kind::name;
+            at.name = on_->system;
+            at.frozen = true;
+            at.moved = on_->moved;
+            if (const auto ok = d.set_system(at); ok)
+                for (const char* id : {"sys.world", "sys.second", "sys.sun"}) {
+                    layout_body body{id, {}, 0};
+                    if (const int slot = d.bodies().slot_of(id); slot >= 0) {
+                        const auto p = d.bodies().at(slot);
+                        body.at = {static_cast<double>(p.x) / 256,
+                                   static_cast<double>(p.y) / 256,
+                                   static_cast<double>(p.z) / 256};
+                        body.radius = d.bodies().radius(slot);
+                    } else if (const int away = d.bodies().sky_of(id); away >= 0) {
+                        const auto p = d.bodies().sky_at(away);
+                        body.at = {static_cast<double>(p[0]), static_cast<double>(p[1]),
+                                   static_cast<double>(p[2])};
+                    } else {
+                        continue;
+                    }
+                    on_->bodies.push_back(body);
+                }
+        }
+        // (The player's ship is model 1 of the ship's own set, as in a fight.)
+        add(d, "player", "ships", "1", "player", true);
+        eye_ = add(d, "studio.eye", "ships", "1", "none", false);
+        aim_ = add(d, "studio.aim", "ships", "1", "none", false);
+        s3d::camera_record camera;
+        camera.id = "studio";
+        camera.of = "studio.eye";
+        camera.look = "studio.aim";
+        camera.view.fov = 50; // (`layout::lens::fov`)
+        camera.view.avoid_hulls = false;
+        camera.view.shake = 0;
+        camera.view.at = {0, 0, 0};
+        if (const auto made = d.add_camera(camera))
+            d.view(*made);
+        else
+            on_->trouble = made.error().message;
+    }
+
+    static void put(s3d::director& d, int slot, const std::array<int, 3>& at, int heading,
+                    int pitch) {
+        if (slot < 0)
+            return;
+        d.bodies().place(slot, s3d::fine_place({at[0], at[1], at[2]}),
+                         std::array<s3d::angle, 3>{static_cast<s3d::angle>(heading),
+                                                   static_cast<s3d::angle>(pitch), 0},
+                         d.tick());
+    }
+
+    void sync(s3d::director& d) {
+        const auto& shot = on_->shot;
+        put(d, eye_, shot.eye, 0, 0);
+        put(d, aim_, shot.aim, 0, 0);
+        const std::size_t others = shot.ships.empty() ? 0 : shot.ships.size() - 1;
+        for (std::size_t i = others; i < placed_.size(); ++i)
+            if (const int slot = d.bodies().slot_of("ship." + std::to_string(i + 1)); slot >= 0)
+                d.bodies().remove(slot);
+        placed_.resize(others);
+        for (std::size_t i = 0; i < shot.ships.size(); ++i) {
+            const auto& ship = shot.ships[i];
+            const std::string id = i == 0 ? "player" : "ship." + std::to_string(i);
+            int slot = d.bodies().slot_of(id);
+            if (i > 0) {
+                const auto found = on_->models.find(ship.species + "/" + ship.kind);
+                const std::string now = found == on_->models.end()
+                                            ? std::string()
+                                            : found->second.first + ":" + found->second.second;
+                if (slot >= 0 && placed_[i - 1] != now) {
+                    d.bodies().remove(slot);
+                    slot = -1;
+                }
+                if (slot < 0 && !now.empty())
+                    slot = add(d, id, found->second.first, found->second.second, ship.species,
+                               true);
+                placed_[i - 1] = now;
+            }
+            if (slot >= 0) {
+                d.bodies().show(slot, ship.shown);
+                put(d, slot, ship.place, ship.heading, ship.pitch);
+            }
+        }
+    }
+
+    std::shared_ptr<shared> on_;
+    std::string name_ = "studio_layout";
+    s3d::scene_options options_;
+    bool begun_ = false;
+    int eye_ = -1, aim_ = -1;
+    std::vector<std::string> placed_; ///< the model each ship's body was made with
+};
+
+} // namespace
+
+struct layout_scene::state {
+    std::unique_ptr<stage> on;
+    std::shared_ptr<shared> with = std::make_shared<shared>();
+    std::optional<layout_shot> last;
+    const content::image* picture = nullptr;
+    double squash = 1;
+    int drawn = 0;
+};
+
+layout_scene::layout_scene(std::unique_ptr<state> held) : state_(std::move(held)) {}
+layout_scene::~layout_scene() = default;
+
+core::result<std::unique_ptr<layout_scene>>
+layout_scene::open(const project& pack, const std::string& system,
+                   const games::supply::body_places& moved,
+                   std::shared_ptr<render::gpu_surface> gpu) {
+    auto on = stage::open(pack, std::move(gpu));
+    if (!on)
+        return std::unexpected(on.error());
+    auto held = std::make_unique<state>();
+    held->on = std::move(*on);
+    held->with->system = system;
+    held->with->moved = moved;
+    held->with->host = &held->on->host();
+    const auto layout = pack.read("layouts/cockpit.json");
+    held->squash =
+        layout && *layout && (**layout).find("\"square\"") != std::string::npos ? 1.0 : 0.75;
+    auto with = held->with;
+    const auto shown = held->on->show(
+        [with](games::common::campaign& game)
+            -> core::result<std::unique_ptr<games::ui::screen>> {
+            std::string why;
+            auto screen = game.make_scene3d(std::make_shared<arranging>(with), why);
+            if (!screen)
+                return core::fail(core::errc::invalid, tr("error.cannot_show_layout", {why}));
+            return screen;
+        });
+    if (!shown)
+        return std::unexpected(shown.error());
+    return std::unique_ptr<layout_scene>(new layout_scene(std::move(held)));
+}
+
+const content::image* layout_scene::picture(const layout_shot& shot) {
+    state& s = *state_;
+    if (s.last && *s.last == shot)
+        return s.picture;
+    s.last = shot;
+    s.with->shot = shot;
+    if (const auto ran = s.on->seek(s.on->at() + 1); !ran) {
+        s.with->trouble = ran.error().message;
+        return s.picture = nullptr;
+    }
+    ++s.drawn;
+    return s.picture = s.on->picture();
+}
+
+int layout_scene::drawn() const {
+    return state_->drawn;
+}
+const std::string& layout_scene::trouble() const {
+    return state_->with->trouble;
+}
+const std::vector<layout_body>& layout_scene::bodies() const {
+    return state_->with->bodies;
+}
+double layout_scene::squash() const {
+    return state_->squash;
+}
+std::string layout_scene::model(const std::string& species, const std::string& kind) const {
+    const auto found = state_->with->models.find(species + "/" + kind);
+    return found == state_->with->models.end() ? std::string()
+                                               : found->second.first + ":" + found->second.second;
+}
+
+} // namespace starspeed::studio

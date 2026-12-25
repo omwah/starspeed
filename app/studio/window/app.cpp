@@ -346,6 +346,8 @@ void app::show_talk(const std::string& name, const std::string& state) {
 
 void app::reload() {
     on_.encounters.reset(); // (the species' scripts may have changed)
+    if (encounters_)
+        encounters_->forget_layout();
     changed();
 }
 

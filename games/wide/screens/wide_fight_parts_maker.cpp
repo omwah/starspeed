@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -93,13 +94,48 @@ std::array<std::int32_t, 3> second_body_at(const std::array<int, 3>& direction,
     return out;
 }
 
+/// The farthest a body of the sky stands, in units.
+constexpr std::int64_t sky_reach = std::int64_t{1} << 40;
+
+/// A place of the map (whole units) in the fight's fine units.
+std::array<std::int32_t, 3> fine_of(const std::array<int, 3>& place) {
+    return {place[0] * 256, place[1] * 256, place[2] * 256};
+}
+
+/// Fine units as the nearest whole units of the map.
+std::array<int, 3> map_of(const std::array<std::int32_t, 3>& at) {
+    std::array<int, 3> out{};
+    for (std::size_t i = 0; i < 3; ++i)
+        out[i] = static_cast<int>((std::int64_t{at[i]} + (at[i] < 0 ? -128 : 128)) / 256);
+    return out;
+}
+
+/// The way from `from` to `to`, of length 1 (both in fine units); ahead where they are one place.
+std::array<double, 3> way_between(const std::array<std::int32_t, 3>& from,
+                                  const std::array<std::int32_t, 3>& to) {
+    std::array<double, 3> out{};
+    double squared = 0;
+    for (std::size_t i = 0; i < 3; ++i) {
+        out[i] = static_cast<double>(to[i]) - static_cast<double>(from[i]);
+        squared += out[i] * out[i];
+    }
+    if (squared <= 0)
+        return {0, 1, 0};
+    const double length = std::sqrt(squared);
+    for (auto& part : out)
+        part /= length;
+    return out;
+}
+
 /// Gives `a` the bodies of a system as bodies of the fight's space, where the pack's
 /// `scenery.bodies` asks for it and the set has the world's mesh: the world and its still mesh
 /// `world_distance` away, a second body of the place (Harbour's ark) where its place puts it, the
 /// sun `sun_distance` away (in the direction `sun_toward`, where the system has a sun) of the size
 /// that looks as large as it does at the world's distance. Each model's +y points the way its
 /// place's `axis` is seen and its +z faces the ship as far as that allows (`scenery_facing`).
-/// `turned` gives a body (by its id) a starting turn of its own in place of the data's.
+/// `turned` gives a body (by its id) a starting turn of its own in place of the data's, `moved`
+/// a place on the system's map in place of the scenery's (the second body does not follow a moved
+/// world, nor does the sun).
 void give_scenery_bodies(system_look& a, const supply::content_source& content,
                          const supply::cockpit_content::scenery_look& look,
                          const supply::cockpit_content::scenery_look::models_look::place& place,
@@ -108,7 +144,8 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
                          const std::array<int, 3>& direction,
                          const std::optional<std::array<std::int32_t, 3>>& sun_toward,
                          const std::string& system,
-                         const std::map<std::string, int, std::less<>>& turned) {
+                         const std::map<std::string, int, std::less<>>& turned,
+                         const supply::body_places& moved) {
     using item = wide_scenery_bodies::item;
     const auto list = content.mesh_names(look.models.set);
     const int world = mesh_number(list, place.model);
@@ -117,6 +154,10 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
     const auto turned_of = [&turned](std::string_view id, int data) {
         const auto own = turned.find(id);
         return own != turned.end() ? own->second : data;
+    };
+    const auto moved_to = [&moved](std::string_view id) -> const std::array<int, 3>* {
+        const auto own = moved.find(id);
+        return own != moved.end() ? &own->second : nullptr;
     };
     const auto& bodies = look.bodies;
     auto& out = a.bodies;
@@ -135,26 +176,60 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
         const int cosine = static_cast<int>(combat::wide::cos30(turn) >> 15);
         i.facing = scenery_facing(towards, axis, sine, cosine);
         i.turn_seconds = seconds;
+        i.map_at = map_of(at);
+        i.map_radius = radius;
         return i;
     };
-    auto first =
-        make(world, look.world_radius, placed_along(direction, bodies.world_distance), direction,
-             place.axis, turned_of("sys.world", place.turned), place.turn_seconds);
+    const auto* const world_moved = moved_to("sys.world");
+    const auto* const sun_moved = moved_to("sys.sun");
+    const auto world_at =
+        world_moved ? fine_of(*world_moved) : placed_along(direction, bodies.world_distance);
+    const auto& world_toward = world_moved ? *world_moved : direction;
+    const int sun = mesh_number(list, place.sun);
+    const bool has_sun = sun >= 0 && sun_toward.has_value();
+    std::array<int, 3> sun_to{};
+    std::array<std::int32_t, 3> sun_at{};
+    if (has_sun) {
+        sun_to = {(*sun_toward)[0], (*sun_toward)[1], (*sun_toward)[2]};
+        sun_at = placed_along(sun_to, bodies.sun_distance);
+        if (sun_moved)
+            sun_to = *sun_moved, sun_at = fine_of(*sun_moved);
+    }
+    // (The way to a body's light: the pack's own, unless the body or its sun has been moved, and
+    // then the way from the one to the other.)
+    const auto light_of = [&](const std::array<int, 3>& toward, const std::array<int, 3>& seen,
+                              const std::array<std::int32_t, 3>& at, bool body_moved) {
+        if (has_sun && (body_moved || sun_moved))
+            return way_between(at, sun_at);
+        return world_direction(toward, seen);
+    };
+    auto first = make(world, look.world_radius, world_at, world_toward, place.axis,
+                      turned_of("sys.world", place.turned), place.turn_seconds);
     first.mass = place.world_mass >= 0 ? place.world_mass : bodies.world_mass;
     first.eye_lit = place.lit_from_eye;
     if (!place.lit_from_eye)
-        first.light = world_direction(direction, place.light);
+        first.light = light_of(world_toward, place.light, world_at, world_moved != nullptr);
     // The sky's bodies: at their true size, as far off as makes them look as large as the look
     // does (their radius over the look's, times the look's distance), by the same attitudes.
     const auto skied = [&](const item& like, int mesh, std::int64_t radius, std::int64_t seen,
                            std::int64_t seen_distance, const std::array<int, 3>& toward,
+                           const std::array<int, 3>* moved_place,
                            const supply::cockpit_content::scenery_look::sky_look::body& body,
                            const char* id) {
         wide_sky_bodies::item i;
         i.mesh = mesh;
         i.list_radius = list[static_cast<std::size_t>(mesh)].second;
         i.radius = radius;
-        i.at = sky_along(toward, radius * seen_distance / std::max<std::int64_t>(1, seen));
+        // (A moved body is as far off as makes it look as large as it would at its place on the
+        // map; no farther than the sky reaches.)
+        const std::int64_t shown_at =
+            moved_place
+                ? combat::wide::length({(*moved_place)[0], (*moved_place)[1], (*moved_place)[2]})
+                : seen_distance;
+        i.at = sky_along(toward,
+                         std::min(radius * shown_at / std::max<std::int64_t>(1, seen), sky_reach));
+        i.map_at = like.map_at;
+        i.map_radius = like.map_radius;
         i.facing = like.facing;
         i.turn_seconds = like.turn_seconds;
         i.mass = body.mass;
@@ -168,7 +243,8 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
     if (sky && sky->has_world) {
         out.set = look.models.set;
         a.sky.items.push_back(skied(first, world, sky->world.radius, look.world_radius,
-                                    bodies.world_distance, direction, sky->world, "sys.world"));
+                                    bodies.world_distance, world_toward, world_moved, sky->world,
+                                    "sys.world"));
     } else {
         first.radar = 1;
         first.radar_colour = place.world_radar_colour;
@@ -176,14 +252,14 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
         out.items.push_back(first);
     }
     if (const int still = mesh_number(list, place.still); still >= 0) {
-        auto second = make(still, look.world_radius, placed_along(direction, bodies.world_distance),
-                           direction, place.axis, 0, 0);
+        auto second = make(still, look.world_radius, world_at, world_toward, place.axis, 0, 0);
         second.solid = false;
         second.mass = 0; // (the world's mass is its first body's)
         second.eye_lit = first.eye_lit, second.light = first.light;
         if (sky && sky->has_world) {
-            auto stood = skied(second, still, sky->world.radius, look.world_radius,
-                               bodies.world_distance, direction, sky->world, "sys.world_still");
+            auto stood =
+                skied(second, still, sky->world.radius, look.world_radius, bodies.world_distance,
+                      world_toward, world_moved, sky->world, "sys.world_still");
             stood.mass = 0;
             stood.radar = false; // (the world's mark is its first body's)
             a.sky.items.push_back(stood);
@@ -195,13 +271,17 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
     // (A second body, solid as the world is: ships are kept out of a sphere of its radius.)
     if (ark)
         if (const int mesh = mesh_number(list, ark->model); mesh >= 0) {
-            auto body =
-                make(mesh, ark->body_radius,
-                     second_body_at(direction, bodies.world_distance,
-                                    look.second.place_distance > 0 ? look.second.place_distance
-                                                                   : bodies.world_distance,
-                                    ark->at),
-                     direction, ark->axis, turned_of("sys.second", ark->turned), ark->turn_seconds);
+            // (It keeps its attitude wherever it is put, so that its docking place faces the
+            // same way.)
+            const auto* const ark_moved = moved_to("sys.second");
+            const auto ark_at = ark_moved ? fine_of(*ark_moved)
+                                          : second_body_at(direction, bodies.world_distance,
+                                                           look.second.place_distance > 0
+                                                               ? look.second.place_distance
+                                                               : bodies.world_distance,
+                                                           ark->at);
+            auto body = make(mesh, ark->body_radius, ark_at, direction, ark->axis,
+                             turned_of("sys.second", ark->turned), ark->turn_seconds);
             body.mass = ark->body_mass;
             body.radar = 2; // (a blip like a ship's)
             body.radar_colour = ark->radar_colour;
@@ -237,23 +317,23 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
                 body.ports.push_back(std::move(port));
             }
             if (!ark->lit_from_eye)
-                body.light = world_direction(direction, ark->light);
+                body.light = light_of(direction, ark->light, ark_at, ark_moved != nullptr);
             body.id = "sys.second";
             out.items.push_back(body);
         }
-    if (const int sun = mesh_number(list, place.sun); sun >= 0 && sun_toward) {
-        const std::array<int, 3> toward{(*sun_toward)[0], (*sun_toward)[1], (*sun_toward)[2]};
+    if (has_sun) {
         const auto radius = look.sun.body_radius * bodies.sun_distance / bodies.world_distance;
-        auto body = make(sun, radius, placed_along(toward, bodies.sun_distance), toward, {0, 1, 0},
-                         turned_of("sys.sun", 0), look.sun.turn_seconds);
+        auto body = make(sun, radius, sun_at, sun_to, {0, 1, 0}, turned_of("sys.sun", 0),
+                         look.sun.turn_seconds);
         body.mass = place.sun_mass >= 0 ? place.sun_mass : bodies.sun_mass;
         if (sky && sky->has_sun) {
             // (The sun looks as large at its distance as `body_radius` at the world's.)
             const std::int64_t seen =
                 std::max<std::int64_t>(1, std::int64_t{look.sun.body_radius} * bodies.sun_distance /
                                               bodies.world_distance);
-            auto stood = skied(body, sun, sky->sun.radius, seen, bodies.sun_distance, toward,
-                               sky->sun, "sys.sun");
+            body.map_radius = seen;
+            auto stood = skied(body, sun, sky->sun.radius, seen, bodies.sun_distance, sun_to,
+                               sun_moved, sky->sun, "sys.sun");
             stood.eye_lit = true;
             a.sky.items.push_back(stood);
         } else {
@@ -272,7 +352,8 @@ public:
                    const supply::cockpit_content::scenery_look& look, const std::string& name,
                    const supply::cockpit_content::scenery_look::models_look::place& place,
                    const std::array<int, 3>& direction,
-                   const std::map<std::string, int, std::less<>>& turned) const override {
+                   const std::map<std::string, int, std::less<>>& turned,
+                   const supply::body_places& moved) const override {
         system_look out;
         // (The sun stands beside the world on the side the world's light comes from, by whole
         // numbers alone.)
@@ -288,7 +369,7 @@ public:
         give_scenery_bodies(out, content, look, place,
                             ark != look.second.places.end() ? &ark->second : nullptr,
                             sky != look.sky.places.end() ? &sky->second : nullptr, direction,
-                            sun_toward, name, turned);
+                            sun_toward, name, turned, moved);
         return out;
     }
 

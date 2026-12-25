@@ -42,6 +42,7 @@ A key that begins with `_` and holds text is a comment.
 | `priority` | where several could happen, the higher goes first, then by name | 0 |
 | `notice` | what the cockpit says as the ship arrives | the usual greeting is not said |
 | `keeps` | what stays once it is over: `damage`, `cargo`, `losses` | all stay |
+| `improves`, `base_print` | makes the file an [improved version](#improved-versions) of another | an encounter of its own |
 
 ## The ships
 
@@ -98,7 +99,7 @@ in no fight ends the encounter for all of them.
 ## Changed numbers
 
 An encounter may change the player's ship and the bodies of the system while it is on, for example a faster tug beside
-a heavier world. Nothing here is kept: the pack's own numbers and the ship's own parts are back afterwards.
+a heavier world that stands nearer. Nothing here is kept: the pack's own numbers and the ship's own parts are back afterwards.
 
 ```json
 {
@@ -120,6 +121,7 @@ a heavier world. Nothing here is kept: the pack's own numbers and the ship's own
 | `player.hull` | how whole the hull is as it begins | 1 to 100 |
 | `player.hull_strength_percent` | how many points of a hit wear one percent of hull | 10 to 1000 |
 | `bodies.<id>.mass_percent` | how hard `sys.world`, `sys.second` or `sys.sun` pulls | 0 to 100000 |
+| `bodies.<id>.place` | where that body stands while the encounter is on ([places](system-bodies.md#the-places)) | at most 4000000 units from the middle of the space |
 
 Percents are of the pack's own numbers, so they stay right when the pack is retuned, and they work together with what
 the fitted parts give. The launched craft, the enemy ships and the maneuvering thrusters are not changed. The pull of a
@@ -128,8 +130,8 @@ body is small beside the engines and the flight assist cancels it, so try a larg
 **When they end.** Fitted parts and the hull are lent: as the encounter ends the bays named are the ship's own again,
 with the damage they had before; a lent part that was moved into the spares goes back with them (until then nothing of
 the same item can be sold); and where `hull` is
-given, the ship's own hull is worn by as much as was lost (never to nothing). The speed, thrust, turning and masses
-hold until the cockpit the encounter is in is left, so that nothing jumps.
+given, the ship's own hull is worn by as much as was lost (never to nothing). The speed, thrust, turning, masses and
+places hold until the cockpit the encounter is in is left, so that nothing jumps.
 
 ## Whether one happens
 
@@ -184,6 +186,20 @@ Each of `keeps` is true unless the file says otherwise.
 
 A conversation's words and choices may write `{pilot}`: the game's text variable `pilot.name`, or, where the game holds none, the first name of its pilot
 page, or "Pilot" in a game without one.
+
+## Improved versions
+
+A file with `"improves": "last_copies"` is an improved version of `encounters/last_copies.json`. The game plays it
+and not the original, under the original's name: `encounter.last_copies.seen` counts it, its chance is the
+original's, and saved games keep what they counted. `--encounter` takes either file's name. It is a whole
+encounter, not a list of changes: nothing of the original is read into it.
+
+An encounter has at most one improved version, and a version names an original, not another version; the game does
+not load a pack that breaks either rule. `starspeed-pack check` warns where the original is not there (the file
+then plays on its own, under the name it gives), and, where `base_print` says which version of the original was
+copied, warns once the original says something else (a change of layout or of a comment does not count).
+[The studio](studio.md#encounters) writes `base_print`, keeps the copied version as `<file>.json.base` and merges
+the original's later changes.
 
 ## Try one at once
 

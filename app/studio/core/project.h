@@ -4,8 +4,9 @@
 //
 // What keeps a person's work safe, whatever asks for a change:
 //   - only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`,
-//     `words/*.json`), encounters (`encounters/*.json`) and scripts are ever written;
-//   - an encounter is written only if the studio wrote it and it is unchanged since;
+//     `words/*.json`), encounters (`encounters/*.json`), systems' layouts (`bodies/*.json`) and
+//     scripts are ever written;
+//   - an encounter or a layout is written only if the studio wrote it and it is unchanged since;
 //   - a set file is changed only if the game's own reader takes it, and only into one it takes;
 //   - a script is written only if the studio wrote it and it is unchanged since;
 //   - a file changed by something else since it was read is not written over;

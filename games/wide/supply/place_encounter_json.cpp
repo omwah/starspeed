@@ -190,7 +190,7 @@ core::result<place_encounter> read_place_encounter(std::string_view text, std::s
     std::string begins = "waiting";
     if (!in.keys(doc,
                  {"at", "when", "chance", "repeat", "priority", "ships", "speaks", "player",
-                  "begins", "notice", "keeps", "bodies"},
+                  "begins", "notice", "keeps", "bodies", "improves", "base_print"},
                  "") ||
         !read_places(in, doc, out.at) || !in.number(doc, "chance", 1, 100, out.chance, "") ||
         !read_repeat(in, doc, out.repeat) ||
@@ -198,6 +198,8 @@ core::result<place_encounter> read_place_encounter(std::string_view text, std::s
         !read_ships(in, doc, out.ships) || !read_speaks(in, doc, out) ||
         !read_player(in, doc, out.player) || !in.words(doc, "begins", begins, "") ||
         !in.words(doc, "notice", out.notice, "") || !read_keeps(in, doc, out.keeps) ||
+        !in.words(doc, "improves", out.improves, "") ||
+        !in.words(doc, "base_print", out.base_print, "") ||
         !read_encounter_numbers(in, doc, out.numbers))
         return bad();
     if (begins != "waiting" && begins != "fight") {
@@ -206,6 +208,11 @@ core::result<place_encounter> read_place_encounter(std::string_view text, std::s
         return bad();
     }
     out.fight = begins == "fight";
+    if (!out.improves.empty() && !sequence::plain_name(out.improves)) {
+        in.fail("'improves'", "this names the encounter the file is an improved version of, by "
+                              "its file's name without .json, for example \"last_copies\".");
+        return bad();
+    }
     if (doc.contains("when")) {
         auto when = dialog::read_conditions(doc["when"], path);
         if (!when)

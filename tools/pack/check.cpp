@@ -19,14 +19,17 @@
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
+#include "games/common/screens/scenery_bodies.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/trade_lines.h"
 #include "games/common/screens/trade_page_record.h"
+#include "games/common/screens/wide_fight_parts.h"
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence.h"
 #include "games/common/supply/picture_words.h"
 #include "games/common/trade/item_table.h"
 #include "games/common/ui/ui.h"
+#include "games/wide/combat/wide_species.h"
 #include "games/wide/pack/json_kinds.h"
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/pack_front_end.h"
@@ -41,9 +44,11 @@
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/scene3d/scene3d_set.h"
-#include "games/wide/combat/wide_species.h"
+#include "games/wide/screens/wide_fight_parts_maker.h"
+#include "games/wide/supply/body_layout_json.h"
 #include "games/wide/supply/boxes_layout_json.h"
 #include "games/wide/supply/cinematic_layout_json.h"
+#include "games/wide/supply/encounter_base.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/ports_json.h"
 #include "games/wide/supply/sprite_ase.h"
@@ -139,6 +144,7 @@ public:
             check_clusters();
             check_game_files();
             check_encounters();
+            check_body_layouts();
             check_cues();
             check_front_end();
             check_save_dialog();
@@ -852,11 +858,52 @@ private:
         if (!files.empty() && manifest_)
             if (auto* const game = loaded_game())
                 note_species_ships(*game);
+        std::map<std::string, std::string> texts; // name -> the file's text
         for (const auto& path : files) {
             const auto text = read_text(dir_ / path);
-            if (text && !lfs_.contains(vfs::normalise_path(path)))
+            if (text && !lfs_.contains(vfs::normalise_path(path))) {
                 check_encounter_text(path, *text, systems);
+                texts.emplace(stem_of(path), *text);
+            }
         }
+        check_improved_encounters(texts);
+    }
+
+    /// The improved versions among the encounters: each stands in for one that is there, no two
+    /// for the same one, and where the original has changed since it was copied, that is told.
+    void check_improved_encounters(const std::map<std::string, std::string>& texts) {
+        const auto file_of = [](const std::string& name) { return "encounters/" + name + ".json"; };
+        const auto same = [](const std::string& a, const std::string& b) {
+            return vfs::normalise_path(a) == vfs::normalise_path(b);
+        };
+        std::vector<games::supply::place_encounter> all;
+        for (const auto& [name, text] : texts)
+            if (auto read = games::supply::read_place_encounter(text, name, file_of(name)))
+                all.push_back(std::move(*read));
+        for (const auto& one : all) {
+            if (one.improves.empty())
+                continue;
+            const auto original = std::ranges::find_if(
+                texts, [&](const auto& it) { return same(it.first, one.improves); });
+            const auto path = file_of(one.name);
+            if (original == texts.end()) {
+                add_warning(path, "'improves'",
+                            "the pack has no encounter " + file_of(one.improves) +
+                                ", so this file stands in for nothing and plays as an encounter "
+                                "of its own, under the name '" + one.improves +
+                                "'. Name the encounter it was copied from, by its file without "
+                                ".json, or leave 'improves' out.");
+                continue;
+            }
+            std::optional<std::string> base;
+            if (std::error_code error; fs::is_regular_file(dir_ / (path + ".base"), error))
+                base = read_text(dir_ / (path + ".base"));
+            if (const auto told = games::supply::original_moved_on(
+                    path, texts.at(one.name), file_of(original->first), original->second, base))
+                add_warning(path, "(file)", *told);
+        }
+        if (const auto replaced = games::supply::replace_improved(all); !replaced)
+            add_error("encounters", replaced.error());
     }
 
     void check_encounter_text(const std::string& path, std::string_view text,
@@ -874,6 +921,230 @@ private:
                         "as the pack's clusters spell it, for example \"Margin\".");
         check_encounter_ships(path, *read);
         check_encounter_numbers(path, read->numbers);
+        check_encounter_bodies(path, *read);
+    }
+
+    static std::string small_letters(std::string_view text) {
+        std::string out(text);
+        for (auto& c : out)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return out;
+    }
+
+    /// The places the pack's own layout of the system named `system` gives (none: none).
+    body_places layout_of(const std::string& system) const {
+        // (Looked for afresh: the studio writes one while its checker is held.)
+        std::error_code error;
+        for (const auto& entry : fs::directory_iterator(dir_ / "bodies", error)) {
+            if (entry.path().extension() != ".json")
+                continue;
+            const std::string path = "bodies/" + entry.path().filename().string();
+            if (const auto text = read_text(dir_ / path))
+                if (const auto read = games::supply::read_body_layout(*text, path);
+                    read && small_letters(read->system) == small_letters(system))
+                    return read->places;
+        }
+        return {};
+    }
+
+    /// How far a place of a system's map is from the middle of the space.
+    static double far_from(const std::array<int, 3>& a, const std::array<int, 3>& b = {}) {
+        double sum = 0;
+        for (std::size_t k = 0; k < 3; ++k) {
+            const double d = static_cast<double>(a[k]) - b[k];
+            sum += d * d;
+        }
+        return std::sqrt(sum);
+    }
+
+    /// The bodies `moved` puts somewhere in the system named `system`: it has each, none covers
+    /// where the ship arrives, none is farther than the sky reaches and none lies in another.
+    void check_moved_bodies(const std::string& path, const std::string& system,
+                            const body_places& moved, const body_places& all) {
+        const auto there = bodies_of(system, all);
+        for (const auto& [id, place] : moved) {
+            const std::string where = "'bodies' '" + id + "'";
+            const auto body = std::ranges::find(there, id, &body_fact::id);
+            if (body == there.end()) {
+                std::string has;
+                for (const auto& one : there)
+                    has += (has.empty() ? "" : ", ") + one.id;
+                add(path, where,
+                    has.empty()
+                        ? "the pack's scenery shows no bodies at '" + system +
+                              "', so there is nothing to move. A system's bodies come from "
+                              "'scenery' of content/cockpit.json, which needs 'models' with a "
+                              "place for the system, and 'bodies'."
+                        : "the system '" + system + "' has no " + id + ". Its bodies are: " + has +
+                              ".");
+                continue;
+            }
+            const auto units = static_cast<long long>(far_from(place));
+            if (units <= body->radius) {
+                const std::string said =
+                    "at '" + system + "' the body is put over where the ship arrives: it is " +
+                    std::to_string(units) + " units from the middle of the space and " +
+                    std::to_string(body->radius) + " units in radius. Put it farther off.";
+                // (A second body with hit boxes may leave the middle of its sphere open.)
+                if (id == "sys.second")
+                    add_warning(path, where, said);
+                else
+                    add(path, where, said);
+            }
+            if (sky_too_far(system, id, units, body->radius))
+                add(path, where,
+                    "at '" + system +
+                        "' the body is too far off: at its true size (the scenery's 'sky') it "
+                        "would have to stand farther than the sky reaches. Put it nearer.");
+            for (const auto& other : there)
+                if (other.id != id && (!moved.contains(other.id) || other.id < id) &&
+                    far_from(place, other.place) < static_cast<double>(body->radius + other.radius))
+                    add_warning(path, where,
+                                "at '" + system + "' the body lies in " + other.id +
+                                    ". Move them at least " +
+                                    std::to_string(body->radius + other.radius) + " units apart.");
+        }
+    }
+
+    bool sky_too_far(const std::string& system, const std::string& id, long long units,
+                     long long radius) const {
+        const auto& places = content().cockpit().scenery.sky.places;
+        const auto found = places.find(small_letters(system));
+        if (found == places.end() || id == "sys.second" || radius <= 0)
+            return false;
+        const bool world = id == "sys.world";
+        if (world ? !found->second.has_world : !found->second.has_sun)
+            return false;
+        const auto& body = world ? found->second.world : found->second.sun;
+        return static_cast<double>(body.radius) * static_cast<double>(units) /
+                   static_cast<double>(radius) >
+               static_cast<double>(1LL << 40);
+    }
+
+    /// A pack that puts bodies somewhere says the format that brought that.
+    void need_body_places_format(const std::string& what) {
+        if (manifest_ && manifest_->format < gp::body_places_format)
+            add(std::string(gp::manifest_file), "format",
+                "This pack has " + what + ", which needs pack format " +
+                    std::to_string(gp::body_places_format) +
+                    ", but game.toml asks for an earlier format or for none. Set format = " +
+                    std::to_string(gp::body_places_format) +
+                    " in game.toml. Without it an older starspeed would load the pack and leave "
+                    "the bodies where the scenery puts them, or refuse it.");
+    }
+
+    /// What an encounter moves, at each of its systems, over the pack's own layout of it.
+    void check_encounter_bodies(const std::string& path,
+                                const games::supply::place_encounter& met) {
+        const auto& moved = met.numbers.body_place;
+        if (moved.empty())
+            return;
+        need_body_places_format(path + " with a body's place");
+        for (const auto& system : met.at) {
+            auto all = moved;
+            const auto own = layout_of(system);
+            all.insert(own.begin(), own.end());
+            check_moved_bodies(path, system, moved, all);
+            // (A ship inside a body moved there cannot get out of it.)
+            for (const auto& body : bodies_of(system, all)) {
+                if (!moved.contains(body.id) || body.id == "sys.second")
+                    continue;
+                for (std::size_t i = 0; i < met.ships.size(); ++i)
+                    if (far_from(met.ships[i].ship.at, body.place) <
+                        static_cast<double>(body.radius))
+                        add(path, "'ships', entry " + std::to_string(i + 1),
+                            "at '" + system + "' this ship is inside " + body.id +
+                                " where the encounter puts it. Move the ship or the body.");
+                if (met.player &&
+                    far_from(met.player->at, body.place) < static_cast<double>(body.radius))
+                    add(path, "'player' 'place'",
+                        "at '" + system + "' your ship is inside " + body.id +
+                            " where the encounter puts it. Move the ship or the body.");
+            }
+        }
+    }
+
+    /// The bodies the scenery gives the system named `system`, those of `moved` where it says.
+    std::vector<body_fact> bodies_of(const std::string& system, const body_places& moved) {
+        std::vector<body_fact> out;
+        const auto& look = content().cockpit().scenery;
+        if (!look.models.present || !look.bodies.present)
+            return out;
+        const auto name = small_letters(system);
+        const auto direction = games::screens::system_direction(look.directions, name);
+        const auto place = look.models.places.find(name);
+        if (!direction || place == look.models.places.end())
+            return out;
+        const auto parts = games::screens::make_wide_fight_parts();
+        const auto seen =
+            parts->look_of_system(content(), look, name, place->second, *direction, {}, moved);
+        const auto note = [&out](const std::string& id, const std::array<int, 3>& at,
+                                 long long radius) {
+            if (games::supply::is_body_id(id))
+                out.push_back({id, at, radius});
+        };
+        for (const auto& item : seen.bodies.items)
+            note(item.id, item.map_at, item.map_radius);
+        for (const auto& item : seen.sky.items)
+            note(item.id, item.map_at, item.map_radius);
+        std::ranges::sort(out, {}, [](const body_fact& one) {
+            return one.id == "sys.world" ? 0 : one.id == "sys.second" ? 1 : 2;
+        });
+        return out;
+    }
+
+    void check_body_text(const std::string& path, std::string_view text,
+                         const std::set<std::string>& systems) {
+        const auto read = games::supply::read_body_layout(text, path);
+        if (!read) {
+            add_error(path, read.error());
+            return;
+        }
+        std::string system;
+        for (const auto& one : systems)
+            if (small_letters(one) == small_letters(read->system))
+                system = one;
+        if (system.empty()) {
+            if (!systems.empty())
+                add(path, "'system'",
+                    "no system of the pack is called '" + read->system +
+                        "', so this layout does nothing. Use a system's name as the pack's "
+                        "clusters spell it, for example \"" +
+                        *systems.begin() + "\".");
+            return;
+        }
+        need_body_places_format(path);
+        check_moved_bodies(path, system, read->places, read->places);
+    }
+
+    /// The pack's own layouts of its systems (`bodies/<name>.json`): each reads, names a system
+    /// of the pack that no other names, and moves bodies the system has.
+    void check_body_layouts() {
+        const auto files = in_folder("bodies", ".json");
+        if (files.empty())
+            return;
+        std::set<std::string> systems;
+        for (const int n : cluster_numbers_) {
+            if (lfs_.contains(vfs::normalise_path("clusters/" + std::to_string(n) + ".json")))
+                continue;
+            if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
+                for (const auto& one : (*cluster)->systems)
+                    systems.insert(one.name);
+        }
+        std::map<std::string, std::string> named;
+        for (const auto& path : files) {
+            const auto text = read_text(dir_ / path);
+            if (!text || lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            check_body_text(path, *text, systems);
+            if (const auto read = games::supply::read_body_layout(*text, path))
+                if (const auto [found, fresh] = named.emplace(small_letters(read->system), path);
+                    !fresh)
+                    add(path, "'system'",
+                        found->second + " gives the layout of '" + read->system +
+                            "' already, and the game takes only one. Put all the system's "
+                            "bodies in one of the two files.");
+        }
     }
 
 public:
@@ -935,9 +1206,16 @@ public:
         return facts;
     }
 
+    std::vector<body_fact> bodies_for(const std::string& system, const body_places& moved) {
+        return lazy_ ? bodies_of(system, moved) : std::vector<body_fact>{};
+    }
+
     std::vector<problem> check_one_encounter(const std::string& path, std::string_view text) {
         found_.clear();
-        check_encounter_text(path, text, encounter_systems_);
+        if (path.starts_with("bodies/"))
+            check_body_text(path, text, encounter_systems_);
+        else
+            check_encounter_text(path, text, encounter_systems_);
         return found_;
     }
 
@@ -4896,6 +5174,9 @@ private:
             if (path.starts_with(folder))
                 return true;
         // (A Tiled map a room's set file is imported from: the game reads the set file.)
+        // (The kept copy of the version something was taken over or copied from.)
+        if (path.ends_with(".json.base"))
+            return true;
         if (path.ends_with(".tmj") &&
             (path.starts_with("rooms/") || path.find("/rooms/") != std::string::npos))
             return true;
@@ -4976,6 +5257,11 @@ encounter_checker::encounter_checker(const fs::path& dir)
 encounter_checker::~encounter_checker() = default;
 
 const encounter_facts& encounter_checker::facts() const { return held_->facts; }
+
+std::vector<body_fact> encounter_checker::bodies(const std::string& system,
+                                                 const body_places& moved) {
+    return held_->rules.bodies_for(system, moved);
+}
 
 std::vector<problem> encounter_checker::check(const std::string& path, std::string_view text) {
     return held_->rules.check_one_encounter(path, text);

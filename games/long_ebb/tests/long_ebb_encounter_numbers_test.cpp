@@ -4,6 +4,7 @@
 #include "games/common/supply/place_encounter.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
+#include "games/wide/supply/body_layout_json.h"
 #include "games/wide/supply/place_encounter_json.h"
 
 #include <algorithm>
@@ -237,3 +238,83 @@ TEST(long_ebb_encounter_numbers, a_file_that_changes_them_is_read_and_a_wrong_on
 }
 
 } // namespace
+
+namespace {
+
+/// Where the world and the sun of a fight's sky are, in whole units.
+std::vector<std::array<std::int64_t, 3>> sky_of(games::screens::combat_screen& screen) {
+    std::vector<std::array<std::int64_t, 3>> out;
+    const auto& world = wide_world_of(screen);
+    for (int i = 0; i < world.sky_count(); ++i) {
+        const auto& at = world.sky_body(i).at;
+        out.push_back({at[0], at[1], at[2]});
+    }
+    return out;
+}
+
+std::vector<games::supply::system_body_layout>& layouts_of(changed& game) {
+    return const_cast<std::vector<games::supply::system_body_layout>&>(
+        game.run.game->content_of_game().body_layouts());
+}
+
+/// How far off a sky body stands.
+double far_off(const std::array<std::int64_t, 3>& at) {
+    return std::hypot(static_cast<double>(at[0]), static_cast<double>(at[1]),
+                      static_cast<double>(at[2]));
+}
+
+} // namespace
+
+TEST(long_ebb_body_places, a_pack_and_an_encounter_put_bodies_where_they_say) {
+    SKIP_WITHOUT_LARGE_FILES();
+    std::vector<std::array<std::int64_t, 3>> usual, packed, met;
+    {
+        changed game("starspeed_long_ebb_places_usual");
+        game.start({});
+        game.arrive();
+        usual = sky_of(*game.cockpit());
+    }
+    ASSERT_EQ(usual.size(), 2u) << "(Margin's world and its sun)";
+    {
+        changed game("starspeed_long_ebb_places_pack");
+        game.start({});
+        layouts_of(game) = {{"margin", {{"sys.world", {0, 10000, 0}}}}};
+        game.arrive();
+        packed = sky_of(*game.cockpit());
+    }
+    ASSERT_EQ(packed.size(), 2u);
+    // (The world's size over the scenery's, 45900000 / 5000, times its place.)
+    EXPECT_EQ(packed[0], (std::array<std::int64_t, 3>{0, 91800000, 0}));
+    EXPECT_EQ(packed[1], usual[1]) << "the sun is not moved with the world";
+    {
+        changed game("starspeed_long_ebb_places_met");
+        games::supply::encounter_numbers numbers;
+        numbers.body_place["sys.world"] = {0, 20000, 0};
+        game.start(numbers);
+        layouts_of(game) = {{"Margin", {{"sys.world", {0, 10000, 0}}}}};
+        game.arrive();
+        met = sky_of(*game.cockpit());
+    }
+    ASSERT_EQ(met.size(), 2u);
+    EXPECT_EQ(met[0], (std::array<std::int64_t, 3>{0, 183600000, 0}))
+        << "the encounter's place is over the pack's";
+    EXPECT_LT(far_off(packed[0]), far_off(met[0]));
+}
+
+TEST(long_ebb_body_places, a_layout_is_read_and_a_wrong_one_refused) {
+    using games::supply::read_body_layout;
+    const auto good = read_body_layout(
+        R"({"_note": "x", "system": "Margin", "bodies": {"sys.sun": {"place": [-5, 0, 7]}}})",
+        "bodies/margin.json");
+    ASSERT_TRUE(good) << good.error().message;
+    EXPECT_EQ(good->places.at("sys.sun"), (std::array<int, 3>{-5, 0, 7}));
+    for (const char* bad :
+         {R"([])", R"({"bodies": {}})", R"({"system": "Margin"})",
+          R"({"system": "Margin", "bodies": {"sys.moon": {"place": [1, 2, 3]}}})",
+          R"({"system": "Margin", "bodies": {"sys.sun": {}}})",
+          R"({"system": "Margin", "bodies": {"sys.sun": {"place": [0, 0, 0]}}})",
+          R"({"system": "Margin", "bodies": {"sys.sun": {"place": [4000000, 4000000, 0]}}})",
+          R"({"system": "Margin", "bodies": {"sys.sun": {"place": [1, 2]}}})",
+          R"({"system": "Margin", "bodies": {}, "more": 1})"})
+        EXPECT_FALSE(read_body_layout(bad, "bodies/margin.json")) << bad;
+}

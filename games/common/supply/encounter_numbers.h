@@ -3,6 +3,8 @@
 // `encounters/<name>.json`). Nothing here is kept: the pack's own numbers and the ship's own parts
 // are back once it is over.
 
+#include "games/common/supply/body_layout.h"
+
 #include <map>
 #include <optional>
 #include <string>
@@ -28,6 +30,8 @@ struct encounter_numbers {
     int hull_strength_percent = 100; ///< of the points a percent of hull takes
     /// How hard each body named pulls, by its id (`sys.world`, `sys.second`, `sys.sun`).
     std::map<std::string, int> body_mass_percent;
+    /// Where each body named stands while it is on, over the pack's own layout of the system.
+    body_places body_place;
 };
 
 } // namespace starspeed::games::supply

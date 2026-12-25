@@ -7,6 +7,7 @@
 #include "core/error.h"
 #include "core/layout.h"
 #include "games/common/screens/cinematic_layout.h"
+#include "games/common/supply/body_layout.h"
 #include "games/common/ui/talk_boxes.h"
 
 #include <array>
@@ -102,6 +103,9 @@ struct system_record {
     std::map<std::string, int, std::less<>> turned;
     /// Bodies that turn do not turn.
     bool frozen = false;
+    /// A body's place in place of the pack's, by its id (no file of a scene gives it: a tool
+    /// sets it).
+    supply::body_places moved;
     friend bool operator==(const system_record&, const system_record&) = default;
 };
 

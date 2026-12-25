@@ -683,6 +683,7 @@ The layout records a game's content may give, one page each:
 - [a conversation's words](dialogue.md) (`words/<speaker>.json`)
 - [a conversation's graph](dialogue-graph.md) (`dialog/<graph>.json` and the index of conversations)
 - [encounters at a system](encounters.md) (`encounters/<name>.json`)
+- [where a system's bodies stand](system-bodies.md) (`bodies/<name>.json`)
 - [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)
 - [the pilot of a new game](pilot.md) (`pilot.json`)
 - [the words and choice boxes of 3D scenes](layouts-boxes.md) (`layouts/boxes.json`)

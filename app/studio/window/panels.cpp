@@ -141,6 +141,8 @@ void app::menu_and_transport() {
             where += "   dialog/" + talk_->chosen();
         else if (space_ == workspace::room && !room_->room().empty())
             where += "   rooms/" + room_->room();
+        else if (space_ == workspace::encounter && !encounters_->system().empty())
+            where += "   " + encounters_->system();
         else if (space_ == workspace::encounter && !encounters_->encounter().empty())
             where += "   encounters/" + encounters_->encounter();
         else if (space_ == workspace::scene && !scene_.empty())
@@ -256,10 +258,11 @@ void app::menu_and_transport() {
         ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
     ImGui::SameLine(0, 8);
-    const bool nothing = space_ == workspace::talk        ? true
-                         : space_ == workspace::room      ? room_->room().empty()
-                         : space_ == workspace::encounter ? encounters_->encounter().empty()
-                                                          : scene_.empty();
+    const bool nothing = space_ == workspace::talk   ? true
+                         : space_ == workspace::room ? room_->room().empty()
+                         : space_ == workspace::encounter
+                             ? encounters_->encounter().empty() || !encounters_->system().empty()
+                             : scene_.empty();
     ImGui::BeginDisabled(unsaved || nothing);
     ImGui::PushStyleColor(ImGuiCol_Button, colour::cream);
     ImGui::PushStyleColor(ImGuiCol_Text, colour::back);
@@ -293,10 +296,11 @@ void app::hint_bar() {
     std::string hint = hint_;
     std::replace(hint.begin(), hint.end(), '\n', ' ');
     if (hint.empty())
-        hint = tr(space_ == workspace::talk        ? "talk.hint.start"
-                  : space_ == workspace::room      ? "rooms.hint"
-                  : space_ == workspace::encounter ? "encounter.hint"
-                                                   : "hint.start");
+        hint = tr(space_ == workspace::talk   ? "talk.hint.start"
+                  : space_ == workspace::room ? "rooms.hint"
+                  : space_ == workspace::encounter
+                      ? (encounters_->system().empty() ? "encounter.hint" : "layout.system_hint")
+                      : "hint.start");
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(hint_bad_ ? colour::bad : colour::text), "%s",
                        hint.c_str());
     if (!last_command_.empty()) {

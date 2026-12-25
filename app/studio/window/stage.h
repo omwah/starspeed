@@ -18,6 +18,9 @@
 #include <string>
 #include <vector>
 
+namespace starspeed::games::host {
+class game_host;
+} // namespace starspeed::games::host
 namespace starspeed::games::common {
 class campaign;
 } // namespace starspeed::games::common
@@ -57,6 +60,9 @@ public:
     ~stage();
     stage(const stage&) = delete;
     stage& operator=(const stage&) = delete;
+
+    /// The pack's game as it is loaded here.
+    games::host::game_host& host();
 
     /// Puts the scene `name` at its start. The game's session, and so what its renderer has made
     /// ready, is kept from the scene before.

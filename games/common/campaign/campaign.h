@@ -50,6 +50,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
 #include "games/common/screens/trade_page.h"
+#include "games/common/supply/body_layout.h"
 #include "games/common/supply/content_source.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
@@ -1356,8 +1357,11 @@ private:
     /// The bodies of the system called `name` (any case) as a flight there has them, each body
     /// named in `turned` (by its id, `sys.world`, `sys.second` or `sys.sun`) given that starting
     /// turn (65536 to the turn) in place of the data's; none where the pack shows no bodies there.
-    screens::system_look
-    system_look_of(std::string name, const std::map<std::string, int, std::less<>>& turned) const;
+    screens::system_look system_look_of(std::string name,
+                                        const std::map<std::string, int, std::less<>>& turned,
+                                        const supply::body_places& over = {}) const;
+    /// The places the pack's layout of the system named `name` gives its bodies (none: none).
+    supply::body_places body_layout_of(const std::string& name) const;
     void load_chart_palette();
     std::shared_ptr<const content::image> load_bracket();
     /// A dial's sheet, read once: the picture's name and what it holds (null if there is none).

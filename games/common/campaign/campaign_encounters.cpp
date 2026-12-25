@@ -125,7 +125,10 @@ std::unique_ptr<ui::screen> campaign::begin_encounter(entt::entity to) {
 std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std::string& why) {
     const std::vector<supply::place_encounter> none;
     const auto& all = content_ ? content_->place_encounters() : none;
-    const auto found = std::ranges::find(all, name, &supply::place_encounter::name);
+    // (An improved version may be asked for by its own file's name as well.)
+    const auto found = std::ranges::find_if(all, [&](const supply::place_encounter& one) {
+        return one.name == name || (!one.file.empty() && one.file == name);
+    });
     if (found == all.end()) {
         std::string known;
         for (const auto& one : all)
@@ -180,7 +183,7 @@ std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std
     travelling().ship_adrift() = false;
     const auto& target = world_.get<star_system_info>(to);
     travelling().space_position() = {target.x, target.y, target.z};
-    tried_encounter_ = name;
+    tried_encounter_ = found->name;
     auto met = begin_encounter(to);
     tried_encounter_.clear();
     if (!met) {

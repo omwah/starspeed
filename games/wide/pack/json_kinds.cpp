@@ -125,8 +125,11 @@ const written_kind written[] = {
     {"place encounter", "an encounter at a place", "encounter.schema.json", "encounters/*.json",
      false, "at", "",
      "at when:array chance:integer repeat priority:integer speaks:string player:object "
-     "begins notice:string ships:objects bodies:object keeps:object",
+     "begins notice:string ships:objects bodies:object keeps:object "
+     "improves:string base_print:string",
      false, true},
+    {"system bodies", "a system's bodies", "system_bodies.schema.json", "bodies/*.json", false,
+     "system bodies", "", "system:string bodies:object", false, true},
     {"cinematic layout", "the views from outside", "cinematic.schema.json",
      "layouts/cinematic.json", false, "", "",
      "muzzle glow:objects burn_glow:object free hud:object banner views"},
@@ -577,8 +580,8 @@ bool judged_place(std::string_view path) {
         return true;
     const auto folder = path.substr(0, slash);
     static constexpr std::string_view folders[] = {
-        "benchmarks", "clusters", "content", "dialog",    "fonts",   "layouts", "models",
-        "pictures",   "rules",    "scenes",  "sequences", "sprites", "words"};
+        "benchmarks", "bodies",   "clusters", "content", "dialog",    "fonts",   "layouts",
+        "models",     "pictures", "rules",    "scenes",  "sequences", "sprites", "words"};
     if (std::ranges::find(folders, folder) == std::end(folders))
         return false;
     // (Hidden folders below are left alone too.)

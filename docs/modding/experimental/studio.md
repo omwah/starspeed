@@ -54,6 +54,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `room.info`, `room.click` and the others | what a [room](#rooms) holds and does |
 | `talk.list`, `talk.show` and the others | the [conversations](#conversations) |
 | `encounter.list`, `encounter.show` and the others | the [encounters](#encounters) |
+| `body.list`, `body.move`, `body.reset` | where a system's [bodies](#where-a-systems-bodies-stand) stand |
 | `history`, `undo`, `redo`, `save`, `discard` | the changes made |
 
 The pictures and the log are made by `starspeed` itself (the one beside `starspeed-studio`, or `--game`), with no
@@ -61,7 +62,7 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 
 ## What it writes and what it leaves alone
 
-- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`) and scripts. A change to a set file keeps the rest of the
+- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - A set file the game's own reader does not take is left alone, and so is any change that would make one.
 - A script a person wrote is only read: the studio never changes it. The set file of its scene is changed as any
@@ -111,21 +112,59 @@ cannot make a new conversation or edit a call's settings.
 |---|---|
 | `encounter.list`, `encounter.show name=N` | the encounters; one of them, whether the studio may change it, and what the checker says of it |
 | `encounter.options` | what one can name: systems, species and their kinds of ship, the ship's bays |
-| `encounter.new name=N at=SYSTEM`, `encounter.copy name=N to=M` | a new one; a copy |
+| `encounter.new name=N at=SYSTEM`, `encounter.copy name=N to=M` | a new one; a copy, which is another encounter |
+| `encounter.improve name=N`, `encounter.merge name=M`, `encounter.seen_new name=M` | an improved version of a hand-written one; takes what changed in the original; says you have looked |
 | `encounter.set name=N values={...}` | any member but the ships; `player`, `keeps` and `bodies` are merged, and `null` takes a member away |
 | `encounter.add_ship name=N species=S kind=K place=[x,y,z]` | one more ship, with `heading` and `pitch` if wanted |
 | `encounter.set_ship name=N ship=1 values={...}`, `encounter.remove_ship name=N ship=1` | ships are counted from 1, as the checker counts them |
+| `encounter.move name=N ships=[0,2] by=[x,y,z]` | several ships moved together as far, as one step; 0 is your ship |
 | `encounter.why name=N values={"var": 1} seen=0` | whether it would happen, question by question |
 | `render encounter=N out=FILE.png` | the cockpit as the game draws it, 140 ticks in |
 
 The studio changes an encounter only if it wrote the file: it says so under the key `_studio`, with a checksum of the
-rest. A file written or changed by hand is only read; `encounter.copy` makes one the studio can change. To try one, run
-`starspeed --data <pack> --encounter N`.
+rest. A file written or changed by hand is only read. To try one, run `starspeed --data <pack> --encounter N`.
+
+To change what a hand-written encounter does, make an improved version of it: `encounter.improve name=N`
+(**Improve this one**). It is a full copy, `encounters/N_improved.json` (or the name given with `to=`), that
+[stands in for the original](encounters.md#improved-versions): the game plays it under the original's name, so a
+`"once"` encounter cannot happen twice. The original is not touched, and the version copied is kept beside yours
+as `N_improved.json.base`. (`encounter.copy` instead makes a new encounter, which happens beside the original.)
+
+When the original has changed since, `starspeed-pack check` and `encounter.show` say so and name the parts that
+changed. `encounter.merge` (**Merge the original's changes**) goes part by part: each member of the encounter, and
+each member of `player`, `keeps` and `bodies`. What you did not touch takes the original's, what only you changed
+stays, and what both changed stays yours and is listed. The ships are merged as one list. `encounter.show` and the
+window say beforehand what it would do, and `undo` takes it back. Or copy what you want by hand and run
+`encounter.seen_new` (**I have looked at the changes**), so that the newer original is the one compared with. To go
+back to the original, `undo`, or delete your file and its `.base` yourself: the studio takes no file away.
 
 ```
 starspeed-studio my-pack encounter.new name=ambush at=Margin
 starspeed-studio my-pack encounter.add_ship name=ambush species=vellid kind=kite place=[0,6000,0] heading=32768
 starspeed-studio my-pack render encounter=ambush out=ambush.png
+```
+
+## Where a system's bodies stand
+
+A pack's own [layout of a system](system-bodies.md) and the places an [encounter](encounters.md#changed-numbers) gives
+its bodies are changed with these commands. Places are in whole units: across, ahead and up from where the ship
+arrives, as an encounter places its ships.
+
+| Command | What it does |
+|---|---|
+| `body.list` | the systems that have bodies |
+| `body.list system=S` | each body's `place`, `radius`, `usual` place (the scenery's) and `from` (`scenery`, `layout` or `encounter`), where the ship arrives, the layout's file and whether the studio may write it |
+| `body.list encounter=N` | the same as the encounter has them, at its first system unless `system=` names another |
+| `body.move system=S body=sys.sun place=[x,y,z]` | puts a body there in the system's layout; with `encounter=N`, only while that encounter lasts |
+| `body.reset system=S body=sys.sun` | puts it back; without `body`, all of them; with `encounter=N`, the encounter's places |
+
+The studio writes a layout or an encounter only where it wrote the file itself. A hand-written layout is read, shown
+and left alone.
+
+```
+starspeed-studio my-pack body.list system=Harbour
+starspeed-studio my-pack body.move system=Harbour body=sys.world place=[-9000,30000,-2000]
+starspeed-studio my-pack body.move encounter=ambush body=sys.world place=[0,14000,0]
 ```
 
 ## A scene of the studio's own
@@ -306,13 +345,36 @@ to use it, an entry, or a corner of the floor or of what hides. Add a thing draw
 click does draws the room after the click. With no thing chosen, the inspector has the room's outline setting, what
 happens by itself and Copy. What the studio may not change is greyed, with the reason.
 
-**Encounter** (at the top) shows a map of an encounter from above and from the side, with each ship at its true size
-and a line for its nose. Drag a ship or yours to move it, the dot at its nose to turn it, and double-click to place
-one more. The inspector holds the ship or yours, or with neither chosen the encounter: where, how often, the
+**Encounter** (at the top) shows where your ship and each enemy ship stand, in a **3D view** and on **flat maps**, one
+of them or **Both** side by side (both at first where the window is wide enough). The ships chosen stay chosen from one
+view to the other.
+
+- The 3D view draws the ships with their models. Drag empty space to look around, right-drag to slide, turn the wheel
+  to come nearer. **From above**, **From the side**, **From the front** and **Your seat** look from there; **Show all**
+  comes back. A level grid lies at height 0, with a line from each ship down to it and the ship's height beside it.
+  Drag a ship to move it over the grid. The chosen ship has three handles: the double arrow above it raises and lowers
+  it, the knob on the level ring turns it, and the square on the arc puts its nose up or down.
+- The flat maps are for placing many ships. Each is seen from above, the side or the front, or at **Any angle** (turned
+  and tilted), and dragging moves along the map as it is seen. Shift-click, or Shift-drag a box over empty space, to
+  choose several and move them together. Drag the dot at a ship's nose to turn it, and double-click a map seen from
+  above (or the grid) to place one more.
+- The sun and worlds are shown with how far they are from your ship, at a map's edge when they are off it; **Show sun
+  and worlds** draws the map to take them in. **Lock sun and worlds** is ticked, so that placing ships cannot disturb
+  them; opening another encounter or system ticks it again. Unticked, they can be dragged: in an encounter that moves
+  them only while it lasts. On the flat maps and in the 3D view each stands at its
+  [place](system-bodies.md), and the picture draws it that way from the middle.
+- Choose the sun or a world in the inspector's list (or take hold of it) to type its distance from the middle, its
+  degrees round from ahead (to the right is above 0) and its degrees above level, for what is too far off to drag
+  finely. **Put it back** takes the move away.
+
+Under **Star systems**, at the left, each system's own layout has the same views, with your ship where ships arrive: what
+you move there is kept in `bodies/` and holds in every flight at that system. A layout written by hand is only shown.
+
+The inspector holds the ship or yours, or with neither chosen the encounter: where, how often, the
 conditions, what stays and what is changed while it lasts. **Would it happen?** answers each question with the values
 you give it, under what the checker says. The wheelhouse picture is the game's own. **Try it now** (or Play in the
-game) starts the game on the encounter, once it is saved. Worlds and suns are not on the map: an encounter changes only
-how hard they pull, and cannot move them.
+game) starts the game on the encounter, once it is saved. The [body commands](#where-a-systems-bodies-stand) do what
+the views do with the sun and worlds.
 
 There is no free view of a scene's stage and no moving of a scene's things with the mouse.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans

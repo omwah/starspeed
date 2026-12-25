@@ -4,7 +4,7 @@ add_library(starspeed_studio_core STATIC
     core/run_program.cpp core/movements.cpp core/timeline_commands.cpp core/timeline_script.cpp
     core/camera_plan.cpp
     core/talk.cpp core/talk_commands.cpp core/room_commands.cpp core/room_model.cpp
-    core/encounter_commands.cpp)
+    core/encounter_commands.cpp core/body_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json
@@ -36,19 +36,22 @@ if(TARGET starspeed::platform)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lang/en.json)
 
   add_library(starspeed_studio_stage STATIC window/stage.cpp window/strings.cpp window/talk_stage.cpp
-              window/timeline.cpp)
+              window/timeline.cpp
+              window/layout_scene.cpp)
   target_include_directories(starspeed_studio_stage PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
   add_library(starspeed::studio_stage ALIAS starspeed_studio_stage)
   target_include_directories(starspeed_studio_stage PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
   target_link_libraries(starspeed_studio_stage PUBLIC starspeed::studio_core
                         PRIVATE starspeed::game_host starspeed::game_modules starspeed::game_campaign
-                        starspeed::ext starspeed::settings starspeed::audio starspeed::game_wide_scenes)
+                        starspeed::ext starspeed::settings starspeed::audio
+                        starspeed::game_wide_scenes)
 
   # The window itself: a library, so that its tests drive the panels too.
   add_library(starspeed_studio_ui STATIC window/app.cpp window/panels.cpp window/playlist.cpp
               window/talk_graph.cpp window/talk_view.cpp window/room_view.cpp window/theme.cpp
               window/window.cpp window/editor.cpp window/encounter_view.cpp
-              window/camera_path.cpp window/camera_view.cpp)
+              window/camera_path.cpp window/camera_view.cpp
+              window/layout_view.cpp window/layout_panel.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats
