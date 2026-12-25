@@ -2744,7 +2744,7 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
         EXPECT_TRUE(touched(p.x, p.y, p.z)) << p.what;
     // What a sphere of her radius would shut and her boxes leave open.
     const place open[] = {
-        {"where the tug lies at the airlock", 2529, 832, -28},
+        {"where the tug lies at the airlock", 2529, 496, -16},
         {"between the tug and the collar", 2250, 832, 0},
         {"off her flank before the collar", 2135, 1700, 0},
         {"off her flank over the collar", 2135, 818, 800},
@@ -2775,8 +2775,8 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
     // The docking place is beside the airlock, and the tug as it lies there touches none of her
     // boxes: the approach's leave to pass her hull is not what lets it lie there.
     const auto& dock = ark.at("dock");
-    EXPECT_EQ(dock.at("at"), (json{2529, 832, -28}));
-    EXPECT_EQ(dock.at("turn"), (json{-32768, 0, 0}));
+    EXPECT_EQ(dock.at("at"), (json{2529, 496, -16}));
+    EXPECT_EQ(dock.at("turn"), (json{0, 0, 0}));
     EXPECT_EQ(dock.at("tolerance"), 40);
     EXPECT_EQ(dock.at("approach"), 120);
     EXPECT_EQ(dock.at("speed"), 2);
@@ -2796,15 +2796,16 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
                  dock.at("at").at(2).get<int>() * 256};
     docked.facing = wide::from_angles(turn(0), turn(1), turn(2));
     EXPECT_FALSE(wide::touch(tug, docked, hull, wide::pose{}).hit);
-    // (Its nose is to her stern, its up is hers, and so its right side is to her.)
-    EXPECT_LT(docked.facing[4], -wide::one + 1024);
+    // (Its nose is to her bow, its up is hers, and so its left side, with the crew door, is to
+    // her.)
+    EXPECT_GT(docked.facing[4], wide::one - 1024);
     EXPECT_GT(docked.facing[8], wide::one - 1024);
-    EXPECT_LT(docked.facing[0], -wide::one + 1024);
+    EXPECT_GT(docked.facing[0], wide::one - 1024);
     // The tug is 1,040 long, 430 wide and 373 high. It lies alongside her right flank, which is
-    // 2,100 units from her axis: its right side, 215 from its middle, is 170 units off the face
+    // 2,100 units from her axis: its left side, 215 from its middle, is 170 units off the face
     // of the airlock's collar (x 2,144; the collar is 1,326 long and high about y 818, z 0, and
-    // the tug's boxes are as far before the airlock's middle as abaft it and as far above it as
-    // below). Moved toward her by less than that it is clear, and by more it is in the collar.
+    // the middle of the tug's crew door, 322 units before its middle and 16 above it, is at the
+    // airlock's). Moved toward her by less than that it is clear, and by more it is in the collar.
     const auto moved = [&](int x, int y, int z) {
         auto at = docked;
         at.at.x += x * 256, at.at.y += y * 256, at.at.z += z * 256;
@@ -2832,7 +2833,7 @@ TEST(long_ebb_cockpit, the_arks_boxes_hold_her_hull_and_leave_her_gaps_open) {
             for (const int side : {-40, 40}) {
                 auto at = docked;
                 at.facing = wide::from_angles(
-                    static_cast<wide::angle>(static_cast<std::uint16_t>(-32768 + yaw)) << 16,
+                    static_cast<wide::angle>(static_cast<std::uint16_t>(yaw)) << 16,
                     static_cast<wide::angle>(static_cast<std::uint16_t>(pitch)) << 16, 0);
                 at.at.x -= 40 * 256, at.at.y += side * 256, at.at.z += side * 256;
                 EXPECT_FALSE(wide::touch(tug, at, hull, wide::pose{}).hit)
@@ -2959,16 +2960,16 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
         std::int64_t out_at_first = 0; ///< how far to her right of the mark it began (units)
         std::string banner;
         int frames = 0, said = 0;
-        int swayed = 0;                      ///< frames in which the thruster to its right was held
+        int swayed = 0;                      ///< frames in which the thruster to its left was held
         int in_a_box = 0;                    ///< frames in which its boxes were in one of hers
         std::array<std::int64_t, 3> rests{}; ///< where its middle rests in her frame (units)
     };
     // The pack as it ships, or changed, with the tug put off her right side: 1,000 units farther
-    // out to her right than the docking place and 6,000 units before it (toward her bow), lying
-    // as the place asks (its nose to her stern, its right side to her), still. Then flown as a
-    // pilot flies it. Down her side by the throttle alone: opened, shut when what is left is what
+    // out to her right than the docking place and 6,000 units behind it (toward her stern), lying
+    // as the place asks (its nose to her bow, its left side to her), still. Then flown as a
+    // pilot flies it. Up her side by the throttle alone: opened, shut when what is left is what
     // the engines need to stop in, and a step of the key to creep the last of the way, to where
-    // the airlock is abeam. Then in from her right by the thruster to its right (the D key): held
+    // the airlock is abeam. Then in from her right by the thruster to its left (the A key): held
     // until what is left is what the speed it has given fades in, and let go.
     // (With `shots`, and EBB_COCKPIT_SHOTS set, pictures are written on the way: her side from
     // 3,000 units out, the tug's own view as it is told it has docked, and the tug at the airlock
@@ -3045,7 +3046,7 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
                 shoot(game.walk->picture(), "ark_airlock_approach_3000.png");
             }
             if (!swaying) {
-                // Down her side, to where the airlock is abeam.
+                // Up her side, to where the airlock is abeam.
                 const std::int64_t left = fine_between(tug.at, abeam);
                 hand.step(*game.walk, world, left, pace);
                 nearest = std::min(nearest, left);
@@ -3065,7 +3066,7 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
             const std::int64_t way = std::max<std::int64_t>(before - left, 0);
             const bool want = left > 12 * way + std::int64_t{3} * 256;
             if (want != held) {
-                game.walk->feed(key("key:d", want));
+                game.walk->feed(key("key:a", want));
                 held = want;
             }
             out.swayed += held;
@@ -3076,7 +3077,7 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
                 break;
         }
         if (held)
-            game.walk->feed(key("key:d", false));
+            game.walk->feed(key("key:a", false));
         for (int rest = 0; rest < 60; ++rest) {
             game.walk->run_ticks(4);
             const bool told = cockpit->banner() == "Docked with the ark. U undocks.";
@@ -3124,19 +3125,16 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
     EXPECT_TRUE(real.docked) << "the console said: " << real.banner;
     EXPECT_LE(real.from_mark, std::int64_t{40} * 256) << "within the dock's tolerance";
     EXPECT_EQ(real.in_a_box, 0)
-        << "it flew down her side and in to the airlock and touched nothing";
-    // It rests alongside her right flank at the airlock. Its right side, 215 units from its
+        << "it flew up her side and in to the airlock and touched nothing";
+    // It rests alongside her right flank at the airlock. Its left side, 215 units from its
     // middle, is off the face of the airlock's collar (x 2,144) by the 170 units the mark gives
-    // it, give or take the tolerance; it lies along her, nose to her stern (534 units ahead of its
-    // middle, 506 behind), across the whole of the hatch (y 376 to 1,260 along her); and the
-    // hatch's middle, at the height of her axis, is between its keel (159 under its middle) and
-    // its back (214 over).
+    // it, give or take the tolerance; it lies along her, nose to her bow, and the middle of its
+    // crew door (322 units before its middle and 16 above it) is at the airlock's middle (y 818,
+    // at the height of her axis).
     EXPECT_GE(real.rests[0] - 215, 2144 + 170 - 40);
     EXPECT_LE(real.rests[0] - 215, 2144 + 170 + 40);
-    EXPECT_LT(real.rests[1] - 534, 376);
-    EXPECT_GT(real.rests[1] + 506, 1260);
-    EXPECT_LT(real.rests[2] - 159, 0);
-    EXPECT_GT(real.rests[2] + 214, 0);
+    EXPECT_NEAR(real.rests[1] + 322, 818, 41);
+    EXPECT_NEAR(real.rests[2] + 16, 0, 41);
     // The sphere is not what stops it: it lies far inside where a sphere would keep it.
     EXPECT_LT(real.from_middle, real.sphere - std::int64_t{500} * 256);
     // The same flight at a sphere of her radius (no boxes, the docking place kept): it is put out
@@ -4398,11 +4396,16 @@ long_approach dock_from_afar(const char* saves, const std::string& system, std::
                             dock.at("at").at(2).get<int>());
     const auto aim = wide::multiply(body->facing, wide::from_angles(turn(0), turn(1), turn(2)));
     auto& tug = world.bodies[0];
-    const auto back = wide::rotate(aim, {0, -away * 256, 0});
+    // (At the ark the straight way in from astern runs through her drive block: the tug starts
+    // farther out from her and comes in on a slant, its nose on the mark, 2.4 degrees off the
+    // dock's line.)
+    const std::int64_t out_by = ark ? 1000 : 0;
+    const auto back = wide::rotate(aim, {out_by * 256, -away * 256, 0});
     tug.at = tug.previous = {static_cast<std::int32_t>(mark.x + back.x),
                              static_cast<std::int32_t>(mark.y + back.y),
                              static_cast<std::int32_t>(mark.z + back.z)};
-    tug.set_facing(aim);
+    const auto slant = static_cast<wide::angle>(static_cast<std::uint16_t>(ark ? -434 : 0)) << 16;
+    tug.set_facing(wide::multiply(aim, wide::from_angles(slant, 0, 0)));
     tug.drift = {}, tug.speed = 0, tug.spin = {};
     const auto hull = ark ? hull_of_the_ark() : hull_of_the_place(place);
     const wide::pose body_pose{body->at, body->facing};
