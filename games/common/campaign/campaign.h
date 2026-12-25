@@ -1027,6 +1027,12 @@ private:
         std::string body, port;
     };
     std::optional<held_at> held_at_;
+    /// The name, `<system>.<port id>`, of the docking port that holds the ship now, which a saved
+    /// game keeps (empty: none holds it).
+    std::string docked_port_name();
+    /// As a saved game made docked is loaded: the next cockpit at the ship's system begins held at
+    /// the port named. A port the game no longer has is warned of, and the ship begins free.
+    void hold_as_saved(const std::string& port_name);
     /// The words of a ship with a hull and of the page after it is destroyed (`fight_words`).
     struct hull_words {
         std::string hit, low, breached, title, load, menu, quit;

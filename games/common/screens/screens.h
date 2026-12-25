@@ -1160,7 +1160,8 @@ public:
         /// The port that holds the ship as the cockpit begins (none: the ship is free). Its
         /// docking is not told again.
         std::optional<held_port> start_held;
-        /// Told, as the fight's ship is handed back, of the port that holds it (or of none).
+        /// Told, as the fight's ship is handed back, of the port that holds it (or of none), and
+        /// of none as the port lets the ship go.
         std::function<void(const std::optional<held_port>&)> on_held;
         /// Told of the ship at a docking place of the system's bodies: `what` is 0 come within its
         /// approach, 1 docked, 2 left it; `body` is the body's id
@@ -1196,6 +1197,8 @@ public:
     std::optional<shown_target> target_shown();
     /// The spindrive's rush is on (the stars streaming past, no orders taken).
     bool driving() const { return drive_left_ > 0; }
+    /// The docking port that holds the ship now (none: the ship is free).
+    std::optional<assets::held_port> docked_at() const { return held_now(); }
     /// The ship comes out of the spindrive into this cockpit: before anything else happens the view runs in from far
     /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
     void come_out_of_drive();

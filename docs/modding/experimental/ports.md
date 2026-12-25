@@ -85,7 +85,9 @@ else lets it go: the spindrive and the emergency spindrive are refused with the 
 saving and the escape pod work as ever, and a held ship may be attacked.
 
 A ship that is held stays held as the cockpit gives way to a talk or a page and another cockpit of the same system
-comes. A saved game does not yet keep the hold: it loads with the ship where it comes into the system.
+comes. In a game with [`rules/saving.json`](saves.md) a game saved while the ship is held loads with it held: see
+[saving while docked](saves.md#saving-while-docked). A game without that file saves no place to resume at, and loads
+with the ship free.
 
 ```json
 {"ports": {"harbour.airlock": {"capture": "clamp", "release_speed": 13, "release_frames": 30}}}

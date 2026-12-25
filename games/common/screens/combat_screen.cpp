@@ -1939,6 +1939,8 @@ screen_action combat_screen::step(screen_context& ctx) {
         throttle_.target = 0;
         thrust_throttle_ = 0;
         sim_->set_speed(0, 0);
+        if (assets_.on_held)
+            assets_.on_held(std::nullopt);
     }
     const bool held = held_now().has_value();
     const auto refuse_while_held = [this] {
