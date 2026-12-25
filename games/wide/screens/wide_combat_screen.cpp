@@ -168,7 +168,8 @@ void wide_combat_screen::take_impact(int bits, const combat::impact* blow) {
     // a closing slower than the speed below which a ram costs nothing.
     if (n.shake_frames <= 0 || !announced || (scrape && strength == 0))
         return;
-    if (blow && blow->strength < n.damage_floor_speed)
+    // (A station's hull hurts from its own, lower speed, and marks its blow so.)
+    if (blow && blow->strength < n.damage_floor_speed && (bits & 0x800) == 0)
         return;
     // The first jolt goes away from the blow: a blow from the right throws the view to the left,
     // one from above throws it down (with no side to it the pattern starts one way).

@@ -113,7 +113,7 @@ const written_kind written[] = {
     {"saving", "where the game may be saved", "saving.schema.json", "rules/saving.json", false,
      "checkpoints", "", "checkpoints inside refusal"},
     {"docking ports", "the docking ports", "ports.schema.json", "rules/ports.json", false, "ports",
-     "", "ports:object"},
+     "", "ports:object bump_speed:integer bump_percent:integer"},
     {"ship", "the ship", "ship.schema.json", "rules/ship.json", false, "bays", "",
      "bays new_ship above_count practice roles refit_saved_ships numbers hit_table hull:object"},
     {"chart layout", "the chart's layout", "chart_layout.schema.json", "layouts/chart.json", false,

@@ -151,6 +151,12 @@ struct scenery_spec {
     /// Places on the body where the player's ship can dock, at most eight: see `dock_spec`. They
     /// do not need boxes. Each is met and left by itself.
     std::vector<dock_spec> ports;
+    /// With ports and hull boxes: the speed into the hull (speed units) at which the player's ship
+    /// is struck and hurt, anywhere on the hull and inside `approach` too (below it `approach`
+    /// lets the ship through as ever). 0: the hull never hurts.
+    std::int32_t bump_speed = 0;
+    /// The strength of that damage against the energy rule of a ram, a percent (0 to 1000).
+    std::int32_t bump_percent = 100;
 };
 
 /// A body of the sky as `add_sky` takes it: a world or a sun at its true size and distance, outside
@@ -895,6 +901,7 @@ private:
     struct scenery_extra {
         std::optional<shape> hull;
         std::vector<port_state> ports;
+        std::int32_t bump_speed = 0, bump_percent = 100; ///< as `scenery_spec` has them
     };
     std::map<int, scenery_extra> extras_;
     /// The clamp that holds the player's ship: the port, the frames it has held, and what the ship
@@ -910,6 +917,16 @@ private:
     int release_left_ = 0;                   ///< frames of the push away still to go
     vec release_velocity_;                   ///< the push (fine units a frame, world axes)
     std::optional<port_ref> untold_release_; ///< `undocked` still to be told
+    /// Above 0: the player's ship has been struck by a hull and has not yet been clear of it for
+    /// `bump_rest_frames`; this many frames are left. No new blow meanwhile, and the hull stays
+    /// solid inside `approach`.
+    int hull_contact_left_ = 0;
+    /// How fast the player's ship and the hull of the body of scenery `s` close along `normal` at
+    /// `point` (fine units a frame), the hull's own turning counted; 0 or less when they part.
+    std::int64_t closing_on_hull(int s, const vec& point, const vec& normal) const;
+    /// The blow of a hull on the player's ship: the damage by the energy rule, and what a ram
+    /// shows and sounds.
+    void strike_hull(int s, const overlap& o, std::int64_t closing, std::int32_t percent);
     /// Whether the player's ship's motion is a port's: held, or being pushed away.
     bool ship_is_ported() const { return clamp_.has_value() || release_left_ > 0; }
     /// Forgets the clamp and the push (a ship set down elsewhere, or a new fight).

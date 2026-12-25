@@ -46,6 +46,7 @@ struct wide_scenery_bodies {
             std::string docked; ///< what the console says on docking here (empty: the usual)
         };
         std::vector<port_item> ports;
+        int bump_speed = 0, bump_percent = 100; ///< the hull's blow on a body with ports
         /// What the scripts call it: `sys.world`, `sys.world_still`, `sys.second` or `sys.sun`
         /// (told as its docking place is used, and the name a 3D scene gives it).
         std::string id;

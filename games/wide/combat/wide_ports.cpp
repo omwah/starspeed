@@ -100,6 +100,82 @@ void wide_world::drop_clamp() {
     release_left_ = 0;
     release_velocity_ = {};
     untold_release_.reset();
+    hull_contact_left_ = 0;
+}
+
+std::int64_t wide_world::closing_on_hull(int s, const vec& point, const vec& normal) const {
+    const auto& ark = bodies[static_cast<std::size_t>(s)];
+    vec turning{};
+    if (ark.spin.z != 0) {
+        const vec64 local = unrotate(ark.facing, {static_cast<i64>(point.x) - ark.at.x,
+                                                  static_cast<i64>(point.y) - ark.at.y,
+                                                  static_cast<i64>(point.z) - ark.at.z});
+        const vec64 now = rotate(ark.facing, local);
+        const vec64 then =
+            rotate(orthonormal(turned(ark.facing, static_cast<angle>(ark.spin.z), 0, 0)), local);
+        turning = {narrowed(then.x - now.x), narrowed(then.y - now.y), narrowed(then.z - now.z)};
+    }
+    const vec v = velocity_of(bodies[0]);
+    return -(mul30(static_cast<i64>(v.x) - turning.x, normal.x) +
+             mul30(static_cast<i64>(v.y) - turning.y, normal.y) +
+             mul30(static_cast<i64>(v.z) - turning.z, normal.z));
+}
+
+void wide_world::strike_hull(int s, const overlap& o, std::int64_t closing, std::int32_t percent) {
+    auto& ship = bodies[0];
+    auto n = contact_numbers_of();
+    n.damage_floor_speed = 0; // (the port's bump speed has been met)
+    // A head-on ram of a body that does not give: the impulse is (1 + e) times the ship's whole
+    // momentum into it, and the damage is what the energy rule makes of that.
+    const i64 fast = std::clamp<i64>(closing, 0, i64{1} << 24);
+    const i64 impulse = fast * mass_of(0) * (1000 + std::clamp(n.restitution, 0, 1000)) / 1000;
+    response r;
+    r.closing = static_cast<i32>(fast);
+    r.impulse = impulse;
+    r.normal_impulse = impulse * std::clamp<i64>(percent, 0, 1000) / 100;
+    const int damage = ram_damage_lost(r, n);
+
+    ++bumps;
+    const i64 units = fast / std::max(1, to_fine_speed(1));
+    const auto strength = static_cast<i32>(std::min<i64>(
+        255, units * 255 / std::max<i64>(1, 2 * std::max(1, numbers_.damage_ref_speed))));
+    // (Where it struck, in the ship's own axes: the blow comes from where the hull is.)
+    const auto local =
+        unrotate(ship.facing, {-static_cast<i64>(o.normal.x), -static_cast<i64>(o.normal.y),
+                               -static_cast<i64>(o.normal.z)});
+    ship.last_bump.strength = strength;
+    ship.last_bump.other = s;
+    ship.last_bump.scrape = false;
+    ship.last_bump.damaging = damage > 0;
+    ship.last_bump.normal = o.normal;
+    ship.last_bump.frames = 0;
+    if (damage > 0) {
+        const auto before = events.size();
+        cause_ = {true, combat::strike::weapon::ram, s, o.box_b, o.point, {}, true};
+        hit_player(damage, local.y >= 0 ? 0 : 0x7FFF); // (the front shields or the rear)
+        cause_ = {};
+        for (auto k = before; k < events.size(); ++k)
+            if (events[k].what == event::kind::player_hit)
+                emit(event::kind::rammed);
+        if (numbers_.debris_most > 0)
+            spray_.push_back({o.point, velocity_of(ship), vec{},
+                              1 + (numbers_.debris_most - 1) * strength / 255});
+    }
+    if (viewpoint != 0)
+        return;
+    emit(event::kind::bumped);
+    const bool heavy = numbers_.heavy_sound >= 0 && impulse > numbers_.heavy_impulse;
+    const int sound = heavy ? numbers_.heavy_sound : numbers_.bump_sound;
+    if (sound >= 0)
+        emit(event::kind::sound, sound);
+    // (0x800: a hull's blow, which shakes whatever the speed below which a ram costs nothing.)
+    emit(event::kind::impact, strength | (damage > 0 ? 0x200 : 0) | 0x400 | 0x800);
+    combat::impact blow;
+    blow.object = 0;
+    blow.other = s;
+    blow.strength = static_cast<int>(units);
+    blow.direction = {narrowed(local.x), narrowed(local.y), narrowed(local.z)};
+    impacts.push_back(blow);
 }
 
 void wide_world::still_ported_ship() {

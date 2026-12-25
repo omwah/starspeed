@@ -114,10 +114,10 @@ core::result<port_rules> read_ports_json(std::string_view text, const std::strin
     if (!in.is_object())
         return std::unexpected(bad(file, "The file must hold an object, " + form + "."));
     for (const auto& [key, value] : in.items())
-        if (key != "ports")
+        if (key != "ports" && key != "bump_speed" && key != "bump_percent")
             return std::unexpected(bad(file, "The key '" + key +
-                                                 "' is not known here. The file has one key, "
-                                                 "'ports', " +
+                                                 "' is not known here. The file may give 'ports', "
+                                                 "'bump_speed' and 'bump_percent', " +
                                                  form + "."));
     const auto ports = in.find("ports");
     if (ports == in.end())
@@ -126,11 +126,18 @@ core::result<port_rules> read_ports_json(std::string_view text, const std::strin
         return std::unexpected(
             bad(file, "'ports': Give an object of at most 512 ports by name, " + form + "."));
     port_rules out;
+    std::optional<int> bump_speed, bump_percent;
+    if (auto ok = whole(in, "bump_speed", 0, 255, bump_speed, file, "the key"); !ok)
+        return std::unexpected(ok.error());
+    if (auto ok = whole(in, "bump_percent", 0, 1000, bump_percent, file, "the key"); !ok)
+        return std::unexpected(ok.error());
+    out.bump_speed = bump_speed.value_or(out.bump_speed);
+    out.bump_percent = bump_percent.value_or(out.bump_percent);
     for (const auto& [name, value] : ports->items()) {
         auto rule = read_rule(value, file, "'ports' '" + name + "'");
         if (!rule)
             return std::unexpected(rule.error());
-        out.emplace(name, std::move(*rule));
+        out.ports.emplace(name, std::move(*rule));
     }
     return out;
 }
@@ -141,8 +148,8 @@ joined_port(const cockpit_content::scenery_look::second_look::place::port_look& 
     auto out = body;
     if (!rules)
         return out;
-    const auto found = rules->find(std::string(system) + "." + body.id);
-    if (found == rules->end())
+    const auto found = rules->ports.find(std::string(system) + "." + body.id);
+    if (found == rules->ports.end())
         return out;
     const auto& rule = found->second;
     out.tolerance = rule.tolerance.value_or(out.tolerance);
@@ -163,7 +170,9 @@ core::result<port_rules> fit_ports(const port_rules& rules, const cockpit_conten
                                    const std::string& file) {
     const auto& places = cockpit.scenery.second.places;
     port_rules out;
-    for (const auto& [name, rule] : rules) {
+    out.bump_speed = rules.bump_speed;
+    out.bump_percent = rules.bump_percent;
+    for (const auto& [name, rule] : rules.ports) {
         // (The system's part of a name is read in any case, as a system's name is; the port's id
         // is as the body gives it.)
         std::string canonical;
@@ -191,7 +200,7 @@ core::result<port_rules> fit_ports(const port_rules& rules, const cockpit_conten
                                              "or 'ports' in content/cockpit.json.")
                                : "This game's ports are " + names + ".")));
         }
-        if (!out.emplace(canonical, rule).second)
+        if (!out.ports.emplace(canonical, rule).second)
             return std::unexpected(bad(file, "'ports' '" + name +
                                                  "': The file names this port twice, as the case "
                                                  "of a system's name does not count. Keep one of "

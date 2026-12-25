@@ -1529,11 +1529,35 @@ private:
             }
         }
     }
+    /// A port that lets the ship dock as fast as its body's hull strikes it: a good docking that
+    /// touches the hull would hurt.
+    void check_bump_speed() {
+        const auto* const rules = whole_->ports();
+        if (!rules || rules->bump_speed <= 0)
+            return;
+        for (const auto& [system, second] : whole_->cockpit().scenery.second.places) {
+            if (second.hull.empty())
+                continue;
+            for (const auto& record : second.ports) {
+                const auto port = games::supply::joined_port(record, system, rules);
+                if (port.speed >= rules->bump_speed)
+                    add_warning(std::string(games::supply::ports_path),
+                                "'ports' '" + system + "." + port.id + "'",
+                                "The ship may dock here at a speed of " +
+                                    std::to_string(port.speed) + ", and the hull strikes it from " +
+                                    std::to_string(rules->bump_speed) +
+                                    ", so a good docking can do damage. Give a 'speed' under "
+                                    "'bump_speed', for example " +
+                                    std::to_string(rules->bump_speed / 2) + ".");
+            }
+        }
+    }
+
     /// A clamp holds the ship until the undock key is pressed: a game whose modules leave that
     /// action without a key holds the ship for good, unless the player binds one.
     void check_undock_key() {
         const auto* const ports = whole_->ports();
-        if (!ports || std::ranges::none_of(*ports, [](const auto& port) {
+        if (!ports || std::ranges::none_of(ports->ports, [](const auto& port) {
                 return port.second.clamp.value_or(false);
             }))
             return;
@@ -1557,6 +1581,7 @@ private:
             return;
         }
         check_port_clamps();
+        check_bump_speed();
         check_undock_key();
         const auto& scenery = whole_->cockpit().scenery;
         for (const auto& [system, second] : scenery.second.places) {

@@ -91,6 +91,32 @@ comes. A saved game does not yet keep the hold: it loads with the ship where it 
 {"ports": {"harbour.airlock": {"capture": "clamp", "release_speed": 13, "release_frames": 30}}}
 ```
 
+## Hitting the hull
+
+Two keys of `rules/ports.json`, beside `ports`, say what running into a station does:
+
+```json
+{"bump_speed": 26, "bump_percent": 100, "ports": {}}
+```
+
+| Key | Meaning | Values | Default |
+|---|---|---|---|
+| `bump_speed` | the speed into the hull at which damage begins, in the fight's speed units (13 is about 1 m/s) | 0 to 255; 0 is none | 0 |
+| `bump_percent` | the strength of that damage against the energy rule of a ram, a percent | 0 to 1000 | 100 |
+
+With `bump_speed` above 0, for the player's ship and every body that has ports and hull boxes:
+
+- The whole hull counts, not only the parts near a port. The speed counted is the part of the ship's motion straight
+  into the face it meets, against the hull's own turning.
+- Below `bump_speed` nothing changes: the ship slides along the hull, and within a port's `approach` it goes through.
+- At or above it the hull is solid within `approach` too, and the blow does the damage a ram at that speed does to a
+  body that does not give ([`damage_ref` and the keys with it](fight-world.md)), times `bump_percent`, through the
+  shields. It has a ram's sound, shake, sparks and strike mark. `damage_floor_speed` does not apply.
+- One blow to a contact: no new one until the ship has been clear of the hull for `bump_rest_frames`. Until then the
+  hull stays solid within `approach` as well.
+
+A held ship, and one being pushed away from a port, takes no blow.
+
 ## What is refused and warned
 
 `starspeed-pack check` and the game refuse: a key the file does not know, a value of the wrong kind or out of range, a
@@ -100,6 +126,7 @@ view, and the file in a game whose fights are not in the wide world.
 `starspeed-pack check` warns of a port on a body that is never placed: the fight's `scenery_bodies` or `sky_bodies`
 ([`rules/fight_world.json`](fight-world.md)) do not allow the system's bodies, or `scenery` has no `bodies`. It also
 warns of a `clamp` on a body with hull boxes whose push away goes farther than `approach`: the hull is solid again
-before the push is over.
+before the push is over. It warns of a port whose `speed` is `bump_speed` or more on a body with hull boxes, where a
+good docking could do damage.
 
 The schema is [ports.schema.json](../schemas/ports.schema.json).
