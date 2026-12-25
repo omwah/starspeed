@@ -117,7 +117,7 @@ TEST(long_ebb_scenes, a_new_game_shows_the_ark_at_harbour_and_then_the_wardens_t
     ASSERT_TRUE(s.game.run.start());
     s.game.walk = std::make_unique<games::headless_run>(*s.game.run.session);
     ASSERT_TRUE(through_the_title(*s.game.walk));
-    ASSERT_TRUE(press(*s.game.walk, "key:return"));
+    ASSERT_TRUE(past_the_menu(*s.game.walk));
     ASSERT_EQ(s.top(), "scene3d.ark_at_harbour");
     EXPECT_FALSE(s.on_stack("talk")) << "the Warden's talk waits for the scene";
     ASSERT_TRUE(s.game.walk->run_ticks(250));
