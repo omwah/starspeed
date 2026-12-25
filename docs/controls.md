@@ -491,7 +491,7 @@ settings still override them as ever.
 | `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
 | `flight.hail` | `key:o`, `pad:right_shoulder` | Fight: hail by radio, free (the fleet that is meeting the tug, in a game that has them) |
 | `flight.pause` | `key:escape`, `pad:start` | Fight: the Pause menu |
-| `flight.undock` | `key:u`, `pad:right_stick` | Fight: let go of a docking port that holds the ship (a game that has such ports) |
+| `flight.undock` | `key:u`, `pad:right_stick` | Undock |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) (The Long Ebb: J) |
 | `flight.engine_room` | `key:e` | Fight: the engine room (from the ship or its turret) (The Long Ebb: Tab) |

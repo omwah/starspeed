@@ -152,10 +152,7 @@ const std::vector<binding_entry>& binding_table() {
          "Fight: hail by radio, free (the fleet that is meeting the tug, in a game that has them)",
          1},
         {"flight.pause", {"key:escape", "pad:start"}, "Fight: the Pause menu", 1},
-        {"flight.undock",
-         {"key:u", "pad:right_stick"},
-         "Fight: let go of a docking port that holds the ship (a game that has such ports)",
-         1},
+        {"flight.undock", {"key:u", "pad:right_stick"}, "Undock", 1},
         {"flight.escape_pod",
          {"key:escape"},
          "Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new "
