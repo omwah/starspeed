@@ -221,6 +221,56 @@ TEST(StudioRooms, AGeneratedRoomTakenOverIsNotWrittenOverAndSaysWhatChangedSince
 
     run(on, "room.seen_new", {{"room", "bridge"}});
     EXPECT_EQ(run(on, "room.info", {{"room", "bridge"}})["generated_changed"], false);
+    refused(on, "room.merge", {{"room", "bridge"}});
+}
+
+TEST(StudioRooms, MergingTakesWhatWasNotTouchedAndKeepsWhatWas) {
+#ifdef _WIN32
+    GTEST_SKIP() << "the generator is run with python3";
+#endif
+    auto on = copy_of("merge", "games/long_ebb");
+    const fs::path set = on.pack.dir() / "rooms/bridge.json";
+    run(on, "room.take_over", {{"room", "bridge"}});
+    run(on, "room.set_thing",
+        json::parse(R"({"room": "bridge", "id": "chart", "values": {"name": "My desk"}})"));
+    run(on, "room.set", json::parse(R"({"room": "bridge", "values": {"seed": 8}})"));
+    run(on, "save", json::object());
+    generate(on.pack.dir());
+
+    // (What the generator makes now: the desk and the hatch renamed, another seed.)
+    const fs::path fresh = on.pack.dir() / "rooms/bridge.json.new";
+    auto now = json::parse(slurp(fresh));
+    now["made_print"] = std::string(64, 'a');
+    now["seed"] = 6;
+    for (auto& one : now["objects"])
+        if (one["id"] == "chart" || one["id"] == "hatch")
+            one["name"] = "The generator's " + one["id"].get<std::string>();
+    write(fresh, now.dump(2) + "\n");
+
+    const auto before = everything_in(on.pack.dir());
+    const auto plan = run(on, "room.info", {{"room", "bridge"}})["merge"];
+    EXPECT_EQ(plan["takes"], json::parse(R"(["hatch"])"));
+    EXPECT_EQ(plan["conflicts"], json::parse(R"(["chart", "the room's seed"])"));
+    EXPECT_EQ(everything_in(on.pack.dir()), before); // (told, and nothing changed)
+
+    EXPECT_EQ(run(on, "room.merge", {{"room", "bridge"}})["takes"], json::parse(R"(["hatch"])"));
+    run(on, "save", json::object());
+    const auto merged = json::parse(slurp(set));
+    EXPECT_EQ(merged["seed"], 8);
+    for (const auto& one : merged["objects"]) {
+        if (one["id"] == "chart") {
+            EXPECT_EQ(one["name"], "My desk");
+        }
+        if (one["id"] == "hatch") {
+            EXPECT_EQ(one["name"], "The generator's hatch");
+        }
+    }
+    EXPECT_EQ(run(on, "room.info", {{"room", "bridge"}})["generated_changed"], false);
+    EXPECT_TRUE(walks(on));
+    run(on, "undo", json::object());
+    EXPECT_EQ(everything_in(on.pack.dir())["rooms/bridge.json"], before.at("rooms/bridge.json"));
+    EXPECT_EQ(everything_in(on.pack.dir())["rooms/bridge.json.base"],
+              before.at("rooms/bridge.json.base"));
 }
 
 TEST(StudioRooms, AGeneratedRoomChangedByHandIsKeptToo) {

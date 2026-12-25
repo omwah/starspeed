@@ -130,8 +130,8 @@ std::optional<std::string> generated_moved_on(const std::string& path, std::stri
     }
     return path + " is your own version of what " + from +
            " wrote, and what that makes has changed since." + what +
-           " Nothing is merged for you: copy what you want into your file from what is made now, "
-           "then say you have looked with the studio's command room.seen_new.";
+           " Nothing is merged by itself: the studio's command room.merge takes what you did not "
+           "change, or copy what you want by hand and then run room.seen_new.";
 }
 
 } // namespace starspeed::games::room
