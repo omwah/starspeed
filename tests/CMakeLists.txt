@@ -428,6 +428,20 @@ add_dependencies(starspeed_studio_tests starspeed starspeed-studio)
 starspeed_copy_runtime_dlls(starspeed_studio_tests)
 gtest_discover_tests(starspeed_studio_tests PROPERTIES LABELS wide)
 
+# starspeed-studio's conversations: every shipped one opens and is saved unchanged, changes are ones the game's
+# readers take and are undone to the byte, and, where the window is built, the game draws a talk at a state.
+add_executable(starspeed_studio_talk_tests unit/studio_talk_test.cpp)
+target_include_directories(starspeed_studio_talk_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(starspeed_studio_talk_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_libraries(starspeed_studio_talk_tests PRIVATE starspeed::studio_core starspeed::pack_tool
+                      nlohmann_json::nlohmann_json GTest::gtest_main)
+if(TARGET starspeed::studio_stage)
+  target_link_libraries(starspeed_studio_talk_tests PRIVATE starspeed::studio_stage starspeed::formats)
+  target_compile_definitions(starspeed_studio_talk_tests PRIVATE STARSPEED_STUDIO_HAS_WINDOW)
+endif()
+starspeed_copy_runtime_dlls(starspeed_studio_talk_tests)
+gtest_discover_tests(starspeed_studio_talk_tests PROPERTIES LABELS wide)
+
 # The studio's window, where it is built: its playlist, its preview against the game's own pictures, and a picture of
 # the window drawn with no display.
 if(TARGET starspeed::studio_stage)

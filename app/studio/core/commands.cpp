@@ -9,6 +9,8 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/preview.h"
+#include "studio/core/talk.h"
+#include "studio/core/talk_commands.h"
 
 #include <algorithm>
 #include <cctype>
@@ -618,6 +620,11 @@ std::string text_arg(const json& args, const char* key) {
 /// A change at a place of any set file.
 result edit_set(studio_session& on, const std::string& name, const json& args, const json* value) {
     const std::string file = text_arg(args, "file");
+    // (A conversation is two files that must agree: only its own commands write them.)
+    if (talk::is_talk_file(file))
+        return core::fail(core::errc::invalid,
+                          file + " is part of a conversation, which this command does not write. "
+                                 "Use the talk. commands, such as talk.set_words.");
     const auto text = text_of(on.pack, file);
     if (!text)
         return std::unexpected(text.error());
@@ -875,10 +882,14 @@ json command_list() {
         out.push_back(
             {{"command", c.name}, {"changes", c.changes}, {"what", c.what}, {"args", takes}});
     }
+    for (auto& one : talk::command_list())
+        out.push_back(std::move(one));
     return json{{"commands", out}};
 }
 
 result run_command(studio_session& on, const std::string& name, const json& args) {
+    if (name.starts_with("talk."))
+        return talk::run_command(on, name, args);
     const auto& all = commands();
     const auto found = std::ranges::find_if(all, [&](const command& c) { return c.name == name; });
     if (found == all.end())

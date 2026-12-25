@@ -27,6 +27,11 @@ using json = nlohmann::ordered_json;
 /// The ticks of the game's clock in a second.
 inline constexpr double ticks_a_second = 70.0;
 
+class talk_view;
+
+/// The kind of work the window shows.
+enum class workspace { scene, talk };
+
 /// A panel's name to Dear ImGui: its words, and an id that stays the same in every language.
 std::string panel(const char* which);
 
@@ -101,6 +106,8 @@ public:
     void changed();
     void play_or_pause();
     void play_in_game();
+    /// Shows the Talk workspace, at a conversation and a state of it if named.
+    void show_talk(const std::string& name = {}, const std::string& state = {});
 
     // ---- timeline scenes (editor.cpp) -------------------------------------------------------
     /// The timeline of the scene shown (null: the scene is none the studio can change).
@@ -114,6 +121,7 @@ public:
     fonts font;
 
 private:
+    friend class talk_view;
     void read_pack();
     void read_scene();
     void open_stage();
@@ -189,6 +197,9 @@ private:
     std::string new_name_;
     SDL_AudioStream* device_ = nullptr;
     bool muted_ = false;
+    workspace space_ = workspace::scene;
+    std::unique_ptr<talk_view> talk_;
+    bool scene_stale_ = false; ///< the pack was changed while the scene was not shown
     std::string find_;
     std::string hint_, last_command_;
     bool hint_bad_ = false;

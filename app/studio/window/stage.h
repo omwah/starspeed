@@ -16,6 +16,13 @@
 #include <string>
 #include <vector>
 
+namespace starspeed::games::common {
+class campaign;
+} // namespace starspeed::games::common
+namespace starspeed::games::ui {
+class screen;
+} // namespace starspeed::games::ui
+
 namespace starspeed::studio {
 
 /// The samples of a second of the preview's sound, each a left and a right one.
@@ -38,6 +45,15 @@ public:
     /// ready, is kept from the scene before.
     core::result<void> play(const std::string& name, const std::string& args = {},
                             const std::vector<int>& answers = {});
+
+    /// Makes a screen of the game (a talk) from the game as it is at its start.
+    using screen_maker = std::function<core::result<std::unique_ptr<games::ui::screen>>(
+        games::common::campaign&)>;
+    /// Puts the screen `make` gives on the stage in a scene's place.
+    core::result<void> show(screen_maker make);
+    /// The screen on top (null: none), and a key pressed and let go (`key:return`).
+    games::ui::screen* screen();
+    void tap(const std::string& key);
 
     /// Runs to after the tick `tick` of the scene (0: its first), from the start again where that
     /// is behind. A scene that ends sooner stops at its end.

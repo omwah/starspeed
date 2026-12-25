@@ -6,6 +6,7 @@
 
 #include "studio/core/commands.h"
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
+#include "studio/window/talk_stage.h"
 #include "studio/window/window.h"
 #endif
 
@@ -45,6 +46,7 @@ constexpr std::string_view usage =
     "usage: starspeed-studio [options] <pack dir> <command> [name=value ...]\n"
     "       starspeed-studio [options] <pack dir> session\n"
     "       starspeed-studio [options] <pack dir> [window [scene=NAME] [tick=N]]\n"
+    "       starspeed-studio [options] <pack dir> window talk=NAME [state=NAME]\n"
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
     "picture with no window shown (also select=camera:ID or body:ID, width=N, height=N).\n"
     "language=CODE shows the window in that language, from the file CODE.json; anything the file\n"
@@ -141,6 +143,10 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.scene = value;
         else if (key == "tick")
             options.tick = number;
+        else if (key == "talk")
+            options.talk = value;
+        else if (key == "state")
+            options.state = value;
         else if (key == "select")
             options.select = value;
         else if (key == "language")
@@ -196,6 +202,9 @@ int main(int argc, char** argv) {
         return 1;
     }
     studio::studio_session on{std::move(*pack), std::move(game), std::move(author)};
+#ifdef STARSPEED_STUDIO_HAS_WINDOW
+    on.draw_talk = studio::draw_talk;
+#endif
     const std::string name = args.size() > at + 1 ? args[at + 1] : "window";
 
     if (name == "window") {
