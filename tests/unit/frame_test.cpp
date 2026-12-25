@@ -415,9 +415,9 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
         for (auto* r : {&kept, &at_once})
             r->fill_rect({other}, {33}, {0, 0, w, h});
         const int pw = w * per_unit, ph = h * per_unit;
-        int compared = 0, layers = 0, worlds = 0, effects = 0;
+        int compared = 0, layers = 0, worlds = 0, effects = 0, shifts = 0;
         for (int step = 0; step < 1500; ++step) {
-            const int what = pick(16);
+            const int what = pick(17);
             const rect area{pick(w) - 1, pick(h) - 1, 1 + pick(5), 1 + pick(4)};
             const auto c = static_cast<color_index>(pick(256));
             // (Everything random is taken before drawing, so that both are given the same.)
@@ -451,6 +451,13 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
                 at_once.keep_world(copy);
                 kept.keep_world(w);
                 worlds += kept.describe_frame().world ? 1 : 0;
+            }
+            if (what == 16 && seldom < 15) {
+                // The screen shaken: where it is kept, against the copy to a page and back.
+                const int dx = pick(7) - 3, dy = then % 4 == 0 ? 0 : pick(7) - 3;
+                kept.shift_screen(w, h, dx, dy);
+                at_once.renderer::shift_screen(w, h, dx, dy);
+                ++shifts;
             }
             // An effect's dot or line, kept where it may be (right after a layer, most often).
             const auto effect = [&](int x1, int y1, bool line, int shift) {
@@ -537,7 +544,14 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
                     ASSERT_EQ(kept.screen_image().pixels, expected.pixels) << "step " << step;
                     ASSERT_EQ(kept.planes().index, at_once.planes().index) << "step " << step;
                     ASSERT_EQ(kept.planes().indexed, at_once.planes().indexed);
-                    ASSERT_EQ(kept.planes().rgba, at_once.planes().rgba);
+                    // (A pixel that shows its index leaves its colour unread.)
+                    const auto mine = kept.planes(), theirs = at_once.planes();
+                    for (std::size_t i = 0; i < mine.indexed.size(); ++i)
+                        if (!mine.indexed[i])
+                            ASSERT_TRUE(std::equal(mine.rgba.begin() + static_cast<long>(i * 4),
+                                                   mine.rgba.begin() + static_cast<long>(i * 4 + 4),
+                                                   theirs.rgba.begin() + static_cast<long>(i * 4)))
+                                << "step " << step << ", pixel " << i;
                 }
             }
         }
@@ -545,5 +559,6 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
         EXPECT_GT(layers, 50);
         EXPECT_GT(worlds, 20);
         EXPECT_GT(effects, 5);
+        EXPECT_GT(shifts, 30);
     }
 }

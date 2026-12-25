@@ -112,6 +112,9 @@ public:
     void replace_color(const view& v, const rect& r, color_index from, color_index to) override;
     void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx,
                    int dy) override;
+    /// Moves the planes' rows where they are; of a frame kept in layers, each layer, its brushes
+    /// included, so that none of them is read back or drawn early.
+    void shift_screen(int width, int height, int dx, int dy) override;
 
     std::optional<rect> draw_sprite(const view& v, int x, int y,
                                     const content::image& sprite) override;

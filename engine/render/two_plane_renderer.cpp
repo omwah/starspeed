@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <span>
 #include <stdexcept>
@@ -21,6 +22,16 @@ namespace {
 std::size_t at(int x, int y, int width) {
     return static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
            static_cast<std::size_t>(x);
+}
+
+/// Moves strokes and the windows they are cut to by (`dx`, `dy`) units.
+void shift_strokes(brush_strokes& strokes, int dx, int dy) {
+    for (auto& s : strokes.strokes) {
+        s.x0 += static_cast<float>(dx), s.x1 += static_cast<float>(dx);
+        s.y0 += static_cast<float>(dy), s.y1 += static_cast<float>(dy);
+    }
+    for (auto& batch : strokes.batches)
+        batch.clip.x += dx, batch.clip.y += dy;
 }
 
 } // namespace
@@ -437,6 +448,113 @@ void two_plane_renderer::copy_rect(const view& src, int sx, int sy, int w, int h
             }
         }
     }
+}
+
+namespace {
+
+/// Moves the pixels of a plane `width` x `height`, `channels` values each, by (`dx`, `dy`) pixels
+/// (both smaller than the plane); what comes in at an edge is `fill`, or without one is left as
+/// it was.
+template <class T>
+void shift_plane(std::vector<T>& plane, int width, int height, int channels, int dx, int dy,
+                 std::optional<T> fill) {
+    const auto row = static_cast<std::size_t>(width) * static_cast<std::size_t>(channels);
+    const auto kept = static_cast<std::size_t>(width - std::abs(dx)) *
+                      static_cast<std::size_t>(channels);
+    const auto gap =
+        static_cast<std::size_t>(std::abs(dx)) * static_cast<std::size_t>(channels);
+    for (int n = 0; n < height; ++n) {
+        // (Rows from the side the picture moves to, so that each is read before it is written.)
+        const int y = dy > 0 ? height - 1 - n : n;
+        T* to = plane.data() + static_cast<std::size_t>(y) * row;
+        const int from_y = y - dy;
+        if (from_y < 0 || from_y >= height) {
+            if (fill)
+                std::fill_n(to, row, *fill);
+            continue;
+        }
+        const T* from = plane.data() + static_cast<std::size_t>(from_y) * row;
+        if (dx >= 0) {
+            std::memmove(to + gap, from, kept * sizeof(T));
+            if (fill)
+                std::fill_n(to, gap, *fill);
+        } else {
+            std::memmove(to, from + gap, kept * sizeof(T));
+            if (fill)
+                std::fill_n(to + kept, gap, *fill);
+        }
+    }
+}
+
+} // namespace
+
+void two_plane_renderer::shift_screen(int width, int height, int dx, int dy) {
+    if (dx == 0 && dy == 0)
+        return;
+    // (Only the whole screen is moved in place; any other part of it goes the long way.)
+    if (width != width_ || height != height_) {
+        renderer::shift_screen(width, height, dx, dy);
+        return;
+    }
+    if (std::abs(dx) >= width || std::abs(dy) >= height) {
+        clear(0, 0);
+        return;
+    }
+    const int px = dx * k_, py = dy * k_;
+    // (Colours waiting in an earlier palette are blended first: they are told apart by their
+    // number alone. So is a layer that the move would take off the picture.)
+    if (held_ > 0 ||
+        (kept_ && (std::max(0, layer_at_.x + px) >=
+                       std::min(page(0).width, layer_at_.x + px + layer_at_.w) ||
+                   std::max(0, layer_at_.y + py) >=
+                       std::min(page(0).height, layer_at_.y + py + layer_at_.h))))
+        settle();
+    const auto move = [px, py](page_data& pg) {
+        shift_plane<std::uint8_t>(pg.index, pg.width, pg.height, 1, px, py, 0);
+        shift_plane<std::uint8_t>(pg.indexed, pg.width, pg.height, 1, px, py, 1);
+        // (A pixel that shows its index leaves its colour unread.)
+        shift_plane<std::uint8_t>(pg.rgba, pg.width, pg.height, 4, px, py, std::nullopt);
+    };
+    auto& screen = page(0);
+    if (world_) {
+        // (The pixels left open move with their planes, and the brushes with them.)
+        auto& w = world_brushes_;
+        w.units.x += dx;
+        w.units.y += dy;
+        shift_strokes(w.strokes, dx, dy);
+    }
+    move(screen);
+    if (!kept_)
+        return;
+    move(*under_);
+    // What comes in at the edges is over the layer and the effects, which may reach there: colour 0
+    // of its own.
+    shift_plane<cover>(screen.covers, screen.width, screen.height, 1, px, py, cover::whole);
+    screen.cover_top = 0;
+    screen.cover_bottom = screen.height;
+
+    const int left = std::max(0, layer_at_.x + px), top = std::max(0, layer_at_.y + py);
+    const int right = std::min(screen.width, layer_at_.x + px + layer_at_.w);
+    const int bottom = std::min(screen.height, layer_at_.y + py + layer_at_.h);
+    layer_at_ = {left, top, layer_at_.from_x + left - (layer_at_.x + px),
+                 layer_at_.from_y + top - (layer_at_.y + py), right - left, bottom - top};
+
+    std::erase_if(blends_, [&](pending_blend& b) {
+        const int x = static_cast<int>(b.at % static_cast<std::size_t>(screen.width)) + px;
+        const int y = static_cast<int>(b.at / static_cast<std::size_t>(screen.width)) + py;
+        if (x < 0 || x >= screen.width || y < 0 || y >= screen.height)
+            return true;
+        b.at = at(x, y, screen.width);
+        return false;
+    });
+
+    for (auto& call : effects_.calls) {
+        // (A view of the whole page is sized before its origin moves.)
+        call.v = sized(call.v);
+        call.v.origin_x += dx;
+        call.v.origin_y += dy;
+    }
+    shift_strokes(effects_.strokes, dx, dy);
 }
 
 std::optional<rect> two_plane_renderer::draw_sprite(const view& given, int x, int y,

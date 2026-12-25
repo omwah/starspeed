@@ -120,6 +120,12 @@ public:
     virtual void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx,
                            int dy) = 0;
 
+    // --- the whole screen ---
+    /// Moves what is on the screen, `width` x `height` units, by (`dx`, `dy`) units, as a blow
+    /// shakes a view: what comes in at an edge is colour 0. What is drawn after is not moved. The
+    /// default copies the screen to a page and back.
+    virtual void shift_screen(int width, int height, int dx, int dy);
+
     // --- sprites: palette index 0 is transparent ---
     /// Draws an indexed image at (x, y) relative to the view origin, clipped to
     /// the view. Returns the part that was drawn (window-relative), if any.
