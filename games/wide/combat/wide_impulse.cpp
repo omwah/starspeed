@@ -39,7 +39,8 @@ i64 scaled(i64 a, i64 b, i64 d) {
 /// `point`: its drift changes by the impulse over its mass and its spin by the impulse's moment
 /// (as a bump's spin, held to the same cap). Only ships, craft and the player's ship take it.
 void wide_world::push_body(int index, const vec& point, const vec64& impulse) {
-    if (index < 0 || index >= count || index == 1)
+    // (A ship that a port has is not moved by shots, blasts or recoil.)
+    if (index < 0 || index >= count || index == 1 || (index == 0 && ship_is_ported()))
         return;
     auto& b = bodies[static_cast<std::size_t>(index)];
     if (b.state() == 0 || (b.owner & 0x80) != 0 ||

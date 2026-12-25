@@ -222,14 +222,17 @@ void wide_combat_screen::stepped() {
     outside_clock_.step(outside_tick_);
 }
 
-std::string wide_combat_screen::docked_line(int body) const {
-    // (The body's own words, if it has them, before the pack's.)
+std::string wide_combat_screen::docked_line(int body, int port) const {
+    // (The port's own words, if it has them, before the pack's.)
     std::string said = assets_.docked;
     for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
-         ++k)
-        if (scenery_index_[k] == body && assets_.scenery_bodies.items[k].dock &&
-            !assets_.scenery_bodies.items[k].dock->docked.empty())
-            said = assets_.scenery_bodies.items[k].dock->docked;
+         ++k) {
+        const auto& ports = assets_.scenery_bodies.items[k].ports;
+        if (scenery_index_[k] == body && port >= 0 &&
+            static_cast<std::size_t>(port) < ports.size() &&
+            !ports[static_cast<std::size_t>(port)].docked.empty())
+            said = ports[static_cast<std::size_t>(port)].docked;
+    }
     return said;
 }
 

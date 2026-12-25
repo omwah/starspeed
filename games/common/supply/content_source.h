@@ -18,6 +18,7 @@
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
 #include "games/common/supply/opening_content.h"
+#include "games/common/supply/ports.h"
 #include "games/common/supply/room_content.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/supply/ship_tables.h"
@@ -166,6 +167,9 @@ public:
     virtual std::optional<screens::cinematic_layout> cinematic_layout() const {
         return std::nullopt;
     }
+    /// The docking ports' rules (`rules/ports.json`); null where the game gives no file (the
+    /// original games', and every pack's without it).
+    virtual const port_rules* ports() const { return nullptr; }
     /// Where the pages drawn in the cockpit's window (the menus, Pause, Settings, the file dialog,
     /// the status page, mods' pages) and the quit question put what they show: the original
     /// games' own record unless the game gives its own.

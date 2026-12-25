@@ -6,6 +6,7 @@
 #include "games/wide/screens/scenery_models.h"
 #include "games/wide/screens/scenery_sun.h"
 #include "games/wide/screens/system_look.h"
+#include "games/wide/supply/ports_json.h"
 
 #include <algorithm>
 #include <array>
@@ -106,6 +107,7 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
                          const supply::cockpit_content::scenery_look::sky_look::place* sky,
                          const std::array<int, 3>& direction,
                          const std::optional<std::array<std::int32_t, 3>>& sun_toward,
+                         const std::string& system,
                          const std::map<std::string, int, std::less<>>& turned) {
     using item = wide_scenery_bodies::item;
     const auto list = content.mesh_names(look.models.set);
@@ -206,14 +208,21 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
             body.eye_lit = ark->lit_from_eye;
             body.hull = ark->hull;
             body.hull_unit = ark->hull_unit;
-            if (ark->dock) {
-                item::dock_item dock;
-                dock.at = ark->dock->at, dock.turn = ark->dock->turn;
-                dock.tolerance = ark->dock->tolerance, dock.approach = ark->dock->approach;
-                dock.speed = ark->dock->speed, dock.lined = ark->dock->lined;
-                dock.hold = ark->dock->hold;
-                dock.docked = ark->dock->docked;
-                body.dock = dock;
+            // (The terms: what `rules/ports.json` gives, then the body's record.)
+            for (const auto& record : ark->ports) {
+                const auto joined = supply::joined_port(record, system, content.ports());
+                item::port_item port;
+                port.id = joined.id;
+                port.at = joined.at, port.turn = joined.turn;
+                port.tolerance = joined.tolerance, port.approach = joined.approach;
+                port.speed = joined.speed, port.lined = joined.lined;
+                port.hold = joined.hold;
+                port.clamp = joined.clamp, port.settle_frames = joined.settle_frames;
+                port.release_speed = joined.release_speed;
+                port.release_frames = joined.release_frames;
+                port.out = joined.out.value_or(std::array<int, 3>{});
+                port.docked = joined.docked;
+                body.ports.push_back(std::move(port));
             }
             if (!ark->lit_from_eye)
                 body.light = world_direction(direction, ark->light);
@@ -264,9 +273,10 @@ public:
         }
         const auto ark = look.second.places.find(name);
         const auto sky = look.sky.places.find(name);
-        give_scenery_bodies(
-            out, content, look, place, ark != look.second.places.end() ? &ark->second : nullptr,
-            sky != look.sky.places.end() ? &sky->second : nullptr, direction, sun_toward, turned);
+        give_scenery_bodies(out, content, look, place,
+                            ark != look.second.places.end() ? &ark->second : nullptr,
+                            sky != look.sky.places.end() ? &sky->second : nullptr, direction,
+                            sun_toward, name, turned);
         return out;
     }
 

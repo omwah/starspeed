@@ -97,6 +97,20 @@ std::string cockpit_record(bodies how, const std::function<void(json&)>& change)
     return record.dump();
 }
 
+/// The pack's ports, but for those of the bodies `record` does not give (a record may have no
+/// second bodies, or staged ones): a port that no body has is refused.
+std::string ports_for(const json& record) {
+    auto file = json_of("rules/ports.json");
+    const auto places = record.value(json::json_pointer("/scenery/second/places"), json::object());
+    auto& ports = file.at("ports");
+    for (auto port = ports.begin(); port != ports.end();) {
+        const auto system = port.key().substr(0, port.key().find('.'));
+        const bool there = places.contains(system) && places.at(system).contains("dock");
+        port = there ? std::next(port) : ports.erase(port);
+    }
+    return file.dump();
+}
+
 /// The game started to a new game on its chart, and fights opened from it.
 struct cockpit_game {
     /// A game whose cockpit record has its bodies as `how` and is then changed by `change`.
@@ -105,7 +119,9 @@ struct cockpit_game {
         : run(fresh_dir(saves)) {
         {
             auto record = std::make_unique<vfs::memory_source>();
-            record->add("content/cockpit.json", cockpit_record(how, change));
+            const auto cockpit = cockpit_record(how, change);
+            record->add("content/cockpit.json", cockpit);
+            record->add("rules/ports.json", ports_for(json::parse(cockpit)));
             run.files.mount("bodies", std::move(record));
         }
     }

@@ -1368,8 +1368,8 @@ void combat_screen::frame() {
             if (e.other == 0) // (one the ship began at is no docking of this cockpit's)
                 tell_docking(1, e.value);
             // The ship is at a docking place of the system's scenery: said where the pack words it
-            // (the body's own words, if it has them, before the pack's).
-            std::string said = docked_line(e.value);
+            // (the port's own words, if it has them, before the pack's).
+            std::string said = docked_line(e.value, e.port);
             if (!said.empty()) {
                 banner_ = said;
                 banner_clock_ = 3 * 15;

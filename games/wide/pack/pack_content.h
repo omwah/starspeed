@@ -67,7 +67,9 @@ core::result<system_layout> read_pack_system_layout(const vfs::vfs& files);
 ///    `layouts/talk.json` (the translator, see `read_talk_layout`), `layouts/trade.json` (the
 ///    trading page, see `read_trade_page_record`) and `layouts/window_pages.json` (the pages drawn
 ///    in the cockpit's window, see `read_window_pages_layout`), and `layouts/boxes.json` (the words
-///    and choice boxes of its 3D scenes, see `read_boxes_layout`).
+///    and choice boxes of its 3D scenes, see `read_boxes_layout`);
+///  - `rules/ports.json`: the terms of the docking ports of the cockpit's bodies (see
+///    `read_ports_json`).
 ///
 /// What a pack does not give is left out, and so are the screens that need it.
 core::result<std::unique_ptr<supply::content_source>>

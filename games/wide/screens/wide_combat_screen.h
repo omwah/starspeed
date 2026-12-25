@@ -237,7 +237,7 @@ private:
     bool mark_under_sight() const override;
     void clock_ticks() override;
     void stepped() override;
-    std::string docked_line(int body) const override;
+    std::string docked_line(int body, int port) const override;
     void explosion_begins() override;
     void death_bursts_step() override;
     void draw_death(render::renderer& r, const space3d::view_window& window) const override;

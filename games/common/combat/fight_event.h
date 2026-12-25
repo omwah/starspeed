@@ -34,12 +34,12 @@ struct event {
                       ///< of craft; the craft is removed in the same frame)
         recall_timeout, ///< a recall ran out of time: the craft is the pilot's again (the value is
                         ///< its object)
-        docked, ///< the player's ship has docked at a body of scenery's docking place (wide world;
-                ///< the value is the body's index)
+        docked, ///< the player's ship has docked at a port of a body of scenery (wide world; the
+                ///< value is the body's index, `port` the port's number on it)
         dock_approach, ///< the player's ship has come within the approach of a docking place (wide
-                       ///< world; the value is the body's index)
+                       ///< world; the value is the body's index, `port` as `docked`'s)
         undocked, ///< the player's ship, docked, has left the docking place (wide world; the value
-                  ///< is the body's index)
+                  ///< is the body's index, `port` as `docked`'s)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
     int other = 0; ///< for `craft_docked`, the craft's object; for `docked`, 1 where the ship was
@@ -49,6 +49,8 @@ struct event {
     /// For `ship_destroyed`: the species of the enemy whose ship (or part of a ship) it was, or 0
     /// where it was no enemy's ship (one of the player's craft or missiles, a missile, a shot).
     int species = 0;
+    /// For `docked`, `dock_approach` and `undocked`: which of the body's docking ports, from 0.
+    int port = 0;
     /// What struck the player's ship, as the fight's record of a blow names it (`strike::weapon`).
     enum class blow : std::uint8_t { bolt, missile, ram, beam, ray };
     static constexpr int shielded = 0x100;
