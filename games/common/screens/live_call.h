@@ -1,0 +1,140 @@
+#pragma once
+// A talk held over a live cockpit: a call. It begins on the view screen, which the cockpit goes on
+// flying under, its words two lines at a time and turning by themselves; the player takes it full
+// screen, where the talk is the page it always is, to answer. This holds the talk and its state and
+// is its presenter; it knows nothing of fights, ships or the campaign. The cockpit gives it its
+// ticks and its keys and does what it asks.
+
+#include "games/common/screens/talk_host.h"
+#include "games/common/screens/talk_layout.h"
+#include "games/common/ui/screen.h"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+class conversation_screen;
+
+class live_call {
+public:
+    /// Where a call is.
+    enum class state {
+        connecting, ///< the picture opens on the view screen
+        speaking,   ///< the words turn by themselves
+        waiting,    ///< an answer is wanted
+        growing,    ///< it goes to full screen
+        full,       ///< the whole screen, and the keys, are the talk's
+        ended,
+    };
+    /// What the call asked for at a tick.
+    struct step {
+        std::unique_ptr<ui::screen> page; ///< a page it opens over the cockpit
+        bool pause = false;               ///< the pause is asked for (at full screen)
+        ui::screen_action through;        ///< a game loaded or the program left
+    };
+    /// What the maker of a call gives it.
+    struct handlers {
+        /// Asked once after a talk that ran to its end or was hung up: what leaves the cockpit
+        /// for what the talk led to (empty: the cockpit stays).
+        std::function<std::function<std::unique_ptr<ui::screen>()>()> conclude;
+        /// Told of a call cut short.
+        std::function<void()> dropped;
+        /// A page the call opened has gone: the ship is taken back.
+        std::function<void()> page_closed;
+        /// The speaker's name.
+        std::string speaker;
+    };
+
+    /// `talk` is a conversation of the translator display with captions; its opening has been made
+    /// and nothing of it has been shown.
+    live_call(std::unique_ptr<ui::screen> talk, talk_layout::live_call_look look, handlers told);
+    ~live_call();
+    live_call(const live_call&) = delete;
+    live_call& operator=(const live_call&) = delete;
+
+    state where() const { return state_; }
+    /// A call a saved game held: it goes on at its speech with no connecting, and at full screen
+    /// where it was saved so (a save is no way back to the view screen).
+    void reopen(bool full);
+    /// Whether the keys and the pointer are the call's, and the cockpit flies with none.
+    bool holds_input() const { return state_ == state::growing || state_ == state::full; }
+    bool full_screen() const { return state_ == state::full; }
+    bool over() const { return state_ == state::ended; }
+    /// The talk (null once it has ended).
+    const conversation_screen* talk() const;
+    conversation_screen* talk();
+
+    /// The width of the cockpit's space, which the lettering's size is taken from.
+    void set_space(int width) { cockpit_width_ = width; }
+    const talk_layout::live_call_look& look() const { return look_; }
+
+    /// The key that called is pressed again, from the pilot's seat: the call is taken full screen.
+    void answer();
+    /// A tick, with the player's input.
+    step update(ui::screen_context& ctx);
+    /// The call is cut short: the tug is lost, or in the drive, or a fight begins. `ctx`, where
+    /// the cockpit goes on, stops the talk's tune (null: every sound is stopped as it is left).
+    void cut(ui::screen_context* ctx);
+    /// What the cockpit does after a talk that ended of itself or was hung up (see
+    /// `handlers::conclude`); empty where it was cut, and where it has been asked already.
+    std::function<std::unique_ptr<ui::screen>()> conclude();
+    bool hung_up() const { return hung_up_; }
+    /// A page has gone from over the cockpit (one of the call's, or any other).
+    void uncovered();
+    /// Whether what is held now is to count as not held, as the call goes full screen and as it
+    /// leaves it; told once.
+    bool take_input_break() { return std::exchange(input_break_, false); }
+
+    /// The colours the call is drawn in on the view screen.
+    struct pens {
+        render::color_index ground = 0, text = 0, dim = 0, highlight = 0, frame = 0;
+    };
+    /// Draws the call on the view screen: `window` is the cockpit's window, `screen` the whole of
+    /// the cockpit's space (it grows from the one to the other).
+    void draw_over(ui::screen_context& ctx, const render::rect& window, const render::rect& screen,
+                   const pens& colours);
+    /// Draws the call at full screen, in the talk's own space.
+    void draw_full(ui::screen_context& ctx);
+
+    // (For tests.)
+    int page() const { return page_; }
+    const std::vector<std::string>& lines() const { return lines_; }
+
+private:
+    class presenter;
+    void shown(const std::string& words);
+    void wrap(const render::renderer& r);
+    void end(ui::screen_context* silence);
+    void go_full(const render::renderer& r);
+    int pages() const;
+    int page_time() const;
+    void take_full_keys(ui::screen_context& ctx, step& out);
+    step talk_step(ui::screen_context& ctx, step out, bool just_full);
+
+    talk_host talk_;
+    talk_layout::live_call_look look_;
+    handlers told_;
+    std::shared_ptr<presenter> presenter_;
+    state state_ = state::connecting;
+    int ticks_ = 0;     ///< since the state began
+    int age_ = 0;       ///< since the call began
+    std::string words_; ///< what is said now
+    std::vector<std::string> lines_;
+    bool wrap_due_ = false;
+    int page_ = 0, page_ticks_ = 0;
+    bool go_on_ = false;    ///< the only answer is to go on, and it is given
+    content::font letters_; ///< the speaker's lettering, at the cockpit's size
+    content::image shade_;
+    int cockpit_width_ = 960;
+    // Hanging up by the held key.
+    bool holding_ = false;
+    int held_ = 0, tapped_ = 0;
+    bool hung_up_ = false, concluded_ = false, page_out_ = false, input_break_ = false;
+};
+
+} // namespace starspeed::games::screens

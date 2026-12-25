@@ -1773,9 +1773,19 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (drive_left_ > 0)
         hum_the_drive(ctx);
     const bool humming = drive_hum_begun_;
-    auto action = step(ctx);
+    // (A page that was over the cockpit, with a call in it, has gone.)
+    if (call_ && std::exchange(call_covered_, false))
+        call_->uncovered();
+    // A call that has the screen has the keys: the cockpit flies with none.
+    static const input::bindings unbound;
+    static const input::input_state no_input(unbound);
+    screen_context unheard{ctx.renderer, no_input,         ctx.font,   ctx.colors, ctx.line_height,
+                           ctx.sound,    ctx.cockpit_font, ctx.layout, ctx.tick,   ctx.sub_tick};
+    auto action = step(call_ && call_->holds_input() ? unheard : ctx);
     stepped(); // (after the frame of this tick, if one ran)
     tell_of_hostilities();
+    if (call_)
+        action = step_call(ctx, std::move(action));
     // The rush's end, or its being left, is the hum's end; its fall is heard after what was playing
     // has been stopped. (A page opened over the cockpit leaves the ship in the drive.)
     const bool covering = action.what == screen_action::kind::push;
@@ -1797,6 +1807,75 @@ screen_action combat_screen::update(screen_context& ctx) {
         left_or_covered();
     }
     return action;
+}
+
+screen_action combat_screen::step_call(screen_context& ctx, screen_action action) {
+    // (What takes the ship out of the cockpit, or away from the talk, cuts the call.)
+    const bool leaving =
+        action.what != screen_action::kind::none && action.what != screen_action::kind::push;
+    if (leaving || drive_left_ > 0 || dying_ >= 0 || pod_phase_ >= 0 || over_ ||
+        sim_->status().phase == 2) {
+        call_->cut(leaving ? nullptr : &ctx);
+        input_break_ = call_->take_input_break() || input_break_;
+        call_.reset();
+        covered_ = true;
+        return action;
+    }
+    if (action.what == screen_action::kind::push) {
+        call_covered_ = true;
+        return action;
+    }
+    auto asked = call_->update(ctx);
+    input_break_ = call_->take_input_break() || input_break_;
+    if (asked.through.what != screen_action::kind::none)
+        return std::move(asked.through);
+    if (asked.page) {
+        palette_.restore(ctx.renderer);
+        call_covered_ = true;
+        return open_over(std::move(asked.page));
+    }
+    if (asked.pause && can_pause())
+        if (auto paused = open_pause(ctx)) {
+            call_covered_ = true;
+            return std::move(*paused);
+        }
+    if (!call_->over())
+        return action;
+    covered_ = true; // (the talk's colours go)
+    auto leads = call_->conclude();
+    if (!leads) {
+        call_.reset();
+        return action;
+    }
+    palette_.restore(ctx.renderer);
+    end_fight();
+    call_.reset();
+    if (auto next = leads())
+        return screen_action::replace(std::move(next));
+    return screen_action::pop();
+}
+
+std::optional<screen_action> combat_screen::open_pause(screen_context& ctx) {
+    paused_ = std::make_shared<assets::pause_request>();
+    if (auto menu = assets_.on_pause(paused_, practice_, save_refused())) {
+        palette_.restore(ctx.renderer);
+        ctx.play(cues::stop);
+        return open_over(std::move(menu));
+    }
+    paused_.reset();
+    return std::nullopt;
+}
+
+void combat_screen::hold_call(std::unique_ptr<live_call> call) {
+    call_ = std::move(call);
+    if (call_)
+        call_->set_space(assets_.layout.space.width);
+}
+
+void combat_screen::take_ship_back(const combat::ship_holder& ship, int missiles) {
+    ship_ = ship;
+    missiles_ = missiles;
+    apply_engines();
 }
 
 screen_action combat_screen::step(screen_context& ctx) {
@@ -1922,15 +2001,9 @@ screen_action combat_screen::step(screen_context& ctx) {
         palette_.restore(ctx.renderer);
         return screen_action::pop();
     }
-    if ((asked.pause || (practice_ && asked.leave_practice)) && can_pause()) {
-        paused_ = std::make_shared<assets::pause_request>();
-        if (auto menu = assets_.on_pause(paused_, practice_, save_refused())) {
-            palette_.restore(ctx.renderer);
-            ctx.play(cues::stop);
-            return open_over(std::move(menu));
-        }
-        paused_.reset();
-    }
+    if ((asked.pause || (practice_ && asked.leave_practice)) && can_pause())
+        if (auto paused = open_pause(ctx))
+            return std::move(*paused);
     if (asked.escape_pod && assets_.on_pod && pod_phase_ < 0) {
         // The pod needs a home base to go to; it leaves the ship and is flown for a moment.
         const auto refusal = assets_.pod_refusal ? assets_.pod_refusal() : std::string();
@@ -1997,14 +2070,31 @@ screen_action combat_screen::step(screen_context& ctx) {
             }
         }
     }
-    if (asked.hail && assets_.hail_by_radio && !practice_ && pod_phase_ < 0 && sim_->viewpoint() == 0 &&
-        !probe_next_ && !probe_chart_) {
+    if (asked.hail && call_ && !call_->over() && pod_phase_ < 0) {
+        // (The key again takes the call full screen, from the pilot's seat.)
+        if (sim_->viewpoint() == 0) {
+            end_cinematic();
+            look_ahead();
+            call_->answer();
+        } else {
+            banner_ = call_->look().seat_words;
+            banner_clock_ = banner_seconds * 15;
+            ctx.play(cues::refused);
+        }
+    } else if (asked.hail && assets_.hail_by_radio && !practice_ && pod_phase_ < 0 &&
+               sim_->viewpoint() == 0 && !probe_next_ && !probe_chart_) {
         // (Hailing is by radio and costs nothing: the talk of the system the ship is at, as a probe that finds one
         // would open it, and where no one answers the line says so. A fight that has begun is not talked to.)
-        if (assets_.probe_system && sim_->status().phase == 0)
+        if (assets_.make_call && sim_->status().phase == 0)
+            hold_call(assets_.make_call(*this));
+        if (call_) {
+            end_cinematic();
+            look_ahead();
+        } else if (assets_.probe_system && sim_->status().phase == 0) {
             probe_next_ = assets_.probe_system();
+        }
         const auto& reply = assets_.hail_reply ? assets_.hail_reply : assets_.probe_reply;
-        if (!probe_next_ && reply)
+        if (!call_ && !probe_next_ && reply)
             if (auto line = reply(); !line.empty()) {
                 banner_ = std::move(line);
                 banner_clock_ = banner_seconds * 15;
@@ -2913,18 +3003,39 @@ cockpit_compositor::panel_readings combat_screen::panel_readings() const {
     return now;
 }
 
+void combat_screen::draw_call(screen_context& ctx) {
+    // (On the view screen: the pilot's own view out of the front, and no other.)
+    if (!call_ || sim_->viewpoint() != 0 || !looks_ahead() || cinematic_shown() >= 0 || dying_ >= 0)
+        return;
+    const auto& w = assets_.layout.window;
+    live_call::pens pens;
+    pens.text = palette_.text, pens.dim = palette_.dim;
+    pens.highlight = palette_.highlight, pens.frame = palette_.frame;
+    call_->draw_over(ctx, {w.x, w.y, w.w, w.h},
+                     {0, 0, assets_.layout.space.width, assets_.layout.space.height}, pens);
+}
+
 void combat_screen::draw(screen_context& ctx) {
+    if (call_full()) {
+        call_->draw_full(ctx);
+        covered_ = true;
+        return;
+    }
     take_stars();
     draw_scene(ctx);
     // (A cinematic view is the world only: nothing is shaken over it, and it shakes by itself.)
-    if (!assets_.cockpit || cinematic_shown() >= 0)
+    if (!assets_.cockpit || cinematic_shown() >= 0) {
+        draw_call(ctx);
         return;
+    }
     // A blow of the wide world moves the picture on both axes; otherwise it is the original's
     // shake along the rows.
     if (const auto [dx, dy] = impact_shake_offset(); dx != 0 || dy != 0)
         cockpit_compositor::shake2d(ctx.renderer, assets_.layout.space, dx, dy);
     else if (blink_.scroll() != 0)
         shake_screen(ctx.renderer, blink_.scroll());
+    // (The call's words are to be read: it is not shaken.)
+    draw_call(ctx);
 }
 
 // What the cockpit's message line shows: the line that is up, and over it for a moment the name of

@@ -442,6 +442,9 @@ inline bool new_game(games::headless_run& walk) {
 /// screen that goes on to something else as the talk ends (a system's page's, or a hail's).
 inline games::screens::conversation_screen* talk_in_progress(games::session& session) {
     auto* top = session.screens().top();
+    if (auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(top);
+        cockpit && cockpit->call())
+        return cockpit->call()->talk();
     if (auto* const wrapped = dynamic_cast<games::common::then_screen*>(top))
         top = wrapped->inner();
     return dynamic_cast<games::screens::conversation_screen*>(top);

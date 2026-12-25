@@ -95,6 +95,21 @@ closes it. Up, Down, Page Up, Page Down and the wheel move it.
 
 The captions' colours are palette entries, and 240 to 255 hold the program's own colours while they are shown.
 
+## Calls over the cockpit
+
+`live_call`, an object (its keys, all optional, are in the [schema](../schemas/talk_layout.schema.json)), holds the talk
+a hail places over the live cockpit, in place of leaving it. It needs `captions`, and a translator scene for the
+people hailed.
+
+The caller is shown on the view screen (the cockpit's window), with the captions along its foot, turning by
+themselves; the tug flies on, and the other keys are the cockpit's still. When the words are all said the caller waits.
+The hail key again, from the pilot's seat, takes the call to the whole screen, at the page it was showing, where the
+pages are turned and the choices made as in any talk with captions. There the keys are the talk's: Escape held, or the
+gamepad's east button, hangs up, as does Q at a tap, and P or Start opens the Pause menu (the actions
+`talk.hang_up_hold`, `talk.hang_up` and `talk.pause`). A fight that begins, the drive and the loss of the tug cut the
+call. A game saved while a call is held keeps it: the speech it was at, and whether it had the screen. The cues
+`effect.call.placed`, `effect.call.answered` and `effect.call.hung_up` sound where the game's `cues.json` has them.
+
 ## Checks
 
 The file is read as the game starts. A key that is not known, a value of the wrong kind or out of range, a part that

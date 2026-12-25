@@ -162,6 +162,27 @@ struct talk_layout {
     };
     std::optional<captions_look> captions;
 
+    /// A talk held over a live cockpit (see `live_call`), in place of one that takes the cockpit's
+    /// place: it needs `captions`, which the full screen shows it by. The places here are in the
+    /// cockpit's space. A layout that gives none (the original games') has the talk on its own
+    /// page.
+    struct live_call_look {
+        int captions_x = 150, captions_y = 290; ///< where the captions on the view screen begin
+        int captions_width = 660;               ///< the widest a line of them may be
+        int letters_per_second = 15;            ///< how fast their pages turn
+        int connect_ticks = 35;                 ///< the picture opening
+        int grow_ticks = 35;                    ///< going to full screen
+        int hold_ticks = 35;                    ///< how long Escape is held to hang up
+        std::string answer_words = "O: answer";
+        std::string seat_words = "Take the pilot's seat to answer.";
+        std::string hang_up_words = "Hold Esc or press Q: hang up";
+        std::string pause_words = "P: pause";
+        std::string tap_words = "Hold Esc to hang up";
+        std::string holding_words = "Hang up";
+        friend bool operator==(const live_call_look&, const live_call_look&) = default;
+    };
+    std::optional<live_call_look> call;
+
     /// How many places the panel has.
     int total_places() const { return scroll_count + choice_count + button_count; }
     /// The number of the first choice's place, and of the first button's.

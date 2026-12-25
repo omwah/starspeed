@@ -525,6 +525,23 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 save_site_ = std::move(site);
             }
         }
+        // (A call is kept with the save: the speech it is at, and its size.)
+        if (auto* const call = saving ? self.call() : nullptr;
+            call && data().saving.declared && system != entt::null) {
+            auto at = save_site_ ? save_site_->args : hooks::screen_args{};
+            at.system = system;
+            const auto where = call->where();
+            at.numbers["call"] = where == screens::live_call::state::growing ||
+                                         where == screens::live_call::state::full
+                                     ? 2
+                                     : 1;
+            if (auto* const talk = call->talk())
+                if (const auto* const state = talk->runner().current()) {
+                    at.texts["call_state"] = state->id;
+                    at.texts["call_previous"] = talk->runner().previous();
+                }
+            save_site_ = resume_point{"cockpit", std::move(at), std::nullopt};
+        }
         // (A ship with a hull is saved as this cockpit has it now: what has worn it since the
         // last fight ended is not left out.)
         if (saving) {
@@ -632,12 +649,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             if (!is_alien(info.species))
                 return nullptr;
             const int species = info.species, level = fleet_level(info); // (as on arrival, before the contact is noted)
-            // The contact is noted on the system.
-            if (auto* state = world_.try_get<system_state>(system); state && state->bytes[34] != 0xFF) {
-                state->bytes[34] = 0xFF;
-                if (data().rules.contact_makes_colony)
-                    info.trailer[5] = 2;
-            }
+            note_contact(system);
 
             talks_part().teleported = false;
             auto contact = make_conversation(species, info.kind, false);
@@ -650,6 +662,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 });
         };
     }
+    if (system != entt::null && holds_live_calls())
+        a.make_call = [this, system](screens::combat_screen& cockpit) {
+            return make_live_call(system, cockpit);
+        };
     a.on_navigate = [this](const combat::ship_model& ship, bool fighting, bool no_save, bool held) {
         return navigate_from_fight(ship, fighting, no_save, held);
     };
@@ -823,6 +839,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     auto cockpit = ext::service_ref<screens::cockpit_maker>(*services_)->make(std::move(a), rng_);
     cockpits().cockpit_shown() = cockpit->watch();
+    if (const auto saved = std::exchange(saved_call_, std::nullopt);
+        saved && system != entt::null && system == saved->system && holds_live_calls())
+        cockpit->hold_call(make_live_call(system, *cockpit, &*saved));
     // (A cockpit of the drive, a warning or a meeting held in it, is not one come to; nor is a
     // practice fight's.)
     if (!scratch && !untold_ && events_ && events_->heard<hooks::cockpit_opened>())
@@ -837,6 +856,121 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
 // What a won fight leaves. A base beaten (the fights of levels 0 and 1) fills the spindrive's fuel
 // and, except for a species that takes no system, takes the system; then the species take stock,
 // and in a game with arrival events the system sees them again.
+void campaign::note_contact(entt::entity system) {
+    if (auto* state = world_.try_get<system_state>(system); state && state->bytes[34] != 0xFF) {
+        state->bytes[34] = 0xFF;
+        if (data().rules.contact_makes_colony)
+            world_.get<star_system_info>(system).trailer[5] = 2;
+    }
+}
+
+bool campaign::holds_live_calls() const {
+    const auto& layout = talks_part().talk_layout;
+    return has_subsystem(subsystem_names::talks) && layout && layout->call && layout->captions;
+}
+
+std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system,
+                                                             screens::combat_screen& cockpit,
+                                                             const hooks::screen_args* saved) {
+    const auto& info = world_.get<star_system_info>(system);
+    if (!is_alien(info.species))
+        return nullptr;
+    const int species = info.species, level = fleet_level(info);
+    const int key = current_cluster_ * 100 + species;
+    // (A call is held in the translator's display: a people with no scene for it is talked with
+    // on the plain page.)
+    if (talks_part().talk_scenes.count(key) == 0)
+        return nullptr;
+
+    // The ship is the cockpit's while it flies and the campaign's while the talk acts on it: it
+    // is handed over before, and taken back after.
+    const auto missiles_in_hold = [this](int store) {
+        for (const auto entity : world_.view<trade::ship_cargo>())
+            store = world_.get<trade::ship_cargo>(entity).missiles;
+        return store;
+    };
+    const auto give = [this, &cockpit] {
+        ships().player_model() = combat::ship_holder(cockpit.ship_model().clone());
+        spares_into_hold();
+        for (const auto entity : world_.view<trade::ship_cargo>())
+            world_.get<trade::ship_cargo>(entity).missiles = cockpit.store_missiles();
+        tell_compared("fight");
+    };
+    const auto take = [this, &cockpit, missiles_in_hold] {
+        cockpit.take_ship_back(ships().player_model(), missiles_in_hold(cockpit.store_missiles()));
+    };
+    // The talk draws random numbers of its own, so that the flight's are what they would have
+    // been: seeded from where the game's are, without drawing one.
+    auto own = std::make_shared<core::shared_rng>(rng_.state() * 2654435761U +
+                                                  static_cast<std::uint32_t>(key));
+
+    note_contact(system);
+    talks_part().teleported = false;
+    give();
+    // (A call a saved game held is made as it opens and put at its speech: what the opening
+    // changed in the variables is not done again, as with a talk on its own page.)
+    auto& vars = world_.get<variables>(ensure_player(world_));
+    const auto before = vars;
+    std::swap(rng_, *own);
+    auto talk = make_conversation(species, info.kind, false, false, true);
+    std::swap(rng_, *own);
+    auto* const conversation = dynamic_cast<screens::conversation_screen*>(talk.get());
+    if (saved && conversation) {
+        vars.values = before.values;
+        vars.texts = before.texts;
+        const auto text = [saved](const char* name) {
+            const auto found = saved->texts.find(name);
+            return found == saved->texts.end() ? std::string() : found->second;
+        };
+        conversation->restore(text("call_state"), text("call_previous"));
+        talks_part().scenes_over.clear();
+        talks_part().scene_after.clear();
+        if (untold_)
+            conversation->words_told();
+    }
+    take();
+    if (!conversation || !conversation->has_translator())
+        return nullptr;
+    conversation->around_choices(
+        [this, own, give] {
+            give();
+            std::swap(rng_, *own);
+        },
+        [this, own, take] {
+            std::swap(rng_, *own);
+            take();
+        });
+
+    screens::live_call::handlers told;
+    told.speaker = screens::species_name(strings_, species);
+    told.page_closed = take;
+    told.dropped = [this] {
+        // (A call cut short leads to nothing: what it had begun does not wait for the next.)
+        talks_part().teleported = false;
+        for (const auto e : world_.view<variables>()) {
+            auto& values = world_.get<variables>(e).values;
+            if (values["hostile"] == 2)
+                values["hostile"] = 0;
+        }
+    };
+    told.conclude = [this, system, species, level,
+                     give]() -> std::function<std::unique_ptr<ui::screen>()> {
+        give();
+        auto end = after_system_talk(system, species);
+        if (end.what == system_talk_end::kind::stay)
+            return {};
+        auto held = std::make_shared<system_talk_end>(std::move(end));
+        return [this, held, system, species, level] {
+            return screen_after_system_talk(std::move(*held), system, species, level);
+        };
+    };
+    auto call = std::make_unique<screens::live_call>(
+        std::move(talk), *talks_part().talk_layout->call, std::move(told));
+    if (saved)
+        call->reopen(saved->number("call", 1) == 2);
+    return call;
+}
+
 campaign::system_talk_end campaign::after_system_talk(entt::entity system, int species) {
     system_talk_end out;
     {

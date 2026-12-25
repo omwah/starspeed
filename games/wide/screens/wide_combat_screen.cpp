@@ -402,6 +402,21 @@ void wide_combat_screen::next_window() {
     }
 }
 
+bool wide_combat_screen::looks_ahead() const {
+    const auto& l = assets_.layout;
+    if (window_now_ < 0 || window_now_ >= l.window_count)
+        return true;
+    const auto& w = l.windows[static_cast<std::size_t>(window_now_)];
+    return w.yaw == 0 && w.pitch == 0;
+}
+
+void wide_combat_screen::look_ahead() {
+    if (looks_ahead())
+        return;
+    window_now_ = -1;
+    sync_window();
+}
+
 void wide_combat_screen::sync_window() {
     if (!sim_->wide())
         return;
@@ -824,6 +839,8 @@ bool wide_combat_screen::loss_shot_shown() const {
 }
 
 bool wide_combat_screen::moves_between_ticks() const {
+    if (call_full())
+        return false; // (the talk has the screen)
     return cinematic_now_ >= 0 || world_on_clock();
 }
 

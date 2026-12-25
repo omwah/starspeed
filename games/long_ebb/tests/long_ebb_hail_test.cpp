@@ -2810,7 +2810,8 @@ TEST(long_ebb_hail, o_at_a_system_with_people_opens_their_talk_at_once_and_costs
     ASSERT_TRUE(game.until(300, [&] { return game.talk() != nullptr; }))
         << "the people of the system answer";
     EXPECT_EQ(game.held("hail_buoy"), buoys) << "a hail by radio costs no buoy";
-    EXPECT_NE(game.run.session->screens().top(), cockpit);
+    EXPECT_EQ(game.run.session->screens().top(), cockpit) << "the talk is on the view screen";
+    EXPECT_NE(cockpit->call(), nullptr);
 }
 
 TEST(long_ebb_hail, o_does_nothing_where_the_game_has_no_journey_meetings_and_costs_no_buoy) {

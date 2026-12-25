@@ -191,6 +191,8 @@ public:
     const combat::ship_systems& player_ship() const { return ships().player_ship(); }
     /// The player's ship, whatever its shape.
     const combat::ship_model& player_model() const { return *ships().player_model(); }
+    /// How many talks are open (a talk's screen, or one held in a room or a cockpit).
+    int talks_open() const { return *talks_part().talks_open; }
     /// What the instruments in the cockpit's frame read: those of the cockpit there is, else those of the ship
     /// at rest.
     screens::instrument_readings instruments();
@@ -1072,7 +1074,17 @@ private:
     /// `between_ships`: the talk is a call from ship to ship (a hail met on a journey), not with a
     /// place; a conversation that has a ship terrain is then shown over it and offers no trade.
     std::unique_ptr<ui::screen> make_conversation(int species, int kind = 1, bool flow_after = true,
-                                                  bool between_ships = false);
+                                                  bool between_ships = false, bool in_call = false);
+    /// Whether the game holds its talks over the live cockpit (the talk layout's `live_call`).
+    bool holds_live_calls() const;
+    /// The call the cockpit `cockpit` places to `system` (null: none can be placed).
+    std::unique_ptr<screens::live_call> make_live_call(entt::entity system,
+                                                       screens::combat_screen& cockpit,
+                                                       const hooks::screen_args* saved = nullptr);
+    /// The call a saved game held, for the cockpit about to be made.
+    std::optional<hooks::screen_args> saved_call_;
+    /// The contact with a system's people is noted on the system.
+    void note_contact(entt::entity system);
     std::optional<screens::conversation_screen::translator>
     make_translator(int key, int kind, bool between_ships = false);
     void load_ship_assets();

@@ -32,6 +32,7 @@
 #include "games/common/screens/fight_view_shapes.h"
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/instruments.h"
+#include "games/common/screens/live_call.h"
 #include "games/common/screens/scenery_bodies.h"
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/screens/system_view_layout.h"
@@ -268,8 +269,12 @@ private:
     std::optional<int> line_under(int x, int y, int line_height) const;
 };
 
-/// A conversation run from a scripted state machine over a species' dialogue file: the alien's words
-/// and the option labels are read from the file; the graph decides what each option does.
+/// A conversation run from a scripted state machine over a species' dialogue file: the alien's
+/// words and the option labels are read from the file; the graph decides what each option does. A
+/// shade `w` by `h` that is clear at its top and reaches `alpha` two fifths of the way down: what
+/// captions are written over.
+content::image soft_shade(int w, int h, int alpha);
+
 class conversation_screen final : public screen {
 public:
     std::string_view name() const override { return "talk"; }
@@ -446,17 +451,50 @@ public:
     /// Shows the talk through `presenter` (a room's) instead of on a page of its own: the talk
     /// draws nothing, takes no key of its own, steps no scene and opens no save, and the presenter
     /// is told each node's words and offers and gives the one chosen.
-    void set_presenter(std::shared_ptr<talk_presenter> presenter) {
+    /// With `scene_runs` the scene and the speaker go on playing meanwhile (a call draws them).
+    void set_presenter(std::shared_ptr<talk_presenter> presenter, bool scene_runs = false) {
         presenter_ = std::move(presenter);
         presented_ = -1;
+        scene_runs_ = scene_runs;
     }
     bool presented() const { return presenter_ != nullptr; }
+    /// Whether the state the talk is at has nothing to answer: it only goes on.
+    bool only_goes_on() const {
+        const auto* const state = runner_.current();
+        return state && !state->continue_to.empty();
+    }
+    /// The words shown now are kept for the review, as words shown with captions are.
+    void hear_words();
+    /// Puts the captions at the page that holds the letter after the first `letters` of the words
+    /// shown (a call that goes to full screen opens at the page it was showing).
+    void open_at(const render::renderer& r, int letters);
+    /// Draws the scene and the speaker alone, filling `area` and no further.
+    void draw_call_scene(render::renderer& r, const render::rect& area) const;
+    /// Ends the talk's tune, or has it begin again at the next tick.
+    void stop_tune(screen_context& ctx) const {
+        if (tune_started_ && tune_after_ != 0)
+            ctx.play_number(tune_after_);
+    }
+    void restart_tune() { tune_started_ = false; }
+    /// What is done round each choice taken, outside what `set_sync` gave.
+    void around_choices(std::function<void()> before, std::function<void()> after) {
+        sync_ = [sync = std::move(sync_), before = std::move(before),
+                 after = std::move(after)](bool done) {
+            if (!done)
+                before();
+            if (sync)
+                sync(done);
+            if (done)
+                after();
+        };
+    }
     /// The talk is left before its end (the room it is shown in is left): what its end does is
     /// done now (`set_ended`), once; nothing where it has ended already.
     void leave_unfinished() { end_talk(); }
 
 private:
     std::shared_ptr<talk_presenter> presenter_;
+    bool scene_runs_ = false;
     int presented_ = -1;  ///< the `menu_serial_` the presenter was last told
     int menu_serial_ = 0; ///< counts the offers made afresh
     /// Tells the presenter of the node shown, where it has changed.
@@ -983,6 +1021,10 @@ public:
         std::function<std::string()> probe_reply;
         /// What the probe opens when it has a system to read (the system's page); null for none.
         std::function<std::unique_ptr<screen>()> probe_system;
+        /// Where talks are held over the live cockpit (the talk layout's `live_call`): the call
+        /// the hail key places, to the system the ship is at (null: none can be placed, and the
+        /// talk is had as `probe_system` has it). `cockpit` is the one the call is held in.
+        std::function<std::unique_ptr<live_call>(combat_screen& cockpit)> make_call;
         /// The hail key (`flight.hail`) works in the cockpit too (a game with `journey_meetings`):
         /// by radio, free, it opens the talk with the system the ship is at (the same as the
         /// probe's `probe_system`, with no probe sent), where nothing is hostile; with no one to
@@ -1162,7 +1204,21 @@ public:
         cockpit_layout layout = original_cockpit_layout();
     };
     /// The space of the cockpit's layout.
-    core::layout_space layout() const override { return assets_.layout.space; }
+    core::layout_space layout() const override {
+        return call_full() ? call_->talk()->layout() : assets_.layout.space;
+    }
+    /// The call held in the cockpit (null: none).
+    live_call* call() const { return call_.get(); }
+    /// Holds `call` in the cockpit (the one the hail key placed, or one a saved game held).
+    void hold_call(std::unique_ptr<live_call> call);
+    /// Whether a call has the whole screen.
+    bool call_full() const { return call_ && call_->full_screen() && call_->talk(); }
+    bool take_input_break() override { return std::exchange(input_break_, false); }
+    /// The missiles in the store.
+    int store_missiles() const { return missiles_; }
+    /// The ship and its missiles as they are after what was done to them outside the cockpit (a
+    /// talk's gifts and repairs, a trade).
+    void take_ship_back(const combat::ship_holder& ship, int missiles);
     /// The window the 3D view is drawn in: the cockpit's, or the plain view without a cockpit
     /// picture.
     space3d::view_window scene_window() const;
@@ -1363,13 +1419,13 @@ public:
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    bool captures_mouse() const override { return true; }
+    bool captures_mouse() const override { return !call_full(); }
     /// (With Shift Escape is the pod's key: see the session.)
-    bool uses_escape() const override { return practice_ || can_pause(); }
+    bool uses_escape() const override { return practice_ || call_full() || can_pause(); }
     /// (A page waits for the same moments as the pause does.)
     bool takes_pages() const override { return can_pause(); }
     /// (What a script asked for is opened only over a cockpit with no fight on, as a page is.)
-    bool takes_requests() const override { return can_pause() && !holds_a_fight(); }
+    bool takes_requests() const override { return can_pause() && !holds_a_fight() && !call_; }
     /// A fight is on from the first shot (the ships of another species have turned on the ship, or
     /// it on them), or from the moment the attack is decided (a fleet's warning has started its
     /// countdown, or a meeting has a frame it engages at), until it has ended or is called off; a
@@ -1577,6 +1633,9 @@ protected:
     /// Gives the fight the window the view looks out of (only what is drawn follows it), and
     /// starts the dust anew where the eye has jumped.
     virtual void sync_window() {}
+    /// Whether the view is the pilot's own, out of the front; and turns it there.
+    virtual bool looks_ahead() const { return true; }
+    virtual void look_ahead() {}
     void fire_turret();
     /// A volley of the turret by its barrels' rules, `gun` counting which barrel is next, each
     /// bolt made by `bolt(slot, heavy)`. True when a bolt was made.
@@ -1828,6 +1887,14 @@ protected:
     virtual void draw_death(render::renderer& /*r*/, const space3d::view_window& /*window*/) const {
     }
     std::unique_ptr<screen> probe_next_, probe_chart_;
+    std::unique_ptr<live_call> call_;
+    bool call_covered_ = false; ///< a page is over the cockpit with a call in it
+    bool input_break_ = false;
+    /// The call's tick, after the cockpit's, given what the cockpit asks for.
+    screen_action step_call(screen_context& ctx, screen_action action);
+    /// Opens the pause over the cockpit (none: there is no pause page).
+    std::optional<screen_action> open_pause(screen_context& ctx);
+    void draw_call(screen_context& ctx);
     std::shared_ptr<std::unique_ptr<screen>> loaded_ = std::make_shared<std::unique_ptr<screen>>(); ///< the screen the probe found to open
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for
     bool doors_colours_gone_ = false;

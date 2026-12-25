@@ -89,6 +89,7 @@ public:
     }
     void draw(ui::screen_context& ctx) override { inner_->draw(ctx); }
     bool captures_mouse() const override { return inner_->captures_mouse(); }
+    bool take_input_break() override { return inner_->take_input_break(); }
     bool uses_escape() const override { return inner_->uses_escape(); }
     core::layout_space layout() const override { return inner_->layout(); }
     bool keeps_layout() const override { return inner_->keeps_layout(); }
@@ -158,6 +159,7 @@ public:
             inner_->draw(ctx);
     }
     bool captures_mouse() const override { return inner_->captures_mouse(); }
+    bool take_input_break() override { return inner_->take_input_break(); }
     bool uses_escape() const override { return inner_->uses_escape(); }
     core::layout_space layout() const override { return inner_->layout(); }
     bool keeps_layout() const override { return inner_->keeps_layout(); }

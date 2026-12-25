@@ -42,6 +42,11 @@ void mark(render::renderer& r, int x, int middle, int h, int colour) {
         r.fill_rect({}, pen(colour), {x, middle + dy, (half - std::abs(dy)) + 1, 1});
 }
 
+constexpr int choice_mark_room = 32; ///< between the mark's left edge and the choice's words
+constexpr int review_pad = 24;
+
+} // namespace
+
 /// A shade `w` by `h` that is clear at its top and reaches `alpha` two fifths of the way down.
 content::image soft_shade(int w, int h, int alpha) {
     content::image out;
@@ -59,11 +64,6 @@ content::image soft_shade(int w, int h, int alpha) {
     }
     return out;
 }
-
-constexpr int choice_mark_room = 32; ///< between the mark's left edge and the choice's words
-constexpr int review_pad = 24;
-
-} // namespace
 
 render::rect conversation_screen::choice_box(int k) const {
     return {choices_.x, choices_.y + k * choices_.h, choices_.w, choices_.h};
@@ -92,6 +92,51 @@ void conversation_screen::make_captions(const render::renderer& r) {
     choices_ = {(tr_->layout.space.width - w) / 2, look->choices_top, w, look->choice_step};
     if (const int start = choice_of(start_place()); start >= 0)
         answers_.select(start);
+}
+
+void conversation_screen::hear_words() {
+    const int node = runner_.node();
+    if (!runner_.current() || node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
+        return;
+    const auto words = formats::unwrap_text(said(static_cast<std::size_t>(node)));
+    if (transcript_.empty() || transcript_.back() != heard{false, words})
+        transcript_.push_back({false, words});
+}
+
+void conversation_screen::open_at(const render::renderer& r, int letters) {
+    make_captions(r);
+    int before = 0;
+    for (caption_page_ = 0; caption_page_ + 1 < caption_pages(); ++caption_page_) {
+        int page = 0;
+        for (int i = caption_page_ * lines_of_a_caption;
+             i < std::min((caption_page_ + 1) * lines_of_a_caption,
+                          static_cast<int>(caption_lines_.size()));
+             ++i)
+            page += spoken_letters(caption_lines_[static_cast<std::size_t>(i)]);
+        if (before + page > letters)
+            break;
+        before += page;
+    }
+}
+
+void conversation_screen::draw_call_scene(render::renderer& r, const render::rect& area) const {
+    if (!tr_ || !scene_)
+        return;
+    const auto& scene = scene_->image();
+    // (As large as covers the area, in proportion: what is over is cut off, more at the foot than
+    // at the head, where the speaker's face is.)
+    const bool by_width = static_cast<long long>(area.w) * scene.height >=
+                          static_cast<long long>(area.h) * scene.width;
+    const sprite_scale scale =
+        by_width ? sprite_scale{area.w, scene.width} : sprite_scale{area.h, scene.height};
+    const int w = scale.of(scene.width), h = scale.of(scene.height);
+    render::view inside;
+    inside.origin_x = area.x, inside.origin_y = area.y;
+    inside.max_x = area.w - 1, inside.max_y = area.h - 1;
+    const int x = (area.w - w) / 2, y = (area.h - h) / 4;
+    r.draw_sprite_scaled(inside, x, y, w, h, scene);
+    if (speaker_view_)
+        speaker_view_->draw(r, inside, x, y, scale);
 }
 
 void conversation_screen::open_review(const render::renderer& r) {
