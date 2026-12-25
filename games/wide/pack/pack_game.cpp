@@ -103,14 +103,17 @@ core::result<std::vector<std::string>> studio_modules(const std::filesystem::pat
         if (unread || !fs::is_regular_file(real, unread) || !is_under(root, real) ||
             stem.find_first_not_of("abcdefghijklmnopqrstuvwxyz"
                                    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos)
-            return core::fail(core::errc::invalid,
-                              "scripts/studio/" + file +
-                                  ": not a script of the pack (a file of its own, named in "
-                                  "letters, digits, '_' and '-')");
+            return core::fail(
+                core::errc::invalid,
+                "The game cannot use scripts/studio/" + file +
+                    ", because it is not a script of the pack. A script there must be a "
+                    "file of the pack's own, with a name made of letters, digits, '_' and "
+                    "'-'.");
         out.push_back("scripts.studio." + stem);
     }
     if (error)
-        return core::fail(core::errc::io, "scripts/studio/: cannot be read");
+        return core::fail(core::errc::io,
+                          "The game cannot read the folder scripts/studio/ of the pack.");
     std::ranges::sort(out);
     return out;
 }
@@ -132,9 +135,9 @@ core::result<std::optional<ext::found_mod>> own_script_mod(const std::filesystem
         const auto root = fs::canonical(pack_dir, root_error);
         if (file_error || root_error || !fs::is_regular_file(file, kind_error) || kind_error ||
             !is_under(root, file))
-            return core::fail(core::errc::not_found, "game.toml: 'script' names '" +
+            return core::fail(core::errc::not_found, "In game.toml, 'script' names '" +
                                                          manifest.script +
-                                                         "', which is not a file of the pack");
+                                                         "', but that is not a file of the pack.");
     }
     ext::found_mod mod;
     mod.manifest.id = manifest.id;

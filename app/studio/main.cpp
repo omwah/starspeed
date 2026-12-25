@@ -112,7 +112,9 @@ starspeed::core::result<json> command(studio::studio_session& on, const std::str
     try {
         return studio::run_command(on, name, args);
     } catch (const std::exception& thrown) {
-        return starspeed::core::fail(starspeed::core::errc::io, name + " failed: " + thrown.what());
+        return starspeed::core::fail(starspeed::core::errc::io,
+                                     "The command " + name +
+                                         " failed. The system says: " + thrown.what());
     }
 }
 

@@ -65,7 +65,8 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
                                       const fs::path& capture, std::chrono::seconds limit) {
     const auto failed = [&](const std::string& why) {
         const auto name = program.u8string();
-        return core::fail(core::errc::io, std::string(name.begin(), name.end()) + ": " + why);
+        return core::fail(core::errc::io,
+                          "The program " + std::string(name.begin(), name.end()) + " " + why + ".");
     };
     const auto until = std::chrono::steady_clock::now() + limit;
     program_run out;
@@ -77,7 +78,7 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     HANDLE into = CreateFileW(capture.wstring().c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit,
                               CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (into == INVALID_HANDLE_VALUE)
-        return failed("its output cannot be kept");
+        return failed("ran, but its output could not be kept");
     STARTUPINFOW start{};
     start.cb = sizeof(start);
     start.dwFlags = STARTF_USESTDHANDLES;
@@ -87,7 +88,7 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
                                         CREATE_NO_WINDOW, nullptr, nullptr, &start, &made);
     CloseHandle(into);
     if (!started)
-        return failed("cannot be started");
+        return failed("could not be started");
     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(limit).count();
     const bool ended =
         WaitForSingleObject(made.hProcess, static_cast<DWORD>(left)) == WAIT_OBJECT_0;
@@ -100,7 +101,7 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     CloseHandle(made.hThread);
     CloseHandle(made.hProcess);
     if (!ended)
-        return failed("did not end in time and was stopped");
+        return failed("did not finish in time and was stopped");
     // (A crash's status is past any a program of ours gives.)
     out.status = status < 256 ? static_cast<int>(status) : -1;
 #else
@@ -120,18 +121,18 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     const int started = posix_spawn(&pid, name.c_str(), &actions, nullptr, argv.data(), environ);
     posix_spawn_file_actions_destroy(&actions);
     if (started != 0)
-        return failed("cannot be started");
+        return failed("could not be started");
     int status = 0;
     for (;;) {
         const pid_t done = waitpid(pid, &status, WNOHANG);
         if (done == pid)
             break;
         if (done < 0 && errno != EINTR)
-            return failed("was lost");
+            return failed("was lost while it ran");
         if (std::chrono::steady_clock::now() > until) {
             kill(pid, SIGKILL);
             waitpid(pid, &status, 0);
-            return failed("did not end in time and was stopped");
+            return failed("did not finish in time and was stopped");
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }

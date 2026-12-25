@@ -80,11 +80,11 @@ core::result<void> write_whole(const fs::path& path, std::string_view text) {
     temporary += "." + std::to_string(random()) + std::to_string(random()) + ".studio-writing";
     std::FILE* const out = new_file(temporary);
     if (!out)
-        return core::fail(core::errc::io, utf8(path) + ": cannot be written");
+        return core::fail(core::errc::io, "The studio cannot write " + utf8(path) + ".");
     const bool wrote = std::fwrite(text.data(), 1, text.size(), out) == text.size();
     if (std::fclose(out) != 0 || !wrote) {
         fs::remove(temporary, error);
-        return core::fail(core::errc::io, utf8(path) + ": cannot be written");
+        return core::fail(core::errc::io, "The studio cannot write " + utf8(path) + ".");
     }
     // (The file keeps who may read and write it.)
     if (const auto was = fs::status(path, error); !error && fs::exists(was))
@@ -93,7 +93,8 @@ core::result<void> write_whole(const fs::path& path, std::string_view text) {
     if (error) {
         const std::string why = error.message();
         fs::remove(temporary, error);
-        return core::fail(core::errc::io, utf8(path) + ": cannot be written (" + why + ")");
+        return core::fail(core::errc::io, "The studio cannot write " + utf8(path) +
+                                              ". The system says: " + why + ".");
     }
     return {};
 }
@@ -125,7 +126,8 @@ bool is_set_file(std::string_view path) {
 core::result<void> judge(const file_change& change) {
     const std::string& path = change.path;
     const auto refuse = [&](const std::string& why) {
-        return core::fail(core::errc::invalid, path + ": " + why + "; nothing is written");
+        return core::fail(core::errc::invalid, "The studio did not change " + path + ", because " +
+                                                   why + ". Nothing was written.");
     };
     if (!change.after)
         return refuse("the studio takes no file away");
@@ -318,8 +320,11 @@ core::result<project> project::open(const fs::path& dir, const fs::path& state_d
 
 core::result<fs::path> project::place_of(const std::string& path) const {
     const auto refuse = [&]() {
-        return core::fail(core::errc::invalid,
-                          "'" + path + "' is not a file of the pack's own (no links, no way out)");
+        return core::fail(
+            core::errc::invalid,
+            "The studio cannot use '" + path +
+                "', because it is not a file of the pack's own. The studio follows no "
+                "links and does not go outside the pack's folder.");
     };
     if (path.empty() || path.front() == '/' || path.find('\\') != std::string::npos ||
         path.find(':') != std::string::npos || path.find('\0') != std::string::npos)
@@ -478,7 +483,7 @@ core::result<void> put(const fs::path& at, const std::optional<std::string>& tex
     std::error_code error;
     fs::remove(at, error);
     if (error)
-        return core::fail(core::errc::io, utf8(at) + ": cannot be taken away");
+        return core::fail(core::errc::io, "The studio cannot remove " + utf8(at) + ".");
     return {};
 }
 

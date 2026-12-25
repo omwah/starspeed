@@ -295,7 +295,8 @@ bool read_captions(layout_reader& r, const json& in, layout& out) {
         colour("review_panel", c.review_panel) && colour("review_line", c.review_line);
     if (ok &&
         (2 * c.bezel_edge >= out.space.width || c.bezel_top + c.bezel_edge >= out.space.height))
-        return base.fail(where, "the bezel leaves no room inside it");
+        return base.fail(where,
+                         "the bezel takes up the whole screen, so nothing can be shown inside it.");
     if (ok)
         out.captions = std::move(c);
     return ok;

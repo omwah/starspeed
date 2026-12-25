@@ -540,15 +540,16 @@ core::result<void> may_draw(const project& pack, const fs::path& out) {
     std::error_code error;
     const fs::path real = fs::weakly_canonical(fs::absolute(out, error), error);
     if (error || out.extension() != ".png")
-        return refuse("the picture is written to a .png file");
+        return refuse("The picture can only be written to a file whose name ends in .png.");
     const auto inside = real.lexically_relative(pack.dir());
     if (!inside.empty() && *inside.begin() != "..")
-        return refuse("a picture is not written into the pack");
+        return refuse("The studio does not write a picture into the pack.");
     if (fs::exists(out, error)) {
         std::ifstream in(out, std::ios::binary);
         char head[8] = {};
         if (!in.read(head, 8) || std::string_view(head, 8) != "\x89PNG\r\n\x1a\n")
-            return refuse(utf8(out) + " is there and is no PNG picture: it is not written over");
+            return refuse("The studio did not write " + utf8(out) +
+                          ", because a file is already there and it is not a PNG picture.");
     }
     return {};
 }

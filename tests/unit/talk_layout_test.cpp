@@ -713,7 +713,8 @@ TEST(talk_layout, the_captions_bezel_leaves_room_inside_it) {
         in["captions"][key] = value;
         const auto read = supply::talk_layout_from_json(in, "layouts/talk.json");
         ASSERT_FALSE(read) << key;
-        EXPECT_NE(read.error().message.find("the bezel leaves no room"), std::string::npos)
+        EXPECT_NE(read.error().message.find("the bezel takes up the whole screen"),
+                  std::string::npos)
             << read.error().message;
     }
     // (A layout not read from a file is drawn all the same.)
