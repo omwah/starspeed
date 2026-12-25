@@ -1101,6 +1101,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
         if (const int node = runner_.node();
             runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size())
             static_cast<void>(said(static_cast<std::size_t>(node)));
+        refresh_captions(ctx.renderer);
     }
     if (std::exchange(untold_, false))
         tell_words();

@@ -5,7 +5,7 @@ add_library(starspeed_studio_core STATIC
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json
-                      PRIVATE starspeed::pack_tool starspeed::game_modules starspeed::game_wide_pack starspeed::game_wide_scenes)
+                      PRIVATE starspeed::script starspeed::pack_tool starspeed::game_modules starspeed::game_wide_pack starspeed::game_wide_scenes)
 
 add_executable(starspeed-studio main.cpp)
 target_link_libraries(starspeed-studio PRIVATE starspeed::studio_core)

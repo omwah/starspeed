@@ -12,6 +12,7 @@
 
 #include "core/error.h"
 
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -80,6 +81,8 @@ public:
 private:
     std::filesystem::path dir_, state_;
     std::vector<step> staged_, taken_back_;
+    /// The saved changes undone since the last held one was taken back: `redo` makes these first.
+    std::size_t saved_undone_ = 0;
 
     core::result<std::filesystem::path> place_of(const std::string& path) const;
 };

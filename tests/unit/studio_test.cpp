@@ -10,6 +10,7 @@
 #include "temp_root.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -306,6 +307,125 @@ TEST(StudioFiles, ASceneCopiedIsTheStudiosAndTheCheckerTakesIt) {
     EXPECT_EQ(everything_in(work / "pack"), before);
 }
 
+TEST(StudioFiles, ALinkIsNeitherReadNorWrittenNorCopied) {
+    const fs::path work = fresh("links");
+    auto on = opened(work);
+    const fs::path pack = work / "pack";
+    put(work / "outside/away.lua", "starspeed.scene3d(\"away\", {}, function() end)\n");
+    put(work / "outside/kept.txt", "a person's file");
+    std::error_code error;
+    fs::create_symlink(work / "outside/away.lua", pack / "scripts/linked.lua", error);
+    if (error)
+        GTEST_SKIP() << "no links can be made here";
+    fs::create_directory_symlink(work / "outside", pack / "rooms", error);
+    ASSERT_FALSE(error);
+    // (Where the studio once wrote before it put a file in its place.)
+    fs::create_symlink(work / "outside/kept.txt",
+                       pack / "scenes/3d/ashgate_hail.json.studio-writing", error);
+    ASSERT_FALSE(error);
+    const auto files = on.pack.files();
+    EXPECT_EQ(std::ranges::count(files, "scripts/linked.lua"), 0);
+    EXPECT_EQ(std::ranges::count(files, "rooms/kept.txt"), 0);
+    refused(on, "set.set", {{"file", "rooms/away.json"}, {"at", "format"}, {"value", 1}});
+    run(on, "set.set", {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "seed"}, {"value", 9}});
+    ASSERT_TRUE(on.pack.copy_to(work / "copy"));
+    EXPECT_FALSE(fs::exists(fs::symlink_status(work / "copy/scripts/linked.lua")));
+    EXPECT_FALSE(fs::exists(fs::symlink_status(work / "copy/rooms")));
+    EXPECT_TRUE(fs::is_regular_file(work / "copy/scripts/raiders.lua"));
+    run(on, "save");
+    EXPECT_EQ(slurp(work / "outside/kept.txt"), "a person's file");
+}
+
+TEST(StudioFiles, AnUndoOrARedoThatCannotWriteEveryFileWritesNone) {
+    const fs::path work = fresh("half");
+    auto on = opened(work);
+    run(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
+    run(on, "save");
+    const fs::path scripts = work / "pack/scripts/studio";
+    const auto shut = [&](bool closed) {
+        fs::permissions(scripts, fs::perms::owner_write,
+                        closed ? fs::perm_options::remove : fs::perm_options::add);
+    };
+    const auto writable_all_the_same = [&] {
+        const bool made = static_cast<bool>(std::ofstream(scripts / "probe"));
+        fs::remove(scripts / "probe");
+        return made;
+    };
+    for (const auto* command : {"undo", "redo"}) {
+        const auto before = everything_in(work / "pack");
+        shut(true);
+        if (writable_all_the_same()) {
+            shut(false);
+            GTEST_SKIP() << "a folder cannot be shut against writing here";
+        }
+        refused(on, command, json::object());
+        shut(false);
+        EXPECT_EQ(everything_in(work / "pack"), before) << command;
+        run(on, command);
+    }
+}
+
+TEST(StudioFiles, RedoMakesTheLastTakenBackFirst) {
+    const fs::path work = fresh("redo_order");
+    auto on = opened(work);
+    const fs::path set = work / "pack/scenes/3d/ashgate_hail.json";
+    const auto seed = [&](int value) {
+        run(on, "set.set",
+            {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "seed"}, {"value", value}});
+    };
+    seed(11);
+    run(on, "save");
+    const std::string saved = slurp(set);
+    seed(12);
+    run(on, "undo"); // the held one
+    run(on, "undo"); // the saved one
+    EXPECT_NE(slurp(set), saved);
+    run(on, "redo");
+    EXPECT_EQ(slurp(set), saved);
+    EXPECT_FALSE(on.pack.unsaved());
+    run(on, "redo");
+    EXPECT_TRUE(on.pack.unsaved());
+    run(on, "save");
+    EXPECT_NE(slurp(set).find("\"seed\": 12"), std::string::npos);
+}
+
+TEST(StudioFiles, TheMainScriptIsLinkedOnlyWhereItWouldRun) {
+    const fs::path work = fresh("linking");
+    auto on = opened(work);
+    const fs::path script = work / "pack/scripts/raiders.lua";
+    const std::string first = slurp(script);
+    run(on, "scene.copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
+    run(on, "save");
+    for (const std::string end : {"return 1\n", "--[[ open\n", "local a = 'open\n"}) {
+        put(script, first + end);
+        refused(on, "script.link", json::object());
+        EXPECT_FALSE(on.pack.unsaved()) << end;
+    }
+    // (A require in a comment or a string is none.)
+    for (const std::string none : {"-- require(\"scripts.studio.scenes\")\n",
+                                   "--[==[\nrequire(\"scripts.studio.scenes\")\n]==]\n",
+                                   "local a = [[require(\"scripts.studio.scenes\")]]\n"}) {
+        put(script, first + none);
+        EXPECT_EQ(run(on, "pack.info")["studio_scenes_linked"], false) << none;
+    }
+    run(on, "script.link");
+    EXPECT_EQ(run(on, "pack.info")["studio_scenes_linked"], true);
+}
+
+TEST(StudioFiles, TheStateFolderMayHaveAnyName) {
+    const std::u8string name = u8"state-\u00e9\u4e16";
+    const fs::path wanted = fresh("state_name") / fs::path(name);
+#ifdef _WIN32
+    ASSERT_EQ(_wputenv_s(L"STARSPEED_STUDIO_STATE", wanted.c_str()), 0);
+    EXPECT_EQ(studio::default_state_dir(), wanted);
+    _wputenv_s(L"STARSPEED_STUDIO_STATE", L"");
+#else
+    ASSERT_EQ(setenv("STARSPEED_STUDIO_STATE", wanted.c_str(), 1), 0);
+    EXPECT_EQ(studio::default_state_dir(), wanted);
+    unsetenv("STARSPEED_STUDIO_STATE");
+#endif
+}
+
 TEST(StudioPreview, TheGameDrawsWhatIsHeldAndTheChangeShows) {
     const fs::path work = fresh("preview");
     auto on = opened(work);
@@ -324,6 +444,13 @@ TEST(StudioPreview, TheGameDrawsWhatIsHeldAndTheChangeShows) {
     run(on, "scene.set_camera",
         {{"scene", "ashgate_hail"}, {"id", "behind"}, {"values", {{"at", {600, -1100, 500}}}}});
     EXPECT_NE(draw("after.png"), before);
+    // (A name no code page holds.)
+    const fs::path named = work / fs::path(u8"\u00e9\u4e16.png");
+    run(on, "render",
+        {{"scene", "ashgate_hail"},
+         {"args", {{"system", 2}}},
+         {"tick", {1, 2}},
+         {"out", std::string(reinterpret_cast<const char*>(named.u8string().c_str()))}});
     EXPECT_TRUE(on.pack.unsaved());
     refused(on, "render",
             {{"scene", "ashgate_hail"}, {"out", (work / "pack/pictures/title.png").string()}});

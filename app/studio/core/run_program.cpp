@@ -64,7 +64,8 @@ std::wstring quoted(const std::wstring& arg) {
 core::result<program_run> run_program(const fs::path& program, const std::vector<std::string>& args,
                                       const fs::path& capture, std::chrono::seconds limit) {
     const auto failed = [&](const std::string& why) {
-        return core::fail(core::errc::io, program.string() + ": " + why);
+        const auto name = program.u8string();
+        return core::fail(core::errc::io, std::string(name.begin(), name.end()) + ": " + why);
     };
     const auto until = std::chrono::steady_clock::now() + limit;
     program_run out;

@@ -5,6 +5,7 @@
 #include "games/wide/room/room_set.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "pack/pack_tool.h"
+#include "script/lua_runtime.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/preview.h"
@@ -49,6 +50,11 @@ std::unexpected<core::error> missing(std::string why) {
 
 fs::path path_of(std::string_view text) {
     return fs::path(std::u8string(text.begin(), text.end()));
+}
+
+std::string utf8(const fs::path& path) {
+    const auto text = path.generic_u8string();
+    return {text.begin(), text.end()};
 }
 
 // ---- what the pack holds -------------------------------------------------------------------
@@ -341,6 +347,47 @@ std::vector<shot> shots_of(std::string_view script) {
     return out;
 }
 
+/// Where the long bracket that opens at `at` of `script` ("[[", "[=[") ends: past its closing
+/// bracket, or the script's end. 0 where none opens there.
+std::size_t past_long_bracket(std::string_view script, std::size_t at) {
+    if (at >= script.size() || script[at] != '[')
+        return 0;
+    auto open = at + 1;
+    while (open < script.size() && script[open] == '=')
+        ++open;
+    if (open >= script.size() || script[open] != '[')
+        return 0;
+    const std::string close = "]" + std::string(open - at - 1, '=') + "]";
+    const auto found = script.find(close, open + 1);
+    return found == std::string_view::npos ? script.size() : found + close.size();
+}
+
+/// Whether the Lua `script` has `call` in its code: not in a comment or a string.
+bool calls(std::string_view script, std::string_view call) {
+    for (std::size_t i = 0; i < script.size();) {
+        const char c = script[i];
+        if (script.substr(i).starts_with("--")) {
+            const auto past = past_long_bracket(script, i + 2);
+            const auto line = script.find('\n', i);
+            i = past ? past : line == std::string_view::npos ? script.size() : line;
+        } else if (const auto past = past_long_bracket(script, i)) {
+            i = past;
+        } else if (c == '"' || c == '\'') {
+            for (++i; i < script.size() && script[i] != c && script[i] != '\n'; ++i)
+                if (script[i] == '\\')
+                    ++i;
+            ++i;
+        } else if (script.substr(i).starts_with(call) &&
+                   (i == 0 ||
+                    (!name_char(script[i - 1]) && script[i - 1] != '.' && script[i - 1] != ':'))) {
+            return true;
+        } else {
+            ++i;
+        }
+    }
+    return false;
+}
+
 /// Whether the pack's main script takes the studio's scenes.
 core::result<bool> linked(const project& pack) {
     const auto manifest = manifest_of(pack);
@@ -351,7 +398,7 @@ core::result<bool> linked(const project& pack) {
     const auto text = text_of(pack, manifest->script);
     if (!text)
         return std::unexpected(text.error());
-    return text->find(index_require) != std::string::npos;
+    return calls(*text, index_require);
 }
 
 /// The change that makes the pack's main script take the studio's scenes: two lines at its end.
@@ -368,6 +415,14 @@ core::result<std::pair<std::string, std::string>> link_change(const project& pac
     if (!text->empty() && text->back() != '\n')
         *text += '\n';
     *text += "-- The scenes made in starspeed-studio.\n" + std::string(index_require) + "\n";
+    // (A script that ends in a `return`, or in a comment or a string left open, would not run
+    // with the lines added, or would not take the scenes.)
+    const auto compiled = script::compiles(*text, "@" + manifest->script);
+    if (!compiled || !calls(*text, index_require))
+        return refuse(manifest->script + " cannot be given `" + std::string(index_require) +
+                      "` at its end" +
+                      (compiled ? std::string() : " (" + compiled.error().message + ")") +
+                      "; add that line by hand where it runs");
     return std::pair{manifest->script, std::move(*text)};
 }
 
@@ -620,7 +675,7 @@ core::result<void> may_draw(const project& pack, const fs::path& out) {
         std::ifstream in(out, std::ios::binary);
         char head[8] = {};
         if (!in.read(head, 8) || std::string_view(head, 8) != "\x89PNG\r\n\x1a\n")
-            return refuse(out.string() + " is there and is no PNG picture: it is not written over");
+            return refuse(utf8(out) + " is there and is no PNG picture: it is not written over");
     }
     return {};
 }
@@ -645,12 +700,10 @@ result draw(studio_session& on, const json& args) {
     for (const auto tick : ticks) {
         fs::path file = out;
         if (ticks.size() > 1)
-            file.replace_filename(
-                path_of(out.stem().string() + "_" + std::to_string(tick) + ".png"));
+            file.replace_filename(path_of(utf8(out.stem()) + "_" + std::to_string(tick) + ".png"));
         if (auto ok = may_draw(on.pack, file); !ok)
             return std::unexpected(ok.error());
-        const auto name = file.generic_u8string();
-        written.push_back(std::string(name.begin(), name.end()));
+        written.push_back(utf8(file));
         pictures.emplace_back(tick, std::move(file));
     }
     const auto changes = preview_changes(on.pack, *what);

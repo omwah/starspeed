@@ -10,15 +10,24 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <random>
 #include <set>
 #include <span>
 #include <system_error>
 #include <utility>
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <share.h>
+#include <sys/stat.h>
+#endif
 
 namespace starspeed::studio {
 
@@ -44,20 +53,38 @@ std::string hash_of(std::string_view text) {
         std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
 }
 
+/// A new file at `path` to write into; none if anything is there already, a link included.
+std::FILE* new_file(const fs::path& path) {
+#ifdef _WIN32
+    int file = -1;
+    if (_wsopen_s(&file, path.c_str(), _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _SH_DENYRW,
+                  _S_IREAD | _S_IWRITE) != 0)
+        return nullptr;
+    std::FILE* const out = _fdopen(file, "wb");
+    if (!out)
+        _close(file);
+    return out;
+#else
+    return std::fopen(path.c_str(), "wbx");
+#endif
+}
+
 /// Writes `text` to `path` whole or not at all: into a file beside it, then put in its place.
 core::result<void> write_whole(const fs::path& path, std::string_view text) {
     std::error_code error;
     fs::create_directories(path.parent_path(), error);
-    fs::path temporary = path;
-    temporary += ".studio-writing";
-    {
-        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-        out.write(text.data(), static_cast<std::streamsize>(text.size()));
-        out.close();
-        if (!out) {
-            fs::remove(temporary, error);
-            return core::fail(core::errc::io, utf8(path) + ": cannot be written");
-        }
+    // (A name nobody can have put a file or a link at beforehand, hidden from `files`.)
+    std::random_device random;
+    fs::path temporary = path.parent_path() / ".";
+    temporary += path.filename();
+    temporary += "." + std::to_string(random()) + std::to_string(random()) + ".studio-writing";
+    std::FILE* const out = new_file(temporary);
+    if (!out)
+        return core::fail(core::errc::io, utf8(path) + ": cannot be written");
+    const bool wrote = std::fwrite(text.data(), 1, text.size(), out) == text.size();
+    if (std::fclose(out) != 0 || !wrote) {
+        fs::remove(temporary, error);
+        return core::fail(core::errc::io, utf8(path) + ": cannot be written");
     }
     // (The file keeps who may read and write it.)
     if (const auto was = fs::status(path, error); !error && fs::exists(was))
@@ -255,19 +282,28 @@ core::result<std::optional<std::string>> read_text(const fs::path& path) {
 }
 
 fs::path default_state_dir() {
-    const auto set = [](const char* name) -> const char* {
+    // (On Windows the variables are read as wide text: `getenv` gives them in the ANSI code
+    // page, which is not UTF-8.)
+    const auto set = [](const char* name) -> std::optional<fs::path> {
+#ifdef _WIN32
+        const std::wstring wide(name, name + std::string_view(name).size());
+        const wchar_t* const value = _wgetenv(wide.c_str());
+#else
         const char* const value = std::getenv(name);
-        return value && *value ? value : nullptr;
+#endif
+        if (!value || !*value)
+            return std::nullopt;
+        return fs::path(value);
     };
-    if (const char* own = set("STARSPEED_STUDIO_STATE"))
-        return path_of(own);
+    if (auto own = set("STARSPEED_STUDIO_STATE"))
+        return *own;
     fs::path base;
-    if (const char* xdg = set("XDG_STATE_HOME"))
-        base = path_of(xdg);
-    else if (const char* local = set("LOCALAPPDATA"))
-        base = path_of(local);
-    else if (const char* home = set("HOME"))
-        base = path_of(home) / ".local" / "state";
+    if (auto xdg = set("XDG_STATE_HOME"))
+        base = *xdg;
+    else if (auto local = set("LOCALAPPDATA"))
+        base = *local;
+    else if (auto home = set("HOME"))
+        base = *home / ".local" / "state";
     else
         base = fs::temp_directory_path();
     return base / "starspeed-studio";
@@ -298,10 +334,18 @@ core::result<fs::path> project::place_of(const std::string& path) const {
         if (part == ".." || part == ".")
             return refuse();
         at /= part;
+        // (Only plain files and folders: a link, or a Windows junction, is neither.)
         std::error_code error;
-        if (fs::is_symlink(fs::symlink_status(at, error)))
+        const auto type = fs::symlink_status(at, error).type();
+        if (type != fs::file_type::not_found && type != fs::file_type::regular &&
+            type != fs::file_type::directory)
             return refuse();
     }
+    // (And whatever the folders are, the file is in the pack.)
+    std::error_code error;
+    const auto inside = fs::weakly_canonical(at.parent_path(), error).lexically_relative(dir_);
+    if (error || inside.empty() || *inside.begin() == "..")
+        return refuse();
     return at;
 }
 
@@ -324,10 +368,16 @@ std::vector<std::string> project::files() const {
          !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
         const bool hidden = utf8(it->path().filename()).starts_with(".");
         std::error_code ignored;
-        if (hidden && it->is_directory(ignored))
+        // (Links are not files of the pack's own: none is listed or gone into.)
+        const auto type = it->symlink_status(ignored).type();
+        if (type == fs::file_type::directory) {
+            if (hidden)
+                it.disable_recursion_pending();
+        } else if (type != fs::file_type::regular) {
             it.disable_recursion_pending();
-        else if (!hidden && it->is_regular_file(ignored))
+        } else if (!hidden) {
             found.insert(utf8(it->path().lexically_relative(dir_)));
+        }
     }
     for (const auto& s : staged_)
         for (const auto& change : s.changes)
@@ -352,6 +402,7 @@ core::result<void> project::stage(step change) {
             return ok;
     staged_.push_back(std::move(change));
     taken_back_.clear();
+    saved_undone_ = 0;
     return {};
 }
 
@@ -420,12 +471,24 @@ core::result<std::vector<std::string>> project::save() {
 void project::discard() {
     staged_.clear();
     taken_back_.clear();
+    saved_undone_ = 0;
 }
 
 namespace {
 
+/// Makes the file at `at` hold `text`, or (none) takes it away: only a file the studio made goes.
+core::result<void> put(const fs::path& at, const std::optional<std::string>& text) {
+    if (text)
+        return write_whole(at, *text);
+    std::error_code error;
+    fs::remove(at, error);
+    if (error)
+        return core::fail(core::errc::io, utf8(at) + ": cannot be taken away");
+    return {};
+}
+
 /// Puts the files of `change` from what one side holds to what the other does: `back` takes the
-/// change back.
+/// change back. All of them, or (where one cannot be written) none.
 core::result<void> apply(const fs::path& dir, const step& change, bool back) {
     for (const auto& file : change.changes) {
         const auto now = read_text(dir / path_of(file.path));
@@ -437,19 +500,16 @@ core::result<void> apply(const fs::path& dir, const step& change, bool back) {
                                   (back ? "it cannot be undone" : "it cannot be redone") +
                                   " and nothing is written");
     }
-    for (const auto& file : change.changes) {
-        const auto& to = back ? file.before : file.after;
-        const fs::path at = dir / path_of(file.path);
-        if (to) {
-            if (auto ok = write_whole(at, *to); !ok)
-                return ok;
-        } else {
-            // (Only a file the studio made goes.)
-            std::error_code error;
-            fs::remove(at, error);
-            if (error)
-                return core::fail(core::errc::io, file.path + ": cannot be taken away");
+    for (std::size_t i = 0; i < change.changes.size(); ++i) {
+        const auto& file = change.changes[i];
+        const auto ok = put(dir / path_of(file.path), back ? file.before : file.after);
+        if (ok)
+            continue;
+        while (i-- > 0) {
+            const auto& made = change.changes[i];
+            static_cast<void>(put(dir / path_of(made.path), back ? made.after : made.before));
         }
+        return ok;
     }
     return {};
 }
@@ -478,13 +538,17 @@ core::result<step> project::undo() {
         return std::unexpected(ok.error());
     history.done.pop_back();
     history.undone.push_back(last);
-    if (auto ok = history.store(); !ok)
+    if (auto ok = history.store(); !ok) {
+        static_cast<void>(apply(dir_, last, false)); // (the history still says it is done)
         return std::unexpected(ok.error());
+    }
+    ++saved_undone_;
     return last;
 }
 
 core::result<step> project::redo() {
-    if (!taken_back_.empty()) {
+    // (The last taken back comes first: a saved change undone after the held ones were.)
+    if (saved_undone_ == 0 && !taken_back_.empty()) {
         staged_.push_back(std::move(taken_back_.back()));
         taken_back_.pop_back();
         return staged_.back();
@@ -507,8 +571,12 @@ core::result<step> project::redo() {
         return std::unexpected(ok.error());
     history.undone.pop_back();
     history.done.push_back(next);
-    if (auto ok = history.store(); !ok)
+    if (auto ok = history.store(); !ok) {
+        static_cast<void>(apply(dir_, next, true));
         return std::unexpected(ok.error());
+    }
+    if (saved_undone_ > 0)
+        --saved_undone_;
     return next;
 }
 
@@ -520,8 +588,22 @@ core::result<std::vector<step>> project::history() const {
 }
 
 core::result<void> project::copy_to(const fs::path& to) const {
+    // (Folders and plain files only: what a link leads to is not copied.)
     std::error_code error;
-    fs::copy(dir_, to, fs::copy_options::recursive, error);
+    fs::create_directories(to, error);
+    for (auto it = fs::recursive_directory_iterator(dir_, error);
+         !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
+        const auto type = it->symlink_status(error).type();
+        const fs::path at = to / it->path().lexically_relative(dir_);
+        if (type == fs::file_type::directory)
+            fs::create_directory(at, error);
+        else if (type == fs::file_type::regular)
+            fs::copy_file(it->path(), at, error);
+        else
+            it.disable_recursion_pending();
+        if (error)
+            break;
+    }
     if (error)
         return core::fail(core::errc::io, "cannot copy the pack: " + error.message());
     for (const auto& s : staged_)

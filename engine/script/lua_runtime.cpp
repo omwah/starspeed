@@ -895,4 +895,13 @@ std::expected<void, script_error> lua_runtime::run_main(lua_mod& mod, std::strin
     return ran;
 }
 
+core::result<void> compiles(std::string_view source, const std::string& chunk) {
+    const std::unique_ptr<lua_State, decltype(&lua_close)> state(luaL_newstate(), &lua_close);
+    if (!state)
+        return core::fail(core::errc::io, "no Lua state can be made");
+    if (luaL_loadbufferx(state.get(), source.data(), source.size(), chunk.c_str(), "t") != LUA_OK)
+        return core::fail(core::errc::bad_format, lua_tostring(state.get(), -1));
+    return {};
+}
+
 } // namespace starspeed::script

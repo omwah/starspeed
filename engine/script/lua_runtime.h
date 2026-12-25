@@ -327,4 +327,8 @@ private:
     std::map<std::string, std::unique_ptr<lua_mod>, std::less<>> mods_;
 };
 
+/// Whether the Lua `source` compiles, as a mod's file is compiled (nothing of it is run); if not,
+/// Lua's message, which names `chunk`.
+core::result<void> compiles(std::string_view source, const std::string& chunk);
+
 } // namespace starspeed::script

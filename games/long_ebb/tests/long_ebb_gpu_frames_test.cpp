@@ -14,6 +14,7 @@
 #include "games/common/screens/screens.h"
 #include "games/wide/screens/burst_effects.h"
 #include "games/wide/screens/hit_effects.h"
+#include "games/wide/supply/talk_layout_json.h"
 #include "gpu_frame_check.h"
 #include "long_ebb_frames.h"
 #include "render/two_plane_renderer.h"
@@ -23,6 +24,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <set>
 
@@ -770,6 +772,12 @@ TEST_F(long_ebb_gpu_frames, the_long_ebbs_four_speakers_come_out_on_the_gpu_talk
     games::headless_run walk(*c.run.session);
     ASSERT_TRUE(through_the_title(walk));
     ASSERT_TRUE(new_game(walk));
+    // (The row of the scene the captions' shade starts at.)
+    std::ifstream layout_file(game_dir + "/layouts/talk.json", std::ios::binary);
+    const auto layout = games::supply::talk_layout_from_json(nlohmann::json::parse(layout_file),
+                                                             "layouts/talk.json");
+    ASSERT_TRUE(layout && layout->captions);
+    const int shade_row = layout->captions->shade_top - layout->captions->scene.y;
     std::vector<content::image> made;
     keep_made = &made;
     for (const int species : {5, 2, 3, 4}) {
@@ -807,11 +815,12 @@ TEST_F(long_ebb_gpu_frames, the_long_ebbs_four_speakers_come_out_on_the_gpu_talk
             c.log.where = "speaker " + std::to_string(species) + " tick " + std::to_string(tick);
             c.run.session->draw();
             ASSERT_EQ(made.size(), 1u) << g->error;
-            const auto missing = colours_missing(made.front(), speaker_colours(*speaker));
-            // (The shade behind the captions darkens the speaker's foot: a colour or two that are
-            // only there are not in the picture.)
-            EXPECT_LE(missing.size(), 2u) << "tick " << tick << ": " << missing.size()
-                                          << " of the speaker's colours not drawn on the GPU";
+            // (The shade behind the captions darkens the speaker's foot: a colour that is only
+            // under it need not be in the picture.)
+            const auto missing =
+                colours_missing(made.front(), speaker_colours(*speaker, shade_row));
+            EXPECT_TRUE(missing.empty()) << "tick " << tick << ": " << missing.size()
+                                         << " of the speaker's colours not drawn on the GPU";
             keep_shot("long_ebb_speaker_" + std::to_string(species) + "_tick" +
                           std::to_string(tick),
                       made.front());

@@ -80,8 +80,9 @@ content::font make_font() {
 
 /// A node with three choices on the left and two on the right, saying nine lines; and a reply with
 /// one choice on the right.
-std::shared_ptr<const formats::dialog_bin> make_bin() {
-    const std::vector<std::string> texts{"1\r2\r3\r4\r5\r6\r7\r8\r9", "A", "B", "C", "R", "S", "Z"};
+std::shared_ptr<const formats::dialog_bin>
+make_bin(const std::string& first = "1\r2\r3\r4\r5\r6\r7\r8\r9") {
+    const std::vector<std::string> texts{first, "A", "B", "C", "R", "S", "Z"};
     std::string pool;
     std::vector<int> at;
     for (const auto& t : texts) {
@@ -318,14 +319,15 @@ struct talk_run {
     layout l;
     int k = 1;
 
-    talk_run(const layout& with, bool two_plane, int per_unit, bool centred = false)
+    talk_run(const layout& with, bool two_plane, int per_unit, bool centred = false,
+             std::shared_ptr<const formats::dialog_bin> bin = make_bin())
         : l(with), k(per_unit) {
         if (two_plane)
             drawing = std::make_unique<two_plane_presentation>(per_unit);
         s = std::make_unique<session>(make_font(), ui::default_bindings(), content::font{},
                                       drawing.get());
-        auto made = std::make_unique<screens::conversation_screen>(make_conversation(), make_bin(),
-                                                                   vars, "TESTER", nullptr);
+        auto made = std::make_unique<screens::conversation_screen>(
+            make_conversation(), std::move(bin), vars, "TESTER", nullptr);
         talk = made.get();
         auto t = translator_for(l);
         t.centred = centred;
@@ -679,6 +681,68 @@ TEST(talk_layout, the_reader_refuses_what_is_wrong_naming_the_file_and_the_place
     EXPECT_EQ(read->space, core::layout_space{});
     EXPECT_EQ(read->scene_colours, 256);
     EXPECT_TRUE(read->terrains.empty());
+}
+
+// ------------------------------------------------------------------- the captions
+
+/// The test's layout with captions, wide enough for a line of the test's words.
+layout captioned_layout() {
+    auto l = base_layout();
+    l.captions.emplace();
+    auto& c = *l.captions;
+    c.bezel_top = 10, c.bezel_edge = 2;
+    c.scene = {2, 10};
+    c.width = 300, c.bottom = 150, c.line = 10;
+    c.shade_top = 120, c.shade_bottom = 155;
+    c.choices_top = 160, c.choice_step = 8;
+    return l;
+}
+
+/// A page over a talk that goes at its first tick.
+class passing_page final : public ui::screen {
+public:
+    std::string_view name() const override { return "passing"; }
+    ui::screen_action update(ui::screen_context&) override { return ui::screen_action::pop(); }
+    void draw(ui::screen_context&) override {}
+};
+
+TEST(talk_layout, the_captions_bezel_leaves_room_inside_it) {
+    const auto good = supply::talk_layout_to_json(captioned_layout());
+    for (const auto& [key, value] : {std::pair{"bezel_edge", 160}, std::pair{"bezel_top", 198}}) {
+        auto in = good;
+        in["captions"][key] = value;
+        const auto read = supply::talk_layout_from_json(in, "layouts/talk.json");
+        ASSERT_FALSE(read) << key;
+        EXPECT_NE(read.error().message.find("the bezel leaves no room"), std::string::npos)
+            << read.error().message;
+    }
+    // (A layout not read from a file is drawn all the same.)
+    auto l = captioned_layout();
+    l.captions->bezel_edge = 4000;
+    talk_run run(l, false, 1);
+    run.tick(10);
+    run.draw();
+}
+
+TEST(talk_layout, captions_say_the_new_word_after_a_page_over_the_talk) {
+    talk_run run(captioned_layout(), false, 1, false, make_bin("HELLO %s"));
+    std::string word = "OLD";
+    bool page = false;
+    run.talk->set_insert([&](int) { return word; });
+    run.talk->set_pages_over([&]() -> std::unique_ptr<ui::screen> {
+        return std::exchange(page, false) ? std::make_unique<passing_page>() : nullptr;
+    });
+    run.tick(10);
+    run.draw();
+    ASSERT_FALSE(run.talk->caption_lines().empty());
+    EXPECT_EQ(run.talk->caption_lines().front(), "HELLO OLD");
+    const auto said = run.talk->transcript().size();
+    word = "NEW", page = true;
+    run.tick(10);
+    run.draw();
+    EXPECT_EQ(run.talk->caption_lines().front(), "HELLO NEW");
+    ASSERT_EQ(run.talk->transcript().size(), said);
+    EXPECT_EQ(run.talk->transcript().back().text, "HELLO NEW");
 }
 
 TEST(talk_layout, a_place_more_than_the_spaces_size_outside_it_is_refused_naming_it) {

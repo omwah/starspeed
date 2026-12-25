@@ -492,6 +492,11 @@ private:
     }
     /// Makes the captions of the words shown, and notes them for the review, where they are new.
     void make_captions(const render::renderer& r);
+    /// Words the captions already made, their choices and their line of the review afresh, where
+    /// the word set in them may have changed; the page and the choice stay.
+    void refresh_captions(const render::renderer& r);
+    /// The box of the choices, as wide as the widest of them.
+    void place_choices(const render::renderer& r);
     /// Takes a tick's keys and pointer: `chosen` is set to the choice taken.
     void captions_input(screen_context& ctx, int& chosen);
     void draw_captions(screen_context& ctx);

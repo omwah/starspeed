@@ -192,18 +192,24 @@ inline games::room::screen* play_to_the_lamp_wheel(checked_run& c,
 }
 
 /// The colours of the frame the speaker shows now (its body's, from its sheet's palette, colour 0
-/// clear), each as 0xRRGGBB.
-inline std::set<std::uint32_t> speaker_colours(const games::screens::sprite_speaker_view& view) {
+/// clear), each as 0xRRGGBB; with `above`, only those it has above that row of the scene.
+inline std::set<std::uint32_t> speaker_colours(const games::screens::sprite_speaker_view& view,
+                                               std::optional<int> above = std::nullopt) {
     const auto& sheet = *view.speaker().sheet;
     std::set<std::uint32_t> out;
     const int frame = view.body().frame();
     if (!sheet.palette || frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
         return out;
-    for (const auto index : sheet.frames[static_cast<std::size_t>(frame)].picture.pixels)
-        if (index != 0) {
+    const auto& f = sheet.frames[static_cast<std::size_t>(frame)];
+    const int top = view.speaker().at_y - f.origin_y;
+    const auto width = static_cast<std::size_t>(std::max(1, f.picture.width));
+    for (std::size_t i = 0; i < f.picture.pixels.size(); ++i) {
+        const auto index = f.picture.pixels[i];
+        if (index != 0 && (!above || top + static_cast<int>(i / width) < *above)) {
             const auto& c = sheet.palette->colors[index];
             out.insert(std::uint32_t{c.r} << 16 | std::uint32_t{c.g} << 8 | c.b);
         }
+    }
     return out;
 }
 

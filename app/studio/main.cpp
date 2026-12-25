@@ -11,6 +11,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <nlohmann/json.hpp>
@@ -27,8 +28,11 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
-#include <shellapi.h>
+// clang-format off
+// (shellapi.h needs windows.h before it.)
 #include <windows.h>
+#include <shellapi.h>
+// clang-format on
 #endif
 
 namespace {
@@ -102,13 +106,23 @@ void answer(const starspeed::core::result<json>& done) {
     std::cout << line.dump(-1, ' ', false, json::error_handler_t::replace) << std::endl;
 }
 
+/// The command's answer; what it throws (the standard library does) is told as its error.
+starspeed::core::result<json> command(studio::studio_session& on, const std::string& name,
+                                      const json& args) {
+    try {
+        return studio::run_command(on, name, args);
+    } catch (const std::exception& thrown) {
+        return starspeed::core::fail(starspeed::core::errc::io, name + " failed: " + thrown.what());
+    }
+}
+
 starspeed::core::result<json> run_line(studio::studio_session& on, const std::string& line) {
     const json asked = json::parse(line, nullptr, false);
     if (!asked.is_object() || !asked.contains("command") || !asked["command"].is_string())
         return starspeed::core::fail(starspeed::core::errc::bad_format,
                                      "a line is {\"command\": \"...\", \"args\": {...}}");
-    return studio::run_command(on, asked["command"].get<std::string>(),
-                               asked.contains("args") ? asked["args"] : json::object());
+    return command(on, asked["command"].get<std::string>(),
+                   asked.contains("args") ? asked["args"] : json::object());
 }
 
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
@@ -212,10 +226,10 @@ int main(int argc, char** argv) {
         json value = json::parse(text, nullptr, false);
         given[args[i].substr(0, equals)] = value.is_discarded() ? json(text) : std::move(value);
     }
-    auto done = studio::run_command(on, name, given);
+    auto done = command(on, name, given);
     // (One command: what it changed is saved at once, and the pack checked.)
     if (done && on.pack.unsaved()) {
-        const auto saved = studio::run_command(on, "save", json::object());
+        const auto saved = command(on, "save", json::object());
         if (!saved)
             done = std::unexpected(saved.error());
         else

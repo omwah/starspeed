@@ -83,15 +83,42 @@ void conversation_screen::make_captions(const render::renderer& r) {
         if (transcript_.empty() || transcript_.back() != heard{false, words})
             transcript_.push_back({false, words});
     }
-    // (The choices stand in the middle, as wide as the widest of them, and the chosen one is the
-    // one the state starts at.)
+    place_choices(r);
+    if (const int start = choice_of(start_place()); start >= 0)
+        answers_.select(start); // (the chosen one is the one the state starts at)
+}
+
+void conversation_screen::place_choices(const render::renderer& r) {
+    const auto& look = *captions();
+    // (The choices stand in the middle.)
     int widest = 0;
     for (const auto& item : answers_.items())
         widest = std::max(widest, r.text_width(tr_->label_font, item.label));
     const int w = widest + 2 * choice_mark_room;
-    choices_ = {(tr_->layout.space.width - w) / 2, look->choices_top, w, look->choice_step};
-    if (const int start = choice_of(start_place()); start >= 0)
-        answers_.select(start);
+    choices_ = {(tr_->layout.space.width - w) / 2, look.choices_top, w, look.choice_step};
+}
+
+void conversation_screen::refresh_captions(const render::renderer& r) {
+    const auto* const look = captions();
+    const int node = runner_.node();
+    if (!look || captions_of_ != menu_serial_ || !runner_.current() || runner_.finished() ||
+        node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
+        return;
+    const auto words = formats::unwrap_text(said(static_cast<std::size_t>(node)));
+    caption_lines_ = ui::wrap_text(r, tr_->text_font, words, look->width);
+    caption_page_ = std::clamp(caption_page_, 0, std::max(0, caption_pages() - 1));
+    if (!transcript_.empty() && !transcript_.back().reply)
+        transcript_.back().text = words;
+    const auto now = offers();
+    if (option_count_ > 0 && now.size() == option_count_) {
+        const int chosen = answers_.selected();
+        std::vector<ui::menu::item> items;
+        for (const auto& text : now)
+            items.push_back({text, true});
+        answers_.set_items(std::move(items));
+        answers_.select(chosen);
+    }
+    place_choices(r);
 }
 
 void conversation_screen::open_review(const render::renderer& r) {
@@ -207,7 +234,9 @@ void conversation_screen::draw_captions(screen_context& ctx) {
     }
 
     // The bezel: the name, the light and the button that opens the list.
-    const int top = look.bezel_top, edge = look.bezel_edge;
+    // (No wider than leaves something inside it.)
+    const int top = std::clamp(look.bezel_top, 0, H - 1);
+    const int edge = std::clamp(look.bezel_edge, 0, std::min((W - 1) / 2, H - 1 - top));
     r.fill_rect({}, pen(look.bezel_colour), {0, 0, W, top});
     r.fill_rect({}, pen(look.bezel_colour), {0, H - edge, W, edge});
     r.fill_rect({}, pen(look.bezel_colour), {0, top, edge, H - top - edge});
