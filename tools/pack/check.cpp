@@ -176,6 +176,9 @@ private:
     std::optional<audio::cue_map> cues_;
     std::optional<content::font> body_;
     std::set<std::string> species_named_; ///< the game's species, once its data is read
+    /// The player's ship and the fights' numbers, once the game's data is read.
+    std::shared_ptr<const games::combat::ship_layout> ship_layout_;
+    std::optional<games::combat::fight_world> fight_world_;
     std::set<int> cluster_numbers_;
     /// What the cinematic views are judged against (when the numbers were read).
     std::optional<games::supply::cinematic_game> cinematic_game_;
@@ -752,6 +755,8 @@ private:
         }
         // Every species a cluster's system names is one the game has (0 is no one, 1 the player's people).
         const auto& known = host->data();
+        ship_layout_ = known.ship_layout;
+        fight_world_ = known.fight_world;
         for (const auto& traits : known.species_list)
             species_named_.insert(traits.name);
         if (known.species_list.empty())
@@ -805,7 +810,59 @@ private:
                     "the game has no species called '" + read->species +
                         "'. Use the name of a species the pack declares, for example "
                         "\"vellid\".");
+            check_encounter_numbers(path, read->numbers);
         }
+    }
+
+    /// What an encounter changes of the ship and the bodies can be given: the bays and items are
+    /// the ship's, and the game has what each number changes.
+    void check_encounter_numbers(const std::string& path,
+                                 const games::supply::encounter_numbers& numbers) {
+        if (!fight_world_)
+            return; // (the game's data did not read; that is told of already)
+        for (const auto& [name, ids] : numbers.fitted) {
+            const std::string where = "'player' 'fitted' '" + name + "'";
+            const games::combat::ship_layout::bay* bay = nullptr;
+            if (ship_layout_)
+                for (const auto& one : ship_layout_->bays)
+                    if (one.name == name)
+                        bay = &one;
+            if (!bay) {
+                add(path, where,
+                    "the ship has no bay called '" + name +
+                        "'. Use the name of a bay in rules/ship.json, for example \"power\".");
+                continue;
+            }
+            if (ids.size() > bay->sockets.size()) {
+                add(path, where,
+                    "this lists " + std::to_string(ids.size()) + " sockets, but the bay has " +
+                        std::to_string(bay->sockets.size()) +
+                        ". Give at most one entry for each socket of the bay.");
+                continue;
+            }
+            for (std::size_t i = 0; i < ids.size(); ++i)
+                if (!ids[i].empty() && std::ranges::none_of(bay->sockets[i].takes, [&](int item) {
+                        return static_cast<std::size_t>(item) < ship_layout_->item_ids.size() &&
+                               ship_layout_->item_ids[static_cast<std::size_t>(item)] == ids[i];
+                    }))
+                    add(path, where,
+                        "socket " + std::to_string(i + 1) + " does not take '" + ids[i] +
+                            "'. Give an item that rules/ship.json lists under 'takes' for that "
+                            "socket, or null to leave it empty.");
+        }
+        if ((numbers.hull || numbers.hull_strength_percent != 100) &&
+            !(ship_layout_ && ship_layout_->hull))
+            add(path, "'player'",
+                "the ship has no hull, so 'hull' and 'hull_strength_percent' would change "
+                "nothing. Remove them, or give the ship a 'hull' in rules/ship.json.");
+        if (numbers.thrust_percent != 100 && fight_world_->thrust_accel <= 0)
+            add(path, "'player' 'thrust_percent'",
+                "the ship of this game does not fly by thrust, so this would change nothing. "
+                "Remove it, or give thrust_accel in rules/fight_world.json.");
+        if (!numbers.body_mass_percent.empty() && fight_world_->gravity_constant <= 0)
+            add(path, "'bodies'",
+                "this game has no gravity, so the mass of a body would change nothing. Remove "
+                "'bodies', or give gravity_constant in rules/fight_world.json.");
     }
 
     /// Notes what loading the modules said. A bundled mod's data file that is wrong is said as

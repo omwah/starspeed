@@ -2,6 +2,7 @@
 
 #include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
+#include "games/wide/supply/encounter_numbers_json.h"
 
 #include <algorithm>
 #include <utility>
@@ -99,14 +100,15 @@ core::result<place_encounter> read_place_encounter(std::string_view text, std::s
     std::string begins = "waiting";
     if (!in.keys(doc,
                  {"at", "when", "chance", "repeat", "priority", "species", "level", "begins",
-                  "notice", "keeps"},
+                  "notice", "keeps", "player", "bodies"},
                  "") ||
         !read_places(in, doc, out.at) || !in.number(doc, "chance", 1, 100, out.chance, "") ||
         !read_repeat(in, doc, out.repeat) ||
         !in.number(doc, "priority", -most_priority, most_priority, out.priority, "") ||
         !in.words(doc, "species", out.species, "", true, true) ||
         !in.number(doc, "level", 0, 3, out.level, "") || !in.words(doc, "begins", begins, "") ||
-        !in.words(doc, "notice", out.notice, "") || !read_keeps(in, doc, out.keeps))
+        !in.words(doc, "notice", out.notice, "") || !read_keeps(in, doc, out.keeps) ||
+        !read_encounter_numbers(in, doc, out.numbers))
         return bad();
     if (begins != "waiting" && begins != "fight") {
         in.fail("'begins'", "this does not say how the encounter starts. Use \"waiting\" (the "

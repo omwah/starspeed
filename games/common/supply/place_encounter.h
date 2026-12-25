@@ -4,6 +4,7 @@
 // the way.
 
 #include "games/common/dialog/dialog.h"
+#include "games/common/supply/encounter_numbers.h"
 
 #include <cstdint>
 #include <string>
@@ -31,6 +32,7 @@ struct place_encounter {
     bool fight = false;  ///< they open fire at once; else they wait and can be hailed
     std::string notice;  ///< what the cockpit says as the ship arrives (may be empty)
     encounter_keeps keeps;
+    encounter_numbers numbers; ///< what it changes of the ship and the bodies while on
 };
 
 /// The variables of an encounter: how often it has happened, and 1 while it is on.

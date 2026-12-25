@@ -1,3 +1,4 @@
+#include "games/common/campaign/encounter_numbers.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_layout.h"
@@ -89,7 +90,8 @@ std::unique_ptr<ui::screen> campaign::begin_encounter(entt::entity to) {
                     species_called(chosen->species),
                     ships().player_model(),
                     world_.get<trade::ship_cargo>(player),
-                    mining_hold_of(player)};
+                    mining_hold_of(player),
+                    std::nullopt};
     encounter_ = std::move(on);
     auto& values = world_.get<variables>(player).values;
     ++values[supply::encounter_seen_variable(chosen->name)];
@@ -100,6 +102,7 @@ std::unique_ptr<ui::screen> campaign::begin_encounter(entt::entity to) {
     if (!cockpit) {
         --values[supply::encounter_seen_variable(chosen->name)];
         values[supply::encounter_on_variable(chosen->name)] = 0;
+        take_back_from_encounter();
         encounter_.reset();
         return nullptr;
     }
@@ -153,9 +156,33 @@ void campaign::put_back_after(const encounter_on& on, std::string_view outcome) 
         spares_into_hold();
 }
 
+void campaign::lend_to_encounter() {
+    auto* const ship = ships().player_model().declared();
+    if (!encounter_ || encounter_->own || !ship)
+        return;
+    const auto& numbers = encounter_->def.numbers;
+    if (numbers.fitted.empty() && !numbers.hull && numbers.hull_strength_percent == 100)
+        return;
+    encounter_->own = *ship;
+    lend_encounter_ship(numbers, *ship);
+}
+
+bool campaign::take_back_from_encounter() {
+    if (!encounter_ || !encounter_->own)
+        return false;
+    hold_into_spares(); // (the hold's count is the store of loose parts)
+    if (auto* const ship = ships().player_model().declared())
+        return_encounter_ship(encounter_->def.numbers, *ship, *encounter_->own);
+    spares_into_hold();
+    encounter_->own.reset();
+    return true;
+}
+
 void campaign::end_encounter(std::string_view outcome) {
     if (!encounter_)
         return;
+    if (take_back_from_encounter())
+        encounter_put_back_ = true;
     const auto on = std::move(*encounter_);
     encounter_.reset();
     if (const auto& keeps = on.def.keeps; !keeps.damage || !keeps.cargo || !keeps.losses) {

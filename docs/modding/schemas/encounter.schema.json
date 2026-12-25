@@ -31,6 +31,38 @@
     "level": {"description": "The size of their fleet, as their script sets it up (default 0).", "type": "integer", "minimum": 0, "maximum": 3},
     "begins": {"description": "\"waiting\" (default): they are as an arrival finds a fleet, and can be hailed. \"fight\": the fight begins at once.", "enum": ["waiting", "fight"]},
     "notice": {"description": "What the cockpit says as the ship arrives.", "type": "string"},
+    "player": {
+      "description": "What is changed about the player's ship while the encounter is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fitted": {
+          "description": "For each bay named, what each of its sockets holds: an item's id, or null.",
+          "type": "object",
+          "maxProperties": 16,
+          "additionalProperties": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+          }
+        },
+        "top_speed_percent": {"type": "integer", "minimum": 10, "maximum": 1000},
+        "thrust_percent": {"type": "integer", "minimum": 10, "maximum": 1000},
+        "turning_percent": {"type": "integer", "minimum": 10, "maximum": 1000},
+        "hull": {"description": "How whole the hull is as it begins, in percent (default: as it is).", "type": "integer", "minimum": 1, "maximum": 100},
+        "hull_strength_percent": {"description": "Percent of the points that wear one percent of hull.", "type": "integer", "minimum": 10, "maximum": 1000}
+      }
+    },
+    "bodies": {
+      "description": "How hard bodies of the system pull while the encounter is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sys.world": {"$ref": "#/$defs/body"},
+        "sys.second": {"$ref": "#/$defs/body"},
+        "sys.sun": {"$ref": "#/$defs/body"}
+      }
+    },
     "keeps": {
       "description": "What stays once it is over. Each is true unless said otherwise.",
       "type": "object",
@@ -39,6 +71,16 @@
         "damage": {"type": "boolean"},
         "cargo": {"type": "boolean"},
         "losses": {"type": "boolean"}
+      }
+    }
+  },
+  "$defs": {
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mass_percent"],
+      "properties": {
+        "mass_percent": {"type": "integer", "minimum": 0, "maximum": 100000}
       }
     }
   }

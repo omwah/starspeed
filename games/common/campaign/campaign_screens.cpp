@@ -1,4 +1,5 @@
 #include "games/common/audio/cue_names.h"
+#include "games/common/campaign/encounter_numbers.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/hooks/page_keys.h"
@@ -273,6 +274,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.shape = data().fight_shape;
     a.world_numbers = data().fight_world;
     // (The game may make its fights faster as a whole; the copies of this fight are taken to it.)
+    if (in_encounter)
+        number_encounter_world(encounter_->def.numbers, a.world_numbers);
     combat::apply_pace(a.numbers, a.world_numbers, a.shape);
     a.effects = std::make_shared<const combat::fight_effects>(data().fight_effects);
     a.hit_effects_on = hit_effects_;
@@ -314,6 +317,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // (A ship of the game's own shape fights with the loose parts and craft the hold holds.)
     if (!scratch && ships().player_model().declared())
         hold_into_spares();
+    // (What an encounter changes: lent to the ship once, and to this fight's copies of the
+    // numbers, before the pace.)
+    if (in_encounter) {
+        lend_to_encounter();
+        a.turning_percent = encounter_->def.numbers.turning_percent;
+    }
     a.ship = scratch ? ships().escape_model() : ships().player_model();
     if (scratch) {
         if (const auto* const kept = practice_ship()) {
@@ -486,6 +495,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         auto shown = system_look_of(world_.get<star_system_info>(system).name, {});
         a.scenery_bodies = std::move(shown.bodies);
         a.scenery_sky = std::move(shown.sky);
+        if (in_encounter)
+            weigh_encounter_bodies(encounter_->def.numbers, a.scenery_bodies, a.scenery_sky);
     }
     // (The compass points at the system chosen on the chart, in the direction its body has.)
     a.dial_sheets = dial_sheets_in_use();
@@ -864,6 +875,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.on_pod = [this, then = std::move(a.on_pod), over, system, in_encounter] {
         const bool given_back = in_encounter && encounter_ && !encounter_->def.keeps.losses;
+        // (Before the pod's end, which may give the ship up for another.)
+        if (in_encounter)
+            take_back_from_encounter();
         if (given_back)
             encounter_back_to_ = system;
         else
