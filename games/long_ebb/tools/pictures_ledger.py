@@ -53,7 +53,7 @@ def entries():
     inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json", *WINDOW_INPUTS]
     out.append(("pictures/bridge_room.png", "tools/pictures.py", bridge, inputs, sum(b"bridge_room")))
     out.append(("rooms/bridge.json", "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py"], None))
-    body = ["tools/warden_body/%s" % n for n in ("bridge_warden.py", "bridge_warden_sheet.py", "warden_frames.py", "figure.py", "eyes.py",
+    body = ["tools/warden_body/%s" % n for n in ("bridge_warden.py", "bridge_warden_sheet.py", "warden_frames.py", "figure.py", "owl.py", "eyes.py",
                                                  "poses.py", "shots.py", "lib/warden.py", "lib/parts.py", "lib/mouth_track.py")]
     for end in ("png", "json"):
         out.append(("sprites/bridge_warden.%s" % end, "tools/warden_body/bridge_warden_sheet.py",

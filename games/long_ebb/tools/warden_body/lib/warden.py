@@ -104,6 +104,16 @@ def _mouth(u):
     return -0.42 - 0.035 * (u / 0.3) ** 2
 
 
+FACE = None                         # one of owl.KINDS: an owl-like face in place of the first
+
+
+def _owl():
+    import owl
+    if owl.MADE != (FACE, owl.SHAPE):
+        owl.use(FACE)
+    return owl
+
+
 def _relief(u, v):
     """How far the mask stands out of an egg at a place of the face (u across, v up, each -1 to
     1): brow, the eyes' hollows, nose, cheekbones, lips and chin."""
@@ -127,6 +137,8 @@ def _relief(u, v):
 def face_point(u, v, rise=0.0):
     """A place of the mask in the head's own space (the head's pivot is the top of the neck; it
     looks along -y)."""
+    if FACE:
+        return _owl().face_point(u, v, rise)
     phi, psi = u * 1.5, v * 1.25
     wide = 0.265 * (1 - 0.3 * max(0.0, -v) ** 1.6 - 0.06 * max(0.0, v) ** 2)
     d = _relief(u, v) + rise
@@ -139,6 +151,8 @@ EYE = (0.41, 0.055, 0.180, 0.155)     # where an eye's opening is in the mask (u
 
 
 def _in_eye(u, v):
+    if FACE:
+        return _owl().in_eye(u, v)
     return ((abs(u) - EYE[0]) / EYE[2]) ** 2 + ((v - EYE[1]) / EYE[3]) ** 2 < 1.0
 
 
@@ -153,6 +167,8 @@ GAP = 0.013                     # the seam's width (v)
 def _seam(u):
     """The height of the seam between mask and jaw: the mouth's line, then from the mouth's corner a
     curve along the cheek and up to the pin."""
+    if FACE:
+        return _owl().seam(u)
     au = abs(u)
     if au <= MOUTH:
         return _mouth(u)
@@ -164,12 +180,16 @@ def _seam(u):
 
 def _foot(u):
     """The height of the mask's lower edge."""
+    if FACE:
+        return _owl().foot(u)
     return -0.04 - 0.99 * math.sqrt(max(0.0, 1 - (u / 0.93) ** 2))
 
 
 def jaw_point(u, v, rise=0.0):
     """A place of the jaw when shut: the mask's surface, with a rolled lip, a set chin and a groove
     that follows the seam along the cheek."""
+    if FACE:                                                     # (no lip and no chin: one smooth plate, its edge a little rolled)
+        return face_point(u, v, rise + 0.006 * _g(_seam(u) - v - 0.05, 0.035))
     au, below = abs(u), _seam(u) - v
     rise += 0.012 * _g(below - 0.04, 0.028) * (1 - _step(0.16, 0.3, au))
     rise -= 0.006 * _g(below - 0.085, 0.014) * _step(0.3, 0.42, au) * (1 - _step(0.7, 0.8, au))
@@ -262,6 +282,9 @@ def build(frame):
     cap_m = cloth("cap", pal("warden", 2), pal("warden", 5), 80.0, 0.66)
     mask_m = enamel("enamel", pal("vellid", 14), pal("paint", 13), pal("paint", 8))
     lid_m = enamel("lid", pal("vellid", 11), pal("paint", 10), pal("paint", 3))
+    if FACE and _owl().COLOUR:
+        bpy.data.materials.remove(mask_m)
+        mask_m = lid_m = _owl().glaze("enamel")
     throat = B.mat("throat", (5, 5, 7), 0.95)
     brass = B.mat("wbrass", pal("paint", 11), 0.36, 1.0, bump=0.12, bscale=50, wear=pal("paint", 5), wscale=7,
                   wamount=0.6, grain=0.25)
@@ -438,7 +461,8 @@ def build(frame):
     for sx in (-0.13, 0.13):
         B.cyl((sx, 0.08, -0.06), 0.014, 0.34, steel, verts=10)
 
-    nu, nv = 132, 150
+    fine = 3 if FACE else 1
+    nu, nv = 132 * fine, 150 * fine
     grid = [[(-1 + 2 * i / nu, -1 + 2 * j / nv) for i in range(nu + 1)] for j in range(nv + 1)]
 
     def sheet(keep, rise, m, solid, name):
@@ -459,7 +483,7 @@ def build(frame):
 
     # the mask, down to the seam: above the cheeks its places are the grid's; below, its rows close up
     # so that the lowest lies along the seam
-    turn_row, low_rows = 77, 40
+    turn_row, low_rows = 77 * fine, 40 * fine
     top_v = grid[turn_row][0][1]
 
     def skin(us, rows, at, m, solid, name, keep=lambda u, v: True):
@@ -477,7 +501,10 @@ def build(frame):
                 four = (cols[i][j], cols[i + 1][j], cols[i][j + 1], cols[i + 1][j + 1])
                 if None not in four and keep((us[i] + us[i + 1]) / 2, sum(four) / 4):
                     faces.append((corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)))
-        return B.poly(pts, faces, m, solid=solid, name=name, smooth=True)
+        o = B.poly(pts, faces, m, solid=solid, name=name, smooth=True)
+        if FACE:
+            _owl().tint(o)
+        return o
 
     us = [grid[0][i][0] for i in range(nu + 1)]
 
@@ -489,7 +516,8 @@ def build(frame):
     skin(us, mask_rows, face_point, mask_m, 0.022, "mask",
          lambda u, v: not _in_eye(u, v) and (v < top_v or _in_mask(u, v)))
 
-    us_jaw = [-0.9 + 1.8 * i / 160 for i in range(161)]
+    across_jaw, down_jaw = (400, 130) if FACE else (160, 50)      # (the owl's spots are painted on its points)
+    us_jaw = [-0.9 + 1.8 * i / across_jaw for i in range(across_jaw + 1)]
 
     def mouth(drop, purse):
         """The jaw, its plates and the voice's grille for one shape of the mouth; returns what it made."""
@@ -499,7 +527,7 @@ def build(frame):
 
         def jaw_rows(u):
             top, foot = _seam(u) - GAP * (1 - 0.45 * _step(MOUTH, MOUTH + 0.12, abs(u))), _foot(u)
-            return [top + (foot - top) * j / 50 for j in range(51)] if foot < top else [None] * 51
+            return [top + (foot - top) * j / down_jaw for j in range(down_jaw + 1)] if foot < top else [None] * (down_jaw + 1)
         skin(us_jaw, jaw_rows, jaw_point, mask_m, 0.03, "jaw")
         # its side plates slide up under the cheeks, so that no hole opens beside the mouth; for a narrow
         # mouth they slide in from the corners
@@ -511,22 +539,22 @@ def build(frame):
             skin(across, lambda u: [_seam(u) - 0.09 + (0.31 - 0.1 * purse) * j / 20 for j in range(21)],
                  lambda u, v, side=side: face_point(u + side * 0.3 * (v - _seam(u) - 0.08), v, -0.027), lid_m, 0.012, "side_plate")
         # (the mend goes on over the jaw)
-        B.tube([jaw_point(u, _seam(u) - d, 0.006) for u, d in ((0.7, 0.03), (0.69, 0.09), (0.66, 0.16))], 0.013, brass)
+        B.tube([jaw_point(u, _seam(u) - d, 0.006) for u, d in ((0.7, 0.03), (0.69, 0.09), (0.66, 0.16))], 0.010 if FACE else 0.013, brass)
         for u, v in ((-0.52, -0.72), (0.5, -0.76)):
             B.ball(jaw_point(u, v, 0.004), 0.016, brass)
         axis = Matrix.Translation((0, PIN[0], PIN[1]))
-        turn = axis @ Matrix.Rotation(OPEN * drop, 4, "X") @ axis.inverted()
+        turn = axis @ Matrix.Rotation(OPEN * drop * (0.42 if FACE else 1.0), 4, "X") @ axis.inverted()
         for o in set(bpy.data.objects) - fixed:
             o.matrix_basis = turn @ o.matrix_basis
         # inside: the dark of the throat, and deep in it the grille the voice comes through
         voice = B.glow("voice", pal("glow", 18), 0.2 + 0.45 * drop)
-        for i in range(5):
+        for i in range(0 if FACE else 5):                        # (the owl-like jaw opens to a dark slit only)
             B.tube([(x, -0.118 + 1.6 * x * x, 0.168 - i * 0.019) for x in (-0.085, -0.045, 0.0, 0.045, 0.085)], 0.0035, voice)
         return set(bpy.data.objects) - made
     B.ball((0, 0.0, 0.17), 1.0, throat, scale=(0.17, 0.08, 0.1), name="throat")
     for sx in (-1, 1):                                           # the pins: a brass boss with a steel head
-        B.cyl((sx * 0.258, PIN[0], PIN[1]), 0.042, 0.03, brass, rot=(0, math.pi / 2, 0), verts=28, bevel=0.006)
-        B.cyl((sx * 0.272, PIN[0], PIN[1]), 0.02, 0.022, steel, rot=(0, math.pi / 2, 0), verts=20, bevel=0.004)
+        B.cyl((sx * (_owl().pin() if FACE else 0.258), PIN[0], PIN[1]), 0.042, 0.03, brass, rot=(0, math.pi / 2, 0), verts=28, bevel=0.006)
+        B.cyl((sx * (_owl().pin() + 0.014 if FACE else 0.272), PIN[0], PIN[1]), 0.02, 0.022, steel, rot=(0, math.pi / 2, 0), verts=20, bevel=0.004)
     parts = mouth(pose["jaw"], pose["purse"])
 
     def again(drop, purse, pitch):
@@ -565,9 +593,11 @@ def build(frame):
     # the mend: the mask broke once, from the brow across the left eye's corner to the cheek
     for path in (((0.12, 0.74), (0.2, 0.52), (0.24, 0.40), (0.42, 0.34), (0.62, 0.29), (0.70, 0.08), (0.74, -0.17),
                   (0.7, _seam(0.7) + 0.03)),
-                 ((0.73, -0.12), (0.64, -0.17)), ((0.2, 0.52), (0.36, 0.56))):
+                 ((0.73, -0.12), (0.64, -0.17)), ((0.2, 0.52), (0.36, 0.56))) if not FACE else ():
         B.tube([face_point(u, v, 0.006) for u, v in path], 0.013, brass)
-    for u, v in ((-0.78, 0.2), (0.8, 0.26)):  # the mask's rivets
+    if FACE:
+        _owl().fittings(B, pal, mask_m, brass, gold, steel)
+    for u, v in ((-0.78, 0.2), (0.8, 0.26)) if not FACE else ():  # the mask's rivets
         B.ball(face_point(u, v, 0.004), 0.016, brass)
 
     # the cap: a band, a crown that stands higher in front, a patent peak, the ark's badge

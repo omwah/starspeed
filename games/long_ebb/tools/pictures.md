@@ -971,7 +971,8 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
 - **The Warden walks.** It is an actor as the pilot is, so its costume needs the same tags (`stand_`, `walk_` and `talk_`
   of s, n and e, the last mirrored) and no desk in its frames: the desk is in the room's picture, with an outline that hides who
   stands behind it. `tools/warden_body/` makes its costume, `sprites/bridge_warden`: the whole figure, with its own head
-  (`lib/warden.py`; the calls' is `tools/warden.py`), and besides the tags every costume has, `look_`, `open_` and
+  (`lib/warden.py`; the calls' is `tools/warden.py`) and an owl's face, tawny and spotted (`owl.py`; `FACE`, `SHAPE` and
+  `COLOUR` in `figure.py` choose among those it can make), and besides the tags every costume has, `look_`, `open_` and
   `nod_`. Its walk is timed for a speed of 167 (`WARDEN_SPEED`).
 
       blender --background --factory-startup --python "$PWD/tools/warden_body/bridge_warden.py" -- "$PWD/tools/build/warden_body" frames

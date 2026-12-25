@@ -77,15 +77,15 @@ licence = "CC0-1.0"
 path = "sprites/bridge_warden.png"
 generator = "tools/warden_body/bridge_warden_sheet.py"
 command = "blender --background --factory-startup --python tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body ."
-inputs = ["tools/warden_body/bridge_warden.py", "tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/figure.py", "tools/warden_body/eyes.py", "tools/warden_body/poses.py", "tools/warden_body/shots.py", "tools/warden_body/lib/warden.py", "tools/warden_body/lib/parts.py", "tools/warden_body/lib/mouth_track.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py"]
-sha256 = "99b8e7241a84b590ed855170efc76f957d02f1dc6c728f65781eb2ccc43ed698"
+inputs = ["tools/warden_body/bridge_warden.py", "tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/figure.py", "tools/warden_body/owl.py", "tools/warden_body/eyes.py", "tools/warden_body/poses.py", "tools/warden_body/shots.py", "tools/warden_body/lib/warden.py", "tools/warden_body/lib/parts.py", "tools/warden_body/lib/mouth_track.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py"]
+sha256 = "42337a694df8edfa0c04d411ae19e31ce15f8b0e0d76bb88e5bd500cbb5c6ef5"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/bridge_warden.json"
 generator = "tools/warden_body/bridge_warden_sheet.py"
 command = "blender --background --factory-startup --python tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body ."
-inputs = ["tools/warden_body/bridge_warden.py", "tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/figure.py", "tools/warden_body/eyes.py", "tools/warden_body/poses.py", "tools/warden_body/shots.py", "tools/warden_body/lib/warden.py", "tools/warden_body/lib/parts.py", "tools/warden_body/lib/mouth_track.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py"]
+inputs = ["tools/warden_body/bridge_warden.py", "tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/figure.py", "tools/warden_body/owl.py", "tools/warden_body/eyes.py", "tools/warden_body/poses.py", "tools/warden_body/shots.py", "tools/warden_body/lib/warden.py", "tools/warden_body/lib/parts.py", "tools/warden_body/lib/mouth_track.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py"]
 sha256 = "5e18eaf751b8640167e3e1fe460ae39b5e8bb66fe62aef113b48c2c89250e0eb"
 licence = "CC0-1.0"
 
