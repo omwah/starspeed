@@ -357,7 +357,10 @@ def backdrop(src, game, name, how, system=None):
     """A terrain's picture and its record: the render on the palette, its glowing parts written in
     the two cycled runs. `system` is the place it is of (a ship's has none)."""
     rgba = load(src, name)
-    idx = Q.quantise(bloom(rgba[..., :3], *how["bloom"]) if how["bloom"] else rgba[..., :3], dither=0.03, p=P)
+    if name == "bridge":                                 # (the room that is walked about, in its own colours)
+        idx = as_the_room(rgba)
+    else:
+        idx = Q.quantise(bloom(rgba[..., :3], *how["bloom"]) if how["bloom"] else rgba[..., :3], dither=0.03, p=P)
     sh = load(src, name + ".shimmer")
     covered = sh[..., 2] > 0.5
     step = np.minimum((sh[..., 0] * 8).astype(np.int32), 7)
@@ -428,16 +431,19 @@ SYSTEM_RAMPS = {
 }
 
 
-def bridge_room(src, game):
-    """The ark's bridge to walk about (bridge_room.py)."""
-    rgba = load(src, "bridge_room")
+def as_the_room(rgba):
+    """A render of the ark's bridge on the palette."""
     # (What has hardly a colour of its own, the plates of the deck and the walls, is cooled to the steel the bridge is
     # made of: the palette has no dull warm greys, and mapped as they are they come out in blots of green and rust.)
     top = rgba[..., :3].max(axis=-1, keepdims=True)
     dull = np.clip(6.0 - 7.0 * top, 0, 1) * np.clip(1.6 - 3.2 * (top - rgba[..., :3].min(axis=-1, keepdims=True)) / np.maximum(top, 0.02), 0, 1)
     rgba[..., :3] *= 1 + dull * (np.array([0.74, 0.98, 1.26], dtype=np.float32) - 1)
-    Q.write_indexed(os.path.join(game, "pictures", "bridge_room.png"),
-                    Q.quantise(bloom(rgba[..., :3], 0.8, 0.35), Q.entries(P, without=["grey"]), dither=0.03, p=P), P, clear=False)
+    return Q.quantise(bloom(rgba[..., :3], 0.8, 0.35), Q.entries(P, without=["grey"]), dither=0.03, p=P)
+
+
+def bridge_room(src, game):
+    """The ark's bridge to walk about (bridge_room.py)."""
+    Q.write_indexed(os.path.join(game, "pictures", "bridge_room.png"), as_the_room(load(src, "bridge_room")), P, clear=False)
 
 
 def system(src, game, name):

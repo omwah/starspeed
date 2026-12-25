@@ -105,12 +105,12 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/systems/harbour_<loans>.png` | 864 x 552 | Harbour's, with the ark as each set of loans brought home leaves her (seven; `content/stand_ins.json` says when) |
 | `pictures/bridge_room_planet.png` | 1920 x 1080 | the bridge walked about once the tide chart is home: its picture with the world in light over the right-hand desk (`tools/bridge_planet.py`) |
 | `scenes/2d/<terrain>.png` | 1920 x 820 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
-| `scenes/2d/bridge_planet.png` | 1920 x 820 | the terrain `bridge` once the tide chart is home: the world the ark is bound for in light over the right-hand desk (`tools/bridge_planet.py`, from `models/far_world.glb`) |
+| `scenes/2d/bridge_planet.png` | 1920 x 820 | the terrain `bridge` once the tide chart is home: the world the ark is bound for in light to the right of the Warden (`tools/bridge_planet.py`, from `models/far_world.glb`) |
 | `scenes/2d/<people>_ship.png` | 1920 x 820 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
 | `sprites/vellid.png` | 2560 x 1920 | the Vellid keeper's nine frames of 640 x 640, four to a row |
 | `sprites/orrow.png` | 2560 x 1280 | the Orrow smith's eight frames of 640 x 640, four to a row |
 | `sprites/sesh.png` | 2560 x 1920 | the Sesh rider's nine frames of 640 x 640, four to a row |
-| `sprites/warden.png` | 3840 x 3840 | the Warden's thirty-six frames of 640 x 640, six to a row |
+| `sprites/warden.png` | 4080 x 4080 | the Warden's twenty-five frames of 816 x 816, five to a row |
 
 ## The craft's views (`tools/craft_art.py`, `places.CRAFTS`)
 
@@ -481,17 +481,15 @@ figure, and each part of it is there to say so:
 - **The arms.** The left still has its sleeve, with three service stripes over the cuff. The right lost its sleeve
   long ago and is bare: plates of the mask's own glaze over iron, mended with brass. Both hands are brass bones on
   steel knuckles, large enough to read.
-- **The desk.** A chart desk whose board slopes to the room: three rows of keys, two dials, a glass with the days
-  marked on it, a speaking tube, and the ark's plate on its front. The desk is part of every frame, so that the
-  hands can lie on it.
-- **Its light.** The bridge's own lamps (the dusk through the window, the cold boards) are kept for the figure's
-  render, and three are added: a warm work lamp from the upper left that models the mask, a cold fill from the
-  right, and a warm edge from behind. The keys light the hands from below.
+- **Its light.** The bridge's own lamps are kept for the figure's render, and three are added: a warm work lamp from
+  the upper left that models the mask, a cold fill from the right, and a warm edge from behind.
 
-The figure is the one that walks about the bridge ("The bridge as a room", below): `figure.py` builds it once, with
-the head of `tools/warden.py`, and moves it from pose to pose. Here it stands behind the desk of `tools/warden.py`, larger
-than the desk's own measure (`NEAR` in `call_warden.py`), since the face is what is looked at, and nothing of it touches the
-edge of the 640 x 640 place. The cables that feed it come down from the ceiling in the terrain's picture and end behind its cap.
+The figure is the one that walks about the bridge ("The bridge as a room", below), at the same size: a person's height,
+as tall as the pilots, never larger. `figure.py` builds it once, with the head of `tools/warden.py`, and moves it from
+pose to pose. In a talk or a call it stands at its desk in that room, and only the eye has come nearer
+(`bridge_terrain` in `views.py`): the picture is 1.48 metres wide at its face, so that it has the head and the
+shoulders, the cap a little under the upper edge and the window's rail behind. The desk its hands lie on is below the
+picture.
 
 `tools/warden_call.py` lists the frames and the two turns:
 
@@ -501,14 +499,12 @@ edge of the 640 x 640 place. The cables that feed it come down from the ceiling 
 | `lids`, `blink`, `left`, `right` | the lids half shut and shut, and a glance to each side |
 | `turn`, `window` | looking away to the window and the dust |
 | `grave` | the head bowed, the lids low and slanted, the lamp dimmed |
-| `heart_up`, `heart` | the sleeved hand laid on the lamp, the head tilted, the lamp at its brightest |
-| `front_0` to `front_5` | speaking, both hands on the desk: six shapes of the mouth (shut, it is `half`) |
-| `hand_up`, `hand_0` to `hand_5` | speaking, the bare hand up and counting three |
+| `front_0` to `front_4` | speaking, looking at who is spoken to: five shapes of the mouth (shut, it is `half`) |
+| `tell_0` to `tell_4` | speaking, the head turned and tilted a little, the bare arm raised a little |
 | `side_0` to `side_4` | speaking, the head turned a little to the other side |
-| `open_up`, `open_0` to `open_4` | speaking, both hands open, palms up |
 
-`idle` plays the first twelve in a turn of 24 seconds. `talk` speaks four lines, a way of standing to each: the shapes of
-the mouth are found letter by letter (`lib/mouth_track.py`), and each stays for 5 ticks or more. The lines are not the
+`idle` plays the first ten in a turn of 18 seconds. `talk` speaks three lines, a way of standing to each: the shapes of
+the mouth are found letter by letter (`lib/mouth_track.py`), and each stays for 6 ticks or more. The lines are not the
 game's words, which the sprite does not know: they are there for a rhythm like speech.
 
     python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns
@@ -516,14 +512,14 @@ game's words, which the sprite does not know: they are there for a rhythm like s
     python3 tools/warden_body/call_warden_sheet.py tools/build .
 
 Frames that are there already are kept: empty the directory of `warden.*.png` after a change to the figure. The sheet's
-script takes whatever a frame does not move from the first frame, so that the desk and a still body do not crawl with the
-render's grain, lets the lamp, the eyes and the lit keys spill a little light, and mixes the browns of the mask and the
+script takes whatever a frame does not move from the first frame, so that a still body does not crawl with the
+render's grain, lets the lamp and the eyes spill a little light, and mixes the browns of the mask and the
 bare arm of the palette's own (`BROWN` in `bridge_warden_sheet.py`).
 
-For the stage, the bridge's terrain has its widest pane in the middle (no mullion behind the head), Harbour's sun
-and world to the left of the figure's place (the view of the bridge walked about, below, as large on the glass),
-watch stations whose boards are mostly dark with their seats empty and turned
-as they were left, and a plated deck.
+The terrain behind it is the bridge that is walked about, by `shell`, `desk` and `outside` of `bridge_room.py`, without
+the middle pot of the sill, which would grow out of the Warden's shoulder. Harbour's sun and world are as far apart
+and as large, one to the other, as the game has them, drawn as one who stands where the Warden does sees them, and
+turned so that the sun is to the left of its head and the world to the right.
 
 ## The Orrow's scene (`tools/orrow.py`)
 
@@ -961,7 +957,7 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
   file too. `scripts/bridge.lua` copies the pilot's place at the desk and the places of the Warden's rounds, which
   `--check` compares.
 - **The window shows Harbour as the game has it.** `outside()`, which the bridge behind a talk (`views.py`) uses too
-  (`pictures.py tools/build . bridge_hall` packs that one without the Warden's frames), takes the system's own numbers from `content/cockpit.json`
+  (`pictures.py tools/build . bridge_hall` packs that one), takes the system's own numbers from `content/cockpit.json`
   (`harbour_from_the_ark`): the sun 25 degrees to the left of the world, how large each is, the side the world is lit
   from, how its axis leans, and how the ark lies, whose decks are level across the glass. The world is the ball of
   Harbour's page in its model's colours, the sun that of the title. They are drawn as one who stands at the near end of

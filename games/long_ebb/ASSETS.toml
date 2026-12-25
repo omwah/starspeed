@@ -1628,9 +1628,9 @@ licence = "CC0-1.0"
 path = "scenes/2d/bridge.png"
 generator = "tools/pictures.py"
 command = "python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns && blender --background --factory-startup --python tools/rooms.py -- bridge tools/build --gpu && python3 tools/pictures.py tools/build . bridge_hall"
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "content/cockpit.json", "tools/systems.py", "tools/system_bodies.py", "tools/suns.py", "tools/bodies.py", "tools/harbour_world.py", "tools/far_world.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py", "tools/bridge_room.py", "content/cockpit.json", "tools/systems.py", "tools/system_bodies.py", "tools/suns.py", "tools/bodies.py", "tools/harbour_world.py", "tools/far_world.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py"]
 seed = 621
-sha256 = "5beea9c9a21011eee9fd2c1d2a8eaf7ff6dfcc96d8da521764ed57e5ca36ace0"
+sha256 = "824759658303080647d9db89ac17d03141a05f15b0c6792c0c1df7f6320e372e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1639,7 +1639,7 @@ generator = "tools/bridge_planet.py"
 command = "blender --background --factory-startup --python tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build ."
 inputs = ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb", "scenes/2d/bridge.png", "scenes/2d/bridge.json", "tools/palette.json"]
 seed = 1
-sha256 = "fcdbc3e5d5d0e6a886a21e2889c6fc72f485045e049aa9a89c644903bc38e283"
+sha256 = "e0b12b53d6f981b4f441479d7e8f3b4e5bb80b50b29d9e34d5887d36ac42210d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1803,5 +1803,5 @@ generator = "tools/warden_body/call_warden_sheet.py"
 command = "python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns && blender --background --factory-startup --python tools/warden_body/call_warden.py -- tools/build frames && python3 tools/warden_body/call_warden_sheet.py tools/build ."
 inputs = ["tools/warden_body/figure.py", "tools/warden_body/owl.py", "tools/warden_body/eyes.py", "tools/warden_body/poses.py", "tools/warden_body/shots.py", "tools/warden_body/lib/parts.py", "tools/warden_body/lib/mouth_track.py", "tools/warden.py", "tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/call_warden.py", "tools/warden_body/call_warden_sheet.py", "tools/warden_call.py", "tools/speaker_sprites.py", "tools/vellid.py", "tools/orrow.py", "tools/sesh.py", "tools/sdf.py", "tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "content/cockpit.json", "tools/systems.py", "tools/system_bodies.py", "tools/suns.py", "tools/bodies.py", "tools/harbour_world.py", "tools/far_world.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py"]
 seed = 621
-sha256 = "f65cd7f4f807390d31904ea1a4f0bd1a1a3b6cdbfcc28e3877d3a5e44f1ab2c1"
+sha256 = "698dc3d6068bc5ebe778914e35b3bbc844b5f3032ad9c585e21ef685f323f00f"
 licence = "CC0-1.0"

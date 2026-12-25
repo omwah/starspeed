@@ -4,13 +4,14 @@ game's own model (models/tug.glb) off her stern, and over them the seven suns of
 picture of it, standing as the chart has the seven systems seen from Harbour's side (SKY, below). Three halls and their speakers are built in files of their
 own (vellid.py, orrow.py, sesh.py); the bridge is built here and its Warden in warden_body/. Each of
 those files says how many frames its speaker has. rooms.py runs these; see its usage.
-A terrain is 1920 x 820; a speaker's frame is the 640 x 640 part of it that places.TALK names,
+A terrain is 1920 x 820; a speaker's frame is the 640 x 640 part of it that places.TALK names (the Warden's: warden_call.PLACE),
 rendered alone with the terrain's own light."""
 import json
 import math
 import os
 
 import bpy
+from mathutils import Vector
 
 import blend as B
 from blend import pal
@@ -53,105 +54,48 @@ def split(build_terrain, build_figure, frame, samples=64):
 
 
 # ---------------------------------------------------------------------------------------------
-# The ark's bridge, and the Warden: a human shape at a console
+# The ark's bridge behind the Warden: the one that is walked about (bridge_room.py), seen from near
 
-
-def station(x, y, side, k, wall, trim, dark):
-    """A watch station of the bridge, seen from the seat's side: a desk whose board slopes to the
-    seat, a glass along its top that still runs, keys that mostly do not, and nobody in the seat."""
-    board = B.mat("station_board", pal("grey", 2), 0.45, 0.3, bump=0.1, bscale=50, grain=0.2)
-    seat = B.mat("station_seat", pal("warden", 3), 0.85, bump=0.4, bscale=40, wear=pal("warden", 5), wscale=4.0,
-                 wamount=0.62, grain=0.3)
-    B.box((x, y, 0.45), (2.2, 1.0, 0.9), wall, 0.08)
-    B.box((x, y - 0.52, 0.42), (1.8, 0.04, 0.5), dark, 0.02)
-    B.box((x, y, 0.07), (2.36, 1.14, 0.14), dark, 0.03)
-    tilt = (R(28), 0, 0)
-    B.box((x, y - 0.25, 1.0), (2.3, 1.0, 0.1), wall, 0.03, rot=tilt)
-    B.box((x, y - 0.27, 1.045), (2.1, 0.84, 0.03), board, 0.01, rot=tilt)
-    o = B.box((x, y + 0.02, 1.2), (1.9, 0.2, 0.04), B.glow("desk", pal("shimmer_cool", 3), 1.5), rot=tilt)
-    B.shimmer(o, "cool", 0, 1.6)
-    c, s_ = math.cos(R(28)), math.sin(R(28))
-    for row in range(2):
-        for i in range(10):
-            d = 0.34 + row * 0.2                         # how far down the board from the glass
-            live = (i * 3 + row * 5 + k * 2 + (side > 0)) % 7 == 0
-            col = pal("go", 4) if (i + row) % 3 == 0 else pal("signal", 10)
-            B.box((x - 0.81 + i * 0.18, y + 0.02 - d * c, 1.21 - d * s_), (0.12, 0.12, 0.04),
-                  B.glow("skey", col, 3.0 if live else 0.12), 0.01, rot=tilt)
-    for sx in (-1, 1):
-        B.cyl((x + sx * 1.02, y - 0.5, 0.45), 0.03, 0.04, trim, rot=(R(90), 0, 0), verts=10)
-    B.lamp((x, y - 0.8, 1.6), 30, pal("warden", 13), radius=0.3)
-    # the seat, turned a little away as it was left
-    back = y - 1.75
-    turn = side * R(14 + 9 * k)
-    B.cyl((x, back, 0.3), 0.07, 0.6, trim, verts=16)
-    B.cyl((x, back, 0.04), 0.36, 0.06, dark, verts=24, bevel=0.02)
-    B.box((x, back, 0.66), (0.86, 0.8, 0.16), seat, 0.07, rot=(0, 0, turn))
-    bx, by = x + 0.36 * math.sin(turn), back - 0.36 * math.cos(turn)
-    B.box((bx, by, 1.22), (0.8, 0.14, 1.1), seat, 0.07, rot=(R(-7), 0, turn))
-    B.box((bx, by - 0.01, 1.9), (0.5, 0.16, 0.3), seat, 0.07, rot=(R(-7), 0, turn))
-    for sx in (-1, 1):
-        ax = x + sx * 0.44 * math.cos(turn)
-        ay = back + sx * 0.44 * math.sin(turn)
-        B.box((ax, ay, 0.9), (0.09, 0.62, 0.07), trim, 0.03, rot=(0, 0, turn))
-        B.cyl((ax, ay, 0.78), 0.025, 0.2, dark, verts=8)
+# The Warden stands at its desk, a person's height as in the room, METRE of the room's units to a metre; the picture is
+# CALL_WIDE metres across at its face, the head at HEAD and the cap's top a little under the upper edge.
+METRE = bridge_room.TALL / 1.85
+WARDEN_AT = (0, 0.31, 0.06)
+HEAD = WARDEN_AT[2] + 1.62 * METRE
+CALL_WIDE = 1.48
+CALL_EYE = (0, -7.0, HEAD - 0.16)
 
 
 def bridge_terrain():
-    wall = B.mat("wall", pal("warden", 5), 0.6, 0.4, bump=0.2, bscale=20, grain=0.35)
-    trim = B.mat("trim", pal("steel", 9), 0.4, 0.8, grain=0.2)
-    dark = B.mat("dark", pal("warden", 2), 0.7)
-    floor = B.mat("floor", pal("steel", 3), 0.5, 0.6, bump=0.3, bscale=40, grain=0.3)
-    B.box((0, 6, -0.05), (30, 40, 0.1), floor)
-    for i in range(-8, 9):
-        B.box((i * 1.2, 6, 0.003), (0.04, 40, 0.01), dark)
-    for k in range(9):                                   # the deck's plates: seams across, a stud at each crossing
-        y = -5.0 + k * 2.0
-        B.box((0, y, 0.003), (30, 0.04, 0.01), dark)
-        for i in range(-8, 9):
-            B.cyl((i * 1.2 + 0.14, y + 0.14, 0.012), 0.035, 0.02, trim, verts=10)
-    B.box((0, 6, 7.2), (30, 40, 0.3), wall)
-    # the great window: mullions before the dust
-    # (the middle pane is the widest, so that no mullion stands behind the Warden's head)
-    for i in range(4):
-        for side in (-1, 1):
-            B.box((side * (2.4 + i * 3.0), 12, 3.8), (0.35, 0.5, 7.0), trim, 0.05)
-    B.box((0, 12, 1.0), (30, 0.6, 0.5), trim, 0.05)
-    B.box((0, 12, 0.4), (30, 0.5, 0.9), wall)
-    B.box((0, 12, 6.6), (30, 0.6, 1.2), wall, 0.05)
-    for side in (-1, 1):
-        B.box((side * 12, 4, 3.5), (0.4, 20, 7.5), wall)
-        for k in range(3):
-            y = 2.0 + k * 3.0
-            x = side * (4.2 + k * 1.3)
-            station(x, y, side, k, wall, trim, dark)
-        o = B.ball((side * 7.5, 11.4, 6.0), 0.22, B.glow("warn", pal("shimmer_warm", 1), 6.0))
-        B.shimmer(o, "warm", 2, 2.2)
-        B.lamp((side * 7.5, 11.0, 5.8), 150, pal("glow", 16), radius=0.3)
-    B.cyl((0, 0, 0.05), 1.9, 0.1, trim, verts=48)
-    B.torus((0, 0, 0.1), 1.78, 0.03, dark)
-    # the cables that feed the Warden come down from the ark's spine behind its back
-    cable = B.mat("cable", pal("grey", 2), 0.8, bump=0.3, bscale=60)
-    B.cyl((0, 1.0, 6.95), 0.55, 0.3, trim, verts=32, bevel=0.04)
-    B.cyl((0, 1.0, 6.7), 0.36, 0.3, wall, verts=32, bevel=0.04)
-    for sx, r in ((-0.17, 0.05), (0.0, 0.075), (0.16, 0.045)):
-        B.tube([(sx * 0.6, 1.0, 6.9), (sx * 1.5, 1.0, 5.9), (sx * 0.7, 1.0, 5.0), (sx * 1.5, 1.0, 3.8),
-                (sx * 0.8, 0.97, 2.8), (sx, 0.95, 1.6)], r, cable)
-    for z in (5.6, 4.3):
-        B.cyl((0, 1.0, z), 0.26, 0.09, trim, verts=24, bevel=0.02)
-    # outside: Harbour's sun low in the dust and the world the ark lies at, the view of the bridge walked about: as large on
-    # the glass as there, both to the left of the Warden and of the world in light (bridge_planet.py)
-    bridge_room.outside(eye=(0, -BACK, UP), back=12.0, stood=(-5.0, 12.0 - 13.5, 2.25), sun_seen=(-9.6, 3.1))
-    B.world(pal("dust", 2), 1.0, dust=pal("dust", 6), dust2=pal("dust", 10), scale=1.3, stars=3.0, seed=9.0)
-    B.lamp((0, -5, 5), 500, pal("warden", 14), kind="AREA", size=5.0, rot=(R(40), 0, 0))
-    B.sun((R(82), 0, R(-10)), 2.0, pal("glow", 24))
-    stage()
-    B.lengthen(TERRAIN[1] - 680)  # the floor below, down to the replies of a talk
+    bridge_room.shell()
+    bridge_room.desk(bridge_room._materials())
+    # (the sky as it is for who stands where the Warden does, the sun to one side of its head and the world to the other)
+    bridge_room.outside(eye=CALL_EYE, stood=(0, 1.0, 2.25), sun_seen=(-1.55, 2.72))
+    bpy.context.view_layer.update()
+    for o in bpy.data.objects:                           # (the sill's middle pot would grow out of the Warden's shoulder)
+        if o.type == "MESH":
+            x, y, z = zip(*(o.matrix_world @ Vector(p) for p in o.bound_box))
+            if (0.12 < (min(x) + max(x)) / 2 < 0.9 and max(x) - min(x) < 1 and min(z) > bridge_room.SILL and max(z) < 2.6
+                    and abs((min(y) + max(y)) / 2 - (bridge_room.BACK - 0.22)) < 0.45):
+                o.hide_render = True
+    # the three lamps the Warden has for itself
+    k = 0.307
+    for d, power, colour, size, rot in (((-2.6, -4.2, 2.3), 260, pal("glow", 28), 2.0, (52, 0, -30)),
+                                        ((3.4, -3.0, 0.1), 110, pal("warden", 12), 3.0, (80, 0, 48)),
+                                        ((-1.8, 3.2, 1.9), 500, pal("glow", 22), 1.5, (-62, 0, -150))):
+        B.lamp((d[0] * k, WARDEN_AT[1] + d[1] * k, HEAD + d[2] * k), power * k * k, colour, kind="AREA", size=size * k,
+               rot=tuple(R(v) for v in rot))
+    wide = CALL_WIDE * METRE
+    middle = HEAD + 0.275 * METRE - wide * 9 / 16 / 2
+    camera = bpy.context.scene.camera
+    camera.location = CALL_EYE
+    camera.rotation_euler = (Vector((0, 0.2, middle)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = 36 * 7.2 / wide
+    camera.data.shift_y = (1080 - TERRAIN[1]) / 2 / 1920   # (of a picture 1080 high, its upper part)
 
 
 def bridge():
     """The bridge alone: its Warden is rendered by warden_body/call_warden.py, built once for all its frames."""
-    return split(bridge_terrain, lambda frame: None, None)
+    return split(bridge_terrain, lambda frame: None, None, samples=128)
 
 
 # ---------------------------------------------------------------------------------------------

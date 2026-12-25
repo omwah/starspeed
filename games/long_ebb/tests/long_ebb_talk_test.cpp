@@ -387,7 +387,8 @@ TEST(long_ebb_talk, each_people_met_on_a_journey_has_its_ship_from_inside_as_a_s
 // Holds a speaker built as a whole figure in its hall to what such a figure owes: each frame of
 // its sprite inside the speaker's place over its terrain, none naming a colour the terrain turns or
 // one of the toolkit's, and the frame it rests on first its standing one (the sheet's first).
-void expect_a_whole_figure(const std::string& speaker, const std::string& terrain_name) {
+void expect_a_whole_figure(const std::string& speaker, const std::string& terrain_name,
+                           int side = 640) {
     const auto load = [](const std::string& file) { return picture_of("scenes/2d/", file); };
     const std::string terrain_file = "scenes/2d/" + terrain_name + ".json";
     const auto read = read_speaker(speaker);
@@ -401,8 +402,8 @@ void expect_a_whole_figure(const std::string& speaker, const std::string& terrai
         const int left = read->at_x - frame.origin_x, top = read->at_y - frame.origin_y;
         EXPECT_GE(left, 0) << i;
         EXPECT_GE(top, 0) << i;
-        EXPECT_EQ(frame.w, 640) << i;
-        EXPECT_EQ(frame.h, 640) << i;
+        EXPECT_EQ(frame.w, side) << i;
+        EXPECT_EQ(frame.h, side) << i;
         EXPECT_LE(left + frame.w, terrain->width) << i;
         EXPECT_LE(top + frame.h, terrain->height) << i;
         // No colour of the runs the terrain turns: the figure must not flicker with the hall's
@@ -440,7 +441,8 @@ TEST(long_ebb_talk, the_seshs_frames_lie_in_the_speakers_place) {
 
 TEST(long_ebb_talk, the_wardens_frames_lie_inside_the_speakers_place) {
     SKIP_WITHOUT_LARGE_FILES();
-    expect_a_whole_figure("warden", "bridge");
+    // (It is seen from nearer than the others: its head and shoulders, a larger place.)
+    expect_a_whole_figure("warden", "bridge", 816);
 }
 
 TEST(long_ebb_talk, the_talk_faces_draw_the_mark_of_a_figure_as_nothing) {
@@ -757,7 +759,7 @@ TEST(long_ebb_talk, the_wardens_mouth_moves_as_it_speaks_and_rests_in_other_fram
             spoken += ticks;
         }
     }
-    EXPECT_GE(only_talk, 15);
+    EXPECT_GE(only_talk, 12);
     EXPECT_GT(spoken * 2, all);
     EXPECT_GE(idle.size(), 8u) << "it breathes, blinks and looks about";
 }

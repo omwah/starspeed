@@ -5,8 +5,8 @@
  "terrain": "bridge",
  "sprite": "warden",
  "at": [
-  640,
-  20
+  552,
+  4
  ],
  "space": [
   1920,
