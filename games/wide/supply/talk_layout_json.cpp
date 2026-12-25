@@ -311,27 +311,59 @@ bool read_live_call(layout_reader& r, const json& in, layout& out) {
     const std::string where = "'live_call'";
     auto& base = r.base();
     if (!out.captions)
-        return base.fail(where, "needs 'captions'");
+        return base.fail(where,
+                         "A call over the cockpit writes the talk in captions, so this layout also "
+                         "needs 'captions'. Add that key, as described for talk layouts, or leave "
+                         "'live_call' out.");
     layout::live_call_look c;
-    const bool ok = base.keys(*at,
-                              {"captions_bottom", "letters_per_second", "connect_ticks",
-                               "grow_ticks", "hold_ticks", "answer_words", "seat_words",
-                               "hang_up_words", "pause_words", "tap_words", "holding_words"},
-                              where) &&
-                    base.number(*at, "captions_bottom", 0, far, c.captions_bottom, where) &&
-                    base.number(*at, "letters_per_second", 1, 100, c.letters_per_second, where) &&
-                    base.number(*at, "connect_ticks", 0, 700, c.connect_ticks, where) &&
-                    base.number(*at, "grow_ticks", 0, 700, c.grow_ticks, where) &&
-                    base.number(*at, "hold_ticks", 1, 700, c.hold_ticks, where) &&
-                    base.words(*at, "answer_words", c.answer_words, where) &&
-                    base.words(*at, "seat_words", c.seat_words, where) &&
-                    base.words(*at, "hang_up_words", c.hang_up_words, where) &&
-                    base.words(*at, "pause_words", c.pause_words, where) &&
-                    base.words(*at, "tap_words", c.tap_words, where) &&
-                    base.words(*at, "holding_words", c.holding_words, where);
-    if (ok)
-        out.call = std::move(c);
-    return ok;
+    const std::string_view example = " For example \"live_call\": {\"hold_ticks\": 35}; {} takes "
+                                     "every default.";
+    const auto wrong = [&](const std::string& why) {
+        return base.fail(where, why + std::string(example));
+    };
+    if (!at->is_object())
+        return wrong("This must be an object, written { ... }.");
+    struct number_key {
+        const char* name;
+        int low, high;
+        int* to;
+    };
+    const number_key numbers[] = {{"captions_bottom", 0, far, &c.captions_bottom},
+                                  {"letters_per_second", 1, 100, &c.letters_per_second},
+                                  {"connect_ticks", 0, 700, &c.connect_ticks},
+                                  {"grow_ticks", 0, 700, &c.grow_ticks},
+                                  {"hold_ticks", 1, 700, &c.hold_ticks}};
+    const std::pair<const char*, std::string*> texts[] = {
+        {"answer_words", &c.answer_words},   {"seat_words", &c.seat_words},
+        {"hang_up_words", &c.hang_up_words}, {"pause_words", &c.pause_words},
+        {"tap_words", &c.tap_words},         {"holding_words", &c.holding_words}};
+    std::string known;
+    for (const auto& k : numbers)
+        known += (known.empty() ? "'" : ", '") + std::string(k.name) + "'";
+    for (const auto& [name, to] : texts)
+        known += ", '" + std::string(name) + "'";
+    for (const auto& [key, value] : at->items()) {
+        bool found = false;
+        for (const auto& k : numbers)
+            if (key == k.name) {
+                if (!sequence::whole_between(value, k.low, k.high))
+                    return wrong("'" + key + "' must be a whole number from " +
+                                 std::to_string(k.low) + " to " + std::to_string(k.high) + ".");
+                *k.to = value.get<int>();
+                found = true;
+            }
+        for (const auto& [name, to] : texts)
+            if (key == name) {
+                if (!value.is_string() || value.get<std::string>().size() > 1000)
+                    return wrong("'" + key + "' must be a text of at most 1000 bytes.");
+                *to = value.get<std::string>();
+                found = true;
+            }
+        if (!found)
+            return wrong("There is no key '" + key + "' here. The keys are " + known + ".");
+    }
+    out.call = std::move(c);
+    return true;
 }
 
 /// What lies more than the space's size outside the space (a place may lie as far off as that

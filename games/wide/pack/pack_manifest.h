@@ -100,7 +100,8 @@ inline constexpr int room_exits_format = 6;
 
 /// The pack format that brought the trading table's refusals (`rules/trade_refusals.json`): a
 /// pack that has the file needs it, as a starspeed from before leaves the file unread and trades
-/// what the pack means it not to.
+/// what the pack means it not to. The same format brought `pilot.json`, `content/stand_ins.json`, a
+/// talk layout's `live_call`, and the room keys `outline` and, of an actor, `pilot`.
 inline constexpr int trade_refusals_format = 7;
 
 /// The most mods a game may bundle.

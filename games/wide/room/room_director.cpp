@@ -1057,17 +1057,27 @@ core::result<void> director::dress(int index, std::string_view costume) {
     const std::string who =
         "the actor " + in_quotes(o.record.id) + ": its costume " + in_quotes(costume);
     if (!o.record.actor)
-        return core::fail(core::errc::invalid,
-                          "the object " + in_quotes(o.record.id) + " is no actor");
+        return core::fail(
+            core::errc::invalid,
+            "the object " + in_quotes(o.record.id) +
+                " is no actor, so it has no costume to change. Call dress on an actor, "
+                "as r.player() or r.actor gives one, for example "
+                "r.player():dress('keeper').");
     if (auto room = room_for_events(); !room)
         return room;
     if (!setup_.sprite)
-        return core::fail(core::errc::not_found, "the game has no sprites");
+        return core::fail(core::errc::not_found,
+                          "this game has no sprites, so there is no costume to put on. Add the "
+                          "costume to the game as a sprite, for example sprites/porter.json.");
     auto sheet = setup_.sprite(std::string(costume));
     if (!sheet)
-        return core::fail(core::errc::not_found, who + ": " + sheet.error().message);
+        return core::fail(core::errc::not_found,
+                          who + " cannot be used: " + sheet.error().message +
+                              ". Give the name of a sprite of sprites/ that has an actor's tags, "
+                              "for example dress('porter').");
     if (const auto missing = costume_fault(**sheet); !missing.empty())
-        return core::fail(core::errc::invalid, who + " " + missing);
+        return core::fail(core::errc::invalid,
+                          who + " " + missing + ". Add those tags to the sprite, or name another.");
     o.record.sprite = costume;
     o.sheet = *sheet;
     o.eight = walks_eight_ways(*o.sheet);

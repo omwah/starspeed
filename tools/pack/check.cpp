@@ -3812,10 +3812,22 @@ private:
         each("pictures", lists.pictures, [&](const std::string& place, const std::string& name) {
             const std::string path = "pictures/" + name + ".png";
             if (!lfs_.contains(vfs::normalise_path(path)) && !content().picture(name))
-                add(file, place, "names " + path + ", which is not there or cannot be read");
+                add(file, place,
+                    "names " + path +
+                        ", which is not there or cannot be read. Add that palette picture to the "
+                        "pack, or correct the name: it is the file's path under pictures/ without "
+                        "'.png', for example \"systems/harbour\".");
         });
         each("terrains", lists.terrains, [&](const std::string& place, const std::string& name) {
-            check_scene(file, place, "of", name, true);
+            const std::string scene = std::string(gp::scenes_2d) + name + ".json";
+            if (!has(scene) && !lfs_.contains(vfs::normalise_path(scene)))
+                add(file, place,
+                    "names " + scene +
+                        ", which is not there. Add that terrain scene to the pack, or give the "
+                        "name "
+                        "of one it has, without the folder and '.json', for example \"bridge\".");
+            else
+                check_scene(file, place, "of", name, true);
         });
         const auto& set = content().cockpit().scenery.models.set;
         const auto meshes = content().mesh_names(set);
@@ -3824,7 +3836,11 @@ private:
                 meshes.end())
                 add(file, place,
                     "names the model '" + name + "', which the scenery's set '" + set +
-                        "' has not (models/" + set + ".json)");
+                        "' does not have. Add it to models/" + set +
+                        ".json, or name a model that list has" +
+                        (meshes.empty() ? std::string()
+                                        : ", for example \"" + meshes.front().first + "\"") +
+                        ".");
         });
     }
 

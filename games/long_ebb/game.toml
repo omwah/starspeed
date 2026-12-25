@@ -3,8 +3,10 @@ id = "long-ebb"
 name = "The Long Ebb"
 api = 1
 # The four speakers are sprites (sprites/, and scenes/2d/<speaker>.json of kind "sprite"), which came with pack format
-# 3; the ark's bridge is a room walked about (rooms/bridge.json) with an entry, which came with format 6.
-format = 6
+# 3; the ark's bridge is a room walked about (rooms/bridge.json) with an entry, which came with format 6; the pilot
+# of a new game (pilot.json), the stand-ins (content/stand_ins.json), the calls over the cockpit (layouts/talk.json's
+# `live_call`) and the room's keys `outline` and `pilot` came with format 7.
+format = 7
 module = "starspeed.long_ebb"
 # The game's rules are its own: the numbers, items, ship, species' fields and systems are in
 # rules/*.json, and what only code can say is in scripts/main.lua and the module. A rule of the

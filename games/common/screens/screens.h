@@ -269,15 +269,15 @@ private:
     std::optional<int> line_under(int x, int y, int line_height) const;
 };
 
-/// A conversation run from a scripted state machine over a species' dialogue file: the alien's
-/// words and the option labels are read from the file; the graph decides what each option does. A
-/// shade `w` by `h` that is clear at its top and reaches `alpha` two fifths of the way down: what
+/// A shade `w` by `h` that is clear at its top and reaches `alpha` two fifths of the way down: what
 /// captions are written over.
 content::image soft_shade(int w, int h, int alpha);
 
 /// Draws `colour` over `area`, of which `alpha` (0 to 255) shows: a fade to it or from it.
 void veil(render::renderer& r, const render::rect& area, content::rgb colour, int alpha);
 
+/// A conversation run from a scripted state machine over a species' dialogue file: the alien's
+/// words and the option labels are read from the file; the graph decides what each option does.
 class conversation_screen final : public screen {
 public:
     std::string_view name() const override { return "talk"; }

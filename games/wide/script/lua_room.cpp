@@ -854,7 +854,9 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const auto [d, slot] = actor_at(l, 1, call);
         const auto costume = text_at(l, 2, call, "a costume (a sprite of sprites/)");
         if (!sequence::plain_name(costume))
-            return luaL_error(l, "%s: a costume is a sprite of sprites/ (letters, digits, _ and -)",
+            return luaL_error(l,
+                              "%s: a costume is the name of a sprite of sprites/, made of letters, "
+                              "digits, _ and - only, for example me:dress('porter').",
                               call);
         if (auto done = d->dress(slot, costume); !done)
             return luaL_error(l, "%s: %s", call, done.error().message.c_str());
@@ -867,7 +869,10 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         for (int k = 0; k < 2; ++k) {
             if (!lua_isinteger(l, 2 + k) || lua_tointeger(l, 2 + k) < 0 ||
                 lua_tointeger(l, 2 + k) > 4096)
-                return luaL_error(l, "%s: how far across and down are whole numbers, 0 to 4096",
+                return luaL_error(l,
+                                  "%s: how far across and how far down must both be whole numbers "
+                                  "from 0 to 4096, for example me:keep_ground(95, 32). 0, 0 keeps "
+                                  "no ground.",
                                   call);
             half[k] = static_cast<int>(lua_tointeger(l, 2 + k));
         }

@@ -924,6 +924,7 @@ std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system
     auto talk = make_conversation(species, info.kind, false, false, true);
     std::swap(rng_, *own);
     auto* const conversation = dynamic_cast<screens::conversation_screen*>(talk.get());
+    bool lost = false; // (the saved call's speech is not in the talk any more)
     if (saved && conversation) {
         vars.values = before.values;
         vars.texts = before.texts;
@@ -931,14 +932,14 @@ std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system
             const auto found = saved->texts.find(name);
             return found == saved->texts.end() ? std::string() : found->second;
         };
-        conversation->restore(text("call_state"), text("call_previous"));
+        lost = !conversation->restore(text("call_state"), text("call_previous"));
         talks_part().scenes_over.clear();
         talks_part().scene_after.clear();
         if (untold_)
             conversation->words_told();
     }
     take();
-    if (!conversation || !conversation->has_translator())
+    if (!conversation || lost || !conversation->has_translator())
         return nullptr;
     conversation->around_choices(
         [this, own, give] {

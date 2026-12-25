@@ -522,7 +522,7 @@ walks in a tick, below), the click does nothing at all: the actor does not walk,
 | `a:moving()` | whether it walks |
 | `a:face(way)`, `a:face(x, y)`, `a:face(object)` | turns it at once: to a way (`"s"`, ..., `"se"`), or toward a place or an object's middle (a string that is a way is taken as one, not as an id) |
 | `a:facing()` | the way it faces |
-| `a:dress(costume)` | puts it in another costume, a sprite with the tags every costume has: it goes on standing, walking or talking where it is. An error where there is no such sprite or it lacks a tag; the costume is then as it was. A save does not keep it: the room's function dresses the actor again as a loaded game enters the room (the Long Ebb's bridge gives the pilot the player's choice of three so) |
+| `a:dress(costume)` | puts it in another costume, a sprite with the tags every costume has: it goes on standing, walking or talking where it is. An error where there is no such sprite or it lacks a tag; the costume is then as it was. A save does not keep it: the room's function dresses the actor again as a loaded game enters the room (the Long Ebb's bridge dresses its porter so, as it takes a part up and sets it down; the pilot's chosen costume comes from the actor's `pilot` key, not from this call) |
 | `a:keep_ground(across, down)` | the other actors' walks go round the ground about its feet, `across` units to each side and `down` units up and down the picture (0 to 4096, at a scale of 100 percent; `0, 0`: none, as an actor is made): see below. A save does not keep it: the room's function gives it again |
 
 **Actors in each other's way.** Actors walk through one another unless one keeps its ground (`a:keep_ground`). The
