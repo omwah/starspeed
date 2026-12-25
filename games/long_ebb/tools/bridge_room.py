@@ -224,10 +224,10 @@ def harbour_from_the_ark():
                 axes=[hers(a) for a in _axes_of(world["axis"], world.get("turned", 0), level)])
 
 
-def turned_to_the_window(sky):
+def turned_to_the_window(sky, back=BACK, stood=STOOD, sun_seen=SUN_SEEN):
     """`sky` with its ways in the room's axes, and how the window has to be turned from the ark's bow for its sun to be
-    at SUN_SEEN: (degrees to her right, degrees up). Her decks stay level across the glass."""
-    want = _unit((SUN_SEEN[0] - STOOD[0], BACK - STOOD[1], SUN_SEEN[1] - STOOD[2]))
+    at `sun_seen`: (degrees to her right, degrees up). Her decks stay level across the glass."""
+    want = _unit((sun_seen[0] - stood[0], back - stood[1], sun_seen[1] - stood[2]))
     heading = pitch = 0.0
 
     def seen_by(way):
@@ -245,10 +245,10 @@ def turned_to_the_window(sky):
     return out, (math.degrees(heading), math.degrees(pitch))
 
 
-def on_the_glass(way):
-    """Where on the window (across, up) one at STOOD sees what lies that way."""
-    k = (BACK - STOOD[1]) / way[1]
-    return STOOD[0] + way[0] * k, STOOD[2] + way[2] * k
+def on_the_glass(way, back=BACK, stood=STOOD):
+    """Where on the window (across, up) one at `stood` sees what lies that way."""
+    k = (back - stood[1]) / way[1]
+    return stood[0] + way[0] * k, stood[2] + way[2] * k
 
 
 # ---------------------------------------------------------------------------------------------
@@ -271,7 +271,7 @@ def set_file():
         return out
 
     objects = [
-        spot("window", "The forward window", box_of(window), (-2.45, 7.6), "n", layer=-1),
+        spot("window", "The window", box_of(window), (-2.45, 7.6), "n", layer=-1),
         spot("hatch", "The hatch to the airlock", box_of(solid_box(HATCH["x"], BULKHEAD, 0, HATCH["w"], 0, HATCH["h"])),
              (HATCH["x"], 3.4), "n", exit="leave"),
         spot("seats_left", "Empty seats", seats(left), (-3.0, 4.0), "w"),
@@ -818,10 +818,12 @@ def shell():
     return bpy
 
 
-def outside():
+def outside(eye=EYE, back=BACK, stood=STOOD, sun_seen=SUN_SEEN):
     """Harbour's sun and the world the ark lies at, seen through the window as the game has them: the sun of the system
     pages and the title (system_bodies.py) and the ball of Harbour's page (harbour_world.py --page), in the colours its
-    model has in the cockpit. Light alone: they throw none into the room."""
+    model has in the cockpit. Light alone: they throw none into the room. The room's own eye, its window's
+    wall, who the view is drawn for and where the sun is on the glass are this room's, or those given: the bridge behind
+    a talk (views.py) has its own."""
     import bmesh
     import bpy
     import numpy as np
@@ -830,14 +832,14 @@ def outside():
     import far_world
     import systems as S
     from blend import pal
-    sky, _ = turned_to_the_window(harbour_from_the_ark())
-    eye, stood = Vector(EYE), Vector(STOOD)
+    sky, _ = turned_to_the_window(harbour_from_the_ark(), back, stood, sun_seen)
+    eye, stood = Vector(eye), Vector(stood)
 
     def stand(way, sine, far):
         """The middle and the radius of a ball `far` off that covers of the window, from the room's eye, what one of
-        that size covers from STOOD; and the turn from the one's way of seeing it to the other's."""
-        x, z = on_the_glass(way)
-        glass = Vector((x, BACK, z))
+        that size covers from `stood`; and the turn from the one's way of seeing it to the other's."""
+        x, z = on_the_glass(way, back, stood)
+        glass = Vector((x, back, z))
         across = (glass - stood).length * math.tan(math.asin(sine))
         near = (glass - eye).length
         turn = Vector(way).rotation_difference(glass - eye).to_matrix()

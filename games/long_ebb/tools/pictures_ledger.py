@@ -15,6 +15,10 @@ SHEET_INPUTS = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", 
 SYSTEM_INPUTS = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 SYSTEM_BODY_INPUTS = ["tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py"]
 HARBOUR_FIRST = "python3 tools/harbour_world.py --page tools/build && "
+# What the windows of the ark's bridge show is worked out first: Harbour's world as its page has it, and its sun.
+WINDOW_FIRST = HARBOUR_FIRST + "python3 tools/system_bodies.py . tools/build harbour --suns && "
+WINDOW_INPUTS = ["content/cockpit.json", "tools/systems.py", "tools/system_bodies.py", "tools/suns.py", "tools/bodies.py",
+                 "tools/harbour_world.py", "tools/far_world.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py"]
 HARBOUR_INPUTS = ["tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py",
                   "tools/glb_read.py", "models/tug.glb"]
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
@@ -45,12 +49,8 @@ def entries():
     for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame"):
         out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
     # the ark's bridge as a room: its picture and its set file (the three pilots' sheets are below)
-    # (what its window shows is worked out first: Harbour's world as its page has it, and its sun)
-    bridge = (HARBOUR_FIRST + "python3 tools/system_bodies.py . tools/build harbour --suns && " + BLENDER
-              + "tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room")
-    inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json", "content/cockpit.json", "tools/systems.py",
-                            "tools/system_bodies.py", "tools/suns.py", "tools/bodies.py", "tools/harbour_world.py",
-                            "tools/far_world.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py"]
+    bridge = (WINDOW_FIRST + BLENDER + "tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room")
+    inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json", *WINDOW_INPUTS]
     out.append(("pictures/bridge_room.png", "tools/pictures.py", bridge, inputs, sum(b"bridge_room")))
     out.append(("rooms/bridge.json", "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py"], None))
     body = ["tools/warden_body/%s" % n for n in ("bridge_warden.py", "bridge_warden_sheet.py", "warden_frames.py", "figure.py", "eyes.py",
@@ -138,8 +138,13 @@ def entries():
         inputs = ROOM_INPUTS + {"lectern": ["tools/vellid.py", "tools/orrow.py"], "anvil": ["tools/orrow.py"],
                                 "shepherd": ["tools/sesh.py", "tools/orrow.py"],
                                 "bridge": ["tools/warden.py"]}[terrain]
+        hall, read = ROOMS, inputs
+        if terrain == "bridge":
+            hall = (WINDOW_FIRST + BLENDER + "tools/rooms.py -- bridge tools/build --gpu && "
+                    "python3 tools/pictures.py tools/build . bridge_hall")
+            read = inputs + ["tools/bridge_room.py", *WINDOW_INPUTS]
         for ext in ("png", "json"):
-            out.append(("scenes/2d/%s.%s" % (terrain, ext), "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
+            out.append(("scenes/2d/%s.%s" % (terrain, ext), "tools/pictures.py", hall, read, sum(terrain.encode())))
         # the speaker: its frames, rendered with its terrain, and the sprite cut from them (the tags it
         # plays silent and speaking) with the scene that names it, written from the figure's own file
         out.append(("sprites/%s.png" % speaker, "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))

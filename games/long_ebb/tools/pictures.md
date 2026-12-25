@@ -518,7 +518,8 @@ so that the desk and a still body do not crawl with the render's grain, and lets
 keys spill a little light.
 
 For the stage, the bridge's terrain has its widest pane in the middle (no mullion behind the head), Harbour's sun
-to the left of the figure's place, watch stations whose boards are mostly dark with their seats empty and turned
+and world to the left of the figure's place (the view of the bridge walked about, below, as large on the glass),
+watch stations whose boards are mostly dark with their seats empty and turned
 as they were left, and a plated deck.
 
 ## The Orrow's scene (`tools/orrow.py`)
@@ -956,7 +957,8 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
   the pilot stands to act and what hides the pilot all come from it, so a thing moved in the picture moves in the set
   file too. `scripts/bridge.lua` copies the pilot's place at the desk and the places of the Warden's rounds, which
   `--check` compares.
-- **The window shows Harbour as the game has it.** `outside()` takes the system's own numbers from `content/cockpit.json`
+- **The window shows Harbour as the game has it.** `outside()`, which the bridge behind a talk (`views.py`) uses too
+  (`pictures.py tools/build . bridge_hall` packs that one without the Warden's frames), takes the system's own numbers from `content/cockpit.json`
   (`harbour_from_the_ark`): the sun 25 degrees to the left of the world, how large each is, the side the world is lit
   from, how its axis leans, and how the ark lies, whose decks are level across the glass. The world is the ball of
   Harbour's page in its model's colours, the sun that of the title. They are drawn as one who stands at the near end of
