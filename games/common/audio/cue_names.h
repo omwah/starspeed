@@ -64,6 +64,11 @@ inline constexpr name ending_page = "music.ending.page";
 inline constexpr name call_placed = "effect.call.placed";
 inline constexpr name call_answered = "effect.call.answered";
 inline constexpr name call_hung_up = "effect.call.hung_up";
+inline constexpr name call_ended = "effect.call.ended";     ///< a call talked to its end
+inline constexpr name call_live = "effect.call.live";       ///< a call goes on
+inline constexpr name call_waiting = "effect.call.waiting"; ///< an answer is wanted
+inline constexpr name call_urgent = "effect.call.urgent";   ///< the caller is about to drop
+inline constexpr name call_ringing = "effect.call.ringing"; ///< a call is offered
 
 /// The tune of a conversation with a species is this, followed by the species' name.
 inline constexpr std::string_view talk_prefix = "music.talk.";

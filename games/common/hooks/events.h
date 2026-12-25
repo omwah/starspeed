@@ -172,6 +172,25 @@ struct talk_closed {
         return describe("talk_closed", event_kind::moment, field("species", &talk_closed::species));
     }
 };
+/// A call held over the cockpit was hung up: not one talked to its end, nor one cut by the tug's
+/// loss.
+struct call_hung_up {
+    species_number species = no_species;
+    std::string how; ///< "key" (the player), "dropped" (no answer in time) or "drive"
+    static constexpr auto description() {
+        return describe("call_hung_up", event_kind::notice, field("species", &call_hung_up::species),
+                        field("how", &call_hung_up::how));
+    }
+};
+/// A call a script offered rang unanswered to its end.
+struct call_missed {
+    species_number species = no_species;
+    bool story = false; ///< it will ring again
+    static constexpr auto description() {
+        return describe("call_missed", event_kind::notice, field("species", &call_missed::species),
+                        field("story", &call_missed::story));
+    }
+};
 /// There is shooting between the ship and another species' ships. A cockpit left while they are
 /// still at peace (as when a probe talks to them) tells of no fight.
 struct fight_started {
@@ -706,7 +725,7 @@ using all_events =
                trade_refused, mining_failed, hold_changed, part_fitted, part_removed,
                standing_changed, base_beaten, system_changed, scene3d_started, scene3d_ended,
                scene3d_choice, room_entered, room_clicked, room_choice, room_left,
-               encounter_started, encounter_ended>;
+               encounter_started, encounter_ended, call_hung_up, call_missed>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are
 /// experimental.

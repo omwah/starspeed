@@ -283,6 +283,22 @@ public:
     /// must be one that holds a ship: in the cockpit shown, or in the next one there. No docking is
     /// told (`starspeed.dock_ship`). False with `why`: it is not put there.
     bool dock_ship(std::string_view port_name, std::string& why);
+    /// A call a script offers (`starspeed.offer_call`; campaign_calls.cpp).
+    struct call_offer {
+        bool story = false;      ///< rings in a fight, and again where it rings out
+        int system = -1;         ///< the only system it rings at, by its place (-1: any)
+        int ring_ticks = 2100;   ///< how long it rings
+        int again_ticks = 4200;  ///< a story call: how long before it rings once more
+    };
+    /// False with `why` (full sentences): it is not offered.
+    bool offer_call(int species, const call_offer& how, std::string& why);
+    /// The species whose call is offered now (`starspeed.offered_call`).
+    std::optional<int> offered_call();
+    /// The offer is taken back (`starspeed.cancel_call`).
+    void cancel_call();
+    /// A line for the cockpit's console, said when it is free (`starspeed.notice`): false with no
+    /// game, or with too many waiting.
+    bool leave_notice(std::string_view line);
     /// Where a line for each call of a 3D scene's script goes (`--log`; none: nowhere).
     void set_scene3d_log(std::function<void(const std::string&)> log) {
         scene3d_log_ = std::move(log);
@@ -1164,10 +1180,20 @@ private:
                                                   bool between_ships = false, bool in_call = false);
     /// Whether the game holds its talks over the live cockpit (the talk layout's `live_call`).
     bool holds_live_calls() const;
+    /// A talk with `species` has begun: an offer of its call is answered.
+    void call_answered(int species);
+    /// The ship has arrived somewhere: a story call that waited for that rings again.
+    void call_arrived();
+    /// A tick of the call offered, in a cockpit at `system`: what rings there, if anything.
+    std::optional<screens::combat_screen::assets::ringing> ring_call(entt::entity system,
+                                                                     bool fight);
+    /// The next line left for the console, taken (empty: none).
+    std::string take_notice();
     /// The call the cockpit `cockpit` places to `system` (null: none can be placed).
     std::unique_ptr<screens::live_call> make_live_call(entt::entity system,
                                                        screens::combat_screen& cockpit,
-                                                       const hooks::screen_args* saved = nullptr);
+                                                       const hooks::screen_args* saved = nullptr,
+                                                  int offered_species = -1);
     /// The call a saved game held, for the cockpit about to be made.
     std::optional<hooks::screen_args> saved_call_;
     /// The contact with a system's people is noted on the system.

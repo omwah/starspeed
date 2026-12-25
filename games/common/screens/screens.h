@@ -507,6 +507,15 @@ public:
             ctx.play_number(tune_after_);
     }
     void restart_tune() { tune_started_ = false; }
+    /// The offers whose choice runs an action that starts with `prefix` are closed while `why`
+    /// says a reason: they are drawn with it after their label (on a page of captions) and are not
+    /// taken. A call closes the trade so in a fight.
+    void close_offers(std::string prefix, std::function<std::string()> why) {
+        closed_prefix_ = std::move(prefix);
+        closed_why_ = std::move(why);
+    }
+    /// Why offer `k` (as shown) is closed now: empty where it is open.
+    std::string offer_closed(std::size_t k) const;
     /// What is done round each choice taken, outside what `set_sync` gave.
     void around_choices(std::function<void()> before, std::function<void()> after) {
         sync_ = [sync = std::move(sync_), before = std::move(before),
@@ -536,6 +545,8 @@ public:
 
 private:
     std::shared_ptr<talk_presenter> presenter_;
+    std::string closed_prefix_;
+    std::function<std::string()> closed_why_;
     bool scene_runs_ = false;
     int presented_ = -1;  ///< the `menu_serial_` the presenter was last told
     int menu_serial_ = 0; ///< counts the offers made afresh
@@ -1099,6 +1110,22 @@ public:
         /// the hail key places, to the system the ship is at (null: none can be placed, and the
         /// talk is had as `probe_system` has it). `cockpit` is the one the call is held in.
         std::function<std::unique_ptr<live_call>(combat_screen& cockpit)> make_call;
+        /// A call a script offers, which rings in the cockpit until it is answered (by the hail
+        /// key, from any view) or rings out.
+        struct ringing {
+            std::string speaker;
+            std::string words; ///< the console's line
+            std::string light; ///< the words of the light over the window
+            int ring_every = 210;
+        };
+        /// Asked at each step of a cockpit that could be rung: a tick of the offer goes by, and
+        /// the answer says what rings (`fight`: a fight is on, so that only a story call does).
+        std::function<std::optional<ringing>(bool fight)> ring;
+        /// The call offered, answered now: null if it cannot be held.
+        std::function<std::unique_ptr<live_call>(combat_screen& cockpit)> answer_offer;
+        /// A line the scripts have left for the console (`starspeed.notice`), taken as it is
+        /// given: empty for none.
+        std::function<std::string()> script_notice;
         /// The hail key (`flight.hail`) works in the cockpit too (a game with `journey_meetings`):
         /// by radio, free, it opens the talk with the system the ship is at (the same as the
         /// probe's `probe_system`, with no probe sent), where nothing is hostile; with no one to
@@ -2013,6 +2040,12 @@ protected:
     std::unique_ptr<screen> probe_next_, probe_chart_;
     std::unique_ptr<live_call> call_;
     bool call_covered_ = false; ///< a page is over the cockpit with a call in it
+    bool left_by_drive_ = false; ///< this step's leaving is the drive's: a call in it is hung up
+    std::optional<assets::ringing> ringing_; ///< what rings now
+    int ring_ticks_ = 0;
+    int hit_ticks_ = 0, ram_ticks_ = 0; ///< how long the strip over a call still says a blow
+    /// A tick of what is offered, and of what the strip over a call shows.
+    void step_calls(screen_context& ctx);
     bool input_break_ = false;
     /// The call's tick, after the cockpit's, given what the cockpit asks for.
     screen_action step_call(screen_context& ctx, screen_action action);

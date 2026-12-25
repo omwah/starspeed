@@ -974,6 +974,17 @@ std::vector<std::string> conversation_screen::offers() const {
     return out;
 }
 
+std::string conversation_screen::offer_closed(std::size_t k) const {
+    if (!closed_why_ || option_count_ == 0 || k >= option_count_)
+        return {};
+    const auto* const choice = runner_.choice_at(option_of(k));
+    if (!choice || !std::ranges::any_of(choice->actions, [this](const std::string& a) {
+            return a.starts_with(closed_prefix_);
+        }))
+        return {};
+    return closed_why_();
+}
+
 void conversation_screen::rebuild_menu() {
     word_.reset();
     ++menu_serial_;
@@ -1275,6 +1286,12 @@ screen_action conversation_screen::update(screen_context& ctx) {
             click_ = false;
             ctx.play(cues::confirm);
         }
+    }
+    // (An offer closed for the moment is not taken: it is asked as it is taken, not only as it
+    // is drawn, since the fight that closes it may have begun in between.)
+    if (chosen >= 0 && !offer_closed(static_cast<std::size_t>(chosen)).empty()) {
+        ctx.play(cues::refused);
+        chosen = -1;
     }
     if (chosen >= 0) {
         if (sync_)

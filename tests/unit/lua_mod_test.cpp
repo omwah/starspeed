@@ -322,7 +322,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "base_beaten", "system_changed", "scene3d_started",
                               "scene3d_ended", "scene3d_choice", "room_entered", "room_clicked",
                               "room_choice", "room_left", "encounter_started",
-                              "encounter_ended"} do show(name) end)");
+                              "encounter_ended", "call_hung_up", "call_missed"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
     publish(hooks::game_loaded{});
@@ -383,6 +383,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::room_left{"hall"});
     publish(hooks::encounter_started{"ambush", 4});
     publish(hooks::encounter_ended{"ambush", 4, "won"});
+    publish(hooks::call_hung_up{5, "dropped"});
+    publish(hooks::call_missed{5, true});
     EXPECT_EQ(log_, (std::vector<std::string>{
                         "m: game_started\tcluster=2",
                         "m: game_loaded\t",
@@ -444,6 +446,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: room_left\tname=hall",
                         "m: encounter_started\tname=ambush system=4",
                         "m: encounter_ended\tname=ambush outcome=won system=4",
+                        "m: call_hung_up\thow=dropped species=5",
+                        "m: call_missed\tspecies=5 story=true",
                     }));
     // (Every event the scripts hear was told, with every field its description names.)
     std::set<std::string> told;
@@ -3806,7 +3810,8 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
                                      "music",       "scene3d",   "play_scene3d",   "room",
                                      "room_add",    "room_open", "system_name",    "system_visited",
                                      "ship_system", "has_model", "has_sound",      "vars.set_any",
-                                     "vars.add_any"}));
+                                     "vars.add_any", "dock_ship", "offer_call",
+                                     "offered_call", "cancel_call",    "notice"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);

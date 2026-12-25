@@ -1338,6 +1338,12 @@ void combat_screen::frame() {
     const auto events = sim_->events();
     for (std::size_t at = 0; at < events.size() && !(hull_gone() && !pod_away()); ++at) {
         const auto& e = events[at];
+        // (What the strip over a call says of the fight.)
+        if (e.what == combat::event::kind::rammed)
+            ram_ticks_ = 140;
+        else if (e.what == combat::event::kind::player_hit ||
+                 e.what == combat::event::kind::systems_hit)
+            hit_ticks_ = 70;
         if (blow && !(e.what == combat::event::kind::player_hit && !blow->reached) &&
             !(e.what == combat::event::kind::rammed && blow->reached &&
               blow->told.how == combat::event::blow::ram))
@@ -1839,11 +1845,14 @@ screen_action combat_screen::update(screen_context& ctx) {
     static const input::input_state no_input(unbound);
     screen_context unheard{ctx.renderer, no_input,         ctx.font,   ctx.colors, ctx.line_height,
                            ctx.sound,    ctx.cockpit_font, ctx.layout, ctx.tick,   ctx.sub_tick};
+    left_by_drive_ = false;
     auto action = step(call_ && call_->holds_input() ? unheard : ctx);
     stepped(); // (after the frame of this tick, if one ran)
     tell_of_hostilities();
     if (call_)
         action = step_call(ctx, std::move(action));
+    if (action.what == screen_action::kind::none)
+        step_calls(ctx);
     // The rush's end, or its being left, is the hum's end; its fall is heard after what was playing
     // has been stopped. (A page opened over the cockpit leaves the ship in the drive.)
     const bool covering = action.what == screen_action::kind::push;
@@ -1868,12 +1877,13 @@ screen_action combat_screen::update(screen_context& ctx) {
 }
 
 screen_action combat_screen::step_call(screen_context& ctx, screen_action action) {
-    // (What takes the ship out of the cockpit, or away from the talk, cuts the call.)
+    // (What takes the ship out of the cockpit, or away from the talk, cuts the call; a fight
+    // does not.)
     const bool leaving =
         action.what != screen_action::kind::none && action.what != screen_action::kind::push;
-    if (leaving || drive_left_ > 0 || dying_ >= 0 || pod_phase_ >= 0 || over_ ||
-        sim_->status().phase == 2) {
-        call_->cut(leaving ? nullptr : &ctx);
+    if (leaving || drive_left_ > 0 || dying_ >= 0 || pod_phase_ >= 0 || over_) {
+        const bool lost = dying_ >= 0 || pod_phase_ >= 0;
+        call_->cut(leaving ? nullptr : &ctx, !lost && (left_by_drive_ || drive_left_ > 0));
         input_break_ = call_->take_input_break() || input_break_;
         call_.reset();
         covered_ = true;
@@ -1885,6 +1895,8 @@ screen_action combat_screen::step_call(screen_context& ctx, screen_action action
     }
     auto asked = call_->update(ctx);
     input_break_ = call_->take_input_break() || input_break_;
+    if (!asked.notice.empty())
+        say(std::move(asked.notice));
     if (asked.through.what != screen_action::kind::none)
         return std::move(asked.through);
     if (asked.page) {
@@ -1922,6 +1934,44 @@ std::optional<screen_action> combat_screen::open_pause(screen_context& ctx) {
     }
     paused_.reset();
     return std::nullopt;
+}
+
+void combat_screen::step_calls(screen_context& ctx) {
+    if (hit_ticks_ > 0)
+        --hit_ticks_;
+    if (ram_ticks_ > 0)
+        --ram_ticks_;
+    ringing_.reset();
+    if (practice_ || over_)
+        return;
+    const bool fighting = holds_a_fight();
+    if (call_) {
+        live_call::alert now;
+        if (const auto* const ship = hulled_ship())
+            now.hull = ship->hull;
+        now.fight = fighting && sim_->status().phase >= 2;
+        now.hit = hit_ticks_ > 0;
+        now.collision = ram_ticks_ > 0;
+        call_->set_alert(now);
+    }
+    // (A fleet met holds the console and the hail key until the shooting is decided.)
+    const bool met = meeting_ || warning_ || open_meeting_ || warp_meeting_;
+    const bool free = drive_left_ == 0 && coming_in_ == 0 && passing_ == 0 && (fighting || !met) &&
+                      pod_phase_ < 0 && dying_ < 0 && !ends_with_banner_;
+    if (free && !call_ && assets_.ring)
+        ringing_ = assets_.ring(fighting);
+    if (ringing_) {
+        if (ring_ticks_++ % std::max(1, ringing_->ring_every) == 0) {
+            ctx.play(cues::call_ringing);
+            say(ringing_->words);
+        }
+    } else {
+        ring_ticks_ = 0;
+        // (What the scripts have left to be read waits for the console to be free.)
+        if (assets_.script_notice && banner_clock_ <= 0 && drive_left_ == 0)
+            if (auto line = assets_.script_notice(); !line.empty())
+                say(std::move(line));
+    }
 }
 
 void combat_screen::hold_call(std::unique_ptr<live_call> call) {
@@ -2179,6 +2229,15 @@ screen_action combat_screen::step(screen_context& ctx) {
             banner_clock_ = banner_seconds * 15;
             ctx.play(cues::refused);
         }
+    } else if (asked.hail && ringing_ && assets_.answer_offer && !practice_ && pod_phase_ < 0 &&
+               drive_left_ == 0) {
+        // (A call that rings is taken from any view: it opens on the view screen.)
+        ringing_.reset();
+        hold_call(assets_.answer_offer(*this));
+        if (call_ && sim_->viewpoint() == 0) {
+            end_cinematic();
+            look_ahead();
+        }
     } else if (asked.hail && assets_.hail_by_radio && !practice_ && pod_phase_ < 0 &&
                sim_->viewpoint() == 0 && !probe_next_ && !probe_chart_) {
         // (Hailing is by radio and costs nothing: the talk of the system the ship is at, as a probe that finds one
@@ -2222,6 +2281,7 @@ screen_action combat_screen::step(screen_context& ctx) {
                                                              missiles_, rng_, *this)
                                       : assets_.on_spindrive(*ship_, missiles_);
                 hold_end_told(false);
+                left_by_drive_ = true;
                 if (next)
                     return screen_action::replace(std::move(next));
                 if (!drive_hits_.empty())
@@ -2248,6 +2308,7 @@ screen_action combat_screen::step(screen_context& ctx) {
                                                      rng_, *this)
                               : assets_.on_spindrive(*ship_, missiles_);
         hold_end_told(false);
+        left_by_drive_ = true;
         if (next)
             return screen_action::replace(std::move(next));
         if (!drive_hits_.empty())
@@ -3122,9 +3183,22 @@ cockpit_compositor::panel_readings combat_screen::panel_readings() const {
 
 void combat_screen::draw_call(screen_context& ctx) {
     // (On the view screen: the pilot's own view out of the front, and no other.)
-    if (!call_ || sim_->viewpoint() != 0 || !looks_ahead() || cinematic_shown() >= 0 || dying_ >= 0)
+    if (sim_->viewpoint() != 0 || !looks_ahead() || cinematic_shown() >= 0 || dying_ >= 0)
         return;
     const auto& w = assets_.layout.window;
+    if (!call_ && ringing_ && (ring_ticks_ / 35) % 2 == 0) {
+        // The light of a call that rings, blinking over the window.
+        auto& r = ctx.renderer;
+        const auto& small = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+        const int high = small.rows_in_units(), width = r.text_width(small, ringing_->light);
+        const int x = w.x + w.w - width - 18;
+        veil(r, {x, w.y + 6, width + 12, high + 8}, {0, 0, 0}, 200);
+        render::text_style words;
+        words.fg = static_cast<render::color_index>(252); // (the toolkit's highlight)
+        r.draw_text({}, small, words, x + 6, w.y + 10, ringing_->light);
+    }
+    if (!call_)
+        return;
     call_->draw_over(ctx, {w.x, w.y, w.w, w.h},
                      {0, 0, assets_.layout.space.width, assets_.layout.space.height});
 }

@@ -20,6 +20,11 @@ constexpr int least_page_ticks = 2 * ticks_per_second;
 /// How long the word of a tap of the held key stays.
 constexpr int tap_shown_ticks = 2 * ticks_per_second;
 constexpr std::size_t lines_of_a_page = conversation_screen::lines_of_a_caption;
+/// The last stretches of a caller's wait: the notes come higher and closer, then closer yet.
+constexpr int warning_ticks = 10 * ticks_per_second;
+constexpr int last_ticks = 3 * ticks_per_second;
+constexpr int waiting_every = 5 * ticks_per_second;
+constexpr int warning_every = 2 * ticks_per_second;
 
 render::pen pen(int colour) {
     return {static_cast<render::color_index>(colour), render::color_op::replace};
@@ -110,8 +115,53 @@ int live_call::page_time() const {
 }
 
 void live_call::answer() {
-    if (state_ == state::speaking || state_ == state::waiting)
-        state_ = state::growing, ticks_ = 0;
+    if (state_ != state::speaking && state_ != state::waiting)
+        return;
+    // (The tune stopped as the caller fell to waiting comes back.)
+    if (auto* const conversation = talk(); conversation && state_ == state::waiting)
+        conversation->restart_tune();
+    state_ = state::growing, ticks_ = 0;
+}
+
+std::string live_call::named(const std::string& words) const {
+    auto out = words;
+    if (const auto at = out.find("%s"); at != std::string::npos)
+        out.replace(at, 2, told_.speaker);
+    return out;
+}
+
+void live_call::hang_up_now(ui::screen_context& ctx, hang_up how) {
+    hung_up_ = true;
+    if (auto* const conversation = talk())
+        conversation->stop_tune(ctx);
+    ctx.play(cues::call_hung_up);
+    if (told_.hung_up)
+        told_.hung_up(how);
+    close();
+}
+
+void live_call::wait_tick(ui::screen_context& ctx, step& out) {
+    const int wait = look_.wait_ticks;
+    const int left = wait > 0 ? wait - ticks_ : 0;
+    if (wait > 0 && left <= 0) {
+        hang_up_now(ctx, hang_up::dropped);
+        return;
+    }
+    if (ticks_ == 1) {
+        // (The tune stops, which is itself noticed.)
+        if (auto* const conversation = talk())
+            conversation->stop_tune(ctx);
+        out.notice = named(look_.waiting_words);
+    } else if (wait > 0 && left == warning_ticks) {
+        out.notice = named(look_.waiting_words);
+    }
+    if (wait <= 0 || left > warning_ticks) {
+        if (ticks_ % waiting_every == 1)
+            ctx.play(cues::call_waiting);
+    } else if (const int every = left > last_ticks ? warning_every : ticks_per_second;
+               left % every == 0) {
+        ctx.play(cues::call_urgent);
+    }
 }
 
 void live_call::reopen(bool full) {
@@ -174,6 +224,8 @@ live_call::step live_call::update(ui::screen_context& ctx) {
             state_ = state::speaking, ticks_ = 0;
         break;
     case state::speaking:
+        if (look_.live_ticks > 0 && age_ % look_.live_ticks == 0)
+            ctx.play(cues::call_live);
         if (lines_.empty() && wrap_due_)
             break;
         if (++page_ticks_ < page_time())
@@ -201,10 +253,7 @@ live_call::step live_call::update(ui::screen_context& ctx) {
     case state::full:
         take_full_keys(ctx, out);
         if (hung_up_) {
-            if (auto* const conversation = talk())
-                conversation->stop_tune(ctx);
-            ctx.play(cues::call_hung_up);
-            close();
+            hang_up_now(ctx, hang_up::key);
             return out;
         }
         if (out.pause)
@@ -219,6 +268,10 @@ live_call::step live_call::update(ui::screen_context& ctx) {
         return out;
     }
     case state::waiting:
+        wait_tick(ctx, out);
+        if (state_ != state::waiting)
+            return out;
+        break;
     case state::ended:
         break;
     }
@@ -241,8 +294,10 @@ live_call::step live_call::talk_step(ui::screen_context& ctx, step out, bool jus
         page_out_ = true;
     }
     // (A talk that ran to its end has stopped its own tune.)
-    if (asked.over)
+    if (asked.over) {
+        ctx.play(cues::call_ended);
         close();
+    }
     return out;
 }
 
@@ -264,10 +319,17 @@ void live_call::end(ui::screen_context* silence) {
     talk_.end();
 }
 
-void live_call::cut(ui::screen_context* ctx) {
+void live_call::cut(ui::screen_context* ctx, bool drive) {
     if (state_ == state::ended)
         return;
     concluded_ = true;
+    if (drive && talking()) {
+        hung_up_ = true;
+        if (ctx)
+            ctx->play(cues::call_hung_up);
+        if (told_.hung_up)
+            told_.hung_up(hang_up::drive);
+    }
     if (told_.cutting)
         told_.cutting();
     end(ctx);
@@ -286,6 +348,39 @@ void live_call::uncovered() {
         told_.page_closed();
     if (auto* const conversation = talk())
         conversation->restart_tune();
+}
+
+void live_call::draw_alert(ui::screen_context& ctx, int x, int y) {
+    std::vector<std::pair<std::string, int>> words;
+    if (alert_.hull && (alert_.fight || alert_.hit || alert_.collision)) {
+        auto hull = look_.hull_words;
+        if (const auto at = hull.find("%d"); at != std::string::npos)
+            hull.replace(at, 2, std::to_string(*alert_.hull));
+        words.emplace_back(std::move(hull), 252);
+    }
+    if (alert_.fight)
+        words.emplace_back(look_.fight_words, 252);
+    // (A collision is a hit too: the one word says which it was.)
+    if (alert_.collision)
+        words.emplace_back(look_.collision_words, 252);
+    else if (alert_.hit)
+        words.emplace_back(look_.hit_words, 252);
+    if (words.empty())
+        return;
+    auto& r = ctx.renderer;
+    const auto& small = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    const int high = small.rows_in_units(), gap = 14;
+    int width = -gap;
+    for (const auto& [text, colour] : words)
+        width += r.text_width(small, text) + gap;
+    veil(r, {x, y, width + 12, high + 8}, {0, 0, 0}, 200);
+    int at = x + 6;
+    for (const auto& [text, colour] : words) {
+        render::text_style st;
+        st.fg = static_cast<render::color_index>(colour);
+        r.draw_text({}, small, st, at, y + 4, text);
+        at += r.text_width(small, text) + gap;
+    }
 }
 
 // The picture comes up: the view screen darkens over space, and the picture comes out of the dark.
@@ -335,6 +430,7 @@ void live_call::draw_over(ui::screen_context& ctx, const render::rect& window,
         break;
     }
     conversation->draw_call_frame(r, window, screen, 0, foot);
+    draw_alert(ctx, window.x + 6, window.y + 6);
     // An answer is wanted: its word, blinking.
     if (state_ == state::waiting && (age_ / (ticks_per_second / 2)) % 2 == 0) {
         const auto& small = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
@@ -368,6 +464,8 @@ void live_call::draw_full(ui::screen_context& ctx) {
     const int right = look.review_button.x - 32;
     const int x = right - r.text_width(font, keys);
     r.draw_text({}, font, words, x, y, keys);
+    // (The strip hangs under the bezel.)
+    draw_alert(ctx, look.bezel_edge + 8, look.bezel_top + 8);
     if (holding_) {
         // (The words of hanging up, filling as the key is held.)
         const int width = r.text_width(font, look_.holding_words) + 24;

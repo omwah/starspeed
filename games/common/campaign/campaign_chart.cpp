@@ -2011,6 +2011,8 @@ std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& a
 std::unique_ptr<ui::screen> campaign::arrival_screen(entt::entity to) {
     bool movie = false;
     auto shown = arrival_screen_of(to, movie);
+    if (shown && !untold_)
+        call_arrived();
     if (shown && events_ && !untold_) {
         tell_drive_exit(*shown, to);
         const auto& target = world_.get<star_system_info>(to);

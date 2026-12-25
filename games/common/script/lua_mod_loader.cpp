@@ -586,6 +586,78 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         lua_pushlstring(l, why.data(), why.size());
         return 2;
     });
+    mod.define("offer_call", [this, unsettled](lua_State* l) {
+        unsettled("offer_call");
+        const lua_Integer species = luaL_checkinteger(l, 1);
+        luaL_argcheck(l, species >= 0 && species <= 2147483647, 1, "a species' number");
+        bool story = false;
+        int system = -1, ring = 2100, again = 4200;
+        if (!lua_isnoneornil(l, 2)) {
+            luaL_checktype(l, 2, LUA_TTABLE);
+            static constexpr const char* takes =
+                "A call takes story (true or false), system (a system's place from 0), ring and "
+                "again (ticks), for example {story = true, ring = 2100}.";
+            // (Read raw: no code of the mod's runs here.)
+            lua_pushnil(l);
+            while (lua_next(l, 2) != 0) {
+                if (lua_type(l, -2) != LUA_TSTRING)
+                    return luaL_error(l, "%s", takes);
+                const char* const key = lua_tostring(l, -2);
+                const std::string_view name = key;
+                const auto whole = [&](lua_Integer low, lua_Integer high) {
+                    int is_whole = 0;
+                    const lua_Integer value = lua_tointegerx(l, -1, &is_whole);
+                    if (!lua_isinteger(l, -1) || !is_whole || value < low || value > high)
+                        luaL_error(l, "'%s' is a whole number from %I to %I. %s", key, low, high,
+                                   takes);
+                    return static_cast<int>(value);
+                };
+                if (name == "story" && lua_isboolean(l, -1))
+                    story = lua_toboolean(l, -1) != 0;
+                else if (name == "system")
+                    system = whole(0, 100000);
+                else if (name == "ring")
+                    ring = whole(70, 1000000);
+                else if (name == "again")
+                    again = whole(0, 1000000);
+                else
+                    return luaL_error(l, "%s", takes);
+                lua_pop(l, 1);
+            }
+        }
+        std::string why = "No call can be offered here.";
+        const bool offered = sources_.offer_call &&
+                             sources_.offer_call(static_cast<int>(species), story, system, ring,
+                                                 again, why);
+        lua_pushboolean(l, offered);
+        if (offered)
+            return 1;
+        lua_pushlstring(l, why.data(), why.size());
+        return 2;
+    });
+    mod.define("offered_call", [this, unsettled](lua_State* l) {
+        unsettled("offered_call");
+        if (const auto species = sources_.offered_call ? sources_.offered_call() : std::nullopt)
+            lua_pushinteger(l, *species);
+        else
+            lua_pushnil(l);
+        return 1;
+    });
+    mod.define("cancel_call", [this, unsettled](lua_State*) {
+        unsettled("cancel_call");
+        if (sources_.cancel_call)
+            sources_.cancel_call();
+        return 0;
+    });
+    mod.define("notice", [this, unsettled](lua_State* l) {
+        unsettled("notice");
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        luaL_argcheck(l, size > 0 && size <= 200, 1,
+                      "a notice is one line of 1 to 200 bytes, for example \"The line dropped.\"");
+        lua_pushboolean(l, sources_.notice && sources_.notice({text, size}));
+        return 1;
+    });
     mod.define("has_model", [this, unsettled](lua_State* l) {
         unsettled("has_model");
         const char* const model = luaL_checkstring(l, 1);

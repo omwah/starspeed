@@ -132,7 +132,8 @@ add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp common/
     common/campaign/screen_parts.cpp
     common/campaign/pause_menu.cpp
     common/campaign/practice_menus.cpp
-    common/campaign/campaign_scene_requests.cpp)
+    common/campaign/campaign_scene_requests.cpp
+    common/campaign/campaign_calls.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)
 target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence starspeed::game_survey starspeed::game_dialog_data starspeed::game_animation starspeed::game_screens starspeed::game_combat_screen starspeed::game_session

@@ -18,6 +18,10 @@ terminal.
 | `emit(name, table)` | tells every script that hears `named:<name>` (see [events](#events-of-the-screens-and-of-the-scripts-own)); not in the main script |
 | `screen.open(name, with)` | asks for a screen of the game's catalogue (see [requests](#what-a-handler-may-ask-for)) |
 | `talk.open(species)` | asks for a talk with the species at the system the ship is at |
+| `offer_call(species, opts)` | a [call](#calls) from the species rings in the cockpit when it can; true, or false and why not |
+| `offered_call()` | the number of the species whose call is offered, or nil |
+| `cancel_call()` | takes the offered call back |
+| `notice(line)` | shows a line on the cockpit's message bar when it is free |
 | `flow.raise(name)` | asks the game's [flow](game-flow.md) for the screen it opens on an event of the game's own |
 | `sound(cue)` | plays a sound of the game's `cues.json` at the end of the tick |
 | `music(cue)` | plays a tune of the game's `cues.json` at the end of the tick; `"stop"` ends the tune playing |
@@ -443,6 +447,34 @@ order: `part_removed` and `part_fitted` (bay by bay, socket by socket), `hold_ch
 tick it came in (`why` `game` for the hold), before the screens' `screen_opened` and `screen_closed`. Nothing is told of
 what a game starts with, of what a saved game is loaded with, or of a cluster begun. While a fight is on, all of these
 are told as anything told in a fight is: its handlers draw no random number and what they ask for waits.
+
+## Calls
+
+A script may have a people call the ship, over the cockpit of a game whose talks are [held there](layouts-talk.md#calls-over-the-cockpit).
+
+```lua
+ss.offer_call(5, { story = true, system = 0 })
+```
+
+The call rings (`effect.call.ringing`, a light by the view screen and a line on the message bar) until the player answers
+it with the hail key, from any view, or it rings out. `opts`, and each of its keys, may be left out:
+
+| Key | What |
+|---|---|
+| `story` | true: the call matters. It rings during a fight too, and one not answered rings once more after `again` ticks, then at the next arrival |
+| `system` | the place of the only system it rings at, from 0 (none: any) |
+| `ring` | how long it rings, in ticks (2100) |
+| `again` | how long after an unanswered story call it rings again, in ticks (4200) |
+
+One call is offered at a time: a second one is refused until the first is answered, missed or cancelled. A talk with the
+species opened another way answers it. The offer is kept with the saved game, and ringing changes nothing of the flight.
+
+### Events
+
+| Event | Its fields | Kind |
+|---|---|---|
+| `call_hung_up` | `species`, `how`: `key` (the player), `dropped` (no answer in time) or `drive` | notice: a call over the cockpit was hung up; not one talked to its end, nor one ended by the tug's loss |
+| `call_missed` | `species`, `story`: it will ring again | notice: an offered call rang out unanswered |
 
 ## Game data
 

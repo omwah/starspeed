@@ -648,6 +648,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                     at.texts["call_state"] = state->id;
                     at.texts["call_previous"] = talk->runner().previous();
                 }
+            at.numbers["call_species"] = call->species();
             save_site_ = resume_point{"cockpit", std::move(at), std::nullopt};
         }
         // (A ship with a hull is saved as this cockpit has it now: what has worn it since the
@@ -806,6 +807,22 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         a.make_call = [this, system](screens::combat_screen& cockpit) {
             return make_live_call(system, cockpit);
         };
+    // (A call a script offered rings in a cockpit that could hold it.)
+    if (system != entt::null && holds_live_calls()) {
+        a.ring = [this, system](bool fight) { return ring_call(system, fight); };
+        a.answer_offer = [this, system](screens::combat_screen& cockpit)
+            -> std::unique_ptr<screens::live_call> {
+            const auto species = offered_call();
+            if (!species)
+                return nullptr;
+            auto call = make_live_call(system, cockpit, nullptr, *species);
+            // (One that cannot be held does not go on ringing.)
+            cancel_call();
+            return call;
+        };
+    }
+    if (!scratch && !in_drive)
+        a.script_notice = [this] { return take_notice(); };
     a.on_navigate = [this](const combat::ship_model& ship, bool fighting, bool no_save, bool held) {
         return navigate_from_fight(ship, fighting, no_save, held);
     };
@@ -991,6 +1008,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         a.on_ship_hit = {}, a.on_enemy_destroyed = {};
         a.on_hostilities = {}, a.on_engine_room = {}, a.on_emergency = {}, a.on_drive_trap = {};
         a.take_given = {};
+        a.ring = {}, a.answer_offer = {}, a.script_notice = {};
         // (Nor does the drive take the game anywhere with this ship, and nothing is saved from
         // it; a saved game may still be loaded.)
         a.on_spindrive = {}, a.emergency_refusal = {};
@@ -1044,11 +1062,17 @@ bool campaign::holds_live_calls() const {
 
 std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system,
                                                              screens::combat_screen& cockpit,
-                                                             const hooks::screen_args* saved) {
+                                                             const hooks::screen_args* saved,
+                                                             int offered_species) {
     const auto& info = world_.get<star_system_info>(system);
     // (At the place of an encounter it is those of the encounter who answer.)
     const auto* const met = encounter_ships_at(system, hooks::no_species);
-    const int species = met ? met->species : info.species;
+    // (A call a script offered, or one a saved game held, may be another people's than those of
+    // the system the ship is at.)
+    const int here = met ? met->species : info.species;
+    const int species = offered_species >= 0 ? offered_species
+                        : saved              ? saved->number("call_species", here)
+                                             : here;
     if (!is_alien(species))
         return nullptr;
     const int level = met ? 0 : fleet_level(info); // (as on arrival, before the contact is noted)
@@ -1081,7 +1105,8 @@ std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system
     auto own = std::make_shared<core::shared_rng>(rng_.state() * 2654435761U +
                                                   static_cast<std::uint32_t>(key));
 
-    note_contact(system);
+    if (species == here)
+        note_contact(system);
     talks_part().teleported = false;
     give();
     // (A call a saved game held is made as it opens and put at its speech: what the opening
@@ -1131,8 +1156,21 @@ std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system
                 take();
         });
 
+    // (No trading while a fight is on, or a fleet is closing in: the trade page holds the game
+    // still.)
+    conversation->close_offers("trade", [&cockpit, words = talks_part().talk_layout->call->no_trade_words] {
+        return cockpit.holds_a_fight() ? words : std::string();
+    });
+
     screens::live_call::handlers told;
     told.speaker = screens::species_name(strings_, species);
+    told.species = species;
+    told.hung_up = [this, species](screens::live_call::hang_up how) {
+        using enum screens::live_call::hang_up;
+        publish(hooks::call_hung_up{species, how == key       ? "key"
+                                             : how == dropped ? "dropped"
+                                                              : "drive"});
+    };
     told.page_closed = take;
     told.cutting = [this] { call_cut_ = true; };
     told.dropped = [this] {
@@ -1145,11 +1183,13 @@ std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system
                 values["hostile"] = 0;
         }
     };
-    told.conclude = [this, system, species, level,
-                     give]() -> std::function<std::unique_ptr<ui::screen>()> {
+    told.conclude = [this, system, species, level, give,
+                     &cockpit]() -> std::function<std::unique_ptr<ui::screen>()> {
         give();
         auto end = after_system_talk(system, species);
-        if (end.what == system_talk_end::kind::stay)
+        // (A fight already on here is the one the talk would have led to.)
+        if (end.what == system_talk_end::kind::stay ||
+            (end.what == system_talk_end::kind::hostile && cockpit.holds_a_fight()))
             return {};
         auto held = std::make_shared<system_talk_end>(std::move(end));
         return [this, held, system, species, level] {

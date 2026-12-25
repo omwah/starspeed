@@ -757,6 +757,15 @@ bool conversation_runner::hides(const conv_choice& choice) const {
     });
 }
 
+const conv_choice* conversation_runner::choice_at(std::size_t n) const {
+    if (!current_ || !current_->continue_to.empty())
+        return nullptr;
+    const std::size_t shown = current_->list.empty() ? 0 : lines_.size();
+    if (n >= shown + current_->choices.size())
+        return nullptr;
+    return n < shown ? &current_->list[lines_[n]].choice : &current_->choices[n - shown];
+}
+
 bool conversation_runner::still_holds(std::size_t n) {
     if (!current_ || !current_->continue_to.empty() || current_->list.empty() || n >= lines_.size())
         return true;

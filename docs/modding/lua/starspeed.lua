@@ -439,6 +439,32 @@ function starspeed.ship_system() end
 ---@return string? why
 function starspeed.dock_ship(port) end
 
+---@class starspeed.call_options
+---@field story? boolean it rings during a fight too, and once more when not answered
+---@field system? integer the place of the only system it rings at (from 0; none: any)
+---@field ring? integer how long it rings, in ticks (default 2100)
+---@field again? integer how long after an unanswered story call it rings again, in ticks (default 4200)
+
+---Has a call from a species ring in the cockpit when it can: the player answers it with the hail key. One is offered
+---at a time. True, or false and a sentence saying why not. Events: `call_missed` {species, story}, `call_hung_up`
+---{species, how = "key"|"dropped"|"drive"}.
+---@param species integer
+---@param opts? starspeed.call_options
+---@return boolean offered
+---@return string? why
+function starspeed.offer_call(species, opts) end
+
+---The number of the species whose call is offered, or nil.
+---@return integer?
+function starspeed.offered_call() end
+
+---Takes the offered call back.
+function starspeed.cancel_call() end
+
+---Shows a line on the cockpit's message bar when it is free (1 to 200 bytes).
+---@param line string
+function starspeed.notice(line) end
+
 ---Whether the game has the model `name`, "<set>:<mesh>" (a mesh by its name, or its number from 0), as a scene's
 ---bodies find theirs; false where no game is loaded.
 ---@param name string

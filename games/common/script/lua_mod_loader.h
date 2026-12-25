@@ -111,6 +111,16 @@ struct lua_sources {
     /// Puts the ship in a docking port of the system it is at, by the port's name
     /// (`ss.dock_ship`): false with why it is not put there. None: no game is being played.
     std::function<bool(std::string_view port, std::string& why)> dock_ship;
+    /// Offers a call that rings in the cockpit (`ss.offer_call`): false with why it is not.
+    std::function<bool(int species, bool story, int system, int ring_ticks, int again_ticks,
+                       std::string& why)>
+        offer_call;
+    /// The species whose call is offered (`ss.offered_call`; none).
+    std::function<std::optional<int>()> offered_call;
+    /// Takes the offer back (`ss.cancel_call`).
+    std::function<void()> cancel_call;
+    /// Leaves a line for the cockpit's console (`ss.notice`): false where it is not kept.
+    std::function<bool(std::string_view line)> notice;
     /// Whether the game has the model `<set>:<mesh>` (`ss.has_model`; none: it has none).
     std::function<bool(std::string_view model)> has_model;
     const hooks::game_data* data = nullptr; ///< the game's data, which `ss.game` shows

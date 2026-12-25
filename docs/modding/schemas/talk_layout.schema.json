@@ -467,7 +467,18 @@
         "hang_up_words": { "description": "Shown at full screen.", "type": "string" },
         "pause_words": { "description": "Shown at full screen.", "type": "string" },
         "tap_words": { "description": "Shown after Escape is only tapped.", "type": "string" },
-        "holding_words": { "description": "Shown beside the bar while it fills.", "type": "string" }
+        "holding_words": { "description": "Shown beside the bar while it fills.", "type": "string" },
+        "wait_ticks": { "description": "The ticks a caller waits for an answer on the view screen before the call drops, which counts as hanging up. 0: for ever. Default 2100 (30 seconds).", "type": "integer", "minimum": 0, "maximum": 42000 },
+        "live_ticks": { "description": "How often, in ticks, a call that goes on is heard (the cue effect.call.live). 0: never. Default 280.", "type": "integer", "minimum": 0, "maximum": 42000 },
+        "ring_every_ticks": { "description": "How often, in ticks, an offered call rings (the cue effect.call.ringing). Default 210.", "type": "integer", "minimum": 35, "maximum": 42000 },
+        "waiting_words": { "description": "Said in the console as an answer is wanted, and ten seconds before the call drops. %s is the caller's name.", "type": "string" },
+        "ringing_words": { "description": "Said in the console while a call is offered. %s is the caller's name.", "type": "string" },
+        "ringing_light": { "description": "The blinking light over the window while a call is offered. %s is the caller's name.", "type": "string" },
+        "hull_words": { "description": "The hull in the strip over the call in a fight. %d is what is left of it.", "type": "string" },
+        "hit_words": { "description": "In the strip as the ship is hit.", "type": "string" },
+        "fight_words": { "description": "In the strip while a fight is on.", "type": "string" },
+        "collision_words": { "description": "In the strip as a hull is rammed.", "type": "string" },
+        "no_trade_words": { "description": "Said after a choice to trade that a fight takes away.", "type": "string" }
       }
     },
     "label_over_lit": {
