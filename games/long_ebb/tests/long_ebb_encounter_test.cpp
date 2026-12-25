@@ -1,6 +1,7 @@
 // The encounters of The Long Ebb: what an arrival at Margin finds, the talk about the last copies
 // and what follows it, what keeps an encounter from happening, and how one that fights ends.
 #include "formats/modern/png.h"
+#include "games/common/screens/live_call.h"
 #include "games/common/screens/screens.h"
 #include "games/common/supply/place_encounter.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
@@ -309,6 +310,89 @@ void destroy_sesh(games::screens::combat_screen& screen) {
 
 games::combat::declared_ship& flown(games::screens::combat_screen& screen) {
     return *const_cast<games::combat::ship_model&>(screen.ship_model()).declared();
+}
+
+/// The parts in the ship's sockets, bay by bay.
+std::vector<std::vector<int>> fitted(const games::combat::declared_ship& ship) {
+    std::vector<std::vector<int>> out;
+    for (const auto& list : ship.bays) {
+        out.emplace_back();
+        for (const auto& socket : list)
+            out.back().push_back(socket.part);
+    }
+    return out;
+}
+
+/// Gives the pack's own encounter at Margin parts and a hull lent for as long as it lasts.
+void lend_at_margin(met& game, bool damage_stays) {
+    auto& all = const_cast<std::vector<games::supply::place_encounter>&>(
+        game.run.game->content_of_game().place_encounters());
+    for (auto& one : all)
+        if (one.name == "last_copies") {
+            one.numbers.fitted["power"] = {"cell_stack", "cell_stack", "cell_stack",
+                                           "cell_stack"};
+            one.numbers.hull = 60;
+            one.keeps.damage = damage_stays;
+        }
+}
+
+TEST(long_ebb_encounter, a_call_that_ends_at_peace_leaves_nothing_lent_on_the_ship) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const bool hung_up : {false, true})
+        for (const bool damage_stays : {true, false}) {
+            SCOPED_TRACE(std::string(hung_up ? "hung up" : "talked out") +
+                         (damage_stays ? ", the damage stays" : ", no damage stays"));
+            met game("starspeed_long_ebb_encounter_lent_call");
+            ASSERT_TRUE(game.start());
+            lend_at_margin(game, damage_stays);
+            const auto own = *game.view().player_model().declared();
+            ASSERT_TRUE(game.to_margin(14));
+            auto* const screen = game.cockpit();
+            ASSERT_NE(screen, nullptr);
+            ASSERT_NE(fitted(flown(*screen)), fitted(own)) << "the parts are lent";
+            ASSERT_EQ(flown(*screen).hull, 60);
+            ASSERT_TRUE(game.hail());
+            ASSERT_NE(screen->call(), nullptr);
+            flown(*screen).hull = 45; // (15 percent lost as the call goes on)
+            if (hung_up) {
+                ASSERT_TRUE(press(*game.walk, "key:o"));
+                game.walk->run_ticks(60);
+                ASSERT_TRUE(press(*game.walk, "key:q"));
+            } else {
+                ASSERT_TRUE(game.say_all({"Not today."}));
+            }
+            game.walk->run_ticks(240);
+            EXPECT_EQ(game.told.back(), "ended last_copies peace");
+            const int hull = damage_stays ? own.hull - 15 : own.hull;
+            const auto& kept = *game.view().player_model().declared();
+            EXPECT_EQ(fitted(kept), fitted(own));
+            EXPECT_EQ(kept.hull, hull);
+            EXPECT_EQ(kept.spares, own.spares);
+            ASSERT_NE(game.cockpit(), nullptr);
+            EXPECT_EQ(fitted(flown(*game.cockpit())), fitted(own));
+            EXPECT_EQ(flown(*game.cockpit()).hull, hull);
+        }
+}
+
+TEST(long_ebb_encounter, a_call_cut_short_does_not_end_the_encounter) {
+    SKIP_WITHOUT_LARGE_FILES();
+    met game("starspeed_long_ebb_encounter_lent_cut");
+    ASSERT_TRUE(game.start());
+    lend_at_margin(game, true);
+    const auto own = *game.view().player_model().declared();
+    ASSERT_TRUE(game.to_margin(14));
+    auto* const screen = game.cockpit();
+    ASSERT_NE(screen, nullptr);
+    ASSERT_TRUE(game.hail());
+    ASSERT_NE(screen->call(), nullptr);
+    screen->call()->cut(nullptr); // (as a fight beginning, or the tug's loss, cuts it)
+    game.walk->run_ticks(10);
+    EXPECT_EQ(game.var("encounter.last_copies.on"), 1);
+    EXPECT_NE(fitted(flown(*screen)), fitted(own)) << "still lent";
+    // (Setting out ends it, and the loan with it.)
+    ASSERT_TRUE(game.to(harbour, 14));
+    EXPECT_EQ(game.told.back(), "ended last_copies left");
+    EXPECT_EQ(fitted(*game.view().player_model().declared()), fitted(own));
 }
 
 TEST(long_ebb_encounter, a_fight_won_is_no_victory_over_the_place_and_keeps_what_it_says) {

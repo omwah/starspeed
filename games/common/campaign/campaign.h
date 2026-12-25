@@ -468,6 +468,7 @@ public:
     std::string tried_encounter_; ///< the encounter `try_encounter` asks for (else empty)
     bool throwaway_ = false;      ///< a game made to try an encounter: nothing of it is saved
     bool encounter_put_back_ = false; ///< the last end changed the ship: the cockpit takes it
+    bool call_cut_ = false; ///< a live call is being cut short: its talk's end leads to nothing
     entt::entity encounter_back_to_ = entt::null; ///< where an escape pod that never left is
     /// Keeps the number the chances of this game's encounters are worked out from, where the pack
     /// has encounters and the game has none yet.

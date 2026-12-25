@@ -97,7 +97,7 @@ struct wide_aim {
 /// middle is within `tolerance` units of the mark, its nose and up are within `lined` (16-bit
 /// angle units) of the mark's, and its speed (the nose's and the drift together) is at most
 /// `speed` (the fight's speed units). Then `event::kind::docked` is emitted once (its value the
-/// body's index, its `species` the port's number on the body); it is emitted again only after the
+/// body's index, its `port` the port's number on the body); it is emitted again only after the
 /// ship has been farther than twice `tolerance` from the mark. Without `clamp` nothing else
 /// happens: the ship is not held, moved or removed. With it the ship is held (below). Within
 /// `approach` units of the mark the player's ship is not kept out of the body's hull boxes (the

@@ -989,6 +989,19 @@ core::result<json> play(const conversation& talk, const played_from& how) {
     return json{{"steps", steps}, {"actions", actions}, {"values", out_vars}};
 }
 
+/// What a change says of the buttons it has turned from doing nothing into ending the talk.
+void tell_ending(json& note, const std::vector<std::string>& buttons) {
+    if (buttons.empty())
+        return;
+    std::string named;
+    for (const auto& text : buttons)
+        named += (named.empty() ? "\"" : ", \"") + text + "\"";
+    note["now_end_the_talk"] = buttons;
+    note["warning"] = "These buttons did nothing before and end the talk now, because choices "
+                      "are counted by place and their places had to be filled: " +
+                      named + ". Use talk.set_answer to give each another target.";
+}
+
 // ---- changes -----------------------------------------------------------------------------------
 
 core::result<edited> set_words(const conversation& talk, const std::string& name,
@@ -1056,10 +1069,20 @@ core::result<edited> set_answer(const conversation& talk, const std::string& nam
     const std::string in_graph = "states/" + name +
                                  (one.listed ? "/list/" + std::to_string(one.place)
                                              : "/choices/" + std::to_string(one.choice));
+    json note = json::object();
     if (changes_what_it_does) {
         if (!one.listed && !one.has_choice) {
             // (The choices are by place: those before this one that are not there do nothing.)
             json choices = side_of(*state_of(on.talk.graph, name), "choices");
+            // (The places filled end the talk; this button's own does too unless it is given a
+            // target.)
+            std::vector<std::string> ending;
+            for (const auto& other : now)
+                if (!other.listed && !other.has_choice && other.choice >= choices.size() &&
+                    (other.choice < one.choice ||
+                     (other.choice == one.choice && !values.contains("target"))))
+                    ending.push_back(other.text);
+            tell_ending(note, ending);
             while (choices.size() <= one.choice)
                 choices.push_back(json{{"target", "$end"}});
             if (auto ok = on.graph("states/" + name + "/choices", choices); !ok)
@@ -1096,7 +1119,7 @@ core::result<edited> set_answer(const conversation& talk, const std::string& nam
             }
         }
     }
-    return on.done();
+    return on.done(std::move(note));
 }
 
 core::result<edited> add_answer(const conversation& talk, const std::string& name,
@@ -1134,6 +1157,7 @@ core::result<edited> add_answer(const conversation& talk, const std::string& nam
     work on{talk};
     if (auto ok = end_continue(on, name); !ok)
         return std::unexpected(ok.error());
+    json note = json::object();
     json made = json::object();
     made["target"] = target;
     for (const char* key : {"effects", "actions", "when"})
@@ -1164,8 +1188,13 @@ core::result<edited> add_answer(const conversation& talk, const std::string& nam
         const json now = *state_of(on.talk.graph, name);
         json choices = side_of(now, "choices");
         std::size_t before = 0;
-        for (const auto& one : answers_of(on.talk, now))
+        std::vector<std::string> ending;
+        for (const auto& one : answers_of(on.talk, now)) {
             before += !one.listed;
+            if (!one.listed && !one.has_choice && one.choice >= choices.size())
+                ending.push_back(one.text);
+        }
+        tell_ending(note, ending);
         while (choices.size() < before)
             choices.push_back(json{{"target", "$end"}});
         if (choices.size() > before)
@@ -1179,7 +1208,7 @@ core::result<edited> add_answer(const conversation& talk, const std::string& nam
         if (auto ok = on.graph("states/" + name + "/choices", choices); !ok)
             return std::unexpected(ok.error());
     }
-    return on.done();
+    return on.done(std::move(note));
 }
 
 core::result<edited> remove_answer(const conversation& talk, const std::string& name,

@@ -441,10 +441,12 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         hold_standings(values, data());
         values[hooks::species_layout::named(species, "met")] = 1;
         publish(hooks::talk_closed{species});
-        // (A talk with those of an encounter that ends in no fight ends the encounter.)
+        // (A talk with those of an encounter that ends in no fight ends the encounter. A call
+        // cut short has not ended: the fight, the loss or the departure that cut it ends the
+        // encounter in its own way.)
         const auto hostile = values.find("hostile");
         const auto meeting = values.find(hooks::journey_meeting_variable);
-        if (encounter_ && species == encounter_->species &&
+        if (encounter_ && !call_cut_ && species == encounter_->species &&
             (hostile == values.end() || hostile->second != 2) &&
             (meeting == values.end() || meeting->second == 0))
             end_encounter("peace");

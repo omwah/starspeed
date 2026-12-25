@@ -923,6 +923,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 ended](const combat::ship_model& ship, int missiles, bool won) {
         // (A base beaten is told after the fight's end: held while the ship is handed back.)
         const bool handing = std::exchange(beaten_after_end_, true);
+        // (Only what this end puts back is the cockpit's to take, not what an earlier one did.)
+        encounter_put_back_ = false;
         then(ship, missiles, won);
         beaten_after_end_ = handing;
         over(won);
@@ -1059,6 +1061,7 @@ std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system
     };
     const auto take = [this, &cockpit, missiles_in_hold] {
         cockpit.take_ship_back(ships().player_model(), missiles_in_hold(cockpit.store_missiles()));
+        encounter_put_back_ = false; // (the cockpit has the whole of the ship now)
     };
     // The talk draws random numbers of its own, so that the flight's are what they would have
     // been: seeded from where the game's are, without drawing one.
@@ -1102,11 +1105,25 @@ std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system
             std::swap(rng_, *own);
             take();
         });
+    // What the talk's end does to the ship (an encounter's end takes back what it lent) is done
+    // to the ship as it is flown now, and the cockpit takes it back. A call cut short touches
+    // neither: the cockpit may be on its way out, and the campaign's ship another one already.
+    conversation->around_end(
+        [this, give] {
+            if (!call_cut_)
+                give();
+        },
+        [this, take] {
+            if (!call_cut_)
+                take();
+        });
 
     screens::live_call::handlers told;
     told.speaker = screens::species_name(strings_, species);
     told.page_closed = take;
+    told.cutting = [this] { call_cut_ = true; };
     told.dropped = [this] {
+        call_cut_ = false;
         // (A call cut short leads to nothing: what it had begun does not wait for the next.)
         talks_part().teleported = false;
         for (const auto e : world_.view<variables>()) {

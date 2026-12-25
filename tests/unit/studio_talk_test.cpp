@@ -186,6 +186,39 @@ TEST(StudioTalk, ALineAndAChoiceAreAddedPlayedAndUndone) {
     EXPECT_EQ(talk_files(on.pack.dir()), before);
 }
 
+TEST(StudioTalk, AButtonThatDidNothingAndNowEndsTheTalkIsToldOf) {
+    // (The words are given buttons no choice goes with, as a file a person wrote may.)
+    const auto with_buttons = [](const std::string& name, const json& buttons) {
+        const fs::path work = starspeed::test_files::temp_root() / ("studio-talk-" + name);
+        fs::remove_all(work);
+        fs::create_directories(work);
+        fs::copy(source / "games/long_ebb", work / "pack", fs::copy_options::recursive);
+        const fs::path words = work / "pack/words/orrow.json";
+        json read = json::parse(std::ifstream(words));
+        read["nodes"][1]["right"] = buttons;
+        std::ofstream(words, std::ios::binary | std::ios::trunc) << read.dump(1);
+        auto made = studio::project::open(work / "pack", work / "state");
+        EXPECT_TRUE(made) << made.error().message;
+        return studio::studio_session{std::move(*made), {}, "test"};
+    };
+    const json state{{"talk", "orrow"}, {"state", "bristle"}};
+    const auto with = [&](json more) {
+        more.update(state);
+        return more;
+    };
+    // (Two lines of the list, then the buttons: the second button is answer 3.)
+    auto set = with_buttons("ending_set", json::array({"Trade", "Leave"}));
+    const json one = run(set, "talk.set_answer",
+                         with({{"answer", 3}, {"values", {{"actions", json::array()}}}}));
+    EXPECT_EQ(one["now_end_the_talk"], (json::array({"Trade", "Leave"}))) << one.dump();
+    EXPECT_NE(one.value("warning", "").find("end the talk now"), std::string::npos) << one.dump();
+
+    auto added = with_buttons("ending_add", json::array({"Trade"}));
+    const json two = run(added, "talk.add_answer",
+                         with({{"kind", "button"}, {"values", {{"text", "Leave"}}}}));
+    EXPECT_EQ(two["now_end_the_talk"], (json::array({"Trade"}))) << two.dump();
+}
+
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
 TEST(StudioTalk, TheGameDrawsATalkAtAState) {
     auto on = opened("draw", "games/long_ebb");

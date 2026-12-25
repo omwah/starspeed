@@ -1873,9 +1873,6 @@ private:
             add_warning(path, warning.place, warning.what);
     }
 
-    /// The docking ports: the file `rules/ports.json` is for a game in the wide world (what else
-    /// is wrong with it the reading of the content has told), and a port on a body that is never
-    /// placed is probably not meant.
     /// A clamp's push away that ends past `approach` of the mark, on a body with hull boxes: the
     /// hull is solid again while the ship is still being pushed, and may throw it aside.
     void check_port_clamps() {
@@ -1899,6 +1896,7 @@ private:
             }
         }
     }
+
     /// A port that lets the ship dock as fast as its body's hull strikes it: a good docking that
     /// touches the hull would hurt.
     void check_bump_speed() {
@@ -1951,6 +1949,9 @@ private:
                         "\"position_lamp\": \"POS\"}.");
     }
 
+    /// The docking ports: the file `rules/ports.json` is for a game in the wide world (what else
+    /// is wrong with it the reading of the content has told), and a port on a body that is never
+    /// placed is probably not meant.
     void check_ports() {
         if (!whole_ || !cinematic_game_)
             return;

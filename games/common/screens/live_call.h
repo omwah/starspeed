@@ -43,7 +43,9 @@ public:
         /// Asked once after a talk that ran to its end or was hung up: what leaves the cockpit
         /// for what the talk led to (empty: the cockpit stays).
         std::function<std::function<std::unique_ptr<ui::screen>()>()> conclude;
-        /// Told of a call cut short.
+        /// Told of a call cut short, before the talk is ended.
+        std::function<void()> cutting;
+        /// Told of a call cut short, after the talk is ended.
         std::function<void()> dropped;
         /// A page the call opened has gone: the ship is taken back.
         std::function<void()> page_closed;

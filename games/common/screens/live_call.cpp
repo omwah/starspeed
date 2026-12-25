@@ -268,6 +268,8 @@ void live_call::cut(ui::screen_context* ctx) {
     if (state_ == state::ended)
         return;
     concluded_ = true;
+    if (told_.cutting)
+        told_.cutting();
     end(ctx);
     if (told_.dropped)
         told_.dropped();

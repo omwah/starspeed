@@ -513,6 +513,17 @@ public:
                 after();
         };
     }
+    /// What is done round what `set_ended` gave, however the talk comes to its end. It is given
+    /// after `set_ended`.
+    void around_end(std::function<void()> before, std::function<void()> after) {
+        ended_ = [ended = std::move(ended_), before = std::move(before),
+                  after = std::move(after)] {
+            before();
+            if (ended)
+                ended();
+            after();
+        };
+    }
     /// The talk is left before its end (the room it is shown in is left): what its end does is
     /// done now (`set_ended`), once; nothing where it has ended already.
     void leave_unfinished() { end_talk(); }
