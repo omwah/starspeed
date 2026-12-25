@@ -53,6 +53,8 @@ public:
         /// The picture behind it (null: none, the set's colour under everything).
         std::shared_ptr<const content::image> backdrop;
         int colour = 0; ///< the palette entry under everything
+        /// Whether what the keys or a pad chose has a frame about it (its name shows either way).
+        bool outline = true;
         /// Told once as the room is entered (before its script first runs), as an object is
         /// clicked or chosen (its id), and once as it is left.
         std::function<void()> entered;

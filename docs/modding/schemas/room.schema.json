@@ -11,6 +11,7 @@
     "shape": {"description": "The pixels' shape: \"tall\" (the default) or \"square\".", "enum": ["tall", "square"]},
     "backdrop": {"description": "A picture of pictures/ drawn behind everything, from the top left corner (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "colour": {"description": "The palette entry under everything (default 0).", "type": "integer", "minimum": 0, "maximum": 255},
+    "outline": {"description": "false: no frame is drawn about what the keys or a pad chose; its name still shows (default true).", "type": "boolean"},
     "seed": {"description": "The room's own random numbers' seed, with the script's (default 1).", "type": "integer", "minimum": 0, "maximum": 2147483647},
     "objects": {
       "description": "The objects the room starts with, drawn in the order of their layers, then of their baselines (their places' down where they give none), then as listed. At most 4096, actors counted.",

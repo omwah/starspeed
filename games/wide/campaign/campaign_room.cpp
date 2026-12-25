@@ -137,6 +137,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         }
     }
     a.colour = set.colour;
+    a.outline = set.outline;
     // (Its space: the set's, or else its backdrop's size, or else the original games'.)
     room::room_setup setup;
     if (set.space_given)

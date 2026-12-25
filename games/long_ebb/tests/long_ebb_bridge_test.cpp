@@ -417,6 +417,36 @@ TEST(long_ebb_bridge, the_porter_carries_its_part_to_the_fitter_and_away_round_w
     EXPECT_GT(nearest, 40.0 * 40.0) << "it walks through someone";
 }
 
+TEST(long_ebb_bridge, a_thing_chosen_by_the_keys_shows_its_name_and_no_outline) {
+    SKIP_WITHOUT_LARGE_FILES();
+    on_the_bridge game("starspeed_long_ebb_bridge_outline");
+    ASSERT_TRUE(game.enter(std::vector<int>{3}));
+    ASSERT_TRUE(game.rest());
+    const int painting = game.room->room().find("painting");
+    const auto box = game.room->room().bounds(painting);
+    ASSERT_TRUE(box);
+    // The picture's pixels down the painting's left side, where an outline would be, and above it.
+    const auto part = [&](int left, int top, int width, int height) {
+        const auto& shown = game.run.session->draw();
+        const int bytes = shown.format == content::pixel_format::rgba8 ? 4 : 1;
+        std::vector<std::uint8_t> out;
+        for (int row = top; row < top + height; ++row) {
+            const auto* const at = shown.pixels.data() + (row * shown.width + left) * bytes;
+            out.insert(out.end(), at, at + width * bytes);
+        }
+        return out;
+    };
+    const auto side = [&] { return part(box->x - 3, box->y, 4, box->h); };
+    const auto above = [&] { return part(box->x, box->y - 24, box->w, 20); };
+    const auto bare_side = side(), bare_above = above();
+    for (int k = 0; k < 20 && game.room->pointed() != painting; ++k)
+        ASSERT_TRUE(press(*game.walk, "key:tab"));
+    ASSERT_EQ(game.room->pointed(), painting);
+    EXPECT_TRUE(game.room->chosen_by_keys());
+    EXPECT_EQ(side(), bare_side) << "no outline";
+    EXPECT_NE(above(), bare_above) << "its name";
+}
+
 TEST(long_ebb_bridge, the_desk_hides_the_pilot_who_stands_behind_and_not_before) {
     SKIP_WITHOUT_LARGE_FILES();
     on_the_bridge game("starspeed_long_ebb_bridge_desk");

@@ -2,6 +2,7 @@
   "format": 3,
   "space": [1920, 1080],
   "backdrop": "bridge_room",
+  "outline": false,
   "seed": 5,
   "objects": [
     {

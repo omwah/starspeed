@@ -906,7 +906,8 @@ void screen::draw(ui::screen_context& ctx) {
         const auto& font = font_of(ctx, up->look.font);
         strip_.draw(r, font, strip_look(font, ctx.colors, *up));
     }
-    // What is pointed at: its name over it, and a frame about it where the keys chose it.
+    // What is pointed at: its name over it, and a frame about it where the keys chose it and
+    // the room has one.
     if (assets_.script->blocking() || pointed_ < 0 || pointed_ >= d.count() ||
         !d.pointable(pointed_))
         return;
@@ -914,14 +915,15 @@ void screen::draw(ui::screen_context& ctx) {
     if (!b)
         return;
     const auto& colours = ctx.colors;
-    if (by_keys_)
+    if (by_keys_ && assets_.outline)
         ui::draw_frame(r, {}, {b->x - 1, b->y - 1, b->w + 2, b->h + 2}, colours.highlight);
     const auto& space = d.setup().space;
     const std::string& text = *d.at(pointed_).record.name;
     if (silent_name(text))
         return; // pointable, but with no tip to show: no box
     const int w = r.text_width(ctx.font, text) + 12;
-    const int h = ctx.line_height + 4;
+    // (As high as the letters of its font, where they are higher than the screen's lines.)
+    const int h = std::max(ctx.line_height, ctx.font.rows_in_units()) + 4;
     int x = b->x + b->w / 2 - w / 2;
     int y = b->y - h - 2;
     if (y < 0)

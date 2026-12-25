@@ -204,6 +204,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner | none |
 | `colour` | the palette entry under everything | 0 |
+| `outline` | `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
 | `objects` | the objects the room starts with, below | none |
 | `walkable`, `walk_behinds`, `scale`, `actors` | (format 2) where actors walk, the backdrop's parts drawn over them, how big they are drawn by where they stand, and the actors the room starts with: see [walking](#walking) | none |
@@ -709,7 +710,7 @@ and actors in their order with the walk-behinds among them (their sprites' frame
 top left corner scales to where its bottom right one does, each rounded down, and its hit test and the place of its
 words scaled the same), the captions, the words
 said in their boxes (in the order said), the strip of a choice, and over the object pointed at its name in a panel of
-the toolkit's colours (and a frame about it where the keys chose it). The
+the toolkit's colours (and a frame about it where the keys chose it, unless the set file says `"outline": false`). The
 software and the GPU pictures are the same. The palette is the backdrop's (or, with none, that of the first object's
 sprite that has one), with the toolkit's colours in entries 240 to 255: draw a room's pictures in entries below 240.
 

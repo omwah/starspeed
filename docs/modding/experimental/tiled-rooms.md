@@ -54,6 +54,7 @@ or actors share one). A **custom property** is the set file's key of the same na
 | `walk_behinds` | `baseline` (needed) | int |
 | the map | `shape`, `backdrop`, `scale_far`, `scale_near` | string |
 |  | `seed`, `colour` | int |
+|  | `outline` | bool |
 
 - `exit` is `leave`, `<room>` or `<room>:<entry>`: `{"room": ..., "entry": ...}` in the set file.
 - `scale_far` and `scale_near` are each `"y, percent"`: the set file's `scale`, `{"far": [y, percent], "near": [y,
@@ -103,7 +104,7 @@ actor's place:
 The set file is written with the lowest [format](rooms.md#the-set-file) that has what the room has: 3 where it has
 entries or an exit, 2 where it has walking (walkable areas, walk-behinds, a scale line, actors, or an object's
 `walk_to`, `facing` or `baseline`), else 1. Its keys are written in one order (`format`, `space`, `shape`,
-`backdrop`, `colour`, `seed`, `objects`, `entries`, `walkable`, `walk_behinds`, `scale`, `actors`; an object's `id`,
+`backdrop`, `colour`, `outline`, `seed`, `objects`, `entries`, `walkable`, `walk_behinds`, `scale`, `actors`; an object's `id`,
 `name`, `sprite`, `costume`, `at`, `area`, `walk_to`, `facing`, `exit`, `layer`, `baseline`, `shown`, `tag`,
 `states`, `state`, `speed`, `player`, `scaled`, `scale_speed`), one to a line, each object of a list on a line of
 its own, broken onto further lines (five spaces in) where it would be wider than 100 characters.

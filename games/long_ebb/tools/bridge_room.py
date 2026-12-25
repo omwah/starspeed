@@ -228,7 +228,7 @@ def set_file():
                     for p in polys]
     far, near = seen(0, FAR)[1], seen(0, NEAR)[1]
     return {
-        "format": 3, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "seed": 5, "objects": objects,
+        "format": 3, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "objects": objects,
         "entries": [{"id": "hatch", "at": at(*BY_HATCH), "facing": "s"}],
         "walkable": [{"outline": [at(*p) for p in FLOOR],
                       "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE, MENDING_HOLE, *BIN_HOLES)]}],
@@ -465,7 +465,7 @@ def _leaf(root, way, lean, long, wide, m, bend=0.5):
 
 
 def _plants(M):
-    """What grows at Harbour, a dry rust world: pots of fat red-edged leaves about the floor, small ones along the
+    """What grows in Harbour's greenhouses, nothing growing outside on so dry a world: pots of fat red-edged leaves about the floor, small ones along the
     window's sill, and baskets that trail from the window's head. The pots are coolant tins."""
     import blend as B
     from blend import pal
@@ -515,39 +515,42 @@ def _plants(M):
             for j in range(int(long / 0.13)):
                 _leaf((x0 + 0.06 * math.cos(a), y0, z - 0.06 - j * 0.13), a + (j % 2) * 2.4, 1.3, 0.16, 0.09,
                       (leaf, pale, red)[(i + j) % 3], bend=0.9)
-    for i, px in enumerate((-2.2, -1.75, 0.35, 0.85, 2.0, -5.6, -4.9, -3.7, -1.1, 1.35, 3.5, 4.3, 5.5)):   # on the sill
-        size = (0.13, 0.11, 0.14, 0.1, 0.13)[i % 5]
+    for i, px in enumerate((-4.7, -1.9, 0.45, 2.05, 4.6)):   # on the sill
+        size = (0.13, 0.11, 0.14, 0.1, 0.13)[i]
         py, pz = BACK - 0.22, SILL + 0.13
-        pot(px, py, pz, size, size * 1.7, (M["line"], M["brass"], M["wall"], M["line"], M["brass"])[i % 5])
+        pot(px, py, pz, size, size * 1.7, (M["line"], M["brass"], M["wall"], M["line"], M["brass"])[i])
         for k in range(6):
             _leaf((px, py, pz + size * 1.7), k * math.pi / 3 + i, 0.45 + 0.3 * (k % 2), size * (3.0 + (i % 3)), size * 0.7,
                   (leaf, red, pale)[(i + k // 4) % 3])
 
 
 def _painting(M):
-    """Harbour's world as somebody painted it: rust and sand, the black rifts, its small gold sun."""
+    """Harbour's world as somebody painted it: straw-pale plains, dark uplands over two fifths of it, the long rift
+    with its two arms, its small gold sun."""
     import blend as B
     from blend import pal
     x, z, w, h, y = PAINTING["x"], PAINTING["z"], PAINTING["w"], PAINTING["h"], BULKHEAD - 0.17
     paint = {n: B.mat("art_" + n, pal(*c), 0.75, bump=0.5, bscale=60, grain=0.25)
-             for n, c in dict(sky=("warden", 2), rust=("orrow", 9), sand=("paint", 12), dark=("paint", 4), rift=("grey", 1), sun=("glow", 28)).items()}
+             for n, c in dict(sky=("warden", 2), plain=("glow", 26), sand=("glow", 28), upland=("paint", 7), dark=("paint", 5), rift=("grey", 1), sun=("glow", 30)).items()}
     for sx in (-1, 1):
         B.box((x + sx * w / 2, y - 0.05, z), (0.1, 0.12, h + 0.1), M["brass"], 0.02)
         B.box((x, y - 0.05, z + sx * h / 2), (w + 0.1, 0.12, 0.1), M["brass"], 0.02)
     B.box((x, y, z), (w, 0.04, h), paint["sky"])
     cx, cz, big = x + 0.2, z - 0.02, 0.54
     turn = (R(90), 0, 0)
-    B.cyl((cx, y - 0.03, cz), big, 0.02, paint["rust"], rot=turn, verts=64)
+    B.cyl((cx, y - 0.03, cz), big, 0.02, paint["plain"], rot=turn, verts=64)
 
     def daub(u, v, a, b, lean, m, layer):
         B.cyl((cx + u * big, y - 0.04 - layer * 0.004, cz + v * big), 1.0, 0.004, paint[m], rot=turn, verts=20)
         o = _active()
         o.scale = (a * big, b * big, 1)
         o.rotation_euler = (R(90), R(lean), 0)
-    for u, v, a, b, lean, m in ((-.52, .28, .34, .2, 35, "sand"), (-.42, -.34, .4, .2, -28, "sand"), (-.05, .02, .36, .16, 12, "sand"),
-                                (.1, .72, .34, .12, 6, "sand"), (.62, .05, .22, .52, 4, "dark"), (.32, -.6, .42, .16, 22, "dark"),
-                                (-.12, .42, .26, .1, -14, "dark"), (.3, .3, .2, .1, 30, "sand")):
+    for u, v, a, b, lean, m in ((-.6, -.1, .2, .34, 12, "sand"), (-.05, -.18, .34, .14, 14, "sand"), (.18, .62, .3, .1, 8, "sand"),
+                                (-.42, .55, .36, .22, -32, "upland"), (.66, -.02, .24, .56, 4, "upland"), (.2, -.62, .5, .24, 12, "upland"),
+                                (-.4, -.62, .24, .14, -34, "upland"), (.3, .28, .24, .13, 24, "upland")):
         daub(u, v, a, b, lean, m, 0)
+    for u, v, a, b, lean in ((-.46, .58, .2, .1, -32), (.7, -.16, .13, .3, 4), (.3, -.62, .26, .1, 12)):   # the heights of them
+        daub(u, v, a, b, lean, "dark", 1)
     for pts, thick in (([(-.93, .1), (-.7, .02), (-.5, .12), (-.22, .2), (-.02, .14), (.18, .24), (.42, .2), (.6, .34), (.78, .5)], 0.012),
                        ([(-.22, .2), (-.3, -.02), (-.2, -.2), (-.3, -.42), (-.24, -.66)], 0.008), ([(.42, .2), (.5, 0), (.44, -.2)], 0.007)):
         B.tube([(cx + u * big, y - 0.05, cz + v * big) for u, v in pts], thick, paint["rift"])

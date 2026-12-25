@@ -52,11 +52,11 @@ local LINES = {
   seed = "Garden seed, sealed to last a hundred years. It is the last of it.",
   seats_left = "Seats for a watch of four, the belts buckled over nobody.",
   seats_right = "The ark's machines work standing. They leave the seats free.",
-  bottle = "A little ship under full sail, in a bottle. She cannot move either.",
-  painting = "Harbour, painted by somebody who knew it. They used up the red.",
-  plants = "Dug up at Harbour, and potted in coolant tins. They lean toward the sun.",
-  cargo = "Packed, strapped and numbered. The numbers run past what is here.",
-  mending = "A pump, a lamp and a hinge, each waiting for one part.",
+  bottle = "Somebody had steady hands and a lot of time.",
+  painting = "That's Harbour. Whoever painted it knew it well.",
+  plants = "Greenhouse plants. Nothing grows outside on Harbour.",
+  cargo = "Some of the numbered crates are missing.",
+  mending = "A pump, a lamp and a hinge, all waiting on parts.",
 }
 
 ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
