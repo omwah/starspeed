@@ -1,0 +1,51 @@
+#pragma once
+// A room as the studio sees it: who may change its set file, which script registers it, and the
+// script the studio keeps for it (`scripts/studio/room_<name>.lua`).
+//
+// That script holds what a click does, what happens as the room is entered or as time goes by, and
+// the things the studio added to a set file it may not change. It is plain Lua; its second line
+// holds the same as data, which is what the studio reads back. The first line's checksum keeps the
+// two together: a script changed by hand is only read.
+
+#include "core/error.h"
+#include "studio/core/ownership.h"
+#include "studio/core/project.h"
+
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace starspeed::studio {
+
+/// The path of the studio's script of the room `name`.
+std::string room_script_path(const std::string& name);
+
+/// What made the set file at `path` (`rooms/<name>.json`), where the studio may not change it:
+/// the generator it names in `made_by`, or the Tiled map beside it. None: the studio may.
+std::optional<std::string> room_made_by(const project& pack, const std::string& path,
+                                        std::string_view text);
+
+/// Who registers a room, and what the studio keeps for it.
+struct room_scripts_of {
+    /// A script a person wrote that registers the room (empty: none).
+    std::string hand;
+    /// Whose the studio's script is, where it is there.
+    std::optional<script_owner> studio;
+    /// What it holds (an empty data block where it is not there or was changed by hand).
+    nlohmann::ordered_json data;
+};
+
+core::result<room_scripts_of> scripts_of_room(const project& pack, const std::string& name);
+
+/// The studio's script of a room from its data: `added` says that a person's script registers
+/// the room, and that this one only adds to it. `actors` are the ids that are actors (the script
+/// takes them with `r.actor`), `player` whether the room has a player's actor.
+std::string room_script(const std::string& name, const nlohmann::ordered_json& data, bool added,
+                        const std::vector<std::string>& actors, bool player);
+
+/// Whether (`x`, `y`) is on the floor of the set file `set` (its `walkable` areas less their
+/// holes); true where the room has no floor.
+bool on_floor(const nlohmann::ordered_json& set, double x, double y);
+
+} // namespace starspeed::studio

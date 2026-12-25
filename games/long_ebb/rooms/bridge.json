@@ -1,5 +1,6 @@
 {
   "format": 3,
+  "made_by": "tools/bridge_room.py",
   "space": [1920, 1080],
   "backdrop": "bridge_room",
   "outline": false,

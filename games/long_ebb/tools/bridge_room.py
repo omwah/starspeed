@@ -229,7 +229,7 @@ def set_file():
                     for p in polys]
     far, near = seen(0, FAR)[1], seen(0, NEAR)[1]
     return {
-        "format": 3, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "objects": objects,
+        "format": 3, "made_by": "tools/bridge_room.py", "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "objects": objects,
         "entries": [{"id": "hatch", "at": at(*BY_HATCH), "facing": "s"}],
         "walkable": [{"outline": [at(*p) for p in FLOOR],
                       "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE, MENDING_HOLE, *BIN_HOLES)]}],

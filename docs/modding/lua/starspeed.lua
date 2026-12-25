@@ -706,6 +706,12 @@ function r.talk(name) end
 ---@param fn fun(r: starspeed.room, args: table)
 function starspeed.room(name, opts, fn) end
 
+---Adds to a room that a script of the same mod or pack registers (in the main chunk only): `fn` runs as the room is
+---entered, before the room's own function, which has the last word on an object's handlers.
+---@param name string
+---@param fn fun(r: starspeed.room, args: table)
+function starspeed.room_add(name, fn) end
+
 ---Asks for a room to be entered (a request; not in the main chunk).
 ---@param name string
 ---@param args? table what its function is given (copied)

@@ -122,16 +122,20 @@ void app::menu_and_transport() {
         }
         // the workspaces: the first only is built
         ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() / 2 - 150));
-        ImGui::MenuItem(tr("workspace.scene").c_str(), nullptr, true);
-        for (const char* key : {"workspace.room", "workspace.talk", "workspace.encounter"}) {
+        if (ImGui::MenuItem(tr("workspace.scene").c_str(), nullptr, !in_room_))
+            in_room_ = false;
+        if (ImGui::MenuItem(tr("workspace.room").c_str(), nullptr, in_room_))
+            open_room({});
+        for (const char* key : {"workspace.talk", "workspace.encounter"}) {
             ImGui::BeginDisabled();
             ImGui::MenuItem(tr(key).c_str());
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                 ImGui::SetTooltip("%s", tr("workspace.not_built").c_str());
         }
-        const std::string where =
-            pack_name_ + (scene_.empty() ? std::string() : "   scenes/3d/" + scene_);
+        const std::string where = pack_name_ + (in_room_         ? "   rooms/" + room_->room()
+                                                : scene_.empty() ? std::string()
+                                                                 : "   scenes/3d/" + scene_);
         ImGui::SetCursorPosX(ImGui::GetWindowWidth() - ImGui::CalcTextSize(where.c_str()).x - 12);
         ImGui::TextUnformatted(where.c_str());
         ImGui::EndMainMenuBar();
@@ -146,42 +150,45 @@ void app::menu_and_transport() {
                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
     constexpr float h = 30;
-    if (sign_button("start", icon::start, ImVec2(34, h), false, tr("transport.to_start").c_str())) {
-        playing_ = false;
-        seek(0);
-    }
-    ImGui::SameLine(0, 4);
-    if (sign_button("play", playing_ ? icon::pause : icon::play, ImVec2(50, h), playing_,
-                    tr("transport.play").c_str()))
-        play_or_pause();
-    ImGui::SameLine(0, 4);
-    if (sign_button("loop", icon::loop, ImVec2(34, h), loop_, tr("transport.loop").c_str()))
-        loop_ = !loop_;
+    if (!in_room_) {
+        if (sign_button("start", icon::start, ImVec2(34, h), false,
+                        tr("transport.to_start").c_str())) {
+            playing_ = false;
+            seek(0);
+        }
+        ImGui::SameLine(0, 4);
+        if (sign_button("play", playing_ ? icon::pause : icon::play, ImVec2(50, h), playing_,
+                        tr("transport.play").c_str()))
+            play_or_pause();
+        ImGui::SameLine(0, 4);
+        if (sign_button("loop", icon::loop, ImVec2(34, h), loop_, tr("transport.loop").c_str()))
+            loop_ = !loop_;
 
-    // the moment: bar, beat and tick of the beat
-    const double beat = ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
-    const auto beats = static_cast<long long>(std::floor(static_cast<double>(tick_) / beat));
-    const auto rest = tick_ - std::llround(static_cast<double>(beats) * beat);
-    ImGui::SameLine(0, 16);
-    ImGui::PushFont(font.mono, 22);
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::cream), "%lld.%lld.%02lld",
-                       beats / 4 + 1, beats % 4 + 1,
-                       static_cast<long long>(std::max<std::int64_t>(rest, 0)));
-    ImGui::PopFont();
-    ImGui::SameLine(0, 12);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
-                       tr("transport.moment",
-                          {seconds(tick_), std::to_string(tick_), std::to_string(timeline_.length)})
-                           .c_str());
-    ImGui::SameLine(0, 24);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
-                       tr("transport.tempo").c_str());
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(56);
-    ImGui::DragFloat("##tempo", &beats_a_minute_, 1, 30, 240, "%.0f");
-    ImGui::SameLine(0, 24);
+        // the moment: bar, beat and tick of the beat
+        const double beat = ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
+        const auto beats = static_cast<long long>(std::floor(static_cast<double>(tick_) / beat));
+        const auto rest = tick_ - std::llround(static_cast<double>(beats) * beat);
+        ImGui::SameLine(0, 16);
+        ImGui::PushFont(font.mono, 22);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::cream), "%lld.%lld.%02lld",
+                           beats / 4 + 1, beats % 4 + 1,
+                           static_cast<long long>(std::max<std::int64_t>(rest, 0)));
+        ImGui::PopFont();
+        ImGui::SameLine(0, 12);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                           tr("transport.moment", {seconds(tick_), std::to_string(tick_),
+                                                   std::to_string(timeline_.length)})
+                               .c_str());
+        ImGui::SameLine(0, 24);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                           tr("transport.tempo").c_str());
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(56);
+        ImGui::DragFloat("##tempo", &beats_a_minute_, 1, 30, 240, "%.0f");
+        ImGui::SameLine(0, 24);
+    } // (a room has no time line)
     ImGui::BeginDisabled(!can_undo_);
     if (ImGui::Button(tr("button.undo").c_str(), ImVec2(0, h - 2)))
         undo();
@@ -224,11 +231,11 @@ void app::menu_and_transport() {
         ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
     ImGui::SameLine(0, 8);
-    ImGui::BeginDisabled(scene_.empty() || unsaved);
+    ImGui::BeginDisabled((in_room_ ? room_->room().empty() : scene_.empty()) || unsaved);
     ImGui::PushStyleColor(ImGuiCol_Button, colour::cream);
     ImGui::PushStyleColor(ImGuiCol_Text, colour::back);
     if (ImGui::Button(tr("button.play_in_game").c_str(), ImVec2(0, h - 2)))
-        play_in_game();
+        in_room_ ? room_->play_in_game() : play_in_game();
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
     ImGui::End();
@@ -251,7 +258,7 @@ void app::hint_bar() {
     std::string hint = hint_;
     std::replace(hint.begin(), hint.end(), '\n', ' ');
     if (hint.empty())
-        hint = tr("hint.start");
+        hint = tr(in_room_ ? "rooms.hint" : "hint.start");
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(hint_bad_ ? colour::bad : colour::text), "%s",
                        hint.c_str());
     if (!last_command_.empty()) {

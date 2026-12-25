@@ -1,0 +1,884 @@
+#include "studio/core/room_commands.h"
+
+#include "games/wide/room/room_set.h"
+#include "studio/core/json_edit.h"
+#include "studio/core/preview.h"
+#include "studio/core/room_model.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <set>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace starspeed::studio {
+
+namespace fs = std::filesystem;
+namespace rooms = games::room;
+using json = nlohmann::ordered_json;
+using result = core::result<json>;
+
+namespace {
+
+std::unexpected<core::error> refuse(std::string why) {
+    return core::fail(core::errc::invalid, std::move(why));
+}
+
+std::string text_arg(const json& args, const char* key) {
+    return args.contains(key) && args[key].is_string() ? args[key].get<std::string>()
+                                                       : std::string();
+}
+
+/// A room's set, script and things, as the commands look at them.
+struct room_view {
+    std::string name, path, text;
+    json set;
+    std::optional<std::string> made_by;
+    room_scripts_of scripts;
+    bool added() const { return !scripts.hand.empty(); }
+    /// The things the studio's script adds.
+    json extra() const { return scripts.data.value("objects", json::array()); }
+};
+
+/// The list of `set` (objects, actors or entries) that has `id` (empty: none).
+std::string list_of(const json& set, const std::string& id,
+                    std::initializer_list<const char*> lists = {"objects", "actors"}) {
+    for (const char* list : lists)
+        for (const auto& one : set.value(list, json::array()))
+            if (one.value("id", std::string()) == id)
+                return list;
+    return {};
+}
+
+core::result<room_view> look(const project& pack, const std::string& name) {
+    if (!rooms::room_name(name))
+        return refuse("'" + name +
+                      "' cannot be a room's name. A name has 1 to 24 lower case letters, digits "
+                      "and '_', and starts with a letter, for example chandlery.");
+    room_view out;
+    out.name = name;
+    out.path = rooms::set_path(name);
+    const auto text = pack.read(out.path);
+    if (!text)
+        return std::unexpected(text.error());
+    if (!*text)
+        return core::fail(core::errc::not_found,
+                          "The pack has no room named " + name +
+                              ". The command pack.list kind=rooms shows the rooms it has.");
+    out.text = **text;
+    // (Only a set the game reads: what follows relies on its values being of their kinds.)
+    if (const auto read = rooms::read_set(out.text, out.path); !read)
+        return refuse("The room cannot be shown, because the game does not read its set file. " +
+                      read.error().message);
+    auto set = parse_json(out.text);
+    if (!set)
+        return refuse(out.path + ": " + set.error().message);
+    out.set = std::move(*set);
+    out.made_by = room_made_by(pack, out.path, out.text);
+    auto scripts = scripts_of_room(pack, name);
+    if (!scripts)
+        return std::unexpected(scripts.error());
+    out.scripts = std::move(*scripts);
+    return out;
+}
+
+std::vector<std::string> actor_ids(const room_view& room) {
+    std::vector<std::string> out;
+    for (const auto& one : room.set.value("actors", json::array()))
+        out.push_back(one.value("id", std::string()));
+    return out;
+}
+
+bool has_player(const room_view& room) {
+    return std::ranges::any_of(room.set.value("actors", json::array()),
+                               [](const json& one) { return one.value("player", false); });
+}
+
+/// The object or actor `id`, of the set or added by the studio (null: none).
+json thing(const room_view& room, const std::string& id) {
+    for (const char* list : {"objects", "actors"})
+        for (const auto& one : room.set.value(list, json::array()))
+            if (one.value("id", std::string()) == id)
+                return one;
+    for (const auto& one : room.extra())
+        if (one.value("id", std::string()) == id)
+            return one;
+    return {};
+}
+
+/// Holds the changed files as one step, and says which changed.
+result hold(studio_session& on, const std::string& command,
+            std::vector<std::pair<std::string, std::string>> after, json more = json::object()) {
+    step change{command, on.author, {}};
+    json changed = json::array();
+    for (auto& [path, text] : after) {
+        const auto before = on.pack.read(path);
+        if (!before)
+            return std::unexpected(before.error());
+        if (*before != text)
+            changed.push_back(path);
+        change.changes.push_back({path, std::nullopt, std::move(text)});
+    }
+    if (auto ok = on.pack.stage(std::move(change)); !ok)
+        return std::unexpected(ok.error());
+    more["changed"] = changed;
+    return more;
+}
+
+/// The studio's script of the room as `data` says, to be held.
+core::result<std::pair<std::string, std::string>> script_of(const room_view& room,
+                                                            const json& data) {
+    const std::string path = room_script_path(room.name);
+    if (room.scripts.studio && *room.scripts.studio != script_owner::studio)
+        return refuse("The studio did not change " + path +
+                      ", because it was changed by hand. To have the studio write it again, move "
+                      "the file away; what it held is then gone from the room.");
+    return std::pair{path,
+                     room_script(room.name, data, room.added(), actor_ids(room), has_player(room))};
+}
+
+/// The format a set file needs for what it holds.
+int format_needed(const json& set) {
+    int need = 1;
+    if (set.contains("walkable") || set.contains("walk_behinds") || set.contains("scale") ||
+        set.contains("actors"))
+        need = 2;
+    for (const auto& one : set.value("objects", json::array())) {
+        if (one.contains("walk_to") || one.contains("facing") || one.contains("baseline"))
+            need = std::max(need, 2);
+        if (one.contains("exit"))
+            need = 3;
+    }
+    if (set.contains("entries"))
+        need = 3;
+    return need;
+}
+
+core::result<std::string> with_format(std::string text) {
+    const auto set = parse_json(text);
+    if (!set)
+        return std::unexpected(set.error());
+    const int need = format_needed(*set);
+    if (set->value("format", 1) >= need)
+        return text;
+    return json_set(text, "format", need);
+}
+
+std::string not_the_studios(const room_view& room) {
+    const bool tiled = room.made_by && room.made_by->ends_with(".tmj");
+    return "The studio did not change " + room.path + ", because it is made " +
+           (tiled ? "from the Tiled map " : "by ") + *room.made_by + ". " +
+           (tiled ? "Change it in Tiled and import it again"
+                  : "Change the generator and run it again") +
+           ", or make a copy the studio may change with the command room.copy.";
+}
+
+/// `values` laid over the record `one`; a value of null takes its key away.
+json laid_over(json one, const json& values) {
+    for (const auto& [key, value] : values.items())
+        if (value.is_null())
+            one.erase(key);
+        else
+            one[key] = value;
+    return one;
+}
+
+/// Adds or changes an object, an actor (it has a `costume`) or, with `entry`, an entry.
+result set_thing(studio_session& on, const std::string& command, const room_view& room,
+                 const std::string& id, const json& values, bool entry) {
+    if (!rooms::room_name(id))
+        return refuse("'" + id +
+                      "' cannot be a thing's name. A name has 1 to 24 lower case letters, digits "
+                      "and '_', and starts with a letter, for example brass_lamp.");
+    if (values.contains("id"))
+        return refuse("A thing's id cannot be changed. Remove it and add it under the new name.");
+    const std::string in = entry ? list_of(room.set, id, {"entries"}) : list_of(room.set, id);
+
+    // (Into the studio's script, where the set file is not the studio's to change.)
+    if (room.made_by) {
+        if (!in.empty() || entry || values.contains("costume") || values.contains("exit"))
+            return refuse(not_the_studios(room) +
+                          " The studio can add new objects to this room, and say what a click on "
+                          "them does.");
+        json data = room.scripts.data;
+        json extra = room.extra();
+        auto found = std::ranges::find_if(
+            extra, [&](const json& one) { return one.value("id", std::string()) == id; });
+        json one = found == extra.end() ? json{{"id", id}} : *found;
+        one = laid_over(one, values);
+        if (const auto read = rooms::read_object(nlohmann::json::parse(one.dump()), room.path, id);
+            !read)
+            return refuse("The object was not changed. " + read.error().message);
+        if (found == extra.end())
+            extra.push_back(one);
+        else
+            *found = one;
+        data["objects"] = extra;
+        const auto script = script_of(room, data);
+        if (!script)
+            return std::unexpected(script.error());
+        return hold(on, command, {*script}, {{"in", "script"}});
+    }
+
+    std::string text = room.text;
+    const std::string list = !in.empty()                  ? in
+                             : entry                      ? "entries"
+                             : values.contains("costume") ? "actors"
+                                                          : "objects";
+    if (in.empty()) {
+        json added = laid_over(json{{"id", id}}, values);
+        if (!room.set.contains(list)) {
+            auto made = json_set(text, list, json::array());
+            if (!made)
+                return std::unexpected(made.error());
+            text = std::move(*made);
+        }
+        auto made = json_set(text, list + "/-", added);
+        if (!made)
+            return std::unexpected(made.error());
+        text = std::move(*made);
+    } else {
+        for (const auto& [key, value] : values.items()) {
+            if (key.find('/') != std::string::npos)
+                return refuse("'" + key + "' is not a key of a room's object.");
+            const std::string place = list + "/" + id + "/" + key;
+            if (value.is_null() && !json_at(text, place))
+                continue;
+            auto made = value.is_null() ? json_remove(text, place) : json_set(text, place, value);
+            if (!made)
+                return std::unexpected(made.error());
+            text = std::move(*made);
+        }
+    }
+    auto formed = with_format(std::move(text));
+    if (!formed)
+        return std::unexpected(formed.error());
+    return hold(on, command, {{room.path, std::move(*formed)}}, {{"in", "set"}});
+}
+
+result remove_thing(studio_session& on, const std::string& command, const room_view& room,
+                    const std::string& id, bool entry) {
+    json data = room.scripts.data;
+    const bool said = data.contains("clicks") && data["clicks"].contains(id);
+    if (said)
+        data["clicks"].erase(id);
+    const std::string in = entry ? list_of(room.set, id, {"entries"}) : list_of(room.set, id);
+    if (in.empty()) {
+        json extra = room.extra();
+        const auto found = std::ranges::find_if(
+            extra, [&](const json& one) { return one.value("id", std::string()) == id; });
+        if (found == extra.end() || entry)
+            return core::fail(core::errc::not_found,
+                              "The room " + room.name + " has nothing named '" + id +
+                                  "'. The command room.info lists what it has.");
+        extra.erase(found);
+        data["objects"] = extra;
+        const auto script = script_of(room, data);
+        if (!script)
+            return std::unexpected(script.error());
+        return hold(on, command, {*script});
+    }
+    if (room.made_by)
+        return refuse(not_the_studios(room));
+    if (!room.scripts.hand.empty()) {
+        const auto script = on.pack.read(room.scripts.hand);
+        if (!script)
+            return std::unexpected(script.error());
+        if (*script && ((*script)->find("\"" + id + "\"") != std::string::npos ||
+                        (*script)->find("'" + id + "'") != std::string::npos))
+            return refuse("'" + id + "' was not removed, because " + room.scripts.hand +
+                          " names it and would then not run. Take the name out of the script "
+                          "first.");
+    }
+    auto made = json_remove(room.text, in + "/" + id);
+    if (!made)
+        return std::unexpected(made.error());
+    // (A list of entries may not be empty.)
+    if (in == "entries" && room.set["entries"].size() == 1) {
+        made = json_remove(room.text, "entries");
+        if (!made)
+            return std::unexpected(made.error());
+    }
+    std::vector<std::pair<std::string, std::string>> after{{room.path, std::move(*made)}};
+    if (said) {
+        const auto script = script_of(room, data);
+        if (!script)
+            return std::unexpected(script.error());
+        after.push_back(*script);
+    }
+    return hold(on, command, std::move(after));
+}
+
+// ---- steps ---------------------------------------------------------------------------------
+
+struct step_key {
+    std::string_view name;
+    bool needed;
+};
+
+const std::map<std::string_view, std::vector<step_key>>& step_kinds() {
+    static const std::map<std::string_view, std::vector<step_key>> kinds{
+        {"say", {{"text", true}, {"by", false}}},
+        {"face", {{"facing", true}, {"who", false}}},
+        {"walk", {{"to", true}, {"who", false}}},
+        {"state", {{"of", true}, {"state", true}}},
+        {"play", {{"of", true}, {"tag", true}, {"wait", false}}},
+        {"show", {{"of", true}}},
+        {"hide", {{"of", true}}},
+        {"sound", {{"cue", true}}},
+        {"wait", {{"ticks", true}}},
+        {"set", {{"var", true}, {"to", true}}},
+        {"go", {{"room", true}, {"entry", false}}},
+        {"leave", {}},
+        {"talk", {{"with", true}, {"species", true}}}};
+    return kinds;
+}
+
+/// Refused where `steps` are not steps the room's script can take. `clicked` is the thing whose
+/// click they are (empty: a trigger's).
+core::result<void> judge_steps(const room_view& room, const json& steps, const std::string& clicked,
+                               bool every) {
+    if (!steps.is_array() || steps.size() > 200)
+        return refuse("The steps must be a list of at most 200 steps, for example "
+                      "[{\"do\": \"say\", \"text\": \"A brass lamp.\"}].");
+    const bool player = has_player(room);
+    const auto known = [&](const std::string& id) {
+        return (id == "pilot" && player) || (id == "thing" && !clicked.empty()) ||
+               !thing(room, id).is_null();
+    };
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        const auto& one = steps[i];
+        const std::string where = "Step " + std::to_string(i + 1) + ": ";
+        const auto kinds = step_kinds();
+        const auto kind = one.is_object() && one.contains("do") && one["do"].is_string()
+                              ? kinds.find(one["do"].get<std::string>())
+                              : kinds.end();
+        if (kind == kinds.end())
+            return refuse(where + "each step is an object whose \"do\" is one of say, face, walk, "
+                                  "state, play, show, hide, sound, wait, set, go, leave and talk, "
+                                  "for example {\"do\": \"wait\", \"ticks\": 70}.");
+        const std::string what(kind->first);
+        for (const auto& [key, value] : one.items())
+            if (key != "do" && key != "if" &&
+                std::ranges::none_of(kind->second,
+                                     [&](const step_key& k) { return k.name == key; }))
+                return refuse(where + "a " + what + " step has nothing called '" + key + "'.");
+        for (const auto& key : kind->second)
+            if (key.needed && !one.contains(std::string(key.name)))
+                return refuse(where + "a " + what + " step needs '" + std::string(key.name) + "'.");
+        for (const char* key : {"text", "by", "facing", "who", "of", "state", "tag", "cue", "var",
+                                "room", "entry", "with"})
+            if (one.contains(key) && !one[key].is_string())
+                return refuse(where + "'" + key + "' must be text.");
+        for (const char* key : {"ticks", "species"})
+            if (one.contains(key) &&
+                (!one[key].is_number_integer() || one[key] < 0 || one[key] > 1000000))
+                return refuse(where + "'" + key + "' must be a whole number from 0 to 1000000.");
+        if (what == "set" && !one["to"].is_number_integer())
+            return refuse(where + "'to' must be a whole number.");
+        if (one.contains("wait") && !one["wait"].is_boolean())
+            return refuse(where + "'wait' must be true or false.");
+        for (const char* key : {"by", "who", "of", "with"})
+            if (one.contains(key) && !known(one[key].get<std::string>()))
+                return refuse(where + "the room has nothing named '" + one[key].get<std::string>() +
+                              "'. The command room.info lists what it has.");
+        if (what == "say" &&
+            (one["text"].get<std::string>().empty() ||
+             !rooms::letters_within(one["text"].get<std::string>(), rooms::ceilings::letters)))
+            return refuse(where + "the words must be 1 to " + rooms::text_ceiling() + ".");
+        if (what == "say" && !one.contains("by") && !player && clicked.empty())
+            return refuse(where + "the room has no pilot, so say who speaks with 'by'.");
+        if (one.contains("who") == false && (what == "face" || what == "walk") && !player)
+            return refuse(where + "the room has no pilot, so name an actor with 'who'.");
+        if (what == "face" && !rooms::facing_of(one["facing"].get<std::string>()))
+            return refuse(where + "'facing' must be one of s, sw, w, nw, n, ne, e and se.");
+        if (what == "walk" &&
+            (!one["to"].is_array() || one["to"].size() != 2 || !one["to"][0].is_number_integer() ||
+             !one["to"][1].is_number_integer()))
+            return refuse(where + "'to' must be two whole numbers, for example [400, 300].");
+        if (what == "state") {
+            const json of =
+                thing(room, one["of"].get<std::string>() == "thing" ? clicked
+                                                                    : one["of"].get<std::string>());
+            const auto name = one["state"].get<std::string>();
+            if (!of.contains("states") || !of["states"].contains(name))
+                return refuse(where + "'" + one["of"].get<std::string>() +
+                              "' has no state named '" + name + "'.");
+        }
+        if ((what == "talk") && room.added())
+            return refuse(where + "the talks of this room are its own script's (" +
+                          room.scripts.hand + "), so the studio cannot add one to it.");
+        if (every && (what == "talk" || what == "leave" || what == "go" || what == "walk"))
+            return refuse(where + "what happens again and again cannot " + what +
+                          ". It may say, face, change states, show, hide, play sounds and wait.");
+        if (one.contains("if")) {
+            const auto& when = one["if"];
+            const bool formed =
+                when.is_object() && when.contains("var") && when["var"].is_string() &&
+                when.size() == 2 &&
+                std::ranges::any_of(
+                    std::initializer_list<const char*>{"is", "not", "at_least", "below"},
+                    [&](const char* op) {
+                        return when.contains(op) && when[op].is_number_integer();
+                    });
+            if (!formed)
+                return refuse(where + "'if' must be {\"var\": name, and one of \"is\", \"not\", "
+                                      "\"at_least\" or \"below\": a whole number}, for example "
+                                      "{\"var\": \"mod.long-ebb.day\", \"at_least\": 30}.");
+        }
+    }
+    return {};
+}
+
+result click(studio_session& on, const std::string& command, const room_view& room,
+             const std::string& id, const json* steps) {
+    const json of = thing(room, id);
+    if (of.is_null())
+        return core::fail(core::errc::not_found, "The room " + room.name + " has nothing named '" +
+                                                     id +
+                                                     "'. The command room.info lists what it has.");
+    json data = room.scripts.data;
+    if (!steps)
+        return json{{"steps", data.value("clicks", json::object()).value(id, json::array())}};
+    if (auto ok = judge_steps(room, *steps, id, false); !ok)
+        return std::unexpected(ok.error());
+    if (!steps->empty() && !of.contains("name"))
+        return refuse("'" + id +
+                      "' has no name, so the pointer does not find it and a click cannot reach it. "
+                      "Give it a name first.");
+    if (!steps->empty() && of.contains("exit"))
+        return refuse("'" + id +
+                      "' is a way out (exit), which the game takes before any script. "
+                      "Take the exit away first.");
+    if (!data.contains("clicks"))
+        data["clicks"] = json::object();
+    if (steps->empty())
+        data["clicks"].erase(id);
+    else
+        data["clicks"][id] = *steps;
+    const auto script = script_of(room, data);
+    if (!script)
+        return std::unexpected(script.error());
+    return hold(on, command, {*script});
+}
+
+result triggers(studio_session& on, const std::string& command, const room_view& room,
+                const json* wanted) {
+    json data = room.scripts.data;
+    if (!wanted)
+        return json{{"triggers", data.value("triggers", json::array())}};
+    if (wanted->size() > 64)
+        return refuse("A room takes at most 64 triggers from the studio.");
+    for (const auto& one : *wanted) {
+        const std::string forms =
+            "A trigger is {\"when\": \"enter\", \"entry\": name (may be left out), \"first\": "
+            "true (may be left out), \"steps\": [...]} or {\"when\": \"every\", \"ticks\": 700, "
+            "\"steps\": [...]}.";
+        if (!one.is_object() || !one.contains("steps"))
+            return refuse(forms);
+        const bool every = one.value("when", json()) == json("every");
+        if (!every && one.value("when", json()) != json("enter"))
+            return refuse(forms);
+        for (const auto& [key, value] : one.items()) {
+            const bool right = key == "when" || key == "steps" ||
+                               (!every && key == "entry" && value.is_string() &&
+                                rooms::room_name(value.get<std::string>())) ||
+                               (!every && key == "first" && value.is_boolean()) ||
+                               (every && key == "ticks" && value.is_number_integer() &&
+                                value >= 1 && value <= 1000000);
+            if (!right)
+                return refuse(forms);
+        }
+        if (auto ok = judge_steps(room, one["steps"], "", every); !ok)
+            return std::unexpected(ok.error());
+    }
+    data["triggers"] = *wanted;
+    const auto script = script_of(room, data);
+    if (!script)
+        return std::unexpected(script.error());
+    return hold(on, command, {*script});
+}
+
+// ---- looking -------------------------------------------------------------------------------
+
+/// Whether a person's script names `id`, and so may answer a click on it.
+bool named_in(const std::string& script, const std::string& id) {
+    return script.find("\"" + id + "\"") != std::string::npos ||
+           script.find("'" + id + "'") != std::string::npos;
+}
+
+result info(const project& pack, const room_view& room) {
+    std::string hand;
+    if (!room.scripts.hand.empty()) {
+        const auto text = pack.read(room.scripts.hand);
+        if (!text)
+            return std::unexpected(text.error());
+        hand = text->value_or(std::string());
+    }
+    const json clicks = room.scripts.data.value("clicks", json::object());
+    json things = json::array(), problems = json::array();
+    const bool changed = room.scripts.studio && *room.scripts.studio != script_owner::studio;
+    if (changed)
+        problems.push_back(room_script_path(room.name) +
+                           " was changed by hand, so the studio only reads the room's script.");
+    if (room.scripts.hand.empty() && !room.scripts.studio)
+        problems.push_back("No script registers this room, so the game cannot enter it. The "
+                           "studio writes one as soon as a click or a trigger is given to it.");
+    const auto reach = [&](const json& at, const std::string& who) {
+        if (at.is_array() && at.size() == 2 &&
+            !on_floor(room.set, at[0].get<double>(), at[1].get<double>()))
+            problems.push_back(who + " is not on the floor, so the pilot cannot get there.");
+    };
+    const auto take = [&](const json& one, const char* kind, const char* in) {
+        const std::string id = one.value("id", std::string());
+        json out{{"id", id}, {"kind", kind}, {"in", in}, {"record", one}};
+        json does = json::array();
+        if (one.contains("exit"))
+            does.push_back("exit");
+        if (clicks.contains(id))
+            does.push_back("steps");
+        if (!hand.empty() && named_in(hand, id))
+            does.push_back("script");
+        if (one.contains("name") && does.empty()) {
+            out["warning"] = "does_nothing";
+            problems.push_back("'" + id + "' can be pointed at and does nothing.");
+        }
+        out["does"] = does;
+        if (one.contains("walk_to"))
+            reach(one["walk_to"], "Where the pilot stands to use '" + id + "'");
+        if (one.contains("exit") && one["exit"].is_object()) {
+            const std::string to = one["exit"].value("room", std::string());
+            const auto there = pack.read(rooms::set_path(to));
+            if (there && !*there)
+                problems.push_back("'" + id + "' leads to the room '" + to +
+                                   "', which the pack has not.");
+        }
+        things.push_back(std::move(out));
+    };
+    for (const auto& one : room.set.value("objects", json::array()))
+        take(one, "object", "set");
+    for (const auto& one : room.set.value("actors", json::array()))
+        take(one, "actor", "set");
+    for (const auto& one : room.extra())
+        take(one, "object", "script");
+    for (const auto& one : room.set.value("entries", json::array()))
+        reach(one.value("at", json()), "The entry '" + one.value("id", std::string()) + "'");
+
+    json script{{"hand", room.scripts.hand}, {"studio", room_script_path(room.name)}};
+    script["studio_is"] = room.scripts.studio ? std::string(owner_words(*room.scripts.studio))
+                                              : std::string("not there");
+    return json{{"room", room.name},
+                {"file", room.path},
+                {"made_by", room.made_by ? json(*room.made_by) : json()},
+                {"script", script},
+                {"set", room.set},
+                {"things", things},
+                {"clicks", clicks},
+                {"triggers", room.scripts.data.value("triggers", json::array())},
+                {"problems", problems}};
+}
+
+// ---- new rooms -----------------------------------------------------------------------------
+
+/// Refused where the pack has a room, a set file or a script of the name already.
+core::result<void> free_name(const project& pack, const std::string& to) {
+    if (!rooms::room_name(to))
+        return refuse("'" + to +
+                      "' cannot be a room's name. A name has 1 to 24 lower case letters, digits "
+                      "and '_', and starts with a letter, for example back_room.");
+    for (const auto& path : {rooms::set_path(to), room_script_path(to)}) {
+        const auto there = pack.read(path);
+        if (!there)
+            return std::unexpected(there.error());
+        if (*there)
+            return refuse("The pack already has a file named " + path + ". Choose another name.");
+    }
+    const auto scripts = scripts_of_room(pack, to);
+    if (!scripts)
+        return std::unexpected(scripts.error());
+    if (!scripts->hand.empty())
+        return refuse(scripts->hand + " already registers a room named '" + to +
+                      "'. Choose another name.");
+    return {};
+}
+
+result copy_room(studio_session& on, const std::string& command, const room_view& room,
+                 const std::string& to) {
+    if (auto ok = free_name(on.pack, to); !ok)
+        return std::unexpected(ok.error());
+    std::string text = room.text;
+    if (room.set.contains("made_by")) {
+        auto made = json_remove(text, "made_by");
+        if (!made)
+            return std::unexpected(made.error());
+        text = std::move(*made);
+    }
+    // (The things the studio added go into the copy's set file.)
+    json data = room.scripts.data;
+    for (const auto& one : room.extra()) {
+        if (!room.set.contains("objects")) {
+            auto made = json_set(text, "objects", json::array());
+            if (!made)
+                return std::unexpected(made.error());
+            text = std::move(*made);
+        }
+        auto made = json_set(text, "objects/-", one);
+        if (!made)
+            return std::unexpected(made.error());
+        text = std::move(*made);
+    }
+    data.erase("objects");
+    auto formed = with_format(std::move(text));
+    if (!formed)
+        return std::unexpected(formed.error());
+    const auto script = std::pair{room_script_path(to),
+                                  room_script(to, data, false, actor_ids(room), has_player(room))};
+    json more = json::object();
+    if (room.added())
+        more["note"] =
+            "the set file is copied; what " + room.scripts.hand + " does in the room is not";
+    return hold(on, command, {{rooms::set_path(to), std::move(*formed)}, script}, std::move(more));
+}
+
+result new_room(studio_session& on, const std::string& command, const std::string& name,
+                const std::string& backdrop) {
+    if (auto ok = free_name(on.pack, name); !ok)
+        return std::unexpected(ok.error());
+    const std::string picture = "pictures/" + backdrop + ".png";
+    const auto files = on.pack.files();
+    if (!std::ranges::binary_search(files, picture))
+        return refuse("The pack has no picture " + picture +
+                      ". Give backdrop the name of a picture in pictures/, without .png.");
+    const std::string set = "{\n  \"format\": 1,\n  \"backdrop\": " + json(backdrop).dump() +
+                            ",\n  \"objects\": []\n}\n";
+    return hold(on, command,
+                {{rooms::set_path(name), set},
+                 {room_script_path(name), room_script(name, json::object(), false, {}, false)}});
+}
+
+result set_room(studio_session& on, const std::string& command, const room_view& room,
+                const json& values) {
+    if (room.made_by)
+        return refuse(not_the_studios(room));
+    std::string text = room.text;
+    for (const auto& [key, value] : values.items()) {
+        if (key == "format" || key == "objects" || key == "actors" || key == "entries")
+            return refuse("'" + key +
+                          "' is changed with the commands room.set_thing and room.remove_thing.");
+        if (value.is_null() && !json_at(text, key))
+            continue;
+        auto made = value.is_null() ? json_remove(text, key) : json_set(text, key, value);
+        if (!made)
+            return std::unexpected(made.error());
+        text = std::move(*made);
+    }
+    auto formed = with_format(std::move(text));
+    if (!formed)
+        return std::unexpected(formed.error());
+    return hold(on, command, {{room.path, std::move(*formed)}});
+}
+
+/// The place a pointer finds `one` at: the middle of its area, or a little above its place.
+std::pair<int, int> middle_of(const json& one) {
+    const json at = one.value("at", json::array({0, 0}));
+    double x = at[0].get<double>(), y = at[1].get<double>();
+    const json area = one.value("area", json::object());
+    if (area.contains("box")) {
+        x += area["box"][0].get<double>() + area["box"][2].get<double>() / 2;
+        y += area["box"][1].get<double>() + area["box"][3].get<double>() / 2;
+    } else if (area.contains("poly")) {
+        double sx = 0, sy = 0;
+        for (const auto& point : area["poly"])
+            sx += point[0].get<double>(), sy += point[1].get<double>();
+        x += sx / static_cast<double>(area["poly"].size());
+        y += sy / static_cast<double>(area["poly"].size());
+    } else {
+        y -= 12;
+    }
+    return {static_cast<int>(x), static_cast<int>(y)};
+}
+
+result try_room(studio_session& on, const room_view& room, const json& args) {
+    preview_of what;
+    what.room = true;
+    what.name = room.name;
+    what.entry = text_arg(args, "entry");
+    if (!what.entry.empty() && !rooms::room_name(what.entry))
+        return refuse("An entry's name has lower case letters, digits and '_'.");
+    const std::string id = text_arg(args, "id");
+    if (!id.empty()) {
+        const json one = thing(room, id);
+        if (one.is_null())
+            return core::fail(core::errc::not_found, "The room has nothing named '" + id + "'.");
+        const auto [x, y] = middle_of(one);
+        what.clicks = std::to_string(x) + "," + std::to_string(y);
+    }
+    const std::int64_t tick = args.value("tick", std::int64_t{id.empty() ? 1 : 420});
+    if (tick < 0 || tick > 360000)
+        return refuse("A tick must be a whole number from 0 to 360000, for example 70 for one "
+                      "second.");
+    const std::string named = text_arg(args, "out");
+    const fs::path out(std::u8string(named.begin(), named.end()));
+    if (auto ok = may_draw(on.pack, out); !ok)
+        return std::unexpected(ok.error());
+    if (auto ok = render(on.pack, on.game, what, {{tick, out}}); !ok)
+        return std::unexpected(ok.error());
+    return json{{"pictures", json::array({named})}};
+}
+
+// ---- the table -----------------------------------------------------------------------------
+
+enum class type { text, whole, object, list, flag };
+
+struct argument {
+    std::string_view name;
+    type kind;
+    bool required;
+    std::string_view what;
+};
+
+struct command {
+    std::string_view name;
+    bool changes;
+    std::string_view what;
+    std::vector<argument> takes;
+};
+
+const std::vector<command>& commands() {
+    static const argument room{"room", type::text, true, "the room's name"};
+    static const argument id{"id", type::text, true, "the thing's name"};
+    static const argument entry{"entry", type::flag, false, "true for an entry"};
+    static const std::vector<command> all{
+        {"room.info", false, "a room: its set, its things, what they do and what is wrong", {room}},
+        {"room.set_thing",
+         true,
+         "changes or adds an object, an actor (it has a costume) or an entry",
+         {room,
+          id,
+          {"values", type::object, true, "the keys to set, as the set file has them"},
+          entry}},
+        {"room.remove_thing",
+         true,
+         "takes an object, an actor or an entry away",
+         {room, id, entry}},
+        {"room.set",
+         true,
+         "sets the room's own values, as outline or walkable",
+         {room, {"values", type::object, true, "the keys of the set file; null takes one away"}}},
+        {"room.click",
+         true,
+         "what a click on a thing does, or sets it",
+         {room, id, {"steps", type::list, false, "[{\"do\": \"say\", \"text\": words}, ...]"}}},
+        {"room.triggers",
+         true,
+         "what happens by itself in a room, or sets it",
+         {room, {"triggers", type::list, false, "[{\"when\": \"enter\", \"steps\": [...]}]"}}},
+        {"room.copy",
+         true,
+         "copies a room as a new room the studio owns",
+         {room, {"to", type::text, true, "the new room's name"}}},
+        {"room.new",
+         true,
+         "a new room on a picture",
+         {room, {"backdrop", type::text, true, "a picture of pictures/, without .png"}}},
+        {"room.try",
+         false,
+         "a picture of the room after a click on a thing, as the game plays it",
+         {room,
+          {"out", type::text, true, "the .png file"},
+          {"id", type::text, false, "the thing clicked (none: the room as entered)"},
+          {"entry", type::text, false, "the entry it is entered by"},
+          {"tick", type::whole, false, "the tick of the picture"}}}};
+    return all;
+}
+
+std::string_view type_words(type kind) {
+    return kind == type::text     ? "text"
+           : kind == type::whole  ? "whole number"
+           : kind == type::object ? "object"
+           : kind == type::list   ? "list"
+                                  : "true or false";
+}
+
+bool is_of(const json& value, type kind) {
+    return kind == type::text     ? value.is_string()
+           : kind == type::whole  ? value.is_number_integer()
+           : kind == type::object ? value.is_object()
+           : kind == type::list   ? value.is_array()
+                                  : value.is_boolean();
+}
+
+result run(studio_session& on, const command& called, const json& args) {
+    const std::string name(called.name);
+    for (const auto& [key, value] : args.items()) {
+        const auto takes =
+            std::ranges::find_if(called.takes, [&](const argument& a) { return a.name == key; });
+        if (takes == called.takes.end())
+            return refuse("The command " + name + " takes no argument named '" + key +
+                          "'. The command describe lists what each command takes.");
+        if (!is_of(value, takes->kind))
+            return refuse("The argument '" + key + "' of " + name +
+                          " must be of this kind: " + std::string(type_words(takes->kind)) + ".");
+    }
+    for (const auto& a : called.takes)
+        if (a.required && !args.contains(std::string(a.name)))
+            return refuse("The command " + name + " needs the argument '" + std::string(a.name) +
+                          "', which is " + std::string(a.what) + ".");
+    const std::string room_name = text_arg(args, "room");
+    if (name == "room.new")
+        return new_room(on, name, room_name, text_arg(args, "backdrop"));
+    const auto room = look(on.pack, room_name);
+    if (!room)
+        return std::unexpected(room.error());
+    const bool entry = args.value("entry", json(false)) == json(true);
+    if (name == "room.info")
+        return info(on.pack, *room);
+    if (name == "room.set_thing")
+        return set_thing(on, name, *room, text_arg(args, "id"), args["values"], entry);
+    if (name == "room.remove_thing")
+        return remove_thing(on, name, *room, text_arg(args, "id"), entry);
+    if (name == "room.set")
+        return set_room(on, name, *room, args["values"]);
+    if (name == "room.click")
+        return click(on, name, *room, text_arg(args, "id"),
+                     args.contains("steps") ? &args["steps"] : nullptr);
+    if (name == "room.triggers")
+        return triggers(on, name, *room, args.contains("triggers") ? &args["triggers"] : nullptr);
+    if (name == "room.copy")
+        return copy_room(on, name, *room, text_arg(args, "to"));
+    return try_room(on, *room, args);
+}
+
+} // namespace
+
+json room_command_list() {
+    json out = json::array();
+    for (const auto& c : commands()) {
+        json takes = json::array();
+        for (const auto& a : c.takes)
+            takes.push_back({{"name", a.name},
+                             {"type", type_words(a.kind)},
+                             {"required", a.required},
+                             {"what", a.what}});
+        out.push_back(
+            {{"command", c.name}, {"changes", c.changes}, {"what", c.what}, {"args", takes}});
+    }
+    return out;
+}
+
+std::optional<result> run_room_command(studio_session& on, const std::string& name,
+                                       const json& args) {
+    for (const auto& one : commands())
+        if (one.name == name) {
+            if (!args.is_object())
+                return refuse("A command's arguments must be a JSON object, for example "
+                              "{\"room\": \"chandlery\"}.");
+            return run(on, one, args);
+        }
+    return std::nullopt;
+}
+
+} // namespace starspeed::studio

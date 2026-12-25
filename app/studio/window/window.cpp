@@ -128,6 +128,8 @@ int run_window(studio_session& on, const window_options& options) {
             panels.open_scene(first);
         panels.seek(options.tick);
         panels.select_member(options.select);
+        if (!options.room.empty())
+            panels.open_room(options.room, options.select);
         if (!language_trouble.empty())
             panels.tell(language_trouble);
 

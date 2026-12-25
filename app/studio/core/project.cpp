@@ -6,6 +6,7 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
+#include "studio/core/room_model.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -411,9 +412,19 @@ core::result<void> project::stage(step change) {
     std::erase_if(change.changes, [](const file_change& f) { return f.before == f.after; });
     if (change.changes.empty())
         return {};
-    for (const auto& file : change.changes)
+    for (const auto& file : change.changes) {
         if (auto ok = judge(file); !ok)
             return ok;
+        // (A room's set file that something else makes would be made again over the change.)
+        if (file.before && file.path.starts_with("rooms/"))
+            if (const auto by = room_made_by(*this, file.path, *file.before))
+                return core::fail(core::errc::invalid,
+                                  "The studio did not change " + file.path +
+                                      ", because it is made by " + *by +
+                                      ", which would write over the change. Change that and "
+                                      "make the file again, or copy the room with the command "
+                                      "room.copy. Nothing was written.");
+    }
     staged_.push_back(std::move(change));
     taken_back_.clear();
     saved_undone_ = 0;

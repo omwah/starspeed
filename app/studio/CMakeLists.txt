@@ -1,7 +1,7 @@
 # starspeed-studio, the editor of packs' scenes: its core, which has no window, and its command line.
 add_library(starspeed_studio_core STATIC
     core/commands.cpp core/json_edit.cpp core/ownership.cpp core/preview.cpp core/project.cpp
-    core/run_program.cpp)
+    core/room_commands.cpp core/room_model.cpp core/run_program.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json
@@ -41,7 +41,7 @@ if(TARGET starspeed::platform)
 
   # The window itself: a library, so that its tests drive the panels too.
   add_library(starspeed_studio_ui STATIC window/app.cpp window/panels.cpp window/playlist.cpp
-              window/theme.cpp window/window.cpp)
+              window/room_view.cpp window/theme.cpp window/window.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats

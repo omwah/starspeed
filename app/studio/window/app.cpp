@@ -128,6 +128,26 @@ void app::tell(std::string trouble) {
     hint_bad_ = true;
 }
 
+void app::say(std::string words) {
+    hint_ = std::move(words);
+    hint_bad_ = false;
+}
+
+void app::open_room(const std::string& name, const std::string& select) {
+    in_room_ = true;
+    playing_ = false;
+    if (!room_)
+        room_ = std::make_unique<room_view>(*this, on_, renderer_);
+    room_->open(name);
+    if (!select.empty())
+        room_->select(select);
+}
+
+void app::room_changed() {
+    can_undo_ = true;
+    say(tr("hint.changed"));
+}
+
 void app::read_pack() {
     if (const auto info = run("pack.info", json::object(), false))
         pack_name_ = info->value("name", std::string());
@@ -262,6 +282,8 @@ void app::changed() {
     read_pack();
     read_scene();
     chosen_ = kept;
+    if (room_)
+        room_->open({});
 }
 
 void app::reload() {
@@ -432,6 +454,8 @@ void app::keys() {
         redo();
     if (pressed(ImGuiKey_F5))
         reload();
+    if (in_room_)
+        return; // (the keys below move in a scene's time)
     if (pressed(ImGuiKey_Space))
         play_or_pause();
     if (pressed(ImGuiKey_Home)) {
@@ -454,6 +478,16 @@ void app::frame() {
     advance();
     menu_and_transport();
     hint_bar();
+    if (in_room_) {
+        const ImGuiViewport* const view = ImGui::GetMainViewport();
+        const float top = 46, bottom = 26; // (the heights of the bar above and the hint below)
+        room_->frame(ImVec2(view->WorkPos.x, view->WorkPos.y + top),
+                     ImVec2(view->WorkSize.x, view->WorkSize.y - top - bottom), reset_layout_);
+        reset_layout_ = false;
+        close_question();
+        first_frame_ = false;
+        return;
+    }
     dock();
     browser();
     inspector();

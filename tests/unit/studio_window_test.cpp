@@ -159,7 +159,7 @@ TEST(StudioTimeline, TheCallsOfALogBecomeTracks) {
 TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     const std::regex key(
         "\"((app|menu|workspace|button|transport|check|browser|preview|inspector|playlist|track|"
-        "hint|close|error)\\.[a-z_]+)\"");
+        "hint|close|error|rooms|step|op|facing)\\.[a-z_]+)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
         std::ifstream in(entry.path(), std::ios::binary);
@@ -171,7 +171,8 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     }
     EXPECT_GT(found, 80);
     // (The panels' keys are put together from these.)
-    for (const char* panel : {"browser", "preview", "inspector", "playlist"})
+    for (const char* panel :
+         {"browser", "preview", "inspector", "playlist", "things", "room", "room_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
 }
 

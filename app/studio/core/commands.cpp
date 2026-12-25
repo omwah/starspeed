@@ -8,6 +8,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/preview.h"
+#include "studio/core/room_commands.h"
 
 #include <algorithm>
 #include <cctype>
@@ -882,10 +883,14 @@ json command_list() {
         out.push_back(
             {{"command", c.name}, {"changes", c.changes}, {"what", c.what}, {"args", takes}});
     }
+    for (const auto& one : room_command_list())
+        out.push_back(one);
     return json{{"commands", out}};
 }
 
 result run_command(studio_session& on, const std::string& name, const json& args) {
+    if (auto done = run_room_command(on, name, args))
+        return std::move(*done);
     const auto& all = commands();
     const auto found = std::ranges::find_if(all, [&](const command& c) { return c.name == name; });
     if (found == all.end())

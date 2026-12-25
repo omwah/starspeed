@@ -5,6 +5,7 @@
 #include "content/content.h"
 #include "engine/render/gpu_surface.h"
 #include "studio/core/commands.h"
+#include "studio/window/room_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/theme.h"
 #include "studio/window/timeline.h"
@@ -73,6 +74,13 @@ public:
     /// Shows `trouble` in the hint bar.
     void tell(std::string trouble);
     const std::string& hint() const { return hint_; }
+    /// Shows `words` in the hint bar.
+    void say(std::string words);
+    /// Turns to the Room workspace, with the room `name` (empty: the pack's first) and the thing
+    /// `select` of it.
+    void open_room(const std::string& name, const std::string& select = {});
+    /// After a change to a room.
+    void room_changed();
 
     void open_scene(const std::string& name);
     void seek(std::int64_t tick);
@@ -147,6 +155,8 @@ private:
     float beats_a_minute_ = 120;
     float zoom_ = 0; ///< points a tick in the playlist (0: the whole scene fits)
 
+    std::unique_ptr<room_view> room_;
+    bool in_room_ = false;
     texture picture_, asset_;
     std::string asset_shown_;
     selection chosen_;
