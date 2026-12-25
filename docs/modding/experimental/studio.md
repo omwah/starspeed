@@ -157,7 +157,7 @@ choice cannot lead to different clips: a scene that needs those is written by ha
 | `room.set` | the room's own keys: `outline`, `backdrop`, `walkable`, `walk_behinds`, `scale` |
 | `room.click` | the steps a click on a thing takes (without `steps`, shows them; an empty list takes them away) |
 | `room.triggers` | what happens by itself: as the room is entered, or again and again |
-| `room.take_over`, `room.seen_new` | makes a generated room yours; says you have looked at what is made now |
+| `room.take_over`, `room.merge`, `room.seen_new` | makes a generated room yours; merges what the generator changed; says you have looked |
 | `room.copy`, `room.new` | a room of the studio's own, from another room or on a picture of `pictures/` |
 | `room.try` | a picture of the room after a click on a thing, as the game plays it |
 
@@ -190,8 +190,13 @@ writes what it makes now as `rooms/<name>.json.new`; so does `starspeed-pack roo
 generator that records a fingerprint (`made_print`) treats a file changed by hand in any editor the same way.
 
 When what is made now is no longer the version you started from, the generator, `check` and `room.info` say so and
-name what was changed, added or taken away. Nothing is merged: copy what you want into your file, then run
-`room.seen_new` (**I have looked at the new version**) so that the newer version is the one compared with. The studio
+name what was changed, added or taken away. Nothing is merged by itself. `room.merge` (**Merge the new version**)
+goes thing by thing (objects, actors, entries, and each of the room's own values): what you did not touch takes the
+new version, what only you changed stays, and what both changed stays yours and is listed. `room.info` and the window
+say beforehand what it would do, and `undo` takes it back. Floor outlines and walk-behinds have no names, so each is
+merged as a whole list. The room's pictures are not made again: where things moved, make them yourself. Or copy what
+you want by hand and run `room.seen_new` (**I have looked at the new version**), so that the newer version is the one
+compared with. The studio
 and the pack check see a generator's changes only once it has been run; for a Tiled map the check imports it itself.
 
 ## The window

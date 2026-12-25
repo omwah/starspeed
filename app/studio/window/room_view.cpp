@@ -896,6 +896,23 @@ void room_view::room_inspector() {
     if (info_["improved_from"].is_string()) {
         dim(tr("rooms.improved", {info_["improved_from"].get<std::string>()}));
         // (What changed is in the list of problems below.)
+        if (const json merging = info_["merge"]; merging.is_object()) {
+            const auto told = [&](const char* list, const char* words) {
+                std::string names;
+                for (const auto& one : merging[list])
+                    names += (names.empty() ? "" : ", ") + one.get<std::string>();
+                if (!names.empty())
+                    dim(tr(words, {names}));
+            };
+            told("takes", "rooms.merge_changed");
+            told("adds", "rooms.merge_added");
+            told("takes_away", "rooms.merge_removed");
+            told("conflicts", "rooms.merge_conflicts");
+            if (merging["pictures"] == true)
+                warn(tr("rooms.merge_pictures"));
+            if (ImGui::Button(tr("rooms.merge").c_str()))
+                change("room.merge", {{"room", room_}});
+        }
         if (info_["generated_changed"] == true && ImGui::Button(tr("rooms.seen_new").c_str()))
             change("room.seen_new", {{"room", room_}});
     } else if (!editable || info_["changed_by_hand"] == true) {

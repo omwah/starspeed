@@ -519,6 +519,89 @@ core::result<std::optional<std::string>> beside(const project& pack, const std::
     return std::move(*there);
 }
 
+/// What merging the new version of a generated set file into a person's own would do.
+struct merge_plan {
+    struct take {
+        std::string list, id; ///< a thing of a list; or, with no list, the room's own value `id`
+        json value;           ///< what it becomes (null: taken away)
+    };
+    std::vector<take> takes;
+    std::vector<std::string> changed, added, removed; ///< what is taken from the new version
+    std::vector<std::string> conflicts;               ///< changed on both sides: yours stay
+    bool moved = false; ///< something that is drawn somewhere is elsewhere in the new version
+
+    json told() const {
+        return {{"takes", changed},
+                {"adds", added},
+                {"takes_away", removed},
+                {"conflicts", conflicts},
+                {"pictures", moved}};
+    }
+};
+
+/// The thing `id` of the list `list` of `set`, or its own value `id` (null: not there).
+json part_of(const json& set, const std::string& list, const std::string& id) {
+    if (list.empty())
+        return set.value(id, json());
+    for (const auto& one : set.value(list, json::array()))
+        if (one.value("id", std::string()) == id)
+            return one;
+    return {};
+}
+
+/// The same in meaning, whatever the order of the keys.
+bool same(const json& a, const json& b) {
+    return nlohmann::json::parse(a.dump()) == nlohmann::json::parse(b.dump());
+}
+
+/// Thing by thing: what you did not touch takes the new version; what you changed stays.
+merge_plan plan_merge(const json& base, const json& mine, const json& now) {
+    merge_plan plan;
+    const auto judge = [&](const std::string& list, const std::string& id,
+                           const std::string& name) {
+        const json was = part_of(base, list, id), yours = part_of(mine, list, id),
+                   made = part_of(now, list, id);
+        if (same(was, made))
+            return;
+        for (const char* key : {"at", "area", "baseline", "layer", "walk_to"})
+            if (!list.empty() && (was.is_object() || made.is_object()) &&
+                !same(was.is_object() ? was.value(key, json()) : json(),
+                      made.is_object() ? made.value(key, json()) : json()))
+                plan.moved = true;
+        if (list.empty() && (id == "walkable" || id == "walk_behinds" || id == "scale"))
+            plan.moved = true;
+        if (same(yours, made))
+            return;
+        if (!same(was, yours)) {
+            plan.conflicts.push_back(name);
+            return;
+        }
+        plan.takes.push_back({list, id, made});
+        (made.is_null() ? plan.removed : was.is_null() ? plan.added : plan.changed).push_back(name);
+    };
+    for (const std::string list : {"objects", "actors", "entries"}) {
+        std::vector<std::string> ids;
+        for (const auto* set : {&base, &now, &mine})
+            for (const auto& one : set->value(list, json::array()))
+                if (const auto id = one.value("id", std::string());
+                    std::ranges::find(ids, id) == ids.end())
+                    ids.push_back(id);
+        for (const auto& id : ids)
+            judge(list, id, (list == "entries" ? "the entry " : "") + id);
+    }
+    std::vector<std::string> keys;
+    for (const auto* set : {&base, &now, &mine})
+        for (const auto& [key, value] : set->items())
+            if (std::ranges::find(keys, key) == keys.end())
+                keys.push_back(key);
+    for (const auto& key : keys)
+        if (key != "format" && key != "objects" && key != "actors" && key != "entries" &&
+            key != "made_by" && key != "made_print" && key != "improved_from" &&
+            key != "base_print")
+            judge("", key, "the room's " + key);
+    return plan;
+}
+
 result info(const project& pack, const room_view& room) {
     std::string hand;
     if (!room.scripts.hand.empty()) {
@@ -578,6 +661,14 @@ result info(const project& pack, const room_view& room) {
 
     const auto now = beside(pack, room.path + ".new");
     const auto base = beside(pack, room.path + ".base");
+    // (What room.merge would do, told before anybody asks for it.)
+    json merging;
+    if (room.set.contains("improved_from") && now && *now && base && *base &&
+        rooms::version_of(**now) != room.set.value("base_print", std::string())) {
+        const auto was = parse_json(**base), made = parse_json(**now);
+        if (was && made)
+            merging = plan_merge(*was, room.set, *made).told();
+    }
     if (now && *now && base)
         if (const auto told = rooms::generated_moved_on(room.path, room.text, *base, **now))
             problems.push_back(*told);
@@ -593,6 +684,7 @@ result info(const project& pack, const room_view& room) {
                  now && *now && base &&
                      rooms::generated_moved_on(room.path, room.text, *base, **now).has_value()},
                 {"script", script},
+                {"merge", merging},
                 {"set", room.set},
                 {"things", things},
                 {"clicks", clicks},
@@ -738,6 +830,78 @@ result seen_new(studio_session& on, const std::string& command, const room_view&
                      {{room.path, std::move(*marked)}, {room.path + ".base", std::move(**now)}});
 }
 
+/// Merges what the generator makes now into a person's own version, thing by thing.
+result merge_new(studio_session& on, const std::string& command, const room_view& room) {
+    if (!room.set.contains("improved_from"))
+        return refuse("The room " + room.name +
+                      " is not marked as an improved version, so there is nothing to merge into. "
+                      "The command room.take_over marks it.");
+    auto now = beside(on.pack, room.path + ".new");
+    auto base = beside(on.pack, room.path + ".base");
+    if (!now)
+        return std::unexpected(now.error());
+    if (!base)
+        return std::unexpected(base.error());
+    if (!*now)
+        return refuse("There is no " + room.path +
+                      ".new to merge. The generator writes it when it is run.");
+    if (!*base || rooms::version_of(**base) != room.set.value("base_print", std::string()))
+        return refuse("Nothing was merged, because the version you started from was not kept in " +
+                      room.path +
+                      ".base, so what you changed cannot be told from what the generator changed. "
+                      "Copy what you want by hand, then run room.seen_new.");
+    if (rooms::version_of(**now) == rooms::version_of(**base))
+        return refuse("There is nothing to merge: what the generator makes is still the version "
+                      "you started from.");
+    const auto was = parse_json(**base), made = parse_json(**now);
+    if (!was || !made)
+        return refuse("Nothing was merged, because " + room.path + (was ? ".new" : ".base") +
+                      " is not JSON that can be read.");
+    const merge_plan plan = plan_merge(*was, room.set, *made);
+    std::string text = room.text;
+    for (const auto& one : plan.takes) {
+        const bool there = !part_of(room.set, one.list, one.id).is_null();
+        if (!one.list.empty() && !there) {
+            const auto set = parse_json(text);
+            if (set && !set->contains(one.list)) {
+                auto started = json_set(text, one.list, json::array());
+                if (!started)
+                    return std::unexpected(started.error());
+                text = std::move(*started);
+            }
+        }
+        const std::string place = one.list.empty() ? one.id
+                                  : there          ? one.list + "/" + one.id
+                                                   : one.list + "/-";
+        auto done =
+            one.value.is_null() ? json_remove(text, place) : json_set(text, place, one.value);
+        if (!done)
+            return std::unexpected(done.error());
+        text = std::move(*done);
+    }
+    // (A list of entries may not be empty.)
+    if (const auto set = parse_json(text);
+        set && set->contains("entries") && (*set)["entries"].empty()) {
+        auto done = json_remove(text, "entries");
+        if (!done)
+            return std::unexpected(done.error());
+        text = std::move(*done);
+    }
+    auto marked = json_set(text, "base_print", rooms::version_of(**now));
+    if (!marked)
+        return std::unexpected(marked.error());
+    auto formed = with_format(std::move(*marked));
+    if (!formed)
+        return std::unexpected(formed.error());
+    json more = plan.told();
+    if (plan.moved)
+        more["note"] = "Things that moved may need the room's pictures made again: merging "
+                       "changes the set file only.";
+    return hold_room(on, command,
+                     {{room.path, std::move(*formed)}, {room.path + ".base", std::move(**now)}},
+                     std::move(more));
+}
+
 result copy_room(studio_session& on, const std::string& command, const room_view& room,
                  const std::string& to) {
     if (auto ok = free_name(on.pack, to); !ok)
@@ -879,6 +1043,8 @@ result run_room(studio_session& on, const std::string& name, const json& args) {
         return take_over(on, name, *room);
     if (name == "room.seen_new")
         return seen_new(on, name, *room);
+    if (name == "room.merge")
+        return merge_new(on, name, *room);
     if (name == "room.copy")
         return copy_room(on, name, *room, text_arg(args, "to"));
     return try_room(on, *room, args);
@@ -933,6 +1099,12 @@ void add_room_commands(std::vector<command>& all) {
          {"room.seen_new",
           true,
           "says you have looked at what the generator makes now for an improved room",
+          {room},
+          run_room},
+         {"room.merge",
+          true,
+          "takes into an improved room what the generator changed and you did not (room.info "
+          "shows what it would do)",
           {room},
           run_room},
          {"room.copy",

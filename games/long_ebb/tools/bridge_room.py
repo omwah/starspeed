@@ -336,8 +336,8 @@ def moved_on(name, path, have, want):
             if not what:
                 return None
     return ("Warning: %s is your own version, and what tools/bridge_room.py makes has changed since you started from it.%s "
-            "Nothing is merged for you: copy what you want from what is made now into your file, then say you have "
-            "looked with the studio's command room.seen_new." % (name, what))
+            "Nothing is merged by itself: the studio's command room.merge takes what you did not change, or copy what "
+            "you want by hand and then run room.seen_new." % (name, what))
 
 
 # ---------------------------------------------------------------------------------------------
