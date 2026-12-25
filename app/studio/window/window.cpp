@@ -132,6 +132,8 @@ int run_window(studio_session& on, const window_options& options) {
             panels.show_talk(options.talk, options.state);
         if (!options.room.empty())
             panels.open_room(options.room, options.select);
+        if (!options.encounter.empty())
+            panels.open_encounter(options.encounter, options.select);
         if (!language_trouble.empty())
             panels.tell(language_trouble);
 

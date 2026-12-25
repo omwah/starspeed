@@ -29,9 +29,10 @@ using json = nlohmann::ordered_json;
 inline constexpr double ticks_a_second = 70.0;
 
 class talk_view;
+class encounter_view;
 
 /// The kind of work the window shows.
-enum class workspace { scene, talk, room };
+enum class workspace { scene, talk, room, encounter };
 
 /// A panel's name to Dear ImGui: its words, and an id that stays the same in every language.
 std::string panel(const char* which);
@@ -95,8 +96,11 @@ public:
     /// Turns to the Room workspace, with the room `name` (empty: the pack's first) and the thing
     /// `select` of it.
     void open_room(const std::string& name, const std::string& select = {});
-    /// After a change to a room.
+    /// After a change to a room, or to an encounter.
     void room_changed();
+    /// Turns to the Encounter workspace, with the encounter `name` (empty: the pack's first) and
+    /// `select` of it (`player`, `ship:<number>`).
+    void open_encounter(const std::string& name, const std::string& select = {});
 
     void open_scene(const std::string& name);
     void seek(std::int64_t tick);
@@ -196,6 +200,7 @@ private:
     float zoom_ = 0; ///< points a tick in the playlist (0: the whole scene fits)
 
     std::unique_ptr<room_view> room_;
+    std::unique_ptr<encounter_view> encounters_;
     texture picture_, asset_;
     std::string asset_shown_;
     selection chosen_;

@@ -1,6 +1,7 @@
 // The window's frame and its panels other than the playlist.
 
 #include "studio/window/app.h"
+#include "studio/window/encounter_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/talk_view.h"
 
@@ -131,18 +132,17 @@ void app::menu_and_transport() {
         if (ImGui::MenuItem(tr("workspace.room").c_str(), nullptr, space_ == workspace::room) &&
             space_ != workspace::room)
             open_room({});
-        for (const char* key : {"workspace.encounter"}) {
-            ImGui::BeginDisabled();
-            ImGui::MenuItem(tr(key).c_str());
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("%s", tr("workspace.not_built").c_str());
-        }
+        if (ImGui::MenuItem(tr("workspace.encounter").c_str(), nullptr,
+                            space_ == workspace::encounter) &&
+            space_ != workspace::encounter)
+            open_encounter({});
         std::string where = pack_name_;
         if (space_ == workspace::talk && !talk_->chosen().empty())
             where += "   dialog/" + talk_->chosen();
         else if (space_ == workspace::room && !room_->room().empty())
             where += "   rooms/" + room_->room();
+        else if (space_ == workspace::encounter && !encounters_->encounter().empty())
+            where += "   encounters/" + encounters_->encounter();
         else if (space_ == workspace::scene && !scene_.empty())
             where += "   scenes/3d/" + scene_;
         ImGui::SetCursorPosX(ImGui::GetWindowWidth() - ImGui::CalcTextSize(where.c_str()).x - 12);
@@ -256,12 +256,21 @@ void app::menu_and_transport() {
         ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
     ImGui::SameLine(0, 8);
-    ImGui::BeginDisabled(unsaved || (space_ == workspace::talk) ||
-                         (timed ? scene_.empty() : room_->room().empty()));
+    const bool nothing = space_ == workspace::talk       ? true
+                         : space_ == workspace::room     ? room_->room().empty()
+                         : space_ == workspace::encounter ? encounters_->encounter().empty()
+                                                          : scene_.empty();
+    ImGui::BeginDisabled(unsaved || nothing);
     ImGui::PushStyleColor(ImGuiCol_Button, colour::cream);
     ImGui::PushStyleColor(ImGuiCol_Text, colour::back);
-    if (ImGui::Button(tr("button.play_in_game").c_str(), ImVec2(0, h - 2)))
-        space_ == workspace::room ? room_->play_in_game() : play_in_game();
+    if (ImGui::Button(tr("button.play_in_game").c_str(), ImVec2(0, h - 2))) {
+        if (space_ == workspace::room)
+            room_->play_in_game();
+        else if (space_ == workspace::encounter)
+            encounters_->try_it();
+        else
+            play_in_game();
+    }
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
     ImGui::End();
@@ -284,8 +293,9 @@ void app::hint_bar() {
     std::string hint = hint_;
     std::replace(hint.begin(), hint.end(), '\n', ' ');
     if (hint.empty())
-        hint = tr(space_ == workspace::talk   ? "talk.hint.start"
-                  : space_ == workspace::room ? "rooms.hint"
+        hint = tr(space_ == workspace::talk        ? "talk.hint.start"
+                  : space_ == workspace::room      ? "rooms.hint"
+                  : space_ == workspace::encounter ? "encounter.hint"
                                               : "hint.start");
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(hint_bad_ ? colour::bad : colour::text), "%s",
                        hint.c_str());
@@ -335,7 +345,7 @@ void app::dock() {
     ImGui::PopStyleVar();
     // (In the order of `workspace`.)
     const ImGuiID spaces[] = {ImGui::GetID("dock"), ImGui::GetID("dock_talk"),
-                              ImGui::GetID("dock_room")};
+                              ImGui::GetID("dock_room"), ImGui::GetID("dock_encounter")};
     const ImGuiID space = spaces[static_cast<int>(space_)];
     // (The other workspaces' arrangements are kept while they are not shown. One not made yet is
     // left alone: keeping it would make it empty, and its panels would then float.)
@@ -352,6 +362,8 @@ void app::dock() {
             talk_view::arrange(space, size);
         else if (space_ == workspace::room)
             room_view::arrange(space, size);
+        else if (space_ == workspace::encounter)
+            encounter_view::arrange(space, size);
         else
             arrange_scene(space, size);
         ImGui::DockBuilderFinish(space);

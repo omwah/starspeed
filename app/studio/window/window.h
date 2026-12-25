@@ -18,6 +18,7 @@ struct window_options {
     std::string talk;      ///< a conversation to open the Talk workspace at (empty: the scenes)
     std::string state;     ///< and a state of it
     std::string room;      ///< the Room workspace is shown, with this room (empty: it is not)
+    std::string encounter; ///< the Encounter workspace is shown, with this one (empty: it is not)
     std::string language = "en"; ///< the language of the window's words
     std::filesystem::path shot;  ///< draw the window into this .png with no window shown, and end
     int width = 1600, height = 900; ///< the window's size

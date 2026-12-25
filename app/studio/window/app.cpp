@@ -1,5 +1,7 @@
 #include "studio/window/app.h"
 
+#include "studio/window/encounter_view.h"
+
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/window/strings.h"
 #include "studio/window/talk_view.h"
@@ -146,6 +148,16 @@ void app::open_room(const std::string& name, const std::string& select) {
     room_->open(name);
     if (!select.empty())
         room_->select(select);
+}
+
+void app::open_encounter(const std::string& name, const std::string& select) {
+    leave_scene();
+    space_ = workspace::encounter;
+    if (!encounters_)
+        encounters_ = std::make_unique<encounter_view>(*this, on_, renderer_);
+    encounters_->open(name);
+    if (!select.empty())
+        encounters_->select(select);
 }
 
 void app::room_changed() {
@@ -299,6 +311,8 @@ void app::changed() {
         read_pack();
         if (space_ == workspace::talk)
             talk_->reload();
+        else if (space_ == workspace::encounter)
+            encounters_->open({});
         else
             room_->open({});
         return;
@@ -332,6 +346,7 @@ void app::show_talk(const std::string& name, const std::string& state) {
 }
 
 void app::reload() {
+    on_.encounters.reset(); // (the species' scripts may have changed)
     changed();
 }
 
@@ -546,6 +561,8 @@ void app::frame() {
         talk_->frame();
     } else if (space_ == workspace::room) {
         room_->frame();
+    } else if (space_ == workspace::encounter) {
+        encounters_->frame();
     } else {
         if (scene_stale_)
             changed();
