@@ -355,15 +355,21 @@ TEST(long_ebb_live_call, a_caller_left_waiting_drops_the_call_and_says_so_next_t
     const auto standing = g.game.var("species.2.standing");
     g.press_key("key:o");
     ASSERT_TRUE(g.until(live_call::state::waiting));
-    g.run(2000);
+    g.run(40);
+    keep_if_asked(g, "drop_1_waiting");
+    g.run(1960);
     EXPECT_EQ(g.where(), live_call::state::waiting);
     g.run(250);
     ASSERT_EQ(g.call(), nullptr) << "thirty seconds, and the caller drops it";
+    g.run(20);
+    keep_if_asked(g, "drop_2_dropped");
     EXPECT_EQ(g.game.var("mod.long-ebb.cut_vellid"), 1);
     EXPECT_EQ(g.game.var("species.2.standing"), standing) << "it costs nothing";
     g.press_key("key:o");
     ASSERT_NE(g.call(), nullptr);
     EXPECT_EQ(g.call()->talk()->runner().current()->id, "cut_off");
+    g.run(150);
+    keep_if_asked(g, "drop_3_next_greeting");
     EXPECT_EQ(g.game.var("mod.long-ebb.cut_vellid"), 0) << "it is said once";
 }
 
@@ -401,12 +407,15 @@ TEST(long_ebb_live_call, the_warden_calls_as_a_loan_comes_home) {
     EXPECT_EQ(g.game.var("mod.long-ebb.hail"), 1);
     ASSERT_EQ(g.game.run.game->offered_call(), warden);
     ASSERT_TRUE(cockpit_here(g));
+    keep_if_asked(g, "warden_1_ringing");
     g.press_key("key:o");
     ASSERT_NE(g.call(), nullptr);
     EXPECT_EQ(g.call()->species(), warden);
     EXPECT_EQ(g.call()->talk()->runner().current()->id, "hail_first");
     EXPECT_EQ(g.game.var("mod.long-ebb.hail"), 0);
     EXPECT_FALSE(g.game.run.game->offered_call());
+    g.run(150);
+    keep_if_asked(g, "warden_2_speaking");
     // (The same loan brought home again is not called about.)
     g.game.run.session->screens().pop();
     ASSERT_TRUE(g.game.fly_to(1));
@@ -426,6 +435,8 @@ TEST(long_ebb_live_call, with_all_three_aboard_the_warden_offers_the_bridge) {
     ASSERT_TRUE(cockpit_here(g));
     ASSERT_TRUE(g.full_screen());
     ASSERT_EQ(g.call()->talk()->runner().current()->id, "hail_aboard");
+    g.run(30);
+    keep_if_asked(g, "warden_3_come_aboard");
     ASSERT_TRUE(g.game.say("I'll come aboard."));
     for (int tick = 0; tick < 600 && g.game.walk->screen_name() != "room.bridge"; ++tick)
         g.run(1);

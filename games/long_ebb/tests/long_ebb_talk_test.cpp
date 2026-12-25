@@ -199,6 +199,9 @@ std::vector<vars_map> starts_of(const games::dialog::conversation& graph) {
         for (int round = 0; round < 12; ++round) {
             auto v = base;
             for (const auto& [name, value] : asked) {
+                // (The calls' flags have their own situations below.)
+                if (name.starts_with("mod.long-ebb."))
+                    continue;
                 seed = seed * 1664525u + 1013904223u;
                 if (!name.starts_with("have.") && name != "ebb.place" &&
                     !name.ends_with(".standing"))
@@ -213,6 +216,24 @@ std::vector<vars_map> starts_of(const games::dialog::conversation& graph) {
         for (const char* loan : held)
             v[std::string("have.") + loan] = 1;
         v["species.5.met"] = 1;
+        out.push_back(std::move(v));
+    }
+    // (The Warden's calls: each with the Warden met and as many loans aboard as it tells of.)
+    for (int hail = 1; hail <= 3; ++hail) {
+        auto v = bases.front();
+        v["species.5.met"] = 1;
+        v["mod.long-ebb.hail"] = hail;
+        int held = 0;
+        for (const char* loan : {"tide_chart", "keel_weld", "wake_line"})
+            if (held++ < hail)
+                v[std::string("have.") + loan] = 1;
+        out.push_back(std::move(v));
+    }
+    {
+        // (And the Warden hung up on.)
+        auto v = bases.front();
+        v["species.5.met"] = 1;
+        v["mod.long-ebb.cut_warden"] = 1;
         out.push_back(std::move(v));
     }
     for (const auto& base : {bases.front(), bases[1], bases[3], bases.back()})

@@ -123,8 +123,8 @@
         {"text": 5, "target": "status", "effects": [{"var": "ebb.sheltered_by", "set": 0}]}
       ]
     },
-    "hail_first": {"node": 11, "on_enter": [{"var": "mod.long-ebb.hail", "set": 0}], "continue": "$end"},
-    "hail_second": {"node": 12, "on_enter": [{"var": "mod.long-ebb.hail", "set": 0}], "continue": "$end"},
+    "hail_first": {"node": 11, "on_enter": [{"var": "mod.long-ebb.hail", "set": 0}], "continue": "status"},
+    "hail_second": {"node": 12, "on_enter": [{"var": "mod.long-ebb.hail", "set": 0}], "continue": "status"},
     "hail_aboard": {"node": 13, "on_enter": [{"var": "mod.long-ebb.hail", "set": 0}], "list": [{"text": 4, "target": "$end", "actions": ["ending"]}, {"text": 12, "target": "$end"}, {"text": 5, "target": "status"}], "choices": [{"target": "$end"}]},
     "cut_off": {"node": 14, "on_enter": [{"var": "mod.long-ebb.cut_warden", "set": 0}], "continue": "status"}
   },

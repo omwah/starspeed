@@ -289,6 +289,10 @@ double title_seconds() {
 ::testing::AssertionResult refuel(play& game) {
     if (!game.talk_with(5))
         return ::testing::AssertionFailure() << "the Warden's talk does not open";
+    // (A loan brought home is remarked on first, where its call was not taken.)
+    if (game.state() == "hail_first" || game.state() == "hail_second")
+        if (!game.say("Go on"))
+            return ::testing::AssertionFailure() << "the Warden's news is not left";
     if (auto said = game.say_all({"Fuel", "Go on", "Leave"}); !said)
         return said;
     return game.fuel() == 360 ? ::testing::AssertionSuccess()

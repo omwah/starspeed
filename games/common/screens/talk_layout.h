@@ -189,8 +189,8 @@ struct talk_layout {
         int ring_every_ticks = 210; ///< how often a call that is offered rings
         /// The console's line as an answer is wanted and again ten seconds before the call drops,
         /// and as a call is offered; `%s` is the caller's name.
-        std::string waiting_words = "%s is waiting for your answer. O.";
-        std::string ringing_words = "%s is calling. O: answer.";
+        std::string waiting_words = "%s: waiting for your answer. O.";
+        std::string ringing_words = "Call from %s. O: answer.";
         std::string ringing_light = "Incoming: %s"; ///< the light over the window as it rings
         /// The strip over the call in a fight; `%d` is what the hull has left.
         std::string hull_words = "Hull %d";
