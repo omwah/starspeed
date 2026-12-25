@@ -108,7 +108,7 @@
                 },
                 "camera": {
                     "description":
-                        "A view of layouts/cinematic.json, by its id. Checked, and not used yet.",
+                        "The view of layouts/cinematic.json, by its id, that shows the approach to this port.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64

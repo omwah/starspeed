@@ -18,6 +18,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -86,15 +87,20 @@ public:
     //
     // A view's `auto` names the events that show it by itself: a craft launched (`launch`) or
     // taken back in (`recall_home`), the ship out of the drive in a system (`arrive`), docked
-    // (`docked`) or lost (`destroyed`; `dock_approach` is read and kept, and nothing shows it
-    // yet). An event noted in a tick is answered at the end of that tick: the first view whose
-    // `auto` names it and that is for what is flown shows for its seconds (whole seconds of the
-    // game's tick rate; `docked`: as long as the ship stays docked), and then the view the pilot
-    // had comes back (or the ordinary view). Only with the player's `automatic` choice on and the
-    // views not off. Not while a hostile ship is within the radar's longest range (a loss is
-    // shown whatever is near), not while another shot is shown (a loss replaces it), and one the
-    // pilot picked is only covered, and comes back. It is drawing only: the fight and its hash
-    // are the same with and without.
+    // (`docked`), coming in to a docking port (`dock_approach`) or lost (`destroyed`). An event
+    // noted in a tick is answered at the end of that tick: the first view whose `auto` names it and
+    // that is for what is flown shows for its seconds (whole seconds of the game's tick rate;
+    // `docked` and `dock_approach` with 0: as long as the ship stays docked, or coming in), and
+    // then the view the pilot had comes back (or the ordinary view). Only with the player's
+    // `automatic` choice on and the views not off. Not while a hostile ship is within the radar's
+    // longest range (a loss is shown whatever is near), not while another shot is shown (a loss
+    // replaces it, and the docking replaces its own approach), and one the pilot picked is only
+    // covered, and comes back. It is drawing only: the fight and its hash are the same with and
+    // without.
+    //
+    // The approach begins as the ship comes within a port's `guide` from outside it (the screen's
+    // own watch, not the fight's event, which is told at `approach`), with the port's `camera` if
+    // it names one. It is flown through: the flying keys and turns do not end it.
 
     /// `what` has happened (`body`: the scenery body a docking is at, where it matters).
     void note_cinematic_event(cinematic_event what, int body = -1) override;
@@ -346,6 +352,7 @@ private:
     struct cinematic_note {
         cinematic_event what;
         int body;
+        int port = -1; ///< of an approach: the port's number on the body
     };
     std::vector<cinematic_note> cinematic_notes_; ///< noted this tick, not yet answered
     int cinematic_before_ = -1;    ///< the view the pilot had under the shot shown, or -1
@@ -354,6 +361,17 @@ private:
     cinematic_event cinematic_event_ = cinematic_event::launch;
     int cinematic_event_body_ = -1; ///< where the docking is
     bool cinematic_loss_ = false;   ///< the shot shown is of the loss of the ship
+    int cinematic_event_port_ = -1; ///< the port an approach is to
+    /// The docking ports the ship was within `guide` of (and has not since left by a quarter more
+    /// than that), as body and port; an approach begins when one is new here.
+    std::vector<std::pair<int, int>> ports_near_;
+    bool ports_looked_ = false; ///< where the ship began is no coming in
+    void watch_ports();
+    /// The shot of a docking's approach is shown.
+    bool approach_shown() const;
+    /// Where what the ship is docking with is: the mark of the port that holds it, that it is
+    /// coming in to or that it has docked at.
+    std::optional<combat::wide::vec> docking_mark() const;
     /// Shows view `index` (see `show_cinematic`); `loss` allows it while the ship breaks up.
     bool begin_cinematic(int index, bool automatic, bool loss);
     /// Answers the events noted this tick, and ends a shot that is over.

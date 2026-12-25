@@ -330,6 +330,24 @@ wide_world::port_reading wide_world::measure_port(int index, int port,
     return r;
 }
 
+std::vector<wide_world::port_ref> wide_world::docking_ports() const {
+    std::vector<port_ref> out;
+    for (const auto& [index, extra] : extras_)
+        for (std::size_t port = 0; port < extra.ports.size(); ++port)
+            out.push_back({index, static_cast<int>(port)});
+    return out;
+}
+
+std::optional<wide_world::port_range> wide_world::port_range_of(int index, int port) const {
+    const auto found = extras_.find(index);
+    if (count == 0 || found == extras_.end() || index < 0 || index >= count || port < 0 ||
+        static_cast<std::size_t>(port) >= found->second.ports.size())
+        return std::nullopt;
+    const auto& dock = found->second.ports[static_cast<std::size_t>(port)].dock;
+    return port_range{measure_port(index, port, dock).distance,
+                      i64{dock.guide > 0 ? dock.guide : dock.approach} << fine_shift};
+}
+
 std::optional<wide_world::port_reading> wide_world::read_port() const {
     std::optional<port_reading> nearest;
     if (count == 0 || bodies[0].state() == 0 || clamp_)

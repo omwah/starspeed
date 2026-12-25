@@ -121,10 +121,10 @@ struct dock_spec {
     /// How near the mark the reading for the pilot begins (`read_port`), units; 0: `approach`.
     /// Only the screen reads it.
     std::int32_t guide = 0;
-    bool clamp = false;                 ///< the ship is held on docking
-    std::int32_t settle = 15;           ///< frames the clamp draws the ship in, 0 to 600
-    std::int32_t release_speed = 13;    ///< speed units, 0 to 255
-    std::int32_t release_frames = 30;   ///< frames the push lasts, 0 to 600
+    bool clamp = false;               ///< the ship is held on docking
+    std::int32_t settle = 15;         ///< frames the clamp draws the ship in, 0 to 600
+    std::int32_t release_speed = 13;  ///< speed units, 0 to 255
+    std::int32_t release_frames = 30; ///< frames the push lasts, 0 to 600
     /// The way a released ship is pushed, in the body's frame (any length); all zero: from the
     /// body's middle through the mark.
     std::array<std::int32_t, 3> out{};
@@ -332,6 +332,15 @@ public:
     /// The nearest port, within its `guide`, that could take the ship: none for a port the ship
     /// has docked at or been let go by, none while a clamp holds it. Changes nothing.
     std::optional<port_reading> read_port() const;
+    /// How far the middle of the player's ship is from a port's mark, and how near the port begins
+    /// to guide the pilot (`guide`, else `approach`), both in fine units; none where the body has
+    /// no such port. Changes nothing.
+    struct port_range {
+        std::int64_t distance = 0, guide = 0;
+    };
+    std::optional<port_range> port_range_of(int index, int port) const;
+    /// Every docking port of the bodies of scenery, in the bodies' order.
+    std::vector<port_ref> docking_ports() const;
     std::optional<port_ref> clamped_to() const;
     /// Lets the held ship go, at once, and begins the push away. False when no port holds it.
     /// `undocked` is told in the next frame.

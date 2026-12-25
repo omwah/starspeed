@@ -227,6 +227,10 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
                 port.release_frames = joined.release_frames;
                 port.out = joined.out.value_or(std::array<int, 3>{});
                 port.docked = joined.docked;
+                if (const auto* const rules = content.ports())
+                    if (const auto rule = rules->ports.find(std::string(system) + "." + joined.id);
+                        rule != rules->ports.end())
+                        port.camera = rule->second.camera;
                 body.ports.push_back(std::move(port));
             }
             if (!ark->lit_from_eye)

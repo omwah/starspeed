@@ -6296,6 +6296,22 @@ TEST(long_ebb_cockpit, nearing_the_arks_airlock_the_readout_and_its_lamps_guide_
     EXPECT_FALSE(world.read_port());
     const int without = lamps();
 
+    // Coming within the guide brings the approach's view, over which the readout is drawn.
+    const auto approach = games::screens::cinematic_event::dock_approach;
+    put(2200, 300, 90, 3000);
+    game.walk->run_ticks(60);
+    EXPECT_EQ(cockpit->cinematic_shot_event(), approach);
+    put(2200, 300, 90, 3000);
+    game.walk->run_ticks(4);
+    shoot_full(game.walk->picture(), "approach_far.png");
+    put(600, 80, 30, 1000);
+    game.walk->run_ticks(60);
+    put(600, 80, 30, 1000);
+    game.walk->run_ticks(4);
+    EXPECT_EQ(cockpit->cinematic_shot_event(), approach);
+    shoot_full(game.walk->picture(), "approach_near.png");
+    cockpit->end_cinematic(); // (the readout in the cockpit, from here)
+
     put(1200, 200, 60, 5000);
     game.walk->run_ticks(4);
     ASSERT_TRUE(world.read_port());
@@ -6328,4 +6344,23 @@ TEST(long_ebb_cockpit, nearing_the_arks_airlock_the_readout_and_its_lamps_guide_
     ASSERT_TRUE(world.clamped_to());
     EXPECT_FALSE(world.read_port());
     shoot_full(game.walk->picture(), "readout_gone_docked.png");
+
+    // Let go, off and in again: the approach's view goes on into the docking's, and ends.
+    ASSERT_TRUE(press(*game.walk, "key:u"));
+    game.walk->run_ticks(200);
+    put(4000, 0, 0, 0);
+    game.walk->run_ticks(20);
+    put(600, 40, 20, 500);
+    game.walk->run_ticks(60);
+    ASSERT_EQ(cockpit->cinematic_shot_event(), approach);
+    put(20, 5, 3, 0);
+    for (int tick = 0; tick < 300 && !world.clamped_to(); ++tick)
+        game.walk->run_ticks(1);
+    ASSERT_TRUE(world.clamped_to());
+    game.walk->run_ticks(30);
+    EXPECT_EQ(cockpit->cinematic_shot_event(), games::screens::cinematic_event::docked);
+    shoot_full(game.walk->picture(), "approach_docked.png");
+    game.walk->run_ticks(400);
+    EXPECT_LT(cockpit->cinematic_shown(), 0) << "the console is back";
+    shoot_full(game.walk->picture(), "approach_console_back.png");
 }

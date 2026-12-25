@@ -45,6 +45,8 @@ struct wide_scenery_bodies {
             int settle_frames = 15, release_speed = 13, release_frames = 30;
             std::array<int, 3> out{};
             std::string docked; ///< what the console says on docking here (empty: the usual)
+            /// The cinematic view that shows the approach (empty: the first with `dock_approach`).
+            std::string camera;
         };
         std::vector<port_item> ports;
         int bump_speed = 0, bump_percent = 100; ///< the hull's blow on a body with ports

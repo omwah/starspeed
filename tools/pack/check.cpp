@@ -1552,11 +1552,14 @@ private:
                 // (A speed unit is an eighth of a unit of distance a frame.)
                 const int pushed = port.release_speed * port.release_frames / 8;
                 if (port.clamp && pushed > port.approach)
-                    add_warning(std::string(games::supply::ports_path), "'ports' '" + system + "." + port.id + "'",
+                    add_warning(
+                        std::string(games::supply::ports_path),
+                        "'ports' '" + system + "." + port.id + "'",
                         "The push away from this clamp goes " + std::to_string(pushed) +
                             " units, and the hull is solid again " + std::to_string(port.approach) +
                             " units from the mark, so a released ship may be thrown aside. Give an "
-                            "'approach' of at least " + std::to_string(pushed) +
+                            "'approach' of at least " +
+                            std::to_string(pushed) +
                             ", or a smaller 'release_speed' or 'release_frames'.");
             }
         }

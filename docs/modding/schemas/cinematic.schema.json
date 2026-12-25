@@ -93,7 +93,7 @@
               "additionalProperties": false,
               "required": ["on"],
               "properties": {
-                "on": {"description": "launch (a craft leaves its bay), recall_home (a craft is taken back in), arrive (out of the drive in a system), docked, destroyed, or dock_approach (a targeted port's corridor is entered).", "enum": ["launch", "recall_home", "arrive", "docked", "destroyed", "dock_approach"]},
+                "on": {"description": "launch (a craft leaves its bay), recall_home (a craft is taken back in), arrive (out of the drive in a system), docked, destroyed, or dock_approach (the ship comes within a docking port's guide).", "enum": ["launch", "recall_home", "arrive", "docked", "destroyed", "dock_approach"]},
                 "seconds": {"description": "How long the shot lasts, whole seconds (default 4). 0: as long as the event lasts; only docked and dock_approach.", "type": "integer", "minimum": 0, "maximum": 60}
               }
             }
