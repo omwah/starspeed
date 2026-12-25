@@ -59,10 +59,10 @@ licence = "CC0-1.0"
 [[file]]
 path = "pictures/bridge_room.png"
 generator = "tools/pictures.py"
-command = "blender --background --factory-startup --python tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
+command = "python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns && blender --background --factory-startup --python tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/warden.py", "clusters/1.json", "content/cockpit.json", "tools/systems.py", "tools/system_bodies.py", "tools/suns.py", "tools/bodies.py", "tools/harbour_world.py", "tools/far_world.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py"]
 seed = 1161
-sha256 = "d04c4a27929cdc935bd9420c5f99b4b129cd7e1cda0e50bcffcf00c474a663e1"
+sha256 = "b06bfae8412a3215f5280203b62e733318ad3c9700eba16b0597a72bc7cc4a97"
 licence = "CC0-1.0"
 
 [[file]]
@@ -728,7 +728,7 @@ generator = "tools/bridge_planet.py"
 command = "blender --background --factory-startup --python tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build ."
 inputs = ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb", "pictures/bridge_room.png", "tools/pilot_schemes.json", "tools/palette.json"]
 seed = 1
-sha256 = "6beedf80cd6035ed18695356c467a0d8a9df6628c9c607253fc3cb218276ec37"
+sha256 = "cd83c059cfa596349c2f4e1293cd977647326a4243f37a47d20799012d917a52"
 licence = "CC0-1.0"
 
 [[file]]

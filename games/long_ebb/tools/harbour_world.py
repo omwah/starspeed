@@ -6,7 +6,7 @@ dust along its parallels, and one long dry rift with two arms.
 
 Writes <game dir>/models/harbour_world.glb, Harbour's world in the set `bodies` (tools/bodies3d.py writes the list).
 The second writes <build dir>/harbour_world.npz, the same ground on a ball cut finer, for Harbour's page
-(tools/systems.py). It is made as the world the ark is bound
+(tools/systems.py) and the window of the bridge (tools/bridge_room.py). It is made as the world the ark is bound
 for is (tools/far_world.py: a round ball of small triangles, each of one ground, each ground a run of eight tones of
 its own colours), from the same heights with their water gone: no sea, ice or cloud. The dark uplands are the
 highest of tools/bodies.py's own noise for Harbour. No lamp is on it: its night side is dark. Standard library and
@@ -71,7 +71,8 @@ def ground_of(faces):
 
 
 def page(build):
-    """The page's ball, of radius 1: its points, its triangles and the ground of each, by its place in GROUNDS."""
+    """The page's ball, of radius 1: its points, its triangles and the ground of each, by its place in GROUNDS; and
+    the radius the model's ball has."""
     faces = F.globe(PAGE_CUT)
     made = ground_of(faces)
     corners = np.round(faces * np.where(made == "rift", RIFT_DEPTH, 1.0)[:, None, None], 6).reshape(-1, 3)
@@ -79,7 +80,7 @@ def page(build):
     names = list(GROUNDS)
     np.savez(os.path.join(build, "harbour_world.npz"), points=points, faces=order.reshape(-1, 3),
              grounds=np.searchsorted(sorted(names), made), names=np.array(sorted(names)),
-             colours=np.array([GROUNDS[name] for name in sorted(names)]))
+             colours=np.array([GROUNDS[name] for name in sorted(names)]), radius=RADIUS)
     print("harbour_world.npz %d triangles" % len(faces))
 
 

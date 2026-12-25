@@ -45,8 +45,12 @@ def entries():
     for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame"):
         out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
     # the ark's bridge as a room: its picture and its set file (the three pilots' sheets are below)
-    bridge = BLENDER + "tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
-    inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
+    # (what its window shows is worked out first: Harbour's world as its page has it, and its sun)
+    bridge = (HARBOUR_FIRST + "python3 tools/system_bodies.py . tools/build harbour --suns && " + BLENDER
+              + "tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room")
+    inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json", "content/cockpit.json", "tools/systems.py",
+                            "tools/system_bodies.py", "tools/suns.py", "tools/bodies.py", "tools/harbour_world.py",
+                            "tools/far_world.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py"]
     out.append(("pictures/bridge_room.png", "tools/pictures.py", bridge, inputs, sum(b"bridge_room")))
     out.append(("rooms/bridge.json", "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py"], None))
     body = ["tools/warden_body/%s" % n for n in ("bridge_warden.py", "bridge_warden_sheet.py", "warden_frames.py", "figure.py", "eyes.py",
