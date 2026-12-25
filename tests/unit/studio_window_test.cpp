@@ -307,6 +307,22 @@ TEST(StudioStage, ATimelineIsDrawnAsTheGameDrawsItAndIsHeard) {
     EXPECT_EQ(*std::max_element(loudest.begin(), loudest.begin() + 69), 0);
     EXPECT_GT(*std::max_element(loudest.begin() + 100, loudest.begin() + 180), 0);
     EXPECT_EQ(*std::max_element(loudest.begin() + 215, loudest.end()), 0);
+
+    // A tune on the timeline is heard too.
+    ASSERT_TRUE(studio::run_command(on, "clip.add",
+                                    {{"scene", "fly_by"},
+                                     {"clip", {{"at", 0}, {"kind", "music"}, {"cue", "music.title"}}}}));
+    ASSERT_TRUE(studio::run_command(on, "save", json::object()));
+    auto with_music = studio::stage::open(on.pack, nullptr);
+    ASSERT_TRUE(with_music) << with_music.error().message;
+    ASSERT_TRUE((*with_music)->play("fly_by", ""));
+    int tune = 0;
+    (*with_music)->listen([&](std::span<const std::int16_t> samples) {
+        for (const std::int16_t sample : samples)
+            tune = std::max(tune, std::abs(int{sample}));
+    });
+    ASSERT_TRUE((*with_music)->seek(60));
+    EXPECT_GT(tune, 0);
 }
 
 TEST(StudioPanels, AClipIsShownChosenAndDeletedByItsKey) {
