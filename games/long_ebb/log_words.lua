@@ -52,6 +52,12 @@ return {
       saw_herd = "The Sesh herd grazes behind Slag's far shadow.",
     },
   },
+  calls = {
+    warden = "Warden: The line dropped. Call when you can; the days do not wait.",
+    vellid = "Vellid: Clause one: you closed the record. It is entered.",
+    orrow = "Orrow: You walked off mid-weighing. The clans weigh that too.",
+    sesh = "Sesh: Gone already? Rude, little tug. We will remember. A bit.",
+  },
   items = {
     tide_chart = {"Tide chart", "Tide charts"},
     keel_weld = {"Keel weld", "Keel welds"},

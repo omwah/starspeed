@@ -294,6 +294,16 @@
         "{pilot}. It is spelled as you say it."
       ],
       "right": ["Go on"]
+    },
+    {
+      "name": "cut_off",
+      "prose": [
+        "Clause one: you are noted. Clause two: you",
+        "closed the record while it was speaking,",
+        "and that is noted also. Clause three:",
+        "proceed."
+      ],
+      "right": ["Go on"]
     }
   ]
 }

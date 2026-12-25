@@ -58,6 +58,7 @@ def build():
         key=lambda d: d["day"])
     data = {
         "log": screens["log"],
+        "calls": screens["calls"],
         "items": {item: screens["names"]["items"][item] for item in LOANS},
         "loans": LOANS,
         "peoples": [{"key": species[n], "name": screens["names"]["species"][str(n)]} for n in PEOPLES],
