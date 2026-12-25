@@ -1,20 +1,10 @@
-"""The Warden of the Patient Hand, built in code for Blender: the ark's old steward at its chart desk.
+"""The Warden of the Patient Hand, built in code for Blender: its head, its cap and its desk.
 
-views.py calls `build(frame)` after the bridge is built, so the figure is lit by the bridge's own
-lamps; rooms.py renders each frame as warden.<frame>.png, pictures.py packs them (it reads FRAMES
-and COLUMNS from here) and speaker_sprites.py keeps the frames of LOOP whose jaw is shut, which it
-plays both while it speaks and while it is silent: the Warden's mouth is kept shut (it reads LOOP,
-TICKS and the poses' jaws). That
-is why Blender's modules are only asked for inside the functions that build.
-
-The steward is a machine the first crew built to keep the ark, wearing what the last captain left
-it: the cap, and a watch mantle over a buttoned coat. Its face is an enamel mask, cracked across
-the brow and mended with brass; the jaw is a puppet's, and drops when it speaks. One arm still has
-its sleeve; the other is bare rods and a cable. A lamp at the mantle's clasp rises and falls as it
-breathes. Each frame is a pose (POSES); the loop strings them into a long turn of standing,
-speaking, counting three on its fingers, bowing its head, looking to the window, bending to the
-keys, offering its open hands, and a hand laid on the lamp. The poses with the jaw open are rendered
-but not played: on the translator the jaw stays shut.
+warden_body/figure.py makes the whole Warden of it: it takes the head (its mask and jaw, with the face of
+warden_body/owl.py) and puts it on a body of its own, for the room walked about and for the calls alike.
+bridge_room.py takes the desk. `build(pose)` makes both; a pose is a dictionary (REST has every name), and what
+`FACE` says decides the face. `lamps()` is the light the figure has for itself behind its desk. Blender's modules are
+only asked for inside the functions that build.
 """
 import math
 
@@ -26,7 +16,8 @@ REST = dict(
     yaw=0.0,         # the head turned (positive: to the picture's right)
     pitch=0.0,       # the head bowed (positive: down)
     roll=0.0,        # the head tilted to its shoulder
-    jaw=0.0,         # 0 shut, 1 dropped
+    jaw=0.0,         # 0 shut, 1 as wide as it opens
+    purse=0.0,       # 0 the mouth its full width, 1 the shutters slid in: the narrow mouth of "oo" and "w"
     lids=0.18,       # 0 wide, 1 shut
     brow=0.0,        # the lids' slant: positive grave (inner ends up), negative stern
     eyes=1.0,        # how bright the eyes burn
@@ -35,58 +26,6 @@ REST = dict(
     left="desk",     # the sleeved arm: desk, keys, offer, heart
     keys=0,          # which of the desk's keys are lit
 )
-
-POSES = [
-    dict(),                                                                             # 0 standing, breathed out
-    dict(breath=0.5, lamp=1.25),                                                        # 1
-    dict(breath=1.0, lamp=1.5, keys=1),                                                 # 2 breathed in
-    dict(breath=0.5, lids=1.0, eyes=0.0, lamp=1.25),                                    # 3 a blink
-    dict(jaw=0.45, breath=0.5, keys=1),                                                 # 4 speaking
-    dict(jaw=1.0, pitch=0.05, breath=0.3, roll=-0.03),                                  # 5
-    dict(jaw=0.6, roll=0.05, yaw=0.08, breath=0.8, keys=2),                             # 6
-    dict(right="half", jaw=0.5, yaw=-0.12, breath=0.6, keys=2),                         # 7 the hand comes up
-    dict(right="three", jaw=1.0, yaw=-0.16, roll=-0.05, breath=0.8, keys=2),            # 8 three things
-    dict(right="three", yaw=-0.1, roll=-0.03, breath=0.4, lids=0.3, keys=3),            # 9
-    dict(pitch=0.3, lids=0.62, brow=0.5, eyes=0.5, lamp=0.5, breath=0.1, keys=3),       # 10 grave: the head bowed
-    dict(pitch=0.24, jaw=0.5, lids=0.5, brow=0.5, eyes=0.6, lamp=0.55, breath=0.3,
-         keys=3),                                                                       # 11 grave, speaking
-    dict(yaw=-0.62, pitch=-0.04, sway=-0.12, lids=0.35, brow=0.4, eyes=0.7, lamp=0.6,
-         breath=0.5, keys=4),                                                           # 12 looking to the window
-    dict(lean=0.2, pitch=0.16, jaw=0.9, right="keys", left="keys", brow=-0.5, lids=0.1,
-         eyes=1.3, breath=0.7, keys=5),                                                 # 13 hurried: at the keys
-    dict(lean=0.16, pitch=0.3, jaw=0.25, right="keys", left="desk", brow=-0.5, lids=0.3,
-         yaw=-0.14, eyes=1.3, breath=0.3, keys=6),                                      # 14
-    dict(right="offer", left="offer", pitch=-0.08, jaw=0.6, lids=0.05, eyes=1.2,
-         lamp=1.4, breath=0.9, keys=7),                                                 # 15 the hand-over
-    dict(left="heart", pitch=-0.14, roll=0.1, yaw=0.06, lids=0.42, brow=0.25, eyes=1.1,
-         lamp=2.2, breath=1.0, keys=7),                                                 # 16 relieved
-    dict(left="heart", pitch=-0.08, roll=0.06, jaw=0.5, lids=0.3, brow=0.25, eyes=1.1,
-         lamp=1.9, breath=0.6, keys=0),                                                 # 17 relieved, speaking
-]
-FRAMES = len(POSES)
-COLUMNS = 6     # how many frames lie side by side in sprites/warden.png
-TICKS = 10      # steps of the talk's scene each entry of the loop is shown for (about 1.1 s)
-
-
-def _loop():
-    breathe = [0, 0, 0, 1, 1, 2, 2, 2, 1, 1]
-    blink = [0, 0, 1, 3, 2, 2, 2, 1, 1, 0]
-    speak = [4, 5, 6, 4, 0, 5, 4, 6, 5, 4, 1]
-    out = breathe + blink
-    out += speak + [2, 2, 1]                                              # the briefing
-    out += [7, 8, 8, 9, 8, 9, 9, 8, 9, 9, 7] + speak[:6] + [1, 0]         # three things, each from one people
-    out += breathe[:5] + [3, 2, 1]
-    out += [10, 10, 10, 10, 11, 10, 11, 11, 10, 10, 10, 10]               # what it costs
-    out += [12] * 12 + [1, 3, 1, 0]                                       # the dust beyond the window
-    out += [14, 13, 14, 13, 13, 14, 13, 14, 14, 13, 14] + [4, 5, 0]       # the days run out
-    out += breathe + blink[:6]
-    out += [15, 15, 15, 5, 15, 15, 4, 15, 15, 15]                         # all three, aboard
-    out += [1, 16, 16, 16, 16, 17, 16, 17, 17, 16, 16, 16, 16, 16, 1]     # I did not think I would see it
-    out += breathe + [0, 0]
-    return out
-
-
-LOOP = _loop()
 
 
 def _g(x, s):
@@ -103,12 +42,22 @@ def _mouth(u):
     return -0.42 - 0.035 * (u / 0.3) ** 2
 
 
+FACE = None                         # one of owl.KINDS: an owl-like face in place of the first
+
+
+def _owl():
+    import owl
+    if owl.MADE != (FACE, owl.SHAPE):
+        owl.use(FACE)
+    return owl
+
+
 def _relief(u, v):
     """How far the mask stands out of an egg at a place of the face (u across, v up, each -1 to
     1): brow, the eyes' hollows, nose, cheekbones, lips and chin."""
     au = abs(u)
-    d = 0.05 * _g(v - 0.31, 0.085) * _g(au - 0.34, 0.3)
-    d -= 0.075 * _g(v - 0.13, 0.11) * _g(au - 0.37, 0.19)
+    d = 0.026 * _g(v - 0.33, 0.10) * _g(au - 0.34, 0.3)
+    d -= 0.045 * _g(v - 0.08, 0.14) * _g(au - 0.40, 0.21)
     t = max(0.0, min(1.0, (0.32 - v) / 0.48))
     window = _step(-0.27, -0.17, v) * (1 - _step(0.3, 0.42, v))
     d += (0.034 + 0.12 * t ** 1.4) * _g(u, 0.075 + 0.085 * t) * window
@@ -126,6 +75,8 @@ def _relief(u, v):
 def face_point(u, v, rise=0.0):
     """A place of the mask in the head's own space (the head's pivot is the top of the neck; it
     looks along -y)."""
+    if FACE:
+        return _owl().face_point(u, v, rise)
     phi, psi = u * 1.5, v * 1.25
     wide = 0.265 * (1 - 0.3 * max(0.0, -v) ** 1.6 - 0.06 * max(0.0, v) ** 2)
     d = _relief(u, v) + rise
@@ -134,15 +85,54 @@ def face_point(u, v, rise=0.0):
             0.37 + (0.4 + 0.3 * d) * math.sin(psi))
 
 
-EYE = (0.37, 0.13, 0.14, 0.08)     # where an eye's opening is in the mask (u, v) and its half sizes
+EYE = (0.41, 0.055, 0.180, 0.155)     # where an eye's opening is in the mask (u, v) and its half sizes
 
 
 def _in_eye(u, v):
+    if FACE:
+        return _owl().in_eye(u, v)
     return ((abs(u) - EYE[0]) / EYE[2]) ** 2 + ((v - EYE[1]) / EYE[3]) ** 2 < 1.0
 
 
-def _in_jaw(u, v):
-    return abs(u) < 0.3 and v < _mouth(u)
+# The jaw: a piece of its own below the mouth, that turns about two pins before the ears.
+MOUTH = 0.27                    # half the mouth's width across the face (u)
+PIN_U, PIN_V = 0.86, -0.1       # where a pin stands in the mask
+PIN = (-0.035, 0.31)            # the pins' axis in the head's own space (y, z)
+OPEN = 0.36                     # how far the jaw turns when wide open, radians
+GAP = 0.013                     # the seam's width (v)
+
+
+def _seam(u):
+    """The height of the seam between mask and jaw: the mouth's line, then from the mouth's corner a
+    curve along the cheek and up to the pin."""
+    if FACE:
+        return _owl().seam(u)
+    au = abs(u)
+    if au <= MOUTH:
+        return _mouth(u)
+    t = min(1.0, (au - MOUTH) / (PIN_U - MOUTH))
+    # (a cubic: it leaves the corner a little downward, runs low along the jowl and rises steeply to the pin)
+    p0, p1, p2, p3 = _mouth(MOUTH), _mouth(MOUTH) - 0.075, -0.59, PIN_V
+    return p0 * (1 - t) ** 3 + 3 * p1 * t * (1 - t) ** 2 + 3 * p2 * t * t * (1 - t) + p3 * t ** 3
+
+
+def _foot(u):
+    """The height of the mask's lower edge."""
+    if FACE:
+        return _owl().foot(u)
+    return -0.04 - 0.99 * math.sqrt(max(0.0, 1 - (u / 0.93) ** 2))
+
+
+def jaw_point(u, v, rise=0.0):
+    """A place of the jaw when shut: the mask's surface, with a rolled lip, a set chin and a groove
+    that follows the seam along the cheek."""
+    if FACE:                                                     # (no lip and no chin: one smooth plate, its edge a little rolled)
+        return face_point(u, v, rise + 0.006 * _g(_seam(u) - v - 0.05, 0.035))
+    au, below = abs(u), _seam(u) - v
+    rise += 0.012 * _g(below - 0.04, 0.028) * (1 - _step(0.16, 0.3, au))
+    rise -= 0.006 * _g(below - 0.085, 0.014) * _step(0.3, 0.42, au) * (1 - _step(0.7, 0.8, au))
+    rise += 0.016 * (1 - _step(0.13, 0.25, au)) * _step(-0.92, -0.84, v) * (1 - _step(-0.72, -0.62, v))
+    return face_point(u, v, rise)
 
 
 def _in_mask(u, v):
@@ -168,7 +158,7 @@ def build(frame):
     from blend import pal
 
     pose = dict(REST)
-    pose.update(POSES[frame])
+    pose.update(frame)
     # The figure is made in a space of its own and then set in the bridge's, a little larger.
     size, shift = 1.15, Vector((0.0, -0.02, -0.75))
     start = set(bpy.data.objects)
@@ -230,6 +220,10 @@ def build(frame):
     cap_m = cloth("cap", pal("warden", 2), pal("warden", 5), 80.0, 0.66)
     mask_m = enamel("enamel", pal("vellid", 14), pal("paint", 13), pal("paint", 8))
     lid_m = enamel("lid", pal("vellid", 11), pal("paint", 10), pal("paint", 3))
+    if FACE and _owl().COLOUR:
+        bpy.data.materials.remove(mask_m)
+        mask_m = lid_m = _owl().glaze("enamel")
+    throat = B.mat("throat", (5, 5, 7), 0.95)
     brass = B.mat("wbrass", pal("paint", 11), 0.36, 1.0, bump=0.12, bscale=50, wear=pal("paint", 5), wscale=7,
                   wamount=0.6, grain=0.25)
     gold = B.mat("wgold", pal("glow", 26), 0.3, 1.0)
@@ -354,8 +348,9 @@ def build(frame):
         rings.append(ring)
     loft(rings, coat, closed=False, solid=0.028, name="collar")
     B.tube([tuple(p) for p in rings[-1]], 0.012, brass)
-    loft([[body((0.24 * math.cos(a), 0.14 + 0.24 * math.sin(a), z)) for a in [2 * math.pi * j / 24 for j in range(24)]]
-          for z in (2.25, 2.4)], lining, level=0, name="collar_lining")
+    # (its lining is cut low in front, so that the chin has room when the jaw drops)
+    loft([[body((0.24 * math.cos(a), 0.14 + 0.24 * math.sin(a), z - cut * _step(0.55, 0.95, -math.sin(a))))
+           for a in [2 * math.pi * j / 48 for j in range(48)]] for z, cut in ((2.2, 0.0), (2.4, 0.055))], lining, level=0, name="collar_lining")
 
     # ---- the clasp: a lamp in a brass ring, that breathes
     clasp = on_coat(front, 2.2, 0.1)
@@ -378,18 +373,34 @@ def build(frame):
     head = bpy.data.objects.new("head", None)
     bpy.context.scene.collection.objects.link(head)
     head.location = neck
-    head.rotation_euler = (bend.to_3x3() @ Matrix.Rotation(pose["yaw"], 3, "Z") @ Matrix.Rotation(-pose["pitch"], 3, "X")
-                           @ Matrix.Rotation(pose["roll"], 3, "Y")).to_euler()
+
+    def facing(pitch):
+        return (bend.to_3x3() @ Matrix.Rotation(pose["yaw"], 3, "Z") @ Matrix.Rotation(-pitch, 3, "X")
+                @ Matrix.Rotation(pose["roll"], 3, "Y")).to_euler()
+    head.rotation_euler = facing(pose["pitch"])
     before = set(bpy.data.objects)
 
-    B.ball((0, 0.07, 0.38), 1.0, iron, scale=(0.225, 0.26, 0.35), name="skull")
+    B.ball((0, 0.1, 0.38), 1.0, iron, scale=(0.225, 0.23, 0.35), name="skull")
+    # the back of the head: a brass spine and hoop, riveted, a small grille at the nape
+    def on_skull(a, b, off=1.02):
+        return (0.225 * off * math.sin(a) * math.cos(b), 0.1 + 0.23 * off * math.cos(a) * math.cos(b), 0.38 + 0.35 * off * math.sin(b))
+    for pts in ([on_skull(0, -0.75 + 0.115 * i) for i in range(13)], [on_skull(-1.75 + 0.175 * i, -0.02) for i in range(21)]):
+        B.tube(pts, 0.012, brass)
+    for i in range(-4, 5):
+        if i:
+            B.ball(on_skull(i * 0.36, 0.07), 0.011, brass, segs=12)
+            B.ball(on_skull(i * 0.36, -0.11), 0.011, brass, segs=12)
+    for i in range(4):
+        for sx in (-1, 1):
+            B.tube([on_skull(sx * (0.2 + 0.09 * j), -0.32 - 0.1 * i, 1.0) for j in range(5)], 0.010, steel)
     for i in range(5):                                           # the neck: stacked rings and two rods
         B.cyl((0, 0.05, -0.2 + i * 0.062), 0.105 - 0.004 * i, 0.04, brass if i % 2 else steel, verts=28, bevel=0.008)
     B.cyl((0, 0.05, -0.08), 0.085, 0.36, rubber, verts=20)
     for sx in (-0.13, 0.13):
         B.cyl((sx, 0.08, -0.06), 0.014, 0.34, steel, verts=10)
 
-    nu, nv = 132, 150
+    fine = 3 if FACE else 1
+    nu, nv = 132 * fine, 150 * fine
     grid = [[(-1 + 2 * i / nu, -1 + 2 * j / nv) for i in range(nu + 1)] for j in range(nv + 1)]
 
     def sheet(keep, rise, m, solid, name):
@@ -408,16 +419,95 @@ def build(frame):
                     faces.append((corner(j, i), corner(j, i + 1), corner(j + 1, i + 1), corner(j + 1, i)))
         return B.poly(pts, faces, m, solid=solid, name=name, smooth=True)
 
-    sheet(lambda u, v: _in_mask(u, v) and not _in_jaw(u, v) and not _in_eye(u, v), 0.0, mask_m, 0.022, "mask")
-    drop = pose["jaw"]
-    jaw = sheet(lambda u, v: _in_mask(u, v) and _in_jaw(u, v), -0.002, mask_m, 0.03, "jaw")
-    jaw.location = (0, 0.012 * drop, -0.075 * drop)
-    jaw.rotation_euler = (-0.05 * drop, 0, 0)
-    # behind the jaw: the dark of the throat and the grille the voice comes through, lit as it speaks
-    B.box((0, -0.1, 0.12), (0.26, 0.06, 0.2), rubber)
-    voice = B.glow("voice", pal("glow", 19), 0.4 + 3.2 * drop)
-    for i in range(4):
-        B.box((0, -0.136, 0.175 - i * 0.026), (0.17, 0.012, 0.011), voice)
+    # the mask, down to the seam: above the cheeks its places are the grid's; below, its rows close up
+    # so that the lowest lies along the seam
+    turn_row, low_rows = 77 * fine, 40 * fine
+    top_v = grid[turn_row][0][1]
+
+    def skin(us, rows, at, m, solid, name, keep=lambda u, v: True):
+        """A surface over columns `us` whose heights `rows(u)` gives (as many each, None for no place)."""
+        pts, index, faces = [], {}, []
+        cols = [rows(u) for u in us]
+
+        def corner(i, j):
+            if (i, j) not in index:
+                index[(i, j)] = len(pts)
+                pts.append(at(us[i], cols[i][j]))
+            return index[(i, j)]
+        for i in range(len(us) - 1):
+            for j in range(len(cols[i]) - 1):
+                four = (cols[i][j], cols[i + 1][j], cols[i][j + 1], cols[i + 1][j + 1])
+                if None not in four and keep((us[i] + us[i + 1]) / 2, sum(four) / 4):
+                    faces.append((corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)))
+        o = B.poly(pts, faces, m, solid=solid, name=name, smooth=True)
+        if FACE:
+            _owl().tint(o)
+        return o
+
+    us = [grid[0][i][0] for i in range(nu + 1)]
+
+    def mask_rows(u):
+        if abs(u) > 0.915:
+            return [None] * (low_rows + nv - turn_row + 1)
+        low = [_seam(u) + (top_v - _seam(u)) * j / low_rows for j in range(low_rows)]
+        return low + [grid[j][0][1] for j in range(turn_row, nv + 1)]
+    skin(us, mask_rows, face_point, mask_m, 0.022, "mask",
+         lambda u, v: not _in_eye(u, v) and (v < top_v or _in_mask(u, v)))
+
+    across_jaw, down_jaw = (400, 130) if FACE else (160, 50)      # (the owl's spots are painted on its points)
+    us_jaw = [-0.9 + 1.8 * i / across_jaw for i in range(across_jaw + 1)]
+
+    def mouth(drop, purse):
+        """The jaw, its plates and the voice's grille for one shape of the mouth; returns what it made."""
+        made = set(bpy.data.objects)
+        # the jaw: built shut, then turned about its pins as one
+        fixed = set(bpy.data.objects)
+
+        def jaw_rows(u):
+            top, foot = _seam(u) - GAP * (1 - 0.45 * _step(MOUTH, MOUTH + 0.12, abs(u))), _foot(u)
+            return [top + (foot - top) * j / down_jaw for j in range(down_jaw + 1)] if foot < top else [None] * (down_jaw + 1)
+        skin(us_jaw, jaw_rows, jaw_point, mask_m, 0.03, "jaw")
+        # its side plates slide up under the cheeks, so that no hole opens beside the mouth; for a narrow
+        # mouth they slide in from the corners
+        for side in (-1, 1):
+            inner = MOUTH - 0.012 - 0.14 * purse
+            across = [side * (inner + (0.83 - inner) * i / 40) for i in range(41)]
+            if side < 0:
+                across.reverse()
+            skin(across, lambda u: [_seam(u) - 0.09 + (0.31 - 0.1 * purse) * j / 20 for j in range(21)],
+                 lambda u, v, side=side: face_point(u + side * 0.3 * (v - _seam(u) - 0.08), v, -0.027), lid_m, 0.012, "side_plate")
+        # (the mend goes on over the jaw)
+        B.tube([jaw_point(u, _seam(u) - d, 0.006) for u, d in ((0.7, 0.03), (0.69, 0.09), (0.66, 0.16))], 0.010 if FACE else 0.013, brass)
+        for u, v in ((-0.52, -0.72), (0.5, -0.76)):
+            B.ball(jaw_point(u, v, 0.004), 0.016, brass)
+        axis = Matrix.Translation((0, PIN[0], PIN[1]))
+        turn = axis @ Matrix.Rotation(OPEN * drop * (0.42 if FACE else 1.0), 4, "X") @ axis.inverted()
+        for o in set(bpy.data.objects) - fixed:
+            o.matrix_basis = turn @ o.matrix_basis
+        # inside: the dark of the throat, and deep in it the grille the voice comes through
+        voice = B.glow("voice", pal("glow", 18), 0.2 + 0.45 * drop)
+        for i in range(0 if FACE else 5):                        # (the owl-like jaw opens to a dark slit only)
+            B.tube([(x, -0.118 + 1.6 * x * x, 0.168 - i * 0.019) for x in (-0.085, -0.045, 0.0, 0.045, 0.085)], 0.0035, voice)
+        return set(bpy.data.objects) - made
+    B.ball((0, 0.0, 0.17), 1.0, throat, scale=(0.17, 0.08, 0.1), name="throat")
+    for sx in (-1, 1):                                           # the pins: a brass boss with a steel head
+        B.cyl((sx * (_owl().pin() if FACE else 0.258), PIN[0], PIN[1]), 0.042, 0.03, brass, rot=(0, math.pi / 2, 0), verts=28, bevel=0.006)
+        B.cyl((sx * (_owl().pin() + 0.014 if FACE else 0.272), PIN[0], PIN[1]), 0.02, 0.022, steel, rot=(0, math.pi / 2, 0), verts=20, bevel=0.004)
+    parts = mouth(pose["jaw"], pose["purse"])
+
+    def again(drop, purse, pitch):
+        """Another shape of the mouth, and another nod, on the figure that stands: all else stays."""
+        for o in list(parts):
+            bpy.data.objects.remove(o)
+        parts.clear()
+        parts.update(mouth(drop, purse))
+        for o in parts:
+            o.parent = head
+        head.rotation_euler = facing(pitch)
+    global remouth
+    remouth = again
+
+    before_eyes = set(bpy.data.objects)
     # the eyes: a lens in each hollow, and a lid cut from the same surface that closes over it
     lens = B.glow("lens", pal("glow", 23), 9.0 * pose["eyes"] + 0.05)
     dim = B.mat("eyeglass", pal("paint", 2), 0.1, 0.0)
@@ -428,22 +518,31 @@ def build(frame):
         B.torus(c + Vector((0, -0.036, 0)), 0.05, 0.008, brass, rot=(math.pi / 2, 0, 0))
         if pose["eyes"] > 0:
             B.lamp(c + Vector((0, -0.1, 0)), 0.7 * pose["eyes"], pal("glow", 22), radius=0.03)
-    sheet(lambda u, v: _in_eye(u, v) and v > _lid_line(u, pose["lids"], pose["brow"]), -0.006, lid_m, 0.012, "lids")
+    shut = [sheet(lambda u, v: _in_eye(u, v) and v > _lid_line(u, pose["lids"], pose["brow"]), -0.006, lid_m, 0.012, "lids")]
+
+    def lids_again(lids, brow):
+        bpy.data.objects.remove(shut[0])
+        shut[0] = sheet(lambda u, v: _in_eye(u, v) and v > _lid_line(u, lids, brow), -0.006, lid_m, 0.012, "lids")
+        shut[0].parent = head
+    global relid
+    relid = lids_again
+    global eye_parts
+    eye_parts = set(bpy.data.objects) - before_eyes
     # the mend: the mask broke once, from the brow across the left eye's corner to the cheek
-    for path in (((0.12, 0.74), (0.2, 0.52), (0.16, 0.36), (0.3, 0.26), (0.56, 0.2), (0.6, 0.0), (0.72, -0.2),
-                  (0.68, -0.44)),
-                 ((0.3, 0.26), (0.24, 0.24)), ((0.6, 0.0), (0.5, -0.1), (0.52, -0.2)), ((0.2, 0.52), (0.36, 0.56))):
+    for path in (((0.12, 0.74), (0.2, 0.52), (0.24, 0.40), (0.42, 0.34), (0.62, 0.29), (0.70, 0.08), (0.74, -0.17),
+                  (0.7, _seam(0.7) + 0.03)),
+                 ((0.73, -0.12), (0.64, -0.17)), ((0.2, 0.52), (0.36, 0.56))) if not FACE else ():
         B.tube([face_point(u, v, 0.006) for u, v in path], 0.013, brass)
-    for u, v in ((-0.78, 0.2), (-0.8, -0.1), (0.8, 0.26), (-0.62, -0.5), (0.6, -0.62)):  # the mask's rivets
+    if FACE:
+        _owl().fittings(B, pal, mask_m, brass, gold, steel)
+    for u, v in ((-0.78, 0.2), (0.8, 0.26)) if not FACE else ():  # the mask's rivets
         B.ball(face_point(u, v, 0.004), 0.016, brass)
-    for sx in (-1, 1):                                           # the hinges of the jaw
-        B.cyl(face_point(sx * 0.33, -0.5, 0.0), 0.022, 0.03, brass, rot=(math.pi / 2, 0, 0), verts=12)
 
     # the cap: a band, a crown that stands higher in front, a patent peak, the ark's badge
     def cap_ring(z, r, rise=0.0, ry=1.14, n=48):
         return [(r * math.cos(2 * math.pi * j / n),
                  0.045 + r * ry * math.sin(2 * math.pi * j / n) + 0.03 * rise,
-                 z - rise * 0.5 * (math.sin(2 * math.pi * j / n) - 0.25) + 0.06 * (z - 0.56)) for j in range(n)]
+                 z - rise * 0.5 * (math.sin(2 * math.pi * j / n) * min(1.0, r / 0.36) - 0.25) + 0.06 * (z - 0.56)) for j in range(n)]
     loft([cap_ring(0.555, 0.262), cap_ring(0.6, 0.265), cap_ring(0.655, 0.27)], patent, level=0, name="band")
     loft([cap_ring(0.65, 0.268), cap_ring(0.7, 0.3, 0.03), cap_ring(0.775, 0.385, 0.12), cap_ring(0.8, 0.395, 0.14),
           cap_ring(0.825, 0.36, 0.15), cap_ring(0.84, 0.2, 0.15), cap_ring(0.842, 0.02, 0.15)], cap_m, level=1,
@@ -616,6 +715,8 @@ def build(frame):
             o.parent = root
     root.location, root.scale = shift, (size, size, size)
 
+    global figure_parts
+    figure_parts = set(bpy.data.objects) - start
     # ---- the desk: a chart desk whose board slopes to the room
     turned(B.box((0, 0, 0), (3.0, 0.92, 0.12), desk_m, 0.03), bx, by_, bz_, on_board(0, 0.44, -0.06))
     turned(B.box((0, 0, 0), (2.76, 0.72, 0.02), board_m, 0.006), bx, by_, bz_, on_board(0, 0.46, 0.008))
@@ -671,7 +772,14 @@ def build(frame):
     B.tube([(-1.36, -0.7, 0.8), (-1.5, -0.8, 0.6), (-1.44, -0.95, 0.3), (-1.5, -1.1, 0.035), (-1.56, -1.22, 0.035)], 0.035, rubber)
     B.tube([(-1.36, -0.9, 0.6), (-1.44, -1.0, 0.4), (-1.42, -1.2, 0.03), (-1.5, -1.34, 0.03)], 0.024, rubber)
 
-    # ---- its own light: the bridge's work lamp on the mask, and a cold fill from the boards
+    global desk_parts
+    desk_parts = set(bpy.data.objects) - start - figure_parts
+
+
+def lamps():
+    """Its own light: the bridge's work lamp on the mask, a cold fill from the boards and a warm edge from behind."""
+    import blend as B
+    from blend import pal
     B.lamp((-2.6, -4.2, 4.6), 260, pal("glow", 28), kind="AREA", size=2.0,
            rot=(math.radians(52), 0, math.radians(-30)))
     B.lamp((3.4, -3.0, 2.4), 110, pal("warden", 12), kind="AREA", size=3.0,

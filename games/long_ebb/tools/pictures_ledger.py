@@ -54,12 +54,20 @@ def entries():
     out.append(("pictures/bridge_room.png", "tools/pictures.py", bridge, inputs, sum(b"bridge_room")))
     out.append(("rooms/bridge.json", "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py"], None))
     body = ["tools/warden_body/%s" % n for n in ("bridge_warden.py", "bridge_warden_sheet.py", "warden_frames.py", "figure.py", "owl.py", "eyes.py",
-                                                 "poses.py", "shots.py", "lib/warden.py", "lib/parts.py", "lib/mouth_track.py")]
+                                                 "poses.py", "shots.py", "lib/parts.py", "lib/mouth_track.py")] + ["tools/warden.py"]
     for end in ("png", "json"):
         out.append(("sprites/bridge_warden.%s" % end, "tools/warden_body/bridge_warden_sheet.py",
                     BLENDER + "tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && "
                               "python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .",
                     body + ["tools/%s" % n for n in ("sdf.py", "blend.py", "quantise.py", "palette.json", "bridge_room.py")], None))
+    # and behind its desk, for a talk or a call
+    figure = [n for n in body if "bridge_warden" not in n and "warden_frames" not in n]
+    call = figure + ["tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/call_warden.py",
+                     "tools/warden_body/call_warden_sheet.py", "tools/warden_call.py", "tools/speaker_sprites.py", "tools/vellid.py",
+                     "tools/orrow.py", "tools/sesh.py", "tools/sdf.py", *ROOM_INPUTS, "tools/bridge_room.py", *WINDOW_INPUTS]
+    out.append(("sprites/warden.png", "tools/warden_body/call_warden_sheet.py",
+                WINDOW_FIRST + BLENDER + "tools/warden_body/call_warden.py -- tools/build frames && "
+                "python3 tools/warden_body/call_warden_sheet.py tools/build .", list(dict.fromkeys(call)), sum(b"bridge")))
     # the automatons: the porter's sheet has two costumes and the part it carries
     for kind, names in (("fitter", ("fitter.png", "fitter.json")),
                         ("porter", ("porter.png", "porter.json", "porter_loaded.json", "part.png", "part.json"))):
@@ -137,7 +145,7 @@ def entries():
     for terrain, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"), ("bridge", "warden")):
         inputs = ROOM_INPUTS + {"lectern": ["tools/vellid.py", "tools/orrow.py"], "anvil": ["tools/orrow.py"],
                                 "shepherd": ["tools/sesh.py", "tools/orrow.py"],
-                                "bridge": ["tools/warden.py"]}[terrain]
+                                "bridge": []}[terrain]
         hall, read = ROOMS, inputs
         if terrain == "bridge":
             hall = (WINDOW_FIRST + BLENDER + "tools/rooms.py -- bridge tools/build --gpu && "
@@ -147,10 +155,12 @@ def entries():
             out.append(("scenes/2d/%s.%s" % (terrain, ext), "tools/pictures.py", hall, read, sum(terrain.encode())))
         # the speaker: its frames, rendered with its terrain, and the sprite cut from them (the tags it
         # plays silent and speaking) with the scene that names it, written from the figure's own file
-        out.append(("sprites/%s.png" % speaker, "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
+        # (the Warden's sheet is above)
+        if speaker != "warden":
+            out.append(("sprites/%s.png" % speaker, "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
         for n in ("sprites/%s.json" % speaker, "scenes/2d/%s.json" % speaker):
             out.append((n, "tools/speaker_sprites.py", SPEAKER_SPRITES,
-                        ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py",
+                        ["tools/speaker_sprites.py", "tools/places.py", "tools/warden_call.py", "tools/warden_body/lib/mouth_track.py", "tools/vellid.py", "tools/orrow.py",
                          "tools/sesh.py"], None))
     # the ark's bridge with the world she is bound for shown over a desk: laid into the bridge's own picture
     for ext in ("png", "json"):

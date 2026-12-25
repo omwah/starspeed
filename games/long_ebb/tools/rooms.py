@@ -5,8 +5,8 @@
 A name may be a pattern (`bridge_*`). Each room is written as <out dir>/<name>.png (colour, with alpha where the room is clear; room_fans as
 <name>.<fan>.<frame>.png, each fan's square of the engine room with its blades turned a step); the
 terrains also as <name>.shimmer.png (where their cycled colours go) and the speakers as
-<name>.<frame>.png (as many frames as vellid.py, orrow.py, sesh.py and warden.py, which build
-them, say). tools/pictures.py turns these into the game's indexed pictures.
+<name>.<frame>.png (as many frames as vellid.py, orrow.py and sesh.py, which build them, say; the
+Warden's are warden_body/call_warden.py's). tools/pictures.py turns these into the game's indexed pictures.
 The panels trade_back and room_back are reliefs seen square on, laid out in the units of the screens
 they lie under, so the wells are where the layouts put things. The cockpit, the hornet_panel and the
 frame are seen from the seat, with a vanishing point (cockpit_art.py), and keep their wells' places

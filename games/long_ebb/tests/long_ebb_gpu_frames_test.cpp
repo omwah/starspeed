@@ -767,7 +767,7 @@ TEST_F(long_ebb_gpu_frames, the_long_ebbs_four_speakers_come_out_on_the_gpu_talk
     // (A new game's talk with the Warden, then the talks with the three peoples, opened as a
     // system's page opens them: each speaker talking as its first node's words come up and
     // resting after, a picture every 50th tick, made on the GPU and held to the software
-    // executor's; the Warden with its mouth shut throughout.)
+    // executor's; the Warden with its mouth shut as it rests.)
     SKIP_WITHOUT_LARGE_FILES();
     checked_run c("gpu_frames_speakers", game_dir);
     check_on_gpu(c);
@@ -804,15 +804,14 @@ TEST_F(long_ebb_gpu_frames, the_long_ebbs_four_speakers_come_out_on_the_gpu_talk
             if (tick % 50 != 0)
                 continue;
             (speaker->talking() ? talking : resting) = true;
-            if (species == 5) {
-                // The Warden's mouth is kept shut: what it shows, talking or resting, is one of
-                // its jaw-shut frames (0 to 3, 9, 10, 12 and 16 of its sheet, six to a row).
+            if (species == 5 && !speaker->talking()) {
+                // The Warden rests with its mouth shut: what it shows is one of the first twelve
+                // frames of its sheet, six to a row.
                 const auto& cut =
                     speaker->speaker()
                         .sheet->frames[static_cast<std::size_t>(speaker->body().frame())];
-                const int old = cut.y / 640 * 6 + cut.x / 640;
-                EXPECT_TRUE(std::set<int>({0, 1, 2, 3, 9, 10, 12, 16}).contains(old))
-                    << "tick " << tick << ": the Warden's frame " << old << " has its jaw open";
+                const int shown = cut.y / 640 * 6 + cut.x / 640;
+                EXPECT_LT(shown, 12) << "tick " << tick << ": the Warden rests in a frame of its talk";
             }
             made.clear();
             c.log.where = "speaker " + std::to_string(species) + " tick " + std::to_string(tick);

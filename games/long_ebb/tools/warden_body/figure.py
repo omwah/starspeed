@@ -1,4 +1,4 @@
-"""The Warden at a person's size, whole: the approved head and jaw (lib/warden.py) on a body with arms and legs.
+"""The Warden at a person's size, whole: the approved head and jaw (tools/warden.py) on a body with arms and legs.
 
 Metres; the feet stand on z = 0 and it looks along -y. `Warden()` builds it once; `pose(p)` moves it: the coat, the
 mantle and the sleeve are cloth whose points are worked out anew, the rest are stiff parts on joints. A pose is a

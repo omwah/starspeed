@@ -33,7 +33,6 @@ import quantise as Q
 import sesh
 import speaker_sprites
 import vellid
-import warden
 
 P = Q.pal()
 BLACK = P["ramps"]["grey"][0]  # the darkest grey: opaque black (entry 0 is clear)
@@ -349,8 +348,8 @@ TERRAINS = {"lectern": ("vellid", "Vellid", 2, "Lectern"), "anvil": ("orrow", "O
 SPEAKERS = {"vellid": dict(frames=len(vellid.FRAMES), bloom=(0.8, 0.3), calm=0.6),
             "orrow": dict(frames=len(orrow.FRAMES), bloom=(0.8, 0.3)),
             "sesh": dict(frames=len(sesh.FRAMES), bloom=(0.8, 0.3), calm=0.6),
-            # (the Warden is bloomed frame by frame below, from what its first frame holds still)
-            "warden": dict(frames=warden.FRAMES, bloom=None, across=warden.COLUMNS)}
+            # (the Warden's frames are not of rooms.py: warden_body/call_warden_sheet.py packs them)
+            "warden": dict(frames=0, bloom=None)}
 ACROSS = 4
 
 
@@ -387,31 +386,21 @@ def terrain(src, game, name):
     speaker, _, _, system = TERRAINS[name]
     how = SPEAKERS[speaker]
     backdrop(src, game, name, how, system)
-    # the speaker: its frames, in rows of ``across`` (the Warden's turn is its own)
+    if not how["frames"]:
+        return
+    # the speaker: its frames, four to a row
     _, _, fw, fh = (v * 2 for v in places.TALK["figure"])
-    count, across = how["frames"], how.get("across", ACROSS)
+    count, across = how["frames"], ACROSS
     cells = [[(k % across) * fw, (k // across) * fh, fw, fh] for k in range(count)]
     strip = np.zeros((fh * ((count + across - 1) // across), fw * across), dtype=np.uint8)
-    first = None
     for k, (cx, cy, _, _) in enumerate(cells):
         fr = load(src, "%s.%d" % (speaker, k))
         assert fr.shape[:2] == (fh, fw), fr.shape
-        if speaker == "warden":
-            # What does not move is taken from the first frame, so that the render's grain does not
-            # crawl over the desk from frame to frame; and its lamp, its eyes and the lit keys spill
-            # a little light on what is beside them.
-            if first is None:
-                first = fr
-            else:
-                moved = gaussian_filter(np.abs(fr - first).max(axis=-1), 1.2) > 0.02
-                fr = np.where(moved[..., None], fr, first)
-            rgb = bloom(fr[..., :3] * fr[..., 3:], 0.8, 0.22)
-        else:
-            rgb = fr[..., :3]
-            if how.get("calm"):
-                top = rgb.max(axis=-1, keepdims=True)
-                bright = np.clip((top - 0.55) / 0.4, 0, 1)
-                rgb = rgb + (rgb.mean(axis=-1, keepdims=True) * 0.25 + top * 0.75 - rgb) * bright * how["calm"]
+        rgb = fr[..., :3]
+        if how.get("calm"):
+            top = rgb.max(axis=-1, keepdims=True)
+            bright = np.clip((top - 0.55) / 0.4, 0, 1)
+            rgb = rgb + (rgb.mean(axis=-1, keepdims=True) * 0.25 + top * 0.75 - rgb) * bright * how["calm"]
         part = Q.quantise(rgb, dither=0.03, p=P)
         part[fr[..., 3] < 0.5] = 0
         strip[cy:cy + fh, cx:cx + fw] = part
