@@ -223,6 +223,53 @@ hail = sound('hail', 'ui',
     ], chain={'eq': {'low_cut_hz': 400, 'high_cut_hz': 3500}, 'saturation': {'drive': 0.2, 'mix': 0.5}},
     variants=1, style=False, trim_db=0.0)
 
+# --- Calls -------------------------------------------------------------------------------------------------------------
+# The radio's voice (as the hail's) for what a call says of itself: short and high, to be told from the fight's sounds,
+# which are low and long.
+
+def radio(notes, static=None):
+    """Radio notes, each (start, length, pitch, gain), with a breath of static `static` seconds long under them."""
+    layers = [fm(start, length, pitch, ratio=2, index=0.8, env=hold(length, 0.003, min(0.03, length / 2)), gain=gain)
+              for start, length, pitch, gain in notes]
+    if static:
+        layers.append(noise(0.0, static, 'white', env=hold(static, 0.005, static / 3), filt=bp(2000, 0.8), gain=-26))
+    return layers
+
+
+RADIO = {'eq': {'low_cut_hz': 400, 'high_cut_hz': 3500}, 'saturation': {'drive': 0.2, 'mix': 0.5}}
+
+call_ringing = sound('call_ringing', 'ui',
+    "A call coming in: the radio rings twice, A5 D6 A5 D6, the two pairs apart, over static. 0.75 s.",
+    radio([(0.0, 0.09, A5, -4), (0.1, 0.11, D6, -5), (0.42, 0.09, A5, -4), (0.52, 0.18, D6, -5)], static=0.7),
+    chain=RADIO, variants=1, style=False, trim_db=0.0)
+
+call_waiting = sound('call_waiting', 'ui',
+    "A caller waits for an answer: two short notes, G5 G5. 0.28 s.",
+    radio([(0.0, 0.08, G4 * 2, -5), (0.16, 0.1, G4 * 2, -5)], static=0.25),
+    chain=RADIO, variants=1, style=False, trim_db=-3.0)
+
+call_urgent = sound('call_urgent', 'ui',
+    "The caller is about to drop: the same two notes higher, D6 D6, and closer. 0.24 s.",
+    radio([(0.0, 0.07, D6, -4), (0.11, 0.11, D6, -4)], static=0.22),
+    chain=RADIO, variants=1, style=False, trim_db=-1.0)
+
+call_live = sound('call_live', 'ui',
+    "A call that goes on: one small blip of the carrier, a crackle and a faint E5. 0.1 s, far under the set.",
+    radio([(0.0, 0.05, E5, -12)], static=0.09),
+    chain=RADIO, variants=1, style=False, trim_db=-6.0)
+
+call_hung_up = sound('call_hung_up', 'ui',
+    "Hung up or dropped: two falling notes, A5 to D5, then nothing. 0.34 s.",
+    radio([(0.0, 0.12, A5, -4), (0.14, 0.19, D5, -4)], static=0.3),
+    chain=RADIO, variants=1, style=False, trim_db=-1.0)
+
+call_ended = sound('call_ended', 'ui',
+    "A call talked to its end: one soft click, the relay letting go. 0.05 s.", [
+        noise(0.0, 0.004, 'white', env=decay(0.004, 0.0003), filt=bp(2200, 1.0), gain=-8),
+        modal(0.0, 0.05, 1100, 18, hardness=0.4, gain=-6, detune=15, ratios=[1, 2.1]),
+        thump(0.0, 300, 160, 0.03, gain=-12, glide=0.01),
+    ], chain={'saturation': {'drive': 0.3, 'mix': 0.5}}, variants=1, style=False, trim_db=-5.0)
+
 klaxon = sound('klaxon', 'scifi',
     "The alarm of a fleet near in the drive, sounded once a second over the hum: one low buzzing voice that whoops up "
     "F2 to A2 in 0.2 s and holds (a pulse wave, three tenths high, with a second an octave up), band-passed at 1.4 kHz "
@@ -561,7 +608,8 @@ SOUNDS = [lance, blaster, hit_taken, system_damaged, bump, bump_heavy, hit_given
           menu_move, menu_confirm, ui_refused, deal, menu_departure, gun_ready, ship_engines_start, ship_hum,
           craft_engines_start, craft_hum, drive_slowing, pass_by, pod_rush, engine_room_open, chart_mine, bay_arrival,
           bay_doors, bay_doors_open, bay_turn, drive_spin_up, drive_loop, drive_spin_down, drive_journey, ship_hum_loop,
-          craft_hum_loop, amb_engine_room, amb_bay, amb_cockpit]
+          craft_hum_loop, amb_engine_room, amb_bay, amb_cockpit,
+          call_ringing, call_waiting, call_urgent, call_live, call_hung_up, call_ended]
 
 FLOWS = [
     {'name': 'a fight', 'sounds': ['lance', 'hit_given', 'blaster', 'blaster', 'hit_taken', 'gun_ready', 'lance',
@@ -571,6 +619,8 @@ FLOWS = [
     {'name': 'engines', 'sounds': ['ship_engines_start', 'ship_hum', 'launch', 'craft_engines_start', 'craft_hum'],
      'gap': 0.1},
     {'name': 'trade', 'sounds': ['hail', 'menu_confirm', 'deal'], 'gap': 0.3},
+    {'name': 'a call', 'sounds': ['call_ringing', 'hail', 'call_live', 'call_waiting', 'call_urgent', 'call_hung_up',
+                                  'call_ended'], 'gap': 0.5},
     {'name': 'home', 'sounds': ['bay_arrival', 'bay_turn', 'bay_doors', 'bay_doors_open'], 'gap': 0.3},
 ]
 

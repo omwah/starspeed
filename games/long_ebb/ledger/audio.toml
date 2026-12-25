@@ -98,6 +98,60 @@ sha256 = "a6b6c868a1ef6b3ee33c182879c3c2877cd4d15f10e353745858c10ab54aa94e"
 licence = "CC0-1.0"
 
 [[file]]
+path = "audio/call_ringing.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "e829aabbbda29b54d00e60045e24bf89094be67d88c515e31e4ea23283c9fc63"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/call_waiting.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "74f141ed959d9d4b9d308c0649eb0a989161e4922c2059958c31da4d70b5f14f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/call_urgent.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "a489d0157b3f0d3556374e27931145c2e17ffe68563d0fcc54e4d071bc1bd96b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/call_live.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "7f0b3cb84b23225cfe83116f2958ae2e332e174037345d9bdeb01c608e40c664"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/call_hung_up.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "d9c35714d1dd6248f4f0005c335af2d4075147d83c1eb33c5b90b15b6d9591b2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/call_ended.wav"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "8f454fdc2bf730e2791a61e696aa0b935db195253caf307ce105337c7d79568b"
+licence = "CC0-1.0"
+
+[[file]]
 path = "audio/klaxon.wav"
 generator = "tools/sfx_design/ship.py"
 command = "python3 tools/sfx_design/ship.py RENDER"

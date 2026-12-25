@@ -43,7 +43,7 @@ SHIPPED = ["lance", "blaster", "hit_taken", "system_damaged", "bump", "bump_heav
            "launch", "hail", "klaxon", "menu_move", "menu_confirm", "ui_refused", "deal", "menu_departure",
            "gun_ready", "ship_engines_start", "ship_hum", "craft_engines_start", "craft_hum", "drive_slowing",
            "pass_by", "pod_rush", "engine_room_open", "chart_mine", "bay_arrival", "bay_doors", "bay_doors_open",
-           "bay_turn"]
+           "bay_turn", "call_ringing", "call_waiting", "call_urgent", "call_live", "call_hung_up", "call_ended"]
 # A variant other than the first, where the listener chose one (id: variant number).
 VARIANTS = {}
 
