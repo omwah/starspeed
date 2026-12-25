@@ -56,11 +56,13 @@ ss.scene3d("ark_at_harbour", options(), function(s)
   local tug = s.body("tug")
   local sunward = facing_the_sun(s, "sunward", "sys.second")
   s.fade({ to = "black", ticks = 70, out = false })
-  -- The Marrow is on its way in from the first tick to the last: one move in a straight line down her right
-  -- side from 30,000 units off the airlock (beyond her bow, in the first shot's picture) to it, slowing all the
+  -- The Marrow is on its way in from the first tick to the last: one move in a straight line up her right
+  -- side from 30,000 units astern of the airlock and 18,000 off it to the airlock, nose to her bow as she docks (her crew door, in her left
+  -- side, to the airlock), slowing all the
   -- way (`out`: 50 units a tick at first, 30 at the cut to her flank, 12 at the cut to the airlock, none as it
-  -- docks), so that nothing jumps or changes pace at the cuts. It is 10,400 units off at the cut to her flank
-  -- and 1,700 at the cut to the airlock. (Its line is the dock's own, outside every box of hers.)
+  -- docks), so that nothing jumps or changes pace at the cuts. It is 12,100 units off at the cut to her flank
+  -- and 1,900 at the cut to the airlock. (Its line starts well out from her, to pass outside every box of her
+  -- drive block and her ring.)
   tug:glow(40)
   tug:move({ to = { dock = "sys.second.dock", turn = "dock" }, ticks = 1190, ease = "out" })
   s.wait(1)
@@ -88,7 +90,7 @@ ss.scene3d("first_departure", options(), function(s, args)
   tug:glow(20)
   s.wait(35)
   -- Off the airlock, then turned out, away from her.
-  tug:move({ to = { dock = "sys.second.dock", offset = { -2400, 0, 500 } }, ticks = 210, ease = "in_out" })
+  tug:move({ to = { dock = "sys.second.dock", offset = { 2400, 0, 500 } }, ticks = 210, ease = "in_out" })
   s.wait(210)
   local out = s.spawn({ id = "out", model = "ships:tug", shown = false,
                         at = { of = "sys.second", at = { 90000, 30000, 12000 } } })
@@ -152,7 +154,7 @@ ss.scene3d("home_with_loan", options(), function(s)
   tug:glow(100)
   s.sound("effect.cockpit.drive_slowing")
   s.drive(0, { ticks = 105, ease = "out" })
-  tug:move({ to = { dock = "sys.second.dock", offset = { -5000, -22000, 1800 }, turn = "dock" }, ticks = 210,
+  tug:move({ to = { dock = "sys.second.dock", offset = { 5000, -22000, 1800 }, turn = "dock" }, ticks = 210,
              ease = "out" })
   s.wait(70)
   tug:glow(30)
@@ -284,6 +286,8 @@ end)
 ss.on("game_started", function()
   ss.vars.set("scenes_marked", 1)
   ss.play_scene3d("ark_at_harbour", nil, { place = "before" })
+  -- (The scene ends with the Marrow at the ark's airlock: that is where the game finds it.)
+  ss.dock_ship("harbour.dock")
 end)
 
 -- A game saved before the game had its scenes has none of their marks: they are set from what the game knows, so
@@ -326,6 +330,8 @@ ss.on("drive_exit", function(e)
       for _, loan in ipairs(loans) do
         if ss.hold.count(loan) > 0 then ss.vars.set("home_with_" .. loan, 1) end
       end
+      -- (Its scene ends at the airlock as well. Where the ship may yet be fought it comes in by itself.)
+      if e.replaceable then ss.dock_ship("harbour.dock") end
     end
   elseif ss.vars.get("mod.long-ebb.sighted_" .. e.system) == 0 then
     if ss.play_scene3d("first_sight", { system = e.system, replaced = e.replaceable },

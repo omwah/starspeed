@@ -88,7 +88,7 @@ bool flying_order(const controls::flight_orders& o) {
 void silence_flying(controls::flight_orders& o) {
     o.fire = o.kamikaze = o.guided_missile = o.fighter = false;
     o.jettison = o.next_target = o.match_speed = o.return_chassis = false;
-    o.escape_pod = o.toggle_hold = o.toggle_assist = o.go_to_origin = o.undock = false;
+    o.escape_pod = o.toggle_hold = o.toggle_assist = o.go_to_origin = o.undock = o.board = false;
 }
 
 void draw_text(screen_context& ctx, int x, int y, std::string_view text,
@@ -1213,6 +1213,22 @@ void combat_screen::warp_frame() {
     move_stars(true);
 }
 
+std::string combat_screen::docked_words(int body, int port) {
+    std::string said = docked_line(body, port);
+    if (said.empty() || !held_now() || undock_control_.empty() || assets_.undock_hint.empty())
+        return said;
+    const auto add = [&said](std::string hint, const std::string& control) {
+        if (const auto at = hint.find("%s"); at != std::string::npos)
+            hint.replace(at, 2, control);
+        said += " " + hint;
+    };
+    add(assets_.undock_hint, undock_control_);
+    if (!assets_.board_hint.empty() && !board_control_.empty() && boarding_room())
+        add(assets_.board_hint, board_control_);
+    held_line_ = said;
+    return said;
+}
+
 void combat_screen::frame() {
     if (warp_meeting_) {
         warp_frame();
@@ -1381,16 +1397,7 @@ void combat_screen::frame() {
                 tell_docking(1, e.value, e.port);
             // The ship is at a docking place of the system's scenery: said where the pack words it
             // (the port's own words, if it has them, before the pack's).
-            std::string said = docked_line(e.value, e.port);
-            // (A port that holds the ship: the line says how to leave.)
-            if (!said.empty() && held_now() && !undock_control_.empty()) {
-                if (auto hint = assets_.undock_hint; !hint.empty()) {
-                    if (const auto at = hint.find("%s"); at != std::string::npos)
-                        hint.replace(at, 2, undock_control_);
-                    said += " " + hint;
-                    held_line_ = said;
-                }
-            }
+            const std::string said = docked_words(e.value, e.port);
             if (!said.empty()) {
                 banner_ = said;
                 banner_clock_ = 3 * 15;
@@ -1546,10 +1553,23 @@ void combat_screen::frame() {
         over_ = true;
     if (view_clock_ > 0)
         --view_clock_;
+    const auto quiet = [this] {
+        return banner_clock_ <= 0 && !driving() && coming_in_ == 0 && passing_ == 0 && !meeting_ &&
+               !warning_ && !open_meeting_ && !over_ && !ends_with_banner_ && dying_ < 0 &&
+               sim_->status().phase != 2;
+    };
+    // A ship that began held by a docking port: where it is and how it is left, said once.
+    if (began_held_ && quiet()) {
+        if (auto line =
+                held_now() ? docked_words(began_held_->first, began_held_->second) : std::string();
+            !line.empty()) {
+            banner_ = std::move(line);
+            banner_clock_ = 3 * 15;
+        }
+        began_held_.reset();
+    }
     // The next of the lines the game has to say once, with the ship at rest and the console quiet.
-    if (assets_.next_notice && banner_clock_ <= 0 && !driving() && coming_in_ == 0 &&
-        passing_ == 0 && !meeting_ && !warning_ && !open_meeting_ && !over_ && !ends_with_banner_ && dying_ < 0 &&
-        sim_->status().phase != 2) {
+    if (assets_.next_notice && quiet()) {
         if (auto line = assets_.next_notice(); line.empty())
             assets_.next_notice = nullptr;
         else
@@ -2040,14 +2060,30 @@ screen_action combat_screen::step(screen_context& ctx) {
     if ((asked.pause || (practice_ && asked.leave_practice)) && can_pause())
         if (auto paused = open_pause(ctx))
             return std::move(*paused);
-    {
-        const auto& codes = ctx.input.bound().codes("flight.undock");
+    const auto control_of = [&](const char* action) {
+        const auto& codes = ctx.input.bound().codes(action);
         const std::string_view wanted = ctx.input.pad_last() ? "pad:" : "key:";
         const auto at =
             std::ranges::find_if(codes, [&](const auto& code) { return code.starts_with(wanted); });
-        undock_control_ =
-            codes.empty() ? std::string() : ui::code_words(at != codes.end() ? *at : codes.front());
-    }
+        return codes.empty() ? std::string()
+                             : ui::code_words(at != codes.end() ? *at : codes.front());
+    };
+    undock_control_ = control_of("flight.undock");
+    board_control_ = control_of("flight.board");
+    // The port that holds the ship is boarded through its room, which opens over the cockpit: the
+    // ship waits, held, and is there as the room is left. (From the ship's own view alone.)
+    if (asked.board && assets_.on_board && !practice_ && !call_ && pod_phase_ < 0 &&
+        sim_->viewpoint() == 0 && !hull_gone())
+        if (const auto way = boarding_room()) {
+            if (may_fight()) {
+                banner_ = assets_.board_refused;
+                banner_clock_ = banner_seconds * 15;
+            } else if (auto room = assets_.on_board(way->first, way->second)) {
+                palette_.restore(ctx.renderer);
+                back_from_room_ = true;
+                return open_over(std::move(room));
+            }
+        }
     // A ship that a docking port holds is let go by the undock key alone, from whatever view; its
     // throttle is at zero as it is the pilot's again. While it is held nothing else moves it.
     if (asked.undock && pod_phase_ < 0 && release_port()) {
@@ -2061,7 +2097,9 @@ screen_action combat_screen::step(screen_context& ctx) {
     }
     const bool held = held_now().has_value();
     const auto refuse_while_held = [this] {
-        banner_ = assets_.undock_first;
+        banner_ = assets_.undock_first; // (`%s` in it: the control that undocks)
+        if (const auto at = banner_.find("%s"); at != std::string::npos)
+            banner_.replace(at, 2, undock_control_);
         banner_clock_ = banner_seconds * 15;
     };
     if (asked.escape_pod && assets_.on_pod && pod_phase_ < 0) {

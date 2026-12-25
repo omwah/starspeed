@@ -212,10 +212,10 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     a.room = std::move(director);
     a.arguments = arguments;
     a.chain = how.chain;
-    a.go = [self, unsaved = how.unsaved](const room::going_on& next, int chain,
+    a.go = [self, unsaved = how.unsaved, over = how.over](const room::going_on& next, int chain,
                                          std::string& why_not) {
         return self->make_room(next.room, next.args, why_not,
-                               {next.entry, chain, nullptr, unsaved});
+                               {next.entry, chain, nullptr, unsaved, over});
     };
     a.script = std::move(script);
     const bool in_game = self->mod_variables() != nullptr;
@@ -282,7 +282,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     // (The save and load keys, in a game that says where it may be saved: a save from the room
     // resumes in it, over the checkpoint the game names it inside.)
     if (self->data().saving.declared)
-        a.files = [self](bool saving, const nlohmann::json& kept,
+        a.files = [self, over = how.over](bool saving, const nlohmann::json& kept,
                          std::shared_ptr<std::unique_ptr<ui::screen>> sink,
                          std::string& refusal) -> std::unique_ptr<ui::screen> {
             if (saving) {
@@ -298,6 +298,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
                 site.screen = "room";
                 site.args = std::move(at);
                 site.room = kept;
+                site.room_over = over;
                 self->save_site_ = std::move(site);
             }
             auto dialog = self->file_dialog_page(saving, std::move(sink));

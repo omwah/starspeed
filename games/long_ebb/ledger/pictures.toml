@@ -70,7 +70,7 @@ path = "rooms/bridge.json"
 generator = "tools/bridge_room.py"
 command = "python3 tools/bridge_room.py ."
 inputs = ["tools/bridge_room.py"]
-sha256 = "f68506c600f90dfea07fd1c86df96d0d7e9d8b72c2ba5fc20c7394583f1a5782"
+sha256 = "a8c8fbd705534f833518b5ab520e2d0dc9ddf913350c6660f1329f7562b3c794"
 licence = "CC0-1.0"
 
 [[file]]
@@ -882,12 +882,188 @@ sha256 = "8de78f179bbff8d61d3a830a6281e5015a0a31ed3fdc2c52d8a5b68c13fed1da"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/tug_bridge_room.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "c6a5cd43b77b02461e61fa8e80f830a88379ab324c53a18ebaee970ad0847eb3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/tug_bridge.json"
+generator = "tools/boarding_sheets.py"
+command = "python3 tools/boarding_sheets.py --places ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
+sha256 = "989138fea5db0237cb18b805bea99c8f160238c87f1ba7d5b996353c0acc0e85"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/tug_lock_room.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "ca8560d16b90692a62d85c933861d8dec54d9ecc09123fdebd0236e2a90d1a7d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/tug_lock.json"
+generator = "tools/boarding_sheets.py"
+command = "python3 tools/boarding_sheets.py --places ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
+sha256 = "363b03f0028da7a3c92d65d5e1c865a8bc685ee95e6a540cfa6104bd03ebf754"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/ark_lock_room.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "20669f4599b2e8eda38661aa855b860816db3fa6bfef0b4870b822b02c769d0a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/ark_lock.json"
+generator = "tools/boarding_sheets.py"
+command = "python3 tools/boarding_sheets.py --places ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
+sha256 = "e6d40cc2d52e89e2093cff6359306f65d2966c429694baf6da2bc5c50f33a600"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_hoist_tug_bridge.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "0f1bf7a7ea5d63fdc864ecf89db7e328a4e4a00669e8b796402ef817fedbf462"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_hoist_tug_bridge.json"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "d7ecb90e4d9928e61bd9007de85b0f91139fd0d446afa1d5cef879caba99b00a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_hoist_tug_lock.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "008bd142f5ad4c95d92341e57c8aee117478f58f3b1d170a8de38a6c67ca6c65"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_hoist_tug_lock.json"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "c28062dea68ed7e610a5f4f1f62e973e42d308ba6060bb7b0918ad300691e5ab"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_tug_hatch.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "0cb81253de284899440479cb993b10ec1f2d39181a2d38b1f3849f5d4e81ca99"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_tug_hatch.json"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "b298304701ebb1da42cb170e483b049e6f8a614ca8785c931d6c37cb44c1193d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_tug_hatch_over.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "3a90a882c9292c0bab5fbaff64d232aa499cd972d619d32ffa62a15e3d68c301"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_tug_hatch_over.json"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "3b54952135c7f555b4e0e7db02e0d0cf2cd18a31b33bf4efb57c1e25efbcf60e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_hatch.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "5b7fe75278e1934522759a4c697c48794cb6d88f2a9e27586a36f32fc51f743e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_hatch.json"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "0e66f7c0189c7e5a664cd59aee9619efa0ff31bac43fec23465c4858111cfb74"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_hatch_over.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "fc39252b0fd10f5100b3cd3f7983283f78b1022a5cd58db5034bae5a476cbe56"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_hatch_over.json"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "4a54d98ced3e88d5af9060857a4bc87ee399ecac976645728e08171fc1e7214b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_elevator.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "b2f1ed88de9c59365013a026e2a09de5a97eb4623fde3bf46168c0e685f7aa47"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_elevator.json"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "0c31febd0abb5a518235f17d8156d06726357a8fb4d0470cfb02c25c0e55d3c0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_elevator_over.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "6aba098501c7479d748785bafb38130cfa4a2ab4d9512761e35ee2643a02d5a4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_elevator_over.json"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "e74567d21d122eff5c1cd4dfafa1364ca9c967f2ea7ed5dbffa3bdf74eacf27b"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/3d/ark_at_harbour.json"
 generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = []
-sha256 = "3c237d72f8789cf70b10f2f98c1ec56bdd846e4e88a5a89157cb6b60a0b453f5"
+sha256 = "a3a8a0252b42a55664a1e3c08c20114946da7482d4d175afb89167aebcd72d05"
 licence = "CC0-1.0"
 
 [[file]]
@@ -914,7 +1090,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = []
-sha256 = "969182f0a70a7a57f676a1a32a22b16c44d0df49288339760646882e6aaa6e50"
+sha256 = "92526fbe4e3d8c7912201df49a3cdba463de8421f0587d50d54bb9489e628737"
 licence = "CC0-1.0"
 
 [[file]]

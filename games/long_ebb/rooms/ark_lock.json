@@ -1,0 +1,90 @@
+{
+  "format": 3,
+  "made_by": "tools/boarding_sheets.py",
+  "made_print": "32198cceefd6dffae05918fd04b31c8ad25733c482dcc52fe3881d9559aaae90",
+  "space": [1920, 1080],
+  "backdrop": "ark_lock_room",
+  "outline": false,
+  "seed": 5,
+  "objects": [
+    {
+      "id": "ark_hatch",
+      "sprite": "boarding_ark_hatch",
+      "baseline": 2,
+      "states": {
+        "shut": {"tag": "shut"},
+        "open": {"tag": "open"},
+        "opening": {"tag": "opening", "next": "open"},
+        "shutting": {"tag": "shutting", "next": "shut"}
+      },
+      "state": "shut"
+    },
+    {
+      "id": "ark_hatch_over",
+      "sprite": "boarding_ark_hatch_over",
+      "baseline": 580,
+      "states": {
+        "shut": {"tag": "shut"},
+        "open": {"tag": "open"},
+        "opening": {"tag": "opening", "next": "open"},
+        "shutting": {"tag": "shutting", "next": "shut"}
+      },
+      "state": "shut"
+    },
+    {
+      "id": "ark_elevator",
+      "sprite": "boarding_ark_elevator",
+      "baseline": 2,
+      "states": {
+        "shut": {"tag": "shut"},
+        "open": {"tag": "open"},
+        "opening": {"tag": "opening", "next": "open"},
+        "shutting": {"tag": "shutting", "next": "shut"}
+      },
+      "state": "shut"
+    },
+    {
+      "id": "ark_elevator_over",
+      "sprite": "boarding_ark_elevator_over",
+      "baseline": 638,
+      "states": {
+        "shut": {"tag": "shut"},
+        "open": {"tag": "open"},
+        "opening": {"tag": "opening", "next": "open"},
+        "shutting": {"tag": "shutting", "next": "shut"}
+      },
+      "state": "shut"
+    }
+  ],
+  "entries": [{"id": "out", "at": [960, 456], "facing": "s"}, {"id": "back", "at": [229, 603], "facing": "s"}],
+  "walkable": [
+    {
+      "outline": [
+        [43, 777],
+        [1905, 777],
+        [1799, 655],
+        [1011, 655],
+        [1000, 447],
+        [920, 447],
+        [909, 655],
+        [229, 655],
+        [277, 591],
+        [200, 591]
+      ],
+      "holes": [[[1300, 767], [1385, 767], [1373, 738], [1291, 738]], [[1651, 736], [1733, 736], [1713, 709], [1633, 709]]]
+    }
+  ],
+  "walk_behinds": [
+    {"poly": [[12, 800], [51, 743], [255, 738], [264, 853], [237, 916], [25, 922]], "baseline": 886},
+    {"poly": [[51, 704], [99, 664], [234, 669], [240, 748], [199, 790], [60, 785]], "baseline": 886},
+    {"poly": [[1299, 742], [1301, 686], [1371, 686], [1379, 706], [1376, 762], [1306, 762]], "baseline": 742},
+    {"poly": [[1642, 712], [1646, 658], [1714, 658], [1728, 677], [1723, 732], [1655, 732]], "baseline": 712}
+  ],
+  "scale": {"far": [456, 57], "near": [1043, 100]},
+  "actors": [
+    {"id": "pilot", "costume": "bridge_pilot_1", "at": [960, 456], "facing": "s", "speed": 290, "pilot": true},
+    {"id": "part", "costume": "automaton_part", "at": [1264, 752], "facing": "e"},
+    {"id": "porter", "costume": "automaton_porter", "at": [1264, 752], "facing": "e", "speed": 104},
+    {"id": "fitter", "costume": "automaton_fitter", "at": [1764, 672], "facing": "n", "speed": 104}
+  ]
+}

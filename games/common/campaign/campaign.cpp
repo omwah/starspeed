@@ -477,8 +477,9 @@ void campaign::load_ship_assets() {
     docked_text_ = fight.docked;
     port_words_ = fight.port_readout;
     undock_hint_text_ = fight.undock_hint.empty() ? std::string("%s undocks.") : fight.undock_hint;
+    board_hint_text_ = fight.board_hint.empty() ? std::string("%s goes aboard.") : fight.board_hint;
     undock_first_text_ =
-        fight.undock_first.empty() ? std::string("Undock first") : fight.undock_first;
+        fight.undock_first.empty() ? std::string("Undock first. %s undocks.") : fight.undock_first;
     hull_text_ = {fight.hull_hit,        fight.hull_low,       fight.hull_breached,
                   fight.destroyed_title, fight.destroyed_load, fight.destroyed_menu,
                   fight.destroyed_quit};

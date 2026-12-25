@@ -14,7 +14,7 @@ terminal.
 |---|---|
 | `species_traits(number)` | what the data files say of a species: a copy of its entry in `species.json`, or nil |
 | `page(name, function)` | registers a page of the mod's own (see below); in the main script only, at most 32 |
-| `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8 |
+| `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8. With `menu` `"system_view"` it is `{label, room, entry, system}`: a line on a system's page, above the one that leaves, that enters the room `room` by `entry` over the page, shown only while the ship is at that page's system (`system`: its number; none: every system) and no journey or fight is on; a game saved in the room resumes on the page, where `rules/saving.json` lets it be saved there |
 | `emit(name, table)` | tells every script that hears `named:<name>` (see [events](#events-of-the-screens-and-of-the-scripts-own)); not in the main script |
 | `screen.open(name, with)` | asks for a screen of the game's catalogue (see [requests](#what-a-handler-may-ask-for)) |
 | `talk.open(species)` | asks for a talk with the species at the system the ship is at |
@@ -29,6 +29,7 @@ terminal.
 | `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in |
 | `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
 | `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
+| `dock_ship(port)` | puts the ship in a [docking port](ports.md#docking-by-a-script) that holds it, `"<system>.<port id>"`, at the system it is at; true, or false and why not |
 | `has_model(name)` | whether the game has the model `name`, `"<set>:<mesh>"` (a mesh by its name, or its number from 0), as a [3D scene](scenes-3d.md)'s bodies find theirs; false where no game is loaded |
 | `has_sound(cue)` | whether the game has the sound `cue` of its `cues.json` |
 | `vars.set_any(name, value)` | the game's own script only: sets any of the game's variables by its whole name (`story.met`), as a conversation's effects may. `value` is a whole number or a text ([below](#variables-that-hold-text)) |

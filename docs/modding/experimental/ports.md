@@ -59,6 +59,7 @@ port's `id` on it (`port`).
 | `release_speed` | the speed of the push away when the ship is let go, in the fight's speed units | 0 to 255 | 13 (about 1 m/s) |
 | `release_frames` | frames the push lasts | 0 to 600 | 30 |
 | `docked` | what the console says on docking here | up to 80 characters | `docked` of `content/fight_words.json` |
+| `board` | the [room](rooms.md) that goes aboard through this port: `{"room": "airlock", "entry": "hatch"}` (`entry` may be left out) | a room a script registers, on a port with `"capture": "clamp"` | none |
 | `camera` | the view of [`layouts/cinematic.json`](layouts-cinematic.md#docking-ports) that the cinematic key shows first near this port (no view comes up by itself) | a view's `id` | |
 
 For each value, `rules/ports.json` goes over the body's record (`dock`), and the record over the engine's default. A
@@ -107,7 +108,7 @@ With `"capture": "clamp"` the port holds the ship once it has docked:
 The player lets the ship go with the action `flight.undock` (U, or the gamepad's right stick click; see
 [the controls](../../controls.md)), from any view. The throttle is at zero as the ship is the pilot's again. Nothing
 else lets it go: the spindrive and the emergency spindrive are refused with the line `undock_first` of
-`content/fight_words.json` ("Undock first" if absent). The docking line of such a port is followed by `undock_hint`
+`content/fight_words.json` ("Undock first. %s undocks." if absent; `%s`, as below, may be left out). The docking line of such a port is followed by `undock_hint`
 ("%s undocks." if absent), `%s` being the key that undocks, or the pad's control where a pad was used last. The guns, the craft, the hail, the engine room, the chart,
 saving and the escape pod work as ever, and a held ship may be attacked.
 
@@ -119,6 +120,27 @@ with the ship free.
 ```json
 {"ports": {"harbour.airlock": {"capture": "clamp", "release_speed": 13, "release_frames": 30}}}
 ```
+
+## Going aboard
+
+Where a port that holds the ship has a `board`, the action `flight.board` (B without Alt, or the gamepad's left stick
+click) opens that room over the cockpit, from the ship's own view. The cockpit waits under it: as the room, or the last
+of the rooms it goes on to (`r.go_to`), is left with `r.leave`, the ship is where it was, still held. The docking line
+names the key after the one that undocks, in the words `board_hint` of `content/fight_words.json` ("%s goes aboard." if
+absent). While a fleet is near the room is not opened, and the console says `fleet_near`. A ship that is already
+held as its cockpit begins (a saved game loaded, or `starspeed.dock_ship`) has the docking line said once too, before the
+other lines the console has waiting.
+
+```json
+{"ports": {"harbour.airlock": {"capture": "clamp", "board": {"room": "airlock", "entry": "hatch"}}}}
+```
+
+## Docking by a script
+
+`starspeed.dock_ship("harbour.airlock")` puts the ship in a port that holds it, at the system the ship is at: at once in
+the cockpit shown, where a ship coming out of the drive stands still at once, and otherwise in the next cockpit there.
+It is for a scene that ends with the ship docked. No `docked` or `drive_exit` is told for it. It answers true, or false
+and a sentence saying why the ship was not put there: the system has no such port, or there is a fight.
 
 ## Hitting the hull
 

@@ -170,7 +170,7 @@ to be used as a ship later too, so she keeps the ships' axes as well as the bodi
 any order. The tide chart: a dome on her forward deckhouse and most of the windows of her bow lit. The keel weld: darker plates over
 the wound, with the weld along their edges in a colour that is the same however it is lit (no lamp: a lamp's glow is as large as its
 face is long). The wake line: a harness round her bow and the line running out ahead of her in a bend up and to her left, clear of
-the tug's way in down her right side, with three pennants. With each loan more of her windows are lit, and with the wake line more of
+the tug's way in up her right side, with three pennants. With each loan more of her windows are lit, and with the wake line more of
 the ring's lamps. The line reaches 1.50 from her middle, beyond the picture's circle: she is kept at her own scale, so that the
 eight files are one ship. Her place, boxes, dock and mass are the ark's for all of them: the dome and the line have no boxes.
 

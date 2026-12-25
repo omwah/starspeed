@@ -156,6 +156,7 @@ const std::vector<binding_entry>& binding_table() {
          1},
         {"flight.pause", {"key:escape", "pad:start"}, "Fight: the Pause menu", 1},
         {"flight.undock", {"key:u", "pad:right_stick"}, "Undock", 1},
+        {"flight.board", {"key:b", "pad:left_stick"}, "Go aboard", 1},
         {"flight.escape_pod",
          {"key:escape"},
          "Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new "
@@ -359,6 +360,7 @@ bool meant_to_share(const std::string& a, const std::string& b,
     return pair("flight.pause", "flight.escape_pod") ||
            pair("flight.spindrive", "flight.jettison") ||
            pair("flight.fighter", "flight.attitude_hold") ||
+           pair("flight.board", "flight.flight_assist") ||
            pair("flight.missile_return", "flight.throttle_up") ||
            pair("flight.missile_return", "flight.surge_forward") ||
            pair("flight.detail", "flight.sway_right") ||
@@ -392,6 +394,7 @@ std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& tab
             (!offer.cinematic && a == "flight.cinematic_next") ||
             (!offer.hold && a == "flight.attitude_hold") ||
             (!offer.meetings && a == "flight.hail") || (!offer.undock && a == "flight.undock") ||
+            (!offer.board && a == "flight.board") ||
             (!offer.thrust && a == "flight.flight_assist") || (!ctrl_used && a == "flight.ctrl") ||
             (!offer.thrusters && (a.starts_with("flight.sway_") || a.starts_with("flight.heave_") ||
                                   a.starts_with("flight.roll_") || a.starts_with("flight.surge_"))))
@@ -463,6 +466,7 @@ std::string binding_label(const std::string& action) {
         {"flight.shift", "Roll (hold)"},
         {"flight.navigate", "Star chart"},
         {"flight.undock", "Undock"},
+        {"flight.board", "Go aboard"},
         {"flight.alt", "Alt (hold)"},
         {"flight.ctrl", "Ctrl (hold)"},
         {"flight.fire", "Fire"},

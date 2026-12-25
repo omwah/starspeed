@@ -14,6 +14,9 @@ struct port_rule {
     std::optional<bool> clamp; ///< `capture`: "clamp" or "none"
     std::optional<int> settle_frames, release_speed, release_frames;
     std::optional<std::string> docked;
+    /// The room the board action opens while the port holds the ship, and the entry it is entered
+    /// by (each empty: none).
+    std::string board_room, board_entry;
     std::string camera; ///< a view of `layouts/cinematic.json` (empty: none named)
 };
 

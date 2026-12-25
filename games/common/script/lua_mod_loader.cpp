@@ -575,6 +575,17 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             lua_pushinteger(l, *at);
         return 1;
     });
+    mod.define("dock_ship", [this, unsettled](lua_State* l) {
+        unsettled("dock_ship");
+        const char* const port = luaL_checkstring(l, 1);
+        std::string why = "no game is being played";
+        const bool docked = sources_.dock_ship && sources_.dock_ship(port, why);
+        lua_pushboolean(l, docked);
+        if (docked)
+            return 1;
+        lua_pushlstring(l, why.data(), why.size());
+        return 2;
+    });
     mod.define("has_model", [this, unsettled](lua_State* l) {
         unsettled("has_model");
         const char* const model = luaL_checkstring(l, 1);
@@ -720,23 +731,58 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     });
     mod.define("menu_line", [this, &mod, registered, pages, unsettled](lua_State* l) {
         unsettled("menu_line");
-        static constexpr const char* menus[] = {"main_menu", "pause_menu", nullptr};
+        static constexpr const char* menus[] = {"main_menu", "pause_menu", "system_view", nullptr};
         const std::string menu = menus[luaL_checkoption(l, 1, nullptr, menus)];
         luaL_checktype(l, 2, LUA_TTABLE);
         lua_pushliteral(l, "label");
         luaL_argcheck(l, lua_rawget(l, 2) == LUA_TSTRING, 2, "'label' is the line's words");
         const std::string label = lua_tostring(l, -1);
         luaL_argcheck(l, !label.empty() && label.size() <= 32, 2, "a label has 1 to 32 letters");
+        // (A system's page has lines that enter a room, in place of those that open a page.)
+        const bool of_room = menu == "system_view";
+        std::string room, entry;
+        int system = -1;
+        if (of_room) {
+            const auto named = [l](const char* key) {
+                lua_pushstring(l, key);
+                const bool there = lua_rawget(l, 2) == LUA_TSTRING;
+                std::string name = there ? lua_tostring(l, -1) : "";
+                lua_pop(l, 1);
+                return name;
+            };
+            room = named("room");
+            entry = named("entry");
+            if (room.empty() || room.size() > 24 || entry.size() > 24)
+                return luaL_error(l, "ss.menu_line: a line of 'system_view' needs 'room', the "
+                                     "name of a room of 1 to 24 letters, and may give 'entry', "
+                                     "an entry of it, for example "
+                                     "{label = \"Go aboard\", room = \"bridge\", "
+                                     "entry = \"hatch\", system = 0}");
+            lua_pushliteral(l, "system");
+            if (lua_rawget(l, 2) != LUA_TNIL) {
+                if (!lua_isinteger(l, -1) || lua_tointeger(l, -1) < 0 ||
+                    lua_tointeger(l, -1) > 100000)
+                    return luaL_error(l, "ss.menu_line: 'system' must be the number of a system, "
+                                         "0 or more, for example system = 0");
+                system = static_cast<int>(lua_tointeger(l, -1));
+            }
+            lua_pop(l, 1);
+        }
         lua_pushliteral(l, "opens");
-        luaL_argcheck(l, lua_rawget(l, 2) == LUA_TSTRING, 2, "'opens' names a page of the mod's");
-        const std::string opens = own_page(l, mod.id(), lua_gettop(l));
+        const bool opens_given = lua_rawget(l, 2) == LUA_TSTRING;
+        luaL_argcheck(l, of_room || opens_given, 2, "'opens' names a page of the mod's");
+        const std::string opens = of_room ? std::string() : own_page(l, mod.id(), lua_gettop(l));
         if (!mod.loading() || !registering_)
             return luaL_error(l, "ss.menu_line is for the mod's main chunk");
         int& lines = (*registered)["menu line"];
         if (lines >= most_lines)
             return luaL_error(l, "a mod has at most %d menu lines", most_lines);
-        pages->opened.push_back(opens);
-        lay_menu_line(*registering_, pages, menu, label, opens);
+        if (of_room) {
+            lay_room_line(*registering_, pages, label, room, entry, system);
+        } else {
+            pages->opened.push_back(opens);
+            lay_menu_line(*registering_, pages, menu, label, opens);
+        }
         ++lines;
         return 0;
     });

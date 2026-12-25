@@ -133,19 +133,45 @@ std::string campaign::docked_port_name() {
     return port_system_name(world_.get<star_system_info>(here).name) + "." + port;
 }
 
-void campaign::hold_as_saved(const std::string& port_name) {
+std::optional<campaign::held_at> campaign::holding_port(std::string_view port_name) {
     const auto here = ship_system();
-    if (here != entt::null && world_.valid(here) && world_.all_of<star_system_info>(here)) {
-        const auto& name = world_.get<star_system_info>(here).name;
-        const auto start = port_system_name(name) + ".";
-        if (port_name.starts_with(start))
-            for (const auto& body : system_look_of(name, {}).bodies.items)
-                for (const auto& port : body.ports)
-                    if (port.clamp && port_name.substr(start.size()) == port.id) {
-                        held_at_ = {here, body.id, port.id};
-                        return;
-                    }
+    if (here == entt::null || !world_.valid(here) || !world_.all_of<star_system_info>(here))
+        return std::nullopt;
+    const auto& name = world_.get<star_system_info>(here).name;
+    const auto start = port_system_name(name) + ".";
+    if (port_name.starts_with(start))
+        for (const auto& body : system_look_of(name, {}).bodies.items)
+            for (const auto& port : body.ports)
+                if (port.clamp && port_name.substr(start.size()) == port.id)
+                    return held_at{here, body.id, port.id};
+    return std::nullopt;
+}
+
+bool campaign::dock_ship(std::string_view port_name, std::string& why) {
+    const auto port = holding_port(port_name);
+    if (!port) {
+        why = "the system the ship is at has no port called '" + printable(std::string(port_name)) +
+              "' that holds a ship. Name a port of that system whose \"capture\" is \"clamp\" in "
+              "rules/ports.json, for example \"harbour.dock\"";
+        return false;
     }
+    if (const auto shown = cockpits().cockpit_shown().lock())
+        if (auto* const cockpit = *shown) {
+            if (cockpit->may_fight() || cockpit->driving()) {
+                why = "the ship is in a fight, or in the drive, or a fleet is near";
+                return false;
+            }
+            if (cockpit->dock_now({port->body, port->port}))
+                return true;
+        }
+    held_at_ = port;
+    return true;
+}
+
+void campaign::hold_as_saved(const std::string& port_name) {
+    held_at_ = holding_port(port_name);
+    if (held_at_)
+        return;
     std::fprintf(stderr,
                  "warning: the saved game was made docked at the port '%s', but the system the "
                  "ship is at has no port of that name that holds a ship, so the ship begins free "
@@ -159,12 +185,17 @@ core::result<void> campaign::save_game() { return save_to(save_path()); }
 
 core::result<void> campaign::save_from(std::string_view screen, const hooks::screen_args& args,
                                        const std::filesystem::path& file,
-                                       const std::optional<nlohmann::json>& room) {
+                                       const std::optional<nlohmann::json>& room,
+                                   const std::string& room_over) {
     if (!may_save_on(screen))
         return fail(errc::unsupported, "the game cannot be saved on the screen '" +
                                            std::string(screen) +
                                            "' (it is not a checkpoint, nor inside one)");
-    if (const auto resume = data().saving.resume_for(screen); !resume.empty()) {
+    // (A room over a system's page resumes on that page, where the game may be saved there.)
+    const bool over_page = screen == "room" && room_over == "system_view" &&
+                           data().saving.allows(room_over);
+    if (const auto resume = over_page ? room_over : data().saving.resume_for(screen);
+        !resume.empty()) {
         if (const auto names = screen_names(); std::ranges::find(names, resume) == names.end())
             return fail(errc::invalid,
                         "the checkpoint '" + resume + "' is not a screen of the game");
@@ -549,7 +580,10 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             return bad("\"system\" must be a place in the cluster");
         // (A room saved in: entered again over the checkpoint, as it stood.)
         if (const auto room = at.find("room"); room != at.end()) {
-            if (!data().saving.allows("room") || data().saving.resume_for("room") != resume->screen)
+            const bool over_page =
+                resume->screen == "system_view" && data().saving.allows(resume->screen);
+            if (!data().saving.allows("room") ||
+                (!over_page && data().saving.resume_for("room") != resume->screen))
                 return bad("\"room\": this game does not resume a room over \"" + resume->screen +
                            "\" (its rules/saving.json)");
             auto read = read_room_saved(*room);
@@ -743,7 +777,9 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             // (A room saved in is entered again over it, standing as it was.)
             if (resume_room) {
                 auto room = make_room(resume_room->name, resume_room->args, why,
-                                      {std::string(), 0, resume_room->state});
+                                      {std::string(), 0, resume_room->state, false,
+                                       resume->screen == "system_view" ? resume->screen
+                                                                       : std::string()});
                 if (room)
                     return std::make_unique<detail::under_screen>(std::move(screen),
                                                                   std::move(room));

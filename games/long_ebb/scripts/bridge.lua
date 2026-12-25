@@ -3,9 +3,13 @@
 -- Its set file is rooms/bridge.json (made with its picture by tools/bridge_room.py). The Warden's conversation is the
 -- one its calls have (dialog/warden.json), shown in the room; all else is a look and a line. The Warden walks its rounds
 -- meanwhile, and stops for a pilot who comes to it, and two automatons work: a fitter at the closed panel, and a porter who
--- carries it a part and takes it away again. They say nothing. Nothing of the game leads here yet: it is opened alone with `starspeed --data games/long_ebb --room bridge --entry hatch`.
+-- carries it a part and takes it away again (scripts/automatons.lua). They say nothing. The pilot comes here from the
+-- tug by the boarding walk (scripts/boarding.lua), by the entry `walked`, and goes back by it through the hatch; or from
+-- the page of Harbour's system by its line, without docking or the walk, by the entry `hatch`, and the hatch goes back
+-- to the page. Alone: `starspeed --data games/long_ebb --room bridge --entry hatch`.
 local ss = starspeed
 local numbers = require("numbers")
+local automatons = require("scripts.automatons")
 
 local WARDEN = 5 -- the Warden's number among the species
 -- Where the pilot stands to talk to the Warden at its desk. (The places here are the room's own measures', which
@@ -54,6 +58,9 @@ local LINES = {
   cargo = "Some of the numbered crates are missing.",
   mending = "A pump, a lamp and a hinge, all waiting on parts.",
 }
+
+-- (Harbour is system 0. No docking is needed: the line is there while the tug is at Harbour.)
+ss.menu_line("system_view", { label = "Go aboard", room = "bridge", entry = "hatch", system = 0 })
 
 ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
                     talks = { warden = { by = "warden", species = WARDEN } } }, function(r)
@@ -108,6 +115,12 @@ ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
   look("seats_left", LINES.seats_left)
   look("seats_right", LINES.seats_right)
   for _, id in ipairs({ "bottle", "painting", "plants", "cargo", "mending" }) do look(id, LINES[id]) end
+
+  -- (Who walked here from the tug walks back to it.)
+  r.object("hatch").on_click = function()
+    if r.entry() == "walked" then r.go_to("ark_lock", { entry = "back" }) end
+    r.leave()
+  end
 
   -- ---- the Warden's rounds
 
@@ -197,67 +210,11 @@ ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
     held = false
   end
 
-  -- ---- the automatons
-
-  local part, porter, fitter = r.actor("part"), r.actor("porter"), r.actor("fitter")
-  porter:keep_ground(GROUND[1], GROUND[2])
-  fitter:keep_ground(GROUND[1], GROUND[2])
-  local brought = false -- a part has just been set down before the fitter
-
-  -- The fitter works on, looking round over its shoulder now and then, and at a part brought to it.
-  r.thread(function()
-    while true do
-      fitter:play("work_nw")
-      local left = 900 + r.random(900)
-      while left > 0 and not brought do
-        r.wait(5)
-        left = left - 5
-      end
-      brought = false
-      fitter:play("look_nw")
-      fitter:wait_tag()
-    end
-  end)
-
-  -- The porter takes the part up at one place, walks there with it and sets it down at the other. Where someone stands in
-  -- its place it waits near by.
-  local function carry(from, to)
-    porter:face(from.face)
-    porter:play("reach_" .. from.face)
-    porter:wait_tag()
-    part:hide()
-    porter:play("lift_" .. from.face)
-    porter:wait_tag()
-    porter:dress("automaton_porter_loaded") -- (it stands and walks with the part in its hands)
-    while not porter:walk_to(to.at[1], to.at[2]) do r.wait(70) end
-    porter:face(to.face)
-    porter:dress("automaton_porter")
-    porter:play("set_" .. to.face)
-    r.wait(40) -- (when its hands leave the part)
-    part:place(to.at[1], to.at[2])
-    part:show()
-    porter:wait_tag()
-  end
-  r.thread(function()
-    -- (A game loaded in the room has it begin again, with the part where it is fetched.)
-    local spares, panel = PORTER.spares, PORTER.panel
-    for _, one in ipairs({ porter, part }) do
-      one:place(spares.at[1], spares.at[2])
-      one:face(spares.face)
-    end
-    part:show()
-    while true do
-      r.wait(200 + r.random(300))
-      carry(spares, panel)
-      brought = true
-      r.wait(400 + r.random(400))
-      carry(panel, spares)
-    end
-  end)
+  automatons(r, PORTER, GROUND)
 
   -- The first time aboard, the pilot walks from the hatch to the desk and is briefed. The act key ends the Warden's
   -- call and the walk with it.
-  if r.entry() == "hatch" and not r.loaded() and not briefed() then
+  if r.entry() and not r.loaded() and not briefed() then
     pilot:walk_to(AT_DESK[1], AT_DESK[2], { wait = false })
     if r.say({ by = warden, text = LINES.called, ticks = 210 }) then
       pilot:place(AT_DESK[1], AT_DESK[2])
