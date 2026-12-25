@@ -274,13 +274,18 @@ void control_set::draw(render::renderer& r, const content::font& font,
         case control_kind::slider: {
             const auto look = part("slider", state);
             draw_box(r, look, a);
-            label(look);
-            const int width = std::max(1, a.w / 2 - 6 * pad - 1);
-            draw_box(r, part("slider_track", state), {half, a.y + a.h / 2 - 3, width + 1, 6});
+            // (Words longer than half push the track along.)
+            const int start = std::max(a.w / 2, n.options.label_room);
+            put(r, font, words_x, ty, cut_to(r, font, n.name, start - 2 * pad - pad), look);
+            const int left = a.x + start;
+            const int width =
+                std::max(1, a.w - start - std::max(6 * pad, n.options.value_room) - 1);
+            draw_box(r, part("slider_track", state), {left, a.y + a.h / 2 - 3, width + 1, 6});
             const int at = static_cast<int>(static_cast<long long>(n.value - n.low) * width /
                                             (n.high - n.low));
-            draw_box(r, part("slider_thumb", state), {half + at - 3, a.y + 2, 7, a.h - 4});
-            const auto number = std::to_string(n.value);
+            draw_box(r, part("slider_thumb", state), {left + at - 3, a.y + 2, 7, a.h - 4});
+            const auto number =
+                n.options.shows.empty() ? std::to_string(n.value) : n.options.shows;
             put(r, font, a.x + a.w - pad - r.text_width(font, number), ty, number, look);
             break;
         }

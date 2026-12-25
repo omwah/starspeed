@@ -4,6 +4,8 @@
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/window_layout.h"
+#include "games/common/ui/control_skin.h"
+#include "games/common/ui/controls.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/scroll_bar.h"
 
@@ -133,6 +135,23 @@ public:
     bool capturing() const { return static_cast<bool>(capture_); }
     /// Adds a line the original's menu has not, below its own, which answer the pointer as before.
     void add_line(item line, std::function<screen_action()> on_choose);
+    /// The lines as controls (ui/controls.h) on a panel in the view, in place of the words: a
+    /// pack game's new pages. Everything else of the menu stays (what a line does, the title, the
+    /// note, the way back, the taking of a key).
+    struct controls_form {
+        /// Adds the control of line `i` under `id` (none, or nothing added by it: a button with
+        /// the line's words).
+        std::function<bool(std::size_t i, ui::control_page& page, const std::string& id,
+                           const render::renderer& r, const content::font& font)>
+            describe;
+        /// The control of line `i` has a new value.
+        std::function<void(std::size_t i, int value)> changed;
+        bool full_height = false; ///< the panel fills the view, however few its lines
+        bool stops = false;       ///< Up and Down stop at the ends
+    };
+    void use_controls(controls_form form) { form_ = std::move(form); }
+    /// The controls on display (nothing laid out in a menu of words).
+    const ui::control_set& controls() const { return set_; }
     /// What Escape does (nothing by default: the original's menus have no way back).
     void set_back(screen_action action) { back_ = std::move(action); has_back_ = true; }
 
@@ -178,6 +197,20 @@ private:
     int rush_frame_ = -1;    ///< frames of the rush so far, or -1
     int rush_ticks_ = 0;
     core::shared_rng rng_;
+
+    // (The controls, where the menu has them; see cockpit_menu_controls.cpp.)
+    std::optional<controls_form> form_;
+    ui::control_set set_;
+    ui::control_set waiting_; ///< what says a key is waited for (`set_` keeps its place meanwhile)
+    ui::control_skin skin_;
+    bool dressed_ = false; ///< the skin's colours are in the palette
+    void dress();
+    int row_height() const;
+    /// The panel and, of it, how many lines show at once.
+    std::pair<render::rect, int> panel_area(const render::renderer* r) const;
+    void lay_out(const render::renderer& r);
+    screen_action update_controls(screen_context& ctx);
+    screen_action take(screen_context& ctx, std::size_t line);
 };
 
 } // namespace starspeed::games::screens

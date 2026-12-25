@@ -397,3 +397,15 @@ TEST(fnv, differs_with_the_order_of_what_is_added_and_prints_sixteen_digits) {
     EXPECT_EQ(core::hash_text(0xabc), "0000000000000abc");
     EXPECT_EQ(core::hash_text(0xcbf29ce484222325ull), "cbf29ce484222325");
 }
+
+TEST(recording, says_when_the_menus_new_pages_were_on) {
+    const auto plain = starspeed::input::parse_recording("starspeed-input 1\n", "old");
+    ASSERT_TRUE(plain);
+    EXPECT_FALSE(plain->new_menus) << "an old recording plays on the old pages";
+    EXPECT_EQ(starspeed::input::recording_text(*plain).find("menus"), std::string::npos);
+    const auto asked = starspeed::input::parse_recording("starspeed-input 1\nmenus 1\n", "new");
+    ASSERT_TRUE(asked);
+    EXPECT_TRUE(asked->new_menus);
+    EXPECT_NE(starspeed::input::recording_text(*asked).find("menus 1\n"), std::string::npos);
+    EXPECT_FALSE(starspeed::input::parse_recording("starspeed-input 1\nmenus 2\n", "bad"));
+}

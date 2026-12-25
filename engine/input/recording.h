@@ -17,6 +17,7 @@ namespace starspeed::input {
 ///     starspeed-input 1
 ///     seed 7                  (the random stream's start; optional)
 ///     intro 0                 (whether the logos were shown at the start; optional)
+///     menus 1                 (the menus' new pages were on; optional)
 ///     3 down key:return       (a key, pad button or mouse button goes down)
 ///     4 up key:return
 ///     9 repeat key:down       (a held key's automatic repeat)
@@ -41,6 +42,7 @@ struct recording {
     bool has_seed = false;
     bool intro = false;
     bool has_intro = false;
+    bool new_menus = false; ///< recorded with the menus' new pages (`menus 1`)
     std::uint64_t end = 0; ///< the tick the run lasts until (at least the last step's)
 };
 
@@ -74,6 +76,7 @@ public:
         rec_.seed = seed;
         rec_.has_seed = true;
     }
+    void set_new_menus(bool on) { rec_.new_menus = on; }
     void set_intro(bool intro) {
         rec_.intro = intro;
         rec_.has_intro = true;

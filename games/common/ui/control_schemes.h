@@ -32,6 +32,11 @@ std::string no_such_scheme(std::string_view name);
 /// of `palette`; entry 0, which a picture leaves clear, is not used.
 control_theme scheme_theme(std::string_view name, const content::palette& palette);
 
+/// The colours of the default scheme, which the default theme (`default_theme`) keeps in the
+/// entries from `first_default_entry`.
+inline constexpr int first_default_entry = 216;
+std::span<const content::rgb> default_scheme_colours();
+
 /// How far apart two colours are in lightness, in hundredths: 100 (the same) to 2100 (black and
 /// white), as the web's accessibility guidelines measure it. Words want 450, large marks 300.
 int contrast(const content::rgb& a, const content::rgb& b);

@@ -719,6 +719,7 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
         return std::unexpected(moved.error());
     common::campaign::start from;
     from.build_id = manifest.build_id();
+    from.pack = true;
     from.subsystems = manifest.subsystems;
     // A game on the common module is shown default pages for the screens it gives no layout for,
     // laid out for the frame it is drawn in (a game with a module of its own has its own pages).

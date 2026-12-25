@@ -168,6 +168,7 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     const std::string conversations = g->own_data_.program.conversations;
     g->content_ = std::move(from.content);
     g->default_pages_ = from.default_pages;
+    g->pack_ = from.pack;
     g->strings_ = g->content_->strings();
 
     // Trade: each species' price row, and the ship's starting cargo.
@@ -567,6 +568,10 @@ void campaign::load_ship_assets() {
         a.title = "SHIP";
         ship_part().ship_assets = std::move(a);
     }
+}
+
+bool campaign::new_menus() const {
+    return pack_ && preferences_ && preferences_->values().menus.new_pages;
 }
 
 void campaign::set_preferences(std::shared_ptr<preferences> kept) {

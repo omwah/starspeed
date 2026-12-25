@@ -226,6 +226,10 @@ std::span<const legible_colour> legible_colours() {
     return all;
 }
 
+std::span<const content::rgb> default_scheme_colours() {
+    return default_colours;
+}
+
 std::span<const control_scheme> control_schemes() {
     return names;
 }

@@ -56,6 +56,10 @@ struct control_options {
     int width = fill_width;
     std::optional<render::rect> at{}; ///< an exact place, outside the rows and columns
     bool chosen = false; ///< a line: the one last taken, which stays marked without the focus
+    std::string shows{}; ///< a slider: what is written for its value, in place of the number
+    int value_room = 0;  ///< a slider: the units kept for that at its right (0: a number's)
+    int label_room = 0;  ///< a slider: the units its words need at its left, where over half
+    bool stops = false;  ///< a scrolling area: Up and Down stop at its ends, and do not go round
     /// The control a direction goes to from this one, by name, where the guess is not wanted.
     std::string up{}, down{}, left{}, right{};
 };
@@ -194,6 +198,7 @@ private:
         render::rect area{};
         int shown = 1, count = 0, bar_w = 0;
         std::size_t end = 0; ///< how many controls were placed when its lines had been
+        bool stops = false;
     };
     enum class way { up, down, left, right };
 

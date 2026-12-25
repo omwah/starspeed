@@ -381,6 +381,7 @@ void control_set::place(const control_node& node, const render::rect& area, cons
         s.count = static_cast<int>(node.children.size());
         s.bar_w = s.count > s.shown ? scroll_bar_width(row_, area.w / 8) : 0;
         s.area = area;
+        s.stops = node.options.stops;
         int& first = scroll_[path].first;
         first = std::clamp(first, 0, std::max(0, s.count - s.shown));
         const int group = static_cast<int>(scrollers_.size());
@@ -562,7 +563,9 @@ int control_set::neighbour(int from, way direction, bool fresh) const {
         if (best < 0 || score < best_score)
             best = static_cast<int>(i), best_score = score;
     }
-    if (best >= 0 || !fresh || c.in_grid)
+    if (best >= 0 || !fresh || c.in_grid ||
+        (vertical && c.scroll_group >= 0 &&
+         scrollers_[static_cast<std::size_t>(c.scroll_group)].stops))
         return best;
     // Round to the other end: the page going up and down, a row going left and right. A held key
     // stops at the end.
@@ -613,7 +616,9 @@ void control_set::change(const placed_control& c, int value, std::vector<control
 void control_set::slide(const placed_control& c, int x, std::vector<control_event>& out) {
     // (The track is the right half of the control: see control_draw.cpp.)
     const auto& n = *c.node;
-    const int left = c.area.x + c.area.w / 2, width = std::max(1, c.area.w / 2 - 6 * pad_ - 1);
+    const int start = std::max(c.area.w / 2, n.options.label_room);
+    const int left = c.area.x + start,
+              width = std::max(1, c.area.w - start - std::max(6 * pad_, n.options.value_room) - 1);
     const int part = std::clamp(x - left, 0, width);
     const int steps = (n.high - n.low + n.step - 1) / n.step;
     const int step =
@@ -650,7 +655,7 @@ void control_set::click(int at, int x, std::vector<control_event>& out) {
     const auto& n = *c.node;
     const int count = static_cast<int>(n.parts.size());
     if (n.kind == control_kind::slider) {
-        if (x >= c.area.x + c.area.w / 2 - pad_) {
+        if (x >= c.area.x + std::max(c.area.w / 2, n.options.label_room) - pad_) {
             dragging_ = c.id;
             slide(c, x, out);
         }

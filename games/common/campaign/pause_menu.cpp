@@ -72,6 +72,8 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
     *self = menu.get();
     menu->set_back(ui::screen_action::pop());
     menu->set_pause();
+    if (new_menus())
+        menu->use_controls({});
     add_menu_lines(*menu);
     return menu;
 }
