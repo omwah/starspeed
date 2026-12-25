@@ -574,6 +574,37 @@ TEST(long_ebb_journeys, harbour_at_the_start_shows_its_world_the_ark_and_the_war
     EXPECT_EQ(game.state(), "status");
 }
 
+TEST(long_ebb_journeys, the_warden_names_the_pilot_at_the_brief_and_as_loans_are_brought) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_named");
+    ASSERT_TRUE(game.begin());
+    const auto said = [&] {
+        std::string all;
+        if (const auto* const talk = game.talk())
+            for (const auto& line : talk->transcript())
+                all += line.text + " ";
+        return all;
+    };
+    // (The words are wrapped: each is looked for in a line of its own.)
+    const std::vector<std::pair<const char*, const char*>> loans{
+        {"tide_chart", "status_one"}, {"keel_weld", "status_two"}, {"wake_line", "hand_over"}};
+    for (const auto& [loan, state] : loans) {
+        game.view().cargo().add(game.item(loan), 1);
+        ASSERT_NE(game.talk_with(5), nullptr) << loan;
+        EXPECT_EQ(game.state(), state);
+        if (std::string(state) == "status_one") {
+            EXPECT_NE(said().find("Bring her home whole, "), std::string::npos) << said();
+        }
+        if (std::string(state) == "status_two") {
+            EXPECT_NE(said().find("May the prophets show you fortune,"), std::string::npos)
+                << said();
+        }
+        EXPECT_EQ(said().find("{pilot}"), std::string::npos) << said();
+        game.run.session->screens().pop();
+        game.walk->run_ticks(10);
+    }
+}
+
 TEST(long_ebb_journeys,
      harbour_arrived_at_before_the_last_day_is_never_blank_whatever_the_way_home) {
     SKIP_WITHOUT_LARGE_FILES();

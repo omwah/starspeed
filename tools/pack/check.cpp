@@ -4131,9 +4131,10 @@ private:
                 }
                 // (The translator draws lines from the top of the window and stops after the one
                 // whose end is lower than `text_depth`: that many lines are shown, the rest are
-                // reached by scrolling.)
+                // reached by scrolling. A talk shown with captions has no such window: it wraps the
+                // words itself and turns through all of them, two lines at a time.)
                 const int shown = depth / pitch + 1;
-                if (static_cast<int>(lines.size()) > shown)
+                if (!layout->captions && static_cast<int>(lines.size()) > shown)
                     warn(at + " prose",
                          std::to_string(lines.size()) + " lines of " + std::to_string(pitch) +
                              " units in the 'talk' font, and the window shows " +

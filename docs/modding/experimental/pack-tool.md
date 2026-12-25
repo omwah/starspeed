@@ -228,7 +228,8 @@ is clean has none. It reads and judges:
   wide (`words/kethri.json: nodes[1] ('hub') prose line 2: '...' is 482 units wide in the 'talk' font: it starts at x
   338 and ends at 820, past the window's right edge, 632, by 188 units, and the end of the line is cut off`; a `prose`
   that is one text is one line unless it has `\r` in it, as the game takes it); a node with more lines than the window
-  shows (`text_depth` over the font's line height, plus one) is told that the rest is reached only by scrolling; and a
+  shows (`text_depth` over the font's line height, plus one) is told that the rest is reached only by scrolling (not for a
+  layout with `captions`, which turns through all the words); and a
   choice's label that ends past the right edge of its button (from where `left_label` or the right-hand label's place
   starts it, in the layout's `label_font`) is told by the node and the side. A game with no `layouts/talk.json` is not
   measured. Words the game puts into a line when it is shown are measured as written. At most twelve places of a
