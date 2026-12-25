@@ -184,7 +184,7 @@ void wide_world::remove(int index) {
     }
     const bool counts =
         old_category > 2 && !(env_.options.parts_score_nothing && old_category == 7);
-    if (counts && is_enemy(old_owner))
+    if (counts && is_enemy(old_owner) && !crossfire)
         score += hull * env_.numbers.score_per_hull;
     if (counts && is_enemy(old_owner)) {
         for (int j = 0; j < count; ++j) {
@@ -2423,14 +2423,17 @@ void wide_world::finish(fight_message text) {
 void wide_world::flee(int index, std::int32_t gap) {
     if (env_.numbers.flee_distance < gap)
         remove(index);
-    // (Where several species fight and another of them has ships that are not this one's, the
-    // fight goes on: only the last species to run takes it into the retreat.)
+    // (Where several species fight, each runs on its own: the whole fight is in its retreat only
+    // once no species that has not run has ships left.)
     if (!env_.allies.empty()) {
-        const int owner = bodies[static_cast<std::size_t>(index)].owner & 0x7F;
+        const auto owner =
+            static_cast<std::uint8_t>(bodies[static_cast<std::size_t>(index)].owner & 0x7F);
+        if (std::find(ran.begin(), ran.end(), owner) == ran.end())
+            ran.push_back(owner);
         for (int i = 2; i < count; ++i) {
             const auto& o = bodies[static_cast<std::size_t>(i)];
             if (o.state() != 0 && o.category >= 3 && o.category <= 6 && !(o.owner & 0x80) &&
-                o.owner != owner && is_enemy(o.owner))
+                is_enemy(o.owner) && std::find(ran.begin(), ran.end(), o.owner) == ran.end())
                 return;
         }
     }
@@ -3504,9 +3507,7 @@ void wide_world::shot_step(int index) {
     for (int i = 0; i < count && !stop; ++i) {
         auto& other = bodies[static_cast<std::size_t>(i)];
         if (other.state() == 0 || i == index || (other.owner & 0x80) || other.category == 1 ||
-            other.category == 8 || other.owner == self.owner ||
-            // (The shots of species fighting together pass each other's ships, as their own.)
-            (!env_.allies.empty() && is_enemy(self.owner) && is_enemy(other.owner)))
+            other.category == 8 || other.owner == self.owner)
             continue;
         // The shot's path of the frame as seen from what it may hit: where it started relative to
         // the target's start, set in the target's place now.
@@ -3564,6 +3565,9 @@ void wide_world::shot_step(int index) {
                 } else if (gone) {
                     record_strike(how, result::hull, i, index, struck_at, self.damage_dealt,
                                   hit.box);
+                    // (Where several species fight, one's shot may destroy another's ship.)
+                    crossfire = !env_.allies.empty() && is_enemy(self.owner) &&
+                                is_enemy(other.owner);
                     explode(i);
                     emit_destroyed(i);
                     if (other.category != 7) {
@@ -3572,6 +3576,7 @@ void wide_world::shot_step(int index) {
                     } else {
                         other.owner |= 0x80;
                     }
+                    crossfire = false;
                 } else if (self.state() == 0x101) {
                     if (env_.numbers.heavy_hit < self.damage_dealt) {
                         record_strike(how, result::hull, i, index, struck_at, self.damage_dealt,
@@ -3803,6 +3808,8 @@ void wide_world::begin(const fight_setup& setup, const enemy_species* species) {
     salvage = setup.salvage;
     ally_salvage = setup.ally_salvage;
     wrecks.clear();
+    ran.clear();
+    thinking = 0;
     if (setup.approach || setup.empty)
         phase = 0;
     if (!setup.empty && species)
@@ -3886,6 +3893,8 @@ std::uint64_t wide_world::hash() const {
             add(h, index), add(h, extra.held), add(h, extra.docked ? 1 : 0);
     for (const auto of : wrecks)
         add(h, 0x57524B), add(h, of);
+    for (const auto of : ran)
+        add(h, 0x52414E), add(h, of);
     for (int i = 0; i < count && i < capacity(); ++i) {
         const auto& o = bodies[static_cast<std::size_t>(i)];
         add(h, o.model), add(h, o.at), add(h, o.previous), add(h, o.drift);

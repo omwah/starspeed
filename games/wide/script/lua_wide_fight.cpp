@@ -47,7 +47,7 @@ public:
         case fight_value::count:
             return w_.count;
         case fight_value::phase:
-            return w_.phase;
+            return w_.phase_seen();
         case fight_value::level:
             return w_.level;
         case fight_value::size:

@@ -669,6 +669,17 @@ public:
     /// The species of each enemy ship destroyed, in order, where several fight (their wreckage is
     /// salvaged by turns).
     std::vector<std::uint8_t> wrecks;
+    /// Where several species fight: those that have run (`flee`), the one whose ship is thinking
+    /// now, and whether a ship is being destroyed by another species' shot (which is no kill of
+    /// the player's: it adds nothing to the score and leaves nothing to salvage).
+    std::vector<std::uint8_t> ran;
+    int thinking = 0;
+    bool crossfire = false;
+    /// The fight's phase as the thinking ship's species has it: a species that has run is in its
+    /// retreat, as it would be alone, while the others fight on.
+    int phase_seen() const {
+        return phase == 2 && std::find(ran.begin(), ran.end(), thinking) != ran.end() ? 3 : phase;
+    }
     std::vector<std::array<std::uint8_t, 8>> ally_salvage;
 
     /// Tells that the body at `index` is destroyed (`ship_destroyed`), with its model and, where it
@@ -676,7 +687,7 @@ public:
     void emit_destroyed(int index) {
         const auto& o = bodies[static_cast<std::size_t>(index)];
         const int owner = o.owner & 0x7F;
-        if (!env_.allies.empty() && o.category > 2 && is_enemy(owner))
+        if (!env_.allies.empty() && !crossfire && o.category > 2 && is_enemy(owner))
             wrecks.push_back(static_cast<std::uint8_t>(owner));
         events.push_back({event::kind::ship_destroyed, index, static_cast<int>(o.model),
                           o.category > 2 && owner > 1 ? owner : 0});

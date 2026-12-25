@@ -226,7 +226,27 @@ TEST(long_ebb_placed, skiffs_run_when_a_skiff_is_lost_and_not_when_a_hammer_is) 
     EXPECT_GT(far[1], far[0] * 2) << far[0] << " " << far[1];
 }
 
-TEST(long_ebb_placed, a_shot_of_one_species_passes_the_ships_of_another) {
+TEST(long_ebb_placed, each_species_runs_on_its_own_and_the_fight_retreats_when_all_have) {
+    SKIP_WITHOUT_LARGE_FILES();
+    placed game("starspeed_long_ebb_placed_running");
+    ASSERT_TRUE(game.start());
+    auto* const screen = game.meet({orrow, sesh});
+    ASSERT_NE(screen, nullptr);
+    auto& w = wide_world_of(*screen);
+    run_safely(game, *screen, 70);
+    ASSERT_EQ(w.phase, 2);
+    w.flee(ships_in(w, sesh).front(), 0);
+    EXPECT_EQ(w.phase, 2) << "the hammers are still fighting";
+    w.thinking = sesh;
+    EXPECT_EQ(w.phase_seen(), 3) << "the skiffs are in their retreat, as alone";
+    w.thinking = orrow;
+    EXPECT_EQ(w.phase_seen(), 2);
+    w.thinking = 0;
+    w.flee(ships_in(w, orrow).front(), 0);
+    EXPECT_EQ(w.phase, 3) << "both have run, though both still have ships";
+}
+
+TEST(long_ebb_placed, a_shot_of_one_species_hits_another_and_its_kill_is_not_the_players) {
     SKIP_WITHOUT_LARGE_FILES();
     placed game("starspeed_long_ebb_placed_shot");
     ASSERT_TRUE(game.start());
@@ -260,8 +280,17 @@ TEST(long_ebb_placed, a_shot_of_one_species_passes_the_ships_of_another) {
         }
         return false;
     };
-    EXPECT_FALSE(wounded(orrow));
-    EXPECT_TRUE(wounded(1)) << "the same shot from the tug strikes it";
+    EXPECT_TRUE(wounded(orrow));
+    EXPECT_EQ(w.bodies[static_cast<std::size_t>(shooter)].owner, orrow) << "no side is changed";
+
+    // (A kill by another species is none of the player's; the same kill by the tug is.)
+    auto& target = w.bodies[static_cast<std::size_t>(other)];
+    target.hull = 1;
+    const int before = w.score;
+    ASSERT_TRUE(wounded(orrow));
+    EXPECT_EQ(target.state(), 0) << "destroyed";
+    EXPECT_EQ(w.score, before);
+    EXPECT_TRUE(w.wrecks.empty());
 }
 
 TEST(long_ebb_placed, peace_by_the_one_that_speaks_ends_it_for_all_and_the_ships_stay) {
