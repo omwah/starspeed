@@ -131,7 +131,11 @@ TEST(StudioWords, AKeyALanguageHasNotIsShownInEnglish) {
     EXPECT_EQ(studio::tr("check.one", {"1"}), "1 chose");
     EXPECT_EQ(studio::tr("no.such_key"), "no.such_key");
     std::ofstream(dir / "yy.json") << "[1]";
-    EXPECT_FALSE(studio::load_language(dir, "yy"));
+    const auto bad = studio::load_language(dir, "yy");
+    ASSERT_FALSE(bad);
+    EXPECT_EQ(bad.error().message,
+              "Can't read the language file yy.json. It must be a JSON object that pairs each "
+              "text's key with its translation, like {\"key\": \"text\"}.");
     EXPECT_EQ(studio::tr("menu.file"), "Fichier"); // (left as it was)
     EXPECT_FALSE(studio::load_language(dir, "../x"));
     ASSERT_TRUE(studio::load_language(dir, "en"));

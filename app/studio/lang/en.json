@@ -100,5 +100,7 @@
   "error.cannot_play_pack": "the game cannot play this pack's scenes: {0}",
   "error.cannot_play_scene": "the scene {0} cannot be played: {1}",
   "error.no_gpu": "starspeed-studio: no GPU ({0}): the preview is drawn in software",
-  "error.shot": "starspeed-studio: cannot write the picture"
+  "error.shot": "starspeed-studio: cannot write the picture",
+  "error.language_name": "Can't use the language '{0}'. A language code may contain only letters, hyphens and underscores, such as en or pt_BR.",
+  "error.language_file": "Can't read the language file {0}.json. It must be a JSON object that pairs each text's key with its translation, like {\"key\": \"text\"}."
 }

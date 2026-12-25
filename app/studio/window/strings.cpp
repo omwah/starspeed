@@ -71,7 +71,7 @@ bool has_words(std::string_view key) {
 core::result<void> load_language(const std::filesystem::path& dir, const std::string& language) {
     for (const char c : language)
         if (!(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') && c != '-' && c != '_')
-            return core::fail(core::errc::invalid, "'" + language + "' is no language's name");
+            return core::fail(core::errc::invalid, tr("error.language_name", {language}));
     table made = english();
     std::string last;
     for (const std::string& name : {std::string("en"), language}) {
@@ -83,8 +83,7 @@ core::result<void> load_language(const std::filesystem::path& dir, const std::st
         if (!text)
             return std::unexpected(text.error());
         if (*text && !lay_over(made, **text))
-            return core::fail(core::errc::bad_format,
-                              name + ".json is no language file: an object of texts");
+            return core::fail(core::errc::bad_format, tr("error.language_file", {name}));
     }
     words() = std::move(made);
     return {};
