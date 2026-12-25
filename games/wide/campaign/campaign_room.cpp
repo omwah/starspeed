@@ -325,6 +325,9 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
                     refusal = self->page_refusal();
                 if (!refusal.empty())
                     return nullptr;
+                // (Over a cockpit, the ship is saved as that has it now, as a save there does.)
+                if (const auto shown = self->cockpits().cockpit_shown().lock(); shown && *shown)
+                    self->take_ship_of(**shown);
                 hooks::screen_args at;
                 at.system = self->ship_system();
                 // (Member by member: MSVC does not take the braced form here.)

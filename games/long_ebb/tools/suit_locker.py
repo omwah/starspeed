@@ -1,15 +1,15 @@
-"""The suit locker on the ark's bridge, where the pilot's looks are changed: two sprites laid over the room's picture.
+"""The suit locker in the tug's airlock room, where the pilot's looks are changed: two sprites laid over the room's picture.
 
-    blender --background --factory-startup --python tools/bridge_locker.py -- tools/build/locker all # its renders
-    python3 tools/bridge_locker.py tools/build/locker .                                              # its sprites
+    blender --background --factory-startup --python tools/suit_locker.py -- tools/build/locker all # its renders
+    python3 tools/suit_locker.py tools/build/locker .                                              # its sprites
 
-It stands in the bridge of bridge_room.py (LOCKER there says where), in the same camera and light, and is kept out of
-the room's own picture so that both of those (pictures/bridge_room.png and bridge_room_planet.png) stay as they are. The
-renders are the room about it with the locker (`with.png`) and without it (`without.png`), and how much of each pixel is
-the locker's (`body.png`). The sprites are
+It stands in the room of boarding_rooms.py (LOCKER there says where), in the same camera and light, and is kept out of
+the room's own picture so that pictures/tug_lock_room.png stays as it is. The renders are the room with the locker
+(`tug_lock_with.png`) and without it (`tug_lock_without.png`), and how much of each pixel is the locker's
+(`body.png`). The sprites are
 
-    sprites/bridge_locker          the locker, which whoever stands farther off is hidden by
-    sprites/bridge_locker_floor    what it changes of the room about it, its shadow above all: under whoever walks there
+    sprites/suit_locker          the locker, which whoever stands farther off is hidden by
+    sprites/suit_locker_floor    what it changes of the room about it, its shadow above all: under whoever walks there
 """
 import json
 import math
@@ -19,10 +19,11 @@ import sys
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import boarding_rooms as way  # noqa: E402
 import bridge_room as room  # noqa: E402
 
 R = math.radians
-PART = (0, 440, 400, 520)      # the part of the room's picture that is rendered (x, y, w, h)
+PART = (100, 400, 620, 580)    # the part of the room's picture that it may change (x, y, w, h)
 FAINT = 6                      # a change of light of fewer levels than this, of 255, is not kept
 SPECK = 60                     # fewer changed points than this, alone, are not kept
 
@@ -32,14 +33,14 @@ def locker(M):
     import blend as B
     import bpy
     from blend import pal
-    L = room.LOCKER
+    L = way.LOCKER
     w, d, h = L["w"], L["d"], L["h"]
     before = set(bpy.data.objects)
     shell = B.mat("locker_shell", pal("steel", 7), 0.5, 0.45, bump=0.2, bscale=24, wear=pal("steel", 4), wscale=3.0, wamount=0.58, grain=0.3)
     inside = B.mat("locker_inside", pal("steel", 9), 0.7, 0.1, grain=0.2)
     front, foot = -d / 2, 0.14
     # its carcass: a plinth, two sides, a back, a top
-    B.box((0, 0.02, foot / 2), (w - 0.08, d - 0.1, foot), M["dark"], 0.02)
+    B.box((0, 0.02, foot / 2), (w - 0.08, d - 0.1, foot), M["gun_low"], 0.02)
     for s in (-1, 1):
         B.box((s * (w / 2 - 0.035), 0, foot + (h - foot) / 2), (0.07, d, h - foot), shell, 0.02)
         for z in (0.5, 1.35, 2.2):                       # the bands riveted round it
@@ -53,7 +54,7 @@ def locker(M):
     for z, high in ((h - 0.2, 0.13), (0.4, 0.44)):
         B.box((0, front - 0.027, z), (w - 0.3, 0.05, high), shell, 0.012)
     for i in range(4):
-        B.box((0, front - 0.065, 0.27 + i * 0.085), (w - 0.42, 0.03, 0.035), M["dark"], 0.008, rot=(R(-25), 0, 0))
+        B.box((0, front - 0.065, 0.27 + i * 0.085), (w - 0.42, 0.03, 0.035), M["gun_low"], 0.008, rot=(R(-25), 0, 0))
     for z in (0.55, h - 0.35):                           # its hinges, its handle and the plate over it
         B.cyl((-w / 2 + 0.05, front - 0.05, z), 0.035, 0.18, M["brass"], verts=16)
     B.cyl((w / 2 - 0.12, front - 0.12, 1.2), 0.022, 0.36, M["brass"], verts=16)
@@ -89,6 +90,7 @@ def locker(M):
     for o in made:
         o.parent = root
     root.location, root.rotation_euler = (L["x"], L["y"], 0), (0, 0, R(L["turn"]))
+    root.scale = [L["scale"]] * 3
     return made
 
 
@@ -97,17 +99,16 @@ def render(out):
     import bpy
     import rooms
     out = os.path.abspath(out)
-    B.reset(seed=sum(b"bridge_locker"))
+    B.reset(seed=sum(b"tug_lock"))
     rooms.use_gpu()
-    room.shell()
-    room.desk(room._materials())
+    way.tug_lock(0, False)
 
     def picture(name, clear=False):
-        B.render(os.path.join(out, name + ".png"), room.WIDTH, room.HEIGHT, 256, clear, border=PART)
-    picture("without")
+        B.render(os.path.join(out, name + ".png"), room.WIDTH, room.HEIGHT, 256, clear)
+    picture("tug_lock_without")
     around = set(bpy.data.objects)
-    locker(room._materials())
-    picture("with")
+    locker(way.tug_materials())
+    picture("tug_lock_with")
     for o in around:                                     # (what stands before it still hides it)
         o.is_holdout = True
     picture("body", True)
@@ -115,30 +116,23 @@ def render(out):
 
 def draw(src, game):
     import numpy as np
-    from PIL import Image
     from scipy import ndimage
 
-    import pictures
+    import boarding_clip as clip
     import quantise as Q
     P = Q.pal()
     x, y, w, h = PART
-
-    def load(name):
-        """A render, where it is in the room's whole picture (the pattern the colours are mixed by is the whole's)."""
-        rgba = np.zeros((room.HEIGHT, room.WIDTH, 4), dtype=np.float32)
-        rgba[y:y + h, x:x + w] = Q.read_rgba(os.path.join(src, name + ".png"))
-        return rgba
-
-    there, gone = load("with"), load("without")
-    body = load("body")[..., 3] >= 0.5
-    even = [ndimage.uniform_filter(p[..., :3] * 255, (5, 5, 1)) for p in (there, gone)]
-    changed = (np.abs(even[0] - even[1]).max(axis=-1) >= FAINT) & ~body
+    gone, unlit = clip.picture(src, "tug_lock_without")
+    picture, lit = clip.picture(src, "tug_lock_with")
+    body = Q.read_rgba(os.path.join(src, "body.png"))[..., 3] >= 0.5
+    even = [ndimage.uniform_filter(p * 255, (5, 5, 1)) for p in (lit, unlit)]
+    within = np.zeros_like(body)
+    within[y:y + h, x:x + w] = True
+    changed = (np.abs(even[0] - even[1]).max(axis=-1) >= FAINT) & ~body & within
     near, count = ndimage.label(ndimage.binary_dilation(changed, iterations=4))
     if count:
         changed &= (ndimage.sum_labels(changed, near, np.arange(count + 1)) >= SPECK)[near]
-    changed[:, x + w - 4:] = changed[:y + 4] = changed[y + h - 4:] = False       # (the filter's own edge)
-    picture = pictures.as_the_room(there)
-    for name, mask in (("bridge_locker", body), ("bridge_locker_floor", changed)):
+    for name, mask in (("suit_locker", body), ("suit_locker_floor", changed)):
         ys, xs = np.nonzero(mask)
         x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
         cut = np.where(mask, picture, 0)[y0:y1, x0:x1].astype(np.uint8)
@@ -150,8 +144,8 @@ def draw(src, game):
             f.write(room.text(sheet) + "\n")
         print(name, cut.shape[::-1], "at", (int(x0), int(y0)))
     # (To look at: what the render without it has that the room's picture has not.)
-    have = Q.to_rgb(Q.read_indexed(os.path.join(game, "pictures", "bridge_room.png")), P)[y:y + h, x:x + w]
-    mine = Q.to_rgb(pictures.as_the_room(gone), P)[y:y + h, x:x + w]
+    have = Q.to_rgb(Q.read_indexed(os.path.join(game, "pictures", "tug_lock_room.png")), P)[y:y + h, x:x + w]
+    mine = Q.to_rgb(gone, P)[y:y + h, x:x + w]
     print("mean difference from the room's picture, of 255: %.2f" % np.abs(have.astype(float) - mine).mean())
 
 

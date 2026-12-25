@@ -1,12 +1,9 @@
 // The ark's bridge as a room (rooms/bridge.json, scripts/bridge.lua), entered alone in a game
 // begun: the first visit's walk to the desk and the brief, every thing walked to and acted on, the
 // ways out, the Warden's rounds and how it stops for the pilot, and the pilot drawn behind and
-// before the Warden's desk as they stand; and the suit locker, where the pilot's looks are changed
-// and the name is not.
-#include "formats/modern/png.h"
+// before the Warden's desk as they stand.
 #include "games/common/campaign/campaign.h"
 #include "games/common/replay.h"
-#include "games/common/screens/pilot_screen.h"
 #include "games/common/session.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/room/room_screen.h"
@@ -14,8 +11,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
 #include <optional>
@@ -41,7 +36,6 @@ struct on_the_bridge {
     explicit on_the_bridge(const char* saves) : run(fresh_dir(saves)) {}
 
     auto& vars() { return run.game->world().get<games::variables>(player()).values; }
-    auto& texts() { return run.game->world().get<games::variables>(player()).texts; }
     entt::entity player() const {
         for (const auto e : run.game->world().view<games::player_tag, games::location>())
             return e;
@@ -148,7 +142,7 @@ TEST(long_ebb_bridge, every_thing_is_walked_to_and_answers) {
     ASSERT_TRUE(game.enter(std::vector<int>{3}));
     ASSERT_TRUE(game.rest());
     // (Every thing pointed at is one the keys and a pad go through.)
-    EXPECT_EQ(game.room->room().key_order().size(), 13u);
+    EXPECT_EQ(game.room->room().key_order().size(), 12u);
     for (const char* const id : {"window", "seats_left", "seats_right", "chart", "seed", "bottle",
                                  "painting", "plants", "cargo", "mending", "warden"}) {
         const int index = game.room->room().find(id);
@@ -480,172 +474,4 @@ TEST(long_ebb_bridge, the_desk_hides_the_pilot_who_stands_behind_and_not_before)
     const int desk = game.room->room().walk_behinds().front().baseline;
     EXPECT_EQ(square(960, desk - 40, 940, 760), alone) << "behind the desk";
     EXPECT_NE(square(960, desk + 60, 940, 760), alone) << "before the desk";
-}
-
-namespace {
-
-using games::screens::pilot_screen;
-
-/// The bridge with a pilot of a name and looks, at the suit locker.
-struct at_the_locker : on_the_bridge {
-    using on_the_bridge::on_the_bridge;
-
-    ::testing::AssertionResult begin() {
-        if (auto ok = enter(std::vector<int>{3}, "work"); !ok)
-            return ok;
-        texts()["pilot.scheme"] = "red_lead";
-        texts()["pilot.name"] = "Ada Penn";
-        // (Entered again, that the room has the colours too.)
-        std::string why;
-        auto made = run.game->make_room("bridge", "{}", why, {"hatch", 0, nullptr});
-        room = dynamic_cast<games::room::screen*>(made.get());
-        if (!room)
-            return ::testing::AssertionFailure() << why;
-        run.session->screens().pop();
-        left = false;
-        run.session->screens().push(std::move(made));
-        if (!rest())
-            return ::testing::AssertionFailure() << "the room does not come to rest: " << failure;
-        return ::testing::AssertionSuccess();
-    }
-    pilot_screen* page() { return dynamic_cast<pilot_screen*>(run.session->screens().top()); }
-    int locker() const { return room->room().find("locker"); }
-    /// Ticks until the page is up.
-    bool opened(int most = 2000) {
-        for (int k = 0; k < most && !left && !page(); ++k)
-            walk->tick();
-        return page() != nullptr;
-    }
-    void click(int x, int y) {
-        walk->feed({input::input_event::kind::pointer, {}, false, x, y});
-        walk->run_ticks(2);
-        press(*walk, "mouse:left");
-    }
-    void click(const pilot_screen::box& b) { click((b.x + b.w / 2) * 2, (b.y + b.h / 2) * 2); }
-    /// Points at the locker with the keys (or a pad's) `next`, as a player goes through the things.
-    bool point_by(const char* next) {
-        for (int k = 0; k < 20 && room->pointed() != locker(); ++k)
-            press(*walk, next);
-        return room->pointed() == locker();
-    }
-    /// Writes the picture into the folder LOCKER_SHOTS names, if it names one.
-    void keep(const std::string& name) {
-        if (const char* const folder = std::getenv("LOCKER_SHOTS")) {
-            const auto png = formats::encode_png(run.session->draw());
-            ASSERT_TRUE(png.has_value());
-            std::ofstream out(std::filesystem::path(folder) / (name + ".png"), std::ios::binary);
-            out.write(reinterpret_cast<const char*>(png->data()),
-                      static_cast<std::streamsize>(png->size()));
-        }
-    }
-};
-
-} // namespace
-
-TEST(long_ebb_bridge, the_suit_locker_changes_the_looks_and_not_the_name_and_the_game_keeps_them) {
-    SKIP_WITHOUT_LARGE_FILES();
-    at_the_locker game("starspeed_long_ebb_bridge_locker");
-    ASSERT_TRUE(game.begin());
-    EXPECT_EQ(game.actor("pilot").record.sprite, "bridge_pilot_2");
-    // By the keys: through the things to the locker, and Return.
-    ASSERT_TRUE(game.point_by("key:right"));
-    game.keep("1_pointed_at");
-    press(*game.walk, "key:return");
-    ASSERT_TRUE(game.opened()) << game.failure;
-    game.walk->run_ticks(2);
-    EXPECT_TRUE(game.page()->looks_only());
-    EXPECT_EQ(game.page()->choice().suit, 1u);
-    EXPECT_EQ(game.page()->choice().scheme, 1u);
-    EXPECT_EQ(game.page()->choice().name, "Ada Penn");
-    EXPECT_EQ(game.page()->focus(), pilot_screen::part::suit);
-    game.keep("2_the_page_as_it_opens");
-    // Neither letters nor clicks reach the name.
-    press(*game.walk, "key:x");
-    game.click(pilot_screen::name_box());
-    press(*game.walk, "key:x");
-    game.click(pilot_screen::another_box());
-    EXPECT_EQ(game.page()->choice().name, "Ada Penn");
-    EXPECT_EQ(game.page()->focus(), pilot_screen::part::suit);
-    press(*game.walk, "key:right");
-    press(*game.walk, "key:down");
-    ASSERT_EQ(game.page()->focus(), pilot_screen::part::colours);
-    press(*game.walk, "key:right");
-    press(*game.walk, "key:right");
-    game.keep("3_another_suit_chosen");
-    press(*game.walk, "key:down");
-    ASSERT_EQ(game.page()->focus(), pilot_screen::part::begin);
-    press(*game.walk, "key:up");
-    EXPECT_EQ(game.page()->focus(), pilot_screen::part::colours);
-    press(*game.walk, "key:return");
-    ASSERT_EQ(game.page()->focus(), pilot_screen::part::begin);
-    press(*game.walk, "key:return");
-    ASSERT_TRUE(game.rest()) << game.failure;
-    ASSERT_FALSE(game.left);
-    // The pilot stands there in it, and the game holds it; the name is as it was.
-    EXPECT_EQ(game.actor("pilot").record.sprite, "bridge_pilot_3");
-    EXPECT_EQ(game.actor("pilot").faces, games::room::facing::s);
-    EXPECT_EQ(game.texts()["pilot.suit"], "patched");
-    EXPECT_EQ(game.texts()["pilot.scheme"], "tide_green");
-    EXPECT_EQ(game.texts()["pilot.name"], "Ada Penn");
-    game.walk->run_ticks(60);
-    game.keep("4_changed");
-    // So in every other room the pilot is drawn in, and in the game saved and loaded.
-    const auto file = game.run.game->save_file_named("changed");
-    ASSERT_TRUE(game.run.game->save_to(file));
-    game.texts()["pilot.suit"] = "flight";
-    ASSERT_TRUE(game.run.game->load_from(file).has_value());
-    EXPECT_EQ(game.texts()["pilot.suit"], "patched");
-    for (const char* const name : {"bridge", "tug_bridge", "tug_lock", "ark_lock"}) {
-        std::string why;
-        const auto made = game.run.game->make_room(name, "", why);
-        const auto* const other = dynamic_cast<games::room::screen*>(made.get());
-        ASSERT_NE(other, nullptr) << name << ": " << why;
-        const auto& d = other->room();
-        EXPECT_EQ(d.at(d.find("pilot")).record.sprite, "bridge_pilot_3") << name;
-        EXPECT_EQ(d.setup().dyes.at("bridge_pilot_3"),
-                  game.room->room().setup().dyes.at("bridge_pilot_3"))
-            << name;
-    }
-}
-
-TEST(long_ebb_bridge, the_suit_locker_works_by_the_pointer_and_a_pad_and_backing_out_changes_nothing) {
-    SKIP_WITHOUT_LARGE_FILES();
-    at_the_locker game("starspeed_long_ebb_bridge_locker_ways");
-    ASSERT_TRUE(game.begin());
-    const auto place = game.room->room().bounds(game.locker());
-    ASSERT_TRUE(place);
-    // The pointer: a click on it, another suit, and back; and Escape, which leaves the page alone.
-    for (const bool escape : {false, true}) {
-        game.click(place->x + place->w / 2, place->y + place->h / 2);
-        ASSERT_TRUE(game.opened()) << game.failure;
-        game.walk->run_ticks(2);
-        game.click(game.page()->suit_box(0));
-        EXPECT_EQ(game.page()->choice().suit, 0u);
-        if (escape)
-            press(*game.walk, "key:escape");
-        else
-            game.click(pilot_screen::back_box());
-        ASSERT_TRUE(game.rest()) << game.failure;
-        ASSERT_FALSE(game.left);
-        EXPECT_EQ(game.actor("pilot").record.sprite, "bridge_pilot_2");
-        EXPECT_EQ(game.texts()["pilot.suit"], "work");
-        EXPECT_EQ(game.texts()["pilot.scheme"], "red_lead");
-    }
-    // The hatch behind it is still the hatch's.
-    const auto hatch = game.room->room().bounds(game.room->room().find("hatch"));
-    ASSERT_TRUE(hatch);
-    EXPECT_EQ(game.room->room().hit(hatch->x + hatch->w / 2, hatch->y + hatch->h / 2),
-              game.room->room().find("hatch"));
-    // The pad: other colours of the same suit.
-    const auto before = game.room->room().setup().dyes.at("bridge_pilot_2");
-    ASSERT_TRUE(game.point_by("pad:dpad_right"));
-    press(*game.walk, "pad:south");
-    ASSERT_TRUE(game.opened()) << game.failure;
-    game.walk->run_ticks(2);
-    for (const char* const code : {"pad:dpad_down", "pad:dpad_right", "pad:dpad_down", "pad:south"})
-        press(*game.walk, code);
-    ASSERT_TRUE(game.rest()) << game.failure;
-    EXPECT_EQ(game.actor("pilot").record.sprite, "bridge_pilot_2");
-    EXPECT_EQ(game.texts()["pilot.scheme"], "hull_grey");
-    EXPECT_NE(game.room->room().setup().dyes.at("bridge_pilot_2"), before);
 }

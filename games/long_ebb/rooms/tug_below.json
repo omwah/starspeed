@@ -1,0 +1,60 @@
+{
+  "format": 3,
+  "made_by": "tools/boarding_sheets.py",
+  "made_print": "3990550a927e877fcaf917a3c9744daf15bd6cd6d220f80ebc131c8d9e3cfd53",
+  "space": [1920, 1080],
+  "backdrop": "tug_lock_room",
+  "outline": false,
+  "seed": 5,
+  "objects": [
+    {
+      "id": "hoist",
+      "sprite": "boarding_hoist_tug_lock",
+      "at": [1583, 967],
+      "baseline": 1,
+      "name": "The hoist",
+      "walk_to": [1583, 967],
+      "facing": "s"
+    },
+    {"id": "locker_floor", "sprite": "suit_locker_floor", "baseline": 1},
+    {
+      "id": "locker",
+      "sprite": "suit_locker",
+      "baseline": 818,
+      "name": "The suit locker",
+      "walk_to": [581, 841],
+      "facing": "nw"
+    }
+  ],
+  "entries": [{"id": "down", "at": [1583, 967], "facing": "s"}],
+  "walkable": [
+    {
+      "outline": [
+        [590, 1007],
+        [1673, 1007],
+        [1523, 732],
+        [1323, 697],
+        [950, 665],
+        [588, 665],
+        [555, 752],
+        [614, 795],
+        [570, 839],
+        [587, 861],
+        [627, 876]
+      ]
+    }
+  ],
+  "scale": {"far": [541, 63], "near": [1043, 100]},
+  "actors": [
+    {
+      "id": "pilot",
+      "costume": "bridge_pilot_1",
+      "at": [1583, 967],
+      "facing": "s",
+      "speed": 290,
+      "pilot": true,
+      "player": true
+    }
+  ],
+  "walk_behinds": [{"poly": [[367, 841], [382, 788], [551, 782], [556, 882], [548, 939], [374, 946]], "baseline": 913}]
+}

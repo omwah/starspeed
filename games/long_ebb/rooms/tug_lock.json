@@ -1,7 +1,7 @@
 {
   "format": 3,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "e668de0eae759be1b21ac73ceb82f329d01a904bb24218abd2caf3bd9eb39d78",
+  "made_print": "a155f043d75f7676c2d6c08ed14487c592748a960a7557ba85067e41f755abc6",
   "space": [1920, 1080],
   "backdrop": "tug_lock_room",
   "outline": false,
@@ -31,7 +31,9 @@
         "shutting": {"tag": "shutting", "next": "shut"}
       },
       "state": "shut"
-    }
+    },
+    {"id": "locker_floor", "sprite": "suit_locker_floor", "baseline": 1},
+    {"id": "locker", "sprite": "suit_locker", "baseline": 818}
   ],
   "entries": [{"id": "out", "at": [1583, 967], "facing": "s"}, {"id": "back", "at": [698, 541], "facing": "s"}],
   "walkable": [{"outline": [[457, 1007], [1687, 1007], [1550, 760], [676, 760], [737, 531], [639, 531]]}],

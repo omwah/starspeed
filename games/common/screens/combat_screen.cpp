@@ -89,6 +89,7 @@ void silence_flying(controls::flight_orders& o) {
     o.fire = o.kamikaze = o.guided_missile = o.fighter = false;
     o.jettison = o.next_target = o.match_speed = o.return_chassis = false;
     o.escape_pod = o.toggle_hold = o.toggle_assist = o.go_to_origin = o.undock = o.board = false;
+    o.hoist = false;
 }
 
 void draw_text(screen_context& ctx, int x, int y, std::string_view text,
@@ -1934,13 +1935,111 @@ void combat_screen::take_ship_back(const combat::ship_holder& ship, int missiles
     apply_engines();
 }
 
+bool combat_screen::pointer_free() const {
+    return assets_.layout.hoist && assets_.cockpit && assets_.on_board && dying_ < 0 && !over_ &&
+           pod_phase_ < 0 && !hull_gone() && sim_->viewpoint() == 0 && cinematic_shown() < 0 &&
+           hoist_refusal().empty() && (point_held_ || held_now());
+}
+
+std::optional<std::pair<int, int>> combat_screen::take_pointer_place() {
+    const bool free = pointer_free();
+    if (std::exchange(pointer_was_free_, free) || !free)
+        return std::nullopt;
+    const auto& w = assets_.layout.window;
+    return std::pair{w.x + w.w / 2, w.y + w.h / 2};
+}
+
+std::string combat_screen::hoist_refusal() const {
+    const auto& words = assets_.hoist_words;
+    if (practice_ || open_meeting_ || may_fight())
+        return words.fleet;
+    if (underway())
+        return words.drive;
+    if (call_)
+        return words.call;
+    if (sim_->viewpoint() > 1 || probe_flying_ || sim_->status().probe_out)
+        return words.craft;
+    return {};
+}
+
+bool combat_screen::hoist_asked(const screen_context& ctx,
+                                const controls::flight_orders& asked) const {
+    // (A pad has no button to spare: the board action's takes the hoist where there is nothing to
+    // board, and with the roll's button held wherever the ship is.)
+    return asked.hoist || (asked.board && ctx.input.pad_last() &&
+                           (ctx.input.down("flight.stick_roll") || !boarding_room()));
+}
+
+void combat_screen::refuse_hoist_away(screen_context& ctx) {
+    if (!assets_.layout.hoist || !(underway() || warning_ || meeting_) ||
+        !hoist_asked(ctx, controls_->orders(ctx.input, situation())))
+        return;
+    banner_ = hoist_refusal();
+    banner_clock_ = banner_seconds * 15;
+}
+
+std::unique_ptr<ui::screen> combat_screen::take_hoist(screen_context& ctx,
+                                                      controls::flight_orders& asked) {
+    const auto& hoist = assets_.layout.hoist;
+    point_held_ = hoist && ctx.input.down("flight.point");
+    if (!hoist)
+        return nullptr;
+    if (hoist_asked(ctx, asked)) {
+        asked.board = false;
+        asked.hoist = true;
+    }
+    const bool clicked = ctx.input.code_pressed("mouse:left");
+    if (pointer_free() && (clicked || ctx.input.code_down("mouse:left"))) {
+        // (A click of the free pointer is no shot.)
+        asked.fire = false;
+        const auto& a = hoist->area;
+        const int x = ctx.input.pointer_x(), y = ctx.input.pointer_y();
+        asked.hoist = asked.hoist || (clicked && x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h);
+    }
+    if (!asked.hoist || pod_phase_ >= 0 || hull_gone() || over_)
+        return nullptr;
+    if (auto why = hoist_refusal(); !why.empty()) {
+        banner_ = std::move(why);
+        banner_clock_ = banner_seconds * 15;
+        return nullptr;
+    }
+    return assets_.on_board ? assets_.on_board(hoist->room, hoist->entry) : nullptr;
+}
+
+void combat_screen::draw_hoist_pointed(screen_context& ctx) {
+    if (!pointer_free())
+        return;
+    const auto& l = assets_.layout;
+    const auto& a = l.hoist->area;
+    const int x = ctx.input.pointer_x(), y = ctx.input.pointer_y();
+    if (x < a.x || x >= a.x + a.w || y < a.y || y >= a.y + a.h)
+        return;
+    auto& r = ctx.renderer;
+    ui::draw_frame(r, {}, {a.x - 2, a.y - 2, a.w + 4, a.h + 4},
+                   static_cast<render::color_index>(l.message.colour));
+    const auto& font = assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
+    const auto& words = assets_.hoist_words.name;
+    // (In the view beside it, or on its other side where the picture ends there.)
+    int left = std::max(a.x + a.w + 6, a.x < l.window.x ? l.window.x + 4 : 0);
+    if (const int width = r.text_width(font, words); left + width > l.space.width)
+        left = std::max(0, a.x - 6 - width);
+    const int top = a.y + a.h / 2 - 6;
+    r.fill_rect({}, {0, render::color_op::replace},
+                {left - 4, top - 2, r.text_width(font, words) + 8, font.height + 4});
+    render::text_style st;
+    st.fg = static_cast<render::color_index>(l.message.colour);
+    r.draw_text({}, font, st, left, top, words);
+}
+
 screen_action combat_screen::step(screen_context& ctx) {
     if (dying_ >= 0)
         return death_step(ctx);
     // (The save key in the drive, going into it or coming out of it takes no dialog: it says why.
     // A key in the passage by a world ends the passage.)
-    if (passing_ == 0)
+    if (passing_ == 0) {
         refuse_save_underway(ctx);
+        refuse_hoist_away(ctx);
+    }
     if (!drive_hits_.empty())
         return drive_hit_step(ctx);
     if (warning_)
@@ -2070,6 +2169,12 @@ screen_action combat_screen::step(screen_context& ctx) {
     };
     undock_control_ = control_of("flight.undock");
     board_control_ = control_of("flight.board");
+    // The hoist goes to its room, which opens over the cockpit as well: the ship waits as it is.
+    if (auto room = take_hoist(ctx, asked)) {
+        palette_.restore(ctx.renderer);
+        back_from_room_ = true;
+        return open_over(std::move(room));
+    }
     // The port that holds the ship is boarded through its room, which opens over the cockpit: the
     // ship waits, held, and is there as the room is left. (From the ship's own view alone.)
     if (asked.board && assets_.on_board && !practice_ && !call_ && pod_phase_ < 0 &&
@@ -3392,6 +3497,7 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
         // The word that names the view, in the window's corner.
         if (!surging_out())
             draw_view_label(ctx.renderer, ctx.font, view_label_x(l), view_label_y(l));
+        draw_hoist_pointed(ctx);
         return;
     }
     const auto me = sim_->at(0);

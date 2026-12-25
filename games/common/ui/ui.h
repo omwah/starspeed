@@ -58,6 +58,7 @@ struct keys_offer {
     bool meetings = false;  ///< fleets are met on a journey in the drive, and hailed by radio
     bool undock = false;    ///< a docking port can hold the ship
     bool board = false;     ///< a docking port can be boarded through
+    bool hoist = false;     ///< the cockpit has a hoist to leave the controls by
 };
 /// The actions of `table` that start with `group` and that a game offers on its Keys page: not the
 /// window, hold, assist or thruster keys where it has none of them, and the Ctrl (`flight.ctrl`)

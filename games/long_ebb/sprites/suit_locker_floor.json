@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "sheet": "suit_locker_floor.png",
+  "frames": [{"cut": [0, 0, 341, 436], "origin": [-204, -487], "ticks": 70}],
+  "tags": {"idle": {"from": 0, "to": 0}},
+  "hit": "box"
+}

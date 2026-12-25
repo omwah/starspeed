@@ -181,6 +181,14 @@ void campaign::hold_as_saved(const std::string& port_name) {
                  printable(port_name).c_str());
 }
 
+void campaign::take_ship_of(const screens::combat_screen& cockpit) {
+    const auto* const mine = cockpit.ship_model().declared();
+    if (!mine || !mine->layout || !mine->layout->hull)
+        return;
+    ships().player_model() = combat::ship_holder(cockpit.ship_model().clone());
+    spares_into_hold();
+}
+
 core::result<void> campaign::save_game() { return save_to(save_path()); }
 
 core::result<void> campaign::save_from(std::string_view screen, const hooks::screen_args& args,

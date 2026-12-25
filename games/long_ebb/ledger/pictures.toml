@@ -17,7 +17,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 749
-sha256 = "847677d388312789211d17b4232f62c6c4f1e6c9c80edce2962a04d17c6a51a8"
+sha256 = "0a53770662751406daed1f07617d548f51cb4917f94027e3389a4dbdeba9fd8d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -70,7 +70,7 @@ path = "rooms/bridge.json"
 generator = "tools/bridge_room.py"
 command = "python3 tools/bridge_room.py ."
 inputs = ["tools/bridge_room.py"]
-sha256 = "eec30f755119e3149438e9dca134bf08981436a6a4cfe65cb03e9211af959514"
+sha256 = "a8c8fbd705534f833518b5ab520e2d0dc9ddf913350c6660f1329f7562b3c794"
 licence = "CC0-1.0"
 
 [[file]]
@@ -910,7 +910,7 @@ path = "rooms/tug_lock.json"
 generator = "tools/boarding_sheets.py"
 command = "python3 tools/boarding_sheets.py --places ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
-sha256 = "363b03f0028da7a3c92d65d5e1c865a8bc685ee95e6a540cfa6104bd03ebf754"
+sha256 = "e3625b0838d7e4777795986fcab909a51fad681f6ace2e7495d70197cafb6aa2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -927,6 +927,14 @@ generator = "tools/boarding_sheets.py"
 command = "python3 tools/boarding_sheets.py --places ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
 sha256 = "e6d40cc2d52e89e2093cff6359306f65d2966c429694baf6da2bc5c50f33a600"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/tug_below.json"
+generator = "tools/boarding_sheets.py"
+command = "python3 tools/boarding_sheets.py --places ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
+sha256 = "a48a059eb8a00673fd71a6b23fe8e4bb02f1d4fe552fb31aaaf0df22a0aec6e1"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1058,39 +1066,39 @@ sha256 = "e74567d21d122eff5c1cd4dfafa1364ca9c967f2ea7ed5dbffa3bdf74eacf27b"
 licence = "CC0-1.0"
 
 [[file]]
-path = "sprites/bridge_locker.png"
-generator = "tools/bridge_locker.py"
-command = "blender --background --factory-startup --python tools/bridge_locker.py -- tools/build/locker all && python3 tools/bridge_locker.py tools/build/locker ."
-inputs = ["tools/bridge_locker.py", "tools/bridge_room.py", "tools/warden.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
-seed = 1356
-sha256 = "459eff51da3f4908887b0882581ea28b2e91d3692f99023f9815093f9a98c02a"
+path = "sprites/suit_locker.png"
+generator = "tools/suit_locker.py"
+command = "blender --background --factory-startup --python tools/suit_locker.py -- tools/build/locker all && python3 tools/suit_locker.py tools/build/locker ."
+inputs = ["tools/suit_locker.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 856
+sha256 = "5a128015a82332fd571be4111754f695b771557417ca85da40d0343b7fab47e3"
 licence = "CC0-1.0"
 
 [[file]]
-path = "sprites/bridge_locker.json"
-generator = "tools/bridge_locker.py"
-command = "blender --background --factory-startup --python tools/bridge_locker.py -- tools/build/locker all && python3 tools/bridge_locker.py tools/build/locker ."
-inputs = ["tools/bridge_locker.py", "tools/bridge_room.py", "tools/warden.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
-seed = 1356
-sha256 = "2dd9d5bcac100dc96d8d1b88601df33c6b0b27d390eca53b90216d2141554fab"
+path = "sprites/suit_locker.json"
+generator = "tools/suit_locker.py"
+command = "blender --background --factory-startup --python tools/suit_locker.py -- tools/build/locker all && python3 tools/suit_locker.py tools/build/locker ."
+inputs = ["tools/suit_locker.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 856
+sha256 = "bbc60e6d983c3c233b4ecc2af90f0b8ee038762caa8adb77c90898bcca26506e"
 licence = "CC0-1.0"
 
 [[file]]
-path = "sprites/bridge_locker_floor.png"
-generator = "tools/bridge_locker.py"
-command = "blender --background --factory-startup --python tools/bridge_locker.py -- tools/build/locker all && python3 tools/bridge_locker.py tools/build/locker ."
-inputs = ["tools/bridge_locker.py", "tools/bridge_room.py", "tools/warden.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
-seed = 1356
-sha256 = "1d436b89e062558ef760b2e6a1b17364fae5628812d8126bed622763561a8fbd"
+path = "sprites/suit_locker_floor.png"
+generator = "tools/suit_locker.py"
+command = "blender --background --factory-startup --python tools/suit_locker.py -- tools/build/locker all && python3 tools/suit_locker.py tools/build/locker ."
+inputs = ["tools/suit_locker.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 856
+sha256 = "8d6ad53e9346fa160f28018bd35cc2af838b547950304f982521fdabf480a2cc"
 licence = "CC0-1.0"
 
 [[file]]
-path = "sprites/bridge_locker_floor.json"
-generator = "tools/bridge_locker.py"
-command = "blender --background --factory-startup --python tools/bridge_locker.py -- tools/build/locker all && python3 tools/bridge_locker.py tools/build/locker ."
-inputs = ["tools/bridge_locker.py", "tools/bridge_room.py", "tools/warden.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
-seed = 1356
-sha256 = "2ac383aa6a7237cb33cc318c175c31560c7b920f4543a35c0f7ce0ad93cfb77b"
+path = "sprites/suit_locker_floor.json"
+generator = "tools/suit_locker.py"
+command = "blender --background --factory-startup --python tools/suit_locker.py -- tools/build/locker all && python3 tools/suit_locker.py tools/build/locker ."
+inputs = ["tools/suit_locker.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+seed = 856
+sha256 = "963746597e08fb36ad3a7abda269c61851939c16b0f5b070191f8cf172b40b9f"
 licence = "CC0-1.0"
 
 [[file]]

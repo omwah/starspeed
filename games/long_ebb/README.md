@@ -86,8 +86,14 @@ other act keys or a click end the walk. The Warden then goes
 round between its desk, the window, the seed case and the hatch, stops and turns to a pilot who comes near, and goes on as they leave. The Warden, the chart desk, the window, the case of garden seed, the two pairs of
 empty seats, a ship in a bottle, a painting of Harbour, plants from it, cargo and some things to mend can be walked to, by the pointer, the keys or a gamepad, and the hatch leaves. The picture and the set file are
 made from one table of measures ([pictures](tools/pictures.md#the-bridge-as-a-room)). The pilot's figure and colours
-are those chosen as the game was begun (`pilot.json`; none: the first suit), or since then at the suit locker by the hatch,
-where the suit and its colours can be changed and the name cannot, and the Warden's is `sprites/bridge_warden`.
+are those chosen as the game was begun (`pilot.json`; none: the first suit), or since then at the tug's suit locker (below), and the Warden's is `sprites/bridge_warden`.
+
+**The tug's lower room** (`rooms/tug_below.json`, `scripts/boarding.lua`). The plate with the two arrows on the cockpit's
+left pillar is the hoist: a click on it, Y or a pad's left stick click goes down to the airlock room under the bridge,
+docked or not, where the pilot walks about as on the ark's bridge. At the suit locker there the suit and its colours can
+be changed, and the name cannot. The hoist goes back up to the cockpit, which has waited as it was. While the tug is
+docked the pointer is free to click the plate; in flight the middle mouse button, held, frees it. With a fleet near, in
+the drive, with a craft or a probe out and in a call the console says that the pilot cannot leave the controls.
 
 **Going aboard on foot** (`scripts/boarding.lua`, `rooms/tug_bridge.json`, `tug_lock.json` and `ark_lock.json`). While the
 tug lies docked at the ark, B (a pad's left stick click) starts a walk that is watched: across the tug's bridge and down

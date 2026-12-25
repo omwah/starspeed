@@ -81,6 +81,9 @@ PANEL_LIGHTS = tuple((424 + 23 * bay + 10 * (socket % 2), 419 + 10 * (socket // 
 # rendered). Each of the four is a box of 6 x 6 whose corner pixels are the lamp's mount (pictures.py paints
 # them, and the glass dark, on the picture), and the layout's `indicators` paint the round glass in the box
 # from the pieces of LAMP_PIECES.
+# The hoist's call plate on the left pillar, under the pipe's second clamp: what the free pointer clicks to go down to the
+# room under the bridge (cockpit_art.py models it, cockpit_hoist.py paints it on the picture, the layout has its place).
+HOIST = (18, 236, 20, 48)
 INDICATOR_LAMPS = tuple((cx - 3, 404, 6, 6) for cx in (432, 456, 480, 504))
 # A lamp's glass, as rectangles in its box (x, y, width, height from the box's corner) in the order they are
 # painted, each with the part of the lamp it is: the body (an upright and a level rectangle make the disc), the

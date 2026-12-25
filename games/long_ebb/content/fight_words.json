@@ -59,6 +59,13 @@
   },
   "undock_hint": "%s undocks.",
   "board_hint": "%s goes aboard.",
+  "hoist": {
+    "name": "Hoist",
+    "fleet": "You cannot leave the controls while a fleet is near.",
+    "drive": "You cannot leave the controls in the drive.",
+    "craft": "You cannot leave the controls while a craft or a probe is out.",
+    "call": "You cannot leave the controls during a call."
+  },
   "window_views": ["Looking ahead.", "Looking right.", "Looking astern.", "Looking left."],
   "view_fore": "FORE",
   "view_starboard": "STARBOARD",

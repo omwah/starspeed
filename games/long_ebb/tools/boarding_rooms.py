@@ -61,6 +61,9 @@ def below(x, y):
 LANDED = below(HOIST["x"], HOIST["y"])              # where the hoist stands there
 ROOM = dict(x0=-4.75, x1=5.72, z=3.7)             # that room between its two walls, and how high
 HULL = [(-0.13, 4.2), (3.72, 3.43), (5.72, 2.78)]                 # the hull's side, drawn in a little to the bow
+# The suit locker (tools/suit_locker.py), at the left wall between the crew's lock and the crate, turned to the room.
+LOCKER = dict(x=-4.04, y=-0.5, w=1.0, d=0.66, h=2.5, turn=42, scale=1.07)
+CRATE = (-3.8, -2.4, 1.3, 1.05, 0.85, 5)              # the crate there: its middle, its sizes, its turn
 TUBE = 7.2 / METRE                                # how far the ark lies off: a tube between the two hatches
 CAR = dict(x=-7.55, w=1.9, h=3.0)                 # the ark's elevator, in the bulkhead left of her airlock
 ARK_WALL = 6.0                                    # the ark's room: the wall her airlock is in
@@ -781,7 +784,8 @@ def tug_lock(k=0, there=True):
     # the deck: the marks before the hatch; a crate and a tool box
     hazard(M, x - 1.0, x + 1.0, y - 0.95, 0.014, 0.4, step=0.3, flat=True)
     B.lamp((-1.5, 0.6, 4.2), 100, pal("grey", 15), radius=0.4)
-    room._crate(-3.8, -2.4, 0, 1.3, 1.05, 0.85, M["paint"], dict(M, line=M["hazard"]), turn=R(5))
+    cx, cy, cw, cd, ch, ct = CRATE
+    room._crate(cx, cy, 0, cw, cd, ch, M["paint"], dict(M, line=M["hazard"]), turn=R(ct))
     B.box((-3.8, -2.45, 1.02), (0.85, 0.4, 0.3), M["red"], 0.05, rot=(0, 0, R(-7)))
     B.tube([(-4.1, -2.42, 1.15), (-4.02, -2.42, 1.32), (-3.58, -2.48, 1.32), (-3.5, -2.48, 1.15)], 0.025, M["trim"])
     roof(M["gun"])

@@ -183,6 +183,7 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     const auto& world = data().fight_world;
     ui::keys_offer offer;
     offer.windows = cockpit_layout_in_use().window_count > 0;
+    offer.hoist = cockpit_layout_in_use().hoist.has_value();
     offer.cinematic = cinematic_views_offered();
     offer.hold = world.hold_torque > 0;
     offer.meetings = data().rules.journey_meetings;

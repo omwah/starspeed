@@ -196,6 +196,18 @@
       "description": "What follows `undock_hint`, on the same line, where the port can be boarded through (`board` of `rules/ports.json`), with `%s` for the name of the key, or of the pad control where a pad was used last, that goes aboard. `%s goes aboard.` if absent.",
       "type": "string"
     },
+    "hoist": {
+      "description": "The words of the cockpit's hoist (`hoist` of the cockpit layout). Each one left out or empty is said in English.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"description": "Beside it while the pointer is on it (Hoist).", "type": "string"},
+        "fleet": {"description": "Where a fleet is near, or in a practice fight (You cannot leave the controls while a fleet is near.).", "type": "string"},
+        "drive": {"description": "In the drive (You cannot leave the controls in the drive.).", "type": "string"},
+        "craft": {"description": "While a craft is flown or a probe is out (You cannot leave the controls while a craft or a probe is out.).", "type": "string"},
+        "call": {"description": "During a call (You cannot leave the controls during a call.).", "type": "string"}
+      }
+    },
     "window_views": {
       "description": "The console line for each window of the cockpit layout's `windows` (in their order) when the view goes to it; it is up for a second and a half, over the line that was up but not over a warning. The window past the list says nothing; nothing is said if absent.",
       "type": "array",

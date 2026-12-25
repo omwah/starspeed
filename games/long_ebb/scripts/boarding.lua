@@ -12,6 +12,11 @@
 -- click, goes straight to the end: the ark's bridge, or on the way back the cockpit. Their pictures, their set files and
 -- the places walked by are made by tools/boarding_sheets.py. A game saved on the way is loaded at the start of the room
 -- it was saved in, going the same way.
+--
+-- And one the pilot goes about in as the player likes:
+--
+--   tug_below    the airlock room again, down by the hoist from the cockpit (layouts/cockpit.json, `hoist`), docked or
+--                not: the suit locker, where the pilot's looks are changed, and the hoist back up to the cockpit
 local ss = starspeed
 local places = require("scripts.boarding_places")
 local automatons = require("scripts.automatons")
@@ -160,4 +165,20 @@ end, function(r, pilot, way)
   swing(r, "ark_hatch", "shutting", HATCH)
   r.wait(14)
   r.go_to("tug_lock", { entry = "back" })
+end)
+
+ss.room("tug_below", function(r)
+  local pilot, way = r.player(), places.tug_lock
+  -- (The pilot turns round in what was chosen.)
+  r.object("locker").on_click = function()
+    if r.pilot_looks() then pilot:face("s") end
+  end
+  r.object("hoist").on_click = function()
+    ride(r, pilot, way, 1, 196, false)
+    r.leave()
+  end
+  if r.entry() and not r.loaded() then
+    ride(r, pilot, way, 1, 196, true)
+    pilot:raise(0)
+  end
 end)

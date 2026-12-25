@@ -9,6 +9,7 @@
     sprites/boarding_<door>             a door as it opens and shuts: what changes, drawn under who walks there
     sprites/boarding_<door>_over        and what stands before whoever is beyond it: the wall round it and its leaf
     rooms/<room>.json                   what stands where (the camera is the bridge's: tools/bridge_room.py)
+    rooms/tug_below.json                the tug's airlock room as the pilot goes about in it, down by the cockpit's hoist
     scripts/boarding_places.lua         the places scripts/boarding.lua walks by
 
 Needs numpy, scipy and Pillow for the pictures, and nothing for the rest."""
@@ -110,6 +111,7 @@ def set_file(name):
         behinds.append({"poly": [[int(round(v)) for v in room.seen(*p)] for p in sill], "baseline": room.HEIGHT})
     elif name == "tug_lock":
         x = way.LOCK["x"]
+        objects += suit_locker()
         floor = [{"outline": [room.at(*p) for p in ((x - 0.7, -4.0), (5.2, -4.0), (5.2, 0.8), (x + 0.4, 0.8), (x + 0.4, 7.8), (x - 0.7, 7.8))]}]
     else:
         x = way.CAR["x"]
@@ -135,9 +137,43 @@ def set_file(name):
     return out
 
 
+def suit_locker():
+    """The suit locker's two sprites (tools/suit_locker.py), over the picture of the tug's airlock room."""
+    line = room.at(0, way.LOCKER["y"])[1]
+    return [{"id": "locker_floor", "sprite": "suit_locker_floor", "baseline": 1},
+            {"id": "locker", "sprite": "suit_locker", "baseline": line}]
+
+
+BY_LOCKER = (-3.1, -1.0)      # where the pilot stands to change
+# The floor there: from the hoist to the back wall, round the crate and the locker, before the rack of bottles.
+BELOW = [(-2.65, -4.0), (5.1, -4.0), (5.1, 1.5), (3.4, 2.4), (-0.1, 3.3), (-3.6, 3.3), (-3.6, 1.0), (-2.95, 0.0),
+         (-3.2, -0.95), (-3.0, -1.4), (-2.65, -1.7)]
+
+
+def below():
+    """The set file of the tug's airlock room where the pilot is the player's: the walk's own room with its hatch shut."""
+    out = set_file("tug_lock")
+    landed = room.at(*way.LANDED)
+    floor, locker = suit_locker()
+    out["objects"] = [
+        dict(out["objects"][0], name="The hoist", walk_to=landed, facing="s"),
+        floor,
+        dict(locker, name="The suit locker", walk_to=room.at(*BY_LOCKER), facing="nw")]
+    out["entries"] = [{"id": "down", "at": landed, "facing": "s"}]
+    out["walkable"] = [{"outline": [room.at(*p) for p in BELOW]}]
+    cx, cy, w, d, h, turn = way.CRATE
+    a = math.radians(turn)
+    crate = [(cx + u * w / 2 * math.cos(a) - v * d / 2 * math.sin(a), cy + u * w / 2 * math.sin(a) + v * d / 2 * math.cos(a), z)
+             for u in (-1, 1) for v in (-1, 1) for z in (0, h)]
+    out["walk_behinds"] = [{"poly": room.hull(crate), "baseline": room.at(0, cy)[1]}]
+    out["actors"][0]["player"] = True
+    return out
+
+
 def written():
     """The files that need no renders, by path."""
     out = {"rooms/%s.json" % n: room.stamped(room.text(set_file(n)) + "\n") for n in way.WALKS}
+    out["rooms/tug_below.json"] = room.stamped(room.text(below()) + "\n")
     out["scripts/boarding_places.lua"] = place_file()
     return out
 

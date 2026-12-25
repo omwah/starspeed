@@ -1,7 +1,0 @@
-{
-  "format": 1,
-  "sheet": "bridge_locker.png",
-  "frames": [{"cut": [0, 0, 158, 308], "origin": [0, -508], "ticks": 70}],
-  "tags": {"idle": {"from": 0, "to": 0}},
-  "hit": "box"
-}

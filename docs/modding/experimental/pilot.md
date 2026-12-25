@@ -68,7 +68,7 @@ end
 ```
 
 A game with no `pilot.json`, or a room played with no game in hand, has nothing to change: the room ends with an error
-that says so. The Long Ebb's [`scripts/bridge.lua`](../../../games/long_ebb/scripts/bridge.lua) has such a locker.
+that says so. The Long Ebb's [`scripts/boarding.lua`](../../../games/long_ebb/scripts/boarding.lua) has such a locker, in its room `tug_below`.
 
 ## What is kept
 

@@ -193,16 +193,18 @@ def entries():
         out.append(("pictures/%s_room.png" % n, "tools/boarding_sheets.py", walk, inputs, None))
         out.append(("rooms/%s.json" % n, "tools/boarding_sheets.py", "python3 tools/boarding_sheets.py --places .",
                     ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"], None))
+    out.append(("rooms/tug_below.json", "tools/boarding_sheets.py", "python3 tools/boarding_sheets.py --places .",
+                ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"], None))
     for n in ("hoist_tug_bridge", "hoist_tug_lock", "tug_hatch", "tug_hatch_over", "ark_hatch", "ark_hatch_over", "ark_elevator",
               "ark_elevator_over"):
         for kind in ("png", "json"):
             out.append(("sprites/boarding_%s.%s" % (n, kind), "tools/boarding_sheets.py", walk, inputs, None))
-    # the suit locker of the ark's bridge, laid over the room's picture
-    locker = BLENDER + "tools/bridge_locker.py -- tools/build/locker all && python3 tools/bridge_locker.py tools/build/locker ."
-    inputs = ["tools/%s" % n for n in ("bridge_locker.py", "bridge_room.py", "warden.py", "pictures.py", "blend.py", "quantise.py", "palette.json")]
-    for n in ("bridge_locker", "bridge_locker_floor"):
+    # the suit locker of the tug's airlock room, laid over the room's picture
+    locker = BLENDER + "tools/suit_locker.py -- tools/build/locker all && python3 tools/suit_locker.py tools/build/locker ."
+    inputs = ["tools/%s" % n for n in ("suit_locker.py", "boarding_rooms.py", "boarding_clip.py", "bridge_room.py", "pictures.py", "blend.py", "quantise.py", "palette.json")]
+    for n in ("suit_locker", "suit_locker_floor"):
         for kind in ("png", "json"):
-            out.append(("sprites/%s.%s" % (n, kind), "tools/bridge_locker.py", locker, inputs, sum(b"bridge_locker")))
+            out.append(("sprites/%s.%s" % (n, kind), "tools/suit_locker.py", locker, inputs, sum(b"tug_lock")))
     # the sets of the game's 3D scenes (scripts/scenes.lua), written by hand
     for n in SCENES_3D:
         out.append(("scenes/3d/%s.json" % n, HAND, "", [], None))

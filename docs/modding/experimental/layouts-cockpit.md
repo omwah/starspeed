@@ -300,6 +300,25 @@ port's `guide`. Without `dock_readout` nothing is shown.
 "dock_readout": {"x": 480, "y": 266, "line": 16, "colour": 14, "lit": 212, "shadow": 0}
 ```
 
+## The hoist
+
+`hoist` gives the pilot a way to leave the controls and go about in the ship: a place of the cockpit's picture (`area`)
+and the [room](rooms.md) it goes to, with the entry it is entered by (`entry`; left out, the room's first). The picture
+has the hoist's own drawing there; with the pointer on it, it is framed and named.
+
+```json
+"hoist": {"area": {"x": 18, "y": 236, "w": 20, "h": 48}, "room": "tug_below", "entry": "down"}
+```
+
+The action `flight.hoist` (Y) goes to the room, and so does a click on the place. The pointer is free for that while a
+docking port holds the ship, and while `flight.point` (the middle mouse button) is held. On a gamepad the button of
+`flight.board` does it where there is no port to board, and with the button of `flight.stick_roll` held anywhere.
+
+The room opens over the cockpit, which waits under it as it is, docked or adrift, and is there again as the room is left
+(`r.leave`). It is refused, and the console says why, with a fleet near or in a practice fight, in the drive, with a craft
+or a probe out, and in a call: the words are `hoist` of `content/fight_words.json`. A cockpit without `hoist` has no such
+way, and the Settings do not list its two actions.
+
 | Key | Meaning | Default |
 |---|---|---|
 | `x` | the column the rows are centred on | needed |

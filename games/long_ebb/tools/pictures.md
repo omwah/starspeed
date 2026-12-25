@@ -954,6 +954,18 @@ measures (`bridge_room.py`), and `tools/boarding_sheets.py` makes the game's fil
 - **Each door has two sprites** of thirteen pictures: `sprites/boarding_<door>` is what changes as it opens, under
   whoever walks there, and `boarding_<door>_over` the wall and the leaf, over whoever is beyond it. So the pilot shows
   through the opening alone.
+- **The suit locker** of the tug's airlock room (`tools/suit_locker.py`, its place `LOCKER` in `boarding_rooms.py`) is two
+  sprites and not in the room's picture, which stays as it is: `sprites/suit_locker`, which hides who stands farther off,
+  and `sprites/suit_locker_floor`, its shadow, under whoever walks there. The set file `rooms/tug_below.json`, the room
+  as the player goes about in it, is written with the walk's.
+
+      blender --background --factory-startup --python "$PWD/tools/suit_locker.py" -- "$PWD/tools/build/locker" all
+      python3 tools/suit_locker.py tools/build/locker .
+- **The hoist's plate in the cockpit** (`places.HOIST`, `hoist_call` in `cockpit_art.py`) is part of the cockpit's picture.
+  `tools/cockpit_hoist.py` renders the pillar with and without it and paints the plate alone on the picture as it stands:
+
+      blender --background --factory-startup --python "$PWD/tools/cockpit_hoist.py" -- "$PWD/tools/build/hoist" all
+      python3 tools/cockpit_hoist.py tools/build/hoist .
 - `tools/boarding_clip.py` puts the same walk together as a video without the game, and `tools/boarding_plan.py` draws where
   the rooms are in the tug.
 
@@ -985,12 +997,6 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
   its middle outside the window. One thing is not as it lies: she lies with her stern to both, so from a window that
   looked ahead over her bow neither could be seen. This one is turned 120 degrees to her left and 20 down
   (`turned_to_the_window` gives the two numbers for the place of the sun on the glass, `SUN_SEEN`).
-- **The suit locker** (`tools/bridge_locker.py`, its place `LOCKER` in `bridge_room.py`) is two sprites and not in the
-  room's picture, so both pictures of the bridge stay as they are: `sprites/bridge_locker`, which hides who stands
-  farther off, and `sprites/bridge_locker_floor`, its shadow, under whoever walks there.
-
-      blender --background --factory-startup --python "$PWD/tools/bridge_locker.py" -- "$PWD/tools/build/locker" all
-      python3 tools/bridge_locker.py tools/build/locker .
 - **People and things to one measure.** The pilot and the Warden are both 2.45 units tall, and the furniture is made for
   them: the desk is that of `warden.py` brought down to a person's height.
 - **The Warden walks.** It is an actor as the pilot is, so its costume needs the same tags (`stand_`, `walk_` and `talk_`
