@@ -3,7 +3,7 @@ add_library(starspeed_studio_core STATIC
     core/agent.cpp core/commands.cpp core/json_edit.cpp core/ownership.cpp core/preview.cpp core/project.cpp
     core/run_program.cpp core/movements.cpp core/timeline_commands.cpp core/timeline_script.cpp
     core/talk.cpp core/talk_commands.cpp core/room_commands.cpp core/room_model.cpp
-    core/encounter_commands.cpp)
+    core/encounter_commands.cpp core/body_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json

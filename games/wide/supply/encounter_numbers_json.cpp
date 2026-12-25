@@ -1,5 +1,7 @@
 #include "games/wide/supply/encounter_numbers_json.h"
 
+#include "games/wide/supply/body_layout_json.h"
+
 #include <nlohmann/json.hpp>
 #include <string>
 
@@ -87,22 +89,29 @@ bool read_bodies(sequence::json_reader& in, const json& doc, encounter_numbers& 
     if (found == doc.end())
         return true;
     const auto wrong = [&](const std::string& where) {
-        return in.fail(where, "this does not say how hard a body pulls. Name sys.world, "
+        return in.fail(where, "this does not say what is changed about a body. Name sys.world, "
                               "sys.second or sys.sun and give it a mass_percent from 0 to 100000, "
-                              "for example {\"sys.world\": {\"mass_percent\": 1000}}.");
+                              "a place, or both, for example {\"sys.world\": {\"mass_percent\": "
+                              "1000, \"place\": [0, 25000, 0]}}.");
     };
     if (!found->is_object())
         return wrong("'bodies'");
     for (const auto& [id, body] : found->items()) {
         const std::string where = "'bodies' '" + id + "'";
-        if ((id != "sys.world" && id != "sys.second" && id != "sys.sun") || !body.is_object() ||
-            !body.contains("mass_percent"))
+        if (!is_body_id(id) || !body.is_object() ||
+            (!body.contains("mass_percent") && !body.contains("place")))
             return wrong(where);
-        int mass = 100;
-        if (!in.keys(body, {"mass_percent"}, where) ||
-            !percent(in, body, "mass_percent", 0, limits::most_mass_percent, mass, where))
+        if (!in.keys(body, {"mass_percent", "place"}, where))
             return false;
-        out.body_mass_percent[id] = mass;
+        if (body.contains("mass_percent")) {
+            int mass = 100;
+            if (!percent(in, body, "mass_percent", 0, limits::most_mass_percent, mass, where))
+                return false;
+            out.body_mass_percent[id] = mass;
+        }
+        if (body.contains("place") &&
+            !read_body_place(in, body.at("place"), where + " 'place'", out.body_place[id]))
+            return false;
     }
     return true;
 }

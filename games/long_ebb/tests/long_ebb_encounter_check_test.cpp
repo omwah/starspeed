@@ -37,4 +37,28 @@ TEST(long_ebb_encounter_check, ships_that_cannot_be_are_refused) {
     EXPECT_EQ(all.find("last_copies"), std::string::npos) << all;
 }
 
+TEST(long_ebb_encounter_check, bodies_put_where_they_cannot_be_are_told) {
+    namespace fs = std::filesystem;
+    const fs::path pack = starspeed::test_files::temp_root() / "starspeed_long_ebb_bodies_check";
+    fs::remove_all(pack);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "games/long_ebb", pack, fs::copy_options::recursive);
+    fs::create_directories(pack / "bodies");
+    std::ofstream(pack / "bodies/margin.json") << R"({"system": "Margin", "bodies": {
+        "sys.world": {"place": [0, 100, 0]}, "sys.second": {"place": [0, 30000, 0]}}})";
+    std::ofstream(pack / "bodies/again.json") << R"({"system": "margin", "bodies": {}})";
+    std::ofstream(pack / "bodies/nowhere.json") << R"({"system": "Nowhere", "bodies": {}})";
+    std::ofstream(pack / "encounters/bad.json") << R"({"at": "Harbour",
+        "ships": [{"species": "vellid", "kind": "kite", "place": [0, 20000, 0]}],
+        "bodies": {"sys.world": {"place": [0, 20000, 0]}}})";
+    const auto found = starspeed::tools::pack::check_pack(pack);
+    std::string all;
+    for (const auto& p : found)
+        all += starspeed::tools::pack::format(p) + "\n";
+    for (const char* said :
+         {"put over where the ship arrives", "the system 'Margin' has no sys.second",
+          "already, and the game takes only one", "no system of the pack is called 'Nowhere'",
+          "this ship is inside sys.world"})
+        EXPECT_NE(all.find(said), std::string::npos) << said << "\n" << all;
+}
+
 } // namespace

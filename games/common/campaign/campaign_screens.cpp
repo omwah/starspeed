@@ -116,20 +116,20 @@ entt::entity campaign::chosen_destination() {
 }
 
 std::optional<std::array<int, 3>> campaign::scenery_direction(std::string name) const {
-    const auto& look = fights_part().scenery;
-    if (look.directions.empty())
-        return std::nullopt;
-    // (A system's own direction: one of the pack's, by a sum of its name's letters that does not
-    // change from run to run or machine to machine.)
-    std::uint32_t sum = 2166136261u;
-    for (const unsigned char ch : name)
-        sum = (sum ^ ch) * 16777619u;
-    return look.directions[sum % look.directions.size()];
+    return screens::system_direction(fights_part().scenery.directions, name);
 }
 
-screens::system_look
-campaign::system_look_of(std::string name,
-                         const std::map<std::string, int, std::less<>>& turned) const {
+supply::body_places campaign::body_layout_of(const std::string& name) const {
+    const auto letters = [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); };
+    for (const auto& layout : content_->body_layouts())
+        if (std::ranges::equal(layout.system, name, {}, letters, letters))
+            return layout.places;
+    return {};
+}
+
+screens::system_look campaign::system_look_of(std::string name,
+                                              const std::map<std::string, int, std::less<>>& turned,
+                                              const supply::body_places& over) const {
     screens::system_look out;
     const auto& look = fights_part().scenery;
     if (!look.models.present || !look.bodies.present)
@@ -141,6 +141,9 @@ campaign::system_look_of(std::string name,
     const auto* const parts = wide_fight_parts();
     if (!direction || place == look.models.places.end() || !parts)
         return out;
+    // (The pack's own layout of the system, and over it what is asked for here.)
+    auto moved = over;
+    moved.merge(body_layout_of(name));
     // (The second body may have another model as the game goes on; all else of it stays.)
     const auto& models = content_->stood_in().models;
     if (const auto second = look.second.places.find(name);
@@ -148,9 +151,10 @@ campaign::system_look_of(std::string name,
         auto now = look;
         auto& model = now.second.places.at(name).model;
         model = stood_in(models, model);
-        return parts->look_of_system(*content_, now, name, place->second, *direction, turned);
+        return parts->look_of_system(*content_, now, name, place->second, *direction, turned,
+                                     moved);
     }
-    return parts->look_of_system(*content_, look, name, place->second, *direction, turned);
+    return parts->look_of_system(*content_, look, name, place->second, *direction, turned, moved);
 }
 
 std::shared_ptr<const content::image> campaign::load_bracket() {
@@ -558,7 +562,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // (A game with scenery shows the system it has come to: its bodies, as models in the fight's
     // space or sky.)
     if (system != entt::null && world_.valid(system) && world_.all_of<star_system_info>(system)) {
-        auto shown = system_look_of(world_.get<star_system_info>(system).name, {});
+        // (An encounter may move bodies for as long as it lasts.)
+        auto shown = system_look_of(world_.get<star_system_info>(system).name, {},
+                                    in_encounter ? encounter_->def.numbers.body_place
+                                                 : supply::body_places{});
         a.scenery_bodies = std::move(shown.bodies);
         a.scenery_sky = std::move(shown.sky);
         if (in_encounter)
@@ -575,9 +582,13 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         std::ranges::transform(lower, lower.begin(), [](unsigned char ch) {
             return static_cast<char>(std::tolower(ch));
         });
-        const auto direction = scenery_direction(lower);
+        auto direction = scenery_direction(lower);
         if (!direction)
             return std::nullopt;
+        // (A world the pack has moved is pointed at where it is.)
+        const auto moved = body_layout_of(lower);
+        if (const auto world = moved.find("sys.world"); world != moved.end())
+            direction = world->second;
         return screens::combat_screen::assets::destination_place{*direction, name};
     };
     a.clock = [this] {

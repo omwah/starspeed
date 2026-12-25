@@ -54,6 +54,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `room.info`, `room.click` and the others | what a [room](#rooms) holds and does |
 | `talk.list`, `talk.show` and the others | the [conversations](#conversations) |
 | `encounter.list`, `encounter.show` and the others | the [encounters](#encounters) |
+| `body.list`, `body.move`, `body.reset` | where a system's [bodies](#where-a-systems-bodies-stand) stand |
 | `history`, `undo`, `redo`, `save`, `discard` | the changes made |
 
 The pictures and the log are made by `starspeed` itself (the one beside `starspeed-studio`, or `--game`), with no
@@ -61,7 +62,7 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 
 ## What it writes and what it leaves alone
 
-- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`) and scripts. A change to a set file keeps the rest of the
+- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - A set file the game's own reader does not take is left alone, and so is any change that would make one.
 - A script a person wrote is only read: the studio never changes it. The set file of its scene is changed as any
@@ -126,6 +127,29 @@ rest. A file written or changed by hand is only read; `encounter.copy` makes one
 starspeed-studio my-pack encounter.new name=ambush at=Margin
 starspeed-studio my-pack encounter.add_ship name=ambush species=vellid kind=kite place=[0,6000,0] heading=32768
 starspeed-studio my-pack render encounter=ambush out=ambush.png
+```
+
+## Where a system's bodies stand
+
+A pack's own [layout of a system](system-bodies.md) and the places an [encounter](encounters.md#changed-numbers) gives
+its bodies are changed with these commands. Places are in whole units: across, ahead and up from where the ship
+arrives, as an encounter places its ships.
+
+| Command | What it does |
+|---|---|
+| `body.list` | the systems that have bodies |
+| `body.list system=S` | each body's `place`, `radius`, `usual` place (the scenery's) and `from` (`scenery`, `layout` or `encounter`), where the ship arrives, the layout's file and whether the studio may write it |
+| `body.list encounter=N` | the same as the encounter has them, at its first system unless `system=` names another |
+| `body.move system=S body=sys.sun place=[x,y,z]` | puts a body there in the system's layout; with `encounter=N`, only while that encounter lasts |
+| `body.reset system=S body=sys.sun` | puts it back; without `body`, all of them; with `encounter=N`, the encounter's places |
+
+The studio writes a layout or an encounter only where it wrote the file itself. A hand-written layout is read, shown
+and left alone.
+
+```
+starspeed-studio my-pack body.list system=Harbour
+starspeed-studio my-pack body.move system=Harbour body=sys.world place=[-9000,30000,-2000]
+starspeed-studio my-pack body.move encounter=ambush body=sys.world place=[0,14000,0]
 ```
 
 ## A scene of the studio's own
@@ -276,8 +300,8 @@ and a line for its nose. Drag a ship or yours to move it, the dot at its nose to
 one more. The inspector holds the ship or yours, or with neither chosen the encounter: where, how often, the
 conditions, what stays and what is changed while it lasts. **Would it happen?** answers each question with the values
 you give it, under what the checker says. The wheelhouse picture is the game's own. **Try it now** (or Play in the
-game) starts the game on the encounter, once it is saved. Worlds and suns are not on the map: an encounter changes only
-how hard they pull, and cannot move them.
+game) starts the game on the encounter, once it is saved. Worlds and suns are not on this map; the
+[body commands](#where-a-systems-bodies-stand) move them.
 
 There is no free view of a scene's stage and no moving of a scene's things with the mouse.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans

@@ -15,6 +15,7 @@
 #include "games/common/screens/pilot.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/window_layout.h"
+#include "games/common/supply/body_layout.h"
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
@@ -54,6 +55,12 @@ public:
     /// The encounters met on arriving at a place, by name (`encounters/<name>.json`).
     virtual const std::vector<place_encounter>& place_encounters() const {
         static const std::vector<place_encounter> none;
+        return none;
+    }
+    /// The systems whose bodies the game puts elsewhere than its scenery would
+    /// (`bodies/<name>.json`).
+    virtual const std::vector<system_body_layout>& body_layouts() const {
+        static const std::vector<system_body_layout> none;
         return none;
     }
     virtual const trade_content& trading() const = 0;

@@ -75,7 +75,7 @@
       }
     },
     "bodies": {
-      "description": "How hard bodies of the system pull while the encounter is on.",
+      "description": "How hard bodies of the system pull while the encounter is on, and where they stand then.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -108,9 +108,10 @@
     "body": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["mass_percent"],
+      "anyOf": [{"required": ["mass_percent"]}, {"required": ["place"]}],
       "properties": {
-        "mass_percent": {"type": "integer", "minimum": 0, "maximum": 100000}
+        "mass_percent": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "place": {"$ref": "system_bodies.schema.json#/$defs/place"}
       }
     }
   }

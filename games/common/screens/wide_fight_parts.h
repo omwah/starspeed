@@ -7,6 +7,7 @@
 #include "content/content.h"
 #include "games/common/combat/fight_effects.h"
 #include "games/common/screens/scenery_bodies.h"
+#include "games/common/supply/body_layout.h"
 #include "games/common/supply/content_source.h"
 
 #include <array>
@@ -26,13 +27,15 @@ public:
     virtual ~wide_fight_parts() = default;
     /// The bodies of the system named `name` (in small letters), whose place in the pack's
     /// `scenery.models` is `place`, seen in `direction` (any length): see `system_look`. `turned`
-    /// gives a body (by its id) a starting turn of its own in place of the data's.
+    /// gives a body (by its id) a starting turn of its own in place of the data's, `moved` a place
+    /// of its own on the system's map in place of the scenery's (body_layout.h).
     virtual system_look
     look_of_system(const supply::content_source& content,
                    const supply::cockpit_content::scenery_look& look, const std::string& name,
                    const supply::cockpit_content::scenery_look::models_look::place& place,
                    const std::array<int, 3>& direction,
-                   const std::map<std::string, int, std::less<>>& turned) const = 0;
+                   const std::map<std::string, int, std::less<>>& turned,
+                   const supply::body_places& moved) const = 0;
     /// The blows' art of `effects`, cut from `picture` by the cuts `cuts` (the text of its
     /// .cuts.json); null with `wrong` set where the cuts cannot be read. `lacks` is what the cuts
     /// have none of that `effects` asks for.

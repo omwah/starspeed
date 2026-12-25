@@ -425,7 +425,7 @@ endforeach()
 
 # starspeed-studio's core: its changes to set files, its history and what it will not write, and the previews it has
 # the game draw.
-add_executable(starspeed_studio_tests unit/studio_test.cpp unit/studio_room_test.cpp unit/studio_encounter_test.cpp)
+add_executable(starspeed_studio_tests unit/studio_test.cpp unit/studio_room_test.cpp unit/studio_encounter_test.cpp unit/studio_body_test.cpp)
 target_include_directories(starspeed_studio_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_studio_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>" STARSPEED_STUDIO="$<TARGET_FILE:starspeed-studio>")

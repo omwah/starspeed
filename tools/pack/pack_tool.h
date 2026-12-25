@@ -5,8 +5,11 @@
 #include "content/content.h"
 #include "core/error.h"
 
+#include <array>
 #include <filesystem>
+#include <functional>
 #include <iosfwd>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -76,6 +79,17 @@ struct encounter_facts {
     bool has_hull = false, has_thrust = false, has_gravity = false;
 };
 
+/// One body of a star system on its map: whole units from the middle of the space, across, ahead
+/// and up.
+struct body_fact {
+    std::string id; ///< `sys.world`, `sys.second` or `sys.sun`
+    std::array<int, 3> place{};
+    long long radius = 0;
+};
+
+/// Places of bodies by id, as `bodies/<name>.json` and an encounter give them.
+using body_places = std::map<std::string, std::array<int, 3>, std::less<>>;
+
 /// The checker's rules for encounters on their own, with the pack's game loaded once: for a
 /// program that changes one and wants to know what is wrong with it.
 class encounter_checker {
@@ -86,7 +100,11 @@ public:
     encounter_checker& operator=(const encounter_checker&) = delete;
 
     const encounter_facts& facts() const;
-    /// What is wrong with `text` as the pack's file `path` (`encounters/<name>.json`).
+    /// The bodies the pack's scenery gives the system named `system` (the case does not count),
+    /// those of `moved` standing where it says. None where the system shows none.
+    std::vector<body_fact> bodies(const std::string& system, const body_places& moved);
+    /// What is wrong with `text` as the pack's file `path` (`encounters/<name>.json` or
+    /// `bodies/<name>.json`).
     std::vector<problem> check(const std::string& path, std::string_view text);
 
 private:

@@ -460,11 +460,11 @@ result list(const project& pack, const std::string& kind) {
         std::string_view kind, dir, ending;
     };
     constexpr folder folders[] = {
-        {"rooms", "rooms/", ".json"},        {"conversations", "dialog/", ".json"},
-        {"encounters", "encounters/", ".json"},
-        {"scenes2d", "scenes/2d/", ".json"}, {"layouts", "layouts/", ".json"},
-        {"scripts", "scripts/", ".lua"},     {"models", "models/", ".glb"},
-        {"pictures", "pictures/", ".png"},   {"sprites", "sprites/", ".json"}};
+        {"rooms", "rooms/", ".json"},           {"conversations", "dialog/", ".json"},
+        {"encounters", "encounters/", ".json"}, {"bodies", "bodies/", ".json"},
+        {"scenes2d", "scenes/2d/", ".json"},    {"layouts", "layouts/", ".json"},
+        {"scripts", "scripts/", ".lua"},        {"models", "models/", ".glb"},
+        {"pictures", "pictures/", ".png"},      {"sprites", "sprites/", ".json"}};
     json out = json::object();
     bool known = kind.empty();
     if (kind.empty() || kind == "scenes") {
@@ -492,8 +492,8 @@ result list(const project& pack, const std::string& kind) {
         }
     if (!known)
         return refuse("There is no kind named '" + kind +
-                      "'. The kinds are scenes, rooms, conversations, scenes2d, layouts, scripts, "
-                      "models, pictures and sprites.");
+                      "'. The kinds are scenes, rooms, conversations, encounters, bodies, "
+                      "scenes2d, layouts, scripts, models, pictures and sprites.");
     return out;
 }
 
@@ -835,6 +835,7 @@ const std::vector<command>& commands() {
         add_timeline_commands(made);
         add_room_commands(made);
         add_encounter_commands(made);
+        add_body_commands(made);
         return made;
     }();
     return all;

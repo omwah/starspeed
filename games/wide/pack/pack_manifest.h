@@ -104,6 +104,11 @@ inline constexpr int room_exits_format = 6;
 /// talk layout's `live_call`, and the room keys `outline` and, of an actor, `pilot`.
 inline constexpr int trade_refusals_format = 7;
 
+/// The pack format that brought the places of a system's bodies (`bodies/`, and `bodies.<id>.place`
+/// of an encounter): a pack that has either needs it, as a starspeed from before leaves `bodies/`
+/// unread and refuses such an encounter.
+inline constexpr int body_places_format = 7;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 

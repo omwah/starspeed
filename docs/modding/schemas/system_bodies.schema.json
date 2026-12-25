@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "system bodies",
+  "description": "Where a pack puts the sun, the world and the second body of one star system, in place of where its scenery would, in bodies/<name>.json. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["system", "bodies"],
+  "patternProperties": {"^_": {"description": "A comment: not read.", "type": "string"}},
+  "properties": {
+    "system": {"description": "The system's name, as the pack's clusters give it (the case does not count).", "type": "string", "minLength": 1},
+    "bodies": {
+      "description": "The bodies moved. One not named stands where the scenery puts it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sys.world": {"$ref": "#/$defs/body"},
+        "sys.second": {"$ref": "#/$defs/body"},
+        "sys.sun": {"$ref": "#/$defs/body"}
+      }
+    }
+  },
+  "$defs": {
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["place"],
+      "properties": {"place": {"$ref": "#/$defs/place"}}
+    },
+    "place": {
+      "description": "Whole units from the middle of the space: across, ahead, up. Not all 0, and at most 4000000 units from it along the straight line.",
+      "type": "array",
+      "items": {"type": "integer", "minimum": -4000000, "maximum": 4000000},
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}
