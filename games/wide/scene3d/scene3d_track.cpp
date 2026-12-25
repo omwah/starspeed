@@ -64,6 +64,73 @@ std::int64_t curve(std::int64_t p0, std::int64_t p1, std::int64_t p2, std::int64
 
 } // namespace
 
+namespace {
+
+/// The most a curve's way and tangents may be on an axis, so that the sums below fit in 64 bits.
+constexpr std::int64_t most_way = std::int64_t{1} << 31;
+/// One whole of a curve's share (Q28: a long way is then placed to a small part of a unit).
+constexpr std::int64_t whole_fine = std::int64_t{1} << 28;
+
+/// The way from the start to the end, and the two velocities times the curve's time.
+struct curve_axis {
+    std::int64_t way, leave, arrive;
+};
+
+curve_axis axis_of(std::int64_t from, std::int64_t to, std::int64_t leaving, std::int64_t arriving,
+                   std::int64_t ticks, std::int64_t rate) {
+    const auto tangent = [&](std::int64_t v) {
+        const std::int64_t most = most_way * rate / std::max<std::int64_t>(ticks, 1);
+        return std::clamp(v, -most, most) * ticks / rate;
+    };
+    return {std::clamp(to - from, -most_way, most_way), tangent(leaving), tangent(arriving)};
+}
+
+} // namespace
+
+vec64 curve_at(const place_track& t, std::int64_t now, int ticks_per_second) {
+    const std::int64_t rate = std::max(1, ticks_per_second);
+    const vec64 to = t.points.empty() ? t.from : t.points.front();
+    const std::int64_t gone = std::max<std::int64_t>(0, now - t.begun);
+    if (gone >= t.ticks) {
+        const std::int64_t past = std::min<std::int64_t>(gone - t.ticks, std::int64_t{1} << 32);
+        return {to.x + t.arriving.x * past / rate, to.y + t.arriving.y * past / rate,
+                to.z + t.arriving.z * past / rate};
+    }
+    const std::int64_t s = gone * whole_fine / t.ticks;
+    const std::int64_t s2 = s * s >> 28, s3 = s2 * s >> 28;
+    const std::int64_t h01 = 3 * s2 - 2 * s3, h10 = s3 - 2 * s2 + s, h11 = s3 - s2;
+    const auto one = [&](std::int64_t from, std::int64_t end, std::int64_t leaving,
+                         std::int64_t arriving) {
+        const curve_axis a = axis_of(from, end, leaving, arriving, t.ticks, rate);
+        return from + ((a.way * h01 + a.leave * h10 + a.arrive * h11) >> 28);
+    };
+    return {one(t.from.x, to.x, t.leaving.x, t.arriving.x),
+            one(t.from.y, to.y, t.leaving.y, t.arriving.y),
+            one(t.from.z, to.z, t.leaving.z, t.arriving.z)};
+}
+
+vec64 curve_going(const place_track& t, std::int64_t now, int ticks_per_second) {
+    const std::int64_t rate = std::max(1, ticks_per_second);
+    const vec64 to = t.points.empty() ? t.from : t.points.front();
+    const std::int64_t gone = std::max<std::int64_t>(0, now - t.begun);
+    if (gone >= t.ticks)
+        return t.arriving;
+    if (gone == 0)
+        return t.leaving;
+    const std::int64_t s = gone * whole_fine / t.ticks;
+    const std::int64_t s2 = s * s >> 28;
+    const std::int64_t d01 = 6 * s - 6 * s2, d10 = 3 * s2 - 4 * s + whole_fine,
+                       d11 = 3 * s2 - 2 * s;
+    const auto one = [&](std::int64_t from, std::int64_t end, std::int64_t leaving,
+                         std::int64_t arriving) {
+        const curve_axis a = axis_of(from, end, leaving, arriving, t.ticks, rate);
+        return ((a.way * d01 + a.leave * d10 + a.arrive * d11) >> 28) * rate / t.ticks;
+    };
+    return {one(t.from.x, to.x, t.leaving.x, t.arriving.x),
+            one(t.from.y, to.y, t.leaving.y, t.arriving.y),
+            one(t.from.z, to.z, t.leaving.z, t.arriving.z)};
+}
+
 vec64 along(const std::vector<vec64>& points, bool smooth, std::int64_t share) {
     if (points.empty())
         return {};
@@ -120,6 +187,7 @@ bool place_track::done(std::int64_t now) const {
     case kind::none:
         return true;
     case kind::path:
+    case kind::curve:
         return now >= begun + ticks;
     case kind::velocity:
     case kind::follow:

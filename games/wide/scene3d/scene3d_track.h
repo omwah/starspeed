@@ -66,7 +66,9 @@ struct place_track {
         none,     ///< it stays where it is
         path,     ///< along `points` from `begun` in `ticks`
         velocity, ///< from `from` at `per_second` fine units a second, from `begun`
-        follow    ///< `offset` in the axes of the body `leader`
+        follow,   ///< `offset` in the axes of the body `leader`
+        curve     ///< from `from` going `leaving` to `points[0]` going `arriving`, in `ticks`
+                  ///< ticks from `begun` (a cubic curve), and on at `arriving` after that
     };
     kind what = kind::none;
     std::vector<vec64> points;
@@ -74,6 +76,7 @@ struct place_track {
     ease how = ease::linear;
     std::int64_t begun = 0, ticks = 0;
     vec64 from, per_second, offset;
+    vec64 leaving, arriving; ///< (`curve`) the velocity at each end, fine units a second
     int leader = -1;
     bool nose = false; ///< the body faces the way it goes (`path` only)
 
@@ -81,6 +84,11 @@ struct place_track {
     /// always is).
     bool done(std::int64_t now) const;
 };
+
+/// Where a body on a curve (`place_track::kind::curve`) is at the tick `now`, and how fast it
+/// goes then (fine units a second), with `ticks_per_second` ticks to the second.
+vec64 curve_at(const place_track& t, std::int64_t now, int ticks_per_second);
+vec64 curve_going(const place_track& t, std::int64_t now, int ticks_per_second);
 
 /// What turns a body.
 struct turn_track {

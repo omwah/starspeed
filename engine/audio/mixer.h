@@ -35,6 +35,7 @@ struct voice_settings {
     bool loop = false;          ///< it starts again at `loop_start` when it ends
     std::size_t loop_start = 0; ///< the frame a loop starts again at
     int priority = 1;           ///< effects: see `mixer::play_effect`
+    double fade_in = 0;         ///< seconds it rises from nothing to its volume (0: at once)
 };
 
 /// Plays recordings over another source (the driver's synthesiser), mixing them into what that
@@ -94,6 +95,7 @@ private:
         std::int64_t fade_left = -1; ///< output frames until silent (-1: no fade)
         std::int64_t fade_length = 0;
         double fade_seconds = 0; ///< asked for, made into frames at the next render
+        std::int64_t risen = 0;  ///< output frames of the fade in gone by
         /// Whether it is playing.
         bool active() const { return clip != nullptr; }
     };
