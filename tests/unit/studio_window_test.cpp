@@ -484,6 +484,58 @@ TEST(StudioPanels, ACameraMovementsCircleIsDraggedAndChangesOneValue) {
     EXPECT_LT(clip["params"]["from"][0].get<int>(), 2400) << clip.dump();
     EXPECT_EQ(clip["params"]["from"][2], 1200) << clip.dump();
     EXPECT_FALSE(clip["params"].contains("to"));
+
+    // The same over the preview, where the scene is seen from outside.
+    for (int i = 0; i < 3; ++i)
+        window.frame();
+    const auto to = window.panels->preview_handle("to");
+    ASSERT_TRUE(to) << window.panels->hint();
+    const json height = window.panels->timeline_model()["clips"].back()["params"]["from"];
+    io.AddMousePosEvent(to->x, to->y);
+    window.frame();
+    io.AddMouseButtonEvent(0, true);
+    window.frame();
+    io.AddMousePosEvent(to->x + 40, to->y);
+    window.frame();
+    window.frame();
+    const auto held = window.panels->preview_handle("to");
+    ASSERT_TRUE(held);
+    EXPECT_NEAR(held->x, to->x + 40, 4);
+    EXPECT_NEAR(held->y, to->y, 4);
+    io.AddMouseButtonEvent(0, false);
+    window.frame();
+    window.frame();
+    const json& after = window.panels->timeline_model()["clips"].back()["params"];
+    ASSERT_TRUE(after.contains("to")) << after.dump();
+    EXPECT_NE(after["to"], (json{700, -1400, 350}));
+    EXPECT_EQ(after["to"][2], 350) << after.dump();
+    EXPECT_EQ(after["from"], height);
+}
+
+TEST(StudioStage, AViewFromOutsideShowsWhereAPlaceFallsAndLeavesTheSceneAsItWas) {
+    auto on = opened(fresh("studio_stage_outside"));
+    auto stage = staged(on.pack);
+    ASSERT_TRUE(stage);
+    const auto own = pixels_at(*stage, 30);
+    const auto courier = stage->body("courier");
+    ASSERT_TRUE(courier);
+    const studio::stage_point aim = courier->origin;
+    const studio::stage_point eye{aim[0] + 1500, aim[1] - 3000, aim[2] + 1200};
+    stage->look_from(studio::stage_viewpoint{eye, aim, 50});
+    ASSERT_NE(stage->picture(), nullptr);
+    EXPECT_NE(pixels_at(*stage, 30), own);
+    // What is aimed at is in the middle, what is above it higher up, what is behind the eye
+    // nowhere.
+    const auto middle = stage->on_picture(aim);
+    ASSERT_TRUE(middle);
+    EXPECT_NEAR((*middle)[0], .5, .01);
+    EXPECT_NEAR((*middle)[1], .5, .01);
+    const auto above = stage->on_picture({aim[0], aim[1], aim[2] + 500});
+    ASSERT_TRUE(above);
+    EXPECT_LT((*above)[1], (*middle)[1] - .05);
+    EXPECT_FALSE(stage->on_picture({eye[0] + 1500, eye[1] - 3000, eye[2] + 1200}));
+    stage->look_from(std::nullopt);
+    EXPECT_EQ(pixels_at(*stage, 30), own);
 }
 
 TEST(StudioStage, AChangeNotYetSavedIsShown) {

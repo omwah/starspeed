@@ -208,9 +208,13 @@ starspeed-studio my-pack clip.add scene=fly_by clip='{"at": 0, "beats": 8, "kind
     "movement": "starspeed.camera_orbit", "params": {"target": "tug", "degrees": 120}}'
 ```
 
-In the window, right-click the camera's row and choose *Move the camera*. With the clip chosen, the inspector shows
-the camera's path from above and from the side; drag a circle to move that point. A pack's own camera movements
-(`moves = "camera"`) play and have their form, but no path is drawn for them.
+In the window, right-click the camera's row and choose *Move the camera*. With the clip chosen, the preview shows
+the scene at that moment seen from outside, with the camera's path over it: a grid at the target's level, a line
+dropped to it from each point, and where the scene's camera is now. Drag a circle to move that point, with Shift to
+raise or lower it; drag with the right button to turn the view, and use the wheel to come nearer. Take the tick from
+*Show the camera's path from outside*, or play the scene, to see what the camera sees. The inspector shows the same
+path from above and from the side, with the same circles. A pack's own camera movements (`moves = "camera"`) play
+and have their form, but no path is drawn for them.
 
 ## Rooms
 

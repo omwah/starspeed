@@ -838,6 +838,29 @@ std::pair<int, int> screen::cockpit_shake() const {
     return screens::cockpit_compositor::shake_offset(scene.shake_frames(at), size, 1, 1);
 }
 
+std::optional<std::array<double, 2>>
+screen::on_picture(const std::array<std::int64_t, 3>& at) const {
+    const auto& fight = assets_.scene->bodies().fight();
+    const auto from = fight.world_ref().view_eye_at(0);
+    const std::array<std::int64_t, 3> place{at[0] * 256 - from.x, at[1] * 256 - from.y,
+                                            at[2] * 256 - from.z};
+    std::array<std::int32_t, 3> d{};
+    for (std::size_t k = 0; k < 3; ++k)
+        d[k] = static_cast<std::int32_t>(
+            std::clamp<std::int64_t>(place[k] >> 8, -(1 << 30), 1 << 30));
+    // (Projected sixteen times as large, so that a share of a pixel is kept.)
+    constexpr int fine = 16;
+    const int across = assets_.layout.space.width, down = assets_.layout.space.height;
+    const int focal = screens::cinematic_focal(assets_.scene->fov(), across);
+    const auto p = flight::project_point_wide(fight.view_projection(0), d[0], d[1], d[2],
+                                              across * fine / 2, down * fine / 2, focal * fine,
+                                              assets_.layout.square_models);
+    if (!p.in_front)
+        return std::nullopt;
+    return std::array<double, 2>{static_cast<double>(p.x) / (across * fine),
+                                 static_cast<double>(p.y) / (down * fine)};
+}
+
 void screen::draw_glows(render::renderer& r, int eye, const space3d::view_window& window) {
     auto& scene = *assets_.scene;
     const auto& glows = scene.setup().glows;

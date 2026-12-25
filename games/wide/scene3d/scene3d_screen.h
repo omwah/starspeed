@@ -164,6 +164,9 @@ public:
     bool uses_escape() const override { return true; }
 
     director& scene() { return *assets_.scene; }
+    /// Where a place of the world (whole units) falls in the picture of a camera, as shares of
+    /// its width and height from its top left (none: behind the eye). Of the last picture drawn.
+    std::optional<std::array<double, 2>> on_picture(const std::array<std::int64_t, 3>& at) const;
     /// Whether the scene has ended (its screen leaves at the update it ended in).
     bool over() const { return over_; }
     /// How it ended.
