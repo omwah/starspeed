@@ -361,6 +361,62 @@ TEST(long_ebb_bridge, the_warden_and_the_pilot_never_walk_through_each_other) {
     EXPECT_GT(nearest, 45.0 * 45.0);
 }
 
+TEST(long_ebb_bridge, the_porter_carries_its_part_to_the_fitter_and_away_round_who_stands_about) {
+    SKIP_WITHOUT_LARGE_FILES();
+    on_the_bridge game("starspeed_long_ebb_bridge_porter");
+    ASSERT_TRUE(game.enter(std::vector<int>{3}));
+    ASSERT_TRUE(game.rest());
+    auto& d = game.room->room();
+    const auto& part = game.actor("part");
+    const auto& porter = game.actor("porter");
+    const auto& fitter = game.actor("fitter");
+    const auto place = [](const auto& o) { return std::pair(o.record.x, o.record.y); };
+    const auto fetched = place(part), works = place(fitter);
+    const auto nearest_to = [&](const char* id) {
+        const auto& o = game.actor(id).record;
+        const double dx = porter.record.x - o.x, dy = (porter.record.y - o.y) * 2.5;
+        return dx * dx + dy * dy;
+    };
+    std::vector<std::pair<int, int>> laid{fetched};
+    int looked = 0, sent = 0;
+    double nearest = 1e9;
+    std::string last;
+    std::mt19937 any(5);
+    const int pilot = d.find("pilot");
+    for (int k = 0; k < 70 * 240; ++k) {
+        // (The pilot is sent about the whole while, often to where the porter is.)
+        if (!d.moving(pilot) && any() % 90 == 0) {
+            const bool at_it = any() % 2 == 0;
+            const int x = at_it ? porter.record.x : 300 + static_cast<int>(any() % 1400);
+            const int y = at_it ? porter.record.y : 540 + static_cast<int>(any() % 450);
+            ASSERT_TRUE(d.walk(pilot, x, y, false));
+            ++sent;
+        }
+        ASSERT_TRUE(game.walk->tick());
+        // (The part is on a case or in the porter's hands, never both or neither.)
+        const std::string tag(porter.figure->tag());
+        const bool in_hand = porter.record.sprite == "automaton_porter_loaded" ||
+                             tag.starts_with("lift_") || tag.starts_with("hold_") ||
+                             (tag.starts_with("set_") && !part.record.shown);
+        ASSERT_NE(part.record.shown, in_hand) << tag << " at " << k;
+        if (part.record.shown && place(part) != laid.back())
+            laid.push_back(place(part));
+        const std::string does(fitter.figure->tag());
+        ASSERT_TRUE(does == "work_nw" || does == "look_nw") << does;
+        looked += does == "look_nw" && last != does ? 1 : 0;
+        last = does;
+        nearest = std::min({nearest, nearest_to("pilot"), nearest_to("warden")});
+    }
+    ASSERT_FALSE(game.left) << game.failure;
+    EXPECT_GT(sent, 40);
+    EXPECT_EQ(place(fitter), works);
+    ASSERT_GE(laid.size(), 5u) << "there and back twice";
+    for (std::size_t k = 0; k < laid.size(); ++k)
+        EXPECT_EQ(laid[k] == fetched, k % 2 == 0) << k;
+    EXPECT_GE(looked, 5);
+    EXPECT_GT(nearest, 40.0 * 40.0) << "it walks through someone";
+}
+
 TEST(long_ebb_bridge, the_desk_hides_the_pilot_who_stands_behind_and_not_before) {
     SKIP_WITHOUT_LARGE_FILES();
     on_the_bridge game("starspeed_long_ebb_bridge_desk");

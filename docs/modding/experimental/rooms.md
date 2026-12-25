@@ -722,7 +722,7 @@ a warning. With the game's scripts loaded as the launcher loads them, it refuses
 is not there and a conversation action that names a room no script registers, and warns of a set file no room is
 entered with. A pack with rooms (a set file, or a room its scripts register) that does not say `format = 4` is a fault.
 A sprite that only a room's set file names is not one "no one shows". A room's `talks` are judged: a talk of a species
-the game's list of conversations has none of is a fault, and one said by an object its set file has not is a warning
+the game's list of conversations has none of is a fault, and one said by an object or actor its set file has not is a warning
 (its script may make it with `r.object` first). A box `speech` of `layouts/boxes.json` that is not a words box, or
 `strip` that is not an answers box, is a fault: the game would leave it out. What a call is given (an object, a tag,
 an answer, a default) is checked as it is called, and raises an error naming the call.

@@ -2,7 +2,8 @@
 --
 -- Its set file is rooms/bridge.json (made with its picture by tools/bridge_room.py). The Warden's conversation is the
 -- one its calls have (dialog/warden.json), shown in the room; all else is a look and a line. The Warden walks its rounds
--- meanwhile, and stops for a pilot who comes to it. Nothing of the game leads here yet: it is opened alone with `starspeed --data games/long_ebb --room bridge --entry hatch`.
+-- meanwhile, and stops for a pilot who comes to it, and two automatons work: a fitter at the closed panel, and a porter who
+-- carries it a part and takes it away again. They say nothing. Nothing of the game leads here yet: it is opened alone with `starspeed --data games/long_ebb --room bridge --entry hatch`.
 local ss = starspeed
 local numbers = require("numbers")
 
@@ -29,6 +30,12 @@ local TALKS_AT = 205
 local LOOK = 222
 -- The ground each keeps about its feet, that neither walks through the other.
 local GROUND = { 95, 32 }
+
+-- The places the porter carries its part between, before the case the part is set down on at each.
+local PORTER = {
+  spares = { at = { 1137, 591 }, face = "e" },
+  panel = { at = { 1567, 694 }, face = "e" },
+}
 
 -- The pilots the player chooses among, by the number of the choice, which mod.long-ebb.pilot keeps (none made: the
 -- first). Each is a costume of sprites/, any of which walks the bridge as the others do.
@@ -194,6 +201,64 @@ ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
     end
     held = false
   end
+
+  -- ---- the automatons
+
+  local part, porter, fitter = r.actor("part"), r.actor("porter"), r.actor("fitter")
+  porter:keep_ground(GROUND[1], GROUND[2])
+  fitter:keep_ground(GROUND[1], GROUND[2])
+  local brought = false -- a part has just been set down before the fitter
+
+  -- The fitter works on, looking round over its shoulder now and then, and at a part brought to it.
+  r.thread(function()
+    while true do
+      fitter:play("work_nw")
+      local left = 900 + r.random(900)
+      while left > 0 and not brought do
+        r.wait(5)
+        left = left - 5
+      end
+      brought = false
+      fitter:play("look_nw")
+      fitter:wait_tag()
+    end
+  end)
+
+  -- The porter takes the part up at one place, walks there with it and sets it down at the other. Where someone stands in
+  -- its place it waits near by.
+  local function carry(from, to)
+    porter:face(from.face)
+    porter:play("reach_" .. from.face)
+    porter:wait_tag()
+    part:hide()
+    porter:play("lift_" .. from.face)
+    porter:wait_tag()
+    porter:dress("automaton_porter_loaded") -- (it stands and walks with the part in its hands)
+    while not porter:walk_to(to.at[1], to.at[2]) do r.wait(70) end
+    porter:face(to.face)
+    porter:dress("automaton_porter")
+    porter:play("set_" .. to.face)
+    r.wait(40) -- (when its hands leave the part)
+    part:place(to.at[1], to.at[2])
+    part:show()
+    porter:wait_tag()
+  end
+  r.thread(function()
+    -- (A game loaded in the room has it begin again, with the part where it is fetched.)
+    local spares, panel = PORTER.spares, PORTER.panel
+    for _, one in ipairs({ porter, part }) do
+      one:place(spares.at[1], spares.at[2])
+      one:face(spares.face)
+    end
+    part:show()
+    while true do
+      r.wait(200 + r.random(300))
+      carry(spares, panel)
+      brought = true
+      r.wait(400 + r.random(400))
+      carry(panel, spares)
+    end
+  end)
 
   -- The first time aboard, the pilot walks from the hatch to the desk and is briefed. The act key ends the Warden's
   -- call and the walk with it.

@@ -118,11 +118,12 @@ void write(const fs::path& path, std::string_view text) {
 
 TEST(long_ebb_pack, passes_the_pack_check) {
     // (Its tools' and tests' own tables lie where no run reads them, and the folder judgement
-    // warns of them, and of the pilots only a script names, scripts/bridge.lua: nothing else is
+    // warns of them, and of the costumes only a script names, scripts/bridge.lua: nothing else is
     // told.)
-    const std::vector<std::string> own = {"content/ships.json", "content/stations.json",
-                                          "words/screens.json", "sprites/bridge_pilot_2.json",
-                                          "sprites/bridge_pilot_3.json"};
+    const std::vector<std::string> own = {
+        "content/ships.json",          "content/stations.json",
+        "words/screens.json",          "sprites/bridge_pilot_2.json",
+        "sprites/bridge_pilot_3.json", "sprites/automaton_porter_loaded.json"};
     auto found = check_pack(game);
     for (const auto& file : own) {
         const auto told_of = [&](const problem& p) { return p.warning && p.file == file; };

@@ -833,7 +833,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
 seed = 1161
-sha256 = "9e55520f6b06cb1c8cb3ce6694b8d5703912fa0104ef0f927c2a5f11936be19f"
+sha256 = "01dd6203062f5fbfacef1a8777f85c65c824ddda10918eed969ca3c96f001ed5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1213,6 +1213,30 @@ sha256 = "90c1b8681e764216da7ab971650e835b9a51b007821855f2db573e57e722da4a"
 licence = "CC0-1.0"
 
 [[file]]
+path = "sprites/automaton_fitter.png"
+generator = "tools/automaton_sheets.py"
+command = "blender --background --factory-startup --python tools/automaton_frames.py -- fitter tools/build/automatons && python3 tools/automaton_sheets.py tools/build/automatons . fitter"
+inputs = ["tools/automaton.py", "tools/automaton_frames.py", "tools/automaton_kit.py", "tools/automaton_poses.py", "tools/automaton_sheets.py", "tools/bridge_pilots.py", "tools/bridge_pilot_sheets.py", "tools/pilots.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "1d9f817a4aafdfd7dc281013fc5bbc3ff2b1df916c6ca2829154c700098a76dc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/automaton_part.png"
+generator = "tools/automaton_sheets.py"
+command = "blender --background --factory-startup --python tools/automaton_frames.py -- porter tools/build/automatons && python3 tools/automaton_sheets.py tools/build/automatons . porter"
+inputs = ["tools/automaton.py", "tools/automaton_frames.py", "tools/automaton_kit.py", "tools/automaton_poses.py", "tools/automaton_sheets.py", "tools/bridge_pilots.py", "tools/bridge_pilot_sheets.py", "tools/pilots.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "aaac0f27312566c65faba93c265b644d4d7e81e19ad7b7d8a2f4947324d28b9b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/automaton_porter.png"
+generator = "tools/automaton_sheets.py"
+command = "blender --background --factory-startup --python tools/automaton_frames.py -- porter tools/build/automatons && python3 tools/automaton_sheets.py tools/build/automatons . porter"
+inputs = ["tools/automaton.py", "tools/automaton_frames.py", "tools/automaton_kit.py", "tools/automaton_poses.py", "tools/automaton_sheets.py", "tools/bridge_pilots.py", "tools/bridge_pilot_sheets.py", "tools/pilots.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "25a4818cc9cc595991454b629996e56ff5412182039bd8f9237c1df24f29fd99"
+licence = "CC0-1.0"
+
+[[file]]
 path = "sprites/bridge_pilot_1.png"
 generator = "tools/bridge_pilot_sheets.py"
 command = "blender --background --factory-startup --python tools/bridge_pilots.py -- A tools/build/pilots frames && python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1"
@@ -1241,7 +1265,7 @@ path = "sprites/bridge_warden.png"
 generator = "tools/warden_body/bridge_warden_sheet.py"
 command = "blender --background --factory-startup --python tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body ."
 inputs = ["tools/warden_body/bridge_warden.py", "tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/figure.py", "tools/warden_body/eyes.py", "tools/warden_body/poses.py", "tools/warden_body/shots.py", "tools/warden_body/lib/warden.py", "tools/warden_body/lib/parts.py", "tools/warden_body/lib/mouth_track.py", "tools/sdf.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/bridge_room.py"]
-sha256 = "dcd53d9e76c27b5348a2cb5632f50b13e6791d401a1c4e373f2a9d90d80af84c"
+sha256 = "99b8e7241a84b590ed855170efc76f957d02f1dc6c728f65781eb2ccc43ed698"
 licence = "CC0-1.0"
 
 [[file]]

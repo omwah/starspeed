@@ -17,7 +17,7 @@ import warden as old
 from blend import pal
 
 R = math.radians
-EYES = "shutter"                    # which eyes (eyes.py): lens, shutter, light
+EYES = "dark"                    # which eyes (eyes.py): amber, dark, tall
 HEAD = .360                      # metres to a unit of the head's own space
 NECK = (0.0, .012, 1.512)        # the head's pivot: the top of the neck, at the chin's height
 SHOULDER = (.180, .012, 1.392)

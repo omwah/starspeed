@@ -96,8 +96,12 @@ SEAT_Y = 4.95
 TABLE = dict(x=4.45, y=-1.7, r=0.95, z=1.12)   # the chart desk
 CASE = dict(x=-4.75, y=-2.1, w=1.36, d=0.8, h=0.74)  # the garden seed
 PLANTER = dict(x=-6.12, y=3.42, r=0.36)         # what grows in the light by the hatch
+POTS = ((-5.35, 3.62, 0.24, 0.4), (-2.82, 8.42, 0.33, 0.55), (2.86, 8.42, 0.36, 0.62),   # and more of it on the floor: by the
+        (-6.05, -4.05, 0.3, 0.5), (6.4, -3.35, 0.38, 0.66))                              # window, and near the eye (x, y, r, h)
 CRATES = dict(x=7.12, y=0.35, w=1.5, d=1.15, h=0.95)  # the cargo by the right wall: the larger of the stack
-MENDING = dict(x=1.7, y=-3.72, w=1.9, d=0.66)   # the cloth of things to mend, near the eye
+MENDING = dict(x=-1.9, y=5.6, w=1.9, d=0.66)    # the cloth of things to mend, back between the watch consoles
+BIN = dict(w=0.62, d=0.5, h=0.53)               # the low cases a part is fetched from and set down on
+BINS = ((2.5, 5.6), (6.35, 2.5))                # one between the consoles, one before the closed panel
 PAINTING = dict(x=7.45, z=4.55, w=1.9, h=1.25)  # Harbour's world, on the right bulkhead
 BOTTLE = dict(x=-0.99, y=-0.4)                  # the ship in a bottle, on the desk's left wing
 SILL = 1.35
@@ -121,6 +125,12 @@ DESK = (-1.8, -0.55)  # where the pilot stands to talk to the Warden at its desk
 # case, by the hatch. None is where the pilot stands to look at a thing.
 ROUNDS = (("desk", (0.0, 0.62), "s"), ("window", (1.5, 7.5), "n"), ("seed", (-5.15, -0.75), "s"), ("hatch", (-6.85, 1.75), "n"))
 
+# The automatons (tools/automaton_frames.py makes their costumes): the fitter, who works at the closed panel, and the
+# places the porter carries a part between, before each of the low cases, with the way it faces there.
+AUTOMATON_SPEED = 104         # what their walk is timed for
+FITTER = ((7.72, 3.1), "nw")
+PORTER = (("spares", (BINS[0][0] - 0.65, BINS[0][1]), "e"), ("panel", (BINS[1][0] - 0.65, BINS[1][1]), "e"))
+
 BY_HATCH = (HATCH["x"], 3.3)  # where the pilot comes in
 
 # The floor, and what stands on it: an outline and its holes (feet are kept a little off things).
@@ -134,6 +144,8 @@ CASE_HOLE = [(CASE["x"] + sx * (CASE["w"] / 2 + 0.2), CASE["y"] + sy * (CASE["d"
 
 MENDING_HOLE = [(MENDING["x"] + sx * (MENDING["w"] / 2 + 0.15), MENDING["y"] + sy * (MENDING["d"] / 2 + 0.12))
                 for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+BIN_HOLES = [[(x + sx * (BIN["w"] / 2 + 0.06), y + sy * (BIN["d"] / 2 + 0.1)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+             for x, y in BINS]
 
 # ---------------------------------------------------------------------------------------------
 # The Warden: the costume it wears (tools/warden_body), and the speed its walk is timed for
@@ -182,11 +194,11 @@ def set_file():
         spot("bottle", "A ship in a bottle", box_of(solid_box(BOTTLE["x"], BOTTLE["y"], DESK_TOP - 0.2, 0.56, 0.2, 0.32)), DESK, "e"),
         spot("painting", "A painting of Harbour",
              box_of(solid_box(PAINTING["x"], BULKHEAD - 0.25, PAINTING["z"] - PAINTING["h"] / 2, PAINTING["w"], 0, PAINTING["h"])),
-             (6.35, 2.75), "n"),
+             (4.35, 2.7), "e"),
         spot("plants", "Plants from Harbour", box_of(solid_box(PLANTER["x"], PLANTER["y"], 0, 0.9, 0.5, 1.75)), (-5.3, 2.8), "w"),
         spot("cargo", "Cargo containers", box_of(solid_box(CRATES["x"], CRATES["y"], 0, CRATES["w"], CRATES["d"], 1.65)), (6.1, -1.75), "n"),
         spot("mending", "Things to mend", box_of(solid_box(MENDING["x"], MENDING["y"], 0, MENDING["w"], MENDING["d"], 0.4)),
-             (1.7, -3.1), "s"),
+             (-0.7, 5.5), "w"),
     ]
     # What stands before those who walk: the chart desk (its top, its column with the struts, its foot: an outline round all
     # three would take in bare floor), the case and the Warden's desk. A thing hides who is farther than its middle.
@@ -206,22 +218,31 @@ def set_file():
     pump = hull(solid_box(MENDING["x"] - 0.45, MENDING["y"] + 0.05, 0, 0.66, 0.4, 0.44))
     desk = hull(solid_box(0, DESK_Y, 0, DESK_SIZE[0] + 0.04, DESK_SIZE[1], DESK_TOP - 0.18))
     board = hull(solid_box(0, DESK_Y + 0.14, DESK_TOP - 0.24, 1.46, 0.06, 0.24))
+    pots = [(at(0, y)[1], (hull(solid_box(x, y, 0, 2 * r + 0.04, r, h) + solid_box(x, y, h + 0.3, 2 * r + 0.12, 0.2, 0.35)),))
+            for x, y, r, h in POTS]
+    # (A case hides who is farther than its far side: the porter and its part are before it.)
+    cases = [(at(0, y + BIN["d"] / 2)[1], (hull(solid_box(x, y, 0, BIN["w"], BIN["d"], BIN["h"])),)) for x, y in BINS]
     walk_behinds = [{"poly": p, "baseline": line} for line, polys in
                     ((DESK_LINE, (desk, board)), (at(0, TABLE["y"])[1], (top, column, foot)), (at(0, CASE["y"])[1], (case, handle)),
-                     (at(0, PLANTER["y"])[1], (pot,)), (at(0, CRATES["y"])[1], (crates, upper)), (at(0, MENDING["y"])[1], (pump,)))
+                     (at(0, PLANTER["y"])[1], (pot,)), (at(0, CRATES["y"])[1], (crates, upper)), (at(0, MENDING["y"])[1], (pump,)), *pots, *cases)
                     for p in polys]
     far, near = seen(0, FAR)[1], seen(0, NEAR)[1]
     return {
         "format": 3, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "seed": 5, "objects": objects,
         "entries": [{"id": "hatch", "at": at(*BY_HATCH), "facing": "s"}],
         "walkable": [{"outline": [at(*p) for p in FLOOR],
-                      "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE, MENDING_HOLE)]}],
+                      "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE, MENDING_HOLE, *BIN_HOLES)]}],
         "walk_behinds": walk_behinds,
         "scale": {"far": [int(round(far)), int(round(100 * unit(FAR) / unit(NEAR)))], "near": [int(round(near)), 100]},
         "actors": [{"id": "pilot", "costume": PILOTS[0], "at": at(*BY_HATCH), "facing": "s", "speed": PILOT_SPEED,
                     "player": True},
                    {"id": "warden", "name": "The Warden", "costume": WARDEN, "at": at(*ROUNDS[0][1]), "facing": ROUNDS[0][2],
-                    "speed": WARDEN_SPEED}],
+                    "speed": WARDEN_SPEED},
+                   # (The part before the porter, whose hands are drawn over it. None of these has a name: not pointed at.)
+                   {"id": "part", "costume": "automaton_part", "at": at(*PORTER[0][1]), "facing": PORTER[0][2]},
+                   {"id": "porter", "costume": "automaton_porter", "at": at(*PORTER[0][1]), "facing": PORTER[0][2],
+                    "speed": AUTOMATON_SPEED},
+                   {"id": "fitter", "costume": "automaton_fitter", "at": at(*FITTER[0]), "facing": "n", "speed": AUTOMATON_SPEED}],
     }
 
 
@@ -444,8 +465,8 @@ def _leaf(root, way, lean, long, wide, m, bend=0.5):
 
 
 def _plants(M):
-    """What grows at Harbour, a dry rust world: a tall pot of fat red-edged leaves by the hatch, and small pots on the
-    window's sill. The pots are coolant tins."""
+    """What grows at Harbour, a dry rust world: pots of fat red-edged leaves about the floor, small ones along the
+    window's sill, and baskets that trail from the window's head. The pots are coolant tins."""
     import blend as B
     from blend import pal
     leaf = B.mat("harbour_leaf", pal("go", 3), 0.6, wear=pal("orrow", 9), wscale=6.0, wamount=0.52, grain=0.2)
@@ -471,10 +492,33 @@ def _plants(M):
         B.tube([(x, y, 0.6), (x + 0.04 * math.cos(a), y, 0.6 + h / 2), top], 0.014, pale)
         B.ball(top, 0.06, red, scale=(1, 1, 1.5), segs=16)
     B.lamp((x + 0.3, y - 0.9, 2.3), 16, pal("glow", 27), radius=0.2)
-    for i, px in enumerate((-2.2, -1.75, 0.35, 0.85, 2.0)):   # on the sill
-        size = (0.13, 0.11, 0.14, 0.1, 0.13)[i]
+    for k, (x, y, r, h) in enumerate(POTS):              # the others on the floor, no two alike
+        pot(x, y, 0.0, r, h, (M["brass"], M["line"], M["wall"], M["line"], M["brass"])[k])
+        big = r / 0.36
+        for ring, (count, lean, long, wide) in enumerate(((7, 1.05, 0.62, 0.2), (6, 0.62, 0.86, 0.19), (4, 0.22, 1.05, 0.15))):
+            m = ((leaf, red, pale), (pale, leaf, leaf), (red, leaf, pale), (leaf, pale, red), (leaf, leaf, red))[k][ring]
+            for i in range(count + k % 2):
+                _leaf((x, y, h), i * 2 * math.pi / (count + k % 2) + ring * 0.5 + rnd.uniform(-.15, .15), lean,
+                      big * long * rnd.uniform(.85, 1.15), big * wide, m)
+    for k, px in enumerate((-1.5, 1.62)):                # the baskets, on chains, trailing
+        y, z = BACK - 0.62, 4.55
+        B.ball((px, y, z), 0.27, tin, scale=(1, 1, 0.62), segs=24)
+        B.torus((px, y, z + 0.05), 0.27, 0.022, M["brass"])
+        for a in (0.5, 2.6, 4.7):
+            B.tube([(px + 0.26 * math.cos(a), y + 0.26 * math.sin(a), z + 0.05), (px, y, z + 1.05)], 0.008, M["trim"])
+        for i in range(9):
+            _leaf((px, y, z + 0.08), i * 2 * math.pi / 9, 0.5 + 0.3 * (i % 2), 0.5, 0.13, (leaf, pale)[i % 2])
+        for i in range(8):                               # each trail a stalk with leaves along it
+            a, long = i * math.pi / 4 + 0.2 + k, rnd.uniform(0.5, 1.25)
+            x0, y0 = px + 0.27 * math.cos(a), y + 0.2 * math.sin(a)
+            B.tube([(x0, y0, z + 0.08), (x0 + 0.08 * math.cos(a), y0, z - long * 0.4), (x0 + 0.03 * math.cos(a), y0, z - long)], 0.01, pale)
+            for j in range(int(long / 0.13)):
+                _leaf((x0 + 0.06 * math.cos(a), y0, z - 0.06 - j * 0.13), a + (j % 2) * 2.4, 1.3, 0.16, 0.09,
+                      (leaf, pale, red)[(i + j) % 3], bend=0.9)
+    for i, px in enumerate((-2.2, -1.75, 0.35, 0.85, 2.0, -5.6, -4.9, -3.7, -1.1, 1.35, 3.5, 4.3, 5.5)):   # on the sill
+        size = (0.13, 0.11, 0.14, 0.1, 0.13)[i % 5]
         py, pz = BACK - 0.22, SILL + 0.13
-        pot(px, py, pz, size, size * 1.7, (M["line"], M["brass"], M["wall"], M["line"], M["brass"])[i])
+        pot(px, py, pz, size, size * 1.7, (M["line"], M["brass"], M["wall"], M["line"], M["brass"])[i % 5])
         for k in range(6):
             _leaf((px, py, pz + size * 1.7), k * math.pi / 3 + i, 0.45 + 0.3 * (k % 2), size * (3.0 + (i % 3)), size * 0.7,
                   (leaf, red, pale)[(i + k // 4) % 3])
@@ -575,6 +619,8 @@ def _cargo(M):
     _crate(c["x"], c["y"], 0, c["w"], c["d"], c["h"], blue, M)
     _crate(c["x"] + 0.14, c["y"] + 0.05, c["h"], 1.02, 0.84, 0.62, rust, M, turn=R(5))
     _crate(-6.95, -3.05, 0, 1.3, 1.0, 0.9, rust, M, turn=R(-6))
+    for (x, y), body in zip(BINS, (rust, blue)):         # the low cases the porter's part is set down on
+        _crate(x, y, 0, BIN["w"], BIN["d"], BIN["h"], body, M, strap=False)
     B.lamp((c["x"] - 0.9, c["y"] - 1.6, 2.2), 26, pal("glow", 27), radius=0.3)
 
 
@@ -755,6 +801,8 @@ def main():
     with open(os.path.join(game, "scripts", "bridge.lua"), encoding="utf-8") as f:
         script = f.read()
     wants = ["local AT_DESK = { %d, %d }" % tuple(at(*DESK))]
+    wants += ['%s = { at = { %d, %d }, face = "%s" }' % ((name,) + tuple(at(*place)) + (way,)) for name, place, way in PORTER]
+    wants += ['fitter:play("work_%s")' % FITTER[1]]
     wants += ['%s = { at = { %d, %d }, face = "%s"' % ((name,) + tuple(at(*place)) + (way,)) for name, place, way in ROUNDS]
     for want in wants:
         if want not in script:

@@ -108,8 +108,8 @@ def _relief(u, v):
     """How far the mask stands out of an egg at a place of the face (u across, v up, each -1 to
     1): brow, the eyes' hollows, nose, cheekbones, lips and chin."""
     au = abs(u)
-    d = 0.05 * _g(v - 0.31, 0.085) * _g(au - 0.34, 0.3)
-    d -= 0.075 * _g(v - 0.13, 0.11) * _g(au - 0.37, 0.19)
+    d = 0.026 * _g(v - 0.33, 0.10) * _g(au - 0.34, 0.3)
+    d -= 0.045 * _g(v - 0.08, 0.14) * _g(au - 0.40, 0.21)
     t = max(0.0, min(1.0, (0.32 - v) / 0.48))
     window = _step(-0.27, -0.17, v) * (1 - _step(0.3, 0.42, v))
     d += (0.034 + 0.12 * t ** 1.4) * _g(u, 0.075 + 0.085 * t) * window
@@ -135,7 +135,7 @@ def face_point(u, v, rise=0.0):
             0.37 + (0.4 + 0.3 * d) * math.sin(psi))
 
 
-EYE = (0.395, 0.125, 0.200, 0.140)     # where an eye's opening is in the mask (u, v) and its half sizes
+EYE = (0.41, 0.055, 0.180, 0.155)     # where an eye's opening is in the mask (u, v) and its half sizes
 
 
 def _in_eye(u, v):
@@ -563,9 +563,9 @@ def build(frame):
     global eye_parts
     eye_parts = set(bpy.data.objects) - before_eyes
     # the mend: the mask broke once, from the brow across the left eye's corner to the cheek
-    for path in (((0.12, 0.74), (0.2, 0.52), (0.16, 0.36), (0.3, 0.26), (0.56, 0.2), (0.6, 0.0), (0.71, -0.17),
+    for path in (((0.12, 0.74), (0.2, 0.52), (0.24, 0.40), (0.42, 0.34), (0.62, 0.29), (0.70, 0.08), (0.74, -0.17),
                   (0.7, _seam(0.7) + 0.03)),
-                 ((0.3, 0.26), (0.24, 0.24)), ((0.6, 0.0), (0.5, -0.1), (0.52, -0.2)), ((0.2, 0.52), (0.36, 0.56))):
+                 ((0.73, -0.12), (0.64, -0.17)), ((0.2, 0.52), (0.36, 0.56))):
         B.tube([face_point(u, v, 0.006) for u, v in path], 0.013, brass)
     for u, v in ((-0.78, 0.2), (0.8, 0.26)):  # the mask's rivets
         B.ball(face_point(u, v, 0.004), 0.016, brass)

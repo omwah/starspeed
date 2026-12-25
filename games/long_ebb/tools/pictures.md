@@ -966,6 +966,11 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
 - **What hides who walks** is outlined part by part (a table's top, column and foot): one outline round a thing with a
   waist takes in bare floor, which then covers them. A thing hides who stands farther off than its middle.
 - **The colours.** The backdrop keeps to the palette without its grey ramp, which breaks the dark blues into blotches.
-- **Room left clear.** The floor before the closed panel in the right wall, and from there to the chart desk, is kept
-  empty for figures to come.
+- **Two automatons work in it.** `tools/automaton_frames.py` renders them in the same camera and light and
+  `tools/automaton_sheets.py` packs them: a fitter at the closed panel, and a porter who carries a part between two low
+  cases (`BINS`). The porter wears a second costume while its hands are full, and the part set down is an actor of its
+  own, since only actors are drawn at the room's scale. Their walk is timed for a speed of 104 (`AUTOMATON_SPEED`).
+
+      blender --background --factory-startup --python "$PWD/tools/automaton_frames.py" -- fitter "$PWD/tools/build/automatons"   # and porter
+      python3 tools/automaton_sheets.py tools/build/automatons . fitter porter
 - `--gpu` renders with the graphics card; its grain differs from the processor's.

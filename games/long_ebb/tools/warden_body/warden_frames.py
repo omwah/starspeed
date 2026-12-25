@@ -3,13 +3,18 @@ import math
 
 TURN = {"s": 0.0, "e": 90.0, "n": 180.0}
 # what: the ticks of each frame (70 a second)
-KINDS = {"stand": (48, 40, 40, 7, 62, 40), "walk": (6,) * 12, "look": (12, 12, 14, 60, 12, 12, 14, 70, 16),
+KINDS = {"stand": (50, 58, 62, 7, 60), "walk": (6,) * 12, "look": (14, 16, 66, 12, 12, 16, 70, 16),
          "talk": (12, 12, 12, 12, 22, 9, 9, 24, 12, 14, 14, 16), "open": (12, 12, 14, 14, 9, 30, 14, 14, 16, 16),
          "nod": (10, 9, 12, 12, 10, 14, 16, 20)}
 REST = 350                       # ticks it stands still after a movement, before the movement begins again
 SIZE = 1.30                      # units of the bridge to a metre, as the pilots
 STRIDE = .92                     # metres in a whole walk of 12 frames (two steps)
-FRAMES = ["%s_%s_%d" % (what, way, k) for way in "sne" for what in KINDS for k in range(len(KINDS[what]))]
+# A quarter turn on the spot, <from>_<to>: the views between, by the body's angle. The way back shows them in reverse; the
+# turns to the west are these mirrored. The game plays a turn once.
+TURNS = {"s_e": (22.5, 45.0, 67.5), "e_n": (112.5, 135.0, 157.5)}
+TURN_TICKS = 6
+FRAMES = ["%s_%s_%d" % (what, way, k) for way in "sne" for what in KINDS for k in range(len(KINDS[what]))] + [
+    "turn_%s_%d" % (t, k) for t in TURNS for k in range(len(TURNS[t]))]
 
 
 def walk(u):
@@ -48,6 +53,18 @@ def walk(u):
                 yaw=-.040 * math.cos(t - .15), bow=-.16 + .012 * math.cos(2 * t), roll=-.010 * math.sin(t), breath=.5 + .3 * math.sin(t))
 
 
+def turning(k):
+    """A frame of a quarter turn to its left: the head goes first, then one foot, then the other after it."""
+    from figure import ANKLE, ARMS, blend_arm
+    from poses import STAND
+    feet = [{1: ((.120, -.030, ANKLE + .022), 26, -6), -1: ((-.100, .020, ANKLE), -22, 0)},
+            {1: ((.105, -.012, ANKLE), 12, 0), -1: ((-.070, .010, ANKLE + .040), -18, -14)},
+            {1: ((.112, -.010, ANKLE), 16, 0), -1: ((-.095, -.030, ANKLE + .010), -6, 8)}][k]
+    return dict(STAND, stance=feet, hips=((-.022, .016, .006)[k], 0, (-.006, -.010, -.006)[k]), tilt=(.012, -.010, -.006)[k],
+                turn=(.10, .07, .03)[k], yaw=(.24, .20, .08)[k], bow=-.17, lean=.015, breath=.4, lids=(.5, .18, .18)[k],
+                left=blend_arm(ARMS["hang"], ARMS["low"], (.03, .07, .04)[k]), right=blend_arm(ARMS["hang"], ARMS["low"], (.05, .10, .06)[k]))
+
+
 def movement(what, k):
     """The pose of a frame. In each movement one hand leads and the other has its own small business at its own time, or
     none; every way from place to place is of the least jerk (poses.ease)."""
@@ -58,7 +75,7 @@ def movement(what, k):
         return walk(k / len(ticks))
     still = dict(STAND, bow=-.17, breath=0.0)
     if what == "stand":
-        return dict(still, breath=(0, .4, .85, 1, .85, .4)[k], hips=(.010 + .002 * k / 5, 0, 0), lids=1.0 if k == 3 else .18)
+        return dict(still, breath=(0, .55, 1, 1, .5)[k], hips=(.010 + .002 * k / 4, 0, 0), lids=1.0 if k == 3 else .18)
     t = sum(ticks[:k]) + ticks[k] / 2
 
     def hand(to, *keys):
@@ -71,7 +88,7 @@ def movement(what, k):
     if what == "look":                                                # it looks to one side, then to the other
         return dict(still, yaw=.03 + way((0, 0), (40, -.42), (92, -.42), (140, .30), (196, .30), (222, 0)), turn=.03 + way((14, 0), (52, -.07), (100, -.07), (150, .05), (222, 0)),
                     hips=(.010 + way((90, 0), (150, -.020), (222, 0)), 0, 0), tilt=-.012 + way((90, 0), (150, .022), (222, 0)),
-                    lids=1.0 if k in (1, 5) else .18, breath=way((0, 0), (110, .8), (222, 0)))
+                    lids=1.0 if k in (0, 4) else .18, breath=way((0, 0), (110, .8), (222, 0)))
     if what == "talk":                                                # the bare hand offers a word, low; the sleeved hand hardly stirs
         jaw = (.1, .5, .2, .6, .35, .7, .15, .5, .3, .6, .2, 0)[k]
         return dict(still, right=hand("offer", (4, 0), (46, .74), (64, .74), (80, .60), (104, .62), (168, 0)),

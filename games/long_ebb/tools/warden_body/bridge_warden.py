@@ -16,7 +16,7 @@ import warden  # noqa: E402,F401  (lib's own, before bridge_room.py asks for the
 import blend as B  # noqa: E402
 import bridge_room as room  # noqa: E402
 from blend import pal  # noqa: E402
-from warden_frames import FRAMES, KINDS, SIZE, TURN, movement  # noqa: E402
+from warden_frames import FRAMES, KINDS, SIZE, TURN, TURNS, movement, turning  # noqa: E402
 
 R = room.R
 OVER, BOX, FEET = 2, (300, 450), (150, 385)
@@ -79,6 +79,16 @@ def main():
                     os.replace(s.render.filepath, os.path.join(out, name + ".png"))
         for i in range(8):                                            # and back to standing, before the next
             W.pose(F.mix(movement(what, n - 1), movement("stand", 0), i / 7))
+    for k in range(3):                                                # the quarter turns
+        W.pose(turning(k))
+        for t, angles in TURNS.items():
+            name = "turn_%s_%d" % (t, k)
+            if name in names and not os.path.exists(os.path.join(out, name + ".png")):
+                W.root.rotation_euler = (0, 0, R(angles[k]))
+                W.lift(max(0.0, .16 * (1 - angles[k] / 90)))
+                s.render.filepath = os.path.join(out, name + ".part.png")
+                bpy.ops.render.render(write_still=True)
+                os.replace(s.render.filepath, os.path.join(out, name + ".png"))
 
 
 if __name__ == "__main__":

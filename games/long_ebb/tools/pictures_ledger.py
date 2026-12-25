@@ -51,6 +51,16 @@ def entries():
                     BLENDER + "tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && "
                               "python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .",
                     body + ["tools/%s" % n for n in ("sdf.py", "blend.py", "quantise.py", "palette.json", "bridge_room.py")], None))
+    # the automatons: the porter's sheet has two costumes and the part it carries
+    for kind, names in (("fitter", ("fitter.png", "fitter.json")),
+                        ("porter", ("porter.png", "porter.json", "porter_loaded.json", "part.png", "part.json"))):
+        for n in names:
+            out.append(("sprites/automaton_" + n, "tools/automaton_sheets.py",
+                        BLENDER + "tools/automaton_frames.py -- %s tools/build/automatons && "
+                                  "python3 tools/automaton_sheets.py tools/build/automatons . %s" % (kind, kind),
+                        ["tools/%s" % t for t in ("automaton.py", "automaton_frames.py", "automaton_kit.py", "automaton_poses.py",
+                                                  "automaton_sheets.py", "bridge_pilots.py", "bridge_pilot_sheets.py", "pilots.py",
+                                                  "bridge_room.py", "blend.py", "quantise.py", "palette.json")], None))
     # the engine room's fans turning: the room built again for each step, with the room's own seed
     out.append(("pictures/room_fans.png", "tools/pictures.py",
                 BLENDER + "tools/rooms.py -- room_fans tools/build && python3 tools/pictures.py tools/build . room_fans",

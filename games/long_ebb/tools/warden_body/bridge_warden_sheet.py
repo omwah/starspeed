@@ -13,7 +13,7 @@ from PIL import Image  # noqa: E402
 from scipy.ndimage import gaussian_filter  # noqa: E402
 
 import quantise as Q  # noqa: E402
-from warden_frames import FRAMES, KINDS, REST  # noqa: E402
+from warden_frames import FRAMES, KINDS, REST, TURN_TICKS, TURNS  # noqa: E402
 
 P = Q.pal()
 BOX, FEET, HEAD = (300, 450), (150, 385), (150, 40)      # of a rendered frame
@@ -72,10 +72,13 @@ def main():
     w, h = BOX[0] - 2 * SIDE, BOX[1]
     feet, head = [FEET[0] - SIDE, FEET[1]], [HEAD[0] - SIDE, HEAD[1]]
     sheet = np.zeros((h * -(-len(FRAMES) // ACROSS), w * ACROSS), dtype=np.uint8)
-    frames, tags = [], {}
+    frames, tags, turns = [], {}, {}
     for k, name in enumerate(FRAMES):
         x, y = k % ACROSS * w, k // ACROSS * h
         sheet[y:y + h, x:x + w] = frame(src, name)
+        if name.startswith("turn_"):
+            turns.setdefault(name[5:8], []).append({"cut": [x, y, w, h], "origin": feet, "ticks": TURN_TICKS})
+            continue
         what, way, step = name.split("_")
         frames.append({"cut": [x, y, w, h], "origin": feet, "ticks": KINDS[what][int(step)]})
         t = tags.setdefault("%s_%s" % (what, way), {"from": len(frames) - 1})
@@ -87,6 +90,11 @@ def main():
         if what not in ("stand", "walk") and int(step) == len(KINDS[what]) - 1:      # and it rests: the standing frame again
             frames.append({"cut": still, "origin": feet, "ticks": REST})
             t["to"] += 1
+    for t in TURNS:                                       # a turn, its way back (the same cells), and both to the west
+        a, b = t.split("_")
+        for tag, run in (("turn_%s_%s" % (a, b), turns[t]), ("turn_%s_%s" % (b, a), turns[t][::-1])):
+            tags[tag] = {"from": len(frames), "to": len(frames) + len(run) - 1, "mirror_as": tag.replace("_e", "_w")}
+            frames += run
     Q.write_indexed(os.path.join(game, "sprites", "bridge_warden.png"), sheet, P)
     with open(os.path.join(game, "sprites", "bridge_warden.json"), "w", encoding="utf-8") as f:
         f.write('{\n  "format": 1,\n  "sheet": "bridge_warden.png",\n  "frames": [\n    %s\n  ],\n  "tags": {\n    %s\n  },\n'
