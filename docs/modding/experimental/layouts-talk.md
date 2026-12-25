@@ -115,7 +115,7 @@ A conversation's index (`dialog/<name>.json`, named by `[program] conversations`
 terrain scene (`scenes/2d/<name>.json`, kind `terrain`) with `terrain_number` (default 1), the number the layout's
 `terrains` turn colours under. A terrain scene is `{"kind": "terrain", "picture": "<file>.png", ...}`: an indexed
 picture with a palette, on [the game's palette](packs.md#the-games-palette) (not full colour), the size the scene is drawn at (the game draws it whole, at its own size, from the layout's `scene` corner, and cuts off what lies past the page's space; `starspeed-pack check` warns of a picture that is larger than the page's space there or is not the `size` note's); the other keys (`system`, `space`, `size`, `at`, `turns`) are
-notes that are checked and not used. A terrain an entry names that cannot be read stops the launcher.
+notes that are checked and not used. A game may show another in its place as it goes on ([stand-ins](ship-content.md#what-stands-in-for-a-picture-or-a-model-as-the-game-goes-on-contentstand_insjson)). A terrain an entry names that cannot be read stops the launcher.
 
 An entry may also give `ship_terrain`, the name of a second terrain scene (the same kind, the same size as the first)
 for a talk that is a call from ship to ship: one opened by a fleet hailed on a journey. It is shown in place of

@@ -167,6 +167,9 @@ are placed only with `directions`, `world`, `models` and `bodies`.
 | `bodies` | `{"world_distance": 25000, "sun_distance": 1000000, "world_mass": 12000000, "sun_mass": 2000000000}` (the distances needed, whole units, 1 to 4000000, the sun's at least the world's; `world_mass` and `sun_mass` optional, whole mass units from 0 to 2147483647, what the world and the sun weigh for the fight's gravity, `gravity_constant` of `rules/fight_world.json` (see [fight-world.md](fight-world.md)): 0 or left out, the body pulls nothing): puts the bodies in the fight's own space (needs `models`, `directions` and the world's `body_radius`, of at most 8388607), when the pack's `rules/fight_world.json` allows as many with `scenery_bodies` (else none is placed): the world stands `world_distance` units from where the ship comes in, in its direction, of `body_radius`; the sun `sun_distance` units away in its direction, of the radius that looks as large as its `body_radius` does at the world's distance. They are solid keep-out spheres (see [fight-world.md](fight-world.md)), the ship can fly towards them and round them, and a `still` mesh is a body that is not solid |
 | `sky` | `{"places": {...}}`: by a system's name in lower case, its `world` and its `sun` (either or both) at their true size as bodies of the fight's sky instead of its space (needs `bodies`, which says how large each looks; `rules/fight_world.json` must allow as many with `sky_bodies`, else none is placed, all or none): `radius` is the body's true size in whole units (1 to 2^40), and it stands as far off, in the direction `bodies` gives it, as makes it look as large as it does there (the world's `radius` times `world_distance` over the world's `body_radius`; the sun's the same over its apparent radius at `sun_distance`; the file is refused if that is past 2^40 units), so a world as large as the Earth (153,000,000 units at 24 units to the metre) stands 765,000,000 units off and looks as large as the one 25,000 units off of radius 5,000. A body of the sky is not solid: a ship flies through the place it is drawn at, and sees it by its direction and angular size from the eye (the sky's parallax is that of the true distance). It is drawn behind the ships. `mass` (0 to 2^48, 0 or left out: it pulls nothing) times 2^`mass_shift` (0 to 24) is what it weighs for the fight's gravity, from its true place: for the pull at the arrival to stay what the bodies of the fight's space gave, the mass is that mass times the square of the ratio of the true distance to the other. `radar_colour` (0 to 255) is the colour of its dot on the radar, the radar's own if left out. With a sky the `still` mesh of a world is a sky body too (it pulls nothing and is no dot) |
 
+A second body may have another model as the game goes on:
+[stand-ins](#what-stands-in-for-a-picture-or-a-model-as-the-game-goes-on-contentstand_insjson).
+
 The bodies are meshes only: a presentation that draws no meshes shows none (they are still in the fight's space, with
 their gravity), and a system whose bodies cannot all be placed (a fight that is not wide, rules that allow too few, a
 cockpit while the drive runs) shows none. A body is in its place from the first frame of the arrival; it does not
@@ -246,6 +249,32 @@ to 100000; an item left out is none. The tank's contents are not goods. An id th
 or a value of the wrong kind or out of range stops the launcher, which names the file and the place in it. A game that
 gives no list of items has the original games' ids (`component_0` and so on). Schema:
 [`starting_goods.schema.json`](../schemas/starting_goods.schema.json).
+
+## What stands in for a picture or a model as the game goes on: `content/stand_ins.json`
+
+```json
+{
+  "models": {"ark": {"var": "mod.my-game.ark_look", "of": ["ark", "ark_mended"]}},
+  "pictures": {"systems/harbour": {"var": "mod.my-game.ark_look", "of": ["systems/harbour", "systems/harbour_mended"]}},
+  "terrains": {"bridge": {"var": "mod.my-game.ark_look", "of": ["bridge", "bridge_lit"]}}
+}
+```
+
+Each name on the left is shown as the name at the place its variable `var` holds in the list `of`, from 0 (a variable
+never set holds 0). Where the value is under 0 or past the list's end, or no game is being played, the name itself is
+shown. The variable is any of the game's: a script sets its own with `starspeed.vars.set`, and it is saved with the
+game.
+
+| Key | What it stands in for | When it is looked up |
+|---|---|---|
+| `models` | the `model` of a [second body](#the-far-off-bodies-of-a-system-scenery), by its name in the scenery's set; its place, radius, boxes and dock stay as they are, so a stand-in is made to the same scale (the same `radius` in the set's list) | as a cockpit or a 3D scene at the system is made |
+| `pictures` | the picture of a system (its page's, and a plain talk's), by its name under `pictures/` without `.png` | as the page or the talk is made |
+| `terrains` | the `terrain` of a [conversation](layouts-talk.md#the-scene-a-pack-gives), by the scene's name; not its `ship_terrain`. A stand-in is a terrain scene of the same size | as the talk is made |
+
+What is on display does not change until it is made again. Every key is optional; a list has 1 to 256 names. A key the
+file does not know, a value of another kind or an empty list stops the launcher, which names the file and the place in
+it; `starspeed-pack check` tells of a stand-in that is not there. Schema:
+[`stand_ins.schema.json`](../schemas/stand_ins.schema.json).
 
 ## The angle tables
 

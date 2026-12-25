@@ -32,8 +32,8 @@ From `games/long_ebb/` (no Blender):
 `bodies3d.py` needs numpy, and scipy and Pillow through `bodies.py`, whose noise it uses, with `suns.py` (the suns'
 looks), `ark_mk2.py` (the ark's shape) and `ark.py` (what her model shares with her pictures); the previews need numpy and Pillow; the check needs what the ships' check
 needs. The files come out the same on every run: the noise is a hash of whole numbers with a seed for each place
-(`SEEDS`: harbour 211, which nothing uses now (Harbour's world has its picture's ground and so its picture's
-seed, 101, and the ark has none), margin 252, lectern 293, anvil 334, slag 375, shepherd 416, lowwater 457; the suns' are
+(`SEEDS`: harbour 211, which nothing uses (the ark has none; Harbour's world is `harbour_world.py`'s, by the seeds
+31, 32 and 33 and `bodies.py`'s 101), margin 252, lectern 293, anvil 334, slag 375, shepherd 416, lowwater 457; the suns' are
 `suns.py`'s, 503 and 29 more for each place after), the points are rounded to five places before they are written,
 and the file is laid out by the script itself. Another machine's sine and cosine could differ in a last bit, which
 the rounding hides unless a point lies exactly between two rounded values; that has not been tried on another
@@ -102,9 +102,10 @@ right, as its picture has it:
 
 | File | Place | What | Triangles | Colours |
 |---|---|---|---|---|
-| `harbour_world.glb` | Harbour | the world the ark lies at: dry and bare, straw-pale plains and darker uplands, pale dust along its parallels, a few old shallow basins and one long dry rift with two arms pressed into it; nothing built, no lamp, its night side dark grey. Its ground is its picture's, worked out in the world's own axes with the picture's seed, so the two show the same world | 15,680 | 11 |
+| `harbour_world.glb` | Harbour | the world the ark lies at (`tools/harbour_world.py`): dry and bare, pale plains and sands with dark uplands over two fifths of it, pale dust along its parallels, and one long dry rift with two arms sunk in it; nothing built, no lamp. Unlike the others it is round (its points are shared and their normals the ball's) and its colours are its own, a run of eight tones for each of its ten grounds. `systems.py` draws the same ground on Harbour's page | 72,000 | 10 |
 | `ark.glb` | Harbour, its second body | the ark *Patient Hand*, crippled, her four sails stowed in her ring (below) | 3,136 | 15 |
-| `ark_unfurled.glb` | beside the set: not in its list, not read by the game | the same ship with her four sails spread out of the ring (below) | 3,640 | 25 |
+| `ark_chart.glb`, `ark_weld.glb`, `ark_chart_weld.glb`, `ark_line.glb`, `ark_chart_line.glb`, `ark_weld_line.glb`, `ark_chart_weld_line.glb` | Harbour, in the ark's place as the loans come home (`content/stand_ins.json`) | the same ship with what each loan puts on her (below) | 2,995 to 3,650 | 17 to 21 |
+| `ark_unfurled.glb` | beside the set: of the set `ships`, for the last scene | the same ship with all three loans and her four sails spread out of the ring (below) | 4,017 | 32 |
 | `margin.glb` | Margin | the pale moon: sixty craters pressed into it (bowls with raised rims, which catch the light), dark seas, and the Vellid copy houses' lanterns: thirteen lit places on the side that begins in the dark, the nearer ones joined in pairs by a dotted lit walk. They are faces of the ground (nothing stands on it): lamps by night, the ground's colour by day | 15,680 | 18 |
 | `lectern.glb` | Lectern | the library-world banded in lilac cloud round its axis (its ball is cut along its parallels, 64 rows of 128, so a band is a row of faces), with paler ovals and wisps; the lamps of the stacks ruled along every third row in districts, faces that are lit windows by night; the necklace of twenty-five archive lanterns round its middle and the great lantern (three bulbs one over another, as on a cord) where the twenty-sixth would be, all of which glow | 16,472 | 35 |
 | `anvil.glb` | Anvil | the grey moon, cratered, with the great hollow bitten out of its limb as real shape, the forge fire at the hollow's bottom (it glows), fourteen forge lights round its lip (faces of the ground, which glow) and fire in the seams of the crust near it | 15,680 | 35 |
@@ -165,6 +166,14 @@ to be used as a ship later too, so she keeps the ships' axes as well as the bodi
 | The drive: a dark core and round it four nacelles, each with a band, a neck and a cold bell (one above, one below, one to each side) | -0.913 to -0.58 | `steel`, `paint`, `grey` |
 | Windows: 564, of which 20 are lit; six rows down each flank, two on each shoulder and two on each bilge, in runs of five; a row along each side of two deckhouses; the bow's wider panes | along the hull | `grey`, `glow` |
 
+**The loans** (`LOANS` in `ark_mk2.py`; `build(1, loans=("chart", "weld"))`). Each brings its own change, so they go on her in
+any order. The tide chart: a dome on her forward deckhouse and most of the windows of her bow lit. The keel weld: darker plates over
+the wound, with the weld along their edges in a colour that is the same however it is lit (no lamp: a lamp's glow is as large as its
+face is long). The wake line: a harness round her bow and the line running out ahead of her in a bend up and to her left, clear of
+the tug's way in down her right side, with three pennants. With each loan more of her windows are lit, and with the wake line more of
+the ring's lamps. The line reaches 1.50 from her middle, beyond the picture's circle: she is kept at her own scale, so that the
+eight files are one ship. Her place, boxes, dock and mass are the ark's for all of them: the dome and the line have no boxes.
+
 **Her sails** are four, and they are stowed in the great ring, one where each spoke meets it (the ring's four
 orange places): stowed, a sail does not show, only its housing in the ring's inner rim, with a yellow lamp before
 and abaft, and in the outer rim the two slots its two arms come out of, a small lamp beside each.
@@ -175,15 +184,15 @@ It is held at two places: an arm out of each slot goes to a corner of the panel'
 spar along that side of the panel, with a lamp at each spar's end; a bar crosses each end of the panel between the
 spars, and eight battens slant across it. Its face is nine bands, each 0.064 long, that glow by the ring and
 darken outward (each band one colour however it is lit: `fire` in `colours_of`, so no glow is laid about it), the
-same before and behind. It has 3,640 triangles (504 of them the sails) and 25 colours, under a number of its own,
-3,800 (`SAILS_LIMIT` in `ark_mk2.py`).
+same before and behind. With the loans it has 4,017 triangles (504 of them the sails) and 32 colours, under a number of
+its own, 4,300 (`SAILS_LOANS_LIMIT` in `ark_mk2.py`).
 
-It does not fit the picture's circle, alone of the models here: the spars' lamps stand 1.04 from her axis and her
-reach is 1.168 (with sails of six bands it was 0.993). She is not scaled down to fit: she is kept at the ark's
+It does not fit the picture's circle: the spars' lamps stand 1.04 from her axis, and the wake line reaches 1.50 from
+her middle. She is not scaled down to fit: she is kept at the ark's
 own scale, so that the two files are one ship part for part and one can stand for the other, and
-`check_models.py` lets this one file reach beyond 1 (it holds the reach to what the builder gives). Whoever comes
-to draw her gives her a radius of 117 to the ark's 100 in the set's list. It is not in the set's list and the game
-does not read it: it is made and checked for the day she spreads them, and it has no hit boxes.
+`check_models.py` lets it, and the arks with the wake line, reach beyond 1 (it holds the reach to what the builder
+gives). It is not in this set's list: `fight_tables.py` puts it in the list of the set `ships`, for the scene
+`leaving_the_shoal`, and it has no hit boxes.
 
 The four bells stand as a cross, so that from her side three show (the upper, the lower, and the two of her sides
 as one) and from above three show, as the board of her design draws them; the board's notes and the story give
@@ -202,15 +211,16 @@ was chosen for her, and what the story gives, is listed in `tools/bodies_pair.md
 - **Axes:** glTF's: +y is the axis the model turns about. The model is built as the ship sees it at the start of a
   turn, with +z turned to the ship and +x to the ship's right. Nothing is scaled or turned by a node.
 - **Origin:** the middle of the body that turns (the world's, the comet's, the ark's hull, the sun's).
-- **Shading:** flat. Each triangle has its own three points and its own normal; no pictures, no texture coordinates.
+- **Shading:** flat (but Harbour's world, which is round). Each triangle has its own three points and its own normal; no pictures, no texture coordinates.
 - **Size limit:** a sun, a station and the comet's tails under 2,000 triangles a file, the ships' rule; the ark
-  under 3,500 (`ARK_LIMIT`: "The ark" above says why she has a number of her own); a world under
+  under 3,500 (`ARK_LIMIT`: "The ark" above says why she has a number of her own), and with loans under 3,800; a world under
   20,000 (`WORLD_LIMIT`). A world's ground is drawn by its faces, not by a picture laid on it (the software painter
   draws no picture on a mesh, and a picture times the light would leave the palette), so its ball is cut fine: a
   twenty-sided solid with each face cut 28 x 28 (`FINE`: 15,680 triangles), or for Lectern 64 rows of 128 along its
   parallels (16,128). A face is then some 3 units across where the world rests in the window, 6 pixels at two to a
   unit. The most a world's model has is 17,090 (Lowwater, with its ring), and with its sun's 1,280 a place draws at
-  most 18,370; Harbour, with the ark, 20,096. A sun's ball is cut 8 x 8 (1,280): its disc is 8 to 17 units in radius.
+  most 18,370. Harbour's world alone is cut finer and has 72,000 (each face 60 x 60): with its sun and the ark Harbour
+  draws at most 76,930. A sun's ball is cut 8 x 8 (1,280): its disc is 8 to 17 units in radius.
 - **Colours:** at most 64 a file (each is a material and so a draw of its own); the most is 40 (Shepherd's comet).
 - **A tone's edge:** each face's tone has a little noise of its own (`speckle`), so that where a ground goes from one
   entry of its ramp to the next the two are scattered among each other.
@@ -393,7 +403,7 @@ The ships have no `extras` and are drawn as they are.
 
 - **Reading:** nineteen files, 9.52 MB together, read with the set the first time a body is drawn (the set is read
   whole: 118,188 triangles, 354,564 points; the three stations are 4,054 of them). One place draws at most 18,370 triangles (Lowwater's world and its
-  sun); Harbour, with its second body, 20,096 (its world, its sun and the ark). The cockpit's tests, which draw the
+  sun); Harbour, with its second body, 76,416 (its world, its sun and the ark; up to 76,930 with the loans). The cockpit's tests, which draw the
   arrivals in software, take as long as they did with the worlds of under 2,000 triangles (62 seconds for the 54 in
   a release build).
 - **Software painter, a frame:** each triangle is turned and lit once, and

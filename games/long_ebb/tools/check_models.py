@@ -145,7 +145,7 @@ def bodies():
     """The models of the systems' worlds and suns: what is wrong with them."""
     failures = []
     palette = bodies3d.P
-    for name in bodies3d.MODELS + bodies3d.BESIDE:
+    for name in [n for n in bodies3d.MODELS + bodies3d.BESIDE if n not in bodies3d.ROUND]:
         path = os.path.join(ROOT, "models", name + ".glb")
         ramps = bodies3d.ramps_of(name)
         bad = []
@@ -213,25 +213,30 @@ def bodies():
             bad.append("%d colours" % colours)
         # (a model of the set fits the picture's circle. The ark with her sails spread, which is beside the set and
         # which nothing draws, does not: her sails stand 1.04 from her axis, and she is kept at the ark's own
-        # scale so that the two are one ship. Whoever draws her gives her a radius of her reach.)
-        if far > 1.0 and name not in bodies3d.BESIDE:
+        # scale so that the two are one ship. Whoever draws her gives her a radius of her reach. Nor does the wake
+        # line at the ark's bow, which runs out ahead of her: she stays at her own scale with it too.)
+        if far > 1.0 and name not in bodies3d.BESIDE and not name.endswith("_line"):
             bad.append("reaches %.4f from its origin" % far)
-        if name in ("ark", "ark_unfurled"):
+        if name in bodies3d.ARKS or name in bodies3d.BESIDE:
             size = high - low
-            built = ark_mk2.build(1, sails=name == "ark_unfurled")
+            loans = bodies3d.ARKS.get(name, ark_mk2.LOANS)
+            built = ark_mk2.build(1, sails=name == "ark_unfurled", loans=loans)
             # (Less the second face of each plate built with a face each way: bodies3d.once_each.)
             once = len(bodies3d.once_each(built.tris)[1])
             if triangles != once:
                 bad.append("%d triangles, ark_mk2.py builds %d once each" % (triangles, once))
             if abs(far - ark_mk2.reach(built)) > 1e-4:
                 bad.append("reaches %.4f, ark_mk2.py's %.4f" % (far, ark_mk2.reach(built)))
-            if abs(size[2] - ark_mk2.LENGTH) > 1e-3 or abs(high[2] + low[2]) > 1e-3:
+            if "line" in loans:
+                if abs(low[2] + ark_mk2.LENGTH / 2) > 1e-3 or not high[2] > ark_mk2.LENGTH / 2:
+                    bad.append("the wake line does not run out ahead of her bow")
+            elif abs(size[2] - ark_mk2.LENGTH) > 1e-3 or abs(high[2] + low[2]) > 1e-3:
                 bad.append("is %.4f long about %.4f, not %.4f about its origin" % (
                     size[2], (high[2] + low[2]) / 2, ark_mk2.LENGTH))
             # (the great ring is the highest and the widest of her, as far up as down and to each side: she has no
             # mast; with the sails spread it is their tips that are, the same four ways; her hull lies along z)
             ring = (ark_mk2.RING["radius"] + ark_mk2.RING["half_out"]) * ark_mk2.K
-            if name == "ark" and abs(high[1] - ring) > 1e-3:
+            if name != "ark_unfurled" and abs(high[1] - ring) > 1e-3:
                 bad.append("something stands %.4f up, over the great ring's %.4f" % (high[1], ring))
             if name == "ark_unfurled" and not high[1] > 2 * ring:
                 bad.append("its sails are not spread")
@@ -255,7 +260,12 @@ def bodies():
         failures.append("scenery_next.json does not name the seven places in order")
     named = [m for look in places.values() for m in (look["model"], look.get("still"), look.get("sun")) if m]
     named += [look["model"] for look in seconds.values()]
-    if sorted(named) != sorted(bodies3d.MODELS):
+    # (and the ark as the loans change her, which content/stand_ins.json names)
+    with open(os.path.join(ROOT, "content", "stand_ins.json"), encoding="utf-8") as f:
+        stood = json.load(f)["models"]["ark"]["of"]
+    if stood != list(bodies3d.ARKS):
+        failures.append("content/stand_ins.json names %s for the ark" % stood)
+    if sorted(named + stood[1:]) != sorted(bodies3d.MODELS):
         failures.append("scenery_next.json names %s" % named)
     # (a second body: of a place there is, lit as its world is, not behind the arriving ship, and clear of the
     # world where the world is a body of the fight's space: there its place is halved, as the world stands at half
@@ -279,6 +289,31 @@ def bodies():
     return failures
 
 
+def round_worlds():
+    """Harbour's world, and the world the ark is bound for and its sun: files the validator has nothing to say of, that
+    lie within the radius their lists give, the two worlds round (each point's normal the way to it)."""
+    failures = []
+    for name, reach in (("harbour_world", 0.76), ("far_world", 19.0), ("far_sun", 0.77)):
+        path = os.path.join(ROOT, "models", name + ".glb")
+        issues = json.loads(subprocess.run(["gltf_validator", "-o", path], capture_output=True, text=True).stdout)["issues"]
+        if issues["numErrors"] or issues["numWarnings"] or issues["numInfos"] or issues["numHints"]:
+            failures.append(name + ": the validator does not pass it")
+        with open(path, "rb") as f:
+            data = f.read()
+        doc = json.loads(data[20:20 + int.from_bytes(data[12:16], "little")])
+        triangles = 0
+        for part, normal in zip(glb_read.read(path), normals_of(data, doc)):
+            points = np.array(part["points"], dtype=np.float64)
+            out = np.sqrt((points * points).sum(-1))
+            triangles += len(part["triangles"])
+            if out.max() > reach + 1e-4:
+                failures.append("%s: reaches %.4f from its origin" % (name, out.max()))
+            if name != "far_sun" and np.abs(np.array(normal) - points / out[:, None]).max() > 1e-4:
+                failures.append("%s: material %s is not round" % (name, part["name"]))
+        print("%-14s %5d triangles  %2d colours" % (name, triangles, len(doc["materials"])))
+    return failures
+
+
 def main():
     with open(os.path.join(ROOT, "content", "ships.json"), encoding="utf-8") as f:
         written = json.load(f)
@@ -292,7 +327,7 @@ def main():
         failures.append("ships.json does not list exactly the ten models in order")
     # (The lists of the sets, models/<set>.json, stand beside the models: tools/fight_tables.py writes the fleets'.)
     found = sorted(n for n in os.listdir(os.path.join(ROOT, "models")) if n.endswith(".glb"))
-    if found != sorted(n + ".glb" for n in NAMES + list(bodies3d.MODELS + bodies3d.BESIDE)):
+    if found != sorted(n + ".glb" for n in NAMES + list(bodies3d.MODELS + bodies3d.BESIDE) + ["far_world", "far_sun"]):
         failures.append("models/ holds %s" % found)
     for name in NAMES:
         path = os.path.join(ROOT, "models", name + ".glb")
@@ -336,6 +371,7 @@ def main():
             "yes" if mesh.is_watertight else "no", "FAIL: " + "; ".join(bad) if bad else "ok"))
         failures += [name + ": " + b for b in bad]
     failures += bodies()
+    failures += round_worlds()
     failures += the_ark()
     failures += the_stations()
     for f in failures:

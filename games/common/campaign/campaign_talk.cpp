@@ -192,9 +192,10 @@ campaign::make_translator(int key, int kind, bool between_ships) {
         t.label_font = t.layout.label_font == 1 ? font_ : message_font_;
         talks_part().talk_view = std::move(t);
     }
-    auto pic = ship    ? content_->terrain(ship_terrain->second)
-               : named ? content_->terrain(named_terrain->second)
-                       : content_->picture(*terrain);
+    auto pic =
+        ship    ? content_->terrain(ship_terrain->second)
+        : named ? content_->terrain(stood_in(content_->stood_in().terrains, named_terrain->second))
+                : content_->picture(*terrain);
     // (A speaker that is a sprite has a scene of no actors, which carries the sprite's colours.)
     auto loaded = content_->animation(scene->second);
     const auto sprite = loaded ? nullptr : content_->sprite_speaker(scene->second);
@@ -359,7 +360,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         // talk is at, pictures/systems/<name>.png, as the system's page finds it.)
         auto picture = screens::find_named_picture(*content_, "talk", name);
         if (!picture && here && !between_ships)
-            picture = screens::find_system_picture(*content_, "systems", here->name);
+            picture = system_picture("systems", here->name);
         talk->set_scene_picture(std::move(picture));
         // (A conversation whose scene is a sprite speaker has the speaker in the frame.)
         if (const auto scene = talks_part().talk_scenes.find(key);

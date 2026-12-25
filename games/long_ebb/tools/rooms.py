@@ -214,7 +214,8 @@ def main():
     flat = "--flat" in args
     names = list(SCENES) if name == "all" else name.split(",")
     for n in names:
-        B.reset(seed=sum(n.encode()))
+        # (a picture that is another's with something changed is rendered with that one's seed)
+        B.reset(seed=sum(getattr(globals().get("systems"), "SEED_OF", {}).get(n, n).encode()))
         made = SCENES[n]()
         if flat and not made.get("rendered"):
             flatten()

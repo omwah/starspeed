@@ -601,8 +601,9 @@ TEST(long_ebb_scene3d, the_arks_windows_lie_over_her_hull_and_are_raised_over_it
     // the largest of those, and the faces that lie so are raised over the hull, as the game reads
     // her. The lit windows (emissive) and the dark ones (the darkest grey) are among them.
     for (const auto& [file, name] :
-         {std::pair{"models/bodies.json", "ark"}, std::pair{"models/ships.json", "ark"},
-          std::pair{"models/ships.json", "ark_unfurled"}}) {
+         {std::pair{"models/bodies.json", "ark"},
+          std::pair{"models/bodies.json", "ark_chart_weld_line"},
+          std::pair{"models/ships.json", "ark"}, std::pair{"models/ships.json", "ark_unfurled"}}) {
         SCOPED_TRACE(std::string(file) + " " + name);
         const auto list = games::supply::read_mesh_list_json(text_of(file), file);
         ASSERT_TRUE(list) << list.error().message;

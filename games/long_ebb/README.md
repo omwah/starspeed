@@ -85,12 +85,20 @@ Warden's first talk; the tug backing off the airlock and turning out, the first 
 drive's rush and the place ahead, the first time it comes to each of the other six systems (with no fleet met on the
 way); the tug coming in past the ark to the airlock, as it comes home with a loan it has not brought home before; and
 the ark, her sails spread, going from Harbour before the Fair wind and the Cast off endings, the *Marrow* at her bow
-in the Fair wind, nobody by in the Cast off. That last is drawn with the ark and the tug of `models/ships.json` at a
+in the Fair wind, nobody by in the Cast off. The Fair wind's ends with one more shot: the ark come to the world she was bound
+for, under its own sun (`far_world`, `far_sun`; `tools/far_world.py`). That last is drawn with the ark and the tug of `models/ships.json` at a
 seventeenth of their size (`ark_unfurled`, `tug_beside_ark`), since a set takes the ark at no larger scale. Each plays
 alone with `starspeed --data games/long_ebb --scene3d <name>` (the list at the top of the script says the arguments). A game saved
 before the scenes were made is marked as it loads with what it has done already (its new game, its first departure
 once a day has passed or a system has been visited, each system visited, a loan aboard at Harbour), so that only
 what it has not done is shown.
+
+**The ark changes as each loan is brought home** (docked at her with it aboard), in any order: the tide chart puts a dome on
+her forward deckhouse, lights her bow and shows the world she is bound for over a desk of her bridge; the keel weld plates
+her wound over; the wake line puts a harness and the line at her bow. `scripts/scenes.lua` keeps which in
+`mod.long-ebb.ark_look`, and `content/stand_ins.json` gives the model, the picture of Harbour's page and the bridge for each
+of the eight. A loan that leaves the hold (the tide chart can be sold) goes from her again. What she shows changes nothing
+of how the tug flies round her or docks: the dome and the line have no hit boxes.
 
 The pause menu has a Log page (the day, what drowns when, the loans, how each people stands), and the `L` key opens it over the cockpit and the chart (`L` or Escape closes it; Alt-L is still the load dialog).
 

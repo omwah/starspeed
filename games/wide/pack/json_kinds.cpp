@@ -203,6 +203,8 @@ const written_kind written[] = {
      "player species:arrays"},
     {"viewer", "the ship viewer's list", "viewer.schema.json", "content/viewer.json", false, "", "",
      "pitch space:array loop:boolean hand shape ships"},
+    {"stand-ins", "the stand-ins of pictures, terrains and models", "stand_ins.schema.json",
+     "content/stand_ins.json", false, "", "", "pictures:object terrains:object models:object"},
     {"starting goods", "the starting goods", "starting_goods.schema.json",
      "content/starting_goods.json", false, "", "", "", true},
     {"ship stats", "the species' ships' numbers", "", "content/ship_stats.json", false, "", "", "",
