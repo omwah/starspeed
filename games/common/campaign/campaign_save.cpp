@@ -185,12 +185,17 @@ core::result<void> campaign::save_game() { return save_to(save_path()); }
 
 core::result<void> campaign::save_from(std::string_view screen, const hooks::screen_args& args,
                                        const std::filesystem::path& file,
-                                       const std::optional<nlohmann::json>& room) {
+                                       const std::optional<nlohmann::json>& room,
+                                   const std::string& room_over) {
     if (!may_save_on(screen))
         return fail(errc::unsupported, "the game cannot be saved on the screen '" +
                                            std::string(screen) +
                                            "' (it is not a checkpoint, nor inside one)");
-    if (const auto resume = data().saving.resume_for(screen); !resume.empty()) {
+    // (A room over a system's page resumes on that page, where the game may be saved there.)
+    const bool over_page = screen == "room" && room_over == "system_view" &&
+                           data().saving.allows(room_over);
+    if (const auto resume = over_page ? room_over : data().saving.resume_for(screen);
+        !resume.empty()) {
         if (const auto names = screen_names(); std::ranges::find(names, resume) == names.end())
             return fail(errc::invalid,
                         "the checkpoint '" + resume + "' is not a screen of the game");
@@ -575,7 +580,10 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             return bad("\"system\" must be a place in the cluster");
         // (A room saved in: entered again over the checkpoint, as it stood.)
         if (const auto room = at.find("room"); room != at.end()) {
-            if (!data().saving.allows("room") || data().saving.resume_for("room") != resume->screen)
+            const bool over_page =
+                resume->screen == "system_view" && data().saving.allows(resume->screen);
+            if (!data().saving.allows("room") ||
+                (!over_page && data().saving.resume_for("room") != resume->screen))
                 return bad("\"room\": this game does not resume a room over \"" + resume->screen +
                            "\" (its rules/saving.json)");
             auto read = read_room_saved(*room);
@@ -769,7 +777,9 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             // (A room saved in is entered again over it, standing as it was.)
             if (resume_room) {
                 auto room = make_room(resume_room->name, resume_room->args, why,
-                                      {std::string(), 0, resume_room->state});
+                                      {std::string(), 0, resume_room->state, false,
+                                       resume->screen == "system_view" ? resume->screen
+                                                                       : std::string()});
                 if (room)
                     return std::make_unique<detail::under_screen>(std::move(screen),
                                                                   std::move(room));

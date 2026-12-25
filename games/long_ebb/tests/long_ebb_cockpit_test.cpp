@@ -4169,7 +4169,7 @@ TEST(long_ebb_cockpit, a_docked_tug_is_held_until_u_and_stays_held_across_the_pa
     EXPECT_TRUE(still_there(*cockpit));
     ASSERT_TRUE(press(*game.walk, "key:j"));
     game.walk->run_ticks(8);
-    EXPECT_EQ(cockpit->banner(), "Undock first");
+    EXPECT_EQ(cockpit->banner(), "Undock first. U undocks.");
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
 
     // The engine room and the chart are over the same fight.

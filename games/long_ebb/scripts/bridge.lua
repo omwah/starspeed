@@ -4,8 +4,9 @@
 -- one its calls have (dialog/warden.json), shown in the room; all else is a look and a line. The Warden walks its rounds
 -- meanwhile, and stops for a pilot who comes to it, and two automatons work: a fitter at the closed panel, and a porter who
 -- carries it a part and takes it away again (scripts/automatons.lua). They say nothing. The pilot comes here from the
--- tug by the boarding walk (scripts/boarding.lua), by the entry `walked`, and goes back by it through the hatch. Alone:
--- `starspeed --data games/long_ebb --room bridge --entry hatch`.
+-- tug by the boarding walk (scripts/boarding.lua), by the entry `walked`, and goes back by it through the hatch; or from
+-- the page of Harbour's system by its line, without docking or the walk, by the entry `hatch`, and the hatch goes back
+-- to the page. Alone: `starspeed --data games/long_ebb --room bridge --entry hatch`.
 local ss = starspeed
 local numbers = require("numbers")
 local automatons = require("scripts.automatons")
@@ -57,6 +58,9 @@ local LINES = {
   cargo = "Some of the numbered crates are missing.",
   mending = "A pump, a lamp and a hinge, all waiting on parts.",
 }
+
+-- (Harbour is system 0. No docking is needed: the line is there while the tug is at Harbour.)
+ss.menu_line("system_view", { label = "Go aboard", room = "bridge", entry = "hatch", system = 0 })
 
 ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
                     talks = { warden = { by = "warden", species = WARDEN } } }, function(r)
