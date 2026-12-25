@@ -1,0 +1,228 @@
+-- The movements a 3D scene's bodies can be given on a timeline, and how scripts add their own.
+--
+--   require("starspeed.movements")
+--   starspeed.register_movement{
+--     name = "my_pack.hop", version = 1, title = "Hop",
+--     params = { { name = "height", type = "number", default = 200, min = 1 } },
+--     run = function(s, body, p, ticks, later) ... end,
+--   }
+--
+-- `params` is a list, in the order a form shows them; each has a `name`, a `type` ("place",
+-- "number", "body" or "flag"), and may have a `default`, a `min`, a `max` and `optional = true`
+-- (one with no default may be left out only so). `run` is given the scene, the body, the values
+-- and the ticks the movement lasts; `later(offset, fn)` calls `fn` so many ticks after the start.
+-- It never waits. A movement starts from where the body is and as it goes, and says how it goes as
+-- it ends (`body:move{..., arrive = velocity}`), so that two joined neither jump nor jerk.
+--
+-- A released movement does not change: a better one is registered under the next `version`, and
+-- what was made with the old one keeps its look.
+--
+-- A pack keeps its own movements in `scripts/movements/`, one or more to a file, each file doing
+-- nothing but registering them: the game loads them, and starspeed-studio reads them to make its
+-- forms. Places and speeds are whole units of the wide world (24 to a metre) and units a second.
+local ss = starspeed
+
+local M = { registered = {} }
+
+local kinds = { place = true, number = true, body = true, flag = true }
+
+local function wrong(name, what)
+  error("register_movement" .. (name and (" '" .. name .. "'") or "") .. ": " .. what, 3)
+end
+
+-- Adds a movement (see above).
+function M.register(def)
+  if type(def) ~= "table" or type(def.name) ~= "string" or not def.name:match("^[%w_]+%.[%w_]+$") then
+    wrong(nil, "give a table with a 'name' made of two words and a dot, such as \"my_pack.hop\".")
+  end
+  if math.type(def.version) ~= "integer" or def.version < 1 then
+    wrong(def.name, "'version' must be a whole number from 1.")
+  end
+  if type(def.run) ~= "function" then wrong(def.name, "'run' must be a function.") end
+  if def.params ~= nil and type(def.params) ~= "table" then wrong(def.name, "'params' must be a list.") end
+  for _, p in ipairs(def.params or {}) do
+    if type(p) ~= "table" or type(p.name) ~= "string" or not kinds[p.type] then
+      wrong(def.name, "each of 'params' needs a 'name' and a 'type': \"place\", \"number\", \"body\" or \"flag\".")
+    end
+  end
+  local key = def.name .. "@" .. def.version
+  if M.registered[key] then
+    wrong(def.name, "version " .. def.version .. " is registered already. A changed movement takes the next version.")
+  end
+  M.registered[key] = def
+  if ss.tell_movement then ss.tell_movement(def) end
+end
+
+-- The movement of that name and version.
+function M.find(name, version)
+  local def = M.registered[name .. "@" .. (version or 1)]
+  if not def then
+    error("There is no movement named '" .. tostring(name) .. "' of version " .. tostring(version or 1) ..
+      ". A pack's own movements are registered by the files of scripts/movements/.", 2)
+  end
+  return def
+end
+
+ss.register_movement = M.register
+
+-- ---- the program's own movements --------------------------------------------------------------
+
+local ticks_a_second = 70
+
+local function root(n)
+  if n <= 0 then return 0 end
+  local x = math.floor(math.sqrt(n))
+  while x > 0 and x * x > n do x = x - 1 end
+  while (x + 1) * (x + 1) <= n do x = x + 1 end
+  return x
+end
+
+-- The velocity of `speed` units a second from the place `from` toward the place `to`.
+local function toward(from, to, speed)
+  local x, y, z = to[1] - from[1], to[2] - from[2], to[3] - from[3]
+  local length = root(x * x + y * y + z * z)
+  if length == 0 or speed == 0 then return { 0, 0, 0 } end
+  return { x * speed // length, y * speed // length, z * speed // length }
+end
+
+-- The velocity a movement ends with: `speed` toward `heading` and `pitch` where given, else as the
+-- way from `from` to `to` points.
+local function arriving(s, p, from, to)
+  local speed = p.speed or 0
+  if p.heading or p.pitch then return s.offset(p.heading or 0, p.pitch or 0, speed) end
+  return toward(from, to, speed)
+end
+
+local function number(name, default, min, max, optional)
+  return { name = name, type = "number", default = default, min = min, max = max, optional = optional }
+end
+
+M.register{
+  name = "starspeed.fly_to", version = 1, title = "Fly to",
+  params = {
+    { name = "to", type = "place" },
+    number("speed", 0, 0, 1000000),
+    number("heading", nil, -360, 360, true),
+    number("pitch", nil, -90, 90, true),
+    { name = "nose", type = "flag", default = true },
+  },
+  run = function(s, body, p, ticks)
+    local from, to = body:where(), s.where(p.to)
+    if not to then return end
+    local docking = type(p.to) == "table" and p.to.dock ~= nil and p.to.turn ~= nil
+    body:move{ to = p.to, ticks = ticks, arrive = arriving(s, p, from, to), nose = p.nose and not docking }
+  end,
+}
+
+M.register{
+  name = "starspeed.fly_past", version = 1, title = "Fly past",
+  params = {
+    { name = "past", type = "place" },
+    { name = "to", type = "place" },
+    number("speed", nil, 0, 1000000, true),
+  },
+  run = function(s, body, p, ticks, later)
+    local from, past, to = body:where(), s.where(p.past), s.where(p.to)
+    if not past or not to then return end
+    local first = math.max(1, ticks // 2)
+    local second = math.max(1, ticks - first)
+    local passing, ending = {}, {}
+    for k = 1, 3 do
+      passing[k] = (to[k] - from[k]) * ticks_a_second // ticks
+      ending[k] = (to[k] - past[k]) * ticks_a_second // second
+    end
+    if p.speed then ending = toward(past, to, p.speed) end
+    body:move{ to = past, ticks = first, arrive = passing, nose = true }
+    later(first, function() body:move{ to = to, ticks = second, arrive = ending, nose = true } end)
+  end,
+}
+
+M.register{
+  name = "starspeed.stop", version = 1, title = "Come to rest",
+  params = {},
+  run = function(s, body, p, ticks)
+    local at, v, to = body:where(), body:going(), {}
+    for k = 1, 3 do to[k] = at[k] + v[k] * ticks // (2 * ticks_a_second) end
+    body:move{ to = to, ticks = ticks, arrive = { 0, 0, 0 } }
+  end,
+}
+
+M.register{
+  name = "starspeed.coast", version = 1, title = "Go on as it goes",
+  params = {},
+  run = function(s, body, p, ticks)
+    local at, v, to = body:where(), body:going(), {}
+    for k = 1, 3 do to[k] = at[k] + v[k] * ticks // ticks_a_second end
+    body:move{ to = to, ticks = ticks, arrive = v }
+  end,
+}
+
+M.register{
+  name = "starspeed.orbit", version = 1, title = "Orbit",
+  params = {
+    { name = "of", type = "body" },
+    number("degrees", 90, -3600, 3600),
+    number("radius", nil, 1, 4000000, true),
+  },
+  run = function(s, body, p, ticks, later)
+    local centre = s.body(p.of):where()
+    local at = body:where()
+    local x, y, z = at[1] - centre[1], at[2] - centre[2], at[3] - centre[3]
+    local radius = p.radius or root(x * x + y * y)
+    local start = math.floor(math.deg(math.atan(x, y)) + 0.5)
+    local parts = math.max(1, (math.abs(p.degrees) + 44) // 45)
+    parts = math.min(parts, ticks)
+    -- The speed along the circle: the arc's length over the time.
+    local speed = radius * math.abs(p.degrees) * 355 // (113 * 180) * ticks_a_second // ticks
+    local side = p.degrees < 0 and -90 or 90
+    local function leg(k)
+      local angle = start + p.degrees * k // parts
+      local out = s.offset(angle, 0, radius)
+      local of = s.body(p.of):where()
+      local length = ticks * k // parts - ticks * (k - 1) // parts
+      body:move{ to = { of[1] + out[1], of[2] + out[2], of[3] + z }, ticks = length,
+        arrive = s.offset(angle + side, 0, speed), nose = true }
+    end
+    leg(1)
+    for k = 2, parts do
+      later(ticks * (k - 1) // parts, function() leg(k) end)
+    end
+  end,
+}
+
+M.register{
+  name = "starspeed.dock", version = 1, title = "Dock",
+  params = { { name = "at", type = "body" } },
+  run = function(s, body, p, ticks)
+    local place = { dock = p.at .. ".dock", turn = "dock", optional = true }
+    if s.where(place) then
+      body:move{ to = place, ticks = ticks, arrive = { 0, 0, 0 } }
+    end
+  end,
+}
+
+M.register{
+  name = "starspeed.follow", version = 1, title = "Keep beside",
+  params = { { name = "of", type = "body" }, { name = "offset", type = "place" } },
+  run = function(s, body, p)
+    body:follow{ of = p.of, offset = p.offset }
+  end,
+}
+
+M.register{
+  name = "starspeed.face", version = 1, title = "Turn to face",
+  params = { { name = "toward", type = "body" } },
+  run = function(s, body, p, ticks)
+    body:face{ toward = s.body(p.toward), ticks = ticks }
+  end,
+}
+
+M.register{
+  name = "starspeed.turn_to", version = 1, title = "Turn to",
+  params = { number("heading", 0, -360, 360), number("pitch", 0, -90, 90), number("roll", 0, -360, 360) },
+  run = function(s, body, p, ticks)
+    body:turn{ to = { p.heading, p.pitch, p.roll }, ticks = ticks, ease = "in_out" }
+  end,
+}
+
+return M

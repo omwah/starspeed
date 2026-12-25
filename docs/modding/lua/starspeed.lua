@@ -69,8 +69,17 @@
 local body = {}
 
 ---Moves it to `to`, or through the places of `path`, in `ticks` ticks.
----@param how {to?: starspeed.place, path?: starspeed.place[]|string, curve?: "line"|"smooth", ticks?: integer, ease?: starspeed.ease, nose?: boolean}
+---With `arrive` (units a second), a curve that leaves at `leave` (default: as it goes now) and arrives so.
+---@param how {to?: starspeed.place, path?: starspeed.place[]|string, curve?: "line"|"smooth", ticks?: integer, ease?: starspeed.ease, nose?: boolean, arrive?: integer[], leave?: integer[]}
 function body:move(how) end
+
+---Where it was last drawn.
+---@return integer[]
+function body:where() end
+
+---Its velocity, whole units a second.
+---@return integer[]
+function body:going() end
 
 ---Puts it at a place, turned as given, at once.
 ---@param how {at?: starspeed.place, turn?: integer[]}
@@ -295,8 +304,9 @@ function s.fade(keys) end
 
 ---Starts a sound of cues.json; gives back its number.
 ---@param cue string
+---@param keys? {fade_in?: integer}
 ---@return integer
-function s.sound(cue) end
+function s.sound(cue, keys) end
 
 ---Stops a sound, fading over `ticks`.
 ---@param number integer
@@ -305,7 +315,24 @@ function s.stop_sound(number, ticks) end
 
 ---Plays a tune ("stop": ends the tune playing).
 ---@param cue string
-function s.music(cue) end
+---@param keys? {fade?: integer}
+function s.music(cue, keys) end
+
+---The {x, y, z} of a place (nil: an optional one the scene has not).
+---@param place starspeed.place
+---@return integer[]?
+function s.where(place) end
+
+---The {x, y, z} of `length` units toward a heading and a pitch (whole degrees).
+---@param heading integer
+---@param pitch integer
+---@param length integer
+---@return integer[]
+function s.offset(heading, pitch, length) end
+
+---Adds a movement for timeline scenes (require("starspeed.movements") first).
+---@param def {name: string, version: integer, title?: string, params?: table[], run: function}
+function starspeed.register_movement(def) end
 
 -- Words and choices ------------------------------------------------------------------------------------------------
 

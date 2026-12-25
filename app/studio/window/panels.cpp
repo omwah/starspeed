@@ -157,6 +157,10 @@ void app::menu_and_transport() {
     ImGui::SameLine(0, 4);
     if (sign_button("loop", icon::loop, ImVec2(34, h), loop_, tr("transport.loop").c_str()))
         loop_ = !loop_;
+    ImGui::SameLine(0, 8);
+    bool sound = !muted_;
+    if (ImGui::Checkbox(tr("transport.sound").c_str(), &sound))
+        muted_ = !sound;
 
     // the moment: bar, beat and tick of the beat
     const double beat = ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
@@ -181,6 +185,9 @@ void app::menu_and_transport() {
     ImGui::SameLine();
     ImGui::SetNextItemWidth(56);
     ImGui::DragFloat("##tempo", &beats_a_minute_, 1, 30, 240, "%.0f");
+    // (A timeline scene's tempo is its own, and is changed in it.)
+    if (ImGui::IsItemDeactivatedAfterEdit() && !model_.is_null())
+        edit("timeline.set", {{"tempo", std::llround(beats_a_minute_)}});
     ImGui::SameLine(0, 24);
     ImGui::BeginDisabled(!can_undo_);
     if (ImGui::Button(tr("button.undo").c_str(), ImVec2(0, h - 2)))
@@ -329,6 +336,13 @@ void app::browser() {
                 row(one.name, "scene" + one.name, colour::screen, one.name == scene_) &&
                 one.name != scene_)
                 open_scene(one.name);
+    ImGui::BeginDisabled(on_.pack.unsaved());
+    if (ImGui::Button(tr("browser.new_timeline").c_str(), ImVec2(-1, 0))) {
+        naming_ = true;
+        new_name_.clear();
+        copy_set_ = !scene_.empty();
+    }
+    ImGui::EndDisabled();
 
     if (set_.is_object()) {
         const json bodies = set_.value("bodies", json::array());
@@ -521,7 +535,9 @@ void app::inspector() {
             held = cameras[chosen_.name], member = &held;
     }
 
-    if (member) {
+    if (chosen_.what == selection::kind::clip && !model_.is_null()) {
+        clip_inspector();
+    } else if (member) {
         const bool camera = chosen_.what == selection::kind::camera;
         title(camera ? colour::camera : body_colour(*member), chosen_.name,
               tr(camera ? "inspector.camera_of" : "inspector.body_of", {scene_}));

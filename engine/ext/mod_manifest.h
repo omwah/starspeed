@@ -63,7 +63,7 @@ struct mod_manifest {
     mod_kind kind = mod_kind::data;
     std::string entry;
     /// Modules of the mod's own that are required, in this order, after its entry has run (a pack's
-    /// `scripts/studio/`; no `mod.toml` names any). With some and no entry, only these are run.
+    /// `scripts/movements/` and `scripts/studio/`; no `mod.toml` names any). With some and no entry, only these are run.
     std::vector<std::string> then_required;
     std::vector<mod_dependency> depends;
     std::vector<std::string> load_after;

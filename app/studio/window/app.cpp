@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <exception>
 #include <fstream>
@@ -98,6 +99,8 @@ app::app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
 }
 
 app::~app() {
+    if (device_)
+        SDL_DestroyAudioStream(device_);
     SDL_DestroyTexture(picture_.held);
     SDL_DestroyTexture(asset_.held);
 }
@@ -173,6 +176,8 @@ void app::open_stage() {
 
 void app::open_scene(const std::string& name) {
     scene_ = name;
+    pattern_.clear();
+    drag_ = {};
     given_.clear();
     answers_.clear();
     tick_ = 0;
@@ -227,6 +232,7 @@ void app::read_scene() {
         return;
     }
 
+    read_model();
     const auto answers = answers_of(answers_);
     json args{{"scene", scene_}, {"answers", answers}};
     if (!given_.empty()) {
@@ -237,12 +243,21 @@ void app::read_scene() {
         }
         args["args"] = given;
     }
-    const auto log = run_command(on_, "scene.log", args);
+    // (A timeline scene says how long it is itself, and the playlist shows its clips.)
+    const auto log = model_.is_null() ? run_command(on_, "scene.log", args)
+                                      : core::result<json>(json{{"lines", json::array()}});
     if (log) {
         std::vector<std::string> lines;
         for (const auto& line : log->value("lines", json::array()))
             lines.push_back(line.get<std::string>());
         timeline_ = read_timeline(lines);
+        if (!model_.is_null()) {
+            const auto tempo = model_["tempo"].get<std::int64_t>();
+            const auto quarters = std::llround(model_["beats"].get<double>() * 4);
+            timeline_.length = (quarters * 2100 + tempo) / (2 * tempo) + 1;
+            timeline_.ends = true;
+            beats_a_minute_ = static_cast<float>(tempo);
+        }
     } else {
         timeline_trouble_ = log.error().message;
     }
@@ -307,8 +322,13 @@ void app::select_member(const std::string& what) {
     if (colon == std::string::npos)
         return;
     chosen_ = {};
-    chosen_.what =
-        what.substr(0, colon) == "camera" ? selection::kind::camera : selection::kind::body;
+    const std::string of = what.substr(0, colon);
+    if (of == "clip") {
+        chosen_.what = selection::kind::clip;
+        chosen_.clip = std::strtoll(what.c_str() + colon + 1, nullptr, 10);
+        return;
+    }
+    chosen_.what = of == "camera" ? selection::kind::camera : selection::kind::body;
     chosen_.name = what.substr(colon + 1);
 }
 
@@ -381,7 +401,12 @@ bool app::picture_file(texture& into, const std::string& path) {
 }
 
 void app::refresh_picture() {
-    if (!stage_ || scene_.empty() || !stage_trouble_.empty() || tick_ == shown_)
+    if (!stage_ || scene_.empty() || !stage_trouble_.empty()) {
+        hear();
+        return;
+    }
+    hear();
+    if (tick_ == shown_)
         return;
     if (const auto ok = stage_->seek(tick_); !ok) {
         stage_trouble_ = ok.error().message;
@@ -430,6 +455,11 @@ void app::keys() {
         undo();
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_Y) || pressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z))
         redo();
+    if (chosen_.what == selection::kind::clip && !model_.is_null() && pressed(ImGuiKey_Delete)) {
+        const auto id = chosen_.clip;
+        chosen_ = {};
+        edit("clip.remove", {{"id", id}});
+    }
     if (pressed(ImGuiKey_F5))
         reload();
     if (pressed(ImGuiKey_Space))
@@ -459,6 +489,7 @@ void app::frame() {
     inspector();
     playlist();
     preview(); // (after the time line, which may move the moment shown)
+    new_scene_question();
     close_question();
     first_frame_ = false;
 }

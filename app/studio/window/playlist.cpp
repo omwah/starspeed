@@ -1,4 +1,5 @@
-// The playlist: what the scene does, track by track, on a ruler of bars. It is read only.
+// The playlist: what the scene does, track by track, on a ruler of bars. For a scene that is no
+// timeline of the studio's it is read only (the timeline's own playlist is editor.cpp).
 
 #include "studio/window/app.h"
 #include "studio/window/strings.h"
@@ -40,6 +41,11 @@ ImU32 colour_of(const timeline_track& track, const json& set) {
 
 void app::playlist() {
     ImGui::Begin(panel("playlist").c_str(), nullptr, ImGuiWindowFlags_NoScrollWithMouse);
+    if (!model_.is_null() && timeline_trouble_.empty()) {
+        timeline_playlist();
+        ImGui::End();
+        return;
+    }
     if (!timeline_trouble_.empty()) {
         ImGui::TextWrapped("%s", tr("playlist.no_timeline", {timeline_trouble_}).c_str());
         ImGui::End();

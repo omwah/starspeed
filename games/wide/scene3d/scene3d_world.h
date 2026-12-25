@@ -103,6 +103,12 @@ public:
     void move(int slot, std::vector<vec64> points, bool smooth, std::int64_t ticks, ease how,
               bool nose, std::int64_t now);
     void velocity(int slot, const vec64& per_second, std::int64_t now);
+    /// To `to` in `ticks` on a curve that leaves at `leaving` (none: as the body goes now) and
+    /// arrives at `arriving` (fine units a second), and then goes on so.
+    void curve(int slot, const vec64& to, const std::optional<vec64>& leaving,
+               const vec64& arriving, std::int64_t ticks, bool nose, std::int64_t now);
+    /// How fast the body goes by its motion (fine units a second).
+    vec64 going(int slot, std::int64_t now) const;
     void follow(int slot, int leader, const vec64& offset, std::int64_t now);
     void turn(int slot, const std::array<angle, 3>& to, std::int64_t ticks, ease how,
               std::int64_t now);

@@ -493,6 +493,129 @@ TEST(StudioCommandLine, AChangeIsSavedAndAnsweredAsOneLine) {
               std::string::npos);
 }
 
+/// A timeline scene with a tug and a marker, every clip the program's movements can make of them.
+void lay_out_timeline(studio::studio_session& on) {
+    run(on, "timeline.new", {{"scene", "fly_by"}, {"beats", 32}});
+    for (const auto& [id, at] : {std::pair{"tug", json{0, -4800, 0}},
+                                 std::pair{"mark", json{900, 0, 0}},
+                                 std::pair{"eye", json{0, 9000, 0}}})
+        run(on, "scene.set_body",
+            {{"scene", "fly_by"},
+             {"id", id},
+             {"values", {{"model", "ships:courier"}, {"at", at}}}});
+}
+
+json move_clip(double at, double beats, const std::string& movement, json params) {
+    return {{"at", at},
+            {"beats", beats},
+            {"kind", "move"},
+            {"body", "tug"},
+            {"movement", movement},
+            {"params", std::move(params)}};
+}
+
+void add_clip(studio::studio_session& on, const json& clip, const std::string& pattern = {}) {
+    json args{{"scene", "fly_by"}, {"clip", clip}};
+    if (!pattern.empty())
+        args["pattern"] = pattern;
+    run(on, "clip.add", args);
+}
+
+TEST(StudioTimeline, ClipsAndPatternsAreKeptAndWhatCannotPlayIsRefused) {
+    const fs::path work = fresh("timeline_commands");
+    auto on = opened(work);
+    lay_out_timeline(on);
+    add_clip(on, move_clip(0, 8, "starspeed.fly_to", {{"to", {0, -900, 0}}, {"speed", 500}}));
+    run(on, "pattern.add", {{"scene", "fly_by"}, {"name", "leave"}, {"beats", 8}});
+    add_clip(on, move_clip(0, 8, "starspeed.stop", json::object()), "leave");
+    add_clip(on, {{"at", 8}, {"kind", "pattern"}, {"pattern", "leave"}});
+    run(on, "pattern.copy", {{"scene", "fly_by"}, {"name", "leave"}, {"to", "leave_2"}});
+
+    const json shown = run(on, "timeline.show", {{"scene", "fly_by"}})["timeline"];
+    EXPECT_EQ(shown["beats"], 32);
+    EXPECT_EQ(shown["clips"].size(), 3u); // the camera, the movement, the pattern's use
+    EXPECT_EQ(shown["patterns"].size(), 2u);
+    EXPECT_EQ(shown["clips"][1]["version"], 1);
+    EXPECT_EQ(shown["clips"][1]["params"]["to"], (json{0, -900, 0}));
+
+    const auto says = [&](const json& clip, const std::string& words) {
+        const std::string why = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+        EXPECT_NE(why.find(words), std::string::npos) << why;
+        EXPECT_EQ(why.back(), '.') << why;
+    };
+    says(move_clip(4, 2, "starspeed.stop", json::object()), "two movements at once");
+    says(move_clip(10, 2, "starspeed.stop", json::object()), "two movements at once");
+    says(move_clip(20, 2, "starspeed.hop", json::object()), "no movement named");
+    says(move_clip(20, 2, "starspeed.fly_to", json::object()), "needs a value for 'to'");
+    says(move_clip(20, 2, "starspeed.fly_to", {{"to", {0, 0, 0}}, {"speed", -1}}),
+         "out of range");
+    says(move_clip(30, 4, "starspeed.stop", json::object()), "scene ends at beat 32");
+    says(move_clip(20.1, 2, "starspeed.stop", json::object()), "quarter of a beat");
+    says({{"at", 20}, {"kind", "camera"}, {"camera", "close"}}, "no camera named");
+    says({{"at", 20}, {"kind", "sound"}, {"cue", "effect.none"}}, "no sound effects");
+    const std::string used =
+        refused(on, "pattern.remove", {{"scene", "fly_by"}, {"name", "leave"}});
+    EXPECT_NE(used.find("still used"), std::string::npos) << used;
+
+    run(on, "save");
+    EXPECT_EQ(run(on, "check")["problems"], run(on, "check")["problems"]);
+    auto again = studio::project::open(work / "pack", work / "state");
+    ASSERT_TRUE(again) << again.error().message;
+    studio::studio_session later{std::move(*again), STARSPEED_LAUNCHER, "test"};
+    EXPECT_EQ(run(later, "timeline.show", {{"scene", "fly_by"}})["timeline"], shown);
+}
+
+TEST(StudioTimeline, MovementsJoinWithNoJumpInPlaceOrSpeed) {
+    const fs::path work = fresh("timeline_joins");
+    auto on = opened(work);
+    // A movement of the pack's own that watches the tug every tick: it fails where the tug's
+    // place or velocity jumps.
+    fs::create_directories(work / "pack/scripts/movements");
+    put(work / "pack/scripts/movements/watch.lua", R"LUA(
+require("starspeed.movements")
+starspeed.register_movement{
+  name = "test.watch", version = 1, title = "Watch",
+  params = { { name = "of", type = "body" } },
+  run = function(s, body, p, ticks, later)
+    local seen = s.body(p.of)
+    local at, v = seen:where(), seen:going()
+    for k = 1, ticks - 1 do
+      later(k, function()
+        local now, going = seen:where(), seen:going()
+        for i = 1, 3 do
+          local stepped = now[i] - at[i]
+          if math.abs(stepped - (going[i] + v[i]) // 140) > 6 then
+            error("the place jumps at tick " .. s.tick() .. " by " .. stepped)
+          end
+          if math.abs(going[i] - v[i]) > 60 then
+            error("the velocity jumps at tick " .. s.tick() .. " from " .. v[i] .. " to " .. going[i])
+          end
+        end
+        at, v = now, going
+      end)
+    end
+  end,
+}
+)LUA");
+    lay_out_timeline(on);
+    add_clip(on, move_clip(0, 8, "starspeed.fly_to", {{"to", {0, -1800, 0}}, {"speed", 500}}));
+    add_clip(on, move_clip(8, 8, "starspeed.fly_past",
+                           {{"past", {500, 0, 100}}, {"to", {0, 1800, 200}}}));
+    add_clip(on, move_clip(16, 8, "starspeed.fly_to", {{"to", {900, 2400, 0}}, {"speed", 300}}));
+    add_clip(on, move_clip(24, 6, "starspeed.stop", json::object()));
+    add_clip(on, {{"at", 0},
+                  {"beats", 32},
+                  {"kind", "move"},
+                  {"body", "eye"},
+                  {"movement", "test.watch"},
+                  {"params", {{"of", "tug"}}}});
+    run(on, "save");
+    const json lines = run(on, "scene.log", {{"scene", "fly_by"}})["lines"];
+    ASSERT_FALSE(lines.empty());
+    EXPECT_NE(lines.back().get<std::string>().find("ended at tick 1120"), std::string::npos)
+        << lines.dump(1);
+}
+
 TEST(studio_words, what_is_refused_is_said_in_whole_sentences) {
     auto on = opened(fresh("studio_sentences"));
     const std::vector<std::pair<std::string, json>> asked{
