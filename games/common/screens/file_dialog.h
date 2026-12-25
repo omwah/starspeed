@@ -35,6 +35,9 @@ public:
         window_pages_layout layout;      ///< where everything is (the original's by default)
         std::shared_ptr<const content::image>
             backdrop; ///< the layout's backdrop, when not the cockpit
+        /// What to write at the right of a file's place, beside its name (none: nothing); asked
+        /// once for each file, as the dialog opens.
+        std::function<std::string(const std::string& name)> note;
     };
     /// What taking a name came to: an error to say (empty if it worked), and a screen to go on to.
     struct outcome {
@@ -77,6 +80,7 @@ private:
     assets assets_;
     std::string title_, prompt_;
     std::vector<std::string> files_;
+    std::vector<std::string> notes_; ///< of `files_`, where `assets::note` gives them
     accept on_accept_;
     std::shared_ptr<std::unique_ptr<screen>> sink_;
     std::unique_ptr<cockpit_panel> panel_;

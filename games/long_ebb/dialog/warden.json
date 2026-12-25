@@ -84,8 +84,20 @@
           "effects": [{"var": "ebb.sheltered_by", "set": 4}]
         }
       ],
-      "choices": [{"target": "$end"}]
+      "choices": [{"target": "leaving"}]
     },
+    "leaving": {
+      "switch": [
+        {"when": [{"var": "have.tide_chart", "op": ">=", "value": 1}, {"var": "have.keel_weld", "op": "==", "value": 0}, {"var": "have.wake_line", "op": "==", "value": 0}], "target": "farewell_one"},
+        {"when": [{"var": "have.tide_chart", "op": "==", "value": 0}, {"var": "have.keel_weld", "op": ">=", "value": 1}, {"var": "have.wake_line", "op": "==", "value": 0}], "target": "farewell_one"},
+        {"when": [{"var": "have.tide_chart", "op": "==", "value": 0}, {"var": "have.keel_weld", "op": "==", "value": 0}, {"var": "have.wake_line", "op": ">=", "value": 1}], "target": "farewell_one"},
+        {"when": [{"var": "have.tide_chart", "op": ">=", "value": 1}, {"var": "have.keel_weld", "op": ">=", "value": 1}, {"var": "have.wake_line", "op": "==", "value": 0}], "target": "farewell_two"},
+        {"when": [{"var": "have.tide_chart", "op": ">=", "value": 1}, {"var": "have.keel_weld", "op": "==", "value": 0}, {"var": "have.wake_line", "op": ">=", "value": 1}], "target": "farewell_two"},
+        {"when": [{"var": "have.tide_chart", "op": "==", "value": 0}, {"var": "have.keel_weld", "op": ">=", "value": 1}, {"var": "have.wake_line", "op": ">=", "value": 1}], "target": "farewell_two"}
+      ]
+    },
+    "farewell_one": {"node": 9, "continue": "$end"},
+    "farewell_two": {"node": 10, "continue": "$end"},
     "days": {
       "node": 4,
       "figures": ["ebb.day_tens", "ebb.day_ones", "ebb.left_tens", "ebb.left_ones"],

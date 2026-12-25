@@ -12,7 +12,8 @@ the camera puts it. Move a thing here and its picture, its area, its place to st
 The room is made for people, 2.45 units tall. The Warden walks about it as the pilot does (scripts/bridge.lua), so its
 desk (warden.py's, brought down to a person's height) is scenery like the rest, to stand behind. WARDEN is the costume
 it wears, which tools/warden_body makes in this room's camera and light. The player chooses one of three pilots
-(PILOTS), which bridge_pilots.py renders with this room's camera and light and bridge_pilot_sheets.py packs.
+(PILOTS, the suits of pilot.json) as a game is begun, and the room's pilot wears it; bridge_pilots.py renders them with
+this room's camera and light and bridge_pilot_sheets.py packs them.
 """
 import json
 import math
@@ -154,7 +155,7 @@ WARDEN = "bridge_warden"
 WARDEN_SPEED = 167
 
 # ---------------------------------------------------------------------------------------------
-# The pilots the player chooses among, by the number of the choice (from 1), and the frame each is rendered in
+# The pilots the player chooses among (the first is worn where none is chosen), and the frame each is rendered in
 # (bridge_pilot_sheets.py keeps the middle 210 of its 300 across in the sprites, the feet at 105)
 
 PILOTS = ("bridge_pilot_1", "bridge_pilot_2", "bridge_pilot_3")
@@ -235,7 +236,7 @@ def set_file():
         "walk_behinds": walk_behinds,
         "scale": {"far": [int(round(far)), int(round(100 * unit(FAR) / unit(NEAR)))], "near": [int(round(near)), 100]},
         "actors": [{"id": "pilot", "costume": PILOTS[0], "at": at(*BY_HATCH), "facing": "s", "speed": PILOT_SPEED,
-                    "player": True},
+                    "player": True, "pilot": True},
                    {"id": "warden", "name": "The Warden", "costume": WARDEN, "at": at(*ROUNDS[0][1]), "facing": ROUNDS[0][2],
                     "speed": WARDEN_SPEED},
                    # (The part before the porter, whose hands are drawn over it. None of these has a name: not pointed at.)
@@ -810,10 +811,6 @@ def main():
     for want in wants:
         if want not in script:
             print("scripts/bridge.lua does not say: %s" % want)
-            wrong = 1
-    for name in PILOTS:
-        if '"%s"' % name not in script:
-            print("scripts/bridge.lua does not name the pilot %s" % name)
             wrong = 1
     return wrong
 

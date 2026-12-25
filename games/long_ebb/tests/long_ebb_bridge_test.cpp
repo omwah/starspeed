@@ -41,15 +41,16 @@ struct on_the_bridge {
             return e;
         return entt::null;
     }
-    /// `answers`: played with no player (none: the test plays). `pilot`: the pilot chosen (0:
-    /// none).
-    ::testing::AssertionResult enter(std::optional<std::vector<int>> answers, int pilot = 0) {
+    /// `answers`: played with no player (none: the test plays). `suit`: the suit chosen, as the
+    /// pilot screen keeps it (empty: none).
+    ::testing::AssertionResult enter(std::optional<std::vector<int>> answers,
+                                     const std::string& suit = {}) {
         if (auto ok = run.start(); !ok)
             return ok;
         static_cast<void>(run.game->start_new_game(1));
         run.host->requests()->drop_openings();
-        if (pilot != 0)
-            vars()["mod.long-ebb.pilot"] = pilot;
+        if (!suit.empty())
+            run.game->world().get<games::variables>(player()).texts["pilot.suit"] = suit;
         run.game->set_room_answers(std::move(answers));
         run.game->set_room_done([this](const games::room::screen& ended) {
             left = true;
@@ -193,17 +194,18 @@ TEST(long_ebb_bridge, a_later_day_has_the_wardens_usual_talk_at_the_desk) {
 
 TEST(long_ebb_bridge, any_of_the_three_pilots_walks_it) {
     SKIP_WITHOUT_LARGE_FILES();
-    const std::pair<int, const char*> chosen[] = {{0, "bridge_pilot_1"},
-                                                  {1, "bridge_pilot_1"},
-                                                  {2, "bridge_pilot_2"},
-                                                  {3, "bridge_pilot_3"},
-                                                  {4, "bridge_pilot_1"}};
-    for (const auto& [number, costume] : chosen) {
+    // (No suit chosen, or one the pack has not, is the first.)
+    const std::pair<const char*, const char*> chosen[] = {{"", "bridge_pilot_1"},
+                                                          {"flight", "bridge_pilot_1"},
+                                                          {"work", "bridge_pilot_2"},
+                                                          {"patched", "bridge_pilot_3"},
+                                                          {"no_such", "bridge_pilot_1"}};
+    for (const auto& [suit, costume] : chosen) {
         on_the_bridge game("starspeed_long_ebb_bridge_pilots");
-        ASSERT_TRUE(game.enter(std::vector<int>{3}, number));
+        ASSERT_TRUE(game.enter(std::vector<int>{3}, suit));
         ASSERT_TRUE(game.rest());
         const auto& pilot = game.room->room().at(game.room->room().find("pilot"));
-        EXPECT_EQ(pilot.record.sprite, costume) << number;
+        EXPECT_EQ(pilot.record.sprite, costume) << suit;
         // (The movements scripts/bridge.lua chooses among as the Warden's words are read.)
         for (const std::string move : {"talk_", "open_", "weigh_", "nod_"})
             for (const char* const way : {"s", "n", "e", "w"})

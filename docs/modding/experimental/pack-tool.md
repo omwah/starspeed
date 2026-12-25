@@ -152,7 +152,7 @@ is clean has none. It reads and judges:
     naming the file and the place (a cut outside the sheet, a frame without ticks, a tag's frames out of the sprite, an
     event outside its tag, a layer's sprite missing, a speaker's sprite without its `idle` or `talk` tag; an Aseprite file
     that is not of indexed colour, is cut short or spoilt, or whose palette is not the game's; the list is in
-    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker, no layer and no room's set file names (as an object's `sprite` or an actor's
+    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker, no layer, no suit of `pilot.json` and no room's set file names (as an object's `sprite` or an actor's
     `costume`), a
     `sprites/<name>.json` that is not what the `sprites/<name>.ase` beside it imports to, and such an `.ase` that cannot
     be read (the game reads the JSON). A pack with sprites that does not say `format = 3` or later is a fault.
@@ -228,7 +228,8 @@ is clean has none. It reads and judges:
   wide (`words/kethri.json: nodes[1] ('hub') prose line 2: '...' is 482 units wide in the 'talk' font: it starts at x
   338 and ends at 820, past the window's right edge, 632, by 188 units, and the end of the line is cut off`; a `prose`
   that is one text is one line unless it has `\r` in it, as the game takes it); a node with more lines than the window
-  shows (`text_depth` over the font's line height, plus one) is told that the rest is reached only by scrolling; and a
+  shows (`text_depth` over the font's line height, plus one) is told that the rest is reached only by scrolling (not for a
+  layout with `captions`, which turns through all the words); and a
   choice's label that ends past the right edge of its button (from where `left_label` or the right-hand label's place
   starts it, in the layout's `label_font`) is told by the node and the side. A game with no `layouts/talk.json` is not
   measured. Words the game puts into a line when it is shown are measured as written. At most twelve places of a

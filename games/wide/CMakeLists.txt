@@ -27,7 +27,8 @@ add_library(starspeed_game_wide_layouts STATIC
     supply/pack_palette.cpp supply/starting_goods_json.cpp supply/system_view_layout_json.cpp
     supply/boxes_layout_json.cpp supply/cinematic_layout_json.cpp supply/talk_layout_json.cpp
     supply/chart_layout_json.cpp screens/cockpit_layout_json.cpp
-    pack/pack_manifest.cpp pack/json_kinds.cpp pack/window_layout_json.cpp pack/font_atlas.cpp)
+    pack/pack_manifest.cpp pack/json_kinds.cpp pack/window_layout_json.cpp pack/font_atlas.cpp
+    pack/pilot_json.cpp)
 add_library(starspeed::game_wide_layouts ALIAS starspeed_game_wide_layouts)
 target_include_directories(starspeed_game_wide_layouts PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_layouts PUBLIC starspeed::game_screens starspeed::game_sequence starspeed::game_animation starspeed::game_trade starspeed::formats starspeed::wide_formats starspeed::vfs)

@@ -37,10 +37,6 @@ local PORTER = {
   panel = { at = { 1567, 694 }, face = "e" },
 }
 
--- The pilots the player chooses among, by the number of the choice, which mod.long-ebb.pilot keeps (none made: the
--- first). Each is a costume of sprites/, any of which walks the bridge as the others do.
-local PILOTS = { "bridge_pilot_1", "bridge_pilot_2", "bridge_pilot_3" }
-
 -- What is said at the things of the bridge, by the pilot where it is not the Warden's.
 local LINES = {
   called = "Marrow. Up here, at the desk.",                               -- the Warden, as the pilot first comes in
@@ -62,7 +58,6 @@ local LINES = {
 ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
                     talks = { warden = { by = "warden", species = WARDEN } } }, function(r)
   local pilot, warden = r.player(), r.actor("warden")
-  pilot:dress(PILOTS[ss.vars.get("mod.long-ebb.pilot")] or PILOTS[1])
   pilot:keep_ground(GROUND[1], GROUND[2])
   warden:keep_ground(GROUND[1], GROUND[2])
 

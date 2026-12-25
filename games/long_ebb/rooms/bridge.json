@@ -234,7 +234,15 @@
   ],
   "scale": {"far": [523, 61], "near": [1043, 100]},
   "actors": [
-    {"id": "pilot", "costume": "bridge_pilot_1", "at": [179, 665], "facing": "s", "speed": 290, "player": true},
+    {
+      "id": "pilot",
+      "costume": "bridge_pilot_1",
+      "at": [179, 665],
+      "facing": "s",
+      "speed": 290,
+      "player": true,
+      "pilot": true
+    },
     {"id": "warden", "name": "The Warden", "costume": "bridge_warden", "at": [960, 768], "facing": "s", "speed": 167},
     {"id": "part", "costume": "automaton_part", "at": [1137, 591], "facing": "e"},
     {"id": "porter", "costume": "automaton_porter", "at": [1137, 591], "facing": "e", "speed": 104},

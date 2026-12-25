@@ -104,6 +104,7 @@ struct actor_record {
     facing faces = facing::s; ///< the way it faces as it is made
     int speed = 100;          ///< units a second it walks (at a scale of 100 percent)
     bool player = false;      ///< the player's actor: a click on the floor walks it there
+    bool pilot = false;       ///< wears the chosen pilot's costume, where the game has a pilot
     bool scaled = true;       ///< drawn at the room's scale for where it stands, where it has one
     bool scale_speed = true;  ///< and walks as much slower or faster
 };

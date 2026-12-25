@@ -3,6 +3,7 @@
 #include "games/common/campaign/save_description.h"
 #include "games/common/old_names.h"
 
+#include <fstream>
 #include <set>
 
 namespace starspeed::games::common {
@@ -72,6 +73,32 @@ std::filesystem::path campaign::save_file_named(const std::string& name) const {
         return original;
     // (A new file keeps the case typed where the pack asks; an old one is found whatever the case.)
     return save_dir_ / ((case_names() ? name : lower(name)) + ".json");
+}
+
+std::string campaign::saved_pilot(const std::string& name) const {
+    // (A saved game is a few hundred KiB at most: a file past this is not one.)
+    constexpr std::uintmax_t most = 16U << 20;
+    const auto file = save_file_named(name);
+    std::error_code ec;
+    if (file.extension() != ".json" || std::filesystem::file_size(file, ec) > most || ec)
+        return {};
+    std::ifstream in(file, std::ios::binary);
+    const auto saved = nlohmann::json::parse(in, nullptr, false);
+    if (saved.is_discarded())
+        return {};
+    std::vector<const nlohmann::json*> left{&saved};
+    while (!left.empty()) {
+        const auto* const at = left.back();
+        left.pop_back();
+        if (at->is_object())
+            if (const auto held = at->find(screens::pilot_name_variable);
+                held != at->end() && held->is_string())
+                return screens::shown_pilot_name(held->get_ref<const std::string&>());
+        if (at->is_structured())
+            for (const auto& part : *at)
+                left.push_back(&part);
+    }
+    return {};
 }
 
 core::result<void> campaign::save_game() { return save_to(save_path()); }

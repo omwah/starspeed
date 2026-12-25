@@ -446,6 +446,7 @@ An actor:
 | `facing` | the way it faces as the room is entered | `"s"` |
 | `speed` | how fast it walks, in units a second (1 to 65536), at a scale of 100 percent | 100 |
 | `player` | `true`: the player's actor, at most one a room | `false` |
+| `pilot` | `true`: it wears the chosen pilot's costume and colours in place of `costume` ([the pilot of a new game](pilot.md#the-pilot-in-a-room)); a game without a pilot wears `costume` | `false` |
 | `scaled` | `false`: always drawn at 100 percent, whatever the room's `scale` | `true` |
 | `scale_speed` | `false`: walks as fast at any scale | `true`: as much slower or faster as it is drawn smaller or bigger |
 

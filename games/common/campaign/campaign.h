@@ -46,6 +46,7 @@
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/file_dialog.h"
 #include "games/common/screens/opening_maker.h"
+#include "games/common/screens/pilot.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
 #include "games/common/screens/trade_page.h"
@@ -452,6 +453,9 @@ public:
     /// fight (the opening species), then the ship adrift in its cockpit. (With the fight's assets
     /// missing, the chart.)
     std::unique_ptr<ui::screen> begin_new_game(int cluster_index);
+    /// What a menu's new game opens: where the game asks for a pilot (`pilot.json`), the page that
+    /// makes one, which then begins the game with it; else as `begin_new_game`.
+    std::unique_ptr<ui::screen> new_game_from_menu(int cluster_index);
 
     /// Saves to / loads from the quick-save file in the save directory.
     core::result<void> save_game();
@@ -465,6 +469,9 @@ public:
     core::result<std::unique_ptr<ui::screen>> load_from(const std::filesystem::path& file);
     /// The saved games (names), newest first, as the file dialog lists them.
     std::vector<std::string> saved_names() const;
+    /// The pilot's name a saved game holds (empty: none, or the file is no saved game of this
+    /// game's).
+    std::string saved_pilot(const std::string& name) const;
     /// Whether the game has saved games of an original to read and write.
     bool case_names() const { return content_->window_pages().dialog.case_names != 0; }
     bool has_original_saves() const { return data().program.save_layout != 0; }
@@ -1254,6 +1261,7 @@ private:
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
     std::unique_ptr<const supply::content_source> content_;
+    std::optional<screens::pilot_choice> new_pilot_; ///< the pilot of the new game being begun
     std::optional<screens::default_page_frame> default_pages_; ///< see `start::default_pages`
     /// The measures of the default pages (none: this game has none), for the body font.
     std::optional<screens::default_metrics> default_page_metrics() const;

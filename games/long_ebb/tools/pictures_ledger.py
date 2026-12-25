@@ -26,24 +26,25 @@ SPEAKER_SPRITES = "python3 tools/speaker_sprites.py ."
 FONT_INPUTS = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 
 
+# The three pilots: rendered frame by frame with the bridge's camera and light, then cut into sheets whose schemes'
+# colours are kept on entries of their own (tools/pilot_schemes.json).
+PILOTS = (BLENDER + "tools/bridge_pilots.py -- <A|B|C> tools/build/pilots frames && "
+          "python3 tools/bridge_pilot_sheets.py tools/build/pilots .")
+PILOT_INPUTS = ["tools/bridge_pilot_sheets.py", "tools/bridge_pilots.py", "tools/pilot_frames.py", "tools/pilot_rig.py",
+                "tools/pilot_schemes.json", "tools/pilots.py", "tools/parts.py", "tools/sdf.py", "tools/suit_a.py",
+                "tools/suit_b.py", "tools/suit_c.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py",
+                "tools/palette.json"]
+
+
 def entries():
     out = [("tools/palette.json", "tools/palette.py", "python3 tools/palette.py", [], None)]
     for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame"):
         out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
-    # the ark's bridge as a room: its picture, the three pilots in it, and its set file
+    # the ark's bridge as a room: its picture and its set file (the three pilots' sheets are below)
     bridge = BLENDER + "tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
     inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json"]
     out.append(("pictures/bridge_room.png", "tools/pictures.py", bridge, inputs, sum(b"bridge_room")))
     out.append(("rooms/bridge.json", "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py"], None))
-    figure = ["tools/%s" % n for n in ("bridge_pilots.py", "bridge_pilot_sheets.py", "pilots.py", "pilot_rig.py", "pilot_frames.py",
-                                       "pilot_schemes.json", "parts.py", "sdf.py", "blend.py", "quantise.py", "palette.json",
-                                       "bridge_room.py")]
-    for k, suit in enumerate("ABC", 1):
-        cmd = BLENDER + ("tools/bridge_pilots.py -- %s tools/build/pilots frames && "
-                         "python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1" % suit)
-        for end in ("png", "json"):
-            out.append(("sprites/bridge_pilot_%d.%s" % (k, end), "tools/bridge_pilot_sheets.py", cmd,
-                        figure + ["tools/suit_%s.py" % suit.lower()], None))
     body = ["tools/warden_body/%s" % n for n in ("bridge_warden.py", "bridge_warden_sheet.py", "warden_frames.py", "figure.py", "eyes.py",
                                                  "poses.py", "shots.py", "lib/warden.py", "lib/parts.py", "lib/mouth_track.py")]
     for end in ("png", "json"):
@@ -146,6 +147,9 @@ def entries():
     # the sets of the game's 3D scenes (scripts/scenes.lua), written by hand
     for n in SCENES_3D:
         out.append(("scenes/3d/%s.json" % n, HAND, "", [], None))
+    for n in (1, 2, 3):
+        for kind in ("png", "json"):
+            out.append(("sprites/bridge_pilot_%d.%s" % (n, kind), "tools/bridge_pilot_sheets.py", PILOTS, PILOT_INPUTS, None))
     return out
 
 

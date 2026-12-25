@@ -942,7 +942,7 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
     python3 tools/pictures.py tools/build . bridge_room
     python3 tools/bridge_room.py .          # the set file; --check: it is as written
     blender --background --factory-startup --python "$PWD/tools/bridge_pilots.py" -- A "$PWD/tools/build/pilots" frames   # and B, C
-    python3 tools/bridge_pilot_sheets.py tools/build/pilots . --worn 1
+    python3 tools/bridge_pilot_sheets.py tools/build/pilots .
 
 - **One table of measures.** Where the desk, the table, the case, the seats and the hatch stand is written once, in the
   room's own units, and the camera's sums are done in Python (`seen`). The walkable area, what may be pointed at, where
@@ -959,10 +959,10 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
 
       blender --background --factory-startup --python "$PWD/tools/warden_body/bridge_warden.py" -- "$PWD/tools/build/warden_body" frames
       python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .
-- **Three pilots.** `scripts/bridge.lua` gives the pilot one of the costumes `sprites/bridge_pilot_1` to `_3`, by the
-  variable `mod.long-ebb.pilot`. Their walks are timed for a speed of 290, and they turn through three views between (`turn_<from>_<to>`). The sheets are in each suit's first colour
-  scheme (`--worn 1`); the schemes are in `tools/pilot_schemes.json`, and without `--worn` a sheet keeps the three colours
-  a scheme changes on entries of their own.
+- **Three pilots.** The room's pilot actor is marked `"pilot": true`, so it wears the costume of the suit chosen at a new
+  game (`pilot.json`), one of `sprites/bridge_pilot_1` to `_3`, in the chosen colours. Their walks are timed for a speed
+  of 290, and they turn through three views between (`turn_<from>_<to>`). A sheet keeps the three colours a scheme
+  changes on entries of their own (`tools/pilot_schemes.json`), and is not meant to be drawn without a scheme.
 - **What hides who walks** is outlined part by part (a table's top, column and foot): one outline round a thing with a
   waist takes in bare floor, which then covers them. A thing hides who stands farther off than its middle.
 - **The colours.** The backdrop keeps to the palette without its grey ramp, which breaks the dark blues into blotches.

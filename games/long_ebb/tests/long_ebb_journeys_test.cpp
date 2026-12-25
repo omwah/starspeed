@@ -574,6 +574,39 @@ TEST(long_ebb_journeys, harbour_at_the_start_shows_its_world_the_ark_and_the_war
     EXPECT_EQ(game.state(), "status");
 }
 
+TEST(long_ebb_journeys, the_warden_sends_the_pilot_off_by_name_as_the_talk_is_left) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_journeys_named");
+    ASSERT_TRUE(game.begin());
+    const auto said = [&] {
+        std::string all;
+        if (const auto* const talk = game.talk())
+            for (const auto& line : talk->transcript())
+                all += line.text + " ";
+        return all;
+    };
+    const std::string whole = "Bring her home whole, ";
+    const std::string fortune = "May the prophets show you fortune,";
+    // With one loan aboard, then with two.
+    const std::vector<std::pair<const char*, const char*>> loans{{"tide_chart", "farewell_one"},
+                                                                 {"keel_weld", "farewell_two"}};
+    for (const auto& [loan, state] : loans) {
+        game.view().cargo().add(game.item(loan), 1);
+        ASSERT_NE(game.talk_with(5), nullptr) << loan;
+        EXPECT_EQ(game.state(), "status");
+        EXPECT_EQ(said().find(whole), std::string::npos) << said();
+        EXPECT_EQ(said().find(fortune), std::string::npos) << said();
+        ASSERT_TRUE(game.say("Leave"));
+        EXPECT_EQ(game.state(), state);
+        EXPECT_NE(said().find(std::string(state) == "farewell_one" ? whole : fortune),
+                  std::string::npos)
+            << said();
+        EXPECT_EQ(said().find("{pilot}"), std::string::npos) << said();
+        ASSERT_TRUE(game.say("Go on"));
+        EXPECT_EQ(game.talk(), nullptr) << loan;
+    }
+}
+
 TEST(long_ebb_journeys,
      harbour_arrived_at_before_the_last_day_is_never_blank_whatever_the_way_home) {
     SKIP_WITHOUT_LARGE_FILES();
