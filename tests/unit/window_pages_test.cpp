@@ -522,6 +522,29 @@ TEST(window_pages, the_file_dialog_is_answered_by_the_gamepads_choosing_button) 
     }
 }
 
+TEST(window_pages, the_file_dialog_is_answered_by_the_keypads_enter) {
+    const auto font = small_font();
+    const auto m = moved_assets();
+    screens::file_dialog_screen::assets a;
+    a.cockpit = m.cockpit;
+    a.palette = m.palette;
+    a.font = font;
+    a.instruments = m.instruments;
+    a.layout = moved();
+    std::vector<std::string> taken;
+    session s(font, ui::default_bindings());
+    s.screens().push(std::make_unique<plain_screen>());
+    s.screens().push(std::make_unique<screens::file_dialog_screen>(
+        std::move(a), "Load", "Name:", std::vector<std::string>{"F0"},
+        [&taken](const std::string& name) -> screens::file_dialog_screen::outcome {
+            taken.push_back(name);
+            return {};
+        }));
+    s.tick();
+    s.tap("key:keypad_enter");
+    EXPECT_EQ(taken, std::vector<std::string>{"F0"});
+}
+
 TEST(window_pages, a_gamepad_names_a_new_file_in_a_dialog_that_saves) {
     const auto font = small_font();
     const auto m = moved_assets();
@@ -605,8 +628,8 @@ TEST(window_pages, the_file_dialog_keeps_the_case_typed_only_where_the_layout_as
         shifted("key:g");
         for (const char* c : {"key:a", "key:m", "key:e"})
             s.tap(c);
-        s.tap("key:-");
-        shifted("key:-");
+        s.tap("key:_"); // (the minus key)
+        shifted("key:_");
         s.tap("key:space");
         s.tap("key:1");
         EXPECT_EQ(dialog->typed(), cased ? "MyGame-__1" : "MYGAME--1") << cased;

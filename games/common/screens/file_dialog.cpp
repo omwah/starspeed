@@ -131,7 +131,7 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
     // alone: the space bar, which chooses elsewhere, is typed here.
     const bool from_pad = by_pad("ui.select");
     const bool taking =
-        from_pad || in.code_pressed("key:return") || in.code_pressed("key:keypad enter");
+        from_pad || in.code_pressed("key:return") || in.code_pressed("key:keypad_enter");
     scroll((taking ? 0 : ui::list_notches(in)) +
            (static_cast<int>(in.code_pressed("key:pagedown")) -
             static_cast<int>(in.code_pressed("key:pageup"))) *
@@ -156,7 +156,7 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
         for (char c = '0'; c <= '9'; ++c)
             if (in.code_pressed(std::string("key:") + c))
                 add(c);
-        if (in.code_pressed("key:-"))
+        if (in.code_pressed("key:_")) // (the minus key's code: a code has no '-' of its own)
             add(shift ? '_' : '-');
         if (in.code_pressed("key:space"))
             add('_');
@@ -168,9 +168,10 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
             if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest)
                 typed_ += c;
         // Punctuation is taken as well, so that a name's ending can be typed; a space is not.
-        for (const char c : std::string_view("-.,;'=/\\[]`"))
+        // (The minus key's code is "key:_".)
+        for (const char c : std::string_view("_.,;'=/\\[]`"))
             if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest)
-                typed_ += c;
+                typed_ += c == '_' ? '-' : c;
     }
     if (in.code_pressed("key:backspace") && !typed_.empty())
         typed_.pop_back();
