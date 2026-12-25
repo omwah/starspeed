@@ -1,8 +1,8 @@
 """Builds and renders the game's rooms and backdrops in Blender, all in code.
 
-    blender --background --factory-startup --python tools/rooms.py -- <name|all> <out dir> [--quick N] [--flat]
+    blender --background --factory-startup --python tools/rooms.py -- <name,...|all> <out dir> [--quick N] [--flat] [--gpu]
 
-Each room is written as <out dir>/<name>.png (colour, with alpha where the room is clear; room_fans as
+A name may be a pattern (`bridge_*`). Each room is written as <out dir>/<name>.png (colour, with alpha where the room is clear; room_fans as
 <name>.<fan>.<frame>.png, each fan's square of the engine room with its blades turned a step); the
 terrains also as <name>.shimmer.png (where their cycled colours go) and the speakers as
 <name>.<frame>.png (as many frames as vellid.py, orrow.py, sesh.py and warden.py, which build
@@ -12,8 +12,10 @@ they lie under, so the wells are where the layouts put things. The cockpit, the 
 frame are seen from the seat, with a vanishing point (cockpit_art.py), and keep their wells' places
 by sinking each along the lines of sight through its rectangle. With --flat a room is rendered in one
 grey with its wells' floors black and written as <name>.flat.png: its shapes alone, to judge its
-silhouette by, and (the cockpit's) for tools/silhouette.py to hold against the places.
+silhouette by, and (the cockpit's) for tools/silhouette.py to hold against the places. With --gpu the graphics
+card renders (much sooner; its grain is another than the processor's, so the ledger's command says which was used).
 """
+import fnmatch
 import math
 import os
 import random
@@ -183,6 +185,11 @@ try:
     SCENES.update(cabins.SCENES)
 except ImportError:
     pass
+try:
+    import bridge_room  # the ark's bridge as a room, the Warden and the pilot's stand-in in it
+    SCENES.update(bridge_room.SCENES)
+except ImportError:
+    pass
 
 
 # The materials a flat render keeps black: the floors of the wells and the hull behind a view.
@@ -207,14 +214,38 @@ def flatten():
     B.world((255, 255, 255), 0.35)
 
 
+def use_gpu():
+    """Has the graphics card render, by OptiX or else CUDA; the processor does where there is neither."""
+    import bpy
+    cycles = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA"):
+        try:
+            cycles.compute_device_type = kind
+        except TypeError:
+            continue
+        cycles.get_devices()
+        found = [d for d in cycles.devices if d.type == kind]
+        if found:
+            for d in cycles.devices:
+                d.use = d.type == kind
+            bpy.context.scene.cycles.device = "GPU"
+            return
+    print("no graphics card to render with: the processor renders")
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     name, out = args[0], os.path.abspath(args[1])
     quick = int(args[args.index("--quick") + 1]) if "--quick" in args else 1
     flat = "--flat" in args
-    names = list(SCENES) if name == "all" else name.split(",")
+    names = [n for n in SCENES if any(name == "all" or fnmatch.fnmatchcase(n, one) for one in name.split(","))]
+    for one in name.split(","):
+        if name != "all" and not fnmatch.filter(SCENES, one):
+            sys.exit("no room is named %s" % one)
     for n in names:
         B.reset(seed=sum(n.encode()))
+        if "--gpu" in args:
+            use_gpu()
         made = SCENES[n]()
         if flat and not made.get("rendered"):
             flatten()

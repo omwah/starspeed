@@ -112,6 +112,11 @@ TEST(room_set, a_set_is_read_with_its_space_backdrop_and_objects) {
     EXPECT_EQ(read->space.height, 360);
     EXPECT_EQ(read->backdrop, "lamp_hall");
     EXPECT_EQ(read->seed, 7);
+    EXPECT_TRUE(read->outline) << "unless it says otherwise";
+    const auto plain = room::read_set(R"({"format": 1, "outline": false})", "rooms/plain.json");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_FALSE(plain->outline);
+    EXPECT_FALSE(room::read_set(R"({"format": 1, "outline": 0})", "rooms/plain.json"));
     ASSERT_EQ(read->objects.size(), 5u);
     EXPECT_EQ(read->objects[4].exit, (room::exit_record{false, "store_room", "hall"}));
     ASSERT_EQ(read->entries.size(), 1u);

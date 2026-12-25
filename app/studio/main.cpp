@@ -47,8 +47,10 @@ constexpr std::string_view usage =
     "       starspeed-studio [options] <pack dir> session\n"
     "       starspeed-studio [options] <pack dir> [window [scene=NAME] [tick=N]]\n"
     "       starspeed-studio [options] <pack dir> window talk=NAME [state=NAME]\n"
+    "       starspeed-studio [options] <pack dir> window room=NAME [select=ID]\n"
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
-    "picture with no window shown (also select=camera:ID or body:ID, width=N, height=N).\n"
+    "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
+    "height=N).\n"
     "language=CODE shows the window in that language, from the file CODE.json; anything the file\n"
     "leaves out stays in English.\n"
     "A value that reads as JSON is taken so (7, [1,2], {\"fov\":40}), else as text.\n"
@@ -141,6 +143,8 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
         const auto number = std::atoll(value.c_str());
         if (key == "scene")
             options.scene = value;
+        else if (key == "room")
+            options.room = value;
         else if (key == "tick")
             options.tick = number;
         else if (key == "talk")

@@ -4,7 +4,7 @@
     pictures.py --lamps <game dir>        # paints the window lamps on pictures/cockpit.png as it stands
 
 Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,room_fans,frame,title,ending,
-chart_table}.png, <game dir>/scenes/ending_{winter,cast,fair}.png with ending.json, ending_cast.json
+chart_table,bridge_room}.png, <game dir>/scenes/ending_{winter,cast,fair}.png with ending.json, ending_cast.json
 and ending_fair.json, <game dir>/scenes/<terrain>.png and .json, <game dir>/sprites/<speaker>.png (the speaker's
 frames, which speaker_sprites.py makes a sprite of, writing sprites/<speaker>.json and scenes/2d/<speaker>.json),
 <game dir>/scenes/<people>_ship.png and .json (the three ships from inside: terrains with no speaker of their own). Every
@@ -424,6 +424,18 @@ SYSTEM_RAMPS = {
 }
 
 
+def bridge_room(src, game):
+    """The ark's bridge to walk about (bridge_room.py)."""
+    rgba = load(src, "bridge_room")
+    # (What has hardly a colour of its own, the plates of the deck and the walls, is cooled to the steel the bridge is
+    # made of: the palette has no dull warm greys, and mapped as they are they come out in blots of green and rust.)
+    top = rgba[..., :3].max(axis=-1, keepdims=True)
+    dull = np.clip(6.0 - 7.0 * top, 0, 1) * np.clip(1.6 - 3.2 * (top - rgba[..., :3].min(axis=-1, keepdims=True)) / np.maximum(top, 0.02), 0, 1)
+    rgba[..., :3] *= 1 + dull * (np.array([0.74, 0.98, 1.26], dtype=np.float32) - 1)
+    Q.write_indexed(os.path.join(game, "pictures", "bridge_room.png"),
+                    Q.quantise(bloom(rgba[..., :3], 0.8, 0.35), Q.entries(P, without=["grey"]), dither=0.03, p=P), P, clear=False)
+
+
 def system(src, game, name):
     """A place of the system page: the render reduced to the page's rectangle, its lights spilt a
     little, on the palette's steady colours (no clear entry and none of the cycled runs)."""
@@ -442,7 +454,7 @@ def system(src, game, name):
 MAKERS = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
           "room_fans": room_fans,
           "frame": frame, "title": title, "ending_scene": ending_scene, "ending": ending,
-          "chart_table": chart_table.picture}
+          "chart_table": chart_table.picture, "bridge_room": bridge_room}
 for _t in TERRAINS:
     MAKERS[_t] = (lambda src, game, t=_t: terrain(src, game, t))
 for _c in cabins.SHIPS:

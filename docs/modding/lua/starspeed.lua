@@ -566,6 +566,17 @@ function object:face(way_or_object) end
 ---@return starspeed.facing
 function object:facing() end
 
+---Puts an actor in another costume, a sprite of `sprites/` with the tags every costume has. A save does not keep it:
+---dress the actor again as the room's function runs.
+---@param costume string
+function object:dress(costume) end
+
+---Other actors' walks go round the ground about an actor's feet: so far to each side across and down, at its scale of
+---100 percent (0, 0: none, as it is made). A save does not keep it.
+---@param across integer
+---@param down integer
+function object:keep_ground(across, down) end
+
 ---A room being played: the calls its function and its handlers are given (call them with a dot: `r.wait(10)`).
 ---@class starspeed.room
 local r = {}
@@ -721,6 +732,12 @@ function r.talk(name) end
 ---@param opts starspeed.room_options
 ---@param fn fun(r: starspeed.room, args: table)
 function starspeed.room(name, opts, fn) end
+
+---Adds to a room that a script of the same mod or pack registers (in the main chunk only): `fn` runs as the room is
+---entered, before the room's own function, which has the last word on an object's handlers.
+---@param name string
+---@param fn fun(r: starspeed.room, args: table)
+function starspeed.room_add(name, fn) end
 
 ---Asks for a room to be entered (a request; not in the main chunk).
 ---@param name string

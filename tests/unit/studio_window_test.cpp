@@ -159,8 +159,9 @@ TEST(StudioTimeline, TheCallsOfALogBecomeTracks) {
 
 TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     const std::regex key(
-        "\"(?!clip\\.add\")((app|menu|workspace|button|transport|check|browser|preview|inspector|playlist|track|"
-        "hint|close|error|edit|row|add|clip|new)\\.[a-z_]+)\"");
+        "\"(?!clip\\.add\")((app|menu|workspace|button|transport|check|browser|preview|inspector|"
+        "playlist|track|"
+        "hint|close|error|edit|row|add|clip|new|rooms|step|op|facing)\\.[a-z_]+)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
         std::ifstream in(entry.path(), std::ios::binary);
@@ -172,7 +173,8 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     }
     EXPECT_GT(found, 80);
     // (The panels' keys are put together from these.)
-    for (const char* panel : {"browser", "preview", "inspector", "playlist"})
+    for (const char* panel : {"browser", "preview", "inspector", "playlist", "talks", "graph",
+                              "words", "call", "line", "things", "room", "room_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
 }
 
@@ -260,12 +262,18 @@ studio::studio_session flying(const fs::path& work) {
     run("scene.set_body", {{"scene", "fly_by"},
                            {"id", "tug"},
                            {"values", {{"model", "ships:tug"}, {"at", {0, -4800, 0}}}}});
-    for (const json& clip :
-         {json{{"at", 0}, {"beats", 8}, {"kind", "move"}, {"body", "tug"},
-               {"movement", "starspeed.fly_to"},
-               {"params", {{"to", {600, -1000, 100}}, {"speed", 600}}}},
-          json{{"at", 2}, {"beats", 4}, {"kind", "sound"}, {"cue", "effect.cockpit.ship_hum"},
-               {"fade_in", 1}, {"fade_out", 1}}})
+    for (const json& clip : {json{{"at", 0},
+                                  {"beats", 8},
+                                  {"kind", "move"},
+                                  {"body", "tug"},
+                                  {"movement", "starspeed.fly_to"},
+                                  {"params", {{"to", {600, -1000, 100}}, {"speed", 600}}}},
+                             json{{"at", 2},
+                                  {"beats", 4},
+                                  {"kind", "sound"},
+                                  {"cue", "effect.cockpit.ship_hum"},
+                                  {"fade_in", 1},
+                                  {"fade_out", 1}}})
         run("clip.add", {{"scene", "fly_by"}, {"clip", clip}});
     run("save", json::object());
     return on;
@@ -282,13 +290,12 @@ TEST(StudioStage, ATimelineIsDrawnAsTheGameDrawsItAndIsHeard) {
     std::vector<std::pair<std::int64_t, fs::path>> drawn_at;
     for (const std::int64_t tick : {0, 1, 137, 280, 349})
         drawn_at.emplace_back(tick, work / ("game_" + std::to_string(tick) + ".png"));
-    const auto drawn =
-        studio::render(on.pack, on.game, {false, "fly_by", "", {}}, drawn_at);
+    const auto drawn = studio::render(on.pack, on.game, {false, "fly_by", "", {}}, drawn_at);
     ASSERT_TRUE(drawn) << drawn.error().message;
     for (const auto& [tick, file] : drawn_at) {
         const std::string bytes = bytes_of(file);
-        const auto read = starspeed::formats::decode_png(
-            std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
+        const auto read =
+            starspeed::formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
         ASSERT_TRUE(read) << read.error().message;
         EXPECT_EQ(pixels_at(stage, tick), read->pixels) << "tick " << tick;
     }
@@ -309,9 +316,9 @@ TEST(StudioStage, ATimelineIsDrawnAsTheGameDrawsItAndIsHeard) {
     EXPECT_EQ(*std::max_element(loudest.begin() + 215, loudest.end()), 0);
 
     // A tune on the timeline is heard too.
-    ASSERT_TRUE(studio::run_command(on, "clip.add",
-                                    {{"scene", "fly_by"},
-                                     {"clip", {{"at", 0}, {"kind", "music"}, {"cue", "music.title"}}}}));
+    ASSERT_TRUE(studio::run_command(
+        on, "clip.add",
+        {{"scene", "fly_by"}, {"clip", {{"at", 0}, {"kind", "music"}, {"cue", "music.title"}}}}));
     ASSERT_TRUE(studio::run_command(on, "save", json::object()));
     auto with_music = studio::stage::open(on.pack, nullptr);
     ASSERT_TRUE(with_music) << with_music.error().message;
@@ -359,6 +366,57 @@ TEST(StudioPanels, TheDeleteKeyInATalkLeavesTheScenesClipAlone) {
     window.frame();
     EXPECT_EQ(window.panels->timeline_model()["clips"].size(), clips);
     EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioPanels, TheThreeWorkspacesShareOneWindow) {
+    auto on = flying(fresh("studio_panels_three"));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    const auto clips = window.panels->timeline_model()["clips"].size();
+    window.panels->select_member("clip:2");
+    const auto shown = [](const char* name) {
+        const ImGuiWindow* const found = ImGui::FindWindowByName(name);
+        return found && found->Active && found->DockNode;
+    };
+    const auto settle = [&] {
+        for (int i = 0; i < 3; ++i)
+            window.frame();
+    };
+    settle();
+    const std::string preview = studio::panel("preview"), graph = studio::panel("graph");
+    const std::string room = studio::panel("room");
+    EXPECT_TRUE(shown(preview.c_str()));
+    window.panels->open_room("bridge");
+    settle();
+    EXPECT_TRUE(shown(room.c_str()));
+    EXPECT_FALSE(shown(preview.c_str()));
+    EXPECT_FALSE(shown(graph.c_str()));
+    // (A room has no clip to take out.)
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, false);
+    window.frame();
+    EXPECT_FALSE(on.pack.unsaved());
+    // A change to the room is held, and taken back from the room.
+    ASSERT_TRUE(window.panels->run(
+        "room.set_thing",
+        {{"room", "bridge"},
+         {"id", "brass_lamp"},
+         {"values", {{"name", "A brass lamp"}, {"area", {{"box", {1, 1, 9, 9}}}}}}}))
+        << window.panels->hint();
+    window.panels->room_changed();
+    EXPECT_TRUE(on.pack.unsaved());
+    window.panels->show_talk();
+    settle();
+    EXPECT_TRUE(shown(graph.c_str()));
+    EXPECT_FALSE(shown(room.c_str()));
+    window.panels->undo();
+    EXPECT_FALSE(on.pack.unsaved());
+    window.panels->open_room("bridge");
+    settle();
+    EXPECT_TRUE(shown(room.c_str()));
+    EXPECT_FALSE(shown(graph.c_str()));
+    EXPECT_EQ(window.panels->timeline_model()["clips"].size(), clips);
 }
 
 TEST(StudioStage, AChangeNotYetSavedIsShown) {

@@ -76,6 +76,10 @@ core::result<std::vector<std::string>> arguments(const project& pack, const scra
                                  utf8(room.dir() / "mods"),
                                  "--seed",
                                  "1"};
+    if (!what.entry.empty())
+        out.insert(out.end(), {"--entry", what.entry});
+    if (!what.clicks.empty())
+        out.insert(out.end(), {"--clicks", what.clicks});
     if (!what.args.empty())
         out.insert(out.end(), {"--args", what.args});
     if (!what.answers.empty()) {

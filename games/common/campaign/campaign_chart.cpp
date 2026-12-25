@@ -2,6 +2,7 @@
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/campaign/species_ratings.h"
 #include "games/common/combat/fight_shape.h"
+#include "games/common/screens/pilot_screen.h"
 #include "games/common/supply/picture_words.h"
 
 #include <algorithm>
@@ -364,6 +365,11 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
     const auto systems = spawn_cluster(world_, **found);
     const auto player = ensure_player(world_, systems.empty() ? entt::null : systems.front());
     world_.emplace_or_replace<trade::ship_cargo>(player, fresh_cargo());
+    if (const auto page = content_->pilot(); page && new_pilot_) {
+        auto& kept = world_.get<variables>(player);
+        screens::keep_pilot(*page, *new_pilot_, kept.values, kept.texts);
+    }
+    new_pilot_.reset();
     // A ship of the game's own shape carries what its new ship carries as spares and what the
     // game's starting goods put in the hold, as one store of parts.
     if (auto* const ship = ships().player_model().declared()) {
@@ -444,6 +450,17 @@ std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
     if (!fight)
         return chart;
     return stays_after_win(std::move(fight));
+}
+
+std::unique_ptr<ui::screen> campaign::new_game_from_menu(int cluster_index) {
+    const auto page = content_->pilot();
+    if (!page)
+        return begin_new_game(cluster_index);
+    return std::make_unique<screens::pilot_screen>(
+        page, [this, cluster_index](const screens::pilot_choice& chosen) {
+            new_pilot_ = chosen;
+            return begin_new_game(cluster_index);
+        });
 }
 
 std::unique_ptr<ui::screen> campaign::begin_new_game_from(const screens::cockpit_menu_screen& menu, int cluster_index) {

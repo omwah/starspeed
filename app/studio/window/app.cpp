@@ -133,6 +133,27 @@ void app::tell(std::string trouble) {
     hint_bad_ = true;
 }
 
+void app::say(std::string words) {
+    hint_ = std::move(words);
+    hint_bad_ = false;
+}
+
+void app::open_room(const std::string& name, const std::string& select) {
+    leave_scene();
+    space_ = workspace::room;
+    if (!room_)
+        room_ = std::make_unique<room_view>(*this, on_, renderer_);
+    room_->open(name);
+    if (!select.empty())
+        room_->select(select);
+}
+
+void app::room_changed() {
+    can_undo_ = true;
+    scene_stale_ = true;
+    say(tr("hint.changed"));
+}
+
 void app::read_pack() {
     if (const auto info = run("pack.info", json::object(), false))
         pack_name_ = info->value("name", std::string());
@@ -272,11 +293,14 @@ void app::read_scene() {
 }
 
 void app::changed() {
-    // (In the Talk workspace the scene is read again only when it is next shown.)
-    if (space_ == workspace::talk) {
+    // (In the other workspaces the scene is read again only when it is next shown.)
+    if (space_ != workspace::scene) {
         scene_stale_ = true;
         read_pack();
-        talk_->reload();
+        if (space_ == workspace::talk)
+            talk_->reload();
+        else
+            room_->open({});
         return;
     }
     // (The set is read by the game as the scene starts, but the changes not yet saved are only
@@ -289,14 +313,18 @@ void app::changed() {
     scene_stale_ = false;
 }
 
-void app::show_talk(const std::string& name, const std::string& state) {
-    space_ = workspace::talk;
+void app::leave_scene() {
     playing_ = false;
-    // (The scene's preview is not heard here, and what of it still waits to be is dropped.)
+    // (The scene's preview is not heard elsewhere, and what of it still waits to be is dropped.)
     if (stage_)
         stage_->listen({});
     if (device_)
         SDL_ClearAudioStream(device_);
+}
+
+void app::show_talk(const std::string& name, const std::string& state) {
+    leave_scene();
+    space_ = workspace::talk;
     if (!name.empty())
         talk_->open(name, state);
     else
@@ -387,7 +415,8 @@ void app::advance() {
 void app::watch_files() {
     const auto now = clock_type::now();
     // (A talk watches its own files; the scene's is looked at again when it is next shown.)
-    if (space_ != workspace::scene || scene_.empty() || !set_time_ || now - watched_ < std::chrono::milliseconds(700))
+    if (space_ != workspace::scene || scene_.empty() || !set_time_ ||
+        now - watched_ < std::chrono::milliseconds(700))
         return;
     watched_ = now;
     std::error_code error;
@@ -482,7 +511,7 @@ void app::keys() {
         redo();
     if (pressed(ImGuiKey_F5))
         reload();
-    // (The rest is the scene's: a talk has no clip to take out and no time line.)
+    // (The rest is the scene's: a talk and a room have no clip to take out and no time line.)
     if (space_ != workspace::scene)
         return;
     if (chosen_.what == selection::kind::clip && !model_.is_null() && pressed(ImGuiKey_Delete)) {
@@ -515,6 +544,8 @@ void app::frame() {
     dock();
     if (space_ == workspace::talk) {
         talk_->frame();
+    } else if (space_ == workspace::room) {
+        room_->frame();
     } else {
         if (scene_stale_)
             changed();

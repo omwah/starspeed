@@ -5,6 +5,7 @@
 #include "content/content.h"
 #include "engine/render/gpu_surface.h"
 #include "studio/core/commands.h"
+#include "studio/window/room_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/theme.h"
 #include "studio/window/timeline.h"
@@ -30,7 +31,7 @@ inline constexpr double ticks_a_second = 70.0;
 class talk_view;
 
 /// The kind of work the window shows.
-enum class workspace { scene, talk };
+enum class workspace { scene, talk, room };
 
 /// A panel's name to Dear ImGui: its words, and an id that stays the same in every language.
 std::string panel(const char* which);
@@ -89,6 +90,13 @@ public:
     /// Shows `trouble` in the hint bar.
     void tell(std::string trouble);
     const std::string& hint() const { return hint_; }
+    /// Shows `words` in the hint bar.
+    void say(std::string words);
+    /// Turns to the Room workspace, with the room `name` (empty: the pack's first) and the thing
+    /// `select` of it.
+    void open_room(const std::string& name, const std::string& select = {});
+    /// After a change to a room.
+    void room_changed();
 
     void open_scene(const std::string& name);
     void seek(std::int64_t tick);
@@ -124,6 +132,8 @@ private:
     friend class talk_view;
     void read_pack();
     void read_scene();
+    /// Stops what the scene plays, as another workspace is shown.
+    void leave_scene();
     void open_stage();
     void refresh_picture();
     void watch_files();
@@ -136,6 +146,7 @@ private:
     void menu_and_transport();
     void hint_bar();
     void dock();
+    static void arrange_scene(ImGuiID space, ImVec2 size);
     void browser();
     void preview();
     void inspector();
@@ -166,8 +177,8 @@ private:
     std::string scene_;
     json set_;                ///< its set file (null: none, or one the game does not read)
     std::string set_trouble_; ///< why the game does not read it
-    std::string given_;   ///< what its script is given, as JSON text
-    std::string answers_; ///< the answers taken at its choices, as `1,2` (empty: the defaults)
+    std::string given_;       ///< what its script is given, as JSON text
+    std::string answers_;     ///< the answers taken at its choices, as `1,2` (empty: the defaults)
     scene_timeline timeline_;
     std::string timeline_trouble_;
     std::unique_ptr<stage> stage_;
@@ -183,6 +194,7 @@ private:
     float beats_a_minute_ = 120;
     float zoom_ = 0; ///< points a tick in the playlist (0: the whole scene fits)
 
+    std::unique_ptr<room_view> room_;
     texture picture_, asset_;
     std::string asset_shown_;
     selection chosen_;

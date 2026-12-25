@@ -24,6 +24,7 @@ terminal.
 | `scene3d(name, opts, fn)` | registers a [3D scene](scenes-3d.md) (`opts` may be left out); in the main script only |
 | `play_scene3d(name, args, opts)` | asks for a 3D scene to be played (a [request](#what-a-handler-may-ask-for)); answers whether it asked |
 | `room(name, opts, fn)` | registers a [room](rooms.md) (`opts` may be left out); in the main script only |
+| `room_add(name, fn)` | adds to a [room](rooms.md#registering-a-room) another of the mod's scripts registers; in the main chunk only |
 | `room_open(name, args, opts)` | asks for a room to be entered (a [request](#what-a-handler-may-ask-for)), by `opts.entry` where given |
 | `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in |
 | `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
@@ -637,6 +638,7 @@ The layout records a game's content may give, one page each:
 - [a conversation's words](dialogue.md) (`words/<speaker>.json`)
 - [a conversation's graph](dialogue-graph.md) (`dialog/<graph>.json` and the index of conversations)
 - [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)
+- [the pilot of a new game](pilot.md) (`pilot.json`)
 - [the words and choice boxes of 3D scenes](layouts-boxes.md) (`layouts/boxes.json`)
 
 What a game's own words, pictures and tables are called is the game's business; the names the screens ask for are

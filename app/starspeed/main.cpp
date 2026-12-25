@@ -1188,6 +1188,9 @@ int launch(int argc, char** argv) {
             return 1;
         }
         static_cast<void>(engine->start_new_game(games::common::walk_cluster_of(files)));
+        // (What the scripts asked to have opened as the game began, its opening scene, is not for a
+        // room tried alone: it would be played over it.)
+        (*host)->requests()->drop_openings();
         if (o.scene3d_answers)
             engine->set_room_answers(*o.scene3d_answers);
         std::string why;

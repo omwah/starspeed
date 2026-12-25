@@ -159,3 +159,6 @@ end)
 
 -- The game's own 3D scenes, and the moments they are played at.
 require("scripts.scenes")
+
+-- The ark's bridge, a room to walk about.
+require("scripts.bridge")

@@ -206,6 +206,15 @@ std::vector<vars_map> starts_of(const games::dialog::conversation& graph) {
             }
             out.push_back(std::move(v));
         }
+    // (One loan aboard, and two: the bases hold all of them or none.)
+    for (const std::vector<const char*>& held :
+         {std::vector<const char*>{"tide_chart"}, {"keel_weld", "wake_line"}}) {
+        auto v = bases.front();
+        for (const char* loan : held)
+            v[std::string("have.") + loan] = 1;
+        v["species.5.met"] = 1;
+        out.push_back(std::move(v));
+    }
     for (const auto& base : {bases.front(), bases[1], bases[3], bases.back()})
         for (const auto& [name, value] : asked) {
             if (name.starts_with("have.") || name == "ebb.place")

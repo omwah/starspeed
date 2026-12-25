@@ -1264,6 +1264,9 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
     a.font = menu.layout.over_cockpit() ? message_font_ : menu.font;
     // (From the first menu there is no cockpit under the dialog: it shows what that menu does.)
     a.instruments = cockpits().cockpit_shown().expired() ? menu.instruments : instruments();
+    // (A game that has a pilot shows each saved game's pilot beside it.)
+    if (const auto page = content_->pilot())
+        a.note = [this, page](const std::string& name) { return saved_pilot(name); };
     const std::string title = dialog_words_[saving ? 4 : 6];
     // (Where it saves from: the screen that asked, else the cockpit.)
     const auto site = std::exchange(save_site_, std::nullopt);

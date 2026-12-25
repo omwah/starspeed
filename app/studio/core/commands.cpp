@@ -1,11 +1,11 @@
 #include "studio/core/commands.h"
-#include "studio/core/command_table.h"
 
 #include "games/builtin_modules.h"
 #include "games/wide/pack/pack_manifest.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "pack/pack_tool.h"
+#include "studio/core/command_table.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/preview.h"
@@ -829,6 +829,7 @@ const std::vector<command>& commands() {
                  return json::object();
              }}};
         add_timeline_commands(made);
+        add_room_commands(made);
         return made;
     }();
     return all;
@@ -839,6 +840,7 @@ std::string_view type_words(type kind) {
            : kind == type::whole  ? "whole number"
            : kind == type::object ? "object"
            : kind == type::list   ? "list"
+           : kind == type::flag   ? "true or false"
                                   : "any";
 }
 
@@ -847,6 +849,7 @@ bool is_of(const json& value, type kind) {
            : kind == type::whole  ? value.is_number_integer()
            : kind == type::object ? value.is_object()
            : kind == type::list   ? value.is_array()
+           : kind == type::flag   ? value.is_boolean()
                                   : true;
 }
 

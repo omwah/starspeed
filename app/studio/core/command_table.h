@@ -12,7 +12,7 @@
 namespace starspeed::studio {
 
 /// The kind of an argument of a command.
-enum class type { text, whole, object, list, any };
+enum class type { text, whole, object, list, flag, any };
 
 struct argument {
     std::string_view name;
@@ -35,11 +35,13 @@ core::result<std::string> text_of(const project& pack, const std::string& path);
 
 /// Holds the change of the files of `after` (path, text) as one step of `command`, and says which
 /// files it changed.
-core::result<nlohmann::ordered_json>
-hold(studio_session& on, const std::string& command,
-     std::vector<std::pair<std::string, std::string>> after);
+core::result<nlohmann::ordered_json> hold(studio_session& on, const std::string& command,
+                                          std::vector<std::pair<std::string, std::string>> after);
 
 /// Adds the commands of timelines (timeline_commands.cpp).
 void add_timeline_commands(std::vector<command>& all);
+
+/// Adds the commands of rooms (room_commands.cpp).
+void add_room_commands(std::vector<command>& all);
 
 } // namespace starspeed::studio

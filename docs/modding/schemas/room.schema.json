@@ -8,9 +8,11 @@
   "properties": {
     "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit').", "type": "integer", "enum": [1, 2, 3]},
     "space": {"description": "The space the room is laid out in, two whole numbers across and down (default: the backdrop's size, else 320 by 200).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 16, "maximum": 4096}},
+    "made_by": {"description": "The script or tool that writes this file, such as \"tools/bridge_room.py\". The game does nothing with it; the studio then leaves the file alone.", "type": "string"},
     "shape": {"description": "The pixels' shape: \"tall\" (the default) or \"square\".", "enum": ["tall", "square"]},
     "backdrop": {"description": "A picture of pictures/ drawn behind everything, from the top left corner (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "colour": {"description": "The palette entry under everything (default 0).", "type": "integer", "minimum": 0, "maximum": 255},
+    "outline": {"description": "false: no frame is drawn about what the keys or a pad chose; its name still shows (default true).", "type": "boolean"},
     "seed": {"description": "The room's own random numbers' seed, with the script's (default 1).", "type": "integer", "minimum": 0, "maximum": 2147483647},
     "objects": {
       "description": "The objects the room starts with, drawn in the order of their layers, then of their baselines (their places' down where they give none), then as listed. At most 4096, actors counted.",
@@ -97,6 +99,7 @@
         "facing": {"description": "The way it faces as the room is entered (default \"s\").", "$ref": "#/$defs/facing"},
         "speed": {"description": "Units a second it walks, at a scale of 100 percent (default 100).", "type": "integer", "minimum": 1, "maximum": 65536},
         "player": {"description": "true: the player's actor, walked by a click on the floor and to an object's 'walk_to'.", "type": "boolean"},
+        "pilot": {"description": "true: it wears the chosen pilot's costume (pilot.json), in its chosen colours, in place of 'costume', which a game without a pilot wears.", "type": "boolean"},
         "layer": {"type": "integer", "minimum": -65536, "maximum": 65536},
         "shown": {"type": "boolean"},
         "scaled": {"description": "false: always drawn at 100 percent (default true).", "type": "boolean"},

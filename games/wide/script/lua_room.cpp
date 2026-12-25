@@ -2,6 +2,7 @@
 #include "games/wide/script/lua_room.h"
 
 #include "games/common/script/lua_store.h"
+#include "games/common/sequence/front_json.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/room_state.h"
 #include "games/wide/script/lua_args.h"
@@ -74,6 +75,8 @@ struct lua_rooms {
     std::weak_ptr<const void> there;
     std::map<std::string, registered, std::less<>> rooms;
     std::vector<std::string> order; ///< the names, as they were registered
+    /// What `room_add` adds to a room's playing, by the room's name, in the order added.
+    std::map<std::string, std::vector<std::pair<lua_mod*, int>>, std::less<>> added;
     std::map<lua_mod*, mod_calls> calls;
     /// The game's variables (null: no game is being played).
     std::function<hooks::variable_map*()> variables;
@@ -168,6 +171,23 @@ public:
         if (!make_tables())
             return fail("its tables could not be made");
         lua_State* const l = room_.mod->state();
+        // (What was added to the room runs first, so that the room's own function has the last
+        // word on an object's handlers.)
+        if (const auto more = state_->added.find(name_); more != state_->added.end())
+            for (const auto& [mod, function] : more->second) {
+                if (mod != room_.mod) {
+                    state_->runtime.log(mod->id(), "ss.room_add: the room '" + name_ +
+                                                       "' is another mod's, so nothing is added "
+                                                       "to it");
+                    continue;
+                }
+                thread first;
+                first.blocking = true;
+                lua_rawgeti(l, LUA_REGISTRYINDEX, function);
+                first.function = luaL_ref(l, LUA_REGISTRYINDEX);
+                first.arguments = {copy_ref(l, r_), copy_ref(l, args_)};
+                threads_.push_back(std::move(first));
+            }
         thread t;
         t.blocking = true;
         lua_rawgeti(l, LUA_REGISTRYINDEX, room_.function);
@@ -848,6 +868,31 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         d->face_toward(slot, x, y);
         return 0;
     });
+    method("dress", [actor_at](lua_State* l) {
+        constexpr const char* call = "a:dress";
+        const auto [d, slot] = actor_at(l, 1, call);
+        const auto costume = text_at(l, 2, call, "a costume (a sprite of sprites/)");
+        if (!sequence::plain_name(costume))
+            return luaL_error(l, "%s: a costume is a sprite of sprites/ (letters, digits, _ and -)",
+                              call);
+        if (auto done = d->dress(slot, costume); !done)
+            return luaL_error(l, "%s: %s", call, done.error().message.c_str());
+        return 0;
+    });
+    method("keep_ground", [actor_at](lua_State* l) {
+        constexpr const char* call = "a:keep_ground";
+        const auto [d, slot] = actor_at(l, 1, call);
+        int half[2] = {};
+        for (int k = 0; k < 2; ++k) {
+            if (!lua_isinteger(l, 2 + k) || lua_tointeger(l, 2 + k) < 0 ||
+                lua_tointeger(l, 2 + k) > 4096)
+                return luaL_error(l, "%s: how far across and down are whole numbers, 0 to 4096",
+                                  call);
+            half[k] = static_cast<int>(lua_tointeger(l, 2 + k));
+        }
+        d->keep_ground(slot, half[0], half[1]);
+        return 0;
+    });
     method("facing", [actor_at](lua_State* l) {
         const auto [d, slot] = actor_at(l, 1, "a:facing");
         const auto name = room::facing_name(d->at(slot).faces);
@@ -1464,6 +1509,14 @@ void forget_rooms(lua_rooms& state, const lua_mod& mod) {
             for (const int ref : {room.function, room.on_leave})
                 luaL_unref(room.mod->state(), LUA_REGISTRYINDEX, ref);
     std::erase_if(state.rooms, [&](const auto& entry) { return entry.second.mod == &mod; });
+    for (auto& [name, list] : state.added)
+        std::erase_if(list, [&](const auto& one) {
+            if (one.first != &mod)
+                return false;
+            if (one.first->state())
+                luaL_unref(one.first->state(), LUA_REGISTRYINDEX, one.second);
+            return true;
+        });
     std::erase_if(state.order,
                   [&](const std::string& name) { return !state.rooms.contains(name); });
 }
@@ -1476,6 +1529,21 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
                 const std::function<void(std::string_view)>& unsettled) {
     give_calls(state, mod);
     lua_rooms* const st = state.get();
+    mod.define("room_add", [st, &mod, unsettled](lua_State* l) {
+        unsettled("room_add");
+        const char* const name = luaL_checkstring(l, 1);
+        luaL_checktype(l, 2, LUA_TFUNCTION);
+        if (!mod.loading())
+            return luaL_error(l, "ss.room_add is for the mod's main chunk");
+        if (!room::room_name(name))
+            return luaL_error(l,
+                              "ss.room_add: '%s' is no name of a room (1 to 24 lower case "
+                              "letters, digits and '_', starting with a letter)",
+                              name);
+        lua_pushvalue(l, 2);
+        st->added[name].emplace_back(&mod, luaL_ref(l, LUA_REGISTRYINDEX));
+        return 0;
+    });
     mod.define("room", [st, &mod, unsettled](lua_State* l) {
         unsettled("room");
         constexpr const char* call = "ss.room";

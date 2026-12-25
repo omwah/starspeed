@@ -222,7 +222,7 @@ kind `sprite` a conversation names. *Errors*, each naming the file and the place
   menus) in entries 1-255: ...`);
 - a pack with a sprite or a sprite speaker whose `game.toml` does not say `format = 3` or later.
 
-*Warnings*: a sprite that no speaker, no layer and no room's set file names (the game never shows it; a room's
+*Warnings*: a sprite that no speaker, no layer, no room's set file and no suit of [pilot.json](pilot.md) names (the game never shows it; a room's
 script may still make an object of it), a sheet on
 another palette than the pack's (as for every picture), and a `sprites/<name>.json` that is not what
 the `sprites/<name>.ase` beside it imports to (`is not what sprites/warden.ase imports to (frame 0

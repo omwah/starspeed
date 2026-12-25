@@ -172,6 +172,9 @@ const written_kind written[] = {
      "extra_buttons", "", "extra_buttons"},
     {"boxes", "the words and choice boxes", "boxes.schema.json", "layouts/boxes.json", false, "",
      "", "", true},
+    {"pilot", "what a new game asks of its pilot", "pilot.schema.json", "pilot.json", false,
+     "words names suits", "",
+     "background words:object name_length:integer names:array suits:objects"},
     {"window pages layout", "a window pages layout", "window_pages.schema.json",
      "layouts/window_pages.json", false, "", "",
      "space shape window:array backdrop clear:integer menu:object file_dialog:object status_page "
@@ -237,7 +240,8 @@ const written_kind written[] = {
      "bodies:objects cameras:object cockpits:object boxes:object paths:object"},
     {"room", "a room", "room.schema.json", "rooms/*.json", false, "format",
      "objects backdrop walkable actors entries",
-     "format:integer space:array shape backdrop:string colour:integer seed objects:objects "
+     "format:integer made_by:string space:array shape backdrop:string colour:integer outline seed "
+     "objects:objects "
      "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects"},
     {"sequence", "a sequence", "sequence.schema.json", "sequences/*.json", false, "steps", "",
      "space:array shape steps:array"},

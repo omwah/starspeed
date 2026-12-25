@@ -3,7 +3,7 @@
 The editor of packs' scenes. It works on a pack's own files and has no format of its own. What there is of it so far
 is its core and its command line: it looks at a pack, changes the set files of 3D scenes and rooms, edits conversations, takes a change
 back, copies a 3D scene, checks the pack and draws a moment of a scene or a room to a picture. It has a first window for
-3D scenes and conversations, described [below](#the-window).
+3D scenes, conversations and rooms, described [below](#the-window).
 
 ```
 starspeed-studio [--by NAME] [--game FILE] [--history DIR] <pack dir> <command> [name=value ...]
@@ -43,6 +43,8 @@ A command that changes the pack saves it at once. `session` reads one command a 
 | `pattern.add`, `pattern.set`, `pattern.copy`, `pattern.remove` | patterns: clips used in several places |
 | `render` | the picture of a scene or a room after a tick, or after each of several |
 | `scene.log` | the calls a 3D scene makes, each with its tick (`--log`) |
+| `room.info`, `room.click` and the others | what a [room](#rooms) holds and does |
+| `talk.list`, `talk.show` and the others | the [conversations](#conversations) |
 | `history`, `undo`, `redo`, `save`, `discard` | the changes made |
 
 The pictures and the log are made by `starspeed` itself (the one beside `starspeed-studio`, or `--game`), with no
@@ -124,15 +126,53 @@ pack's own, by their names in `cues.json`: making them is done outside the studi
 A timeline has no clips yet for words, choices, fades of the picture, cockpits, blows or the drive's glow: a scene
 that needs them is written by hand.
 
+## Rooms
+
+| Command | What it does |
+|---|---|
+| `room.info` | a room's set, its things (objects and actors), what a click on each does, and what is wrong |
+| `room.set_thing`, `room.remove_thing` | changes, adds or takes away an object, an actor (it has a `costume`) or, with `entry=true`, an entry |
+| `room.set` | the room's own keys: `outline`, `backdrop`, `walkable`, `walk_behinds`, `scale` |
+| `room.click` | the steps a click on a thing takes (without `steps`, shows them; an empty list takes them away) |
+| `room.triggers` | what happens by itself: as the room is entered, or again and again |
+| `room.copy`, `room.new` | a room of the studio's own, from another room or on a picture of `pictures/` |
+| `room.try` | a picture of the room after a click on a thing, as the game plays it |
+
+```
+starspeed-studio my-pack room.set_thing room=bridge id=brass_lamp values='{"name": "A brass lamp", "area": {"box": [1050, 800, 90, 90]}, "walk_to": [1010, 900]}'
+starspeed-studio my-pack room.click room=bridge id=brass_lamp steps='[{"do": "say", "text": "Somebody keeps it polished."}]'
+starspeed-studio my-pack room.try room=bridge id=brass_lamp out=lamp.png
+```
+
+A **step** is one of `say` (`text`, `by`), `face` (`who`, `facing`), `walk` (`who`, `to`), `state` (`of`, `state`),
+`play` (`of`, `tag`, `wait`), `show` and `hide` (`of`), `sound` (`cue`), `wait` (`ticks`), `set` (a room variable:
+`var`, `to`), `go` (`room`, `entry`), `leave` and `talk` (`with`, `species`). Any step takes `"if": {"var": name,
+"is": n}` (or `"not"`, `"at_least"`, `"below"`); a name with a `.` in it is a game variable, any other one of the
+room's own. A **trigger** is `{"when": "enter", "entry": name, "first": true, "steps": [...]}` or `{"when": "every",
+"ticks": 700, "steps": [...]}`. Nothing happens yet when somebody walks to a place.
+
+The studio keeps a room's steps and triggers in `scripts/studio/room_<name>.lua`: plain Lua, with the same held as
+data in its second line. Where a script a person wrote registers the room, the studio's script adds to it with
+[`room_add`](rooms.md#registering-a-room): it can answer clicks on things that script does not answer (where both
+do, the person's script wins), and it cannot declare talks.
+
+**Set files made by something else.** A set file with `made_by` (a generator writes it) or with a Tiled map beside it
+(`rooms/<name>.tmj`) would be written over, so the studio never changes it. New objects for such a room go into the
+studio's script; moving or removing what is there is done in the generator or in Tiled, or in a copy (`room.copy`
+takes the `made_by` away and leaves the map behind).
+
 ## The window
 
 ```
 starspeed-studio my-pack
 starspeed-studio [options] my-pack window [scene=NAME] [tick=N]
+starspeed-studio [options] my-pack window talk=NAME [state=NAME]
+starspeed-studio [options] my-pack window room=NAME [select=ID]
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
-runs at the bottom. What there is of it:
+runs at the bottom. It has one workspace each for scenes, conversations and rooms, chosen at the top; each keeps its
+own arrangement of panels. The scene's:
 
 - **Browser:** the pack's scenes, the bodies and cameras of the scene chosen, and its files.
 - **Preview:** the scene's own cameras, drawn by the game itself at the moment chosen, with its sounds and music
@@ -148,15 +188,23 @@ runs at the bottom. What there is of it:
 - **Transport:** play, pause, loop, undo, redo, what the checker says, and Play in the game (with the pack as saved).
 
 In the scene's workspace Space plays, Home goes to the start and the arrows step a tick, a second with Shift. In
-both workspaces Ctrl+S saves, Ctrl+Z and Ctrl+Y undo and redo, and F5 reads the pack again. A set file changed by something else is noticed and read again. Panels can
+every workspace Ctrl+S saves, Ctrl+Z and Ctrl+Y undo and redo, and F5 reads the pack again. A scene's set file or a
+conversation changed by something else is noticed and read again; a room is read again with F5. Panels can
 be dragged to dock elsewhere or float in the window, and are found as they were left.
 
-There is no free view of the stage, no moving of things with the mouse, and no rooms or encounters yet.
-Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans Mono
-([their licences](../../../app/studio/fonts/README.md)).
+**Room** (at the top) shows a room as the game draws it, with its floor (and holes), its things and what hides the
+pilot laid over it. Choose a thing to see its values and the steps a click takes; drag it, the place the pilot stands
+to use it, an entry, or a corner of the floor or of what hides. Add a thing draws a new one with a box; Show what a
+click does draws the room after the click. With no thing chosen, the inspector has the room's outline setting, what
+happens by itself and Copy. What the studio may not change is greyed, with the reason.
 
-`window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID` or
-`select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `language=CODE`).
+There is no free view of a scene's stage, no moving of a scene's things with the mouse, and no encounters yet.
+Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
+Mono ([their licences](../../../app/studio/fonts/README.md)).
+
+`window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID`,
+`select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `language=CODE`), with `talk=NAME [state=NAME]` the
+Talk workspace, and with `room=NAME [select=ID]` the Room workspace.
 
 ### Words
 

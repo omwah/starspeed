@@ -469,7 +469,55 @@ std::size_t walk_map::bends(int area) const {
     return graphs_[static_cast<std::size_t>(area)].nodes.size();
 }
 
-walk_path walk_map::find(walk_point from, walk_point to, walk_work& work) const {
+bool clear_of(const std::vector<std::vector<walk_point>>& bars, walk_point a, walk_point b,
+              walk_work* work) {
+    return std::ranges::all_of(bars, [&](const ring& bar) {
+        const auto outside = [&](i64 x2, i64 y2) { return locate(bar, x2, y2) != place::inside; };
+        return a == b ? outside(2 * static_cast<i64>(a.first), 2 * static_cast<i64>(a.second))
+                      : stays({&bar}, a, b, outside, work);
+    });
+}
+
+walk_map::graph walk_map::barred(int area, const std::vector<std::vector<walk_point>>& bars,
+                                 walk_work& work) const {
+    const auto& whole = graphs_[static_cast<std::size_t>(area)];
+    graph out;
+    std::vector<int> now(whole.nodes.size(), -1);
+    for (std::size_t i = 0; i < whole.nodes.size(); ++i)
+        if (clear_of(bars, whole.nodes[i], whole.nodes[i], &work)) {
+            now[i] = static_cast<int>(out.nodes.size());
+            out.nodes.push_back(whole.nodes[i]);
+        }
+    const std::size_t corners = out.nodes.size();
+    out.edges.resize(corners);
+    for (std::size_t i = 0; i < whole.nodes.size(); ++i) {
+        if (now[i] < 0)
+            continue;
+        for (const auto& [next, cost] : whole.edges[i]) {
+            const int to = now[static_cast<std::size_t>(next)];
+            if (to >= 0 &&
+                clear_of(bars, whole.nodes[i], whole.nodes[static_cast<std::size_t>(next)], &work))
+                out.edges[static_cast<std::size_t>(now[i])].emplace_back(to, cost);
+        }
+    }
+    for (const auto& bar : bars)
+        for (const auto& corner : bar)
+            if (inside(area, corner) && clear_of(bars, corner, corner, &work))
+                out.nodes.push_back(corner);
+    out.edges.resize(out.nodes.size());
+    for (std::size_t i = corners; i < out.nodes.size(); ++i)
+        for (std::size_t k = 0; k < i && !work.over(); ++k)
+            if (sees(area, out.nodes[i], out.nodes[k], &work) &&
+                clear_of(bars, out.nodes[i], out.nodes[k], &work)) {
+                const i64 cost = sixteenths(out.nodes[i], out.nodes[k]);
+                out.edges[i].emplace_back(static_cast<int>(k), cost);
+                out.edges[k].emplace_back(static_cast<int>(i), cost);
+            }
+    return out;
+}
+
+walk_path walk_map::find(walk_point from, walk_point to, walk_work& work,
+                         const std::vector<std::vector<walk_point>>& bars) const {
     walk_path out;
     const auto given_up = [] {
         walk_path none;
@@ -493,7 +541,10 @@ walk_path walk_map::find(walk_point from, walk_point to, walk_work& work) const 
         out.reaches = exact;
         return out;
     }
-    const bool straight = sees(area, start, target, &work);
+    const auto open = [&](walk_point a, walk_point b) {
+        return sees(area, a, b, &work) && clear_of(bars, a, b, &work);
+    };
+    const bool straight = open(start, target);
     if (work.over())
         return given_up();
     if (straight) {
@@ -503,15 +554,18 @@ walk_path walk_map::find(walk_point from, walk_point to, walk_work& work) const 
     }
     // The shortest way over the corners, from the start (`n`) to the target (`n + 1`): each step
     // the nearest node not yet settled (the first listed, of nodes as near).
-    const auto& g = graphs_[static_cast<std::size_t>(area)];
+    const graph with_bars = bars.empty() ? graph{} : barred(area, bars, work);
+    if (work.over())
+        return given_up();
+    const auto& g = bars.empty() ? graphs_[static_cast<std::size_t>(area)] : with_bars;
     const std::size_t n = g.nodes.size();
     const std::size_t s = n, t = n + 1;
     const auto node = [&](std::size_t i) { return i < n ? g.nodes[i] : i == s ? start : target; };
     std::vector<i64> from_start(n, -1), to_target(n, -1);
     for (std::size_t i = 0; i < n; ++i) {
-        if (sees(area, start, g.nodes[i], &work))
+        if (open(start, g.nodes[i]))
             from_start[i] = sixteenths(start, g.nodes[i]);
-        if (sees(area, g.nodes[i], target, &work))
+        if (open(g.nodes[i], target))
             to_target[i] = sixteenths(g.nodes[i], target);
         if (work.over())
             return given_up();
