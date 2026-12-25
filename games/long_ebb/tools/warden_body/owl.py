@@ -1,5 +1,5 @@
 """The Warden's owl-like faces: a mask with a dished disc about each eye, a small beak and no lips. Three kinds (KINDS); the
-head's own space, as lib/warden.py has it (it looks along -y; a unit is figure.HEAD metres)."""
+head's own space, as tools/warden.py has it (it looks along -y; a unit is figure.HEAD metres)."""
 import math
 
 import numpy as np

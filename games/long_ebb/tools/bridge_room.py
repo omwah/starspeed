@@ -982,7 +982,8 @@ def desk(M):
     import bpy
     import blend as B
     before = set(bpy.data.objects)
-    warden_figure.build(0)
+    warden_figure.build({})
+    warden_figure.lamps()
     made = set(bpy.data.objects) - before
     # (Its figure is all that hangs from a joint: it is not of the desk.)
     for o in [o for o in made if o.parent or (o.type == "EMPTY" and o.children)]:

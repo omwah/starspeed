@@ -110,7 +110,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `sprites/vellid.png` | 2560 x 1920 | the Vellid keeper's nine frames of 640 x 640, four to a row |
 | `sprites/orrow.png` | 2560 x 1280 | the Orrow smith's eight frames of 640 x 640, four to a row |
 | `sprites/sesh.png` | 2560 x 1920 | the Sesh rider's nine frames of 640 x 640, four to a row |
-| `sprites/warden.png` | 3840 x 1920 | the Warden's eighteen frames of 640 x 640, six to a row |
+| `sprites/warden.png` | 3840 x 3840 | the Warden's thirty-six frames of 640 x 640, six to a row |
 
 ## The craft's views (`tools/craft_art.py`, `places.CRAFTS`)
 
@@ -460,29 +460,27 @@ was said, split in two, `talk` the loop's frames with the jaw open and `idle` th
 as long as the loop showed it (the loop's entries were TICKS steps of the scene, a step two ticks of the 18.2 Hz
 clock: the Warden's 77 of the game's 70 Hz ticks, the Vellid's and the Orrow's 154, the Sesh's 138). No pixel is
 new: the sheets are the flip-books' pictures as they were, byte for byte, and a frame the loop never showed is in
-neither tag. The Warden is the exception: its mouth is kept shut on purpose (`SHUT` in the script), so its sprite
-holds only the jaw-shut frames and both of its tags play them. `scenes/2d/<terrain>.json` gives the picture's size and the two runs of colours to turn. The engine
+neither tag. The Warden is the exception: its frames are
+new ones and `tools/warden_call.py` gives both its turns, in the game's ticks. `scenes/2d/<terrain>.json` gives the picture's size and the two runs of colours to turn. The engine
 reads both (a sprite speaker and a terrain scene).
 
-## The Warden (`tools/warden.py`)
+## The Warden (`tools/warden_body/`)
 
 The Warden is the steward of the *Patient Hand*: a machine the first crew built to keep the ark, which has kept it
 through every crew since. Her people live below, out of the player's sight; it keeps the bridge, with the ark's other
 machines. It wears what the last captain left it. That is the whole
 figure, and each part of it is there to say so:
 
-- **The mask.** Its face is white enamel, glazed and crazed with age, with a man's brow, nose and mouth and nothing
-  of a man's softness. It broke once, from the brow across the corner of the left eye to the cheek, and was mended
-  with a brass seam, not replaced: the ark mends, it does not replace. The jaw is a puppet's, cut square out of the
-  mask, and drops when it speaks; an amber grille behind it is lit by the voice. The eyes are amber lenses in the
-  mask's hollows, with lids cut from the same surface that close, droop or slant.
+- **The face.** An owl's: a glazed mask, tawny and spotted, with a dished disc of enamel vanes about each eye, a small
+  brass beak and no lips. The eyes are large and warm, nearly all iris and pupil, with lids that blink, droop or slant.
+  The jaw is a plate of its own that turns on two brass pins, and opens as it speaks.
 - **The cap and the cloth.** A captain's cap, the crown standing higher in front, a patent peak, the ark's badge (an
   open hand) in brass; a tall collar lined in rust red; a short watch mantle of dark blue piped in tarnished braid,
   held at the throat by a clasp that is a lamp; under it a slate coat with brass buttons and a sewn patch. The lamp
   swells and fades as the figure breathes, and is the thing a relieved hand is laid on.
 - **The arms.** The left still has its sleeve, with three service stripes over the cuff. The right lost its sleeve
-  long ago and is bare: a brass upper sleeve on steel rods, a round elbow, a tapered forearm with a cable. Both
-  hands are brass bones on steel knuckles, large enough to read, and do the talking the mask cannot.
+  long ago and is bare: plates of the mask's own glaze over iron, mended with brass. Both hands are brass bones on
+  steel knuckles, large enough to read.
 - **The desk.** A chart desk whose board slopes to the room: three rows of keys, two dials, a glass with the days
   marked on it, a speaking tube, and the ark's plate on its front. The desk is part of every frame, so that the
   hands can lie on it.
@@ -490,32 +488,37 @@ figure, and each part of it is there to say so:
   render, and three are added: a warm work lamp from the upper left that models the mask, a cold fill from the
   right, and a warm edge from behind. The keys light the hands from below.
 
-The figure is made in a space of its own and set in the bridge's a little larger (the head larger again, since the
-face is what is looked at), so that head, mantle and desk fill the 640 x 640 place and nothing of it touches the
-place's edge. The cables that feed it come down from the ceiling in the terrain's picture and end behind its cap.
+The figure is the one that walks about the bridge ("The bridge as a room", below): `figure.py` builds it once, with
+the head of `tools/warden.py`, and moves it from pose to pose. Here it stands behind the desk of `tools/warden.py`, larger
+than the desk's own measure (`NEAR` in `call_warden.py`), since the face is what is looked at, and nothing of it touches the
+edge of the 640 x 640 place. The cables that feed it come down from the ceiling in the terrain's picture and end behind its cap.
 
-`POSES` in `warden.py` is the list of frames; a pose names only what differs from standing at rest (`REST`):
+`tools/warden_call.py` lists the frames and the two turns:
 
 | Frames | What they are for |
 |---|---|
-| 0 to 2 | standing, breathing out to in: the shoulders and the mantle rise, the lamp swells |
-| 3 | a blink |
-| 4 to 6 | speaking: the jaw at three openings, the head nodding and tilting |
-| 7 to 9 | the bare hand comes up and counts three (the three loans): speaking, then held |
-| 10, 11 | grave: the head bowed, the lids low and slanted, eyes and lamp dimmed; silent, then speaking |
-| 12 | looking away to the window and the dust |
-| 13, 14 | hurried: bent to the desk, both hands at the keys, the lids hard |
-| 15 | the hand-over: both hands open, palms up, the head raised |
-| 16, 17 | relieved: the sleeved hand laid on the lamp, the head back and tilted, the lamp at its brightest |
+| `rest`, `half`, `full` | standing, breathing out to in: the shoulders and the mantle rise, the lamp swells |
+| `lids`, `blink`, `left`, `right` | the lids half shut and shut, and a glance to each side |
+| `turn`, `window` | looking away to the window and the dust |
+| `grave` | the head bowed, the lids low and slanted, the lamp dimmed |
+| `heart_up`, `heart` | the sleeved hand laid on the lamp, the head tilted, the lamp at its brightest |
+| `front_0` to `front_5` | speaking, both hands on the desk: six shapes of the mouth (shut, it is `half`) |
+| `hand_up`, `hand_0` to `hand_5` | speaking, the bare hand up and counting three |
+| `side_0` to `side_4` | speaking, the head turned a little to the other side |
+| `open_up`, `open_0` to `open_4` | speaking, both hands open, palms up |
 
-`LOOP` is one long turn through all of these with breathing between: the states of the Warden's talk are all passed
-through in the order the story meets them. As a sprite, the Warden's mouth is deliberately kept shut: only the
-frames with the jaw shut (0 to 3, 9, 10, 12 and 16) are played, in the loop's order and at its pace, both while it
-speaks and while it is silent, and the frames with the jaw open (4 to 8, 11, 13 to 15 and 17) stay in the sheet
-unplayed (a jaw dropping in time with the words looked wrong); which of them a node shows is not chosen by the
-node. `pictures.py` takes whatever a frame does not move from frame 0,
-so that the desk and a still body do not crawl with the render's grain, and lets the lamp, the eyes and the lit
-keys spill a little light.
+`idle` plays the first twelve in a turn of 24 seconds. `talk` speaks four lines, a way of standing to each: the shapes of
+the mouth are found letter by letter (`lib/mouth_track.py`), and each stays for 5 ticks or more. The lines are not the
+game's words, which the sprite does not know: they are there for a rhythm like speech.
+
+    python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns
+    blender --background --factory-startup --python "$PWD/tools/warden_body/call_warden.py" -- "$PWD/tools/build" frames
+    python3 tools/warden_body/call_warden_sheet.py tools/build .
+
+Frames that are there already are kept: empty the directory of `warden.*.png` after a change to the figure. The sheet's
+script takes whatever a frame does not move from the first frame, so that the desk and a still body do not crawl with the
+render's grain, lets the lamp, the eyes and the lit keys spill a little light, and mixes the browns of the mask and the
+bare arm of the palette's own (`BROWN` in `bridge_warden_sheet.py`).
 
 For the stage, the bridge's terrain has its widest pane in the middle (no mullion behind the head), Harbour's sun
 and world to the left of the figure's place (the view of the bridge walked about, below, as large on the glass),
@@ -970,8 +973,8 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
   them: the desk is that of `warden.py` brought down to a person's height.
 - **The Warden walks.** It is an actor as the pilot is, so its costume needs the same tags (`stand_`, `walk_` and `talk_`
   of s, n and e, the last mirrored) and no desk in its frames: the desk is in the room's picture, with an outline that hides who
-  stands behind it. `tools/warden_body/` makes its costume, `sprites/bridge_warden`: the whole figure, with its own head
-  (`lib/warden.py`; the calls' is `tools/warden.py`) and an owl's face, tawny and spotted (`owl.py`; `FACE`, `SHAPE` and
+  stands behind it. `tools/warden_body/` makes its costume, `sprites/bridge_warden`: the whole figure, the calls' too,
+  with the head of `tools/warden.py` and an owl's face, tawny and spotted (`owl.py`; `FACE`, `SHAPE` and
   `COLOUR` in `figure.py` choose among those it can make), and besides the tags every costume has, `look_`, `open_` and
   `nod_`. Its walk is timed for a speed of 167 (`WARDEN_SPEED`).
 

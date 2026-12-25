@@ -2,7 +2,7 @@
 conversations and the four speakers. The title is the ark of ark_mk2.py with her sails stowed, the tug of the
 game's own model (models/tug.glb) off her stern, and over them the seven suns of the Shoal, each the cockpit's
 picture of it, standing as the chart has the seven systems seen from Harbour's side (SKY, below). Three halls and their speakers are built in files of their
-own (vellid.py, orrow.py, sesh.py); the bridge is built here and its Warden in warden.py. Each of
+own (vellid.py, orrow.py, sesh.py); the bridge is built here and its Warden in warden_body/. Each of
 those files says how many frames its speaker has. rooms.py runs these; see its usage.
 A terrain is 1920 x 820; a speaker's frame is the 640 x 640 part of it that places.TALK names,
 rendered alone with the terrain's own light."""
@@ -21,7 +21,6 @@ import places
 import sesh
 import systems as S
 import vellid
-import warden as warden_figure
 
 R = math.radians
 TERRAIN = (1920, 820)
@@ -150,13 +149,9 @@ def bridge_terrain():
     B.lengthen(TERRAIN[1] - 680)  # the floor below, down to the replies of a talk
 
 
-def warden(frame):
-    """The ark's steward at its chart desk (tools/warden.py)."""
-    warden_figure.build(frame)
-
-
-def bridge(frame=None):
-    return split(bridge_terrain, warden, frame)
+def bridge():
+    """The bridge alone: its Warden is rendered by warden_body/call_warden.py, built once for all its frames."""
+    return split(bridge_terrain, lambda frame: None, None)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -238,8 +233,8 @@ SCENES = {"title": title}
 SCENES.update(ending_art.SCENES)  # the ending's three scenes, and the ark alone in each
 for _terrain, _speaker, _fn, _frames in (("lectern", "vellid", vellid.lectern, len(vellid.FRAMES)),
                                          ("anvil", "orrow", orrow.anvil, len(orrow.FRAMES)),
-                                         ("shepherd", "sesh", sesh.shepherd, len(sesh.FRAMES)),
-                                         ("bridge", "warden", bridge, warden_figure.FRAMES)):
+                                         ("shepherd", "sesh", sesh.shepherd, len(sesh.FRAMES))):
     SCENES[_terrain] = (lambda fn=_fn: fn(None))
     for _k in range(_frames):
         SCENES["%s.%d" % (_speaker, _k)] = (lambda fn=_fn, k=_k: fn(k))
+SCENES["bridge"] = bridge
