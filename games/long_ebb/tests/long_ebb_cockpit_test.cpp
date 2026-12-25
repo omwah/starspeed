@@ -4143,8 +4143,16 @@ TEST(long_ebb_cockpit, a_docked_tug_is_held_until_u_and_stays_held_across_the_pa
     // The docking line says how to leave, on one line of the console.
     const auto said = record.at("docked").get<std::string>() + " U undocks.";
     EXPECT_EQ(cockpit->banner(), said);
-    std::fprintf(stderr, "DBG shown=%d\n", cockpit->cinematic_shown());
-    shoot(game.walk->picture(), "docked_line_as_it_docks.png");
+    // The shot of the docking is shown, and ends by itself while the ship stays held: then the
+    // line is up.
+    EXPECT_GE(cockpit->cinematic_shown(), 0);
+    for (int t = 0; t < 600 && cockpit->cinematic_shown() >= 0; t += 4)
+        game.walk->run_ticks(4);
+    EXPECT_LT(cockpit->cinematic_shown(), 0);
+    EXPECT_TRUE(wide_world_of(*cockpit).clamped_to());
+    game.walk->run_ticks(8);
+    EXPECT_EQ(cockpit->banner(), said);
+    shoot(game.walk->picture(), "docked_line_after_the_shot.png");
     const auto held_at = wide_world_of(*cockpit).bodies[0].at;
     const auto still_there = [&](const games::screens::wide_combat_screen& c) {
         const auto& at = wide_world_of(c).bodies[0].at;
@@ -4197,6 +4205,7 @@ TEST(long_ebb_cockpit, a_docked_tug_is_held_until_u_and_stays_held_across_the_pa
     EXPECT_FALSE(wide_world_of(*cockpit).clamped_to());
     EXPECT_FALSE(still_there(*cockpit));
     EXPECT_EQ(wide_world_of(*cockpit).bodies[0].speed, 0);
+    EXPECT_NE(cockpit->banner(), said) << "nothing says to undock once it has";
 
     // With a pad used last, the line names the pad's control.
     ASSERT_TRUE(press(*game.walk, "pad:left_shoulder"));
@@ -4221,6 +4230,13 @@ TEST(long_ebb_cockpit, a_docked_tug_is_held_until_u_and_stays_held_across_the_pa
     for (int i = 0; i < 100 && cockpit->banner() != with_pad; ++i)
         game.walk->run_ticks(4);
     EXPECT_EQ(cockpit->banner(), with_pad);
+    // A view of the pilot's own choosing stays as long as the pilot likes.
+    cockpit->end_cinematic();
+    cockpit->next_cinematic();
+    const int chosen = cockpit->cinematic_shown();
+    EXPECT_GE(chosen, 0);
+    game.walk->run_ticks(600);
+    EXPECT_EQ(cockpit->cinematic_shown(), chosen);
     cockpit->end_cinematic();
     game.walk->run_ticks(2);
     shoot(game.walk->picture(), "docked_line_with_a_pad.png");

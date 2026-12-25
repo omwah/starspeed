@@ -1379,6 +1379,7 @@ void combat_screen::frame() {
                     if (const auto at = hint.find("%s"); at != std::string::npos)
                         hint.replace(at, 2, undock_control_);
                     said += " " + hint;
+                    held_line_ = said;
                 }
             }
             if (!said.empty()) {
@@ -1956,6 +1957,8 @@ screen_action combat_screen::step(screen_context& ctx) {
         throttle_.target = 0;
         thrust_throttle_ = 0;
         sim_->set_speed(0, 0);
+        if (banner_ == held_line_)
+            banner_clock_ = 0; // (the line is of a ship that is held)
     }
     const bool held = held_now().has_value();
     const auto refuse_while_held = [this] {

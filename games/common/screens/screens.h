@@ -1854,6 +1854,9 @@ protected:
     /// The undock action's control by name, as of the last step: the pad's where a pad was used
     /// last (empty: it has none).
     std::string undock_control_;
+    /// The docking line of a port that holds the ship, with how to undock, so that it can be
+    /// said again (empty: none said).
+    std::string held_line_;
     std::unique_ptr<screen> probe_next_, probe_chart_;
     std::shared_ptr<std::unique_ptr<screen>> loaded_ = std::make_shared<std::unique_ptr<screen>>(); ///< the screen the probe found to open
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for

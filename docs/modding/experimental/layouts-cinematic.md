@@ -243,7 +243,7 @@ player's choice "automatic shots" is on and the views are not off.
 | `launch` | a craft has left the bay (the launch keys), whether or not the pilot flies it. A view for the ship is shown if the ship is still flown, a view for the craft if the pilot now flies the craft (a view `for` `both` is either) |
 | `recall_home` | a recalled craft is in its bay and taken aboard |
 | `arrive` | the ship has come out of the drive into a system and stands (the end of the drive's way in). Nothing is shown while the ship is in the drive or coming in, nor when a meeting or a warning has the cockpit |
-| `docked` | the ship has docked at a docking place of the system's bodies. With `seconds` 0 the shot lasts while the ship stays docked, and ends when it leaves the dock |
+| `docked` | the ship has docked at a docking place of the system's bodies. With `seconds` 0 the shot lasts while the ship stays docked, and ends when it leaves the dock; at a [port that holds the ship](ports.md#holding-the-ship) it lasts 4 seconds instead, and the docking line is then said again |
 | `destroyed` | the ship is breaking up (see below) |
 | `dock_approach` | not shown: docking approaches are not read by the program yet, so no shot is made for it |
 
