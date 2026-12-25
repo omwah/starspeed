@@ -57,12 +57,12 @@ ss.scene3d("ark_at_harbour", options(), function(s)
   local sunward = facing_the_sun(s, "sunward", "sys.second")
   s.fade({ to = "black", ticks = 70, out = false })
   -- The Marrow is on its way in from the first tick to the last: one move in a straight line up her right
-  -- side from 30,000 units astern of the airlock to it, nose to her bow as she docks (her crew door, in her left
+  -- side from 30,000 units astern of the airlock and 18,000 off it to the airlock, nose to her bow as she docks (her crew door, in her left
   -- side, to the airlock), slowing all the
   -- way (`out`: 50 units a tick at first, 30 at the cut to her flank, 12 at the cut to the airlock, none as it
-  -- docks), so that nothing jumps or changes pace at the cuts. It is 10,400 units off at the cut to her flank
-  -- and 1,700 at the cut to the airlock. (Its line starts 2,400 units farther out than the dock's own, to pass
-  -- outside every box of her drive block and her ring.)
+  -- docks), so that nothing jumps or changes pace at the cuts. It is 12,100 units off at the cut to her flank
+  -- and 1,900 at the cut to the airlock. (Its line starts well out from her, to pass outside every box of her
+  -- drive block and her ring.)
   tug:glow(40)
   tug:move({ to = { dock = "sys.second.dock", turn = "dock" }, ticks = 1190, ease = "out" })
   s.wait(1)

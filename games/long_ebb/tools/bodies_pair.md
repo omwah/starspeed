@@ -602,9 +602,9 @@ of its own).
 | `speed`, `hold` | at most 2, for 15 frames, as before |
 | `approach` | 120, as before; within it her boxes do not keep the tug out. It does not matter: the tug at the mark, and anywhere within the tolerance and the 11 degrees (which bring a corner of it 98 units nearer her), touches no box |
 
-The tug comes up her right side from astern, nose to her bow. The straight way in along the mark's own line runs
-through the side of her drive block, 10,000 units astern of the mark, so a pilot keeps a little farther out until past
-it. Ahead of the mark the way is clear for 24,000 units (`way_is_clear()` in `ark_mk2.py`, which `check_models.py`
+The tug comes up her right side from astern, nose to her bow. The level way in along the mark's own line runs
+through the side of her drive block and the great ring's spoke to her right, some 9,000 units astern of the mark, so a
+pilot comes in from under the spoke and a little farther out, or from her side. Ahead of the mark the way is clear for 24,000 units (`way_is_clear()` in `ark_mk2.py`, which `check_models.py`
 holds): past the band before the airlock, the wound, the band at her bow and the bow itself. When it has docked the
 console says `docked` of `content/fight_words.json` ("Docked with the ark."). Nothing else happens yet: the tug is
 not held or taken in.
@@ -619,7 +619,7 @@ collar and no more, and is clear all the way out to her right and down her side 
 farther out than the mark and 6,000 behind it, flown up her side by the throttle and in from her right by its
 thruster, touches nothing, rests beside the airlock and is told it has docked; with the boxes taken out a sphere
 of her radius puts it out and it is told nothing),
-`flown_in_at_full_speed_from_far_off_the_tug_docks_at_the_ark` (from 24,000 units astern of the mark, on a slight slant, at the shipped speed),
+`flown_in_at_full_speed_from_far_off_the_tug_docks_at_the_ark` (from 24,000 units astern of the mark, on a slight slant from below and outside, at the shipped speed),
 `flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and_rests_on_her` (flown at her middle from where it arrives
 it comes to rest against her hull, never in a box, with no tunnelling: its pace is 2,303 fine units, 9 units, a
 frame), `fights_with_the_ark_in_the_arena_leave_no_ship_inside_her_and_none_stuck`,

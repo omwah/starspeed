@@ -362,15 +362,15 @@ TEST_F(long_ebb_gpu_frames, the_tug_passes_in_front_of_the_ark_on_the_gpu_as_in_
     while (!stack.empty())
         stack.pop();
     stack.push(std::move(scene));
-    for (int tick = 0; tick <= 488 && session.tick() && !stack.empty(); ++tick)
-        if (tick == 104 || tick == 488) {
+    for (int tick = 0; tick <= 1000 && session.tick() && !stack.empty(); ++tick)
+        if (tick == 104 || tick == 1000) {
             c.log.where = "ark_at_harbour tick " + std::to_string(tick);
             session.draw();
         }
     keep_made = nullptr;
     ASSERT_EQ(made.size(), 2u) << tally.told();
     EXPECT_EQ(ark_order_seen(made[0]).far_lamps, 0);
-    EXPECT_GE(ark_order_seen(made[1]).tugs_glass, 4);
+    EXPECT_GE(ark_order_seen(made[1]).tugs_glass, 200);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
 }
