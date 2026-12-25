@@ -1203,7 +1203,7 @@ TEST(long_ebb_saving, a_load_in_a_talk_tells_nothing_of_the_talk_it_opens_again)
     std::filesystem::remove_all(root);
 }
 
-TEST(long_ebb_saving, a_game_saved_docked_at_the_ark_tells_nothing_of_the_dock_as_it_is_loaded) {
+TEST(long_ebb_saving, a_game_saved_docked_at_the_ark_loads_docked_and_tells_nothing_of_it) {
     SKIP_WITHOUT_LARGE_FILES();
     namespace wide = games::combat::wide;
     const auto root = starspeed::test_files::temp_root() / "starspeed_long_ebb_saving_docked";
@@ -1243,6 +1243,18 @@ TEST(long_ebb_saving, a_game_saved_docked_at_the_ark_tells_nothing_of_the_dock_a
     game.walk->run_ticks(6);
     ASSERT_TRUE(choose(game, "Save game"));
     ASSERT_TRUE(name_it(game, "docked"));
+    const auto file = game.run.game->save_file_named("docked");
+    nlohmann::json saved;
+    {
+        std::ifstream in(file);
+        saved = nlohmann::json::parse(in, nullptr, false);
+    }
+    ASSERT_TRUE(saved.is_object());
+    ASSERT_EQ(saved.at("resume").at("texts").at("docked"), "harbour.dock");
+    // (Away from the dock before the load, so that only the saved game can put the ship back.)
+    press(*game.walk, "key:u");
+    game.walk->run_ticks(20); // (the fight's next frame tells the leaving)
+    ASSERT_FALSE(world.clamped_to());
     const auto before = moments_of(game).size();
     with_alt(game, "key:l");
     ASSERT_TRUE(name_it(game, "docked"));
@@ -1255,5 +1267,51 @@ TEST(long_ebb_saving, a_game_saved_docked_at_the_ark_tells_nothing_of_the_dock_a
         std::vector<std::string>(told.begin() + static_cast<std::ptrdiff_t>(before), told.end()),
         std::vector<std::string>{"game_loaded"})
         << all;
+    // The ship is held at the mark again.
+    const auto loaded_world = [&]() -> wide::wide_world* {
+        auto* const shown = dynamic_cast<games::screens::combat_screen*>(stack.top());
+        return shown ? &wide_world_of(*shown) : nullptr;
+    };
+    auto* held = loaded_world();
+    ASSERT_NE(held, nullptr);
+    ASSERT_TRUE(held->clamped_to());
+    const auto at = *held->dock_place_of(held->clamped_to()->body, held->clamped_to()->port);
+    EXPECT_EQ(held->bodies[0].at.x, at.at.x);
+    EXPECT_EQ(held->bodies[0].at.y, at.at.y);
+    EXPECT_EQ(held->bodies[0].at.z, at.at.z);
+    // Saved from the chart over the docked cockpit, the game loads docked as well.
+    ASSERT_TRUE(game.run.game->save_from("chart", args, file));
+    {
+        std::ifstream in(file);
+        const auto from_chart = nlohmann::json::parse(in, nullptr, false);
+        EXPECT_EQ(from_chart.at("resume").at("texts").at("docked"), "harbour.dock");
+    }
+    // Let go of the dock, the game is saved free.
+    press(*game.walk, "key:u");
+    game.walk->run_ticks(2);
+    ASSERT_TRUE(game.run.game->save_from("cockpit", args, file));
+    {
+        std::ifstream in(file);
+        const auto free_save = nlohmann::json::parse(in, nullptr, false);
+        EXPECT_FALSE(free_save.at("resume").contains("texts"));
+    }
+    // A port the game does not have (and a save with none, as an older one) loads free.
+    for (const char* port : {"harbour.gone", "margin.dock", ""}) {
+        auto other = saved;
+        if (*port)
+            other["resume"]["texts"]["docked"] = port;
+        else
+            other["resume"].erase("texts");
+        {
+            std::ofstream out(file);
+            out << other.dump();
+        }
+        with_alt(game, "key:l");
+        ASSERT_TRUE(name_it(game, "docked"));
+        game.walk->run_ticks(10);
+        auto* const free_world = loaded_world();
+        ASSERT_NE(free_world, nullptr) << port;
+        EXPECT_FALSE(free_world->clamped_to()) << port;
+    }
     std::filesystem::remove_all(root);
 }

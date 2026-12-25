@@ -2030,6 +2030,8 @@ screen_action combat_screen::step(screen_context& ctx) {
         sim_->set_speed(0, 0);
         if (banner_ == held_line_)
             banner_clock_ = 0; // (the line is of a ship that is held)
+        if (assets_.on_held)
+            assets_.on_held(std::nullopt);
     }
     const bool held = held_now().has_value();
     const auto refuse_while_held = [this] {

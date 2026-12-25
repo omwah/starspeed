@@ -3,6 +3,8 @@
 #include "games/common/campaign/save_description.h"
 #include "games/common/old_names.h"
 
+#include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <set>
 
@@ -101,6 +103,58 @@ std::string campaign::saved_pilot(const std::string& name) const {
     return {};
 }
 
+namespace {
+
+/// A system's name as a port's name begins with it.
+std::string port_system_name(std::string name) {
+    std::ranges::transform(name, name.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    return name;
+}
+
+} // namespace
+
+std::string campaign::docked_port_name() {
+    const auto here = ship_system();
+    if (here == entt::null || !world_.valid(here) || !world_.all_of<star_system_info>(here))
+        return {};
+    std::string port;
+    // (What a cockpit that has given way left held, else what the cockpit that is up holds.)
+    if (held_at_) {
+        if (held_at_->system == here)
+            port = held_at_->port;
+    } else if (const auto shown = cockpits().cockpit_shown().lock()) {
+        if (const auto* const cockpit = *shown)
+            if (const auto held = cockpit->docked_at())
+                port = held->port;
+    }
+    if (port.empty())
+        return {};
+    return port_system_name(world_.get<star_system_info>(here).name) + "." + port;
+}
+
+void campaign::hold_as_saved(const std::string& port_name) {
+    const auto here = ship_system();
+    if (here != entt::null && world_.valid(here) && world_.all_of<star_system_info>(here)) {
+        const auto& name = world_.get<star_system_info>(here).name;
+        const auto start = port_system_name(name) + ".";
+        if (port_name.starts_with(start))
+            for (const auto& body : system_look_of(name, {}).bodies.items)
+                for (const auto& port : body.ports)
+                    if (port.clamp && port_name.substr(start.size()) == port.id) {
+                        held_at_ = {here, body.id, port.id};
+                        return;
+                    }
+    }
+    std::fprintf(stderr,
+                 "warning: the saved game was made docked at the port '%s', but the system the "
+                 "ship is at has no port of that name that holds a ship, so the ship begins free "
+                 "where an arrival puts it. A pack keeps such saved games docked by keeping the "
+                 "port's id and its \"capture\": \"clamp\", for example \"harbour.dock\": "
+                 "{\"capture\": \"clamp\"} in rules/ports.json.\n",
+                 printable(port_name).c_str());
+}
+
 core::result<void> campaign::save_game() { return save_to(save_path()); }
 
 core::result<void> campaign::save_from(std::string_view screen, const hooks::screen_args& args,
@@ -118,6 +172,18 @@ core::result<void> campaign::save_from(std::string_view screen, const hooks::scr
             return fail(errc::invalid,
                         "the checkpoint '" + resume + "' is of a part the game leaves out");
         pending_resume_ = resume_point{resume, args, std::nullopt};
+        // (A game saved docked loads docked. The longest text a load takes is 64 bytes.)
+        pending_resume_->args.texts.erase("docked");
+        if (const auto port = docked_port_name(); !port.empty()) {
+            if (port.size() <= 64)
+                pending_resume_->args.texts["docked"] = port;
+            else
+                std::fprintf(stderr,
+                             "warning: the docking port '%s' is not kept in the saved game, as its "
+                             "full name is longer than the 64 letters a saved game takes. Give the "
+                             "port a shorter id, for example \"airlock\".\n",
+                             printable(port).c_str());
+        }
         // (Saved in a room: the room, entered again over the checkpoint as it stands.)
         if (screen == "room") {
             if (!room) {
@@ -658,6 +724,12 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             const auto place = at->get<std::size_t>();
             if (place < in_file_order.size())
                 resume->args.system = in_file_order[place];
+        }
+        // (Docked as it was saved: taken from what the screens are made with.)
+        if (const auto docked = resume->args.texts.find("docked");
+            docked != resume->args.texts.end()) {
+            hold_as_saved(docked->second);
+            resume->args.texts.erase(docked);
         }
         std::string why;
         // (A game loaded over a cockpit has no cockpit above the engine room it resumes in: the
