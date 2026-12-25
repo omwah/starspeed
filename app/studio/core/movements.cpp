@@ -39,7 +39,10 @@ json movement_at(lua_State* l, int index) {
     json out{{"name", field_of(l, index, "name")},
              {"version", field_of(l, index, "version")},
              {"title", field_of(l, index, "title")},
+             {"moves", field_of(l, index, "moves")},
              {"params", json::array()}};
+    if (!out["moves"].is_string())
+        out["moves"] = "body";
     if (!out["title"].is_string())
         out["title"] = out["name"];
     lua_pushliteral(l, "params");
@@ -53,6 +56,19 @@ json movement_at(lua_State* l, int index) {
                 for (const char* key : {"name", "type", "default", "min", "max", "optional"})
                     if (auto held = field_of(l, -1, key); !held.is_null())
                         param[key] = std::move(held);
+                // (A point's or a place's default may be three numbers.)
+                lua_pushliteral(l, "default");
+                lua_rawget(l, -2);
+                if (lua_istable(l, -1) && lua_rawlen(l, -1) == 3) {
+                    json three = json::array();
+                    for (lua_Integer k = 1; k <= 3; ++k) {
+                        lua_rawgeti(l, -1, k);
+                        three.push_back(static_cast<std::int64_t>(lua_tointeger(l, -1)));
+                        lua_pop(l, 1);
+                    }
+                    param["default"] = std::move(three);
+                }
+                lua_pop(l, 1);
                 lua_pushliteral(l, "choices");
                 lua_rawget(l, -2);
                 if (lua_istable(l, -1)) {
@@ -100,8 +116,8 @@ core::result<json> movement_list(const project& pack) {
         return 0;
     });
     if (const auto ran = runtime.run_required(mod, "starspeed.movements"); !ran)
-        return core::fail(core::errc::invalid, "The program's own movements cannot be read. " +
-                                                   ran.error().message);
+        return core::fail(core::errc::invalid,
+                          "The program's own movements cannot be read. " + ran.error().message);
     for (const auto& path : pack.files()) {
         constexpr std::string_view folder = "scripts/movements/", ending = ".lua";
         if (!path.starts_with(folder) || !path.ends_with(ending) ||
@@ -111,12 +127,11 @@ core::result<json> movement_list(const project& pack) {
             "scripts.movements." +
             path.substr(folder.size(), path.size() - folder.size() - ending.size());
         if (const auto ran = runtime.run_required(mod, name); !ran)
-            return core::fail(
-                core::errc::invalid,
-                "The studio cannot read the movements of " + path +
-                    ". A file there may only register movements with "
-                    "starspeed.register_movement. Lua says: " +
-                    ran.error().message);
+            return core::fail(core::errc::invalid,
+                              "The studio cannot read the movements of " + path +
+                                  ". A file there may only register movements with "
+                                  "starspeed.register_movement. Lua says: " +
+                                  ran.error().message);
     }
     return out;
 }

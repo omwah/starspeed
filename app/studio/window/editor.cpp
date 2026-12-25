@@ -14,6 +14,8 @@ namespace starspeed::studio {
 namespace {
 
 constexpr float names_width = 150, ruler_height = 24, row_height = 30, edge_grab = 7;
+/// How much of a cut shows before a camera movement that starts with it.
+constexpr float cut_sliver = 12;
 
 /// The last part of a cue's or a movement's name, which is what tells it from the others.
 std::string short_name(const std::string& name) {
@@ -40,7 +42,7 @@ std::string row_of(const json& clip) {
         return "values:" + clip.value("cockpit", std::string());
     if (kind == "sound")
         return "sound:" + std::to_string(clip.value("row", std::int64_t{1}));
-    if (kind == "cockpit")
+    if (kind == "cockpit" || kind == "camera_move")
         return "camera";
     if (kind == "choice")
         return "words";
@@ -103,8 +105,7 @@ json first_values(const json& movement, const json& set, const std::string& body
 
 /// A field that keeps what is being typed or dragged until it is left: true when `value` is then
 /// another than it was.
-template <typename Draw>
-bool held_field(const char* label, json& value, Draw&& draw) {
+template <typename Draw> bool held_field(const char* label, json& value, Draw&& draw) {
     static json editing;
     static ImGuiID editing_id = 0;
     ImGui::AlignTextToFramePadding();
@@ -266,12 +267,12 @@ double app::snapped(double beats) const {
 void app::hear() {
     if (!stage_)
         return;
-    const bool heard = playing_ && !muted_ && window_ && tick_ >= stage_->at() &&
-                       tick_ - stage_->at() <= 70;
+    const bool heard =
+        playing_ && !muted_ && window_ && tick_ >= stage_->at() && tick_ - stage_->at() <= 70;
     if (heard && !device_ && SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, preview_rate};
-        device_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr,
-                                            nullptr);
+        device_ =
+            SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
         if (device_)
             SDL_ResumeAudioStreamDevice(device_);
     }
@@ -319,7 +320,8 @@ void app::add_menu(const std::string& row, double beat) {
         const std::string body = row.substr(5);
         if (ImGui::BeginMenu(tr("add.move").c_str())) {
             for (const auto& m : movements_)
-                if (ImGui::MenuItem(m.value("title", std::string()).c_str()))
+                if (m.value("moves", std::string()) != "camera" &&
+                    ImGui::MenuItem(m.value("title", std::string()).c_str()))
                     add({{"kind", "move"},
                          {"body", body},
                          {"movement", m["name"]},
@@ -329,6 +331,17 @@ void app::add_menu(const std::string& row, double beat) {
             ImGui::EndMenu();
         }
     } else if (row == "camera") {
+        if (ImGui::BeginMenu(tr("add.camera_move").c_str())) {
+            for (const auto& m : movements_)
+                if (m.value("moves", std::string()) == "camera" &&
+                    ImGui::MenuItem(m.value("title", std::string()).c_str()))
+                    add({{"kind", "camera_move"},
+                         {"movement", m["name"]},
+                         {"version", m["version"]},
+                         {"beats", beats},
+                         {"params", first_values(m, set_, {})}});
+            ImGui::EndMenu();
+        }
         if (ImGui::BeginMenu(tr("add.camera").c_str())) {
             for (const auto& [id, camera] : set_.value("cameras", json::object()).items())
                 if (ImGui::MenuItem(id.c_str()))
@@ -386,9 +399,7 @@ void app::add_menu(const std::string& row, double beat) {
                     if (music)
                         add({{"kind", "music"}, {"cue", cue}, {"beats", std::max(room, 0.25)}});
                     else
-                        add({{"kind", "sound"},
-                             {"cue", cue},
-                             {"row", std::stoll(row.substr(6))}});
+                        add({{"kind", "sound"}, {"cue", cue}, {"row", std::stoll(row.substr(6))}});
                 }
             ImGui::EndMenu();
         }
@@ -519,8 +530,8 @@ void app::timeline_playlist() {
     const auto y_of = [&](std::size_t row) {
         return origin.y + ruler_height + row_height * static_cast<float>(row);
     };
-    const int row_under = static_cast<int>(
-        std::floor((io.MousePos.y - origin.y - ruler_height) / row_height));
+    const int row_under =
+        static_cast<int>(std::floor((io.MousePos.y - origin.y - ruler_height) / row_height));
     const bool on_ruler = io.MousePos.y < top + ruler_height;
 
     d->AddRectFilled(ImVec2(left, top), ImVec2(right, bottom), colour::back);
@@ -543,7 +554,15 @@ void app::timeline_playlist() {
     // ---- the clips
     std::int64_t under = 0;
     bool under_edge = false;
-    for (const auto& clip : list) {
+    // (Camera movements are drawn over the cuts, which last until the next thing on their row.)
+    std::vector<const json*> drawn;
+    for (const auto& clip : list)
+        drawn.push_back(&clip);
+    std::ranges::stable_partition(drawn, [](const json* clip) {
+        return clip->value("kind", std::string()) != "camera_move";
+    });
+    for (const json* const one : drawn) {
+        const json& clip = *one;
         const auto id = clip.value("id", std::int64_t{0});
         const std::string kind = clip.value("kind", std::string());
         std::string row = row_of(clip);
@@ -555,11 +574,25 @@ void app::timeline_playlist() {
             if (drag_.resize)
                 beats = drag_.beats;
         }
-        const auto found = std::ranges::find_if(rows, [&](const auto& r) { return r.first == row; });
+        const auto found =
+            std::ranges::find_if(rows, [&](const auto& r) { return r.first == row; });
         if (found == rows.end())
             continue;
         const float y = y_of(static_cast<std::size_t>(found - rows.begin()));
-        const float a = x_of(at), b = std::max(x_of(at + beats), a + 8);
+        float a = x_of(at), b = std::max(x_of(at + beats), a + 8);
+        // (Where a cut starts with a camera movement, the cut keeps a sliver at the front, so
+        // that it can still be taken.)
+        const bool shares = std::ranges::any_of(list, [&](const json& other) {
+            const std::string is = other.value("kind", std::string());
+            return row == "camera" && other.value("at", 0.0) == clip.value("at", 0.0) &&
+                   (kind == "camera_move" ? is == "camera" || is == "cockpit"
+                                          : is == "camera_move") &&
+                   drag_.clip != id;
+        });
+        if (shares && kind == "camera_move")
+            a += cut_sliver;
+        else if (shares)
+            b = a + cut_sliver;
         const bool resizes = clip.contains("beats") || kind == "move" || kind == "music";
         const bool over = hovered && !on_ruler && io.MousePos.x >= a && io.MousePos.x < b &&
                           io.MousePos.y >= y + 2 && io.MousePos.y < y + row_height - 2;
@@ -567,12 +600,12 @@ void app::timeline_playlist() {
             under = id;
             under_edge = resizes && io.MousePos.x > b - edge_grab;
         }
-        const ImU32 mark = kind == "camera" || kind == "cockpit" ? colour::camera
-                           : kind == "move"                      ? colour::craft
-                           : kind == "sound"                     ? colour::sound
-                           : kind == "words" || kind == "choice" || kind == "pattern"
-                               ? colour::words
-                               : colour::effect;
+        const ImU32 mark =
+            kind == "camera" || kind == "cockpit" || kind == "camera_move" ? colour::camera
+            : kind == "move"                                               ? colour::craft
+            : kind == "sound"                                              ? colour::sound
+            : kind == "words" || kind == "choice" || kind == "pattern"     ? colour::words
+                                                                           : colour::effect;
         const ImVec2 from(a + 1, y + 3), to(b - 1, y + row_height - 3);
         d->AddRectFilled(from, to, faded(mark, over ? .45f : .3f), 4);
         d->AddRectFilled(from, ImVec2(a + 4, to.y), mark, 2);
@@ -587,7 +620,7 @@ void app::timeline_playlist() {
             d->AddRect(ImVec2(a + 1, y + 2), ImVec2(b - 1, y + row_height - 2), colour::cream, 4,
                        2.0f);
         std::string label;
-        if (kind == "move") {
+        if (kind == "move" || kind == "camera_move") {
             const json* const m = movement_of(movements_, clip);
             label = m ? m->value("title", std::string()) : clip.value("movement", std::string());
         } else if (kind == "camera") {
@@ -608,15 +641,16 @@ void app::timeline_playlist() {
                 label += (label.empty() ? "" : ", ") + key;
         } else if (kind == "fade") {
             label = tr(clip.value("fade", std::string("out")) == "in" ? "label.fade_in"
-                                                                     : "label.fade_out");
+                                                                      : "label.fade_out");
         } else {
             label = tr("label." + kind);
             if (clip.contains("level"))
                 label += " " + clip["level"].dump();
         }
         const ImVec4 room(a, y, b - 3, y + row_height);
-        d->AddText(nullptr, 0, ImVec2(a + 8, y + 7), colour::text, label.c_str(), nullptr, 0,
-                   &room);
+        if (b - a > cut_sliver)
+            d->AddText(nullptr, 0, ImVec2(a + 8, y + 7), colour::text, label.c_str(), nullptr, 0,
+                       &room);
     }
     if (under_edge || (drag_.clip != 0 && drag_.resize))
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
@@ -626,8 +660,8 @@ void app::timeline_playlist() {
         const double beat = ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
         const float head = x_of(static_cast<double>(tick_) / beat);
         d->AddLine(ImVec2(head, top + 2), ImVec2(head, bottom), colour::cream, 2);
-        d->AddTriangleFilled(ImVec2(head - 6, top), ImVec2(head + 6, top),
-                             ImVec2(head, top + 11), colour::cream);
+        d->AddTriangleFilled(ImVec2(head - 6, top), ImVec2(head + 6, top), ImVec2(head, top + 11),
+                             colour::cream);
     }
 
     // ---- the names, which stay as it scrolls
@@ -642,10 +676,9 @@ void app::timeline_playlist() {
     }
 
     // ---- the pointer
-    const std::string row =
-        row_under >= 0 && row_under < static_cast<int>(rows.size())
-            ? rows[static_cast<std::size_t>(row_under)].first
-            : std::string();
+    const std::string row = row_under >= 0 && row_under < static_cast<int>(rows.size())
+                                ? rows[static_cast<std::size_t>(row_under)].first
+                                : std::string();
     if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && under != 0) {
         for (const auto& clip : list)
             if (clip.value("id", std::int64_t{0}) == under) {
@@ -659,8 +692,7 @@ void app::timeline_playlist() {
                 chosen_ = {selection::kind::clip, {}, 0, 0, under};
                 if (!inside) {
                     playing_ = false;
-                    const double beat =
-                        ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
+                    const double beat = ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
                     seek(std::llround(clip.value("at", 0.0) * beat));
                 }
             }
@@ -692,7 +724,14 @@ void app::timeline_playlist() {
         }
         dropped = ImGui::IsMouseReleased(ImGuiMouseButton_Left);
     }
-    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right) && under == 0 && !row.empty()) {
+    // (A cut lasts until the next thing, so the camera's row is added to over it too.)
+    const bool over_cut = row == "camera" && std::ranges::any_of(list, [&](const json& clip) {
+                              const std::string kind = clip.value("kind", std::string());
+                              return clip.value("id", std::int64_t{0}) == under &&
+                                     (kind == "camera" || kind == "cockpit");
+                          });
+    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right) && (under == 0 || over_cut) &&
+        !row.empty()) {
         menu_row_ = row;
         menu_beat_ = std::min(snapped(beat_of(io.MousePos.x) - static_cast<double>(snap_) / 8),
                               std::max(0.0, length - 0.25));
@@ -775,12 +814,15 @@ void app::clip_inspector() {
             values["beats"] = beats;
     }
 
-    if (kind == "move") {
+    if (kind == "move" || kind == "camera_move") {
+        const bool camera = kind == "camera_move";
         std::vector<std::pair<std::string, std::string>> choices;
         for (const auto& m : movements_)
-            choices.emplace_back(m["name"].get<std::string>() + "@" + m["version"].dump(),
-                                 m.value("title", std::string()) + " (" +
-                                     m["name"].get<std::string>() + " " + m["version"].dump() + ")");
+            if ((m.value("moves", std::string()) == "camera") == camera)
+                choices.emplace_back(m["name"].get<std::string>() + "@" + m["version"].dump(),
+                                     m.value("title", std::string()) + " (" +
+                                         m["name"].get<std::string>() + " " + m["version"].dump() +
+                                         ")");
         std::string now = clip.value("movement", std::string()) + "@" +
                           std::to_string(clip.value("version", std::int64_t{1}));
         if (choice_field(tr("clip.movement").c_str(), now, choices))
@@ -792,14 +834,15 @@ void app::clip_inspector() {
                 }
         const json* const movement = movement_of(movements_, clip);
         json params = clip.value("params", json::object());
-        bool params_changed = false;
+        bool params_changed = camera && movement && camera_path(clip, *movement, params);
         for (const auto& param : movement ? (*movement)["params"] : json::array()) {
             const std::string name = param["name"], type = param["type"];
             const bool given = params.contains(name);
             if (!given && !param.contains("default")) {
                 // (A value that may be left out: a box that puts it in.)
                 if (ImGui::Button((tr("clip.set") + " " + name).c_str())) {
-                    params[name] = type == "number" ? json(std::int64_t{0}) : json::array({0, 0, 0});
+                    params[name] =
+                        type == "number" ? json(std::int64_t{0}) : json::array({0, 0, 0});
                     params_changed = true;
                 }
                 continue;
@@ -992,8 +1035,7 @@ void app::other_clip_fields(const json& clip, json& values) const {
         pick("to", "clip.colour", words_of({"black", "white"}), "black", false);
     } else if (kind == "cockpit") {
         pick("cockpit", "clip.cockpit_name", ids("cockpits"), "", false);
-        pick("hud", "clip.hud", words_of({"layout", "plain", "none"}), "", true,
-             "clip.as_set");
+        pick("hud", "clip.hud", words_of({"layout", "plain", "none"}), "", true, "clip.as_set");
     } else if (kind == "values") {
         const bool body = clip.contains("body");
         if (body)
@@ -1016,10 +1058,9 @@ void app::other_clip_fields(const json& clip, json& values) const {
         if (!body) {
             std::string added;
             std::vector<std::pair<std::string, std::string>> more;
-            for (const char* key :
-                 {"speed", "throttle", "hull", "shields", "fuel", "missiles", "gun_wait", "target",
-                  "target_hull", "message", "lamps", "charge", "flight_path", "label", "label_dim",
-                  "compass"})
+            for (const char* key : {"speed", "throttle", "hull", "shields", "fuel", "missiles",
+                                    "gun_wait", "target", "target_hull", "message", "lamps",
+                                    "charge", "flight_path", "label", "label_dim", "compass"})
                 if (!held.contains(key))
                     more.emplace_back(key, key);
             if (choice_field(tr("clip.add_value").c_str(), added, more)) {

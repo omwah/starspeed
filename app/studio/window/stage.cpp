@@ -15,11 +15,15 @@
 #include "games/common/present/presentation.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
+#include "games/wide/scene3d/scene3d_director.h"
+#include "games/wide/scene3d/scene3d_screen.h"
+#include "games/wide/scene3d/scene3d_track.h"
 #include "settings/settings.h"
 #include "studio/window/strings.h"
 #include "vfs/vfs.h"
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <random>
 #include <system_error>
@@ -60,6 +64,14 @@ struct stage::state {
     bool ended = false;
     bool drawn = false;
     content::image picture;
+    std::optional<stage_viewpoint> outside; ///< (see `look_from`)
+
+    /// The 3D scene on the stage (null: none).
+    games::scene3d::screen* shown_scene() {
+        return session ? dynamic_cast<games::scene3d::screen*>(session->screens().top()) : nullptr;
+    }
+    /// Gives the scene the viewpoint asked for, before a picture is drawn.
+    void apply_viewpoint();
 
     ~state() {
         if (session)
@@ -89,6 +101,45 @@ void stage::state::sound_a_tick() {
     mixed.render(samples, preview_rate);
     if (sink)
         sink(samples);
+}
+
+namespace {
+
+std::array<std::int64_t, 3> whole_units(const stage_point& at) {
+    return {std::llround(at[0]), std::llround(at[1]), std::llround(at[2])};
+}
+
+games::scene3d::vec64 fine_units(const stage_point& at) {
+    const auto whole = whole_units(at);
+    return {whole[0] * 256, whole[1] * 256, whole[2] * 256};
+}
+
+stage_point units_of(std::int64_t x, std::int64_t y, std::int64_t z) {
+    return {static_cast<double>(x) / 256, static_cast<double>(y) / 256,
+            static_cast<double>(z) / 256};
+}
+
+} // namespace
+
+void stage::state::apply_viewpoint() {
+    auto* const scene = shown_scene();
+    if (!scene)
+        return;
+    if (!outside) {
+        scene->scene().look_from(std::nullopt, 0);
+        return;
+    }
+    namespace s3 = games::scene3d;
+    namespace wide = games::combat::wide;
+    const auto from = fine_units(outside->eye), to = fine_units(outside->aim);
+    const auto way = s3::facing_toward(from, to);
+    wide::free_eye eye;
+    eye.viewer = 0;
+    eye.at = {static_cast<std::int32_t>(from.x), static_cast<std::int32_t>(from.y),
+              static_cast<std::int32_t>(from.z)};
+    if (way)
+        eye.facing = wide::from_angles((*way)[0], (*way)[1], 0);
+    scene->scene().look_from(eye, outside->fov);
 }
 
 core::result<void> stage::state::load(const project& pack,
@@ -301,10 +352,66 @@ void stage::listen(audio_sink sink) {
 const content::image* stage::picture() {
     state& s = *state_;
     if (s.session && !s.ended && s.at >= 0) {
+        s.apply_viewpoint();
         s.picture = s.session->draw();
         s.drawn = true;
     }
     return s.drawn ? &s.picture : nullptr;
+}
+
+void stage::look_from(const std::optional<stage_viewpoint>& from) {
+    state& s = *state_;
+    const bool left = s.outside && !from;
+    s.outside = from;
+    s.apply_viewpoint();
+    // (A cockpit's window is set again only as the scene runs: it is run to the tick anew.)
+    if (left && s.session && s.at >= 0) {
+        const std::int64_t reached = s.at;
+        if (s.start())
+            static_cast<void>(seek(reached));
+    }
+}
+
+const std::optional<stage_viewpoint>& stage::looking_from() const {
+    return state_->outside;
+}
+
+std::optional<stage_frame> stage::body(const std::string& id) {
+    auto* const scene = state_->shown_scene();
+    if (!scene)
+        return std::nullopt;
+    const auto& bodies = scene->scene().bodies();
+    const int slot = bodies.slot_of(id);
+    if (slot < 0)
+        return std::nullopt;
+    const auto at = bodies.at(slot);
+    stage_frame out;
+    out.origin = units_of(at.x, at.y, at.z);
+    constexpr std::int64_t reach = 4096 * 256;
+    const auto axis = [&](games::scene3d::vec64 offset) {
+        const auto to = games::scene3d::in_axes_of(at, bodies.facing(slot), offset);
+        const stage_point p = units_of(to.x - at.x, to.y - at.y, to.z - at.z);
+        return stage_point{p[0] / 4096, p[1] / 4096, p[2] / 4096};
+    };
+    out.right = axis({reach, 0, 0});
+    out.ahead = axis({0, reach, 0});
+    out.up = axis({0, 0, reach});
+    return out;
+}
+
+std::optional<std::array<double, 2>> stage::on_picture(const stage_point& at) {
+    auto* const scene = state_->shown_scene();
+    if (!scene || state_->ended)
+        return std::nullopt;
+    return scene->on_picture(whole_units(at));
+}
+
+std::optional<stage_point> stage::own_eye() {
+    auto* const scene = state_->shown_scene();
+    if (!scene)
+        return std::nullopt;
+    const auto& eye = scene->scene().own_eye();
+    return units_of(eye.at.x, eye.at.y, eye.at.z);
 }
 
 std::int64_t stage::at() const {

@@ -4,6 +4,7 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "run_program.h"
 #include "studio/core/agent.h"
+#include "studio/core/camera_plan.h"
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
@@ -498,9 +499,9 @@ TEST(StudioCommandLine, AChangeIsSavedAndAnsweredAsOneLine) {
 /// A timeline scene with a tug and a marker, every clip the program's movements can make of them.
 void lay_out_timeline(studio::studio_session& on) {
     run(on, "timeline.new", {{"scene", "fly_by"}, {"beats", 32}});
-    for (const auto& [id, at] : {std::pair{"tug", json{0, -4800, 0}},
-                                 std::pair{"mark", json{900, 0, 0}},
-                                 std::pair{"eye", json{0, 9000, 0}}})
+    for (const auto& [id, at] :
+         {std::pair{"tug", json{0, -4800, 0}}, std::pair{"mark", json{900, 0, 0}},
+          std::pair{"eye", json{0, 9000, 0}}})
         run(on, "scene.set_body",
             {{"scene", "fly_by"},
              {"id", id},
@@ -508,12 +509,8 @@ void lay_out_timeline(studio::studio_session& on) {
 }
 
 json move_clip(double at, double beats, const std::string& movement, json params) {
-    return {{"at", at},
-            {"beats", beats},
-            {"kind", "move"},
-            {"body", "tug"},
-            {"movement", movement},
-            {"params", std::move(params)}};
+    return {{"at", at},      {"beats", beats},       {"kind", "move"},
+            {"body", "tug"}, {"movement", movement}, {"params", std::move(params)}};
 }
 
 void add_clip(studio::studio_session& on, const json& clip, const std::string& pattern = {}) {
@@ -549,8 +546,7 @@ TEST(StudioTimeline, ClipsAndPatternsAreKeptAndWhatCannotPlayIsRefused) {
     says(move_clip(10, 2, "starspeed.stop", json::object()), "two movements at once");
     says(move_clip(20, 2, "starspeed.hop", json::object()), "no movement named");
     says(move_clip(20, 2, "starspeed.fly_to", json::object()), "needs a value for 'to'");
-    says(move_clip(20, 2, "starspeed.fly_to", {{"to", {0, 0, 0}}, {"speed", -1}}),
-         "out of range");
+    says(move_clip(20, 2, "starspeed.fly_to", {{"to", {0, 0, 0}}, {"speed", -1}}), "out of range");
     says({{"at", 30}, {"beats", 4}, {"kind", "fade"}, {"fade", "out"}}, "scene ends at beat 32");
     says(move_clip(20.1, 2, "starspeed.stop", json::object()), "quarter of a beat");
     says({{"at", 20}, {"kind", "camera"}, {"camera", "close"}}, "no camera named");
@@ -567,25 +563,157 @@ TEST(StudioTimeline, ClipsAndPatternsAreKeptAndWhatCannotPlayIsRefused) {
     EXPECT_EQ(run(later, "timeline.show", {{"scene", "fly_by"}})["timeline"], shown);
 }
 
+json camera_clip(double at, double beats, const std::string& movement, json params) {
+    return {{"at", at},
+            {"beats", beats},
+            {"kind", "camera_move"},
+            {"movement", movement},
+            {"params", std::move(params)}};
+}
+
+TEST(StudioTimeline, CameraMovementsAreClipsAndWhatCannotPlayIsRefused) {
+    const fs::path work = fresh("timeline_camera");
+    auto on = opened(work);
+    lay_out_timeline(on);
+    // (The new scene's cut at beat 0 gives way to a movement that starts with it.)
+    add_clip(on, camera_clip(0, 8, "starspeed.camera_push_in", {{"target", "tug"}}));
+    add_clip(on, camera_clip(8, 8, "starspeed.camera_orbit",
+                             {{"target", "tug"}, {"degrees", -200}, {"ease", "in_out"}}));
+    add_clip(on, camera_clip(16, 4, "starspeed.camera_pan",
+                             {{"target", "tug"}, {"with_target", false}}));
+    add_clip(on, camera_clip(20, 4, "starspeed.camera_follow", {{"target", "tug"}}));
+    add_clip(on, camera_clip(24, 4, "starspeed.camera_hold", {{"target", "mark"}}));
+    add_clip(on, camera_clip(28, 8, "starspeed.camera_pull_back", {{"target", "tug"}}));
+    add_clip(on, move_clip(0, 24, "starspeed.fly_to", {{"to", {0, 900, 0}}, {"speed", 500}}));
+
+    const auto says = [&](const json& clip, const std::string& words) {
+        const std::string why = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+        EXPECT_NE(why.find(words), std::string::npos) << why;
+        EXPECT_EQ(why.back(), '.') << why;
+    };
+    says(camera_clip(4, 2, "starspeed.camera_hold", {{"target", "tug"}}), "two movements");
+    says({{"at", 4}, {"kind", "camera"}, {"camera", "wide"}}, "middle of a camera movement");
+    says(camera_clip(30, 1, "starspeed.fly_to", {{"to", {0, 0, 0}}}), "goes in a move clip");
+    says(move_clip(28, 2, "starspeed.camera_hold", {{"target", "tug"}}), "camera_move clip");
+    says(camera_clip(30, 1, "starspeed.camera_hold", json::object()), "needs a value for 'target'");
+    says(camera_clip(30, 1, "starspeed.camera_hold", {{"target", "tug"}, {"at", {40000, 0, 0}}}),
+         "from -32767 to 32767");
+
+    const json movements = run(on, "movement.list", json::object())["movements"];
+    int cameras = 0;
+    for (const auto& m : movements)
+        if (m["moves"] == "camera") {
+            ++cameras;
+            EXPECT_EQ(m["version"], 1) << m.dump();
+        }
+    EXPECT_EQ(cameras, 6);
+
+    run(on, "save");
+    const json lines = run(on, "scene.log", {{"scene", "fly_by"}})["lines"];
+    const std::string log = lines.dump(1);
+    EXPECT_EQ(log.find("a thread ended"), std::string::npos) << log;
+    EXPECT_NE(log.find("new_camera tl_camera_1"), std::string::npos) << log;
+    EXPECT_NE(log.find("ended at tick 1120"), std::string::npos) << log;
+}
+
+// A movement's camera stands where the same camera of the set file would: at the end of a push in
+// and of an orbit, the game draws the same picture as that camera, and as the window's path ends.
+TEST(StudioTimeline, ACameraMovementEndsWhereItsPathSaysItDoes) {
+    const fs::path work = fresh("timeline_camera_pictures");
+    auto on = opened(work);
+    const json movements = run(on, "movement.list", json::object())["movements"];
+    const std::vector<std::pair<std::string, json>> tried{
+        {"starspeed.camera_push_in",
+         {{"target", "tug"}, {"from", {900, -2000, 500}}, {"to", {300, -700, 200}}}},
+        {"starspeed.camera_orbit",
+         {{"target", "tug"}, {"degrees", 90}, {"start", 180}, {"radius", 900}, {"height", 250}}}};
+    int number = 0;
+    for (const auto& [name, params] : tried) {
+        const std::string scene = "end_" + std::to_string(++number);
+        json movement;
+        for (const auto& m : movements)
+            if (m["name"] == name)
+                movement = m;
+        const auto plan =
+            studio::plan_camera(name, studio::camera_values(movement, params), {0, 0, 0});
+        ASSERT_TRUE(plan) << name;
+        const studio::plan_point end = plan->path.back();
+        const json at{std::llround(end[0]), std::llround(end[1]), std::llround(end[2])};
+        run(on, "timeline.new", {{"scene", scene}, {"beats", 8}});
+        run(on, "scene.set_body",
+            {{"scene", scene},
+             {"id", "tug"},
+             {"values", {{"model", "ships:courier"}, {"at", {0, 0, 0}}}}});
+        run(on, "scene.set_camera",
+            {{"scene", scene},
+             {"id", "there"},
+             {"values", {{"of", "tug"}, {"at", at}, {"look", "tug"}, {"fov", 50}}}});
+        json clip = camera_clip(0, 4, name, params);
+        run(on, "clip.add", {{"scene", scene}, {"clip", clip}});
+        run(on, "clip.add",
+            {{"scene", scene}, {"clip", {{"at", 6}, {"kind", "camera"}, {"camera", "there"}}}});
+        run(on, "save");
+        // (Beat 5: the movement is over and holds; beat 7: the set file's camera.)
+        for (const auto& [tick, file] : {std::pair{175, "moved"}, std::pair{245, "there"}})
+            run(on, "render",
+                {{"scene", scene},
+                 {"tick", tick},
+                 {"out", (work / (scene + file + ".png")).string()}});
+        const std::string moved = slurp(work / (scene + "moved.png"));
+        EXPECT_FALSE(moved.empty());
+        EXPECT_EQ(moved, slurp(work / (scene + "there.png"))) << name;
+    }
+}
+
+TEST(StudioTimeline, AHandleOfACameraPathChangesTheMovementsValues) {
+    const json values{{"from", {100, -200, 30}}, {"to", {1, 2, 3}}};
+    const auto pushed = studio::move_camera_point("starspeed.camera_push_in", values, {0, 0, 0},
+                                                  "from", {400.4, -900, 0}, false);
+    EXPECT_EQ(pushed, (json{{"from", {400, -900, 30}}}));
+    const auto raised = studio::move_camera_point("starspeed.camera_push_in", values, {0, 0, 0},
+                                                  "to", {0, 50, 700}, true);
+    EXPECT_EQ(raised, (json{{"to", {1, 50, 700}}}));
+    const json orbit{{"start", 180}, {"degrees", 350}, {"radius", 500}, {"height", 100}};
+    const auto start = studio::move_camera_point("starspeed.camera_orbit", orbit, {0, 0, 0},
+                                                 "start", {800, 0, 0}, false);
+    EXPECT_EQ(start, (json{{"start", 90}, {"radius", 800}}));
+    // Drawn on past a whole turn: the turn nearest to the one it has.
+    const auto end = studio::move_camera_point("starspeed.camera_orbit", orbit, {0, 0, 0}, "end",
+                                               {0, -500, 0}, false);
+    EXPECT_EQ(end, (json{{"degrees", 360}}));
+    EXPECT_FALSE(studio::plan_camera("mine.swoop", orbit, {0, 0, 0}));
+}
+
 TEST(StudioTimeline, EveryKindOfClipPlaysAndAChoiceHoldsTheTimeline) {
     const fs::path work = fresh("timeline_kinds");
     auto on = opened(work);
     run(on, "timeline.new", {{"scene", "fly_by"}, {"from", "ashgate_hail"}, {"beats", 16}});
-    for (const json& clip : {
-             json{{"at", 0}, {"beats", 2}, {"kind", "fade"}, {"fade", "in"}},
-             json{{"at", 0}, {"beats", 2}, {"kind", "words"}, {"text", "Stand \"by\".\nNow."},
-                  {"speaker", "Warden"}},
-             json{{"at", 2}, {"kind", "choice"}, {"answers", {"Yes", "No"}}, {"default", 2},
-                  {"words", "Go?"}, {"name", "go"}, {"timeout", 2}},
-             json{{"at", 3}, {"kind", "cockpit"}, {"cockpit", "seat"}},
-             json{{"at", 3}, {"beats", 1}, {"kind", "values"}, {"cockpit", "seat"},
-                  {"values", {{"speed", 70}, {"message", "Cast off"}}}},
-             json{{"at", 4}, {"kind", "values"}, {"body", "warden"}, {"values", {{"lights", 3}}}},
-             json{{"at", 4}, {"beats", 1}, {"kind", "glow"}, {"body", "warden"}, {"level", 100}},
-             json{{"at", 5}, {"beats", 2}, {"kind", "drive"}, {"level", 80}, {"along", "courier"}},
-             json{{"at", 8}, {"kind", "blow"}, {"body", "warden"}, {"from", "courier"}},
-             json{{"at", 9}, {"beats", 1}, {"kind", "shake"}, {"amount", 50}},
-             json{{"at", 10}, {"kind", "blast"}, {"body", "warden"}}})
+    for (const json& clip :
+         {json{{"at", 0}, {"beats", 2}, {"kind", "fade"}, {"fade", "in"}},
+          json{{"at", 0},
+               {"beats", 2},
+               {"kind", "words"},
+               {"text", "Stand \"by\".\nNow."},
+               {"speaker", "Warden"}},
+          json{{"at", 2},
+               {"kind", "choice"},
+               {"answers", {"Yes", "No"}},
+               {"default", 2},
+               {"words", "Go?"},
+               {"name", "go"},
+               {"timeout", 2}},
+          json{{"at", 3}, {"kind", "cockpit"}, {"cockpit", "seat"}},
+          json{{"at", 3},
+               {"beats", 1},
+               {"kind", "values"},
+               {"cockpit", "seat"},
+               {"values", {{"speed", 70}, {"message", "Cast off"}}}},
+          json{{"at", 4}, {"kind", "values"}, {"body", "warden"}, {"values", {{"lights", 3}}}},
+          json{{"at", 4}, {"beats", 1}, {"kind", "glow"}, {"body", "warden"}, {"level", 100}},
+          json{{"at", 5}, {"beats", 2}, {"kind", "drive"}, {"level", 80}, {"along", "courier"}},
+          json{{"at", 8}, {"kind", "blow"}, {"body", "warden"}, {"from", "courier"}},
+          json{{"at", 9}, {"beats", 1}, {"kind", "shake"}, {"amount", 50}},
+          json{{"at", 10}, {"kind", "blast"}, {"body", "warden"}}})
         add_clip(on, clip);
     const auto says = [&](const json& clip, const std::string& words) {
         const std::string why = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
@@ -608,9 +736,9 @@ TEST(StudioTimeline, EveryKindOfClipPlaysAndAChoiceHoldsTheTimeline) {
     const json args{{"system", 2}};
     const std::string log =
         run(on, "scene.log", {{"scene", "fly_by"}, {"args", args}})["lines"].dump(1);
-    for (const char* call : {"fade in in 70", "say words (Warden)", "choice", "glow warden 100",
-                             "drive 80", "hit warden", "shake 50", "blast warden",
-                             "ended at tick 630"})
+    for (const char* call :
+         {"fade in in 70", "say words (Warden)", "choice", "glow warden 100", "drive 80",
+          "hit warden", "shake 50", "blast warden", "ended at tick 630"})
         EXPECT_NE(log.find(call), std::string::npos) << call << "\n" << log;
     EXPECT_EQ(log.find("a thread ended"), std::string::npos) << log;
 }

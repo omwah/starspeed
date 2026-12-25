@@ -1,8 +1,7 @@
 #include "studio/window/app.h"
 
-#include "studio/window/encounter_view.h"
-
 #include "games/wide/scene3d/scene3d_set.h"
+#include "studio/window/encounter_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/talk_view.h"
 #include "wide/formats/png_read.h"
@@ -475,7 +474,17 @@ void app::refresh_picture() {
         return;
     }
     hear();
-    if (tick_ == shown_)
+    // (The viewpoint follows the body as the scene runs: the scene is run first.)
+    const bool moved = tick_ != shown_;
+    if (moved) {
+        if (const auto ok = stage_->seek(tick_); !ok) {
+            stage_trouble_ = ok.error().message;
+            return;
+        }
+    }
+    const auto before = stage_->looking_from();
+    aim_preview();
+    if (!moved && before == stage_->looking_from())
         return;
     if (const auto ok = stage_->seek(tick_); !ok) {
         stage_trouble_ = ok.error().message;

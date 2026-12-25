@@ -350,18 +350,28 @@ public:
     /// its body's eye, the body not drawn.
     void view_cockpit(int number, std::optional<cockpit_record::hud_kind> hud = std::nullopt);
     /// The cockpit shown (-1: a camera is).
-    int viewing_cockpit() const { return cockpit_viewing_; }
+    int viewing_cockpit() const { return outside_ ? -1 : cockpit_viewing_; }
     /// The `hud` of the cockpit shown.
     cockpit_record::hud_kind shown_hud() const;
     /// The body the cockpit shown looks out of (-1: none, or it has been taken out).
-    int cockpit_body() const { return cockpit_body_; }
+    int cockpit_body() const { return outside_ ? -1 : cockpit_body_; }
     /// What a cockpit's instruments show from now on.
     void set_readings(int number, cockpit_readings readings);
     const cockpit_readings* readings(int number) const;
 
     /// The eye the picture is drawn from now, and the view's field of view across.
-    const combat::wide::free_eye& eye() const { return eye_; }
-    int fov() const { return fov_; }
+    const combat::wide::free_eye& eye() const { return outside_ ? *outside_ : eye_; }
+    int fov() const { return outside_ ? outside_fov_ : fov_; }
+    /// The eye of the scene's own camera, whatever the picture is drawn from.
+    const combat::wide::free_eye& own_eye() const { return eye_; }
+    /// Draws the pictures from `eye` in place of the scene's camera or cockpit (none: as the
+    /// scene has it), for an editor that looks on from outside. The scene goes on as it was.
+    void look_from(std::optional<combat::wide::free_eye> eye, int fov) {
+        outside_ = eye;
+        outside_fov_ = fov;
+        if (outside_)
+            world_.fight().clear_view_window();
+    }
 
     // ---- over the picture -----------------------------------------------------------------------
     /// Puts something over the picture: its number, or an error past the technical ceiling (of
@@ -527,6 +537,8 @@ private:
     std::map<int, std::pair<std::string, int>> glows_;
     std::vector<screens::camera_hull> hulls_;
     combat::wide::free_eye eye_;
+    std::optional<combat::wide::free_eye> outside_; ///< (see `look_from`)
+    int outside_fov_ = 60;
     int fov_ = 60;
     std::vector<overlay> overlays_;
     int overlays_made_ = 0;

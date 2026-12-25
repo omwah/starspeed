@@ -256,8 +256,8 @@ void app::menu_and_transport() {
         ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
     ImGui::SameLine(0, 8);
-    const bool nothing = space_ == workspace::talk       ? true
-                         : space_ == workspace::room     ? room_->room().empty()
+    const bool nothing = space_ == workspace::talk        ? true
+                         : space_ == workspace::room      ? room_->room().empty()
                          : space_ == workspace::encounter ? encounters_->encounter().empty()
                                                           : scene_.empty();
     ImGui::BeginDisabled(unsaved || nothing);
@@ -296,7 +296,7 @@ void app::hint_bar() {
         hint = tr(space_ == workspace::talk        ? "talk.hint.start"
                   : space_ == workspace::room      ? "rooms.hint"
                   : space_ == workspace::encounter ? "encounter.hint"
-                                              : "hint.start");
+                                                   : "hint.start");
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(hint_bad_ ? colour::bad : colour::text), "%s",
                        hint.c_str());
     if (!last_command_.empty()) {
@@ -446,8 +446,14 @@ void app::preview() {
     ImGui::Begin(panel("preview").c_str(), nullptr, ImGuiWindowFlags_NoScrollbar);
     if (!scene_.empty()) {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
-                           tr("preview.own_cameras").c_str());
+        // (With a movement of the camera chosen: its path from outside, or the scene's cameras.)
+        if (chosen_.what == selection::kind::clip && !model_.is_null() &&
+            (path_shown() || !path_view_.on)) {
+            ImGui::Checkbox(tr("preview.outside").c_str(), &path_view_.on);
+        } else {
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                               tr("preview.own_cameras").c_str());
+        }
         ImGui::SameLine(0, 20);
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
                            tr("preview.given").c_str());
@@ -483,7 +489,10 @@ void app::preview() {
         const ImVec2 cursor = ImGui::GetCursorPos();
         ImGui::SetCursorPos(
             ImVec2(cursor.x + (room.x - size.x) / 2, cursor.y + (room.y - size.y) / 2));
+        const ImVec2 at = ImGui::GetCursorScreenPos();
         ImGui::Image(reinterpret_cast<ImTextureID>(picture_.held), size);
+        if (stage_ && stage_->looking_from())
+            camera_over_preview(at, size);
     }
     ImGui::End();
 }

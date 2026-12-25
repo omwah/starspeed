@@ -9,9 +9,9 @@
 
 namespace starspeed::studio {
 
-/// Every movement: `[{name, version, title, params: [{name, type, default, min, max, optional}]}]`
-/// in the order registered. An error where a file of the pack's does not run, or does more than
-/// register movements.
+/// Every movement: `[{name, version, title, moves, params: [{name, type, default, min, max,
+/// optional}]}]` in the order registered; `moves` is "body" or "camera". An error where a file of
+/// the pack's does not run, or does more than register movements.
 core::result<nlohmann::ordered_json> movement_list(const project& pack);
 
 } // namespace starspeed::studio

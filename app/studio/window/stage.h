@@ -9,9 +9,11 @@
 #include "engine/render/gpu_surface.h"
 #include "studio/core/project.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -31,6 +33,21 @@ inline constexpr int preview_rate = 48000;
 /// What takes the preview's sound: stereo 16-bit samples at `preview_rate`.
 using audio_sink = std::function<void(std::span<const std::int16_t>)>;
 
+/// A place of the scene's world: right, ahead, up, in whole units.
+using stage_point = std::array<double, 3>;
+
+/// Where a body is and the way its right, ahead and up point.
+struct stage_frame {
+    stage_point origin{}, right{1, 0, 0}, ahead{0, 1, 0}, up{0, 0, 1};
+};
+
+/// A viewpoint outside the scene's cameras: where from, what it aims at and its field of view.
+struct stage_viewpoint {
+    stage_point eye{}, aim{};
+    int fov = 50;
+    friend bool operator==(const stage_viewpoint&, const stage_viewpoint&) = default;
+};
+
 /// The game, loaded once for a pack as it is (changes held and not saved included).
 class stage {
 public:
@@ -47,8 +64,8 @@ public:
                             const std::vector<int>& answers = {});
 
     /// Makes a screen of the game (a talk) from the game as it is at its start.
-    using screen_maker = std::function<core::result<std::unique_ptr<games::ui::screen>>(
-        games::common::campaign&)>;
+    using screen_maker =
+        std::function<core::result<std::unique_ptr<games::ui::screen>>(games::common::campaign&)>;
     /// Puts the screen `make` gives on the stage in a scene's place.
     core::result<void> show(screen_maker make);
     /// The screen on top (null: none), and a key pressed and let go (`key:return`).
@@ -67,6 +84,18 @@ public:
     /// The picture at the tick reached; the last one drawn, where the scene has ended (null: none
     /// has been drawn). Good until the next call.
     const content::image* picture();
+
+    /// Draws the scene's pictures from `from` in place of its own cameras and cockpits (none:
+    /// as the scene has them). What happens in the scene is the same either way.
+    void look_from(const std::optional<stage_viewpoint>& from);
+    const std::optional<stage_viewpoint>& looking_from() const;
+    /// The body `id` of the scene at the tick reached (none: there is none).
+    std::optional<stage_frame> body(const std::string& id);
+    /// Where a place falls in the last picture, as shares of its width and height (none: behind
+    /// the eye, or no scene is shown).
+    std::optional<std::array<double, 2>> on_picture(const stage_point& at);
+    /// Where the scene's own camera is at the tick reached.
+    std::optional<stage_point> own_eye();
 
     std::int64_t at() const; ///< the tick reached (-1: none)
     bool ended() const;
