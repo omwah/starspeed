@@ -27,6 +27,8 @@ Each encounter is a file of its own, `encounters/<name>.json`, with the schema
 }
 ```
 
+A key that begins with `_` and holds text is a comment.
+
 | Field | What it says | If left out |
 |---|---|---|
 | `at` | the system's name, or a list of them | required |
@@ -181,6 +183,20 @@ Each of `keeps` is true unless the file says otherwise.
 A conversation's words and choices may write `{pilot}`: the game's text variable `pilot.name`, or "Pilot" where the
 game holds none.
 
+## Try one at once
+
+```
+starspeed --data <pack> --encounter last_copies
+```
+
+This starts a new game that is thrown away, puts the ship at the first system the encounter names and begins the
+encounter, whatever its `when`, `chance` and `repeat` say. Nothing of that game is saved. With `--shot picture.png` it
+draws the cockpit into a picture with no window. An unknown name lists the encounters there are.
+
+## Editing them
+
+starspeed-studio has an Encounter view, and commands for the same: see [the studio](studio.md).
+
 ## Not yet
 
-A script's own yes or no, and a command that starts an encounter at once.
+A script's own yes or no.

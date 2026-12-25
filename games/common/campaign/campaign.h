@@ -465,6 +465,8 @@ public:
     std::optional<encounter_on> encounter_;
     /// The encounter that ended at peace, while the ship stays: its cockpit keeps the same ships.
     std::optional<encounter_on> encounter_ships_stay_;
+    std::string tried_encounter_; ///< the encounter `try_encounter` asks for (else empty)
+    bool throwaway_ = false;      ///< a game made to try an encounter: nothing of it is saved
     bool encounter_put_back_ = false; ///< the last end changed the ship: the cockpit takes it
     entt::entity encounter_back_to_ = entt::null; ///< where an escape pod that never left is
     /// Keeps the number the chances of this game's encounters are worked out from, where the pack
@@ -493,6 +495,12 @@ public:
     /// What a menu's new game opens: where the game asks for a pilot (`pilot.json`), the page that
     /// makes one, which then begins the game with it; else as `begin_new_game`.
     std::unique_ptr<ui::screen> new_game_from_menu(int cluster_index);
+
+    /// A try of the pack's encounter `name`: a new game that is thrown away, the ship at the
+    /// first place the encounter names, and the encounter begun there whatever its conditions,
+    /// chance and count say. Nothing of such a game is saved. Null with `why` where it cannot be
+    /// made.
+    std::unique_ptr<ui::screen> try_encounter(const std::string& name, std::string& why);
 
     /// Saves to / loads from the quick-save file in the save directory.
     core::result<void> save_game();
@@ -551,7 +559,7 @@ public:
     bool may_save_on(std::string_view screen) const {
         if (screen == "room")
             return room_save_refusal().empty();
-        return !encounter_ && *rooms_open_ == 0 && data().saving.allows(screen);
+        return !encounter_ && !throwaway_ && *rooms_open_ == 0 && data().saving.allows(screen);
     }
     /// Saves the game to `file` from the screen or page named `screen`. Where saving is not allowed
     /// it is refused, naming the screen. The saved game resumes at the checkpoint the screen is, or

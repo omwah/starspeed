@@ -143,6 +143,7 @@ struct options {
     std::optional<std::vector<int>> scene3d_answers;
     std::string room;                        // --room NAME: enter the room a script registered
     std::string room_entry;                  // --entry NAME: by this entry of its set file
+    std::string encounter;                   // --encounter NAME: try the pack's encounter
     std::vector<std::pair<int, int>> clicks; // --clicks "x,y;...": clicks in the room's units
     // --benchmark and its own options (benchmark_command.h)
     launcher::benchmark_options benchmark;
@@ -215,6 +216,9 @@ int usage() {
         "\"x,y;...\"] [--answers N,N,...] [--ticks N] [--shot FILE.png [--shot-tick N]]\n"
         "                 (enter the room a script registered as NAME, in a new game; headless "
         "with --shot or --ticks)\n"
+        "       starspeed --data <game-dir> --encounter NAME [--shot FILE.png [--shot-tick N] [--keys ...]]\n"
+        "                 (try the pack's encounter encounters/NAME.json in a new game, whatever "
+        "its conditions, chance and count say; nothing of the game is saved)\n"
         "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
         "[--shot FILE.png]   (headless)\n"
         "       starspeed --benchmark [--data <pack-dir>] [--benchmark-resolution "
@@ -416,6 +420,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.scene3d = v;
         else if (a == "--room" && (v = value()))
             o.room = v;
+        else if (a == "--encounter" && (v = value()))
+            o.encounter = v;
         else if (a == "--entry" && (v = value()))
             o.room_entry = v;
         else if (a == "--clicks" && (v = value())) {
@@ -520,8 +526,12 @@ bool parse_args(int argc, char** argv, options& o) {
     if (alone && (o.walk || !o.replay.empty() || !o.keys.empty() || o.ending ||
                   !o.import_sav.empty() || o.fight_species != 0 || !o.record.empty()))
         return false;
-    if (!alone &&
-        (!o.scene3d_args.empty() || o.scene3d_ticks || o.shot_tick || o.log || o.scene3d_answers))
+    if (!alone && (!o.scene3d_args.empty() || o.scene3d_ticks ||
+                   (o.shot_tick && o.encounter.empty()) || o.log || o.scene3d_answers))
+        return false;
+    if (!o.encounter.empty() &&
+        (alone || o.walk || !o.replay.empty() || !o.record.empty() || o.ending ||
+         !o.import_sav.empty() || o.fight_species != 0))
         return false;
     if (o.room.empty() && (!o.room_entry.empty() || !o.clicks.empty()))
         return false;
@@ -630,6 +640,11 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
 }
 
 int run_headless(games::session& session, const options& o) {
+    // (An encounter is drawn once its cockpit has come out of the drive.)
+    if (!o.encounter.empty())
+        for (long long tick = 0; tick < o.shot_tick.value_or(140); ++tick)
+            if (!session.tick() || session.screens().empty())
+                break;
     for (const auto& key : o.keys)
         session.tap(key);
     const auto& frame = session.draw();
@@ -1204,6 +1219,23 @@ int launch(int argc, char** argv) {
             made->queue_click(x, y);
         screens->clear();
         screens->push_back(std::move(room));
+    }
+    if (!o.encounter.empty()) {
+        // An encounter of the pack, in a new game that is thrown away: nothing is saved.
+        if (!engine) {
+            std::fprintf(stderr, "encounter: this copy of the game cannot run a campaign: %s\n",
+                         (*host)->why_no_campaign().c_str());
+            return 1;
+        }
+        std::string why;
+        auto met = engine->try_encounter(o.encounter, why);
+        (*host)->requests()->drop_openings();
+        if (!met) {
+            std::fprintf(stderr, "%s\n", why.c_str());
+            return 1;
+        }
+        screens->clear();
+        screens->push_back(std::move(met));
     }
     if (o.ui_test) {
         // The page that shows the controls, alone: the program ends as it is left.

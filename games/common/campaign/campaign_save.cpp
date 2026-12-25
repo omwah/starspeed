@@ -149,6 +149,9 @@ nlohmann::json campaign::mod_state_now() {
 }
 
 core::result<void> campaign::save_to(const std::filesystem::path& file) {
+    if (throwaway_)
+        return fail(errc::unsupported, "This game was started to try an encounter, so nothing of "
+                                       "it is saved. Start a new game to play and save.");
     publish(hooks::before_save{});
     nlohmann::json doc;
     try {

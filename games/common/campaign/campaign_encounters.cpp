@@ -46,6 +46,10 @@ const supply::place_encounter* campaign::choose_encounter(entt::entity to) {
     for (const auto& one : all)
         if (std::ranges::find(one.at, system) != one.at.end())
             here.push_back(&one);
+    // (A try of an encounter meets that one, whatever its conditions, chance and count say.)
+    for (const auto* one : here)
+        if (one->name == tried_encounter_)
+            return one;
     std::ranges::stable_sort(here, [](const auto* a, const auto* b) {
         return a->priority != b->priority ? a->priority > b->priority : a->name < b->name;
     });
@@ -74,7 +78,7 @@ std::unique_ptr<ui::screen> campaign::begin_encounter(entt::entity to) {
     encounter_ships_stay_.reset();
     if (!content_ || content_->place_encounters().empty() || !can_fly_fights())
         return nullptr;
-    {
+    if (tried_encounter_.empty()) {
         // (A flow that takes this arrival elsewhere than to a cockpit, as to an ending, keeps it.)
         hooks::flow_event event;
         event.what = hooks::flow_event::kind::arrived;
@@ -116,6 +120,77 @@ std::unique_ptr<ui::screen> campaign::begin_encounter(entt::entity to) {
     }
     publish(hooks::encounter_started{chosen->name, system_number(to)});
     return near;
+}
+
+std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std::string& why) {
+    const std::vector<supply::place_encounter> none;
+    const auto& all = content_ ? content_->place_encounters() : none;
+    const auto found = std::ranges::find(all, name, &supply::place_encounter::name);
+    if (found == all.end()) {
+        std::string known;
+        for (const auto& one : all)
+            known += (known.empty() ? "" : ", ") + one.name;
+        why = "This game has no encounter named '" + name + "'. " +
+              (known.empty() ? "It has no encounters: each is a file encounters/<name>.json."
+                             : "Its encounters are: " + known + ".");
+        return nullptr;
+    }
+    for (const auto& one : found->species())
+        if (!is_alien(species_called(one))) {
+            why = "The encounter '" + name + "' places ships of '" + one +
+                  "', and the game has no other people of that name. Use the name of a species "
+                  "the pack declares.";
+            return nullptr;
+        }
+    // The first cluster with a system the encounter names (a game's clusters are numbered from 1).
+    constexpr int most_clusters = 255;
+    int cluster = 0;
+    std::string system;
+    for (int n = 1; n <= most_clusters && !cluster; ++n) {
+        if (!content_->has_cluster(n))
+            continue;
+        const auto read = content_->cluster(n);
+        if (!read || !*read)
+            continue;
+        for (const auto& one : (*read)->systems)
+            if (std::ranges::find(found->at, one.name) != found->at.end()) {
+                cluster = n;
+                system = one.name;
+                break;
+            }
+    }
+    if (!cluster) {
+        why = "The encounter '" + name +
+              "' names no system of the game in 'at', so there is no place to try it. Use a "
+              "system's name exactly as the pack's clusters spell it.";
+        return nullptr;
+    }
+    static_cast<void>(start_new_game(cluster));
+    throwaway_ = true;
+    entt::entity to = entt::null;
+    for (const auto [e, info] : world_.view<const star_system_info>().each())
+        if (info.name == system)
+            to = e;
+    const auto player = ensure_player(world_);
+    if (to == entt::null || !world_.try_get<location>(player)) {
+        why = "The system '" + system + "' could not be made, so the encounter cannot be tried.";
+        return nullptr;
+    }
+    world_.get<location>(player).system = to;
+    travelling().ship_adrift() = false;
+    const auto& target = world_.get<star_system_info>(to);
+    travelling().space_position() = {target.x, target.y, target.z};
+    tried_encounter_ = name;
+    auto met = begin_encounter(to);
+    tried_encounter_.clear();
+    if (!met) {
+        why = "The encounter '" + name +
+              "' could not begin: this game cannot fly a fight, or lacks what the fight needs. "
+              "The command starspeed-pack check says what is missing.";
+        return nullptr;
+    }
+    fights_part().greeting.clear();
+    return stays_after_win(std::move(met));
 }
 
 // What a pack turns off in `keeps` is as it was before.
