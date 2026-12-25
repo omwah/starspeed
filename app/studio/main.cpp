@@ -6,6 +6,7 @@
 
 #include "studio/core/agent.h"
 #include "studio/core/commands.h"
+#include "studio/core/json_edit.h"
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
 #include "studio/window/talk_stage.h"
 #include "studio/window/window.h"
@@ -127,6 +128,11 @@ starspeed::core::result<json> command(studio::studio_session& on, const std::str
 }
 
 starspeed::core::result<json> run_line(studio::studio_session& on, const std::string& line) {
+    if (studio::nests_too_deep(line))
+        return starspeed::core::fail(
+            starspeed::core::errc::bad_format,
+            "The line was not read, because its lists and objects go more than 256 deep inside "
+            "each other. A command goes a few deep.");
     const json asked = json::parse(line, nullptr, false);
     if (!asked.is_object() || !asked.contains("command") || !asked["command"].is_string())
         return starspeed::core::fail(starspeed::core::errc::bad_format,
@@ -261,7 +267,8 @@ int main(int argc, char** argv) {
             return 2;
         }
         const std::string text = args[i].substr(equals + 1);
-        json value = json::parse(text, nullptr, false);
+        json value = studio::nests_too_deep(text) ? json(json::value_t::discarded)
+                                                   : json::parse(text, nullptr, false);
         given[args[i].substr(0, equals)] = value.is_discarded() ? json(text) : std::move(value);
     }
     auto done = command(on, name, given);

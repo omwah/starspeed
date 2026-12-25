@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <utility>
@@ -260,6 +261,46 @@ result set_thing(studio_session& on, const std::string& command, const room_view
     return hold_room(on, command, {{room.path, std::move(*formed)}}, {{"in", "set"}});
 }
 
+/// Refused where a click or a trigger the studio wrote names `id`, which is to be taken away:
+/// the room's script would then not run.
+core::result<void> not_named_in_steps(const room_view& room, const json& data,
+                                      const std::string& id) {
+    // (The pilot is also named by "pilot", and by saying nothing about who.)
+    const json of = thing(room, id);
+    const bool pilot = of.is_object() && of.value("player", false);
+    const auto names = [&](const json& step) {
+        for (const char* key : {"by", "who", "of", "with"}) {
+            const std::string named = step.value(key, std::string());
+            if (named == id || (pilot && named == "pilot"))
+                return true;
+        }
+        const std::string what = step.value("do", std::string());
+        return pilot && (((what == "face" || what == "walk") && !step.contains("who")) ||
+                         (what == "say" && !step.contains("by")));
+    };
+    const auto judge = [&](const json& steps, const std::string& where,
+                           const char* command) -> core::result<void> {
+        for (std::size_t i = 0; i < steps.size(); ++i)
+            if (names(steps[i]))
+                return refuse("'" + id + "' was not removed, because step " +
+                              std::to_string(i + 1) + " of " + where +
+                              " names it and the room's script would then not run. Take that "
+                              "step out first with " +
+                              command + ".");
+        return {};
+    };
+    for (const auto& [clicked, steps] : data.value("clicks", json::object()).items())
+        if (auto ok = judge(steps, "what a click on '" + clicked + "' does", "room.click"); !ok)
+            return ok;
+    const json triggers = data.value("triggers", json::array());
+    for (std::size_t i = 0; i < triggers.size(); ++i)
+        if (auto ok = judge(triggers[i].value("steps", json::array()),
+                            "trigger " + std::to_string(i + 1), "room.triggers");
+            !ok)
+            return ok;
+    return {};
+}
+
 result remove_thing(studio_session& on, const std::string& command, const room_view& room,
                     const std::string& id, bool entry) {
     json data = room.scripts.data;
@@ -267,6 +308,22 @@ result remove_thing(studio_session& on, const std::string& command, const room_v
     if (said)
         data["clicks"].erase(id);
     const std::string in = entry ? list_of(room.set, id, {"entries"}) : list_of(room.set, id);
+    if (!entry) {
+        if (auto ok = not_named_in_steps(room, data, id); !ok)
+            return std::unexpected(ok.error());
+        // (A script of the studio's that was changed by hand is not read step by step.)
+        if (!in.empty() && room.scripts.studio && *room.scripts.studio != script_owner::studio) {
+            const std::string own = room_script_path(room.name);
+            const auto script = on.pack.read(own);
+            if (!script)
+                return std::unexpected(script.error());
+            if (*script && ((*script)->find("\"" + id + "\"") != std::string::npos ||
+                            (*script)->find("'" + id + "'") != std::string::npos))
+                return refuse("'" + id + "' was not removed, because " + own +
+                              " names it and would then not run. Take the name out of the script "
+                              "first.");
+        }
+    }
     if (in.empty()) {
         json extra = room.extra();
         const auto found = std::ranges::find_if(
@@ -493,6 +550,11 @@ result triggers(studio_session& on, const std::string& command, const room_view&
             if (!right)
                 return refuse(forms);
         }
+        // (The game's name of the mark, "seen_" and the entry, has at most 24 letters.)
+        if (one.value("first", false) && one.value("entry", std::string()).size() > 19)
+            return refuse("A trigger with \"first\": true takes an entry whose name has at most "
+                          "19 letters, for example \"from_dock\". Give the entry a shorter name, "
+                          "or leave \"first\" out.");
         if (auto ok = judge_steps(room, one["steps"], "", every); !ok)
             return std::unexpected(ok.error());
     }

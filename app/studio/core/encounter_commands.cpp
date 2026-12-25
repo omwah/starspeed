@@ -86,7 +86,10 @@ core::result<loaded> load(const project& pack, const std::string& name) {
         return std::unexpected(read.error());
     auto doc = parse_json(out.text);
     if (!doc)
-        return refuse(*file + ": " + doc.error().message);
+        return refuse("The studio cannot read " + *file +
+                      " as JSON it can change. The reason is: " + doc.error().message +
+                      ". Each key is written once in its object, and lists and objects go at most "
+                      "256 deep inside each other.");
     out.doc = std::move(*doc);
     for (auto it = out.doc.begin(); it != out.doc.end();)
         if (it.key() == encounter_owner_key)

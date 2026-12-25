@@ -666,6 +666,89 @@ starspeed.register_movement{
         << lines.dump(1);
 }
 
+TEST(StudioTimeline, ShotsAreChangedOnlyInAScriptOfShots) {
+    auto on = opened(fresh("shots_of_a_timeline"));
+    run(on, "timeline.new", {{"scene", "fly_by"}, {"from", "ashgate_hail"}});
+    const json wanted{{{"camera", "behind"}, {"ticks", 70}}};
+    for (const json& args : {json{{"scene", "fly_by"}}, json{{"scene", "fly_by"}, {"shots", wanted}}}) {
+        const auto why = refused(on, "scene.shots", args);
+        EXPECT_NE(why.find("not a script of shots"), std::string::npos) << why;
+    }
+    for (const auto& [command, args] :
+         {std::pair<std::string, json>{"timeline.new", {{"scene", "room_shop"}}},
+          {"scene.copy", {{"scene", "ashgate_hail"}, {"to", "room_shop"}}}}) {
+        const auto why = refused(on, command, args);
+        EXPECT_NE(why.find("room_"), std::string::npos) << why;
+    }
+}
+
+TEST(StudioTimeline, WhatTheStudioCouldNotReadBackOrShowIsRefused) {
+    auto on = opened(fresh("timeline_members"));
+    lay_out_timeline(on);
+    add_clip(on, {{"at", 20}, {"beats", 2}, {"kind", "shake"}, {"amount", 3}});
+    const auto before = run(on, "timeline.show", {{"scene", "fly_by"}});
+    const auto says = [&](const std::string& command, const json& args, const std::string& words) {
+        const std::string why = refused(on, command, args);
+        EXPECT_NE(why.find(words), std::string::npos) << args.dump() << ": " << why;
+        EXPECT_EQ(why.find("json.exception"), std::string::npos) << why;
+        EXPECT_EQ(why.back(), '.') << why;
+    };
+    const auto clip = [&](const json& one, const std::string& words) {
+        says("clip.add", {{"scene", "fly_by"}, {"clip", one}}, words);
+    };
+
+    // The members of a compass, and of a place found from a body.
+    const auto compass = [&](const std::string& members, const std::string& words) {
+        clip(json::parse(R"({"at": 4, "kind": "values", "cockpit": "none", "values": {"compass": )" +
+                         members + "}}"),
+             words);
+    };
+    const auto place = [&](const std::string& to, const std::string& words) {
+        clip(move_clip(4, 2, "starspeed.fly_to", {{"to", json::parse(to)}}), words);
+    };
+    for (const char* to :
+         {R"({"of": "tug", "at": [1e300, 0, 0]})", R"({"of": "tug", "": 1})",
+          R"({"of": "tug", "at": [[[[[[[[[0]]]]]]]], 0, 0]})", R"({"of": "tug", "at": null})",
+          R"({"of": "tug", "at": [18446744073709551615, 0, 0]})", R"("nowhere")"})
+        place(to, "cannot be used as a place");
+    place(R"({"of": "ghost"})", "which the scene has not");
+    run(on, "set.set",
+        {{"file", "scenes/3d/fly_by.json"},
+         {"at", "cockpits"},
+         {"value", json::parse(R"({"none": {"of": "tug"}})")}});
+    compass(R"({"name": "Harbour", "bearing": 1.5e300})", "'bearing'");
+    compass(R"({"name": "Harbour", "": 1})", "nothing named ''");
+    compass(R"({"name": "Harbour", "more": {"a": {"b": {}}}})", "nothing named 'more'");
+    compass(R"({"name": null})", "'name'");
+    compass(R"({"name": "Harbour", "elevation": 18446744073709551615})", "'elevation'");
+
+    // The row of a sound, and the kinds of the other keys.
+    for (const json& row : {json(0), json(33), json(1.5), json("1"), json(18446744073709551615u)})
+        clip({{"at", 4}, {"kind", "sound"}, {"cue", "effect.none"}, {"row", row}},
+             "'row' must be a whole number from 1 to 32");
+    for (const char* key :
+         {"kind", "pattern", "body", "movement", "camera", "cockpit", "cue", "from", "along"})
+        clip({{"at", 4}, {key, 7}}, std::string("'") + key + "' must be text");
+    clip(json{{"at", 4}, {"kind", "move"}, {"body", "tug"}, {"movement", "starspeed.stop"},
+              {"version", "one"}},
+         "'version' must be a whole number");
+
+    run(on, "pattern.add", {{"scene", "fly_by"}, {"name", "leave"}, {"beats", 4}});
+    add_clip(on, {{"at", 24}, {"kind", "pattern"}, {"pattern", "leave"}});
+    says("pattern.set", {{"scene", "fly_by"}, {"name", "leave"}, {"beats", "four"}},
+         "needs a length in beats");
+
+    put(on.pack.dir() / "cues.json", R"({"cues": {"effect.hail": {"class": 3}}})");
+    says("sound.list", json::object(), "'class' of the cue 'effect.hail' is not text");
+}
+
+TEST(StudioAgent, AMessageThatGoesTooDeepIsNotRead) {
+    auto on = opened(fresh("deep_message"));
+    const auto reply = studio::agent_reply(on, std::string(100000, '['));
+    ASSERT_TRUE(reply);
+    EXPECT_NE(reply->find("deep inside each other"), std::string::npos) << *reply;
+}
+
 TEST(studio_words, what_is_refused_is_said_in_whole_sentences) {
     auto on = opened(fresh("studio_sentences"));
     const std::vector<std::pair<std::string, json>> asked{

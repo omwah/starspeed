@@ -134,6 +134,7 @@ starspeed-studio my-pack render encounter=ambush out=ambush.png
 which shows each camera of the set in turn; `scene.shots` changes which cameras, in what order and for how long.
 The movements, words and sounds of a hand-written script are not copied. The game loads every script of
 `scripts/studio/` itself ([packs](packs.md#a-games-own-module-script-and-mods)), so no other file is changed.
+A new scene's name may not start with `room_`: the studio keeps those file names for the scripts of rooms.
 
 ## Timeline scenes
 
@@ -206,7 +207,8 @@ A **step** is one of `say` (`text`, `by`), `face` (`who`, `facing`), `walk` (`wh
 `var`, `to`), `go` (`room`, `entry`), `leave` and `talk` (`with`, `species`). Any step takes `"if": {"var": name,
 "is": n}` (or `"not"`, `"at_least"`, `"below"`); a name with a `.` in it is a game variable, any other one of the
 room's own. A **trigger** is `{"when": "enter", "entry": name, "first": true, "steps": [...]}` or `{"when": "every",
-"ticks": 700, "steps": [...]}`. Nothing happens yet when somebody walks to a place.
+"ticks": 700, "steps": [...]}`. With `first`, the entry's name has at most 19 letters. A thing that a click or a trigger
+names cannot be removed until that step is taken out. Nothing happens yet when somebody walks to a place.
 
 The studio keeps a room's steps and triggers in `scripts/studio/room_<name>.lua`: plain Lua, with the same held as
 data in its second line. Where a script a person wrote registers the room, the studio's script adds to it with

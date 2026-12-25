@@ -1,5 +1,7 @@
 #include "studio/core/agent.h"
 
+#include "studio/core/json_edit.h"
+
 #include <algorithm>
 #include <array>
 #include <exception>
@@ -119,6 +121,10 @@ std::optional<json> call(studio_session& on, const std::string& tool, const json
 std::optional<std::string> agent_reply(studio_session& on, std::string_view line) {
     if (line.find_first_not_of(" \t\r") == std::string_view::npos)
         return std::nullopt;
+    if (nests_too_deep(line))
+        return failure(nullptr, not_a_request,
+                       "The message was not read, because its lists and objects go more than 256 "
+                       "deep inside each other. A message goes a few deep.");
     const json asked = json::parse(line, nullptr, false);
     if (asked.is_discarded())
         return failure(nullptr, not_json,

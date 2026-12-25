@@ -2,6 +2,7 @@
 // room, and that the game plays what it wrote.
 
 #include "studio/core/commands.h"
+#include "studio/core/ownership.h"
 #include "studio/core/room_model.h"
 #include "temp_root.h"
 
@@ -112,6 +113,54 @@ TEST(StudioRooms, AGeneratedRoomIsLeftAloneAndTakesNewThingsInAScript) {
     run(on, "room.try",
         {{"room", "bridge"}, {"id", "brass_lamp"}, {"out", (out / "clicked.png").string()}});
     EXPECT_NE(slurp(out / "still.png"), slurp(out / "clicked.png"));
+}
+
+TEST(StudioRooms, AStudioScriptThatIsNoRoomsIsNotWrittenOver) {
+    auto on = copy_of("no_data", "packs/examples/small-rooms");
+    const fs::path script = on.pack.dir() / "scripts/studio/room_chandlery.lua";
+    fs::create_directories(script.parent_path());
+    // (The studio's own first line, and no line of data: as a scene named room_chandlery.)
+    const std::string other = studio::owned_script("local a = \"-- data: {}\"\n");
+    std::ofstream(script, std::ios::binary) << other;
+    for (const char* command : {"room.info", "room.triggers"}) {
+        const auto why = refused(on, command, {{"room", "chandlery"}});
+        EXPECT_NE(why.find("-- data:"), std::string::npos) << why;
+    }
+    EXPECT_EQ(slurp(script), other);
+}
+
+TEST(StudioRooms, TwoFirstTriggersBothHappenAndWhatStepsNameIsNotRemoved) {
+    auto on = copy_of("triggers", "packs/examples/small-rooms");
+    run(on, "room.copy", {{"room", "chandlery"}, {"to", "back_shop"}});
+    run(on, "room.set_thing", json::parse(R"({"room": "back_shop", "id": "crate",
+        "values": {"name": "A crate", "area": {"box": [120, 260, 40, 30]}}})"));
+    run(on, "room.set_thing", json::parse(R"({"room": "back_shop", "id": "keg",
+        "values": {"name": "A keg", "area": {"box": [200, 260, 40, 30]}}})"));
+    run(on, "room.triggers", json::parse(R"({"room": "back_shop", "triggers": [
+        {"when": "enter", "first": true, "steps": [{"do": "say", "text": "One."}]},
+        {"when": "enter", "first": true, "steps": [{"do": "hide", "of": "crate"}]}]})"));
+    run(on, "save", json::object());
+    const std::string script = slurp(on.pack.dir() / "scripts/studio/room_back_shop.lua");
+    // (Whether the entry is new is asked once, before either marks it.)
+    const auto asked = script.find("local unseen_any = ");
+    ASSERT_NE(asked, std::string::npos) << script;
+    EXPECT_EQ(script.find("local unseen_any = ", asked + 1), std::string::npos) << script;
+    EXPECT_NE(script.find("and unseen_any then"), script.rfind("and unseen_any then")) << script;
+
+    EXPECT_TRUE(walks(on));
+
+    auto why = refused(on, "room.remove_thing", {{"room", "back_shop"}, {"id", "crate"}});
+    EXPECT_NE(why.find("trigger 2"), std::string::npos) << why;
+    run(on, "room.click", json::parse(R"({"room": "back_shop", "id": "keg",
+        "steps": [{"do": "show", "of": "crate"}]})"));
+    run(on, "room.triggers", {{"room", "back_shop"}, {"triggers", json::array()}});
+    why = refused(on, "room.remove_thing", {{"room", "back_shop"}, {"id", "crate"}});
+    EXPECT_NE(why.find("click on 'keg'"), std::string::npos) << why;
+    // (What only the removed thing's own click named goes with it.)
+    run(on, "room.remove_thing", {{"room", "back_shop"}, {"id", "keg"}});
+    run(on, "room.remove_thing", {{"room", "back_shop"}, {"id", "crate"}});
+    run(on, "save", json::object());
+    EXPECT_TRUE(walks(on));
 }
 
 TEST(StudioRooms, ARoomOfTiledIsCopiedAndTheCopyIsPlayed) {

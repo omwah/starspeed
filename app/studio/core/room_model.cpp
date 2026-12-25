@@ -36,6 +36,10 @@ std::string quoted(const std::string& text) {
 }
 
 /// A value of JSON as a Lua value on one line.
+///
+/// (Here and in the steps below, `dump()` writes numbers and true and false only, which read the
+/// same in Lua: texts go through `quoted`, and the commands judge the kinds before a script is
+/// written.)
 std::string lua_value(const json& value) {
     if (value.is_string())
         return quoted(value.get<std::string>());
@@ -205,15 +209,27 @@ core::result<room_scripts_of> scripts_of_room(const project& pack, const std::st
             out.studio = owner_of(**text);
             if (*out.studio != script_owner::studio)
                 continue;
-            const auto at = (*text)->find(data_line);
-            if (at == std::string::npos)
-                continue;
-            const auto from = at + data_line.size();
+            // (The line after the one that says the studio wrote the file.)
+            const auto first = (*text)->find('\n');
+            const auto unreadable = [&]() {
+                return core::fail(
+                    core::errc::bad_format,
+                    "The studio cannot read the room's script " + own +
+                        ", because its second line is not '-- data: {...}', so it is no script "
+                        "of a room (a scene named room_" +
+                        name + " writes a file of the same name). Move the file away or give it "
+                        "another name, and the studio writes the room's script again.");
+            };
+            if (first == std::string::npos ||
+                !std::string_view(**text).substr(first + 1).starts_with(data_line))
+                return unreadable();
+            const auto from = first + 1 + data_line.size();
             const auto end = (*text)->find_first_of("\r\n", from);
-            if (auto data = parse_json(std::string_view(**text).substr(
-                    from, end == std::string::npos ? std::string::npos : end - from));
-                data && data->is_object())
-                out.data = std::move(*data);
+            auto data = parse_json(std::string_view(**text).substr(
+                from, end == std::string::npos ? std::string::npos : end - from));
+            if (!data || !data->is_object())
+                return unreadable();
+            out.data = std::move(*data);
         } else if (out.hand.empty() && registers(**text, name)) {
             out.hand = path;
         }
@@ -297,6 +313,18 @@ std::string room_script(const std::string& name, const json& data, bool added,
         w.line(2, "end");
         w.line(1, "end)");
     }
+    // (What happens at the first entry is asked before any of it marks the entry as seen, so
+    // that two triggers of one entry both happen.)
+    std::vector<std::string> asked;
+    for (const auto& one : triggers) {
+        if (one.value("when", std::string()) != "enter" || !one.value("first", false))
+            continue;
+        const std::string seen = "seen_" + one.value("entry", std::string("any"));
+        if (std::ranges::count(asked, seen))
+            continue;
+        asked.push_back(seen);
+        w.line(1, "local un" + seen + " = not r.loaded() and r.var(" + quoted(seen) + ") == 0");
+    }
     for (const auto& one : triggers) {
         if (one.value("when", std::string()) != "enter")
             continue;
@@ -306,7 +334,7 @@ std::string room_script(const std::string& name, const json& data, bool added,
         const bool first = one.value("first", false);
         const std::string seen = "seen_" + one.value("entry", std::string("any"));
         if (first)
-            when += " and r.var(" + quoted(seen) + ") == 0";
+            when += " and un" + seen;
         w.line(1, "if " + when + " then");
         if (first)
             w.line(2, "r.set_var(" + quoted(seen) + ", 1)");
