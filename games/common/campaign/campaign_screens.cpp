@@ -1267,7 +1267,8 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
     const std::string title = dialog_words_[saving ? 4 : 6];
     // (Where it saves from: the screen that asked, else the cockpit.)
     const auto site = std::exchange(save_site_, std::nullopt);
-    return std::make_unique<screens::file_dialog_screen>(
+    const std::string new_name = a.layout.dialog.case_names != 0 ? "save" : "SAVE";
+    auto dialog = std::make_unique<screens::file_dialog_screen>(
         std::move(a), title, dialog_words_[0], saved_names(),
         [this, saving, site](const std::string& name) -> screens::file_dialog_screen::outcome {
             if (name.empty())
@@ -1307,6 +1308,9 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
             return {"", std::move(*loaded)};
         },
         std::move(sink));
+    if (saving)
+        dialog->set_new_name(new_name); // (a gamepad types no name)
+    return dialog;
 }
 
 /// The system the ship is at, which a save from a screen resumes at (the one the cockpit was last

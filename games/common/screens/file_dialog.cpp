@@ -29,6 +29,21 @@ file_dialog_screen::file_dialog_screen(assets a, std::string title, std::string 
     }
 }
 
+void file_dialog_screen::set_new_name(const std::string& stem) {
+    const auto plain = [](std::string_view name) {
+        std::string out(name.substr(0, name.rfind('.')));
+        for (char& c : out)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return out;
+    };
+    for (int n = 1;; ++n) {
+        new_name_ = stem + std::to_string(n);
+        if (std::ranges::none_of(
+                files_, [&](const std::string& file) { return plain(file) == plain(new_name_); }))
+            return;
+    }
+}
+
 ui::scroll_bar file_dialog_screen::bar() const {
     const auto& window = assets_.layout.window;
     const auto& d = assets_.layout.dialog;
@@ -85,10 +100,23 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
         else if (scrolls && c == column + 1 && c * rows < count)
             selected_ = count - 1; // (the last column is shorter: its last file)
     };
-    if (in.pressed("ui.up") && row > 0)
-        move_to(column, row - 1);
-    if (in.pressed("ui.down"))
-        move_to(column, row + 1);
+    const auto by_pad = [&](const char* action) {
+        return in.pressed(action) &&
+               std::ranges::any_of(in.codes_pressed(), [](const input::input_code& code) {
+                   return code.starts_with("pad:");
+               });
+    };
+    const bool naming = !new_name_.empty() && typed_ == new_name_;
+    if (!new_name_.empty() && typed_.empty() && row == 0 && by_pad("ui.up"))
+        typed_ = new_name_;
+    else if (naming && by_pad("ui.down"))
+        typed_.clear();
+    else {
+        if (in.pressed("ui.up") && row > 0)
+            move_to(column, row - 1);
+        if (in.pressed("ui.down"))
+            move_to(column, row + 1);
+    }
     if (in.pressed("ui.left") && column > 0)
         move_to(column - 1, row);
     if (in.pressed("ui.right"))
@@ -101,10 +129,7 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
     const auto page = static_cast<int>(shown_columns);
     // The gamepad takes a file with the menus' choosing button. The keyboard does with Return
     // alone: the space bar, which chooses elsewhere, is typed here.
-    const bool from_pad =
-        in.pressed("ui.select") &&
-        std::ranges::any_of(in.codes_pressed(),
-                            [](const input::input_code& code) { return code.starts_with("pad:"); });
+    const bool from_pad = by_pad("ui.select");
     const bool taking =
         from_pad || in.code_pressed("key:return") || in.code_pressed("key:keypad enter");
     scroll((taking ? 0 : ui::list_notches(in)) +
@@ -168,6 +193,8 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
     }
     if (clicked || taking) {
         std::string name = typed_;
+        if (name.empty() && count == 0 && from_pad)
+            name = new_name_;
         if (name.empty() && selected_ < count)
             name = files_[selected_];
         auto result = on_accept_ ? on_accept_(name) : outcome{"", nullptr};

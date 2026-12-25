@@ -273,6 +273,10 @@ pointer chooses the line it is over, and a click takes it. Where Escape has no o
 no orders, as while the ship comes out of the drive), it lets the mouse go, and a click in the window takes it
 back.
 
+A gamepad types no name, so in the dialog that saves it can name a new file: up from the top row of the files puts
+`SAVE1` (or the first number no saved game has) where a typed name stands, down takes it away again, and the choosing
+button saves under it. Where there is no saved game yet, the choosing button alone saves under that name.
+
 A list or a menu longer than its page (the Keys pages, the saved games of the save and load dialog, a pack's menus
 and choices, a mod's page) has a scroll bar at its side: an arrow at each end, bright while there is more that way
 and dim while there is not, and between them a block that shows which part of the list is on the page. The mouse's

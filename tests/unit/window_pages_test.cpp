@@ -522,6 +522,56 @@ TEST(window_pages, the_file_dialog_is_answered_by_the_gamepads_choosing_button) 
     }
 }
 
+TEST(window_pages, a_gamepad_names_a_new_file_in_a_dialog_that_saves) {
+    const auto font = small_font();
+    const auto m = moved_assets();
+    std::vector<std::string> taken;
+    const auto opened = [&](std::vector<std::string> files, bool saving) {
+        screens::file_dialog_screen::assets a;
+        a.cockpit = m.cockpit;
+        a.palette = m.palette;
+        a.font = font;
+        a.instruments = m.instruments;
+        a.layout = moved();
+        auto made = std::make_unique<screens::file_dialog_screen>(
+            a, "Save", "Name:", std::move(files),
+            [&taken](const std::string& name) -> screens::file_dialog_screen::outcome {
+                taken.push_back(name);
+                return {};
+            });
+        if (saving)
+            made->set_new_name("SAVE");
+        auto s = std::make_unique<session>(font, ui::default_bindings());
+        s->screens().push(std::make_unique<plain_screen>());
+        s->screens().push(std::move(made));
+        s->tick();
+        return s;
+    };
+    // With no file yet the choosing button makes one; with files it takes the one marked.
+    opened({}, true)->tap("pad:south");
+    opened({"F0"}, true)->tap("pad:south");
+    EXPECT_EQ(taken, (std::vector<std::string>{"SAVE1", "F0"}));
+    // Up from the top row names a new file, past the names there are; down goes back to the files.
+    auto s = opened({"save1.json", "F1"}, true);
+    s->tap("pad:dpad_up");
+    s->tap("pad:south");
+    EXPECT_EQ(taken.back(), "SAVE2");
+    s = opened({"F0", "F1"}, true);
+    s->tap("pad:dpad_up");
+    s->tap("pad:dpad_down");
+    s->tap("pad:south");
+    EXPECT_EQ(taken.back(), "F0");
+    // A dialog that loads names nothing, and the keyboard's arrow does not either.
+    s = opened({"F0"}, false);
+    s->tap("pad:dpad_up");
+    s->tap("pad:south");
+    EXPECT_EQ(taken.back(), "F0");
+    s = opened({"F0"}, true);
+    s->tap("key:up");
+    s->tap("pad:south");
+    EXPECT_EQ(taken.back(), "F0");
+}
+
 TEST(window_pages, the_file_dialog_keeps_the_case_typed_only_where_the_layout_asks) {
     for (const int cased : {0, 1}) {
         auto l = moved();

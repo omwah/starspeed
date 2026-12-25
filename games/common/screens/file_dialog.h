@@ -20,6 +20,10 @@ namespace starspeed::games::screens {
 /// arrows choose, typing makes a name, Return (or the gamepad's choosing button) takes it and
 /// Escape gives up; the system's pointer, left free, chooses the file it is over, and a click on
 /// one takes it. A name that cannot be opened is said so (in red) and the dialog starts again.
+///
+/// A dialog that saves (`set_new_name`) lets a gamepad, which types nothing, name a new file: up
+/// from the top row puts the name where a typed one stands, down takes it away again, and where
+/// there is no file yet the choosing button takes it.
 class file_dialog_screen final : public screen {
 public:
     std::string_view name() const override { return "file_dialog"; }
@@ -45,6 +49,9 @@ public:
 
     core::layout_space layout() const override { return assets_.layout.space; }
     screen_action update(screen_context& ctx) override;
+    /// The name a gamepad can give a new file: the first of `stem`1, `stem`2, ... that no file
+    /// listed has (letters' case and a file's ending aside).
+    void set_new_name(const std::string& stem);
     void draw(screen_context& ctx) override;
     const std::string& typed() const { return typed_; }
     std::size_t selected() const { return selected_; }
@@ -74,6 +81,7 @@ private:
     std::shared_ptr<std::unique_ptr<screen>> sink_;
     std::unique_ptr<cockpit_panel> panel_;
     std::string typed_, error_;
+    std::string new_name_; ///< what a gamepad may name a new file (empty: the dialog only loads)
     std::size_t selected_ = 0;
     std::size_t first_column_ = 0; ///< the first column shown
     int shift_ = 0; ///< how far left the columns stand to keep their names clear of the bar
