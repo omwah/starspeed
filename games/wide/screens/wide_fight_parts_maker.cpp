@@ -208,6 +208,10 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
             body.eye_lit = ark->lit_from_eye;
             body.hull = ark->hull;
             body.hull_unit = ark->hull_unit;
+            if (const auto* const rules = content.ports()) {
+                body.bump_speed = rules->bump_speed;
+                body.bump_percent = rules->bump_percent;
+            }
             // (The terms: what `rules/ports.json` gives, then the body's record.)
             for (const auto& record : ark->ports) {
                 const auto joined = supply::joined_port(record, system, content.ports());

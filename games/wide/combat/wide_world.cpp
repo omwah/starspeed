@@ -390,6 +390,8 @@ int wide_world::add_scenery(const scenery_spec& spec) {
                          spec.radius, shape_parts{.unit = spec.hull_unit});
         for (const auto& d : spec.ports)
             extra.ports.push_back({d});
+        extra.bump_speed = spec.bump_speed;
+        extra.bump_percent = spec.bump_percent;
         extras_[n] = std::move(extra);
     }
     return n;
@@ -490,27 +492,47 @@ void wide_world::slide_off(body& o, const vec& n) {
 /// A body inside the hull boxes of the body of scenery `s` is pushed out along the way the deepest
 /// overlap says, by its depth and a unit more, and what drift it had toward the hull is taken off
 /// (it slides along the hull), up to four times for a hull that is not convex. The player's ship is
-/// left alone within `approach` of any of the body's ports (the final approach).
+/// left alone within `approach` of any of the body's ports (the final approach), unless it comes at
+/// `bump_speed` or more: then it is struck, once a contact (see `hull_contact_left_`).
 void wide_world::keep_out_of_hull(int i, int s, const shape& hull) {
     auto& o = bodies[static_cast<std::size_t>(i)];
     const auto& ark = bodies[static_cast<std::size_t>(s)];
     const auto& mine = shape_of_body(i);
+    const auto& extra = extras_.at(s);
+    const bool hurts = i == 0 && extra.bump_speed > 0 && !extra.ports.empty();
+    bool passes = false;
     // (A craft being recalled goes with the ship: while the ship is in the final approach, its way
     // to the bay and into it is as free of the hull as the ship's own.)
     if (i == 0 || (o.recall != 0 && !(o.owner & 0x80)))
-        for (const auto& port : extras_.at(s).ports) {
+        for (const auto& port : extra.ports) {
             const vec64 mark = dock_mark(ark, port.dock);
             const auto& ship = bodies[0];
             const vec64 d{mark.x - ship.at.x, mark.y - ship.at.y, mark.z - ship.at.z};
-            if (length(d) < (i64{port.dock.approach} << fine_shift))
-                return;
+            if (length(d) < (i64{port.dock.approach} << fine_shift)) {
+                passes = true;
+                break;
+            }
         }
+    if (passes && !hurts)
+        return;
     for (int pass = 0; pass < 4; ++pass) {
         if (length(minus(o.at, ark.at)) >= hull.bound + mine.bound)
             return;
         const auto hit = touch(mine, pose_of(i), hull, pose_of(s));
         if (!hit.hit)
             return;
+        if (hurts) {
+            const int rest = std::max(1, numbers_.bump_rest_frames);
+            if (hull_contact_left_ > 0) {
+                hull_contact_left_ = rest; // (the same contact still: no new blow)
+            } else if (const i64 closing = closing_on_hull(s, hit.point, hit.normal);
+                       closing >= to_fine_speed(extra.bump_speed)) {
+                strike_hull(s, hit, closing, extra.bump_percent);
+                hull_contact_left_ = rest;
+            } else if (passes) {
+                return;
+            }
+        }
         const i64 to = hit.depth + 1;
         o.at = held_in_world({static_cast<i64>(o.at.x) + mul30(hit.normal.x, to),
                               static_cast<i64>(o.at.y) + mul30(hit.normal.y, to),
@@ -1785,6 +1807,8 @@ void wide_world::move_all() {
         turn_scenery();
     if (clamp_ && clamp_->frames < 600)
         ++clamp_->frames;
+    if (hull_contact_left_ > 0)
+        --hull_contact_left_;
     if (numbers_.gravity_constant > 0)
         pull_by_gravity();
 
@@ -3756,6 +3780,8 @@ std::uint64_t wide_world::hash() const {
             add(h, 0x54484C56), add(h, level);
     if (spool_level_ != 0)
         add(h, 0x53504C4C), add(h, spool_level_);
+    if (hull_contact_left_ != 0)
+        add(h, 0x48554C4C), add(h, hull_contact_left_);
     for (const auto level : craft_level_)
         if (level != 0)
             add(h, 0x43544C56), add(h, level);

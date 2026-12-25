@@ -17,7 +17,14 @@ struct port_rule {
     std::string camera; ///< a view of `layouts/cinematic.json` (empty: none named)
 };
 
-/// The ports the file says something of, by name: `<system>.<port id>`, the system in lower case.
-using port_rules = std::map<std::string, port_rule, std::less<>>;
+/// What the file says.
+struct port_rules {
+    /// The ports it says something of, by name: `<system>.<port id>`, the system in lower case.
+    std::map<std::string, port_rule, std::less<>> ports;
+    /// The speed into the hull of a body with ports at which damage begins (speed units; 0: a
+    /// hull never hurts).
+    int bump_speed = 0;
+    int bump_percent = 100; ///< the strength of that damage against the energy rule of a ram
+};
 
 } // namespace starspeed::games::supply

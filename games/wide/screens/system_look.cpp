@@ -28,6 +28,8 @@ placed_system place_system(combat::wide::wide_world& world, const wide_scenery_b
         spec.mass = item.mass;
         spec.hull = item.hull;
         spec.hull_unit = item.hull_unit;
+        spec.bump_speed = item.bump_speed;
+        spec.bump_percent = item.bump_percent;
         for (const auto& port : item.ports) {
             combat::wide::dock_spec dock;
             for (std::size_t k = 0; k < 3; ++k) {

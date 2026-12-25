@@ -64,8 +64,8 @@ TEST(ports, a_file_with_every_key_is_read_as_it_was_given) {
         "capture": "clamp", "settle_frames": 4, "release_speed": 20, "release_frames": 12},
         "harbour.cradle": {}}})");
     ASSERT_TRUE(got) << got.error().message;
-    ASSERT_EQ(got->size(), 2u);
-    const auto& a = got->at("harbour.airlock");
+    ASSERT_EQ(got->ports.size(), 2u);
+    const auto& a = got->ports.at("harbour.airlock");
     EXPECT_EQ(a.tolerance, 72);
     EXPECT_EQ(a.approach, 120);
     EXPECT_EQ(a.speed, 13);
@@ -78,8 +78,8 @@ TEST(ports, a_file_with_every_key_is_read_as_it_was_given) {
     EXPECT_EQ(a.settle_frames, 4);
     EXPECT_EQ(a.release_speed, 20);
     EXPECT_EQ(a.release_frames, 12);
-    EXPECT_FALSE(got->at("harbour.cradle").tolerance);
-    EXPECT_FALSE(got->at("harbour.cradle").docked);
+    EXPECT_FALSE(got->ports.at("harbour.cradle").tolerance);
+    EXPECT_FALSE(got->ports.at("harbour.cradle").docked);
 }
 
 TEST(ports, what_is_wrong_with_a_file_is_told_with_its_place) {
@@ -281,4 +281,23 @@ TEST(ports, a_guide_under_the_tolerance_is_refused_and_one_left_out_is_not) {
                   .find("The port's 'guide', 71, is under its 'tolerance', 72"),
               std::string::npos);
     EXPECT_EQ(why_fit(R"({"ports": {"harbour.airlock": {"guide": 2400}}})"), "");
+}
+
+TEST(ports, the_hull_blow_is_read_with_its_ranges_and_none_by_default) {
+    const auto none = read(R"({"ports": {}})");
+    ASSERT_TRUE(none) << none.error().message;
+    EXPECT_EQ(none->bump_speed, 0);
+    EXPECT_EQ(none->bump_percent, 100);
+    const auto given = read(R"({"bump_speed": 26, "bump_percent": 300, "ports": {}})");
+    ASSERT_TRUE(given) << given.error().message;
+    EXPECT_EQ(given->bump_speed, 26);
+    EXPECT_EQ(given->bump_percent, 300);
+    EXPECT_NE(why_read(R"({"bump_speed": 256, "ports": {}})").find("from 0 to 255"),
+              std::string::npos);
+    EXPECT_NE(why_read(R"({"bump_percent": 1001, "ports": {}})").find("from 0 to 1000"),
+              std::string::npos);
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) + "/docs/modding/schemas/ports.schema.json");
+    const auto schema = json::parse(std::string(std::istreambuf_iterator<char>(in), {}));
+    EXPECT_EQ(schema.at("properties").at("bump_speed").at("maximum"), 255);
+    EXPECT_EQ(schema.at("properties").at("bump_percent").at("maximum"), 1000);
 }
