@@ -43,6 +43,10 @@ std::string own_page(lua_State* l, const std::string& mod, int argument);
 /// `ss.menu_line`: lays a line that opens `page` under the lines of the menu `menu`.
 void lay_menu_line(hooks::mod_host& host, std::shared_ptr<lua_pages> pages, std::string menu,
                    std::string label, std::string page);
+/// `ss.menu_line` for `system_view`: lays a line that enters the room `room` by `entry` on the
+/// page of the system numbered `system` (-1: of every system), while the ship is at it.
+void lay_room_line(hooks::mod_host& host, std::shared_ptr<lua_pages> pages, std::string label,
+                   std::string room, std::string entry, int system);
 /// Has the key action `action` open `page` while a game is played.
 void lay_page_key(hooks::mod_host& host, std::shared_ptr<lua_pages> pages, std::string action,
                   std::string page);

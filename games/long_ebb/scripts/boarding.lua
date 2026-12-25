@@ -69,7 +69,7 @@ end
 
 -- A room of the walk: `out` and `back` play it, each as a thread that blocks nothing, so that the game may be saved.
 local function room(name, out, back)
-  ss.room(name, { skip = skip }, function(r)
+  ss.room(name, { skip = skip, skip_hint = "%s skips the walk." }, function(r)
     local pilot, way = r.actor("pilot"), places[name]
     r.thread(function() (r.entry() == "back" and back or out)(r, pilot, way) end)
   end)

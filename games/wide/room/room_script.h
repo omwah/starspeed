@@ -44,6 +44,9 @@ struct room_options {
     /// Whether it gives a `skip`: the leave key, the act key and a click then call that
     /// (`room_script::skip`), and do nothing else.
     bool skips = false;
+    /// For a room that skips: a small line at the foot of its picture, `%s` in it being the name
+    /// of the leave key, or of the pad's control where a pad was used last (empty: none).
+    std::string skip_hint;
 };
 
 class room_script {

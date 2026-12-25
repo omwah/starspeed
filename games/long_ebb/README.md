@@ -91,12 +91,16 @@ are those chosen as the game was begun (`pilot.json`; none: the first suit), and
 **Going aboard on foot** (`scripts/boarding.lua`, `rooms/tug_bridge.json`, `tug_lock.json` and `ark_lock.json`). While the
 tug lies docked at the ark, B (a pad's left stick click) starts a walk that is watched: across the tug's bridge and down
 by its hoist, out of its airlock room by the crew's hatch, in at the ark's airlock past the fitter and the porter, and into her elevator, where the picture
-cuts to the ark's bridge. Escape, Return, Space, a click or a pad's South or East go straight to the bridge. The
+cuts to the ark's bridge. Escape, Return, Space, a click or a pad's South or East go straight to the bridge; a small line at the foot of the picture says so. The
 bridge's hatch leads back the same way, to the cockpit, with the tug still docked; Escape on the bridge goes to the
 cockpit at once. The game may be saved on the way, and is loaded at the start of the room it was saved in. A new game,
 and a homecoming shown by the scene `home_with_loan`, begin docked, as their scenes end there. The rooms' pictures, set files and places are made together
 ([pictures](tools/pictures.md#the-rooms-of-the-boarding-walk)). `--room tug_bridge` with `--entry out`, or
 `--room ark_lock --entry back`, watches the walk alone.
+
+**Going aboard from Harbour's page.** No docking or walk is needed: while the tug is at Harbour, the page of its system
+has the line Go aboard (`ss.menu_line` in `scripts/bridge.lua`), which opens the bridge with the Warden at once. The
+bridge's hatch, or Escape, goes back to the page, and a game saved there is loaded on the bridge over the page.
 
 **The game's 3D scenes** (`scripts/scenes.lua`, their sets in `scenes/3d/`; Escape skips each, and none puts words up):
 the *Patient Hand* before her gold sun and the *Marrow* coming alongside her airlock, as a new game begins and before the

@@ -102,6 +102,9 @@ struct room_entering {
     /// Entered where a save would leave something behind that a load could not bring back (a
     /// talk between ships met on a journey): the room is never saved in.
     bool unsaved = false;
+    /// The screen the room is over, where a game saved in it resumes on that screen in place of
+    /// the checkpoint the game names a room inside (empty: that checkpoint).
+    std::string over = {};
 };
 
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
@@ -579,7 +582,8 @@ public:
     /// Saved from a room (`room`), `room` is what it keeps (its name, arguments and state).
     core::result<void> save_from(std::string_view screen, const hooks::screen_args& args,
                                  const std::filesystem::path& file,
-                                 const std::optional<nlohmann::json>& room = std::nullopt);
+                                 const std::optional<nlohmann::json>& room = std::nullopt,
+                                 const std::string& room_over = {});
     /// Whether the copy of the game has what the cockpit is drawn from: its menus, fights and arrivals need it.
     bool has_cockpit();
     bool has_save() const { return std::filesystem::exists(save_path()); }
@@ -1212,6 +1216,8 @@ private:
         /// A room saved in, entered again over the checkpoint as it was (rooms.md, saving): its
         /// name, arguments and state, as JSON (none: none).
         std::optional<nlohmann::json> room;
+        /// The screen a room saved in is over (empty: the checkpoint the game names it inside).
+        std::string room_over = {};
     };
     std::optional<resume_point> pending_resume_;
     /// The system the cockpit was last made in (null: none), which a save from it resumes at.

@@ -198,3 +198,102 @@ TEST(long_ebb_boarding, the_same_keys_draw_the_same_walk) {
     }
     EXPECT_EQ(seen[0], seen[1]);
 }
+
+namespace {
+
+/// Moves the page's cursor down to its added line, if it has one.
+bool to_added_line(aboard& a) {
+    auto* const page = dynamic_cast<games::screens::system_screen*>(a.game.run.session->screens().top());
+    for (int i = 0; page && i < 8; ++i) {
+        if (page->chosen_action() >= 6)
+            return true;
+        press(*a.game.walk, "key:down");
+        a.game.walk->run_ticks(2);
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(long_ebb_boarding, the_page_of_harbour_goes_aboard_and_the_hatch_comes_back_to_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    aboard a("starspeed_long_ebb_boarding_page");
+    ASSERT_TRUE(a.begin());
+    // (No docking is needed.)
+    press(*a.game.walk, "key:u");
+    a.game.walk->run_ticks(10);
+    ASSERT_FALSE(a.docked());
+    ASSERT_TRUE(a.game.probe());
+    a.game.walk->run_ticks(10);
+    ASSERT_TRUE(to_added_line(a));
+    press(*a.game.walk, "key:return");
+    a.game.walk->run_ticks(10);
+    ASSERT_EQ(a.shown(), "room.bridge");
+    ASSERT_TRUE(a.room());
+    EXPECT_EQ(a.room()->room().entry(), "hatch");
+    EXPECT_TRUE(a.room()->failure().empty()) << a.room()->failure();
+    for (int t = 0; t < 4000 && !a.room()->waits_for_player(); ++t) {
+        a.game.walk->run_ticks(1);
+        if (a.shown() == "room.bridge" && t % 200 == 199)
+            press(*a.game.walk, "key:space"); // (the Warden's first words)
+    }
+    const auto hatch = a.room()->room().find("hatch");
+    ASSERT_GE(hatch, 0);
+    const auto b = a.room()->room().bounds(hatch);
+    ASSERT_TRUE(b);
+    a.room()->queue_click(b->x + b->w / 2, b->y + b->h / 2);
+    a.until("system_view", 70 * 30);
+    EXPECT_EQ(a.shown(), "system_view");
+}
+
+TEST(long_ebb_boarding, a_game_saved_aboard_from_the_page_is_loaded_over_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    aboard a("starspeed_long_ebb_boarding_page_saved");
+    ASSERT_TRUE(a.begin());
+    ASSERT_TRUE(a.game.probe());
+    a.game.walk->run_ticks(10);
+    ASSERT_TRUE(to_added_line(a));
+    press(*a.game.walk, "key:return");
+    a.game.walk->run_ticks(10);
+    ASSERT_EQ(a.shown(), "room.bridge");
+    ASSERT_TRUE(a.room());
+    // (The first visit's walk and briefing are let go by with the leave key later; the game is
+    // saved once the room is at rest.)
+    for (int t = 0; t < 4000 && !a.room()->waits_for_player(); ++t)
+        a.game.walk->run_ticks(1);
+    with_alt(a.game, "key:g");
+    ASSERT_TRUE(name_it(a.game, "onpage"));
+    a.game.walk->run_ticks(20);
+    ASSERT_EQ(a.shown(), "room.bridge");
+    press(*a.game.walk, "key:escape");
+    a.game.walk->run_ticks(10);
+    ASSERT_EQ(a.shown(), "system_view");
+    with_alt(a.game, "key:l");
+    ASSERT_TRUE(name_it(a.game, "onpage"));
+    a.game.walk->run_ticks(20);
+    ASSERT_EQ(a.shown(), "room.bridge");
+    press(*a.game.walk, "key:escape");
+    a.game.walk->run_ticks(10);
+    EXPECT_EQ(a.shown(), "system_view");
+}
+
+TEST(long_ebb_boarding, only_harbour_with_the_tug_at_it_offers_going_aboard) {
+    SKIP_WITHOUT_LARGE_FILES();
+    aboard a("starspeed_long_ebb_boarding_elsewhere");
+    ASSERT_TRUE(a.begin());
+    const auto offers = [&](int system) {
+        games::hooks::screen_args args;
+        args.system = a.game.system(system);
+        a.game.run.session->screens().push(a.game.run.game->make_named("system_view", args));
+        a.game.walk->run_ticks(2);
+        const bool found = to_added_line(a);
+        a.game.run.session->screens().pop();
+        return found;
+    };
+    EXPECT_TRUE(offers(0));
+    EXPECT_FALSE(offers(1)); // (another system's page, read from Harbour)
+    for (const auto p : a.game.run.game->world().view<games::player_tag, games::location>())
+        a.game.run.game->world().get<games::location>(p).system = a.game.system(1);
+    EXPECT_FALSE(offers(1)); // (at another system)
+    EXPECT_FALSE(offers(0)); // (Harbour's page, read from away)
+}

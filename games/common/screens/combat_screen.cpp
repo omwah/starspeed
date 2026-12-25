@@ -2097,7 +2097,9 @@ screen_action combat_screen::step(screen_context& ctx) {
     }
     const bool held = held_now().has_value();
     const auto refuse_while_held = [this] {
-        banner_ = assets_.undock_first;
+        banner_ = assets_.undock_first; // (`%s` in it: the control that undocks)
+        if (const auto at = banner_.find("%s"); at != std::string::npos)
+            banner_.replace(at, 2, undock_control_);
         banner_clock_ = banner_seconds * 15;
     };
     if (asked.escape_pod && assets_.on_pod && pod_phase_ < 0) {

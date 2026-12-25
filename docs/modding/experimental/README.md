@@ -14,7 +14,7 @@ terminal.
 |---|---|
 | `species_traits(number)` | what the data files say of a species: a copy of its entry in `species.json`, or nil |
 | `page(name, function)` | registers a page of the mod's own (see below); in the main script only, at most 32 |
-| `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8 |
+| `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8. With `menu` `"system_view"` it is `{label, room, entry, system}`: a line on a system's page, above the one that leaves, that enters the room `room` by `entry` over the page, shown only while the ship is at that page's system (`system`: its number; none: every system) and no journey or fight is on; a game saved in the room resumes on the page, where `rules/saving.json` lets it be saved there |
 | `emit(name, table)` | tells every script that hears `named:<name>` (see [events](#events-of-the-screens-and-of-the-scripts-own)); not in the main script |
 | `screen.open(name, with)` | asks for a screen of the game's catalogue (see [requests](#what-a-handler-may-ask-for)) |
 | `talk.open(species)` | asks for a talk with the species at the system the ship is at |

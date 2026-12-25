@@ -42,7 +42,7 @@
   "wingman": "The %s is flying the Hornet.",
   "wingman_tug": "The %s has the tug.",
   "docked": "Docked with the ark.",
-  "undock_first": "Undock first",
+  "undock_first": "Undock first. %s undocks.",
   "port_readout": {
     "distance": "DIST",
     "right": "RIGHT",

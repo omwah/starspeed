@@ -147,6 +147,10 @@ public:
     system_screen(environment env, entt::entity system, talk_factory talk,
                   trade_factory trade = nullptr, ship_factory ships = nullptr,
                   ship_factory flight = nullptr, fight_factory fight = nullptr);
+    /// Adds a line of the game's own above the one that leaves: its words, and what choosing it
+    /// puts over the page (null: nothing). It is shown with the facts of the system, so not where
+    /// the layout hides a system not yet visited.
+    void add_line(std::string words, std::function<std::unique_ptr<screen>()> open);
     /// What mines a deposit, in place of `survey::mine_into`.
     using miner = std::function<survey::mine_result(survey::mining_hold&, survey::mining_site&, trade::holdings*)>;
     void set_miner(miner by) { miner_ = std::move(by); }
@@ -195,8 +199,8 @@ public:
     const std::string& message() const { return status_; }
     /// The menu's line the cursor is on, from 0.
     int chosen_line() const { return menu_.selected(); }
-    /// What the line the cursor is on is: 0 talk, 1 trade, 2 mine, 3 fly, 4 ship, 5 leave (-1:
-    /// none).
+    /// What the line the cursor is on is: 0 talk, 1 trade, 2 mine, 3 fly, 4 ship, 5 leave, 6 and
+    /// up the lines added, in the order they were (-1: none).
     int chosen_action() const {
         const auto at = static_cast<std::size_t>(std::max(0, menu_.selected()));
         return at < lines_.size() ? lines_[at] : -1;
@@ -229,7 +233,9 @@ private:
     leave_factory leave_;
     file_keys file_keys_;
     std::vector<int>
-        lines_; ///< what each menu line is: 0 talk, 1 trade, 2 mine, 3 fly, 4 ship, 5 leave
+        lines_; ///< what each menu line is: 0 talk, 1 trade, 2 mine, 3 fly, 4 ship, 5 leave, 6+ added
+    /// The lines added (`add_line`): their words, and what each puts over the page.
+    std::vector<std::pair<std::string, std::function<std::unique_ptr<screen>()>>> added_;
     fight_factory fight_;
     miner miner_;
     int starting_pods_ = survey::starting_pods;

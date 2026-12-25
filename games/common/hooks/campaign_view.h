@@ -72,6 +72,14 @@ public:
     virtual std::function<std::unique_ptr<ui::screen>(screens::page_source)> page_maker() {
         return {};
     }
+
+    /// What enters the room `room` by its entry `entry` over a system's page, for the page to put
+    /// over itself (empty: the game cannot). A game saved in it resumes on that page. Good for as
+    /// long as the campaign is.
+    virtual std::function<std::unique_ptr<ui::screen>()>
+    room_over_system_page(std::string /*room*/, std::string /*entry*/) {
+        return {};
+    }
 };
 
 } // namespace starspeed::games::hooks

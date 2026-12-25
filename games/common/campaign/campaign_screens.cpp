@@ -1626,7 +1626,8 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
                 hooks::screen_args at;
                 at.system = ship_system();
                 if (!(data().saving.declared
-                          ? (site ? save_from(site->screen, site->args, file, site->room)
+                          ? (site ? save_from(site->screen, site->args, file, site->room,
+                                              site->room_over)
                                   : save_from("cockpit", at, file))
                           : save_to(file)))
                     return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};

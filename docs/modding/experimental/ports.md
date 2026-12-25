@@ -108,7 +108,7 @@ With `"capture": "clamp"` the port holds the ship once it has docked:
 The player lets the ship go with the action `flight.undock` (U, or the gamepad's right stick click; see
 [the controls](../../controls.md)), from any view. The throttle is at zero as the ship is the pilot's again. Nothing
 else lets it go: the spindrive and the emergency spindrive are refused with the line `undock_first` of
-`content/fight_words.json` ("Undock first" if absent). The docking line of such a port is followed by `undock_hint`
+`content/fight_words.json` ("Undock first. %s undocks." if absent; `%s`, as below, may be left out). The docking line of such a port is followed by `undock_hint`
 ("%s undocks." if absent), `%s` being the key that undocks, or the pad's control where a pad was used last. The guns, the craft, the hail, the engine room, the chart,
 saving and the escape pod work as ever, and a held ship may be attacked.
 
