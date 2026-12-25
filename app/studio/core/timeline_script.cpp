@@ -1,0 +1,285 @@
+#include "studio/core/timeline_script.h"
+
+#include "studio/core/ownership.h"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <charconv>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+
+namespace starspeed::studio {
+
+using json = nlohmann::ordered_json;
+
+namespace {
+
+constexpr std::string_view table_start = "local timeline = ";
+/// Tables inside each other, at the most.
+constexpr int deepest = 32;
+
+bool plain_key(std::string_view key) {
+    constexpr std::array<std::string_view, 22> reserved{
+        "and",   "break",  "do",  "else", "elseif", "end",    "false", "for",
+        "function", "goto", "if", "in",   "local",  "nil",    "not",   "or",
+        "repeat", "return", "then", "true", "until", "while"};
+    if (key.empty() || std::isdigit(static_cast<unsigned char>(key[0])) ||
+        std::ranges::find(reserved, key) != reserved.end())
+        return false;
+    return std::ranges::all_of(
+        key, [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; });
+}
+
+std::string lua_quoted(std::string_view text) {
+    std::string out = "\"";
+    for (const char c : text) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (c == '"' || c == '\\') {
+            out += '\\';
+            out += c;
+        } else if (byte < 32 || byte == 127) {
+            char coded[8];
+            std::snprintf(coded, sizeof coded, "\\%03d", byte);
+            out += coded;
+        } else {
+            out += c;
+        }
+    }
+    return out + "\"";
+}
+
+/// The keys of a clip in the order they read best.
+std::string key_of(const std::string& key) {
+    return plain_key(key) ? key : "[" + lua_quoted(key) + "]";
+}
+
+class reader {
+public:
+    explicit reader(std::string_view text) : text_(text) {}
+
+    core::result<json> value(int depth) {
+        skip();
+        if (depth > deepest || at_ >= text_.size())
+            return wrong();
+        const char c = text_[at_];
+        if (c == '{')
+            return table(depth);
+        if (c == '"') {
+            auto text = string();
+            if (!text)
+                return std::unexpected(text.error());
+            return json(std::move(*text));
+        }
+        if (text_.substr(at_).starts_with("true")) {
+            at_ += 4;
+            return json(true);
+        }
+        if (text_.substr(at_).starts_with("false")) {
+            at_ += 5;
+            return json(false);
+        }
+        return number();
+    }
+
+private:
+    std::string_view text_;
+    std::size_t at_ = 0;
+
+    std::unexpected<core::error> wrong() const {
+        return core::fail(core::errc::bad_format,
+                          "The studio cannot read the table of the timeline. It holds tables, "
+                          "texts, numbers, true and false only.");
+    }
+    void skip() {
+        while (at_ < text_.size() && std::isspace(static_cast<unsigned char>(text_[at_])))
+            ++at_;
+    }
+    bool take(char c) {
+        skip();
+        if (at_ < text_.size() && text_[at_] == c) {
+            ++at_;
+            return true;
+        }
+        return false;
+    }
+    core::result<std::string> string() {
+        std::string out;
+        ++at_;
+        while (at_ < text_.size() && text_[at_] != '"') {
+            char c = text_[at_++];
+            if (c == '\\' && at_ < text_.size()) {
+                if (std::isdigit(static_cast<unsigned char>(text_[at_]))) {
+                    int code = 0;
+                    for (int k = 0; k < 3 && at_ < text_.size() &&
+                                    std::isdigit(static_cast<unsigned char>(text_[at_]));
+                         ++k)
+                        code = code * 10 + (text_[at_++] - '0');
+                    c = static_cast<char>(code);
+                } else {
+                    c = text_[at_++];
+                }
+            }
+            out += c;
+        }
+        if (at_ >= text_.size())
+            return wrong();
+        ++at_;
+        return out;
+    }
+    core::result<json> number() {
+        const std::size_t from = at_;
+        while (at_ < text_.size() && (std::isdigit(static_cast<unsigned char>(text_[at_])) ||
+                                      text_[at_] == '-' || text_[at_] == '.'))
+            ++at_;
+        const std::string_view digits = text_.substr(from, at_ - from);
+        const auto* const end = digits.data() + digits.size();
+        if (digits.find('.') == std::string_view::npos) {
+            std::int64_t whole = 0;
+            const auto read = std::from_chars(digits.data(), end, whole);
+            if (read.ec == std::errc() && read.ptr == end)
+                return json(whole);
+            return wrong();
+        }
+        const json read = json::parse(digits, nullptr, false);
+        if (!read.is_number())
+            return wrong();
+        return read;
+    }
+    core::result<json> table(int depth) {
+        ++at_;
+        json list = json::array(), keyed = json::object();
+        while (!take('}')) {
+            skip();
+            std::string key;
+            const std::size_t from = at_;
+            if (take('[')) {
+                skip();
+                if (at_ >= text_.size() || text_[at_] != '"')
+                    return wrong();
+                auto text = string();
+                if (!text || !take(']') || !take('='))
+                    return wrong();
+                key = std::move(*text);
+            } else {
+                while (at_ < text_.size() &&
+                       (std::isalnum(static_cast<unsigned char>(text_[at_])) || text_[at_] == '_'))
+                    ++at_;
+                const std::string_view word = text_.substr(from, at_ - from);
+                if (!word.empty() && take('='))
+                    key = std::string(word);
+                else
+                    at_ = from;
+            }
+            auto held = value(depth + 1);
+            if (!held)
+                return held;
+            if (key.empty())
+                list.push_back(std::move(*held));
+            else
+                keyed[key] = std::move(*held);
+            if (!take(',')) {
+                if (!take('}'))
+                    return wrong();
+                break;
+            }
+        }
+        if (!keyed.empty() && !list.empty())
+            return wrong();
+        return keyed.empty() ? list : keyed;
+    }
+};
+
+/// A list of clips, one to a line, indented by `indent`.
+std::string clip_lines(const json& clips, const std::string& indent) {
+    if (clips.empty())
+        return "{}";
+    std::string out = "{\n";
+    for (const auto& clip : clips)
+        out += indent + "  " + lua_value(clip) + ",\n";
+    return out + indent + "}";
+}
+
+} // namespace
+
+std::string lua_value(const json& value) {
+    if (value.is_string())
+        return lua_quoted(value.get_ref<const std::string&>());
+    if (value.is_boolean())
+        return value.get<bool>() ? "true" : "false";
+    if (value.is_number_integer())
+        return std::to_string(value.get<std::int64_t>());
+    if (value.is_number())
+        return value.dump();
+    std::string out;
+    if (value.is_array())
+        for (const auto& one : value)
+            out += (out.empty() ? "" : ", ") + lua_value(one);
+    else if (value.is_object())
+        for (const auto& [key, one] : value.items())
+            out += (out.empty() ? "" : ", ") + key_of(key) + " = " + lua_value(one);
+    return out.empty() ? "{}" : "{ " + out + " }";
+}
+
+core::result<json> parse_lua_value(std::string_view text) {
+    return reader(text).value(0);
+}
+
+std::string timeline_script(const std::string& scene, const json& timeline) {
+    std::string body = "-- A scene on a timeline: its movements, camera shots, sounds and music.\n";
+    body += std::string(table_start) + "{\n";
+    body += "  tempo = " + lua_value(timeline.at("tempo")) + ",\n";
+    body += "  beats = " + lua_value(timeline.at("beats")) + ",\n";
+    body += "  clips = " + clip_lines(timeline.at("clips"), "  ") + ",\n";
+    body += "  patterns = ";
+    if (timeline.at("patterns").empty()) {
+        body += "{},\n";
+    } else {
+        body += "{\n";
+        for (const auto& [name, pattern] : timeline.at("patterns").items())
+            body += "    " + key_of(name) + " = { beats = " + lua_value(pattern.at("beats")) +
+                    ", clips = " + clip_lines(pattern.at("clips"), "    ") + " },\n";
+        body += "  },\n";
+    }
+    body += "}\n\n"
+            "local player = require(\"starspeed.timeline\")\n"
+            "starspeed.scene3d(\"" +
+            scene +
+            "\", player.options(timeline), function(s)\n"
+            "  player.play(s, timeline)\n"
+            "end)\n";
+    return owned_script(body);
+}
+
+std::optional<json> read_timeline_script(std::string_view script) {
+    std::string plain(script);
+    std::erase(plain, '\r');
+    const auto at = plain.find(table_start);
+    if (at == std::string::npos || plain.find("require(\"starspeed.timeline\")") == std::string::npos)
+        return std::nullopt;
+    auto read = parse_lua_value(std::string_view(plain).substr(at + table_start.size()));
+    if (!read || !read->is_object() || !read->contains("tempo") || !read->contains("beats"))
+        return std::nullopt;
+    json& out = *read;
+    if (!out.contains("clips") || !out["clips"].is_array())
+        out["clips"] = json::array();
+    if (!out.contains("patterns") || !out["patterns"].is_object())
+        out["patterns"] = json::object();
+    for (auto& [name, pattern] : out["patterns"].items())
+        if (!pattern.is_object() || !pattern.contains("beats") || !pattern.contains("clips") ||
+            !pattern["clips"].is_array())
+            return std::nullopt;
+    // (An empty table reads as a list: the values of a clip are an object.)
+    const auto keyed = [](json& clips) {
+        for (auto& clip : clips)
+            if (clip.is_object() && clip.contains("params") && clip["params"].empty())
+                clip["params"] = json::object();
+    };
+    keyed(out["clips"]);
+    for (auto& [name, pattern] : out["patterns"].items())
+        keyed(pattern["clips"]);
+    return std::move(out);
+}
+
+} // namespace starspeed::studio

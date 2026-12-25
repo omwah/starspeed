@@ -1,0 +1,112 @@
+#include "studio/core/movements.h"
+
+#include "games/common/script/builtin_scripts.h"
+#include "script/lua_runtime.h"
+#include "studio/core/command_table.h"
+
+#include <cstdint>
+#include <lauxlib.h>
+#include <lua.h>
+#include <string>
+#include <string_view>
+
+namespace starspeed::studio {
+
+using json = nlohmann::ordered_json;
+
+namespace {
+
+/// The field `name` of the table at `index` as a value of JSON (null: not there).
+json field_of(lua_State* l, int index, const char* name) {
+    index = lua_absindex(l, index);
+    lua_pushstring(l, name);
+    lua_rawget(l, index);
+    json out;
+    if (lua_type(l, -1) == LUA_TSTRING)
+        out = lua_tostring(l, -1);
+    else if (lua_isinteger(l, -1))
+        out = static_cast<std::int64_t>(lua_tointeger(l, -1));
+    else if (lua_type(l, -1) == LUA_TNUMBER)
+        out = lua_tonumber(l, -1);
+    else if (lua_type(l, -1) == LUA_TBOOLEAN)
+        out = lua_toboolean(l, -1) != 0;
+    lua_pop(l, 1);
+    return out;
+}
+
+/// The movement of the table given, without what it runs.
+json movement_at(lua_State* l, int index) {
+    json out{{"name", field_of(l, index, "name")},
+             {"version", field_of(l, index, "version")},
+             {"title", field_of(l, index, "title")},
+             {"params", json::array()}};
+    if (!out["title"].is_string())
+        out["title"] = out["name"];
+    lua_pushliteral(l, "params");
+    lua_rawget(l, index);
+    if (lua_istable(l, -1)) {
+        const auto count = static_cast<lua_Integer>(lua_rawlen(l, -1));
+        for (lua_Integer i = 1; i <= count; ++i) {
+            lua_rawgeti(l, -1, i);
+            if (lua_istable(l, -1)) {
+                json param;
+                for (const char* key : {"name", "type", "default", "min", "max", "optional"})
+                    if (auto held = field_of(l, -1, key); !held.is_null())
+                        param[key] = std::move(held);
+                out["params"].push_back(std::move(param));
+            }
+            lua_pop(l, 1);
+        }
+    }
+    lua_pop(l, 1);
+    return out;
+}
+
+} // namespace
+
+core::result<json> movement_list(const project& pack) {
+    json out = json::array();
+    std::string logged;
+    starspeed::script::runtime_services services;
+    services.read = [&pack](std::string_view, std::string_view path) -> core::result<std::string> {
+        return text_of(pack, std::string(path));
+    };
+    services.log = [&logged](std::string_view, std::string_view line) {
+        logged += std::string(line) + "\n";
+    };
+    services.carried = [](std::string_view path) -> core::result<std::string> {
+        const auto carried = games::script::builtin_script(path);
+        if (carried.empty())
+            return core::fail(core::errc::not_found, "no such script of the program's");
+        return std::string(carried);
+    };
+    starspeed::script::lua_runtime runtime(std::move(services));
+    auto& mod = runtime.open("studio");
+    mod.define("tell_movement", [&out](lua_State* l) {
+        luaL_checktype(l, 1, LUA_TTABLE);
+        out.push_back(movement_at(l, 1));
+        return 0;
+    });
+    if (const auto ran = runtime.run_required(mod, "starspeed.movements"); !ran)
+        return core::fail(core::errc::invalid, "The program's own movements cannot be read. " +
+                                                   ran.error().message);
+    for (const auto& path : pack.files()) {
+        constexpr std::string_view folder = "scripts/movements/", ending = ".lua";
+        if (!path.starts_with(folder) || !path.ends_with(ending) ||
+            path.find('/', folder.size()) != std::string::npos)
+            continue;
+        const std::string name =
+            "scripts.movements." +
+            path.substr(folder.size(), path.size() - folder.size() - ending.size());
+        if (const auto ran = runtime.run_required(mod, name); !ran)
+            return core::fail(
+                core::errc::invalid,
+                "The studio cannot read the movements of " + path +
+                    ". A file there may only register movements with "
+                    "starspeed.register_movement. Lua says: " +
+                    ran.error().message);
+    }
+    return out;
+}
+
+} // namespace starspeed::studio
