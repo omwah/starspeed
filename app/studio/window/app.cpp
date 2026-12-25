@@ -2,6 +2,7 @@
 
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/window/strings.h"
+#include "studio/window/talk_view.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
@@ -93,6 +94,7 @@ std::string track_name(const timeline_track& track) {
 app::app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
          std::shared_ptr<render::gpu_surface> gpu)
     : on_(on), window_(window), renderer_(renderer), gpu_(std::move(gpu)) {
+    talk_ = std::make_unique<talk_view>(*this);
     read_pack();
     open_stage();
 }
@@ -255,6 +257,13 @@ void app::read_scene() {
 }
 
 void app::changed() {
+    // (In the Talk workspace the scene is read again only when it is next shown.)
+    if (space_ == workspace::talk) {
+        scene_stale_ = true;
+        read_pack();
+        talk_->reload();
+        return;
+    }
     // (The set is read by the game as the scene starts, but the changes not yet saved are only
     // over the pack's files of a stage opened with them.)
     open_stage();
@@ -262,6 +271,16 @@ void app::changed() {
     read_pack();
     read_scene();
     chosen_ = kept;
+    scene_stale_ = false;
+}
+
+void app::show_talk(const std::string& name, const std::string& state) {
+    space_ = workspace::talk;
+    playing_ = false;
+    if (!name.empty())
+        talk_->open(name, state);
+    else
+        talk_->reload();
 }
 
 void app::reload() {
@@ -432,6 +451,8 @@ void app::keys() {
         redo();
     if (pressed(ImGuiKey_F5))
         reload();
+    if (space_ != workspace::scene)
+        return;
     if (pressed(ImGuiKey_Space))
         play_or_pause();
     if (pressed(ImGuiKey_Home)) {
@@ -455,10 +476,16 @@ void app::frame() {
     menu_and_transport();
     hint_bar();
     dock();
-    browser();
-    inspector();
-    playlist();
-    preview(); // (after the time line, which may move the moment shown)
+    if (space_ == workspace::talk) {
+        talk_->frame();
+    } else {
+        if (scene_stale_)
+            changed();
+        browser();
+        inspector();
+        playlist();
+        preview(); // (after the time line, which may move the moment shown)
+    }
     close_question();
     first_frame_ = false;
 }

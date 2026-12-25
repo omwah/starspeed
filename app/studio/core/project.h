@@ -3,7 +3,8 @@
 // every change saved can be undone, after the program has been closed too.
 //
 // What keeps a person's work safe, whatever asks for a change:
-//   - only set files (`scenes/3d/*.json`, `rooms/*.json`) and scripts are ever written;
+//   - only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`,
+//     `words/*.json`) and scripts are ever written;
 //   - a set file is changed only if the game's own reader takes it, and only into one it takes;
 //   - a script is written only if the studio wrote it and it is unchanged since;
 //   - a file changed by something else since it was read is not written over;

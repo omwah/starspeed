@@ -1,11 +1,12 @@
 # starspeed-studio, the editor of packs' scenes: its core, which has no window, and its command line.
 add_library(starspeed_studio_core STATIC
     core/commands.cpp core/json_edit.cpp core/ownership.cpp core/preview.cpp core/project.cpp
-    core/run_program.cpp)
+    core/run_program.cpp core/talk.cpp core/talk_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json
-                      PRIVATE starspeed::pack_tool starspeed::game_modules starspeed::game_wide_pack starspeed::game_wide_scenes)
+                      PRIVATE starspeed::pack_tool starspeed::game_modules starspeed::game_wide_pack starspeed::game_wide_scenes
+                      starspeed::formats)
 
 add_executable(starspeed-studio main.cpp)
 target_link_libraries(starspeed-studio PRIVATE starspeed::studio_core)
@@ -31,7 +32,8 @@ if(TARGET starspeed::platform)
   configure_file(window/lang_en.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/studio_lang_en.h @ONLY)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lang/en.json)
 
-  add_library(starspeed_studio_stage STATIC window/stage.cpp window/strings.cpp window/timeline.cpp)
+  add_library(starspeed_studio_stage STATIC window/stage.cpp window/strings.cpp window/talk_stage.cpp
+              window/timeline.cpp)
   target_include_directories(starspeed_studio_stage PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
   add_library(starspeed::studio_stage ALIAS starspeed_studio_stage)
   target_include_directories(starspeed_studio_stage PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
@@ -41,7 +43,7 @@ if(TARGET starspeed::platform)
 
   # The window itself: a library, so that its tests drive the panels too.
   add_library(starspeed_studio_ui STATIC window/app.cpp window/panels.cpp window/playlist.cpp
-              window/theme.cpp window/window.cpp)
+              window/talk_graph.cpp window/talk_view.cpp window/theme.cpp window/window.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats

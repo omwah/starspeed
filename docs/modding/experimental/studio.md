@@ -1,7 +1,7 @@
 # starspeed-studio
 
 The editor of packs' scenes. It works on a pack's own files and has no format of its own. What there is of it so far
-is its core and its command line: it looks at a pack, changes the set files of 3D scenes and rooms, takes a change
+is its core and its command line: it looks at a pack, changes the set files of 3D scenes and rooms, edits conversations, takes a change
 back, copies a 3D scene, checks the pack and draws a moment of a scene or a room to a picture. It has a first window for
 3D scenes, described [below](#the-window).
 
@@ -46,7 +46,7 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 
 ## What it writes and what it leaves alone
 
-- Only set files (`scenes/3d/*.json`, `rooms/*.json`) and scripts. A change to a set file keeps the rest of the
+- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - A set file the game's own reader does not take is left alone, and so is any change that would make one.
 - A script a person wrote is only read: the studio never changes it. The set file of its scene is changed as any
@@ -55,6 +55,38 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 - A file something else changed since it was read is not written over.
 - The undo history is kept outside the pack: in `starspeed-studio` in the user's state folder
   (`XDG_STATE_HOME`, `~/.local/state`, `%LOCALAPPDATA%`), or `STARSPEED_STUDIO_STATE`, or `--history`.
+
+## Conversations
+
+A conversation is named as the [index](dialogue-graph.md#the-index) names its graph. A change writes the graph and
+the words together as one step, keeps the rest of both files as it was, and is made only if the game's own readers
+take both.
+
+```
+starspeed-studio my-pack talk.list
+starspeed-studio my-pack talk.show talk=wickers
+starspeed-studio my-pack talk.add_state talk=wickers state=berth_later text="Come back when you have thought." then=hub
+starspeed-studio my-pack talk.add_answer talk=wickers state=berth values='{"text": "Let me think.", "target": "berth_later"}'
+starspeed-studio my-pack talk.play talk=wickers state=berth
+starspeed-studio my-pack talk.render talk=wickers state=berth out=berth.png
+```
+
+| Command | What it does |
+|---|---|
+| `talk.list`, `talk.show` | the conversations; one conversation's states, what each says and offers, and its variables |
+| `talk.check` | states never reached, states that may leave the player with no answer, answers that do nothing, words that take more than three captions, words and replies never used |
+| `talk.play` | walks it with the game's own walker: `state=` to start at, `values=` set by hand, `picks=` the answers taken; says what is offered and why anything is left out |
+| `talk.render` | the talk screen at a state, drawn by the game: `values=`, `caption=` (needs a studio built with its window) |
+| `talk.set_words` | what a state says |
+| `talk.set_answer`, `talk.add_answer`, `talk.remove_answer` | an answer: a `line` of the list, which may have a condition (`when`), or a `button` |
+| `talk.add_state`, `talk.remove_state`, `talk.rename_state`, `talk.set_state`, `talk.set_start` | the states and where the talk starts |
+| `talk.place` | where the window draws each state's box, kept in the graph file under `_studio`, which the game passes over |
+
+In the window, the **Talk** workspace (`window talk=NAME [state=NAME]` opens it) shows the conversations, the values
+to try them with, a graph of the states, their words with a mark where one caption ends and the next begins, the
+talk screen as the game draws it with the answers offered under it, and an inspector of the state chosen. An answer
+clicked under the picture goes on to where it leads. It shows a talk as a call only, not as a room shows it, and it
+cannot make a new conversation or edit a call's settings.
 
 ## A scene of the studio's own
 
@@ -85,8 +117,8 @@ Space plays; Home goes to the start; the arrows step a tick, a second with Shift
 undo and redo; F5 reads the pack again. A set file changed by something else is noticed and read again. Panels can
 be dragged to dock elsewhere or float in the window, and are found as they were left.
 
-There is no free view of the stage, no moving of things with the mouse, and no rooms, conversations or encounters
-yet. The window brings its own fonts, Noto Sans and DejaVu Sans Mono
+There is no free view of the stage, no moving of things with the mouse, and no rooms or encounters yet.
+Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans Mono
 ([their licences](../../../app/studio/fonts/README.md)).
 
 `window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID` or

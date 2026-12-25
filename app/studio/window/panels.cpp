@@ -2,6 +2,7 @@
 
 #include "studio/window/app.h"
 #include "studio/window/strings.h"
+#include "studio/window/talk_view.h"
 
 #include <algorithm>
 #include <cctype>
@@ -120,10 +121,14 @@ void app::menu_and_transport() {
                 reset_layout_ = true;
             ImGui::EndMenu();
         }
-        // the workspaces: the first only is built
+        // the workspaces
         ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() / 2 - 150));
-        ImGui::MenuItem(tr("workspace.scene").c_str(), nullptr, true);
-        for (const char* key : {"workspace.room", "workspace.talk", "workspace.encounter"}) {
+        if (ImGui::MenuItem(tr("workspace.scene").c_str(), nullptr, space_ == workspace::scene))
+            space_ = workspace::scene;
+        if (ImGui::MenuItem(tr("workspace.talk").c_str(), nullptr, space_ == workspace::talk) &&
+            space_ != workspace::talk)
+            show_talk();
+        for (const char* key : {"workspace.room", "workspace.encounter"}) {
             ImGui::BeginDisabled();
             ImGui::MenuItem(tr(key).c_str());
             ImGui::EndDisabled();
@@ -131,7 +136,10 @@ void app::menu_and_transport() {
                 ImGui::SetTooltip("%s", tr("workspace.not_built").c_str());
         }
         const std::string where =
-            pack_name_ + (scene_.empty() ? std::string() : "   scenes/3d/" + scene_);
+            pack_name_ + (space_ == workspace::talk
+                              ? (talk_->chosen().empty() ? std::string()
+                                                         : "   dialog/" + talk_->chosen())
+                              : (scene_.empty() ? std::string() : "   scenes/3d/" + scene_));
         ImGui::SetCursorPosX(ImGui::GetWindowWidth() - ImGui::CalcTextSize(where.c_str()).x - 12);
         ImGui::TextUnformatted(where.c_str());
         ImGui::EndMainMenuBar();
@@ -146,6 +154,15 @@ void app::menu_and_transport() {
                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
     constexpr float h = 30;
+    const bool timed = space_ == workspace::scene;
+    // (The transport and the tempo are the scene's: a talk has neither.)
+    ImGui::BeginGroup();
+    if (!timed) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::cream), "%s",
+                           tr("talk.title").c_str());
+        ImGui::SameLine(0, 24);
+    } else {
     if (sign_button("start", icon::start, ImVec2(34, h), false, tr("transport.to_start").c_str())) {
         playing_ = false;
         seek(0);
@@ -182,6 +199,7 @@ void app::menu_and_transport() {
     ImGui::SetNextItemWidth(56);
     ImGui::DragFloat("##tempo", &beats_a_minute_, 1, 30, 240, "%.0f");
     ImGui::SameLine(0, 24);
+    }
     ImGui::BeginDisabled(!can_undo_);
     if (ImGui::Button(tr("button.undo").c_str(), ImVec2(0, h - 2)))
         undo();
@@ -191,6 +209,7 @@ void app::menu_and_transport() {
     if (ImGui::Button(tr("button.redo").c_str(), ImVec2(0, h - 2)))
         redo();
     ImGui::EndDisabled();
+    ImGui::EndGroup();
 
     // on the right: saving, the checker, the game
     const std::string checked = problems_.empty()
@@ -224,7 +243,7 @@ void app::menu_and_transport() {
         ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
     ImGui::SameLine(0, 8);
-    ImGui::BeginDisabled(scene_.empty() || unsaved);
+    ImGui::BeginDisabled(!timed || scene_.empty() || unsaved);
     ImGui::PushStyleColor(ImGuiCol_Button, colour::cream);
     ImGui::PushStyleColor(ImGuiCol_Text, colour::back);
     if (ImGui::Button(tr("button.play_in_game").c_str(), ImVec2(0, h - 2)))
@@ -284,9 +303,20 @@ void app::dock() {
                      ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
-    const ImGuiID space = ImGui::GetID("dock");
+    const bool talking = space_ == workspace::talk;
+    const ImGuiID space = ImGui::GetID(talking ? "dock_talk" : "dock");
+    const ImGuiID other = ImGui::GetID(talking ? "dock" : "dock_talk");
+    // (The other workspace's arrangement is kept while it is not shown.)
+    ImGui::DockSpace(other, ImVec2(0, 0), ImGuiDockNodeFlags_KeepAliveOnly);
     // (A layout the player arranged is kept; else, and when asked, the first one is made.)
-    if (reset_layout_ || (first_frame_ && !ImGui::DockBuilderGetNode(space))) {
+    if (talking && (reset_layout_ || !ImGui::DockBuilderGetNode(space))) {
+        reset_layout_ = false;
+        ImGui::DockBuilderRemoveNode(space);
+        ImGui::DockBuilderAddNode(space, ImGuiDockNodeFlags_DockSpace);
+        ImGui::DockBuilderSetNodeSize(space, size);
+        talk_view::arrange(space, size);
+        ImGui::DockBuilderFinish(space);
+    } else if (!talking && (reset_layout_ || !ImGui::DockBuilderGetNode(space))) {
         reset_layout_ = false;
         ImGui::DockBuilderRemoveNode(space);
         ImGui::DockBuilderAddNode(space, ImGuiDockNodeFlags_DockSpace);

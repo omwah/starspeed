@@ -42,6 +42,7 @@ struct stage::state {
     std::unique_ptr<games::session> session;
     std::string name, args;
     std::vector<int> answers;
+    stage::screen_maker maker; ///< what is on the stage, where it is not a scene
     std::int64_t at = -1;
     bool ended = false;
     bool drawn = false;
@@ -87,7 +88,8 @@ core::result<void> stage::state::load(const project& pack,
     for (const auto& path : pack.files()) {
         if (!(path.ends_with(".lua") ||
               (path.ends_with(".json") &&
-               (path.starts_with("scenes/3d/") || path.starts_with("rooms/")))))
+               (path.starts_with("scenes/3d/") || path.starts_with("rooms/") ||
+                path.starts_with("dialog/") || path.starts_with("words/")))))
             continue;
         const auto text = pack.read(path);
         if (!text)
@@ -180,12 +182,19 @@ core::result<void> stage::state::start() {
     auto screens = front->start(*host, request);
     if (!screens)
         return std::unexpected(screens.error());
-    engine->set_scene3d_answers(answers);
-    std::string why;
-    auto scene = engine->make_scene3d(name, args, why);
-    if (!scene)
-        return core::fail(core::errc::invalid, tr("error.cannot_play_scene", {name, why}));
-    session->screens().push(std::move(scene));
+    if (maker) {
+        auto made = maker(*engine);
+        if (!made)
+            return std::unexpected(made.error());
+        session->screens().push(std::move(*made));
+    } else {
+        engine->set_scene3d_answers(answers);
+        std::string why;
+        auto scene = engine->make_scene3d(name, args, why);
+        if (!scene)
+            return core::fail(core::errc::invalid, tr("error.cannot_play_scene", {name, why}));
+        session->screens().push(std::move(scene));
+    }
     at = -1;
     ended = false;
     return {};
@@ -204,6 +213,7 @@ core::result<std::unique_ptr<stage>> stage::open(const project& pack,
 
 core::result<void> stage::play(const std::string& name, const std::string& args,
                                const std::vector<int>& answers) {
+    state_->maker = {};
     state_->name = name;
     state_->args = args;
     state_->answers = answers;
@@ -211,9 +221,25 @@ core::result<void> stage::play(const std::string& name, const std::string& args,
     return state_->start();
 }
 
+core::result<void> stage::show(screen_maker make) {
+    state_->maker = std::move(make);
+    state_->name.clear();
+    state_->drawn = false;
+    return state_->start();
+}
+
+games::ui::screen* stage::screen() {
+    return state_->session ? state_->session->screens().top() : nullptr;
+}
+
+void stage::tap(const std::string& key) {
+    if (state_->session)
+        state_->session->tap(key);
+}
+
 core::result<void> stage::seek(std::int64_t tick) {
     state& s = *state_;
-    if (s.name.empty() || !s.session)
+    if ((s.name.empty() && !s.maker) || !s.session)
         return core::fail(core::errc::invalid, tr("error.no_scene_played"));
     if (tick < s.at)
         if (auto ok = s.start(); !ok)

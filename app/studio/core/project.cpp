@@ -6,6 +6,7 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
+#include "studio/core/talk.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -142,6 +143,16 @@ core::result<void> judge(const file_change& change) {
             return refuse("the game would not read it (" + why->message + ")");
         return {};
     }
+    if (talk::is_talk_file(path)) {
+        if (!change.before)
+            return refuse("the studio makes no new conversation file");
+        if (const auto why = talk::unreadable(path, *change.before))
+            return refuse("the game cannot read it as it is, so the studio leaves it alone (" +
+                          *why + ")");
+        if (const auto why = talk::unreadable(path, *change.after))
+            return refuse("the game would not read it (" + *why + ")");
+        return {};
+    }
     if (path.ends_with(".lua")) {
         if (!change.before) {
             if (owner_of(*change.after) != script_owner::studio)
@@ -153,7 +164,8 @@ core::result<void> judge(const file_change& change) {
             return {};
         return refuse("it was written or changed by hand, so the studio only reads it");
     }
-    return refuse("the studio writes set files (scenes/3d/, rooms/) and scripts only");
+    return refuse("the studio writes set files (scenes/3d/, rooms/), conversations (dialog/, "
+                  "words/) and scripts only");
 }
 
 /// The undo history on disk: the changes done and taken back, their texts kept in files named by
