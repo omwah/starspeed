@@ -128,11 +128,64 @@ inline std::optional<rect> scaled_area(const view& v, int x, int y, int w, int h
     return rect{x + c->left, y + c->top, cols, rows};
 }
 
+/// The driver's DDA along one axis of a stretched picture: `src` source pixels over `dst`
+/// destination ones, begun `skip` destination pixels in. The accumulator starts at
+/// -((dst + 1) / 2), gains the source size per destination step, and the source advances while it
+/// is not negative, subtracting the destination size each time.
+struct stretch_step {
+    int dst, src;
+    int pos = 0, acc;
+    stretch_step(int dst_size, int src_size, int skip)
+        : dst(dst_size), src(src_size), acc(-((dst_size + 1) >> 1)) {
+        for (int i = 0; i < skip; ++i)
+            next();
+    }
+    void next() {
+        acc += src;
+        while (acc >= 0) {
+            ++pos;
+            acc -= dst;
+        }
+    }
+};
+
+/// The part of one axis of a stretched picture that lands on a page: destination pixels `first`
+/// to `first + source.size() - 1`, each with the source pixel it shows.
+struct stretch_axis {
+    int first = 0;
+    std::vector<int> source;
+};
+
+/// One axis of `scaled`, worked out once: `dst` pixels showing `src`, `near` and `far` of them cut
+/// off at the low and high end of the view, the low end at the view's pixel `at` (before the cut),
+/// flipped or not; `origin` puts the view on the page, `page` pixels long.
+inline stretch_axis stretched_axis(int at, int dst, int src, int near, int far, bool flip,
+                                   int origin, int page) {
+    stretch_axis out;
+    const int count = dst - near - far;
+    stretch_step step(dst, src, flip ? far : near);
+    // (The destination runs up from `low`, or down from `high` where flipped.)
+    const int low = origin + at + near, high = origin + at + dst - 1 - far;
+    out.source.reserve(static_cast<std::size_t>(std::max(0, std::min(count, page))));
+    int begin = 0, end = 0;
+    for (int n = 0; n < count; ++n, step.next()) {
+        const int to = flip ? high - n : low + n;
+        if (to < 0 || to >= page || step.pos >= src)
+            continue;
+        if (out.source.empty())
+            begin = to;
+        end = to;
+        out.source.push_back(step.pos);
+    }
+    if (flip)
+        std::reverse(out.source.begin(), out.source.end());
+    out.first = std::min(begin, end);
+    return out;
+}
+
 /// A `src_w` x `src_h` picture stretched to |w| x |h| at (x, y), nearest-neighbour: each pixel of
 /// the view it covers is told to `put(page_x, page_y, column, row)`, with the picture's column and
-/// row there. It is the driver's DDA: the accumulator starts at -((dst + 1) / 2), gains the
-/// source size per destination step, and the source advances while it is not negative,
-/// subtracting the destination size each time. Flipping runs the destination from the far side,
+/// row there, by `stretch_step`. Flipping runs the destination from the far side,
 /// skipping the opposite clip. Returns the part drawn, window-relative.
 template <class Put>
 std::optional<rect> scaled(const view& v, int x, int y, int w, int h, int src_w, int src_h,
@@ -148,42 +201,22 @@ std::optional<rect> scaled(const view& v, int x, int y, int w, int h, int src_w,
     const int rows = dst_h - c->top - c->bottom;
     if (cols <= 0 || rows <= 0)
         return std::nullopt;
-    auto source_start = [](int skip, int dst, int src) {
-        int acc = -((dst + 1) >> 1);
-        int pos = 0;
-        for (int i = 0; i < skip; ++i) {
-            acc += src;
-            while (acc >= 0) {
-                ++pos;
-                acc -= dst;
-            }
-        }
-        return std::pair{pos, acc};
-    };
-    auto [src_row, acc_y] = source_start(flip_y ? c->bottom : c->top, dst_h, src_h);
-    const auto [src_col0, acc_x0] = source_start(flip_x ? c->right : c->left, dst_w, src_w);
+    stretch_step down(dst_h, src_h, flip_y ? c->bottom : c->top);
+    const stretch_step across(dst_w, src_w, flip_x ? c->right : c->left);
     const int first_y = flip_y ? y + dst_h - 1 - c->bottom : y + c->top;
     const int first_x = flip_x ? x + dst_w - 1 - c->right : x + c->left;
     for (int r = 0; r < rows; ++r) {
         const int py = v.origin_y + first_y + (flip_y ? -r : r);
-        if (src_row < src_h) {
-            int sc = src_col0, acc = acc_x0;
+        if (down.pos < src_h) {
+            stretch_step s = across;
             for (int col = 0; col < cols; ++col) {
                 const int px = v.origin_x + first_x + (flip_x ? -col : col);
-                if (sc < src_w)
-                    put(px, py, sc, src_row);
-                acc += src_w;
-                while (acc >= 0) {
-                    ++sc;
-                    acc -= dst_w;
-                }
+                if (s.pos < src_w)
+                    put(px, py, s.pos, down.pos);
+                s.next();
             }
         }
-        acc_y += src_h;
-        while (acc_y >= 0) {
-            ++src_row;
-            acc_y -= dst_h;
-        }
+        down.next();
     }
     return rect{x + c->left, y + c->top, cols, rows};
 }

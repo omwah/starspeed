@@ -145,14 +145,22 @@ TEST(GraphicsReport, TheRendererIsToldWithWhereItWasChosenAndWhySoftware) {
     EXPECT_EQ(graphics_path(nullptr, "chosen"), "software (chosen)");
 }
 
-TEST(GraphicsReport, TheExecutorIsStillOnlyAskedForOnTheGpuPath) {
+TEST(GraphicsReport, TheExecutorIsAPackGamesOwnOnTheGpuPathUnlessRefused) {
     using settings::renderer_choice;
-    // (Neither gpu nor auto brings it yet; asked for, it is had on either.)
     for (const auto choice : {renderer_choice::automatic, renderer_choice::gpu}) {
-        EXPECT_FALSE(executor_on_gpu_path(choice, false));
-        EXPECT_TRUE(executor_on_gpu_path(choice, true));
+        // A pack game: unless refused.
+        EXPECT_TRUE(executor_on_gpu_path(choice, std::nullopt, true));
+        EXPECT_TRUE(executor_on_gpu_path(choice, true, true));
+        EXPECT_FALSE(executor_on_gpu_path(choice, false, true));
+        // An original game: only when asked for.
+        EXPECT_FALSE(executor_on_gpu_path(choice, std::nullopt, false));
+        EXPECT_TRUE(executor_on_gpu_path(choice, true, false));
+        EXPECT_FALSE(executor_on_gpu_path(choice, false, false));
     }
-    EXPECT_FALSE(executor_on_gpu_path(renderer_choice::software, true));
+    for (const bool draws : {false, true}) {
+        EXPECT_FALSE(executor_on_gpu_path(renderer_choice::software, std::nullopt, draws));
+        EXPECT_FALSE(executor_on_gpu_path(renderer_choice::software, true, draws));
+    }
 }
 
 TEST(GraphicsReport, TheGpuIsOpenedForAGameThatDrawsOnItOrForTheExecutorAlone) {
@@ -407,11 +415,14 @@ TEST(TickMeter, OnlyTheValueOneAsksForTheLog) {
 }
 
 TEST(GraphicsReport, TheExecutorIsAskedForByTheFlagOrTheEnvironmentAndToldInTheReadout) {
-    EXPECT_TRUE(gpu_executor_wanted(true, nullptr));
-    EXPECT_TRUE(gpu_executor_wanted(false, "1"));
-    EXPECT_FALSE(gpu_executor_wanted(false, nullptr));
-    EXPECT_FALSE(gpu_executor_wanted(false, "0"));
-    EXPECT_FALSE(gpu_executor_wanted(false, "off"));
+    EXPECT_EQ(gpu_executor_asked(true, nullptr), true);
+    EXPECT_EQ(gpu_executor_asked(true, "0"), true); // (the command line's first)
+    EXPECT_EQ(gpu_executor_asked(false, "1"), false);
+    EXPECT_EQ(gpu_executor_asked(std::nullopt, "1"), true);
+    EXPECT_EQ(gpu_executor_asked(std::nullopt, nullptr), std::nullopt);
+    EXPECT_EQ(gpu_executor_asked(std::nullopt, ""), std::nullopt);
+    for (const char* no : {"0", "false", "No", "OFF"})
+        EXPECT_EQ(gpu_executor_asked(std::nullopt, no), false) << no;
     EXPECT_EQ(executor_words(true), "frames made by the gpu executor");
     EXPECT_EQ(executor_words(false), "frames made in software");
     for (const bool gpu : {true, false})

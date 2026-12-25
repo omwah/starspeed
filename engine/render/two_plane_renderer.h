@@ -112,6 +112,9 @@ public:
     void replace_color(const view& v, const rect& r, color_index from, color_index to) override;
     void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx,
                    int dy) override;
+    /// Moves the planes' rows where they are; of a frame kept in layers, each layer, its brushes
+    /// included, so that none of them is read back or drawn early.
+    void shift_screen(int width, int height, int dx, int dy) override;
 
     std::optional<rect> draw_sprite(const view& v, int x, int y,
                                     const content::image& sprite) override;
@@ -189,6 +192,10 @@ private:
     void put_unit(page_data& pg, int ux, int uy, const pen& p);
     /// Applies `p` to pixel (x, y) of `pg`, marking it.
     static void put_pixel(page_data& pg, int x, int y, const pen& p);
+    /// `sprite` stretched over `pg` as `raster::scaled` tells it, all told in pixels: the source
+    /// of each column and row worked out once, then the page written row by row.
+    void stretch(page_data& pg, const view& v, int x, int y, int w, int h,
+                 const content::image& sprite);
     /// Lays colour `c` (r, g, b, a) over pixel (x, y) of `pg`: a clear one leaves it, an opaque
     /// one replaces it, one between blends with what the pixel shows now.
     void blend_pixel(page_data& pg, int x, int y, const std::uint8_t* c);

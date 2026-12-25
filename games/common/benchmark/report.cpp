@@ -983,17 +983,18 @@ std::string summary(const json& file, std::string_view set_title) {
     out += " / " + text_of(machine, "os") + " / " + text_of(build, "config") + " " +
            text_of(build, "commit") + "\n";
 
-    // The headline is the default path where it was measured, else the first that was.
+    // The headline is the default path (the GPU executor, a pack game's own on a GPU) where it was
+    // measured, else the first that was.
     std::string headline;
     for (const auto& score : file["scores"]) {
         if (text_of(score, "why_none") == "not available")
             continue;
-        if (headline.empty() || text_of(score, "path") == name_of(draw_path::readback))
+        if (headline.empty() || text_of(score, "path") == name_of(draw_path::executor))
             headline = text_of(score, "path");
     }
     if (!headline.empty()) {
         const auto p = path_of(headline);
-        out += "\n" + std::string(p == draw_path::readback ? "DEFAULT PATH: " : "PATH: ") +
+        out += "\n" + std::string(p == draw_path::executor ? "DEFAULT PATH: " : "PATH: ") +
                std::string(p ? words_of(*p) : "") + "\n";
         // Its score of each profile, and the table of the first.
         std::string first, rows;

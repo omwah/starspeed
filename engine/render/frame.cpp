@@ -535,6 +535,21 @@ std::optional<rect> renderer::draw_sprite_remapped(const view& v, int x, int y, 
     return draw_sprite_scaled(v, x, y, w, h, copy);
 }
 
+void renderer::shift_screen(int width, int height, int dx, int dy) {
+    if (dx == 0 && dy == 0)
+        return;
+    // The part of the screen that stays on it after the move, read from where it was.
+    const int from_x = std::max(0, -dx), to_x = std::min(width, width - dx);
+    const int from_y = std::max(0, -dy), to_y = std::min(height, height - dy);
+    const auto scratch = create_page();
+    copy_rect({}, 0, 0, width, height, {scratch}, 0, 0);
+    fill_rect({}, {0, color_op::replace}, {0, 0, width, height});
+    if (from_x < to_x && from_y < to_y)
+        copy_rect({scratch}, from_x, from_y, to_x - from_x, to_y - from_y, {}, from_x + dx,
+                  from_y + dy);
+    destroy_page(scratch);
+}
+
 void renderer::place_layer(const view& v, int x, int y, int w, int h, mesh_layer& layer) {
     layer.set_palette(palette());
     draw_sprite_scaled(v, x, y, w, h, layer.picture());

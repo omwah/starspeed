@@ -53,7 +53,8 @@ smooth: a room, the 2D screens, the ticks alone) is not run again for them: it t
 `"reused_from": "standard"`. 3D scenes are touched. Running `--benchmark-profiles standard` alone is much the shorter,
 in software above all.
 
-The `executor` path is as the window draws with a GPU, one frame in flight, but the picture is not sent to a window.
+The `executor` path is as the window draws with a GPU (a pack game's default, and the path the summary leads with), one
+frame in flight, but the picture is not sent to a window.
 
 The summary gives, for the headline path, what each profile's anti-aliasing adds to each scene's frame and what smooth
 motion adds where a sequence asks for that, in milliseconds. Smooth motion is measured right after Standard, in as many

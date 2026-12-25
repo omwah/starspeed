@@ -27,9 +27,11 @@ std::string software_reason(std::string_view creation_error);
 /// that is set to something other than empty, "0", "false", "no" or "off" (in any case).
 bool software_forced(bool flag, const char* environment_value);
 
-/// Whether the GPU executor is asked for: by the command-line flag, or by an environment variable
-/// (STARSPEED_GPU_EXECUTOR) set as `software_forced` takes it.
-bool gpu_executor_wanted(bool flag, const char* environment_value);
+/// What was said of the GPU executor: yes (`--gpu-executor`, or STARSPEED_GPU_EXECUTOR set to
+/// something `software_forced` takes), no (`--no-gpu-executor`, or the variable set to "0",
+/// "false", "no" or "off", in any case), or nothing (no flag, and the variable unset or empty),
+/// which leaves it to the game. The command line's (`flag`) is taken over the environment's.
+std::optional<bool> gpu_executor_asked(std::optional<bool> flag, const char* environment_value);
 
 /// What `STARSPEED_GPU_MODELS` asks for, the original games' models drawn by the GPU (the
 /// launcher reads it over the settings' `[video] gpu_models`; nothing here reads the environment).
@@ -74,17 +76,16 @@ std::string chosen_software_reason(const renderer_decision& decision);
 /// "software", where "default", "settings", "environment" or "command line".
 std::string renderer_words(const renderer_decision& decision);
 
-/// Whether the GPU executor makes the pictures, on a path that has the GPU (`choice` not software)
-/// where `asked` says whether it was asked for by itself (`gpu_executor_wanted`). Today only where
-/// asked for: neither "gpu" nor "auto" brings it, and the window is presented as it always was.
-/// This is the one place where a later change makes the executor part of the GPU path (for "gpu",
-/// and then for "auto"); the launcher asks nothing else.
-bool executor_on_gpu_path(settings::renderer_choice choice, bool asked);
+/// Whether the GPU executor makes the pictures: never on the software path; else as `asked` says
+/// (`gpu_executor_asked`), and where nothing was said, for a game that draws on the GPU
+/// (`game_draws_on_gpu`: a pack game) on "auto" and "gpu" alike, and not for the original games.
+bool executor_on_gpu_path(settings::renderer_choice choice, std::optional<bool> asked,
+                          bool game_draws_on_gpu);
 
 /// Whether a run with a window opens the GPU: for a game that draws on it (`game_draws_on_gpu`, a
 /// pack game's meshes) on a path that is not software; and for one that does not (the original
 /// games, whose pictures are 320x200 of palette indices drawn on the processor) only where the GPU
-/// executor makes its pictures (`executor_on_gpu_path` with `executor_asked`), which then shows
+/// executor was asked for (`executor_asked`), which then shows
 /// them on the GPU (the palette looked up and the picture scaled there).
 bool gpu_opened(bool game_draws_on_gpu, settings::renderer_choice choice, bool executor_asked);
 
