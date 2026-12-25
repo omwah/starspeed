@@ -166,7 +166,7 @@
       "type": "string"
     },
     "undock_first": {
-      "description": "The console line when the spindrive is asked for while a docking port holds the ship (`capture` `clamp` of `rules/ports.json`). English if absent.",
+      "description": "The console line when the spindrive is asked for while a docking port holds the ship (`capture` `clamp` of `rules/ports.json`), with `%s` for the name of the key, or of the pad control where a pad was used last, that undocks. `Undock first. %s undocks.` if absent.",
       "type": "string"
     },
     "port_readout": {
@@ -190,6 +190,10 @@
     },
     "undock_hint": {
       "description": "What follows the docking line, on the same line, where the port holds the ship (`capture` `clamp`), with `%s` for the name of the key, or of the pad control where a pad was used last, that undocks. `%s undocks.` if absent.",
+      "type": "string"
+    },
+    "board_hint": {
+      "description": "What follows `undock_hint`, on the same line, where the port can be boarded through (`board` of `rules/ports.json`), with `%s` for the name of the key, or of the pad control where a pad was used last, that goes aboard. `%s goes aboard.` if absent.",
       "type": "string"
     },
     "window_views": {

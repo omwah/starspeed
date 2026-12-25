@@ -454,9 +454,13 @@ void conversation_screen::draw_captions(screen_context& ctx) {
             const bool here = k == answers_.selected();
             if (here)
                 mark(r, box.x + 4, box.y + box.h / 2, high, look.chosen_colour);
+            const auto why = offer_closed(static_cast<std::size_t>(k));
+            const auto& label = answers_.items()[static_cast<std::size_t>(k)].label;
             write(box.x + choice_mark_room, box.y + (box.h - high) / 2,
-                  here ? look.chosen_colour : look.choice_colour, tr_->label_font,
-                  answers_.items()[static_cast<std::size_t>(k)].label);
+                  !why.empty() ? look.marks_colour
+                  : here       ? look.chosen_colour
+                               : look.choice_colour,
+                  tr_->label_font, why.empty() ? label : label + " (" + why + ")");
         }
     }
     if (review_)

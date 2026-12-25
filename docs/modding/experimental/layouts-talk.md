@@ -108,9 +108,31 @@ whole screen when the call is answered, and goes back the same way as it ends. M
 The hail key again, from the pilot's seat, takes the call to the whole screen, at the page it was showing, where the
 pages are turned and the choices made as in any talk with captions. There the keys are the talk's: Escape held, or the
 gamepad's east button, hangs up, as does Q at a tap, and P or Start opens the Pause menu (the actions
-`talk.hang_up_hold`, `talk.hang_up` and `talk.pause`). A fight that begins, the drive and the loss of the tug cut the
-call. A game saved while a call is held keeps it: the speech it was at, and whether it had the screen. The cues
-`effect.call.placed`, `effect.call.answered` and `effect.call.hung_up` sound where the game's `cues.json` has them.
+`talk.hang_up_hold`, `talk.hang_up` and `talk.pause`).
+
+A fight that begins does not cut the call: the captain talks while flying. The tug holds its course while the caller has
+the whole screen, so a strip along the top of the picture and of the small window says what goes on (the hull, a hit,
+the fight, a collision), and a choice that opens trade is greyed, with the reason, while a fight is on or counting down.
+The drive hangs a call up, and the loss of the tug ends it.
+
+When the words are all said and a reply is wanted the caller waits `wait_ticks` ticks (2100, which is 30 seconds; 0:
+for ever), and then drops the call, which counts as hanging up. A script hears `call_hung_up` for a call hung up or
+dropped (not for one talked to its end; see [calls](README.md#calls)).
+
+The call is heard as well as seen. `effect.call.placed` sounds as the player hails and `effect.call.answered` as the
+caller comes up; while the caller speaks, `effect.call.live` every `live_ticks` ticks (280; 0: never); while it waits,
+`effect.call.waiting` every `ring_every_ticks` ticks (210), every 140 in the last ten seconds and every 70 in the last
+three, the last two with `effect.call.urgent` where the game has it; `effect.call.hung_up` for a call hung up or
+dropped, and `effect.call.ended` for one talked to its end. A call coming in rings `effect.call.ringing`. Each sounds
+where the game's `cues.json` has it. The cockpit's message bar says that the caller waits, once as it begins to and once
+with ten seconds left.
+
+The words of all this are the layout's, so that a pack may word them its own way: `waiting_words`, `ringing_words` (both
+with `%s` for the caller's name), `ringing_light`, `hull_words` (with `%d`), `hit_words`, `fight_words`,
+`collision_words` and `no_trade_words`.
+
+A game saved while a call is held keeps it: the speech it was at, and whether it had the screen. The time a caller has
+waited is not kept: it begins again.
 
 ## Checks
 

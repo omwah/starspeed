@@ -191,6 +191,12 @@ void system_screen::make_menu() {
     std::vector<ui::menu::item> shown;
     lines_.clear();
     for (int what = 0; what < 6; ++what) {
+        // (The lines added stand above the one that leaves.)
+        if (what == 5 && surveyed())
+            for (std::size_t i = 0; i < added_.size(); ++i) {
+                shown.push_back({added_[i].first, true});
+                lines_.push_back(6 + static_cast<int>(i));
+            }
         // (A page that leaves out what cannot apply: nobody to talk to or trade with here, no mining,
         // flying or ship viewer in the game.)
         if (layout_.hide_closed && ((what < 2 && !all[static_cast<std::size_t>(what)].enabled) ||
@@ -204,6 +210,12 @@ void system_screen::make_menu() {
         }
     }
     menu_.set_items(std::move(shown));
+}
+
+void system_screen::add_line(std::string words, std::function<std::unique_ptr<screen>()> open) {
+    added_.emplace_back(std::move(words), std::move(open));
+    make_menu();
+    menu_.select(first_line());
 }
 
 void system_screen::set_words(const supply::system_page_words& words) {
@@ -374,6 +386,9 @@ screen_action system_screen::update(screen_context& ctx) {
                 return screen_action::replace(std::move(next));
         if (line == 5)
             return screen_action::pop();
+        if (line >= 6 && static_cast<std::size_t>(line - 6) < added_.size())
+            if (auto next = added_[static_cast<std::size_t>(line - 6)].second())
+                return screen_action::push(std::move(next));
         return screen_action::none();
     }
     case ui::menu::result::none:
@@ -959,6 +974,17 @@ std::vector<std::string> conversation_screen::offers() const {
     return out;
 }
 
+std::string conversation_screen::offer_closed(std::size_t k) const {
+    if (!closed_why_ || option_count_ == 0 || k >= option_count_)
+        return {};
+    const auto* const choice = runner_.choice_at(option_of(k));
+    if (!choice || !std::ranges::any_of(choice->actions, [this](const std::string& a) {
+            return a.starts_with(closed_prefix_);
+        }))
+        return {};
+    return closed_why_();
+}
+
 void conversation_screen::rebuild_menu() {
     word_.reset();
     ++menu_serial_;
@@ -1260,6 +1286,12 @@ screen_action conversation_screen::update(screen_context& ctx) {
             click_ = false;
             ctx.play(cues::confirm);
         }
+    }
+    // (An offer closed for the moment is not taken: it is asked as it is taken, not only as it
+    // is drawn, since the fight that closes it may have begun in between.)
+    if (chosen >= 0 && !offer_closed(static_cast<std::size_t>(chosen)).empty()) {
+        ctx.play(cues::refused);
+        chosen = -1;
     }
     if (chosen >= 0) {
         if (sync_)

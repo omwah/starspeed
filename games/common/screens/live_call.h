@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -32,17 +33,28 @@ public:
         closing,    ///< hung up or run out: the picture goes away
         ended,
     };
+    /// How a call was hung up: by the player's key, by the caller after waiting too long, or by
+    /// the drive taking the tug away.
+    enum class hang_up { key, dropped, drive };
+    /// What the cockpit knows of the fight, for the strip over the call.
+    struct alert {
+        std::optional<int> hull; ///< what the hull has left (none: the ship wears none)
+        bool fight = false, hit = false, collision = false;
+    };
     /// What the call asked for at a tick.
     struct step {
         std::unique_ptr<ui::screen> page; ///< a page it opens over the cockpit
         bool pause = false;               ///< the pause is asked for (at full screen)
         ui::screen_action through;        ///< a game loaded or the program left
+        std::string notice;               ///< a line for the console
     };
     /// What the maker of a call gives it.
     struct handlers {
         /// Asked once after a talk that ran to its end or was hung up: what leaves the cockpit
         /// for what the talk led to (empty: the cockpit stays).
         std::function<std::function<std::unique_ptr<ui::screen>()>()> conclude;
+        /// Told of a call hung up (not of one talked to its end, nor of one cut by the tug's loss).
+        std::function<void(hang_up how)> hung_up;
         /// Told of a call cut short, before the talk is ended.
         std::function<void()> cutting;
         /// Told of a call cut short, after the talk is ended.
@@ -51,6 +63,8 @@ public:
         std::function<void()> page_closed;
         /// The speaker's name.
         std::string speaker;
+        /// And their species' number.
+        int species = 0;
     };
 
     /// `talk` is a conversation of the translator display with captions; its opening has been made
@@ -61,6 +75,7 @@ public:
     live_call& operator=(const live_call&) = delete;
 
     state where() const { return state_; }
+    int species() const { return told_.species; }
     /// A call a saved game held: it goes on at its speech with no connecting, and at full screen
     /// where it was saved so (a save is no way back to the view screen).
     void reopen(bool full);
@@ -87,11 +102,17 @@ public:
     step update(ui::screen_context& ctx);
     /// The call is cut short: the tug is lost, or in the drive, or a fight begins. `ctx`, where
     /// the cockpit goes on, stops the talk's tune (null: every sound is stopped as it is left).
-    void cut(ui::screen_context* ctx);
+    /// With `drive` the drive takes the tug away, which counts as hanging up.
+    void cut(ui::screen_context* ctx, bool drive = false);
     /// What the cockpit does after a talk that ended of itself or was hung up (see
     /// `handlers::conclude`); empty where it was cut, and where it has been asked already.
     std::function<std::unique_ptr<ui::screen>()> conclude();
     bool hung_up() const { return hung_up_; }
+    /// What the strip over the call shows.
+    void set_alert(const alert& now) { alert_ = now; }
+    const alert& shown_alert() const { return alert_; }
+    /// The ticks the caller has waited for an answer (0: none is wanted). For tests.
+    int waited() const { return state_ == state::waiting ? ticks_ : 0; }
     /// A page has gone from over the cockpit (one of the call's, or any other).
     void uncovered();
     /// Whether what is held now is to count as not held, as the call goes full screen and as it
@@ -121,6 +142,12 @@ private:
     /// The ticks the replies and the keys take to come up on the full screen, and to go.
     static constexpr int words_fade_ticks = 12;
     void go_full(const render::renderer& r);
+    /// The sounds and lines of an answer waited for; hangs the call up when it has waited long
+    /// enough.
+    void wait_tick(ui::screen_context& ctx, step& out);
+    void hang_up_now(ui::screen_context& ctx, hang_up how);
+    void draw_alert(ui::screen_context& ctx, int x, int y);
+    std::string named(const std::string& words) const;
     int pages() const;
     int page_time() const;
     void take_full_keys(ui::screen_context& ctx, step& out);
@@ -143,6 +170,7 @@ private:
     bool holding_ = false;
     int held_ = 0, tapped_ = 0;
     bool hung_up_ = false, concluded_ = false, page_out_ = false, input_break_ = false;
+    alert alert_;
 };
 
 } // namespace starspeed::games::screens

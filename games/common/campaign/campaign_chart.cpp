@@ -1190,6 +1190,24 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
                              name.c_str());
         }
     }
+    // (Lines of the game's own, such as going aboard a ship the tug lies by: only on the page of
+    // the system the ship is at, and never while a journey, a meeting or a fight is on.)
+    bool journeying = false;
+    if (has_subsystem(subsystem_names::travel))
+        journeying = travelling().journey().active;
+    const auto cockpit = cockpits().cockpit_shown().lock();
+    const bool fighting = cockpit && *cockpit &&
+                          ((*cockpit)->may_fight() || (*cockpit)->driving() ||
+                           (*cockpit)->coming_in());
+    if (system == ship_system() && !encounter_ && !journeying && !fighting) {
+        auto seen = view();
+        for (auto& line : menu_lines_service().below(seen, page->name()))
+            page->add_line(std::move(line.item.label),
+                           [choose = std::move(line.choose)]() -> std::unique_ptr<ui::screen> {
+                               auto action = choose();
+                               return std::move(action.next);
+                           });
+    }
     return page;
 }
 
@@ -1993,6 +2011,8 @@ std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& a
 std::unique_ptr<ui::screen> campaign::arrival_screen(entt::entity to) {
     bool movie = false;
     auto shown = arrival_screen_of(to, movie);
+    if (shown && !untold_)
+        call_arrived();
     if (shown && events_ && !untold_) {
         tell_drive_exit(*shown, to);
         const auto& target = world_.get<star_system_info>(to);

@@ -31,7 +31,7 @@ units to the metre.
   thrust it stops in 64 frames, 4.3 s (the turn at `player_turn_rate` 8192 a second takes 60 of
   them), 758 units.
 - The bases are where the tug arrives from, in units (`content/cockpit.json`): the Ark 38,021 to her
-  middle, Lectern, Anvil and Shepherd 100,000 each. The dock marks are at 36,647 (Ark, beside her airlock), 85,509
+  middle, Lectern, Anvil and Shepherd 100,000 each. The dock marks are at 36,953 (Ark, beside her airlock), 85,509
   (Lectern), 115,374 (Anvil) and 96,119 (Shepherd): the farthest thing the tug flies to is Anvil's
   dock. (The second bodies' `place_distance` of 50,000 is the unit their places are given in, not a distance
   flown; the world stands 25,000 off.)
@@ -71,12 +71,12 @@ Times are in seconds at 15 frames a second. "Pass" is the time at full throttle 
 tug has gone as far as the middle of the base, or as its dock mark (flying straight, never braking).
 "Arrive" is the time to come to rest as near the mark as whole frames of full throttle allow without
 passing it (the throttle cut as late as it can be, or the tug turned about for the burn); it stops
-short of the mark by at most 22 units at 100 (as shipped) and 176 at the fast setting (1150; a pilot
+short of the mark by at most 22 units at 100 (as shipped) and 224 at the fast setting (1150; a pilot
 trims that with the throttle).
 
 | | Middle | Dock mark | Pass the middle, at 100 | Pass the middle, fast setting (1150) | Pass the mark, at 100 | Pass the mark, fast setting | Arrive (cut), at 100 | Arrive (cut), fast setting | Arrive (turned about), fast setting |
 |---|---|---|---|---|---|---|---|---|---|
-| Ark | 38,021 | 36,647 | 114.4 | 11.5 | 110.3 | 11.2 | 113.2 | 14.1 | 13.1 |
+| Ark | 38,021 | 36,953 | 114.4 | 11.5 | 111.2 | 11.3 | 114.1 | 14.1 | 13.2 |
 | Lectern | 100,000 | 85,509 | 298.0 | 27.5 | 255.1 | 23.8 | 258.0 | 26.7 | 25.7 |
 | Anvil | 100,000 | 115,374 | 298.0 | 27.5 | 343.6 | 31.5 | 346.5 | 34.4 | 33.5 |
 | Shepherd | 100,000 | 96,119 | 298.0 | 27.5 | 286.5 | 26.5 | 289.4 | 29.4 | 28.5 |
@@ -112,15 +112,15 @@ only. Times to pass and to arrive are at Anvil's dock, the farthest, and at the 
 
 | Setting | Thrust, catch-up | To the top | Stop from the top (cut) | Anvil: pass, arrive (cut), arrive (turned) | Ark: arrive (cut) |
 |---|---|---|---|---|---|
-| Top speed alone | 128, 64 | 34.7 s | 69.0 s, 133,903 | 47.2, 78.5, 64.3 | 44.3 |
-| Top speed alone, retro thrusters (`reverse_fraction` 1000, assist off: brakes with no turn at the whole thrust) | 128, 64 | 34.7 s | 34.5 s, 67,016 (retro; cut: 69.0 s, 133,903) | 47.2, 64.1 (retro; cut 78.5) | 36.3 (retro; cut 44.3) |
-| Thrust x2, catch-up as strong as the thrust | 256, 256 | 17.5 s | 17.3 s, 33,573 | 38.6, 47.1, 47.2 | 25.6 |
+| Top speed alone | 128, 64 | 34.7 s | 69.0 s, 133,903 | 47.2, 78.5, 64.3 | 44.5 |
+| Top speed alone, retro thrusters (`reverse_fraction` 1000, assist off: brakes with no turn at the whole thrust) | 128, 64 | 34.7 s | 34.5 s, 67,016 (retro; cut: 69.0 s, 133,903) | 47.2, 64.1 (retro; cut 78.5) | 36.4 (retro; cut 44.5) |
+| Thrust x2, catch-up as strong as the thrust | 256, 256 | 17.5 s | 17.3 s, 33,573 | 38.6, 47.1, 47.2 | 25.7 |
 | Thrust x4, catch-up as strong as the thrust | 512, 512 | 8.8 s | 8.7 s, 16,851 | 34.3, 38.5, 38.7 | 18.3 |
-| Thrust x8, catch-up as strong as the thrust | 1,024, 1,024 | 4.5 s | 4.3 s, 8,491 | 32.1, 34.2, 34.5 | 13.9 |
-| Thrust x16, catch-up as strong as the thrust | 2,048, 2,048 | 2.3 s | 2.2 s, 4,311 | 31.1, 32.1, 33.3 | 11.8 |
+| Thrust x8, catch-up as strong as the thrust | 1,024, 1,024 | 4.5 s | 4.3 s, 8,491 | 32.1, 34.2, 34.5 | 14.0 |
+| Thrust x16, catch-up as strong as the thrust | 2,048, 2,048 | 2.3 s | 2.2 s, 4,311 | 31.1, 32.1, 33.3 | 11.9 |
 | The switch at 1150 (thrust x11.5, catch-up half of it) | 1,472, 736 | 3.2 s | 6.0 s, 11,762 | 31.5, 34.4, 33.5 | 14.1 |
-| The switch at 1150 and catch-up as strong as the thrust | 1,472, 1,472 | 3.2 s | 3.0 s, 5,946 | 31.5, 32.9, 33.5 | 12.6 |
-| The switch at 1150, thrust x2 and catch-up as strong | 2,944, 2,944 | 1.7 s | 1.5 s, 3,039 | 30.7, 31.4, 31.9 | 11.1 |
+| The switch at 1150 and catch-up as strong as the thrust | 1,472, 1,472 | 3.2 s | 3.0 s, 5,946 | 31.5, 32.9, 33.5 | 12.7 |
+| The switch at 1150, thrust x2 and catch-up as strong | 2,944, 2,944 | 1.7 s | 1.5 s, 3,039 | 30.7, 31.4, 31.9 | 11.2 |
 
 Reading it: to arrive at rest at the farthest dock in 30 to 40 s with the top speed alone the thrust
 must be four to eight times today's (rows 4 and 5: 38.5 and 34.2 s) with the catch-up raised to

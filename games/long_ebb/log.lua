@@ -114,6 +114,13 @@ function log.lines(day)
       add(string.format(w.grievance, name, grievance_words(grievance_of(people.key, number))))
     end
   end
+  -- What a caller who was hung up on sent, until the next talk with them.
+  for _, people in ipairs({ "warden", "vellid", "orrow", "sesh" }) do
+    if ss.vars.get("mod.long-ebb.cut_" .. people) == 1 then
+      add("")
+      add(words.calls[people], "grey")
+    end
+  end
   local told = false
   for _, note in ipairs(notes) do
     if ss.vars.get(note.var) == 1 and not (note.unless and ss.vars.get(note.unless) == 1) then

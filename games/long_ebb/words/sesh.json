@@ -172,6 +172,15 @@
         "As wagered! Ready?"
       ],
       "right": []
+    },
+    {
+      "name": "cut_off",
+      "prose": [
+        "Oh, it has come back! You left us talking",
+        "to the dark, little tug. Sit. But we will",
+        "not laugh at your jokes today."
+      ],
+      "right": ["Go on"]
     }
   ]
 }

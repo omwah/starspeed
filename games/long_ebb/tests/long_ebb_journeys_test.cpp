@@ -134,6 +134,10 @@ games::screens::combat_screen* cockpit_of(play& game) {
 ::testing::AssertionResult refuel(play& game) {
     if (!game.talk_with(5))
         return ::testing::AssertionFailure() << "the Warden's talk does not open";
+    // (A loan brought home is remarked on first, where its call was not taken.)
+    if (game.state() == "hail_first" || game.state() == "hail_second")
+        if (!game.say("Go on"))
+            return ::testing::AssertionFailure() << "the Warden's news is not left";
     if (auto said = game.say_all({"Fuel", "Go on", "Leave"}); !said)
         return said;
     return game.fuel() == tank ? ::testing::AssertionSuccess()
@@ -223,7 +227,7 @@ struct skiffs {
 ::testing::AssertionResult hand_over(play& game) {
     if (!game.talk_with(5))
         return ::testing::AssertionFailure() << "the Warden's talk does not open";
-    if (game.state() != "hand_over")
+    if (game.state() != "hand_over" && game.state() != "hail_aboard")
         return ::testing::AssertionFailure() << "the Warden's talk is at " << game.state();
     return game.say("Cast off.") ? ::testing::AssertionSuccess()
                                  : ::testing::AssertionFailure() << "no line to cast off";

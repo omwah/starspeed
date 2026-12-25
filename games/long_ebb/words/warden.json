@@ -14,7 +14,8 @@
     "Ask the Sesh to take us in.",
     "Send the word.",
     "Leave",
-    "Go on"
+    "Go on",
+    "I'll come aboard."
   ],
   "nodes": [
     {
@@ -129,6 +130,44 @@
       "prose": [
         "May the prophets show you fortune,",
         "{pilot}."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "hail_first",
+      "prose": [
+        "Marrow. One of the three is in your hold.",
+        "I had not dared to count on it. Two remain,",
+        "and the days are fewer than they were."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "hail_second",
+      "prose": [
+        "Marrow. Two of the three are home. I have",
+        "kept this ark a long time, and I have not",
+        "hoped like this. One remains. Bring it to",
+        "me, {pilot}."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "hail_aboard",
+      "prose": [
+        "Marrow. All three are in your hold. You did",
+        "what I asked, and I am glad of it. Say the",
+        "word down the line, or come aboard and say",
+        "it to my face. It should be said on the",
+        "bridge."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "cut_off",
+      "prose": [
+        "Marrow. You cut me off, the last time we",
+        "spoke. I have had worse, from captains."
       ],
       "right": ["Go on"]
     }

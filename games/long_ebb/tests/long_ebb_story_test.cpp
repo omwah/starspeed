@@ -529,6 +529,10 @@ namespace {
 ::testing::AssertionResult refuel(play& game) {
     if (!game.talk_with(5))
         return ::testing::AssertionFailure() << "the Warden's talk does not open";
+    // (A loan brought home is remarked on first, where its call was not taken.)
+    if (game.state() == "hail_first" || game.state() == "hail_second")
+        if (!game.say("Go on"))
+            return ::testing::AssertionFailure() << "the Warden's news is not left";
     if (auto said = game.say_all({"Fuel", "Go on", "Leave"}); !said)
         return said;
     return game.fuel() == 360 ? ::testing::AssertionSuccess()
@@ -681,7 +685,7 @@ TEST(long_ebb_story, a_fair_wind_the_archive_the_oath_and_drive_parts_pay_for_th
     EXPECT_TRUE(says(game.log_lines(), "Tide chart: aboard"));
     EXPECT_TRUE(says(game.log_lines(), "The Vellid are bound to you by treaty."));
     ASSERT_TRUE(game.talk_with(5));
-    EXPECT_EQ(game.state(), "hand_over");
+    EXPECT_EQ(game.state(), "hail_aboard") << "the call was not taken: it is said now";
     ASSERT_TRUE(game.say("Cast off."));
     EXPECT_EQ(game.var(story::ended_variable), 1);
     EXPECT_EQ(game.var(story::ended_by_variable), static_cast<int>(story::ended_by::handed_over));

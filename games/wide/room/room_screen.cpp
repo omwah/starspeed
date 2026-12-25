@@ -700,8 +700,16 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (failed(script.begin(d)))
             return finish(ctx);
     } else {
-        if (ctx.input.pressed("room.leave") && script.options().leave_by_key)
+        if (script.options().skips) {
+            // (A room that is watched: any of the keys that act or leave goes on to its end.)
+            const bool asked = ctx.input.pressed("room.leave") || ctx.input.pressed("room.act") ||
+                               !clicks_.empty();
+            clicks_.clear();
+            if (asked && failed(script.skip(d)))
+                return finish(ctx);
+        } else if (ctx.input.pressed("room.leave") && script.options().leave_by_key) {
             return finish(ctx);
+        }
         // (A talk on its own page has ended as the room comes back.)
         if (std::exchange(talk_page_, false))
             d.talk_ended(talk_serial_);
@@ -714,7 +722,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
                 return finish(ctx);
             d.trade_ended(trade_serial_, deals);
         }
-        if (failed(script.run(d)))
+        if (!d.leaving() && failed(script.run(d)))
             return finish(ctx);
     }
     if (!d.leaving()) {
@@ -858,9 +866,9 @@ void screen::draw(ui::screen_context& ctx) {
         const auto* const dye = dyed != d.setup().dyes.end() ? &dyed->second : nullptr;
         // (An actor at its scale, about its feet.)
         if (const int percent = d.scale_of(item.object); percent != 100)
-            o.figure->draw(r, {}, o.record.x, o.record.y, 0, 0, {percent, 100}, dye);
+            o.figure->draw(r, {}, o.record.x, o.record.y - o.raised, 0, 0, {percent, 100}, dye);
         else
-            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y, {}, dye);
+            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y - o.raised, {}, dye);
     }
     for (const auto& c : d.captions()) {
         render::text_style style;
@@ -884,6 +892,7 @@ void screen::draw(ui::screen_context& ctx) {
         const auto& font = font_of(ctx, up->look.font);
         strip_.draw(r, font, strip_look(font, ctx.colors, *up));
     }
+    draw_skip_hint(ctx);
     // What is pointed at: its name over it, and a frame about it where the keys chose it and
     // the room has one.
     if (assets_.script->blocking() || pointed_ < 0 || pointed_ >= d.count() ||
@@ -913,6 +922,34 @@ void screen::draw(ui::screen_context& ctx) {
     render::text_style style;
     style.fg = colours.text;
     r.draw_text({}, ctx.font, style, x + 6, y + 2, text);
+}
+
+// The small line at the foot of a room that is watched, naming the control that skips it, over a
+// shadow of itself so that it reads on any picture.
+void screen::draw_skip_hint(ui::screen_context& ctx) const {
+    const auto& options = assets_.script->options();
+    if (!options.skips || options.skip_hint.empty())
+        return;
+    const auto& codes = ctx.input.bound().codes("room.leave");
+    const std::string_view wanted = ctx.input.pad_last() ? "pad:" : "key:";
+    const auto at =
+        std::ranges::find_if(codes, [&](const auto& code) { return code.starts_with(wanted); });
+    if (codes.empty())
+        return;
+    std::string said = options.skip_hint;
+    if (const auto name = said.find("%s"); name != std::string::npos)
+        said.replace(name, 2, ui::code_words(at != codes.end() ? *at : codes.front()));
+    auto& r = ctx.renderer;
+    const auto& font = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    const auto& space = assets_.room->setup().space;
+    const int high = std::max(ctx.line_height, font.rows_in_units());
+    const int x = std::max(0, (space.width - r.text_width(font, said)) / 2);
+    const int y = std::max(0, space.height - high - high / 2);
+    render::text_style style;
+    style.fg = ctx.colors.background;
+    r.draw_text({}, font, style, x + 2, y + 2, said);
+    style.fg = ctx.colors.text;
+    r.draw_text({}, font, style, x, y, said);
 }
 
 } // namespace starspeed::games::room

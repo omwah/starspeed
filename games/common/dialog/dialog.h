@@ -327,6 +327,8 @@ public:
     void hide_actions(std::vector<std::string> prefixes);
     /// Whether the choice runs an action `hide_actions` takes away.
     bool hides(const conv_choice& choice) const;
+    /// The choice option `n` of the current state would take: null where it has none.
+    const conv_choice* choice_at(std::size_t n) const;
     /// Whether option `n` may be taken now: a line of the state's own list whose conditions no
     /// longer hold is not (the lines shown are then made again); every other option is.
     bool still_holds(std::size_t n);

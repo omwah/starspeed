@@ -42,6 +42,7 @@
       ],
       "state": "copies_late"
     },
+    {"when": [{"var": "mod.long-ebb.cut_vellid", "op": "==", "value": 1}, {"var": "species.2.standing", "op": "<", "value": 18}], "state": "cut_off"},
     {"when": [{"var": "species.2.treaty", "op": ">=", "value": 1}], "state": "friend"},
     {"when": [{"var": "species.2.standing", "op": ">=", "value": 18}], "state": "cold"},
     {
@@ -284,7 +285,9 @@
         {"text": 10, "target": "$previous"}
       ]
     },
-    "named": {"node": 26, "continue": "$previous"}
+    "named": {"node": 26, "continue": "$previous"},
+    "cut_off": {"node": 27, "on_enter": [{"var": "mod.long-ebb.cut_vellid", "set": 0}], "continue": "cut_back"},
+    "cut_back": {"switch": [{"when": [{"var": "species.2.treaty", "op": ">=", "value": 1}], "target": "friend"}, {"target": "hub"}]}
   },
   "on_end": [{"actions": ["ebb:settle"]}]
 }

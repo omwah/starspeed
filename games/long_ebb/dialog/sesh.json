@@ -26,6 +26,7 @@
       "state": "won"
     },
     {"when": [{"var": "ebb.place", "op": "==", "value": 0}], "state": "toll"},
+    {"when": [{"var": "mod.long-ebb.cut_sesh", "op": "==", "value": 1}], "state": "cut_off"},
     {"state": "tent"}
   ],
   "states": {
@@ -242,7 +243,8 @@
         },
         {"text": 13, "target": "tent"}
       ]
-    }
+    },
+    "cut_off": {"node": 16, "on_enter": [{"var": "mod.long-ebb.cut_sesh", "set": 0}], "continue": "tent"}
   },
   "on_end": [
     {

@@ -587,26 +587,27 @@ within 60).
 **The airlock and her docking place** (`AIRLOCK`, `DOCK_GAP`, `airlock_face()` and `dock()` in `tools/ark_mk2.py`;
 `second.places.harbour.dock`). The airlock is flush in her right flank, at the height of her axis, 818 units
 forward of her middle, between the bands at y -1,238 and 2,873. The tug does not go into her: it lies alongside,
-its right side to the airlock, and the tug's own model has nothing made for it yet (no collar of its own).
+its left side, with the crew door, to the airlock, and the tug's own model has nothing made for it yet (no collar
+of its own).
 
 | | Value |
 | --- | --- |
 | The collar | eight-sided, 1,326 across its flat sides (y 155 to 1,481, z -663 to 663), its face at x 2,144, 44 units out of her flank (2,100) |
 | The hatch | eight-sided, 884 across (y 376 to 1,260), in four leaves; a lamp along each side of the collar, and a panel of two lamps before it and abaft it |
-| The mark, `at` | `[2529, 832, -28]`: the tug's right side (215 from its middle) 170 units off the collar's face, its boxes as far before the airlock's middle as abaft it and as far above it as below |
-| The tug there, `turn` | `[-32768, 0, 0]`: its nose to her stern, its up hers, its right side to her |
+| The mark, `at` | `[2529, 496, -16]`: the tug's left side (215 from its middle) 170 units off the collar's face, the middle of its crew door (322 before its middle and 16 above it) at the airlock's middle |
+| The tug there, `turn` | `[0, 0, 0]`: its nose to her bow, its up hers, its left side to her |
 | Room round it at the mark | 170 units to the collar; nothing else of hers within 3,000 units above, below or astern of it, or to her right, or toward her bow |
 | `tolerance` | 40 units, as before (a twenty-sixth of the tug's length) |
 | `lined` | 2,048: 11 degrees for its nose and for its up, as before |
 | `speed`, `hold` | at most 2, for 15 frames, as before |
 | `approach` | 120, as before; within it her boxes do not keep the tug out. It does not matter: the tug at the mark, and anywhere within the tolerance and the 11 degrees (which bring a corner of it 98 units nearer her), touches no box |
 
-The tug comes down her right side from off her bow, where it arrives: past her bow, the band there, the wound and
-the band before the airlock (the bands' boxes are 120 units inside the line its near side flies), with nothing of
-hers in the way for 24,000 units (`way_is_clear()` in `ark_mk2.py`, which `check_models.py` holds). Abaft the mark
-the way is not clear: the great ring's spoke to her right is some 8,500 units on. When it has docked the console says
-`docked` of `content/fight_words.json` ("Docked with the ark."). Nothing else happens yet: the tug is not held or
-taken in.
+The tug comes up her right side from astern, nose to her bow. The level way in along the mark's own line runs
+through the side of her drive block and the great ring's spoke to her right, some 9,000 units astern of the mark, so a
+pilot comes in from under the spoke and a little farther out, or from her side. Ahead of the mark the way is clear for 24,000 units (`way_is_clear()` in `ark_mk2.py`, which `check_models.py`
+holds): past the band before the airlock, the wound, the band at her bow and the bow itself. When it has docked the
+console says `docked` of `content/fight_words.json` ("Docked with the ark."). Nothing else happens yet: the tug is
+not held or taken in.
 
 The tests (`games/long_ebb/tests/long_ebb_cockpit_test.cpp`):
 `the_pack_places_harbours_ark_as_the_cockpit_records_second_body` (her radius, her place and where that puts her),
@@ -615,10 +616,10 @@ The tests (`games/long_ebb/tests/long_ebb_cockpit_test.cpp`):
 airlock and the gaps a sphere would shut are open, the tug at the mark touches no box, has the table's room to the
 collar and no more, and is clear all the way out to her right and down her side toward her bow),
 `flown_in_from_her_right_the_tug_docks_alongside_at_the_arks_airlock` (the tug, put off her right side 1,000 units
-farther out than the mark and 6,000 before it, flown down her side by the throttle and in from her right by its
+farther out than the mark and 6,000 behind it, flown up her side by the throttle and in from her right by its
 thruster, touches nothing, rests beside the airlock and is told it has docked; with the boxes taken out a sphere
 of her radius puts it out and it is told nothing),
-`flown_in_at_full_speed_from_far_off_the_tug_docks_at_the_ark` (from 24,000 units off her bow at the shipped speed),
+`flown_in_at_full_speed_from_far_off_the_tug_docks_at_the_ark` (from 24,000 units astern of the mark, on a slight slant from below and outside, at the shipped speed),
 `flown_at_the_ark_from_the_arrival_the_tug_reaches_her_and_rests_on_her` (flown at her middle from where it arrives
 it comes to rest against her hull, never in a box, with no tunnelling: its pace is 2,303 fine units, 9 units, a
 frame), `fights_with_the_ark_in_the_arena_leave_no_ship_inside_her_and_none_stuck`,

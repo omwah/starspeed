@@ -158,6 +158,15 @@
         "all the forge lends. Carry it gently."
       ],
       "right": ["Go on"]
+    },
+    {
+      "name": "cut_off",
+      "prose": [
+        "You cut the forge off in mid-word. Iron",
+        "cools, and so do we. Speak, and finish",
+        "what you begin."
+      ],
+      "right": ["Go on"]
     }
   ]
 }

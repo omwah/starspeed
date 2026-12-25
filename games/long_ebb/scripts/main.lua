@@ -162,3 +162,9 @@ require("scripts.scenes")
 
 -- The ark's bridge, a room to walk about.
 require("scripts.bridge")
+
+-- The walk aboard her from the tug, where it lies docked, and back.
+require("scripts.boarding")
+
+-- The calls made to the tug.
+require("scripts.calls")

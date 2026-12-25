@@ -5,6 +5,7 @@
 #include "formats/modern/png.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/live_call.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 
 #include <cstdlib>
@@ -330,6 +331,200 @@ void keep(call_game& g, const std::string& name) {
                       std::ios::binary);
     out.write(reinterpret_cast<const char*>(png->data()),
               static_cast<std::streamsize>(png->size()));
+}
+
+void keep_if_asked(call_game& g, const std::string& name) {
+    if (std::getenv("EBB_SHOTS"))
+        keep(g, name);
+}
+
+constexpr int warden = 5;
+
+/// What hangs a call up at full screen: Q, let go of again.
+void hang_up(call_game& g) {
+    ASSERT_TRUE(g.full_screen());
+    g.press_key("key:q");
+    g.run(150);
+    ASSERT_EQ(g.call(), nullptr);
+}
+
+TEST(long_ebb_live_call, a_caller_left_waiting_drops_the_call_and_says_so_next_time) {
+    SKIP_WITHOUT_LARGE_FILES();
+    call_game g("starspeed_long_ebb_call_drop");
+    ASSERT_TRUE(g.at_system_of(vellid));
+    const auto standing = g.game.var("species.2.standing");
+    g.press_key("key:o");
+    ASSERT_TRUE(g.until(live_call::state::waiting));
+    g.run(40);
+    keep_if_asked(g, "drop_1_waiting");
+    g.run(1960);
+    EXPECT_EQ(g.where(), live_call::state::waiting);
+    g.run(250);
+    ASSERT_EQ(g.call(), nullptr) << "thirty seconds, and the caller drops it";
+    g.run(20);
+    keep_if_asked(g, "drop_2_dropped");
+    EXPECT_EQ(g.game.var("mod.long-ebb.cut_vellid"), 1);
+    EXPECT_EQ(g.game.var("species.2.standing"), standing) << "it costs nothing";
+    g.press_key("key:o");
+    ASSERT_NE(g.call(), nullptr);
+    EXPECT_EQ(g.call()->talk()->runner().current()->id, "cut_off");
+    g.run(150);
+    keep_if_asked(g, "drop_3_next_greeting");
+    EXPECT_EQ(g.game.var("mod.long-ebb.cut_vellid"), 0) << "it is said once";
+}
+
+TEST(long_ebb_live_call, hanging_up_is_noticed) {
+    SKIP_WITHOUT_LARGE_FILES();
+    call_game g("starspeed_long_ebb_call_cut");
+    ASSERT_TRUE(g.at_system_of(vellid));
+    hang_up(g);
+    EXPECT_EQ(g.game.var("mod.long-ebb.cut_vellid"), 1);
+}
+
+/// The cockpit of the system the tug is at, put on top.
+::testing::AssertionResult cockpit_here(call_game& g) {
+    games::hooks::screen_args args;
+    args.system = g.game.run.game->world().get<games::location>(g.game.player()).system;
+    auto made = g.game.run.game->make_named("cockpit", args);
+    if (!made)
+        return ::testing::AssertionFailure() << "there is no cockpit";
+    while (!g.game.run.session->screens().empty())
+        g.game.run.session->screens().pop();
+    g.game.run.session->screens().push(std::move(made));
+    g.run(400);
+    return g.cockpit() ? ::testing::AssertionSuccess()
+                       : ::testing::AssertionFailure() << "no cockpit on top";
+}
+
+TEST(long_ebb_live_call, the_warden_calls_as_a_loan_comes_home) {
+    SKIP_WITHOUT_LARGE_FILES();
+    call_game g("starspeed_long_ebb_call_hail");
+    ASSERT_TRUE(g.game.begin());
+    g.game.view().cargo().add(g.game.item("tide_chart"), 1);
+    ASSERT_TRUE(g.game.fly_to(1));
+    ASSERT_TRUE(g.game.fly_to(0));
+    EXPECT_EQ(g.game.var("mod.long-ebb.hails"), 1);
+    EXPECT_EQ(g.game.var("mod.long-ebb.hail"), 1);
+    ASSERT_EQ(g.game.run.game->offered_call(), warden);
+    ASSERT_TRUE(cockpit_here(g));
+    keep_if_asked(g, "warden_1_ringing");
+    g.press_key("key:o");
+    ASSERT_NE(g.call(), nullptr);
+    EXPECT_EQ(g.call()->species(), warden);
+    EXPECT_EQ(g.call()->talk()->runner().current()->id, "hail_first");
+    EXPECT_EQ(g.game.var("mod.long-ebb.hail"), 0);
+    EXPECT_FALSE(g.game.run.game->offered_call());
+    g.run(150);
+    keep_if_asked(g, "warden_2_speaking");
+    // (The same loan brought home again is not called about.)
+    g.game.run.session->screens().pop();
+    ASSERT_TRUE(g.game.fly_to(1));
+    ASSERT_TRUE(g.game.fly_to(0));
+    EXPECT_EQ(g.game.var("mod.long-ebb.hails"), 1);
+    EXPECT_FALSE(g.game.run.game->offered_call());
+}
+
+TEST(long_ebb_live_call, with_all_three_aboard_the_warden_offers_the_bridge) {
+    SKIP_WITHOUT_LARGE_FILES();
+    call_game g("starspeed_long_ebb_call_third");
+    ASSERT_TRUE(g.game.begin());
+    for (const char* const loan : {"tide_chart", "keel_weld", "wake_line"})
+        g.game.view().cargo().add(g.game.item(loan), 1);
+    ASSERT_TRUE(g.game.fly_to(1));
+    ASSERT_TRUE(g.game.fly_to(0));
+    ASSERT_TRUE(cockpit_here(g));
+    ASSERT_TRUE(g.full_screen());
+    ASSERT_EQ(g.call()->talk()->runner().current()->id, "hail_aboard");
+    g.run(30);
+    keep_if_asked(g, "warden_3_come_aboard");
+    ASSERT_TRUE(g.game.say("I'll come aboard."));
+    for (int tick = 0; tick < 600 && g.game.walk->screen_name() != "room.bridge"; ++tick)
+        g.run(1);
+    EXPECT_EQ(g.game.walk->screen_name(), "room.bridge") << "the bridge opens as the call ends";
+    EXPECT_EQ(g.game.var("mod.long-ebb.cut_warden"), 0);
+}
+
+TEST(long_ebb_live_call, a_call_ringing_rings_out_and_a_story_call_tries_again) {
+    SKIP_WITHOUT_LARGE_FILES();
+    call_game with("starspeed_long_ebb_call_ring_a"), without("starspeed_long_ebb_call_ring_b");
+    ASSERT_TRUE(with.at_system_of(vellid));
+    ASSERT_TRUE(without.at_system_of(vellid));
+    std::string why;
+    ASSERT_TRUE(with.game.run.game->offer_call(vellid, {false, -1, 100, 200}, why)) << why;
+    EXPECT_FALSE(with.game.run.game->offer_call(vellid, {}, why)) << "one at a time";
+    for (int tick = 0; tick < 300; ++tick) {
+        with.run(1);
+        without.run(1);
+        ASSERT_EQ(with.cockpit()->sim().hash(), without.cockpit()->sim().hash()) << tick;
+    }
+    EXPECT_FALSE(with.game.run.game->offered_call()) << "rung out";
+    ASSERT_TRUE(with.game.run.game->offer_call(vellid, {true, -1, 100, 200}, why)) << why;
+    with.run(150);
+    EXPECT_EQ(with.game.run.game->offered_call(), vellid) << "a story call is kept";
+    with.run(200);
+    with.press_key("key:o");
+    ASSERT_NE(with.call(), nullptr) << "it rings again";
+    EXPECT_FALSE(with.game.run.game->offered_call());
+}
+
+TEST(long_ebb_live_call, an_offered_call_is_kept_with_the_saved_game) {
+    SKIP_WITHOUT_LARGE_FILES();
+    call_game g("starspeed_long_ebb_call_offer_save");
+    ASSERT_TRUE(g.at_system_of(vellid));
+    std::string why;
+    ASSERT_TRUE(g.game.run.game->offer_call(vellid, {}, why)) << why;
+    g.run(10);
+    g.press_key("key:escape");
+    g.run(6);
+    ASSERT_TRUE(save_from_pause(g, "callrung"));
+    g.game.run.game->cancel_call();
+    auto loaded = g.game.run.game->load_from(g.game.run.game->save_file_named("callrung"));
+    ASSERT_TRUE(loaded.has_value());
+    EXPECT_EQ(g.game.run.game->offered_call(), vellid);
+}
+
+TEST(long_ebb_live_call, a_call_goes_on_through_a_fight_with_trade_closed) {
+    SKIP_WITHOUT_LARGE_FILES();
+    call_game g("starspeed_long_ebb_call_fight");
+    ASSERT_TRUE(g.at_system_of(vellid));
+    // (A cockpit as an arrival makes it, whose fleet may fight.)
+    games::hooks::screen_args args;
+    args.system = g.game.run.game->world().get<games::location>(g.game.player()).system;
+    args.numbers["approach"] = 1;
+    g.game.run.session->screens().pop();
+    g.game.run.session->screens().push(g.game.run.game->make_named("cockpit", args));
+    g.run(60);
+    auto* const cockpit = g.cockpit();
+    ASSERT_NE(cockpit, nullptr);
+    g.press_key("key:o");
+    g.run(100);
+    ASSERT_NE(g.call(), nullptr);
+    // (The shooting begins while the captain talks.)
+    wide_world_of(*cockpit).phase = 2;
+    g.run(20);
+    ASSERT_TRUE(cockpit->holds_a_fight());
+    ASSERT_NE(g.call(), nullptr) << "the fight does not cut it";
+    keep_if_asked(g, "fight_1_view_screen");
+    g.press_key("key:o");
+    g.run(60);
+    ASSERT_EQ(g.where(), live_call::state::full);
+    keep_if_asked(g, "fight_2_full");
+    bool trade_seen = false;
+    for (int step = 0; step < 8 && !trade_seen && g.call() && g.call()->talk(); ++step) {
+        const auto offers = g.call()->talk()->offers();
+        for (std::size_t k = 0; k < offers.size(); ++k)
+            if (offers[k] == "Trade") {
+                trade_seen = true;
+                EXPECT_EQ(g.call()->talk()->offer_closed(k), "not in a fight");
+                g.run(2);
+                keep_if_asked(g, "fight_3_trade_closed");
+            }
+        if (!trade_seen) {
+            g.call()->talk()->pick(offers.empty() ? 0 : offers.size() - 1);
+            g.run(12);
+        }
+    }
+    EXPECT_TRUE(trade_seen);
 }
 
 TEST(long_ebb_live_call, the_tug_holds_still_for_a_trade_and_takes_what_it_changed) {

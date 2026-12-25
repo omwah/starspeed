@@ -117,6 +117,10 @@ CORE = -0.12
 # height of her axis), the half widths of its frame and of its hatch over their flat sides, and how far its
 # collar stands out of the flank.
 AIRLOCK = {"along": 0.37, "frame": 0.30, "hatch": 0.20, "proud": 0.02}
+# Where the middle of the tug's crew door lies from the tug's middle, in the fight's units, ahead and up: ships.py
+# puts the door in its left side 13.2 m forward and 1.3 m up of its frame, whose middle is the model's origin 0.23 m
+# aft of and 0.61 m above it (a metre is 24 units).
+CREW_DOOR = {"ahead": int(round((13.2 + 0.2347) * 24)), "up": int(round((1.3 - 0.6138) * 24))}
 # How far the docked tug's near side lies from the collar's face, in the fight's units: so far that a tug within
 # the dock's tolerance (40 units) and turned as far as the dock lets it be (2,048: 11 degrees, which brings a
 # corner of its hull 98 units nearer) touches nothing.
@@ -804,17 +808,17 @@ def airlock_face():
 
 def dock():
     """Where the tug docks, in the body's frame (see hull()): the mark its middle comes to, how it lies there (yaw,
-    pitch and roll in 16-bit units from the body's own attitude: a half turn, so its nose is to her stern, its up
-    is hers and its right side is to her), and the terms of having docked (content/cockpit.json's `dock`). The
-    tug lies alongside her right flank at the airlock, outside every box of hers: its right side DOCK_GAP units
-    off the collar's face, its boxes as far before the airlock's middle as abaft it and as far above it as below.
-    It comes down her right side from off her bow, where nothing of hers is in its way. It has docked when its
-    middle has been within `tolerance` units of the mark, its nose and its up within `lined` (2,048: 11 degrees)
-    of the mark's and its speed at most `speed`, for `hold` frames; within `approach` of the mark her boxes do not
-    keep it out (they do not touch it there in any case)."""
+    pitch and roll in 16-bit units from the body's own attitude: not turned at all, so its nose is to her bow, its up
+    is hers and its left side, with the crew door, is to her), and the terms of having docked (content/cockpit.json's
+    `dock`). The tug lies alongside her right flank at the airlock, outside every box of hers: its left side DOCK_GAP
+    units off the collar's face and the middle of its crew door at the middle of the airlock. It comes up her right
+    side from astern, passing under the ring's spoke to her right and outside her drive block. It has docked when its middle has been within `tolerance`
+    units of the mark, its nose and its up within `lined` (2,048: 11 degrees) of the mark's and its speed at most
+    `speed`, for `hold` frames; within `approach` of the mark her boxes do not keep it out (they do not touch it
+    there in any case)."""
     face, (y0, y1), (z0, z1) = airlock_face()
-    at = [face + DOCK_GAP + TUG["side"], (y0 + y1 + TUG["ahead"] - TUG["behind"]) // 2, (z0 + z1 + TUG["down"] - TUG["up"]) // 2]
-    return {"at": at, "turn": [-32768, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15}
+    at = [face + DOCK_GAP + TUG["side"], (y0 + y1) // 2 - CREW_DOOR["ahead"], (z0 + z1) // 2 - CREW_DOOR["up"]]
+    return {"at": at, "turn": [0, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15}
 
 
 def hull():
@@ -942,7 +946,7 @@ def coverage(parts, boxes, near=0):
 
 def way_is_clear(boxes, spare=40, far=24000):
     """True if no box holds a point of the room the docked tug takes, grown by `spare` units every way (the dock's
-    tolerance), or of that room carried `far` units toward her bow: the way the tug comes in by."""
+    tolerance), or of that room carried `far` units toward her bow: the way out ahead of the docked tug."""
     x, y, z = dock()["at"]
     points = [(px, py, pz)
               for py in np.arange(y - TUG["ahead"] - spare, y + TUG["behind"] + spare + far, 48.0)

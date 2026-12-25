@@ -432,6 +432,39 @@ function starspeed.system_visited(index) end
 ---@return integer?
 function starspeed.ship_system() end
 
+---Puts the ship in a docking port of the system it is at that holds a ship (`"capture": "clamp"`), in the cockpit
+---shown or else in the next one there; no docking is told. False, and a sentence saying why, where it cannot.
+---@param port string the port's name, "<system>.<port id>", for example "harbour.dock"
+---@return boolean docked
+---@return string? why
+function starspeed.dock_ship(port) end
+
+---@class starspeed.call_options
+---@field story? boolean it rings during a fight too, and once more when not answered
+---@field system? integer the place of the only system it rings at (from 0; none: any)
+---@field ring? integer how long it rings, in ticks (default 2100)
+---@field again? integer how long after an unanswered story call it rings again, in ticks (default 4200)
+
+---Has a call from a species ring in the cockpit when it can: the player answers it with the hail key. One is offered
+---at a time. True, or false and a sentence saying why not. Events: `call_missed` {species, story}, `call_hung_up`
+---{species, how = "key"|"dropped"|"drive"}.
+---@param species integer
+---@param opts? starspeed.call_options
+---@return boolean offered
+---@return string? why
+function starspeed.offer_call(species, opts) end
+
+---The number of the species whose call is offered, or nil.
+---@return integer?
+function starspeed.offered_call() end
+
+---Takes the offered call back.
+function starspeed.cancel_call() end
+
+---Shows a line on the cockpit's message bar when it is free (1 to 200 bytes).
+---@param line string
+function starspeed.notice(line) end
+
 ---Whether the game has the model `name`, "<set>:<mesh>" (a mesh by its name, or its number from 0), as a scene's
 ---bodies find theirs; false where no game is loaded.
 ---@param name string
@@ -451,6 +484,7 @@ function starspeed.has_sound(cue) end
 ---@field music_after? "keep"|"stop" the tune as it is left (default "keep")
 ---@field seed? integer its own random numbers' seed, 0 to 2147483647 (default 1)
 ---@field leave? "key"|"script" "key" (the default): the leave key leaves it; "script": only r.leave does
+---@field skip? fun(r: starspeed.room, args: table) called when the player presses the leave or act key, or clicks, which then do nothing else; it cannot wait
 ---@field on_leave? fun(r: starspeed.room, args: table) run once as it is left (not by an error); it cannot wait
 ---@field talks? table<string, {by: string, species: integer}> the game's talks it shows (`r.talk`), by name: the id of the object that says each one's words, and the species (0 to 255) whose conversation it is
 
@@ -576,6 +610,11 @@ function object:dress(costume) end
 ---@param across integer
 ---@param down integer
 function object:keep_ground(across, down) end
+
+---Draws an actor so far above its place (below it: less than 0), as large as it is at its place: for one who rides an
+---elevator. 0: on the floor. A save does not keep it.
+---@param up integer from -4096 to 4096
+function object:raise(up) end
 
 ---A room being played: the calls its function and its handlers are given (call them with a dot: `r.wait(10)`).
 ---@class starspeed.room

@@ -80,13 +80,27 @@ ark in, how each people stands; `long_ebb_ending.cpp`, with the words listed in 
 `tools/ending_words.py`), then the ark as the outcome leaves her rising in the colours of the outcome, over the closing words (`layouts/ending.json`; the pictures are `tools/ending_art.py`'s).
 
 **The ark's bridge as a room** (`rooms/bridge.json`, `scripts/bridge.lua`; the format is in
-[docs/modding/experimental/rooms.md](../../docs/modding/experimental/rooms.md)) is not in the game yet: nothing leads
-there. `starspeed --data games/long_ebb --room bridge --entry hatch` opens it alone. The pilot comes in by the hatch, walks to the desk and is briefed in the Warden's own conversation, shown in the room; Return, the
+[docs/modding/experimental/rooms.md](../../docs/modding/experimental/rooms.md)) is where the boarding walk, below, leads.
+`starspeed --data games/long_ebb --room bridge --entry hatch` opens it alone. The pilot comes in by the hatch, walks to the desk and is briefed in the Warden's own conversation, shown in the room; Return, the
 other act keys or a click end the walk. The Warden then goes
 round between its desk, the window, the seed case and the hatch, stops and turns to a pilot who comes near, and goes on as they leave. The Warden, the chart desk, the window, the case of garden seed, the two pairs of
 empty seats, a ship in a bottle, a painting of Harbour, plants from it, cargo and some things to mend can be walked to, by the pointer, the keys or a gamepad, and the hatch leaves. The picture and the set file are
 made from one table of measures ([pictures](tools/pictures.md#the-bridge-as-a-room)). The pilot's figure and colours
 are those chosen as the game was begun (`pilot.json`; none: the first suit), and the Warden's is `sprites/bridge_warden`.
+
+**Going aboard on foot** (`scripts/boarding.lua`, `rooms/tug_bridge.json`, `tug_lock.json` and `ark_lock.json`). While the
+tug lies docked at the ark, B (a pad's left stick click) starts a walk that is watched: across the tug's bridge and down
+by its hoist, out of its airlock room by the crew's hatch, in at the ark's airlock past the fitter and the porter, and into her elevator, where the picture
+cuts to the ark's bridge. Escape, Return, Space, a click or a pad's South or East go straight to the bridge; a small line at the foot of the picture says so. The
+bridge's hatch leads back the same way, to the cockpit, with the tug still docked; Escape on the bridge goes to the
+cockpit at once. The game may be saved on the way, and is loaded at the start of the room it was saved in. A new game,
+and a homecoming shown by the scene `home_with_loan`, begin docked, as their scenes end there. The rooms' pictures, set files and places are made together
+([pictures](tools/pictures.md#the-rooms-of-the-boarding-walk)). `--room tug_bridge` with `--entry out`, or
+`--room ark_lock --entry back`, watches the walk alone.
+
+**Going aboard from Harbour's page.** No docking or walk is needed: while the tug is at Harbour, the page of its system
+has the line Go aboard (`ss.menu_line` in `scripts/bridge.lua`), which opens the bridge with the Warden at once. The
+bridge's hatch, or Escape, goes back to the page, and a game saved there is loaded on the bridge over the page.
 
 **The game's 3D scenes** (`scripts/scenes.lua`, their sets in `scenes/3d/`; Escape skips each, and none puts words up):
 the *Patient Hand* before her gold sun and the *Marrow* coming alongside her airlock, as a new game begins and before the

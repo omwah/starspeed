@@ -27,6 +27,7 @@
   },
   "start": [
     {"when": [{"var": "species.5.met", "op": "==", "value": 0}], "state": "brief"},
+    {"when": [{"var": "have.tide_chart", "op": ">=", "value": 1}, {"var": "have.keel_weld", "op": ">=", "value": 1}, {"var": "have.wake_line", "op": ">=", "value": 1}, {"var": "mod.long-ebb.hail", "op": "==", "value": 3}], "state": "hail_aboard"},
     {
       "when": [
         {"var": "have.tide_chart", "op": ">=", "value": 1},
@@ -35,6 +36,9 @@
       ],
       "state": "hand_over"
     },
+    {"when": [{"var": "mod.long-ebb.hail", "op": "==", "value": 1}], "state": "hail_first"},
+    {"when": [{"var": "mod.long-ebb.hail", "op": "==", "value": 2}], "state": "hail_second"},
+    {"when": [{"var": "mod.long-ebb.cut_warden", "op": "==", "value": 1}], "state": "cut_off"},
     {"state": "status"}
   ],
   "states": {
@@ -118,7 +122,11 @@
         {"text": 9, "target": "$end", "actions": ["ending"]},
         {"text": 5, "target": "status", "effects": [{"var": "ebb.sheltered_by", "set": 0}]}
       ]
-    }
+    },
+    "hail_first": {"node": 11, "on_enter": [{"var": "mod.long-ebb.hail", "set": 0}], "continue": "status"},
+    "hail_second": {"node": 12, "on_enter": [{"var": "mod.long-ebb.hail", "set": 0}], "continue": "status"},
+    "hail_aboard": {"node": 13, "on_enter": [{"var": "mod.long-ebb.hail", "set": 0}], "list": [{"text": 4, "target": "$end", "actions": ["ending"]}, {"text": 12, "target": "$end"}, {"text": 5, "target": "status"}], "choices": [{"target": "$end"}]},
+    "cut_off": {"node": 14, "on_enter": [{"var": "mod.long-ebb.cut_warden", "set": 0}], "continue": "status"}
   },
   "on_end": [{"actions": ["ebb:settle"]}]
 }

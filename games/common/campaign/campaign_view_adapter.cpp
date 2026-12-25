@@ -5,6 +5,19 @@
 
 namespace starspeed::games::common {
 
+std::function<std::unique_ptr<ui::screen>()>
+campaign_view_adapter::room_over_system_page(std::string room, std::string entry) {
+    return [campaign = &game_, room = std::move(room), entry = std::move(entry)] {
+        std::string why;
+        auto made = campaign->make_room(room, "{}", why,
+                                        {entry, 0, nullptr, false, "system_view"});
+        if (!made)
+            std::fprintf(stderr, "the room '%s' cannot be entered from the system's page: %s\n",
+                         room.c_str(), why.c_str());
+        return made;
+    };
+}
+
 std::function<std::unique_ptr<ui::screen>(screens::page_source)>
 campaign_view_adapter::page_maker() {
     return [campaign = &game_](screens::page_source source) {

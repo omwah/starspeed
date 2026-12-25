@@ -332,11 +332,19 @@ bool read_live_call(layout_reader& r, const json& in, layout& out) {
                                   {"letters_per_second", 1, 100, &c.letters_per_second},
                                   {"connect_ticks", 0, 700, &c.connect_ticks},
                                   {"grow_ticks", 0, 700, &c.grow_ticks},
-                                  {"hold_ticks", 1, 700, &c.hold_ticks}};
+                                  {"hold_ticks", 1, 700, &c.hold_ticks},
+                                  {"wait_ticks", 0, 42000, &c.wait_ticks},
+                                  {"live_ticks", 0, 42000, &c.live_ticks},
+                                  {"ring_every_ticks", 35, 42000, &c.ring_every_ticks}};
     const std::pair<const char*, std::string*> texts[] = {
         {"answer_words", &c.answer_words},   {"seat_words", &c.seat_words},
         {"hang_up_words", &c.hang_up_words}, {"pause_words", &c.pause_words},
-        {"tap_words", &c.tap_words},         {"holding_words", &c.holding_words}};
+        {"tap_words", &c.tap_words},         {"holding_words", &c.holding_words},
+        {"waiting_words", &c.waiting_words}, {"ringing_words", &c.ringing_words},
+        {"ringing_light", &c.ringing_light},
+        {"hull_words", &c.hull_words},       {"hit_words", &c.hit_words},
+        {"fight_words", &c.fight_words},     {"collision_words", &c.collision_words},
+        {"no_trade_words", &c.no_trade_words}};
     std::string known;
     for (const auto& k : numbers)
         known += (known.empty() ? "'" : ", '") + std::string(k.name) + "'";
@@ -522,6 +530,13 @@ json talk_layout_to_json(const layout& l) {
             {"captions_bottom", c->captions_bottom}, {"letters_per_second", c->letters_per_second},
             {"connect_ticks", c->connect_ticks},     {"grow_ticks", c->grow_ticks},
             {"hold_ticks", c->hold_ticks},           {"answer_words", c->answer_words},
+            {"wait_ticks", c->wait_ticks},           {"live_ticks", c->live_ticks},
+            {"ring_every_ticks", c->ring_every_ticks},
+            {"waiting_words", c->waiting_words},     {"ringing_words", c->ringing_words},
+            {"ringing_light", c->ringing_light},
+            {"hull_words", c->hull_words},           {"hit_words", c->hit_words},
+            {"fight_words", c->fight_words},         {"collision_words", c->collision_words},
+            {"no_trade_words", c->no_trade_words},
             {"seat_words", c->seat_words},           {"hang_up_words", c->hang_up_words},
             {"pause_words", c->pause_words},         {"tap_words", c->tap_words},
             {"holding_words", c->holding_words}};

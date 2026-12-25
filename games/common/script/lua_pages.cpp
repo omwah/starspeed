@@ -3,6 +3,7 @@
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/page_keys.h"
 #include "games/common/screens/mod_page.h"
+#include "games/common/world/components.h"
 
 #include <algorithm>
 #include <expected>
@@ -400,6 +401,52 @@ private:
     std::string menu_, label_, page_;
 };
 
+/// A mod's line on a system's page that enters a room.
+class mods_room_line final : public hooks::menu_lines_forward {
+public:
+    mods_room_line(std::unique_ptr<hooks::menu_lines> next, std::shared_ptr<lua_pages> pages,
+                   std::string label, std::string room, std::string entry, int system)
+        : menu_lines_forward(std::move(next)), pages_(std::move(pages)), label_(std::move(label)),
+          room_(std::move(room)), entry_(std::move(entry)), system_(system) {}
+
+    std::vector<hooks::menu_line> below(hooks::campaign_view& view,
+                                        std::string_view menu) override {
+        auto lines = base().below(view, menu);
+        if (menu != "system_view" || pages_->there.expired() || !pages_->mod->active() ||
+            !at_its_system(view))
+            return lines;
+        auto maker = view.room_over_system_page(room_, entry_);
+        if (!maker)
+            return lines;
+        lines.push_back({{label_, true}, [maker = std::move(maker)] {
+                             auto screen = maker();
+                             return screen ? ui::screen_action::push(std::move(screen))
+                                           : ui::screen_action::none();
+                         }});
+        return lines;
+    }
+
+private:
+    /// Whether the ship is at the system the line is for (the campaign asks for a page's lines
+    /// only where the ship is at the page's system).
+    bool at_its_system(hooks::campaign_view& view) const {
+        if (system_ < 0)
+            return true;
+        const auto& world = view.world();
+        for (const auto player : world.view<const player_tag, const location>()) {
+            const auto at = world.get<location>(player).system;
+            const auto* const info =
+                world.valid(at) ? world.try_get<star_system_info>(at) : nullptr;
+            return info && info->index == system_;
+        }
+        return false;
+    }
+
+    std::shared_ptr<lua_pages> pages_;
+    std::string label_, room_, entry_;
+    int system_;
+};
+
 /// A mod's key for a page.
 class mods_key final : public hooks::page_keys_forward {
 public:
@@ -445,6 +492,12 @@ void lay_menu_line(hooks::mod_host& host, std::shared_ptr<lua_pages> pages, std:
                    std::string label, std::string page) {
     host.decorate<mods_line, hooks::menu_lines>(std::move(pages), std::move(menu), lettering(label),
                                                 std::move(page));
+}
+
+void lay_room_line(hooks::mod_host& host, std::shared_ptr<lua_pages> pages, std::string label,
+                   std::string room, std::string entry, int system) {
+    host.decorate<mods_room_line, hooks::menu_lines>(std::move(pages), lettering(label),
+                                                     std::move(room), std::move(entry), system);
 }
 
 void lay_page_key(hooks::mod_host& host, std::shared_ptr<lua_pages> pages, std::string action,

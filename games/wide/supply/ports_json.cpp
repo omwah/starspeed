@@ -42,6 +42,15 @@ core::result<void> whole(const json& in, const char* key, long long low, long lo
     return {};
 }
 
+/// Whether `name` may be a room's or an entry's: 1 to 24 lower case letters, digits and '_',
+/// starting with a letter.
+bool plain_name(std::string_view name) {
+    const auto letter = [](char c) { return c >= 'a' && c <= 'z'; };
+    return !name.empty() && name.size() <= 24 && letter(name.front()) &&
+           std::ranges::all_of(
+               name, [&](char c) { return letter(c) || (c >= '0' && c <= '9') || c == '_'; });
+}
+
 core::result<port_rule> read_rule(const json& in, const std::string& file,
                                   const std::string& place) {
     if (!in.is_object())
@@ -51,13 +60,13 @@ core::result<port_rule> read_rule(const json& in, const std::string& file,
         if (key != "tolerance" && key != "approach" && key != "speed" && key != "lined" &&
             key != "hold" && key != "guide" && key != "docked" && key != "camera" &&
             key != "capture" && key != "settle_frames" && key != "release_speed" &&
-            key != "release_frames")
+            key != "release_frames" && key != "board")
             return std::unexpected(
                 bad(file, place + ": The key '" + key +
                               "' is not known here. A port may give "
                               "tolerance, approach, speed, lined, hold, guide, docked, "
-                              "camera, capture, settle_frames, release_speed "
-                              "and release_frames."));
+                              "camera, capture, settle_frames, release_speed, "
+                              "release_frames and board."));
     port_rule out;
     struct limit {
         const char* key;
@@ -96,6 +105,25 @@ core::result<port_rule> read_rule(const json& in, const std::string& file,
                 bad(file, place + " 'camera': Give the id of a view of layouts/cinematic.json, a "
                                   "text of 1 to 64 characters, for example \"dock\"."));
         out.camera = at->get<std::string>();
+    }
+    if (const auto at = in.find("board"); at != in.end()) {
+        const auto named = [&](const char* key, bool needed) {
+            const auto found = at->find(key);
+            return found == at->end() ? !needed
+                                      : found->is_string() && plain_name(found->get<std::string>());
+        };
+        const bool known = at->is_object() && std::ranges::all_of(at->items(), [](const auto& e) {
+                               return e.key() == "room" || e.key() == "entry";
+                           });
+        if (!known || !named("room", true) || !named("entry", false))
+            return std::unexpected(
+                bad(file, place + " 'board': Give the room that the board key opens, by its name, "
+                                  "and the entry it is entered by if it is to be another than the "
+                                  "first, for example {\"room\": \"airlock\", \"entry\": "
+                                  "\"hatch\"}. A name is 1 to 24 lower case letters, digits and "
+                                  "'_', starting with a letter."));
+        out.board_room = at->at("room").get<std::string>();
+        out.board_entry = at->value("entry", std::string());
     }
     return out;
 }
@@ -210,6 +238,11 @@ core::result<port_rules> fit_ports(const port_rules& rules, const cockpit_conten
                                                  "of a system's name does not count. Keep one of "
                                                  "the two."));
         const auto joined = joined_port(*port, system, &out);
+        if (!rule.board_room.empty() && !joined.clamp)
+            return std::unexpected(
+                bad(file, "'ports' '" + name +
+                              "' 'board': Only a port that holds the ship can be boarded through. "
+                              "Give the port \"capture\": \"clamp\", or leave 'board' out."));
         if (joined.approach < joined.tolerance)
             return std::unexpected(
                 bad(file, "'ports' '" + name + "': The port's 'approach', " +

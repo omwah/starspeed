@@ -102,6 +102,9 @@ struct room_entering {
     /// Entered where a save would leave something behind that a load could not bring back (a
     /// talk between ships met on a journey): the room is never saved in.
     bool unsaved = false;
+    /// The screen the room is over, where a game saved in it resumes on that screen in place of
+    /// the checkpoint the game names a room inside (empty: that checkpoint).
+    std::string over = {};
 };
 
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
@@ -276,6 +279,26 @@ public:
     /// The place of the system the ship is at in the cluster's file (from 0), -1 where it is at
     /// none; none with no game (`starspeed.ship_system`).
     std::optional<int> ship_system_index();
+    /// Puts the ship in the docking port named `<system>.<port id>` of the system it is at, which
+    /// must be one that holds a ship: in the cockpit shown, or in the next one there. No docking is
+    /// told (`starspeed.dock_ship`). False with `why`: it is not put there.
+    bool dock_ship(std::string_view port_name, std::string& why);
+    /// A call a script offers (`starspeed.offer_call`; campaign_calls.cpp).
+    struct call_offer {
+        bool story = false;      ///< rings in a fight, and again where it rings out
+        int system = -1;         ///< the only system it rings at, by its place (-1: any)
+        int ring_ticks = 2100;   ///< how long it rings
+        int again_ticks = 4200;  ///< a story call: how long before it rings once more
+    };
+    /// False with `why` (full sentences): it is not offered.
+    bool offer_call(int species, const call_offer& how, std::string& why);
+    /// The species whose call is offered now (`starspeed.offered_call`).
+    std::optional<int> offered_call();
+    /// The offer is taken back (`starspeed.cancel_call`).
+    void cancel_call();
+    /// A line for the cockpit's console, said when it is free (`starspeed.notice`): false with no
+    /// game, or with too many waiting.
+    bool leave_notice(std::string_view line);
     /// Where a line for each call of a 3D scene's script goes (`--log`; none: nowhere).
     void set_scene3d_log(std::function<void(const std::string&)> log) {
         scene3d_log_ = std::move(log);
@@ -576,7 +599,8 @@ public:
     /// Saved from a room (`room`), `room` is what it keeps (its name, arguments and state).
     core::result<void> save_from(std::string_view screen, const hooks::screen_args& args,
                                  const std::filesystem::path& file,
-                                 const std::optional<nlohmann::json>& room = std::nullopt);
+                                 const std::optional<nlohmann::json>& room = std::nullopt,
+                                 const std::string& room_over = {});
     /// Whether the copy of the game has what the cockpit is drawn from: its menus, fights and arrivals need it.
     bool has_cockpit();
     bool has_save() const { return std::filesystem::exists(save_path()); }
@@ -1102,6 +1126,7 @@ private:
     std::string undock_first_text_;        ///< and when a held ship is asked to leave another way
     supply::port_readout_words port_words_; ///< the docking readout's words
     std::string undock_hint_text_;          ///< and after the docking line, to name the undock key
+    std::string board_hint_text_;           ///< and after that, to name the board key
     /// The docking port that held the ship as its cockpit gave way to another screen (a talk, a
     /// page): the next cockpit at that system begins held there.
     struct held_at {
@@ -1115,6 +1140,9 @@ private:
     /// As a saved game made docked is loaded: the next cockpit at the ship's system begins held at
     /// the port named. A port the game no longer has is warned of, and the ship begins free.
     void hold_as_saved(const std::string& port_name);
+    /// The port named `<system>.<port id>` at the system the ship is at, where it is one that holds
+    /// a ship.
+    std::optional<held_at> holding_port(std::string_view port_name);
     /// The words of a ship with a hull and of the page after it is destroyed (`fight_words`).
     struct hull_words {
         std::string hit, low, breached, title, load, menu, quit;
@@ -1152,10 +1180,20 @@ private:
                                                   bool between_ships = false, bool in_call = false);
     /// Whether the game holds its talks over the live cockpit (the talk layout's `live_call`).
     bool holds_live_calls() const;
+    /// A talk with `species` has begun: an offer of its call is answered.
+    void call_answered(int species);
+    /// The ship has arrived somewhere: a story call that waited for that rings again.
+    void call_arrived();
+    /// A tick of the call offered, in a cockpit at `system`: what rings there, if anything.
+    std::optional<screens::combat_screen::assets::ringing> ring_call(entt::entity system,
+                                                                     bool fight);
+    /// The next line left for the console, taken (empty: none).
+    std::string take_notice();
     /// The call the cockpit `cockpit` places to `system` (null: none can be placed).
     std::unique_ptr<screens::live_call> make_live_call(entt::entity system,
                                                        screens::combat_screen& cockpit,
-                                                       const hooks::screen_args* saved = nullptr);
+                                                       const hooks::screen_args* saved = nullptr,
+                                                  int offered_species = -1);
     /// The call a saved game held, for the cockpit about to be made.
     std::optional<hooks::screen_args> saved_call_;
     /// The contact with a system's people is noted on the system.
@@ -1205,6 +1243,8 @@ private:
         /// A room saved in, entered again over the checkpoint as it was (rooms.md, saving): its
         /// name, arguments and state, as JSON (none: none).
         std::optional<nlohmann::json> room;
+        /// The screen a room saved in is over (empty: the checkpoint the game names it inside).
+        std::string room_over = {};
     };
     std::optional<resume_point> pending_resume_;
     /// The system the cockpit was last made in (null: none), which a save from it resumes at.

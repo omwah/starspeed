@@ -108,6 +108,12 @@ Sesh, a broken oath, a fight won against a people whose loan is held, a weld bou
 `oath_breaches`, `loan_vellid`, `loan_orrow`, `loan_sesh` (the loan has come aboard), `stolen_weld`, `fought_orrow`,
 `fought_sesh`, `wagers_won` and `wagers_lost`.
 
+Of the calls (`scripts/calls.lua`): `mod.long-ebb.hail` (the Warden has news to tell, the number of the call: 1 or 2 for
+a loan or two aboard, 3 when all three are; cleared once the graph has told it) and `mod.long-ebb.cut_warden`,
+`mod.long-ebb.cut_vellid`, `mod.long-ebb.cut_orrow`, `mod.long-ebb.cut_sesh` (the captain hung up on them, or let their call drop; cleared by the greeting that
+says so). The script keeps `mod.long-ebb.hails` (the calls the Warden has made, at most 3) and
+`mod.long-ebb.hailed_<loan>` (the loans a call has been made for).
+
 Set by the engine while an encounter of `encounters/` is on (the graphs only read it): `encounter.<name>.on`.
 
 Derived in the Warden's graph from `ebb.day`: `ebb.day_tens`, `ebb.day_ones`, `ebb.left_tens`, `ebb.left_ones`.

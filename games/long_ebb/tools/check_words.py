@@ -54,8 +54,9 @@ NARRATION_LINES = 3
 # Minutes of reading each speaker may take in all, from the play-through's timeline: the Warden's
 # briefing and hand-over; Margin and Lectern; Anvil; a toll party and Shepherd. The trade page and
 # the engine room share those minutes, so the text is to stay well inside them.
-MINUTES = {"warden": 2.0, "vellid": 4.8, "orrow": 3.0, "sesh": 4.0}
-MOST_MINUTES_IN_ALL = 11.5
+# (The greetings after a hang-up and the Warden's calls are each read once, if at all.)
+MINUTES = {"warden": 3.0, "vellid": 4.8, "orrow": 3.0, "sesh": 4.0}
+MOST_MINUTES_IN_ALL = 12.5
 MOST_WORDS_A_NODE = 60
 
 TOP_KEYS = {"bin", "on_start", "init", "start", "states", "on_end", "derived"}
@@ -69,6 +70,8 @@ FLAGS_OF_THE_GRAPHS = {"saw_brief", "knows_days", "knows_debt", "knows_name", "a
                        "showed_chart", "gauntlet", "saw_herd", "even", "respect", "sheltered_by", "parley",
                        "wing_wager", "case_copies", "copies_delivered", "copies_late", "vellid_name"}
 FLAGS_OF_THE_CODE = {"place", "drowned", "day", "skiffs_beaten", "skiffs_broken"}
+# (The calls', under `mod.long-ebb.`: the script sets them, and the graphs clear them as they are told.)
+FLAGS_OF_THE_CALLS = {"hail", "cut_warden", "cut_vellid", "cut_orrow", "cut_sesh"}
 DERIVED = {"day_tens", "day_ones", "left_tens", "left_ones"}
 
 problems = []
@@ -221,6 +224,8 @@ def check_variable_names(name, variables, items, derived):
         elif v.startswith("ebb.") and v[4:] in known_flags:
             if v[4:] in FLAGS_OF_THE_CODE and v in variables["written"]:
                 bad(name, "%s is the game's code's to set" % v)
+        elif v.startswith("mod.long-ebb.") and v[len("mod.long-ebb."):] in FLAGS_OF_THE_CALLS:
+            pass
         elif v.startswith("encounter."):
             if v in variables["written"]:
                 bad(name, "%s is the game's to set" % v)

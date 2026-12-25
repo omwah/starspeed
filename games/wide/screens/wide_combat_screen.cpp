@@ -259,6 +259,29 @@ bool wide_combat_screen::release_port() {
     return wide && wide->world_ref().release_clamp();
 }
 
+std::optional<std::pair<std::string, std::string>> wide_combat_screen::boarding_room() const {
+    const auto held = held_now();
+    if (!held)
+        return std::nullopt;
+    for (const auto& item : assets_.scenery_bodies.items)
+        for (const auto& port : item.ports)
+            if (item.id == held->body && port.id == held->port && !port.board_room.empty())
+                return std::pair{port.board_room, port.board_entry};
+    return std::nullopt;
+}
+
+bool wide_combat_screen::dock_now(const assets::held_port& port) {
+    come_out_at_once();
+    assets_.start_held = port;
+    hold_as_before();
+    const auto held = held_now();
+    if (!held || held->body != port.body || held->port != port.port)
+        return false;
+    throttle_.target = 0;
+    thrust_throttle_ = 0;
+    return true;
+}
+
 void wide_combat_screen::hold_as_before() {
     if (!assets_.start_held)
         return;
@@ -267,8 +290,9 @@ void wide_combat_screen::hold_as_before() {
         const auto& item = assets_.scenery_bodies.items[k];
         for (std::size_t port = 0; item.id == assets_.start_held->body && port < item.ports.size();
              ++port)
-            if (item.ports[port].id == assets_.start_held->port)
-                sim_->wide()->world_ref().dock_at(scenery_index_[k], static_cast<int>(port));
+            if (item.ports[port].id == assets_.start_held->port &&
+                sim_->wide()->world_ref().dock_at(scenery_index_[k], static_cast<int>(port)))
+                began_held_ = {scenery_index_[k], static_cast<int>(port)};
     }
 }
 

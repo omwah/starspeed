@@ -321,6 +321,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     // (A talk a saved game being loaded opens again tells nothing as it is made: the saved game
     // holds what was told before.)
     if (!untold_)
+        call_answered(species);
+    if (!untold_)
         publish(hooks::talk_opened{species, current_cluster_,
                                    here ? hooks::system_index{here->index} : hooks::system_index{},
                                    graph_name, time, name, here ? here->name : std::string()});

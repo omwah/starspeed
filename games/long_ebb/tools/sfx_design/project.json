@@ -6986,6 +6986,729 @@
    "vary": {
     "scatter_s": 1.0
    }
+  },
+  {
+   "id": "call_ringing",
+   "category": "ui",
+   "notes": "A call coming in: the radio rings twice, A5 D6 A5 D6, the two pairs apart, over static. 0.75 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.0,
+     "length": 0.09,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.06,
+       1,
+       "cos"
+      ],
+      [
+       0.09,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 880.0
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.1,
+     "length": 0.11,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.08,
+       1,
+       "cos"
+      ],
+      [
+       0.11,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "pitch": 1174.66
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.42,
+     "length": 0.09,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.06,
+       1,
+       "cos"
+      ],
+      [
+       0.09,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 880.0
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.52,
+     "length": 0.18,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.15,
+       1,
+       "cos"
+      ],
+      [
+       0.18,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "pitch": 1174.66
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.7,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.005,
+       1
+      ],
+      [
+       0.4666666666666667,
+       1,
+       "cos"
+      ],
+      [
+       0.7,
+       0
+      ]
+     ],
+     "gain_db": -26,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2000,
+      "q": 0.8
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 400,
+     "high_cut_hz": 3500
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.5
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": 0.0
+  },
+  {
+   "id": "call_waiting",
+   "category": "ui",
+   "notes": "A caller waits for an answer: two short notes, G5 G5. 0.28 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.0,
+     "length": 0.08,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.05,
+       1,
+       "cos"
+      ],
+      [
+       0.08,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "pitch": 784.0
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.16,
+     "length": 0.1,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.07,
+       1,
+       "cos"
+      ],
+      [
+       0.1,
+       0
+      ]
+     ],
+     "gain_db": -5,
+     "pitch": 784.0
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.25,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.005,
+       1
+      ],
+      [
+       0.16666666666666669,
+       1,
+       "cos"
+      ],
+      [
+       0.25,
+       0
+      ]
+     ],
+     "gain_db": -26,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2000,
+      "q": 0.8
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 400,
+     "high_cut_hz": 3500
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.5
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -3.0
+  },
+  {
+   "id": "call_urgent",
+   "category": "ui",
+   "notes": "The caller is about to drop: the same two notes higher, D6 D6, and closer. 0.24 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.0,
+     "length": 0.07,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.04000000000000001,
+       1,
+       "cos"
+      ],
+      [
+       0.07,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 1174.66
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.11,
+     "length": 0.11,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.08,
+       1,
+       "cos"
+      ],
+      [
+       0.11,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 1174.66
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.22,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.005,
+       1
+      ],
+      [
+       0.14666666666666667,
+       1,
+       "cos"
+      ],
+      [
+       0.22,
+       0
+      ]
+     ],
+     "gain_db": -26,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2000,
+      "q": 0.8
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 400,
+     "high_cut_hz": 3500
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.5
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -1.0
+  },
+  {
+   "id": "call_live",
+   "category": "ui",
+   "notes": "A call that goes on: one small blip of the carrier, a crackle and a faint E5. 0.1 s, far under the set.",
+   "layers": [
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.025,
+       1,
+       "cos"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "pitch": 659.26
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.09,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.005,
+       1
+      ],
+      [
+       0.06,
+       1,
+       "cos"
+      ],
+      [
+       0.09,
+       0
+      ]
+     ],
+     "gain_db": -26,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2000,
+      "q": 0.8
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 400,
+     "high_cut_hz": 3500
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.5
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -6.0
+  },
+  {
+   "id": "call_hung_up",
+   "category": "ui",
+   "notes": "Hung up or dropped: two falling notes, A5 to D5, then nothing. 0.34 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.0,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.09,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 880.0
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2,
+      "index": 0.8
+     },
+     "start": 0.14,
+     "length": 0.19,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.003,
+       1
+      ],
+      [
+       0.16,
+       1,
+       "cos"
+      ],
+      [
+       0.19,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 587.33
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.005,
+       1
+      ],
+      [
+       0.2,
+       1,
+       "cos"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -26,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2000,
+      "q": 0.8
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 400,
+     "high_cut_hz": 3500
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.5
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -1.0
+  },
+  {
+   "id": "call_ended",
+   "category": "ui",
+   "notes": "A call talked to its end: one soft click, the relay letting go. 0.05 s.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.004,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0003,
+       1,
+       "db"
+      ],
+      [
+       0.004,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2200,
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.4,
+      "detune_cents": 15,
+      "ratios": [
+       1,
+       2.1
+      ]
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.034999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": 1100
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.03,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.03,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "pitch": [
+      [
+       0,
+       300,
+       "exp"
+      ],
+      [
+       0.01,
+       160
+      ]
+     ]
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.3,
+     "mix": 0.5
+    }
+   },
+   "variants": 1,
+   "style": false,
+   "trim_db": -5.0
   }
  ],
  "flows": [
@@ -7044,6 +7767,19 @@
     "deal"
    ],
    "gap": 0.3
+  },
+  {
+   "name": "a call",
+   "sounds": [
+    "call_ringing",
+    "hail",
+    "call_live",
+    "call_waiting",
+    "call_urgent",
+    "call_hung_up",
+    "call_ended"
+   ],
+   "gap": 0.5
   },
   {
    "name": "home",

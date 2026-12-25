@@ -201,6 +201,27 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.ship_system = [this]() -> std::optional<int> {
         return campaign_ ? campaign_->ship_system_index() : std::nullopt;
     };
+    sources.dock_ship = [this](std::string_view port, std::string& why) {
+        return campaign_ && campaign_->mod_variables() && campaign_->dock_ship(port, why);
+    };
+    sources.offer_call = [this](int species, bool story, int system, int ring_ticks,
+                                int again_ticks, std::string& why) {
+        if (!campaign_) {
+            why = "No call can be offered, as no game is being played.";
+            return false;
+        }
+        return campaign_->offer_call(species, {story, system, ring_ticks, again_ticks}, why);
+    };
+    sources.offered_call = [this]() -> std::optional<int> {
+        return campaign_ ? campaign_->offered_call() : std::nullopt;
+    };
+    sources.cancel_call = [this] {
+        if (campaign_)
+            campaign_->cancel_call();
+    };
+    sources.notice = [this](std::string_view line) {
+        return campaign_ && campaign_->leave_notice(line);
+    };
     sources.has_model = [this](std::string_view model) {
         return campaign_ && campaign_->has_scene_model(model);
     };

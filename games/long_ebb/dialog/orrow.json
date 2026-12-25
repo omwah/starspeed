@@ -4,6 +4,7 @@
   "init": [{"effects": [{"var": "ebb.parley", "set": 0}]}],
   "start": [
     {"when": [{"var": "species.3.standing", "op": ">=", "value": 20}], "state": "feud"},
+    {"when": [{"var": "mod.long-ebb.cut_orrow", "op": "==", "value": 1}], "state": "cut_off"},
     {"when": [{"var": "species.3.met", "op": "==", "value": 0}], "state": "challenge"},
     {"state": "hall"}
   ],
@@ -174,7 +175,8 @@
         },
         {"text": 17, "target": "hall"}
       ]
-    }
+    },
+    "cut_off": {"node": 13, "on_enter": [{"var": "mod.long-ebb.cut_orrow", "set": 0}], "continue": "hall"}
   },
   "on_end": [
     {
