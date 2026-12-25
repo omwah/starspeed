@@ -141,9 +141,9 @@ TEST(long_ebb_bridge, every_thing_is_walked_to_and_answers) {
     ASSERT_TRUE(game.enter(std::vector<int>{3}));
     ASSERT_TRUE(game.rest());
     // (Every thing pointed at is one the keys and a pad go through.)
-    EXPECT_EQ(game.room->room().key_order().size(), 7u);
-    for (const char* const id :
-         {"window", "seats_left", "seats_right", "chart", "seed", "warden"}) {
+    EXPECT_EQ(game.room->room().key_order().size(), 12u);
+    for (const char* const id : {"window", "seats_left", "seats_right", "chart", "seed", "bottle",
+                                 "painting", "plants", "cargo", "mending", "warden"}) {
         const int index = game.room->room().find(id);
         ASSERT_GE(index, 0) << id;
         ASSERT_TRUE(game.room->act_on(index)) << id;

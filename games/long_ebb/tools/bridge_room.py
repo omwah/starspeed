@@ -17,6 +17,7 @@ it wears; until its own figure walks, one of the pilots' stands in for it. The p
 import json
 import math
 import os
+import random
 import sys
 
 sys.dont_write_bytecode = True
@@ -94,6 +95,11 @@ SEATS = (3.95, 4.98)                           # its two seats, each side
 SEAT_Y = 4.95
 TABLE = dict(x=4.45, y=-1.7, r=0.95, z=1.12)   # the chart desk
 CASE = dict(x=-4.75, y=-2.1, w=1.36, d=0.8, h=0.74)  # the garden seed
+PLANTER = dict(x=-6.12, y=3.42, r=0.36)         # what grows in the light by the hatch
+CRATES = dict(x=7.12, y=0.35, w=1.5, d=1.15, h=0.95)  # the cargo by the right wall: the larger of the stack
+MENDING = dict(x=1.7, y=-3.72, w=1.9, d=0.66)   # the cloth of things to mend, near the eye
+PAINTING = dict(x=7.45, z=4.55, w=1.9, h=1.25)  # Harbour's world, on the right bulkhead
+BOTTLE = dict(x=-0.99, y=-0.4)                  # the ship in a bottle, on the desk's left wing
 SILL = 1.35
 WINDOW_TOP = 5.6
 MULLIONS = (2.9, 6.3)
@@ -113,17 +119,21 @@ DESK = (-1.8, -0.55)  # where the pilot stands to talk to the Warden at its desk
 
 # The places the Warden goes round between, and the way it faces at each: behind its desk, at the window, over the seed
 # case, by the hatch. None is where the pilot stands to look at a thing.
-ROUNDS = (("desk", (0.0, 0.62), "s"), ("window", (1.5, 7.5), "n"), ("seed", (-5.15, -0.75), "s"), ("hatch", (-5.7, 2.55), "w"))
+ROUNDS = (("desk", (0.0, 0.62), "s"), ("window", (1.5, 7.5), "n"), ("seed", (-5.15, -0.75), "s"), ("hatch", (-6.85, 1.75), "n"))
 
 BY_HATCH = (HATCH["x"], 3.3)  # where the pilot comes in
 
 # The floor, and what stands on it: an outline and its holes (feet are kept a little off things).
-FLOOR = [(-5.35, NEAR), (5.35, NEAR), (6.3, -1.5), (8.0, 3.45), (6.0, 3.45), (6.0, 4.1), (3.1, 4.1), (3.1, FAR), (-3.1, FAR),
-         (-3.1, 4.1), (-6.0, 4.1), (-6.0, 3.45), (-8.35, 3.45), (-6.5, -1.5)]
+FLOOR = [(-5.35, NEAR), (5.35, NEAR), (6.3, -1.5), (6.12, -0.5), (6.12, 1.2), (7.35, 1.3),
+         (8.0, 3.45), (6.0, 3.45), (6.0, 4.1), (3.1, 4.1), (3.1, FAR), (-3.1, FAR),
+         (-3.1, 4.1), (-5.5, 4.1), (-5.5, 2.95), (-6.7, 2.95), (-6.7, 3.45), (-8.35, 3.45), (-6.5, -1.5)]
 DESK_HOLE = [(-1.5, -1.0), (1.5, -1.0), (1.5, 0.3), (-1.5, 0.3)]
 TABLE_HOLE = [(TABLE["x"] + 1.12 * math.cos(R(a)), TABLE["y"] + 1.05 * math.sin(R(a))) for a in range(0, 360, 45)]
 CASE_HOLE = [(CASE["x"] + sx * (CASE["w"] / 2 + 0.2), CASE["y"] + sy * (CASE["d"] / 2 + 0.2))
              for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+MENDING_HOLE = [(MENDING["x"] + sx * (MENDING["w"] / 2 + 0.15), MENDING["y"] + sy * (MENDING["d"] / 2 + 0.12))
+                for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
 # ---------------------------------------------------------------------------------------------
 # The Warden: the costume it wears (a pilot's stands in for it), and how fast it walks
@@ -169,6 +179,14 @@ def set_file():
              (3.22, -2.55), "e"),
         spot("seed", "A case of garden seed", box_of(solid_box(CASE["x"], CASE["y"], 0, CASE["w"], CASE["d"], 1.1)),
              (-3.72, -2.65), "w"),
+        spot("bottle", "A ship in a bottle", box_of(solid_box(BOTTLE["x"], BOTTLE["y"], DESK_TOP - 0.2, 0.56, 0.2, 0.32)), DESK, "e"),
+        spot("painting", "A painting of Harbour",
+             box_of(solid_box(PAINTING["x"], BULKHEAD - 0.25, PAINTING["z"] - PAINTING["h"] / 2, PAINTING["w"], 0, PAINTING["h"])),
+             (6.35, 2.75), "n"),
+        spot("plants", "Plants from Harbour", box_of(solid_box(PLANTER["x"], PLANTER["y"], 0, 0.9, 0.5, 1.75)), (-5.3, 2.8), "w"),
+        spot("cargo", "Cargo containers", box_of(solid_box(CRATES["x"], CRATES["y"], 0, CRATES["w"], CRATES["d"], 1.65)), (6.1, -1.75), "n"),
+        spot("mending", "Things to mend", box_of(solid_box(MENDING["x"], MENDING["y"], 0, MENDING["w"], MENDING["d"], 0.4)),
+             (1.7, -3.1), "s"),
     ]
     # What stands before those who walk: the chart desk (its top, its column with the struts, its foot: an outline round all
     # three would take in bare floor), the case and the Warden's desk. A thing hides who is farther than its middle.
@@ -182,17 +200,22 @@ def set_file():
     case = hull(solid_box(CASE["x"], CASE["y"], 0, CASE["w"] + 0.18, CASE["d"] + 0.16, 0.14)
                 + solid_box(CASE["x"], CASE["y"], 0.14, CASE["w"] + 0.02, CASE["d"] + 0.08, CASE["h"]))
     handle = hull(solid_box(CASE["x"], CASE["y"], CASE["h"], 0.44, 0.06, 0.29))
+    pot = hull(solid_box(PLANTER["x"], PLANTER["y"], 0, 0.72, 0.5, 0.6) + solid_box(PLANTER["x"], PLANTER["y"], 1.0, 0.8, 0.3, 0.6))
+    crates = hull(solid_box(CRATES["x"], CRATES["y"], 0, CRATES["w"], CRATES["d"], CRATES["h"]))
+    upper = hull(solid_box(CRATES["x"] + 0.14, CRATES["y"] + 0.05, CRATES["h"], 1.02, 0.84, 0.66))
+    pump = hull(solid_box(MENDING["x"] - 0.45, MENDING["y"] + 0.05, 0, 0.66, 0.4, 0.44))
     desk = hull(solid_box(0, DESK_Y, 0, DESK_SIZE[0] + 0.04, DESK_SIZE[1], DESK_TOP - 0.18))
     board = hull(solid_box(0, DESK_Y + 0.14, DESK_TOP - 0.24, 1.46, 0.06, 0.24))
     walk_behinds = [{"poly": p, "baseline": line} for line, polys in
-                    ((DESK_LINE, (desk, board)), (at(0, TABLE["y"])[1], (top, column, foot)), (at(0, CASE["y"])[1], (case, handle)))
+                    ((DESK_LINE, (desk, board)), (at(0, TABLE["y"])[1], (top, column, foot)), (at(0, CASE["y"])[1], (case, handle)),
+                     (at(0, PLANTER["y"])[1], (pot,)), (at(0, CRATES["y"])[1], (crates, upper)), (at(0, MENDING["y"])[1], (pump,)))
                     for p in polys]
     far, near = seen(0, FAR)[1], seen(0, NEAR)[1]
     return {
         "format": 3, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "seed": 5, "objects": objects,
         "entries": [{"id": "hatch", "at": at(*BY_HATCH), "facing": "s"}],
         "walkable": [{"outline": [at(*p) for p in FLOOR],
-                      "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE)]}],
+                      "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE, MENDING_HOLE)]}],
         "walk_behinds": walk_behinds,
         "scale": {"far": [int(round(far)), int(round(100 * unit(FAR) / unit(NEAR)))], "near": [int(round(near)), 100]},
         "actors": [{"id": "pilot", "costume": PILOTS[0], "at": at(*BY_HATCH), "facing": "s", "speed": PILOT_SPEED,
@@ -403,8 +426,199 @@ def _seed_case(M):
     B.lamp((x, front - 0.25, 0.4), 3, pal("sesh", 11), radius=0.15)
 
 
+def _leaf(root, way, lean, long, wide, m, bend=0.5):
+    """A thick leaf from `root`: `way` round, `lean` out of the upright, bending over as it goes."""
+    import blend as B
+    pts, faces, n = [], [], 6
+    for i in range(n + 1):
+        t = i / n
+        a = lean + bend * t * t
+        out, up = long * t * math.sin(a), long * t * math.cos(a)
+        w = wide * math.sin(math.pi * (0.12 + 0.88 * t)) * 0.5
+        c = (root[0] + out * math.cos(way), root[1] + out * math.sin(way), root[2] + up)
+        for s in (-1, 1):
+            pts.append((c[0] - s * w * math.sin(way), c[1] + s * w * math.cos(way), c[2] + w * 0.35))
+    for i in range(n):
+        faces.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+    return B.poly(pts, faces, m, solid=0.018, name="leaf", smooth=True)
+
+
+def _plants(M):
+    """What grows at Harbour, a dry rust world: a tall pot of fat red-edged leaves by the hatch, and small pots on the
+    window's sill. The pots are coolant tins."""
+    import blend as B
+    from blend import pal
+    leaf = B.mat("harbour_leaf", pal("go", 3), 0.6, wear=pal("orrow", 9), wscale=6.0, wamount=0.52, grain=0.2)
+    pale = B.mat("harbour_pale", pal("sesh", 9), 0.6, wear=pal("go", 4), wscale=7.0, wamount=0.5, grain=0.2)
+    red = B.mat("harbour_red", pal("orrow", 10), 0.6, wear=pal("paint", 9), wscale=6.0, wamount=0.5, grain=0.2)
+    tin = B.mat("coolant_tin", pal("steel", 9), 0.45, 0.6, wear=pal("paint", 7), wscale=4.0, wamount=0.55, grain=0.25)
+    earth = B.mat("harbour_earth", pal("paint", 7), 0.95, bump=0.6, bscale=40, grain=0.4)
+    rnd = random.Random(4)
+
+    def pot(x, y, z, r, h, band):
+        B.cyl((x, y, z + h / 2), r, h, tin, verts=32, bevel=0.02)
+        B.cyl((x, y, z + h * 0.52), r + 0.008, h * 0.3, band, verts=32)
+        B.torus((x, y, z + h), r, 0.02, M["trim"])
+        B.cyl((x, y, z + h - 0.01), r * 0.93, 0.03, earth, verts=24)
+
+    x, y, r = PLANTER["x"], PLANTER["y"], PLANTER["r"]
+    pot(x, y, 0.0, r, 0.6, M["line"])
+    for ring, (count, lean, long, wide, m) in enumerate(((7, 1.0, 0.62, 0.2, leaf), (6, 0.6, 0.82, 0.19, leaf), (4, 0.24, 1.0, 0.15, pale))):
+        for i in range(count):
+            _leaf((x, y, 0.6), i * 2 * math.pi / count + ring * 0.5 + rnd.uniform(-.15, .15), lean, long * rnd.uniform(.88, 1.1), wide, m)
+    for a, h in ((0.4, 0.98), (2.3, 0.86)):              # two stalks in bud
+        top = (x + 0.16 * math.cos(a), y + 0.1 * math.sin(a), 0.6 + h)
+        B.tube([(x, y, 0.6), (x + 0.04 * math.cos(a), y, 0.6 + h / 2), top], 0.014, pale)
+        B.ball(top, 0.06, red, scale=(1, 1, 1.5), segs=16)
+    B.lamp((x + 0.3, y - 0.9, 2.3), 16, pal("glow", 27), radius=0.2)
+    for i, px in enumerate((-2.2, -1.75, 0.35, 0.85, 2.0)):   # on the sill
+        size = (0.13, 0.11, 0.14, 0.1, 0.13)[i]
+        py, pz = BACK - 0.22, SILL + 0.13
+        pot(px, py, pz, size, size * 1.7, (M["line"], M["brass"], M["wall"], M["line"], M["brass"])[i])
+        for k in range(6):
+            _leaf((px, py, pz + size * 1.7), k * math.pi / 3 + i, 0.45 + 0.3 * (k % 2), size * (3.0 + (i % 3)), size * 0.7,
+                  (leaf, red, pale)[(i + k // 4) % 3])
+
+
+def _painting(M):
+    """Harbour's world as somebody painted it: rust and sand, the black rifts, its small gold sun."""
+    import blend as B
+    from blend import pal
+    x, z, w, h, y = PAINTING["x"], PAINTING["z"], PAINTING["w"], PAINTING["h"], BULKHEAD - 0.17
+    paint = {n: B.mat("art_" + n, pal(*c), 0.75, bump=0.5, bscale=60, grain=0.25)
+             for n, c in dict(sky=("warden", 2), rust=("orrow", 9), sand=("paint", 12), dark=("paint", 4), rift=("grey", 1), sun=("glow", 28)).items()}
+    for sx in (-1, 1):
+        B.box((x + sx * w / 2, y - 0.05, z), (0.1, 0.12, h + 0.1), M["brass"], 0.02)
+        B.box((x, y - 0.05, z + sx * h / 2), (w + 0.1, 0.12, 0.1), M["brass"], 0.02)
+    B.box((x, y, z), (w, 0.04, h), paint["sky"])
+    cx, cz, big = x + 0.2, z - 0.02, 0.54
+    turn = (R(90), 0, 0)
+    B.cyl((cx, y - 0.03, cz), big, 0.02, paint["rust"], rot=turn, verts=64)
+
+    def daub(u, v, a, b, lean, m, layer):
+        B.cyl((cx + u * big, y - 0.04 - layer * 0.004, cz + v * big), 1.0, 0.004, paint[m], rot=turn, verts=20)
+        o = _active()
+        o.scale = (a * big, b * big, 1)
+        o.rotation_euler = (R(90), R(lean), 0)
+    for u, v, a, b, lean, m in ((-.52, .28, .34, .2, 35, "sand"), (-.42, -.34, .4, .2, -28, "sand"), (-.05, .02, .36, .16, 12, "sand"),
+                                (.1, .72, .34, .12, 6, "sand"), (.62, .05, .22, .52, 4, "dark"), (.32, -.6, .42, .16, 22, "dark"),
+                                (-.12, .42, .26, .1, -14, "dark"), (.3, .3, .2, .1, 30, "sand")):
+        daub(u, v, a, b, lean, m, 0)
+    for pts, thick in (([(-.93, .1), (-.7, .02), (-.5, .12), (-.22, .2), (-.02, .14), (.18, .24), (.42, .2), (.6, .34), (.78, .5)], 0.012),
+                       ([(-.22, .2), (-.3, -.02), (-.2, -.2), (-.3, -.42), (-.24, -.66)], 0.008), ([(.42, .2), (.5, 0), (.44, -.2)], 0.007)):
+        B.tube([(cx + u * big, y - 0.05, cz + v * big) for u, v in pts], thick, paint["rift"])
+    B.cyl((x - 0.7, y - 0.03, z + 0.34), 0.09, 0.02, paint["sun"], rot=turn, verts=32)
+    B.box((x, y - 0.06, z - h / 2 - 0.13), (0.4, 0.03, 0.09), M["brass"], 0.01)
+    B.lamp((x - 0.1, y - 1.1, z + 0.75), 26, pal("glow", 28), radius=0.25)
+
+
+def _active():
+    import bpy
+    return bpy.context.active_object
+
+
+def _bottle(M):
+    """A ship under four sails in a bottle, on the desk's left wing."""
+    import blend as B
+    from blend import pal
+    x, y, z = BOTTLE["x"], BOTTLE["y"], DESK_TOP - 0.17
+    glass = B.mat("bottle_glass", pal("ice", 12), 0.05)
+    shader = next(n for n in glass.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    shader.inputs["Alpha"].default_value = 0.16
+    for s in (-1, 1):
+        B.box((x + s * 0.12 - 0.03, y, z + 0.02), (0.04, 0.17, 0.06), M["brass"], 0.01)
+    up, side = z + 0.145, (0, R(90), 0)
+    B.cyl((x - 0.04, y, up), 0.115, 0.36, glass, rot=side, verts=32, bevel=0.03)
+    B.cyl((x + 0.18, y, up), 0.1, 0.09, glass, rot=side, verts=32, r2=0.038)
+    B.cyl((x + 0.245, y, up), 0.036, 0.08, glass, rot=side, verts=20)
+    B.cyl((x + 0.29, y, up), 0.034, 0.05, M["seat"], rot=side, verts=16)
+    B.box((x - 0.04, y, up - 0.078), (0.29, 0.13, 0.022), B.mat("bottle_sea", pal("signal", 6), 0.4), 0.008)
+    B.box((x - 0.04, y, up - 0.052), (0.18, 0.045, 0.036), B.mat("bottle_hull", pal("paint", 8), 0.6), 0.014)
+    sail = B.mat("bottle_sail", pal("glow", 30), 0.8, emit=0.06, ecol=pal("glow", 30))
+    for i, h in enumerate((0.085, 0.115, 0.105, 0.075)):
+        mx = x - 0.115 + i * 0.05
+        B.cyl((mx, y, up - 0.035 + h / 2), 0.003, h + 0.01, M["black"], verts=6)
+        B.box((mx + 0.006, y - 0.004, up - 0.028 + h / 2), (0.036, 0.05, h * 0.78), sail, 0.004, rot=(0, 0, R(24)))
+    B.lamp((x, y - 0.35, z + 0.5), 1.6, pal("glow", 28), radius=0.08)
+
+
+def _crate(x, y, z, w, d, h, body, M, turn=0.0, strap=True):
+    """A cargo container: a ribbed box with steel corners, a latch, a strap over it and a number's plate."""
+    import blend as B
+    c, s = math.cos(turn), math.sin(turn)
+
+    def put(u, v, up, size, m, bevel=0.01):
+        B.box((x + u * c - v * s, y + u * s + v * c, z + up), size, m, bevel, rot=(0, 0, turn))
+    put(0, 0, h / 2, (w - 0.04, d - 0.04, h - 0.02), body, 0.03)
+    for i in range(int(w / 0.18)):
+        put(-w / 2 + 0.17 + i * 0.18, -d / 2 + 0.01, h / 2, (0.07, 0.04, h - 0.24), body, 0.012)
+    for su in (-1, 1):
+        for sv in (-1, 1):
+            put(su * (w / 2 - 0.04), sv * (d / 2 - 0.04), h / 2, (0.09, 0.09, h), M["trim"], 0.015)
+        put(0, su * (d / 2 - 0.03), h - 0.03, (w, 0.08, 0.08), M["trim"], 0.015)
+        put(0, su * (d / 2 - 0.03), 0.04, (w, 0.08, 0.08), M["trim"], 0.015)
+    if strap:
+        put(-w * 0.22, 0, h / 2, (0.1, d + 0.05, h + 0.03), M["black"], 0.01)
+        put(-w * 0.22, -d / 2 - 0.03, h * 0.55, (0.15, 0.05, 0.13), M["brass"], 0.01)
+    put(w * 0.2, -d / 2 - 0.018, h * 0.62, (w * 0.3, 0.03, h * 0.2), M["line"], 0.008)
+    for i in range(3):
+        put(w * 0.2 - 0.07 + i * 0.07, -d / 2 - 0.036, h * 0.62, (0.035, 0.012, h * 0.11), M["black"])
+
+
+def _cargo(M):
+    """Cargo waiting to go below: a stack by the right wall, and one container at the picture's near left edge."""
+    import blend as B
+    from blend import pal
+    rust = B.mat("crate_rust", pal("paint", 7), 0.6, 0.2, wear=pal("steel", 5), wscale=4.0, wamount=0.58, bump=0.2, grain=0.3)
+    blue = B.mat("crate_blue", pal("warden", 7), 0.6, 0.2, wear=pal("steel", 5), wscale=4.0, wamount=0.58, bump=0.2, grain=0.3)
+    c = CRATES
+    _crate(c["x"], c["y"], 0, c["w"], c["d"], c["h"], blue, M)
+    _crate(c["x"] + 0.14, c["y"] + 0.05, c["h"], 1.02, 0.84, 0.62, rust, M, turn=R(5))
+    _crate(-6.95, -3.05, 0, 1.3, 1.0, 0.9, rust, M, turn=R(-6))
+    B.lamp((c["x"] - 0.9, c["y"] - 1.6, 2.2), 26, pal("glow", 27), radius=0.3)
+
+
+def _mending(M):
+    """Things to mend, laid out on a cloth with the tools for them: a pump with its cover off, a dead lamp, a hinge."""
+    import blend as B
+    from blend import pal
+    x, y, w, d = MENDING["x"], MENDING["y"], MENDING["w"], MENDING["d"]
+    cloth = B.mat("mending_cloth", pal("paint", 5), 0.95, bump=0.5, bscale=60, wear=pal("paint", 7), wscale=3.0, wamount=0.5, grain=0.3)
+    B.box((x, y, 0.012), (w, d, 0.02), cloth, 0.008, rot=(0, 0, R(2)))
+    cast = B.mat("mending_cast", pal("go", 2), 0.5, 0.4, wear=pal("steel", 7), wscale=5.0, wamount=0.56, grain=0.3)
+    px, py = x - 0.45, y + 0.05                          # the pump: open at the front, its copper showing, a pipe cut off
+    B.box((px, py, 0.05), (0.62, 0.36, 0.07), M["dark"], 0.015)
+    B.cyl((px - 0.05, py, 0.23), 0.165, 0.34, cast, rot=(0, R(90), 0), verts=32, bevel=0.02)
+    B.cyl((px + 0.14, py, 0.23), 0.13, 0.05, M["brass"], rot=(0, R(90), 0), verts=32)
+    for i in range(6):
+        a = i * math.pi / 3
+        B.cyl((px + 0.175, py + 0.095 * math.cos(a), 0.23 + 0.095 * math.sin(a)), 0.014, 0.04, M["trim"], rot=(0, R(90), 0), verts=8)
+    B.tube([(px - 0.1, py, 0.38), (px - 0.1, py, 0.45), (px - 0.24, py - 0.02, 0.46)], 0.035, M["trim"])
+    B.cyl((x - 0.02, y - 0.12, 0.045), 0.13, 0.05, cast, verts=32, bevel=0.012)      # its cover, and the bolts out of it
+    for i, (bx, by) in enumerate(((0.02, 0.12), (0.09, 0.16), (0.13, 0.08), (0.18, 0.18))):
+        B.cyl((x + bx, y + by, 0.035), 0.018, 0.03, M["trim"], verts=6)
+    lx, ly = x + 0.42, y + 0.1                           # the lamp: its glass cracked across, its wires out
+    B.cyl((lx, ly, 0.1), 0.13, 0.16, M["trim"], rot=(R(70), 0, R(-20)), verts=24, bevel=0.015)
+    B.cyl((lx - 0.03, ly - 0.09, 0.12), 0.11, 0.03, B.mat("dead_glass", pal("ice", 5), 0.15), rot=(R(70), 0, R(-20)), verts=24)
+    for k, col in enumerate((pal("stop", 4), pal("signal", 9))):
+        B.tube([(lx + 0.08, ly + 0.06, 0.1), (lx + 0.2, ly + 0.08 - k * 0.06, 0.12), (lx + 0.27, ly - 0.02 - k * 0.07, 0.035)], 0.011, B.mat("wire%d" % k, col, 0.6))
+    for s in (-1, 1):                                    # the hinge: two leaves, no pin
+        B.box((x + 0.62 + s * 0.075, y - 0.16, 0.035), (0.12, 0.17, 0.02), M["brass"], 0.006, rot=(0, R(s * 8), R(14)))
+
+    def spanner(sx, sy, turn, long):
+        c, s = math.cos(turn), math.sin(turn)
+        B.box((sx, sy, 0.035), (long, 0.035, 0.02), M["trim"], 0.006, rot=(0, 0, turn))
+        for e in (-1, 1):
+            B.cyl((sx + e * c * long / 2, sy + e * s * long / 2, 0.036), 0.042, 0.024, M["trim"], verts=6)
+    spanner(x + 0.27, y - 0.2, R(8), 0.32)
+    spanner(x + 0.24, y - 0.27, R(-3), 0.25)
+    B.cyl((x - 0.32, y - 0.25, 0.045), 0.026, 0.16, B.mat("grip", pal("stop", 3), 0.6), rot=(0, R(90), R(-6)), verts=12)   # a screwdriver
+    B.cyl((x - 0.13, y - 0.27, 0.045), 0.01, 0.22, M["trim"], rot=(0, R(90), R(-6)), verts=8)
+    B.lamp((x, y - 0.9, 1.6), 9, pal("glow", 28), radius=0.25)
+
+
 def shell():
-    """The bridge without the Warden."""
+    """The bridge, but for the Warden's desk."""
     import bpy
     import blend as B
     from blend import pal
@@ -448,6 +662,11 @@ def shell():
     _panel(M)
     _chart_desk(M)
     _seed_case(M)
+    _plants(M)
+    _painting(M)
+    _bottle(M)
+    _cargo(M)
+    _mending(M)
     # the ring its desk stands in
     B.cyl((0, -0.1, 0.03), 1.62, 0.06, M["trim"], verts=64)
     B.torus((0, -0.1, 0.06), 1.52, 0.025, M["dark"])

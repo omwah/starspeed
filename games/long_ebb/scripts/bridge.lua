@@ -17,7 +17,7 @@ local ROUNDS = {
   desk = { at = { 960, 768 }, face = "s", stay = 700 },
   window = { at = { 1095, 538 }, face = "n", stay = 500 },
   seed = { at = { 338, 829 }, face = "s", stay = 350 },
-  hatch = { at = { 355, 692 }, face = "w", stay = 300 },
+  hatch = { at = { 210, 722 }, face = "n", stay = 300 },
 }
 local PLACES = { "desk", "window", "seed", "hatch" }
 -- How near the pilot comes before the Warden stops for them, and how far off they are gone again (units across the
@@ -47,6 +47,11 @@ local LINES = {
   seed = "Garden seed, sealed to last a hundred years. It is the last of it.",
   seats_left = "Seats for a watch of four, the belts buckled over nobody.",
   seats_right = "The ark's machines work standing. They leave the seats free.",
+  bottle = "A little ship under full sail, in a bottle. She cannot move either.",
+  painting = "Harbour, painted by somebody who knew it. They used up the red.",
+  plants = "Dug up at Harbour, and potted in coolant tins. They lean toward the sun.",
+  cargo = "Packed, strapped and numbered. The numbers run past what is here.",
+  mending = "A pump, a lamp and a hinge, each waiting for one part.",
 }
 
 ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
@@ -104,6 +109,7 @@ ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
   look("seed", LINES.seed)
   look("seats_left", LINES.seats_left)
   look("seats_right", LINES.seats_right)
+  for _, id in ipairs({ "bottle", "painting", "plants", "cargo", "mending" }) do look(id, LINES[id]) end
 
   -- ---- the Warden's rounds
 
