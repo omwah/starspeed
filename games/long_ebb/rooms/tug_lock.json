@@ -1,0 +1,40 @@
+{
+  "format": 3,
+  "made_by": "tools/boarding_sheets.py",
+  "made_print": "e668de0eae759be1b21ac73ceb82f329d01a904bb24218abd2caf3bd9eb39d78",
+  "space": [1920, 1080],
+  "backdrop": "tug_lock_room",
+  "outline": false,
+  "seed": 5,
+  "objects": [
+    {"id": "hoist", "sprite": "boarding_hoist_tug_lock", "at": [1583, 967], "baseline": 1},
+    {
+      "id": "tug_hatch",
+      "sprite": "boarding_tug_hatch",
+      "baseline": 2,
+      "states": {
+        "shut": {"tag": "shut"},
+        "open": {"tag": "open"},
+        "opening": {"tag": "opening", "next": "open"},
+        "shutting": {"tag": "shutting", "next": "shut"}
+      },
+      "state": "shut"
+    },
+    {
+      "id": "tug_hatch_over",
+      "sprite": "boarding_tug_hatch_over",
+      "baseline": 635,
+      "states": {
+        "shut": {"tag": "shut"},
+        "open": {"tag": "open"},
+        "opening": {"tag": "opening", "next": "open"},
+        "shutting": {"tag": "shutting", "next": "shut"}
+      },
+      "state": "shut"
+    }
+  ],
+  "entries": [{"id": "out", "at": [1583, 967], "facing": "s"}, {"id": "back", "at": [698, 541], "facing": "s"}],
+  "walkable": [{"outline": [[457, 1007], [1687, 1007], [1550, 760], [676, 760], [737, 531], [639, 531]]}],
+  "scale": {"far": [541, 63], "near": [1043, 100]},
+  "actors": [{"id": "pilot", "costume": "bridge_pilot_1", "at": [1583, 967], "facing": "s", "speed": 290, "pilot": true}]
+}

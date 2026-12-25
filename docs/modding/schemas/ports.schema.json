@@ -106,6 +106,25 @@
                     "type": "string",
                     "maxLength": 80
                 },
+                "board": {
+                    "description":
+                        "The room that the board action (B) opens over the cockpit while the port holds the ship; needs capture clamp. The ship is still docked as the room is left.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["room"],
+                    "properties": {
+                        "room": {
+                            "description": "The room, by the name a script registers it with.",
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,23}$"
+                        },
+                        "entry": {
+                            "description": "The entry of its set file that it is entered by. Left out: where the set file has the player's actor stand.",
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,23}$"
+                        }
+                    }
+                },
                 "camera": {
                     "description":
                         "The view of layouts/cinematic.json, by its id, that the cinematic key shows first near this port.",

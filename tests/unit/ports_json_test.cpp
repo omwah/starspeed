@@ -61,7 +61,8 @@ std::string why_fit(const std::string& rules, const std::string& body_keys = two
 TEST(ports, a_file_with_every_key_is_read_as_it_was_given) {
     const auto got = read(R"({"ports": {"harbour.airlock": {"tolerance": 72, "approach": 120,
         "speed": 13, "lined": 2731, "hold": 9, "guide": 2400, "docked": "Docked.", "camera": "bow",
-        "capture": "clamp", "settle_frames": 4, "release_speed": 20, "release_frames": 12},
+        "capture": "clamp", "settle_frames": 4, "release_speed": 20, "release_frames": 12,
+        "board": {"room": "lock", "entry": "hatch"}},
         "harbour.cradle": {}}})");
     ASSERT_TRUE(got) << got.error().message;
     ASSERT_EQ(got->ports.size(), 2u);
@@ -78,6 +79,8 @@ TEST(ports, a_file_with_every_key_is_read_as_it_was_given) {
     EXPECT_EQ(a.settle_frames, 4);
     EXPECT_EQ(a.release_speed, 20);
     EXPECT_EQ(a.release_frames, 12);
+    EXPECT_EQ(a.board_room, "lock");
+    EXPECT_EQ(a.board_entry, "hatch");
     EXPECT_FALSE(got->ports.at("harbour.cradle").tolerance);
     EXPECT_FALSE(got->ports.at("harbour.cradle").docked);
 }
@@ -101,6 +104,10 @@ TEST(ports, what_is_wrong_with_a_file_is_told_with_its_place) {
     told(R"({"ports": {"a.b": {"docked": 5}}})", "'docked': Give the console line");
     told(R"({"ports": {"a.b": {"docked": ")" + std::string(81, 'x') + R"("}}})", "at most 80");
     told(R"({"ports": {"a.b": {"camera": ""}}})", "'camera': Give the id of a view");
+    for (const char* board : {"\"lock\"", "{}", R"({"room": "The lock"})",
+                              R"({"room": "a", "at": 1})", R"({"room": "a", "entry": 3})"})
+        told(R"({"ports": {"a.b": {"board": )" + std::string(board) + "}}}",
+             "'board': Give the room that the board key opens");
 }
 
 TEST(ports, the_schema_and_the_reader_agree_on_the_keys_and_their_ranges) {
@@ -124,15 +131,20 @@ TEST(ports, the_schema_and_the_reader_agree_on_the_keys_and_their_ranges) {
             for (const auto& value : part.at("enum"))
                 EXPECT_TRUE(read(file(value))) << key;
             EXPECT_FALSE(read(file("other"))) << key;
+        } else if (part.value("type", "") == "object") {
+            EXPECT_TRUE(read(file({{"room", "a_1"}}))) << key;
+            EXPECT_FALSE(read(file({{"room", "1a"}}))) << key;
+            EXPECT_FALSE(read(file({{"room", std::string(25, 'a')}}))) << key;
         } else {
             const auto most = part.at("maxLength").get<std::size_t>();
             EXPECT_TRUE(read(file(std::string(most, 'a')))) << key;
             EXPECT_FALSE(read(file(std::string(most + 1, 'a')))) << key;
         }
     }
-    EXPECT_EQ(names, (std::vector<std::string>{"approach", "camera", "capture", "docked", "guide",
-                                               "hold", "lined", "release_frames", "release_speed",
-                                               "settle_frames", "speed", "tolerance"}));
+    EXPECT_EQ(names,
+              (std::vector<std::string>{"approach", "board", "camera", "capture", "docked", "guide",
+                                        "hold", "lined", "release_frames", "release_speed",
+                                        "settle_frames", "speed", "tolerance"}));
 }
 
 TEST(ports, a_body_lists_its_ports_or_gives_one_by_dock) {

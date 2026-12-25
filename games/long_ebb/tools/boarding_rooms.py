@@ -1,11 +1,11 @@
-"""The three rooms walked through to board the ark, for the owner to look at (nothing of the game reads them yet).
+"""The three rooms walked through to board the ark. tools/boarding_sheets.py makes the game's pictures of these renders.
 
     blender --background --factory-startup --python tools/boarding_rooms.py -- <out dir> <name,...|all> [--quick N]
 
 writes <out dir>/<name>.png, in this order: `out_ahead`, `out_left`, `out_right` (what the tug's windows show, docked: the
 ark's own model from where the tug lies at her airlock), then `tug_bridge` and `tug_bridge_down` (its hoist there, and gone
 down), `tug_lock.<k>` (the hatch opening from 0, closed, to STEPS, open) and `tug_lock_up` (the hoist gone up), `ark_lock.<k>`
-(her hatch opening) and `ark_lift.<k>` (the door of her elevator opening, her hatch open). tools/boarding_clip.py puts them on the
+(her hatch opening) and `ark_elevator.<k>` (the door of her elevator opening, her hatch open). tools/boarding_clip.py puts them on the
 palette and has the pilot walk them.
 
 The rooms are made as the ark's bridge is (bridge_room.py): the same camera, light and measure (its pilot is 1.8 metres tall
@@ -48,7 +48,7 @@ PANE = (-5.6, 5.6, 1.5, 3.4)                      # the picture behind the windo
 SIDE_PANE = (0.4, 5.5, 1.1, 3.4)                  # and behind the side windows (y, y, z, z)
 STOOD = (0.0, 1.5, 2.6)                           # who the view is drawn for
 DECKS = 4.45 / METRE                              # how far below the bridge the airlock room is
-LIFT = dict(x=-5.15, y=1.65, w=1.6)               # the hoist in the bridge's deck: its middle, how wide it is each way
+HOIST = dict(x=-5.15, y=1.65, w=1.6)               # the hoist in the bridge's deck: its middle, how wide it is each way
 LOCK = dict(y=4.2, x=-2.9, w=2.0, h=3.1)          # the crew's lock, in the back wall of its room
 
 
@@ -58,7 +58,7 @@ def below(x, y):
     return LOCK["x"] + (bow - 13.2) / METRE, LOCK["y"] - (8.25 / METRE + x)
 
 
-LANDED = below(LIFT["x"], LIFT["y"])              # where the hoist stands there
+LANDED = below(HOIST["x"], HOIST["y"])              # where the hoist stands there
 ROOM = dict(x0=-4.75, x1=5.72, z=3.7)             # that room between its two walls, and how high
 HULL = [(-0.13, 4.2), (3.72, 3.43), (5.72, 2.78)]                 # the hull's side, drawn in a little to the bow
 TUBE = 7.2 / METRE                                # how far the ark lies off: a tube between the two hatches
@@ -68,7 +68,7 @@ GATE = dict(z=2.2, half=2.2, frame=3.05)          # her hatch: an octagon, its m
 
 # Where the pilot walks (x, y on the floor), for the clip; the floor each may be walked on is all round these.
 WALKS = {
-    "tug_bridge": [(1.35, 1.6), (-3.4, 1.45), (LIFT["x"], 1.45)],
+    "tug_bridge": [(1.35, 1.6), (-3.4, 1.45), (HOIST["x"], 1.45)],
     # (off the hoist, to clear of the hatch as it swings, then through it)
     "tug_lock": [LANDED, (1.2, -1.6), (LOCK["x"], 0.4), (LOCK["x"], 1.3), (LOCK["x"], 7.4)],
     "ark_lock": [(0.0, 11.0), (0.0, 3.4), (-3.2, 1.6), (CAR["x"], 2.3), (CAR["x"], 5.2)],
@@ -255,7 +255,7 @@ def hoist(M, x, y, z=0.0, turned=False):
     they meet: ahead and to the left on the tug (`turned`: as the room below sees them, at the right and the back)."""
     import blend as B
     from blend import pal
-    h = LIFT["w"] / 2
+    h = HOIST["w"] / 2
     c, s = (0, -1) if turned else (1, 0)
 
     def at(u, v, w):                                  # (u to the tug's right, v ahead)
@@ -277,7 +277,7 @@ def hoist(M, x, y, z=0.0, turned=False):
     B.box(at(-h + 0.12, h - 0.12, 1.72), (0.42, 0.3, 0.5), M["paint"], 0.04)
     px, py, pz = at(-h + 0.12, h - 0.12, 1.72)
     for e, col in ((0.11, pal("go", 5)), (-0.11, pal("glow", 22))):
-        B.box((px, py - 0.17, pz + e), (0.16, 0.04, 0.12), glow("lift_%.2f" % e, col, 1.0), 0.01)
+        B.box((px, py - 0.17, pz + e), (0.16, 0.04, 0.12), glow("elevator_%.2f" % e, col, 1.0), 0.01)
 
 
 def void(at, size):
@@ -438,7 +438,7 @@ def tug_bridge(there=True):
     import cockpit_art as C
     from blend import pal
     M = tug_materials()
-    f = LIFT
+    f = HOIST
     a, b, d = f["x"] - f["w"] / 2 - 0.05, f["x"] + f["w"] / 2 + 0.05, f["y"] + f["w"] / 2 + 0.05
     tug_floor(M, -SIDE - 0.3, SIDE + 0.3, REAR - 0.15, FRONT + 0.4, (a, b, REAR - 0.15, d))
 
@@ -715,18 +715,32 @@ def tug_lock(k=0, there=True):
     B.box((bx, y - 0.1, 3.05), (0.86, 0.26, 0.3), M["black"], 0.05)
     B.box((bx, y - 0.24, 3.05), (0.62, 0.06, 0.14), glow("lock_lamp", lamp, 4.0), 0.02)
     B.lamp((bx, y - 0.9, 3.05), 24, lamp, radius=0.15)
-    # forward of it: tethers on hooks and a shelf with a suit's empty helmet, then the air bottles in their rack
+    # forward of it: a shelf with a suit's empty helmet, then the air bottles in their rack
     long, turn, spot, put = slant(0)
     put(0.2, 0.2, 2.85, (2.5, 0.36, 0.1), M["trim"], 0.02)
     B.ball(spot(-0.5, 0.3, 3.2), 0.33, M["white"], segs=32)
     B.ball(spot(-0.5, 0.44, 3.2), 0.27, M["screen"], scale=(1, 0.9, 0.75), segs=32)
     B.torus(spot(-0.5, 0.3, 2.94), 0.24, 0.05, M["trim"])
     put(0.6, 0.24, 3.06, (0.62, 0.34, 0.32), M["red"], 0.05)
-    for i in range(3):
-        u = -0.55 + i * 0.75
-        put(u, 0.16, 2.6, (0.08, 0.2, 0.08), M["brass"], 0.01)
-        for e in (0, 1):
-            B.torus(spot(u + e * 0.05, 0.24 + e * 0.06, 2.1 - e * 0.06), 0.24 - e * 0.02, 0.045, (M["pad"], M["hazard"], M["pad"])[i], rot=(R(90), 0, turn)).scale = (1, 1.75, 1)
+    # under the shelf, clipped to the wall: a fire bottle, a pry bar and a spanner
+    put(-0.6, 0.12, 1.78, (0.5, 0.06, 1.3), M["gun_low"], 0.03)
+    B.cyl(spot(-0.6, 0.34, 1.62), 0.19, 0.86, M["red"], verts=28, bevel=0.07)
+    B.cyl(spot(-0.6, 0.34, 2.1), 0.06, 0.14, M["trim"], verts=14)
+    put(-0.52, 0.34, 2.2, (0.34, 0.08, 0.06), M["black"], 0.02)
+    B.tube([spot(-0.66, 0.36, 2.12), spot(-0.86, 0.4, 2.0), spot(-0.86, 0.42, 1.5)], 0.028, M["black"])
+    put(-0.6, 0.545, 1.66, (0.2, 0.02, 0.24), M["white"], 0.005)
+    for z in (1.36, 1.88):
+        put(-0.6, 0.34, z, (0.44, 0.42, 0.06), M["trim"], 0.01)
+    put(0.62, 0.12, 1.78, (1.3, 0.06, 1.3), M["gun_low"], 0.03)
+    for e, z in ((0.3, 1.5), (0.3, 2.1), (0.92, 1.5), (0.92, 2.05)):          # (the clips that hold the two tools)
+        put(e, 0.19, z, (0.2, 0.12, 0.07), M["brass"], 0.01)
+    B.tube([spot(0.3, 0.24, 1.25), spot(0.3, 0.24, 2.22), spot(0.34, 0.24, 2.33), spot(0.47, 0.24, 2.33)], 0.045, M["hazard"])
+    put(0.3, 0.24, 1.22, (0.13, 0.05, 0.16), M["trim"], 0.01)
+    put(0.92, 0.24, 1.76, (0.12, 0.06, 0.92), M["trim"], 0.02)
+    for e in (-1, 1):                                 # (the spanner's two open jaws)
+        for a in (-1, 1):
+            put(0.92 + a * 0.1, 0.24, 1.76 + e * 0.52, (0.09, 0.08, 0.22), M["trim"], 0.02)
+        put(0.92, 0.24, 1.76 + e * 0.43, (0.28, 0.08, 0.1), M["trim"], 0.02)
     long, turn, spot, put = slant(1)
     for i in range(3):
         u = -0.6 + i * 0.6
@@ -750,7 +764,7 @@ def tug_lock(k=0, there=True):
         B.box((wx + s * 0.05, (y0 + y1) / 2, 2.36), (0.1, y1 - y0, 0.1), M["trim"], 0.02)
     # the hoist down from the bridge: two rails that run up out of the picture, its place marked on the deck
     lx, ly = LANDED
-    half = LIFT["w"] / 2
+    half = HOIST["w"] / 2
     for e in (-1, 1):
         B.box((right - 0.1, ly + e * 0.45, 4.2), (0.18, 0.16, 8.4), M["trim"], 0.02)
         for i in range(7):
@@ -795,7 +809,7 @@ def open_hand(x, y, z, k, m):
     B.cyl((x - 0.75 * k, y, z + 0.28 * k), 0.09 * k, 0.02, m, rot=(R(90), 0, 0), verts=20)
 
 
-def lift_door(M, k):
+def elevator_door(M, k):
     """The door of her elevator, in the bulkhead left of the airlock: two leaves that part (`k` of STEPS), a frame, a lamp that
     points up, a plate with a button; and the car behind them."""
     import blend as B
@@ -812,14 +826,14 @@ def lift_door(M, k):
     B.box((x, y - 0.06, h + 0.18), (w + 0.66, 0.34, 0.36), M["trim"], 0.05)
     B.box((x, y - 0.26, h + 0.18), (0.6, 0.06, 0.3), M["dark"], 0.02)
     for s in (-1, 1):                                 # (the lamp: an arrow head, up)
-        B.box((x + s * 0.09, y - 0.3, h + 0.18), (0.26, 0.03, 0.07), glow("lift_up", pal("go", 5) if k else pal("glow", 27), 1.0), rot=(0, R(42 * s), 0))
+        B.box((x + s * 0.09, y - 0.3, h + 0.18), (0.26, 0.03, 0.07), glow("elevator_up", pal("go", 5) if k else pal("glow", 27), 1.0), rot=(0, R(42 * s), 0))
     B.box((x + w / 2 + 0.62, y - 0.09, 1.6), (0.3, 0.1, 0.5), M["dark"], 0.03)
-    B.box((x + w / 2 + 0.62, y - 0.16, 1.68), (0.14, 0.05, 0.14), glow("lift_call", pal("go", 5) if k else pal("glow", 24), 1.0), 0.02)
+    B.box((x + w / 2 + 0.62, y - 0.16, 1.68), (0.14, 0.05, 0.14), glow("elevator_call", pal("go", 5) if k else pal("glow", 24), 1.0), 0.02)
     # the car
     B.box((x, y + 2.5, 2.0), (w + 0.2, 0.1, 4.0), M["wall"])
     B.box((x, y + 2.42, 1.2), (w - 0.1, 0.06, 0.1), M["brass"], 0.02)
     B.box((x, y + 1.4, 0.02), (w, 2.2, 0.06), M["collar"])
-    B.box((x, y + 2.4, 2.9), (1.0, 0.08, 0.14), glow("lift_lamp", pal("glow", 28), 1.0), 0.02)
+    B.box((x, y + 2.4, 2.9), (1.0, 0.08, 0.14), glow("elevator_lamp", pal("glow", 28), 1.0), 0.02)
     if k:
         B.lamp((x, y + 1.0, 3.3), 110, pal("glow", 28), radius=0.25)
     else:
@@ -894,7 +908,7 @@ def ark_lock(k=0, up=0):
         B.box((s * (room.BULKHEAD_IN + 0.1), 5.1, 3.6), (0.3, 2.2, 7.6), M["wall"])
         B.box((s * 12.5, -3, 3.6), (0.4, 15, 7.6), M["wall"])
     plain, B.glow = B.glow, lambda name, col, power: plain(name, col, min(power, 1.05))     # (as glow() has it)
-    lift_door(M, up)
+    elevator_door(M, up)
     room._panel(M)
     B.glow = plain
     # the painted way from the hatch to the elevator
@@ -962,9 +976,9 @@ def main():
     quick = int(args[args.index("--quick") + 1]) if "--quick" in args else 1
     OUT["dir"] = os.path.abspath(args[0])
     names = ["out_ahead", "out_left", "out_right", "tug_bridge", "tug_bridge_down", "tug_lock_up"]
-    names += ["%s.%d" % (n, k) for n in ("tug_lock", "ark_lock", "ark_lift") for k in range(STEPS + 1)]
+    names += ["%s.%d" % (n, k) for n in ("tug_lock", "ark_lock", "ark_elevator") for k in range(STEPS + 1)]
     makes = {"tug_bridge": lambda k: tug_bridge(), "tug_bridge_down": lambda k: tug_bridge(False), "tug_lock": tug_lock,
-             "tug_lock_up": lambda k: tug_lock(0, False), "ark_lock": ark_lock, "ark_lift": lambda k: ark_lock(STEPS, k)}
+             "tug_lock_up": lambda k: tug_lock(0, False), "ark_lock": ark_lock, "ark_elevator": lambda k: ark_lock(STEPS, k)}
     if args[1] != "all":
         names = args[1].split(",")
     for name in names:

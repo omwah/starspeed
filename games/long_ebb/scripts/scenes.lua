@@ -286,6 +286,8 @@ end)
 ss.on("game_started", function()
   ss.vars.set("scenes_marked", 1)
   ss.play_scene3d("ark_at_harbour", nil, { place = "before" })
+  -- (The scene ends with the Marrow at the ark's airlock: that is where the game finds it.)
+  ss.dock_ship("harbour.dock")
 end)
 
 -- A game saved before the game had its scenes has none of their marks: they are set from what the game knows, so
@@ -328,6 +330,8 @@ ss.on("drive_exit", function(e)
       for _, loan in ipairs(loans) do
         if ss.hold.count(loan) > 0 then ss.vars.set("home_with_" .. loan, 1) end
       end
+      -- (Its scene ends at the airlock as well. Where the ship may yet be fought it comes in by itself.)
+      if e.replaceable then ss.dock_ship("harbour.dock") end
     end
   elseif ss.vars.get("mod.long-ebb.sighted_" .. e.system) == 0 then
     if ss.play_scene3d("first_sight", { system = e.system, replaced = e.replaceable },

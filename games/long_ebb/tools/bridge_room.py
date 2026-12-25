@@ -274,7 +274,7 @@ def set_file():
     objects = [
         spot("window", "The window", box_of(window), (-2.45, 7.6), "n", layer=-1),
         spot("hatch", "The hatch to the airlock", box_of(solid_box(HATCH["x"], BULKHEAD, 0, HATCH["w"], 0, HATCH["h"])),
-             (HATCH["x"], 3.4), "n", exit="leave"),
+             (HATCH["x"], 3.4), "n"),
         spot("seats_left", "Empty seats", seats(left), (-3.0, 4.0), "w"),
         spot("seats_right", "Empty seats", seats(right), (3.0, 4.0), "e"),
         spot("chart", "The chart desk", box_of(solid_box(TABLE["x"], TABLE["y"], 0.2, 2 * TABLE["r"], 2 * TABLE["r"], 1.05)),
@@ -319,7 +319,7 @@ def set_file():
     far, near = seen(0, FAR)[1], seen(0, NEAR)[1]
     return {
         "format": 3, "made_by": "tools/bridge_room.py", "made_print": NO_PRINT, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "objects": objects,
-        "entries": [{"id": "hatch", "at": at(*BY_HATCH), "facing": "s"}],
+        "entries": [{"id": name, "at": at(*BY_HATCH), "facing": "s"} for name in ("hatch", "walked")],
         "walkable": [{"outline": [at(*p) for p in FLOOR],
                       "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE, MENDING_HOLE, *BIN_HOLES)]}],
         "walk_behinds": walk_behinds,
@@ -1062,8 +1062,11 @@ def main():
         script = f.read()
     wants = ["local AT_DESK = { %d, %d }" % tuple(at(*DESK))]
     wants += ['%s = { at = { %d, %d }, face = "%s" }' % ((name,) + tuple(at(*place)) + (way,)) for name, place, way in PORTER]
-    wants += ['fitter:play("work_%s")' % FITTER[1]]
     wants += ['%s = { at = { %d, %d }, face = "%s"' % ((name,) + tuple(at(*place)) + (way,)) for name, place, way in ROUNDS]
+    with open(os.path.join(game, "scripts", "automatons.lua"), encoding="utf-8") as f:
+        if 'fitter:play("work_%s")' % FITTER[1] not in f.read():
+            print('scripts/automatons.lua does not say: fitter:play("work_%s")' % FITTER[1])
+            wrong = 1
     for want in wants:
         if want not in script:
             print("scripts/bridge.lua does not say: %s" % want)

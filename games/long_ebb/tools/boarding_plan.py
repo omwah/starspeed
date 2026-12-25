@@ -90,7 +90,7 @@ def main():
     im.paste(over, (0, 0), over)
 
     # the hoist and its shaft
-    f, half = way.LIFT, way.LIFT["w"] / 2 * way.METRE
+    f, half = way.HOIST, way.HOIST["w"] / 2 * way.METRE
     lx, _, lz = bridge(f["x"], f["y"])
     d.rectangle([*above(lx + half, lz - half), *above(lx - half, lz + half)], fill=(70, 78, 96), outline=INK, width=4)
     d.rectangle([*beside(DECK, lz - half), *beside(low, lz + half)], outline=INK, width=3)

@@ -136,6 +136,7 @@ if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_scene3d_moments_test.cpp) # 3D scenes placed at its moments: before, after, instead; once; from a talk
 endif()
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_scenes_test.cpp) # its own 3D scenes in a game played through: the ark at Harbour, the first departure, each first sight, home with a loan
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_boarding_test.cpp) # going aboard the ark on foot from the docked tug, and back
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_bridge_test.cpp) # the ark's bridge as a room: the first visit, every thing in it, and the desk before the pilot and behind
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fight_events_test.cpp) # what a script hears of a fight as its step goes: the blows and the enemies destroyed, the fight the same
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_world_events_test.cpp) # what it tells scripts of talks, trade, mining, the ship, the standings and the systems, once each and not on a load

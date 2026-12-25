@@ -3033,7 +3033,7 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
             game.walk->run_ticks(4);
             out.in_a_box +=
                 wide::touch(world.shape_of_body(0), world.pose_of(0), hull, ark_pose).hit;
-            if (cockpit->banner() == "Docked with the ark. U undocks.") {
+            if (cockpit->banner() == "Docked with the ark. U undocks. B goes aboard.") {
                 if (shots && !out.docked)
                     shoot(game.walk->picture(), "ark_airlock_docked_from_the_tug.png");
                 out.docked = true;
@@ -3080,7 +3080,7 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
             game.walk->feed(key("key:a", false));
         for (int rest = 0; rest < 60; ++rest) {
             game.walk->run_ticks(4);
-            const bool told = cockpit->banner() == "Docked with the ark. U undocks.";
+            const bool told = cockpit->banner() == "Docked with the ark. U undocks. B goes aboard.";
             if (shots && told && !out.docked)
                 shoot(game.walk->picture(), "ark_airlock_docked_from_the_tug.png");
             out.docked = out.docked || told;
@@ -4385,7 +4385,7 @@ long_approach dock_from_afar(const char* saves, const std::string& system, std::
     const auto& dock = place.at("dock");
     const std::string says =
         (ark ? std::string("Docked with the ark.") : dock.at("docked").get<std::string>()) +
-        " U undocks.";
+        (ark ? " U undocks. B goes aboard." : " U undocks.");
     const auto turn = [&](std::size_t k) {
         return static_cast<wide::angle>(
                    static_cast<std::uint16_t>(dock.at("turn").at(k).get<int>()))

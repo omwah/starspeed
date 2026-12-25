@@ -425,6 +425,7 @@ at their whole force is full), eases back after them; while the fighter is flown
 | `flight.missile_return` (recall) | Ctrl-R | R |
 | `flight.match_speed` | Ctrl-M | M |
 | `flight.undock` (leave a docking port) | U, gamepad right stick click | no docking ports |
+| `flight.board` (go aboard through the docking port that holds the ship) | B, gamepad left stick click (Alt-B is still the flight assist) | no docking ports |
 | `flight.detail` | Ctrl-D (not Alt-D) | Alt-D |
 | `flight.airplane` | no key: Settings, Controls, Airplane control | Alt-A |
 | `flight.window_next` | V (Alt-V is still the program's sound switch) | none (the original games' ships have no windows) |
@@ -495,6 +496,7 @@ settings still override them as ever.
 | `flight.hail` | `key:o`, `pad:right_shoulder` | Fight: hail by radio, free (the fleet that is meeting the tug, in a game that has them) |
 | `flight.pause` | `key:escape`, `pad:start` | Fight: the Pause menu |
 | `flight.undock` | `key:u`, `pad:right_stick` | Undock |
+| `flight.board` | `key:b`, `pad:left_stick` | Go aboard |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) (The Long Ebb: J) |
 | `flight.engine_room` | `key:e` | Fight: the engine room (from the ship or its turret) (The Long Ebb: Tab) |

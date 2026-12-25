@@ -1251,6 +1251,13 @@ public:
         /// What follows the docking line where the port holds the ship, "%s" for the name of the
         /// undock action's key or pad control (empty: nothing).
         std::string undock_hint;
+        /// What follows that where the port can be boarded through, "%s" for the board action's key
+        /// or pad control (empty: nothing), and what the console says where a fleet is near.
+        std::string board_hint, board_refused;
+        /// Makes the room, entered by an entry (empty: its own place), that the board action opens
+        /// over the cockpit while a port with one holds the ship.
+        std::function<std::unique_ptr<screen>(const std::string& room, const std::string& entry)>
+            on_board;
         /// A docking port by the body's id and the port's id on it.
         struct held_port {
             std::string body, port;
@@ -1311,6 +1318,9 @@ public:
     bool driving() const { return drive_left_ > 0; }
     /// The docking port that holds the ship now (none: the ship is free).
     std::optional<assets::held_port> docked_at() const { return held_now(); }
+    /// Puts the ship, at rest, in the port, which holds it from now on; its docking is not told.
+    /// (False: this world has no such port.)
+    virtual bool dock_now(const assets::held_port& /*port*/) { return false; }
     /// The ship comes out of the spindrive into this cockpit: before anything else happens the view runs in from far
     /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
     void come_out_of_drive();
@@ -1634,6 +1644,11 @@ protected:
     /// world with scenery bodies has ports.
     virtual std::optional<assets::held_port> held_now() const { return std::nullopt; }
     virtual bool release_port() { return false; }
+    /// The room, and its entry, that the port holding the ship is boarded through (none: no port
+    /// holds it, or it has no room).
+    virtual std::optional<std::pair<std::string, std::string>> boarding_room() const {
+        return std::nullopt;
+    }
     screen_action step(screen_context& ctx);
     screen_action drive_hit_step(screen_context& ctx);
     /// What a change of view sounds like: silence, then the engines of what is flown if it is moving.
@@ -1969,9 +1984,15 @@ protected:
     /// The undock action's control by name, as of the last step: the pad's where a pad was used
     /// last (empty: it has none).
     std::string undock_control_;
+    std::string board_control_; ///< and the board action's
     /// The docking line of a port that holds the ship, with how to undock, so that it can be
     /// said again (empty: none said).
     std::string held_line_;
+    /// The docking line of a body's port, and where the port holds the ship how to undock and to go
+    /// aboard, which is then kept as the held line.
+    std::string docked_words(int body, int port);
+    /// The body and the port that held the ship as it began here, until that is said.
+    std::optional<std::pair<int, int>> began_held_;
     std::unique_ptr<screen> probe_next_, probe_chart_;
     std::unique_ptr<live_call> call_;
     bool call_covered_ = false; ///< a page is over the cockpit with a call in it

@@ -166,6 +166,7 @@ lower case letters, digits and `_`, starting with a letter; no two rooms of the 
 | `music_after` | the tune as it is left, however it is left: `"keep"` or `"stop"` | `"keep"` |
 | `seed` | the room's own random numbers' seed, 0 to 2147483647 (with the set file's `seed`) | 1 |
 | `leave` | `"key"`: the leave key (Escape, a pad's East) leaves the room, at any time; `"script"`: only `r.leave` does. With `"script"`, a room that never calls `r.leave` (or whose script stops before it does) gives the player no way out but closing the program: give such a room a door, an object whose `on_click` calls `r.leave`, as small-trade's has, and leave it reachable at every moment | `"key"` |
+| `skip` | `function(r, args)`, for a room that is watched: called when the player presses the leave key, the act key or clicks, which then do nothing else. It cannot wait; it may call `r.go_to` or `r.leave`, and what the room plays goes on if it calls neither | none |
 | `on_leave` | `function(r, args)`, run once as the room is left (by the player or by `r.leave`; not where an error ended it). It cannot wait | none |
 | `talks` | the talks of the game's the room shows, by name (as `id`s are named): each `{by = id, species = n}`, the object of the room that says the talk's words and the species whose conversation it is (0 to 255): see [talks in a room](#talks-in-a-room) | none |
 
@@ -534,6 +535,11 @@ walks in a tick, below), the click does nothing at all: the actor does not walk,
 | `a:facing()` | the way it faces |
 | `a:dress(costume)` | puts it in another costume, a sprite with the tags every costume has: it goes on standing, walking or talking where it is. An error where there is no such sprite or it lacks a tag; the costume is then as it was. A save does not keep it: the room's function dresses the actor again as a loaded game enters the room (the Long Ebb's bridge dresses its porter so, as it takes a part up and sets it down; the pilot's chosen costume comes from the actor's `pilot` key, not from this call) |
 | `a:keep_ground(across, down)` | the other actors' walks go round the ground about its feet, `across` units to each side and `down` units up and down the picture (0 to 4096, at a scale of 100 percent; `0, 0`: none, as an actor is made): see below. A save does not keep it: the room's function gives it again |
+
+**Riding.** `a:raise(up)` draws the actor `up` units above its place (-4096 to 4096; below it where less than 0), as
+large as it is at its place and in the same order among what stands in the room: for one who rides an elevator, whose
+floor is an object the script moves with `o:place`. Its words, its walks and where a pointer finds it stay at its place.
+A save does not keep it.
 
 **Actors in each other's way.** Actors walk through one another unless one keeps its ground (`a:keep_ground`). The
 ground is a ring of eight corners about its feet. A walk goes round the ground of every actor that stands still, as it

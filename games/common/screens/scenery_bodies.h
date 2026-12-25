@@ -47,6 +47,9 @@ struct wide_scenery_bodies {
             std::string docked; ///< what the console says on docking here (empty: the usual)
             /// The cinematic view that shows the approach (empty: the first with `dock_approach`).
             std::string camera;
+            /// The room the board action opens while the port holds the ship, and its entry
+            /// (`port_rule::board_room`).
+            std::string board_room, board_entry;
         };
         std::vector<port_item> ports;
         int bump_speed = 0, bump_percent = 100; ///< the hull's blow on a body with ports

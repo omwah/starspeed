@@ -185,6 +185,18 @@ def entries():
     for n in ("body.json", "talk.json", "closing.json", "body_small.png", "body_large.png", "body_large_fine.png", "talk_vellid.png", "talk_orrow.png",
               "talk_sesh.png", "talk_warden.png", "closing_text.png", "closing_title.png"):
         out.append(("fonts/" + n, "tools/font.py", "python3 tools/font.py fonts", FONT_INPUTS, None))
+    # the rooms of the walk aboard the ark: pictures, their doors and the tug's hoist, and the set files
+    walk = BLENDER + "tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+    inputs = ["tools/%s" % n for n in ("boarding_sheets.py", "boarding_rooms.py", "boarding_clip.py", "bridge_room.py", "pictures.py", "ark_mk2.py",
+                                       "ships.py", "blend.py", "quantise.py", "palette.json")] + ["models/ark.glb"]
+    for n in ("tug_bridge", "tug_lock", "ark_lock"):
+        out.append(("pictures/%s_room.png" % n, "tools/boarding_sheets.py", walk, inputs, None))
+        out.append(("rooms/%s.json" % n, "tools/boarding_sheets.py", "python3 tools/boarding_sheets.py --places .",
+                    ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"], None))
+    for n in ("hoist_tug_bridge", "hoist_tug_lock", "tug_hatch", "tug_hatch_over", "ark_hatch", "ark_hatch_over", "ark_elevator",
+              "ark_elevator_over"):
+        for kind in ("png", "json"):
+            out.append(("sprites/boarding_%s.%s" % (n, kind), "tools/boarding_sheets.py", walk, inputs, None))
     # the sets of the game's 3D scenes (scripts/scenes.lua), written by hand
     for n in SCENES_3D:
         out.append(("scenes/3d/%s.json" % n, HAND, "", [], None))

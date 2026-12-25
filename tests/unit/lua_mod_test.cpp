@@ -134,6 +134,10 @@ protected:
         sources.make_host = [this](ext::context& c) -> std::unique_ptr<hooks::mod_host> {
             return std::make_unique<listening_host>(c, actions_);
         };
+        sources.dock_ship = [](std::string_view port, std::string& why) {
+            why = "no such port";
+            return port == "home.dock";
+        };
         sources.variables = [this] { return playing_ ? &vars_ : nullptr; };
         sources.texts = [this] { return playing_ ? &texts_ : nullptr; };
         sources.hold_count = [this](std::string_view item) -> std::optional<long long> {
@@ -3238,6 +3242,18 @@ TEST_F(lua_mods, run_on_skip_once_as_a_scene_is_skipped_and_on_end_as_one_ends) 
     EXPECT_TRUE(loader_->mod("m")->active());
 }
 
+TEST_F(lua_mods, dock_the_ship_or_are_told_why_not) {
+    ASSERT_TRUE(load_experimental(R"(
+        starspeed.on("game_loaded", function()
+            print(starspeed.dock_ship("home.dock"))
+            print(starspeed.dock_ship("home.cradle"))
+        end))"));
+    publish(hooks::game_loaded{});
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_EQ(log_[0], "m: true");
+    EXPECT_EQ(log_[1], "m: false\tno such port");
+}
+
 TEST_F(lua_mods, ask_for_a_scene_as_a_request_once_a_game) {
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed
@@ -4167,6 +4183,26 @@ TEST_F(lua_mods, a_rooms_objects_play_their_states_wait_for_their_tags_and_hear_
     EXPECT_FALSE(run.room->pointable(0));
 }
 
+TEST_F(lua_mods, a_room_that_is_watched_is_skipped_by_its_own_function) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.room("watched", { set = false, skip = function(r, args)
+              print("skip", r.tick(), pcall(r.wait, 1))
+              if r.tick() > 3 then r.leave() end
+            end },
+          function(r) r.thread(function() while true do r.wait(1) end end) end))"));
+    room_run run(*loader_, "watched");
+    ASSERT_TRUE(run.tick());
+    ASSERT_TRUE(run.script->options().skips);
+    EXPECT_EQ(run.script->skip(*run.room), room::room_script::state::running);
+    EXPECT_FALSE(run.room->leaving());
+    ASSERT_TRUE(run.ticks(5));
+    EXPECT_EQ(run.script->skip(*run.room), room::room_script::state::running);
+    EXPECT_TRUE(run.room->leaving());
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_NE(log_[0].find("cannot wait"), std::string::npos) << log_[0];
+}
+
 TEST_F(lua_mods, an_error_in_a_room_ends_it_and_leaves_the_mod_on) {
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed
@@ -4204,6 +4240,7 @@ TEST_F(lua_mods, register_rooms_in_their_main_chunk_and_ask_for_one_as_a_request
         {"starspeed.room('a', { music_after = 'loud' }, function() end)", "'music_after' must be"},
         {"starspeed.room('a', { walls = 1 }, function() end)", "nothing called 'walls'"},
         {"starspeed.room('a', { on_leave = 3 }, function() end)", "'on_leave' must be a function"},
+        {"starspeed.room('a', { skip = 'escape' }, function() end)", "'skip' must be a function"},
         {"starspeed.room('a', { set = 'Bad' }, function() end)", "'set' must be the name"},
         {"starspeed.room('a', function() end) starspeed.room('a', function() end)",
          "registered already (by mod m)"},

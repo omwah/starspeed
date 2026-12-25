@@ -1,7 +1,7 @@
 {
   "format": 3,
   "made_by": "tools/bridge_room.py",
-  "made_print": "a18cd678bb78423633233bfd8a699085ccb6ffeeb20c28c685b4e0050526a7d1",
+  "made_print": "c7a445925fca7a86645c68abc2b36bc47976bc87e5ef9cf566ea2cc2a3cf1c0d",
   "space": [1920, 1080],
   "backdrop": "bridge_room",
   "outline": false,
@@ -20,8 +20,7 @@
       "name": "The hatch to the airlock",
       "area": {"box": [85, 351, 199, 290]},
       "walk_to": [182, 662],
-      "facing": "n",
-      "exit": "leave"
+      "facing": "n"
     },
     {
       "id": "seats_left",
@@ -87,7 +86,7 @@
       "facing": "w"
     }
   ],
-  "entries": [{"id": "hatch", "at": [179, 665], "facing": "s"}],
+  "entries": [{"id": "hatch", "at": [179, 665], "facing": "s"}, {"id": "walked", "at": [179, 665], "facing": "s"}],
   "walkable": [
     {
       "outline": [

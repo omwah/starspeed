@@ -1249,6 +1249,14 @@ sha256 = "dbc2d1c5575ec2239f75f3dda896993d7ebcc024a885e3c4f3bdcca5167e07d3"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/ark_lock_room.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "20669f4599b2e8eda38661aa855b860816db3fa6bfef0b4870b822b02c769d0a"
+licence = "CC0-1.0"
+
+[[file]]
 path = "pictures/bridge_room.png"
 generator = "tools/pictures.py"
 command = "python3 tools/harbour_world.py --page tools/build && python3 tools/system_bodies.py . tools/build harbour --suns && blender --background --factory-startup --python tools/rooms.py -- bridge_room tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room"
@@ -1616,6 +1624,22 @@ sha256 = "5ae01303b6e0ebcecad46db2d3193f90341857e1ac3ea0b718b8642229d2546b"
 licence = "CC0-1.0"
 
 [[file]]
+path = "pictures/tug_bridge_room.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "c6a5cd43b77b02461e61fa8e80f830a88379ab324c53a18ebaee970ad0847eb3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/tug_lock_room.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "ca8560d16b90692a62d85c933861d8dec54d9ecc09123fdebd0236e2a90d1a7d"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/2d/anvil.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
@@ -1736,6 +1760,70 @@ generator = "tools/automaton_sheets.py"
 command = "blender --background --factory-startup --python tools/automaton_frames.py -- porter tools/build/automatons && python3 tools/automaton_sheets.py tools/build/automatons . porter"
 inputs = ["tools/automaton.py", "tools/automaton_frames.py", "tools/automaton_kit.py", "tools/automaton_poses.py", "tools/automaton_sheets.py", "tools/bridge_pilots.py", "tools/bridge_pilot_sheets.py", "tools/pilots.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 sha256 = "25a4818cc9cc595991454b629996e56ff5412182039bd8f9237c1df24f29fd99"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_elevator.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "b2f1ed88de9c59365013a026e2a09de5a97eb4623fde3bf46168c0e685f7aa47"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_elevator_over.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "6aba098501c7479d748785bafb38130cfa4a2ab4d9512761e35ee2643a02d5a4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_hatch.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "5b7fe75278e1934522759a4c697c48794cb6d88f2a9e27586a36f32fc51f743e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_ark_hatch_over.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "fc39252b0fd10f5100b3cd3f7983283f78b1022a5cd58db5034bae5a476cbe56"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_hoist_tug_bridge.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "0f1bf7a7ea5d63fdc864ecf89db7e328a4e4a00669e8b796402ef817fedbf462"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_hoist_tug_lock.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "008bd142f5ad4c95d92341e57c8aee117478f58f3b1d170a8de38a6c67ca6c65"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_tug_hatch.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "0cb81253de284899440479cb993b10ec1f2d39181a2d38b1f3849f5d4e81ca99"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/boarding_tug_hatch_over.png"
+generator = "tools/boarding_sheets.py"
+command = "blender --background --factory-startup --python tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
+inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/ships.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "models/ark.glb"]
+sha256 = "3a90a882c9292c0bab5fbaff64d232aa499cd972d619d32ffa62a15e3d68c301"
 licence = "CC0-1.0"
 
 [[file]]
