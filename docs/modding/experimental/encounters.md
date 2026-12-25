@@ -91,6 +91,42 @@ species of the ships destroyed, in turn. `fight_started` and `fight_ended` are t
 first, and each species' standing changes as after a fight with it. A talk with the species that `speaks` that ends
 in no fight ends the encounter for all of them.
 
+## Changed numbers
+
+An encounter may change the player's ship and the bodies of the system while it is on, for example a faster tug beside
+a heavier world. Nothing here is kept: the pack's own numbers and the ship's own parts are back afterwards.
+
+```json
+{
+  "player": {
+    "fitted": {"power": ["cell_stack", "cell_stack", "cell_stack", "cell_stack"]},
+    "top_speed_percent": 150, "thrust_percent": 150, "turning_percent": 130,
+    "hull": 60, "hull_strength_percent": 200
+  },
+  "bodies": {"sys.world": {"mass_percent": 1000}}
+}
+```
+
+| Field | What it changes | Range |
+|---|---|---|
+| `player.fitted` | what each socket of the bays named holds (`null`: nothing). A list shorter than the bay leaves the rest empty; bays not named are the ship's own | the ids `rules/ship.json` lets each socket take |
+| `player.top_speed_percent` | the ship's top speed | 10 to 1000 |
+| `player.thrust_percent` | the main drive's thrust and the retro thrusters (not the maneuvering thrusters) | 10 to 1000 |
+| `player.turning_percent` | how fast the ship turns | 10 to 1000 |
+| `player.hull` | how whole the hull is as it begins | 1 to 100 |
+| `player.hull_strength_percent` | how many points of a hit wear one percent of hull | 10 to 1000 |
+| `bodies.<id>.mass_percent` | how hard `sys.world`, `sys.second` or `sys.sun` pulls | 0 to 100000 |
+
+Percents are of the pack's own numbers, so they stay right when the pack is retuned, and they work together with what
+the fitted parts give. The launched craft, the enemy ships and the maneuvering thrusters are not changed. The pull of a
+body is small beside the engines and the flight assist cancels it, so try a large percent.
+
+**When they end.** Fitted parts and the hull are lent: as the encounter ends the bays named are the ship's own again,
+with the damage they had before; a lent part that was moved into the spares goes back with them (until then nothing of
+the same item can be sold); and where `hull` is
+given, the ship's own hull is worn by as much as was lost (never to nothing). The speed, thrust, turning and masses
+hold until the cockpit the encounter is in is left, so that nothing jumps.
+
 ## Whether one happens
 
 On each arrival the encounters of the place are looked at by `priority` and then by name. The first that has not
@@ -147,5 +183,4 @@ game holds none.
 
 ## Not yet
 
-Changes to the ship's numbers and the bodies, a script's own yes or no, and a command that starts an encounter at
-once.
+A script's own yes or no, and a command that starts an encounter at once.

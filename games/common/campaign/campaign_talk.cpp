@@ -878,9 +878,17 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     const int row = species - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= trading().prices().size())
         return nullptr;
-    const auto prices = trade::with_special_prices(
+    auto prices = trade::with_special_prices(
         trade_service().prices(species, trading().prices()[static_cast<std::size_t>(row)]),
         special);
+    // (Parts an encounter lends are not the player's to sell: while they are aboard, nothing of
+    // their kind is bought.)
+    if (encounter_ && encounter_->own && data().items)
+        for (const auto& [bay, ids] : encounter_->def.numbers.fitted)
+            for (const auto& id : ids)
+                if (const int item = id.empty() ? -1 : data().items->find(id);
+                    item >= 0 && static_cast<std::size_t>(item) < prices.buys.size())
+                    prices.buys[static_cast<std::size_t>(item)] = 0;
     const bool trades =
         std::any_of(prices.sells.begin(), prices.sells.end(), [](auto p) { return p != 0; }) ||
         std::any_of(prices.buys.begin(), prices.buys.end(), [](auto p) { return p != 0; });

@@ -456,6 +456,8 @@ public:
         combat::ship_holder ship;
         trade::ship_cargo cargo;
         survey::mining_hold mined;
+        /// The ship as it was before what the encounter changes was lent to it, while it is.
+        std::optional<combat::declared_ship> own;
     };
     std::optional<encounter_on> encounter_;
     /// The encounter that ended at peace, while the ship stays: its cockpit keeps the same ships.
@@ -472,6 +474,10 @@ public:
     /// The cockpit of the encounter an arrival at `to` meets, or null for an arrival as ever.
     std::unique_ptr<ui::screen> begin_encounter(entt::entity to);
     void put_back_after(const encounter_on& on, std::string_view outcome);
+    /// Fits and wears the ship as the encounter on says, once; and takes that back (true if
+    /// there was anything to take).
+    void lend_to_encounter();
+    bool take_back_from_encounter();
     /// Ends the encounter on, if one is: `outcome` as `encounter_ended` tells it.
     void end_encounter(std::string_view outcome);
 

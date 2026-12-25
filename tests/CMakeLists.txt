@@ -154,6 +154,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pla
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_saving_test.cpp) # saving and loading a run with the keys a player uses
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_encounter_test.cpp) # the encounters met on arriving, and the last copies
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_placed_ships_test.cpp) # ships an encounter places one by one, of one species or several
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_encounter_numbers_test.cpp) # what an encounter changes while it is on
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flow_test.cpp) # the play flow around the cockpit: chart pointer, journey, arrival, probe, scan, talks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tide_test.cpp) # the Ebb's stages: the Log key, approaching, stranded and drowned systems, the console's warnings, the chart's marks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_keepsakes_test.cpp) # the loans shown in the engine room while they are aboard, and the console's line when each comes

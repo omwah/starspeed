@@ -2,6 +2,7 @@
 
 #include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
+#include "games/wide/supply/encounter_numbers_json.h"
 
 #include <algorithm>
 #include <utility>
@@ -114,9 +115,11 @@ bool read_player(sequence::json_reader& in, const json& doc,
     if (!found->is_object())
         return in.fail("'player'", "this says where your ship is, for example "
                                    "{\"place\": [0, -20000, 0], \"heading\": 0}.");
+    // (What else `player` may give is read with the changed numbers, which refuses other keys.)
+    if (!found->contains("place") && !found->contains("heading") && !found->contains("pitch"))
+        return true;
     encounter_start start;
-    if (!in.keys(*found, {"place", "heading", "pitch"}, "'player'") ||
-        !read_stand(in, *found, "'player'", start.at, start.heading, start.pitch))
+    if (!read_stand(in, *found, "'player'", start.at, start.heading, start.pitch))
         return false;
     out = start;
     return true;
@@ -184,14 +187,15 @@ core::result<place_encounter> read_place_encounter(std::string_view text, std::s
     std::string begins = "waiting";
     if (!in.keys(doc,
                  {"at", "when", "chance", "repeat", "priority", "ships", "speaks", "player",
-                  "begins", "notice", "keeps"},
+                  "begins", "notice", "keeps", "bodies"},
                  "") ||
         !read_places(in, doc, out.at) || !in.number(doc, "chance", 1, 100, out.chance, "") ||
         !read_repeat(in, doc, out.repeat) ||
         !in.number(doc, "priority", -most_priority, most_priority, out.priority, "") ||
         !read_ships(in, doc, out.ships) || !read_speaks(in, doc, out) ||
         !read_player(in, doc, out.player) || !in.words(doc, "begins", begins, "") ||
-        !in.words(doc, "notice", out.notice, "") || !read_keeps(in, doc, out.keeps))
+        !in.words(doc, "notice", out.notice, "") || !read_keeps(in, doc, out.keeps) ||
+        !read_encounter_numbers(in, doc, out.numbers))
         return bad();
     if (begins != "waiting" && begins != "fight") {
         in.fail("'begins'", "this does not say how the encounter starts. Use \"waiting\" (the "

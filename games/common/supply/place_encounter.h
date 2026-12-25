@@ -5,6 +5,7 @@
 
 #include "games/common/combat/placed_ship.h"
 #include "games/common/dialog/dialog.h"
+#include "games/common/supply/encounter_numbers.h"
 
 #include <algorithm>
 #include <array>
@@ -49,6 +50,7 @@ struct place_encounter {
     bool fight = false; ///< they open fire at once; else they wait and can be hailed
     std::string notice;  ///< what the cockpit says as the ship arrives (may be empty)
     encounter_keeps keeps;
+    encounter_numbers numbers; ///< what it changes of the ship and the bodies while on
 
     /// The species of the ships, each once, in the order the file first names them.
     std::vector<std::string> species() const {

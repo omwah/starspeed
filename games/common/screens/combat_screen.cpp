@@ -614,7 +614,8 @@ void combat_screen::apply_engines() {
     // (The radar's range goes with the fittings too.)
     radar_.set_reach(ship_->radar_reach());
     // (Parts above their count turn a ship of the wide world faster.)
-    if (const int turn = ship_->turn_percent(); turn != turn_percent_) {
+    if (const int turn = ship_->turn_percent() * assets_.turning_percent / 100;
+        turn != turn_percent_) {
         turn_percent_ = turn;
         turn_percent_set(turn);
     }

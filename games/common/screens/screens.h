@@ -900,6 +900,8 @@ public:
         };
         std::optional<start_place> player_start;
         int level = 2; ///< which set-up of the enemy fleet
+        /// How fast the ship turns, in percent of what its parts give (an encounter may change it).
+        int turning_percent = 100;
         /// The number of the fight's system among its cluster's.
         int system_number = 0;
         /// Start in the approach (nobody has fired yet) instead of in the fight itself.
