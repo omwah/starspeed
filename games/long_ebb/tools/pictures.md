@@ -102,8 +102,8 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `scenes/2d/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
-| `scenes/2d/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
-| `scenes/2d/<people>_ship.png` | 1920 x 680 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
+| `scenes/2d/<terrain>.png` | 1920 x 820 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
+| `scenes/2d/<people>_ship.png` | 1920 x 820 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
 | `sprites/vellid.png` | 2560 x 1920 | the Vellid keeper's nine frames of 640 x 640, four to a row |
 | `sprites/orrow.png` | 2560 x 1280 | the Orrow smith's eight frames of 640 x 640, four to a row |
 | `sprites/sesh.png` | 2560 x 1920 | the Sesh rider's nine frames of 640 x 640, four to a row |
@@ -629,7 +629,7 @@ player has gone to, and what stands in front is the speaker's own (its desk, its
 **They are staged for the in-ship hail: the game does not draw them yet.** No conversation names them
 (`dialog/conversations.json` gives each species one terrain, its hall), and nothing else reads them.
 
-Each is a second terrain for the speaker its people already has, and nothing but a terrain: 1920 x 680, opaque, on
+Each is a second terrain for the speaker its people already has, and nothing but a terrain: 1920 x 820, opaque, on
 the shared palette, its lights written in the two cycled runs, with a record of kind `terrain` whose `space`, `at`,
 `size` and `turns` are the hall's (it has no `system`, being nowhere). The speaker's sheet, its place (`at` of
 `scenes/2d/<speaker>.json`) and the layout are untouched, so the conversation's layout serves both. For the speaker to

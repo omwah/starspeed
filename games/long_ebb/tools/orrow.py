@@ -48,7 +48,7 @@ FRAMES = [
 LOOP = [0, 1, 0, 2, 3, 2, 1, 0, 1, 6, 6, 2, 3, 0, 1, 0, 5, 5, 0, 1, 2, 3, 2, 0, 1, 4, 4, 4, 1, 0, 1]
 TICKS = 20
 
-TERRAIN = (1920, 680)
+TERRAIN = (1920, 820)
 FIGURE = (640, 20, 640, 640)  # the speaker's place over the terrain (places.TALK["figure"], doubled)
 
 FIGURE_Y = -3.3  # where the smith stands; the anvil is before it, towards the eye
@@ -1004,6 +1004,7 @@ def smithy():
         rot = (aim - Vector(at)).to_track_quat("-Z", "Y").to_euler()
         B.lamp(at, power, col, kind="AREA", size=size, rot=rot)
     B.camera((0, -9.2, 1.6), look=(0, 0, 1.6), lens=28.0)
+    B.lengthen(TERRAIN[1] - 680)  # the floor below, down to the replies of a talk
 
 
 def anvil(frame=None, samples=72):

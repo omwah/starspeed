@@ -4,7 +4,7 @@ game's own model (models/tug.glb) off her stern, and over them the seven suns of
 picture of it, standing as the chart has the seven systems seen from Harbour's side (SKY, below). Three halls and their speakers are built in files of their
 own (vellid.py, orrow.py, sesh.py); the bridge is built here and its Warden in warden.py. Each of
 those files says how many frames its speaker has. rooms.py runs these; see its usage.
-A terrain is 1920 x 680; a speaker's frame is the 640 x 640 part of it that places.TALK names,
+A terrain is 1920 x 820; a speaker's frame is the 640 x 640 part of it that places.TALK names,
 rendered alone with the terrain's own light."""
 import json
 import math
@@ -23,7 +23,7 @@ import vellid
 import warden as warden_figure
 
 R = math.radians
-TERRAIN = (1920, 680)
+TERRAIN = (1920, 820)
 _fx, _fy, _fw, _fh = places.TALK["figure"]
 FIGURE = (_fx * 2, _fy * 2, _fw * 2, _fh * 2)
 
@@ -144,6 +144,7 @@ def bridge_terrain():
     B.lamp((0, -5, 5), 500, pal("warden", 14), kind="AREA", size=5.0, rot=(R(40), 0, 0))
     B.sun((R(82), 0, R(-10)), 2.0, pal("glow", 24))
     stage()
+    B.lengthen(TERRAIN[1] - 680)  # the floor below, down to the replies of a talk
 
 
 def warden(frame):

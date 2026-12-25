@@ -514,6 +514,7 @@ private:
     std::vector<review_line> review_lines_;
     content::image shade_;   ///< the soft shade behind the captions
     render::rect choices_{}; ///< the choices' boxes: the first one, a step of `h` apart
+    int choice_rows_ = 1;    ///< the choices under each other, as last laid out
     int caption_page_ = 0, captions_of_ = -1, review_first_ = 0, review_rows_ = 1;
     bool review_ = false;
     bool untold_ = true; ///< the words shown have not been told yet

@@ -1119,7 +1119,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/orrow.py"]
 seed = 538
-sha256 = "95a1c5e958f19382c2faa0a9a5319f5488b7b8cd14ec2f97bffdf3d303bf2d40"
+sha256 = "5ec8f971b79a5c3e197dedc61ad3d11f1717a140157b465cc54008e69af4eae5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1128,7 +1128,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/warden.py"]
 seed = 621
-sha256 = "0860fe6ce7b01d89be263d748175ccfaf2e78ccbd66cf6d331dcd19c6b7307a6"
+sha256 = "5a3570964c0369830d40fe6a793fd188fcd09779c96ecc52fd77c2b6dd900c49"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1164,7 +1164,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/vellid.py", "tools/orrow.py"]
 seed = 749
-sha256 = "d26f607aef2bf2850b66a392323678f27dc2e18f5ea400e76f90c67ffa20040a"
+sha256 = "156da4e76aea851aeb48e87f1d51d56cf8b4191414ccfebf0d9eb14de6508098"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1173,7 +1173,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- orrow_ship tools/build && python3 tools/pictures.py tools/build . orrow_ship"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/orrow.py"]
 seed = 1100
-sha256 = "8a7018ec18f761ebc9bf5f6e0a0780c56524345add645f6f14707697a5ff104f"
+sha256 = "a24493c97da904f1b93bc4eaa4de58977800f05bc69ce45cda66cfc2d65c6252"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1182,7 +1182,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- sesh_ship tools/build && python3 tools/pictures.py tools/build . sesh_ship"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/sesh.py", "tools/orrow.py"]
 seed = 966
-sha256 = "7168a87e2af1bad9e1534a331d073ccfd72be861449c1368cb88a9f070ee3e58"
+sha256 = "74a9a4f828afb4b992472b2799b558ceaad9c2efff94434a0cf19f01c050db54"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1191,7 +1191,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/sesh.py", "tools/orrow.py"]
 seed = 851
-sha256 = "bb0987c8db5d34c97cf734ba64ee339f957d67874cabf9519c9bbad808a6ccdc"
+sha256 = "93700ee6584569d9644914eaaca00612f679e488da0251a902979f766495821f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1200,7 +1200,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- vellid_ship tools/build && python3 tools/pictures.py tools/build . vellid_ship"
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/cabins.py", "tools/vellid.py", "tools/orrow.py"]
 seed = 1171
-sha256 = "90c1b8681e764216da7ab971650e835b9a51b007821855f2db573e57e722da4a"
+sha256 = "447fb9aefcd64b9cb6540ca5b88bfa18a3ea3ddce444437a28a94253422f4103"
 licence = "CC0-1.0"
 
 [[file]]

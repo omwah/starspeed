@@ -44,7 +44,7 @@ R = math.radians
 # The ship's scene of each people, and the speaker whose terrain it is.
 SHIPS = {"vellid_ship": "vellid", "orrow_ship": "orrow", "sesh_ship": "sesh"}
 
-TERRAIN = (1920, 680)
+TERRAIN = (1920, 820)
 EYE = (0, -9.2, 1.6)  # the halls' eye: the speakers' frames were rendered from here
 
 
@@ -74,6 +74,7 @@ def bore(target, loc, radius, depth):
 def staged(build, figure, samples=72):
     """Builds a cabin and stands its speaker in it unseen (its shadow is kept)."""
     build()
+    B.lengthen(TERRAIN[1] - 680)
     cabin = set(bpy.data.objects)
     figure(0)
     for o in bpy.data.objects:

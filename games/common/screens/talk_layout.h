@@ -151,7 +151,11 @@ struct talk_layout {
         int colour = 0, marks_colour = 0;        ///< the words; the page's figure
         int shade_top = 580, shade_bottom = 720; ///< the soft shade behind the words
         int shade_alpha = 200;                   ///< how dark it is at its foot, 0 to 255
-        int choices_top = 736, choice_step = 46; ///< the choices, one to a line
+        /// The replies' area runs from `choices_top` to the bezel; the replies stand as a block in
+        /// its middle, a line `choice_step` below the one before.
+        int choices_top = 736, choice_step = 46;
+        /// The most replies under each other: more go on in a column beside (0: one column).
+        int choice_rows = 0;
         int choice_colour = 0, chosen_colour = 0;
         std::string review_label = "Review"; ///< the button that opens the list
         render::rect review_button{};

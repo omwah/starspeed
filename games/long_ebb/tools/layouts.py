@@ -567,7 +567,8 @@ def talk():
 
 def captions():
     """The talk as a call, which the game shows in place of the panel: the bezel, the scene under its
-    top strip, the two lines of the caption over the foot of the scene and the replies under it. The
+    top strip, the two lines of the caption over the foot of the scene and the replies under it, four
+    to a column (no speech has more than seven). The
     colours are the program's own (240 to 255)."""
     return {
         "bezel_top": 48,
@@ -578,15 +579,16 @@ def captions():
         "light_colour": 252,
         "scene": [0, 48],
         "width": 1200,
-        "bottom": 718,
+        "bottom": 858,
         "line": 48,
         "colour": 250,
         "marks_colour": 247,
-        "shade_top": 578,
-        "shade_bottom": 728,
+        "shade_top": 718,
+        "shade_bottom": 868,
         "shade_alpha": 205,
-        "choices_top": 740,
+        "choices_top": 868,
         "choice_step": 46,
+        "choice_rows": 4,
         "choice_colour": 248,
         "chosen_colour": 252,
         "review_label": "Review",

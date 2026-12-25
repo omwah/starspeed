@@ -355,7 +355,7 @@ def backdrop(src, game, name, how, system=None):
     idx[covered & ~warm] = (first_c + step)[covered & ~warm]
     Q.write_indexed(os.path.join(game, "scenes", "2d", name + ".png"), idx, P, clear=False)
     record = {"kind": "terrain", "picture": name + ".png", "system": system, "space": [1920, 1080],
-              "at": [0, 0], "size": [1920, 680],
+              "at": [0, 0], "size": [1920, 820],
               "turns": [{"first": first_w, "count": 8, "way": 1}, {"first": first_c, "count": 8, "way": -1}]}
     if system is None:
         del record["system"]

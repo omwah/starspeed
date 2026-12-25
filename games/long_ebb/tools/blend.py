@@ -338,6 +338,12 @@ def camera(loc, look=None, lens=35.0, ortho=None, rot=None):
     return o
 
 
+def lengthen(extra):
+    """Has the camera take in `extra` pixels more below a picture 1920 wide, for a render that much
+    higher: what it saw above them stays where it was."""
+    bpy.context.scene.camera.data.shift_y = -extra / 2 / 1920
+
+
 def render(path, width, height, samples=48, clear=False, quick=1, border=None):
     """Renders the scene; `border` (x, y, w, h in pixels from the top left) renders and keeps only
     that part of it."""

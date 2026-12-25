@@ -181,7 +181,7 @@ def screens(game):
     for i, (terrain, speaker) in enumerate((("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"),
                                             ("bridge", "warden"))):
         c = np.full((1080, 1920), ramp("grey", 0), dtype=np.uint8)
-        c[:680] = read(game, "scenes/2d/%s.png" % terrain)
+        c[:680] = read(game, "scenes/2d/%s.png" % terrain)[:680]
         with open(os.path.join(game, "scenes", "2d", speaker + ".json")) as f:
             sj = json.load(f)
         fx, fy, fw, fh = sj["frames"][1]
@@ -278,12 +278,12 @@ def main():
         s = read(game, "scenes/2d/%s.png" % speaker)
         with open(os.path.join(game, "scenes", "2d", speaker + ".json")) as f:
             cells = json.load(f)["frames"]
-        both = np.zeros((680 + 640, 2560), dtype=np.uint8)
-        both[:680, 320:2240] = t
+        both = np.zeros((820 + 640, 2560), dtype=np.uint8)
+        both[:820, 320:2240] = t
         over(both, s[:640, :640], 320 + 640, 20)
         for k in range(4):                     # (the first four frames; the Warden has more)
             x, y, w, h = cells[k * (len(cells) // 4)]
-            both[680:, k * 640:(k + 1) * 640] = s[y:y + h, x:x + w]
+            both[820:, k * 640:(k + 1) * 640] = s[y:y + h, x:x + w]
         pieces.append(rgb(both))
     tile(pieces, 2, (1280, 660)).save(os.path.join(out, "contact_scenes.png"))
     # the three peoples met on a journey: aboard its ship (left) and in its hall (right), each
@@ -298,7 +298,7 @@ def main():
             t = read(game, "scenes/2d/%s.png" % terrain).copy()
             over(t, figure, sj["at"][0], sj["at"][1])
             pieces.append(rgb(t))
-    tile(pieces, 2, (1920, 680)).save(os.path.join(out, "contact_ships.png"))
+    tile(pieces, 2, (1920, 820)).save(os.path.join(out, "contact_ships.png"))
     sheets = ("trade_sheet", "room_parts", "room_marks", "talk_buttons", "cockpit_sheet", "stars_sheet", "planets_sheet")
     pieces = []
     for n in sheets:

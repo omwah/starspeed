@@ -399,7 +399,13 @@
           "maximum": 255
         },
         "choices_top": {
-          "description": "Where the first choice's line begins.",
+          "description": "The top of the choices' area, which runs to the bezel; the choices stand as a block in its middle.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "choice_rows": {
+          "description": "The most choices under each other; more go on in a column beside. 0 or left out: one column.",
           "type": "integer",
           "minimum": 0,
           "maximum": 4096

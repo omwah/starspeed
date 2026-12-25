@@ -66,7 +66,8 @@ constexpr int review_pad = 24;
 } // namespace
 
 render::rect conversation_screen::choice_box(int k) const {
-    return {choices_.x, choices_.y + k * choices_.h, choices_.w, choices_.h};
+    return {choices_.x + k / choice_rows_ * choices_.w, choices_.y + k % choice_rows_ * choices_.h,
+            choices_.w, choices_.h};
 }
 
 void conversation_screen::make_captions(const render::renderer& r) {
@@ -90,12 +91,19 @@ void conversation_screen::make_captions(const render::renderer& r) {
 
 void conversation_screen::place_choices(const render::renderer& r) {
     const auto& look = *captions();
-    // (The choices stand in the middle.)
+    // (The choices stand as one block in the middle of their area, down the first column and
+    // then down the next.)
     int widest = 0;
     for (const auto& item : answers_.items())
         widest = std::max(widest, r.text_width(tr_->label_font, item.label));
     const int w = widest + 2 * choice_mark_room;
-    choices_ = {(tr_->layout.space.width - w) / 2, look.choices_top, w, look.choice_step};
+    const int count = std::max(1, static_cast<int>(answers_.items().size()));
+    choice_rows_ = look.choice_rows > 0 ? look.choice_rows : count;
+    const int columns = (count + choice_rows_ - 1) / choice_rows_;
+    const int deep = tr_->layout.space.height - look.bezel_edge - look.choices_top;
+    const int high = std::min(count, choice_rows_) * look.choice_step;
+    choices_ = {(tr_->layout.space.width - columns * w) / 2,
+                look.choices_top + std::max(0, (deep - high) / 2), w, look.choice_step};
 }
 
 void conversation_screen::refresh_captions(const render::renderer& r) {
