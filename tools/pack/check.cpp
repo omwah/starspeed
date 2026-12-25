@@ -32,6 +32,7 @@
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_module.h"
 #include "games/wide/pack/withheld_screens.h"
+#include "games/wide/room/room_base.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/room_set.h"
@@ -3149,6 +3150,16 @@ private:
         context.shown = path;
         context.kept_from = *set;
         context.kept_shown = set_path;
+        // (A set file a person has taken over from the map is meant to differ: what is told is
+        // that the map now imports to something other than the version they started from.)
+        const auto now = json::parse(*set, nullptr, false);
+        const bool taken = now.is_object() && now.contains("improved_from");
+        std::optional<std::string> base;
+        if (std::error_code error; taken && fs::is_regular_file(dir_ / (set_path + ".base"), error))
+            if (auto kept = read_text(dir_ / (set_path + ".base"))) {
+                base = std::move(*kept);
+                context.kept_from = *base;
+            }
         context.judge_backdrop = false; // (the pictures are judged as pictures)
         const auto made = room_from_tiled(*map, context);
         if (!made) {
@@ -3160,7 +3171,11 @@ private:
                             ", not this file");
             return;
         }
-        const auto now = json::parse(*set, nullptr, false);
+        if (taken) {
+            if (const auto told = games::room::generated_moved_on(set_path, *set, base, made->text))
+                add_warning(set_path, "(file)", *told);
+            return;
+        }
         const auto then = json::parse(made->text, nullptr, false);
         if (now.is_discarded() || now == then)
             return; // (a set file that is not JSON is told as the game reads it)
@@ -3174,6 +3189,24 @@ private:
                         (where.empty() ? std::string("they differ") : "they differ at " + where) +
                         "), and the game reads this file, not the map: import it again (" + again +
                         "), or take the map away");
+    }
+
+    /// A set file a person has made their own, where its generator has since written beside it
+    /// (`<file>.new`) something other than the version they started from.
+    void check_generated_again(const std::string& set_path) {
+        std::error_code error;
+        if (!fs::is_regular_file(dir_ / (set_path + ".new"), error))
+            return;
+        const auto set = read_text(dir_ / set_path);
+        const auto now = read_text(dir_ / (set_path + ".new"));
+        if (!set || !now)
+            return;
+        std::optional<std::string> base;
+        if (fs::is_regular_file(dir_ / (set_path + ".base"), error))
+            if (auto kept = read_text(dir_ / (set_path + ".base")))
+                base = std::move(*kept);
+        if (const auto told = games::room::generated_moved_on(set_path, *set, base, *now))
+            add_warning(set_path, "(file)", *told);
     }
 
     void check_rooms() {
@@ -3191,6 +3224,8 @@ private:
             for (const auto& path : in_folder(folder, ".tmj"))
                 if (!lfs_.contains(vfs::normalise_path(path)))
                     check_tiled_map(path);
+        for (const auto& path : set_files)
+            check_generated_again(path);
         // What names a room: conversations' actions, menu lines and sequence steps (with an entry,
         // `<name>:<entry>`).
         std::vector<std::tuple<std::string, std::string, std::string>> named;

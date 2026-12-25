@@ -658,7 +658,8 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
     if (!in.keys(doc,
                  {"format", "space", "shape", "backdrop", "colour", "outline", "seed", "objects",
-                  "walkable", "walk_behinds", "scale", "actors", "entries", "made_by"},
+                  "walkable", "walk_behinds", "scale", "actors", "entries", "made_by", "made_print",
+                  "improved_from", "base_print"},
                  ""))
         return bad();
     room_set out;
@@ -678,12 +679,14 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
                             "' came with the set file's format 2: say \"format\": 2");
             return bad();
         }
-    // (What made the file, for the editor's sake: the game does nothing with it.)
-    if (const auto made = doc.find("made_by"); made != doc.end() && !made->is_string()) {
-        in.fail("", "'made_by' must be text: the script or tool that writes this file, for "
-                    "example \"tools/bridge_room.py\"");
-        return bad();
-    }
+    // (What made the file and what a person has made of it since, for the studio's and the
+    // generator's sake: the game does nothing with these.)
+    for (const char* key : {"made_by", "made_print", "improved_from", "base_print"})
+        if (const auto made = doc.find(key); made != doc.end() && !made->is_string()) {
+            in.fail("", std::string("'") + key +
+                            "' must be text, for example \"made_by\": \"tools/bridge_room.py\"");
+            return bad();
+        }
     out.space_given = doc.contains("space");
     if (!in.space(doc, out.space, ""))
         return bad();

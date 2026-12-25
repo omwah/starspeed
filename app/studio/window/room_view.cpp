@@ -914,6 +914,18 @@ void room_view::room_inspector() {
     const bool editable = info_["made_by"].is_null();
     if (!editable)
         warn(tr("rooms.made_elsewhere", {info_["made_by"].get<std::string>()}));
+    if (info_["improved_from"].is_string()) {
+        dim(tr("rooms.improved", {info_["improved_from"].get<std::string>()}));
+        // (What changed is in the list of problems below.)
+        if (info_["generated_changed"] == true && ImGui::Button(tr("rooms.seen_new").c_str()))
+            change("room.seen_new", {{"room", room_}});
+    } else if (!editable || info_["changed_by_hand"] == true) {
+        if (editable)
+            dim(tr("rooms.changed_by_hand"));
+        if (ImGui::Button(tr("rooms.improve").c_str()))
+            change("room.take_over", {{"room", room_}});
+        dim(tr("rooms.improve_note"));
+    }
     const auto hand = info_["script"]["hand"].get<std::string>();
     dim(hand.empty() ? tr("rooms.studio_script", {info_["script"]["studio"].get<std::string>()})
                      : tr("rooms.hand_script", {hand}));

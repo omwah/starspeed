@@ -1,5 +1,6 @@
 #include "studio/core/room_model.h"
 
+#include "games/wide/room/room_base.h"
 #include "studio/core/json_edit.h"
 
 #include <algorithm>
@@ -172,8 +173,12 @@ std::string room_script_path(const std::string& name) {
 std::optional<std::string> room_made_by(const project& pack, const std::string& path,
                                         std::string_view text) {
     const auto set = parse_json(text);
-    if (set && set->is_object() && set->contains("made_by") && (*set)["made_by"].is_string())
-        return (*set)["made_by"].get<std::string>();
+    if (set && set->is_object()) {
+        if (set->contains("improved_from") || games::room::changed_since_made(text))
+            return std::nullopt;
+        if (set->contains("made_by") && (*set)["made_by"].is_string())
+            return (*set)["made_by"].get<std::string>();
+    }
     constexpr std::string_view ending = ".json";
     if (!path.ends_with(ending))
         return std::nullopt;

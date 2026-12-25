@@ -1,5 +1,6 @@
 #include "studio/core/room_commands.h"
 
+#include "games/wide/room/room_base.h"
 #include "games/wide/room/room_set.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/preview.h"
@@ -173,7 +174,8 @@ std::string not_the_studios(const room_view& room) {
            (tiled ? "from the Tiled map " : "by ") + *room.made_by + ". " +
            (tiled ? "Change it in Tiled and import it again"
                   : "Change the generator and run it again") +
-           ", or make a copy the studio may change with the command room.copy.";
+           ". Or take this file over with the command room.take_over, which marks it as improved "
+           "so that it is not made again over your changes, or make a copy with room.copy.";
 }
 
 /// `values` laid over the record `one`; a value of null takes its key away.
@@ -197,8 +199,13 @@ result set_thing(studio_session& on, const std::string& command, const room_view
         return refuse("A thing's id cannot be changed. Remove it and add it under the new name.");
     const std::string in = entry ? list_of(room.set, id, {"entries"}) : list_of(room.set, id);
 
-    // (Into the studio's script, where the set file is not the studio's to change.)
-    if (room.made_by) {
+    // (Into the studio's script, where the set file is not the studio's to change, or where the
+    // studio added the thing there.)
+    const bool in_script =
+        !entry && in.empty() && std::ranges::any_of(room.extra(), [&](const json& one) {
+            return one.value("id", std::string()) == id;
+        });
+    if (room.made_by || in_script) {
         if (!in.empty() || entry || values.contains("costume") || values.contains("exit"))
             return refuse(not_the_studios(room) +
                           " The studio can add new objects to this room, and say what a click on "
@@ -510,6 +517,14 @@ bool named_in(const std::string& script, const std::string& id) {
            script.find("'" + id + "'") != std::string::npos;
 }
 
+/// The file `path` of the pack, if it is there.
+core::result<std::optional<std::string>> beside(const project& pack, const std::string& path) {
+    auto there = pack.read(path);
+    if (!there)
+        return std::unexpected(there.error());
+    return std::move(*there);
+}
+
 result info(const project& pack, const room_view& room) {
     std::string hand;
     if (!room.scripts.hand.empty()) {
@@ -567,12 +582,22 @@ result info(const project& pack, const room_view& room) {
     for (const auto& one : room.set.value("entries", json::array()))
         reach(one.value("at", json()), "The entry '" + one.value("id", std::string()) + "'");
 
+    const auto now = beside(pack, room.path + ".new");
+    const auto base = beside(pack, room.path + ".base");
+    if (now && *now && base)
+        if (const auto told = rooms::generated_moved_on(room.path, room.text, *base, **now))
+            problems.push_back(*told);
     json script{{"hand", room.scripts.hand}, {"studio", room_script_path(room.name)}};
     script["studio_is"] = room.scripts.studio ? std::string(owner_words(*room.scripts.studio))
                                               : std::string("not there");
     return json{{"room", room.name},
                 {"file", room.path},
                 {"made_by", room.made_by ? json(*room.made_by) : json()},
+                {"improved_from", room.set.value("improved_from", json())},
+                {"changed_by_hand", rooms::changed_since_made(room.text)},
+                {"generated_changed",
+                 now && *now && base &&
+                     rooms::generated_moved_on(room.path, room.text, *base, **now).has_value()},
                 {"script", script},
                 {"set", room.set},
                 {"things", things},
@@ -605,21 +630,26 @@ core::result<void> free_name(const project& pack, const std::string& to) {
     return {};
 }
 
-result copy_room(studio_session& on, const std::string& command, const room_view& room,
-                 const std::string& to) {
-    if (auto ok = free_name(on.pack, to); !ok)
-        return std::unexpected(ok.error());
-    std::string text = room.text;
-    if (room.set.contains("made_by")) {
-        auto made = json_remove(text, "made_by");
+/// The set file `text` without the marks of what made it.
+core::result<std::string> without_marks(std::string text, const json& set) {
+    for (const char* key : {"made_by", "made_print", "improved_from", "base_print"}) {
+        if (!set.contains(key))
+            continue;
+        auto made = json_remove(text, key);
         if (!made)
             return std::unexpected(made.error());
         text = std::move(*made);
     }
-    // (The things the studio added go into the copy's set file.)
-    json data = room.scripts.data;
+    return text;
+}
+
+/// The set file `text` with the things the studio's script adds to the room.
+core::result<std::string> with_extras(std::string text, const room_view& room) {
     for (const auto& one : room.extra()) {
-        if (!room.set.contains("objects")) {
+        const auto set = parse_json(text);
+        if (!set)
+            return std::unexpected(set.error());
+        if (!set->contains("objects")) {
             auto made = json_set(text, "objects", json::array());
             if (!made)
                 return std::unexpected(made.error());
@@ -630,8 +660,104 @@ result copy_room(studio_session& on, const std::string& command, const room_view
             return std::unexpected(made.error());
         text = std::move(*made);
     }
+    return text;
+}
+
+/// Makes a generated set file a person's: marked as an improved version of what made it, which
+/// is then not to write over it. The version it started from is kept beside it.
+result take_over(studio_session& on, const std::string& command, const room_view& room) {
+    const bool edited = rooms::changed_since_made(room.text);
+    const std::string from = room.made_by ? *room.made_by
+                             : edited     ? room.set.value("made_by", std::string())
+                                          : std::string();
+    if (from.empty())
+        return refuse("The room " + room.name + " is already yours to change: nothing makes " +
+                      room.path + " again.");
+    // (Changed by hand before it was taken over: the version it started from is the one its
+    // fingerprint names, and is kept only where a copy of that is still about.)
+    const std::string origin =
+        edited ? room.set.value("made_print", std::string()) : rooms::version_of(room.text);
+    std::optional<std::string> base;
+    if (!edited)
+        base = room.text;
+    else
+        for (const char* ending : {".base", ".new"}) {
+            auto there = beside(on.pack, room.path + ending);
+            if (!there)
+                return std::unexpected(there.error());
+            if (*there && rooms::version_of(**there) == origin) {
+                base = std::move(*there);
+                break;
+            }
+        }
+    // (Added first, so that the marks stand where the old ones stood or after them.)
+    auto marked = json_set(room.text, "improved_from", from);
+    if (marked)
+        marked = json_set(*marked, "base_print", origin);
+    if (!marked)
+        return std::unexpected(marked.error());
+    for (const char* key : {"made_by", "made_print"}) {
+        if (!room.set.contains(key))
+            continue;
+        auto made = json_remove(*marked, key);
+        if (!made)
+            return std::unexpected(made.error());
+        marked = std::move(*made);
+    }
+    auto merged = with_extras(std::move(*marked), room);
+    if (!merged)
+        return std::unexpected(merged.error());
+    auto formed = with_format(std::move(*merged));
+    if (!formed)
+        return std::unexpected(formed.error());
+    std::vector<std::pair<std::string, std::string>> after{{room.path, std::move(*formed)}};
+    if (base)
+        after.emplace_back(room.path + ".base", std::move(*base));
+    if (!room.extra().empty()) {
+        json data = room.scripts.data;
+        data.erase("objects");
+        const auto script = script_of(room, data);
+        if (!script)
+            return std::unexpected(script.error());
+        after.push_back(*script);
+    }
+    return hold(on, command, std::move(after), {{"improved_from", from}});
+}
+
+/// The person has looked at what the generator makes now: that is the version their own is
+/// compared with from here on.
+result seen_new(studio_session& on, const std::string& command, const room_view& room) {
+    if (!room.set.contains("improved_from"))
+        return refuse("The room " + room.name +
+                      " is not marked as an improved version. The command room.take_over marks "
+                      "it.");
+    auto now = beside(on.pack, room.path + ".new");
+    if (!now)
+        return std::unexpected(now.error());
+    if (!*now)
+        return refuse("There is no " + room.path +
+                      ".new to have looked at. The generator writes it when it is run.");
+    auto marked = json_set(room.text, "base_print", rooms::version_of(**now));
+    if (!marked)
+        return std::unexpected(marked.error());
+    return hold(on, command,
+                {{room.path, std::move(*marked)}, {room.path + ".base", std::move(**now)}});
+}
+
+result copy_room(studio_session& on, const std::string& command, const room_view& room,
+                 const std::string& to) {
+    if (auto ok = free_name(on.pack, to); !ok)
+        return std::unexpected(ok.error());
+    auto text = without_marks(room.text, room.set);
+    if (!text)
+        return std::unexpected(text.error());
+    // (The things the studio added go into the copy's set file.)
+    auto merged = with_extras(std::move(*text), room);
+    if (!merged)
+        return std::unexpected(merged.error());
+    json data = room.scripts.data;
     data.erase("objects");
-    auto formed = with_format(std::move(text));
+    auto formed = with_format(std::move(*merged));
     if (!formed)
         return std::unexpected(formed.error());
     const auto script = std::pair{room_script_path(to),
@@ -776,6 +902,14 @@ const std::vector<command>& commands() {
          true,
          "what happens by itself in a room, or sets it",
          {room, {"triggers", type::list, false, "[{\"when\": \"enter\", \"steps\": [...]}]"}}},
+        {"room.take_over",
+         true,
+         "makes a generated room yours to change, marked as an improved version",
+         {room}},
+        {"room.seen_new",
+         true,
+         "says you have looked at what the generator makes now for an improved room",
+         {room}},
         {"room.copy",
          true,
          "copies a room as a new room the studio owns",
@@ -847,6 +981,10 @@ result run(studio_session& on, const command& called, const json& args) {
                      args.contains("steps") ? &args["steps"] : nullptr);
     if (name == "room.triggers")
         return triggers(on, name, *room, args.contains("triggers") ? &args["triggers"] : nullptr);
+    if (name == "room.take_over")
+        return take_over(on, name, *room);
+    if (name == "room.seen_new")
+        return seen_new(on, name, *room);
     if (name == "room.copy")
         return copy_room(on, name, *room, text_arg(args, "to"));
     return try_room(on, *room, args);

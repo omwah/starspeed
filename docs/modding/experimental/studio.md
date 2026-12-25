@@ -72,6 +72,7 @@ The movements, words and sounds of a hand-written script are not copied. The gam
 | `room.set` | the room's own keys: `outline`, `backdrop`, `walkable`, `walk_behinds`, `scale` |
 | `room.click` | the steps a click on a thing takes (without `steps`, shows them; an empty list takes them away) |
 | `room.triggers` | what happens by itself: as the room is entered, or again and again |
+| `room.take_over`, `room.seen_new` | makes a generated room yours; says you have looked at what is made now |
 | `room.copy`, `room.new` | a room of the studio's own, from another room or on a picture of `pictures/` |
 | `room.try` | a picture of the room after a click on a thing, as the game plays it |
 
@@ -94,9 +95,19 @@ data in its second line. Where a script a person wrote registers the room, the s
 do, the person's script wins), and it cannot declare talks.
 
 **Set files made by something else.** A set file with `made_by` (a generator writes it) or with a Tiled map beside it
-(`rooms/<name>.tmj`) would be written over, so the studio never changes it. New objects for such a room go into the
-studio's script; moving or removing what is there is done in the generator or in Tiled, or in a copy (`room.copy`
-takes the `made_by` away and leaves the map behind).
+(`rooms/<name>.tmj`) would be written over, so the studio does not change it as it stands. New objects for such a
+room go into the studio's script.
+
+**Improving a generated room.** `room.take_over` (**Improve this room** in the window) makes the set file yours:
+`made_by` gives way to `"improved_from"`, the studio changes it freely, and a copy of the version you started from is
+kept beside it as `rooms/<name>.json.base`, named by `base_print`. The generator then leaves your file alone and
+writes what it makes now as `rooms/<name>.json.new`; so does `starspeed-pack room import` for a Tiled map. A
+generator that records a fingerprint (`made_print`) treats a file changed by hand in any editor the same way.
+
+When what is made now is no longer the version you started from, the generator, `check` and `room.info` say so and
+name what was changed, added or taken away. Nothing is merged: copy what you want into your file, then run
+`room.seen_new` (**I have looked at the new version**) so that the newer version is the one compared with. The studio
+and the pack check see a generator's changes only once it has been run; for a Tiled map the check imports it itself.
 
 ## The window
 
