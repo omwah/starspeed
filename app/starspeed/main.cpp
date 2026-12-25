@@ -36,6 +36,8 @@
 #include "games/common/present/graphics_report.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
+#include "games/common/screens/form_view.h"
+#include "games/common/screens/mod_page.h"
 #include "games/common/screens/controls_test.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
@@ -633,6 +635,7 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
     auto& stack = session.screens();
     while (!stack.empty())
         stack.pop();
+    const bool mods = made->name().starts_with("mod.");
     stack.push(std::move(made));
     std::string wrong;
     bool open = true;
@@ -640,6 +643,14 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
         open = session.tick() && !stack.empty();
     if (open)
         wrong = one_colour_in(session.draw());
+    else if (mods)
+        wrong = "the page closed as it opened (the error stream says what is wrong with it)";
+    // (A form is also looked at for what does not fit on it.)
+    if (const auto* const page =
+            open ? dynamic_cast<const games::screens::mod_page_screen*>(stack.top()) : nullptr;
+        wrong.empty() && page && page->form())
+        for (const auto& beyond : page->form()->beyond(session.renderer(), session.font()))
+            wrong += (wrong.empty() ? "" : " ") + beyond;
     while (!stack.empty())
         stack.pop();
     return wrong;

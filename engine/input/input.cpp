@@ -80,7 +80,7 @@ void input_state::handle(const input_event& e) {
         }
     }
     if (e.pressed && !held_.contains(e.code))
-        pressed_codes_.insert(e.code), ++press_counts_[e.code];
+        pressed_codes_.insert(e.code), ordered_codes_.push_back(e.code), ++press_counts_[e.code];
     if (e.pressed)
         held_.insert(e.code);
     else
@@ -104,6 +104,7 @@ void input_state::ignore_held() {
 void input_state::swallow_presses() {
     pressed_.clear();
     pressed_codes_.clear();
+    ordered_codes_.clear();
     press_counts_.clear();
     any_pressed_ = false;
 }
@@ -113,6 +114,7 @@ void input_state::end_tick() {
     released_.clear();
     repeated_.clear();
     pressed_codes_.clear();
+    ordered_codes_.clear();
     press_counts_.clear();
     const auto rest = [](int value, int by) { return value - divided(value, by) * by; };
     steer_part_x_ =

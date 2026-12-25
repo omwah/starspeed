@@ -115,6 +115,9 @@ public:
     }
     /// Every input that went down since the last `end_tick`.
     const std::set<input_code>& codes_pressed() const { return pressed_codes_; }
+    /// The same in the order they went down (one let go and pressed again within the tick is there
+    /// twice): what is typed.
+    const std::vector<input_code>& codes_in_order() const { return ordered_codes_; }
     /// Whether the input named `code` is held now, whatever it is bound to.
     bool code_down(const input_code& code) const { return held_.contains(code) && !ignored_.contains(code); }
     /// The space the pointer is told in. When it changes the pointer stays at the same place of the
@@ -180,6 +183,7 @@ private:
     std::set<input_code> ignored_; ///< held, but not since the screen changed (see `ignore_held`)
     std::set<std::string> pressed_, released_, repeated_;
     std::set<input_code> pressed_codes_;
+    std::vector<input_code> ordered_codes_;
     std::map<input_code, int> press_counts_; ///< how many times each of them went down
     pointer_space space_;
     // (Positions and movements are kept in pixels of the picture.)

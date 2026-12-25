@@ -2,11 +2,10 @@
 
 #include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
+#include "games/common/ui/control_schemes.h"
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
-#include <array>
-#include <charconv>
 #include <nlohmann/json.hpp>
 #include <utility>
 
@@ -18,180 +17,11 @@ using nlohmann::json;
 
 constexpr const char* file_name = "layouts/controls_test.json";
 
-/// What each palette entry of a picture is drawn as.
-using tint_map = std::array<std::uint8_t, 256>;
-
-bool read_picture(sequence::json_reader& in, const sequence::picture_source& from, const json& at,
-                  std::string_view key, std::shared_ptr<const content::image>& out,
-                  const std::string& where) {
-    std::string name;
-    if (!in.words(at, key, name, where, false, true))
-        return false;
-    if (name.empty())
-        return true;
-    out = from(name);
-    if (!out || out->format != content::pixel_format::indexed8 || !out->pal)
-        return in.fail(where,
-                       "pictures/" + name + ".png is not there, or is not a palette picture");
-    return true;
-}
-
-bool read_cut(sequence::json_reader& in, const json& at, render::rect& out,
-              const std::string& where) {
-    const auto found = at.find("cut");
-    if (found == at.end() || !found->is_array() || found->size() != 4)
-        return in.fail(where,
-                       "'cut' must be a list of four numbers, the x, y, width and height of a "
-                       "part of the picture, for example [0, 0, 16, 16].");
-    for (const auto& v : *found)
-        if (!sequence::whole_between(v, 0, 4096))
-            return in.fail(where,
-                           "each of the four numbers of 'cut' must be a whole number from 0 to "
-                           "4096, for example [0, 0, 16, 16].");
-    out = {(*found)[0].get<int>(), (*found)[1].get<int>(), (*found)[2].get<int>(),
-           (*found)[3].get<int>()};
-    return true;
-}
-
-/// A colour: an entry of the palette, -1 for none, or the name of one of the theme's.
-bool read_colour(sequence::json_reader& in, const json& at, std::string_view key,
-                 const ui::control_theme& theme, int& out, const std::string& where) {
-    const auto found = at.find(key);
-    if (found == at.end() || !found->is_string())
-        return in.number(at, key, -1, 255, out, where);
-    const auto name = found->get<std::string>();
-    const auto named = theme.find(name);
-    if (named == theme.end())
-        return in.fail(where, "'" + name + "' is not a colour of the theme");
-    out = named->second;
-    return true;
-}
-
-/// A `theme`, over what `out` holds.
-bool read_theme(sequence::json_reader& in, const json& at, ui::control_theme& out,
-                const std::string& where) {
-    const auto theme = at.find("theme");
-    if (theme == at.end())
-        return true;
-    if (!theme->is_object())
-        return in.fail(where, "'theme' must be colours by name");
-    for (const auto& [name, value] : theme->items()) {
-        const auto named = out.find(name);
-        if (named == out.end())
-            return in.fail(where + ".theme", "'" + name + "' is not a colour of the theme");
-        if (!in.number(*theme, name, -1, 255, named->second, where + ".theme"))
-            return false;
-    }
-    return true;
-}
-
-/// A `tint`: which colour of the theme each colour of a picture is drawn in.
-bool read_tint(sequence::json_reader& in, const json& at, const ui::control_theme& theme,
-               tint_map& out, const std::string& where) {
-    for (int i = 0; i < 256; ++i)
-        out[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
-    const auto tint = at.find("tint");
-    if (tint == at.end())
-        return true;
-    if (!tint->is_object())
-        return in.fail(where, "'tint' must be colours by a picture's palette entry");
-    for (const auto& [entry, value] : tint->items()) {
-        int from = 0, to = 0;
-        const auto [end, error] = std::from_chars(entry.data(), entry.data() + entry.size(), from);
-        if (error != std::errc{} || end != entry.data() + entry.size() || from < 1 || from > 255)
-            return in.fail(where + ".tint", "'" + entry + "' is not a palette entry from 1 to 255");
-        if (!read_colour(in, *tint, entry, theme, to, where + ".tint"))
-            return false;
-        out[static_cast<std::size_t>(from)] = static_cast<std::uint8_t>(std::max(to, 0));
-    }
-    return true;
-}
-
-std::shared_ptr<const content::image> tinted(const std::shared_ptr<const content::image>& picture,
-                                             const tint_map& tint) {
-    auto out = std::make_shared<content::image>(*picture);
-    for (auto& p : out->pixels)
-        p = tint[p];
-    return out;
-}
-
-bool read_state(sequence::json_reader& in, const sequence::picture_source& from, const json& at,
-                const ui::control_theme& theme, ui::state_look& out, const std::string& where) {
-    if (!in.keys(at, {"text", "fill", "frame", "mark", "picture", "cut", "border", "tint"}, where))
-        return false;
-    for (const auto& [key, to] : {std::pair{"text", &out.text}, std::pair{"fill", &out.fill},
-                                  std::pair{"frame", &out.frame}, std::pair{"mark", &out.mark}}) {
-        if (!at.contains(key))
-            continue;
-        int colour = 0;
-        if (!read_colour(in, at, key, theme, colour, where))
-            return false;
-        *to = colour;
-    }
-    std::shared_ptr<const content::image> sheet;
-    if (!read_picture(in, from, at, "picture", sheet, where))
-        return false;
-    if (sheet) {
-        render::rect cut{};
-        int border = 1;
-        tint_map tint{};
-        if (!read_cut(in, at, cut, where) || !in.number(at, "border", 1, 64, border, where) ||
-            !read_tint(in, at, theme, tint, where))
-            return false;
-        out.picture = ui::cut_stretched(*tinted(sheet, tint), cut, border);
-        if (!out.picture)
-            return in.fail(
-                where, "the 'cut' does not fit: it must lie inside the picture, and be wider and "
-                       "higher than twice the 'border'.");
-    }
-    return true;
-}
-
-bool read_skin(sequence::json_reader& in, const sequence::picture_source& from, const json& at,
-               const json& file, controls_test_skin& out, const std::string& where) {
-    if (!in.keys(at, {"name", "row", "pad", "gap", "clear", "backdrop", "tint", "theme", "looks"},
-                 where))
-        return false;
-    // (The skin's own colours, and the file's over them: the one place a pack changes both.)
-    auto theme = ui::default_theme();
-    if (!read_theme(in, at, theme, where) || !read_theme(in, file, theme, "the file"))
-        return false;
-    out.looks = ui::themed_skin(theme);
-    out.clear = theme.at("background");
-    tint_map tint{};
-    if (!in.words(at, "name", out.name, where, true) ||
-        !in.number(at, "row", 8, 100, out.looks.row, where) ||
-        !in.number(at, "pad", 0, 32, out.looks.pad, where) ||
-        !in.number(at, "gap", 0, 32, out.looks.gap, where) ||
-        (at.contains("clear") && !read_colour(in, at, "clear", theme, out.clear, where)) ||
-        !read_tint(in, at, theme, tint, where) ||
-        !read_picture(in, from, at, "backdrop", out.backdrop, where))
-        return false;
-    if (out.backdrop)
-        out.backdrop = tinted(out.backdrop, tint);
-    const auto looks = at.find("looks");
-    if (looks == at.end())
-        return true;
-    if (!looks->is_object())
-        return in.fail(where, "'looks' must be looks by the name of a control's part");
-    for (const auto& [name, look] : looks->items()) {
-        const std::string at_look = where + ".looks." + name;
-        if (!in.keys(look, {"normal", "focused", "held", "greyed"}, at_look))
-            return false;
-        constexpr const char* states[] = {"normal", "focused", "held", "greyed"};
-        auto& kept = out.looks.looks[name];
-        for (std::size_t i = 0; i < ui::control_states; ++i)
-            if (look.contains(states[i]) && !read_state(in, from, look.at(states[i]), theme,
-                                                        kept[i], at_look + "." + states[i]))
-                return false;
-    }
-    return true;
-}
-
 } // namespace
 
 core::result<controls_test_setup> read_controls_test(const controls_test_files& files,
-                                                     const sequence::picture_source& from) {
+                                                     const sequence::picture_source& pictures) {
+    const auto from = once_each(pictures);
     const auto bytes = files(file_name);
     if (!bytes)
         return core::fail(core::errc::not_found,
@@ -205,44 +35,73 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
     controls_test_setup out;
     render::rect area{};
     const auto read = [&] {
-        if (!in.keys(doc, {"space", "shape", "area", "palette", "icon", "theme", "skins"},
+        if (!in.keys(doc, {"space", "shape", "area", "palette", "icon", "theme", "scheme", "skins"},
                      "the file") ||
             !in.space(doc, out.space, "the file"))
             return false;
         if (!doc.contains("area") || !doc.at("area").is_object())
-            return in.fail("area", "'area' must be given");
-        if (!read_cut(in, doc.at("area"), area, "area") ||
-            !read_picture(in, from, doc, "palette", out.palette, "the file"))
+            return in.fail("area", "'area' is needed: the part of the page the controls are laid out in, "
+                                   "for example {\"cut\": [20, 20, 600, 320]}.");
+        if (!read_control_cut(in, doc.at("area"), area, "area") ||
+            !read_control_picture(in, from, doc, "palette", out.palette, "the file"))
             return false;
         out.area = area;
         if (const auto icon = doc.find("icon"); icon != doc.end()) {
             render::rect cut{};
             std::shared_ptr<const content::image> sheet;
-            if (!read_picture(in, from, *icon, "picture", sheet, "icon") ||
-                !read_cut(in, *icon, cut, "icon"))
+            if (!read_control_picture(in, from, *icon, "picture", sheet, "icon") ||
+                !read_control_cut(in, *icon, cut, "icon"))
                 return false;
-            if (!sheet || cut.w < 1 || cut.h < 1 || cut.x + cut.w > sheet->width ||
-                cut.y + cut.h > sheet->height)
+            out.icon = sheet ? cut_out(*sheet, cut) : nullptr;
+            if (!out.icon)
                 return in.fail(
                     "icon",
                     "the 'cut' does not fit: give x, y, width and height of a part that lies "
                     "inside the picture, at least 1 wide and high.");
-            content::image part;
-            part.width = cut.w, part.height = cut.h;
-            for (int y = cut.y; y < cut.y + cut.h; ++y) {
-                const auto* row =
-                    sheet->pixels.data() + static_cast<std::size_t>(y) * sheet->width + cut.x;
-                part.pixels.insert(part.pixels.end(), row, row + cut.w);
-            }
-            out.icon = std::make_shared<const content::image>(std::move(part));
         }
         const auto skins = doc.find("skins");
         if (skins == doc.end() || !skins->is_array() || skins->empty() || skins->size() > 8)
-            return in.fail("skins", "'skins' must be a list of 1 to 8");
+            return in.fail("skins", "'skins' must be a list of 1 to 8 skins, each written here or the "
+                                    "name of a file of layouts/control_skins/, for example "
+                                    "[\"pictures\"].");
+        look_colours colours;
+        colours.palette = out.palette ? &*out.palette->pal : nullptr;
+        colours.over = &doc;
+        if (!in.words(doc, "scheme", colours.scheme, "the file"))
+            return false;
+        if (!colours.scheme.empty() && ui::scheme_index(colours.scheme) < 0)
+            return in.fail("the file", "'scheme': " + ui::no_such_scheme(colours.scheme));
+        // (A skin is written here, or named: a file of layouts/control_skins/.)
+        std::vector<json> written;
         for (std::size_t i = 0; i < skins->size(); ++i) {
-            out.skins.emplace_back();
-            if (!read_skin(in, from, (*skins)[i], doc, out.skins.back(),
-                           "skins[" + std::to_string(i) + "]"))
+            const auto& skin = (*skins)[i];
+            if (!skin.is_string()) {
+                written.push_back(skin);
+                continue;
+            }
+            auto read_file = read_control_skin_file(files, skin.get<std::string>());
+            if (!read_file)
+                return in.fail("skins[" + std::to_string(i) + "]", read_file.error().message);
+            written.push_back(std::move(*read_file));
+        }
+        const auto read_all = [&](std::vector<controls_test_skin>& into) {
+            for (std::size_t i = 0; i < written.size(); ++i) {
+                into.emplace_back();
+                if (!read_controls_look(in, from, written[i], colours, into.back(),
+                                        "skins[" + std::to_string(i) + "]", true))
+                    return false;
+            }
+            return true;
+        };
+        if (!read_all(out.skins))
+            return false;
+        out.scheme = std::max(0, ui::scheme_index(colours.scheme));
+        if (!colours.palette)
+            return true;
+        for (const auto& scheme : ui::control_schemes()) {
+            colours.scheme = scheme.name;
+            out.schemes.emplace_back();
+            if (!read_all(out.schemes.back()))
                 return false;
         }
         return true;
@@ -284,7 +143,7 @@ ui::control_page controls_test_screen::describe() const {
         page.scroll("Crates", 6);
         for (int i = 1; i <= 12; ++i) {
             const auto name = "Crate " + std::to_string(i);
-            page.line(name, {name}, {1});
+            page.line(name, {name}, {1}, {.chosen = name == values_.crate});
         }
         page.end();
         page.end();
@@ -298,7 +157,8 @@ ui::control_page controls_test_screen::describe() const {
                      {"Glassware", "30", "0"}, {"Copper wire", "18", "5"},
                      {"Moss tea", "9", "1"},   {"Spun cloth", "22", "2"}};
         for (const auto& g : goods)
-            page.line(g.item, {g.item, g.price, g.held}, shares);
+            page.line(g.item, {g.item, g.price, g.held}, shares,
+                      {.chosen = g.item == values_.good});
         page.end();
         page.end();
         page.end();
@@ -314,6 +174,16 @@ ui::control_page controls_test_screen::describe() const {
         page.end();
         page.words("This page shows the controls. Escape leaves it. The pointer, the keys and a "
                    "pad all work them.");
+    }
+    // (At the foot of the page, so that nothing above it moves.)
+    if (!setup_.schemes.empty()) {
+        std::vector<std::string> schemes;
+        for (const auto& s : ui::control_schemes())
+            schemes.emplace_back(s.label);
+        const auto& a = setup_.area;
+        const int high = skin().looks.row;
+        page.choice("Scheme", std::move(schemes), values_.scheme,
+                    {.at = render::rect{a.x, a.y + a.h - high, a.w, high}});
     }
     return page;
 }
@@ -335,12 +205,18 @@ ui::screen_action controls_test_screen::update(ui::screen_context& ctx) {
             break;
         case ui::control_event::kind::chosen:
             values_.last = name;
+            if (e.id.find("/Crates/") != std::string::npos)
+                values_.crate = name;
+            else if (e.id.find("/Goods/") != std::string::npos)
+                values_.good = name;
             if (name == "Reset name")
                 values_.ship = controls_test_values{}.ship;
             break;
         case ui::control_event::kind::changed:
             if (name == "Skin")
                 values_.skin = e.value;
+            else if (name == "Scheme")
+                values_.scheme = e.value;
             else if (name == "Page")
                 values_.tab = e.value;
             else if (name == "Sail")

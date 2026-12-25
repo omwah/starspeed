@@ -216,7 +216,7 @@ warns about a name that is not an action, and about a code bound to two actions 
 
 Codes are:
 
-- `key:<name>`: the key's name in lower case, with spaces and hyphens written as `_` (`key:return`, `key:left_shift`,
+- `key:<name>`: the key's name in lower case, with spaces and hyphens written as `_` (`key:return`, `key:w`, `key:left_shift`,
   `key:keypad_8`; the minus key is `key:_`);
 - `mouse:left` and `mouse:right`, and `mouse:wheel_up` and `mouse:wheel_down` (a notch of the wheel each way:
   pressed and let go at once, and no action is bound to them by default);

@@ -179,6 +179,11 @@ std::string mistake_in(const control_node& node, const std::string& path,
     return {};
 }
 
+/// Whether what has been held for `ticks` acts again in this one.
+bool repeats(int ticks) {
+    return ticks >= repeat_after && (ticks - repeat_after) % repeat_every == 0;
+}
+
 constexpr int line_gap = 1; ///< between the lines of a scrolling area
 
 } // namespace
@@ -223,7 +228,9 @@ void control_set::lay_out(const render::renderer& r, const content::font& font,
     whole_ = area;
     placed_.clear();
     scrollers_.clear();
-    place(page_->root(), area, {}, {});
+    placed_control in;
+    in.room = area;
+    place(page_->root(), area, {}, in);
 }
 
 int control_set::width_of(const control_node& node) const {
@@ -236,6 +243,26 @@ int control_set::width_of(const control_node& node) const {
     default:
         return words + 2 * pad_ + 2 * pad_; // (the mark's room too)
     }
+}
+
+std::vector<int> control_set::widths_in_row(const control_node& row, int width) const {
+    std::vector<int> out;
+    int left = width, count = 0, fills = 0;
+    for (const auto& child : row.children) {
+        const int own = child.options.at                     ? 0
+                        : child.options.width == fill_width ? 0
+                        : child.options.width > 0           ? child.options.width
+                                                            : width_of(child);
+        out.push_back(own);
+        if (child.options.at)
+            continue;
+        left -= own + (count++ > 0 ? gap_ : 0);
+        fills += child.options.width == fill_width;
+    }
+    for (std::size_t i = 0; i < out.size(); ++i)
+        if (const auto& o = row.children[i].options; !o.at && o.width == fill_width)
+            out[i] = std::max(0, left) / fills;
+    return out;
 }
 
 int control_set::height_of(const control_node& node, int width) const {
@@ -262,14 +289,14 @@ int control_set::height_of(const control_node& node, int width) const {
     }
     case control_kind::row: {
         int high = 0;
-        for (const auto& child : node.children)
-            high = std::max(
-                high,
-                height_of(child, width / std::max<int>(1, static_cast<int>(node.children.size()))));
+        const auto widths = widths_in_row(node, width);
+        for (std::size_t i = 0; i < widths.size(); ++i)
+            high = std::max(high, height_of(node.children[i], widths[i]));
         return high;
     }
     case control_kind::grid: {
-        const int n = static_cast<int>(node.children.size());
+        const int n = static_cast<int>(std::ranges::count_if(
+            node.children, [](const control_node& child) { return !child.options.at; }));
         const int rows = (n + node.count - 1) / node.count;
         return rows * row_ + std::max(0, rows - 1) * gap_;
     }
@@ -288,14 +315,20 @@ void control_set::place(const control_node& node, const render::rect& area, cons
             n.kind == control_kind::panel || n.kind == control_kind::scroll || takes_focus(n.kind);
         return !named || name.empty() ? path : path.empty() ? name : path + "/" + name;
     };
-    const auto put = [&](const control_node& n, render::rect where, const placed_control& from) {
+    const auto put = [&](const control_node& n, render::rect where, placed_control from) {
         if (n.options.at)
-            where = *n.options.at;
+            where = from.room = *n.options.at;
+        // (Greyed by itself or by what it is in; the nearest reason given is the one told.)
+        if (!n.options.enabled) {
+            from.enabled = false;
+            if (!n.options.why.empty())
+                from.why = n.options.why;
+        }
         const bool container = n.kind == control_kind::column || n.kind == control_kind::row ||
                                n.kind == control_kind::grid || n.kind == control_kind::scroll ||
                                n.kind == control_kind::panel;
         if (container) {
-            if (n.kind == control_kind::panel) {
+            if (n.kind == control_kind::panel || n.kind == control_kind::scroll) {
                 placed_control c = from;
                 c.node = &n, c.id = child_path(n), c.area = where;
                 placed_.push_back(std::move(c));
@@ -303,31 +336,26 @@ void control_set::place(const control_node& node, const render::rect& area, cons
             place(n, where, child_path(n), from);
             return;
         }
-        placed_control c = from;
+        placed_control c = std::move(from);
         c.node = &n;
         c.id = child_path(n);
         c.area = c.shown ? where : render::rect{};
-        c.enabled = n.options.enabled;
         c.focusable = c.enabled && takes_focus(n.kind);
         placed_.push_back(std::move(c));
     };
 
     if (node.kind == control_kind::row) {
-        const int count = static_cast<int>(node.children.size());
-        int left = area.w - std::max(0, count - 1) * gap_, fills = 0;
-        for (const auto& child : node.children)
-            if (child.options.width == fill_width)
-                ++fills;
-            else
-                left -= child.options.width > 0 ? child.options.width : width_of(child);
-        const int share = fills ? std::max(0, left) / fills : 0;
+        const auto widths = widths_in_row(node, area.w);
         placed_control from = in;
         from.row_group = static_cast<int>(placed_.size());
         int x = area.x;
-        for (const auto& child : node.children) {
-            const int w = child.options.width == fill_width ? share
-                          : child.options.width > 0         ? child.options.width
-                                                            : width_of(child);
+        for (std::size_t i = 0; i < widths.size(); ++i) {
+            const auto& child = node.children[i];
+            const int w = widths[i];
+            if (child.options.at) {
+                put(child, {}, in);
+                continue;
+            }
             put(child, {x, area.y, w, std::max(1, height_of(child, w))}, from);
             x += w + gap_;
         }
@@ -335,10 +363,15 @@ void control_set::place(const control_node& node, const render::rect& area, cons
         const int w = (area.w - (node.count - 1) * gap_) / node.count;
         placed_control from = in;
         from.in_grid = true;
-        for (std::size_t i = 0; i < node.children.size(); ++i) {
-            const int column = static_cast<int>(i) % node.count;
-            const int line = static_cast<int>(i) / node.count;
-            put(node.children[i],
+        int cell = 0;
+        for (const auto& child : node.children) {
+            if (child.options.at) {
+                put(child, {}, in);
+                continue;
+            }
+            const int column = cell % node.count, line = cell / node.count;
+            ++cell;
+            put(child,
                 {area.x + column * (w + gap_), area.y + line * (row_ + gap_), w, row_}, from);
         }
     } else if (node.kind == control_kind::scroll) {
@@ -361,6 +394,7 @@ void control_set::place(const control_node& node, const render::rect& area, cons
             put(node.children[static_cast<std::size_t>(i)],
                 {area.x, area.y + (i - first) * (row_ + line_gap), w, row_}, from);
         }
+        scrollers_[static_cast<std::size_t>(group)].end = placed_.size();
     } else {
         const bool panel = node.kind == control_kind::panel;
         const int x = area.x + (panel ? pad_ : 0), w = area.w - (panel ? 2 * pad_ : 0);
@@ -388,6 +422,8 @@ int control_set::index_of(std::string_view id) const {
 }
 
 const placed_control* control_set::find(std::string_view id) const {
+    if (const int at = index_of(id); at >= 0)
+        return &placed_[static_cast<std::size_t>(at)];
     for (const auto& c : placed_)
         if (c.id == id)
             return &c;
@@ -395,11 +431,24 @@ const placed_control* control_set::find(std::string_view id) const {
 }
 
 int control_set::under(int x, int y) const {
-    for (std::size_t i = 0; i < placed_.size(); ++i)
-        if (const auto& c = placed_[i];
-            c.shown && takes_focus(c.node->kind) && inside(c.area, x, y))
-            return static_cast<int>(i);
+    // (The last placed is drawn over the others; a panel hides what is under it.)
+    for (std::size_t i = placed_.size(); i-- > 0;)
+        if (const auto& c = placed_[i]; c.shown && inside(c.area, x, y)) {
+            if (takes_focus(c.node->kind))
+                return static_cast<int>(i);
+            if (c.node->kind == control_kind::panel)
+                return -1;
+        }
     return -1;
+}
+
+bool control_set::covered(std::size_t after, int x, int y) const {
+    for (std::size_t i = after; i < placed_.size(); ++i)
+        if (const auto& c = placed_[i];
+            c.shown && (takes_focus(c.node->kind) || c.node->kind == control_kind::panel) &&
+            inside(c.area, x, y))
+            return true;
+    return false;
 }
 
 void control_set::focus_on(std::string_view id) {
@@ -435,7 +484,7 @@ int control_set::scrolled(std::string_view id) const {
 std::string control_set::tip_of() const {
     const auto says = [this](const std::string& id) {
         const auto* c = find(id);
-        return c && c->shown && !(c->enabled ? c->node->options.tip : c->node->options.why).empty();
+        return c && c->shown && !(c->enabled ? c->node->options.tip : c->why).empty();
     };
     if (pointer_hover_ && says(hover_))
         return hover_;
@@ -589,6 +638,7 @@ void control_set::activate(int at, std::vector<control_event>& out) {
         break;
     case control_kind::text_field:
         typing_ = c.id;
+        erase_ticks_ = -1;
         break;
     default:
         break;
@@ -604,6 +654,9 @@ void control_set::click(int at, int x, std::vector<control_event>& out) {
             dragging_ = c.id;
             slide(c, x, out);
         }
+    } else if (n.kind == control_kind::button) {
+        // (It acts as the pointer is let go over it: sliding off first takes the press back.)
+        pressing_ = c.id;
     } else if (n.kind == control_kind::choice) {
         // (The arrow before the value goes back; anywhere else goes on.)
         const int middle = c.area.x + c.area.w / 2;
@@ -625,8 +678,9 @@ void control_set::type(const input::input_state& in, std::vector<control_event>&
     const auto& c = placed_[static_cast<std::size_t>(at)];
     std::string text = c.node->text;
     const bool shift = in.code_down("key:left_shift") || in.code_down("key:right_shift");
-    for (const auto& code : in.codes_pressed()) {
+    for (const auto& code : in.codes_in_order()) {
         if (code == "key:backspace") {
+            erase_ticks_ = 0;
             if (!text.empty())
                 text.pop_back();
             continue;
@@ -638,12 +692,20 @@ void control_set::type(const input::input_state& in, std::vector<control_event>&
             const char k = code[4];
             if (k >= 'a' && k <= 'z')
                 letter = shift ? static_cast<char>(k - 'a' + 'A') : k;
-            else if ((k >= '0' && k <= '9') || k == '.' || k == '-' || k == '\'')
+            else if (k == '_') // (the minus key's code: a code has no '-' of its own)
+                letter = shift ? '_' : '-';
+            else if ((k >= '0' && k <= '9') || k == '.' || k == '\'')
                 letter = k;
         }
         if (letter && static_cast<int>(text.size()) < c.node->count)
             text.push_back(letter);
     }
+    // (Held, it goes on erasing, as a held direction goes on moving.)
+    if (!in.code_down("key:backspace"))
+        erase_ticks_ = -1;
+    else if (erase_ticks_ >= 0 && !in.code_pressed("key:backspace") &&
+             repeats(++erase_ticks_) && !text.empty())
+        text.pop_back();
     if (text != c.node->text)
         out.push_back({control_event::kind::changed, c.id, 0, text});
     for (const char* const code :
@@ -660,25 +722,67 @@ void control_set::scroll_by(std::size_t area, int lines) {
 
 bool control_set::scroll_input(const input::input_state& in) {
     const int x = in.pointer_x(), y = in.pointer_y();
-    for (std::size_t i = 0; i < scrollers_.size(); ++i) {
+    // (The one on top alone, and only where nothing lies over it.)
+    for (std::size_t i = scrollers_.size(); i-- > 0;) {
         const auto& s = scrollers_[i];
-        if (!inside(s.area, x, y))
+        if (!inside(s.area, x, y) || covered(s.end, x, y))
             continue;
         if (const int notches = list_notches(in); notches != 0)
             scroll_by(i, 3 * notches);
         if (in.code_pressed("mouse:left") && s.bar_w) {
-            const scroll_bar bar{{s.area.x + s.area.w - s.bar_w, s.area.y, s.bar_w, s.area.h},
-                                 scrolled(s.id),
-                                 s.shown,
-                                 s.count};
+            const auto bar = bar_of(s);
             if (bar.on(x, y)) {
                 const int press = bar.press(x, y);
+                if (const auto thumb = bar.thumb();
+                    press == 0 && y >= thumb.y && y < thumb.y + thumb.h) {
+                    bar_dragged_ = s.id;
+                    bar_grab_ = y - thumb.y;
+                }
                 scroll_by(i, press == 2 || press == -2 ? press / 2 * s.shown : press);
                 return true;
             }
         }
+        return false;
     }
     return false;
+}
+
+scroll_bar control_set::bar_of(const scroller& s) const {
+    return {{s.area.x + s.area.w - s.bar_w, s.area.y, s.bar_w, s.area.h},
+            scrolled(s.id),
+            s.shown,
+            s.count};
+}
+
+void control_set::drag_bar(int y) {
+    for (const auto& s : scrollers_) {
+        if (s.id != bar_dragged_ || !s.bar_w)
+            continue;
+        const auto bar = bar_of(s);
+        const auto track = bar.track();
+        const int room = track.h - bar.thumb().h, most = s.count - s.shown;
+        if (room < 1)
+            return;
+        // (The nearest line to where the thumb is held; its ends are the list's.)
+        const int down = std::clamp(y - bar_grab_ - track.y, 0, room);
+        scroll_[s.id].first =
+            static_cast<int>((2LL * down * most + room) / (2LL * room));
+        return;
+    }
+    bar_dragged_.clear(); // (it has gone, or shows all its lines)
+}
+
+void control_set::release_button(const input::input_state& in, int pointed,
+                                 std::vector<control_event>& out) {
+    const bool over = pointed >= 0 && placed_[static_cast<std::size_t>(pointed)].focusable &&
+                      placed_[static_cast<std::size_t>(pointed)].id == pressing_;
+    held_ = over ? pressing_ : std::string();
+    if (in.code_down("mouse:left"))
+        return;
+    // (Let go here, that is: one the game took from under the player's finger does nothing.)
+    if (over && in.released("ui.select"))
+        activate(pointed, out);
+    pressing_.clear();
 }
 
 std::vector<control_event> control_set::handle(const input::input_state& in) {
@@ -699,12 +803,19 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
             dragging_.clear();
         }
     }
+    if (!bar_dragged_.empty()) {
+        if (!in.code_down("mouse:left") || clicked)
+            bar_dragged_.clear();
+        else if (moved)
+            drag_bar(y);
+    }
+    const bool busy = !dragging_.empty() || !bar_dragged_.empty() || !pressing_.empty();
     const int pointed = under(x, y);
     if (moved) {
         pointer_hover_ = true;
         hover_ = pointed < 0 ? std::string() : placed_[static_cast<std::size_t>(pointed)].id;
         // (The pointer takes the focus only when it moves.)
-        if (pointed >= 0 && dragging_.empty() && typing_.empty())
+        if (pointed >= 0 && !busy && typing_.empty())
             focus_on(placed_[static_cast<std::size_t>(pointed)].id);
     }
 
@@ -713,12 +824,14 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
             typing_.clear();
         else {
             type(in, out);
+            std::ranges::fill(held_ticks_, -1);
             return out;
         }
     }
 
     const bool taken_by_bar = scroll_input(in);
     if (clicked) {
+        pressing_.clear();
         pointer_hover_ = true;
         if (!taken_by_bar && pointed >= 0 && placed_[static_cast<std::size_t>(pointed)].focusable) {
             focus_on(placed_[static_cast<std::size_t>(pointed)].id);
@@ -729,12 +842,11 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
         static constexpr const char* actions[4] = {"ui.up", "ui.down", "ui.left", "ui.right"};
         for (int d = 0; d < 4; ++d) {
             bool fresh = in.pressed(actions[d]), repeat = false;
-            if (fresh || !in.down(actions[d])) {
-                held_ticks_[d] = 0;
-            } else {
-                const int n = ++held_ticks_[d];
-                repeat = n >= repeat_after && (n - repeat_after) % repeat_every == 0;
-            }
+            // (One held since before the page was there does not count.)
+            if (fresh || !in.down(actions[d]))
+                held_ticks_[d] = fresh ? 0 : -1;
+            else if (held_ticks_[d] >= 0)
+                repeat = repeats(++held_ticks_[d]);
             if (!fresh && !repeat)
                 continue;
             pointer_hover_ = false;
@@ -788,6 +900,8 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
     // (A control shows as held while what took it is down.)
     if (!in.down("ui.select") && !in.pressed("ui.select"))
         held_.clear();
+    if (!pressing_.empty())
+        release_button(in, pointed, out);
     focus_ticks_ = focus_ == was_focus ? std::min(focus_ticks_ + 1, tip_after) : 0;
     return out;
 }

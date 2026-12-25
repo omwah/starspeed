@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::hooks {
 
@@ -17,6 +18,8 @@ public:
     /// The page this tick's keys ask for (null: none).
     virtual std::unique_ptr<ui::screen> pressed(campaign_view& view,
                                                 const input::input_state& in) = 0;
+    /// Every page a key opens, made as its key makes it (the tools look at each).
+    virtual std::vector<std::unique_ptr<ui::screen>> all(campaign_view&) { return {}; }
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the keys underneath.
@@ -28,6 +31,9 @@ public:
     std::unique_ptr<ui::screen> pressed(campaign_view& view,
                                         const input::input_state& in) override {
         return next_->pressed(view, in);
+    }
+    std::vector<std::unique_ptr<ui::screen>> all(campaign_view& view) override {
+        return next_->all(view);
     }
 
 protected:

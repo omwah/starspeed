@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "93caf98782a11e8ad434e27a234587a4b7fb153ea1be51ac4fcd9396c14721a7"
+sha256 = "52bc7de7a06c27f2f349833ddae0446c906a03185973a7ed6cea4b83fd0cec57"
 licence = "CC0-1.0"
 
 [[file]]
@@ -183,7 +183,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "62525162606f2a1bc76964513e682fca73a2aad989a0e8d73512307f6e2988cb"
+sha256 = "1bff9a17cbf0926ddddbc4c724eadfd33628f3bc49b240455425db77d9990a5c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -193,9 +193,21 @@ sha256 = "724c43e9aef578162633fa2386a74466597ce91d24d19de18057fca7d7bb571e"
 licence = "CC0-1.0"
 
 [[file]]
+path = "layouts/control_skins/pictures.json"
+generator = "hand-written"
+sha256 = "d3090343984a742b2c477c5bc69c746032af4cefb11472088acb2bfa54603176"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/controls/order_book.json"
+generator = "hand-written"
+sha256 = "617d702352fade660a1a58ec9097ac8086dac19b8b6323b5e0470a59132e94e2"
+licence = "CC0-1.0"
+
+[[file]]
 path = "layouts/controls_test.json"
 generator = "hand-written"
-sha256 = "a0c249e71dd80a82215e44ad52dfc6381795179c5dd6b32957bbf50a53ff7dd7"
+sha256 = "5867100f8d2bc73e8060f9f8d022297e782a5a0c1e0f260ab21dc1aada77a92f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -379,6 +391,12 @@ sha256 = "c14b859ee24e3a18e9d9b1819eb7537c993f428054c4bb70b69de74881bc40cd"
 licence = "CC0-1.0"
 
 [[file]]
+path = "recordings/order.input"
+generator = "hand-written"
+sha256 = "3cc21356c5dc575278c075e31be1302fe2c38a311afd2f77e926d8193f5932ac"
+licence = "CC0-1.0"
+
+[[file]]
 path = "recordings/store.input"
 generator = "hand-written"
 sha256 = "638be88cdb35d7089f1ec67c626ef5ad627640fc577ebb7d2f2144bbb8b233cc"
@@ -527,9 +545,15 @@ sha256 = "dd2d3cbe60bf2a9259afd408f4c1f60835ec8119f646777934b9341a0973bfb5"
 licence = "CC0-1.0"
 
 [[file]]
+path = "scripts/order_book.lua"
+generator = "hand-written"
+sha256 = "4788010401397f3049172a98139f0eb0878b7e3231638f20add8b7df8dccf865"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scripts/wheel.lua"
 generator = "hand-written"
-sha256 = "036a44ce39221743b43eb334b1795cbc0cc8fc5aabba4c59586bc1b3408d8ca5"
+sha256 = "ef9e11294f1131b440861646024e6518639bcc08b8c7980102688c8535ea6810"
 licence = "CC0-1.0"
 
 [[file]]

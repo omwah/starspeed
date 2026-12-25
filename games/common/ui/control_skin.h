@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -43,9 +44,7 @@ struct control_skin {
     int row = 18; ///< how tall a control of one line is
     int pad = 6;  ///< the room inside a control or a panel
     int gap = 4;  ///< between controls
-    /// By name: "default", a kind ("button", "toggle", "toggle_knob", "slider", "slider_track",
-    /// "slider_thumb", "choice", "line", "heads", "text_field", "field_box", "toggle_track",
-    /// "tabs", "tab", "tab_current", "panel", "words", "tip") or a kind and a variant
+    /// By name: "default", a part of a control (`look_parts`), or a kind and a variant
     /// ("button.danger").
     std::map<std::string, std::array<state_look, control_states>, std::less<>> looks;
 
@@ -54,9 +53,16 @@ struct control_skin {
     state_look look(std::string_view part, std::string_view variant, control_state state) const;
 };
 
+/// The name of every look there is to give, "default" first and "button.danger" among them.
+std::span<const std::string_view> look_parts();
+
 /// The colours of a skin by what they colour ("button", "button_edge", "switch_on"): entries of
 /// the page's palette, -1 for one that is not drawn.
 using control_theme = std::map<std::string, int, std::less<>>;
+
+/// Whether the colour `name` of a theme must be one: words, the page's ground and the scroll bar
+/// cannot be left out, as -1 leaves out others.
+bool always_drawn(std::string_view name);
 
 /// Every colour there is a name for, at its default.
 const control_theme& default_theme();

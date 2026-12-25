@@ -717,6 +717,8 @@ public:
     std::optional<long long> hold_count_of(std::string_view item) const;
     /// A mod's page over the game being played (null if it cannot be drawn).
     std::unique_ptr<ui::screen> make_mod_page(screens::page_source source);
+    /// The pages of the mods a key or a line of a menu opens, each once, as it opens them.
+    std::vector<std::unique_ptr<ui::screen>> mod_pages();
     /// The page this tick's keys ask for, over a cockpit or a chart (null: none).
     std::unique_ptr<ui::screen> page_for_keys(const input::input_state& in);
     /// Takes airplane control and the graphics detail from the player's settings, and keeps there what the cockpit's

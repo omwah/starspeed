@@ -1,0 +1,80 @@
+starspeed-input 1
+# expect-screen: mod.small-trade.order_book
+# Small Trade: New game, then W opens the order book over the chart. Down twice and Return choose Glassware in the
+# table; Down past the rows below reaches the slider, and Right eight times wants eight. Down and Return take the text
+# field, a note is typed, and Return ends it. Up goes back to the top, where Right puts the page in the next colours.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:w
+41 up key:w
+60 down key:down
+61 up key:down
+66 down key:down
+67 up key:down
+72 down key:return
+73 up key:return
+78 down key:down
+79 up key:down
+84 down key:down
+85 up key:down
+90 down key:down
+91 up key:down
+96 down key:down
+97 up key:down
+102 down key:right
+103 up key:right
+108 down key:right
+109 up key:right
+114 down key:right
+115 up key:right
+120 down key:right
+121 up key:right
+126 down key:right
+127 up key:right
+132 down key:right
+133 up key:right
+138 down key:right
+139 up key:right
+144 down key:right
+145 up key:right
+150 down key:down
+151 up key:down
+156 down key:return
+157 up key:return
+162 down key:f
+163 up key:f
+168 down key:o
+169 up key:o
+174 down key:r
+175 up key:r
+180 down key:space
+181 up key:space
+186 down key:w
+187 up key:w
+192 down key:i
+193 up key:i
+198 down key:c
+199 up key:c
+204 down key:k
+205 up key:k
+210 down key:return
+211 up key:return
+220 down key:up
+221 up key:up
+226 down key:up
+227 up key:up
+232 down key:up
+233 up key:up
+238 down key:up
+239 up key:up
+244 down key:up
+245 up key:up
+250 down key:up
+251 up key:up
+256 down key:up
+257 up key:up
+262 down key:right
+263 up key:right
+288 end

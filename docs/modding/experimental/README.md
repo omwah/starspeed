@@ -3,10 +3,10 @@
 What is on this page is not settled: a later version may change it, and it is not covered by
 [what stays the same](../README.md#what-stays-the-same). A mod that uses a part of it says so with
 `experimental = true` in its `mod.toml`: one that gives `species.json`, `clusters.json` or more of `game.json` than its
-`rules`, or whose script uses `species_traits`, `page`, `menu_line`, `talk_said`, `talk_chose`, `screen_opened`,
-`screen_closed`, an event of [the game's moments](#events-of-the-games-moments), `emit`, `named:` events, a
-[request](#what-a-handler-may-ask-for), a [3D scene](#3d-scenes), a [room](#rooms) or `vars.set_any`. One that does not is told in the
-terminal.
+`rules`, or whose script uses `species_traits`, `page`, `control_schemes`, `menu_line`, `talk_said`, `talk_chose`,
+`screen_opened`, `screen_closed`, an event of [the game's moments](#events-of-the-games-moments), `emit`, `named:`
+events, a [request](#what-a-handler-may-ask-for), a [3D scene](#3d-scenes), a [room](#rooms) or `vars.set_any`. One that
+does not is told in the terminal.
 
 ## Functions
 
@@ -30,6 +30,7 @@ terminal.
 | `room(name, opts, fn)` | registers a [room](rooms.md) (`opts` may be left out); in the main script only |
 | `room_add(name, fn)` | adds to a [room](rooms.md#registering-a-room) another of the mod's scripts registers; in the main chunk only |
 | `room_open(name, args, opts)` | asks for a room to be entered (a [request](#what-a-handler-may-ask-for)), by `opts.entry` where given |
+| `control_schemes()` | the ready-made [colour schemes](controls.md#colour-schemes) of a form, in order, each `{name, label}` |
 | `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in |
 | `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
 | `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
@@ -181,6 +182,7 @@ ss.register_action("mod.my-mod.log", { "key:l" }, "fight", "log")
 | `"text"` (the default) | `lines`: words, which wrap and scroll |
 | `"list"` | `lines`: words the player chooses among; a line's `choose` function runs when it is taken |
 | `"table"` | `columns`, each `{title, width}` (at most 8, the width in letter cells), and `rows`, each a list of words; what does not fit its column is cut and marked `..` |
+| `"form"` | `items`: buttons, switches, sliders, choices, text fields, tabs, lists and tables. See [forms](controls.md) |
 | `"free"` | `cells`: words with a `row` and a `column`, counted from 1; the view holds 40 columns, and 9 rows at a time below the title |
 
 Words are a string, a whole number, or `{text, bold, colour}`; the colours are `"green"`, `"white"`, `"red"`,
@@ -194,7 +196,7 @@ page.
 
 Only the player opens a page: from a line under the `"main_menu"` or the `"pause_menu"`, or with the key of an action,
 which works over the cockpit and the chart. The game waits while a page is up, in a battle too. A key that opens a
-page does nothing with Alt held, so it may share a key with an action that needs Alt, such as loading a game (Alt-L). The same key, pressed again with no Alt held, closes the page it opened, as Escape does.
+page does nothing with Alt held, so it may share a key with an action that needs Alt, such as loading a game (Alt-L). The same key, pressed again with no Alt held, closes the page it opened, as Escape does (but not while a form's text field is typed in).
 Before a game is being played (a main menu), a page cannot read the game's variables.
 
 A page that fails, or returns something that is not one, switches its mod off like any other error.
