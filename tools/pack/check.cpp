@@ -41,6 +41,7 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/supply/boxes_layout_json.h"
 #include "games/wide/supply/cinematic_layout_json.h"
+#include "games/wide/supply/ports_json.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
 #include "input/recording.h"
@@ -141,6 +142,7 @@ public:
             check_chart_mode();
             check_system_pictures();
             check_cinematic();
+            check_ports();
             check_scenes();
             check_sprites();
             check_scenes3d();
@@ -176,6 +178,8 @@ private:
     std::set<int> cluster_numbers_;
     /// What the cinematic views are judged against (when the numbers were read).
     std::optional<games::supply::cinematic_game> cinematic_game_;
+    /// The bodies of scenery and of the sky the fight's numbers allow (when they were read).
+    int scenery_allowed_ = 0, sky_allowed_ = 0;
     bool numbers_read_ = false; ///< the numbers and the list of items were read, so the content is whole
     /// The game's list of items (when the numbers were read): a page of one page has a heading for each family.
     std::shared_ptr<const games::trade::item_table> items_;
@@ -418,6 +422,8 @@ private:
         } else {
             lazy_ = gp::open_pack_content(files_, std::size_t{0});
         }
+        scenery_allowed_ = data.fight_world.scenery_bodies;
+        sky_allowed_ = data.fight_world.sky_bodies;
         if (numbers_read)
             cinematic_game_ = games::supply::cinematic_game{
                 data.fight_world.world == games::combat::fight_world::kind::wide,
@@ -1498,6 +1504,52 @@ private:
             add_error(path, fits.error());
         for (const auto& warning : games::supply::cinematic_warnings(*layout))
             add_warning(path, warning.place, warning.what);
+    }
+
+    /// The docking ports: the file `rules/ports.json` is for a game in the wide world (what else
+    /// is wrong with it the reading of the content has told), and a port on a body that is never
+    /// placed is probably not meant.
+    void check_ports() {
+        if (!whole_ || !cinematic_game_)
+            return;
+        const std::string path(games::supply::ports_path);
+        if (!cinematic_game_->wide_world) {
+            if (whole_->ports())
+                add(path, "(file)",
+                    "Docking ports work only where the fights are flown in the wide world. Give "
+                    "rules/fight_world.json \"world\": \"wide\", or remove this file.");
+            return;
+        }
+        const auto& scenery = whole_->cockpit().scenery;
+        for (const auto& [system, second] : scenery.second.places) {
+            const auto model = scenery.models.places.find(system);
+            if (second.ports.empty() || model == scenery.models.places.end())
+                continue;
+            // (What a system's bodies take of each kind: see the placing of a system's look.)
+            const auto sky = scenery.sky.places.find(system);
+            const bool sky_world = sky != scenery.sky.places.end() && sky->second.has_world;
+            const bool sun = scenery.sun.present && !model->second.sun.empty();
+            const bool sky_sun = sun && sky != scenery.sky.places.end() && sky->second.has_sun;
+            const int world = model->second.still.empty() ? 1 : 2;
+            const int solid = (sky_world ? 0 : world) + 1 + (sun && !sky_sun ? 1 : 0);
+            const int skied = (sky_world ? world : 0) + (sky_sun ? 1 : 0);
+            std::string why;
+            if (!scenery.bodies.present)
+                why = "'scenery' of content/cockpit.json has no 'bodies'.";
+            else if (solid > scenery_allowed_)
+                why = "the system has " + std::to_string(solid) +
+                      " bodies of scenery, and 'scenery_bodies' of rules/fight_world.json allows " +
+                      std::to_string(scenery_allowed_) + ".";
+            else if (skied > sky_allowed_)
+                why = "the system has " + std::to_string(skied) +
+                      " bodies of the sky, and 'sky_bodies' of rules/fight_world.json allows " +
+                      std::to_string(sky_allowed_) + ".";
+            if (!why.empty())
+                add_warning("content/cockpit.json", "scenery.second.places." + system,
+                            "This body has a docking port but is never placed, so no ship can "
+                            "dock at it, because " +
+                                why);
+        }
     }
 
     /// A system's picture that the system page looks for and the pack does not have. The page looks

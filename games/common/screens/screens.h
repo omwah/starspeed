@@ -1503,7 +1503,7 @@ protected:
     virtual void clock_ticks() {}
     virtual void stepped() {}
     /// What the console says as the ship docks at body `body` of the fight.
-    virtual std::string docked_line(int /*body*/) const { return assets_.docked; }
+    virtual std::string docked_line(int /*body*/, int /*port*/) const { return assets_.docked; }
     screen_action step(screen_context& ctx);
     screen_action drive_hit_step(screen_context& ctx);
     /// What a change of view sounds like: silence, then the engines of what is flown if it is moving.

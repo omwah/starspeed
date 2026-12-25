@@ -2956,8 +2956,8 @@ TEST_F(lua_mods, a_scene_is_set_in_a_star_system_and_finds_places_from_its_bodie
     second.radius = 900;
     second.at = {8000 * 256, 0, 0};
     second.turn_seconds = 20;
-    second.dock = screens::wide_scenery_bodies::item::dock_item{};
-    second.dock->at = {0, 500, 0};
+    second.ports = {screens::wide_scenery_bodies::item::port_item{}};
+    second.ports[0].at = {0, 500, 0};
     second.id = "sys.second";
     look.bodies.items.push_back(second);
     screens::wide_sky_bodies::item sun;

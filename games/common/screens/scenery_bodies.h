@@ -31,16 +31,17 @@ struct wide_scenery_bodies {
         int radar = 0, radar_colour = -1;
         bool solid = true, eye_lit = true;
         std::array<double, 3> light{0, 0, 1};
-        /// Its hit boxes in the model's frame (empty: a sphere of its radius), and the place on
+        /// Its hit boxes in the model's frame (empty: a sphere of its radius), and the places on
         /// it where the ship can dock (the terms are `dock_spec`'s).
         std::vector<combat::hit_box> hull;
         int hull_unit = 1; ///< each number of `hull` is this many units
-        struct dock_item {
+        struct port_item {
+            std::string id = "dock"; ///< unique on the body
             std::array<int, 3> at{}, turn{};
             int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
             std::string docked; ///< what the console says on docking here (empty: the usual)
         };
-        std::optional<dock_item> dock;
+        std::vector<port_item> ports;
         /// What the scripts call it: `sys.world`, `sys.world_still`, `sys.second` or `sys.sun`
         /// (told as its docking place is used, and the name a 3D scene gives it).
         std::string id;

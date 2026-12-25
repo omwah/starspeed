@@ -345,8 +345,9 @@ int wide_world::add_scenery(const scenery_spec& spec) {
         spec.turn > 0x7FFFFFFFu || abs64(spec.at.x) > reach || abs64(spec.at.y) > reach ||
         abs64(spec.at.z) > reach)
         return -1;
-    if (spec.dock) {
-        const auto& d = *spec.dock;
+    if (spec.ports.size() > 8)
+        return -1;
+    for (const auto& d : spec.ports) {
         const auto within = [](i64 v, i64 low, i64 high) { return v >= low && v <= high; };
         if (!within(d.tolerance, 1, 65536) || !within(d.approach, d.tolerance, 65536) ||
             !within(d.speed, 0, 255) || !within(d.lined, 0, 32767) || !within(d.hold, 1, 65535) ||
@@ -377,14 +378,15 @@ int wide_world::add_scenery(const scenery_spec& spec) {
     o.spin = {0, 0, static_cast<i32>(spec.turn)};
     o.mass = std::max(spec.mass, 0);
     ++scenery_;
-    if (!spec.hull.empty() || spec.dock) {
+    if (!spec.hull.empty() || !spec.ports.empty()) {
         scenery_extra extra;
         if (!spec.hull.empty())
             extra.hull =
                 shape_of(std::span<const hit_box>(spec.hull.data(),
                                                   std::min<std::size_t>(spec.hull.size(), 64)),
                          spec.radius, shape_parts{.unit = spec.hull_unit});
-        extra.dock = spec.dock;
+        for (const auto& d : spec.ports)
+            extra.ports.push_back({d});
         extras_[n] = std::move(extra);
     }
     return n;
@@ -484,7 +486,7 @@ void wide_world::slide_off(body& o, const vec& n) {
 /// A body inside the hull boxes of the body of scenery `s` is pushed out along the way the deepest
 /// overlap says, by its depth and a unit more, and what drift it had toward the hull is taken off
 /// (it slides along the hull), up to four times for a hull that is not convex. The player's ship is
-/// left alone within `approach` of the body's docking place (the final approach).
+/// left alone within `approach` of any of the body's ports (the final approach).
 void wide_world::keep_out_of_hull(int i, int s, const shape& hull) {
     auto& o = bodies[static_cast<std::size_t>(i)];
     const auto& ark = bodies[static_cast<std::size_t>(s)];
@@ -492,11 +494,11 @@ void wide_world::keep_out_of_hull(int i, int s, const shape& hull) {
     // (A craft being recalled goes with the ship: while the ship is in the final approach, its way
     // to the bay and into it is as free of the hull as the ship's own.)
     if (i == 0 || (o.recall != 0 && !(o.owner & 0x80)))
-        if (const auto& dock = extras_.at(s).dock) {
-            const vec64 mark = dock_mark(ark, *dock);
+        for (const auto& port : extras_.at(s).ports) {
+            const vec64 mark = dock_mark(ark, port.dock);
             const auto& ship = bodies[0];
             const vec64 d{mark.x - ship.at.x, mark.y - ship.at.y, mark.z - ship.at.z};
-            if (length(d) < (i64{dock->approach} << fine_shift))
+            if (length(d) < (i64{port.dock.approach} << fine_shift))
                 return;
         }
     for (int pass = 0; pass < 4; ++pass) {
@@ -522,12 +524,13 @@ vec64 wide_world::dock_mark(const body& ark, const dock_spec& dock) const {
             static_cast<i64>(ark.at.z) + off.z};
 }
 
-std::optional<wide_world::dock_place> wide_world::dock_place_of(int index) const {
+std::optional<wide_world::dock_place> wide_world::dock_place_of(int index, int port) const {
     const auto found = extras_.find(index);
-    if (found == extras_.end() || !found->second.dock || index < 0 || index >= count)
+    if (found == extras_.end() || port < 0 ||
+        static_cast<std::size_t>(port) >= found->second.ports.size() || index < 0 || index >= count)
         return std::nullopt;
     const auto& ark = bodies[static_cast<std::size_t>(index)];
-    const auto& dock = *found->second.dock;
+    const auto& dock = found->second.ports[static_cast<std::size_t>(port)].dock;
     const auto wide_angle = [](std::int16_t a) {
         return static_cast<angle>(static_cast<std::uint16_t>(a)) << 16;
     };
@@ -544,69 +547,83 @@ const shape* wide_world::scenery_hull(int index) const {
 
 bool wide_world::is_docked(int index) const {
     const auto found = extras_.find(index);
-    return found != extras_.end() && found->second.docked;
+    return found != extras_.end() &&
+           std::ranges::any_of(found->second.ports, [](const port_state& p) { return p.docked; });
 }
 
-/// The player's ship against each docking place: the terms of `dock_spec` met for `hold` frames in
+bool wide_world::is_docked(int index, int port) const {
+    const auto found = extras_.find(index);
+    return found != extras_.end() && port >= 0 &&
+           static_cast<std::size_t>(port) < found->second.ports.size() &&
+           found->second.ports[static_cast<std::size_t>(port)].docked;
+}
+
+/// The player's ship against each docking port: the terms of `dock_spec` met for `hold` frames in
 /// a row emit `docked` once; the ship's leaving to twice the tolerance lets it dock again.
 void wide_world::check_docks() {
     if (count == 0 || bodies[0].state() == 0)
         return;
     const auto& ship = bodies[0];
     for (auto& [index, extra] : extras_) {
-        if (!extra.dock)
-            continue;
         const auto& ark = bodies[static_cast<std::size_t>(index)];
-        const auto& dock = *extra.dock;
-        const vec64 mark = dock_mark(ark, dock);
-        const i64 distance = length({mark.x - ship.at.x, mark.y - ship.at.y, mark.z - ship.at.z});
-        const i64 tolerance = i64{dock.tolerance} << fine_shift;
-        // (What is told of the approach and the leaving changes nothing in the fight.)
-        const i64 approach = i64{dock.approach} << fine_shift;
-        if (!std::exchange(extra.looked, true)) {
-            // (Where the ship is as the fight is first stepped is no coming: a cockpit begun, or a
-            // saved game loaded, near a dock or at it tells nothing of it until the ship moves.)
-            extra.approached = distance <= approach;
-            extra.there_at_start = distance <= 2 * tolerance;
-        } else if (distance <= approach && !extra.approached) {
-            extra.approached = true;
-            emit(event::kind::dock_approach, index);
-        } else if (distance > 2 * approach) {
-            extra.approached = false;
-        }
-        if (distance > 2 * tolerance) {
-            if (extra.docked)
-                emit(event::kind::undocked, index);
-            extra.docked = false;
-            extra.held = 0;
-            extra.there_at_start = false;
-            continue;
-        }
-        // The ship lined up with the mark's orientation (the body's frame turned by the mark's own
-        // turn): its nose and its up within `lined` of the mark's.
-        const auto wide_angle = [](std::int16_t a) {
-            return static_cast<angle>(static_cast<std::uint16_t>(a)) << 16;
-        };
-        const mat aim =
-            multiply(ark.facing, from_angles(wide_angle(dock.turn[0]), wide_angle(dock.turn[1]),
-                                             wide_angle(dock.turn[2])));
-        const i64 cosine = cos30(static_cast<angle>(dock.lined) << 16);
-        const auto along = [&](std::size_t column) {
-            return mul30(ship.facing[column], aim[column]) +
-                   mul30(ship.facing[column + 3], aim[column + 3]) +
-                   mul30(ship.facing[column + 6], aim[column + 6]);
-        };
-        // The ship's speed with the drift: the nose's and the drift's together.
-        const i64 along_nose = static_cast<i64>(ship.speed) * to_fine_speed(1);
-        const vec64 velocity{mul30(along_nose, ship.facing[1]) + ship.drift.x,
-                             mul30(along_nose, ship.facing[4]) + ship.drift.y,
-                             mul30(along_nose, ship.facing[7]) + ship.drift.z};
-        const bool met = distance <= tolerance && along(1) >= cosine && along(2) >= cosine &&
-                         length(velocity) <= static_cast<i64>(to_fine_speed(dock.speed));
-        extra.held = met ? std::min(extra.held + 1, 65535) : 0;
-        if (extra.held >= dock.hold && !extra.docked) {
-            extra.docked = true;
-            emit(event::kind::docked, index, std::exchange(extra.there_at_start, false) ? 1 : 0);
+        for (std::size_t port = 0; port < extra.ports.size(); ++port) {
+            auto& state = extra.ports[port];
+            const auto& dock = state.dock;
+            const auto tell = [&](event::kind what, int other) {
+                events.push_back({what, index, other, 0, static_cast<int>(port)});
+            };
+            const vec64 mark = dock_mark(ark, dock);
+            const i64 distance =
+                length({mark.x - ship.at.x, mark.y - ship.at.y, mark.z - ship.at.z});
+            const i64 tolerance = i64{dock.tolerance} << fine_shift;
+            // (What is told of the approach and the leaving changes nothing in the fight.)
+            const i64 approach = i64{dock.approach} << fine_shift;
+            if (!std::exchange(state.looked, true)) {
+                // (Where the ship is as the fight is first stepped is no coming: a cockpit begun,
+                // or a saved game loaded, near a dock or at it tells nothing of it until the ship
+                // moves.)
+                state.approached = distance <= approach;
+                state.there_at_start = distance <= 2 * tolerance;
+            } else if (distance <= approach && !state.approached) {
+                state.approached = true;
+                tell(event::kind::dock_approach, 0);
+            } else if (distance > 2 * approach) {
+                state.approached = false;
+            }
+            if (distance > 2 * tolerance) {
+                if (state.docked)
+                    tell(event::kind::undocked, 0);
+                state.docked = false;
+                state.held = 0;
+                state.there_at_start = false;
+                continue;
+            }
+            // The ship lined up with the mark's orientation (the body's frame turned by the mark's
+            // own turn): its nose and its up within `lined` of the mark's.
+            const auto wide_angle = [](std::int16_t a) {
+                return static_cast<angle>(static_cast<std::uint16_t>(a)) << 16;
+            };
+            const mat aim =
+                multiply(ark.facing, from_angles(wide_angle(dock.turn[0]), wide_angle(dock.turn[1]),
+                                                 wide_angle(dock.turn[2])));
+            const i64 cosine = cos30(static_cast<angle>(dock.lined) << 16);
+            const auto along = [&](std::size_t column) {
+                return mul30(ship.facing[column], aim[column]) +
+                       mul30(ship.facing[column + 3], aim[column + 3]) +
+                       mul30(ship.facing[column + 6], aim[column + 6]);
+            };
+            // The ship's speed with the drift: the nose's and the drift's together.
+            const i64 along_nose = static_cast<i64>(ship.speed) * to_fine_speed(1);
+            const vec64 velocity{mul30(along_nose, ship.facing[1]) + ship.drift.x,
+                                 mul30(along_nose, ship.facing[4]) + ship.drift.y,
+                                 mul30(along_nose, ship.facing[7]) + ship.drift.z};
+            const bool met = distance <= tolerance && along(1) >= cosine && along(2) >= cosine &&
+                             length(velocity) <= static_cast<i64>(to_fine_speed(dock.speed));
+            state.held = met ? std::min(state.held + 1, 65535) : 0;
+            if (state.held >= dock.hold && !state.docked) {
+                state.docked = true;
+                tell(event::kind::docked, std::exchange(state.there_at_start, false) ? 1 : 0);
+            }
         }
     }
 }
@@ -3847,10 +3864,10 @@ std::uint64_t wide_world::hash() const {
     for (const auto& b : sky_)
         add(h, b.at[0]), add(h, b.at[1]), add(h, b.at[2]), add(h, b.radius), add(h, b.mass),
             add(h, b.mass_shift);
-    // (The same for a docking place's count of frames and whether the ship has docked.)
+    // (The same for a docking port's count of frames and whether the ship has docked.)
     for (const auto& [index, extra] : extras_)
-        if (extra.dock)
-            add(h, index), add(h, extra.held), add(h, extra.docked ? 1 : 0);
+        for (const auto& port : extra.ports)
+            add(h, index), add(h, port.held), add(h, port.docked ? 1 : 0);
     for (int i = 0; i < count && i < capacity(); ++i) {
         const auto& o = bodies[static_cast<std::size_t>(i)];
         add(h, o.model), add(h, o.at), add(h, o.previous), add(h, o.drift);

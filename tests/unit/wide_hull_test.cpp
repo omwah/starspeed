@@ -68,7 +68,8 @@ struct sortie {
         spec.radius = radius;
         spec.model = 4;
         spec.hull = std::move(hull);
-        spec.dock = dock;
+        if (dock)
+            spec.ports = {*dock};
         return w.add_scenery(spec);
     }
     void frame(int throttle) {
@@ -362,13 +363,13 @@ TEST(wide_hull, a_dock_or_hull_the_pack_made_wrong_is_refused_and_a_dock_is_hash
     spec.radius = 100;
     wide::dock_spec bad;
     bad.tolerance = 0;
-    spec.dock = bad;
+    spec.ports = {bad};
     EXPECT_EQ(s.w.add_scenery(spec), -1);
     bad = {};
     bad.approach = 1; // under the default tolerance of 20
-    spec.dock = bad;
+    spec.ports = {bad};
     EXPECT_EQ(s.w.add_scenery(spec), -1);
-    spec.dock = std::nullopt;
+    spec.ports.clear();
     spec.hull.assign(65, box(0, 0, 0, 1, 1, 1));
     EXPECT_EQ(s.w.add_scenery(spec), -1);
     // A dock changes the hash only through its own words: it is the same fight otherwise.
@@ -406,18 +407,18 @@ TEST(wide_hull, the_packs_hull_and_dock_keys_are_read_and_checked_and_left_out_m
     const auto bare = with("");
     ASSERT_TRUE(bare) << bare.error().message;
     EXPECT_TRUE(bare->scenery.second.places.at("harbour").hull.empty());
-    EXPECT_FALSE(bare->scenery.second.places.at("harbour").dock);
+    EXPECT_TRUE(bare->scenery.second.places.at("harbour").ports.empty());
     const auto given = with(R"(, "hull": [{"from": [-10, -20, -5], "size": [20, 40, 10],
             "turn": [0, 0, 8192]}], "dock": {"at": [0, -300, 40], "tolerance": 25, "hold": 9})");
     ASSERT_TRUE(given) << given.error().message;
     const auto& ark = given->scenery.second.places.at("harbour");
     ASSERT_EQ(ark.hull.size(), 1u);
     EXPECT_EQ(ark.hull[0].roll, 8192);
-    ASSERT_TRUE(ark.dock);
-    EXPECT_EQ(ark.dock->at, (std::array<int, 3>{0, -300, 40}));
-    EXPECT_EQ(ark.dock->tolerance, 25);
-    EXPECT_EQ(ark.dock->hold, 9);
-    EXPECT_EQ(ark.dock->approach, 80); // (the default)
+    ASSERT_EQ(ark.ports.size(), 1u);
+    EXPECT_EQ(ark.ports[0].at, (std::array<int, 3>{0, -300, 40}));
+    EXPECT_EQ(ark.ports[0].tolerance, 25);
+    EXPECT_EQ(ark.ports[0].hold, 9);
+    EXPECT_EQ(ark.ports[0].approach, 80); // (the default)
     EXPECT_FALSE(with(R"(, "dock": {"tolerance": 25})")) << "'at' is needed";
     EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "tolerance": 50, "approach": 10})"));
     EXPECT_FALSE(with(R"(, "dock": {"at": [0, 0, 0], "speed": 256})"));
@@ -443,9 +444,9 @@ TEST(wide_hull, a_hull_unit_and_a_docked_word_are_read_and_checked) {
     ASSERT_TRUE(given) << given.error().message;
     const auto& place = given->scenery.second.places.at("harbour");
     EXPECT_EQ(place.hull_unit, 16);
-    ASSERT_TRUE(place.dock);
-    EXPECT_EQ(place.dock->docked, "Docked.");
-    EXPECT_TRUE(bare->scenery.second.places.at("harbour").dock == std::nullopt);
+    ASSERT_EQ(place.ports.size(), 1u);
+    EXPECT_EQ(place.ports[0].docked, "Docked.");
+    EXPECT_TRUE(bare->scenery.second.places.at("harbour").ports.empty());
     EXPECT_FALSE(with(R"(, "hull_unit": 0)"));
     EXPECT_FALSE(with(R"(, "hull_unit": 65)"));
     EXPECT_FALSE(with(R"(, "hull_unit": 1.5)"));

@@ -2056,9 +2056,9 @@ screens::system_look look() {
     // (Turned a quarter about its up: its nose to the world's left.)
     second.facing = {0, -wide::one, 0, wide::one, 0, 0, 0, 0, wide::one};
     second.turn_seconds = 30;
-    second.dock = screens::wide_scenery_bodies::item::dock_item{};
-    second.dock->at = {0, 500, 0};
-    second.dock->turn = {16384, 0, 0};
+    second.ports = {screens::wide_scenery_bodies::item::port_item{}};
+    second.ports[0].at = {0, 500, 0};
+    second.ports[0].turn = {16384, 0, 0};
     second.id = "sys.second";
     out.bodies.items.push_back(second);
     screens::wide_sky_bodies::item sun;

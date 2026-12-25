@@ -330,13 +330,12 @@ A file with a `free` that allows the free camera need not give any view.
 
 ## Docking ports
 
-A docking port will be able to name the view that shows its approach, by a `camera` key (the `id` of a view of this file)
-in `rules/ports.json`, once that file exists. A name that is no view of this file is refused:
+A port of [`rules/ports.json`](ports.md) may name the view that is to show its approach, by a `camera` key (the `id` of a
+view of this file). A name that is no view of this file is refused:
 
     rules/ports.json: harbour.cradle: 'camera' names the view "dock", which layouts/cinematic.json does not have (its views: bow, stern)
 
-Without a `camera` the approach shows the first view that has the event `dock_approach` in its `auto`. Today the file of
-ports is not read, so this key has no effect yet; the program has the check ready for it.
+Nothing shows an approach yet, so the key is checked and has no effect.
 
 ## What `starspeed-pack check` says
 

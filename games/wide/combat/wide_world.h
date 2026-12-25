@@ -96,11 +96,11 @@ struct wide_aim {
 /// middle is within `tolerance` units of the mark, its nose and up are within `lined` (16-bit
 /// angle units) of the mark's, and its speed (the nose's and the drift together) is at most
 /// `speed` (the fight's speed units). Then `event::kind::docked` is emitted once (its value the
-/// body's index); it is emitted again only after the ship has been farther than twice `tolerance`
-/// from the mark. Nothing else happens: the ship is not held, moved or removed. Within `approach`
-/// units of the mark the player's ship is not kept out of the body's hull boxes (the final
-/// approach goes through the cradle). The mark and its orientation are in the body's own frame,
-/// so they turn with the body.
+/// body's index, its `species` the port's number on the body); it is emitted again only after the
+/// ship has been farther than twice `tolerance` from the mark. Nothing else happens: the ship is
+/// not held, moved or removed. Within `approach` units of the mark the player's ship is not kept
+/// out of the body's hull boxes (the final approach goes through the cradle). The mark and its
+/// orientation are in the body's own frame, so they turn with the body.
 struct dock_spec {
     std::array<std::int32_t, 3> at{};   ///< the mark, whole units, within +-2^20
     std::array<std::int16_t, 3> turn{}; ///< yaw, pitch, roll of the ship at the mark (16-bit)
@@ -132,9 +132,9 @@ struct scenery_spec {
     /// 16-bit boxes reach, such as a station, holds its boxes in units of 16. 1: as before. No box
     /// may reach beyond 262,144 units from the body's middle, or the body is refused.
     std::int32_t hull_unit = 1;
-    /// A place on the body where the player's ship can dock: see `dock_spec`. It does not need
-    /// boxes.
-    std::optional<dock_spec> dock;
+    /// Places on the body where the player's ship can dock, at most eight: see `dock_spec`. They
+    /// do not need boxes. Each is met and left by itself.
+    std::vector<dock_spec> ports;
 };
 
 /// A body of the sky as `add_sky` takes it: a world or a sun at its true size and distance, outside
@@ -270,16 +270,18 @@ public:
     void turn_scenery();
     /// How many bodies of scenery the fight holds.
     int scenery_count() const { return scenery_; }
-    /// Whether the ship is docked at the body of scenery `index` now (it has met the terms of its
-    /// `dock_spec` and has not left since).
+    /// Whether the ship is docked at any port of the body of scenery `index` now (it has met the
+    /// terms of its `dock_spec` and has not left since).
     bool is_docked(int index) const;
-    /// Where the docking place of the body of scenery `index` is now, and the attitude it asks of
-    /// the ship (none where the body has none): for a test.
+    /// The same for the body's port number `port` (from 0).
+    bool is_docked(int index, int port) const;
+    /// Where the port number `port` of the body of scenery `index` is now, and the attitude it
+    /// asks of the ship (none where the body has no such port).
     struct dock_place {
         vec64 at;
         mat facing;
     };
-    std::optional<dock_place> dock_place_of(int index) const;
+    std::optional<dock_place> dock_place_of(int index, int port = 0) const;
     /// The hull boxes of the body of scenery `index` as the fight keeps ships out of them (its
     /// `scenery_spec::hull`, at its `hull_unit`), or none: a solid body of scenery without them is
     /// the sphere of its radius. (Not `shape_of_body`, which is the boxes of a ship's model.)
@@ -836,11 +838,9 @@ private:
     bool tug_under_fire(vec& from) const;
 
     int scenery_ = 0;
-    /// What a body of scenery has beyond the sphere: hull boxes and a docking place, by the body's
-    /// index (empty for a fight whose scenery has neither).
-    struct scenery_extra {
-        std::optional<shape> hull;
-        std::optional<dock_spec> dock;
+    /// What the fight knows of one port of a body of scenery.
+    struct port_state {
+        dock_spec dock;
         int held = 0;        ///< frames the ship has met the dock's terms in a row
         bool docked = false; ///< the ship has docked and has not yet left
         /// The ship has come within `approach` of the mark, and not yet gone twice as far: told
@@ -850,6 +850,12 @@ private:
         /// The ship was at the docking place as the fight was first stepped and has not left it:
         /// its docking then is told with `other` 1 (no arrival; told only).
         bool there_at_start = false;
+    };
+    /// What a body of scenery has beyond the sphere: hull boxes and docking ports, by the body's
+    /// index (empty for a fight whose scenery has neither).
+    struct scenery_extra {
+        std::optional<shape> hull;
+        std::vector<port_state> ports;
     };
     std::map<int, scenery_extra> extras_;
     std::vector<sky_spec> sky_;
