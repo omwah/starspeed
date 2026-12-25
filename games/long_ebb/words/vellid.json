@@ -21,7 +21,13 @@
     "Not yet.",
     "Trade",
     "Leave",
-    "Go on"
+    "Go on",
+    "I will carry it.",
+    "What is it worth to you?",
+    "Not today.",
+    "{pilot}.",
+    "Enter the ship.",
+    "My name, for your record."
   ],
   "nodes": [
     {
@@ -195,6 +201,99 @@
         "called."
       ],
       "right": ["Leave"]
+    },
+    {
+      "name": "copies",
+      "prose": [
+        "Clause one: you are noted. Clause two: Margin",
+        "drowns on day 30, and the copies go to Lectern.",
+        "Clause three: one case remains, and our wings",
+        "are full."
+      ],
+      "right": []
+    },
+    {
+      "name": "copies_worth",
+      "prose": [
+        "Clause one: a wrong of yours, struck out, or a",
+        "kindness entered in advance. Clause two: we do",
+        "not offer both."
+      ],
+      "right": []
+    },
+    {
+      "name": "copies_name",
+      "prose": [
+        "Entered. Clause one: state the name of the one",
+        "who carries it."
+      ],
+      "right": []
+    },
+    {
+      "name": "copies_named",
+      "prose": [
+        "{pilot}. It is spelled as you say it. Keep the",
+        "case dry, and away from forges."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "copies_unnamed",
+      "prose": [
+        "The ship, then. Keep the case dry, and away from",
+        "forges."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "copies_whole",
+      "prose": [
+        "Clause one: the case is whole. Clause two: so is",
+        "our opinion of you, {pilot}."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "copies_whole_unnamed",
+      "prose": [
+        "Clause one: the case is whole. Clause two: so is",
+        "our opinion of you."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "copies_late",
+      "prose": [
+        "Clause one: Margin is under the Ebb. Clause two:",
+        "one case of its copies did not reach Lectern.",
+        "Clause three: it is entered against you."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "closed_short",
+      "prose": [
+        "This is a recording. Margin is under the Ebb.",
+        "Clause one: the copies were carried to Lectern,",
+        "but for one. Clause two: nobody is here to enter",
+        "that you called."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "name",
+      "prose": [
+        "Clause one: state it. Clause two: it will be",
+        "entered once."
+      ],
+      "right": []
+    },
+    {
+      "name": "named",
+      "prose": [
+        "{pilot}. It is spelled as you say it."
+      ],
+      "right": ["Go on"]
     }
   ]
 }

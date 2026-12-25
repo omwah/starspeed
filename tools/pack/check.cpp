@@ -41,6 +41,7 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/supply/boxes_layout_json.h"
 #include "games/wide/supply/cinematic_layout_json.h"
+#include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
 #include "input/recording.h"
@@ -131,6 +132,7 @@ public:
             check_pictures();
             check_clusters();
             check_game_files();
+            check_encounters();
             check_cues();
             check_front_end();
             check_save_dialog();
@@ -173,6 +175,7 @@ private:
     std::unique_ptr<games::supply::content_source> whole_; ///< with every record read, if they are
     std::optional<audio::cue_map> cues_;
     std::optional<content::font> body_;
+    std::set<std::string> species_named_; ///< the game's species, once its data is read
     std::set<int> cluster_numbers_;
     /// What the cinematic views are judged against (when the numbers were read).
     std::optional<games::supply::cinematic_game> cinematic_game_;
@@ -749,6 +752,8 @@ private:
         }
         // Every species a cluster's system names is one the game has (0 is no one, 1 the player's people).
         const auto& known = host->data();
+        for (const auto& traits : known.species_list)
+            species_named_.insert(traits.name);
         if (known.species_list.empty())
             return;
         for (const int n : cluster_numbers_) {
@@ -766,6 +771,40 @@ private:
                         "species " + std::to_string(number) +
                             " is not one of the species of species.json (0 is no one, 1 is the player's people)");
             }
+        }
+    }
+
+    /// The encounters of the pack (`encounters/<name>.json`): each reads, and names systems of the
+    /// pack's clusters and a species of the game's.
+    void check_encounters() {
+        std::set<std::string> systems;
+        for (const int n : cluster_numbers_) {
+            if (lfs_.contains(vfs::normalise_path("clusters/" + std::to_string(n) + ".json")))
+                continue;
+            if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
+                for (const auto& system : (*cluster)->systems)
+                    systems.insert(system.name);
+        }
+        for (const auto& path : in_folder("encounters", ".json")) {
+            const auto text = read_text(dir_ / path);
+            if (!text || lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            const auto read = games::supply::read_place_encounter(*text, stem_of(path), path);
+            if (!read) {
+                add_error(path, read.error());
+                continue;
+            }
+            for (const auto& system : read->at)
+                if (!systems.empty() && !systems.contains(system))
+                    add(path, "'at'",
+                        "no system of the pack is called '" + system +
+                            "', so the encounter would never happen. Use a system's name exactly "
+                            "as the pack's clusters spell it, for example \"Margin\".");
+            if (!species_named_.empty() && !species_named_.contains(read->species))
+                add(path, "'species'",
+                    "the game has no species called '" + read->species +
+                        "'. Use the name of a species the pack declares, for example "
+                        "\"vellid\".");
         }
     }
 

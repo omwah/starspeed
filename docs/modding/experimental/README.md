@@ -212,6 +212,15 @@ its opening runs, nor the words it shows): what it says and what is chosen from 
 
 The screens a game goes to after a talk, a fight, a journey or a new game are its [flow](game-flow.md).
 
+## Encounters
+
+A pack may place [encounters](encounters.md) at its systems. Scripts hear of them:
+
+| Event | Its fields |
+|---|---|
+| `encounter_started` | `name`, `system`: told as the ship arrives and the encounter begins |
+| `encounter_ended` | `name`, `system`, `outcome`: `won`, `peace`, `paid`, `left` or `lost` |
+
 ## Events of the screens, and of the scripts' own
 
 `fight_ended` also gives `outcome`: `"won"` (the enemy cleared or fled), `"lost"` (left, or the ship abandoned) or
@@ -636,6 +645,7 @@ The layout records a game's content may give, one page each:
 - [the tables a fight is made from](ship-content.md) (`content/hit_boxes.json`, `content/cockpit.json`, `models/<set>.json`, `content/starting_goods.json`, `content/ship_stats.json`, `content/cockpit.json`)
 - [a conversation's words](dialogue.md) (`words/<speaker>.json`)
 - [a conversation's graph](dialogue-graph.md) (`dialog/<graph>.json` and the index of conversations)
+- [encounters at a system](encounters.md) (`encounters/<name>.json`)
 - [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)
 - [the words and choice boxes of 3D scenes](layouts-boxes.md) (`layouts/boxes.json`)
 

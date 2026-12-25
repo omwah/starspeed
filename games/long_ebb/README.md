@@ -265,6 +265,14 @@ it; no ship of the three fleets has a turret). `tests/long_ebb_gnat_test.cpp` la
 the tug facing the ship, abeam of it and away from it, and asks that 95 in 100 reach the ship they were sent at; set
 `EBB_GNAT_REPORT` to see each fleet's counts and `EBB_GNAT_TRIALS` to fly more. The maul and the hornet are not changed.
 
+## The last copies
+
+Arriving at Margin from day 12 to day 28, with the Vellid not set against the tug and no chart of theirs read by the
+Sesh, two Vellid kites hold station (`encounters/last_copies.json`). Hailed, they ask the tug to carry one case of
+Margin's copies to Lectern, where the grievance falls; a case taken and not brought by day 30 is entered against the
+tug. The Vellid ask the pilot's name there, or at Lectern ("My name, for your record."). To have them ask nowhere,
+take the two lines with text 24 out of `dialog/vellid.json` and point `copies_take` at `copies_unnamed`.
+
 ## Running it
 
 From the root of the repository, with the program built:

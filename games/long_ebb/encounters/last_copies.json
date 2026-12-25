@@ -1,0 +1,15 @@
+{
+  "at": "Margin",
+  "when": [
+    {"var": "mod.long-ebb.day", "op": ">=", "value": 12},
+    {"var": "mod.long-ebb.day", "op": "<=", "value": 28},
+    {"var": "species.2.standing", "op": "<", "value": 18},
+    {"var": "ebb.showed_chart", "op": "==", "value": 0}
+  ],
+  "chance": 100,
+  "repeat": "once",
+  "species": "vellid",
+  "level": 0,
+  "begins": "waiting",
+  "notice": "Two Vellid kites hold off your bow. Press O to hail them."
+}

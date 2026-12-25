@@ -11,6 +11,7 @@ local log = {}
 -- conversations) that says it is so and the words' key. A note may be hidden by a later fact.
 local notes = {
   { key = "archive_aboard", var = "ebb.archive_aboard" },
+  { key = "copies_aboard", var = "ebb.case_copies", unless = "ebb.copies_delivered" },
   { key = "oath", var = "ebb.oath", unless = "ebb.oath_broken" },
   { key = "oath_broken", var = "ebb.oath_broken" },
   { key = "bounty", var = "ebb.bounty", unless = "ebb.bounty_paid" },

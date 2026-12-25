@@ -118,6 +118,10 @@ const written_kind written[] = {
      "", "",
      "space shape cockpit view centre bar:object fuel_required fuel_onboard clear_colour:integer "
      "marks below stars:objects information plain:object steps:object eye:object mode map"},
+    {"place encounter", "an encounter at a place", "encounter.schema.json", "encounters/*.json",
+     false, "at species", "",
+     "at when:objects chance:integer repeat priority:integer species:string level:integer "
+     "begins notice:string keeps:object"},
     {"cinematic layout", "the views from outside", "cinematic.schema.json",
      "layouts/cinematic.json", false, "", "",
      "muzzle glow:objects burn_glow:object free banner views"},
