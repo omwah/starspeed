@@ -181,7 +181,7 @@ TEST(StudioStage, ThePictureIsTheOneTheGameDraws) {
     ASSERT_TRUE(stage);
     const auto file = work / "game.png";
     const auto drawn = studio::render(
-        on.pack, on.game, {false, "ashgate_hail", R"({"system": 2})", {}}, {{120, file}}, {});
+        on.pack, on.game, {false, "ashgate_hail", R"({"system": 2})", {}}, {{120, file}});
     ASSERT_TRUE(drawn) << drawn.error().message;
     std::ifstream in(file, std::ios::binary);
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
