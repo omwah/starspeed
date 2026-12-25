@@ -56,6 +56,7 @@ struct keys_offer {
     bool thrust = false;    ///< the fights have thrust to set
     bool thrusters = false; ///< the ship or a craft has thrusters
     bool meetings = false;  ///< fleets are met on a journey in the drive, and hailed by radio
+    bool undock = false;    ///< a docking port can hold the ship
 };
 /// The actions of `table` that start with `group` and that a game offers on its Keys page: not the
 /// window, hold, assist or thruster keys where it has none of them, and the Ctrl (`flight.ctrl`)

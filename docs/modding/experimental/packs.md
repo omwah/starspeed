@@ -667,6 +667,7 @@ two to a cell, with no cell for the plating.
 | `rules/fight.json` | the numbers of a fight: see [fight numbers](#fight-numbers) | [fight numbers](../schemas/fight_numbers.schema.json) |
 | `rules/fight_shape.json` | the places of the table of objects and the launched craft: see [fight shape](#fight-shape) | [fight shape](../schemas/fight_shape.schema.json) |
 | `rules/fight_world.json` | that the fights are flown in the wide world (`"world": "wide"`: a pack without it flies none; the original games' world is refused) and its numbers: see [the wide world](fight-world.md) | [fight world](../schemas/fight_world.schema.json) |
+| `rules/ports.json` | the docking ports of the bodies of the systems: the terms of docking at each; wide-world games only ([docking ports](ports.md)) | [ports](../schemas/ports.schema.json) |
 | `rules/saving.json` | where the game may be saved: its checkpoints, the pages inside them and where a save made elsewhere resumes; see [the saved game](saves.md) | [saving](../schemas/saving.schema.json) |
 | `rules/ship.json` | the player's ship: bays, sockets and what they take, a new ship's fitting and stores, the table of hits: see [the ship](#the-ship) | [ship](../schemas/ship.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file (on a SoundFont, or on the MT-32) or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |

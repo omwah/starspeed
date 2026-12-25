@@ -1333,7 +1333,7 @@ int a_dock(fight& f) {
     combat::wide::dock_spec dock;
     dock.at = {0, -300, 0};
     dock.tolerance = 20, dock.approach = 60, dock.speed = 2, dock.lined = 2048, dock.hold = 3;
-    spec.dock = dock;
+    spec.ports = {dock};
     return f.world().add_scenery(spec);
 }
 

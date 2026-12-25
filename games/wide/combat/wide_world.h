@@ -96,11 +96,20 @@ struct wide_aim {
 /// middle is within `tolerance` units of the mark, its nose and up are within `lined` (16-bit
 /// angle units) of the mark's, and its speed (the nose's and the drift together) is at most
 /// `speed` (the fight's speed units). Then `event::kind::docked` is emitted once (its value the
-/// body's index); it is emitted again only after the ship has been farther than twice `tolerance`
-/// from the mark. Nothing else happens: the ship is not held, moved or removed. Within `approach`
-/// units of the mark the player's ship is not kept out of the body's hull boxes (the final
-/// approach goes through the cradle). The mark and its orientation are in the body's own frame,
-/// so they turn with the body.
+/// body's index, its `species` the port's number on the body); it is emitted again only after the
+/// ship has been farther than twice `tolerance` from the mark. Without `clamp` nothing else
+/// happens: the ship is not held, moved or removed. With it the ship is held (below). Within
+/// `approach` units of the mark the player's ship is not kept out of the body's hull boxes (the
+/// final approach goes through the cradle). The mark and its orientation are in the body's own
+/// frame, so they turn with the body.
+///
+/// With `clamp` the speed is measured against the mark's own motion (a mark on a turning body
+/// moves), and on docking the ship is held: over `settle` frames it is drawn to the mark and its
+/// attitude, and it is placed there every frame after. While it is held it has no speed, drift or
+/// spin; its throttle, steering and thrusters do nothing, and gravity, recoil and rams do not move
+/// it (rams and shots still do their damage). `release_clamp` lets it go: it is pushed along `out`
+/// at `release_speed` for `release_frames` frames, `undocked` is emitted, and the port cannot take
+/// the ship again until it has been farther than twice `tolerance` from the mark.
 struct dock_spec {
     std::array<std::int32_t, 3> at{};   ///< the mark, whole units, within +-2^20
     std::array<std::int16_t, 3> turn{}; ///< yaw, pitch, roll of the ship at the mark (16-bit)
@@ -109,6 +118,16 @@ struct dock_spec {
     std::int32_t speed = 2;             ///< speed units, 0 to 255
     std::int32_t lined = 2048;          ///< 16-bit angle units, 0 to 32767 (a half turn)
     std::int32_t hold = 15;             ///< frames, 1 to 65535
+    /// How near the mark the reading for the pilot begins (`read_port`), units; 0: `approach`.
+    /// Only the screen reads it.
+    std::int32_t guide = 0;
+    bool clamp = false;                 ///< the ship is held on docking
+    std::int32_t settle = 15;           ///< frames the clamp draws the ship in, 0 to 600
+    std::int32_t release_speed = 13;    ///< speed units, 0 to 255
+    std::int32_t release_frames = 30;   ///< frames the push lasts, 0 to 600
+    /// The way a released ship is pushed, in the body's frame (any length); all zero: from the
+    /// body's middle through the mark.
+    std::array<std::int32_t, 3> out{};
 };
 
 /// A body of scenery as `add_scenery` takes it: a world, a sun, a ring, placed in the fight's
@@ -132,9 +151,9 @@ struct scenery_spec {
     /// 16-bit boxes reach, such as a station, holds its boxes in units of 16. 1: as before. No box
     /// may reach beyond 262,144 units from the body's middle, or the body is refused.
     std::int32_t hull_unit = 1;
-    /// A place on the body where the player's ship can dock: see `dock_spec`. It does not need
-    /// boxes.
-    std::optional<dock_spec> dock;
+    /// Places on the body where the player's ship can dock, at most eight: see `dock_spec`. They
+    /// do not need boxes. Each is met and left by itself.
+    std::vector<dock_spec> ports;
 };
 
 /// A body of the sky as `add_sky` takes it: a world or a sun at its true size and distance, outside
@@ -270,16 +289,54 @@ public:
     void turn_scenery();
     /// How many bodies of scenery the fight holds.
     int scenery_count() const { return scenery_; }
-    /// Whether the ship is docked at the body of scenery `index` now (it has met the terms of its
-    /// `dock_spec` and has not left since).
+    /// Whether the ship is docked at any port of the body of scenery `index` now (it has met the
+    /// terms of its `dock_spec` and has not left since).
     bool is_docked(int index) const;
-    /// Where the docking place of the body of scenery `index` is now, and the attitude it asks of
-    /// the ship (none where the body has none): for a test.
+    /// The same for the body's port number `port` (from 0).
+    bool is_docked(int index, int port) const;
+    /// Where the port number `port` of the body of scenery `index` is now, and the attitude it
+    /// asks of the ship (none where the body has no such port).
     struct dock_place {
         vec64 at;
         mat facing;
     };
-    std::optional<dock_place> dock_place_of(int index) const;
+    std::optional<dock_place> dock_place_of(int index, int port = 0) const;
+    /// How the port's mark will move in the next frame as its body turns (fine units a frame,
+    /// world axes); nothing for a body that does not turn or a port that is not there.
+    vec mark_velocity(int index, int port = 0) const;
+    /// A port: the body of scenery and the port's number on it.
+    struct port_ref {
+        int body = 0, port = 0;
+        friend bool operator==(const port_ref&, const port_ref&) = default;
+    };
+    /// The player's ship measured against a port: what the pilot is shown, and what the port
+    /// itself judges.
+    struct port_reading {
+        port_ref port;
+        /// Where the mark is from the ship, along the ship's own axes (right, ahead, up), fine
+        /// units.
+        std::array<std::int64_t, 3> off{};
+        std::int64_t distance = 0; ///< fine units from the ship's middle to the mark
+        /// The cosine (Q30) of the angle off: the worse of the nose's and the up's.
+        std::int32_t cosine = 0;
+        std::int64_t speed = 0;   ///< fine units a frame, against what the port measures from
+        std::int64_t closing = 0; ///< how much of it goes toward the mark (negative: away)
+        bool in_position = false, lined_up = false, slow_enough = false;
+    };
+    /// The nearest port, within its `guide`, that could take the ship: none for a port the ship
+    /// has docked at or been let go by, none while a clamp holds it. Changes nothing.
+    std::optional<port_reading> read_port() const;
+    std::optional<port_ref> clamped_to() const;
+    /// Lets the held ship go, at once, and begins the push away. False when no port holds it.
+    /// `undocked` is told in the next frame.
+    bool release_clamp();
+    /// Puts the player's ship at the port of the body of scenery `index`, held, as if it had
+    /// docked there before: nothing is told of it. False where the port is not there or has no
+    /// clamp.
+    bool dock_at(int index, int port);
+    /// Whether the push away from a port is still on: the ship's engines and thrusters are not
+    /// heard until it is over (it may be turned).
+    bool being_released() const { return release_left_ > 0; }
     /// The hull boxes of the body of scenery `index` as the fight keeps ships out of them (its
     /// `scenery_spec::hull`, at its `hull_unit`), or none: a solid body of scenery without them is
     /// the sphere of its radius. (Not `shape_of_body`, which is the boxes of a ship's model.)
@@ -781,6 +838,7 @@ private:
     void slide_off(body& o, const vec& n);
     void keep_out_of_hull(int i, int s, const shape& hull);
     vec64 dock_mark(const body& ark, const dock_spec& dock) const;
+    port_reading measure_port(int index, int port, const dock_spec& dock) const;
     void check_docks();
     void pull_by_gravity(); // (`wide_gravity.cpp`)
     vec64 pull_by_sky(const body& o) const;
@@ -836,11 +894,9 @@ private:
     bool tug_under_fire(vec& from) const;
 
     int scenery_ = 0;
-    /// What a body of scenery has beyond the sphere: hull boxes and a docking place, by the body's
-    /// index (empty for a fight whose scenery has neither).
-    struct scenery_extra {
-        std::optional<shape> hull;
-        std::optional<dock_spec> dock;
+    /// What the fight knows of one port of a body of scenery.
+    struct port_state {
+        dock_spec dock;
         int held = 0;        ///< frames the ship has met the dock's terms in a row
         bool docked = false; ///< the ship has docked and has not yet left
         /// The ship has come within `approach` of the mark, and not yet gone twice as far: told
@@ -850,8 +906,39 @@ private:
         /// The ship was at the docking place as the fight was first stepped and has not left it:
         /// its docking then is told with `other` 1 (no arrival; told only).
         bool there_at_start = false;
+        /// The ship was let go by this port's clamp and has not yet been twice `tolerance` from
+        /// the mark: it is not taken again until then.
+        bool released = false;
+    };
+    /// What a body of scenery has beyond the sphere: hull boxes and docking ports, by the body's
+    /// index (empty for a fight whose scenery has neither).
+    struct scenery_extra {
+        std::optional<shape> hull;
+        std::vector<port_state> ports;
     };
     std::map<int, scenery_extra> extras_;
+    /// The clamp that holds the player's ship: the port, the frames it has held, and what the ship
+    /// was off the mark by when it was taken (in the body's frame, and its attitude in the
+    /// mark's), which the settling takes away.
+    struct clamp_state {
+        port_ref at;
+        int frames = 0;
+        vec64 off;
+        std::array<angle, 3> lean{};
+    };
+    std::optional<clamp_state> clamp_;
+    int release_left_ = 0;                   ///< frames of the push away still to go
+    vec release_velocity_;                   ///< the push (fine units a frame, world axes)
+    std::optional<port_ref> untold_release_; ///< `undocked` still to be told
+    /// Whether the player's ship's motion is a port's: held, or being pushed away.
+    bool ship_is_ported() const { return clamp_.has_value() || release_left_ > 0; }
+    /// Forgets the clamp and the push (a ship set down elsewhere, or a new fight).
+    void drop_clamp();
+    /// The velocity, spin and engine state of a ship that a port has.
+    void still_ported_ship();
+    /// Puts the held ship where the clamp has it this frame.
+    void place_held_ship();
+    void engage_clamp(int index, int port);
     std::vector<sky_spec> sky_;
     environment env_;
     fight_world numbers_;

@@ -114,6 +114,8 @@ const written_kind written[] = {
      "rules/fight_effects.json", false, "", "", "sheet dealt taken viewport destroyed"},
     {"saving", "where the game may be saved", "saving.schema.json", "rules/saving.json", false,
      "checkpoints", "", "checkpoints inside refusal"},
+    {"docking ports", "the docking ports", "ports.schema.json", "rules/ports.json", false, "ports",
+     "", "ports:object"},
     {"ship", "the ship", "ship.schema.json", "rules/ship.json", false, "bays", "",
      "bays new_ship above_count practice roles refit_saved_ships numbers hit_table hull:object"},
     {"chart layout", "the chart's layout", "chart_layout.schema.json", "layouts/chart.json", false,
@@ -194,7 +196,10 @@ const written_kind written[] = {
      "detail_level frame_rate probe_launched probe_no_reply hail_no_reply fleet_near probe_none "
      "hold_on hold_off assist_on assist_off leash recall_on recall_off recall_failed gunner "
      "wingman wingman_tug hull_hit hull_low hull_breached destroyed_title destroyed_load "
-     "destroyed_menu destroyed_quit docked window_views view_fore view_starboard view_aft "
+     "destroyed_menu destroyed_quit docked undock_first undock_hint port_readout window_views "
+     "view_fore "
+     "view_starboard "
+     "view_aft "
      "view_port view_turret hails former_name new_name salvage"},
     {"screen words", "the screens' words", "screen_words.schema.json", "content/screen_words.json",
      false, "", "",

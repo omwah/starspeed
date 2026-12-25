@@ -31,7 +31,7 @@ public:
 
     compass_reading compass_reading_now() const override;
     std::optional<flight_path_place> flight_path_now() const override;
-    void tell_docking(int what, int body) const override;
+    void tell_docking(int what, int body, int port) const override;
     /// A hostile ship is within the radar's longest range (what keeps the shots away).
     bool hostile_near() const;
     // ---- the cinematic views ---------------------------------------------------------------
@@ -79,6 +79,8 @@ public:
     /// a craft's or the turret's): it is drawn at the display's rate, between the ticks, on the
     /// render clock (see `world_on_clock`).
     bool moves_between_ticks() const override;
+    /// The cockpit, and over it the docking readout where the ship is near a port.
+    void draw(screen_context& ctx) override;
 
     // ---- the automatic shots ---------------------------------------------------------------
     //
@@ -239,11 +241,17 @@ private:
     bool mark_under_sight() const override;
     void clock_ticks() override;
     void stepped() override;
-    std::string docked_line(int body) const override;
+    std::string docked_line(int body, int port) const override;
+    std::optional<assets::held_port> held_now() const override;
+    bool release_port() override;
+    /// Puts the ship in the port that held it in the cockpit before this one.
+    void hold_as_before();
     void explosion_begins() override;
     void death_bursts_step() override;
     void draw_death(render::renderer& r, const space3d::view_window& window) const override;
     void draw_view(screen_context& ctx) override;
+    /// The docking readout at `place`, while the ship is flown within a port's `guide`.
+    void draw_port_readout(screen_context& ctx, const port_readout_place& place) const;
     /// Whether the blows are shown now: the fight keeps them, the pack has effects, and the
     /// player has not switched them off in the settings.
     bool hit_effects_shown() const;

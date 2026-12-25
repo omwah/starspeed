@@ -221,6 +221,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.target_mark.turret = true;               // (in the turret's view too, with its line)
     moved.message.in_turret = true, moved.message.turret_x = 3, moved.message.turret_y = 4;
     moved.view_label = {true, 40, 8, 3, 2, 1, 4};  // (and the view's label, with every key)
+    moved.dock_readout = games::screens::port_readout_place{100, 60, 14, 7, 8, 0};
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.meter_shown = false, moved.crosses_shown = false, moved.fuel_shown = false;
     moved.slider.true_speed.shown = true;          // (and the true speed and the flight path)

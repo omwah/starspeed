@@ -6,6 +6,7 @@
 #include "games/common/combat/fight_pace.h"
 #include "games/common/flight/projection.h"
 #include "games/wide/combat/wide_math.h"
+#include "games/wide/screens/port_readout.h"
 #include "games/wide/screens/real_turns.h"
 #include "games/wide/screens/system_look.h"
 #include "games/wide/screens/wide_marks.h"
@@ -222,15 +223,50 @@ void wide_combat_screen::stepped() {
     outside_clock_.step(outside_tick_);
 }
 
-std::string wide_combat_screen::docked_line(int body) const {
-    // (The body's own words, if it has them, before the pack's.)
+std::string wide_combat_screen::docked_line(int body, int port) const {
+    // (The port's own words, if it has them, before the pack's.)
     std::string said = assets_.docked;
     for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
-         ++k)
-        if (scenery_index_[k] == body && assets_.scenery_bodies.items[k].dock &&
-            !assets_.scenery_bodies.items[k].dock->docked.empty())
-            said = assets_.scenery_bodies.items[k].dock->docked;
+         ++k) {
+        const auto& ports = assets_.scenery_bodies.items[k].ports;
+        if (scenery_index_[k] == body && port >= 0 &&
+            static_cast<std::size_t>(port) < ports.size() &&
+            !ports[static_cast<std::size_t>(port)].docked.empty())
+            said = ports[static_cast<std::size_t>(port)].docked;
+    }
     return said;
+}
+
+std::optional<wide_combat_screen::assets::held_port> wide_combat_screen::held_now() const {
+    const auto* const wide = sim_->wide();
+    const auto at = wide ? wide->world_ref().clamped_to() : std::nullopt;
+    if (!at)
+        return std::nullopt;
+    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
+         ++k) {
+        const auto& item = assets_.scenery_bodies.items[k];
+        if (scenery_index_[k] == at->body && static_cast<std::size_t>(at->port) < item.ports.size())
+            return assets::held_port{item.id, item.ports[static_cast<std::size_t>(at->port)].id};
+    }
+    return std::nullopt;
+}
+
+bool wide_combat_screen::release_port() {
+    auto* const wide = sim_->wide();
+    return wide && wide->world_ref().release_clamp();
+}
+
+void wide_combat_screen::hold_as_before() {
+    if (!assets_.start_held)
+        return;
+    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
+         ++k) {
+        const auto& item = assets_.scenery_bodies.items[k];
+        for (std::size_t port = 0; item.id == assets_.start_held->body && port < item.ports.size();
+             ++port)
+            if (item.ports[port].id == assets_.start_held->port)
+                sim_->wide()->world_ref().dock_at(scenery_index_[k], static_cast<int>(port));
+    }
 }
 
 void wide_combat_screen::explosion_begins() {
@@ -271,6 +307,27 @@ void wide_combat_screen::draw_death(render::renderer& r, const space3d::view_win
     // (The bursts are placed before the eye, whichever way it looks.)
     death_burst_.draw(r, {}, flight::matrix_from_angles(*assets_.math, 0, 0, 0), window,
                       assets_.layout.square_models);
+}
+
+void wide_combat_screen::draw(screen_context& ctx) {
+    combat_screen::draw(ctx);
+    // (In a cinematic view the readout is drawn with the view.)
+    if (assets_.cockpit && cinematic_now_ < 0 && assets_.layout.dock_readout &&
+        sim_->viewpoint() == 0)
+        draw_port_readout(ctx, *assets_.layout.dock_readout);
+}
+
+void wide_combat_screen::draw_port_readout(screen_context& ctx,
+                                           const port_readout_place& place) const {
+    const auto* const wide = sim_->wide();
+    if (!wide || dying_ >= 0)
+        return;
+    const auto reading = wide->world_ref().read_port();
+    if (!reading)
+        return;
+    screens::draw_port_readout(
+        ctx.renderer, assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font, place,
+        assets_.port_words, *reading, timing.rate);
 }
 
 void wide_combat_screen::draw_view(screen_context& ctx) {
@@ -314,6 +371,7 @@ void wide_combat_screen::place_scenery_bodies() {
     auto placed = place_system(fight->world_ref(), set, sky, timing.rate);
     scenery_index_ = std::move(placed.scenery);
     sky_index_ = std::move(placed.sky);
+    hold_as_before();
 }
 
 void wide_combat_screen::track_forward_view() {
@@ -457,13 +515,16 @@ bool wide_combat_screen::hostile_near() const {
     return false;
 }
 
-void wide_combat_screen::tell_docking(int what, int body) const {
+void wide_combat_screen::tell_docking(int what, int body, int port) const {
     if (!assets_.on_docking)
         return;
     for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
          ++k)
         if (scenery_index_[k] == body) {
-            assets_.on_docking(what, assets_.scenery_bodies.items[k].id);
+            const auto& item = assets_.scenery_bodies.items[k];
+            const auto at = static_cast<std::size_t>(port);
+            assets_.on_docking(what, item.id,
+                               at < item.ports.size() ? item.ports[at].id : std::string());
             return;
         }
 }
@@ -1011,6 +1072,13 @@ void wide_combat_screen::note_turned(const flight::asked_turn& asked) {
 }
 
 void wide_combat_screen::end_automatic() {
+    // (The shot of a docking has no console: where the port holds the ship, the line that says how
+    // to undock is said again as the console comes back, unless another line is up.)
+    if (cinematic_timed_ && cinematic_event_ == cinematic_event::docked && held_now() &&
+        !held_line_.empty() && (banner_clock_ == 0 || banner_ == held_line_)) {
+        banner_ = held_line_;
+        banner_clock_ = 3 * 15;
+    }
     const int back = cinematic_before_;
     end_cinematic();
     // (The view the pilot had comes back if it can be shown still.)
@@ -1028,6 +1096,10 @@ std::optional<cinematic_event> wide_combat_screen::cinematic_shot_event() const 
         return std::nullopt;
     return cinematic_event_;
 }
+
+/// How long the shot of a docking lasts where the port holds the ship and the view asks for as long
+/// as the docking does.
+constexpr int held_shot_seconds = 4;
 
 bool wide_combat_screen::begin_shot(const cinematic_note& n) {
     const bool loss = n.what == cinematic_event::destroyed;
@@ -1058,10 +1130,13 @@ bool wide_combat_screen::begin_shot(const cinematic_note& n) {
         cinematic_timed_ = true;
         cinematic_event_ = n.what;
         cinematic_event_body_ = n.body;
-        cinematic_limit_ =
-            at->seconds * (assets_.cinematic_chosen
-                               ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
-                               : cinematic_camera::default_ticks_per_second);
+        // (A port that holds the ship would hold the shot of its docking for good: it is timed.)
+        const int seconds = at->seconds == 0 && n.what == cinematic_event::docked && held_now()
+                                ? held_shot_seconds
+                                : at->seconds;
+        cinematic_limit_ = seconds * (assets_.cinematic_chosen
+                                          ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                                          : cinematic_camera::default_ticks_per_second);
         return true;
     }
     return false;
@@ -1264,7 +1339,12 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
                           sim_->wide()->view_projection(viewer), whole,
                           assets_.layout.square_models, &body.facing);
     }
-    // The one thing drawn over the picture: the name of the view that has come up.
+    // What is drawn over the picture: the docking readout where the ship nears a port, and the
+    // name of the view that has come up.
+    if (viewer == 0)
+        if (const auto& place = assets_.cinematic->port_readout ? assets_.cinematic->port_readout
+                                                                : assets_.layout.dock_readout)
+            draw_port_readout(ctx, *place);
     draw_view_banner(ctx);
 }
 

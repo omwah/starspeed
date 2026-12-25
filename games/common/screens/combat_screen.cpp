@@ -8,6 +8,7 @@
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
+#include "games/common/ui/ui.h"
 
 #include <algorithm>
 #include <array>
@@ -80,14 +81,14 @@ constexpr int reminder_seconds = 20; // how often a reminder is said again
 /// target, the escape pod, the attitude hold and the flight assist.
 bool flying_order(const controls::flight_orders& o) {
     return o.fire || o.kamikaze || o.guided_missile || o.fighter || o.jettison || o.next_target ||
-           o.match_speed || o.return_chassis || o.escape_pod || o.toggle_hold || o.toggle_assist ||
-           o.go_to_origin;
+           o.match_speed || o.return_chassis || o.escape_pod || o.undock || o.toggle_hold ||
+           o.toggle_assist || o.go_to_origin;
 }
 
 void silence_flying(controls::flight_orders& o) {
     o.fire = o.kamikaze = o.guided_missile = o.fighter = false;
     o.jettison = o.next_target = o.match_speed = o.return_chassis = false;
-    o.escape_pod = o.toggle_hold = o.toggle_assist = o.go_to_origin = false;
+    o.escape_pod = o.toggle_hold = o.toggle_assist = o.go_to_origin = o.undock = false;
 }
 
 void draw_text(screen_context& ctx, int x, int y, std::string_view text,
@@ -424,6 +425,8 @@ void combat_screen::end_fight() {
             take_aboard(type, back[static_cast<std::size_t>(type)]);
     }
     tell_of_hostilities();
+    if (assets_.on_held)
+        assets_.on_held(held_now());
     if (assets_.on_outcome && !settled_)
         assets_.on_outcome(ended_as());
     // (The fight is over as its end is told: its handlers may draw again, and what waits may open.)
@@ -1358,18 +1361,27 @@ void combat_screen::frame() {
                 assets_.on_craft(false, e.value, e.other);
             break;
         case combat::event::kind::dock_approach:
-            tell_docking(0, e.value);
+            tell_docking(0, e.value, e.port);
             break;
         case combat::event::kind::undocked:
-            tell_docking(2, e.value);
+            tell_docking(2, e.value, e.port);
             break;
         case combat::event::kind::docked: {
             note_cinematic_event(cinematic_event::docked, e.value);
             if (e.other == 0) // (one the ship began at is no docking of this cockpit's)
-                tell_docking(1, e.value);
+                tell_docking(1, e.value, e.port);
             // The ship is at a docking place of the system's scenery: said where the pack words it
-            // (the body's own words, if it has them, before the pack's).
-            std::string said = docked_line(e.value);
+            // (the port's own words, if it has them, before the pack's).
+            std::string said = docked_line(e.value, e.port);
+            // (A port that holds the ship: the line says how to leave.)
+            if (!said.empty() && held_now() && !undock_control_.empty()) {
+                if (auto hint = assets_.undock_hint; !hint.empty()) {
+                    if (const auto at = hint.find("%s"); at != std::string::npos)
+                        hint.replace(at, 2, undock_control_);
+                    said += " " + hint;
+                    held_line_ = said;
+                }
+            }
             if (!said.empty()) {
                 banner_ = said;
                 banner_clock_ = 3 * 15;
@@ -2002,6 +2014,28 @@ screen_action combat_screen::step(screen_context& ctx) {
     if ((asked.pause || (practice_ && asked.leave_practice)) && can_pause())
         if (auto paused = open_pause(ctx))
             return std::move(*paused);
+    {
+        const auto& codes = ctx.input.bound().codes("flight.undock");
+        const std::string_view wanted = ctx.input.pad_last() ? "pad:" : "key:";
+        const auto at =
+            std::ranges::find_if(codes, [&](const auto& code) { return code.starts_with(wanted); });
+        undock_control_ =
+            codes.empty() ? std::string() : ui::code_words(at != codes.end() ? *at : codes.front());
+    }
+    // A ship that a docking port holds is let go by the undock key alone, from whatever view; its
+    // throttle is at zero as it is the pilot's again. While it is held nothing else moves it.
+    if (asked.undock && pod_phase_ < 0 && release_port()) {
+        throttle_.target = 0;
+        thrust_throttle_ = 0;
+        sim_->set_speed(0, 0);
+        if (banner_ == held_line_)
+            banner_clock_ = 0; // (the line is of a ship that is held)
+    }
+    const bool held = held_now().has_value();
+    const auto refuse_while_held = [this] {
+        banner_ = assets_.undock_first;
+        banner_clock_ = banner_seconds * 15;
+    };
     if (asked.escape_pod && assets_.on_pod && pod_phase_ < 0) {
         // The pod needs a home base to go to; it leaves the ship and is flown for a moment.
         const auto refusal = assets_.pod_refusal ? assets_.pod_refusal() : std::string();
@@ -2102,28 +2136,32 @@ screen_action combat_screen::step(screen_context& ctx) {
         // The plain spindrive and the emergency one (the refusals are the same; the plain one is also refused while
         // the enemy is fighting).
         const bool emergency = asked.emergency_spindrive;
-        if (drive_trap_springs())
+        if (held) {
+            refuse_while_held();
+        } else if (drive_trap_springs()) {
             return screen_action::none();
-        auto refusal =
-            assets_.emergency_refusal ? assets_.emergency_refusal(*ship_) : std::string();
-        if (refusal.empty() && !emergency && sim_->status().phase == 2)
-            refusal = assets_.spindrive_in_fight;
-        if (!refusal.empty()) {
-            banner_ = refusal;
-            banner_clock_ = banner_seconds * 15;
         } else {
-            palette_.restore(ctx.renderer);
-            hold_end_told(emergency);
-            end_fight();
-            auto next = emergency ? assets_.on_emergency(sim_->status().phase == 2, *ship_,
-                                                         missiles_, rng_, *this)
-                                  : assets_.on_spindrive(*ship_, missiles_);
-            hold_end_told(false);
-            if (next)
-                return screen_action::replace(std::move(next));
-            if (!drive_hits_.empty())
-                return screen_action::none();
-            return screen_action::pop();
+            auto refusal =
+                assets_.emergency_refusal ? assets_.emergency_refusal(*ship_) : std::string();
+            if (refusal.empty() && !emergency && sim_->status().phase == 2)
+                refusal = assets_.spindrive_in_fight;
+            if (!refusal.empty()) {
+                banner_ = refusal;
+                banner_clock_ = banner_seconds * 15;
+            } else {
+                palette_.restore(ctx.renderer);
+                hold_end_told(emergency);
+                end_fight();
+                auto next = emergency ? assets_.on_emergency(sim_->status().phase == 2, *ship_,
+                                                             missiles_, rng_, *this)
+                                      : assets_.on_spindrive(*ship_, missiles_);
+                hold_end_told(false);
+                if (next)
+                    return screen_action::replace(std::move(next));
+                if (!drive_hits_.empty())
+                    return screen_action::none();
+                return screen_action::pop();
+            }
         }
     }
     // The star chart (Navigate) is over the fight; a destination chosen there and the spindrive
@@ -2131,6 +2169,10 @@ screen_action combat_screen::step(screen_context& ctx) {
     if (departure_ && *departure_ != 0) {
         const bool emergency = *departure_ == 2;
         departure_.reset();
+        if (held) {
+            refuse_while_held();
+            return screen_action::none();
+        }
         if (drive_trap_springs())
             return screen_action::none();
         palette_.restore(ctx.renderer);
@@ -2255,8 +2297,12 @@ screen_action combat_screen::step(screen_context& ctx) {
                 take_aboard(type, 1);
             }
         }
-        if (asked.go_to_origin)
-            go_to_origin();
+        if (asked.go_to_origin) {
+            if (held && flown < 2)
+                refuse_while_held();
+            else
+                go_to_origin();
+        }
         if (asked.lower_detail)
             step_detail();
         if (asked.toggle_airplane)
@@ -2270,6 +2316,11 @@ screen_action combat_screen::step(screen_context& ctx) {
             toggle_assist();
         if ((asked.lower_detail || asked.toggle_airplane) && assets_.on_toggle)
             assets_.on_toggle();
+    }
+    // (A held ship's throttle does nothing.)
+    if (held) {
+        throttle_.target = 0;
+        thrust_throttle_ = 0;
     }
     // The thrusters' dial: its needle rises with their use at once and eases back after a release.
     ease_thrust_needle();

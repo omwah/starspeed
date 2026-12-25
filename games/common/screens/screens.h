@@ -40,6 +40,7 @@
 #include "games/common/screens/talk_presenter.h"
 #include "games/common/screens/trade_extras.h"
 #include "games/common/screens/trade_lines.h"
+#include "games/common/supply/fight_words.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
@@ -1218,10 +1219,26 @@ public:
         std::function<std::shared_ptr<int>(screen& chart, const combat::ship_model&, bool fighting,
                                            bool no_save, bool held)>
             adopt_chart;
+        /// What the console says when the drive is asked for while a docking port holds the ship.
+        std::string undock_first;
+        /// The words of the readout that guides the pilot into a docking port.
+        supply::port_readout_words port_words;
+        /// What follows the docking line where the port holds the ship, "%s" for the name of the
+        /// undock action's key or pad control (empty: nothing).
+        std::string undock_hint;
+        /// A docking port by the body's id and the port's id on it.
+        struct held_port {
+            std::string body, port;
+        };
+        /// The port that holds the ship as the cockpit begins (none: the ship is free). Its
+        /// docking is not told again.
+        std::optional<held_port> start_held;
+        /// Told, as the fight's ship is handed back, of the port that holds it (or of none).
+        std::function<void(const std::optional<held_port>&)> on_held;
         /// Told of the ship at a docking place of the system's bodies: `what` is 0 come within its
         /// approach, 1 docked, 2 left it; `body` is the body's id
-        /// (`scenery_bodies_look::item::id`).
-        std::function<void(int what, const std::string& body)> on_docking;
+        /// (`scenery_bodies_look::item::id`), `port` the port's id on it.
+        std::function<void(int what, const std::string& body, const std::string& port)> on_docking;
         /// Told of a craft (or missile) launched (`launched`) or a recalled one back in its bay:
         /// its kind and its object in the fight.
         std::function<void(bool launched, int type, int index)> on_craft;
@@ -1569,7 +1586,7 @@ public:
     virtual const std::vector<flight::dust::speck>& drawn_dust() const = 0;
     /// Tells `assets::on_docking` of the docking place of the body of scenery at `body` (only a
     /// world with scenery bodies has one).
-    virtual void tell_docking(int /*what*/, int /*body*/) const {}
+    virtual void tell_docking(int /*what*/, int /*body*/, int /*port*/) const {}
 
 protected:
     /// Puts the enemy colours of ships that are fading from sight at their levels.
@@ -1584,7 +1601,11 @@ protected:
     virtual void clock_ticks() {}
     virtual void stepped() {}
     /// What the console says as the ship docks at body `body` of the fight.
-    virtual std::string docked_line(int /*body*/) const { return assets_.docked; }
+    virtual std::string docked_line(int /*body*/, int /*port*/) const { return assets_.docked; }
+    /// The docking port that holds the ship, and letting it go (false: none holds it). Only a
+    /// world with scenery bodies has ports.
+    virtual std::optional<assets::held_port> held_now() const { return std::nullopt; }
+    virtual bool release_port() { return false; }
     screen_action step(screen_context& ctx);
     screen_action drive_hit_step(screen_context& ctx);
     /// What a change of view sounds like: silence, then the engines of what is flown if it is moving.
@@ -1917,6 +1938,12 @@ protected:
     /// The bursts of the ship breaking up, over the view in `window`.
     virtual void draw_death(render::renderer& /*r*/, const space3d::view_window& /*window*/) const {
     }
+    /// The undock action's control by name, as of the last step: the pad's where a pad was used
+    /// last (empty: it has none).
+    std::string undock_control_;
+    /// The docking line of a port that holds the ship, with how to undock, so that it can be
+    /// said again (empty: none said).
+    std::string held_line_;
     std::unique_ptr<screen> probe_next_, probe_chart_;
     std::unique_ptr<live_call> call_;
     bool call_covered_ = false; ///< a page is over the cockpit with a call in it

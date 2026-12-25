@@ -7,6 +7,7 @@
 #include "content/content.h"
 #include "core/layout.h"
 #include "games/common/flight/radar.h"
+#include "games/common/screens/port_readout_layout.h"
 
 #include <array>
 #include <cstddef>
@@ -381,6 +382,8 @@ struct cockpit_layout {
         int fore_fade_seconds = default_fore_fade_seconds;
         friend constexpr bool operator==(const view_label_place&, const view_label_place&) = default;
     } view_label;
+    /// The readout that guides the pilot into a docking port, in a wide fight (none: not shown).
+    std::optional<port_readout_place> dock_readout;
     /// The gun's meter: a block of the picture bright while the gun is ready and dark from the top
     /// by what it has still to wait.
     cockpit_rect meter{0x12F, 0x13, 12, 0x15};

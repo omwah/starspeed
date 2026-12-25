@@ -372,6 +372,33 @@ public:
         return true;
     }
 
+    /// Reads `hud`: what is drawn over a view.
+    bool hud(const json& from, cinematic_layout& l) {
+        const auto at = from.find("hud");
+        if (at == from.end())
+            return true;
+        if (!in_.keys(*at, {"port_readout"}, "hud"))
+            return false;
+        const auto one = at->find("port_readout");
+        if (one == at->end())
+            return true;
+        const std::string where = "hud.port_readout";
+        screens::port_readout_place p;
+        int colour = p.colour, lit = p.lit;
+        if (!in_.keys(*one, {"x", "y", "line", "colour", "lit", "shadow"}, where) ||
+            !in_.number(*one, "x", 0, most_place, p.x, where, true) ||
+            !in_.number(*one, "y", 0, most_place, p.y, where, true) ||
+            !in_.number(*one, "line", 1, 200, p.line, where) ||
+            !in_.number(*one, "colour", 0, 255, colour, where) ||
+            !in_.number(*one, "lit", 0, 255, lit, where) ||
+            !in_.number(*one, "shadow", 0, 255, p.shadow, where))
+            return false;
+        p.colour = static_cast<std::uint8_t>(colour);
+        p.lit = static_cast<std::uint8_t>(lit);
+        l.port_readout = p;
+        return true;
+    }
+
     /// Reads `free`: the free camera.
     bool free_camera(const json& from, cinematic_layout& l) {
         const auto at = from.find("free");
@@ -412,17 +439,18 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
     record_reader r(file);
     auto& in = r.in();
     cinematic_layout l;
-    const bool ok = in.keys(doc, {"muzzle", "glow", "burn_glow", "free", "banner", "views"}, "") &&
-                    [&] {
-                        cinematic_point muzzle;
-                        if (!r.point(doc, "muzzle", muzzle, ""))
-                            return false;
-                        if (doc.contains("muzzle"))
-                            l.muzzle = muzzle;
-                        return true;
-                    }() &&
-                    r.glows(doc, l) && r.burn_glow(doc, l) && r.free_camera(doc, l) &&
-                    r.banner(doc, l) && r.views(doc, l);
+    const bool ok =
+        in.keys(doc, {"muzzle", "glow", "burn_glow", "free", "banner", "hud", "views"}, "") &&
+        [&] {
+            cinematic_point muzzle;
+            if (!r.point(doc, "muzzle", muzzle, ""))
+                return false;
+            if (doc.contains("muzzle"))
+                l.muzzle = muzzle;
+            return true;
+        }() &&
+        r.glows(doc, l) && r.burn_glow(doc, l) && r.free_camera(doc, l) && r.banner(doc, l) &&
+        r.hud(doc, l) && r.views(doc, l);
     if (!ok)
         return std::unexpected(in.error());
     if (l.views.empty() && !(l.free && l.free->allowed))

@@ -97,6 +97,20 @@ std::string cockpit_record(bodies how, const std::function<void(json&)>& change)
     return record.dump();
 }
 
+/// The pack's ports, but for those of the bodies `record` does not give (a record may have no
+/// second bodies, or staged ones): a port that no body has is refused.
+std::string ports_for(const json& record) {
+    auto file = json_of("rules/ports.json");
+    const auto places = record.value(json::json_pointer("/scenery/second/places"), json::object());
+    auto& ports = file.at("ports");
+    for (auto port = ports.begin(); port != ports.end();) {
+        const auto system = port.key().substr(0, port.key().find('.'));
+        const bool there = places.contains(system) && places.at(system).contains("dock");
+        port = there ? std::next(port) : ports.erase(port);
+    }
+    return file.dump();
+}
+
 /// The game started to a new game on its chart, and fights opened from it.
 struct cockpit_game {
     /// A game whose cockpit record has its bodies as `how` and is then changed by `change`.
@@ -105,7 +119,9 @@ struct cockpit_game {
         : run(fresh_dir(saves)) {
         {
             auto record = std::make_unique<vfs::memory_source>();
-            record->add("content/cockpit.json", cockpit_record(how, change));
+            const auto cockpit = cockpit_record(how, change);
+            record->add("content/cockpit.json", cockpit);
+            record->add("rules/ports.json", ports_for(json::parse(cockpit)));
             run.files.mount("bodies", std::move(record));
         }
     }
@@ -3016,7 +3032,7 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
             game.walk->run_ticks(4);
             out.in_a_box +=
                 wide::touch(world.shape_of_body(0), world.pose_of(0), hull, ark_pose).hit;
-            if (cockpit->banner() == "Docked with the ark.") {
+            if (cockpit->banner() == "Docked with the ark. U undocks.") {
                 if (shots && !out.docked)
                     shoot(game.walk->picture(), "ark_airlock_docked_from_the_tug.png");
                 out.docked = true;
@@ -3063,7 +3079,7 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
             game.walk->feed(key("key:d", false));
         for (int rest = 0; rest < 60; ++rest) {
             game.walk->run_ticks(4);
-            const bool told = cockpit->banner() == "Docked with the ark.";
+            const bool told = cockpit->banner() == "Docked with the ark. U undocks.";
             if (shots && told && !out.docked)
                 shoot(game.walk->picture(), "ark_airlock_docked_from_the_tug.png");
             out.docked = out.docked || told;
@@ -4096,6 +4112,142 @@ TEST(long_ebb_cockpit, a_station_pulls_the_tug_at_arrival_as_the_ark_does_and_ge
     }
 }
 
+TEST(long_ebb_cockpit, a_docked_tug_is_held_until_u_and_stays_held_across_the_pages) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    cockpit_game game("starspeed_long_ebb_docked_hold", bodies::live);
+    ASSERT_TRUE(game.begin());
+    auto* cockpit = open_cockpit(game, "lectern");
+    ASSERT_NE(cockpit, nullptr);
+    game.walk->run_ticks(700); // (the way in)
+    { // (The player is there too, as after a journey: the probe's page leads back to them.)
+        auto& entities = game.run.game->world();
+        for (const auto system : entities.view<games::star_system_info>())
+            if (entities.get<games::star_system_info>(system).name == "Lectern")
+                for (const auto player : entities.view<games::player_tag, games::location>())
+                    entities.get<games::location>(player).system = system;
+    }
+    const auto record = second_body_of("lectern").at("dock");
+    const auto turn = [&](std::size_t k) {
+        const auto t = record.value("turn", json{0, 0, 0});
+        return static_cast<wide::angle>(static_cast<std::uint16_t>(t.at(k).get<int>())) << 16;
+    };
+    {
+        auto& world = wide_world_of(*cockpit);
+        const auto* const station = station_of(*cockpit, stations[0].radius);
+        ASSERT_NE(station, nullptr);
+        auto& tug = world.bodies[0];
+        tug.at = tug.previous =
+            from_the_arks_frame(*station, record.at("at").at(0).get<int>(),
+                                record.at("at").at(1).get<int>(), record.at("at").at(2).get<int>());
+        tug.set_facing(
+            wide::multiply(station->facing, wide::from_angles(turn(0), turn(1), turn(2))));
+        tug.drift = {}, tug.speed = 0, tug.spin = {};
+    }
+    game.walk->run_ticks(300); // (held for its second, and drawn to the mark)
+    ASSERT_TRUE(wide_world_of(*cockpit).clamped_to()) << cockpit->banner();
+    // The docking line says how to leave, on one line of the console.
+    const auto said = record.at("docked").get<std::string>() + " U undocks.";
+    EXPECT_EQ(cockpit->banner(), said);
+    // The shot of the docking is shown, and ends by itself while the ship stays held: then the
+    // line is up.
+    EXPECT_GE(cockpit->cinematic_shown(), 0);
+    for (int t = 0; t < 600 && cockpit->cinematic_shown() >= 0; t += 4)
+        game.walk->run_ticks(4);
+    EXPECT_LT(cockpit->cinematic_shown(), 0);
+    EXPECT_TRUE(wide_world_of(*cockpit).clamped_to());
+    game.walk->run_ticks(8);
+    EXPECT_EQ(cockpit->banner(), said);
+    shoot(game.walk->picture(), "docked_line_after_the_shot.png");
+    const auto held_at = wide_world_of(*cockpit).bodies[0].at;
+    const auto still_there = [&](const games::screens::wide_combat_screen& c) {
+        const auto& at = wide_world_of(c).bodies[0].at;
+        return at.x == held_at.x && at.y == held_at.y && at.z == held_at.z;
+    };
+
+    // Neither the throttle nor the drive moves it, and the drive says why.
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    game.walk->run_ticks(60);
+    EXPECT_TRUE(still_there(*cockpit));
+    ASSERT_TRUE(press(*game.walk, "key:j"));
+    game.walk->run_ticks(8);
+    EXPECT_EQ(cockpit->banner(), "Undock first");
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+
+    // The engine room and the chart are over the same fight.
+    ASSERT_TRUE(press(*game.walk, "key:tab"));
+    game.walk->run_ticks(8);
+    ASSERT_EQ(game.walk->screen_name(), "engine_room");
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(8);
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    ASSERT_TRUE(press(*game.walk, "key:n"));
+    game.walk->run_ticks(8);
+    ASSERT_EQ(game.walk->screen_name(), "chart");
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(8);
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    EXPECT_TRUE(wide_world_of(*cockpit).clamped_to());
+
+    // The probe's page takes the cockpit's place: the cockpit that follows it is held still.
+    ASSERT_TRUE(press(*game.walk, "key:p"));
+    for (int i = 0; i < 100 && game.walk->screen_name() == "cockpit"; ++i)
+        game.walk->run_ticks(8);
+    ASSERT_NE(game.walk->screen_name(), "cockpit");
+    for (int i = 0; i < 40 && game.walk->screen_name() != "cockpit"; ++i) {
+        ASSERT_TRUE(press(*game.walk, "key:escape")) << game.walk->screen_name();
+        game.walk->run_ticks(30);
+    }
+    ASSERT_EQ(game.walk->screen_name(), "cockpit");
+    cockpit = dynamic_cast<games::screens::wide_combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    game.walk->run_ticks(8);
+    ASSERT_TRUE(wide_world_of(*cockpit).clamped_to());
+    EXPECT_TRUE(still_there(*cockpit));
+
+    // U lets it go: it is pushed away, its throttle at zero.
+    ASSERT_TRUE(press(*game.walk, "key:u"));
+    game.walk->run_ticks(200);
+    EXPECT_FALSE(wide_world_of(*cockpit).clamped_to());
+    EXPECT_FALSE(still_there(*cockpit));
+    EXPECT_EQ(wide_world_of(*cockpit).bodies[0].speed, 0);
+    EXPECT_NE(cockpit->banner(), said) << "nothing says to undock once it has";
+
+    // With a pad used last, the line names the pad's control.
+    ASSERT_TRUE(press(*game.walk, "pad:left_shoulder"));
+    {
+        auto& world = wide_world_of(*cockpit);
+        const auto* const station = station_of(*cockpit, stations[0].radius);
+        ASSERT_NE(station, nullptr);
+        auto& tug = world.bodies[0];
+        const auto put = [&](int out) {
+            tug.at = tug.previous = from_the_arks_frame(
+                *station, record.at("at").at(0).get<int>() + out, record.at("at").at(1).get<int>(),
+                record.at("at").at(2).get<int>());
+            tug.set_facing(
+                wide::multiply(station->facing, wide::from_angles(turn(0), turn(1), turn(2))));
+            tug.drift = {}, tug.speed = 0, tug.spin = {};
+        };
+        put(2000);
+        game.walk->run_ticks(20);
+        put(0);
+    }
+    const auto with_pad = record.at("docked").get<std::string>() + " Pad right stick undocks.";
+    for (int i = 0; i < 100 && cockpit->banner() != with_pad; ++i)
+        game.walk->run_ticks(4);
+    EXPECT_EQ(cockpit->banner(), with_pad);
+    // A view of the pilot's own choosing stays as long as the pilot likes.
+    cockpit->end_cinematic();
+    cockpit->next_cinematic();
+    const int chosen = cockpit->cinematic_shown();
+    EXPECT_GE(chosen, 0);
+    game.walk->run_ticks(600);
+    EXPECT_EQ(cockpit->cinematic_shown(), chosen);
+    cockpit->end_cinematic();
+    game.walk->run_ticks(2);
+    shoot(game.walk->picture(), "docked_line_with_a_pad.png");
+}
+
 TEST(long_ebb_cockpit, flown_in_from_its_right_the_tug_docks_in_the_bay_of_shepherds_station) {
     SKIP_WITHOUT_LARGE_FILES();
     namespace wide = games::combat::wide;
@@ -4147,7 +4299,7 @@ TEST(long_ebb_cockpit, flown_in_from_its_right_the_tug_docks_in_the_bay_of_sheph
         const wide::pose body_pose{station->at, station->facing};
         if (!press(*game.walk, "key:+"))
             return out;
-        const std::string says = dock.at("docked").get<std::string>();
+        const std::string says = dock.at("docked").get<std::string>() + " U undocks.";
         dock_hand hand;
         for (; out.frames < 2400; ++out.frames) {
             game.walk->run_ticks(4);
@@ -4176,7 +4328,8 @@ TEST(long_ebb_cockpit, flown_in_from_its_right_the_tug_docks_in_the_bay_of_sheph
     };
     const auto real = fly("starspeed_long_ebb_station_dock_real", {});
     EXPECT_TRUE(real.docked) << "the console said: " << real.banner;
-    EXPECT_EQ(real.banner, dock.at("docked").get<std::string>()) << "the station's own words";
+    EXPECT_EQ(real.banner, dock.at("docked").get<std::string>() + " U undocks.")
+        << "the station's own words, then how to leave";
     EXPECT_LE(real.from_mark, std::int64_t{40} * 256) << "within the dock's tolerance";
     EXPECT_EQ(real.in_a_box, 0) << "it flew into the bay and touched no wall";
     // It rests inside the bay, all of its 1,040 by 430 by 373 within the walls (its nose to the
@@ -4233,7 +4386,8 @@ long_approach dock_from_afar(const char* saves, const std::string& system, std::
     const auto place = second_body_of(system);
     const auto& dock = place.at("dock");
     const std::string says =
-        ark ? std::string("Docked with the ark.") : dock.at("docked").get<std::string>();
+        (ark ? std::string("Docked with the ark.") : dock.at("docked").get<std::string>()) +
+        " U undocks.";
     const auto turn = [&](std::size_t k) {
         return static_cast<wide::angle>(
                    static_cast<std::uint16_t>(dock.at("turn").at(k).get<int>()))
@@ -6098,4 +6252,80 @@ TEST(long_ebb_cockpit, a_craft_has_no_label_and_the_setting_off_draws_nothing_an
     const auto without = drawn_with_label(game, false);
     EXPECT_EQ(difference_of(without, with).count, 0) << "no label in a craft's view";
     drawn_with_label(game, true);
+}
+
+TEST(long_ebb_cockpit, nearing_the_arks_airlock_the_readout_and_its_lamps_guide_the_tug_in) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    cockpit_game game("starspeed_long_ebb_dock_readout", bodies::live);
+    ASSERT_TRUE(game.begin());
+    auto* const cockpit =
+        dynamic_cast<games::screens::wide_combat_screen*>(open_cockpit(game, "harbour"));
+    ASSERT_NE(cockpit, nullptr);
+    game.walk->run_ticks(700); // (the way in)
+    auto& world = wide_world_of(*cockpit);
+    int ark = -1;
+    for (int i = 0; i < world.count && ark < 0; ++i)
+        if (world.dock_place_of(i))
+            ark = i;
+    ASSERT_GE(ark, 0);
+    // The tug `back` units short of the airlock's mark, `left` of it and `low` under it, turned
+    // `turned` away from the way it asks, and still.
+    const auto put = [&](int back, int left, int low, int turned) {
+        const auto place = *world.dock_place_of(ark);
+        auto& tug = world.bodies[0];
+        const auto along = [&](std::size_t column, int units) {
+            return std::int64_t{place.facing[column]} * units * 256 >> 30;
+        };
+        const auto at = [&](std::int64_t mark, std::size_t row) {
+            return static_cast<std::int32_t>(mark - along(row + 1, back) - along(row, left) -
+                                             along(row + 2, low));
+        };
+        tug.at = tug.previous = {at(place.at.x, 0), at(place.at.y, 3), at(place.at.z, 6)};
+        tug.set_facing(wide::multiply(
+            place.facing, wide::from_angles(static_cast<wide::angle>(turned) << 16, 0, 0)));
+        tug.drift = {}, tug.speed = 0, tug.spin = {};
+    };
+    // (The lit lamp's colour, about the foot of the window where the layout puts the readout.)
+    const auto lamps = [&] {
+        const places p;
+        return count_of(game.walk->picture(), 300, 262, 360, 76, p.entry(212));
+    };
+    put(3000, 0, 0, 0); // (past the guide)
+    game.walk->run_ticks(4);
+    EXPECT_FALSE(world.read_port());
+    const int without = lamps();
+
+    put(1200, 200, 60, 5000);
+    game.walk->run_ticks(4);
+    ASSERT_TRUE(world.read_port());
+    EXPECT_FALSE(world.read_port()->lined_up);
+    shoot_full(game.walk->picture(), "readout_far.png");
+
+    put(300, 40, 20, 1000);
+    game.walk->run_ticks(4);
+    ASSERT_TRUE(world.read_port());
+    EXPECT_TRUE(world.read_port()->lined_up);
+    EXPECT_FALSE(world.read_port()->in_position);
+    EXPECT_GT(lamps(), without) << "the angle's and the speed's lamps are lit";
+    shoot_full(game.walk->picture(), "readout_near.png");
+
+    ASSERT_TRUE(press(*game.walk, "key:f2"));
+    game.walk->run_ticks(40);
+    put(300, 40, 20, 1000);
+    game.walk->run_ticks(4);
+    ASSERT_GE(cockpit->cinematic_shown(), 0);
+    shoot_full(game.walk->picture(), "readout_cinematic.png");
+    cockpit->end_cinematic();
+
+    put(30, 10, 5, 0); // (within every term: held after its second)
+    game.walk->run_ticks(4);
+    ASSERT_TRUE(world.read_port());
+    EXPECT_TRUE(world.read_port()->in_position && world.read_port()->lined_up &&
+                world.read_port()->slow_enough);
+    shoot_full(game.walk->picture(), "readout_all_lit.png");
+    game.walk->run_ticks(300);
+    ASSERT_TRUE(world.clamped_to());
+    EXPECT_FALSE(world.read_port());
+    shoot_full(game.walk->picture(), "readout_gone_docked.png");
 }
