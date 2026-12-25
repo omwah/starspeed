@@ -40,9 +40,9 @@ banner](#the-name-banner)).
 - The camera is worked out each tick from whole numbers and changes only what is drawn: the fight, its saved state and its
   recordings are the same with a view shown and without.
 
-- The shots that come by themselves (`auto`) are shown for `launch`, `recall_home`, `arrive`, `dock_approach`,
-  `docked` and `destroyed`; what each one means, and when a shot does not begin, is under
-  [Automatic shots](#automatic-shots).
+- The shots that come by themselves (`auto`) are shown for `launch`, `recall_home`, `arrive`, `docked` and `destroyed`;
+  what each one means, and when a shot does not begin, is under [Automatic shots](#automatic-shots). `dock_approach`
+  starts no shot: it marks the view for [the approach to a port](#the-approach), which the pilot picks.
 
 **The player's choices.** Settings, Display has two lines in a game that has views (and none in a game that has not;
 the original games' Settings are as they were):
@@ -143,7 +143,7 @@ The glow, the muzzle and the free camera are for the game's own ship. A craft's 
 | `mode` | who flies while the view is shown: `"steer"` (the pilot flies and fights as usual), `"look"` (the flying and fighting keys do nothing: the ship keeps its throttle and holds its attitude), or `"player"` (the Settings choice between the two) | `"steer"`, `"look"`, `"player"` | `"player"` |
 | `motion` | how the camera moves (below) | an object | fixed to the ship |
 | `shake` | how much of the cockpit's hit shake the view shows, per cent | 0 to 200 | 100 |
-| `cycle` | whether the cinematic key reaches the view. `false`: only an automatic shot, or a docking port's `camera`, shows it | `true`, `false` | `true` |
+| `cycle` | whether the cinematic key reaches the view. `false`: only an automatic shot, or [the approach to a port](#the-approach), shows it | `true`, `false` | `true` |
 | `auto` | the events that show the view by themselves (below) | a list of at most 8 | none |
 | `avoid_hulls` | the camera is kept out of every body's hit boxes and 4 units beyond them (for a view that can end up inside a station), and kept near the ship: it is put along the line from the ship toward where the view would have it, just short of the first other body that line meets, so that nothing is between it and the ship. Where that is near the ship's own hull (the ship is close against another body, docked or skimming a station, or flying nose first into one), it goes smoothly aside to the nearest free place about the ship: out along the ship's own axes, just clear of it and then as far out as the view has it, with nothing between it and the ship; it keeps to one such place while it serves, and where it has to change to another it cuts to it (the camera can cut at such a change; it is not eased). A camera only in the ship's own hull is moved out of it along the line from the ship's centre (behind the ship, for a camera at the centre). Only where no free place about the ship can be found is it marched outward from the ship through what is in the way, which can take it through a body to its far side, and failing that to a place beyond the bounds of them all. A place out of every body but behind a thin part of one stays there (the camera is kept out of bodies, not from behind them), and one only just inside a body on its far side from the ship (16 units or less) is put just outside that side. A body of scenery (a station, the ark) is kept out of by its own `hull` boxes, as the fight keeps ships out of them, or by the sphere of `body_radius` where it has none. The world's edge does not stop it (it is moved the other way along the line instead); only a body larger than the world, with the ship in the middle of it, can hold the camera | `true`, `false` | `true` |
 
@@ -217,14 +217,13 @@ pilot had. Each entry is `{"on": <event>, "seconds": <whole seconds>}`; `seconds
 | `recall_home` | a craft is taken back in |
 | `arrive` | the ship is out of the drive in a system |
 | `docked` | the ship has docked |
-| `dock_approach` | the ship comes in to a docking port |
+| `dock_approach` | no shot: the view for [the approach to a port](#the-approach) |
 | `destroyed` | the ship is destroyed |
 
 - `"seconds": 0` means for as long as the event lasts, and is only for `docked` and `dock_approach`; the other events
   last no time, so they need a time.
 - A view names an event once. Two views for the same ship that name the same event: the first in the list is used.
-- Any flying or fighting key ends an automatic shot at once (except the shot of an approach to a port, which is
-  flown through), and that key does what it always does. So do the cinematic
+- Any flying or fighting key ends an automatic shot at once, and that key does what it always does. So do the cinematic
   key (the cycle goes on from the view the pilot had), Space and V. A turn asked for with the mouse or a stick ends
   it once it comes to more than a little (about two pixels of the original's mouse, since the shot began; a pixel
   back and forth, or a stick within the dead zone round its middle, does not; a stick held out of that zone
@@ -246,23 +245,22 @@ player's choice "automatic shots" is on and the views are not off.
 | `arrive` | the ship has come out of the drive into a system and stands (the end of the drive's way in). Nothing is shown while the ship is in the drive or coming in, nor when a meeting or a warning has the cockpit |
 | `docked` | the ship has docked at a docking place of the system's bodies. With `seconds` 0 the shot lasts while the ship stays docked, and ends when it leaves the dock; at a [port that holds the ship](ports.md#holding-the-ship) it lasts 4 seconds instead, and the docking line is then said again |
 | `destroyed` | the ship is breaking up (see below) |
-| `dock_approach` | the ship has come within a [docking port](ports.md)'s `guide` from farther out (see [the approach](#the-approach)) |
+| `dock_approach` | never by itself: see [the approach](#the-approach) |
 
 ### The approach
 
-The shot of `dock_approach` helps the pilot bring the ship in, so it is unlike the others:
+No view comes up by itself as the ship nears a port: the pilot keeps the cockpit, and picks an outside view if they
+want one.
 
-- It begins when the ship, flown by the pilot, comes within a port's `guide` (without one, its `approach`) from
-  outside it. A ship that begins there, and one that a port has just let go, have come in from nowhere and are shown
-  nothing. To be shown the approach again the ship must first go a quarter farther off than `guide`.
-- The port's own [`camera`](ports.md), where it names one, is the view shown; its `seconds` are those of its
-  `dock_approach` entry, or 0. Without a `camera` it is the first view whose `auto` names `dock_approach`.
-- The flying keys, the thrusters, the mouse and the stick fly the ship while it is shown, and do not end it, whatever
+- Within a [docking port](ports.md)'s `guide` (without one, its `approach`) the cinematic key goes first to the view for
+  the approach: the port's own [`camera`](ports.md), where it names one, else the first view whose `auto` names
+  `dock_approach` (its `seconds` are not used). The next press goes on to the views of the cycle.
+- So picked, the view is flown through: the flying keys, the thrusters, the mouse and the stick fly the ship, whatever
   the view's `mode`. The cinematic key, Space and V leave it as they leave any view.
-- With `"seconds": 0` it lasts until the ship docks, goes off beyond that quarter, or a hostile ship comes within the
-  radar's range (the pilot then has the cockpit back).
-- When the ship docks, the shot of `docked` takes over. A view named for both goes on without a jump, for the time
-  its `docked` entry gives.
+- It ends, and the cockpit comes back, when the ship goes a quarter farther off than `guide`, or a hostile ship comes
+  within the radar's range (the key does not offer it while one is there).
+- When the ship docks, the shot of `docked` takes over, and the cockpit follows it. A view named for both goes on
+  without a jump, for the time its `docked` entry gives. Without a `docked` shot the approach view ends.
 - A view with `"frame": "ship_and_target"` keeps the port's mark in the picture with the ship.
 
 - **How long.** `seconds` are whole seconds at the game's tick rate (a shot of 4 seconds at 70 ticks a second is shown for

@@ -59,7 +59,7 @@ port's `id` on it (`port`).
 | `release_speed` | the speed of the push away when the ship is let go, in the fight's speed units | 0 to 255 | 13 (about 1 m/s) |
 | `release_frames` | frames the push lasts | 0 to 600 | 30 |
 | `docked` | what the console says on docking here | up to 80 characters | `docked` of `content/fight_words.json` |
-| `camera` | the view of [`layouts/cinematic.json`](layouts-cinematic.md#docking-ports) that shows the approach to this port | a view's `id` | |
+| `camera` | the view of [`layouts/cinematic.json`](layouts-cinematic.md#docking-ports) that the cinematic key shows first near this port (no view comes up by itself) | a view's `id` | |
 
 For each value, `rules/ports.json` goes over the body's record (`dock`), and the record over the engine's default. A
 pack without the file docks as its records say. A mod's `rules/ports.json` replaces the whole file.
