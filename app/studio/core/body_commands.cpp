@@ -253,7 +253,8 @@ core::result<void> may_write(const subject& on_what) {
         if (on_what.encounter->owner != script_owner::studio)
             return refuse(on_what.encounter->path +
                           " was written or changed by hand, so the studio only reads it. The "
-                          "command encounter.copy makes a copy the studio can change.");
+                          "command encounter.improve makes an improved version of it the studio "
+                          "can change, and encounter.copy a copy.");
     } else if (on_what.layout.owner != script_owner::studio) {
         return refuse(on_what.layout.path +
                       " was written or changed by hand, so the studio only reads it. Change the "

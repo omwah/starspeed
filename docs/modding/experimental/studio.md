@@ -325,13 +325,21 @@ view to the other.
   above (or the grid) to place one more.
 - The sun and worlds are shown with how far they are from your ship, at a map's edge when they are off it; **Show sun
   and worlds** draws the map to take them in. **Lock sun and worlds** is ticked, so that placing ships cannot disturb
-  them. Unticked, they can be dragged, but a moved one cannot be saved yet.
+  them; opening another encounter or system ticks it again. Unticked, they can be dragged: in an encounter that moves
+  them only while it lasts. On the flat maps and in the 3D view each stands at its
+  [place](system-bodies.md), and the picture draws it that way from the middle.
+- Choose the sun or a world in the inspector's list (or take hold of it) to type its distance from the middle, its
+  degrees round from ahead (to the right is above 0) and its degrees above level, for what is too far off to drag
+  finely. **Put it back** takes the move away.
+
+Under **Star systems**, at the left, each system's own layout has the same views, with your ship where ships arrive: what
+you move there is kept in `bodies/` and holds in every flight at that system. A layout written by hand is only shown.
 
 The inspector holds the ship or yours, or with neither chosen the encounter: where, how often, the
 conditions, what stays and what is changed while it lasts. **Would it happen?** answers each question with the values
 you give it, under what the checker says. The wheelhouse picture is the game's own. **Try it now** (or Play in the
-game) starts the game on the encounter, once it is saved. Worlds and suns are not on this map; the
-[body commands](#where-a-systems-bodies-stand) move them.
+game) starts the game on the encounter, once it is saved. The [body commands](#where-a-systems-bodies-stand) do what
+the views do with the sun and worlds.
 
 There is no free view of a scene's stage and no moving of a scene's things with the mouse.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans

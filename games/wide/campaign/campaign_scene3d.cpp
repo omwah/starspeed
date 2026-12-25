@@ -129,7 +129,7 @@ wide_campaign_scenes::system_for_scene(campaign& game, const scene3d::system_rec
         break;
     }
     }
-    return self->system_look_of(name, system.turned);
+    return self->system_look_of(name, system.turned, system.moved);
 }
 
 bool wide_campaign_scenes::scene_model_found(const campaign& game, std::string_view model) {

@@ -18,6 +18,8 @@ using layout::vec3;
 constexpr int turn = 65536;
 constexpr double farthest = 1000000; ///< the game's own limit of a place
 constexpr double wide_enough = 1100; ///< a panel this wide has room for both kinds of view
+constexpr double near_by = 100000;   ///< a world this near is shown where only they are laid out
+constexpr double far_off = 1e30;     ///< (no limit)
 
 vec3 at_of(const layout_item& one) {
     return {static_cast<double>(one.place[0]), static_cast<double>(one.place[1]),
@@ -124,6 +126,13 @@ void layout_view::forget() {
     shown_ = -1;
 }
 
+void layout_view::place_bodies(const games::supply::body_places& places) {
+    if (places == places_)
+        return;
+    places_ = places;
+    forget();
+}
+
 void layout_view::look(view_from from) {
     seat_ = from == view_from::seat;
     if (from == view_from::above)
@@ -149,7 +158,7 @@ void layout_view::load(const std::string& system) {
     scene_.reset();
     scene_trouble_.clear();
     shown_ = -1;
-    if (auto made = layout_scene::open(pack_, system, gpu_))
+    if (auto made = layout_scene::open(pack_, system, places_, gpu_))
         scene_ = std::move(*made);
     else
         scene_trouble_ = made.error().message;
@@ -232,6 +241,15 @@ void layout_view::fit_space(const std::vector<layout_item>& items) {
         low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
         high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
     }
+    // (Where only the sun and worlds are laid out, the near ones are shown too.)
+    if (ships_fixed_)
+        for (const auto& one : bodies()) {
+            const vec3 p = at_of(one);
+            if (layout::length(p) > near_by)
+                continue;
+            low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
+            high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
+        }
     orbit_.target = (low + high) * .5;
     orbit_.distance = std::clamp(layout::length(high - low) * 1.25 + 5000, 4000.0, 2000000.0);
     orbit_.yaw = 25;
@@ -493,12 +511,15 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
         if (const auto tip = screen(p + layout::nose(degrees(one.heading), degrees(one.pitch)) *
                                             std::max(one.size * 1.6, 400.0)))
             d->AddLine(c, *tip, ink, 2);
-        handle_at(grip::move, who, c, std::min(r, 40.0f));
+        // (A ship that stays where it is takes no hold from a world behind it.)
+        if (!ships_fixed_)
+            handle_at(grip::move, who, c, std::min(r, 40.0f));
     }
 
     // The handles of the ship chosen.
     const int main = chosen;
-    if (editable && main >= 0 && main < static_cast<int>(shown.size()) && !(seat_ && main == 0)) {
+    if (editable && !ships_fixed_ && main >= 0 && main < static_cast<int>(shown.size()) &&
+        !(seat_ && main == 0)) {
         const auto& one = shown[static_cast<std::size_t>(main)];
         const vec3 p = at_of(one);
         if (const auto seen = view.project(p)) {
@@ -538,7 +559,7 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
     words(d, ImVec2(at.x + 8, at.y + 6), colour::dim,
           seat_ ? tr("layout.seat_words") : tr("layout.grid_words", {whole(step)}));
     words(d, ImVec2(at.x + 8, end.y - 20), colour::dim,
-          tr(editable ? "layout.space_hint" : "layout.space_hint_read"));
+          tr(editable && !ships_fixed_ ? "layout.space_hint" : "layout.space_hint_read"));
     if (grip_ == grip::none && hovered) {
         if (on == grip::raise)
             ImGui::SetTooltip("%s", tr("layout.raise_tip").c_str());
@@ -564,6 +585,7 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
             grip_ = grip::orbit;
         } else if (on == grip::body) {
             body_ = worlds[static_cast<std::size_t>(under)];
+            out.pressed = body_.id;
             grip_ = grip::body;
             held_ = -1;
             const auto hit = view.on_level(mouse.x - at.x, mouse.y - at.y, body_.at[2]);
@@ -572,7 +594,7 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
             if (on == grip::move)
                 choose(under, chosen);
             held_ = under;
-            grip_ = editable && picked_.contains(under) ? on : grip::none;
+            grip_ = editable && !ships_fixed_ && picked_.contains(under) ? on : grip::none;
             if (grip_ != grip::none) {
                 const auto& one = items[static_cast<std::size_t>(under)];
                 angle_ = on == grip::pitch ? one.pitch : one.heading;
@@ -642,7 +664,7 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
             }
         }
     }
-    if (hovered && editable && on == grip::none &&
+    if (hovered && editable && !ships_fixed_ && on == grip::none &&
         ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
         if (const auto hit = view.on_level(mouse.x - at.x, mouse.y - at.y, 0)) {
             out.kind = layout_edit::what::add;
@@ -719,12 +741,13 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
     const auto worlds = bodies();
 
     // (Every frame until moved by hand, as the panel finds its size only after a few.)
-    const auto fit_to = [&](bool with_bodies) {
+    // (The ships, and the sun and worlds that are no farther than `reach` from the middle.)
+    const auto fit_to = [&](double reach) {
         std::vector<vec3> all;
         for (const auto& one : shown)
             all.push_back(at_of(one));
-        if (with_bodies)
-            for (const auto& b : worlds)
+        for (const auto& b : worlds)
+            if (layout::length(at_of(b)) <= reach)
                 all.push_back(at_of(b));
         double lx = 1e30, hx = -1e30, ly = 1e30, hy = -1e30;
         for (const auto& p : all) {
@@ -736,10 +759,10 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
                            size.y / std::max(8000.0, (hy - ly) * 1.1 + 5000));
     };
     if (everything) {
-        fit_to(true);
+        fit_to(far_off);
         m.fit = false;
     } else if (m.fit && grip_ == grip::none) {
-        fit_to(false);
+        fit_to(ships_fixed_ ? near_by : 0);
     }
 
     const ImVec2 centre(at.x + size.x / 2, at.y + size.y / 2);
@@ -844,6 +867,8 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
             if (who == chosen && turns)
                 marks_.push_back({grip::heading, who, true, tip});
         }
+        if (ships_fixed_)
+            continue;
         if (near_to(mouse, c, std::max(r, 9.0f)))
             under = who, on_tip = false;
         else if (turns && who == chosen && near_to(mouse, tip, 8))
@@ -854,7 +879,7 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
                    ImVec2(std::max(from_screen_.x, mouse.x), std::max(from_screen_.y, mouse.y)),
                    colour::cream);
     words(d, ImVec2(at.x + 8, end.y - 20), colour::faint,
-          tr(editable ? "layout.map_hint" : "layout.map_hint_read"));
+          tr(editable && !ships_fixed_ ? "layout.map_hint" : "layout.map_hint_read"));
     d->PopClipRect();
 
     if (hovered && io.MouseWheel != 0) {
@@ -869,16 +894,17 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
         from_ = world(mouse);
         if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
             grip_ = grip::pan;
-        } else if (on_tip && editable) {
+        } else if (on_tip && editable && !ships_fixed_) {
             grip_ = grip::heading;
             held_ = under;
             angle_ = items[static_cast<std::size_t>(under)].heading;
         } else if (under >= 0) {
             choose(under, chosen);
             held_ = under;
-            grip_ = editable && picked_.contains(under) ? grip::move : grip::none;
+            grip_ = editable && !ships_fixed_ && picked_.contains(under) ? grip::move : grip::none;
         } else if (under_body >= 0 && editable) {
             body_ = worlds[static_cast<std::size_t>(under_body)];
+            out.pressed = body_.id;
             held_ = -1;
             grip_ = grip::body;
         } else if (io.KeyShift || io.KeyCtrl) {
@@ -907,8 +933,8 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
             angle_ = snapped(std::atan2(way.x, way.y) * 180 / std::numbers::pi);
         }
     }
-    if (editable && hovered && under < 0 && !m.free && m.from == view_from::above &&
-        ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+    if (editable && !ships_fixed_ && hovered && under < 0 && !m.free &&
+        m.from == view_from::above && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
         const vec3 p = world(mouse);
         out.kind = layout_edit::what::add;
         out.by = {static_cast<int>(tens(p.x)), static_cast<int>(tens(p.y)), 0};

@@ -809,6 +809,68 @@ TEST(StudioLayout, TheSunAndWorldsStayWhereTheyAreUntilUnlocked) {
     EXPECT_EQ(laid(on), kept);
 }
 
+TEST(StudioLayout, ADraggedWorldIsKeptInTheEncounterOrInTheSystemsLayout) {
+    auto on = laid_out("studio_layout_bodies");
+    panels_alone window(on);
+    window.panels->open_encounter("layout");
+    window.frame();
+    window.frame();
+    auto& shown = *window.panels->encounters();
+    auto& view = shown.layout();
+    view.set_mode(studio::layout_view::mode::maps);
+    window.frame();
+    const auto world = [&] {
+        for (const auto& one : shown.body_list()["bodies"])
+            if (one["id"] == "sys.world")
+                return one;
+        return nlohmann::ordered_json();
+    };
+    ASSERT_EQ(world()["from"], "scenery");
+    // (The scenery's world is off a map that shows the ships: it is brought among them first.)
+    std::string why;
+    ASSERT_TRUE(shown.move_body("sys.world", {1000, 7000, 0}, why)) << why;
+    shown.read();
+    window.frame();
+    window.frame();
+    const auto drag_world = [&] {
+        view.lock(false);
+        const ImVec2 at = held(window, grip::body, 0, true);
+        window.drag(at, ImVec2(at.x + 30, at.y));
+        window.frame();
+    };
+    drag_world();
+    EXPECT_EQ(world()["from"], "encounter");
+    EXPECT_GT(world()["place"][0], 1000);
+    EXPECT_EQ(laid(on)["bodies"]["sys.world"]["place"], world()["place"]);
+
+    // Its pull is set apart from its place.
+    const auto set = studio::run_command(
+        on, "encounter.set",
+        {{"name", "layout"}, {"values", {{"bodies", {{"sys.world", {{"mass_percent", 50}}}}}}}});
+    ASSERT_TRUE(set) << set.error().message;
+    EXPECT_TRUE(laid(on)["bodies"]["sys.world"].contains("place"));
+
+    // The system's own layout: the same views, locked again.
+    shown.open_system("Harbour");
+    window.frame();
+    window.frame();
+    EXPECT_TRUE(view.locked());
+    EXPECT_EQ(shown.system(), "Harbour");
+    ASSERT_EQ(world()["from"], "scenery");
+    ASSERT_TRUE(shown.move_body("sys.world", {-9000, 30000, -2000}, why)) << why;
+    shown.read();
+    window.frame();
+    EXPECT_EQ(world()["from"], "layout");
+    ASSERT_NE(view.scene(), nullptr);
+    EXPECT_EQ(view.scene()->trouble(), "");
+    drag_world();
+    EXPECT_NE(world()["place"], (nlohmann::ordered_json{-9000, 30000, -2000}));
+    window.panels->open_encounter("layout");
+    window.frame();
+    EXPECT_EQ(shown.system(), "");
+    EXPECT_TRUE(view.locked());
+}
+
 /// Pictures of the layout, saved where STARSPEED_STUDIO_STILLS names a folder.
 TEST(StudioLayout, IsPicturedForApproval) {
     const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
@@ -837,6 +899,14 @@ TEST(StudioLayout, IsPicturedForApproval) {
     window.save(out / "3d_6_flat_maps.png");
     window.click(440, 141); // (the upper map's button that shows the sun and worlds)
     window.save(out / "3d_7_sun_and_worlds.png");
+    view.set_mode(studio::layout_view::mode::both);
+    auto& shown = *window.panels->encounters();
+    shown.open_system("Harbour");
+    view.lock(false);
+    shown.select_body("sys.world");
+    window.frame();
+    window.frame();
+    window.save(out / "3d_9_a_systems_layout.png");
 }
 
 TEST(StudioLayout, IsPicturedSideBySideForApproval) {

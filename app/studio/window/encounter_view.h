@@ -15,8 +15,13 @@
 namespace starspeed::studio {
 
 class app;
+class encounter_view;
+class layout_bodies;
 class layout_view;
 struct studio_session;
+
+/// The sun and worlds of what `view` shows, from the `body.` commands, for its layout views.
+std::unique_ptr<layout_bodies> listed_bodies(encounter_view& view);
 
 class encounter_view {
 public:
@@ -29,6 +34,16 @@ public:
     void open(const std::string& name);
     /// Chooses `player` or `ship:<number>` (from 1); anything else chooses the encounter itself.
     void select(const std::string& what);
+    /// Shows the sun and worlds of the star system `system` as the pack lays them out.
+    void open_system(const std::string& system);
+    /// The star system laid out (empty: an encounter is shown).
+    const std::string& system() const { return system_; }
+    /// Chooses the sun or a world by its id (empty: none), for the inspector's fields.
+    void select_body(const std::string& id) { body_ = id; }
+    /// Puts the body `id` at `to` for what is shown; false with `why` where it cannot be.
+    bool move_body(const std::string& id, const std::array<double, 3>& to, std::string& why);
+    /// What `body.list` says of what is shown (null: it gave nothing).
+    const nlohmann::ordered_json& body_list() const { return bodies_; }
     /// Reads the encounter again (the pack has changed).
     void read();
     /// The panels of the workspace.
@@ -55,6 +70,13 @@ private:
     void map_panel();
     void picture_panel();
     void happens_panel();
+    void read_bodies();
+    /// What `body.` commands are about: the system laid out, else the encounter.
+    json body_subject() const;
+    bool bodies_editable() const;
+    /// The sun and worlds in the inspector's list, and the fields of the one chosen.
+    void body_rows();
+    void body_inspector();
     void inspector_panel();
     void encounter_inspector();
     void player_inspector();
@@ -81,6 +103,10 @@ private:
     json options_, info_, doc_, why_;
     int chosen_ = the_encounter;
     bool editable_ = false;
+
+    std::string system_, body_; ///< the system laid out; the sun or world chosen
+    json bodies_;               ///< what `body.list` says
+    json body_edit_;            ///< a field of the chosen body being typed in
 
     std::unique_ptr<layout_view> layout_;
 

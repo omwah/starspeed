@@ -27,6 +27,7 @@ namespace s3d = games::scene3d;
 struct shared {
     layout_shot shot;
     std::string system;
+    games::supply::body_places moved;
     /// `<species>/<kind>` to the set and number of its model.
     std::map<std::string, std::pair<std::string, std::string>> models;
     std::vector<layout_body> bodies;
@@ -116,6 +117,7 @@ private:
             at.at = s3d::system_record::at_kind::name;
             at.name = on_->system;
             at.frozen = true;
+            at.moved = on_->moved;
             if (const auto ok = d.set_system(at); ok)
                 for (const char* id : {"sys.world", "sys.second", "sys.sun"}) {
                     layout_body body{id, {}, 0};
@@ -221,6 +223,7 @@ layout_scene::~layout_scene() = default;
 
 core::result<std::unique_ptr<layout_scene>>
 layout_scene::open(const project& pack, const std::string& system,
+                   const games::supply::body_places& moved,
                    std::shared_ptr<render::gpu_surface> gpu) {
     auto on = stage::open(pack, std::move(gpu));
     if (!on)
@@ -228,6 +231,7 @@ layout_scene::open(const project& pack, const std::string& system,
     auto held = std::make_unique<state>();
     held->on = std::move(*on);
     held->with->system = system;
+    held->with->moved = moved;
     held->with->host = &held->on->host();
     const auto layout = pack.read("layouts/cockpit.json");
     held->squash =

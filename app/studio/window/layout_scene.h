@@ -6,6 +6,7 @@
 #include "content/content.h"
 #include "core/error.h"
 #include "engine/render/gpu_surface.h"
+#include "games/common/supply/body_layout.h"
 #include "studio/core/project.h"
 
 #include <array>
@@ -41,10 +42,11 @@ struct layout_body {
 
 class layout_scene {
 public:
-    /// The star system `system` of the pack (empty: none) with no ship in it. `gpu` draws the
-    /// pictures (null: software).
+    /// The star system `system` of the pack (empty: none) with no ship in it, each body named in
+    /// `moved` at that place. `gpu` draws the pictures (null: software).
     static core::result<std::unique_ptr<layout_scene>>
-    open(const project& pack, const std::string& system, std::shared_ptr<render::gpu_surface> gpu);
+    open(const project& pack, const std::string& system, const games::supply::body_places& moved,
+         std::shared_ptr<render::gpu_surface> gpu);
     ~layout_scene();
     layout_scene(const layout_scene&) = delete;
     layout_scene& operator=(const layout_scene&) = delete;

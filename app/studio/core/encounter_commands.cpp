@@ -514,7 +514,21 @@ result set(studio_session& on, const std::string& command, const json& args) {
             // (The player's numbers, what stays and the bodies are changed member by member.)
             if ((key == "player" || key == "keeps" || key == "bodies") && value.is_object()) {
                 json into = doc.contains(key) && doc[key].is_object() ? doc[key] : json::object();
-                merge(into, value);
+                // (A body's members one by one too: its pull and its place are set apart.)
+                if (key == "bodies")
+                    for (const auto& [id, given] : value.items()) {
+                        if (!given.is_object()) {
+                            merge(into, json{{id, given}});
+                            continue;
+                        }
+                        if (!into.contains(id) || !into[id].is_object())
+                            into[id] = json::object();
+                        merge(into[id], given);
+                        if (into[id].empty())
+                            into.erase(id);
+                    }
+                else
+                    merge(into, value);
                 if (into.empty())
                     doc.erase(key);
                 else

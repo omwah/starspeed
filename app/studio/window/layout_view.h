@@ -37,6 +37,7 @@ struct layout_edit {
     int value = 0;              ///< `heading`, `pitch`: the new angle (65536 to a turn)
     std::string body;           ///< `body`: which
     std::array<double, 3> to{}; ///< `body`: where to
+    std::string pressed;        ///< a sun or world just taken hold of (with any `kind`)
 };
 
 class layout_view {
@@ -69,6 +70,11 @@ public:
     /// Whether the sun and worlds are kept from being dragged (they are, until unlocked).
     bool locked() const { return locked_; }
     void lock(bool locked) { locked_ = locked; }
+    /// Keeps the ships where they are: only the sun and worlds are laid out.
+    void fix_ships(bool fixed) { ships_fixed_ = fixed; }
+    /// Where the picture has the sun and worlds, where that is not where the pack's files put
+    /// them; the game is loaded again where this has changed.
+    void place_bodies(const games::supply::body_places& places);
     /// Where the sun and worlds come from and where a moved one goes.
     void set_bodies(std::unique_ptr<layout_bodies> source) { source_ = std::move(source); }
     layout_bodies& bodies_source() { return *source_; }
@@ -123,7 +129,8 @@ private:
     std::optional<mode> mode_; ///< none: both where there is room, else the 3D view
     mode now_ = mode::space;
     layout::orbit orbit_;
-    bool seat_ = false, fit_space_ = true, locked_ = true;
+    bool seat_ = false, fit_space_ = true, locked_ = true, ships_fixed_ = false;
+    games::supply::body_places places_;
     std::array<flat, 2> maps_;
 
     std::set<int> picked_;
