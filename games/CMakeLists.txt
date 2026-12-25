@@ -124,7 +124,7 @@ target_link_libraries(starspeed_game_campaign_text PUBLIC starspeed::core starsp
 target_link_libraries(starspeed_game_campaign_text PRIVATE nlohmann_json::nlohmann_json)
 
 # The campaign both kinds of game run on.
-add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_compared.cpp common/campaign/campaign_view_adapter.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/save_points.cpp common/campaign/save_description.cpp
+add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_encounters.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_compared.cpp common/campaign/campaign_view_adapter.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/save_points.cpp common/campaign/save_description.cpp
     common/campaign/talk_events.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/default_rules.cpp common/campaign/game_data_files.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp common/campaign/species.cpp
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
     common/campaign/ending_layout.cpp

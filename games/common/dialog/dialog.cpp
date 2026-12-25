@@ -931,4 +931,9 @@ std::vector<variable_use> variable_uses(const conversation& c) {
     return out;
 }
 
+core::result<std::vector<condition>> read_conditions(const nlohmann::json& list,
+                                                     const std::string& where) {
+    return parse_conditions(list, where);
+}
+
 } // namespace starspeed::games::dialog
