@@ -1002,7 +1002,7 @@ licence = "CC0-1.0"
 path = "pictures/ending.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- ending_fair_sail,ending_cast_sail,ending_winter_sail tools/build && python3 tools/pictures.py tools/build . ending"
-inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/ark.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py", "models/tug.glb", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 sha256 = "8898639b706de8a981c3f01194b8ffef2cbbb831fc0046883d81d43d4029d33d"
 licence = "CC0-1.0"
 
@@ -1107,72 +1107,72 @@ licence = "CC0-1.0"
 path = "pictures/systems/harbour.png"
 generator = "tools/pictures.py"
 command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour tools/build && python3 tools/pictures.py tools/build . system_harbour"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py", "tools/glb_read.py", "models/tug.glb"]
 seed = 1527
-sha256 = "48468368b35ea1d954b0696e3b54b5d4f76a347d4a9bfc082a523f156e17dde9"
+sha256 = "0806f726019fae16addbf547f6d8806bed137a33dae3854c34bdc7e19b2041a8"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/systems/harbour_chart.png"
 generator = "tools/pictures.py"
 command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_chart tools/build && python3 tools/pictures.py tools/build . system_harbour_chart"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py", "tools/glb_read.py", "models/tug.glb"]
 seed = 1527
-sha256 = "f7546122de8e40b46004915fb9388d51da44d7313cbb7c8a4df51f2f362773b7"
+sha256 = "12ca21347ec4feffd4c8e9e372deaede94d54eecd8cc6be0ea78ce3fc7369e17"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/systems/harbour_chart_line.png"
 generator = "tools/pictures.py"
 command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_chart_line tools/build && python3 tools/pictures.py tools/build . system_harbour_chart_line"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py", "tools/glb_read.py", "models/tug.glb"]
 seed = 1527
-sha256 = "4f8c468c89b9fe311dc65f0221f621635576415123ec82690865a2b54cca4c3e"
+sha256 = "49ebd07ec989e54449706e38d5ba39b85ba92f06639562ce4f8446cbb9d6282b"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/systems/harbour_chart_weld.png"
 generator = "tools/pictures.py"
 command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_chart_weld tools/build && python3 tools/pictures.py tools/build . system_harbour_chart_weld"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py", "tools/glb_read.py", "models/tug.glb"]
 seed = 1527
-sha256 = "72792f0832d254d8083d576fbcef1d2be543ebcba34c72a7ce518fe3f8241ee7"
+sha256 = "fdd4a34ed720a98083939a58ee446cceddf6ee0fc85e5000510873c663f44370"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/systems/harbour_chart_weld_line.png"
 generator = "tools/pictures.py"
 command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_chart_weld_line tools/build && python3 tools/pictures.py tools/build . system_harbour_chart_weld_line"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py", "tools/glb_read.py", "models/tug.glb"]
 seed = 1527
-sha256 = "a94e52983cb141578bd789c9d61021c291ec277958192ffb8666587acd70e0ca"
+sha256 = "f72e80de52d7f078e532d5466efbf0e6ea03dfb7818e96a2494dc15f32c3af65"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/systems/harbour_line.png"
 generator = "tools/pictures.py"
 command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_line tools/build && python3 tools/pictures.py tools/build . system_harbour_line"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py", "tools/glb_read.py", "models/tug.glb"]
 seed = 1527
-sha256 = "1ae30588aeb78880af1e2d54579000c89c125e5ac08b264d4de865b612cc6aa9"
+sha256 = "e1b4e8cd9b1b5f2e2a2988bc8a0fdd3e189a73e479efb0222cad49fabb7628b1"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/systems/harbour_weld.png"
 generator = "tools/pictures.py"
 command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_weld tools/build && python3 tools/pictures.py tools/build . system_harbour_weld"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py", "tools/glb_read.py", "models/tug.glb"]
 seed = 1527
-sha256 = "31464731324a8b77c05eba14039f0d7f77f625d5bc78a77c36fa5be4614189cd"
+sha256 = "5fb938473ca671f443b80faf356de6504eae7e9f3486f39859e7cd99d3022239"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/systems/harbour_weld_line.png"
 generator = "tools/pictures.py"
 command = "python3 tools/harbour_world.py --page tools/build && blender --background --factory-startup --python tools/rooms.py -- system_harbour_weld_line tools/build && python3 tools/pictures.py tools/build . system_harbour_weld_line"
-inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py", "tools/glb_read.py", "models/tug.glb"]
 seed = 1527
-sha256 = "8ed4202668c49185d62b7f7656b395c6bc1044a548057fa15f69a6526bc19711"
+sha256 = "529f926d8054a258995c6b19ad06b999cb72ba79ca5e5a3445d16715a0340652"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1287,7 +1287,7 @@ licence = "CC0-1.0"
 path = "scenes/2d/ending_cast.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- ending_cast tools/build && python3 tools/pictures.py tools/build . ending_scene"
-inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/ark.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py", "models/tug.glb", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1151
 sha256 = "6a8003543ae221cdaa802f57b557654517501f31de21565a01eca10b320f6260"
 licence = "CC0-1.0"
@@ -1296,18 +1296,18 @@ licence = "CC0-1.0"
 path = "scenes/2d/ending_fair.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- ending_fair tools/build && python3 tools/pictures.py tools/build . ending_scene"
-inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/ark.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py", "models/tug.glb", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1142
-sha256 = "c237069b946d8ce58323a45e50b74192ac0d74252adfec3435973573133033d9"
+sha256 = "63f6dde4e5036716815dd333d9b0a9aa7f070d4e2d59d4606257e49018b576ae"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/2d/ending_winter.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- ending_winter tools/build && python3 tools/pictures.py tools/build . ending_scene"
-inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/ark.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+inputs = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py", "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py", "models/tug.glb", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1389
-sha256 = "9606a50cf69e37c930dc98e5fd89a298ac5aa3ead72618214e1b138a65867715"
+sha256 = "8bc0c869282e0b131567496ac156994d8bbac66af83dd3c32ae8a6ca56a5f4b7"
 licence = "CC0-1.0"
 
 [[file]]

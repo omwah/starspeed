@@ -15,11 +15,13 @@ SHEET_INPUTS = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", 
 SYSTEM_INPUTS = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 SYSTEM_BODY_INPUTS = ["tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py"]
 HARBOUR_FIRST = "python3 tools/harbour_world.py --page tools/build && "
-HARBOUR_INPUTS = ["tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py"]
+HARBOUR_INPUTS = ["tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py",
+                  "tools/glb_read.py", "models/tug.glb"]
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
 ENDING = BLENDER + "tools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s"
 ENDING_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py",
-                 "tools/ark.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+                 "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py", "models/tug.glb", "tools/blend.py", "tools/quantise.py",
+                 "tools/palette.json"]
 # The sets of the game's 3D scenes, written by hand (a hand-written file names its author).
 SCENES_3D = ("ark_at_harbour", "first_departure", "first_sight", "home_with_loan", "leaving_the_shoal")
 HAND = "hand-written"

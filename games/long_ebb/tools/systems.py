@@ -690,39 +690,77 @@ def ark(at, size, rot=(0, 0, 0), sails=False, mended=False, change=None, lamp=No
     return gather(before, at, rot, size, "ark")
 
 
-def tug(at, size, rot=(0, 0, 0), beam=6.0, burning=True):
-    """The Marrow, her lamp thrown ahead of her along +x; her drive lit and its wake behind her if `burning`."""
-    paint = B.mat("tugpaint", pal("paint", 9), 0.55, wear=pal("steel", 6), wscale=6, wamount=0.55, grain=0.3, bump=0.2)
-    steel = B.mat("tugsteel", pal("steel", 7), 0.4, 0.8)
-    dark = B.mat("tugdark", pal("grey", 2), 0.8)
+# How each part of the tug's model is seen, by the name of its colour (tools/ships_colours.json): painted
+# plate (roughness, how much of it is worn to `wear`), bare metal (roughness, metal) or a light (strength).
+TUG_LOOKS = {
+    "tug_paint": ("paint", 0.55, 0.5), "tug_rust": ("paint", 0.7, 0.62), "human_white": ("paint", 0.5, 0.6),
+    "human_hazard": ("paint", 0.5, 0.62), "human_signal": ("paint", 0.5, 0.66),
+    "tug_steel": ("metal", 0.4, 0.8), "human_grey": ("metal", 0.5, 0.6), "human_dark": ("metal", 0.7, 0.3),
+    "tug_tank": ("metal", 0.3, 0.7),
+    "tug_cabin": ("light", 1.4), "tug_burn": ("light", 4.0), "tug_core": ("light", 2.5), "tug_go": ("light", 5.0),
+    "human_lamp": ("light", 2.2),
+}
+TUG_LENGTH = 43.3  # the model's, in metres (tools/models.md)
+
+
+# In the model's own metres and axes (+x her left, +y up, +z forward): her two searchlights, on the wheelhouse's
+# roof, and the throats of the three bells she has.
+TUG_SEARCHLIGHTS = ((3.3, 6.9, 21.1), (-3.3, 6.9, 21.1))
+TUG_BELLS = ((6.3, 1.1, -19.9), (2.1, 1.1, -19.9), (-2.1, 1.1, -19.9))
+
+
+def marrow(at, size, rot=(0, 0, 0), burning=True):
+    """The Marrow: the game's own model of her (models/tug.glb, built by ships.py), each part in its own colour:
+    the hull on its two keels with the launch tunnel between them, the engine house aft with the drive's drum on
+    its back and the three bells astern, the wheelhouse over the bow. Her plates are painted and worn, her metal
+    is bare, and her glass, her lamps, her drive (if `burning`) and her power casing give light. She is built along
+    +x with her up along +z and her left side to +y, her middle the model's (her centre of mass), and is `size` long."""
+    import glb_read
     before = set(bpy.data.objects)
-    B.box((0, 0, 0), (2.2, 1.0, 0.8), paint, 0.15)
-    B.box((0.1, 0, 0.42), (1.3, 0.7, 0.12), steel, 0.04)
-    B.box((1.2, 0, 0.1), (0.9, 0.8, 0.5), B.mat("canopy", pal("ice", 6), 0.1, 0.9, emit=0.6, ecol=pal("signal", 9)), 0.12)
-    for dy in (-0.54, 0.54):
-        B.box((-0.2, dy, -0.1), (1.5, 0.12, 0.3), steel, 0.04)
-    B.cyl((0.2, 0, 0.75), 0.02, 0.6, steel, verts=8)
-    B.ball((0.2, 0, 1.08), 0.06, B.glow("tugmast", pal("glow", 28), 14.0), segs=10)
-    B.ball((0.6, -0.56, 0.1), 0.07, B.glow("tugport", pal("stop", 5), 14.0), segs=10)
-    B.ball((0.6, 0.56, 0.1), 0.07, B.glow("tugstar", pal("go", 6), 14.0), segs=10)
-    for dy in (-0.32, 0, 0.32):
-        B.cyl((-1.3, dy, 0), 0.2, 0.5, steel, rot=(0, R(90), 0), r2=0.1)
-        if burning:
-            B.cyl((-1.56, dy, 0), 0.15, 0.04, B.glow("burn", pal("signal", 13), 12.0), rot=(0, R(90), 0))
+    k = 1.0 / TUG_LENGTH
+    for part in glb_read.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "tug.glb")):
+        name = part["name"]
+        col = tuple(int(round(v * 255)) for v in part["colour"])
+        look = TUG_LOOKS.get(name, ("paint", 0.6, 0.6))
+        if name == "tug_burn" and not burning:
+            m = B.mat(name, pal("grey", 2), 0.8)
+        elif look[0] == "light":
+            m = B.glow(name, col, look[1])
+        elif look[0] == "metal":
+            m = B.mat(name, col, look[1], look[2], bump=0.15, bscale=40, grain=0.25)
+        else:
+            m = B.mat(name, col, look[1], wear=pal("steel", 5), wscale=5, wamount=look[2], bump=0.2, bscale=30, grain=0.3)
+        # (the model's axes are +x her left, +y up, +z forward, in metres)
+        B.poly([(p[2] * k, p[0] * k, p[1] * k) for p in part["points"]], part["triangles"], m, name=name)
+    return gather(before, at, rot, size, "tug")
+
+
+# How long the tug is for a `size` of 1, in the places' own units.
+TUG_SIZE = 3.1
+
+
+def tug(at, size, rot=(0, 0, 0), beam=6.0, burning=True):
+    """The Marrow (`marrow`), her searchlights thrown ahead of her along +x and meeting; her drive lit and its wake
+    behind her if `burning`."""
+    k = TUG_SIZE / TUG_LENGTH
+    before = set(bpy.data.objects)
+    marrow((0, 0, 0), TUG_SIZE, burning=burning)
     if burning:
         s = B.lin(pal("signal", 12))
-        soft_tube([(-1.58, 0, 0), (-2.6, 0, 0), (-4.2, 0, 0)], [0.34, 0.22, 0.05],
-                  [(0.0, (s[0], s[1], s[2], 0.85)), (1.0, (s[0], s[1], s[2], 0.0))], 3.0, 1.4, count=20, name="wake")
-    # the lamp on her nose and what it throws
-    B.cyl((1.68, 0, -0.18), 0.13, 0.08, dark, rot=(0, R(90), 0), verts=16)
-    B.cyl((1.73, 0, -0.18), 0.1, 0.03, B.glow("tuglamp", pal("glow", 30), 30.0), rot=(0, R(90), 0), verts=16)
+        for x, y, z in TUG_BELLS:
+            x0, y0, z0 = z * k, x * k, y * k
+            soft_tube([(x0, y0, z0), (x0 - 1.0, y0, z0), (x0 - 2.6, y0, z0)], [0.1, 0.09, 0.03],
+                      [(0.0, (s[0], s[1], s[2], 0.85)), (1.0, (s[0], s[1], s[2], 0.0))], 3.0, 1.4, count=20, name="wake")
     g = B.lin(pal("glow", 28))
-    soft_tube([(1.75, 0, -0.18), (1.75 + beam * 0.5, 0, -0.18), (1.75 + beam, 0, -0.18)], [0.1, 0.1 + beam * 0.09, 0.1 + beam * 0.18],
-              [(0.0, (g[0], g[1], g[2], 0.5)), (0.3, (g[0], g[1], g[2], 0.14)), (1.0, (g[0], g[1], g[2], 0.0))], 1.6, 1.0,
-              count=24, name="beam")
-    spot = B.lamp((1.8, 0, -0.18), 9000, pal("glow", 28), radius=0.05, kind="SPOT", rot=(0, R(-90), 0))
-    spot.data.spot_size = R(26)
-    spot.data.spot_blend = 0.5
+    for x, y, z in TUG_SEARCHLIGHTS:
+        x0, y0, z0 = z * k + 0.02, x * k, y * k
+        soft_tube([(x0, y0, z0), (x0 + beam * 0.5, y0 * 0.5, z0), (x0 + beam, 0, z0)],
+                  [0.05, 0.05 + beam * 0.09, 0.05 + beam * 0.18],
+                  [(0.0, (g[0], g[1], g[2], 0.3)), (0.3, (g[0], g[1], g[2], 0.08)), (1.0, (g[0], g[1], g[2], 0.0))], 1.6, 1.0,
+                  count=24, name="beam")
+        spot = B.lamp((x0 + 0.05, y0, z0), 4500, pal("glow", 28), radius=0.05, kind="SPOT", rot=(0, R(-90), 0))
+        spot.data.spot_size = R(26)
+        spot.data.spot_blend = 0.5
     return gather(before, at, rot, size, "tug")
 
 

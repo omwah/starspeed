@@ -166,41 +166,9 @@ def ark(at, size, rot=(0, 0, 0), sails=False):
     return S.ark(at, size, rot, sails=sails, shine=0.6 if sails else 0.0)
 
 
-# How each part of the tug's model is seen, by the name of its colour (tools/ships_colours.json): painted
-# plate (roughness, how much of it is worn to `wear`), bare metal (roughness, metal) or a light (strength).
-TUG_LOOKS = {
-    "tug_paint": ("paint", 0.55, 0.5), "tug_rust": ("paint", 0.7, 0.62), "human_white": ("paint", 0.5, 0.6),
-    "human_hazard": ("paint", 0.5, 0.62), "human_signal": ("paint", 0.5, 0.66),
-    "tug_steel": ("metal", 0.4, 0.8), "human_grey": ("metal", 0.5, 0.6), "human_dark": ("metal", 0.7, 0.3),
-    "tug_tank": ("metal", 0.3, 0.7),
-    "tug_cabin": ("light", 1.4), "tug_burn": ("light", 4.0), "tug_core": ("light", 2.5), "tug_go": ("light", 5.0),
-    "human_lamp": ("light", 2.2),
-}
-TUG_LENGTH = 43.3  # the model's, in metres (tools/models.md)
-
-
 def tug(at, size, rot=(0, 0, 0)):
-    """The Marrow: the game's own model of her (models/tug.glb, built by ships.py), each part in its own colour:
-    the hull on its two keels with the launch tunnel between them, the engine house aft with the drive's drum on
-    its back and the three bells astern, the wheelhouse over the bow. Her plates are painted and worn, her metal
-    is bare, and her glass, her lamps, her drive and her power casing give light. She is built along +x with her
-    up along +z and her left side to +y, her middle the model's (her centre of mass), and is `size` long."""
-    import glb_read
-    before = set(bpy.data.objects)
-    k = 1.0 / TUG_LENGTH
-    for part in glb_read.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "tug.glb")):
-        name = part["name"]
-        col = tuple(int(round(v * 255)) for v in part["colour"])
-        look = TUG_LOOKS.get(name, ("paint", 0.6, 0.6))
-        if look[0] == "light":
-            m = B.glow(name, col, look[1])
-        elif look[0] == "metal":
-            m = B.mat(name, col, look[1], look[2], bump=0.15, bscale=40, grain=0.25)
-        else:
-            m = B.mat(name, col, look[1], wear=pal("steel", 5), wscale=5, wamount=look[2], bump=0.2, bscale=30, grain=0.3)
-        # (the model's axes are +x her left, +y up, +z forward, in metres)
-        B.poly([(p[2] * k, p[0] * k, p[1] * k) for p in part["points"]], part["triangles"], m, name=name)
-    return S.gather(before, at, rot, size, "tug")
+    """The Marrow: the game's own model of her, as systems.py shows it, `size` long."""
+    return S.marrow(at, size, rot)
 
 
 # The sky of the title: the Shoal's seven suns as the chart has the seven systems (clusters/1.json), seen from

@@ -285,7 +285,7 @@ game over the left of the picture (from x 20, y 170; the widest page reaches x 4
 - **The tug** is the game's own model, `models/tug.glb` (`ships.py`), read with `glb_read.py`, each part in the
   colour the model gives it: the hull on its two keels with the launch tunnel between them, the engine house with
   the drive's drum on its back, the wheelhouse over the bow. Painted plate is worn, metal is bare, and her glass,
-  her lamps, her drive and her power casing give light (`TUG_LOOKS`). She is seen from off her starboard bow and a
+  her lamps, her drive and her power casing give light (`marrow` and `TUG_LOOKS` in `systems.py`). She is seen from off her starboard bow and a
   little above, and a lamp of the scene's own lights the flank she turns from the sun.
 - **The suns** are the seven of the cockpit's window (`suns.py`, worked out large by `system_bodies.py --suns`), each in its
   own ramp with its own corona, and they stand as the chart has the systems (`clusters/1.json`), seen from
@@ -364,7 +364,8 @@ and what was chosen for it, is in `tools/bodies_pair.md`).
 Every picture shows the place from space as the tug comes to it: its world as the cockpit's window and the models
 have it now, its sun to the left of the world and far off, and what is built or flies there. Harbour's world is
 the ground of its model on a ball cut finer (`tools/harbour_world.py --page tools/build`, before the scene is
-rendered), with the ark of `tools/ark_mk2.py` before it. The other six worlds
+rendered), with the ark of `tools/ark_mk2.py` before it. The tug there, and in the ending's scenes, is the
+game's own model, `models/tug.glb` (`tug` in `systems.py`, which adds what her two searchlights and three bells throw). The other six worlds
 and their suns are the cockpit's own: `tools/system_bodies.py` works each out with the sums of `bodies.py` and
 `suns.py` at a larger size (1200 and 384 pixels square, kept as colour with a cover, not put on the palette) and
 writes `tools/build/body_<place>.png` and `sun_<place>.png`, and the scene stands the two square to the eye
