@@ -77,7 +77,8 @@ private:
 
     // the map's view: the world's place at its middle, and pixels to a unit
     std::array<float, 3> middle_{};
-    float scale_ = 0; ///< 0: fit everything at the next frame
+    float scale_ = 0;
+    bool fit_ = true; ///< show everything, until the map is moved by hand
     drag drag_ = drag::none;
     bool drag_side_ = false;
     std::array<int, 3> drag_at_{};

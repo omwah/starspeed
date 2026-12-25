@@ -478,7 +478,8 @@
   "encounter.not_too_often": "It may happen again.",
   "encounter.then_chance": "Then the chance: {0} in a hundred arrivals.",
   "encounter.looked_first": "{0} is looked at first, and happens instead if it can.",
-  "encounter.could": "It could happen.",
+  "encounter.could": "So it could happen on the next arrival, if the chance passes.",
+  "encounter.could_not": "So it would not happen.",
   "encounter.draw_again": "Draw again",
   "encounter.picture_old": "Changed since this picture was drawn.",
   "encounter.no_picture": "The game gave no picture. The hint bar says why."

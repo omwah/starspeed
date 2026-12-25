@@ -132,7 +132,7 @@ void encounter_view::open(const std::string& name) {
     if (wanted != name_) {
         name_ = wanted;
         chosen_ = the_encounter;
-        scale_ = 0;
+        fit_ = true;
         draw_picture_ = true;
         tried_.clear();
         seen_ = 0;
@@ -380,7 +380,7 @@ void encounter_view::map_panel() {
         return;
     }
     if (ImGui::Button(tr("encounter.fit").c_str()))
-        scale_ = 0;
+        fit_ = true;
     ImGui::SameLine();
     ImGui::BeginDisabled(!editable_);
     if (ImGui::Button(tr("encounter.add_ship").c_str())) {
@@ -407,7 +407,8 @@ void encounter_view::map(bool side, ImVec2 size) {
     const bool hovered = ImGui::IsItemHovered();
     // (From above: across to the right, ahead up. From the side: ahead to the right, up up.)
     const int right_axis = side ? 1 : 0, up_axis = side ? 2 : 1;
-    if (!side && scale_ <= 0) {
+    // (Every frame until moved by hand, as the panel finds its size only after a few.)
+    if (!side && fit_ && drag_ == drag::none) {
         fit();
         float across = 8000, ahead = 8000;
         for (std::size_t i = 0; i <= ships(); ++i) {
@@ -511,6 +512,7 @@ void encounter_view::map(bool side, ImVec2 size) {
     d->PopClipRect();
 
     if (hovered && ImGui::GetIO().MouseWheel != 0) {
+        fit_ = false;
         const float by = std::pow(1.2f, ImGui::GetIO().MouseWheel);
         scale_ = std::clamp(scale_ * by, 0.00001f, 2.0f);
     }
@@ -537,6 +539,9 @@ void encounter_view::map(bool side, ImVec2 size) {
     if (drag_ != drag::none && drag_side_ == side) {
         const ImVec2 moved = ImGui::GetIO().MouseDelta;
         const bool dragged = ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left, 3);
+        // (The map stays as it is while something is put in its place.)
+        if (drag_ == drag::pan || dragged)
+            fit_ = false;
         if (drag_ == drag::pan) {
             middle_[static_cast<std::size_t>(right_axis)] -= moved.x / scale_;
             middle_[static_cast<std::size_t>(up_axis)] += moved.y / scale_;
@@ -993,7 +998,9 @@ void encounter_view::happens_panel() {
             dim(tr("encounter.then_chance", {std::to_string(why_["chance"].get<int>())}));
             for (const auto& one : why_["looked_at_first"])
                 dim(tr("encounter.looked_first", {one.get<std::string>()}));
-            answer(why_["could_happen"].get<bool>(), tr("encounter.could"));
+            const bool could = why_["could_happen"].get<bool>();
+            coloured(could ? colour::sound : colour::amber,
+                     tr(could ? "encounter.could" : "encounter.could_not"));
         }
     }
     ImGui::End();

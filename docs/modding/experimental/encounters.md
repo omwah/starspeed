@@ -182,8 +182,8 @@ Each of `keeps` is true unless the file says otherwise.
 
 ## The pilot's name in a conversation
 
-A conversation's words and choices may write `{pilot}`: the game's text variable `pilot.name`, or "Pilot" where the
-game holds none.
+A conversation's words and choices may write `{pilot}`: the game's text variable `pilot.name`, or, where the game holds none, the first name of its pilot
+page, or "Pilot" in a game without one.
 
 ## Try one at once
 

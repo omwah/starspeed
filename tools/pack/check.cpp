@@ -795,6 +795,11 @@ private:
     void note_species_ships(games::host::game_host& host) {
         const auto& known = host.data();
         player_radius_ = known.fight_numbers.player_radius;
+        // (A pack with no data files of the game's own: its ship and fight numbers are these.)
+        if (!fight_world_) {
+            ship_layout_ = known.ship_layout;
+            fight_world_ = known.fight_world;
+        }
         for (const auto& traits : known.species_list)
             species_named_.insert(traits.name);
         auto& services = host.services();

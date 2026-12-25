@@ -133,6 +133,16 @@ TEST(StudioEncounter, TheCommandsWriteWhatTheGameReads) {
     refused(on, "encounter.remove_ship", {{"name", "made"}, {"ship", 1}});
 }
 
+// (A pack with no data files of the game's own still has its ship and fight numbers read.)
+TEST(StudioEncounter, TheShipAndItsNumbersAreListed) {
+    auto on = opened("starspeed_studio_encounter_options");
+    const json there = run(on, "encounter.options");
+    EXPECT_FALSE(there["bays"].empty());
+    EXPECT_TRUE(there["hull"].get<bool>());
+    EXPECT_TRUE(there["thrust"].get<bool>());
+    EXPECT_TRUE(there["gravity"].get<bool>());
+}
+
 TEST(StudioEncounter, WhyAnswersEachQuestion) {
     auto on = opened("starspeed_studio_encounter_why");
     const json none = run(on, "encounter.why", {{"name", "last_copies"}});

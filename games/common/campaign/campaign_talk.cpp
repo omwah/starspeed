@@ -367,11 +367,6 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             scene != talks_part().talk_scenes.end() && !scene->second.empty())
             talk->set_scene_sprite(content_->sprite_speaker(scene->second));
     }
-    if (const auto page = content_->pilot())
-        talk->set_pilot_name([this, player, page] {
-            const auto& kept = world_.get<variables>(player);
-            return screens::pilot_name_held(kept.values, kept.texts, page->names.front());
-        });
     // (A game that says where it may be saved has the keys in a talk, which a game loaded from
     // there opens again at the state it was in; a call between ships on a journey is not one to
     // resume.)
@@ -389,11 +384,11 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
                               page_refusal());
     using talk_screen = screens::conversation_screen;
     // The words may write the pilot's name (`{pilot}`): the game's text variable `pilot.name`,
-    // and "Pilot" where the game holds none.
-    talk->set_pilot_name([this, player] {
+    // and where the game holds none the first name of its pilot page, else "Pilot".
+    talk->set_pilot_name([this, player, page = content_->pilot()] {
         const auto& kept = world_.get<variables>(player);
-        const auto* const name = text_of(kept.values, kept.texts, "pilot.name");
-        return name && !name->empty() ? *name : std::string("Pilot");
+        return screens::pilot_name_held(kept.values, kept.texts,
+                                        page ? page->names.front() : std::string("Pilot"));
     });
     // A talk left before its end tells where it was left (one a load opens again tells nothing as
     // it goes: the session tells nothing of such a screen's leaving).

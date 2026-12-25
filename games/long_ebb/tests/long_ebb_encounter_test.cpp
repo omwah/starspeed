@@ -208,6 +208,7 @@ TEST(long_ebb_encounter, the_name_can_be_given_at_lectern) {
     SKIP_WITHOUT_LARGE_FILES();
     met game("starspeed_long_ebb_encounter_name");
     ASSERT_TRUE(game.start());
+    game.set_name("Juno Ricard");
     ASSERT_TRUE(game.to(lectern, 4));
     ASSERT_TRUE(game.call());
     ASSERT_TRUE(game.say_all({"Go on"}));
@@ -217,7 +218,7 @@ TEST(long_ebb_encounter, the_name_can_be_given_at_lectern) {
     ASSERT_EQ(game.state(), "name");
     game.picture("11_name_asked");
     ASSERT_TRUE(game.say_all({"{pilot}."}));
-    EXPECT_NE(game.shown.find("Pilot."), std::string::npos) << game.shown;
+    EXPECT_NE(game.shown.find("Juno Ricard."), std::string::npos) << game.shown;
     EXPECT_EQ(game.var("ebb.vellid_name"), 1);
     ASSERT_TRUE(game.say_all({"Go on"}));
     EXPECT_EQ(game.state(), "hub");
