@@ -505,8 +505,8 @@ struct trade_closed {
 struct trade_refused {
     species_number species = no_species;
     std::string item; ///< the item's id; empty for a deal turned down
-    /// `not_traded`, `none_left`, `table_full`, `fuel_unavailable` or `invalid_item` for an
-    /// item; `deal` for a deal. One of these words, which live as long as the program.
+    /// `not_traded`, `none_left`, `table_full`, `fuel_unavailable`, `refused` or `invalid_item`
+    /// for an item; `deal` for a deal. One of these words, which live as long as the program.
     std::string_view why;
     static constexpr auto description() {
         return describe("trade_refused", event_kind::notice,

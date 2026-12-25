@@ -181,7 +181,9 @@ public:
 private:
     assets assets_;
     std::vector<content::image> pictures_;
-    std::vector<content::image> greyed_pictures_; ///< (only with the layout's `unwanted`)
+    std::vector<content::image> greyed_pictures_; ///< (with `unwanted`, or a page of one page)
+    content::image greyed_button_;                ///< (likewise)
+    int grey_text_ = 0;                           ///< the words of what is greyed
     /// A row of a player's list: the item's picture and its words, greyed where it is not bought.
     void draw_held(render::renderer& r, const state& s, int item, int x, int y,
                    const trade_page_place& words, const std::string& format) const;
@@ -201,9 +203,10 @@ private:
     void draw_table_mark(render::renderer& r, const state& s, trade::category c) const;
     void draw_mark(render::renderer& r, const cut& at, bool alternate) const;
     void draw_caption(render::renderer& r, const std::string& caption) const;
-    /// A button's picture and its words (in their shadow, then over it).
+    /// A button's picture and its words (in their shadow, then over it); a `barred` one's words
+    /// are greyed.
     void draw_button(render::renderer& r, const button& b, const content::image& picture,
-                     const std::string& words) const;
+                     const std::string& words, bool barred = false) const;
 };
 
 /// The trading page as a screen: the original's, played with the pointer (click an item to put it on the
@@ -250,6 +253,11 @@ public:
     void set_deal_rule(trade::deal_rule rule) { session_.set_rule(std::move(rule)); }
     /// Whether both tables are one deal (see `trade::session::set_one_table`).
     void set_one_table(bool one) { session_.set_one_table(one || page_->one_page()); }
+    /// What the species will not trade, by what is on the table (a page of one page only).
+    void set_refusals(trade::refusal_rule rule) {
+        if (page_->one_page())
+            session_.set_refusals(std::move(rule));
+    }
     /// Lets the keys of the save and load dialog work on the page.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));

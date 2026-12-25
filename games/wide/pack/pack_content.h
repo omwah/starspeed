@@ -49,6 +49,8 @@ core::result<system_layout> read_pack_system_layout(const vfs::vfs& files);
 ///    (see `read_font_atlas`);
 ///  - `content/starting_goods.json`: what a new game's ship carries, by the ids of the game's items
 ///    (see `read_starting_goods_json`);
+///  - `rules/trade_refusals.json`: what the species will not give while something else is on the
+///    trading table (see `read_trade_refusals_json`);
 ///  - `content/cockpit.json`: the cockpit's pictures' names and tables (see
 ///    `read_cockpit_content_json`);
 ///  - `content/hit_boxes.json`: the boxes shots are tested against, as lists (see

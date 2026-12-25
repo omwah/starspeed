@@ -902,6 +902,13 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     const trade::deal_rule judge = [this](int offered, int requested) {
         return trade_service().acceptable(offered, requested);
     };
+    // What the species will not trade by what is on the table: the game's own rows, and then
+    // whatever its rules make of them. Asked only by a page of one table.
+    const trade::refusal_rule refuses = [this, species](const std::vector<int>& offered,
+                                                        const std::vector<int>& requested) {
+        return trade_service().refusals(species, offered, requested,
+                                        trade::refusals_by(content_->trading().refusals, offered));
+    };
     // The original's page when the program has it; otherwise the slice's own.
     if (trade_part().trade_ui) {
         if (!trade_part().trade_page)
@@ -940,6 +947,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
             world_.get<trade::ship_cargo>(player), on_deal, known, row, engine, data().numbers);
         page->set_deal_rule(judge);
         page->set_one_table(one_table);
+        page->set_refusals(refuses); // (only a page of one page takes it)
         page->set_extra_ways(trade_button_ways(species));
         if (data().saving.declared)
             page->set_file_dialog(
@@ -952,8 +960,10 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         strings_, screens::species_name(strings_, species), prices,
         world_.get<trade::ship_cargo>(player), on_deal, data().numbers);
     table->set_deal_rule(judge);
-    if (const auto metrics = default_page_metrics())
+    if (const auto metrics = default_page_metrics()) {
         table->set_page_metrics(*metrics);
+        table->set_refusals(refuses);
+    }
     table->set_extra_buttons(content_->trading().default_extra_buttons, trade_button_ways(species));
     if (data().saving.declared)
         table->set_file_dialog(

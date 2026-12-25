@@ -160,6 +160,35 @@ struct trade_prices_result {
     }
 };
 
+/// An item a species will not give, and what it says of it.
+struct trade_refusal {
+    std::string item; ///< the item's id
+    std::string message;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("item", s.item);
+        f("message", s.message);
+    }
+};
+/// `trade.refuse`: what a species will not give while the trading table holds what it does.
+struct trade_refuse_args {
+    species_number species = no_species;
+    std::vector<std::string> offered;   ///< the id of every unit the player offers
+    std::vector<std::string> requested; ///< the id of every unit asked for
+    std::vector<trade_refusal> refused; ///< what the game's own rows refuse
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("species", s.species);
+        f("offered", s.offered);
+        f("requested", s.requested);
+        f("refused", s.refused);
+    }
+};
+struct trade_refuse_result {
+    std::vector<trade_refusal> refused;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("refused", s.refused);
+    }
+};
+
 /// `trade.acceptable`: whether a deal is made.
 struct trade_acceptable_args {
     int offered = 0;   ///< what the offer is worth

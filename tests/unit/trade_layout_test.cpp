@@ -1229,6 +1229,7 @@ public:
     /// What the page's extra buttons do: open a page (asked for by name, none made here) or tell an action.
     void ways(const games::screens::trade_extra_ways& w) { screen_->set_extra_ways(w); }
     std::string caption() const { return screen_->caption(); }
+    void set_refusals(games::trade::refusal_rule rule) { screen_->set_refusals(std::move(rule)); }
     bool up() { return session_->screens().top() == screen_; }
     const games::trade::session& trade() const { return screen_->session(); }
     const std::string& said() const { return screen_->said(); }
@@ -3224,4 +3225,41 @@ TEST(trade_layout, a_page_of_two_pages_is_as_it_was_beside_a_page_of_one_page) {
     EXPECT_EQ(run.pixels_in(under, 0x16), 0);
     run.click(middle(two.buttons[2].area)); // the other table
     EXPECT_GT(run.pixels_in(under, 0x16), 0) << "the resources page comes up";
+}
+
+TEST(trade_layout, a_page_of_one_page_greys_what_is_refused_and_bars_the_deal) {
+    const auto l = one_page_layout();
+    trade_run run(l, traded_at_one(), 1, held_times(2));
+    // While part 0 is offered the species will not give good 13.
+    const std::vector<games::trade::refusal_row> rows{{{0}, {13}, "NOT FOR PLATE"}};
+    run.set_refusals([rows](const std::vector<int>& offered, const std::vector<int>&) {
+        return games::trade::refusals_by(rows, offered);
+    });
+    // The keys walk to the last good of the species' list, and ask for it.
+    run.key("key:right");
+    for (int i = 0; i < 20; ++i)
+        run.key("key:down");
+    run.key("key:return");
+    ASSERT_EQ(run.trade().requested(games::trade::category::resources), std::vector<int>{13});
+    // Now part 0 is offered: the good on the table is refused.
+    // (Past what is asked for, on the table, to the player's list.)
+    run.key("key:left");
+    run.key("key:left");
+    run.key("key:return");
+    ASSERT_EQ(run.trade().offered(games::trade::category::components), std::vector<int>{0});
+    EXPECT_EQ(run.said(), "NOT FOR PLATE");
+    // Its row is still listed, and choosing it says why and asks for no more.
+    for (int i = 0; i < 3; ++i) // (past the two sides of the table)
+        run.key("key:right");
+    run.key("key:return");
+    EXPECT_EQ(run.said(), "NOT FOR PLATE");
+    EXPECT_EQ(run.trade().requested(games::trade::category::resources).size(), 1u);
+    run.click(middle(l.buttons[0].area));
+    EXPECT_EQ(run.deals, 0);
+    EXPECT_EQ(run.said(), "NOT FOR PLATE");
+    run.point(middle(l.buttons[0].area));
+    EXPECT_EQ(run.caption(), "NOT FOR PLATE");
+    // Taking the refused good off the table lifts the bar.
+    run.click(middle(picture_at(l.request_slots[0])));
+    EXPECT_EQ(run.trade().refusal_on_table(), nullptr);
 }

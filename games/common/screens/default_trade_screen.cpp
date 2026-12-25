@@ -57,7 +57,8 @@ screen_action trade_screen::press_button(int button) {
             if (on_deal_)
                 on_deal_(d);
         } else {
-            message_ = "THE OFFER MUST BE WORTH AT LEAST THE REQUEST";
+            const auto* why = session_.refusal_on_table();
+            message_ = why ? *why : "THE OFFER MUST BE WORTH AT LEAST THE REQUEST";
             if (ways_.refused)
                 ways_.refused(-1, "deal");
         }
@@ -123,8 +124,14 @@ screen_action trade_screen::update_pack_page(screen_context& ctx) {
         if (!is_item_line(now, at))
             return;
         const int item = now[at].item;
+        const auto before = session_.refusals();
         const auto status = on_right_ ? session_.request(item) : session_.offer(item);
         message_ = trade_status_message(status);
+        // (A refused item says the rule's words, and so does what has just made one refused.)
+        if (status == trade::status::refused)
+            message_ = *session_.refusal_of(item);
+        else if (const auto* why = session_.refusal_new_since(before))
+            message_ = *why;
         if (status != trade::status::ok && ways_.refused)
             ways_.refused(item, trade_refusal_word(status));
     };
@@ -282,7 +289,8 @@ void trade_screen::draw_default(screen_context& ctx) {
             const std::string tail = selling ? " " + std::to_string(price)
                                              : " x" + std::to_string(session_.available(item)) + " " +
                                                    std::to_string(price);
-            const bool usable = selling ? session_.species_sells(item) : session_.available(item) > 0;
+            const bool usable = selling ? session_.species_sells(item) && !session_.refusal_of(item)
+                                        : session_.available(item) > 0;
             const bool here = lit && i == cursor;
             if (here)
                 r.fill_rect({}, {c.highlight, render::color_op::replace},
@@ -312,6 +320,33 @@ void trade_screen::draw_default(screen_context& ctx) {
             out += (out.empty() ? "" : ", ") + item_name(item);
         return out.empty() ? std::string("-") : out;
     };
+    // A side of the table as words from `x`, broken between items as the room asks, an item the
+    // species refuses in the colour of what cannot be had.
+    const auto any_refused = [&](const std::vector<int>& items) {
+        return std::ranges::any_of(items, [&](int item) { return session_.refusal_of(item); });
+    };
+    const auto draw_named = [&](const std::vector<int>& items, int x, int& y, int width, int bottom,
+                                int lines_left) {
+        int at = x;
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            const auto color = session_.refusal_of(items[i]) ? c.dim : c.text;
+            const std::string words = item_name(items[i]) + (i + 1 < items.size() ? ", " : "");
+            for (auto part : ui::wrap_text(r, ctx.font, words, width)) {
+                if (i + 1 < items.size() && part.ends_with(','))
+                    part += ' ';
+                if (at > x && at + r.text_width(ctx.font, part) > x + width) {
+                    if (--lines_left <= 0)
+                        return;
+                    at = x, y += row;
+                }
+                if (y + row > bottom)
+                    return;
+                draw_text(ctx, at, y, part, color);
+                at += r.text_width(ctx.font, part);
+            }
+        }
+        y += row;
+    };
     const int currency = session_.committed().items().currency_item();
     const std::string casings =
         "CASINGS: " + std::to_string(currency < 0 ? 0 : session_.available(currency));
@@ -335,6 +370,11 @@ void trade_screen::draw_default(screen_context& ctx) {
              {std::pair{"GIVE", table_items(false)}, std::pair{"GET", table_items(true)}}) {
             draw_text(ctx, mx, y, heading, c.dim);
             y += row;
+            if (any_refused(items)) {
+                draw_named(items, mx, y, inner, bottom, rows);
+                y += row / 2;
+                continue;
+            }
             for (const auto& words : ui::wrap_text(r, ctx.font, names(items), inner)) {
                 if (y + row > bottom)
                     break;
@@ -355,15 +395,23 @@ void trade_screen::draw_default(screen_context& ctx) {
         const int info_y = g.info_y;
         draw_text(ctx, mg, info_y, fit(table_line), good_offer_ ? c.highlight : c.text);
         draw_text(ctx, mg, info_y + row, fit("GIVE: " + names(table_items(false))), c.dim);
-        draw_text(ctx, mg, info_y + 2 * row, fit("GET: " + names(table_items(true))), c.dim);
+        if (any_refused(table_items(true))) {
+            // (One line: what does not fit is left out, as a long line is cut.)
+            draw_text(ctx, mg, info_y + 2 * row, "GET: ", c.dim);
+            const int from = mg + r.text_width(ctx.font, "GET: ");
+            int y = info_y + 2 * row;
+            draw_named(table_items(true), from, y, W - mg - from, y + row, 1);
+        } else {
+            draw_text(ctx, mg, info_y + 2 * row, fit("GET: " + names(table_items(true))), c.dim);
+        }
         draw_text(ctx, mg, info_y + 3 * row, fit(casings + "   " + fuel), c.text);
-        draw_text(ctx, mg, info_y + 4 * row, fit(message_), c.highlight);
+        draw_text(ctx, mg, info_y + 4 * row, fit(said()), c.highlight);
     }
 
     if (g.wide) {
         r.fill_rect({}, {c.frame, render::color_op::replace}, {mg, g.rule_y, W - 2 * mg, 1});
         draw_default_panel(r, c, g.message_bar);
-        std::string words = message_;
+        std::string words = said();
         const int room = (g.message_bar.w - 2 * pd - 2) / std::max(1, m.glyph);
         if (static_cast<int>(words.size()) > room)
             words.resize(static_cast<std::size_t>(std::max(0, room)));
@@ -387,7 +435,11 @@ void trade_screen::draw_default(screen_context& ctx) {
             words.pop_back();
         const int w = r.text_width(ctx.font, words);
         render::text_style st;
-        st.fg = here ? c.highlight_text : (b == 0 && good_offer_ ? c.highlight : c.text);
+        // (The deal is greyed while something refused is asked for.)
+        const bool barred = b == 0 && session_.refusal_on_table();
+        st.fg = here     ? c.highlight_text
+                : barred ? c.dim
+                         : (b == 0 && good_offer_ ? c.highlight : c.text);
         r.draw_text({}, ctx.font, st, x + std::max(0, (button_w - w) / 2), button_y + (button_h - text) / 2,
                     words);
     }

@@ -2433,3 +2433,53 @@ TEST(default_trade_page, a_pack_with_a_bad_buttons_file_does_not_start) {
               std::string::npos)
         << content.error().message;
 }
+
+TEST(default_pages, the_trade_page_refuses_what_the_packs_rows_refuse) {
+    const auto dir = make_pack("trade_refusals", head + hd_display);
+    std::ofstream(dir / "rules/trade_refusals.json")
+        << R"({"refusals": [{"offered": ["kelp"], "refused": ["salt"], "message": "NOT FOR KELP"}]})";
+    loaded run(dir);
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("Brine");
+    for (const auto e : run.game->world().view<trade::ship_cargo>())
+        run.game->world().get<trade::ship_cargo>(e).goods.add(2, 5);
+    session s(run.game->font(), ui::default_bindings());
+    s.screens().push(run.game->make_page_here());
+    s.tap("key:return"); // (the first line is trading)
+    auto* table = dynamic_cast<screens::trade_screen*>(s.screens().top());
+    ASSERT_NE(table, nullptr);
+    const auto category = trade::category::resources;
+    // The keys are on the player's kelp; the salt is asked for first, then the kelp offered.
+    s.tap("key:right");
+    s.tap("key:down"); // (past the fuel, which a full tank does not take)
+    s.tap("key:return");
+    ASSERT_EQ(table->session().requested(category), std::vector<int>{1});
+    EXPECT_EQ(table->said(), "");
+    s.tap("key:left");
+    s.tap("key:return");
+    ASSERT_EQ(table->session().offered(category), std::vector<int>{2});
+    EXPECT_EQ(table->said(), "NOT FOR KELP");
+    EXPECT_FALSE(table->session().acceptable(category));
+    // The page shows the words, and the deal is not made.
+    const auto shows = [&] {
+        return std::ranges::any_of(run.draw(*table), [](const auto& w) {
+            return w.text.find("NOT FOR KELP") != std::string::npos;
+        });
+    };
+    EXPECT_TRUE(shows());
+    s.tap("key:right");
+    s.tap("key:return"); // (the salt again: refused)
+    EXPECT_EQ(table->session().requested(category).size(), 1u);
+    EXPECT_EQ(table->said(), "NOT FOR KELP");
+    s.tap("key:down");
+    while (!table->at_buttons())
+        s.tap("key:down");
+    s.tap("key:left");
+    s.tap("key:return"); // (the deal)
+    EXPECT_EQ(table->session().requested(category).size(), 1u);
+    // Clear lifts it.
+    s.tap("key:right");
+    s.tap("key:return");
+    EXPECT_EQ(table->session().refusal_on_table(), nullptr);
+    EXPECT_EQ(table->said(), "TABLE CLEARED");
+}

@@ -368,6 +368,87 @@ private:
     layer_ref layer_;
 };
 
+class refuse_override final : public hooks::trade_rules_forward {
+public:
+    refuse_override(std::unique_ptr<trade_rules> next, layer_ref l, const hooks::game_data* data)
+        : trade_rules_forward(std::move(next)), layer_(std::move(l)), data_(data) {}
+    std::vector<trade::refusal>
+    refusals(hooks::species_number species, const std::vector<int>& offered,
+             const std::vector<int>& requested,
+             const std::vector<trade::refusal>& standard) const override {
+        const auto items = data_ && data_->items ? data_->items : trade::item_table::original();
+        const auto ids = [&](const std::vector<int>& numbers) {
+            std::vector<std::string> out;
+            for (const int item : numbers)
+                if (items->valid(item))
+                    out.push_back(items->at(item).id);
+            return out;
+        };
+        const auto named = [&](const std::vector<trade::refusal>& list) {
+            std::vector<points::trade_refusal> out;
+            for (const auto& r : list)
+                if (items->valid(r.item))
+                    out.push_back({items->at(r.item).id, r.message});
+            return out;
+        };
+        const auto numbered = [&](const std::vector<points::trade_refusal>& list) {
+            std::vector<trade::refusal> out;
+            for (const auto& r : list)
+                out.push_back({items->find(r.item), r.message});
+            return out;
+        };
+        const std::string example =
+            " An entry of \"refused\" looks like {item = \"hull\", message = \"NOT FOR ORE\"}.";
+        const auto wrong = [&](const std::vector<points::trade_refusal>& list) -> std::string {
+            for (std::size_t i = 0; i < list.size(); ++i) {
+                const std::string at = "Entry " + std::to_string(i + 1) + " of \"refused\"";
+                if (items->find(list[i].item) < 0)
+                    return at + " names the item \"" + list[i].item +
+                           "\", which is not an item of this game. \"item\" must be the id of an "
+                           "item in the game's list (rules/items.json)." +
+                           example;
+                if (list[i].message.empty())
+                    return at +
+                           " has an empty \"message\". Give the words the player reads "
+                           "when the item is refused." +
+                           example;
+            }
+            return "";
+        };
+        const auto answer = layer_->ask<points::trade_refuse_result, points::trade_refuse_args>(
+            {species, ids(offered), ids(requested), named(standard)},
+            [&](const auto& a) {
+                const auto numbers = [&](const std::vector<std::string>& list) {
+                    std::vector<int> out;
+                    for (const auto& id : list)
+                        out.push_back(items->find(id));
+                    return out;
+                };
+                return points::trade_refuse_result{named(base().refusals(
+                    a.species, numbers(a.offered), numbers(a.requested), numbered(a.refused)))};
+            },
+            [&](const points::trade_refuse_result& r) { return wrong(r.refused); },
+            [&](const points::trade_refuse_args& a) -> std::string {
+                for (const auto* list : {&a.offered, &a.requested})
+                    for (const auto& id : *list)
+                        if (items->find(id) < 0)
+                            return std::string(list == &a.offered ? "\"offered\""
+                                                                  : "\"requested\"") +
+                                   " names the item \"" + id +
+                                   "\", which is not an item of this game. Both lists hold the "
+                                   "ids of items in the game's list (rules/items.json), for "
+                                   "example {\"hull\"}; pass on the lists this call was given, "
+                                   "or ids from that list.";
+                return wrong(a.refused);
+            });
+        return numbered(answer.refused);
+    }
+
+private:
+    layer_ref layer_;
+    const hooks::game_data* data_;
+};
+
 class damage_unit_override final : public hooks::combat_rules_forward {
 public:
     damage_unit_override(std::unique_ptr<combat_rules> next, layer_ref l)
@@ -851,6 +932,7 @@ constexpr rule_name rules[] = {
     {"travel.meeting_seconds", &plain<seconds_override, hooks::travel_rules>},
     {"trade.prices", &plain<prices_override, hooks::trade_rules>},
     {"trade.acceptable", &plain<acceptable_override, hooks::trade_rules>},
+    {"trade.refuse", &with_data<refuse_override, hooks::trade_rules>},
     {"combat.damage_unit", &plain<damage_unit_override, hooks::combat_rules>},
     {"combat.hit_amount", &plain<hit_amount_override, hooks::combat_rules>},
     {"mining.mine", &plain<mine_override, hooks::mining_rules>},

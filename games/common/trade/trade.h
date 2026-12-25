@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -103,12 +104,36 @@ private:
 
 enum class status {
     ok,
-    invalid_item,    ///< no such item, or it cannot be traded this way (fuel cannot be offered)
-    not_traded,      ///< the species does not buy it (offer) or does not sell it (request)
-    none_left,       ///< the player has no more of it to offer
-    table_full,      ///< all slots of that side and category are in use
-    fuel_unavailable ///< the tank is full, or fuel is already on the table
+    invalid_item,     ///< no such item, or it cannot be traded this way (fuel cannot be offered)
+    not_traded,       ///< the species does not buy it (offer) or does not sell it (request)
+    none_left,        ///< the player has no more of it to offer
+    table_full,       ///< all slots of that side and category are in use
+    fuel_unavailable, ///< the tank is full, or fuel is already on the table
+    refused           ///< the species will not trade it while the table holds what it does
 };
+
+/// An item the species will not trade as the table stands, and what it says of it.
+struct refusal {
+    int item = -1;
+    std::string message;
+    friend bool operator==(const refusal&, const refusal&) = default;
+};
+/// What the species will not trade, given everything on the table: what is offered and what is
+/// asked for, one entry for each unit, of every family.
+using refusal_rule = std::function<std::vector<refusal>(const std::vector<int>& offered,
+                                                        const std::vector<int>& requested)>;
+
+/// A game's rule of refusals (`rules/trade_refusals.json`): while any of `offered` is among what
+/// the player offers, the species will not give any of `refused`, and says `message`.
+struct refusal_row {
+    std::vector<int> offered;
+    std::vector<int> refused;
+    std::string message;
+};
+/// What `rows` refuse while `offered` is on the table: each item once, with the words of the first
+/// row that refuses it.
+std::vector<refusal> refusals_by(const std::vector<refusal_row>& rows,
+                                 const std::vector<int>& offered);
 
 /// The result of asking for a deal.
 struct deal {
@@ -163,6 +188,24 @@ public:
     const std::vector<int>& requested(category c) const { return table(c).requested; }
     /// What decides whether a deal is acceptable, in place of `deal_is_fair`.
     void set_rule(deal_rule rule) { rule_ = std::move(rule); }
+    /// What the species will not trade, asked of the whole table now and after every change of the
+    /// table or of what the ship holds. An item it refuses cannot be asked for (`request` answers
+    /// `refused`), and while one is among what is asked for no deal is acceptable. (Meant for a
+    /// session of one table.)
+    void set_refusals(refusal_rule rule) {
+        refusal_rule_ = std::move(rule);
+        judge_refusals();
+    }
+    /// What is refused as the table stands, of the items the species sells.
+    const std::vector<refusal>& refusals() const { return refusals_; }
+    /// The words for why `item` is refused now; null when it is not.
+    const std::string* refusal_of(int item) const;
+    /// The words for the first item asked for that is refused: no deal is made while there is one.
+    /// Null when there is none.
+    const std::string* refusal_on_table() const;
+    /// The words of the first item refused now that was not among `before`; null when there is
+    /// none.
+    const std::string* refusal_new_since(const std::vector<refusal>& before) const;
     int offered_value(category c) const;
     int requested_value(category c) const;
     bool acceptable(category c) const;
@@ -192,6 +235,8 @@ private:
         return c == category::components ? category::resources : category::components;
     }
     int offered_units(int item) const;
+    /// Asks the rule of refusals about the table as it is.
+    void judge_refusals();
     const item_table& items() const { return player_.items(); }
     /// The places a side has on the table for the items of `c`.
     int places(category c) const {
@@ -205,6 +250,8 @@ private:
     side components_, resources_;
     bool one_table_ = false;
     deal_rule rule_;
+    refusal_rule refusal_rule_;
+    std::vector<refusal> refusals_;
 };
 
 } // namespace starspeed::games::trade

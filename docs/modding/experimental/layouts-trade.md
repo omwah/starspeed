@@ -257,6 +257,40 @@ list, less `page.list_text`'s x unless the headings are centred), naming the fam
 runs past the row. It also warns when `colours.heading` is the page's `background`, `panel`, `mark` or `mark_alternate`
 (the headings are lost in the ground or under the blinking box) and when the table has fewer places than the rules' two tables together.
 
+## Refusing to trade while something is on the table
+
+A game may have the species refuse to give some items while the player offers others: `rules/trade_refusals.json`
+([schema](../schemas/trade_refusals.schema.json)).
+
+```json
+{"refusals": [
+  {"offered": ["ore"], "refused": ["hull", "coin"], "message": "NO PLATE WHILE ORE IS ON THE TABLE"}
+]}
+```
+
+Each id is one of the game's [items](items.md). While any item of `offered` is on the player's side of the table, the
+species will not give any item of `refused`, and says `message` (1 to 80 characters; the pages cut or overrun what
+does not fit, so keep it short). Up to 64 rows; where two refuse an item, the first one's message is said. The tank's
+item may be `refused`, not `offered`.
+
+This works on the pages of one table: the default page and a page of [one page](#one-page-for-every-family). A page
+with two tables takes none (`starspeed-pack check` warns). The original games have no refusals.
+
+The rows are judged over the whole table after every change of it:
+
+* A refused item is greyed in the species' list; choosing it says the message and puts nothing on the table.
+* A refused item **already on the table** is greyed there too, and no deal can be made, however the values stand: the
+  deal's button is greyed and the message is said (also while the mark is on the button).
+* Taking the offered item or the refused one off the table (a click on it with `take_back`, or Clear) lifts it.
+
+A page of one page greys a picture with the `ramp` of `unwanted` where it has one, and otherwise with the nearest
+colours of the page's palette at half the lightness. The message is said where the page says its other refusals: in
+the caption below the table, or in the default page's message line. A pack needs `format = 7` to use the file
+([pack formats](packs.md#which-starspeed-a-pack-needs)).
+
+A mod may decide more, such as what one species alone refuses, with the Lua rule
+[`trade.refuse`](../README.md#overriding-rules), and a C++ module with `trade_rules::refusals`.
+
 ## What is fixed
 
 Four scroll arrows (two to each list). Which button does what is the rules' too: the buttons are, in order, the deal, the

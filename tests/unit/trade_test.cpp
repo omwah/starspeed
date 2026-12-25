@@ -269,3 +269,44 @@ TEST(trade_session, a_tank_changed_away_from_the_table_is_taken_and_a_full_one_d
     EXPECT_TRUE(s.species_sells(fuel_item));
     EXPECT_EQ(s.request(fuel_item), status::ok);
 }
+
+TEST(trade_refusals, a_refused_item_is_judged_over_the_whole_table_after_every_change) {
+    // While item 1 is offered the species will not give item 0.
+    const std::vector<refusal_row> rows{{{1}, {0, 7}, "NOT FOR THAT"}};
+    session s(make_row(), make_holdings(), 100);
+    s.set_one_table(true);
+    s.set_refusals([&](const std::vector<int>& offered, const std::vector<int>&) {
+        return refusals_by(rows, offered);
+    });
+    EXPECT_TRUE(s.refusals().empty());
+    // Asked for first, then made refused: it stays on the table, and no deal is made however the
+    // values stand.
+    ASSERT_EQ(s.request(0), status::ok);
+    const auto before = s.refusals();
+    ASSERT_EQ(s.offer(1), status::ok);
+    ASSERT_EQ(s.offer(1), status::ok);
+    ASSERT_NE(s.refusal_new_since(before), nullptr);
+    EXPECT_EQ(*s.refusal_new_since(before), "NOT FOR THAT");
+    // (Item 7 is not one the species sells: it is not told of.)
+    EXPECT_EQ(s.refusals().size(), 1u);
+    ASSERT_NE(s.refusal_on_table(), nullptr);
+    EXPECT_GE(s.offered_value(category::components), s.requested_value(category::components));
+    EXPECT_FALSE(s.acceptable(category::components));
+    EXPECT_FALSE(s.accept(category::components).accepted);
+    EXPECT_EQ(s.request(0), status::refused);
+    EXPECT_EQ(s.request(5), status::ok);
+    // Taking the refused one off lifts it; so does taking the other off.
+    ASSERT_TRUE(s.take_back(category::components, true, 0));
+    EXPECT_EQ(s.refusal_on_table(), nullptr);
+    ASSERT_TRUE(s.take_back(category::components, false, 0));
+    ASSERT_TRUE(s.take_back(category::components, false, 0));
+    EXPECT_TRUE(s.refusals().empty());
+    EXPECT_EQ(s.request(0), status::ok);
+    // A change of what the ship holds, which takes the offered item off the table, lifts it too.
+    ASSERT_EQ(s.offer(1), status::ok);
+    EXPECT_NE(s.refusal_on_table(), nullptr);
+    auto held = make_holdings();
+    held.add(1, -3);
+    s.set_holdings(held);
+    EXPECT_EQ(s.refusal_on_table(), nullptr);
+}

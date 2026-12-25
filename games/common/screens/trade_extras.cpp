@@ -35,6 +35,8 @@ std::string_view trade_refusal_word(trade::status status) {
         return "table_full";
     case trade::status::fuel_unavailable:
         return "fuel_unavailable";
+    case trade::status::refused:
+        return "refused";
     }
     return "invalid_item";
 }

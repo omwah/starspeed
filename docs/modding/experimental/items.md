@@ -55,6 +55,8 @@ item and one deal for all of it, always.
 * The Lua rules `trade.prices` (`sells`, `buys`) and `mining.mine` (`cargo`) have lists as long as the list of items:
   as many prices as items, as many counts as `carried` items. An answer of another length stops the mod, as a value out
   of range does.
+* `rules/trade_refusals.json`: what a species will not give while the player offers something else, by the items'
+  ids ([refusing to trade](layouts-trade.md#refusing-to-trade-while-something-is-on-the-table)).
 * [The trading page's record](layouts-trade.md) gives a picture and a name for each item.
 
 ## What is refused
