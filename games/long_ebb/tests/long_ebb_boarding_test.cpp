@@ -581,6 +581,7 @@ TEST(long_ebb_hoist, the_windows_show_the_flight_as_it_stands_and_change_nothing
         ASSERT_TRUE(a.up());
         const auto hash = flight->sim().hash();
         const auto shown = a.panes();
+        a.keep(ahead ? "9_the_world_ahead" : "9_the_world_astern");
         EXPECT_EQ(flight->sim().hash(), hash);
         ASSERT_EQ(shown.size(), 3u);
         if (ahead)
@@ -595,6 +596,55 @@ TEST(long_ebb_hoist, the_windows_show_the_flight_as_it_stands_and_change_nothing
         ASSERT_EQ(a.shown(), "cockpit");
     }
     EXPECT_GT(before, 0);
+}
+
+TEST(long_ebb_hoist, the_windows_show_the_station_of_the_system_the_tug_is_at) {
+    SKIP_WITHOUT_LARGE_FILES();
+    by_the_hoist a("starspeed_long_ebb_hoist_station");
+    ASSERT_TRUE(a.begin());
+    entt::entity lectern = entt::null;
+    for (int i = 0; i < 7; ++i)
+        if (a.game.run.game->world().get<games::star_system_info>(a.game.system(i)).name ==
+            "Lectern")
+            lectern = a.game.system(i);
+    ASSERT_TRUE(lectern != entt::null);
+    auto away = a.game.run.game->make_cockpit(lectern);
+    auto* const flight = dynamic_cast<games::screens::wide_combat_screen*>(away.get());
+    ASSERT_NE(flight, nullptr);
+    a.game.run.session->screens().push(std::move(away));
+    a.game.walk->run_ticks(10);
+    auto& world = const_cast<games::combat::wide::wide_world&>(
+        dynamic_cast<const games::combat::wide_fight&>(flight->sim()).world_ref());
+    // From where it arrives, and then with the station ahead of it.
+    int far = 0;
+    for (const bool near : {false, true}) {
+        SCOPED_TRACE(near);
+        if (near) {
+            int station = -1;
+            for (int i = 1; i < world.count; ++i)
+                if (world.bodies[static_cast<std::size_t>(i)].category == 8)
+                    station = i;
+            ASSERT_GE(station, 0);
+            const auto& it = world.bodies[static_cast<std::size_t>(station)];
+            auto& tug = world.bodies[0];
+            // (A little right of dead ahead of it, 60,000 units off.)
+            tug.at = tug.previous = {it.at.x - 15000 * 256, it.at.y - 60000 * 256,
+                                     it.at.z - 2000 * 256};
+            tug.set_angles(0, 0, 0);
+            tug.drift = {}, tug.spin = {}, tug.speed = 0;
+        }
+        press(*a.game.walk, "key:y");
+        ASSERT_TRUE(a.up());
+        ASSERT_EQ(a.panes().size(), 3u);
+        a.keep(near ? "8_near_the_station" : "7_at_another_system");
+        if (near)
+            EXPECT_NE(a.lit(0), far);
+        else
+            far = a.lit(0);
+        press(*a.game.walk, "key:escape");
+        a.until("cockpit", 200);
+        ASSERT_EQ(a.shown(), "cockpit");
+    }
 }
 
 TEST(long_ebb_hoist, the_suit_locker_changes_the_looks_and_not_the_name_and_the_game_keeps_them) {

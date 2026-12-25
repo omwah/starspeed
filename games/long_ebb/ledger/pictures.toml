@@ -1160,7 +1160,7 @@ generator = "tools/tug_cockpit.py"
 command = "blender --background --factory-startup --python tools/tug_cockpit.py -- tools/build/tug_cockpit all && python3 tools/tug_cockpit.py tools/build/tug_cockpit ."
 inputs = ["tools/tug_cockpit.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/cockpit_art.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1052
-sha256 = "506fa1c7bd53ae03e1055b74afda811b3aec24fe1f4debb5ba33f5eddfac10d0"
+sha256 = "3f30e6dddd7a43b73b45d126cd1f7f830535e47e20f4a34161a62cc7460f7caa"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1169,7 +1169,7 @@ generator = "tools/tug_cockpit.py"
 command = "blender --background --factory-startup --python tools/tug_cockpit.py -- tools/build/tug_cockpit all && python3 tools/tug_cockpit.py tools/build/tug_cockpit ."
 inputs = ["tools/tug_cockpit.py", "tools/boarding_rooms.py", "tools/boarding_clip.py", "tools/bridge_room.py", "tools/cockpit_art.py", "tools/pictures.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1052
-sha256 = "5148aa57f4f4d193dbf72c83b788a7471a9a1d874184600d6d546c908b7f5c2d"
+sha256 = "af8462887e47c6357138e723f756f63ade2f13c3df668b0fda643388bf7971d7"
 licence = "CC0-1.0"
 
 [[file]]

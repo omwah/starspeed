@@ -70,6 +70,11 @@ def draw(src, game):
     dark = clip.picture(src, "dark", room_of="tug_bridge")[0]
     for view, (window, box) in way.windows().items():
         glass = cover("glass_" + view[4:])
+        # (A side's pane is larger than its opening, and its near end shows as a hair past the wall's outer edge: that
+        # is not glass.)
+        if view != "out_ahead":
+            near = room.at(way.SIDE if view == "out_right" else -way.SIDE, way.SIDE_PANE[0], way.SIDE_PANE[3])[0]
+            glass = np.where((np.arange(room.WIDTH) > near) == (view == "out_left"), glass, 0)
         # (Whatever shows any of what is outside, or a line of what was painted there would be left along the edges.)
         have = np.where(glass >= 0.02, dark, have).astype(np.uint8)
         room.write_glass(os.path.join(game, "pictures", window["glass"] + ".png"), glass, box)
