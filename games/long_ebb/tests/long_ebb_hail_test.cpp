@@ -144,12 +144,7 @@ struct hail_game {
                                                                                     : nullptr;
     }
     /// The talk on top, which a hail wraps.
-    games::screens::conversation_screen* talk() {
-        auto* top = run.session->screens().top();
-        if (auto* const wrapped = dynamic_cast<games::common::then_screen*>(top))
-            top = wrapped->inner();
-        return dynamic_cast<games::screens::conversation_screen*>(top);
-    }
+    games::screens::conversation_screen* talk() { return talk_in_progress(*run.session); }
     /// Runs until `done` or the ticks are spent.
     template <class Done> bool until(int ticks, Done done) {
         for (int t = 0; t < ticks; t += 5) {

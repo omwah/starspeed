@@ -644,44 +644,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             if (!contact)
                 return nullptr; // (no one answers the probe)
             return std::make_unique<then_screen>(
-                std::move(contact),
-                [this, system, species, level]() -> std::unique_ptr<ui::screen> {
-                    {
-                        hooks::flow_event event;
-                        event.what = hooks::flow_event::kind::talk_ended;
-                        event.cluster = current_cluster_;
-                        event.species = species;
-                        event.system = system;
-                        if (auto elsewhere = follow_flow(event))
-                            return elsewhere;
-                    }
-                    // The cockpit names the system the talk was at.
-                    if (const auto* here = world_.try_get<star_system_info>(system))
-                        fights_part().greeting = here->name;
-                    // A talk can move the ship: it is then in empty space by another system (and Hyperspeed
-                    // says so instead).
-                    if (std::exchange(talks_part().teleported, false)) {
-                        for (const auto e : world_.view<variables>())
-                            world_.get<variables>(e).values["hostile"] = 0;
-                        if (!talks_part().teleported_words.empty())
-                            fights_part().greeting = talks_part().teleported_words;
-                        for (const auto p : world_.view<player_tag, location>())
-                            return make_cockpit(world_.get<location>(p).system);
-                    }
-                    bool fight = false;
-                    for (const auto e : world_.view<variables>()) {
-                        auto& v = world_.get<variables>(e).values;
-                        if (v["hostile"] == 2)
-                            fight = true, v["hostile"] = 0;
-                    }
-                    if (fight)
-                        if (auto battle = make_combat(species, level, false, system))
-                            return stays_after_win(std::move(battle));
-                    // Leaving the talk brings the ship back to where it was: the species' base and ships
-                    // are still there.
-                    if (auto again = make_combat(species, level, true, system))
-                        return stays_after_win(std::move(again));
-                    return make_cockpit(system);
+                std::move(contact), [this, system, species, level] {
+                    return screen_after_system_talk(after_system_talk(system, species), system,
+                                                    species, level);
                 });
         };
     }
@@ -872,6 +837,62 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
 // What a won fight leaves. A base beaten (the fights of levels 0 and 1) fills the spindrive's fuel
 // and, except for a species that takes no system, takes the system; then the species take stock,
 // and in a game with arrival events the system sees them again.
+campaign::system_talk_end campaign::after_system_talk(entt::entity system, int species) {
+    system_talk_end out;
+    {
+        hooks::flow_event event;
+        event.what = hooks::flow_event::kind::talk_ended;
+        event.cluster = current_cluster_;
+        event.species = species;
+        event.system = system;
+        if (auto page = follow_flow(event)) {
+            out.what = system_talk_end::kind::page;
+            out.page = std::move(page);
+            return out;
+        }
+    }
+    // The cockpit names the system the talk was at.
+    if (const auto* here = world_.try_get<star_system_info>(system))
+        out.greeting = here->name;
+    // A talk can move the ship: it is then in empty space by another system (and Hyperspeed says
+    // so instead).
+    if (std::exchange(talks_part().teleported, false)) {
+        for (const auto e : world_.view<variables>())
+            world_.get<variables>(e).values["hostile"] = 0;
+        if (!talks_part().teleported_words.empty())
+            out.greeting = talks_part().teleported_words;
+        out.what = system_talk_end::kind::moved;
+        return out;
+    }
+    for (const auto e : world_.view<variables>()) {
+        auto& v = world_.get<variables>(e).values;
+        if (v["hostile"] == 2)
+            out.what = system_talk_end::kind::hostile, v["hostile"] = 0;
+    }
+    return out;
+}
+
+std::unique_ptr<ui::screen> campaign::screen_after_system_talk(system_talk_end end,
+                                                               entt::entity system, int species,
+                                                               int level) {
+    using kind = system_talk_end::kind;
+    if (end.what == kind::page)
+        return std::move(end.page);
+    if (end.greeting)
+        fights_part().greeting = std::move(*end.greeting);
+    if (end.what == kind::moved)
+        for (const auto p : world_.view<player_tag, location>())
+            return make_cockpit(world_.get<location>(p).system);
+    if (end.what == kind::hostile)
+        if (auto battle = make_combat(species, level, false, system))
+            return stays_after_win(std::move(battle));
+    // Leaving the talk brings the ship back to where it was: the species' base and ships are
+    // still there.
+    if (auto again = make_combat(species, level, true, system))
+        return stays_after_win(std::move(again));
+    return make_cockpit(system);
+}
+
 void campaign::win_fight(entt::entity system, int species, int level, bool opening) {
     // (A fight in open space, at the end of a leg, beats no system's fleet and leaves the mark of
     // the visit as it is.)

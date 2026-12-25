@@ -804,6 +804,25 @@ private:
     /// a name or arguments the campaign cannot make a screen of (the reason is said on the error
     /// stream, once for each name).
     std::unique_ptr<ui::screen> follow_flow(const hooks::flow_event& event);
+    /// What the end of a talk held at a system leads to.
+    struct system_talk_end {
+        enum class kind {
+            stay,    ///< the ship is where it was
+            hostile, ///< the system's fleet fights
+            moved,   ///< the talk has moved the ship elsewhere
+            page,    ///< the game's flow opens a page (an ending, say)
+        };
+        kind what = kind::stay;
+        std::unique_ptr<ui::screen> page;    ///< the flow's (for `page` alone)
+        std::optional<std::string> greeting; ///< what a cockpit made after it says
+    };
+    /// What is done as a talk with `species` at `system` has ended: the game's flow is told, the
+    /// ship moved where the talk moved it, and the talk's hostility taken up.
+    system_talk_end after_system_talk(entt::entity system, int species);
+    /// The screen that follows a talk held at a system on the talk's own page: a cockpit made
+    /// afresh, or what the talk led to.
+    std::unique_ptr<ui::screen> screen_after_system_talk(system_talk_end end, entt::entity system,
+                                                         int species, int level);
     /// The screen a flow step names, or null with the reason in `why`.
     std::unique_ptr<ui::screen> screen_of_step(const hooks::flow_step& step, std::string& why);
     std::set<std::string>

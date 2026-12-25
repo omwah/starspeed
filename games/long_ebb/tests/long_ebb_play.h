@@ -268,13 +268,7 @@ struct play {
         }
         return talk;
     }
-    games::screens::conversation_screen* talk() {
-        auto* top = run.session->screens().top();
-        // (A hail wraps its talk in a screen that goes on to the journey.)
-        if (auto* const wrapped = dynamic_cast<games::common::then_screen*>(top))
-            top = wrapped->inner();
-        return dynamic_cast<games::screens::conversation_screen*>(top);
-    }
+    games::screens::conversation_screen* talk() { return talk_in_progress(*run.session); }
     /// The state the talk is in.
     std::string state() {
         const auto* const t = talk();

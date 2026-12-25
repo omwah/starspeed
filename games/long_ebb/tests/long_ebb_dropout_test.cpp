@@ -290,11 +290,7 @@ TEST(long_ebb_dropout, an_attack_a_hail_ends_in_is_seen_within_a_second_with_no_
             // is said in it: it is made to end hostile.)
             bool talked = false;
             for (int line = 0; line < 20; ++line) {
-                auto* const wrapped =
-                    dynamic_cast<games::common::then_screen*>(game->run.session->screens().top());
-                auto* const talk =
-                    wrapped ? dynamic_cast<games::screens::conversation_screen*>(wrapped->inner())
-                            : nullptr;
+                auto* const talk = talk_in_progress(*game->run.session);
                 if (!talk || !talk->runner().current())
                     break;
                 talked = true;

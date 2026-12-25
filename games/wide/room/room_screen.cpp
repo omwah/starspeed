@@ -147,12 +147,7 @@ void screen::end_talk() {
     presenter_.reset();
     // (A talk left before its end, as the room is left, tells where it was left, then ends as a
     // talk does: its species met, its standings held, talk_closed. One that has ended did so.)
-    auto talk = std::move(talk_);
-    for (auto& told : std::exchange(talk_tells_.closed, {}))
-        told();
-    if (auto* const conversation = dynamic_cast<screens::conversation_screen*>(talk.get()))
-        conversation->leave_unfinished();
-    talk.reset();
+    talk_.end();
     assets_.room->talk_ended(talk_serial_);
 }
 
@@ -175,20 +170,13 @@ bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
         return true;
     }
     presenter_ = std::make_shared<presenter>(*assets_.room, asked.object);
-    talk_ = assets_.talk(asked.species, presenter_, why);
-    if (!talk_) {
+    auto made = assets_.talk(asked.species, presenter_, why);
+    if (!made) {
         presenter_.reset();
         failure_ = "r.talk(\"" + asked.name + "\"): " + why;
         return false;
     }
-    // (What is told of the talk as it is shown and as it goes is told here, not by the screens'
-    // stack, which never holds it.)
-    talk_tells_ = talk_->take_shown_tells();
-    auto opened = std::exchange(talk_tells_.opened, {});
-    std::ranges::stable_sort(opened,
-                             [](const auto& a, const auto& b) { return a.first < b.first; });
-    for (auto& [order, told] : opened)
-        told();
+    talk_.hold(std::move(made));
     return true;
 }
 
@@ -627,7 +615,7 @@ bool screen::at_rest() const {
 }
 
 bool screen::asks_player() const {
-    return assets_.room->choice().has_value() || talk_ != nullptr;
+    return assets_.room->choice().has_value() || static_cast<bool>(talk_);
 }
 
 nlohmann::json screen::kept() const {
@@ -762,32 +750,20 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             return finish(ctx);
     }
     if (talk_) {
-        auto next = talk_->update(ctx);
-        switch (next.what) {
-        case ui::screen_action::kind::none:
-            break;
-        case ui::screen_action::kind::push:
-        case ui::screen_action::kind::replace:
-            if (next.what == ui::screen_action::kind::replace)
-                end_talk();
-            // (A room is not entered from a talk in a room: the talk goes on without it.)
-            if (dynamic_cast<screen*>(next.next.get())) {
-                std::fprintf(stderr,
-                             "a talk in the room '%s' names a room: a room is not "
-                             "entered from a talk in a room\n",
-                             assets_.script->name().c_str());
-                break;
-            }
-            page = std::move(next.next);
-            break;
-        case ui::screen_action::kind::pop:
+        auto next = talk_.update(ctx);
+        // (A game loaded or the program left from the talk: the room goes with the rest.)
+        if (next.through.what != ui::screen_action::kind::none)
+            return std::move(next.through);
+        if (next.over)
             end_talk();
-            break;
-        case ui::screen_action::kind::quit:
-        case ui::screen_action::kind::restart:
-            // (A game loaded or the program left from the talk: the room goes with the rest.)
-            return next;
-        }
+        // (A room is not entered from a talk in a room: the talk goes on without it.)
+        if (dynamic_cast<screen*>(next.page.get()))
+            std::fprintf(stderr,
+                         "a talk in the room '%s' names a room: a room is not entered from a "
+                         "talk in a room\n",
+                         assets_.script->name().c_str());
+        else if (next.page)
+            page = std::move(next.page);
     }
     if (!failure_.empty())
         return finish(ctx);
