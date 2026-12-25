@@ -10,7 +10,7 @@ The Long Ebb's own [`pilot.json`](../../../games/long_ebb/pilot.json) is the exa
 ```json
 {
   "words": {"title": "Your pilot", "suit": "Suit", "colours": "Colours", "name": "Name",
-            "another": "Another name", "begin": "Begin", "back": "Back"},
+            "another": "Random name", "begin": "Begin", "back": "Back"},
   "name_length": 16,
   "names": ["Ada Penn", "Tam Orrery"],
   "suits": [
@@ -26,7 +26,7 @@ The Long Ebb's own [`pilot.json`](../../../games/long_ebb/pilot.json) is the exa
 | `words` | every word of the page |
 | `background` | a palette picture of `pictures/` drawn over the whole page (960 by 540); left out, the page is plain |
 | `name_length` | the most letters of a name, 16 (the default) to 24 |
-| `names` | 1 to 200 suggested names, printable ASCII, none longer than `name_length`; one is filled in as the page opens, and "Another name" steps through them |
+| `names` | 1 to 200 suggested names, printable ASCII, none longer than `name_length`; one is filled in as the page opens, and "Random name" (`words.another`) takes another of them by chance, never the one shown; the same run is offered the same names |
 | `suits` | 1 to 4 suits; the first is chosen as the page opens |
 | `suits[].id`, `name` | what the saved game holds, and what the player reads |
 | `suits[].costume` | a [sprite](sprites.md) of `sprites/` with a `stand_s` tag, whose first frame the page shows, cut to what is drawn of it and fitted to 260 by 420; a room's pilot wears it (below), so it has the tags a [costume](rooms.md#walking) needs if a room is to walk it |

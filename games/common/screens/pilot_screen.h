@@ -14,8 +14,8 @@ namespace starspeed::games::screens {
 /// Up and down move between the parts, left and right change the suit or the colours, the pointer
 /// chooses what it clicks. In the name's field the keys type (letters, digits, space, '-', ''' and
 /// '.'; Shift for capitals, and a word's first letter is a capital by itself): the first key typed
-/// takes the suggestion's place. "Another name" steps through the pack's names, so a gamepad can
-/// choose one. An empty name takes the suggestion. Backing out leaves no game begun.
+/// takes the suggestion's place. "Random name" takes another of the pack's names by chance, so a
+/// gamepad can choose one. An empty name takes the suggestion. Backing out leaves no game begun.
 class pilot_screen final : public ui::screen {
 public:
     enum class part { suit, colours, name, another, begin, back };
@@ -48,6 +48,8 @@ private:
     void choose_suit(std::size_t n);
     void choose_colours(std::size_t n);
     void suggest(std::size_t n);
+    /// A suggestion by chance, never the name shown (where the pack has another).
+    void suggest_by_chance();
     void type(const input::input_state& in);
     ui::screen_action finish();
     const content::image& figure();
@@ -57,8 +59,9 @@ private:
     pilot_choice choice_;
     part focus_ = part::begin;
     std::size_t suggestion_ = 0;
-    bool suggested_ = false; ///< a suggestion has been made (at the first tick)
-    bool fresh_ = true;      ///< the name is a suggestion, which the first key typed replaces
+    bool suggested_ = false;   ///< a suggestion has been made (at the first tick)
+    std::uint32_t chance_ = 0; ///< the page's own random numbers, seeded at its first tick
+    bool fresh_ = true;        ///< the name is a suggestion, which the first key typed replaces
     std::uint64_t tick_ = 0;
     std::optional<content::image> figure_, background_;
 };

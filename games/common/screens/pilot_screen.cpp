@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <vector>
 
 namespace starspeed::games::screens {
 
@@ -134,6 +135,17 @@ void pilot_screen::suggest(std::size_t n) {
     fresh_ = true;
 }
 
+void pilot_screen::suggest_by_chance() {
+    std::vector<std::size_t> others;
+    for (std::size_t i = 0; i < page_->names.size(); ++i)
+        if (page_->names[i] != choice_.name)
+            others.push_back(i);
+    if (others.empty())
+        return;
+    chance_ = chance_ * 1664525U + 1013904223U;
+    suggest(others[(chance_ >> 16) % others.size()]);
+}
+
 void pilot_screen::type(const input::input_state& in) {
     const bool shift = in.code_down("key:left_shift") || in.code_down("key:right_shift");
     const auto add = [&](char c) {
@@ -187,10 +199,11 @@ ui::screen_action pilot_screen::update(ui::screen_context& ctx) {
     const auto& in = ctx.input;
     tick_ = ctx.tick;
     if (!suggested_) {
-        // (The suggestion is told by the tick the page opened at: the same run, a recording played
-        // again included, is offered the same name, and no random number of the game is drawn.)
+        // (The page's chance is seeded by the tick it opened at: the same run, a recording played
+        // again included, is offered the same names, and no random number of the game is drawn.)
         suggested_ = true;
-        suggest((static_cast<std::uint32_t>(ctx.tick) * 2654435761U) >> 16);
+        chance_ = static_cast<std::uint32_t>(ctx.tick) * 2654435761U;
+        suggest(chance_ >> 16);
     }
     if (in.pressed("ui.back"))
         return ui::screen_action::pop();
@@ -215,7 +228,7 @@ ui::screen_action pilot_screen::update(ui::screen_context& ctx) {
         if (another_box().holds(px, py)) {
             focus_ = part::another;
             if (clicked)
-                suggest(suggestion_ + 1);
+                suggest_by_chance();
         }
         if (begin_box().holds(px, py)) {
             focus_ = part::begin;
@@ -274,7 +287,7 @@ ui::screen_action pilot_screen::update(ui::screen_context& ctx) {
         focus_ = part::name;
         break;
     case part::another:
-        suggest(suggestion_ + 1);
+        suggest_by_chance();
         break;
     case part::begin:
         return finish();

@@ -8,6 +8,7 @@
 #include "games/wide/room/room_screen.h"
 
 #include <cstdlib>
+#include <set>
 
 namespace {
 
@@ -146,7 +147,28 @@ TEST(long_ebb_new_pilot, keys_choose_the_suit_the_colours_and_the_name_and_the_g
     EXPECT_EQ(game.held("pilot.name"), "Ada O-Xxxxxxxxxx");
 }
 
-TEST(long_ebb_new_pilot, a_pad_steps_through_the_names_and_begins) {
+TEST(long_ebb_new_pilot, random_name_never_repeats_the_one_shown_and_runs_alike) {
+    SKIP_WITHOUT_LARGE_FILES();
+    std::vector<std::string> first;
+    for (const auto* const folder : {"starspeed_pilot_random_a", "starspeed_pilot_random_b"}) {
+        at_the_menu game(folder);
+        ASSERT_TRUE(game.begin());
+        ASSERT_TRUE(game.open());
+        std::vector<std::string> names{game.page()->choice().name};
+        for (int i = 0; i < 40; ++i) {
+            game.click(pilot_screen::another_box());
+            names.push_back(game.page()->choice().name);
+            EXPECT_NE(names.back(), names[names.size() - 2]);
+        }
+        EXPECT_GT(std::set<std::string>(names.begin(), names.end()).size(), 8U);
+        if (first.empty())
+            first = names;
+        else
+            EXPECT_EQ(names, first);
+    }
+}
+
+TEST(long_ebb_new_pilot, a_pad_takes_random_names_and_begins) {
     SKIP_WITHOUT_LARGE_FILES();
     at_the_menu game("starspeed_pilot_pad");
     ASSERT_TRUE(game.begin());
@@ -284,7 +306,7 @@ TEST(long_ebb_new_pilot, a_rooms_pilot_wears_the_chosen_suit_in_the_chosen_colou
                                                 "starspeed.room('dressing', {}, function(r) end)"));
         ASSERT_TRUE(game.begin());
         ASSERT_TRUE(game.open());
-        press(*game.walk, "key:up"); // (to "Another name")
+        press(*game.walk, "key:up"); // (to "Random name")
         press(*game.walk, "key:up"); // (the name)
         press(*game.walk, "key:up"); // (the colours)
         for (int i = 0; i < scheme; ++i)
