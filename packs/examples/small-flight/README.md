@@ -100,6 +100,9 @@ this pack looks for.
 - `scripts/raiders.lua`: the raiders. `starspeed.species_maker("raider_wing", ...)` names the maker the raiders' entry in
   `species.json` asks for and gives it `spawn` (where the ships start, by the fleet's level) and `think` (called for
   each ship each frame: turn toward the courier, close in to a stand-off, fire a bolt at a set range and cooldown). It
+  also names the one kind of raider an [encounter](../../../docs/modding/experimental/encounters.md) may place
+  (`kinds`, `placed`); the pack has no encounter of its own, and
+  [the studio's walkthrough](../../../docs/modding/experimental/studio-guide.md) makes one. It
   also listens for `fight_ended`, logs a won fight and counts it, and takes `scripts/ashgate.lua` with
   `require("scripts.ashgate")` (a pack's script reads other Lua files of the pack by their path, dots for `/`).
 - `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json`: a 3D scene, `ashgate_hail`, with a choice. The set file holds

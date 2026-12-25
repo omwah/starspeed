@@ -663,7 +663,7 @@ so.
 A game made wholly of files, with no original, is a [pack](packs.md); its sounds are named in a `cues.json` ([sounds by name](sound.md)).
 
 A pack is checked, and its files' provenance is checked, with [the pack tool](pack-tool.md) (`starspeed-pack`).
-Its scenes' set files can be changed, and a moment of one drawn, with [starspeed-studio](studio.md).
+Its scenes' set files can be changed, and a moment of one drawn, with [starspeed-studio](studio.md) ([a first scene and encounter](studio-guide.md)).
 
 A game is tested with [recorded input, replay, state hashes and a list of the files a run may read](testing.md).
 

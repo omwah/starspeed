@@ -3,6 +3,7 @@
 // and the game draws what was changed.
 #include "games/wide/scene3d/scene3d_set.h"
 #include "run_program.h"
+#include "studio/core/agent.h"
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
@@ -17,6 +18,7 @@
 #include <iterator>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <set>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -685,6 +687,69 @@ TEST(studio_words, what_is_refused_is_said_in_whole_sentences) {
             << command << ": " << said;
         EXPECT_EQ(said.back(), '.') << command << ": " << said;
     }
+}
+
+TEST(StudioAgent, AnAgentsProgramListsTheToolsAndUsesThem) {
+    const fs::path work = fresh("agent");
+    auto on = opened(work);
+    const auto say = [&](const json& message) {
+        const auto reply = studio::agent_reply(on, message.dump());
+        return reply ? json::parse(*reply) : json();
+    };
+    const auto request = [&](const std::string& method, const json& params) {
+        return say({{"jsonrpc", "2.0"}, {"id", 1}, {"method", method}, {"params", params}});
+    };
+    const json hello = request("initialize", {{"protocolVersion", "2025-06-18"}});
+    EXPECT_EQ(hello["result"]["protocolVersion"], "2025-06-18");
+    EXPECT_TRUE(hello["result"]["capabilities"].contains("tools"));
+    EXPECT_TRUE(say({{"jsonrpc", "2.0"}, {"method", "notifications/initialized"}}).is_null());
+
+    const json listed = request("tools/list", json::object())["result"]["tools"];
+    std::set<std::string> names;
+    for (const auto& tool : listed) {
+        const auto name = tool["name"].get<std::string>();
+        EXPECT_EQ(name.find('.'), std::string::npos) << name;
+        EXPECT_TRUE(names.insert(name).second) << name;
+        EXPECT_EQ(tool["inputSchema"]["type"], "object") << name;
+    }
+    EXPECT_TRUE(names.contains("encounter_new"));
+    EXPECT_TRUE(names.contains("talk_show"));
+    EXPECT_FALSE(names.contains("save"));
+
+    const auto use = [&](const std::string& tool, const json& args) {
+        return request("tools/call", {{"name", tool}, {"arguments", args}})["result"];
+    };
+    const json copied = use("scene_copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
+    EXPECT_FALSE(copied["isError"].get<bool>()) << copied;
+    // (Saved at once.)
+    EXPECT_TRUE(fs::exists(work / "pack/scripts/studio/quiet_hail.lua"));
+    EXPECT_FALSE(on.pack.unsaved());
+    const json again = use("scene_copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
+    EXPECT_TRUE(again["isError"].get<bool>()) << again;
+    EXPECT_FALSE(use("undo", json::object())["isError"].get<bool>());
+    EXPECT_FALSE(fs::exists(work / "pack/scripts/studio/quiet_hail.lua"));
+
+    EXPECT_EQ(request("tools/call", {{"name", "nothing"}})["error"]["code"], -32602);
+    EXPECT_EQ(request("resources/list", json::object())["error"]["code"], -32601);
+    EXPECT_EQ(json::parse(*studio::agent_reply(on, "not json"))["error"]["code"], -32700);
+}
+
+// The commands the guide's example gives are all taken, and leave a pack the checker passes.
+TEST(StudioAgent, TheExampleOfTheGuideStillWorks) {
+    const fs::path work = fresh("guide_example");
+    auto on = opened(work);
+    std::ifstream in(source / "docs/modding/experimental/studio-example/make.jsonl");
+    ASSERT_TRUE(in);
+    json saved;
+    for (std::string line; std::getline(in, line);) {
+        const json asked = json::parse(line);
+        saved = run(on, asked["command"].get<std::string>(), asked.value("args", json::object()));
+    }
+    EXPECT_EQ(saved["problems"], json::array()) << saved;
+    const fs::path out = work / "ambush.png";
+    run(on, "render", {{"encounter", "ambush"}, {"out", out.string()}});
+    run(on, "render",
+        {{"scene", "fly_by"}, {"args", {{"system", 0}}}, {"tick", 280}, {"out", out.string()}});
 }
 
 } // namespace

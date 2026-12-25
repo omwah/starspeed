@@ -101,6 +101,29 @@ off by default, so a build of your own, and a Release build above all, is never 
 may add some (GCC 15, optimising, gives some from inside the standard library's headers that look mistaken), and the
 check builds no Release configuration. Turn it on in your own Debug build to see a warning as the check will.
 
+## A folder to give to others
+
+A build of the programs a pack maker needs, with the example packs, the documentation and the licences, is put in one
+folder that runs from wherever it is copied:
+
+    cmake --preset linux-release
+    cmake --build --preset linux-release --target starspeed_release
+    cmake --install build/linux-release --component starspeed --prefix out/starspeed
+
+On Windows:
+
+    cmake --preset windows
+    cmake --build --preset windows-release --target starspeed_release
+    cmake --install build/windows --config Release --component starspeed --prefix out\starspeed
+
+It holds `starspeed`, `starspeed-studio`, `starspeed-pack`, `starspeed-import` and `starspeed-mt32-render`,
+`studio-data/` (the studio's fonts and words), `packs/examples/`, `docs/` and `licences/`. On Windows the libraries
+found by vcpkg, SDL3 among them, are copied beside the programs; the Visual C++ runtime is not. On Linux the libraries
+installed on the system (SDL3, and libmt32emu where the build used an installed one) are not copied: the machine the
+folder is copied to needs them.
+
+[starspeed-studio's guide](docs/modding/experimental/studio-guide.md) begins from that folder.
+
 ## Play
 
     build/linux-debug/app/starspeed --data /path/to/your/Lightspeed
@@ -313,6 +336,7 @@ they are skipped without it.
 | [docs/controls.md](docs/controls.md) | actions, keys, the mouse, gamepads, the control layers |
 | [docs/importing.md](docs/importing.md) | supported games, import manifests, the content pack |
 | [docs/modding/README.md](docs/modding/README.md) | mods: data and Lua |
+| [docs/modding/experimental/studio-guide.md](docs/modding/experimental/studio-guide.md) | starspeed-studio, the editor of packs: a first scene and encounter |
 | [docs/modding/experimental/benchmarks.md](docs/modding/experimental/benchmarks.md) | the benchmark: how to run it and how a pack gives sequences |
 | [docs/architecture.md](docs/architecture.md) | how the source is laid out |
 | [docs/formats/original-formats.md](docs/formats/original-formats.md) | the original games' file formats |

@@ -1,6 +1,6 @@
 # starspeed-studio, the editor of packs' scenes: its core, which has no window, and its command line.
 add_library(starspeed_studio_core STATIC
-    core/commands.cpp core/json_edit.cpp core/ownership.cpp core/preview.cpp core/project.cpp
+    core/agent.cpp core/commands.cpp core/json_edit.cpp core/ownership.cpp core/preview.cpp core/project.cpp
     core/run_program.cpp core/movements.cpp core/timeline_commands.cpp core/timeline_script.cpp
     core/talk.cpp core/talk_commands.cpp core/room_commands.cpp core/room_model.cpp
     core/encounter_commands.cpp)

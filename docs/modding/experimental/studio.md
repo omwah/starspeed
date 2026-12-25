@@ -1,5 +1,7 @@
 # starspeed-studio
 
+New to it? [The guide](studio-guide.md) makes a first scene and a first encounter, step by step.
+
 The editor of packs' scenes. It works on a pack's own files and has no format of its own. What there is of it so far
 is its core and its command line: it looks at a pack, changes the set files of 3D scenes and rooms, edits conversations, takes a change
 back, copies a 3D scene, checks the pack and draws a moment of a scene or a room to a picture. It edits encounters too. It has a first window for
@@ -8,6 +10,7 @@ back, copies a 3D scene, checks the pack and draws a moment of a scene or a room
 ```
 starspeed-studio [--by NAME] [--game FILE] [--history DIR] <pack dir> <command> [name=value ...]
 starspeed-studio [options] <pack dir> session
+starspeed-studio [options] <pack dir> agent
 ```
 
 Every answer is one line of JSON: `{"ok": true, "result": ...}` or `{"ok": false, "error": "..."}`. A value that
@@ -25,6 +28,11 @@ starspeed-studio my-pack undo
 A command that changes the pack saves it at once. `session` reads one command a line,
 `{"command": "scene.set_camera", "args": {...}}`, and holds the changes until `save`; `render`, `scene.log` and
 `check` then work on the changes held, in a copy of the pack.
+
+`agent` serves the commands to an AI agent's program by the Model Context Protocol, one JSON message a line on the
+input and output. Each command is a tool, named with `_` for the dot (`scene_set_camera`); `save`, `discard` and
+`describe` are not tools, since every change is saved at once and the protocol lists the tools itself. Its changes are
+kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai-agent).
 
 ## Commands
 

@@ -4,6 +4,7 @@
 //   starspeed-studio [options] <pack dir> <command> [name=value ...]
 //   starspeed-studio [options] <pack dir> session     (one command a line on the input)
 
+#include "studio/core/agent.h"
 #include "studio/core/commands.h"
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
 #include "studio/window/talk_stage.h"
@@ -45,6 +46,7 @@ using json = nlohmann::ordered_json;
 constexpr std::string_view usage =
     "usage: starspeed-studio [options] <pack dir> <command> [name=value ...]\n"
     "       starspeed-studio [options] <pack dir> session\n"
+    "       starspeed-studio [options] <pack dir> agent\n"
     "       starspeed-studio [options] <pack dir> [window [scene=NAME] [tick=N]]\n"
     "       starspeed-studio [options] <pack dir> window talk=NAME [state=NAME]\n"
     "       starspeed-studio [options] <pack dir> window room=NAME [select=ID]\n"
@@ -57,6 +59,7 @@ constexpr std::string_view usage =
     "A value that reads as JSON is taken so (7, [1,2], {\"fov\":40}), else as text.\n"
     "A command that changes the pack saves it at once. `session` reads a line of JSON for each\n"
     "command, {\"command\": \"...\", \"args\": {...}}, and holds the changes until `save`.\n"
+    "`agent` serves an AI agent's program: the Model Context Protocol on the input and output.\n"
     "The command `describe` lists the commands.\n"
     "options: --by NAME      whose changes these are (kept in the history)\n"
     "         --game FILE    the starspeed program that draws (else the one beside this one)\n"
@@ -223,6 +226,15 @@ int main(int argc, char** argv) {
         std::fputs("starspeed-studio: this copy was built without its window\n", stderr);
         return 2;
 #endif
+    }
+
+    if (name == "agent") {
+        if (on.author == "command line")
+            on.author = "agent";
+        for (std::string line; std::getline(std::cin, line);)
+            if (const auto reply = studio::agent_reply(on, line))
+                std::cout << *reply << std::endl;
+        return 0;
     }
 
     if (name == "session") {

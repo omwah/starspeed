@@ -16,8 +16,8 @@ local RAIDER = { hull = 120, radius = 160, speed = 160, turn = 1400, model = 0x1
 -- between the two ships less their two radii (`fight.aim_at` tells it), so a stand-off of 250 is 666 units centre to centre.
 local STAND_OFF, RANGE = 250, 2400
 
--- Sets up one raider at a place, facing the courier. Returns its index, or nil when the table of objects is full.
-local function raider_at(x, y, z)
+-- Sets up one raider at a place, facing the courier unless told otherwise. Returns its index, or nil when the table of objects is full.
+local function raider_at(x, y, z, heading, pitch)
   local n = fight.allocate()
   if n < 0 then return nil end
   local s = fight.object(n)
@@ -26,13 +26,20 @@ local function raider_at(x, y, z)
   s.top_speed, s.turn_rate = RAIDER.speed, RAIDER.turn
   s.x, s.y, s.z = x, y, z
   s.previous_x, s.previous_y, s.previous_z = x, y, z
-  s.heading, s.pitch, s.roll = 0x8000, 0, 0
+  s.heading, s.pitch, s.roll = heading or 0x8000, pitch or 0, 0
   s.speed = RAIDER.speed
   s.target, s.cooldown, s.mode = 0, 0, 0
   return n
 end
 
 starspeed.species_maker("raider_wing", {
+  -- What an encounter (encounters/*.json) may place: each kind of ship by name, with its radius. `placed` is called
+  -- with the encounter's raiders in place of `spawn`, each where its file puts it.
+  kinds = { raider = { size = RAIDER.radius } },
+  placed = function(list)
+    for _, p in ipairs(list) do raider_at(p.x, p.y, p.z, p.heading, p.pitch) end
+  end,
+
   -- `level` is 0 to 3: how big a fleet. A small fleet is two raiders, a larger one three. They start ahead of the
   -- courier on lines that run a few units off its nose (the courier's lance goes straight ahead and the raiders hold
   -- their stand-off on those lines, so that a pilot who does no more than fire hits them: see the README).
