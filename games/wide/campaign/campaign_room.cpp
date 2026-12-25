@@ -8,7 +8,12 @@
 #include "games/wide/campaign/wide_campaign.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_screen.h"
+#include "games/wide/scene3d/scene3d_world.h"
+#include "games/wide/screens/outside_view.h"
+#include "games/wide/screens/wide_combat_screen.h"
 
+#include <algorithm>
+#include <cctype>
 #include <map>
 #include <string>
 #include <utility>
@@ -71,7 +76,89 @@ room::pilot_worn worn_by(const screens::pilot_page& page, const screens::pilot_c
     return out;
 }
 
+/// The ship's place in `world` where a port of the system holds it (none: held by none there).
+std::optional<screens::outside_host>
+held_at_port(scene3d::world& world, const screens::system_look& look, std::string_view port_name) {
+    const auto port_id = port_name.substr(std::min(port_name.find('.'), port_name.size()));
+    for (const auto& body : look.bodies.items)
+        for (std::size_t k = 0; k < body.ports.size(); ++k)
+            if (body.ports[k].clamp && port_id == "." + body.ports[k].id)
+                if (const auto dock = world.fight().world_ref().dock_place_of(
+                        world.slot_of(body.id), static_cast<int>(k)))
+                    return screens::outside_host{-1, dock->at, dock->facing};
+    return std::nullopt;
+}
+
 } // namespace
+
+std::optional<content::image> wide_campaign_scenes::outside_of(campaign& game,
+                                                               const room::window_record& window,
+                                                               int width, int height) {
+    campaign* const self = &game;
+    const auto& ship = self->ship_part().ship_assets;
+    if (self->data().fight_world.world != combat::fight_world::kind::wide || !ship || !ship->trig ||
+        !self->fights_part().flight_math || !self->fights_part().hit_boxes)
+        return std::nullopt;
+    const screens::outside_look place{window.eye,  window.right, window.up,
+                                      window.wide, width,        height};
+    const auto lower = [](std::string words) {
+        std::ranges::transform(words, words.begin(), [](unsigned char ch) {
+            return static_cast<char>(std::tolower(ch));
+        });
+        return words;
+    };
+    std::string here;
+    if (const auto at = self->ship_system();
+        at != entt::null && self->world().valid(at) && self->world().all_of<star_system_info>(at))
+        here = self->world().get<star_system_info>(at).name;
+    const bool elsewhere = !window.system.empty() && lower(window.system) != lower(here);
+    // The flight that waits under the room, as it stands.
+    if (!elsewhere)
+        if (const auto shown = self->cockpits().cockpit_shown().lock(); shown && *shown)
+            if (auto* const flight = dynamic_cast<screens::wide_combat_screen*>(*shown))
+                if (auto made = flight->outside_picture(window.on, place))
+                    return made;
+    // With no flight, or none there: the system with nobody in it, the ship at the port that
+    // holds it or else where a ship arrives.
+    if (elsewhere && window.on == "ship")
+        return std::nullopt;
+    screens::system_look look;
+    if (const auto& name = elsewhere ? window.system : here; !name.empty())
+        look = self->system_look_of(name, {});
+    scene3d::world world(
+        [&] {
+            combat::environment env;
+            env.math = self->fights_part().flight_math.get();
+            env.trig = ship->trig.get();
+            env.boxes = self->fights_part().hit_boxes.get();
+            return env;
+        }(),
+        1, self->data().fight_world.scenery_bodies, self->data().fight_world.sky_bodies);
+    const bool placed = world.place_system(look, 0);
+    screens::outside_host host;
+    if (window.on != "ship") {
+        host.body = placed ? world.slot_of(window.on) : -1;
+        if (host.body < 0)
+            return std::nullopt;
+    } else if (placed) {
+        if (const auto held = held_at_port(world, look, self->docked_port_name()))
+            host = *held;
+    }
+    const auto layout = self->cockpit_layout_in_use();
+    screens::outside_assets with;
+    with.view.catalogs = {ship->models.get()};
+    with.view.layout = &layout;
+    if (placed) {
+        with.view.scenery_bodies = &look.bodies;
+        with.view.scenery_sky = &look.sky;
+        with.view.scenery_index = &world.scenery_shown();
+        with.view.sky_index = &world.sky_index();
+    }
+    with.presentation = &self->presentation_service();
+    with.trig = ship->trig.get();
+    with.colours = ship->palette;
+    return screens::outside_view(world.fight(), with, host, place);
+}
 
 core::result<saved_room> read_saved_room(const nlohmann::json& in) {
     const auto bad = [](const std::string& why) -> core::result<saved_room> {
@@ -152,6 +239,26 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
             return nullptr;
         }
     }
+    // The windows, each with the mask of its glass.
+    for (const auto& window : set.windows) {
+        room::screen::assets::glazing one{window, nullptr};
+        if (!window.glass.empty()) {
+            const auto glass = self->stood_in(self->content_->stood_in().pictures, window.glass);
+            one.glass = self->content_->picture(glass);
+            std::string wrong = one.glass ? room::mask_fault(window, *one.glass)
+                                          : "the game has no picture pictures/" + glass + ".png";
+            if (!wrong.empty()) {
+                why = room::set_path(script->options().set.value_or(room_name)) + ": the window '" +
+                      window.id + "': 'glass' " +
+                      (one.glass ? "\"" + glass + "\": " : std::string()) + wrong;
+                return nullptr;
+            }
+        }
+        a.windows.push_back(std::move(one));
+    }
+    a.outside = [self](const room::window_record& window, int width, int height) {
+        return outside_of(*self, window, width, height);
+    };
     a.colour = set.colour;
     a.outline = set.outline;
     // (Its space: the set's, or else its backdrop's size, or else the original games'.)

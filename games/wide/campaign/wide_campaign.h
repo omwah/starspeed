@@ -2,6 +2,7 @@
 // What the wide side gives a campaign: the packs' 3D scenes and rooms (`scenes_and_rooms`), made by
 // the campaign's own code of them (campaign_scene3d.cpp, campaign_room.cpp).
 
+#include "content/content.h"
 #include "core/error.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/scenes_and_rooms.h"
@@ -20,6 +21,10 @@ struct system_record;
 
 namespace starspeed::games::screens {
 struct system_look;
+}
+
+namespace starspeed::games::room {
+struct window_record;
 }
 
 namespace starspeed::games::common {
@@ -56,6 +61,11 @@ public:
     static std::unique_ptr<ui::screen> room_screen_of(campaign& game, std::string_view name,
                                                       const std::string& arguments,
                                                       std::string& why, const room_entering& how);
+    /// What is seen out of a room's window (campaign_room.cpp), of that many pixels: from the
+    /// flight that waits under the room as it stands, or else with nobody about; none where the
+    /// body the window is on is not at the system.
+    static std::optional<content::image>
+    outside_of(campaign& game, const room::window_record& window, int width, int height);
 };
 
 /// The maker of the packs' 3D scenes and rooms.

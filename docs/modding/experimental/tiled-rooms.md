@@ -98,6 +98,9 @@ actor's place:
   them) is refused: put them on its objects, or on the map. A layer moved by an offset is refused (its objects would
   not be where they are drawn). An empty tile layer (as a new map has, all its cells 0) is left alone; one with tiles
   on it is refused: tiles are not drawn into a room (draw the backdrop as one picture).
+- A map has no windows: the import never writes a set file's [`windows`](rooms.md#windows), and a set file that a map is
+  imported over loses those written into it by hand. A room with windows is one whose set file is written by hand, by a
+  script or in the studio.
 
 ### The format, and what is written
 
@@ -176,6 +179,7 @@ actor's `stand_<facing>` at the scale for where it stands, walk-behinds over the
 | cyan | each `walk_to`, a dotted line to it from its object, and the way the actor then faces |
 | pink | entries: a diamond, the way faced, `ENTRY hall` |
 | violet | actors: a cross at their feet, the way they face, their frame dashed, `captain (PLAYER)` |
+| pale cyan | the panes of the [windows](rooms.md#windows), `WINDOW ahead` (what is seen in them only the game shows) |
 | white, dashed | the scale line's far and near rows, `FAR 90%`, `NEAR 108%` |
 
 It is a picture for the room's author, not the game's: it is full colour (an RGBA PNG, every pixel opaque) with

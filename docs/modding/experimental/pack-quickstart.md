@@ -50,6 +50,7 @@ Edit a file, then run all three. Each must end as shown.
 | `sprites/` | a talk's speaker that idles and talks; Aseprite files too | [sprites](sprites.md) |
 | `rooms/` | a picture to point into, run by a script; actors who walk | [rooms](rooms.md#walking) |
 | `rooms/` (format 3) | entries, exits, trade over a room | [exits](rooms.md#entries-and-exits) |
+| `rooms/` (format 4) | windows that show what is outside | [windows](rooms.md#windows) |
 | `rooms/*.tmj` | a room drawn in the Tiled editor, imported | [Tiled](tiled-rooms.md) |
 | `scripts/` | a room's words, choices and talks | [speech](rooms.md#words-and-choices) |
 | `menus.json`, `sequences/` | title, menus | [packs](packs.md) |

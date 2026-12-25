@@ -9,6 +9,7 @@
 #include "core/layout.h"
 #include "games/wide/room/walkable.h"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -48,6 +49,12 @@ constexpr int percent = 400;                   ///< a scale, in percent
 /// once, as the room is entered).
 constexpr long long walk_behind_area = 16LL << 20;
 constexpr int entries = 256; ///< entries of a room (its set file's)
+constexpr int windows = 64;  ///< windows of a room
+/// The units either way of the box about a window's corners, and what the boxes of a room's windows
+/// come to all told (each is drawn once, as the room is entered).
+constexpr int window_side = 4096;
+constexpr long long window_area = 16LL << 20;
+constexpr int window_eye = 1 << 20; ///< units an eye may be from the middle of what it is on
 /// The bytes of what a saved game keeps of a room (its name, arguments and state, as JSON).
 constexpr std::size_t saved_bytes = 1u << 20;
 /// Tables inside tables in the arguments a saved game keeps of a room (as a script's tables go).
@@ -143,6 +150,28 @@ struct walk_behind_record {
     int baseline = 0;
 };
 
+/// A window of the room (format 4): a pane of its backdrop through which what is truly outside is
+/// seen, as a picture taken when the room is entered (window_glass.h, screens/outside_view.h).
+struct window_record {
+    std::string id;
+    /// The pane in the room's picture: its top left, top right, bottom right and bottom left
+    /// corners, in the room's units.
+    std::array<std::pair<int, int>, 4> corners{};
+    /// The mask of its glass, a grey picture of `pictures/` as large as the box about the corners
+    /// (empty: the whole pane is glass).
+    std::string glass;
+    /// What the room is on: the player's ship ("ship"), or a body of the system ("sys.second").
+    std::string on = "ship";
+    /// The system it is in, by its name (empty: the one the ship is at).
+    std::string system;
+    /// Where on that ship or body the one who looks out stands: whole units from its middle, to its
+    /// right, ahead and up.
+    std::array<int, 3> eye{};
+    int right = 0, up = 0;   ///< the way the window looks from its nose, in degrees
+    int wide = 60;           ///< how much is seen across, in degrees
+    std::optional<int> high; ///< and from top to bottom (none: as the pane's shape has it)
+};
+
 /// The scale of the actors by where they stand: `near` percent at `y` of `near_y` and below,
 /// `far` at `far_y` and above, and in between in a straight line, rounded down.
 struct scale_line {
@@ -162,7 +191,7 @@ struct room_set {
     std::int64_t seed = 1; ///< the room's own random numbers'
     std::vector<object_record> objects;
     /// The set file's format: 2 where it has anything of walking, 3 where it has entries or
-    /// exits.
+    /// exits, 4 where it has windows.
     int format = 1;
     /// Where its actors walk (none: nowhere), its walk-behinds, its scale line and its actors.
     std::shared_ptr<const walk_map> walks;
@@ -171,6 +200,8 @@ struct room_set {
     std::vector<object_record> actors;
     /// Where it may be entered (format 3), in the file's order.
     std::vector<entry_record> entries;
+    /// Its windows (format 4), in the file's order.
+    std::vector<window_record> windows;
     /// The entry of that id (null: none).
     const entry_record* entry(std::string_view id) const;
 };

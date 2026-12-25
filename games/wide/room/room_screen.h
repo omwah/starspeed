@@ -32,6 +32,7 @@
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_script.h"
+#include "games/wide/room/window_glass.h"
 
 #include <cstdint>
 #include <functional>
@@ -54,6 +55,18 @@ public:
         /// The picture behind it (null: none, the set's colour under everything).
         std::shared_ptr<const content::image> backdrop;
         int colour = 0; ///< the palette entry under everything
+        /// The room's windows, each with the mask of its glass (null: the whole pane is glass),
+        /// and the picture of what is outside one, of that many pixels: none where it cannot be
+        /// told, and the backdrop then shows what is painted there. It is asked for once for each
+        /// window, as the room is first drawn (a room that is never drawn takes none).
+        struct glazing {
+            window_record window;
+            std::shared_ptr<const content::image> glass;
+        };
+        std::vector<glazing> windows;
+        std::function<std::optional<content::image>(const window_record& window, int width,
+                                                    int height)>
+            outside;
         /// Whether what the keys or a pad chose has a frame about it (its name shows either way).
         bool outline = true;
         /// Told once as the room is entered (before its script first runs), as an object is
@@ -141,6 +154,8 @@ public:
     const std::string& failure() const { return failure_; }
     /// What the room was registered with (for tests).
     const room_options& options() const { return assets_.script->options(); }
+    /// What the windows show, once the room has been drawn (for tests).
+    const std::optional<std::vector<pane>>& panes() const { return panes_; }
     /// The voices the screen has playing for the room's sounds (for tests).
     std::size_t voices() const { return voices_.size(); }
     /// The talk shown in the room (null: none), and whether one is on its own page over it.
@@ -240,6 +255,10 @@ private:
         int x = 0, y = 0;
     };
     std::vector<cut> behinds_;
+    /// What the windows show, taken as the room is first drawn and kept until it is left (none
+    /// yet: not taken).
+    std::optional<std::vector<pane>> panes_;
+    void look_out();
     int pointed_ = -1;
     bool by_keys_ = false;
     std::map<std::int64_t, audio::voice_id> voices_;

@@ -41,6 +41,7 @@
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/room_state.h"
+#include "games/wide/room/window_glass.h"
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/scene3d/scene3d_set.h"
@@ -4126,6 +4127,17 @@ private:
                             " brought: say format = " + std::to_string(gp::walking_format) +
                             " (a starspeed from before walking refuses the set file as the room "
                             "is entered)");
+        // (And one from before windows a set file of format 4.)
+        if (manifest_ && manifest_->format < gp::room_windows_format)
+            for (const auto& [name, set] : read_sets)
+                if (set.format >= 4)
+                    add(std::string(gp::manifest_file), "format",
+                        "the room's set file " + rm::set_path(name) +
+                            " has windows (its format 4), which pack format " +
+                            std::to_string(gp::room_windows_format) +
+                            " brought: say format = " + std::to_string(gp::room_windows_format) +
+                            " (a starspeed from before windows refuses the set file as the room "
+                            "is entered)");
         // (A starspeed from before entries and exits refuses a set file of format 3 as its room is
         // entered, and a menu or a sequence that enters a room, or a room inside a checkpoint, as
         // the game starts.)
@@ -4389,7 +4401,77 @@ private:
                                 " by " + std::to_string(space.height) +
                                 "): it is never seen, nor pointed at");
         }
+        check_room_windows(file, set, space);
         check_room_walking(file, set);
+    }
+
+    /// A room's windows: the mask of a window's glass is a grey picture of the pack's of the size
+    /// of the box about its corners; the system it names is one of the pack's, and has the body the
+    /// window is on; and the pane is on the room's space, over a backdrop, in a game whose flights
+    /// are in the wide world (warnings).
+    void check_room_windows(const std::string& file, const games::room::room_set& set,
+                            const core::layout_space& space) {
+        namespace rm = games::room;
+        if (set.windows.empty())
+            return;
+        if (set.backdrop.empty())
+            add_warning(file, "windows",
+                        "the room has no backdrop, so nothing is drawn about the windows' panes, "
+                        "and nothing is seen in them where the game cannot look out. Give the "
+                        "room a 'backdrop'.");
+        if (game_ && game_->data().fight_world.world != games::combat::fight_world::kind::wide)
+            add_warning(file, "windows",
+                        "the game's flights are not in the wide world (rules/fight_world.json), "
+                        "so a window has nothing to look out on, and shows what the backdrop has "
+                        "painted there.");
+        std::set<std::string> systems;
+        for (const int n : cluster_numbers_)
+            if (!lfs_.contains(vfs::normalise_path("clusters/" + std::to_string(n) + ".json")))
+                if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
+                    for (const auto& one : (*cluster)->systems)
+                        systems.insert(small_letters(one.name));
+        for (std::size_t i = 0; i < set.windows.size(); ++i) {
+            const auto& w = set.windows[i];
+            const std::string place = "windows[" + std::to_string(i) + "] (" + w.id + ")";
+            const auto box = rm::box_of(w.corners);
+            if (box.x >= space.width || box.y >= space.height || box.x + box.w <= 0 ||
+                box.y + box.h <= 0)
+                add_warning(file, place,
+                            "is wholly off the room's space (" + std::to_string(space.width) +
+                                " by " + std::to_string(space.height) + "): it is never seen");
+            const std::string picture = "pictures/" + w.glass + ".png";
+            if (!w.glass.empty() && !lfs_.contains(vfs::normalise_path(picture))) {
+                const auto mask = has(picture) ? decode_picture(picture) : std::nullopt;
+                if (!mask || !mask->valid())
+                    add(file, place + ".glass",
+                        "names the picture " + picture +
+                            ", which the pack has not (or cannot be read)");
+                else if (const auto wrong = rm::mask_fault(w, *mask); !wrong.empty())
+                    add(file, place + ".glass", picture + ": " + wrong);
+            }
+            if (w.system.empty())
+                continue;
+            if (!systems.empty() && !systems.contains(small_letters(w.system))) {
+                add(file, place + ".system",
+                    "no system of the pack is called '" + w.system +
+                        "'. Use a system's name as the pack's clusters spell it, for example "
+                        "\"Harbour\", or leave 'system' out for the one the ship is at.");
+            } else if (w.on == "ship") {
+                add_warning(file, place + ".system",
+                            "the window is on the player's ship, which is at whatever system the "
+                            "game has it, so elsewhere than at '" +
+                                w.system +
+                                "' the window shows what the backdrop has painted there. Leave "
+                                "'system' out.");
+            } else {
+                const auto there = bodies_of(w.system, layout_of(w.system));
+                if (std::ranges::find(there, w.on, &body_fact::id) == there.end())
+                    add(file, place + ".on",
+                        "the system '" + w.system + "' has no " + w.on +
+                            ", so there is nothing to look out from. Its bodies are those of "
+                            "'scenery' of content/cockpit.json.");
+            }
+        }
     }
 
     /// A room's walking: each actor's costume is a sprite of the pack's with the tags an actor

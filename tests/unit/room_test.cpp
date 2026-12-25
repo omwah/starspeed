@@ -166,8 +166,9 @@ TEST(room_set, what_is_wrong_is_refused_naming_the_file_and_the_place) {
     const std::vector<std::pair<std::string, std::string>> cases{
         {"[]", "must be an object"},
         {"{}", "'format' is needed (1)"},
-        {R"({"format": 4})",
-         "'format' must be 1, 2 for a room with walking, or 3 for one with entries"},
+        {R"({"format": 5})",
+         "'format' must be 1, 2 for a room with walking, 3 for one with entries or exits, or 4 "
+         "for one with windows"},
         {R"({"format": 1, "bodies": []})", "there is nothing called 'bodies'"},
         {R"({"format": 1, "space": [8, 8]})", "'space' must be two whole numbers from 16 to 4096"},
         {R"({"format": 1, "backdrop": "../x"})", "'backdrop' must be a plain name"},

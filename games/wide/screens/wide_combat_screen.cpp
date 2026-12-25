@@ -401,6 +401,27 @@ void wide_combat_screen::place_scenery_bodies() {
     hold_as_before();
 }
 
+std::optional<content::image> wide_combat_screen::outside_picture(std::string_view on,
+                                                                  const outside_look& place) {
+    int host = on == "ship" ? 0 : -1;
+    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
+         ++k)
+        if (assets_.scenery_bodies.items[k].id == on)
+            host = scenery_index_[k];
+    auto* const fight = sim_->wide();
+    if (host < 0 || !fight)
+        return std::nullopt;
+    outside_assets with;
+    with.view = wide_view_.assets();
+    with.presentation = assets_.player.presentation;
+    with.trig = assets_.player.trig.get();
+    with.colours = palette_colours_;
+    with.tipped = {assets_.species ? assets_.species->number() : -1, assets_.traits.view_tipped};
+    for (std::size_t i = 0; i < assets_.allies.size() && i < with.tipped.more.size(); ++i)
+        with.tipped.more[i] = {assets_.allies[i].species, assets_.allies[i].traits.view_tipped};
+    return outside_view(*fight, with, {.body = host}, place);
+}
+
 std::optional<wide_combat_screen::approach_view> wide_combat_screen::approach_view_now() const {
     if (!cinematic_possible() || sim_->viewpoint() != 0 || hostile_near())
         return std::nullopt;

@@ -57,6 +57,7 @@ constexpr rgb walk_to_colour{0, 236, 236};
 constexpr rgb entry_colour{255, 96, 208};
 constexpr rgb actor_colour{200, 110, 255};
 constexpr rgb scale_colour{255, 255, 255};
+constexpr rgb window_colour{120, 230, 230};
 constexpr rgb label_ground{16, 16, 24};
 constexpr rgb no_backdrop{40, 40, 48};
 
@@ -655,6 +656,13 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             c.label(left + 2, top + 2,
                     "BEHIND " + std::to_string(k) + " BASE " + std::to_string(wb.baseline),
                     behind_colour);
+        }
+        // The windows' panes.
+        for (const auto& one : set->windows) {
+            const std::vector<std::pair<int, int>> pane(one.corners.begin(), one.corners.end());
+            c.polygon(pane, window_colour);
+            c.label(pane.front().first + 2, pane.front().second + 2, "WINDOW " + one.id,
+                    window_colour);
         }
         // The scale line.
         if (set->scale) {

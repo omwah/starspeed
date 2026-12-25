@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "room",
-  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it, the objects it starts with, in format 2 where its actors walk and the actors, and in format 3 its entries and its objects' exits. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4, 5 for a set file of format 2, and 6 for one of format 3.",
+  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it, the objects it starts with, in format 2 where its actors walk and the actors, in format 3 its entries and its objects' exits, and in format 4 its windows. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4, 5 for a set file of format 2, 6 for one of format 3, and 7 for one of format 4.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format"],
   "properties": {
-    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit').", "type": "integer", "enum": [1, 2, 3]},
+    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit'); 4 for one with windows ('windows').", "type": "integer", "enum": [1, 2, 3, 4]},
     "space": {"description": "The space the room is laid out in, two whole numbers across and down (default: the backdrop's size, else 320 by 200).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 16, "maximum": 4096}},
     "made_by": {"description": "The script or tool that writes this file, such as \"tools/bridge_room.py\". The game does nothing with it; the studio then leaves the file alone.", "type": "string"},
     "made_print": {"description": "The generator's fingerprint of what it wrote: the SHA-256, as 64 hex digits, of the file with these digits as zeros and its line ends as LF. A file that no longer fits it was changed by hand: the generator leaves it as it is, and the studio may change it.", "type": "string"},
@@ -36,6 +36,27 @@
           "id": {"description": "Its name: 1 to 24 lower case letters, digits and '_', starting with a letter.", "$ref": "#/$defs/name"},
           "at": {"description": "Where the player's actor's feet are put, in the room's units.", "$ref": "#/$defs/place"},
           "facing": {"description": "The way it then faces (default: as the set file has it).", "$ref": "#/$defs/facing"}
+        }
+      }
+    },
+    "windows": {
+      "description": "(Format 4.) Panes of the backdrop through which what is truly outside is seen: the bodies of the system, the ships and the stars as the flight that waits under the room has them, taken as the room is entered and still until it is left. At most 64, no two of one id.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "corners", "wide"],
+        "properties": {
+          "id": {"description": "Its name: 1 to 24 lower case letters, digits and '_', starting with a letter.", "$ref": "#/$defs/name"},
+          "corners": {"description": "The pane's four corners in the room's picture, in the room's units: top left, top right, bottom right, bottom left, as one who looks out has them. With no dent.", "type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/place"}},
+          "glass": {"description": "The mask of the glass: a grey picture of pictures/ (no palette), white where the glass is and black where something is before it, as large as the box about the corners (default: the whole pane is glass).", "type": "string"},
+          "on": {"description": "What the room is on: \"ship\", the player's ship, or a body of the system as scripts name it, such as \"sys.second\".", "type": "string", "pattern": "^(ship|sys\\.[a-z][a-z0-9_]*)$", "default": "ship"},
+          "system": {"description": "The system that body is at, by its name (default: the one the ship is at).", "type": "string"},
+          "eye": {"description": "Where the one who looks out stands: whole units to the right, ahead and up from the middle of what the room is on.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -1048576, "maximum": 1048576}, "default": [0, 0, 0]},
+          "faces": {"description": "The way the window looks from the nose of what the room is on: whole degrees to the right (-180 to 180) and up (-90 to 90).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -180, "maximum": 180}, "default": [0, 0]},
+          "wide": {"description": "How many degrees are seen across the pane.", "type": "integer", "minimum": 1, "maximum": 160},
+          "high": {"description": "How many degrees are seen from its top to its bottom (default: as its corners' shape has it).", "type": "integer", "minimum": 1, "maximum": 160}
         }
       }
     },

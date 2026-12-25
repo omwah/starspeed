@@ -4,8 +4,10 @@
 #include "core/json_fault.h"
 #include "core/utf8.h"
 #include "games/common/sequence/front_json.h"
+#include "games/wide/room/window_glass.h"
 
 #include <algorithm>
+#include <array>
 #include <nlohmann/json.hpp>
 #include <set>
 
@@ -47,7 +49,7 @@ int depth_of(std::string_view text, int most) {
 }
 
 /// The latest format of a set file this program reads (a script's objects are read as of it).
-constexpr int latest_format = 3;
+constexpr int latest_format = 4;
 
 /// The keys of an object that came with the set file's format 2 (walking).
 constexpr std::string_view walking_keys[] = {"baseline", "walk_to", "facing"};
@@ -624,6 +626,116 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
     return true;
 }
 
+/// What a window may be on: the player's ship, or a body of the system by its scripts' name.
+bool window_host(const std::string& on) {
+    return on == "ship" || (on.starts_with("sys.") && on.size() <= 28 && room_name(on.substr(4)));
+}
+
+/// The windows (format 4).
+bool read_windows(const json& doc, sequence::json_reader& in, room_set& out) {
+    const auto windows = doc.find("windows");
+    if (windows == doc.end())
+        return true;
+    if (out.format < 4)
+        return in.fail("", "'windows' came with the set file's format 4: say \"format\": 4");
+    if (!windows->is_array() || windows->size() > static_cast<std::size_t>(ceilings::windows))
+        return in.fail("", "'windows' must be a list of at most " +
+                               std::to_string(ceilings::windows) +
+                               " windows, each {\"id\": \"ahead\", \"corners\": [[x, y], ...], "
+                               "\"wide\": 60, ...} (a technical ceiling)");
+    // Two or three whole numbers of a list, each within `most` either way.
+    const auto numbers = [&in](const json& one, const char* key, int count, int most, int* to,
+                               const std::string& where, const std::string& what) {
+        const auto value = one.find(key);
+        if (value == one.end())
+            return true;
+        bool good = value->is_array() && value->size() == static_cast<std::size_t>(count);
+        for (int i = 0; good && i < count; ++i)
+            good = sequence::whole_between((*value)[static_cast<std::size_t>(i)], -most, most);
+        if (!good)
+            return in.fail(where, what);
+        for (int i = 0; i < count; ++i)
+            to[i] = (*value)[static_cast<std::size_t>(i)].get<int>();
+        return true;
+    };
+    long long area = 0;
+    for (std::size_t k = 0; k < windows->size(); ++k) {
+        const auto& one = (*windows)[k];
+        const std::string where = "windows[" + std::to_string(k) + "]";
+        if (!in.keys(one,
+                     {"id", "corners", "glass", "on", "system", "eye", "faces", "wide", "high"},
+                     where))
+            return false;
+        window_record w;
+        const auto id = one.find("id");
+        if (id == one.end() || !id->is_string() || !room_name(id->get<std::string>()))
+            return in.fail(where, "'id' is needed: the window's name, 1 to 24 lower case letters, "
+                                  "digits and '_', starting with a letter, for example \"ahead\"");
+        w.id = id->get<std::string>();
+        for (const auto& other : out.windows)
+            if (other.id == w.id)
+                return in.fail(where,
+                               "there is a window with the id " + in_quotes(w.id) + " already");
+        const auto corners = one.find("corners");
+        bool four = corners != one.end() && corners->is_array() && corners->size() == 4;
+        for (std::size_t i = 0; four && i < 4; ++i) {
+            const auto& c = (*corners)[i];
+            four = c.is_array() && c.size() == 2 &&
+                   sequence::whole_between(c[0], -ceilings::place, ceilings::place) &&
+                   sequence::whole_between(c[1], -ceilings::place, ceilings::place);
+            if (four)
+                w.corners[i] = {c[0].get<int>(), c[1].get<int>()};
+        }
+        if (!four)
+            return in.fail(where, "'corners' is needed: the pane's four corners in the room's "
+                                  "picture, each [x, y], for example [[450, 283], [1469, 283], "
+                                  "[1469, 415], [450, 415]]");
+        if (auto why = corners_fault(w.corners); !why.empty())
+            return in.fail(where, why);
+        const auto box = box_of(w.corners);
+        area += static_cast<long long>(box.w) * box.h;
+        if (box.w > ceilings::window_side || box.h > ceilings::window_side ||
+            area > ceilings::window_area)
+            return in.fail(where, "the box about the corners is more than " +
+                                      std::to_string(ceilings::window_side) +
+                                      " units either way, or those of the windows come to more "
+                                      "than " +
+                                      std::to_string(ceilings::window_area) +
+                                      " units all told (a technical ceiling)");
+        if (!in.words(one, "glass", w.glass, where, false, true) ||
+            !in.words(one, "on", w.on, where) || !in.words(one, "system", w.system, where))
+            return false;
+        if (!window_host(w.on))
+            return in.fail(where, "'on' must be \"ship\" (the player's ship) or a body of the "
+                                  "system as scripts name it, for example \"sys.second\" (the "
+                                  "station or the ship that lies there)");
+        std::array<int, 2> faces{};
+        if (!numbers(one, "eye", 3, ceilings::window_eye, w.eye.data(), where,
+                     "'eye' must be three whole numbers, [right, ahead, up], from -" +
+                         std::to_string(ceilings::window_eye) + " to " +
+                         std::to_string(ceilings::window_eye) +
+                         ": how many units from the middle of what the room is on the one who "
+                         "looks out stands, for example [0, 458, 151]") ||
+            !numbers(one, "faces", 2, 180, faces.data(), where,
+                     "'faces' must be two whole numbers of degrees, [right, up]: the way the "
+                     "window looks from the nose, right from -180 to 180 and up from -90 to 90, "
+                     "for example [-90, 0] for a window in the left side"))
+            return false;
+        if (faces[1] < -90 || faces[1] > 90)
+            return in.fail(where, "'faces' looks up by " + std::to_string(faces[1]) +
+                                      " degrees; the second number is from -90 to 90");
+        w.right = faces[0], w.up = faces[1];
+        int high = 0;
+        if (!in.number(one, "wide", 1, 160, w.wide, where, true) ||
+            !in.number(one, "high", 1, 160, high, where))
+            return false;
+        if (one.contains("high"))
+            w.high = high;
+        out.windows.push_back(std::move(w));
+    }
+    return true;
+}
+
 } // namespace
 
 core::result<object_record> read_actor(const json& in, const std::string& file,
@@ -658,8 +770,8 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
     if (!in.keys(doc,
                  {"format", "space", "shape", "backdrop", "colour", "outline", "seed", "objects",
-                  "walkable", "walk_behinds", "scale", "actors", "entries", "made_by", "made_print",
-                  "improved_from", "base_print"},
+                  "walkable", "walk_behinds", "scale", "actors", "entries", "windows", "made_by",
+                  "made_print", "improved_from", "base_print"},
                  ""))
         return bad();
     room_set out;
@@ -668,8 +780,8 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
         return bad();
     }
     if (!sequence::whole_between(doc["format"], 1, latest_format)) {
-        in.fail("", "'format' must be 1, 2 for a room with walking, or 3 for one with entries or "
-                    "exits (a later format is read by a later version)");
+        in.fail("", "'format' must be 1, 2 for a room with walking, 3 for one with entries or "
+                    "exits, or 4 for one with windows (a later format is read by a later version)");
         return bad();
     }
     out.format = doc["format"].get<int>();
@@ -751,6 +863,8 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             out.entries.push_back(std::move(one));
         }
     }
+    if (!read_windows(doc, in, out))
+        return bad();
     return out;
 }
 

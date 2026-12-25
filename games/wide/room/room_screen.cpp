@@ -861,6 +861,38 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     return ui::screen_action::none();
 }
 
+void screen::look_out() {
+    panes_.emplace();
+    if (!assets_.outside)
+        return;
+    for (const auto& [window, glass] : assets_.windows) {
+        const auto [width, height] = view_size(window);
+        const auto view = assets_.outside(window, width, height);
+        if (!view)
+            continue;
+        const auto& made = panes_->emplace_back(glazed(window, *view, glass.get()));
+        // (What the backdrop has painted there is not to come back with a walk-behind.)
+        for (auto& wb : behinds_) {
+            auto& p = wb.picture;
+            const int left = std::max(made.x, wb.x), top = std::max(made.y, wb.y);
+            const int right = std::min(made.x + made.picture.width, wb.x + p.width);
+            const int foot = std::min(made.y + made.picture.height, wb.y + p.height);
+            const auto bpp = static_cast<std::size_t>(p.bytes_per_pixel());
+            for (int y = top; y < foot; ++y)
+                for (int x = left; x < right; ++x) {
+                    const auto from = static_cast<std::size_t>(y - made.y) *
+                                          static_cast<std::size_t>(made.picture.width) +
+                                      static_cast<std::size_t>(x - made.x);
+                    const auto to =
+                        static_cast<std::size_t>(y - wb.y) * static_cast<std::size_t>(p.width) +
+                        static_cast<std::size_t>(x - wb.x);
+                    if (made.picture.pixels[from * 4 + 3] >= 128)
+                        std::fill_n(p.pixels.data() + to * bpp, bpp, std::uint8_t{0});
+                }
+        }
+    }
+}
+
 void screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& d = *assets_.room;
@@ -884,6 +916,10 @@ void screen::draw(ui::screen_context& ctx) {
     ui::install_ui_palette(r);
     if (assets_.backdrop)
         r.draw_sprite({}, 0, 0, *assets_.backdrop);
+    if (!panes_)
+        look_out();
+    for (const auto& one : *panes_)
+        r.draw_sprite({}, one.x, one.y, one.picture);
     for (const auto& item : d.draw_list()) {
         if (item.behind >= 0) {
             const auto& wb = behinds_[static_cast<std::size_t>(item.behind)];

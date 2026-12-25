@@ -23,6 +23,7 @@ store room ([`small-trade`](../../../packs/examples/small-trade/README.md)) and 
 | Words, choices and talks | words in a box over an object, answers in a strip, a talk of the game's shown in the room | the script's `r.say`, `r.choice`, `r.talk`; `layouts/boxes.json` (`speech`, `strip`) | [words](rooms.md#words-and-choices), [talks](rooms.md#talks-in-a-room) |
 | Actors and walking | objects that walk in a costume, the player's actor walking where the player points, walkable areas with holes, walk-behinds, a scale line | the set file's `walkable`, `walk_behinds`, `scale`, `actors` (format 2) | [walking](rooms.md#walking) |
 | Entries and exits | named places a room is entered at; objects that leave it, or go on to another room | the set file's `entries`, an object's `exit` (format 3) | [entries and exits](rooms.md#entries-and-exits) |
+| Windows | panes of the backdrop that show what is truly outside: the world, the sun, the ships | the set file's `windows` (format 4) | [windows](rooms.md#windows) |
 | Trade over a room | the game's trade page over the room, its trader told as it opens and closes | the script's `r.trade`, `on_trade` | [trade](rooms.md#trade-over-a-room) |
 | A room's state from a talk | a conversation's actions that change the room it is shown in | `room_state:` in a graph's `actions` | [room_state](rooms.md#a-rooms-state-from-a-talk) |
 | Saving in a room | the save key in a room at rest; the load enters the room again as it stood | `rules/saving.json` (`"inside": {"room": ...}`) | [saving](rooms.md#saving-in-a-room) |
@@ -72,8 +73,9 @@ reports a part a pack's format is too low for, naming the format to say.
 | 4 | rooms: set files (format 1) and `starspeed.room`; later under the same format, words, choices and talks in rooms (`r.say`, `r.choice`, `r.talk`, `talks`, `room_choice`, the boxes `speech` and `strip`) |
 | 5 | walking: set files of format 2 (walkable areas, walk-behinds, a scale line, actors, an object's `baseline`, `walk_to` and `facing`) and the actors' calls |
 | 6 | entries and exits (set files of format 3), a menu line or a sequence step that enters a room, `room:<name>:<entry>`, `room_state:`, saving in a room, and the calls `r.go_to`, `r.entry`, `r.loaded`, `r.var`, `r.set_var` and `r.trade` |
+| 7 | windows (set files of format 4), a set file's `outline` and an actor's `pilot` |
 
-A set file says its own `format` too: 1 for a room, 2 with walking, 3 with entries or exits. The import writes the
+A set file says its own `format` too: 1 for a room, 2 with walking, 3 with entries or exits, 4 with windows. The import writes the
 lowest that holds what the map has.
 
 ## Technical ceilings
