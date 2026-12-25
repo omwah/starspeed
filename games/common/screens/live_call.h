@@ -135,7 +135,7 @@ private:
     std::vector<std::string> lines_;
     bool wrap_due_ = false;
     int page_ = 0, page_ticks_ = 0;
-    bool go_on_ = false;    ///< the only answer is to go on, and it is given
+    bool go_on_ = false;     ///< the only answer is to go on, and it is given
     bool from_full_ = false; ///< the call is closing from the full screen
     // Hanging up by the held key.
     bool holding_ = false;

@@ -107,7 +107,8 @@ void conversation_screen::make_captions(const render::renderer& r) {
 }
 
 void conversation_screen::place_choices(const render::renderer& r) {
-    const auto& look = *captions();
+    // (The layout's own: a call has captions while the talk is not on its page.)
+    const auto& look = *tr_->layout.captions;
     // (The choices stand as one block in the middle of their area, down the first column and
     // then down the next.)
     int widest = 0;

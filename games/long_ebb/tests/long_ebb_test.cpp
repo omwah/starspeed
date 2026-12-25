@@ -574,10 +574,12 @@ TEST(long_ebb, the_display_settings_have_the_two_cinematic_lines_now_that_the_ga
     for (const auto& item : menu->items())
         words.push_back(item.label.substr(0, item.label.find(':')));
     // The Display page as it was (the size, the card, the screen, the detail, the blows, the label
-    // and the field of view), and after them the two lines of a game that has cinematic views.
-    EXPECT_EQ(words, (std::vector<std::string>{"Window size", "Graphics", "Full screen", "Detail",
-                                               "Hit effects", "View label", "Field of view",
-                                               "Cinematic views", "Automatic shots"}));
+    // and the field of view), after them the two lines of a game that has cinematic views, and the
+    // line of a game that has rooms.
+    EXPECT_EQ(words, (std::vector<std::string>{
+                         "Window size", "Graphics", "Full screen", "Detail", "Hit effects",
+                         "View label", "Field of view", "Cinematic views", "Automatic shots",
+                         "Talks as menus"}));
 }
 
 TEST(long_ebb, the_display_settings_offer_a_field_of_view_from_sixty_to_one_hundred_and_twenty) {

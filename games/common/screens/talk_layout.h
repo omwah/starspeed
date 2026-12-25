@@ -171,11 +171,11 @@ struct talk_layout {
     /// cockpit's space. A layout that gives none (the original games') has the talk on its own
     /// page.
     struct live_call_look {
-        int captions_bottom = 340; ///< where a caption's lower line ends on the view screen
-        int letters_per_second = 15;            ///< how fast their pages turn
-        int connect_ticks = 35;                 ///< the picture opening
-        int grow_ticks = 35;                    ///< going to full screen
-        int hold_ticks = 35;                    ///< how long Escape is held to hang up
+        int captions_bottom = 340;   ///< where a caption's lower line ends on the view screen
+        int letters_per_second = 15; ///< how fast their pages turn
+        int connect_ticks = 35;      ///< the picture opening
+        int grow_ticks = 35;         ///< going to full screen
+        int hold_ticks = 35;         ///< how long Escape is held to hang up
         std::string answer_words = "O: answer";
         std::string seat_words = "Take the pilot's seat to answer.";
         std::string hang_up_words = "Hold Esc or press Q: hang up";

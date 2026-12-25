@@ -555,7 +555,8 @@ TEST(room_import, what_it_cannot_map_is_refused_naming_the_layer_and_the_object)
     bad["orientation"] = "isometric";
     refused(bad, {"(map): is not orthogonal"});
     refused(map_of(json::array(), json::array({prop("music", "string", "x")})),
-            {"(map): has the property 'music', which a map has not (seed, colour, outline, shape, backdrop, "
+            {"(map): has the property 'music', which a map has not (seed, colour, outline, shape, "
+             "backdrop, "
              "scale_far, scale_near)"});
     refused(map_of(json::array(), json::array({prop("scale_far", "string", "1, 2")})),
             {"give both (\"y, percent\" each) or neither"});
