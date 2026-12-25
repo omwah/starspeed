@@ -382,6 +382,13 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
                               }),
                               page_refusal());
     using talk_screen = screens::conversation_screen;
+    // The words may write the pilot's name (`{pilot}`): the game's text variable `pilot.name`,
+    // and "Pilot" where the game holds none.
+    talk->set_pilot_name([this, player] {
+        const auto& kept = world_.get<variables>(player);
+        const auto* const name = text_of(kept.values, kept.texts, "pilot.name");
+        return name && !name->empty() ? *name : std::string("Pilot");
+    });
     // A talk left before its end tells where it was left (one a load opens again tells nothing as
     // it goes: the session tells nothing of such a screen's leaving).
     const bool tells_left = events_ && !untold_ && events_->heard<hooks::talk_left>();
@@ -433,6 +440,13 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         hold_standings(values, data());
         values[hooks::species_layout::named(species, "met")] = 1;
         publish(hooks::talk_closed{species});
+        // (A talk with those of an encounter that ends in no fight ends the encounter.)
+        const auto hostile = values.find("hostile");
+        const auto meeting = values.find(hooks::journey_meeting_variable);
+        if (encounter_ && species == encounter_->species &&
+            (hostile == values.end() || hostile->second != 2) &&
+            (meeting == values.end() || meeting->second == 0))
+            end_encounter("peace");
     });
     // (What the talk's end leads to: the flow's answer; a 3D scene an action asked to have played
     // after the talk comes first, and the flow is asked once it has ended. A talk that ends in a

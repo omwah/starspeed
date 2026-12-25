@@ -2,13 +2,45 @@
   "bin": "words/vellid.json",
   "on_start": ["ebb:where"],
   "start": [
+    {
+      "when": [
+        {"var": "ebb.drowned", "op": "==", "value": 1},
+        {"var": "ebb.case_copies", "op": "==", "value": 1},
+        {"var": "ebb.copies_delivered", "op": "==", "value": 0}
+      ],
+      "state": "closed_short"
+    },
     {"when": [{"var": "ebb.drowned", "op": "==", "value": 1}], "state": "closed"},
+    {
+      "when": [
+        {"var": "encounter.last_copies.on", "op": "==", "value": 1},
+        {"var": "ebb.case_copies", "op": "==", "value": 0}
+      ],
+      "state": "copies"
+    },
     {
       "when": [
         {"var": "ebb.showed_chart", "op": "==", "value": 1},
         {"var": "ebb.betrayal_told", "op": "==", "value": 0}
       ],
       "state": "betrayed"
+    },
+    {
+      "when": [
+        {"var": "ebb.case_copies", "op": "==", "value": 1},
+        {"var": "ebb.copies_delivered", "op": "==", "value": 0},
+        {"var": "ebb.place", "op": "==", "value": 3}
+      ],
+      "state": "copies_delivered"
+    },
+    {
+      "when": [
+        {"var": "ebb.case_copies", "op": "==", "value": 1},
+        {"var": "ebb.copies_delivered", "op": "==", "value": 0},
+        {"var": "ebb.copies_late", "op": "==", "value": 0},
+        {"var": "ebb.day", "op": ">", "value": 30}
+      ],
+      "state": "copies_late"
     },
     {"when": [{"var": "species.2.treaty", "op": ">=", "value": 1}], "state": "friend"},
     {"when": [{"var": "species.2.standing", "op": ">=", "value": 18}], "state": "cold"},
@@ -32,7 +64,15 @@
         {"text": 0, "target": "lore"},
         {"text": 1, "target": "gossip"},
         {"text": 2, "when": [{"var": "ebb.place", "op": "==", "value": 3}], "target": "terms"},
-        {"text": 2, "when": [{"var": "ebb.place", "op": "!=", "value": 3}], "target": "not_here"}
+        {"text": 2, "when": [{"var": "ebb.place", "op": "!=", "value": 3}], "target": "not_here"},
+        {
+          "text": 24,
+          "when": [
+            {"var": "ebb.place", "op": "==", "value": 3},
+            {"var": "ebb.vellid_name", "op": "==", "value": 0}
+          ],
+          "target": "name"
+        }
       ],
       "choices": [{"target": "hub", "actions": ["trade"]}, {"target": "$end"}]
     },
@@ -129,7 +169,15 @@
           "target": "shelter"
         },
         {"text": 0, "target": "lore"},
-        {"text": 1, "target": "gossip"}
+        {"text": 1, "target": "gossip"},
+        {
+          "text": 24,
+          "when": [
+            {"var": "ebb.place", "op": "==", "value": 3},
+            {"var": "ebb.vellid_name", "op": "==", "value": 0}
+          ],
+          "target": "name"
+        }
       ],
       "choices": [{"target": "friend", "actions": ["trade"]}, {"target": "$end"}]
     },
@@ -160,7 +208,83 @@
         {"target": "hub"}
       ]
     },
-    "closed": {"node": 15, "continue": "$end"}
+    "closed": {"node": 15, "continue": "$end"},
+    "copies": {
+      "node": 16,
+      "list": [
+        {"text": 19, "target": "copies_take", "effects": [{"var": "ebb.case_copies", "set": 1}]},
+        {"text": 20, "target": "copies_worth"},
+        {"text": 21, "target": "$end"}
+      ]
+    },
+    "copies_worth": {
+      "node": 17,
+      "list": [
+        {"text": 19, "target": "copies_take", "effects": [{"var": "ebb.case_copies", "set": 1}]},
+        {"text": 21, "target": "$end"}
+      ]
+    },
+    "copies_take": {
+      "switch": [
+        {"when": [{"var": "ebb.vellid_name", "op": "==", "value": 1}], "target": "copies_named"},
+        {"target": "copies_name"}
+      ]
+    },
+    "copies_name": {
+      "node": 18,
+      "list": [
+        {"text": 22, "target": "copies_named", "effects": [{"var": "ebb.vellid_name", "set": 1}]},
+        {"text": 23, "target": "copies_unnamed"}
+      ]
+    },
+    "copies_named": {"node": 19, "continue": "$end"},
+    "copies_unnamed": {"node": 20, "continue": "$end"},
+    "copies_delivered": {
+      "switch": [
+        {"when": [{"var": "ebb.vellid_name", "op": "==", "value": 1}], "target": "copies_whole"},
+        {"target": "copies_whole_unnamed"}
+      ]
+    },
+    "copies_whole": {
+      "node": 21,
+      "on_enter": [
+        {"var": "ebb.copies_delivered", "set": 1},
+        {"var": "species.2.standing", "add": -4}
+      ],
+      "continue": "copies_after"
+    },
+    "copies_whole_unnamed": {
+      "node": 22,
+      "on_enter": [
+        {"var": "ebb.copies_delivered", "set": 1},
+        {"var": "species.2.standing", "add": -4}
+      ],
+      "continue": "copies_after"
+    },
+    "copies_late": {
+      "node": 23,
+      "on_enter": [
+        {"var": "ebb.copies_late", "set": 1},
+        {"var": "species.2.standing", "add": 6}
+      ],
+      "continue": "copies_after"
+    },
+    "copies_after": {
+      "switch": [
+        {"when": [{"var": "species.2.treaty", "op": ">=", "value": 1}], "target": "friend"},
+        {"when": [{"var": "species.2.standing", "op": ">=", "value": 18}], "target": "cold"},
+        {"target": "hub"}
+      ]
+    },
+    "closed_short": {"node": 24, "continue": "$end"},
+    "name": {
+      "node": 25,
+      "list": [
+        {"text": 22, "target": "named", "effects": [{"var": "ebb.vellid_name", "set": 1}]},
+        {"text": 10, "target": "$previous"}
+      ]
+    },
+    "named": {"node": 26, "continue": "$previous"}
   },
   "on_end": [{"actions": ["ebb:settle"]}]
 }

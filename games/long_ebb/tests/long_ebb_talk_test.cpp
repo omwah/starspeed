@@ -214,6 +214,18 @@ std::vector<vars_map> starts_of(const games::dialog::conversation& graph) {
             v[name] = value;
             out.push_back(std::move(v));
         }
+    // (A case of copies aboard is handed in by a later talk, which asks for two things at once:
+    // the name given, or the day.)
+    if (asked.contains({"ebb.case_copies", 1}))
+        for (const auto& [name, value] : {std::pair<const char*, int>{"ebb.vellid_name", 1},
+                                          std::pair<const char*, int>{"ebb.day", 31}}) {
+            auto v = bases[6]; // (at Lectern)
+            v["ebb.case_copies"] = 1;
+            v[name] = value;
+            if (std::string_view(name) == "ebb.day")
+                v["ebb.place"] = 0;
+            out.push_back(std::move(v));
+        }
     return out;
 }
 

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "encounter",
+  "description": "A meeting a pack places at a system, in encounters/<name>.json: what an arrival there finds. Not encounters.json, the chance of meeting a fleet on the way. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["at", "species"],
+  "properties": {
+    "at": {
+      "description": "The system it can be met at, or a list of them, by name.",
+      "oneOf": [
+        {"type": "string", "minLength": 1},
+        {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "maxItems": 64}
+      ]
+    },
+    "when": {
+      "description": "Conditions on the game's variables, all of which must hold, written as a conversation's are.",
+      "type": "array",
+      "items": {"$ref": "dialog.schema.json#/$defs/condition"}
+    },
+    "chance": {"description": "Percent, for each arrival (default 100).", "type": "integer", "minimum": 1, "maximum": 100},
+    "repeat": {
+      "description": "How often it may happen in a game (default \"once\").",
+      "oneOf": [
+        {"enum": ["once", "always"]},
+        {"type": "integer", "minimum": 1, "maximum": 1000000}
+      ]
+    },
+    "priority": {"description": "Where several could happen, the higher goes first, then by name (default 0).", "type": "integer", "minimum": -1000, "maximum": 1000},
+    "species": {"description": "Whose ships are there, by the species' name.", "type": "string", "minLength": 1},
+    "level": {"description": "The size of their fleet, as their script sets it up (default 0).", "type": "integer", "minimum": 0, "maximum": 3},
+    "begins": {"description": "\"waiting\" (default): they are as an arrival finds a fleet, and can be hailed. \"fight\": the fight begins at once.", "enum": ["waiting", "fight"]},
+    "notice": {"description": "What the cockpit says as the ship arrives.", "type": "string"},
+    "keeps": {
+      "description": "What stays once it is over. Each is true unless said otherwise.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "damage": {"type": "boolean"},
+        "cargo": {"type": "boolean"},
+        "losses": {"type": "boolean"}
+      }
+    }
+  }
+}
