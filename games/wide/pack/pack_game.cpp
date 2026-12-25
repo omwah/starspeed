@@ -13,6 +13,7 @@
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/ports_json.h"
 #include "wide/formats/gltf_read.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cctype>
@@ -236,17 +237,68 @@ private:
             auto model = file ? formats::decode_gltf(*file) : std::unexpected(file.error());
             if (!model)
                 return {};
-            auto made = present::make_mesh_model(*model, entry.scale);
-            // (A list's settings of depth and glow, each of which changes nothing where it is
-            // not given.)
-            // (The lamps are found first, so that a lamp is raised whole.)
-            made.glows = list->lamp_glow.look;
-            if (list->lamp_glow.each_lamp)
-                present::glow_each_lamp(made);
-            present::raise_decals(made, entry.decal_gap * entry.scale);
+            auto made = finished(*model, entry, list->lamp_glow);
+            if (!entry.ball.empty())
+                make_ball(made, entry.ball, path);
+            for (const auto& level : entry.levels) {
+                const auto coarse = files_->read("models/" + level.file);
+                auto read =
+                    coarse ? formats::decode_gltf(*coarse) : std::unexpected(coarse.error());
+                if (!read) {
+                    std::fprintf(stderr,
+                                 "warning: %s: the coarser form models/%s cannot be read: %s. The "
+                                 "forms before it are drawn in its place.\n",
+                                 path.c_str(), level.file.c_str(), read.error().message.c_str());
+                    break;
+                }
+                made.levels.push_back(
+                    {finished(*read, entry, list->lamp_glow), static_cast<float>(level.under)});
+            }
             models.push_back(std::move(made));
         }
         return models;
+    }
+
+    /// The mesh decoded as `model` made ready as the list's entry and its lamps' glows say.
+    static present::mesh_model finished(const formats::gltf_model& model,
+                                        const supply::mesh_entry& entry,
+                                        const supply::mesh_lamp_glow& glow) {
+        auto made = present::make_mesh_model(model, entry.scale);
+        // (A list's settings of depth and glow, each of which changes nothing where it is not
+        // given. The lamps are found first, so that a lamp is raised whole.)
+        made.glows = glow.look;
+        if (glow.each_lamp)
+            present::glow_each_lamp(made);
+        present::raise_decals(made, entry.decal_gap * entry.scale);
+        made.closed = entry.closed;
+        return made;
+    }
+
+    /// Puts the ball painted from the picture `file` in the place of `made`, which the list `list`
+    /// names it for; where the picture cannot be had, says why and leaves the mesh as it is.
+    void make_ball(present::mesh_model& made, const std::string& file,
+                   const std::string& list) const {
+        float radius = 0;
+        for (const auto& part : made.parts)
+            for (const auto& p : part.points)
+                radius = std::max(radius, std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z));
+        const auto refused = [&](const std::string& why) {
+            std::fprintf(stderr,
+                         "warning: %s: the ball's picture models/%s cannot be used: %s. The mesh "
+                         "is drawn in its place.\n",
+                         list.c_str(), file.c_str(), why.c_str());
+        };
+        const auto bytes = files_->read("models/" + file);
+        if (!bytes)
+            return refused(bytes.error().message);
+        const auto picture = formats::decode_png(*bytes);
+        if (!picture)
+            return refused(picture.error().message);
+        auto ball = present::make_ball_model(*picture, radius);
+        if (!ball)
+            return refused(ball.error().message);
+        ball->glows = made.glows;
+        made = std::move(*ball);
     }
 
     const vfs::vfs* files_;

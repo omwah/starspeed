@@ -2,6 +2,7 @@
 // painter's exact pixels, its depth test and light, the bracket around what it draws, and a GPU
 // that is lost handing its frame to the software painter.
 #include "games/dos16/present/original_presentation.h"
+#include "games/wide/present/ball_picture.h"
 #include "render/two_plane_renderer.h"
 #include "unit/mesh_scenes.h"
 
@@ -1701,4 +1702,197 @@ TEST(mesh_painter, a_layer_of_several_samples_smooths_the_edges_and_leaves_the_r
         EXPECT_LT(error_of(smooth, finely), off / (samples == 4 ? 4 : 8));
         EXPECT_EQ(plate_of(samples).pixels, smooth.pixels) << "the same each time, on any threads";
     }
+}
+
+TEST(mesh_painter, a_bounded_model_draws_the_same_pixels_wherever_it_stands) {
+    const auto view = test::straight_view(64, 40);
+    const auto plain = test::cube(40, {1, 0, 0, 1});
+    auto bounded = plain;
+    present::bound_mesh(bounded);
+    ASSERT_TRUE(bounded.box);
+    std::mt19937 random(7);
+    std::uniform_int_distribution<int> across(-700, 700), away(-200, 900);
+    for (int n = 0; n < 400; ++n) {
+        const auto dx = static_cast<std::int16_t>(across(random));
+        const auto dy = static_cast<std::int16_t>(away(random));
+        const auto dz = static_cast<std::int16_t>(across(random));
+        rgba_canvas one(64, 40, 2), other(64, 40, 2);
+        paint(one, plain, view, dx, dy, dz);
+        paint(other, bounded, view, dx, dy, dz);
+        ASSERT_EQ(one.rgba, other.rgba) << dx << "," << dy << "," << dz;
+    }
+}
+
+TEST(mesh_painter, a_model_wholly_outside_the_picture_is_not_given_to_the_gpu) {
+    auto model = test::cube(20, {1, 0, 0, 1});
+    present::bound_mesh(model);
+    const present::mesh_model* shown = &model;
+    const auto gpu = std::make_shared<recording_gpu>();
+    const auto painter = present::make_gpu_painter(always(shown), gpu);
+    rgba_canvas canvas(64, 40, 1);
+    const auto drawn_at = [&](std::int16_t dx, std::int16_t dy) {
+        gpu->last_draws.clear();
+        painter->begin(test::straight_view(64, 40), canvas.target());
+        painter->draw(test::object_at(dx, dy, 0, test::identity_q15()));
+        painter->end();
+        return !gpu->last_draws.empty();
+    };
+    EXPECT_TRUE(drawn_at(0, 300));
+    EXPECT_FALSE(drawn_at(2000, 300)); // off to the side
+    EXPECT_FALSE(drawn_at(0, -300));   // behind the eye
+}
+
+TEST(mesh_painter, a_closed_model_leaves_out_the_faces_turned_away) {
+    const auto view = test::straight_view(64, 40);
+    // A square facing +z, seen from behind (the eye looks along -z at dy, so it is turned to face
+    // the camera's axis first): an open model shows from both sides, a closed one from its front.
+    auto plate = test::square(20, {1, 0, 0, 1});
+    present::bound_mesh(plate);
+    auto marked = plate;
+    marked.closed = true;
+    const auto drawn = [&](const present::mesh_model& model, const present::draw_object& object) {
+        const present::mesh_model* shown = &model;
+        auto painter = present::make_software_painter(always(shown));
+        rgba_canvas canvas(64, 40, 1);
+        painter->begin(view, canvas.target());
+        painter->draw(object);
+        painter->end();
+        int pixels = 0;
+        for (int y = 0; y < canvas.height; ++y)
+            for (int x = 0; x < canvas.width; ++x)
+                pixels += canvas.drawn(x, y);
+        return std::pair{pixels, canvas.rgba};
+    };
+    // (Unturned, the square faces one way; half a turn about its x axis, the other.)
+    int fronts = 0;
+    for (const double turn : {1.0, -1.0}) {
+        auto object = test::object_at(0, 300, 0, test::identity_q15());
+        object.real_orientation =
+            games::space3d::real_mat3{{{1, 0, 0}, {0, turn, 0}, {0, 0, turn}}};
+        const auto open = drawn(plate, object), closed = drawn(marked, object);
+        EXPECT_GT(open.first, 20) << turn;
+        EXPECT_TRUE(closed.first == 0 || closed.second == open.second) << turn;
+        fronts += closed.first > 0;
+    }
+    EXPECT_EQ(fronts, 1);
+    // A cube is the same picture either way, from every side.
+    auto box = test::cube(30, {0, 1, 0, 1});
+    present::bound_mesh(box);
+    auto whole = box;
+    whole.closed = true;
+    for (const int dx : {-90, 0, 60})
+        for (const int dz : {-70, 0, 50}) {
+            const auto object =
+                test::object_at(static_cast<std::int16_t>(dx), 300, static_cast<std::int16_t>(dz),
+                                test::identity_q15());
+            const auto open = drawn(box, object), closed = drawn(whole, object);
+            EXPECT_GT(open.first, 20);
+            EXPECT_EQ(closed.second, open.second) << dx << "," << dz;
+        }
+    // With the eye inside it, its faces show from within.
+    const auto inside = test::object_at(0, 0, 0, test::identity_q15());
+    EXPECT_EQ(drawn(whole, inside).second, drawn(box, inside).second);
+}
+
+TEST(mesh_painter, a_ball_picture_of_another_form_is_refused_and_small_copies_are_made) {
+    auto picture = test::face_picture(64);
+    const auto levels = present::ball_levels(picture);
+    ASSERT_TRUE(levels) << levels.error().message;
+    ASSERT_EQ(levels->size(), 2u);
+    EXPECT_EQ(present::ball_side_of((*levels)[0]), 64);
+    EXPECT_EQ(present::ball_side_of((*levels)[1]), 32);
+    EXPECT_EQ(present::ball_colour((*levels)[1], 0, -1, 0, 3),
+              (std::array<std::uint8_t, 3>{120, 90, 200}));
+    for (auto* wrong : {&picture.width, &picture.height}) {
+        --*wrong;
+        EXPECT_FALSE(present::make_ball_model(picture, 10));
+        ++*wrong;
+    }
+    picture.pal.reset();
+    EXPECT_FALSE(present::make_ball_model(picture, 10));
+}
+
+TEST(mesh_painter, a_ball_is_a_disc_showing_the_face_of_its_cube_turned_to_the_eye) {
+    const auto ball = present::make_ball_model(test::face_picture(64), 60);
+    ASSERT_TRUE(ball) << ball.error().message;
+    const auto view = test::straight_view(64, 40);
+    const auto face_under = [&](const std::array<double, 3>& turn) {
+        const present::mesh_model* shown = &*ball;
+        auto painter = present::make_software_painter(always(shown));
+        rgba_canvas canvas(64, 40, 2);
+        auto object = test::object_at(0, 300, 0, test::identity_q15());
+        object.real_orientation =
+            games::space3d::real_mat3{{{turn[0], 0, 0}, {0, turn[1], 0}, {0, 0, turn[2]}}};
+        painter->begin(view, canvas.target());
+        painter->draw(object);
+        painter->end();
+        // (A disc, or an ellipse as the picture's pixels have it: about pi / 4 of its box.)
+        int count = 0, left = canvas.width, right = 0, top = canvas.height, bottom = 0;
+        for (int y = 0; y < canvas.height; ++y)
+            for (int x = 0; x < canvas.width; ++x)
+                if (canvas.drawn(x, y)) {
+                    ++count;
+                    left = std::min(left, x), right = std::max(right, x);
+                    top = std::min(top, y), bottom = std::max(bottom, y);
+                }
+        EXPECT_GT(count, 100);
+        EXPECT_NEAR(count, 0.785 * (right - left + 1) * (bottom - top + 1), 0.05 * count);
+        return canvas.at((left + right) / 2, (top + bottom) / 2)[0] / 40;
+    };
+    const int unturned = face_under({1, 1, 1});
+    // (Of the three half turns, two bring the opposite face round and one leaves this one.)
+    int opposite = 0, same = 0;
+    for (const auto& turn : {std::array<double, 3>{-1, -1, 1}, std::array<double, 3>{1, -1, -1},
+                             std::array<double, 3>{-1, 1, -1}}) {
+        const int face = face_under(turn);
+        opposite += face == (unturned ^ 1);
+        same += face == unturned;
+    }
+    EXPECT_EQ(opposite, 2);
+    EXPECT_EQ(same, 1);
+}
+
+TEST(mesh_painter, a_coarser_form_is_drawn_while_the_model_is_small_and_left_a_little_later) {
+    auto model = test::square(20, {1, 0, 0, 1});
+    present::bound_mesh(model);
+    for (const float under : {60.0F, 20.0F}) {
+        auto coarse = test::square(20, under > 30 ? std::array<float, 4>{0, 1, 0, 1}
+                                                  : std::array<float, 4>{0, 0, 1, 1});
+        present::bound_mesh(coarse);
+        model.levels.push_back({std::move(coarse), under});
+    }
+    EXPECT_EQ(present::detail_of(model, 61, 0), 0u);
+    EXPECT_EQ(present::detail_of(model, 59, 0), 1u);
+    EXPECT_EQ(present::detail_of(model, 68, 1), 1u); // within the margin of its limit
+    EXPECT_EQ(present::detail_of(model, 70, 1), 0u);
+    EXPECT_EQ(present::detail_of(model, 68, 0), 0u);
+    EXPECT_EQ(present::detail_of(model, 5, 0), 2u);
+    EXPECT_EQ(present::detail_of(model, 22, 2), 2u);
+    EXPECT_EQ(present::detail_of(model, 24, 2), 1u);
+    EXPECT_EQ(present::detail_of(model, 500, 2), 0u);
+
+    const present::mesh_model* shown = &model;
+    const auto painter = present::make_software_painter(always(shown));
+    const auto view = test::straight_view(64, 40);
+    // (The same painter, frame after frame: which of red, green and blue is seen at each depth.)
+    const auto seen = [&](std::int16_t dy) {
+        rgba_canvas canvas(64, 40, 2);
+        painter->begin(view, canvas.target());
+        painter->draw(test::object_at(0, dy, 0, test::identity_q15()));
+        painter->end();
+        const auto colour = canvas.at(canvas.width / 2, canvas.height / 2);
+        return colour[0] ? 0 : colour[1] ? 1 : colour[2] ? 2 : -1;
+    };
+    const present::mesh_placement at =
+        present::place_mesh(view, test::object_at(0, 1000, 0, test::identity_q15()), 128, 80, 2);
+    const double of_a_thousand = present::radius_on_picture(model, at);
+    const auto depth_of = [&](double radius) {
+        return static_cast<std::int16_t>(1000 * of_a_thousand / radius);
+    };
+    EXPECT_EQ(seen(depth_of(80)), 0);
+    EXPECT_EQ(seen(depth_of(50)), 1);
+    EXPECT_EQ(seen(depth_of(65)), 1);
+    EXPECT_EQ(seen(depth_of(80)), 0);
+    EXPECT_EQ(seen(depth_of(65)), 0);
+    EXPECT_EQ(seen(depth_of(10)), 2);
 }

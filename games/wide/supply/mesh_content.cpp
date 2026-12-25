@@ -19,9 +19,9 @@ core::error bad(const std::string& where, const std::string& why) {
     return core::error{core::errc::invalid, where + ": " + why};
 }
 
-/// A plain file name ending in `.glb`: letters, digits, '.', '-' and '_', not beginning with '.'.
-bool plain_glb(const std::string& name) {
-    return name.size() > 4 && name.size() <= 64 && name.front() != '.' && name.ends_with(".glb") &&
+/// A plain file name ending in `ending`: letters, digits, '.', '-' and '_', not beginning with '.'.
+bool plain_file(const std::string& name, std::string_view ending) {
+    return name.size() > 4 && name.size() <= 64 && name.front() != '.' && name.ends_with(ending) &&
            std::ranges::all_of(name, [](char c) {
                return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' ||
                       c == '_';
@@ -63,6 +63,33 @@ core::result<void> read_lamp_glow(const json& in, mesh_lamp_glow& out, const std
     return {};
 }
 
+/// Reads a mesh's `levels` into `out`.
+core::result<void> read_levels(const json& in, std::vector<mesh_level_entry>& out,
+                               const std::string& where, const std::string& here) {
+    const auto wrong = [&] {
+        return std::unexpected(bad(
+            where, here + ": 'levels' must be a list of at most 8 coarser forms, each with the "
+                          "plain name of a .glb file and a whole number of pixels from 1 to 100000 "
+                          "less than the one before, for example \"levels\": [{\"file\": "
+                          "\"hull_mid.glb\", \"under\": 120}, {\"file\": \"hull_far.glb\", "
+                          "\"under\": 40}]"));
+    };
+    if (!in.is_array() || in.size() > mesh_levels_most)
+        return wrong();
+    for (const auto& one : in) {
+        if (!one.is_object() || one.size() != 2 || !one.contains("file") ||
+            !one.contains("under") || !one.at("file").is_string() ||
+            !plain_file(one.at("file").get<std::string>(), ".glb") ||
+            !one.at("under").is_number_integer() || one.at("under").get<long long>() < 1 ||
+            one.at("under").get<long long>() > 100000 ||
+            (!out.empty() && one.at("under").get<long long>() >= out.back().under))
+            return wrong();
+        out.push_back({one.at("file").get<std::string>(),
+                       static_cast<int>(one.at("under").get<long long>())});
+    }
+    return {};
+}
+
 } // namespace
 
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where) {
@@ -91,7 +118,7 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
             return std::unexpected(bad(where, here + " must be an object"));
         for (const auto& [key, value] : entry.items())
             if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
-                key != "decal_gap")
+                key != "decal_gap" && key != "closed" && key != "ball" && key != "levels")
                 return std::unexpected(bad(where, here + ": '" + key + "' is not a key of a mesh"));
         mesh_entry made;
         if (!entry.contains("name") || !entry.at("name").is_string() ||
@@ -103,7 +130,7 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
             return std::unexpected(
                 bad(where, here + ": the name '" + made.name + "' is used twice"));
         if (!entry.contains("file") || !entry.at("file").is_string() ||
-            !plain_glb(entry.at("file").get<std::string>()))
+            !plain_file(entry.at("file").get<std::string>(), ".glb"))
             return std::unexpected(
                 bad(where, here + ": 'file' must be the plain name of a .glb file"));
         made.file = entry.at("file").get<std::string>();
@@ -126,6 +153,24 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
                     bad(where, here + ": 'decal_gap' must be a number from 0 to 1"));
             made.decal_gap = g.get<double>();
         }
+        if (entry.contains("closed")) {
+            if (!entry.at("closed").is_boolean())
+                return std::unexpected(bad(
+                    where, here + ": 'closed' must be true or false, for example \"closed\": true "
+                                  "for a mesh whose surface closes on itself everywhere"));
+            made.closed = entry.at("closed").get<bool>();
+        }
+        if (entry.contains("ball")) {
+            if (!entry.at("ball").is_string() ||
+                !plain_file(entry.at("ball").get<std::string>(), ".png"))
+                return std::unexpected(bad(
+                    where, here + ": 'ball' must be the plain name of a .png file, the picture the "
+                                  "ball is painted from, for example \"ball\": \"world.png\""));
+            made.ball = entry.at("ball").get<std::string>();
+        }
+        if (entry.contains("levels"))
+            if (auto read = read_levels(entry.at("levels"), made.levels, where, here); !read)
+                return std::unexpected(read.error());
         out.entries.push_back(std::move(made));
     }
     return out;

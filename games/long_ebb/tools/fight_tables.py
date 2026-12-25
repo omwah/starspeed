@@ -63,6 +63,7 @@ PLAYER_SIDE = [
 # the others fill it; in a fight she is the set `bodies`' mesh at her own size. Each is (name, file, scale, radius).
 sys.path.insert(0, HERE)
 import ark_mk2  # noqa: E402
+import detail_levels  # noqa: E402
 import stations  # noqa: E402
 
 SHOWN_SCALE = 1000.0
@@ -88,6 +89,11 @@ SHOWN += [("ark_unfurled", "ark_unfurled.glb", SHOWN_SCALE,
 with open(os.path.join(HERE, "lamp_glow.json"), encoding="utf-8") as f:
     LAMP_GLOW = json.load(f)
 DECAL_GAP = {"ark": 0.004, "ark_unfurled": 0.004}
+
+# The meshes whose surface closes on itself everywhere (a mesh's `closed`: its faces turned away are not drawn).
+# tools/check_models.py checks each.
+CLOSED = {"tug", "hornet", "gnat", "bolt", "hail_buoy", "maul", "kite", "hammer", "spark", "skiff", "far_sun",
+          "far_world"}
 
 FLEETS = {
     "kites": ["kite"],
@@ -142,6 +148,25 @@ def with_masses(boxes):
     return [dict(b, mass=round(1000 * e / biggest)) for b, e in zip(boxes, exclusive)]
 
 
+# The smooth worlds, painted as balls from a picture beside their model (<name>_ball.png).
+BALLS = {"far_world"}
+
+
+def marked(meshes):
+    """Each of `meshes`, with `closed` where its file's model is in CLOSED and `ball` where it is in BALLS."""
+    out = []
+    for m in meshes:
+        model = m["file"][:-len(".glb")]
+        m = dict(m, closed=True) if model in CLOSED else dict(m)
+        if model in BALLS:
+            m["ball"] = model + "_ball.png"
+        coarser = detail_levels.levels_of(ROOT, model)
+        if coarser:
+            m["levels"] = coarser
+        out.append(m)
+    return out
+
+
 def files():
     out = {}
     shown = []
@@ -149,9 +174,11 @@ def files():
         shown.append({"name": name, "file": file, "scale": scale, "radius": radius})
         if name in DECAL_GAP:
             shown[-1]["decal_gap"] = DECAL_GAP[name]
-    out["models/ships.json"] = {"meshes": [mesh(*entry) for entry in PLAYER_SIDE] + shown, "lamp_glow": LAMP_GLOW}
+    out["models/ships.json"] = {"meshes": marked([mesh(*entry) for entry in PLAYER_SIDE] + shown),
+                                "lamp_glow": LAMP_GLOW}
     for fleet, models in FLEETS.items():
-        out["models/fleet.%s.json" % fleet] = {"meshes": [mesh(m, m, ENEMY) for m in models], "lamp_glow": LAMP_GLOW}
+        out["models/fleet.%s.json" % fleet] = {"meshes": marked([mesh(m, m, ENEMY) for m in models]),
+                                               "lamp_glow": LAMP_GLOW}
     # The player's side's boxes: the boxes of the tug and of the craft that are flown or launched, none for the
     # rest. A shot or a ship touches the tug where its model is: its hull, its two keels, its stern and its cabin.
     player = [[] for _ in PLAYER_SIDE]
