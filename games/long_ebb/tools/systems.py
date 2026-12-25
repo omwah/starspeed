@@ -621,7 +621,8 @@ def ark(at, size, rot=(0, 0, 0), sails=False, mended=False, change=None, lamp=No
     its twelve rim lamps and her four sails stowed in it, the four cold bells of her drive. `sails` spreads
     the four sails out of the ring, their bands giving `shine` of light of their own; `mended` plates the
     wound over; `loans` are those brought home to her, with what each puts on her; `change(parts)` may alter what the builder gave before the mesh is made; `lamp` is the
-    (colour, strength) every lamp of hers is given in place of its own (a colour of None: its own). She is built along +x with her up
+    (colour, strength) every lamp of hers is given in place of its own (a colour of None: its own; the dome keeps
+    its strength, or its lilac burns out). She is built along +x with her up
     along +z and her right side to -y, one unit ark.py's K, her middle the middle of her length."""
     import numpy as np
 
@@ -664,7 +665,7 @@ def ark(at, size, rot=(0, 0, 0), sails=False, mended=False, change=None, lamp=No
         col = pal(ramp_name, int(round(place * (count - 1))))
         if how == "lamp":
             o.data.materials.append(B.glow("arklamp%d" % len(o.data.materials), lamp[0] if lamp and lamp[0] else col,
-                                           lamp[1] if lamp else 3.5))
+                                           lamp[1] if lamp and kind != A2.DOME else 3.5))
         elif kind == A2.FORGED_WELD:
             o.data.materials.append(B.glow("arkweld", col, 4.0))
         elif how == "fire":

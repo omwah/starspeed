@@ -329,8 +329,8 @@ its sky, and `ending_<outcome>_sail` alone and clear around.
 
 | Outcome | Scene | What rises |
 |---|---|---|
-| `fair` (fair wind) | her four sails spread out of the great ring and full of light before her gold sun, the hull mended and welded, most windows lit, the drive burning, the *Marrow* off her bow | the same ark; the glow turns gold |
-| `cast` (cast off) | the same sails from astern, going away under a cold sky with the Ebb across it, few windows lit, nobody by | the same; the glow turns grey-blue |
+| `fair` (fair wind) | her four sails spread out of the great ring and full of light before her gold sun, the hull mended and welded, most windows lit, what the three loans put on her (the dome, the forged plates, the wake line ahead of her bow), the drive burning, the *Marrow* off her bow | the same ark; the glow turns gold |
+| `cast` (cast off) | the same ark from astern, her bow lifted so that the line ahead of it is seen, going away under a cold sky with the Ebb across it, few windows lit, nobody by | the same; the glow turns grey-blue |
 | `winter` (wintering) | the ark lying still as the Ebb comes over the last of the dust and stars, in a cold light from a veiled sun, her sails furled in the ring, the wound open, one window lit, the *Marrow* beside her with her drive out and her lamp on the hull | the same ark; the glow turns near black, and the window stays lit |
 
 `pictures.py ending_scene` lets each scene go dark to the left of the ark (between the columns `DARK` and `LIT`),

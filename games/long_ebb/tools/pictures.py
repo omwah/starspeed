@@ -283,6 +283,14 @@ ENDING_RAMPS = {"winter": ["steel", "warden", "ice", "paint", "glow"],
                 "fair": ["grey", "steel", "paint", "dust", "glow", "orrow", "signal"]}
 
 
+def in_green(idx, rgba, rgb, least):
+    """Puts what is green in the render, and at least so light, in the Sesh's green: the wake line alone is, and the
+    ark's hull has none of it."""
+    r, g, b = (rgba[..., ch] for ch in range(3))
+    green = (g > least) & (g > 1.3 * r) & (g > 1.05 * b)
+    idx[green] = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, ("sesh",)), dither=0.03, p=P)[green]
+
+
 def ending_scene(src, game):
     """The three scenes of the ending, one for each outcome: the ark in the right-hand third, the
     picture let go dark to the left of her and clear where it is black, so that the stars show and
@@ -294,6 +302,11 @@ def ending_scene(src, game):
         rgba = load(src, "ending_" + name, E.SPACE)
         rgb = bloom(rgba[..., :3] * lit, 0.8, 0.35)
         idx = Q.quantise(rgb, Q.entries(P, ENDING_RAMPS[name]), dither=0.03, p=P)
+        if name != "winter":  # (she leaves with the three loans: the line's green, the dome's lilac)
+            in_green(idx, rgba, rgb, 0.1)
+            r, g, b = (rgba[..., ch] for ch in range(3))
+            dome = (np.minimum(r, b) > 0.4) & (np.minimum(r, b) > 1.12 * g)
+            idx[dome] = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, ("dust",)), dither=0.03, p=P)[dome]
         idx[idx == BLACK] = 0
         Q.write_indexed(os.path.join(game, "scenes", "2d", "ending_%s.png" % name), idx, P)
         # a scene of one frame, which the ending plays under its words until a key is pressed
@@ -440,10 +453,7 @@ def system(src, game, name):
     ramps = SYSTEM_RAMPS[name.split("_")[0]]
     idx = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, ramps), dither=0.03, p=P)
     if name.endswith("_line"):
-        # (the wake line alone is in the Sesh's green: her hull has none of it)
-        r, g, b = (rgba[..., ch] for ch in range(3))
-        green = (g > 0.2) & (g > 1.3 * r) & (g > 1.05 * b)
-        idx[green] = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, ("sesh",)), dither=0.03, p=P)[green]
+        in_green(idx, rgba, rgb, 0.2)
     Q.write_indexed(os.path.join(game, "pictures", "systems", name + ".png"), idx, P, clear=False)
 
 

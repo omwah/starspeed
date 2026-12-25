@@ -30,6 +30,8 @@ FRAME = (1920, 1080)
 # The colour a light that must stay lit is rendered in when the ark is rendered alone: nothing else
 # in the scene is of it, and pictures.py finds the lights by it.
 BEACON = (255, 0, 255)
+# She leaves with all three loans, so both outcomes she leaves in show what each put on her.
+ALL_LOANS = ("chart", "weld", "line")
 
 
 def drive(col, strength, beacon):
@@ -51,11 +53,11 @@ def drive(col, strength, beacon):
                  (1.0, (s[0], s[1], s[2], 0.0))], 2.2, 1.4, count=40, name="arkwake")
 
 
-def ark(at, size, rot, sail, lit, mended, drive_light=None, beacon=False, seed=41):
+def ark(at, size, rot, sail, lit, loans=(), drive_light=None, beacon=False, seed=41):
     """The Patient Hand (the ship of ark_mk2.py, as systems.py builds her), moved, turned and sized together.
     `sail` is None with her four sails stowed in the ring, or how much the four, spread out of it, shine;
     `lit` is how likely a window is to be lit (None: a single one is, and every other lamp of hers is out);
-    `mended`, whether the wound is plated over and welded (else it gapes); `drive_light` is (colour,
+    `loans` are those home with her (ark_mk2.py's LOANS: without the weld the wound gapes); `drive_light` is (colour,
     strength) of a lit drive."""
     import ark_mk2 as A2
     rnd = random.Random(seed)
@@ -74,7 +76,7 @@ def ark(at, size, rot, sail, lit, mended, drive_light=None, beacon=False, seed=4
             for n in panes:
                 parts.mats[n] = parts.mats[n + 1] = A2.WINDOW if rnd.random() < lit else A2.PANE
 
-    made = S.ark((0, 0, 0), 1.0, sails=sail is not None, mended=mended, change=change,
+    made = S.ark((0, 0, 0), 1.0, sails=sail is not None, loans=loans, change=change,
                  lamp=(BEACON if beacon else None, 8.0), shine=sail or 0.0)
     if drive_light:
         before = set(bpy.data.objects)
@@ -116,7 +118,7 @@ def fair(alone=False):
         S.sky(sun_dir, ("glow", (3, 9, 15, 22, 29)), S.c("dust", 1), S.c("dust", 5), S.c("dust", 8), 3.0, scale=1.3, glow=1.0,
               wide=60.0, stars=0.6)
         S.sun_disc(sun_dir, pal("glow", 29), 0.012, 7.0)
-    ark(stand(1425, 505), 0.92, (R(-5), R(3), R(-140)), sail=1.0, lit=0.7, mended=True,
+    ark(stand(1480, 505), 0.82, (R(-5), R(3), R(-132)), sail=1.0, lit=0.7, loans=ALL_LOANS,
         drive_light=(pal("glow", 28), 1.0), beacon=alone)
     if not alone:
         tug = S.tug(stand(1225, 680, -8.0), 0.6, rot=(0, R(4), R(-140)), beam=2.5)
@@ -129,14 +131,15 @@ def fair(alone=False):
 
 def cast(alone=False):
     """Cast off: the same sails from astern, going away under a cold sky with the Ebb across it, her
-    drive the only warm thing, nobody by."""
+    drive the only warm thing, nobody by. (Her bow is up and to the right of the sail there, so that the wake
+    line ahead of it is seen.)"""
     sun_dir = (-0.9, 1.0, 0.5)
     if alone:
         dark_sky()
     else:
         S.sky(sun_dir, ("warden", (1, 4, 7, 10, 13)), S.c("steel", 0), S.c("steel", 3), S.c("warden", 5), 7.0, scale=1.6,
               glow=0.6, wide=30.0, stars=0.8, strength=0.7, ebb=((0.9, 1.0, 0.5), 0.86, 0.08))
-    ark(stand(1575, 481, 15.5), 1.0, (R(4), R(-3), R(58)), sail=0.2, lit=0.22, mended=True,
+    ark(stand(1540, 505, 15.5), 0.98, (R(4), R(-13), R(46)), sail=0.2, lit=0.22, loans=ALL_LOANS,
         drive_light=(pal("ice", 13), 0.7), beacon=alone, seed=43)
     S.light_from((-0.7, 0.35, 0.5), 2.6, pal("ice", 12), 0.02)
     S.light_from((0.5, -0.8, 0.2), 0.9, pal("warden", 10), 0.3)
@@ -154,7 +157,7 @@ def winter(alone=False):
         S.sky(sun_dir, ("ice", (0, 1, 3, 6, 11)), S.c("steel", 1), S.c("steel", 3), S.c("warden", 4), 5.0, scale=1.5,
               glow=0.4, wide=300.0, stars=5.0, strength=1.1, ebb=((-0.6, 1.0, -0.35), 0.665, 0.06),
               murk=(S.c("steel", 0), S.c("steel", 2), S.c("steel", 4)))
-    ark(stand(1530, 600, 14.0), 0.87, (R(6), R(-4), R(22)), sail=None, lit=None, mended=False, beacon=alone)
+    ark(stand(1530, 600, 14.0), 0.87, (R(6), R(-4), R(22)), sail=None, lit=None, beacon=alone)
     if not alone:
         tug = S.tug(stand(1290, 800, 8.0), 0.9, rot=(0, R(-26), R(43)), beam=2.5, burning=False)
         S.no_shadow(tug)
