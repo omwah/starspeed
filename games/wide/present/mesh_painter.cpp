@@ -285,9 +285,48 @@ bool turned_to(const std::array<double, 3>& eye, const std::array<std::array<dou
     return sum >= 0;
 }
 
+/// How far past the window's edges, in pixels, a model's box is still taken to reach into it.
+constexpr double cut_margin = 2.0;
+
+/// Whether nothing of `model`, placed so, can fall inside `cut`: its box is wholly beyond one of the
+/// window's edges, or wholly nearer than the original draws. A model with no box is never. (Its
+/// lamps' glows need no margin of their own: a glow is drawn only for a lamp whose middle and
+/// whose colour are inside `cut`: see `for_lamps` and `lamps_in_sight`.)
+bool wholly_outside(const mesh_model& model, const mesh_placement& place, const render::rect& cut) {
+    if (!model.box)
+        return false;
+    const double unit = place.per_unit, focal = place.focal;
+    const double left = (cut.x - cut_margin) / unit, right = (cut.x + cut.w + cut_margin) / unit;
+    const double top = (cut.y - cut_margin) / unit, bottom = (cut.y + cut.h + cut_margin) / unit;
+    // (Each side of what can be seen, as `w . camera + w[3] >= 0`.)
+    const std::array<std::array<double, 4>, 5> sides{{
+        {0, 0, 1, -near_depth},
+        {focal, 0, place.centre_x - left, 0},
+        {-focal, 0, right - place.centre_x, 0},
+        {0, focal, place.centre_y - top, 0},
+        {0, -focal, bottom - place.centre_y, 0},
+    }};
+    for (const auto& w : sides) {
+        double most = w[3];
+        for (std::size_t c = 0; c < 3; ++c)
+            most += w[c] * place.centre[c];
+        for (std::size_t r = 0; r < 3; ++r) {
+            double rise = 0;
+            for (std::size_t c = 0; c < 3; ++c)
+                rise += place.axes[r][c] * w[c];
+            most += rise * (rise > 0 ? model.box->hi[r] : model.box->lo[r]);
+        }
+        if (most < 0)
+            return true;
+    }
+    return false;
+}
+
 /// Draws `model` placed so on `target`'s RGBA picture, flat-shaded, inside `cut`.
 void paint_flat(const mesh_model& model, const mesh_placement& place, const paint_target& target,
                 const render::rect& cut, std::vector<float>& depth) {
+    if (wholly_outside(model, place, cut))
+        return;
     const bool lit = place.light != std::array<float, 3>{};
     for (const auto& part : model.parts) {
         if (!well_formed(part))
@@ -442,6 +481,8 @@ using sight_pixels = std::array<std::array<int, 2>, 4>;
 template <class Seen>
 void for_lamps(const mesh_model& model, const mesh_placement& place, const render::rect& cut,
                Seen&& seen) {
+    if (wholly_outside(model, place, cut))
+        return;
     const auto inside = [&](int cx, int cy) {
         return cx >= cut.x && cy >= cut.y && cx < cut.x + cut.w && cy < cut.y + cut.h;
     };
@@ -944,6 +985,8 @@ private:
     /// Adds the draws and the glows of `model`, on the device as `kept`, placed so, to `sample`.
     void add_draws(const mesh_model& model, const kept_model& kept, const mesh_placement& place,
                    sample_draws& sample) const {
+        if (wholly_outside(model, place, window_pixels(view_, target_)))
+            return;
         std::array<float, 4> light{0, 0, 0, 1};
         const bool lit = place.light != std::array<float, 3>{};
         if (lit)
@@ -1417,7 +1460,22 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
         }
         out.parts.push_back(std::move(part));
     }
+    bound_mesh(out);
     return out;
+}
+
+void bound_mesh(mesh_model& model) {
+    model.box.reset();
+    for (const auto& part : model.parts)
+        for (const auto& p : part.points) {
+            const std::array<float, 3> at{p.x, p.y, p.z};
+            if (!model.box)
+                model.box = mesh_model::mesh_box{at, at};
+            for (std::size_t k = 0; k < 3; ++k) {
+                model.box->lo[k] = std::min(model.box->lo[k], at[k]);
+                model.box->hi[k] = std::max(model.box->hi[k], at[k]);
+            }
+        }
 }
 
 namespace {

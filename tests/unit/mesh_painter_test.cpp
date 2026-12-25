@@ -1702,3 +1702,41 @@ TEST(mesh_painter, a_layer_of_several_samples_smooths_the_edges_and_leaves_the_r
         EXPECT_EQ(plate_of(samples).pixels, smooth.pixels) << "the same each time, on any threads";
     }
 }
+
+TEST(mesh_painter, a_bounded_model_draws_the_same_pixels_wherever_it_stands) {
+    const auto view = test::straight_view(64, 40);
+    const auto plain = test::cube(40, {1, 0, 0, 1});
+    auto bounded = plain;
+    present::bound_mesh(bounded);
+    ASSERT_TRUE(bounded.box);
+    std::mt19937 random(7);
+    std::uniform_int_distribution<int> across(-700, 700), away(-200, 900);
+    for (int n = 0; n < 400; ++n) {
+        const auto dx = static_cast<std::int16_t>(across(random));
+        const auto dy = static_cast<std::int16_t>(away(random));
+        const auto dz = static_cast<std::int16_t>(across(random));
+        rgba_canvas one(64, 40, 2), other(64, 40, 2);
+        paint(one, plain, view, dx, dy, dz);
+        paint(other, bounded, view, dx, dy, dz);
+        ASSERT_EQ(one.rgba, other.rgba) << dx << "," << dy << "," << dz;
+    }
+}
+
+TEST(mesh_painter, a_model_wholly_outside_the_picture_is_not_given_to_the_gpu) {
+    auto model = test::cube(20, {1, 0, 0, 1});
+    present::bound_mesh(model);
+    const present::mesh_model* shown = &model;
+    const auto gpu = std::make_shared<recording_gpu>();
+    const auto painter = present::make_gpu_painter(always(shown), gpu);
+    rgba_canvas canvas(64, 40, 1);
+    const auto drawn_at = [&](std::int16_t dx, std::int16_t dy) {
+        gpu->last_draws.clear();
+        painter->begin(test::straight_view(64, 40), canvas.target());
+        painter->draw(test::object_at(dx, dy, 0, test::identity_q15()));
+        painter->end();
+        return !gpu->last_draws.empty();
+    };
+    EXPECT_TRUE(drawn_at(0, 300));
+    EXPECT_FALSE(drawn_at(2000, 300)); // off to the side
+    EXPECT_FALSE(drawn_at(0, -300));   // behind the eye
+}

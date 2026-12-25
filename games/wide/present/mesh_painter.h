@@ -53,7 +53,15 @@ struct mesh_model {
         /// Where its glows are drawn one to a lamp, its lamps (empty: a glow to each triangle).
         std::vector<mesh_lamp> lamps;
     };
+    /// The box about all its points, in model space.
+    struct mesh_box {
+        std::array<float, 3> lo{}, hi{};
+    };
     std::vector<part> parts;
+    /// Set by `make_mesh_model` (and `bound_mesh`): the painters leave out a model whose box is
+    /// wholly outside the picture. Without it they work through every triangle. A model whose
+    /// points are moved afterwards is to be bounded again.
+    std::optional<mesh_box> box;
     std::vector<content::image> textures; ///< RGBA pictures
     /// How the glows of its lamps are drawn.
     render::glow_look glows{};
@@ -94,6 +102,9 @@ std::size_t raise_decals(mesh_model& model, double gap);
 /// and as large as the box, and it is drawn where a point on the lamp's own faces is in sight.
 /// Run before `raise_decals`.
 void glow_each_lamp(mesh_model& model);
+
+/// Gives `model` the box about its points (`mesh_model::box`); none where it has no point.
+void bound_mesh(mesh_model& model);
 
 /// A glTF model's meshes as a `mesh_model`, each point times `scale`, its pictures decoded (one
 /// that cannot be read is left out: its parts are drawn in their colour). The model's axes are
