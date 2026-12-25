@@ -449,6 +449,10 @@ scene may read and write.
 | `starspeed.has_model(name)` | whether the game has the model `name`, `"<set>:<mesh>"`, as a body finds its own: a script may `spawn` a body only where the game has its model, where a set's body whose model the game has not stops the scene from being played. Not only in scenes |
 | `s.spawn{...}` | makes a body, with the keys of a body of the set file (below), and answers it |
 | `b:move{to = place}`, `b:move{path = places or name, curve = "line" or "smooth", ticks = n, ease = e, nose = true}` | from where it is to `to`, or through the places of `path` (a list, or the name of a path of the set file), in `ticks` ticks; `curve = "smooth"` goes through them on a curve (each stretch between two places takes the same time); `ease` is `"linear"`, `"in"`, `"out"` or `"in_out"`; with `nose` the body faces the way it goes |
+| `b:move{to = place, ticks = n, arrive = {x, y, z}, leave = {x, y, z}, nose = true}` | to `to` on a curve that leaves where it is at the velocity `leave` (left out: as it goes now) and arrives at the velocity `arrive` (whole units a second), and then goes on so: two movements joined this way neither jump nor jerk. Not with `path`, `curve` or `ease` |
+| `b:where()`, `b:going()` | where it was last drawn, and its velocity (units a second), each `{x, y, z}` |
+| `s.where(place)` | the `{x, y, z}` of any place; `nil` for an `optional` one the scene has not |
+| `s.offset(heading, pitch, length)` | the `{x, y, z}` of `length` units toward a heading and a pitch, for an offset or a velocity |
 | `b:place{at = place, turn = {heading, pitch, roll}}` | puts it there at once (either may be left out), ending its motions |
 | `b:velocity{x, y, z}` | from where it is, at so many whole units a second, until another motion |
 | `b:turn{to = {heading, pitch, roll}, ticks = n, ease = e}` | turns it (whole degrees) the short way in `ticks` |
@@ -462,6 +466,19 @@ A place is `{x, y, z}` in whole units of the wide world (24 to a metre): x to th
 whole degrees: a heading from ahead toward the right, a pitch up, a roll lowering the right side. A body handle is
 good in its own scene only. Wherever a place is given (`at`, `to`, the places of a `path` list, `toward`), it may also
 be one of the [places found from a body](#places-found-from-a-body).
+
+### Movements and timelines
+
+`require("starspeed.movements")` gives the movements a body can be given by name, and
+`starspeed.register_movement{name, version, title, params, run}` adds one. The program has `starspeed.fly_to`,
+`fly_past`, `stop`, `coast`, `orbit`, `dock`, `follow`, `face` and `turn_to`. A pack's own go in
+`scripts/movements/*.lua`: the game loads them, and [starspeed-studio](studio.md) reads them to make its forms. A
+released movement does not change; a better one takes the next `version`. `run(s, body, p, ticks, later)` gets the
+scene, the body, the values and how long it lasts; `later(offset, fn)` calls `fn` so many ticks after its start.
+
+`require("starspeed.timeline")` plays a scene written as a table of clips on beats (movements, camera shots, sounds,
+music and patterns of them), which is what the studio writes; the module's first lines say the table's form. Its
+times are turned into ticks from the scene's start, so that nothing drifts.
 
 ### A star system
 
@@ -691,6 +708,8 @@ is checked, walked and tried as any scene is (`--scene3d notice --shot notice.pn
 
 | Call | What it does |
 |---|---|
+| `s.sound(cue, {fade_in = ticks})` | as `s.sound(cue)`, rising to its volume over `ticks` |
+| `s.music(cue, {fade = ticks})` | the tune rises over `ticks`; `s.music("stop", {fade = ticks})` fades it out |
 | `s.sound(cue)` | starts a sound of `cues.json` and answers its number (a name the game has no sound of plays nothing, and the log says so once, as for `starspeed.sound`) |
 | `starspeed.has_sound(cue)` | whether the game has the sound `cue`: a scene may leave a sound out, unsaid, where there is none. Not only in scenes |
 | `s.stop_sound(number, ticks)` | stops it, fading over `ticks` (0: at once) |

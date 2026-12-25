@@ -18,6 +18,8 @@ struct preview_of {
     std::string name;
     std::string args;         ///< what the script is given, as JSON (empty: nothing)
     std::vector<int> answers; ///< the answers taken at its choices
+    std::string entry{};      ///< a room: the entry it is entered by (empty: none)
+    std::string clicks{};     ///< a room: the places clicked, as `x,y;x,y` (empty: none)
 };
 
 /// Writes the pictures of `what` after each of `ticks` to the files of `ticks`. Changes held are

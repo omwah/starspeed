@@ -1,0 +1,295 @@
+// starspeed-studio's rooms: what it may change and what it only reads, the script it writes for a
+// room, and that the game plays what it wrote.
+
+#include "studio/core/commands.h"
+#include "studio/core/room_model.h"
+#include "temp_root.h"
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <map>
+#include <nlohmann/json.hpp>
+#include <string>
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace studio = starspeed::studio;
+using json = nlohmann::ordered_json;
+
+const fs::path source = STARSPEED_SOURCE_DIR;
+
+std::string slurp(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+std::map<std::string, std::string> everything_in(const fs::path& dir) {
+    std::map<std::string, std::string> out;
+    for (const auto& entry : fs::recursive_directory_iterator(dir))
+        if (entry.is_regular_file())
+            out[entry.path().lexically_relative(dir).generic_string()] = slurp(entry.path());
+    return out;
+}
+
+/// A session on a copy of the pack at `from`, in a folder of its own.
+studio::studio_session copy_of(const std::string& name, const std::string& from) {
+    const fs::path work = starspeed::test_files::temp_root() / ("studio_room_" + name);
+    fs::remove_all(work);
+    fs::create_directories(work);
+    fs::copy(source / from, work / "pack", fs::copy_options::recursive);
+    auto made = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    return {std::move(*made), STARSPEED_LAUNCHER, "test"};
+}
+
+json run(studio::studio_session& on, const std::string& command, const json& args) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_TRUE(done) << command << ": " << done.error().message;
+    return done ? *done : json();
+}
+
+std::string refused(studio::studio_session& on, const std::string& command, const json& args) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_FALSE(done) << command << " was not refused";
+    return done ? std::string() : done.error().message;
+}
+
+json words(const std::string& text) {
+    return json::array({{{"do", "say"}, {"text", text}}});
+}
+
+/// Whether every screen of the pack can be made, each room played down its branches.
+bool walks(const studio::studio_session& on) {
+    const std::string line = std::string("\"") + STARSPEED_LAUNCHER + "\" --data \"" +
+                             on.pack.dir().string() + "\" --walk";
+    return std::system(line.c_str()) == 0;
+}
+
+TEST(StudioRooms, EveryShippedRoomIsReadAndLeftAsItWas) {
+    int rooms = 0;
+    for (const char* pack :
+         {"packs/examples/small-rooms", "packs/examples/small-trade", "games/long_ebb"}) {
+        auto on = copy_of("unchanged" + std::to_string(rooms), pack);
+        const auto before = everything_in(on.pack.dir());
+        const auto list = run(on, "pack.list", {{"kind", "rooms"}});
+        for (const auto& one : list["rooms"]) {
+            const auto info = run(on, "room.info", {{"room", one}});
+            EXPECT_FALSE(info["things"].empty()) << one;
+            ++rooms;
+        }
+        run(on, "save", json::object());
+        EXPECT_EQ(everything_in(on.pack.dir()), before) << pack;
+    }
+    EXPECT_GE(rooms, 5);
+}
+
+TEST(StudioRooms, AGeneratedRoomIsLeftAloneAndTakesNewThingsInAScript) {
+    auto on = copy_of("bridge", "games/long_ebb");
+    const std::string set = slurp(on.pack.dir() / "rooms/bridge.json");
+    EXPECT_EQ(run(on, "room.info", {{"room", "bridge"}})["made_by"], "tools/bridge_room.py");
+    EXPECT_NE(refused(on, "room.set_thing",
+                      {{"room", "bridge"}, {"id", "chart"}, {"values", {{"name", "x"}}}})
+                  .find("tools/bridge_room.py"),
+              std::string::npos);
+    refused(on, "set.set", {{"file", "rooms/bridge.json"}, {"at", "outline"}, {"value", true}});
+    run(on, "room.set_thing", json::parse(R"({"room": "bridge", "id": "brass_lamp",
+        "values": {"name": "A brass lamp", "area": {"box": [1050, 800, 90, 90]},
+                   "walk_to": [1010, 900]}})"));
+    run(on, "room.click", {{"room", "bridge"}, {"id", "brass_lamp"}, {"steps", words("Lit.")}});
+    run(on, "save", json::object());
+    EXPECT_EQ(slurp(on.pack.dir() / "rooms/bridge.json"), set);
+    const auto script = slurp(on.pack.dir() / "scripts/studio/room_bridge.lua");
+    EXPECT_EQ(studio::owner_of(script), studio::script_owner::studio);
+    EXPECT_NE(script.find("ss.room_add(\"bridge\""), std::string::npos) << script;
+
+    // (The click says its words, so the picture after it is not the picture without it.)
+    const fs::path out = on.pack.dir().parent_path();
+    run(on, "room.try", {{"room", "bridge"}, {"out", (out / "still.png").string()}, {"tick", 420}});
+    run(on, "room.try",
+        {{"room", "bridge"}, {"id", "brass_lamp"}, {"out", (out / "clicked.png").string()}});
+    EXPECT_NE(slurp(out / "still.png"), slurp(out / "clicked.png"));
+}
+
+TEST(StudioRooms, ARoomOfTiledIsCopiedAndTheCopyIsPlayed) {
+    auto on = copy_of("chandlery", "packs/examples/small-rooms");
+    const auto before = everything_in(on.pack.dir());
+    refused(on, "room.set", {{"room", "chandlery"}, {"values", {{"outline", false}}}});
+    run(on, "room.copy", {{"room", "chandlery"}, {"to", "back_shop"}});
+    run(on, "room.set_thing", json::parse(R"({"room": "back_shop", "id": "crate",
+        "values": {"name": "A crate", "area": {"box": [120, 260, 40, 30]}}})"));
+    EXPECT_NE(refused(on, "room.click", json::parse(R"({"room": "back_shop", "id": "crate",
+        "steps": [{"do": "dance"}]})"))
+                  .find("say"),
+              std::string::npos);
+    run(on, "room.click", json::parse(R"({"room": "back_shop", "id": "crate", "steps": [
+        {"do": "say", "text": "Rope."},
+        {"do": "state", "of": "clock", "state": "running"},
+        {"do": "set", "var": "used", "to": 1},
+        {"do": "say", "text": "Day.", "if": {"var": "mod.small-rooms.key", "is": 1}}]})"));
+    run(on, "room.triggers", json::parse(R"({"room": "back_shop", "triggers": [
+        {"when": "enter", "first": true, "steps": [{"do": "say", "text": "In."}]},
+        {"when": "every", "ticks": 100, "steps": [{"do": "say", "text": "Tick."}]}]})"));
+    run(on, "room.set", {{"room", "back_shop"}, {"values", {{"outline", false}}}});
+    run(on, "save", json::object());
+    EXPECT_TRUE(walks(on));
+    const auto info = run(on, "room.info", {{"room", "back_shop"}});
+    EXPECT_EQ(info["clicks"]["crate"].size(), 4u);
+    EXPECT_EQ(info["set"]["outline"], false);
+
+    // (A script changed by hand is only read.)
+    const fs::path script = on.pack.dir() / "scripts/studio/room_back_shop.lua";
+    const std::string written = slurp(script);
+    std::ofstream(script, std::ios::binary | std::ios::app) << "-- mine\n";
+    EXPECT_NE(
+        refused(on, "room.click", {{"room", "back_shop"}, {"id", "crate"}, {"steps", words("No.")}})
+            .find("changed by hand"),
+        std::string::npos);
+    std::ofstream(script, std::ios::binary | std::ios::trunc) << written;
+    for (int i = 0; i < 5; ++i)
+        run(on, "undo", json::object());
+    EXPECT_EQ(everything_in(on.pack.dir()), before);
+}
+
+} // namespace
+
+namespace {
+
+/// Runs the bridge's generator on the pack at `dir`; what it said.
+std::string generate(const fs::path& dir, const std::string& option = "") {
+    const fs::path said = dir.parent_path() / "generator.txt";
+    const std::string line = "python3 -I \"" +
+                             (source / "games/long_ebb/tools/bridge_room.py").string() + "\" " +
+                             option + " \"" + dir.string() + "\" > \"" + said.string() + "\"";
+    EXPECT_EQ(std::system(line.c_str()), 0) << slurp(said);
+    return slurp(said);
+}
+
+void write(const fs::path& path, const std::string& text) {
+    std::ofstream(path, std::ios::binary | std::ios::trunc) << text;
+}
+
+std::string replaced(std::string text, const std::string& what, const std::string& with) {
+    const auto at = text.find(what);
+    EXPECT_NE(at, std::string::npos) << what;
+    if (at != std::string::npos)
+        text.replace(at, what.size(), with);
+    return text;
+}
+
+TEST(StudioRooms, AGeneratedRoomTakenOverIsNotWrittenOverAndSaysWhatChangedSince) {
+#ifdef _WIN32
+    GTEST_SKIP() << "the generator is run with python3";
+#endif
+    auto on = copy_of("improve", "games/long_ebb");
+    const fs::path set = on.pack.dir() / "rooms/bridge.json";
+    const std::string made = slurp(set);
+    // (The generator writes over its own untouched output, and says nothing.)
+    EXPECT_EQ(generate(on.pack.dir()), "");
+    EXPECT_EQ(slurp(set), made);
+
+    run(on, "room.take_over", {{"room", "bridge"}});
+    run(on, "room.set", json::parse(R"({"room": "bridge", "values": {"outline": true}})"));
+    run(on, "save", json::object());
+    const std::string mine = slurp(set);
+    EXPECT_EQ(mine.find("\"made_by\""), std::string::npos);
+    EXPECT_NE(mine.find("\"improved_from\": \"tools/bridge_room.py\""), std::string::npos);
+    EXPECT_EQ(slurp(on.pack.dir() / "rooms/bridge.json.base"), made);
+    refused(on, "room.take_over", {{"room", "bridge"}});
+
+    EXPECT_NE(generate(on.pack.dir()).find("was left as it is"), std::string::npos);
+    EXPECT_EQ(slurp(set), mine);
+    EXPECT_EQ(run(on, "room.info", {{"room", "bridge"}})["generated_changed"], false);
+
+    // (As though the generator had since changed a thing and added one.)
+    const fs::path fresh = on.pack.dir() / "rooms/bridge.json.new";
+    std::string changed = replaced(slurp(fresh), "\"made_print\": \"", "\"made_print\": \"0");
+    changed = replaced(changed, "\"seed\": 5", "\"seed\": 6");
+    changed =
+        replaced(changed, "\"entries\": [{\"id\": \"hatch\"", "\"entries\": [{\"id\": \"stern\"");
+    write(fresh, changed);
+    const auto info = run(on, "room.info", {{"room", "bridge"}});
+    EXPECT_EQ(info["generated_changed"], true);
+    const std::string problems = info["problems"].dump();
+    EXPECT_NE(problems.find("Added: the entry stern."), std::string::npos) << problems;
+    EXPECT_NE(problems.find("Taken away: the entry hatch."), std::string::npos) << problems;
+    EXPECT_NE(problems.find("seed"), std::string::npos) << problems;
+    EXPECT_NE(run(on, "check", json::object()).dump().find("Added: the entry stern."), std::string::npos);
+
+    run(on, "room.seen_new", {{"room", "bridge"}});
+    EXPECT_EQ(run(on, "room.info", {{"room", "bridge"}})["generated_changed"], false);
+    refused(on, "room.merge", {{"room", "bridge"}});
+}
+
+TEST(StudioRooms, MergingTakesWhatWasNotTouchedAndKeepsWhatWas) {
+#ifdef _WIN32
+    GTEST_SKIP() << "the generator is run with python3";
+#endif
+    auto on = copy_of("merge", "games/long_ebb");
+    const fs::path set = on.pack.dir() / "rooms/bridge.json";
+    run(on, "room.take_over", {{"room", "bridge"}});
+    run(on, "room.set_thing",
+        json::parse(R"({"room": "bridge", "id": "chart", "values": {"name": "My desk"}})"));
+    run(on, "room.set", json::parse(R"({"room": "bridge", "values": {"seed": 8}})"));
+    run(on, "save", json::object());
+    generate(on.pack.dir());
+
+    // (What the generator makes now: the desk and the hatch renamed, another seed.)
+    const fs::path fresh = on.pack.dir() / "rooms/bridge.json.new";
+    auto now = json::parse(slurp(fresh));
+    now["made_print"] = std::string(64, 'a');
+    now["seed"] = 6;
+    for (auto& one : now["objects"])
+        if (one["id"] == "chart" || one["id"] == "hatch")
+            one["name"] = "The generator's " + one["id"].get<std::string>();
+    write(fresh, now.dump(2) + "\n");
+
+    const auto before = everything_in(on.pack.dir());
+    const auto plan = run(on, "room.info", {{"room", "bridge"}})["merge"];
+    EXPECT_EQ(plan["takes"], json::parse(R"(["hatch"])"));
+    EXPECT_EQ(plan["conflicts"], json::parse(R"(["chart", "the room's seed"])"));
+    EXPECT_EQ(everything_in(on.pack.dir()), before); // (told, and nothing changed)
+
+    EXPECT_EQ(run(on, "room.merge", {{"room", "bridge"}})["takes"], json::parse(R"(["hatch"])"));
+    run(on, "save", json::object());
+    const auto merged = json::parse(slurp(set));
+    EXPECT_EQ(merged["seed"], 8);
+    for (const auto& one : merged["objects"]) {
+        if (one["id"] == "chart") {
+            EXPECT_EQ(one["name"], "My desk");
+        }
+        if (one["id"] == "hatch") {
+            EXPECT_EQ(one["name"], "The generator's hatch");
+        }
+    }
+    EXPECT_EQ(run(on, "room.info", {{"room", "bridge"}})["generated_changed"], false);
+    EXPECT_TRUE(walks(on));
+    run(on, "undo", json::object());
+    EXPECT_EQ(everything_in(on.pack.dir())["rooms/bridge.json"], before.at("rooms/bridge.json"));
+    EXPECT_EQ(everything_in(on.pack.dir())["rooms/bridge.json.base"],
+              before.at("rooms/bridge.json.base"));
+}
+
+TEST(StudioRooms, AGeneratedRoomChangedByHandIsKeptToo) {
+#ifdef _WIN32
+    GTEST_SKIP() << "the generator is run with python3";
+#endif
+    auto on = copy_of("hand", "games/long_ebb");
+    const fs::path set = on.pack.dir() / "rooms/bridge.json";
+    const std::string mine = replaced(slurp(set), "\"seed\": 5", "\"seed\": 9");
+    write(set, mine);
+    EXPECT_EQ(run(on, "room.info", {{"room", "bridge"}})["changed_by_hand"], true);
+    EXPECT_NE(generate(on.pack.dir()).find("changed by hand"), std::string::npos);
+    EXPECT_EQ(slurp(set), mine);
+    EXPECT_NE(generate(on.pack.dir(), "--check").find("was not compared"), std::string::npos);
+    run(on, "room.set", json::parse(R"({"room": "bridge", "values": {"outline": true}})"));
+    run(on, "room.take_over", {{"room", "bridge"}});
+    run(on, "save", json::object());
+    EXPECT_NE(slurp(set).find("\"improved_from\""), std::string::npos);
+    EXPECT_TRUE(fs::exists(on.pack.dir() / "rooms/bridge.json.base"));
+}
+
+} // namespace

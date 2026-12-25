@@ -1,0 +1,665 @@
+// The Talk workspace's panels other than the graph.
+
+#include "studio/window/talk_view.h"
+
+#include "studio/window/strings.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <imgui_internal.h>
+#include <imgui_stdlib.h>
+#include <system_error>
+
+namespace starspeed::studio {
+
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr ImU32 person = hex(0xEE7E9B);
+
+ImVec4 ink(ImU32 colour) {
+    return ImGui::ColorConvertU32ToFloat4(colour);
+}
+
+void dim(const std::string& words) {
+    ImGui::PushStyleColor(ImGuiCol_Text, colour::dim);
+    ImGui::TextWrapped("%s", words.c_str());
+    ImGui::PopStyleColor();
+}
+
+void heading(const fonts& font, const std::string& words) {
+    ImGui::Dummy(ImVec2(0, 4));
+    ImGui::PushFont(font.bold, 0);
+    ImGui::TextUnformatted(words.c_str());
+    ImGui::PopFont();
+    ImGui::Separator();
+}
+
+bool contains(const std::string& in, const std::string& find) {
+    return find.empty() ||
+           std::search(in.begin(), in.end(), find.begin(), find.end(), [](char a, char b) {
+               return std::tolower(static_cast<unsigned char>(a)) ==
+                      std::tolower(static_cast<unsigned char>(b));
+           }) != in.end();
+}
+
+/// Names with commas between, as a list of texts (null: none).
+json names_of(const std::string& typed) {
+    json out = json::array();
+    std::string one;
+    for (const char c : typed + ",")
+        if (c == ',') {
+            if (!one.empty())
+                out.push_back(one);
+            one.clear();
+        } else if (c != ' ') {
+            one += c;
+        }
+    return out.empty() ? json() : out;
+}
+
+std::string with_commas(const json& names) {
+    std::string out;
+    for (const auto& one : names)
+        if (one.is_string())
+            out += (out.empty() ? "" : ", ") + one.get<std::string>();
+    return out;
+}
+
+/// What is typed as a list of rules (empty: none). No value where it is not a JSON list.
+std::optional<json> list_of(const std::string& typed) {
+    if (typed.find_first_not_of(" \n\t") == std::string::npos)
+        return json();
+    json value = json::parse(typed, nullptr, false);
+    if (!value.is_array())
+        return std::nullopt;
+    return value;
+}
+
+/// A target as the window names it.
+std::string shown_target(const std::string& target) {
+    if (target.empty() || target == "$end")
+        return tr("talk.ends");
+    if (target == "$previous")
+        return tr("talk.back");
+    return target;
+}
+
+} // namespace
+
+talk_view::~talk_view() {
+    SDL_DestroyTexture(picture_.held);
+}
+
+json talk_view::values() const {
+    json out = json::object();
+    for (const auto& [name, typed] : values_) {
+        if (typed.empty())
+            continue;
+        char* end = nullptr;
+        const long long number = std::strtoll(typed.c_str(), &end, 10);
+        if (*end == '\0')
+            out[name] = number;
+        else
+            out[name] = typed;
+    }
+    return out;
+}
+
+const json* talk_view::state(const std::string& name) const {
+    if (shown_.contains("states"))
+        for (const auto& one : shown_["states"])
+            if (one.value("name", std::string()) == name)
+                return &one;
+    return nullptr;
+}
+
+void talk_view::reload() {
+    read_ = true;
+    talks_ = json::array();
+    if (const auto found = app_.run("talk.list", json::object(), false))
+        talks_ = found->value("talks", json::array());
+    if (name_.empty() && !talks_.empty())
+        name_ = talks_[0].value("talk", std::string());
+    talk_.reset();
+    trouble_.clear();
+    shown_ = json::object();
+    warnings_ = json::array();
+    captions_.clear();
+    boxes_.clear();
+    stage_.reset();
+    stage_trouble_.clear();
+    picture_stale_ = true;
+    graph_time_.reset();
+    words_time_.reset();
+    if (name_.empty())
+        return;
+    auto loaded = talk::load(app_.on_.pack, name_);
+    if (!loaded) {
+        trouble_ = loaded.error().message;
+        app_.tell(trouble_);
+        return;
+    }
+    talk_ = std::move(*loaded);
+    shown_ = talk::describe(*talk_);
+    warnings_ = talk::warnings(app_.on_.pack, *talk_);
+    for (const auto& one : shown_["states"])
+        if (one.contains("text"))
+            captions_[one.value("name", std::string())] =
+                talk::captions_of(app_.on_.pack, *talk_, one.value("text", std::string()));
+    if (!state(state_)) {
+        state_.clear();
+        const auto played = talk::play(*talk_, {{}, values(), {}});
+        if (played && !(*played)["steps"].empty())
+            state_ = (*played)["steps"][0].value("state", std::string());
+    }
+    std::error_code error;
+    if (const auto at = fs::last_write_time(app_.on_.pack.dir() / talk_->at.graph_file, error);
+        !error)
+        graph_time_ = at;
+    if (const auto at = fs::last_write_time(app_.on_.pack.dir() / talk_->at.words_file, error);
+        !error)
+        words_time_ = at;
+    play();
+}
+
+void talk_view::watch_files() {
+    const auto now = std::chrono::steady_clock::now();
+    if (!talk_ || now - watched_ < std::chrono::milliseconds(700))
+        return;
+    watched_ = now;
+    std::error_code graph_error, words_error;
+    const auto graph_at =
+        fs::last_write_time(app_.on_.pack.dir() / talk_->at.graph_file, graph_error);
+    const auto words_at =
+        fs::last_write_time(app_.on_.pack.dir() / talk_->at.words_file, words_error);
+    if ((!graph_error && graph_time_ && graph_at != *graph_time_) ||
+        (!words_error && words_time_ && words_at != *words_time_)) {
+        reload();
+        app_.hint_ = tr("talk.hint.changed_outside");
+        app_.hint_bad_ = false;
+    }
+}
+
+void talk_view::open(const std::string& name, const std::string& state) {
+    if (name != name_) {
+        name_ = name;
+        values_.clear();
+        scroll_ = {24, 24};
+    }
+    state_ = state;
+    caption_ = -1;
+    frame_state_ = !state.empty();
+    reload();
+}
+
+void talk_view::select(const std::string& name) {
+    if (!state(name))
+        return;
+    state_ = name;
+    caption_ = -1;
+    picture_stale_ = true;
+    play();
+}
+
+void talk_view::play() {
+    played_ = json::object();
+    if (!talk_ || state_.empty())
+        return;
+    const auto done = talk::play(*talk_, {state_, values(), {}});
+    if (done)
+        played_ = *done;
+    else
+        app_.tell(done.error().message);
+}
+
+void talk_view::take(int pick) {
+    if (!talk_)
+        return;
+    const auto done = talk::play(*talk_, {state_, values(), {pick}});
+    if (!done) {
+        app_.tell(done.error().message);
+        return;
+    }
+    // (What taking it did to the values is kept, so that the talk goes on as it would.)
+    for (const auto& [name, value] : (*done)["values"].items()) {
+        const std::string now = value.is_string() ? value.get<std::string>() : value.dump();
+        if (values_.contains(name) || (now != "0" && !now.empty()))
+            values_[name] = now;
+    }
+    const auto& steps = (*done)["steps"];
+    if (steps.size() > 1 && steps[1].contains("state")) {
+        select(steps[1]["state"].get<std::string>());
+        frame_state_ = true;
+    } else {
+        app_.hint_ = tr("talk.hint.ended");
+        app_.hint_bad_ = false;
+        play();
+        picture_stale_ = true;
+    }
+}
+
+bool talk_view::change(const std::string& command, json args) {
+    args["talk"] = name_;
+    if (!app_.run(command, args))
+        return false;
+    const auto typed = app_.last_command_;
+    reload();
+    app_.last_command_ = typed;
+    app_.can_undo_ = true;
+    app_.scene_stale_ = true;
+    app_.hint_ = tr("hint.changed");
+    app_.hint_bad_ = false;
+    return true;
+}
+
+bool talk_view::field(const char* id, std::string& text, bool many_lines) {
+    const std::string key = name_ + "/" + state_ + "/" + std::to_string(ImGui::GetID(id));
+    std::string held = editing_id_ == key ? editing_ : text;
+    ImGui::SetNextItemWidth(-1);
+    if (many_lines)
+        ImGui::InputTextMultiline(id, &held, ImVec2(-1, ImGui::GetTextLineHeight() * 6),
+                                  ImGuiInputTextFlags_WordWrap);
+    else
+        ImGui::InputText(id, &held);
+    if (ImGui::IsItemActive()) {
+        editing_id_ = key;
+        editing_ = held;
+    }
+    const bool done = ImGui::IsItemDeactivatedAfterEdit();
+    if (ImGui::IsItemDeactivated() && editing_id_ == key)
+        editing_id_.clear();
+    if (done && held != text) {
+        text = held;
+        return true;
+    }
+    return false;
+}
+
+void talk_view::frame() {
+    if (!read_)
+        reload();
+    watch_files();
+    // (The inspector first: a field being typed in is left by a click in another panel, and what
+    // was typed is taken before that panel chooses another state.)
+    inspector();
+    browser();
+    graph();
+    lines();
+    preview();
+}
+
+void talk_view::arrange(ImGuiID space, ImVec2 size) {
+    ImGuiID middle = space;
+    const ImGuiID left =
+        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, 270 / size.x, nullptr, &middle);
+    ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, 460 / (size.x - 270),
+                                                nullptr, &middle);
+    const ImGuiID bottom =
+        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .32f, nullptr, &middle);
+    const ImGuiID under =
+        ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, .58f, nullptr, &right);
+    ImGui::DockBuilderDockWindow(panel("talks").c_str(), left);
+    ImGui::DockBuilderDockWindow(panel("graph").c_str(), middle);
+    ImGui::DockBuilderDockWindow(panel("words").c_str(), bottom);
+    ImGui::DockBuilderDockWindow(panel("call").c_str(), right);
+    ImGui::DockBuilderDockWindow(panel("line").c_str(), under);
+}
+
+void talk_view::browser() {
+    ImGui::Begin(panel("talks").c_str());
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##find", tr("talk.find").c_str(), &find_);
+    heading(app_.font, tr("talk.conversations"));
+    std::string open_it;
+    for (const auto& one : talks_) {
+        const auto name = one.value("talk", std::string());
+        const auto speaker = one.value("speaker", name);
+        if (!contains(name, find_) && !contains(speaker, find_))
+            continue;
+        ImGui::PushStyleColor(ImGuiCol_Text, name == name_ ? colour::cream : colour::text);
+        if (ImGui::Selectable((speaker + "##" + name).c_str(), name == name_) && name != name_)
+            open_it = name;
+        ImGui::PopStyleColor();
+    }
+    if (!open_it.empty()) {
+        open(open_it);
+        ImGui::End();
+        return;
+    }
+    if (!talk_) {
+        dim(talks_.empty() ? tr("talk.none") : trouble_);
+        ImGui::End();
+        return;
+    }
+
+    heading(app_.font, tr("talk.try"));
+    dim(tr("talk.try_words"));
+    bool changed = false;
+    for (const auto& variable : shown_["variables"]) {
+        const auto name = variable.get<std::string>();
+        ImGui::PushID(name.c_str());
+        ImGui::SetNextItemWidth(52);
+        std::string typed = values_.contains(name) ? values_[name] : std::string();
+        if (ImGui::InputTextWithHint("##v", "0", &typed)) {
+            values_[name] = typed;
+            changed = true;
+        }
+        ImGui::SameLine();
+        ImGui::TextUnformatted(name.c_str());
+        ImGui::PopID();
+    }
+    if (ImGui::Button(tr("talk.reset_values").c_str())) {
+        values_.clear();
+        changed = true;
+    }
+    if (changed) {
+        play();
+        picture_stale_ = true;
+    }
+
+    heading(app_.font, tr("talk.checks"));
+    if (warnings_.empty())
+        ImGui::TextColored(ink(colour::sound), "%s", tr("talk.checks_good").c_str());
+    int at = 0;
+    for (const auto& one : warnings_) {
+        const auto in = one.value("state", std::string());
+        const auto words = tr("talk.warn." + one.value("kind", std::string()),
+                              {in, one.value("detail", std::string())});
+        ImGui::PushID(at++);
+        ImGui::PushStyleColor(ImGuiCol_Text, colour::amber);
+        ImGui::Bullet();
+        ImGui::PushTextWrapPos(0);
+        ImGui::TextWrapped("%s", words.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+        if (ImGui::IsItemClicked() && !in.empty()) {
+            select(in);
+            frame_state_ = true;
+        }
+        ImGui::PopID();
+    }
+    ImGui::End();
+}
+
+/// The states as running text, with a mark where one caption ends and the next begins.
+void talk_view::lines() {
+    ImGui::Begin(panel("words").c_str());
+    dim(tr("talk.words_hint"));
+    if (talk_)
+        for (const auto& one : shown_["states"]) {
+            if (!one.contains("text"))
+                continue;
+            const auto name = one.value("name", std::string());
+            const auto text = one.value("text", std::string());
+            if (!contains(name, find_) && !contains(text, find_))
+                continue;
+            std::string marked = text;
+            const auto found = captions_.find(name);
+            std::size_t captions = 0;
+            if (found != captions_.end() && !found->second.empty()) {
+                marked.clear();
+                const auto& broken = found->second;
+                captions = (broken.size() + 1) / 2;
+                for (std::size_t i = 0; i < broken.size(); ++i)
+                    marked += broken[i] + (i + 1 == broken.size() ? "" : i % 2 == 1 ? "  |  " : " ");
+            }
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            const float wide = ImGui::GetContentRegionAvail().x;
+            constexpr float names = 150, counts = 90;
+            const float room = std::max(wide - names - counts, 120.0f);
+            const float high =
+                ImGui::CalcTextSize(marked.c_str(), nullptr, false, room).y + 8;
+            ImGui::PushID(name.c_str());
+            if (ImGui::Selectable("##line", name == state_, 0, ImVec2(wide, high))) {
+                select(name);
+                frame_state_ = true;
+            }
+            ImGui::PopID();
+            ImDrawList* const d = ImGui::GetWindowDrawList();
+            d->AddRectFilled(ImVec2(at.x, at.y), ImVec2(at.x + 3, at.y + high - 4), colour::words);
+            d->AddText(ImVec2(at.x + 10, at.y + 2), colour::dim, name.c_str());
+            d->AddText(nullptr, 0, ImVec2(at.x + names, at.y + 2), colour::text, marked.c_str(),
+                       nullptr, room);
+            if (captions > 0)
+                d->AddText(ImVec2(at.x + wide - counts, at.y + 2),
+                           captions > 3 ? colour::amber : colour::faint,
+                           tr(captions == 1 ? "talk.caption_one" : "talk.caption_many",
+                              {std::to_string(captions)})
+                               .c_str());
+        }
+    ImGui::End();
+}
+
+void talk_view::refresh_picture() {
+    if (!picture_stale_ || !talk_ || state_.empty())
+        return;
+    // (Typing a value would draw at every key: it is drawn once the key is let go.)
+    if (ImGui::GetIO().WantTextInput)
+        return;
+    picture_stale_ = false;
+    stage_trouble_.clear();
+    if (!stage_) {
+        auto made = stage::open(app_.on_.pack, app_.gpu_);
+        if (!made) {
+            stage_trouble_ = made.error().message;
+            return;
+        }
+        stage_ = std::move(*made);
+    }
+    const auto done = show_talk(*stage_, app_.on_.pack, {talk_->at, state_, values(), caption_});
+    if (!done) {
+        stage_trouble_ = done.error().message;
+        return;
+    }
+    showing_ = *done;
+    if (const auto* const picture = stage_->picture())
+        app_.upload(picture_, *picture);
+}
+
+void talk_view::preview() {
+    ImGui::Begin(panel("call").c_str());
+    refresh_picture();
+    if (!talk_) {
+        ImGui::End();
+        return;
+    }
+    if (showing_.captions > 0) {
+        ImGui::BeginDisabled(showing_.caption <= 0);
+        if (ImGui::ArrowButton("##back", ImGuiDir_Left)) {
+            caption_ = showing_.caption - 1;
+            picture_stale_ = true;
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(showing_.caption + 1 >= showing_.captions);
+        if (ImGui::ArrowButton("##on", ImGuiDir_Right)) {
+            caption_ = showing_.caption + 1;
+            picture_stale_ = true;
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        dim(tr("talk.caption_of", {std::to_string(showing_.caption + 1),
+                                   std::to_string(showing_.captions)}));
+    }
+    const ImVec2 room = ImGui::GetContentRegionAvail();
+    if (!stage_trouble_.empty()) {
+        dim(stage_trouble_);
+    } else if (picture_.held && room.x > 0) {
+        const float scale = std::min(room.x / static_cast<float>(picture_.width),
+                                     room.y * 0.75f / static_cast<float>(picture_.height));
+        if (scale > 0)
+            ImGui::Image(reinterpret_cast<ImTextureID>(picture_.held),
+                         ImVec2(static_cast<float>(picture_.width) * scale,
+                                static_cast<float>(picture_.height) * scale));
+    }
+    // the answers, to go on by
+    int picked = -1;
+    if (played_.contains("steps") && !played_["steps"].empty()) {
+        const auto& step = played_["steps"][0];
+        heading(app_.font, tr("talk.offered", {state_}));
+        for (const auto& offer : step.value("offers", json::array())) {
+            const int pick = offer.value("pick", 0);
+            const auto label = offer.value("text", std::string()) + "  >  " +
+                               shown_target(offer.value("target", std::string())) + "##" +
+                               std::to_string(pick);
+            if (ImGui::Button(label.c_str()))
+                picked = pick;
+        }
+        for (const auto& left : step.value("left_out", json::array()))
+            dim(tr("talk.left_out", {left.value("text", std::string()),
+                                     left.value("why", std::string())}));
+    }
+    ImGui::End();
+    if (picked >= 0)
+        take(picked);
+}
+
+void talk_view::inspector() {
+    ImGui::Begin(panel("line").c_str());
+    const json* const found = state(state_);
+    if (!talk_ || !found) {
+        dim(tr("talk.no_state"));
+        ImGui::End();
+        return;
+    }
+    const json one = *found; // (a change reads the conversation again)
+    // At most one change a frame: it is made after the panel is drawn.
+    std::string command;
+    json args = json::object();
+    const auto ask = [&](const std::string& name, json with) {
+        command = name;
+        args = std::move(with);
+    };
+    std::vector<std::string> targets{"$end", "$previous"};
+    for (const auto& s : shown_["states"])
+        targets.push_back(s.value("name", std::string()));
+    const auto target = [&](const char* id, const std::string& now) -> std::optional<std::string> {
+        std::optional<std::string> picked;
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::BeginCombo(id, shown_target(now).c_str())) {
+            for (const auto& name : targets)
+                if (ImGui::Selectable(shown_target(name).c_str(), name == now) && name != now)
+                    picked = name;
+            ImGui::EndCombo();
+        }
+        return picked;
+    };
+
+    ImGui::PushFont(app_.font.bold, 17);
+    std::string name = state_;
+    if (field("##name", name))
+        ask("talk.rename_state", {{"state", state_}, {"to", name}});
+    ImGui::PopFont();
+
+    if (one.contains("text")) {
+        heading(app_.font, tr("talk.says"));
+        std::string text = one.value("lines", std::string());
+        // (Lines broken by the file are shown as one where the captions break them anyway.)
+        if (talk_->caption_width > 0)
+            text = one.value("text", std::string());
+        if (field("##text", text, true))
+            ask("talk.set_words", {{"state", state_}, {"text", text}});
+    }
+
+    bool remember = one.value("remember", false);
+    if (ImGui::Checkbox(tr("talk.remember").c_str(), &remember))
+        ask("talk.set_state", {{"state", state_},
+                               {"values", {{"remember", remember ? json(true) : json()}}}});
+    if (one.contains("continue")) {
+        dim(tr("talk.goes_on"));
+        if (const auto to = target("##continue", one.value("continue", std::string())))
+            ask("talk.set_state", {{"state", state_}, {"values", {{"continue", *to}}}});
+    }
+    std::string does = with_commas(one.value("actions", json::array()));
+    dim(tr("talk.on_entering"));
+    if (field("##enter", does))
+        ask("talk.set_state", {{"state", state_}, {"values", {{"actions", names_of(does)}}}});
+    for (const char* key : {"on_enter", "switch"})
+        if (one.contains(key)) {
+            std::string typed = one.at(key).dump();
+            dim(tr(std::string("talk.") + key));
+            if (field(key, typed)) {
+                if (const auto rules = list_of(typed))
+                    ask("talk.set_state", {{"state", state_}, {"values", {{key, *rules}}}});
+                else
+                    app_.tell(tr("talk.error.not_a_list"));
+            }
+        }
+
+    const json answers = one.value("answers", json::array());
+    heading(app_.font, tr("talk.answers", {std::to_string(answers.size())}));
+    for (std::size_t i = 0; i < answers.size(); ++i) {
+        const auto& answer = answers[i];
+        const bool line = answer.value("kind", std::string()) == "line";
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::TextColored(ink(colour::dim), "%s",
+                           tr(line ? "talk.kind_line" : "talk.kind_button").c_str());
+        ImGui::SameLine(ImGui::GetContentRegionAvail().x - 24);
+        if (ImGui::SmallButton("x"))
+            ask("talk.remove_answer", {{"state", state_}, {"answer", i}});
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", tr("talk.remove_answer").c_str());
+        const auto set = [&](const char* key, json value) {
+            ask("talk.set_answer",
+                {{"state", state_}, {"answer", i}, {"values", {{key, std::move(value)}}}});
+        };
+        std::string text = answer.value("text", std::string());
+        if (field("##answer", text))
+            set("text", text);
+        if (const auto to = target("##target", answer.value("target", std::string())))
+            set("target", *to);
+        if (ImGui::TreeNode(tr("talk.more").c_str())) {
+            std::string actions = with_commas(answer.value("actions", json::array()));
+            dim(tr("talk.does"));
+            if (field("##does", actions))
+                set("actions", names_of(actions));
+            for (const char* key : {"when", "effects"}) {
+                if (!line && std::string_view(key) == "when")
+                    continue;
+                std::string typed = answer.contains(key) ? answer.at(key).dump() : std::string();
+                dim(tr(std::string("talk.") + key));
+                if (field(key, typed)) {
+                    if (const auto rules = list_of(typed))
+                        set(key, *rules);
+                    else
+                        app_.tell(tr("talk.error.not_a_list"));
+                }
+            }
+            ImGui::TreePop();
+        }
+        ImGui::Separator();
+        ImGui::PopID();
+    }
+    if (one.contains("text")) {
+        const auto add = [&](const char* kind) {
+            ask("talk.add_answer",
+                {{"state", state_},
+                 {"kind", kind},
+                 {"values", {{"text", tr("talk.new_answer")}, {"target", "$end"}}}});
+        };
+        if (ImGui::Button(tr("talk.add_line").c_str()))
+            add("line");
+        ImGui::SameLine();
+        if (ImGui::Button(tr("talk.add_button").c_str()))
+            add("button");
+    }
+    ImGui::Dummy(ImVec2(0, 8));
+    if (ImGui::Button(tr("talk.remove_state").c_str()))
+        ask("talk.remove_state", {{"state", state_}});
+    ImGui::End();
+
+    if (command.empty())
+        return;
+    const std::string renamed =
+        command == "talk.rename_state" ? args.value("to", std::string()) : std::string();
+    const std::string was = state_;
+    if (!renamed.empty())
+        state_ = renamed;
+    if (!change(command, args) && !renamed.empty())
+        state_ = was, play();
+}
+
+} // namespace starspeed::studio

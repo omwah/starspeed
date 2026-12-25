@@ -267,6 +267,38 @@ void world::move(int slot, std::vector<vec64> points, bool smooth, std::int64_t 
     e->place = std::move(t);
 }
 
+void world::curve(int slot, const vec64& to, const std::optional<vec64>& leaving,
+                  const vec64& arriving, std::int64_t ticks, bool nose, std::int64_t now) {
+    auto* e = at_slot(slot);
+    if (!e || e->system)
+        return;
+    place_track t;
+    t.what = place_track::kind::curve;
+    t.from = e->at;
+    t.points = {held_place(to)};
+    // Where the body is was found at the tick last stepped to, which is the one before `now` for
+    // a script's call: the curve begins then, and still ends `ticks` after `now`, so that a body
+    // that is moving does not stand still for a tick at the join.
+    t.begun = std::min(stepped_, now);
+    t.leaving = leaving ? *leaving : going(slot, t.begun);
+    t.arriving = arriving;
+    t.ticks = std::max<std::int64_t>(ticks, 1) + (now - t.begun);
+    t.nose = nose;
+    e->place = std::move(t);
+}
+
+vec64 world::going(int slot, std::int64_t now) const {
+    const auto* e = at_slot(slot);
+    if (!e)
+        return {};
+    if (e->place.what == place_track::kind::curve)
+        return curve_going(e->place, now, rate_);
+    if (e->place.what == place_track::kind::velocity)
+        return e->place.per_second;
+    const vec64 step = went(slot);
+    return {step.x * rate_, step.y * rate_, step.z * rate_};
+}
+
 void world::velocity(int slot, const vec64& per_second, std::int64_t now) {
     auto* e = at_slot(slot);
     if (!e || e->system)
@@ -532,6 +564,12 @@ void world::step(std::int64_t now) {
                 if (const auto way = facing_toward(e.at, along(t.points, t.smooth, next)))
                     e.angles = {(*way)[0], (*way)[1], 0};
             }
+        } else if (t.what == place_track::kind::curve) {
+            e.at = held_place(curve_at(t, now, rate_));
+            // (The nose along the way it goes; where it comes to rest, as it last was.)
+            if (t.nose)
+                if (const auto way = facing_toward({}, curve_going(t, now, rate_)))
+                    e.angles = {(*way)[0], (*way)[1], 0};
         } else if (t.what == place_track::kind::velocity) {
             const std::int64_t gone = std::max<std::int64_t>(0, now - t.begun);
             // (Each axis from where it began, by the ticks gone: no sum of steps to wander.)

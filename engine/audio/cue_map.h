@@ -171,15 +171,18 @@ public:
     /// mixer too. The tunes keep their time by the audio rendered, not by `tick`.)
     void play_mt32(file_reader read);
 
-    /// Plays the cue of this name.
-    void play(std::string_view name);
+    /// Plays the cue of this name, a recording or a MIDI file rising over `fade_in` seconds (the
+    /// driver's and the MT-32's start at once).
+    void play(std::string_view name, double fade_in = 0);
     /// Whether the map has a cue of this name.
     bool has_cue(std::string_view name) const { return map_.find(name) != nullptr; }
     /// Plays the cue of this name and says which voice of the mixer it is, so that it can be
     /// stopped later (a looping effect is stopped by nothing else but a stop of everything). 0
     /// when no voice was started: the name has no cue, the cue plays from a driver, the effects
     /// are switched off or there is no room for it among the voices.
-    voice_id play_voice(std::string_view name);
+    voice_id play_voice(std::string_view name, double fade_in = 0);
+    /// Fades the tune playing out over `seconds` (the MT-32's own tunes over one second).
+    void fade_out_music(double seconds);
     /// Fades the voice `play_voice` returned out over `fade_seconds` (20 to 40 ms keeps it from
     /// clicking) and stops it; at once for 0 or less. A voice that has ended is left alone.
     void stop_voice(voice_id id, double fade_seconds);
@@ -222,9 +225,10 @@ public:
 private:
     /// Plays a cue from its first source that can play now; `voice`, if given, is the effect voice
     /// that started (0 if none did).
-    void send(const cue& c, voice_id* voice = nullptr);
+    void send(const cue& c, voice_id* voice = nullptr, double fade_in = 0);
     /// Plays a cue from one source; false if it cannot play now.
-    bool start(const cue& c, const cue_source& source, voice_id* voice = nullptr);
+    bool start(const cue& c, const cue_source& source, voice_id* voice = nullptr,
+               double fade_in = 0);
     /// A recording read and decoded (once), or null if it cannot be.
     std::shared_ptr<const sample_clip> recording(const std::string& file);
     /// A MIDI file played on the SoundFont (once), or null if it cannot be.

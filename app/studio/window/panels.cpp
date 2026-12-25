@@ -2,6 +2,7 @@
 
 #include "studio/window/app.h"
 #include "studio/window/strings.h"
+#include "studio/window/talk_view.h"
 
 #include <algorithm>
 #include <cctype>
@@ -120,18 +121,30 @@ void app::menu_and_transport() {
                 reset_layout_ = true;
             ImGui::EndMenu();
         }
-        // the workspaces: the first only is built
+        // the workspaces
         ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() / 2 - 150));
-        ImGui::MenuItem(tr("workspace.scene").c_str(), nullptr, true);
-        for (const char* key : {"workspace.room", "workspace.talk", "workspace.encounter"}) {
+        if (ImGui::MenuItem(tr("workspace.scene").c_str(), nullptr, space_ == workspace::scene))
+            space_ = workspace::scene;
+        if (ImGui::MenuItem(tr("workspace.talk").c_str(), nullptr, space_ == workspace::talk) &&
+            space_ != workspace::talk)
+            show_talk();
+        if (ImGui::MenuItem(tr("workspace.room").c_str(), nullptr, space_ == workspace::room) &&
+            space_ != workspace::room)
+            open_room({});
+        for (const char* key : {"workspace.encounter"}) {
             ImGui::BeginDisabled();
             ImGui::MenuItem(tr(key).c_str());
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                 ImGui::SetTooltip("%s", tr("workspace.not_built").c_str());
         }
-        const std::string where =
-            pack_name_ + (scene_.empty() ? std::string() : "   scenes/3d/" + scene_);
+        std::string where = pack_name_;
+        if (space_ == workspace::talk && !talk_->chosen().empty())
+            where += "   dialog/" + talk_->chosen();
+        else if (space_ == workspace::room && !room_->room().empty())
+            where += "   rooms/" + room_->room();
+        else if (space_ == workspace::scene && !scene_.empty())
+            where += "   scenes/3d/" + scene_;
         ImGui::SetCursorPosX(ImGui::GetWindowWidth() - ImGui::CalcTextSize(where.c_str()).x - 12);
         ImGui::TextUnformatted(where.c_str());
         ImGui::EndMainMenuBar();
@@ -146,42 +159,60 @@ void app::menu_and_transport() {
                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
     constexpr float h = 30;
-    if (sign_button("start", icon::start, ImVec2(34, h), false, tr("transport.to_start").c_str())) {
-        playing_ = false;
-        seek(0);
-    }
-    ImGui::SameLine(0, 4);
-    if (sign_button("play", playing_ ? icon::pause : icon::play, ImVec2(50, h), playing_,
-                    tr("transport.play").c_str()))
-        play_or_pause();
-    ImGui::SameLine(0, 4);
-    if (sign_button("loop", icon::loop, ImVec2(34, h), loop_, tr("transport.loop").c_str()))
-        loop_ = !loop_;
+    const bool timed = space_ == workspace::scene;
+    // (The transport and the tempo are the scene's: a talk and a room have neither.)
+    ImGui::BeginGroup();
+    if (space_ == workspace::talk) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::cream), "%s",
+                           tr("talk.title").c_str());
+        ImGui::SameLine(0, 24);
+    } else if (timed) {
+        if (sign_button("start", icon::start, ImVec2(34, h), false,
+                        tr("transport.to_start").c_str())) {
+            playing_ = false;
+            seek(0);
+        }
+        ImGui::SameLine(0, 4);
+        if (sign_button("play", playing_ ? icon::pause : icon::play, ImVec2(50, h), playing_,
+                        tr("transport.play").c_str()))
+            play_or_pause();
+        ImGui::SameLine(0, 4);
+        if (sign_button("loop", icon::loop, ImVec2(34, h), loop_, tr("transport.loop").c_str()))
+            loop_ = !loop_;
+        ImGui::SameLine(0, 8);
+        bool sound = !muted_;
+        if (ImGui::Checkbox(tr("transport.sound").c_str(), &sound))
+            muted_ = !sound;
 
-    // the moment: bar, beat and tick of the beat
-    const double beat = ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
-    const auto beats = static_cast<long long>(std::floor(static_cast<double>(tick_) / beat));
-    const auto rest = tick_ - std::llround(static_cast<double>(beats) * beat);
-    ImGui::SameLine(0, 16);
-    ImGui::PushFont(font.mono, 22);
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::cream), "%lld.%lld.%02lld",
-                       beats / 4 + 1, beats % 4 + 1,
-                       static_cast<long long>(std::max<std::int64_t>(rest, 0)));
-    ImGui::PopFont();
-    ImGui::SameLine(0, 12);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
-                       tr("transport.moment",
-                          {seconds(tick_), std::to_string(tick_), std::to_string(timeline_.length)})
-                           .c_str());
-    ImGui::SameLine(0, 24);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
-                       tr("transport.tempo").c_str());
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(56);
-    ImGui::DragFloat("##tempo", &beats_a_minute_, 1, 30, 240, "%.0f");
-    ImGui::SameLine(0, 24);
+        // the moment: bar, beat and tick of the beat
+        const double beat = ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
+        const auto beats = static_cast<long long>(std::floor(static_cast<double>(tick_) / beat));
+        const auto rest = tick_ - std::llround(static_cast<double>(beats) * beat);
+        ImGui::SameLine(0, 16);
+        ImGui::PushFont(font.mono, 22);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::cream), "%lld.%lld.%02lld",
+                           beats / 4 + 1, beats % 4 + 1,
+                           static_cast<long long>(std::max<std::int64_t>(rest, 0)));
+        ImGui::PopFont();
+        ImGui::SameLine(0, 12);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                           tr("transport.moment", {seconds(tick_), std::to_string(tick_),
+                                                   std::to_string(timeline_.length)})
+                               .c_str());
+        ImGui::SameLine(0, 24);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                           tr("transport.tempo").c_str());
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(56);
+        ImGui::DragFloat("##tempo", &beats_a_minute_, 1, 30, 240, "%.0f");
+        // (A timeline scene's tempo is its own, and is changed in it.)
+        if (ImGui::IsItemDeactivatedAfterEdit() && !model_.is_null())
+            edit("timeline.set", {{"tempo", std::llround(beats_a_minute_)}});
+        ImGui::SameLine(0, 24);
+    }
     ImGui::BeginDisabled(!can_undo_);
     if (ImGui::Button(tr("button.undo").c_str(), ImVec2(0, h - 2)))
         undo();
@@ -191,6 +222,7 @@ void app::menu_and_transport() {
     if (ImGui::Button(tr("button.redo").c_str(), ImVec2(0, h - 2)))
         redo();
     ImGui::EndDisabled();
+    ImGui::EndGroup();
 
     // on the right: saving, the checker, the game
     const std::string checked = problems_.empty()
@@ -224,11 +256,12 @@ void app::menu_and_transport() {
         ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
     ImGui::SameLine(0, 8);
-    ImGui::BeginDisabled(scene_.empty() || unsaved);
+    ImGui::BeginDisabled(unsaved || (space_ == workspace::talk) ||
+                         (timed ? scene_.empty() : room_->room().empty()));
     ImGui::PushStyleColor(ImGuiCol_Button, colour::cream);
     ImGui::PushStyleColor(ImGuiCol_Text, colour::back);
     if (ImGui::Button(tr("button.play_in_game").c_str(), ImVec2(0, h - 2)))
-        play_in_game();
+        space_ == workspace::room ? room_->play_in_game() : play_in_game();
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
     ImGui::End();
@@ -251,7 +284,9 @@ void app::hint_bar() {
     std::string hint = hint_;
     std::replace(hint.begin(), hint.end(), '\n', ' ');
     if (hint.empty())
-        hint = tr("hint.start");
+        hint = tr(space_ == workspace::talk   ? "talk.hint.start"
+                  : space_ == workspace::room ? "rooms.hint"
+                                              : "hint.start");
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(hint_bad_ ? colour::bad : colour::text), "%s",
                        hint.c_str());
     if (!last_command_.empty()) {
@@ -270,6 +305,20 @@ void app::hint_bar() {
     ImGui::End();
 }
 
+void app::arrange_scene(ImGuiID space, ImVec2 size) {
+    ImGuiID middle = space;
+    const ImGuiID left =
+        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, 264 / size.x, nullptr, &middle);
+    const ImGuiID bottom =
+        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .44f, nullptr, &middle);
+    const ImGuiID right =
+        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, 332 / (size.x - 264), nullptr, &middle);
+    ImGui::DockBuilderDockWindow(panel("browser").c_str(), left);
+    ImGui::DockBuilderDockWindow(panel("playlist").c_str(), bottom);
+    ImGui::DockBuilderDockWindow(panel("inspector").c_str(), right);
+    ImGui::DockBuilderDockWindow(panel("preview").c_str(), middle);
+}
+
 void app::dock() {
     const ImGuiViewport* const view = ImGui::GetMainViewport();
     const ImVec2 at(view->WorkPos.x, view->WorkPos.y + top_height);
@@ -284,24 +333,27 @@ void app::dock() {
                      ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
-    const ImGuiID space = ImGui::GetID("dock");
+    // (In the order of `workspace`.)
+    const ImGuiID spaces[] = {ImGui::GetID("dock"), ImGui::GetID("dock_talk"),
+                              ImGui::GetID("dock_room")};
+    const ImGuiID space = spaces[static_cast<int>(space_)];
+    // (The other workspaces' arrangements are kept while they are not shown. One not made yet is
+    // left alone: keeping it would make it empty, and its panels would then float.)
+    for (const ImGuiID other : spaces)
+        if (other != space && ImGui::DockBuilderGetNode(other))
+            ImGui::DockSpace(other, ImVec2(0, 0), ImGuiDockNodeFlags_KeepAliveOnly);
     // (A layout the player arranged is kept; else, and when asked, the first one is made.)
-    if (reset_layout_ || (first_frame_ && !ImGui::DockBuilderGetNode(space))) {
+    if (reset_layout_ || !ImGui::DockBuilderGetNode(space)) {
         reset_layout_ = false;
         ImGui::DockBuilderRemoveNode(space);
         ImGui::DockBuilderAddNode(space, ImGuiDockNodeFlags_DockSpace);
         ImGui::DockBuilderSetNodeSize(space, size);
-        ImGuiID middle = space;
-        const ImGuiID left =
-            ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, 264 / size.x, nullptr, &middle);
-        const ImGuiID bottom =
-            ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .44f, nullptr, &middle);
-        const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right,
-                                                          332 / (size.x - 264), nullptr, &middle);
-        ImGui::DockBuilderDockWindow(panel("browser").c_str(), left);
-        ImGui::DockBuilderDockWindow(panel("playlist").c_str(), bottom);
-        ImGui::DockBuilderDockWindow(panel("inspector").c_str(), right);
-        ImGui::DockBuilderDockWindow(panel("preview").c_str(), middle);
+        if (space_ == workspace::talk)
+            talk_view::arrange(space, size);
+        else if (space_ == workspace::room)
+            room_view::arrange(space, size);
+        else
+            arrange_scene(space, size);
         ImGui::DockBuilderFinish(space);
     }
     ImGui::DockSpace(space, ImVec2(0, 0), ImGuiDockNodeFlags_NoWindowMenuButton);
@@ -329,6 +381,13 @@ void app::browser() {
                 row(one.name, "scene" + one.name, colour::screen, one.name == scene_) &&
                 one.name != scene_)
                 open_scene(one.name);
+    ImGui::BeginDisabled(on_.pack.unsaved());
+    if (ImGui::Button(tr("browser.new_timeline").c_str(), ImVec2(-1, 0))) {
+        naming_ = true;
+        new_name_.clear();
+        copy_set_ = !scene_.empty();
+    }
+    ImGui::EndDisabled();
 
     if (set_.is_object()) {
         const json bodies = set_.value("bodies", json::array());
@@ -521,7 +580,9 @@ void app::inspector() {
             held = cameras[chosen_.name], member = &held;
     }
 
-    if (member) {
+    if (chosen_.what == selection::kind::clip && !model_.is_null()) {
+        clip_inspector();
+    } else if (member) {
         const bool camera = chosen_.what == selection::kind::camera;
         title(camera ? colour::camera : body_colour(*member), chosen_.name,
               tr(camera ? "inspector.camera_of" : "inspector.body_of", {scene_}));

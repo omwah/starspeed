@@ -206,7 +206,9 @@ void screen::play_sounds(ui::screen_context& ctx) {
         case sound_order::kind::start:
             if (order.cue.empty())
                 break; // (a name the game has no sound of)
-            if (const auto voice = ctx.start_voice(order.cue); voice != 0) {
+            if (const auto voice =
+                    ctx.start_voice(order.cue, static_cast<double>(order.fade_ticks) / rate);
+                voice != 0) {
                 voices_[order.handle] = voice;
                 sound_ = ctx.sound;
             }
@@ -217,9 +219,16 @@ void screen::play_sounds(ui::screen_context& ctx) {
                 voices_.erase(at);
             }
             break;
-        case sound_order::kind::music:
-            ctx.play(order.cue == "stop" ? cues::silence : std::string_view(order.cue));
+        case sound_order::kind::music: {
+            const double seconds = static_cast<double>(order.fade_ticks) / rate;
+            if (order.cue != "stop")
+                ctx.play(order.cue, seconds);
+            else if (seconds > 0)
+                ctx.fade_music(seconds);
+            else
+                ctx.play(cues::silence);
             break;
+        }
         }
     }
     // (A voice that has ended by itself is let go.)

@@ -476,10 +476,10 @@ void cue_player::stop_recordings_for(std::string_view name) {
     }
 }
 
-void cue_player::play(std::string_view name) {
+void cue_player::play(std::string_view name, double fade_in) {
     stop_recordings_for(name);
     if (const auto* c = map_.find(name))
-        send(*c);
+        send(*c, nullptr, fade_in);
     else
         tell(name);
 }
@@ -492,11 +492,18 @@ void cue_player::play_number(int effect) {
         driver_.play(effect);
 }
 
-voice_id cue_player::play_voice(std::string_view name) {
+void cue_player::fade_out_music(double seconds) {
+    fade_mt32_tune();
+    if (mixer_)
+        mixer_->fade_music(seconds);
+    closing_left_.reset();
+}
+
+voice_id cue_player::play_voice(std::string_view name, double fade_in) {
     stop_recordings_for(name);
     voice_id voice = 0;
     if (const auto* c = map_.find(name))
-        send(*c, &voice);
+        send(*c, &voice, fade_in);
     else
         tell(name);
     return voice;
@@ -511,13 +518,13 @@ bool cue_player::voice_playing(voice_id id) const {
     return mixer_ && mixer_->effect_playing(id);
 }
 
-void cue_player::send(const cue& c, voice_id* voice) {
+void cue_player::send(const cue& c, voice_id* voice, double fade_in) {
     for (const auto& source : c.sources)
-        if (start(c, source, voice))
+        if (start(c, source, voice, fade_in))
             return;
 }
 
-bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice) {
+bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice, double fade_in) {
     if (const auto* d = std::get_if<driver_source>(&source)) {
         if (d->device != "any" && d->device != driver_.device())
             return false;
@@ -546,6 +553,7 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice) 
     voice_settings how;
     how.volume = c.volume;
     how.priority = c.priority;
+    how.fade_in = fade_in;
     std::optional<std::uint32_t> length;
     if (const auto* r = std::get_if<recording_source>(&source)) {
         clip = recording(r->file);

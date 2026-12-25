@@ -5,9 +5,12 @@
 #include "games/wide/room/room_set.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "pack/pack_tool.h"
+#include "studio/core/command_table.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/preview.h"
+#include "studio/core/talk.h"
+#include "studio/core/talk_commands.h"
 
 #include <algorithm>
 #include <cctype>
@@ -56,6 +59,8 @@ std::string utf8(const fs::path& path) {
 
 // ---- what the pack holds -------------------------------------------------------------------
 
+} // namespace
+
 core::result<std::string> text_of(const project& pack, const std::string& path) {
     auto text = pack.read(path);
     if (!text)
@@ -64,6 +69,8 @@ core::result<std::string> text_of(const project& pack, const std::string& path) 
         return missing("The pack has no file named " + path + ".");
     return std::move(**text);
 }
+
+namespace {
 
 /// The manifest of the pack.
 core::result<games::pack::pack_manifest> manifest_of(const project& pack) {
@@ -199,7 +206,8 @@ core::result<void> keeps_names(const project& pack, const std::string& path,
     return {};
 }
 
-/// Holds the change of the files of `after` as one step, and says what it did.
+} // namespace
+
 result hold(studio_session& on, const std::string& command,
             std::vector<std::pair<std::string, std::string>> after) {
     step change{command, on.author, {}};
@@ -220,6 +228,8 @@ result hold(studio_session& on, const std::string& command,
         return std::unexpected(ok.error());
     return json{{"changed", changed}};
 }
+
+namespace {
 
 /// The place in a set file of the body or camera `id` (empty: the set has none).
 core::result<std::string> member_of(std::string_view text, const std::string& list,
@@ -603,23 +613,6 @@ json names_of(const step& s) {
 
 // ---- the table -----------------------------------------------------------------------------
 
-enum class type { text, whole, object, list, any };
-
-struct argument {
-    std::string_view name;
-    type kind;
-    bool required;
-    std::string_view what;
-};
-
-struct command {
-    std::string_view name;
-    bool changes;
-    std::string_view what;
-    std::vector<argument> takes;
-    result (*run)(studio_session&, const std::string&, const json&);
-};
-
 std::string text_arg(const json& args, const char* key) {
     return args.contains(key) ? args[key].get<std::string>() : std::string();
 }
@@ -627,6 +620,11 @@ std::string text_arg(const json& args, const char* key) {
 /// A change at a place of any set file.
 result edit_set(studio_session& on, const std::string& name, const json& args, const json* value) {
     const std::string file = text_arg(args, "file");
+    // (A conversation is two files that must agree: only its own commands write them.)
+    if (talk::is_talk_file(file))
+        return core::fail(core::errc::invalid,
+                          file + " is part of a conversation, which this command does not write. "
+                                 "Use the talk. commands, such as talk.set_words.");
     const auto text = text_of(on.pack, file);
     if (!text)
         return std::unexpected(text.error());
@@ -655,7 +653,7 @@ const std::vector<command>& commands() {
         drawn.push_back({"tick", type::any, false, "the tick, or a list of them (70 a second)"});
         drawn.push_back(
             {"out", type::text, true, "the .png file (with several ticks, _<tick> is added)"});
-        return std::vector<command>{
+        std::vector<command> made{
             {"describe",
              false,
              "the commands and their arguments",
@@ -830,6 +828,9 @@ const std::vector<command>& commands() {
                  on.pack.discard();
                  return json::object();
              }}};
+        add_timeline_commands(made);
+        add_room_commands(made);
+        return made;
     }();
     return all;
 }
@@ -839,6 +840,7 @@ std::string_view type_words(type kind) {
            : kind == type::whole  ? "whole number"
            : kind == type::object ? "object"
            : kind == type::list   ? "list"
+           : kind == type::flag   ? "true or false"
                                   : "any";
 }
 
@@ -847,6 +849,7 @@ bool is_of(const json& value, type kind) {
            : kind == type::whole  ? value.is_number_integer()
            : kind == type::object ? value.is_object()
            : kind == type::list   ? value.is_array()
+           : kind == type::flag   ? value.is_boolean()
                                   : true;
 }
 
@@ -882,10 +885,14 @@ json command_list() {
         out.push_back(
             {{"command", c.name}, {"changes", c.changes}, {"what", c.what}, {"args", takes}});
     }
+    for (auto& one : talk::command_list())
+        out.push_back(std::move(one));
     return json{{"commands", out}};
 }
 
 result run_command(studio_session& on, const std::string& name, const json& args) {
+    if (name.starts_with("talk."))
+        return talk::run_command(on, name, args);
     const auto& all = commands();
     const auto found = std::ranges::find_if(all, [&](const command& c) { return c.name == name; });
     if (found == all.end())
