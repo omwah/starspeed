@@ -25,16 +25,14 @@ local PLACES = { "desk", "window", "seed", "hatch" }
 local NEAR, GONE, DOWN = 330, 420, 2.5
 -- How far from the Warden's feet the pilot stands to talk.
 local TALKS_AT = 205
+-- How long it takes to look about, as it does now and then where it stays.
+local LOOK = 222
 -- The ground each keeps about its feet, that neither walks through the other.
 local GROUND = { 95, 32 }
 
 -- The pilots the player chooses among, by the number of the choice, which mod.long-ebb.pilot keeps (none made: the
 -- first). Each is a costume of sprites/, any of which walks the bridge as the others do.
 local PILOTS = { "bridge_pilot_1", "bridge_pilot_2", "bridge_pilot_3" }
-
--- What the Warden wears: until its own figure walks, a pilot's stands in for it, another than the player's.
-local WARDEN_WEARS = "bridge_pilot_2"
-local STANDS_IN = { bridge_pilot_2 = "bridge_pilot_3" }
 
 -- What is said at the things of the bridge, by the pilot where it is not the Warden's.
 local LINES = {
@@ -57,9 +55,7 @@ local LINES = {
 ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
                     talks = { warden = { by = "warden", species = WARDEN } } }, function(r)
   local pilot, warden = r.player(), r.actor("warden")
-  local suit = PILOTS[ss.vars.get("mod.long-ebb.pilot")] or PILOTS[1]
-  pilot:dress(suit)
-  warden:dress(suit == WARDEN_WEARS and STANDS_IN[suit] or WARDEN_WEARS)
+  pilot:dress(PILOTS[ss.vars.get("mod.long-ebb.pilot")] or PILOTS[1])
   pilot:keep_ground(GROUND[1], GROUND[2])
   warden:keep_ground(GROUND[1], GROUND[2])
 
@@ -142,9 +138,20 @@ ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
       if here then
         local place = ROUNDS[here]
         local left = place.stay + r.random(place.stay)
+        local looks = 150 + r.random(250) -- (when it next looks about, for LOOK ticks)
         warden:face(place.face)
         while left > 0 do
-          if goes_on(5) then left = left - 5 else warden:face(place.face) end
+          if goes_on(5) then
+            left, looks = left - 5, looks - 5
+            if looks <= 0 and looks > -5 then warden:play("look_" .. place.face) end
+            if looks <= -LOOK then
+              looks = 250 + r.random(400)
+              warden:face(place.face)
+            end
+          else
+            looks = 150 + r.random(250)
+            warden:face(place.face)
+          end
         end
       end
       local last = here

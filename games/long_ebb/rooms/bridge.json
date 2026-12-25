@@ -210,6 +210,6 @@
   "scale": {"far": [523, 61], "near": [1043, 100]},
   "actors": [
     {"id": "pilot", "costume": "bridge_pilot_1", "at": [179, 665], "facing": "s", "speed": 290, "player": true},
-    {"id": "warden", "name": "The Warden", "costume": "bridge_pilot_2", "at": [960, 768], "facing": "s", "speed": 190}
+    {"id": "warden", "name": "The Warden", "costume": "bridge_warden", "at": [960, 768], "facing": "s", "speed": 167}
   ]
 }

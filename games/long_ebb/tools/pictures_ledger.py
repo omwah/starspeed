@@ -44,6 +44,13 @@ def entries():
         for end in ("png", "json"):
             out.append(("sprites/bridge_pilot_%d.%s" % (k, end), "tools/bridge_pilot_sheets.py", cmd,
                         figure + ["tools/suit_%s.py" % suit.lower()], None))
+    body = ["tools/warden_body/%s" % n for n in ("bridge_warden.py", "bridge_warden_sheet.py", "warden_frames.py", "figure.py", "eyes.py",
+                                                 "poses.py", "shots.py", "lib/warden.py", "lib/parts.py", "lib/mouth_track.py")]
+    for end in ("png", "json"):
+        out.append(("sprites/bridge_warden.%s" % end, "tools/warden_body/bridge_warden_sheet.py",
+                    BLENDER + "tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && "
+                              "python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .",
+                    body + ["tools/%s" % n for n in ("sdf.py", "blend.py", "quantise.py", "palette.json", "bridge_room.py")], None))
     # the engine room's fans turning: the room built again for each step, with the room's own seed
     out.append(("pictures/room_fans.png", "tools/pictures.py",
                 BLENDER + "tools/rooms.py -- room_fans tools/build && python3 tools/pictures.py tools/build . room_fans",

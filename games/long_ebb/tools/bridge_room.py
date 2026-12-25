@@ -11,7 +11,7 @@ the camera puts it. Move a thing here and its picture, its area, its place to st
 
 The room is made for people, 2.45 units tall. The Warden walks about it as the pilot does (scripts/bridge.lua), so its
 desk (warden.py's, brought down to a person's height) is scenery like the rest, to stand behind. WARDEN is the costume
-it wears; until its own figure walks, one of the pilots' stands in for it. The player chooses one of three pilots
+it wears, which tools/warden_body makes in this room's camera and light. The player chooses one of three pilots
 (PILOTS), which bridge_pilots.py renders with this room's camera and light and bridge_pilot_sheets.py packs.
 """
 import json
@@ -136,10 +136,10 @@ MENDING_HOLE = [(MENDING["x"] + sx * (MENDING["w"] / 2 + 0.15), MENDING["y"] + s
                 for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
 # ---------------------------------------------------------------------------------------------
-# The Warden: the costume it wears (a pilot's stands in for it), and how fast it walks
+# The Warden: the costume it wears (tools/warden_body), and the speed its walk is timed for
 
-WARDEN = "bridge_pilot_2"
-WARDEN_SPEED = 190
+WARDEN = "bridge_warden"
+WARDEN_SPEED = 167
 
 # ---------------------------------------------------------------------------------------------
 # The pilots the player chooses among, by the number of the choice (from 1), and the frame each is rendered in
@@ -754,7 +754,7 @@ def main():
             f.write(want)
     with open(os.path.join(game, "scripts", "bridge.lua"), encoding="utf-8") as f:
         script = f.read()
-    wants = ["local AT_DESK = { %d, %d }" % tuple(at(*DESK)), 'local WARDEN_WEARS = "%s"' % WARDEN]
+    wants = ["local AT_DESK = { %d, %d }" % tuple(at(*DESK))]
     wants += ['%s = { at = { %d, %d }, face = "%s"' % ((name,) + tuple(at(*place)) + (way,)) for name, place, way in ROUNDS]
     for want in wants:
         if want not in script:

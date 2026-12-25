@@ -953,8 +953,12 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
   them: the desk is that of `warden.py` brought down to a person's height.
 - **The Warden walks.** It is an actor as the pilot is, so its costume needs the same tags (`stand_`, `walk_` and `talk_`
   of s, n and e, the last mirrored) and no desk in its frames: the desk is in the room's picture, with an outline that hides who
-  stands behind it. One of the pilots' costumes stands in for it. A new costume is named in `bridge_room.py` (`WARDEN`,
-  with the speed its walk is timed for) and in `scripts/bridge.lua` (`WARDEN_WEARS`, and nothing left in `STANDS_IN`).
+  stands behind it. `tools/warden_body/` makes its costume, `sprites/bridge_warden`: the whole figure, with its own head
+  (`lib/warden.py`; the calls' is `tools/warden.py`), and besides the tags every costume has, `look_`, `open_` and
+  `nod_`. Its walk is timed for a speed of 167 (`WARDEN_SPEED`).
+
+      blender --background --factory-startup --python "$PWD/tools/warden_body/bridge_warden.py" -- "$PWD/tools/build/warden_body" frames
+      python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .
 - **Three pilots.** `scripts/bridge.lua` gives the pilot one of the costumes `sprites/bridge_pilot_1` to `_3`, by the
   variable `mod.long-ebb.pilot`. Their walks are timed for a speed of 290. The sheets are in each suit's first colour
   scheme (`--worn 1`); the schemes are in `tools/pilot_schemes.json`, and without `--worn` a sheet keeps the three colours
