@@ -12,6 +12,7 @@
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "wide/formats/gltf_read.h"
+#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cctype>
@@ -235,9 +236,38 @@ private:
                 present::glow_each_lamp(made);
             present::raise_decals(made, entry.decal_gap * entry.scale);
             made.closed = entry.closed;
+            if (!entry.ball.empty())
+                make_ball(made, entry.ball, path);
             models.push_back(std::move(made));
         }
         return models;
+    }
+
+    /// Puts the ball painted from the picture `file` in the place of `made`, which the list `list`
+    /// names it for; where the picture cannot be had, says why and leaves the mesh as it is.
+    void make_ball(present::mesh_model& made, const std::string& file,
+                   const std::string& list) const {
+        float radius = 0;
+        for (const auto& part : made.parts)
+            for (const auto& p : part.points)
+                radius = std::max(radius, std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z));
+        const auto refused = [&](const std::string& why) {
+            std::fprintf(stderr,
+                         "warning: %s: the ball's picture models/%s cannot be used: %s. The mesh "
+                         "is drawn in its place.\n",
+                         list.c_str(), file.c_str(), why.c_str());
+        };
+        const auto bytes = files_->read("models/" + file);
+        if (!bytes)
+            return refused(bytes.error().message);
+        const auto picture = formats::decode_png(*bytes);
+        if (!picture)
+            return refused(picture.error().message);
+        auto ball = present::make_ball_model(*picture, radius);
+        if (!ball)
+            return refused(ball.error().message);
+        ball->glows = made.glows;
+        made = std::move(*ball);
     }
 
     const vfs::vfs* files_;

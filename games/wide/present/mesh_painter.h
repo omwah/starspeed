@@ -67,6 +67,11 @@ struct mesh_model {
     /// box is in front of what the original draws (a model the eye may be inside shows all its
     /// faces). Needs `box`.
     bool closed = false;
+    /// A smooth ball painted from a picture (`make_ball_model`): its radius in model units, about
+    /// the model's origin. The software painter draws it pixel by pixel and the GPU's from the
+    /// model's one part, looking the colours up in `textures`, which are the picture's levels
+    /// (`ball_levels`), the largest first.
+    std::optional<float> ball;
     std::vector<content::image> textures; ///< RGBA pictures
     /// How the glows of its lamps are drawn.
     render::glow_look glows{};
@@ -107,6 +112,11 @@ std::size_t raise_decals(mesh_model& model, double gap);
 /// and as large as the box, and it is drawn where a point on the lamp's own faces is in sight.
 /// Run before `raise_decals`.
 void glow_each_lamp(mesh_model& model);
+
+/// A smooth ball of `radius` model units about the origin painted from `picture` (see
+/// `ball_picture.h`): one part of 3,920 triangles for the GPU, closed. A picture of another form is
+/// refused, saying what is wrong.
+core::result<mesh_model> make_ball_model(const content::image& picture, float radius);
 
 /// Gives `model` the box about its points (`mesh_model::box`); none where it has no point.
 void bound_mesh(mesh_model& model);

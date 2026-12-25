@@ -40,6 +40,9 @@ struct gpu_draw {
     /// run anticlockwise in the model as its front: 1 where `clip` keeps the model's hand (they
     /// run anticlockwise on the picture too), -1 where it mirrors it.
     int cull = 0;
+    /// Above 0: a ball painted from a picture (`ball.frag`), the pixels of each side of its cube;
+    /// `texture` is that picture and `light` the way to the light (w above 0: not lit).
+    int ball = 0;
     /// Towards the light in model space, times the light's strength (x, y, z), and the light
     /// every face has (w). (0, 0, 0, 1): unlit, the colour as it is.
     std::array<float, 4> light{0, 0, 0, 1};

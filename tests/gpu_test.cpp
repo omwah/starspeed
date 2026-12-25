@@ -141,9 +141,8 @@ TEST_F(gpu, leaves_out_the_faces_the_software_painter_leaves_out) {
                                 : present::make_gpu_painter(always(shown), device);
         rgba_canvas canvas(64, 40, 1);
         auto object = test::object_at(10, 300, 7, test::identity_q15());
-        object.real_orientation =
-            games::space3d::real_mat3{
-                {{1, 0, 0}, {0, 0.8 * turn, 0.6 * turn}, {0, -0.6 * turn, 0.8 * turn}}};
+        object.real_orientation = games::space3d::real_mat3{
+            {{1, 0, 0}, {0, 0.8 * turn, 0.6 * turn}, {0, -0.6 * turn, 0.8 * turn}}};
         painter->begin(view, canvas.target());
         painter->draw(object);
         painter->end();
@@ -162,6 +161,35 @@ TEST_F(gpu, leaves_out_the_faces_the_software_painter_leaves_out) {
         EXPECT_EQ(drawn(whole, turn, false), drawn(box, turn, false)) << turn;
     }
     EXPECT_EQ(fronts, 1);
+}
+
+TEST_F(gpu, draws_a_ball_as_the_software_painter_does) {
+    const auto view = test::straight_view(64, 40);
+    const auto ball = present::make_ball_model(test::face_picture(64), 60);
+    ASSERT_TRUE(ball) << ball.error().message;
+    const present::mesh_model* shown = &*ball;
+    rgba_canvas soft(64, 40, 4), hard(64, 40, 4);
+    auto object = test::object_at(20, 260, 10, test::identity_q15());
+    object.real_orientation =
+        games::space3d::real_mat3{{{0.8, 0.6, 0}, {-0.48, 0.64, 0.6}, {0.36, -0.48, 0.8}}};
+    for (auto* canvas : {&soft, &hard}) {
+        auto painter = canvas == &soft ? present::make_software_painter(always(shown))
+                                       : present::make_gpu_painter(always(shown), device);
+        painter->begin(view, canvas->target());
+        painter->draw(object);
+        painter->end();
+    }
+    int drawn = 0, other = 0;
+    for (int y = 0; y < soft.height; ++y)
+        for (int x = 0; x < soft.width; ++x) {
+            drawn += soft.drawn(x, y);
+            other += soft.drawn(x, y) != hard.drawn(x, y) || soft.at(x, y) != hard.at(x, y);
+        }
+    EXPECT_GT(drawn, 1000);
+    // (The GPU's ball is of flat triangles, so its rim and the borders of its faces may differ by a
+    // pixel.)
+    EXPECT_LT(other, drawn / 20);
+    EXPECT_FALSE(device->lost());
 }
 
 TEST_F(gpu, keeps_the_nearer_surface_whichever_comes_first) {

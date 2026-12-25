@@ -596,6 +596,14 @@ sha256 = "97618cb4d34efac5130161c97f5f7ca1baf130dd59bdda14315708bb783c3cc3"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/far_world_ball.png"
+generator = "tools/far_world.py"
+command = "python3 tools/far_world.py ."
+seed = 31
+sha256 = "ff11686dfd9c1ce08e0b552e06ef0bf7ae8b8e33d816efd126e371a12e10f7b8"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/gnat.glb"
 generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- gnat"
@@ -638,6 +646,15 @@ command = "python3 tools/harbour_world.py ."
 inputs = ["tools/far_world.py", "tools/bodies.py"]
 seed = 31
 sha256 = "f94d4f68d88a614f67c40391d94f74ab96af8d1b000ed2ad098881afa0c93152"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/harbour_world_ball.png"
+generator = "tools/harbour_world.py"
+command = "python3 tools/harbour_world.py ."
+inputs = ["tools/far_world.py", "tools/bodies.py"]
+seed = 31
+sha256 = "1845ba125f932c29abb21e047334812ba9a4a3d74059964b2182bf5057a0ab25"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1280,7 +1297,7 @@ generator = "tools/bridge_planet.py"
 command = "blender --background --factory-startup --python tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build ."
 inputs = ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb", "scenes/2d/bridge.png", "scenes/2d/bridge.json", "tools/palette.json"]
 seed = 1
-sha256 = "87bc5f2f6e3b86465a547b7351ffb5da8794b5d08fb3cfe231c3e702e69c23e7"
+sha256 = "6bb43d60618cb4d264257769836412893d7439820a54c4ca44a51e04f691ad49"
 licence = "CC0-1.0"
 
 [[file]]

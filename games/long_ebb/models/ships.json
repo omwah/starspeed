@@ -163,7 +163,8 @@
    "file": "far_world.glb",
    "scale": 1000.0,
    "radius": 19000,
-   "closed": true
+   "closed": true,
+   "ball": "far_world_ball.png"
   },
   {
    "name": "far_sun",

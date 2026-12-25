@@ -2,6 +2,7 @@
 // painter's exact pixels, its depth test and light, the bracket around what it draws, and a GPU
 // that is lost handing its frame to the software painter.
 #include "games/dos16/present/original_presentation.h"
+#include "games/wide/present/ball_picture.h"
 #include "render/two_plane_renderer.h"
 #include "unit/mesh_scenes.h"
 
@@ -1766,7 +1767,8 @@ TEST(mesh_painter, a_closed_model_leaves_out_the_faces_turned_away) {
     int fronts = 0;
     for (const double turn : {1.0, -1.0}) {
         auto object = test::object_at(0, 300, 0, test::identity_q15());
-        object.real_orientation = games::space3d::real_mat3{{{1, 0, 0}, {0, turn, 0}, {0, 0, turn}}};
+        object.real_orientation =
+            games::space3d::real_mat3{{{1, 0, 0}, {0, turn, 0}, {0, 0, turn}}};
         const auto open = drawn(plate, object), closed = drawn(marked, object);
         EXPECT_GT(open.first, 20) << turn;
         EXPECT_TRUE(closed.first == 0 || closed.second == open.second) << turn;
@@ -1780,8 +1782,9 @@ TEST(mesh_painter, a_closed_model_leaves_out_the_faces_turned_away) {
     whole.closed = true;
     for (const int dx : {-90, 0, 60})
         for (const int dz : {-70, 0, 50}) {
-            const auto object = test::object_at(static_cast<std::int16_t>(dx), 300,
-                                                static_cast<std::int16_t>(dz), test::identity_q15());
+            const auto object =
+                test::object_at(static_cast<std::int16_t>(dx), 300, static_cast<std::int16_t>(dz),
+                                test::identity_q15());
             const auto open = drawn(box, object), closed = drawn(whole, object);
             EXPECT_GT(open.first, 20);
             EXPECT_EQ(closed.second, open.second) << dx << "," << dz;
@@ -1789,4 +1792,62 @@ TEST(mesh_painter, a_closed_model_leaves_out_the_faces_turned_away) {
     // With the eye inside it, its faces show from within.
     const auto inside = test::object_at(0, 0, 0, test::identity_q15());
     EXPECT_EQ(drawn(whole, inside).second, drawn(box, inside).second);
+}
+
+TEST(mesh_painter, a_ball_picture_of_another_form_is_refused_and_small_copies_are_made) {
+    auto picture = test::face_picture(64);
+    const auto levels = present::ball_levels(picture);
+    ASSERT_TRUE(levels) << levels.error().message;
+    ASSERT_EQ(levels->size(), 2u);
+    EXPECT_EQ(present::ball_side_of((*levels)[0]), 64);
+    EXPECT_EQ(present::ball_side_of((*levels)[1]), 32);
+    EXPECT_EQ(present::ball_colour((*levels)[1], 0, -1, 0, 3),
+              (std::array<std::uint8_t, 3>{120, 90, 200}));
+    for (auto* wrong : {&picture.width, &picture.height}) {
+        --*wrong;
+        EXPECT_FALSE(present::make_ball_model(picture, 10));
+        ++*wrong;
+    }
+    picture.pal.reset();
+    EXPECT_FALSE(present::make_ball_model(picture, 10));
+}
+
+TEST(mesh_painter, a_ball_is_a_disc_showing_the_face_of_its_cube_turned_to_the_eye) {
+    const auto ball = present::make_ball_model(test::face_picture(64), 60);
+    ASSERT_TRUE(ball) << ball.error().message;
+    const auto view = test::straight_view(64, 40);
+    const auto face_under = [&](const std::array<double, 3>& turn) {
+        const present::mesh_model* shown = &*ball;
+        auto painter = present::make_software_painter(always(shown));
+        rgba_canvas canvas(64, 40, 2);
+        auto object = test::object_at(0, 300, 0, test::identity_q15());
+        object.real_orientation =
+            games::space3d::real_mat3{{{turn[0], 0, 0}, {0, turn[1], 0}, {0, 0, turn[2]}}};
+        painter->begin(view, canvas.target());
+        painter->draw(object);
+        painter->end();
+        // (A disc, or an ellipse as the picture's pixels have it: about pi / 4 of its box.)
+        int count = 0, left = canvas.width, right = 0, top = canvas.height, bottom = 0;
+        for (int y = 0; y < canvas.height; ++y)
+            for (int x = 0; x < canvas.width; ++x)
+                if (canvas.drawn(x, y)) {
+                    ++count;
+                    left = std::min(left, x), right = std::max(right, x);
+                    top = std::min(top, y), bottom = std::max(bottom, y);
+                }
+        EXPECT_GT(count, 100);
+        EXPECT_NEAR(count, 0.785 * (right - left + 1) * (bottom - top + 1), 0.05 * count);
+        return canvas.at((left + right) / 2, (top + bottom) / 2)[0] / 40;
+    };
+    const int unturned = face_under({1, 1, 1});
+    // (Of the three half turns, two bring the opposite face round and one leaves this one.)
+    int opposite = 0, same = 0;
+    for (const auto& turn : {std::array<double, 3>{-1, -1, 1}, std::array<double, 3>{1, -1, -1},
+                             std::array<double, 3>{-1, 1, -1}}) {
+        const int face = face_under(turn);
+        opposite += face == (unturned ^ 1);
+        same += face == unturned;
+    }
+    EXPECT_EQ(opposite, 2);
+    EXPECT_EQ(same, 1);
 }

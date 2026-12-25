@@ -19,9 +19,9 @@ core::error bad(const std::string& where, const std::string& why) {
     return core::error{core::errc::invalid, where + ": " + why};
 }
 
-/// A plain file name ending in `.glb`: letters, digits, '.', '-' and '_', not beginning with '.'.
-bool plain_glb(const std::string& name) {
-    return name.size() > 4 && name.size() <= 64 && name.front() != '.' && name.ends_with(".glb") &&
+/// A plain file name ending in `ending`: letters, digits, '.', '-' and '_', not beginning with '.'.
+bool plain_file(const std::string& name, std::string_view ending) {
+    return name.size() > 4 && name.size() <= 64 && name.front() != '.' && name.ends_with(ending) &&
            std::ranges::all_of(name, [](char c) {
                return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' ||
                       c == '_';
@@ -91,7 +91,7 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
             return std::unexpected(bad(where, here + " must be an object"));
         for (const auto& [key, value] : entry.items())
             if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
-                key != "decal_gap" && key != "closed")
+                key != "decal_gap" && key != "closed" && key != "ball")
                 return std::unexpected(bad(where, here + ": '" + key + "' is not a key of a mesh"));
         mesh_entry made;
         if (!entry.contains("name") || !entry.at("name").is_string() ||
@@ -103,7 +103,7 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
             return std::unexpected(
                 bad(where, here + ": the name '" + made.name + "' is used twice"));
         if (!entry.contains("file") || !entry.at("file").is_string() ||
-            !plain_glb(entry.at("file").get<std::string>()))
+            !plain_file(entry.at("file").get<std::string>(), ".glb"))
             return std::unexpected(
                 bad(where, here + ": 'file' must be the plain name of a .glb file"));
         made.file = entry.at("file").get<std::string>();
@@ -132,6 +132,14 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
                     where, here + ": 'closed' must be true or false, for example \"closed\": true "
                                   "for a mesh whose surface closes on itself everywhere"));
             made.closed = entry.at("closed").get<bool>();
+        }
+        if (entry.contains("ball")) {
+            if (!entry.at("ball").is_string() ||
+                !plain_file(entry.at("ball").get<std::string>(), ".png"))
+                return std::unexpected(bad(
+                    where, here + ": 'ball' must be the plain name of a .png file, the picture the "
+                                  "ball is painted from, for example \"ball\": \"world.png\""));
+            made.ball = entry.at("ball").get<std::string>();
         }
         out.entries.push_back(std::move(made));
     }

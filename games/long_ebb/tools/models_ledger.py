@@ -77,10 +77,22 @@ def main():
                   "sha256 = \"%s\"" % digest("models/%s.glb" % name),
                   "licence = \"CC0-1.0\"",
                   ""]
+    # and the pictures the two worlds are painted from
+    for name, tool, inputs in (("harbour_world", "harbour_world", ["tools/far_world.py", "tools/bodies.py"]),
+                               ("far_world", "far_world", [])):
+        lines += ["[[file]]",
+                  "path = \"models/%s_ball.png\"" % name,
+                  "generator = \"tools/%s.py\"" % tool,
+                  "command = \"python3 tools/%s.py .\"" % tool,
+                  "inputs = [%s]" % ", ".join("\"%s\"" % i for i in inputs),
+                  "seed = 31",
+                  "sha256 = \"%s\"" % digest("models/%s_ball.png" % name),
+                  "licence = \"CC0-1.0\"",
+                  ""]
     os.makedirs(os.path.join(ROOT, "ledger"), exist_ok=True)
     with open(os.path.join(ROOT, "ledger", "models.toml"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines))
-    print("wrote ledger/models.toml,", len(files) + len(tables) + len(made) + 3, "files")
+    print("wrote ledger/models.toml,", len(files) + len(tables) + len(made) + 5, "files")
 
 
 main()

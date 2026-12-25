@@ -22,7 +22,7 @@
   {"name": "slag_sun", "file": "slag_sun.glb", "scale": 100.0, "radius": 100, "closed": true},
   {"name": "shepherd_sun", "file": "shepherd_sun.glb", "scale": 100.0, "radius": 100, "closed": true},
   {"name": "lowwater_sun", "file": "lowwater_sun.glb", "scale": 100.0, "radius": 100, "closed": true},
-  {"name": "harbour_world", "file": "harbour_world.glb", "scale": 100.0, "radius": 100},
+  {"name": "harbour_world", "file": "harbour_world.glb", "scale": 100.0, "radius": 100, "ball": "harbour_world_ball.png"},
   {"name": "lectern_station", "file": "lectern_station.glb", "scale": 100.0, "radius": 100},
   {"name": "anvil_station", "file": "anvil_station.glb", "scale": 100.0, "radius": 100},
   {"name": "shepherd_station", "file": "shepherd_station.glb", "scale": 100.0, "radius": 100}

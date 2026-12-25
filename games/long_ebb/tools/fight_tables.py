@@ -147,9 +147,18 @@ def with_masses(boxes):
     return [dict(b, mass=round(1000 * e / biggest)) for b, e in zip(boxes, exclusive)]
 
 
+# The smooth worlds, painted as balls from a picture beside their model (<name>_ball.png).
+BALLS = {"far_world"}
+
+
 def marked(meshes):
-    """Each of `meshes`, with `closed` where its file's model is in CLOSED."""
-    return [dict(m, closed=True) if m["file"][:-len(".glb")] in CLOSED else m for m in meshes]
+    """Each of `meshes`, with `closed` where its file's model is in CLOSED and `ball` where it is in BALLS."""
+    out = []
+    for m in meshes:
+        model = m["file"][:-len(".glb")]
+        m = dict(m, closed=True) if model in CLOSED else m
+        out.append(dict(m, ball=model + "_ball.png") if model in BALLS else m)
+    return out
 
 
 def files():

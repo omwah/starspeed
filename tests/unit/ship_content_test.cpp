@@ -348,6 +348,24 @@ TEST(mesh_list, reads_whether_a_mesh_is_closed) {
         << bad.error().message;
 }
 
+TEST(mesh_list, reads_the_picture_a_ball_is_painted_from) {
+    const auto list = [](const std::string& ball) {
+        return supply::read_mesh_list_json(
+            R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5, "ball": )" + ball + "}]}",
+            "x");
+    };
+    const auto read = list(R"("world.png")");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->entries[0].ball, "world.png");
+    for (const auto* wrong : {"1", R"("world.jpg")", R"("../world.png")"}) {
+        const auto refused = list(wrong);
+        ASSERT_FALSE(refused) << wrong;
+        EXPECT_NE(refused.error().message.find("mesh 0: 'ball' must be the plain name"),
+                  std::string::npos)
+            << refused.error().message;
+    }
+}
+
 TEST(mesh_list, the_schema_names_the_keys_and_bounds_the_reader_takes) {
     std::ifstream file(std::string(STARSPEED_SOURCE_DIR) +
                        "/docs/modding/schemas/meshes.schema.json");

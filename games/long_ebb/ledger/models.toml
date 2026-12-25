@@ -108,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "0307f74c9fe2dc67c5f0619595e79581ac84285fbf9b4c6aa90cb672ef7cec7b"
+sha256 = "d8ce7ec9aa65964d570f5e589a16e2c1601aadf83b01413085af86fc98f193e8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -378,7 +378,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "5ba76b6cbe337eaa2b4ab1fcd218de5454c19b463ab8a490d4b1123755692733"
+sha256 = "668c2fa1ab12f606525ae967877adfa9e743303ad25581d1f25665da826a44d0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -415,4 +415,22 @@ command = "python3 tools/far_world.py ."
 inputs = ["models/margin_sun.glb", "tools/glb_read.py"]
 seed = 31
 sha256 = "90bcd6e19184f713a7a92ddcd9908e135d5269d869562ee3761d93ec43a3382a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/harbour_world_ball.png"
+generator = "tools/harbour_world.py"
+command = "python3 tools/harbour_world.py ."
+inputs = ["tools/far_world.py", "tools/bodies.py"]
+seed = 31
+sha256 = "1845ba125f932c29abb21e047334812ba9a4a3d74059964b2182bf5057a0ab25"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/far_world_ball.png"
+generator = "tools/far_world.py"
+command = "python3 tools/far_world.py ."
+inputs = []
+seed = 31
+sha256 = "ff11686dfd9c1ce08e0b552e06ef0bf7ae8b8e33d816efd126e371a12e10f7b8"
 licence = "CC0-1.0"

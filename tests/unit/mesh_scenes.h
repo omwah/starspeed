@@ -17,6 +17,23 @@
 
 namespace starspeed::test {
 
+/// A ball's picture of `side` pixels, one ground to a face in the order the faces come: ground f's
+/// tone t is the colour (40 f, 30 t, 200).
+inline content::image face_picture(int side) {
+    content::image picture;
+    picture.width = side;
+    picture.height = 6 * side;
+    picture.format = content::pixel_format::indexed8;
+    picture.pal = content::palette{};
+    for (std::size_t i = 0; i < 48; ++i)
+        picture.pal->colors[i] = {static_cast<std::uint8_t>(40 * (i / 8)),
+                                  static_cast<std::uint8_t>(30 * (i % 8)), 200};
+    for (std::size_t face = 0; face < 6; ++face)
+        picture.pixels.insert(picture.pixels.end(), static_cast<std::size_t>(side * side),
+                              static_cast<std::uint8_t>(face * 8 + 7));
+    return picture;
+}
+
 /// The angle tables worked out in code (meshes need none; original models do).
 inline const games::space3d::trig& computed_trig() {
     static const auto tables = games::space3d::computed_trig_tables();
