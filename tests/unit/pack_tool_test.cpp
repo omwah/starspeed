@@ -1475,3 +1475,18 @@ TEST(pack_tool, the_trading_tables_refusals_are_checked) {
     EXPECT_NE(all_of(check_pack(to)).find("names \"cocoa\", which is not an item of this game"),
               std::string::npos);
 }
+
+TEST(pack_tool, stand_ins_that_are_not_there_are_told_by_their_place) {
+    const auto pack = copy_of_pack("stand_ins");
+    write(pack / "content/stand_ins.json",
+          R"({"pictures": {"systems/none": {"var": "v", "of": ["systems/nowhere"]}},
+              "terrains": {"no_terrain": {"var": "v", "of": ["no_other"]}},
+              "models": {"no_model": {"var": "v", "of": ["no_mesh"]}}})");
+    const auto found = check_pack(pack);
+    const std::string file = "content/stand_ins.json";
+    EXPECT_TRUE(has_problem(found, file, "pictures.systems/none", "pictures/systems/nowhere.png"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, file, "terrains.no_terrain", "scenes/2d/no_other.json"))
+        << all_of(found);
+    EXPECT_TRUE(has_problem(found, file, "models.no_model", "'no_mesh'")) << all_of(found);
+}

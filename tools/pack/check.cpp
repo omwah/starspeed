@@ -142,6 +142,7 @@ public:
             check_trade_headings();
             check_chart_mode();
             check_system_pictures();
+            check_stand_ins();
             check_cinematic();
             check_scenes();
             check_sprites();
@@ -3791,6 +3792,40 @@ private:
             if (!what.empty() && told.insert(file + use.where + what).second)
                 add(file, use.where, what);
         }
+    }
+
+    /// What stands in for the game's pictures, terrains and models (`content/stand_ins.json`) is
+    /// there, and stands in for something the game has. (The file itself is read with the content.)
+    void check_stand_ins() {
+        const std::string file = "content/stand_ins.json";
+        if (!whole_ || !has(file) || lfs_.contains(file))
+            return;
+        const auto& lists = content().stood_in();
+        const auto each = [&](const std::string& family, const auto& names, const auto& check) {
+            for (const auto& [name, list] : names) {
+                const std::string place = family + "." + name;
+                check(place, name);
+                for (const auto& shown : list.of)
+                    check(place, shown);
+            }
+        };
+        each("pictures", lists.pictures, [&](const std::string& place, const std::string& name) {
+            const std::string path = "pictures/" + name + ".png";
+            if (!lfs_.contains(vfs::normalise_path(path)) && !content().picture(name))
+                add(file, place, "names " + path + ", which is not there or cannot be read");
+        });
+        each("terrains", lists.terrains, [&](const std::string& place, const std::string& name) {
+            check_scene(file, place, "of", name, true);
+        });
+        const auto& set = content().cockpit().scenery.models.set;
+        const auto meshes = content().mesh_names(set);
+        each("models", lists.models, [&](const std::string& place, const std::string& name) {
+            if (std::ranges::find(meshes, name, &std::pair<std::string, int>::first) ==
+                meshes.end())
+                add(file, place,
+                    "names the model '" + name + "', which the scenery's set '" + set +
+                        "' has not (models/" + set + ".json)");
+        });
     }
 
     /// A scene a conversation names (`pan`: the speaker's flip-book; `terrain` and `ship_terrain`:

@@ -102,7 +102,9 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `scenes/2d/ending_winter.png`, `ending_cast.png`, `ending_fair.png` | 1920 x 1080 | the ending's scene for each outcome, clear where the stars show |
 | `pictures/ending.png` | 2220 x 860 | what rises at the end (the layout's "planet"): the ark alone, three times, a cut of 740 x 860 for each outcome |
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
+| `pictures/systems/harbour_<loans>.png` | 864 x 552 | Harbour's, with the ark as each set of loans brought home leaves her (seven; `content/stand_ins.json` says when) |
 | `scenes/2d/<terrain>.png` | 1920 x 820 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
+| `scenes/2d/bridge_planet.png` | 1920 x 820 | the terrain `bridge` once the tide chart is home: the world the ark is bound for in light over the right-hand desk (`tools/bridge_planet.py`, from `models/far_world.glb`) |
 | `scenes/2d/<people>_ship.png` | 1920 x 820 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
 | `sprites/vellid.png` | 2560 x 1920 | the Vellid keeper's nine frames of 640 x 640, four to a row |
 | `sprites/orrow.png` | 2560 x 1280 | the Orrow smith's eight frames of 640 x 640, four to a row |
@@ -283,7 +285,7 @@ game over the left of the picture (from x 20, y 170; the widest page reaches x 4
 - **The tug** is the game's own model, `models/tug.glb` (`ships.py`), read with `glb_read.py`, each part in the
   colour the model gives it: the hull on its two keels with the launch tunnel between them, the engine house with
   the drive's drum on its back, the wheelhouse over the bow. Painted plate is worn, metal is bare, and her glass,
-  her lamps, her drive and her power casing give light (`TUG_LOOKS`). She is seen from off her starboard bow and a
+  her lamps, her drive and her power casing give light (`marrow` and `TUG_LOOKS` in `systems.py`). She is seen from off her starboard bow and a
   little above, and a lamp of the scene's own lights the flank she turns from the sun.
 - **The suns** are the seven of the cockpit's window (`suns.py`, worked out large by `system_bodies.py --suns`), each in its
   own ramp with its own corona, and they stand as the chart has the systems (`clusters/1.json`), seen from
@@ -327,8 +329,8 @@ its sky, and `ending_<outcome>_sail` alone and clear around.
 
 | Outcome | Scene | What rises |
 |---|---|---|
-| `fair` (fair wind) | her four sails spread out of the great ring and full of light before her gold sun, the hull mended and welded, most windows lit, the drive burning, the *Marrow* off her bow | the same ark; the glow turns gold |
-| `cast` (cast off) | the same sails from astern, going away under a cold sky with the Ebb across it, few windows lit, nobody by | the same; the glow turns grey-blue |
+| `fair` (fair wind) | her four sails spread out of the great ring and full of light before her gold sun, the hull mended and welded, most windows lit, what the three loans put on her (the dome, the forged plates, the wake line ahead of her bow), the drive burning, the *Marrow* off her bow | the same ark; the glow turns gold |
+| `cast` (cast off) | the same ark from astern, her bow lifted so that the line ahead of it is seen, going away under a cold sky with the Ebb across it, few windows lit, nobody by | the same; the glow turns grey-blue |
 | `winter` (wintering) | the ark lying still as the Ebb comes over the last of the dust and stars, in a cold light from a veiled sun, her sails furled in the ring, the wound open, one window lit, the *Marrow* beside her with her drive out and her lamp on the hull | the same ark; the glow turns near black, and the window stays lit |
 
 `pictures.py ending_scene` lets each scene go dark to the left of the ark (between the columns `DARK` and `LIT`),
@@ -361,7 +363,9 @@ and what was chosen for it, is in `tools/bodies_pair.md`).
 
 Every picture shows the place from space as the tug comes to it: its world as the cockpit's window and the models
 have it now, its sun to the left of the world and far off, and what is built or flies there. Harbour's world is
-built in the scene, to the cockpit's picture of it, with the ark of `tools/ark_mk2.py` before it. The other six worlds
+the ground of its model on a ball cut finer (`tools/harbour_world.py --page tools/build`, before the scene is
+rendered), with the ark of `tools/ark_mk2.py` before it. The tug there, and in the ending's scenes, is the
+game's own model, `models/tug.glb` (`tug` in `systems.py`, which adds what her two searchlights and three bells throw). The other six worlds
 and their suns are the cockpit's own: `tools/system_bodies.py` works each out with the sums of `bodies.py` and
 `suns.py` at a larger size (1200 and 384 pixels square, kept as colour with a cover, not put on the palette) and
 writes `tools/build/body_<place>.png` and `sun_<place>.png`, and the scene stands the two square to the eye
@@ -414,7 +418,7 @@ the sun (see `tools/bodies_pair.md`).
 Blender is not used. `bodies.py` works each body out point by point: spheres, rings and a hollow met by the line of
 sight, lit from one side, with noise made from a hash of whole numbers (a seed for each place, `SEEDS`), so a run
 gives the same numbers again. Harbour's world is worked out in its own axes (`HARBOUR_AXIS`, `harbour_ground`,
-`rift_of`), which its model shares. The ark is the one made of triangles: `tools/ark_mk2.py` gives her shape (the
+`rift_of`); its model and its page have another ground, `tools/harbour_world.py`'s. The ark is the one made of triangles: `tools/ark_mk2.py` gives her shape (the
 same builder gives the model `ark`, with fewer sides: `tools/bodies3d.md`, "The ark"), and `bodies.py` finds the
 triangle each line of sight meets first and lights it as it lights a world.
 

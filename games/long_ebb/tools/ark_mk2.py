@@ -4,9 +4,10 @@ where the tug docks.
     import ark_mk2
     parts = ark_mk2.build(detail=1)                # the model's shape (models/ark.glb, under LIMIT triangles)
     parts = ark_mk2.build(detail=1, sails=True)    # the same ship with her four sails spread out of the ring
-                                                   # (models/ark_unfurled.glb, under SAILS_LIMIT)
+                                                   # (models/ark_unfurled.glb, under SAILS_LOANS_LIMIT)
     parts = ark_mk2.build(detail=3)                # the same ship with round things rounder, for a picture
     parts = ark_mk2.build(detail=3, mended=True)   # and with the wound plated over and welded (the ending's)
+    parts = ark_mk2.build(detail=1, loans=("weld", "line"))   # as she is with those loans home (LOANS)
 
 This is the ark of the set `bodies` (tools/bodies3d.py writes models/ark.glb from it), of the fight's space
 (her hit boxes and her docking mark in content/cockpit.json) and of her pictures: her disc in the cockpit's
@@ -36,6 +37,8 @@ the bells' mouths. A place is given here as (along, across, up) in units of ark.
 92 m): along from the middle of her length to the bow, across to her left, up. A triangle's corners wind so that
 its face looks outward. Needs numpy only; the same on every run (nothing is random).
 """
+import zlib
+
 import numpy as np
 
 import ark as A
@@ -48,8 +51,14 @@ TUG = A.TUG
 Parts = A.Parts
 # The most triangles her model may have, less one (tools/bodies3d.md says why it is hers alone).
 LIMIT = 3500
-# And the most the model with the sails spread may have, less one.
-SAILS_LIMIT = 3800
+# What the loans brought home to her put on her, in this order: the tide chart a dome to sight the stars by and her bow
+# lit; the keel weld new plate over the wound in the Orrow's darker iron, its weld still glowing; the wake line a
+# harness and a line at her bow. With each one more of her windows and of her ring's lamps burn.
+LOANS = ("chart", "weld", "line")
+# And the most triangles the model may have with any of them, less one.
+LOANS_LIMIT = 3800
+# And with all of them and the sails spread.
+SAILS_LOANS_LIMIT = 4300
 # Half her length, in units of K: her nose and the bells' mouths are this far from her middle.
 HALF = LENGTH / K / 2
 # Materials, as ark.py has them.
@@ -66,6 +75,21 @@ NECK = ("lit", "grey", 0.36)
 HOUSING = ("lit", "paint", 0.66)
 WELD = ("lamp", "glow", 0.56)
 BATTEN = ("lit", "paint", 0.42)
+# The new plate over the wound (two tones, a sheet of each here and there), the dome's glass and its frame, and the
+# harness, its ring and the line's pennants and lamps.
+PATCH, PATCH_B = ("lit", "grey", 0.42), ("lit", "grey", 0.52)
+# (Its weld is a colour that is the same however it is lit, but no lamp: a lamp's glow is as large as its face is long.)
+FORGED_WELD = ("fire", "glow", 0.6)
+DOME, DOME_FRAME = ("lamp", "dust", 0.72), ("lit", "grey", 0.5)
+HARNESS, HARNESS_RING = ("lit", "sesh", 0.7), ("lit", "glow", 0.66)
+PENNANTS = (("lit", "glow", 0.66), ("lit", "paint", 0.8), ("lit", "sesh", 0.7))
+LINE_LAMP = ("lamp", "glow", 0.95)
+# How much of her windows burns with one, two and three loans home, and the ring's lamps that join RIM_LIT.
+SHARE = (0.0, 0.13, 0.34, 0.66)
+RIM_MORE = ((), (2, 5), (2, 5, 8, 11), (2, 5, 8, 11, 3, 6, 9))
+# Where the harness's lines meet before her nose, and where the line's end is (along, across, up). It goes up and to
+# her left, away from the way the tug comes in by down her right side.
+HARNESS_EYE = (8.1, 0.05, -0.12)
 # A sail's face from its end by the ring outward: places on the glow ramp, each one colour however it is lit.
 SAIL_GLOW = (0.5, 0.454, 0.408, 0.361, 0.315, 0.269, 0.223, 0.176, 0.13)
 # The hull's section: its corners (across, up) from the foot of her right flank over her back to the foot of her
@@ -193,9 +217,10 @@ def wound_piece(along):
     return -1
 
 
-def hull_plates(parts, mended=False):
+def hull_plates(parts, mended=False, forged=False):
     """The hull from where it leaves the hub to the flat of her nose, with the bands, less the wound's plates; or,
-    `mended`, with new plate where the wound was and a weld round each end of it."""
+    `mended`, with new plate where the wound was and a weld round each end of it (`forged`: the keel weld's plate,
+    sheets of darker iron with the weld along their joints and her keel too)."""
     rows = stations()
     for a, b in zip(rows, rows[1:]):
         mat = b[4]
@@ -212,7 +237,7 @@ def hull_plates(parts, mended=False):
             if mat is HULL:
                 tone = PLATE if side in (3, 6) else HULL_DARK if side in (0, 9, 10) else HULL
             if piece >= 0 and mended and side in (1, 2, 3, 4):
-                tone = PLATE
+                tone = PLATE if not forged else (PATCH, PATCH_B)[chance("plate", piece, side) > 0.6]
             elif piece >= 0 and side in WOUND_OPEN[piece]:
                 if (piece, side) in WOUND_TORN:             # (half the plate is left, torn across)
                     keep = (p[0], p[1], p[3]) if WOUND_TORN[(piece, side)] == 0 else (p[1], p[2], p[3])
@@ -224,7 +249,13 @@ def hull_plates(parts, mended=False):
             for side in (1, 2, 3, 4):
                 a, b = np.array(SECTION[side]) * 1.012, np.array(SECTION[side + 1]) * 1.012
                 parts.quad(P(along - 0.035, *a), P(along + 0.035, *a), P(along + 0.035, *b), P(along - 0.035, *b),
-                           way(0, *(a + b)), WELD)
+                           way(0, *(a + b)), FORGED_WELD if forged else WELD)
+    if forged:
+        for (across, up), (from_, to), half in (((-0.965, 0.42), (WOUND[0], WOUND[-1]), 0.016),
+                                                ((-0.965, -0.42), (WOUND[0], WOUND[-1]), 0.016),
+                                                ((-0.63, 0.812), (WOUND[0], WOUND[-1]), 0.016),
+                                                ((-0.43, -0.82), (-2.5, WOUND[-1]), 0.024)):
+            beam(parts, P(from_, across, up), P(to, across, up), way(0, 1.0, 0) * half * K, way(0, 0, 1.0) * half * K, FORGED_WELD)
     nose = rows[-1]
     for side in range(1, SIDES - 1):
         parts.tri(P(nose[0], *corner(0, nose[1:4])), P(nose[0], *corner(side, nose[1:4])),
@@ -307,14 +338,25 @@ def beam(parts, a, b, u, v, mat, ends=False):
             parts.quad(end - u - v, end + u - v, end + u + v, end - u + v, out, mat)
 
 
+def chance(*what):
+    """A number from 0 to 1 that is the same on every run for the same `what`."""
+    return zlib.crc32(repr(what).encode("ascii")) / 2 ** 32
+
+
 def lit_window(row, n, side):
     """Whether window `n` of a row still burns: few do, and fewer on her left."""
     return (n * 7 + row * 13) % 29 == 3 and (side < 5 or n % 2 == 0) or (n + row * 5) % 61 == 17 and side < 5
 
 
-def windows(parts, fine):
+def windows(parts, fine, loans=()):
     """The rows of windows along the hull, a row a deck: six down each flank, two on each shoulder and two on
-    each bilge, in runs of five with a blank between; along the deckhouses; and the wider panes of her bow."""
+    each bilge, in runs of five with a blank between; along the deckhouses; and the wider panes of her bow. With
+    `loans` home more of them burn, and with the chart home her bow's do."""
+    share = SHARE[len(loans)]
+
+    def burns(along, *what):
+        return bool(loans) and chance("window", *what) < share + (0.75 if "chart" in loans and along > 5.15 else 0.0)
+
     rows = [(1, 1 / 6), (1, 3 / 6), (1, 5 / 6), (2, 1 / 6), (2, 3 / 6), (2, 5 / 6), (3, 0.26), (3, 0.6), (0, 0.42), (0, 0.76)]
     rows = rows + [(9 - side, 1 - t) for side, t in rows]
     pitch, wide, high = 0.19, 0.06, 0.034
@@ -327,16 +369,16 @@ def windows(parts, fine):
             if side in (1, 2) and abs(along - AIRLOCK["along"]) < 0.74:
                 continue
             pieces = {wound_piece(along + d) for d in (-wide - 0.03, 0.0, wide + 0.03)} - {-1}
-            if any(side in WOUND_OPEN[piece] for piece in pieces):
+            if any(side in WOUND_OPEN[piece] for piece in pieces) or pieces and "weld" in loans and side in (1, 2, 3, 4):
                 continue
-            on = lit_window(row % 10, n, side)
+            on = lit_window(row % 10, n, side) or burns(along, row, n)
             pane(parts, along, side, t, wide, high, WINDOW if on else PANE, on)
     # the bow's panes: wider, in two rows on each flank and one on each shoulder, and the bridge's at her nose
     for side, t, alongs, half in ((2, 0.3, (6.12, 6.34), 0.085), (2, 0.72, (6.12, 6.34), 0.085), (3, 0.45, (6.12, 6.34), 0.085),
                                   (2, 0.5, (6.67,), 0.07), (3, 0.5, (6.66,), 0.06), (4, 0.5, (6.66,), 0.06)):
         for mirror in (False, True):
             for n, along in enumerate(alongs):
-                on = not mirror and side == 2 and t == 0.72 and n == 0
+                on = not mirror and side == 2 and t == 0.72 and n == 0 or burns(along, side, t, n, mirror)
                 pane(parts, along, 9 - side if mirror else side, 1 - t if mirror else t, half, 0.05, WINDOW if on else PANE, on)
     # the deckhouses' windows, a row along each side
     for run, wide_at, narrow, top in HOUSES:
@@ -351,7 +393,7 @@ def windows(parts, fine):
                     mid = P(along, side * (wide_at + narrow) / 2, (0.8 + top) / 2) + out * 0.012 * K
                     up = way(0, -lean[0], -lean[1])
                     up = up / np.sqrt((up * up).sum())
-                    on = (n * 5 + int(run[0] * 10)) % 17 == 2 and side < 0
+                    on = (n * 5 + int(run[0] * 10)) % 17 == 2 and side < 0 or burns(along, run[0], side, n)
                     A.lamp_quad(parts, mid, way(1.0) * K, up * K, 0.055, 0.03, out, WINDOW if on else PANE)
                     if on:
                         parts.lamps.append((mid, 0.05 * K, WINDOW[2]))
@@ -481,7 +523,7 @@ def airlock(parts):
             parts.lamps.append((at(u, v, 0.012), 0.03 * K, DOCK_LAMP[2]))
 
 
-def ring(parts, fine):
+def ring(parts, fine, loans=()):
     """The great ring (a square section, orange where a spoke meets it), its four spokes (up, down and to each
     side), the hub they stand on, and the lamps of the rim that still burn."""
     at, radius, half_along, half_out = RING["along"], RING["radius"], RING["half_along"], RING["half_out"]
@@ -508,7 +550,7 @@ def ring(parts, fine):
     hub = RING["hub"]
     turned(parts, [(at - 0.65, 0.62), (at - 0.45, hub), (at + 0.45, hub), (at + 0.65, 0.8)], 16 if fine else 8,
            [HULL_DARK, HULL, HULL_DARK], turn=np.pi / 8 if not fine else np.pi / 16)
-    for k in RIM_LIT:
+    for k in RIM_LIT + RIM_MORE[len(loans)]:
         a = 2 * np.pi * (k + 0.3) / 12
         for face in (-1.0, 1.0):
             mid = P(at + face * (half_along + 0.015), radius * np.cos(a), radius * np.sin(a))
@@ -643,22 +685,106 @@ def drive(parts, fine):
                       P(-HALF + 0.004, middle[0] + mouth * np.cos(t1), middle[1] + mouth * np.sin(t1)), way(-1.0), SOOT)
 
 
-def build(detail=1, sails=False, mended=False):
+def sighting_dome(parts, fine):
+    """The tide chart's: a dome of lilac glass on a low drum on her forward deckhouse, in a frame of three hoops."""
+    along, foot, up, radius = 5.62, 0.92, 1.0, 0.21
+    sides, rows = (24, 8) if fine else (10, 3)
+
+    def at(a, t, r=radius):
+        return P(along + r * np.cos(t) * np.cos(a), r * np.cos(t) * np.sin(a), up + r * np.sin(t))
+
+    step = 2 * np.pi / sides
+    for j in range(sides):
+        a, b = j * step, (j + 1) * step
+        out = way(np.cos((a + b) / 2), np.sin((a + b) / 2), 0.0)
+        drum = [P(along + 0.27 * np.cos(v), 0.27 * np.sin(v), u) for v, u in ((a, foot), (b, foot), (b, up), (a, up))]
+        parts.quad(*drum, out, DOME_FRAME)
+        parts.tri(P(along, 0.0, up), drum[2], drum[3], way(0, 0, 1.0), DOME_FRAME)
+        for i in range(rows):
+            t0, t1 = i * np.pi / 2 / rows, (i + 1) * np.pi / 2 / rows
+            face = out * np.cos((t0 + t1) / 2) + way(0, 0, np.sin((t0 + t1) / 2))
+            if i == rows - 1:
+                parts.tri(at(a, t0), at(b, t0), P(along, 0.0, up + radius), face, DOME)
+            else:
+                parts.quad(at(a, t0), at(b, t0), at(b, t1), at(a, t1), face, DOME)
+    turns = 16 if fine else 6
+    for k in range(3):
+        a = k * np.pi / 3 + (0.0 if fine else step / 2)
+        side = way(-np.sin(a), np.cos(a), 0.0) * 0.014 * K
+        for i in range(turns):
+            t0, t1 = i * np.pi / turns, (i + 1) * np.pi / turns
+            out = way(np.cos(a), np.sin(a), 0.0) * np.cos((t0 + t1) / 2) + way(0, 0, np.sin((t0 + t1) / 2))
+            p, q = at(a, t0, radius * 1.05), at(a, t1, radius * 1.05)
+            parts.quad(p - side, p + side, q + side, q - side, out, DOME_FRAME)
+    parts.lamps.append((P(along, 0.0, up + 0.1), radius * K, DOME[2]))
+
+
+def harness(parts, fine):
+    """The wake line's: two teal straps round her before the fore band, four lines from them to a ring ahead of her
+    nose, and from the ring the line itself, with pennants and lamps on it."""
+    for along in (5.2, 5.3):
+        shape = shape_at(along)
+        for side in range(SIDES):
+            a, b = np.array(corner(side, shape)) * 1.03, np.array(corner(side + 1, shape)) * 1.03
+            out = np.array([(b - a)[1], -(b - a)[0]])
+            out = out if (out * (a + b)).sum() > 0 else -out
+            parts.quad(P(along - 0.03, *a), P(along + 0.03, *a), P(along + 0.03, *b), P(along - 0.03, *b), way(0, *out), HARNESS)
+            for end in (-0.03, 0.03):
+                parts.quad(P(along + end, *a), P(along + end, *b), P(along + end, *(b * 0.96)), P(along + end, *(a * 0.96)),
+                           way(end), HARNESS)
+    eye = np.array(HARNESS_EYE)
+
+    def cord(points, half):
+        """A square cord through places (along, across, up)."""
+        for p, q in zip(points, points[1:]):
+            ahead = (q - p) / np.sqrt(((q - p) ** 2).sum())
+            u = np.cross(ahead, (0.0, 0.0, 1.0) if abs(ahead[2]) < 0.9 else (0.0, 1.0, 0.0))
+            u = u / np.sqrt((u * u).sum())
+            beam(parts, P(*p), P(*q), way(*(u * half)) * K, way(*(np.cross(ahead, u) * half)) * K, HARNESS)
+
+    for across, up in ((-0.99, 0.0), (0.99, 0.0), (0.0, 0.84), (0.0, -0.84)):
+        cord([np.array((5.25, across, up)), np.array((6.6, across * 0.86, up * 0.84)), eye], 0.018)
+    sides = 16 if fine else 8
+    for j in range(sides):
+        a, b = 2 * np.pi * j / sides, 2 * np.pi * (j + 1) / sides
+        p, q = (eye + 0.12 * np.array((0.0, np.cos(v), np.sin(v))) for v in (a, b))
+        mid = way(0, np.cos((a + b) / 2), np.sin((a + b) / 2))
+        beam(parts, P(*p), P(*q), way(0.035) * K, mid * 0.035 * K, HARNESS_RING)
+    count = 24 if fine else 10
+    points = [eye + np.array((3.4 * t, 0.7 * np.sin(t * 2.2) * t, 0.5 * np.sin(t * 5.0) * (0.3 + t))) for t in np.linspace(0, 1, count + 1)]
+    cord(points, 0.032)
+    for k, t in enumerate((0.3, 0.6, 0.9)):
+        along, across, up = points[int(round(t * count))]
+        for face in (-1.0, 1.0):
+            parts.tri(P(along - 0.16, across + 0.01 * face, up + 0.02), P(along + 0.16, across + 0.01 * face, up + 0.02),
+                      P(along, across + 0.01 * face, up + 0.34), way(0, face), PENNANTS[k])
+        block(parts, (along - 0.045, across - 0.045, up - 0.14), (along + 0.045, across + 0.045, up - 0.05), LINE_LAMP)
+        parts.lamps.append((P(along, across, up - 0.095), 0.05 * K, LINE_LAMP[2]))
+
+
+def build(detail=1, sails=False, mended=False, loans=()):
     """The ark. `detail` 1 is the model; 3 has the round things rounder. With `sails` her four sails are spread
-    out of the ring; `mended`, the wound is plated over and welded."""
+    out of the ring; `mended`, the wound is plated over and welded; `loans` are those of LOANS that have been
+    brought home to her, each with what it puts on her, in any order."""
     fine = detail > 1
     parts = Parts()
-    hull_plates(parts, mended)
+    forged = "weld" in loans
+    mended = mended or forged
+    hull_plates(parts, mended, forged)
     for run, wide, narrow, top in HOUSES:
         house(parts, run, wide, narrow, top)
     if not mended:
         wound(parts)
-    windows(parts, fine)
+    windows(parts, fine, loans)
     airlock(parts)
-    ring(parts, fine)
+    ring(parts, fine, loans)
     drive(parts, fine)
     if sails:
         spread_sails(parts)
+    if "chart" in loans:
+        sighting_dome(parts, fine)
+    if "line" in loans:
+        harness(parts, fine)
     return parts
 
 

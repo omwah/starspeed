@@ -14,10 +14,11 @@ BLENDER = "blender --background --factory-startup --python tools/ships.py --"
 # The models of the systems' worlds, the place each belongs to and its seed (as tools/bodies3d.py has them), and
 # of their suns (whose seeds are tools/suns.py's).
 PLACES = ["harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater"]
-BODIES = [("ark", "harbour", 211), ("ark_unfurled", "harbour", 211), ("margin", "margin", 252), ("lectern", "lectern", 293), ("anvil", "anvil", 334),
+BODIES = [("ark" + loans, "harbour", 211) for loans in ("", "_chart", "_weld", "_chart_weld", "_line", "_chart_line", "_weld_line",
+                                                         "_chart_weld_line", "_unfurled")] + \
+         [("margin", "margin", 252), ("lectern", "lectern", 293), ("anvil", "anvil", 334),
           ("slag", "slag", 375), ("shepherd", "shepherd", 416), ("shepherd_tail", "shepherd", 416),
-          ("lowwater", "lowwater", 457)] + [(place + "_sun", place, 503 + 29 * at) for at, place in enumerate(PLACES)] + \
-    [("harbour_world", "harbour", 101)]  # (Harbour's world has its picture's ground, and so its picture's seed)
+          ("lowwater", "lowwater", 457)] + [(place + "_sun", place, 503 + 29 * at) for at, place in enumerate(PLACES)]
 # The three stations (tools/stations.py: nothing of theirs is random), each made with its place.
 BODIES += [(place + "_station", place, 0) for place in ("lectern", "anvil", "shepherd")]
 
@@ -64,10 +65,22 @@ def main():
                   "sha256 = \"%s\"" % digest(path),
                   "licence = \"CC0-1.0\"",
                   ""]
+    # Harbour's world, and the world the ark is bound for and its sun (of the set `ships`)
+    for name, tool, inputs in (("harbour_world", "harbour_world", ["tools/far_world.py", "tools/bodies.py"]), ("far_world", "far_world", []),
+                               ("far_sun", "far_world", ["models/margin_sun.glb", "tools/glb_read.py"])):
+        lines += ["[[file]]",
+                  "path = \"models/%s.glb\"" % name,
+                  "generator = \"tools/%s.py\"" % tool,
+                  "command = \"python3 tools/%s.py .\"" % tool,
+                  "inputs = [%s]" % ", ".join("\"%s\"" % i for i in inputs),
+                  "seed = 31",
+                  "sha256 = \"%s\"" % digest("models/%s.glb" % name),
+                  "licence = \"CC0-1.0\"",
+                  ""]
     os.makedirs(os.path.join(ROOT, "ledger"), exist_ok=True)
     with open(os.path.join(ROOT, "ledger", "models.toml"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines))
-    print("wrote ledger/models.toml,", len(files) + len(tables) + len(made), "files")
+    print("wrote ledger/models.toml,", len(files) + len(tables) + len(made) + 3, "files")
 
 
 main()

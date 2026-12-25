@@ -32,7 +32,7 @@ change.
 | What | Files | Made by | Notes |
 |---|---|---|---|
 | The looks of the worlds, the ark and the suns | `tools/bodies.py`, `tools/suns.py` (libraries; they no longer write pictures) | | the world alone, lit from exactly the left; the sun limb-darkened, with a solid corona. `tools/pictures.md` |
-| The worlds' models | `models/harbour_world.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py` | no sun in any of them; drawn by the game in the fight's sky. `tools/bodies3d.md` |
+| The worlds' models | `models/harbour_world.glb`, `margin`, `lectern`, `anvil`, `slag`, `shepherd` with `shepherd_tail`, `lowwater` | `tools/bodies3d.py`; Harbour's `tools/harbour_world.py` | no sun in any of them; drawn by the game in the fight's sky. `tools/bodies3d.md` |
 | The ark's model | `models/ark.glb` | `tools/bodies3d.py` (her shape: `tools/ark_mk2.py`, which Harbour's page and the ending are drawn from too: `tools/bodies3d.md`) | Harbour's second body; placed by the game in the fight's own space (`scenery.second`) |
 | The three stations | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `tools/bodies3d.py` (their shapes: `tools/stations.py`) | each as a second body would be given, with its hit boxes and its dock; **not placed by the game yet**: `tools/stations.md` |
 | The suns' models | `models/<place>_sun.glb` (seven, 1,280 triangles each) | `tools/bodies3d.py` | a ball in the sun's ramp, no corona; drawn by the game in the fight's sky |
@@ -357,7 +357,7 @@ Tests to write:
 
 Where the pack's words and pictures say nothing, something was chosen. Each can be changed in the script named.
 
-**Harbour's world** (`harbour` in `tools/bodies.py` and `tools/bodies3d.py`). The story gives Harbour no world in
+**Harbour's world** (`tools/harbour_world.py`; `harbour` in `tools/bodies.py` is an earlier look of it). The story gives Harbour no world in
 so many words. What it says: Harbour's kind is Home; "The ark lies here. Home, while it lasts."; the ark "lies
 crippled at Harbour" and "cannot move"; at the end she "lit what was left of her drive and rose out of Harbour";
 the Marrow's pod "drifted home to Harbour, and by the time it docked the days were gone"; the Warden says "Good, you
@@ -367,7 +367,7 @@ harbour is her anchorage; what docks is the pod, at her own airlock; "home" is t
 are asked to winter her among their moons and comets, which nobody would ask who had a world to live on); and there
 is nothing there to mine. So the world is modest and bare, and everything about its look is chosen here:
 
-1. It is a small dry world of rock and dust: straw-pale plains and darker uplands, under the gold sun. No other
+1. It is a small dry world of rock and dust: straw-pale plains with dark uplands over two fifths of it, under the gold sun. No other
    place is that colour (lilac at Margin and Lectern, grey and fire at Anvil, iron-red at Slag, ice at Shepherd and
    Lowwater).
 2. Nothing is built on it and no lamp burns on its night side: the only lights at Harbour are the ark's. (Every
@@ -376,7 +376,7 @@ is nothing there to mine. So the world is modest and bare, and everything about 
 4. One long dry rift with two arms across its day side, a few old shallow basins, and pale dust laid along its
    parallels by the wind. They are there so that the ball is not plain and can be seen to turn; nothing in the
    story names them.
-5. A thin gold haze of air on its day limb (the earlier picture of Harbour's page, a dull banded giant, had a lit
+5. On Harbour's page, a thin gold haze of air on its limb (the earlier picture of Harbour's page, a dull banded giant, had a lit
    rim of air; that is the one thing kept from it. The giant itself is not: bands are Lectern's, and a giant is
    not modest).
 6. Its ball is 0.76 of the picture's circle and its `body_radius` 5,000, as every world's; its model turns once in

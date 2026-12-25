@@ -283,6 +283,14 @@ ENDING_RAMPS = {"winter": ["steel", "warden", "ice", "paint", "glow"],
                 "fair": ["grey", "steel", "paint", "dust", "glow", "orrow", "signal"]}
 
 
+def in_green(idx, rgba, rgb, least):
+    """Puts what is green in the render, and at least so light, in the Sesh's green: the wake line alone is, and the
+    ark's hull has none of it."""
+    r, g, b = (rgba[..., ch] for ch in range(3))
+    green = (g > least) & (g > 1.3 * r) & (g > 1.05 * b)
+    idx[green] = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, ("sesh",)), dither=0.03, p=P)[green]
+
+
 def ending_scene(src, game):
     """The three scenes of the ending, one for each outcome: the ark in the right-hand third, the
     picture let go dark to the left of her and clear where it is black, so that the stars show and
@@ -294,6 +302,11 @@ def ending_scene(src, game):
         rgba = load(src, "ending_" + name, E.SPACE)
         rgb = bloom(rgba[..., :3] * lit, 0.8, 0.35)
         idx = Q.quantise(rgb, Q.entries(P, ENDING_RAMPS[name]), dither=0.03, p=P)
+        if name != "winter":  # (she leaves with the three loans: the line's green, the dome's lilac)
+            in_green(idx, rgba, rgb, 0.1)
+            r, g, b = (rgba[..., ch] for ch in range(3))
+            dome = (np.minimum(r, b) > 0.4) & (np.minimum(r, b) > 1.12 * g)
+            idx[dome] = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, ("dust",)), dither=0.03, p=P)[dome]
         idx[idx == BLACK] = 0
         Q.write_indexed(os.path.join(game, "scenes", "2d", "ending_%s.png" % name), idx, P)
         # a scene of one frame, which the ending plays under its words until a key is pressed
@@ -410,6 +423,8 @@ def terrain(src, game, name):
 
 
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+# (and Harbour with each set of loans home to the ark: systems.py's HARBOURS)
+HARBOURS = tuple("harbour_" + n for n in ("chart", "weld", "chart_weld", "line", "chart_line", "weld_line", "chart_weld_line"))
 SYSTEM_SIZE = (864, 552)
 SYSTEM_STIR = 0.09
 # The ramps each place is drawn in: its sun's own, the dust's, and those of what is built there.
@@ -447,7 +462,10 @@ def system(src, game, name):
     t = (np.tile(Q.BAYER8, (h // 8 + 2, w // 8 + 2)) + 0.5) / 64.0 - 0.5
     for ch, (dx, dy) in enumerate(((0, 0), (3, 5), (6, 2))):
         rgb[..., ch] += t[dy:dy + h, dx:dx + w] * SYSTEM_STIR
-    idx = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, SYSTEM_RAMPS[name]), dither=0.03, p=P)
+    ramps = SYSTEM_RAMPS[name.split("_")[0]]
+    idx = Q.quantise(np.clip(rgb, 0, 1), Q.entries(P, ramps), dither=0.03, p=P)
+    if name.endswith("_line"):
+        in_green(idx, rgba, rgb, 0.2)
     Q.write_indexed(os.path.join(game, "pictures", "systems", name + ".png"), idx, P, clear=False)
 
 
@@ -459,7 +477,7 @@ for _t in TERRAINS:
     MAKERS[_t] = (lambda src, game, t=_t: terrain(src, game, t))
 for _c in cabins.SHIPS:
     MAKERS[_c] = (lambda src, game, c=_c: ship(src, game, c))
-for _s in SYSTEMS:
+for _s in SYSTEMS + HARBOURS:
     MAKERS["system_" + _s] = (lambda src, game, s=_s: system(src, game, s))
 
 

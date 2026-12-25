@@ -633,7 +633,7 @@ The layout records a game's content may give, one page each:
 - [the list of items](items.md) (`rules/items.json`)
 - [the saved game of a game of its own](saves.md)
 - [the parts of a game](subsystems.md) (`subsystems` in `game.toml`)
-- [the tables a fight is made from](ship-content.md) (`content/hit_boxes.json`, `content/cockpit.json`, `models/<set>.json`, `content/starting_goods.json`, `content/ship_stats.json`, `content/cockpit.json`)
+- [the tables a fight is made from](ship-content.md) (`content/hit_boxes.json`, `content/cockpit.json`, `models/<set>.json`, `content/starting_goods.json`, `content/ship_stats.json`, `content/cockpit.json`), and [what stands in for a picture or a model as the game goes on](ship-content.md#what-stands-in-for-a-picture-or-a-model-as-the-game-goes-on-contentstand_insjson) (`content/stand_ins.json`)
 - [a conversation's words](dialogue.md) (`words/<speaker>.json`)
 - [a conversation's graph](dialogue-graph.md) (`dialog/<graph>.json` and the index of conversations)
 - [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)

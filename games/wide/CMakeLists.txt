@@ -22,7 +22,7 @@ target_link_libraries(starspeed_game_wide_view PUBLIC starspeed::game_screens st
 
 # The readers of a pack's own files (layouts, sprites, meshes, its palette, its manifest).
 add_library(starspeed_game_wide_layouts STATIC
-    supply/dialogue_json.cpp supply/hit_boxes_json.cpp supply/viewer_json.cpp supply/cockpit_content_json.cpp
+    supply/dialogue_json.cpp supply/hit_boxes_json.cpp supply/viewer_json.cpp supply/stand_ins_json.cpp supply/cockpit_content_json.cpp
     supply/mesh_content.cpp supply/flipbook_scene.cpp supply/sprite_json.cpp supply/sprite_ase.cpp
     supply/pack_palette.cpp supply/starting_goods_json.cpp supply/trade_refusals_json.cpp supply/system_view_layout_json.cpp
     supply/boxes_layout_json.cpp supply/cinematic_layout_json.cpp supply/talk_layout_json.cpp

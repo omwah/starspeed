@@ -140,6 +140,15 @@ campaign::system_look_of(std::string name,
     const auto* const parts = wide_fight_parts();
     if (!direction || place == look.models.places.end() || !parts)
         return out;
+    // (The second body may have another model as the game goes on; all else of it stays.)
+    const auto& models = content_->stood_in().models;
+    if (const auto second = look.second.places.find(name);
+        second != look.second.places.end() && models.contains(second->second.model)) {
+        auto now = look;
+        auto& model = now.second.places.at(name).model;
+        model = stood_in(models, model);
+        return parts->look_of_system(*content_, now, name, place->second, *direction, turned);
+    }
     return parts->look_of_system(*content_, look, name, place->second, *direction, turned);
 }
 

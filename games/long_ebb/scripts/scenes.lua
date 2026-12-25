@@ -2,6 +2,9 @@
 -- Each is played once where it says so, and Escape skips any of them. They use the game's own models, sounds and
 -- star systems, and put no words up.
 --
+-- The ark herself changes as each loan is brought home to her, in any order: what is shown of her (her model, the
+-- picture of Harbour's page, her bridge) is by `mod.long-ebb.ark_look` and content/stand_ins.json (see below).
+--
 --   ark_at_harbour      a new game, before the Warden's first talk: the Patient Hand before her gold sun, and the
 --                       Marrow coming down her right side to the airlock on her flank
 --   first_departure     the first time the tug sets out from Harbour: it backs off the airlock and turns out, the
@@ -11,7 +14,8 @@
 --   home_with_loan      the tug comes home to Harbour with a tide chart, a keel weld or a wake line aboard that it
 --                       has not come home with before: out of the drive, in past the ark, to the airlock
 --   leaving_the_shoal   before the Fair wind and the Cast off endings: the ark, her sails spread, goes from Harbour;
---                       for Fair wind the Marrow at her bow, for Cast off nobody by
+--                       for Fair wind the Marrow beside her and, last, the world she was bound for; for Cast off
+--                       nobody by
 --
 -- Watched alone: starspeed --data games/long_ebb --scene3d <name> (first_sight with --args '{"system": 3}', and
 -- '{"system": 3, "replaced": true}' for its arrival in a cockpit where no fight may come; leaving_the_shoal with
@@ -166,9 +170,34 @@ ss.scene3d("home_with_loan", options(), function(s)
   s.wait(70)
 end)
 
--- 5. Leaving the Shoal (`args.outcome`: "fair_wind", with the Marrow at her bow, or "cast_off", alone). The ark and
+-- The last shot of a Fair wind: she comes to the world she was bound for, under its own sun. (No system of the game
+-- is there: the two are models, as far off as makes them look as large as a system's own. The shot looks a way that
+-- has the light of a scene's bodies on its left, where the new sun is, and Harbour's world and sun out of the picture:
+-- a heading of 321 degrees and 40 down. The turns are those of the bodies as that way shows them.)
+local function landfall(s, ark, tug)
+  -- (A place by how far to the right, ahead and up it is in that view.)
+  local function seen(x, y, z)
+    return { (777 * x - 482 * y - 405 * z) // 1000, (629 * x + 595 * y + 500 * z) // 1000, (766 * z - 643 * y) // 1000 }
+  end
+  ark:place({ at = { 0, 0, 0 }, turn = { 16, -21, -32 } })
+  tug:place({ at = seen(730, -2800, 250), turn = { 16, -21, -32 } })
+  s.spawn({ id = "far_world", model = "ships:far_world", at = seen(13000, 124300, 5500), turn = { 141, 24, -8 } })
+  s.spawn({ id = "far_sun", model = "ships:far_sun", at = seen(-4130, 9960, 650), turn = { 110, 36, -20 } })
+  s.wait(1)
+  ark:move({ to = { of = ark, at = { 0, 900, 0 } }, ticks = 700, ease = "linear" })
+  tug:move({ to = { of = tug, at = { 0, 900, 0 } }, ticks = 700, ease = "linear" })
+  local arrive = camera_at(s, "arrive", seen(750, -3900, 700), ark, 52)
+  s.view(arrive)
+  s.fade({ to = "black", ticks = 140, out = false })
+  s.wait(560)
+  s.fade({ to = "black", ticks = 140 })
+  s.wait(140)
+end
+
+-- 5. Leaving the Shoal (`args.outcome`: "fair_wind", with the Marrow beside her, or "cast_off", alone). The ark and
 -- the tug are of the set `ships` at a seventeenth of their size (no set takes the ark at her own), seen as near as
--- makes them as large; the system's world and sun are in its sky and look the same from anywhere.
+-- makes them as large; the system's world and sun are in its sky and look the same from anywhere. (The tug keeps well
+-- on the eye's side of her in each shot, clear of her sails and her line: beside her it is a speck.)
 ss.scene3d("leaving_the_shoal", options({ walk_args = { { outcome = "fair_wind" }, { outcome = "cast_off" } } }),
   function(s, args)
     local ark = s.body("ark")
@@ -182,7 +211,7 @@ ss.scene3d("leaving_the_shoal", options({ walk_args = { { outcome = "fair_wind" 
     s.wait(2)
     if fair then
       tug:show()
-      tug:follow({ of = ark, offset = { 250, 1120, 100 } })
+      tug:follow({ of = ark, offset = { -670, 3050, 270 } })
     end
     local hum = s.sound("effect.drive.run")
     local before = camera_at(s, "before", { of = ark, at = { -1400, 4200, 600 } }, ark, 50)
@@ -191,12 +220,44 @@ ss.scene3d("leaving_the_shoal", options({ walk_args = { { outcome = "fair_wind" 
     s.wait(417)
     local astern = camera_at(s, "astern", { of = ark, at = { -600, -3400, 900 } }, ark, 45)
     s.view(astern)
+    if fair then tug:follow({ of = ark, offset = { -670, -2160, 770 } }) end
     ark:move({ to = { of = ark, at = { 0, 9000, 0 } }, ticks = 700, ease = "in" })
     s.wait(560)
     s.stop_sound(hum, 140)
     s.fade({ to = "black", ticks = 140 })
     s.wait(140)
+    if fair then landfall(s, ark, tug) end
   end)
+
+-- What the ark shows of the loans brought home to her: `mod.long-ebb.ark_look`, a sum of 1 for the tide chart (the dome
+-- on her forward deckhouse, her bow lit, and on her bridge the world she is bound for), 2 for the keel weld (her wound
+-- plated over) and 4 for the wake line (the harness and the line at her bow). content/stand_ins.json shows her by it. A
+-- loan is hers from the tug's docking at her with it, or from the tug's setting out again if it did not dock; one that
+-- goes out of the hold (the tide chart can be sold) goes from her too.
+local function show_loans(is_hers)
+  local look, bit = 0, 1
+  for _, loan in ipairs(loans) do
+    if ss.hold.count(loan) > 0 and is_hers(loan, bit) then look = look + bit end
+    bit = bit * 2
+  end
+  if look ~= ss.vars.get("mod.long-ebb.ark_look") then ss.vars.set("ark_look", look) end
+end
+local function shown_already(_, bit) return ss.vars.get("mod.long-ebb.ark_look") // bit % 2 == 1 end
+local function every_loan() return true end
+
+ss.on("docked", function(e)
+  if e.system == harbour then show_loans(every_loan) end
+end)
+ss.on("arrived", function(e)
+  if e.system == harbour then show_loans(every_loan) end
+end)
+ss.on("departed", function(e)
+  if e.from == harbour then show_loans(every_loan) end
+end)
+ss.on("hold_changed", function(e)
+  -- (Handed over to the Warden at the end, they are hers for good.)
+  if e.delta < 0 and ss.vars.get("ebb.handed_over") == 0 then show_loans(shown_already) end
+end)
 
 -- What a game plays, and when. (None of it is for the scenes played alone: they have no game.)
 
@@ -207,6 +268,17 @@ ss.on("departed", function(e)
   if e.from == harbour then ss.play_scene3d("first_departure", { to = e.to }, { place = "before" }) end
 end)
 ss.on("meeting", function() ss.vars.set("met_on_the_way", 1) end)
+
+-- `mod.long-ebb.ark_marked`: the game keeps what the ark shows. One saved before it did shows the loans aboard that have
+-- been brought home.
+ss.on("game_started", function() ss.vars.set("ark_marked", 1) end)
+ss.on("game_loaded", function()
+  if ss.vars.get("mod.long-ebb.ark_marked") ~= 0 then return end
+  ss.vars.set("ark_marked", 1)
+  show_loans(function(loan)
+    return ss.ship_system() == harbour or ss.vars.get("mod.long-ebb.home_with_" .. loan) ~= 0
+  end)
+end)
 
 -- `mod.long-ebb.scenes_marked`: the game keeps the marks of the scenes seen. A new game has nothing to mark.
 ss.on("game_started", function()

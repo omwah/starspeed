@@ -14,10 +14,14 @@ SHEET_INPUTS = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", 
                 "tools/palette.json"]
 SYSTEM_INPUTS = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
 SYSTEM_BODY_INPUTS = ["tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py"]
+HARBOUR_FIRST = "python3 tools/harbour_world.py --page tools/build && "
+HARBOUR_INPUTS = ["tools/ark.py", "tools/ark_mk2.py", "tools/harbour_world.py", "tools/far_world.py", "tools/bodies.py",
+                  "tools/glb_read.py", "models/tug.glb"]
 SYSTEMS = ("harbour", "margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
 ENDING = BLENDER + "tools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s"
 ENDING_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py",
-                 "tools/ark.py", "tools/ark_mk2.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json"]
+                 "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py", "models/tug.glb", "tools/blend.py", "tools/quantise.py",
+                 "tools/palette.json"]
 # The sets of the game's 3D scenes, written by hand (a hand-written file names its author).
 SCENES_3D = ("ark_at_harbour", "first_departure", "first_sight", "home_with_loan", "leaving_the_shoal")
 HAND = "hand-written"
@@ -76,13 +80,20 @@ def entries():
                                "tools/strokes/base.json", "tools/strokes/faces.json"], sum(b"title")))
     for n in SYSTEMS:
         scene = "system_" + n
-        # (Harbour's world is built in the scene, with the ark; the others' worlds and suns are the cockpit's own,
-        # worked out large by system_bodies.py before the scene is rendered)
-        first = "" if n == "harbour" else "python3 tools/system_bodies.py . tools/build %s && " % n
+        # (Harbour's world, by harbour_world.py, and the others' worlds and suns, by system_bodies.py, are the cockpit's
+        # own, worked out large before the scene is rendered)
+        first = HARBOUR_FIRST if n == "harbour" else "python3 tools/system_bodies.py . tools/build %s && " % n
         out.append(("pictures/systems/%s.png" % n, "tools/pictures.py",
                     "%s%stools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s" % (
                         first, BLENDER, scene, scene),
-                    SYSTEM_INPUTS + (["tools/ark.py", "tools/ark_mk2.py"] if n == "harbour" else SYSTEM_BODY_INPUTS), sum(scene.encode())))
+                    SYSTEM_INPUTS + (HARBOUR_INPUTS if n == "harbour" else SYSTEM_BODY_INPUTS), sum(scene.encode())))
+    # Harbour with each set of loans home to the ark, each with the seed of Harbour's own
+    for n in ("chart", "weld", "chart_weld", "line", "chart_line", "weld_line", "chart_weld_line"):
+        scene = "system_harbour_" + n
+        out.append(("pictures/systems/harbour_%s.png" % n, "tools/pictures.py",
+                    "%s%stools/rooms.py -- %s tools/build && python3 tools/pictures.py tools/build . %s" % (
+                        HARBOUR_FIRST, BLENDER, scene, scene),
+                    SYSTEM_INPUTS + HARBOUR_INPUTS, sum(b"system_harbour")))
     out.append(("pictures/chart_table.png", "tools/pictures.py", ROOMS,
                 ROOM_INPUTS + ["tools/chart_table.py", "tools/chart_dial.py", "tools/compass.py", "tools/font.py", "tools/strokes/base.json",
                                "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png",
@@ -132,6 +143,12 @@ def entries():
             out.append((n, "tools/speaker_sprites.py", SPEAKER_SPRITES,
                         ["tools/speaker_sprites.py", "tools/places.py", "tools/warden.py", "tools/vellid.py", "tools/orrow.py",
                          "tools/sesh.py"], None))
+    # the ark's bridge with the world she is bound for shown over a desk: laid into the bridge's own picture
+    for ext in ("png", "json"):
+        out.append(("scenes/2d/bridge_planet." + ext, "tools/bridge_planet.py",
+                    BLENDER + "tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build .",
+                    ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb",
+                     "scenes/2d/bridge.png", "scenes/2d/bridge.json", "tools/palette.json"], 1))
     # the three peoples' ships from inside: a second terrain for each speaker (cabins.py builds them
     # round the thing the speaker's own file stands before it)
     for people, files in (("vellid", ["tools/vellid.py", "tools/orrow.py"]), ("orrow", ["tools/orrow.py"]),

@@ -23,6 +23,7 @@
 #include "games/wide/supply/pack_palette.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
+#include "games/wide/supply/stand_ins_json.h"
 #include "games/wide/supply/starting_goods_json.h"
 #include "games/wide/supply/system_view_layout_json.h"
 #include "games/wide/supply/talk_layout_json.h"
@@ -320,6 +321,17 @@ public:
                 return std::unexpected(read.error());
             ships_.viewer = std::move(*read);
         }
+        // What is shown in place of its pictures, terrains and models as the game goes on.
+        const std::string stand_ins_path = "content/stand_ins.json";
+        auto stood = text_at(stand_ins_path);
+        if (!stood)
+            return std::unexpected(stood.error());
+        if (*stood) {
+            auto read = supply::read_stand_ins_json(**stood, stand_ins_path);
+            if (!read)
+                return std::unexpected(read.error());
+            stand_ins_ = std::move(*read);
+        }
         const std::string path = "content/hit_boxes.json";
         auto text = text_at(path);
         if (!text || !*text)
@@ -576,6 +588,7 @@ public:
     const supply::opening_content& opening() const override { return opening_; }
     const supply::ending_content& ending() const override { return ending_; }
     const supply::ship_tables& ships() const override { return ships_; }
+    const supply::stand_ins& stood_in() const override { return stand_ins_; }
     const supply::trade_content& trading() const override { return trade_; }
     const std::optional<supply::engine_room_content>& engine_room() const override { return room_; }
     const supply::translator_content& translator() const override { return translator_; }
@@ -998,6 +1011,7 @@ private:
     supply::opening_content opening_;
     supply::ending_content ending_;
     supply::ship_tables ships_;
+    supply::stand_ins stand_ins_;
     supply::trade_content trade_;
     std::optional<supply::engine_room_content> room_;
     supply::translator_content translator_;

@@ -137,8 +137,20 @@
    "name": "ark_unfurled",
    "file": "ark_unfurled.glb",
    "scale": 1000.0,
-   "radius": 1169,
+   "radius": 1501,
    "decal_gap": 0.004
+  },
+  {
+   "name": "far_world",
+   "file": "far_world.glb",
+   "scale": 1000.0,
+   "radius": 19000
+  },
+  {
+   "name": "far_sun",
+   "file": "far_sun.glb",
+   "scale": 1000.0,
+   "radius": 760
   },
   {
    "name": "tug_beside_ark",

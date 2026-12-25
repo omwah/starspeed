@@ -243,7 +243,8 @@ def main():
         if name != "all" and not fnmatch.filter(SCENES, one):
             sys.exit("no room is named %s" % one)
     for n in names:
-        B.reset(seed=sum(n.encode()))
+        # (a picture that is another's with something changed is rendered with that one's seed)
+        B.reset(seed=sum(getattr(globals().get("systems"), "SEED_OF", {}).get(n, n).encode()))
         if "--gpu" in args:
             use_gpu()
         made = SCENES[n]()

@@ -1576,14 +1576,20 @@ TEST(long_ebb_cockpit, the_packs_bodies_load_through_the_games_glTF_reader) {
         }
         meshes_named.insert(entry.at("name").get<std::string>());
         // Every material has a colour run (a face has a colour of its own by night), of one
-        // entry or of five; a lamp, which glows, is of one.
+        // entry or of five, and Harbour's world, whose colours are its own, of eight; a lamp, which
+        // glows, is of one.
+        const std::size_t tones = file == "harbour_world.glb" ? 8 : 5;
         for (const auto& mesh : model->meshes) {
-            EXPECT_TRUE(mesh.run.size() == 1 || mesh.run.size() == 5) << file << " " << mesh.name;
+            EXPECT_TRUE(mesh.run.size() == 1 || mesh.run.size() == tones)
+                << file << " " << mesh.name;
             if (mesh.emissive != std::array<float, 3>{}) {
                 EXPECT_EQ(mesh.run.size(), 1u) << file << " " << mesh.name;
             }
         }
-        EXPECT_LE(farthest * entry.at("scale").get<double>(), entry.at("radius").get<int>() * 1.001)
+        // (The wake line runs out ahead of the ark's bow, half as far again: with it she stays at
+        // her own scale, so that she is the same ship.)
+        const double ahead = file.ends_with("_line.glb") ? 1.51 : 1.001;
+        EXPECT_LE(farthest * entry.at("scale").get<double>(), entry.at("radius").get<int>() * ahead)
             << file;
         EXPECT_EQ(entry.at("radius").get<int>(), 100) << file;
         // (A mesh is made from it as the game makes one.)

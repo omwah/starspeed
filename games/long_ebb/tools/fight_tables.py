@@ -75,7 +75,9 @@ SHOWN = [("ark", "ark.glb", SHOWN_SCALE, math.ceil(ark_mk2.reach(ark_mk2.build(1
 # drawn at its mesh's size, and a set's list takes no scale above 1,000.
 ARK_UNIT = 17000
 SHOWN += [("ark_unfurled", "ark_unfurled.glb", SHOWN_SCALE,
-           math.ceil(ark_mk2.reach(ark_mk2.build(1, sails=True)) * SHOWN_SCALE)),
+           math.ceil(ark_mk2.reach(ark_mk2.build(1, sails=True, loans=ark_mk2.LOANS)) * SHOWN_SCALE)),
+          # (and the world she is bound for and its sun, tools/far_world.py, for the same scenes)
+          ("far_world", "far_world.glb", SHOWN_SCALE, 19000), ("far_sun", "far_sun.glb", SHOWN_SCALE, 760),
           ("tug_beside_ark", "tug.glb", round(SCALE * SHOWN_SCALE / ARK_UNIT, 4),
            max(1, math.ceil(SHIPS["tug"]["radius"] * SCALE * SHOWN_SCALE / ARK_UNIT)))]
 
