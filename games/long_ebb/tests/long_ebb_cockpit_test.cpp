@@ -6296,11 +6296,14 @@ TEST(long_ebb_cockpit, nearing_the_arks_airlock_the_readout_and_its_lamps_guide_
     EXPECT_FALSE(world.read_port());
     const int without = lamps();
 
-    // Coming within the guide brings the approach's view, over which the readout is drawn.
-    const auto approach = games::screens::cinematic_event::dock_approach;
+    // Coming within the guide changes no view: the pilot picks the approach's by the key.
     put(2200, 300, 90, 3000);
     game.walk->run_ticks(60);
-    EXPECT_EQ(cockpit->cinematic_shot_event(), approach);
+    EXPECT_LT(cockpit->cinematic_shown(), 0) << "the cockpit stays";
+    ASSERT_TRUE(press(*game.walk, "key:f2"));
+    game.walk->run_ticks(60);
+    const int approach = cockpit->cinematic_shown();
+    ASSERT_GE(approach, 0);
     put(2200, 300, 90, 3000);
     game.walk->run_ticks(4);
     shoot_full(game.walk->picture(), "approach_far.png");
@@ -6308,7 +6311,7 @@ TEST(long_ebb_cockpit, nearing_the_arks_airlock_the_readout_and_its_lamps_guide_
     game.walk->run_ticks(60);
     put(600, 80, 30, 1000);
     game.walk->run_ticks(4);
-    EXPECT_EQ(cockpit->cinematic_shot_event(), approach);
+    EXPECT_EQ(cockpit->cinematic_shown(), approach);
     shoot_full(game.walk->picture(), "approach_near.png");
     cockpit->end_cinematic(); // (the readout in the cockpit, from here)
 
@@ -6345,14 +6348,17 @@ TEST(long_ebb_cockpit, nearing_the_arks_airlock_the_readout_and_its_lamps_guide_
     EXPECT_FALSE(world.read_port());
     shoot_full(game.walk->picture(), "readout_gone_docked.png");
 
-    // Let go, off and in again: the approach's view goes on into the docking's, and ends.
+    // Let go, off and in again: the picked view goes on into the docking's, and ends.
     ASSERT_TRUE(press(*game.walk, "key:u"));
     game.walk->run_ticks(200);
     put(4000, 0, 0, 0);
     game.walk->run_ticks(20);
     put(600, 40, 20, 500);
     game.walk->run_ticks(60);
-    ASSERT_EQ(cockpit->cinematic_shot_event(), approach);
+    ASSERT_LT(cockpit->cinematic_shown(), 0);
+    ASSERT_TRUE(press(*game.walk, "key:f2"));
+    game.walk->run_ticks(10);
+    ASSERT_EQ(cockpit->cinematic_shown(), approach);
     put(20, 5, 3, 0);
     for (int tick = 0; tick < 300 && !world.clamped_to(); ++tick)
         game.walk->run_ticks(1);

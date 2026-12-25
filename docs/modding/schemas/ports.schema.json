@@ -108,7 +108,7 @@
                 },
                 "camera": {
                     "description":
-                        "The view of layouts/cinematic.json, by its id, that shows the approach to this port.",
+                        "The view of layouts/cinematic.json, by its id, that the cinematic key shows first near this port.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64

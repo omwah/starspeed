@@ -87,21 +87,20 @@ public:
     //
     // A view's `auto` names the events that show it by itself: a craft launched (`launch`) or
     // taken back in (`recall_home`), the ship out of the drive in a system (`arrive`), docked
-    // (`docked`), coming in to a docking port (`dock_approach`) or lost (`destroyed`). An event
-    // noted in a tick is answered at the end of that tick: the first view whose `auto` names it and
+    // (`docked`) or lost (`destroyed`; `dock_approach` starts no shot: see below). An event noted
+    // in a tick is answered at the end of that tick: the first view whose `auto` names it and
     // that is for what is flown shows for its seconds (whole seconds of the game's tick rate;
-    // `docked` and `dock_approach` with 0: as long as the ship stays docked, or coming in), and
-    // then the view the pilot had comes back (or the ordinary view). Only with the player's
-    // `automatic` choice on and the views not off. Not while a hostile ship is within the radar's
-    // longest range (a loss is shown whatever is near), not while another shot is shown (a loss
-    // replaces it, and the docking replaces its own approach), and one the pilot picked is only
-    // covered, and comes back. It is drawing only: the fight and its hash are the same with and
-    // without.
+    // `docked`: as long as the ship stays docked), and then the view the pilot had comes back (or
+    // the ordinary view). Only with the player's `automatic` choice on and the views not off. Not
+    // while a hostile ship is within the radar's longest range (a loss is shown whatever is
+    // near), not while another shot is shown (a loss replaces it), and one the pilot picked is
+    // only covered, and comes back. It is drawing only: the fight and its hash are the same with
+    // and without.
     //
-    // The approach begins as the ship comes within a port's `guide` from outside it (the screen's
-    // own watch, not the fight's event, which is told at `approach`), with the port's `camera` if
-    // it names one. It is flown through: the flying keys and turns do not end it.
-
+    // The approach to a port is never shown by itself: the pilot picks it. Within a port's
+    // `guide` the cinematic key goes first to the port's `camera` (else the first view whose
+    // `auto` names `dock_approach`). So picked, it is flown through whatever its `mode`, and it
+    // ends when the ship docks, goes off or a hostile ship comes near.
     /// `what` has happened (`body`: the scenery body a docking is at, where it matters).
     void note_cinematic_event(cinematic_event what, int body = -1) override;
     /// What the automatic shot shown is for (none: none is shown, or one begun by
@@ -352,7 +351,6 @@ private:
     struct cinematic_note {
         cinematic_event what;
         int body;
-        int port = -1; ///< of an approach: the port's number on the body
     };
     std::vector<cinematic_note> cinematic_notes_; ///< noted this tick, not yet answered
     int cinematic_before_ = -1;    ///< the view the pilot had under the shot shown, or -1
@@ -361,14 +359,18 @@ private:
     cinematic_event cinematic_event_ = cinematic_event::launch;
     int cinematic_event_body_ = -1; ///< where the docking is
     bool cinematic_loss_ = false;   ///< the shot shown is of the loss of the ship
-    int cinematic_event_port_ = -1; ///< the port an approach is to
-    /// The docking ports the ship was within `guide` of (and has not since left by a quarter more
-    /// than that), as body and port; an approach begins when one is new here.
-    std::vector<std::pair<int, int>> ports_near_;
-    bool ports_looked_ = false; ///< where the ship began is no coming in
-    void watch_ports();
-    /// The shot of a docking's approach is shown.
-    bool approach_shown() const;
+    /// The port whose approach view the pilot has picked and is shown (none: no such view is).
+    std::optional<combat::wide::wide_world::port_ref> approach_;
+    /// The view that shows the approach to the port the ship is coming in to, and that port: none
+    /// where the ship is near no port that could take it, a hostile ship is near, or the game has
+    /// no view for it.
+    struct approach_view {
+        int index;
+        combat::wide::wide_world::port_ref port;
+    };
+    std::optional<approach_view> approach_view_now() const;
+    /// The approach view shown has nothing left to show.
+    bool approach_over() const;
     /// Where what the ship is docking with is: the mark of the port that holds it, that it is
     /// coming in to or that it has docked at.
     std::optional<combat::wide::vec> docking_mark() const;
