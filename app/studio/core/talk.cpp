@@ -673,6 +673,13 @@ std::vector<std::string> variables_of(const conversation& talk) {
             if (!use.other.empty())
                 out.insert(use.other);
         }
+    // (A derived variable is computed from another, so only that other is one to set.)
+    if (talk.graph.contains("derived") && talk.graph.at("derived").is_object())
+        for (const auto& [name, rule] : talk.graph.at("derived").items()) {
+            out.erase(name);
+            if (rule.is_object() && rule.contains("of") && rule.at("of").is_string())
+                out.insert(rule.at("of").get<std::string>());
+        }
     return {out.begin(), out.end()};
 }
 

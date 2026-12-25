@@ -158,6 +158,7 @@
   "talk.if": "If so",
   "talk.ends": "(ends)",
   "talk.back": "(back)",
+  "talk.hint.start": "Choose a conversation on the left, then a line. Changes are held until you save them.",
   "talk.hint.ended": "That answer ends the talk.",
   "talk.hint.changed_outside": "The conversation's files were changed outside this window, and are read again.",
   "talk.error.not_a_list": "Write a JSON list, for example [{\"var\": \"ebb.day\", \"add\": 1}], or leave the field empty.",

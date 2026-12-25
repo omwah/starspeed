@@ -170,10 +170,14 @@ core::result<void> stage::state::start() {
         session->set_actions(host->actions());
         session->set_preferences(preferences);
         session->set_events(&host->events());
-        session->set_requests(host->requests(), [this](const games::hooks::script_request& request,
-                                                       std::string& why) {
-            return engine->make_requested(request, why);
-        });
+        // (What a script asks to be opened, as a scene at a new game, would lie over a talk shown
+        // alone, so it is not listened to there.)
+        if (!maker)
+            session->set_requests(
+                host->requests(),
+                [this](const games::hooks::script_request& request, std::string& why) {
+                    return engine->make_requested(request, why);
+                });
     }
     while (!session->screens().empty())
         session->screens().pop();

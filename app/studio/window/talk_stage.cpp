@@ -64,18 +64,19 @@ core::result<talk_shown> show_talk(stage& on, const project& pack,
     if (auto ok = on.seek(tick); !ok)
         return std::unexpected(ok.error());
     talk_shown out;
-    if (auto* const screen = dynamic_cast<games::screens::conversation_screen*>(on.screen())) {
-        out.captions = screen->caption_pages();
-        const int wanted = what.caption < 0 ? out.captions - 1
-                                            : std::min(what.caption, out.captions - 1);
-        for (int i = 0; i < wanted; ++i) {
-            on.tap("key:return");
-            tick += after_key;
-            if (auto ok = on.seek(tick); !ok)
-                return std::unexpected(ok.error());
-        }
-        out.caption = screen->caption_page();
+    auto* const screen = dynamic_cast<games::screens::conversation_screen*>(on.screen());
+    if (!screen)
+        return core::fail(core::errc::invalid, tr("talk.error.not_shown", {what.at.name}));
+    out.captions = screen->caption_pages();
+    const int wanted =
+        what.caption < 0 ? out.captions - 1 : std::min(what.caption, out.captions - 1);
+    for (int i = 0; i < wanted; ++i) {
+        on.tap("key:return");
+        tick += after_key;
+        if (auto ok = on.seek(tick); !ok)
+            return std::unexpected(ok.error());
     }
+    out.caption = screen->caption_page();
     return out;
 }
 

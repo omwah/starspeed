@@ -270,7 +270,7 @@ void app::hint_bar() {
     std::string hint = hint_;
     std::replace(hint.begin(), hint.end(), '\n', ' ');
     if (hint.empty())
-        hint = tr("hint.start");
+        hint = tr(space_ == workspace::talk ? "talk.hint.start" : "hint.start");
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(hint_bad_ ? colour::bad : colour::text), "%s",
                        hint.c_str());
     if (!last_command_.empty()) {

@@ -71,8 +71,11 @@ void talk_view::graph() {
         ImGui::EndPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("talk.tidy").c_str()))
-        boxes_.clear(), shown_["boxes"] = json::object();
+    const bool tidy = ImGui::Button(tr("talk.tidy").c_str());
+    if (tidy) {
+        boxes_.clear();
+        shown_["boxes"] = json::object();
+    }
     ImGui::SameLine();
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
                        tr("talk.graph_hint").c_str());
@@ -274,7 +277,13 @@ void talk_view::graph() {
     d->PopClipRect();
     ImGui::End();
 
-    if (placed) {
+    if (tidy) {
+        // (Where the studio puts them is kept, or the next change would bring the old places back.)
+        json all = json::object();
+        for (const auto& [name, at] : boxes_)
+            all[name] = {static_cast<int>(at.x), static_cast<int>(at.y)};
+        change("talk.place", {{"boxes", all}});
+    } else if (placed) {
         const std::string name = dragged_;
         const ImVec2 at = boxes_[name];
         dragged_.clear();

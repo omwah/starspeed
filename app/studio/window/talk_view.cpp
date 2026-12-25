@@ -78,6 +78,15 @@ std::optional<json> list_of(const std::string& typed) {
     return value;
 }
 
+/// A target as the window names it.
+std::string shown_target(const std::string& target) {
+    if (target.empty() || target == "$end")
+        return tr("talk.ends");
+    if (target == "$previous")
+        return tr("talk.back");
+    return target;
+}
+
 } // namespace
 
 talk_view::~talk_view() {
@@ -273,10 +282,12 @@ void talk_view::frame() {
     if (!read_)
         reload();
     watch_files();
+    // (The inspector first: a field being typed in is left by a click in another panel, and what
+    // was typed is taken before that panel chooses another state.)
+    inspector();
     browser();
     graph();
     lines();
-    inspector();
     preview();
 }
 
@@ -492,7 +503,8 @@ void talk_view::preview() {
         for (const auto& offer : step.value("offers", json::array())) {
             const int pick = offer.value("pick", 0);
             const auto label = offer.value("text", std::string()) + "  >  " +
-                               offer.value("target", std::string()) + "##" + std::to_string(pick);
+                               shown_target(offer.value("target", std::string())) + "##" +
+                               std::to_string(pick);
             if (ImGui::Button(label.c_str()))
                 picked = pick;
         }
@@ -527,9 +539,9 @@ void talk_view::inspector() {
     const auto target = [&](const char* id, const std::string& now) -> std::optional<std::string> {
         std::optional<std::string> picked;
         ImGui::SetNextItemWidth(-1);
-        if (ImGui::BeginCombo(id, now.empty() ? "$end" : now.c_str())) {
+        if (ImGui::BeginCombo(id, shown_target(now).c_str())) {
             for (const auto& name : targets)
-                if (ImGui::Selectable(name.c_str(), name == now) && name != now)
+                if (ImGui::Selectable(shown_target(name).c_str(), name == now) && name != now)
                     picked = name;
             ImGui::EndCombo();
         }
