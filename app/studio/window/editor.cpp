@@ -33,8 +33,17 @@ std::string row_of(const json& clip) {
     const std::string kind = clip.value("kind", std::string());
     if (kind == "move")
         return "body:" + clip.value("body", std::string());
+    if (kind == "glow" || kind == "blow" || kind == "blast" ||
+        (kind == "values" && clip.contains("body")))
+        return "fx:" + clip.value("body", std::string());
+    if (kind == "values")
+        return "values:" + clip.value("cockpit", std::string());
     if (kind == "sound")
         return "sound:" + std::to_string(clip.value("row", std::int64_t{1}));
+    if (kind == "cockpit")
+        return "camera";
+    if (kind == "choice")
+        return "words";
     return kind;
 }
 
@@ -46,14 +55,17 @@ double shown_beats(const json& clips, const json& clip, const json& patterns, do
         const std::string name = clip.value("pattern", std::string());
         return patterns.contains(name) ? patterns[name].value("beats", 1.0) : 1.0;
     }
-    if (kind == "camera") {
+    // (A cut lasts until the next one, words with no end until the next words.)
+    if (kind == "camera" || kind == "cockpit" || (kind == "words" && !clip.contains("beats"))) {
         double end = length;
         for (const auto& other : clips)
-            if (other.value("kind", std::string()) == "camera" && other.value("at", 0.0) > at)
+            if (row_of(other) == row_of(clip) && other.value("at", 0.0) > at)
                 end = std::min(end, other.value("at", 0.0));
         return end - at;
     }
-    return clip.value("beats", 1.0);
+    if (kind == "sound" || kind == "music")
+        return clip.value("beats", 1.0);
+    return clip.value("beats", 0.5);
 }
 
 /// The values a movement starts with when it is first put on a body.
@@ -129,12 +141,50 @@ bool beats_field(const char* label, json& value) {
     });
 }
 
-bool choice_field(const char* label, std::string& value,
-                  const std::vector<std::pair<std::string, std::string>>& choices) {
+void field_label(const char* label) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s", label);
     ImGui::SameLine(150);
     ImGui::SetNextItemWidth(-1);
+}
+
+/// Words, over several lines where `tall`.
+bool words_field(const char* label, json& value, bool tall = false) {
+    return held_field(label, value, [tall](json& v) {
+        std::string text = v.is_string() ? v.get<std::string>() : std::string();
+        if (!(tall ? ImGui::InputTextMultiline("##v", &text, ImVec2(-1, 70))
+                   : ImGui::InputText("##v", &text)))
+            return false;
+        v = text;
+        return true;
+    });
+}
+
+/// Any value, typed as the file has it: what reads as JSON is that, anything else words.
+bool typed_field(const char* label, json& value) {
+    return held_field(label, value, [](json& v) {
+        std::string text = v.is_string() ? v.get<std::string>() : v.dump();
+        if (!ImGui::InputText("##v", &text))
+            return false;
+        const json read = json::parse(text, nullptr, false);
+        v = read.is_discarded() ? json(text) : read;
+        return true;
+    });
+}
+
+bool whole_number_field(const char* label, json& value) {
+    return held_field(label, value, [](json& v) {
+        auto number = v.is_number_integer() ? v.get<std::int64_t>() : std::int64_t{0};
+        if (!ImGui::DragScalar("##v", ImGuiDataType_S64, &number, 1.0f))
+            return false;
+        v = number;
+        return true;
+    });
+}
+
+bool choice_field(const char* label, std::string& value,
+                  const std::vector<std::pair<std::string, std::string>>& choices) {
+    field_label(label);
     ImGui::PushID(label);
     std::string shown = value;
     for (const auto& [key, words] : choices)
@@ -285,6 +335,46 @@ void app::add_menu(const std::string& row, double beat) {
                     add({{"kind", "camera"}, {"camera", id}});
             ImGui::EndMenu();
         }
+        if (ImGui::BeginMenu(tr("add.cockpit").c_str())) {
+            const json cockpits = set_.value("cockpits", json::object());
+            if (cockpits.empty())
+                ImGui::TextUnformatted(tr("add.none").c_str());
+            for (const auto& [id, cockpit] : cockpits.items())
+                if (ImGui::MenuItem(id.c_str()))
+                    add({{"kind", "cockpit"}, {"cockpit", id}});
+            ImGui::EndMenu();
+        }
+    } else if (row.starts_with("fx:")) {
+        const std::string body = row.substr(3);
+        if (ImGui::MenuItem(tr("add.glow").c_str()))
+            add({{"kind", "glow"}, {"body", body}, {"level", 100}});
+        if (ImGui::MenuItem(tr("add.blow").c_str()))
+            add({{"kind", "blow"}, {"body", body}});
+        if (ImGui::MenuItem(tr("add.blast").c_str()))
+            add({{"kind", "blast"}, {"body", body}});
+        if (ImGui::MenuItem(tr("add.lights").c_str()))
+            add({{"kind", "values"}, {"body", body}, {"values", {{"lights", 255}}}});
+    } else if (row.starts_with("values:")) {
+        if (ImGui::MenuItem(tr("add.values").c_str()))
+            add({{"kind", "values"}, {"cockpit", row.substr(7)}, {"values", {{"speed", 0}}}});
+    } else if (row == "words") {
+        if (ImGui::MenuItem(tr("add.words").c_str()))
+            add({{"kind", "words"}, {"text", tr("new.words")}, {"beats", beats}});
+        if (ImGui::MenuItem(tr("add.choice").c_str()))
+            add({{"kind", "choice"},
+                 {"answers", json::array({tr("new.yes"), tr("new.no")})},
+                 {"default", 1}});
+    } else if (row == "fade") {
+        if (ImGui::MenuItem(tr("add.fade_out").c_str()))
+            add({{"kind", "fade"}, {"fade", "out"}, {"beats", beats}});
+        if (ImGui::MenuItem(tr("add.fade_in").c_str()))
+            add({{"kind", "fade"}, {"fade", "in"}, {"beats", beats}});
+    } else if (row == "drive") {
+        if (ImGui::MenuItem(tr("add.drive").c_str()))
+            add({{"kind", "drive"}, {"level", 100}});
+    } else if (row == "shake") {
+        if (ImGui::MenuItem(tr("add.shake").c_str()))
+            add({{"kind", "shake"}, {"amount", 80}, {"beats", std::min(beats, 1.0)}});
     } else if (row.starts_with("sound:") || row == "music") {
         const bool music = row == "music";
         if (ImGui::BeginMenu(tr(music ? "add.music" : "add.sound").c_str())) {
@@ -379,9 +469,14 @@ void app::timeline_playlist() {
     for (const auto& body : set_.value("bodies", json::array())) {
         const auto id = body.value("id", std::string());
         rows.emplace_back("body:" + id, id);
+        rows.emplace_back("fx:" + id, tr("row.effects", {id}));
     }
+    for (const auto& [id, cockpit] : set_.value("cockpits", json::object()).items())
+        rows.emplace_back("values:" + id, tr("row.instruments", {id}));
     if (!inside)
         rows.emplace_back("pattern", tr("row.patterns"));
+    for (const char* key : {"words", "fade", "drive", "shake"})
+        rows.emplace_back(key, tr(std::string("row.") + key));
     std::int64_t sound_rows = 2;
     for (const auto& clip : list)
         if (clip.value("kind", std::string()) == "sound")
@@ -465,19 +560,19 @@ void app::timeline_playlist() {
             continue;
         const float y = y_of(static_cast<std::size_t>(found - rows.begin()));
         const float a = x_of(at), b = std::max(x_of(at + beats), a + 8);
-        const bool resizes = kind == "move" || kind == "music" ||
-                             (kind == "sound" && clip.contains("beats"));
+        const bool resizes = clip.contains("beats") || kind == "move" || kind == "music";
         const bool over = hovered && !on_ruler && io.MousePos.x >= a && io.MousePos.x < b &&
                           io.MousePos.y >= y + 2 && io.MousePos.y < y + row_height - 2;
         if (over) {
             under = id;
             under_edge = resizes && io.MousePos.x > b - edge_grab;
         }
-        const ImU32 mark = kind == "camera"    ? colour::camera
-                           : kind == "move"    ? colour::craft
-                           : kind == "sound"   ? colour::sound
-                           : kind == "music"   ? colour::effect
-                                               : colour::words;
+        const ImU32 mark = kind == "camera" || kind == "cockpit" ? colour::camera
+                           : kind == "move"                      ? colour::craft
+                           : kind == "sound"                     ? colour::sound
+                           : kind == "words" || kind == "choice" || kind == "pattern"
+                               ? colour::words
+                               : colour::effect;
         const ImVec2 from(a + 1, y + 3), to(b - 1, y + row_height - 3);
         d->AddRectFilled(from, to, faded(mark, over ? .45f : .3f), 4);
         d->AddRectFilled(from, ImVec2(a + 4, to.y), mark, 2);
@@ -499,8 +594,25 @@ void app::timeline_playlist() {
             label = clip.value("camera", std::string());
         } else if (kind == "pattern") {
             label = clip.value("pattern", std::string());
-        } else {
+        } else if (kind == "sound" || kind == "music") {
             label = short_name(clip.value("cue", std::string()));
+        } else if (kind == "cockpit") {
+            label = clip.value("cockpit", std::string());
+        } else if (kind == "words") {
+            label = clip.value("text", std::string());
+        } else if (kind == "choice") {
+            for (const auto& answer : clip.value("answers", json::array()))
+                label += (label.empty() ? "" : " / ") + answer.get<std::string>();
+        } else if (kind == "values") {
+            for (const auto& [key, value] : clip.value("values", json::object()).items())
+                label += (label.empty() ? "" : ", ") + key;
+        } else if (kind == "fade") {
+            label = tr(clip.value("fade", std::string("out")) == "in" ? "label.fade_in"
+                                                                     : "label.fade_out");
+        } else {
+            label = tr("label." + kind);
+            if (clip.contains("level"))
+                label += " " + clip["level"].dump();
         }
         const ImVec4 room(a, y, b - 3, y + row_height);
         d->AddText(nullptr, 0, ImVec2(a + 8, y + 7), colour::text, label.c_str(), nullptr, 0,
@@ -572,8 +684,9 @@ void app::timeline_playlist() {
                 drag_.at = snapped(clip.value("at", 0.0) + moved);
                 // (A movement may go to another body, a sound to another row.)
                 const std::string kind = clip.value("kind", std::string());
-                if ((kind == "move" && row.starts_with("body:")) ||
-                    (kind == "sound" && row.starts_with("sound:")))
+                const std::string now = row_of(clip);
+                const auto colon = now.find(':');
+                if (colon != std::string::npos && row.starts_with(now.substr(0, colon + 1)))
                     drag_.row = row;
             }
         }
@@ -597,6 +710,10 @@ void app::timeline_playlist() {
                 values["at"] = held.at;
                 if (held.row.starts_with("body:"))
                     values["body"] = held.row.substr(5);
+                else if (held.row.starts_with("fx:"))
+                    values["body"] = held.row.substr(3);
+                else if (held.row.starts_with("values:"))
+                    values["cockpit"] = held.row.substr(7);
                 else if (held.row.starts_with("sound:"))
                     values["row"] = std::stoll(held.row.substr(6));
             }
@@ -646,7 +763,13 @@ void app::clip_inspector() {
                 values["fade_out"] = json();
         }
     }
-    if (kind != "camera" && kind != "pattern" && clip.contains("beats")) {
+    if (kind == "words" || kind == "glow" || kind == "values" || kind == "drive") {
+        bool over_time = clip.contains("beats");
+        if (ImGui::Checkbox(tr(kind == "words" ? "clip.has_end" : "clip.over_time").c_str(),
+                            &over_time))
+            values["beats"] = over_time ? json(1) : json();
+    }
+    if (clip.contains("beats") && kind != "pattern") {
         json beats = clip.value("beats", 1.0);
         if (beats_field(tr("clip.beats").c_str(), beats))
             values["beats"] = beats;
@@ -698,6 +821,13 @@ void app::clip_inspector() {
                 std::string body = value.is_string() ? value.get<std::string>() : std::string();
                 if ((changed = choice_field(name.c_str(), body, bodies)))
                     value = body;
+            } else if (type == "choice") {
+                std::vector<std::pair<std::string, std::string>> words;
+                for (const auto& word : param.value("choices", json::array()))
+                    words.emplace_back(word.get<std::string>(), word.get<std::string>());
+                std::string now = value.is_string() ? value.get<std::string>() : std::string();
+                if ((changed = choice_field(name.c_str(), now, words)))
+                    value = now;
             } else if (type == "flag") {
                 bool on = value.is_boolean() && value.get<bool>();
                 if ((changed = ImGui::Checkbox(name.c_str(), &on)))
@@ -763,6 +893,8 @@ void app::clip_inspector() {
         open = ImGui::Button(tr("clip.open_pattern").c_str());
         ImGui::SameLine();
         copy = ImGui::Button(tr("clip.own_copy").c_str());
+    } else {
+        other_clip_fields(clip, values);
     }
     ImGui::Dummy(ImVec2(0, 8));
     remove = ImGui::Button(tr("clip.remove").c_str());
@@ -783,6 +915,145 @@ void app::clip_inspector() {
             edit("clip.set", {{"id", id}, {"values", {{"pattern", to}}}});
     } else if (!values.empty()) {
         edit("clip.set", {{"id", id}, {"values", values}});
+    }
+}
+
+/// The fields of the kinds of clip that are neither movements, shots, sounds nor patterns: what is
+/// changed is put in `values`.
+void app::other_clip_fields(const json& clip, json& values) const {
+    const std::string kind = clip.value("kind", std::string());
+    const auto pick = [&](const char* key, const char* label,
+                          std::vector<std::pair<std::string, std::string>> choices,
+                          const std::string& unset, bool optional,
+                          const char* without = "clip.none") {
+        if (optional)
+            choices.insert(choices.begin(), {"", tr(without)});
+        std::string now = clip.value(key, unset);
+        if (choice_field(tr(label).c_str(), now, choices))
+            values[key] = now.empty() ? json() : json(now);
+    };
+    const auto words_of = [](std::initializer_list<const char*> keys) {
+        std::vector<std::pair<std::string, std::string>> out;
+        for (const char* key : keys)
+            out.emplace_back(key, key);
+        return out;
+    };
+    const auto ids = [&](const char* list) {
+        std::vector<std::pair<std::string, std::string>> out;
+        const json held = set_.value(list, json());
+        if (held.is_array())
+            for (const auto& one : held)
+                out.emplace_back(one.value("id", ""), one.value("id", ""));
+        else if (held.is_object())
+            for (const auto& [id, one] : held.items())
+                out.emplace_back(id, id);
+        return out;
+    };
+    const auto text = [&](const char* key, const char* label, bool tall, bool optional) {
+        json now = clip.value(key, std::string());
+        if (words_field(tr(label).c_str(), now, tall))
+            values[key] = optional && now.get<std::string>().empty() ? json() : now;
+    };
+    const auto whole = [&](const char* key, const char* label, std::int64_t unset) {
+        json now = clip.value(key, unset);
+        if (whole_number_field(tr(label).c_str(), now))
+            values[key] = now;
+    };
+    if (kind == "words") {
+        text("text", "clip.words", true, false);
+        text("speaker", "clip.speaker", false, true);
+    } else if (kind == "choice") {
+        text("words", "clip.question", true, true);
+        text("speaker", "clip.speaker", false, true);
+        std::string lines;
+        for (const auto& answer : clip.value("answers", json::array()))
+            lines += (lines.empty() ? "" : "\n") + answer.get<std::string>();
+        json answers = lines;
+        if (words_field(tr("clip.answers").c_str(), answers, true)) {
+            json list = json::array();
+            std::string line;
+            for (const char c : answers.get<std::string>() + "\n") {
+                if (c != '\n') {
+                    line += c;
+                } else if (!line.empty()) {
+                    list.push_back(line);
+                    line.clear();
+                }
+            }
+            values["answers"] = list;
+        }
+        whole("default", "clip.default", 1);
+        text("name", "clip.choice_name", false, true);
+        json timeout = clip.value("timeout", 0.0);
+        if (beats_field(tr("clip.timeout").c_str(), timeout))
+            values["timeout"] = timeout.get<double>() > 0 ? timeout : json();
+    } else if (kind == "fade") {
+        pick("fade", "clip.direction", words_of({"out", "in"}), "out", false);
+        pick("to", "clip.colour", words_of({"black", "white"}), "black", false);
+    } else if (kind == "cockpit") {
+        pick("cockpit", "clip.cockpit_name", ids("cockpits"), "", false);
+        pick("hud", "clip.hud", words_of({"layout", "plain", "none"}), "", true,
+             "clip.as_set");
+    } else if (kind == "values") {
+        const bool body = clip.contains("body");
+        if (body)
+            pick("body", "clip.body", ids("bodies"), "", false);
+        else
+            pick("cockpit", "clip.cockpit_name", ids("cockpits"), "", false);
+        json held = clip.value("values", json::object());
+        bool changed = false;
+        for (const auto& [key, value] : clip.value("values", json::object()).items()) {
+            json now = value;
+            if (typed_field(key.c_str(), now)) {
+                // (A value emptied is taken away.)
+                if (now.is_string() && now.get<std::string>().empty())
+                    held.erase(key);
+                else
+                    held[key] = now;
+                changed = true;
+            }
+        }
+        if (!body) {
+            std::string added;
+            std::vector<std::pair<std::string, std::string>> more;
+            for (const char* key :
+                 {"speed", "throttle", "hull", "shields", "fuel", "missiles", "gun_wait", "target",
+                  "target_hull", "message", "lamps", "charge", "flight_path", "label", "label_dim",
+                  "compass"})
+                if (!held.contains(key))
+                    more.emplace_back(key, key);
+            if (choice_field(tr("clip.add_value").c_str(), added, more)) {
+                if (added == "shields")
+                    held[added] = json::array({100, 100});
+                else if (added == "message" || added == "label" || added == "target" ||
+                         added == "lamps" || added == "flight_path" || added == "compass" ||
+                         added == "label_dim")
+                    held[added] = false;
+                else
+                    held[added] = 0;
+                changed = true;
+            }
+        }
+        if (changed)
+            values["values"] = held;
+    } else if (kind == "glow") {
+        pick("body", "clip.body", ids("bodies"), "", false);
+        whole("level", "clip.level", 100);
+    } else if (kind == "drive") {
+        whole("level", "clip.level", 100);
+        pick("ease", "clip.ease", words_of({"linear", "in", "out", "in_out"}), "linear", false);
+        pick("along", "clip.along", ids("bodies"), "", true);
+    } else if (kind == "blow") {
+        pick("body", "clip.body", ids("bodies"), "", false);
+        pick("weapon", "clip.weapon", words_of({"bolt", "missile", "ram", "beam", "ray"}), "bolt",
+             false);
+        pick("result", "clip.result", words_of({"hull", "shield", "turned"}), "hull", false);
+        pick("from", "clip.from", ids("bodies"), "", true);
+        whole("damage", "clip.damage", 0);
+    } else if (kind == "blast") {
+        pick("body", "clip.body", ids("bodies"), "", false);
+    } else if (kind == "shake") {
+        whole("amount", "clip.amount", 80);
     }
 }
 

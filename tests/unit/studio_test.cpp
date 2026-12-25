@@ -549,7 +549,7 @@ TEST(StudioTimeline, ClipsAndPatternsAreKeptAndWhatCannotPlayIsRefused) {
     says(move_clip(20, 2, "starspeed.fly_to", json::object()), "needs a value for 'to'");
     says(move_clip(20, 2, "starspeed.fly_to", {{"to", {0, 0, 0}}, {"speed", -1}}),
          "out of range");
-    says(move_clip(30, 4, "starspeed.stop", json::object()), "scene ends at beat 32");
+    says({{"at", 30}, {"beats", 4}, {"kind", "fade"}, {"fade", "out"}}, "scene ends at beat 32");
     says(move_clip(20.1, 2, "starspeed.stop", json::object()), "quarter of a beat");
     says({{"at", 20}, {"kind", "camera"}, {"camera", "close"}}, "no camera named");
     says({{"at", 20}, {"kind", "sound"}, {"cue", "effect.none"}}, "no sound effects");
@@ -563,6 +563,54 @@ TEST(StudioTimeline, ClipsAndPatternsAreKeptAndWhatCannotPlayIsRefused) {
     ASSERT_TRUE(again) << again.error().message;
     studio::studio_session later{std::move(*again), STARSPEED_LAUNCHER, "test"};
     EXPECT_EQ(run(later, "timeline.show", {{"scene", "fly_by"}})["timeline"], shown);
+}
+
+TEST(StudioTimeline, EveryKindOfClipPlaysAndAChoiceHoldsTheTimeline) {
+    const fs::path work = fresh("timeline_kinds");
+    auto on = opened(work);
+    run(on, "timeline.new", {{"scene", "fly_by"}, {"from", "ashgate_hail"}, {"beats", 16}});
+    for (const json& clip : {
+             json{{"at", 0}, {"beats", 2}, {"kind", "fade"}, {"fade", "in"}},
+             json{{"at", 0}, {"beats", 2}, {"kind", "words"}, {"text", "Stand \"by\".\nNow."},
+                  {"speaker", "Warden"}},
+             json{{"at", 2}, {"kind", "choice"}, {"answers", {"Yes", "No"}}, {"default", 2},
+                  {"words", "Go?"}, {"name", "go"}, {"timeout", 2}},
+             json{{"at", 3}, {"kind", "cockpit"}, {"cockpit", "seat"}},
+             json{{"at", 3}, {"beats", 1}, {"kind", "values"}, {"cockpit", "seat"},
+                  {"values", {{"speed", 70}, {"message", "Cast off"}}}},
+             json{{"at", 4}, {"kind", "values"}, {"body", "warden"}, {"values", {{"lights", 3}}}},
+             json{{"at", 4}, {"beats", 1}, {"kind", "glow"}, {"body", "warden"}, {"level", 100}},
+             json{{"at", 5}, {"beats", 2}, {"kind", "drive"}, {"level", 80}, {"along", "courier"}},
+             json{{"at", 8}, {"kind", "blow"}, {"body", "warden"}, {"from", "courier"}},
+             json{{"at", 9}, {"beats", 1}, {"kind", "shake"}, {"amount", 50}},
+             json{{"at", 10}, {"kind", "blast"}, {"body", "warden"}}})
+        add_clip(on, clip);
+    const auto says = [&](const json& clip, const std::string& words) {
+        const std::string why = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+        EXPECT_NE(why.find(words), std::string::npos) << why;
+        EXPECT_EQ(why.back(), '.') << why;
+    };
+    says({{"at", 1}, {"kind", "words"}, {"text", "Twice."}}, "two lines of words");
+    says({{"at", 1}, {"beats", 1}, {"kind", "fade"}, {"fade", "out"}}, "two fades");
+    says({{"at", 3}, {"kind", "camera"}, {"camera", "both"}}, "two cameras");
+    says({{"at", 12}, {"kind", "choice"}, {"answers", {"Yes"}}, {"default", 2}}, "'default'");
+    says({{"at", 12}, {"kind", "cockpit"}, {"cockpit", "turret"}}, "no cockpit named");
+    says({{"at", 12}, {"kind", "values"}, {"cockpit", "seat"}, {"values", {{"spd", 1}}}},
+         "no value named 'spd'");
+    says({{"at", 12}, {"kind", "glow"}, {"body", "tug"}, {"level", 5}}, "no body named");
+    says({{"at", 12}, {"kind", "blow"}, {"body", "warden"}, {"weapon", "axe"}}, "\"bolt\"");
+    run(on, "save");
+    EXPECT_EQ(run(on, "timeline.show", {{"scene", "fly_by"}})["timeline"]["clips"][2]["text"],
+              "Stand \"by\".\nNow.");
+
+    const json args{{"system", 2}};
+    const std::string log =
+        run(on, "scene.log", {{"scene", "fly_by"}, {"args", args}})["lines"].dump(1);
+    for (const char* call : {"fade in in 70", "say words (Warden)", "choice", "glow warden 100",
+                             "drive 80", "hit warden", "shake 50", "blast warden",
+                             "ended at tick 630"})
+        EXPECT_NE(log.find(call), std::string::npos) << call << "\n" << log;
+    EXPECT_EQ(log.find("a thread ended"), std::string::npos) << log;
 }
 
 TEST(StudioTimeline, MovementsJoinWithNoJumpInPlaceOrSpeed) {

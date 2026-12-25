@@ -161,7 +161,7 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     const std::regex key(
         "\"(?!clip\\.add\")((app|menu|workspace|button|transport|check|browser|preview|inspector|"
         "playlist|track|"
-        "hint|close|error|edit|row|add|clip|new|rooms|step|op|facing)\\.[a-z_]+)\"");
+        "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing)\\.[a-z_]+)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
         std::ifstream in(entry.path(), std::ios::binary);
@@ -417,6 +417,34 @@ TEST(StudioPanels, TheThreeWorkspacesShareOneWindow) {
     EXPECT_TRUE(shown(room.c_str()));
     EXPECT_FALSE(shown(graph.c_str()));
     EXPECT_EQ(window.panels->timeline_model()["clips"].size(), clips);
+}
+
+TEST(StudioPanels, EveryKindOfClipIsShownInTheInspectorAndChangesNothingByItself) {
+    auto on = flying(fresh("studio_panels_kinds"));
+    for (const json& clip :
+         {json{{"at", 0}, {"kind", "words"}, {"text", "Cast off."}},
+          json{{"at", 1}, {"kind", "choice"}, {"answers", {"Yes", "No"}}, {"default", 1}},
+          json{{"at", 2}, {"beats", 1}, {"kind", "fade"}, {"fade", "in"}},
+          json{{"at", 3}, {"kind", "values"}, {"body", "tug"}, {"values", {{"lights", 1}}}},
+          json{{"at", 4}, {"kind", "glow"}, {"body", "tug"}, {"level", 50}},
+          json{{"at", 5}, {"kind", "drive"}, {"level", 50}},
+          json{{"at", 6}, {"kind", "blow"}, {"body", "tug"}},
+          json{{"at", 7}, {"kind", "blast"}, {"body", "tug"}},
+          json{{"at", 8}, {"beats", 1}, {"kind", "shake"}, {"amount", 10}}}) {
+        const auto done =
+            studio::run_command(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+        ASSERT_TRUE(done) << done.error().message;
+    }
+    ASSERT_TRUE(studio::run_command(on, "save", json::object()));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    for (int id = 1; id <= 12; ++id) {
+        window.panels->select_member("clip:" + std::to_string(id));
+        window.frame();
+        window.frame();
+    }
+    EXPECT_FALSE(on.pack.unsaved());
 }
 
 TEST(StudioStage, AChangeNotYetSavedIsShown) {

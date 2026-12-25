@@ -117,14 +117,36 @@ starspeed-studio my-pack clip.add scene=fly_by clip='{"at": 0, "kind": "music", 
 ```
 
 `timeline.new` also takes `from=SCENE`, which copies that scene's set file (its bodies and cameras, not its script).
-The kinds of clip are `move` (`body`, `movement`, `version`, `params`, `beats`), `camera` (`camera`, `blend`),
-`sound` (`cue`, `beats`, `fade_in`, `fade_out`, `row`), `music` (`cue`, `beats`, `fade_in`, `fade_out`) and
-`pattern` (`pattern`). A body cannot make two movements at once, nor two tunes play at once. A pattern is changed in
-one place for all its uses; `pattern.copy` makes one that can be changed for one use. The sounds and tunes are the
-pack's own, by their names in `cues.json`: making them is done outside the studio.
+The kinds of clip, each with `at` (its beat) and what follows:
 
-A timeline has no clips yet for words, choices, fades of the picture, cockpits, blows or the drive's glow: a scene
-that needs them is written by hand.
+| Kind | Keys |
+|---|---|
+| `move` | `body`, `movement`, `version`, `params`, `beats` (a movement may run past the scene's end, which cuts it off) |
+| `camera` | `camera`, `blend` |
+| `cockpit` | `cockpit` (of the set file), `hud` |
+| `sound` | `cue`, `beats`, `fade_in`, `fade_out`, `row` |
+| `music` | `cue`, `beats`, `fade_in`, `fade_out` |
+| `words` | `text`, `speaker`, `beats` (left out: until other words) |
+| `choice` | `answers`, `default`, `words`, `speaker`, `name`, `timeout` |
+| `fade` | `fade` (`"out"` or `"in"`), `to` (`"black"` or `"white"`), `beats` |
+| `values` | `cockpit` and `values` (the readings of `s.readings`), or `body` and `values` (`lights`); with `beats` the numbers go to their new values over that time |
+| `glow` | `body`, `level`, `beats` (to go to it over a time) |
+| `drive` | `level`, `beats`, `ease`, `along` |
+| `blow` | `body`, `weapon`, `result`, `from`, `damage` |
+| `blast` | `body` |
+| `shake` | `amount`, `beats` |
+| `pattern` | `pattern` |
+
+A body cannot make two movements at once, nor two tunes play, two lines of words be up or two fades run. At a choice
+the timeline holds until it is answered, and every later clip comes that much later; what was chosen is told to the
+pack's script by `scene3d_choice`. In the window the default answer is taken unless answers are given; `render` and
+`scene.log` wait at a choice with no `timeout` unless they are given `answers=[1]`. A compass may name a system given to the scene:
+`"compass": {"from_arg": "to", "bearing": 0, "elevation": 0, "in_sight": true}`. A pattern is changed in one place
+for all its uses; `pattern.copy` makes one that can be changed for one use. The sounds and tunes are the pack's own,
+by their names in `cues.json`: making them is done outside the studio.
+
+A timeline has no clips yet for pictures and captions over the picture, shots, beams or boxes of its own, and a
+choice cannot lead to different clips: a scene that needs those is written by hand.
 
 ## Rooms
 
@@ -191,8 +213,8 @@ own arrangement of panels. The scene's:
   above the picture hold what the scene's script is given (a scene set where its trigger was is given the first
   system, until told otherwise) and the answers taken at its choices (else the defaults). No key is waited for.
 - **Inspector:** the values of the camera or body chosen. A change is held and shown, and written by Save.
-- **Playlist:** for a timeline scene, its clips, one row for the camera, each body, the patterns, the sounds and the
-  music. Right-click a row to add, drag a clip to move it and its right end to make it longer, Delete removes it,
+- **Playlist:** for a timeline scene, its clips, one row for the camera (and cockpits), each body and its effects, each
+  cockpit's instruments, the patterns, words, fades, the drive, shakes, sounds and music. Right-click a row to add, drag a clip to move it and its right end to make it longer, Delete removes it,
   and the Inspector holds its values. It can show the scene or one pattern. New timeline scene (in the Browser) makes
   one; it is saved at once. For any other scene the playlist shows what the scene does, taken from `scene.log`, and
   is read only.

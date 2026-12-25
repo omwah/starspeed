@@ -53,6 +53,18 @@ json movement_at(lua_State* l, int index) {
                 for (const char* key : {"name", "type", "default", "min", "max", "optional"})
                     if (auto held = field_of(l, -1, key); !held.is_null())
                         param[key] = std::move(held);
+                lua_pushliteral(l, "choices");
+                lua_rawget(l, -2);
+                if (lua_istable(l, -1)) {
+                    const auto choices = static_cast<lua_Integer>(lua_rawlen(l, -1));
+                    for (lua_Integer k = 1; k <= choices; ++k) {
+                        lua_rawgeti(l, -1, k);
+                        if (lua_type(l, -1) == LUA_TSTRING)
+                            param["choices"].push_back(lua_tostring(l, -1));
+                        lua_pop(l, 1);
+                    }
+                }
+                lua_pop(l, 1);
                 out["params"].push_back(std::move(param));
             }
             lua_pop(l, 1);
