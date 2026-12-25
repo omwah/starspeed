@@ -240,7 +240,8 @@ const written_kind written[] = {
      "bodies:objects cameras:object cockpits:object boxes:object paths:object"},
     {"room", "a room", "room.schema.json", "rooms/*.json", false, "format",
      "objects backdrop walkable actors entries",
-     "format:integer made_by:string space:array shape backdrop:string colour:integer outline seed "
+     "format:integer made_by:string made_print:string improved_from:string base_print:string "
+     "space:array shape backdrop:string colour:integer outline seed "
      "objects:objects "
      "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects"},
     {"sequence", "a sequence", "sequence.schema.json", "sequences/*.json", false, "steps", "",

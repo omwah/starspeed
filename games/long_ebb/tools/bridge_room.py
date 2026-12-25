@@ -15,6 +15,7 @@ it wears, which tools/warden_body makes in this room's camera and light. The pla
 (PILOTS, the suits of pilot.json) as a game is begun, and the room's pilot wears it; bridge_pilots.py renders them with
 this room's camera and light and bridge_pilot_sheets.py packs them.
 """
+import hashlib
 import json
 import math
 import os
@@ -229,7 +230,7 @@ def set_file():
                     for p in polys]
     far, near = seen(0, FAR)[1], seen(0, NEAR)[1]
     return {
-        "format": 3, "made_by": "tools/bridge_room.py", "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "objects": objects,
+        "format": 3, "made_by": "tools/bridge_room.py", "made_print": NO_PRINT, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "objects": objects,
         "entries": [{"id": "hatch", "at": at(*BY_HATCH), "facing": "s"}],
         "walkable": [{"outline": [at(*p) for p in FLOOR],
                       "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE, MENDING_HOLE, *BIN_HOLES)]}],
@@ -260,6 +261,83 @@ def text(value, depth=0):
 
 
 FILES = {"rooms/bridge.json": set_file}
+
+# The place of the fingerprint as it is worked out (see "made_print" in docs/modding/schemas/room.schema.json).
+NO_PRINT = "0" * 64
+
+
+def fingerprint(written):
+    return hashlib.sha256(written.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+
+
+def stamped(written):
+    """`written`, which holds NO_PRINT, with its own fingerprint there."""
+    return written.replace(NO_PRINT, fingerprint(written), 1)
+
+
+def version_of(written):
+    """Which version of a generated set file `written` is."""
+    made = json.loads(written).get("made_print")
+    return made if isinstance(made, str) else fingerprint(written)
+
+
+def improved(have):
+    """Why the file holding `have` is a person's and not to be written over, or None."""
+    try:
+        doc = json.loads(have)
+        if "improved_from" in doc:
+            return "it is marked as an improved version of what %s wrote" % doc["improved_from"]
+        made = doc.get("made_print")
+    except (ValueError, TypeError, AttributeError):
+        return "it cannot be read as JSON, so somebody has been changing it"
+    if isinstance(made, str) and fingerprint(have.replace(made, NO_PRINT, 1)) != made:
+        return "it was changed by hand since it was made"
+    return None
+
+
+def differences(was, now):
+    """What differs between two versions of a set file, as sentences ("": nothing)."""
+    def things(doc):
+        return {("the entry " if name == "entries" else "") + one.get("id", ""): one
+                for name in ("objects", "actors", "entries") for one in doc.get(name, [])}
+
+    def listed(names):
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+    was, now = json.loads(was), json.loads(now)
+    before, after = things(was), things(now)
+    other = set(was) | set(now)
+    other -= {"objects", "actors", "entries", "made_by", "made_print", "improved_from", "base_print"}
+    out = ""
+    for told, names in (("Changed", [i for i in after if i in before and before[i] != after[i]]),
+                        ("Added", [i for i in after if i not in before]),
+                        ("Taken away", [i for i in before if i not in after]),
+                        ("The room's own values that changed", [k for k in other if was.get(k) != now.get(k)])):
+        if names:
+            out += " %s: %s." % (told, listed(sorted(names)))
+    return out
+
+
+def moved_on(name, path, have, want):
+    """What to tell where the file is a person's and what is made now is not the version they started from."""
+    try:
+        doc = json.loads(have)
+        origin = doc.get("base_print") if "improved_from" in doc else doc.get("made_print")
+    except (ValueError, TypeError, AttributeError):
+        return None
+    if not isinstance(origin, str) or version_of(want) == origin:
+        return None
+    what = " The version you started from was not kept, so which objects changed cannot be told."
+    if os.path.exists(path + ".base"):
+        with open(path + ".base", encoding="utf-8") as f:
+            base = f.read()
+        if version_of(base) == origin:
+            what = differences(base, want)
+            if not what:
+                return None
+    return ("Warning: %s is your own version, and what tools/bridge_room.py makes has changed since you started from it.%s "
+            "Nothing is merged for you: copy what you want from what is made now into your file, then say you have "
+            "looked with the studio's command room.seen_new." % (name, what))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -792,12 +870,37 @@ def main():
     game = sys.argv[-1]
     wrong = 0
     for name, make in FILES.items():
-        path, want = os.path.join(game, name), text(make()) + "\n"
+        path, want = os.path.join(game, name), stamped(text(make()) + "\n")
+        have = None
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                have = f.read()
+        why = None if have is None else improved(have)
         if "--check" in sys.argv[1:-1]:
-            have = open(path, encoding="utf-8").read() if os.path.exists(path) else None
-            if have != want:
-                print("%s is not what tools/bridge_room.py writes" % name)
+            if why and not why.startswith("it cannot be read"):
+                print("%s was not compared with what tools/bridge_room.py writes, because %s." % (name, why))
+                told = moved_on(name, path, have, want)
+                if told:
+                    print(told)
+            elif have != want:
+                print("%s is not what tools/bridge_room.py writes." % name)
                 wrong = 1
+            continue
+        if why is None and have is not None and have != want and '"made_print"' not in have:
+            why = "it has no fingerprint, so it cannot be told whether somebody changed it"
+        if why:
+            with open(path + ".new", "w", encoding="utf-8") as f:
+                f.write(want)
+            print("%s was left as it is, because %s. What the generator makes now was written to %s.new: "
+                  "copy what you want from it into %s." % (name, why, name, name))
+            # (Changed by hand and not yet taken over: where what is made now is still the version
+            # it started from, a copy of that is kept while it can be.)
+            if not os.path.exists(path + ".base") and '"made_print": "%s"' % version_of(want) in have:
+                with open(path + ".base", "w", encoding="utf-8") as f:
+                    f.write(want)
+            told = moved_on(name, path, have, want)
+            if told:
+                print(told)
             continue
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:

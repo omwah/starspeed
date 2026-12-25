@@ -21,8 +21,9 @@ namespace starspeed::studio {
 /// The path of the studio's script of the room `name`.
 std::string room_script_path(const std::string& name);
 
-/// What made the set file at `path` (`rooms/<name>.json`), where the studio may not change it:
-/// the generator it names in `made_by`, or the Tiled map beside it. None: the studio may.
+/// What makes the set file `text` at `path` and would write over a change to it: its `made_by`,
+/// else the Tiled map beside it. None where a person has taken the file over (`improved_from`) or
+/// has changed it by hand since it was made (its `made_print` no longer fits).
 std::optional<std::string> room_made_by(const project& pack, const std::string& path,
                                         std::string_view text);
 

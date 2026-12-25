@@ -5,6 +5,7 @@
 // reader of set files before anything is written.
 #include "core/json_fault.h"
 #include "core/sha256.h"
+#include "games/wide/room/room_base.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/walkable.h"
 #include "games/wide/supply/pack_palette.h"
@@ -1411,6 +1412,21 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
                                   "lost: mend it, or take it away, and import again");
         context.kept_from = std::move(*old);
     }
+    // (A set file a person has taken over from the map is left as it is, and what the map imports
+    // to is written beside it. The states kept are those of the version they started from.)
+    const std::string mine = context.kept_from.value_or(std::string());
+    const auto held = json::parse(mine, nullptr, false);
+    const bool taken = held.is_object() && held.contains("improved_from");
+    std::optional<std::string> base;
+    fs::path into = set_path;
+    if (taken) {
+        into += ".new";
+        if (auto kept = read_file(fs::path(set_path) += ".base", rm::ceilings::file_bytes,
+                                  context.kept_shown + ".base")) {
+            base = std::move(*kept);
+            context.kept_from = *base;
+        }
+    }
 
     const auto text = read_file(tiled, 16u << 20, context.shown);
     if (!text)
@@ -1435,14 +1451,14 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
                                                   ": cannot be written (nothing is written)");
         }
     }
-    fs::rename(temporary, set_path, error);
+    fs::rename(temporary, into, error);
     if (error) {
         std::error_code ignored;
         fs::remove(temporary, ignored);
         return core::fail(core::errc::io, set_path.generic_string() + ": cannot be written (" +
                                               error.message() + "; nothing is written)");
     }
-    const std::string written = shown(set_path, context.pack);
+    const std::string written = shown(into, context.pack);
     const auto set = rm::read_set(room->text, written);
     const auto count = [](std::size_t n, const std::string& one, const std::string& more) {
         return std::to_string(n) + " " + (n == 1 ? one : more);
@@ -1466,6 +1482,16 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
                                 : std::string(", a palette picture")) +
                ")";
     out += "\n";
+    if (taken) {
+        const std::string name_of = shown(set_path, context.pack);
+        out += name_of +
+               " was left as it is, because it is marked as an improved version of what " +
+               "was imported from " + held.value("improved_from", std::string("the map")) +
+               ". What the map imports to now was written to " + written +
+               ": copy what you want from it into " + name_of + ".\n";
+        if (const auto told = games::room::generated_moved_on(name_of, mine, base, room->text))
+            out += "warning: " + *told + "\n";
+    }
     for (const auto& note : room->notes)
         out += note + "\n";
     if (!room->kept.empty()) {
@@ -1474,7 +1500,8 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
             out += " " + k + (&k == &room->kept.back() ? "" : ";");
         out += "\n";
     }
-    if (options.ledger) {
+    // (What is written beside an improved room is not a file of the pack.)
+    if (options.ledger && !taken) {
         const std::vector<std::uint8_t> bytes(room->text.begin(), room->text.end());
         const std::string command =
             "starspeed-pack room import " + context.shown +

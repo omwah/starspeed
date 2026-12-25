@@ -1,6 +1,7 @@
 {
   "format": 3,
   "made_by": "tools/bridge_room.py",
+  "made_print": "3a34510f9c61fa397b5599673fe9bd497756dafdbfb88c70e928e74d6ed542b6",
   "space": [1920, 1080],
   "backdrop": "bridge_room",
   "outline": false,

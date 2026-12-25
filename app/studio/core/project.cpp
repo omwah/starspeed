@@ -124,6 +124,12 @@ bool is_set_file(std::string_view path) {
     return in("scenes/3d/") || in("rooms/");
 }
 
+/// Whether a room's set file says a person has taken it over from what made it.
+bool takes_over(std::string_view after) {
+    const auto set = parse_json(after);
+    return set && set->is_object() && set->contains("improved_from") && !set->contains("made_by");
+}
+
 /// Whether the studio may make `change` (see project.h).
 core::result<void> judge(const file_change& change) {
     const std::string& path = change.path;
@@ -154,6 +160,9 @@ core::result<void> judge(const file_change& change) {
             return refuse("the game would not read it (" + *why + ")");
         return {};
     }
+    // (The kept copy of the generated version a room was taken over from.)
+    if (path.starts_with("rooms/") && path.ends_with(".json.base"))
+        return {};
     if (path.ends_with(".lua")) {
         if (!change.before) {
             if (owner_of(*change.after) != script_owner::studio)
@@ -428,14 +437,16 @@ core::result<void> project::stage(step change) {
         if (auto ok = judge(file); !ok)
             return ok;
         // (A room's set file that something else makes would be made again over the change.)
-        if (file.before && file.path.starts_with("rooms/"))
-            if (const auto by = room_made_by(*this, file.path, *file.before))
+        if (file.before && file.path.starts_with("rooms/") && file.path.ends_with(".json"))
+            if (const auto by = room_made_by(*this, file.path, *file.before);
+                by && !(file.after && takes_over(*file.after)))
                 return core::fail(core::errc::invalid,
                                   "The studio did not change " + file.path +
                                       ", because it is made by " + *by +
                                       ", which would write over the change. Change that and "
-                                      "make the file again, or copy the room with the command "
-                                      "room.copy. Nothing was written.");
+                                      "make the file again, take the file over with the command "
+                                      "room.take_over, or copy the room with room.copy. Nothing "
+                                      "was written.");
     }
     staged_.push_back(std::move(change));
     taken_back_.clear();
