@@ -133,19 +133,45 @@ std::string campaign::docked_port_name() {
     return port_system_name(world_.get<star_system_info>(here).name) + "." + port;
 }
 
-void campaign::hold_as_saved(const std::string& port_name) {
+std::optional<campaign::held_at> campaign::holding_port(std::string_view port_name) {
     const auto here = ship_system();
-    if (here != entt::null && world_.valid(here) && world_.all_of<star_system_info>(here)) {
-        const auto& name = world_.get<star_system_info>(here).name;
-        const auto start = port_system_name(name) + ".";
-        if (port_name.starts_with(start))
-            for (const auto& body : system_look_of(name, {}).bodies.items)
-                for (const auto& port : body.ports)
-                    if (port.clamp && port_name.substr(start.size()) == port.id) {
-                        held_at_ = {here, body.id, port.id};
-                        return;
-                    }
+    if (here == entt::null || !world_.valid(here) || !world_.all_of<star_system_info>(here))
+        return std::nullopt;
+    const auto& name = world_.get<star_system_info>(here).name;
+    const auto start = port_system_name(name) + ".";
+    if (port_name.starts_with(start))
+        for (const auto& body : system_look_of(name, {}).bodies.items)
+            for (const auto& port : body.ports)
+                if (port.clamp && port_name.substr(start.size()) == port.id)
+                    return held_at{here, body.id, port.id};
+    return std::nullopt;
+}
+
+bool campaign::dock_ship(std::string_view port_name, std::string& why) {
+    const auto port = holding_port(port_name);
+    if (!port) {
+        why = "the system the ship is at has no port called '" + printable(std::string(port_name)) +
+              "' that holds a ship. Name a port of that system whose \"capture\" is \"clamp\" in "
+              "rules/ports.json, for example \"harbour.dock\"";
+        return false;
     }
+    if (const auto shown = cockpits().cockpit_shown().lock())
+        if (auto* const cockpit = *shown) {
+            if (cockpit->may_fight() || cockpit->driving()) {
+                why = "the ship is in a fight, or in the drive, or a fleet is near";
+                return false;
+            }
+            if (cockpit->dock_now({port->body, port->port}))
+                return true;
+        }
+    held_at_ = port;
+    return true;
+}
+
+void campaign::hold_as_saved(const std::string& port_name) {
+    held_at_ = holding_port(port_name);
+    if (held_at_)
+        return;
     std::fprintf(stderr,
                  "warning: the saved game was made docked at the port '%s', but the system the "
                  "ship is at has no port of that name that holds a ship, so the ship begins free "

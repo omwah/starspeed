@@ -34,7 +34,7 @@ namespace {
 /// A room as its script registered it.
 struct registered {
     lua_mod* mod = nullptr;
-    int function = LUA_NOREF, on_leave = LUA_NOREF;
+    int function = LUA_NOREF, on_leave = LUA_NOREF, skip = LUA_NOREF;
     room::room_options options;
 };
 
@@ -280,6 +280,18 @@ public:
 
     bool blocking() const override {
         return std::ranges::any_of(threads_, [](const thread& t) { return t.blocking && !t.over; });
+    }
+
+    state skip(room::director& d) override {
+        if (!usable() || !make_tables())
+            return state::failed;
+        if (room_.skip == LUA_NOREF)
+            return state::running;
+        lua_State* const l = room_.mod->state();
+        lua_rawgeti(l, LUA_REGISTRYINDEX, room_.skip);
+        lua_rawgeti(l, LUA_REGISTRYINDEX, r_);
+        lua_rawgeti(l, LUA_REGISTRYINDEX, args_);
+        return plain_call(2, "skip", d) ? state::running : state::failed;
     }
 
     void left(room::director& d) override {
@@ -670,7 +682,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
     };
     const auto may_wait = [](lua_rooms::running& now, lua_State* l, const char* call) {
         if (now.plain || now.thread == 0)
-            luaL_error(l, "%s: an on_frame or an on_leave cannot wait", call);
+            luaL_error(l, "%s: an on_frame, an on_leave or a skip cannot wait", call);
     };
 
     // The metatable of an object's handle: its calls (`o:set_state("spin")`).
@@ -896,6 +908,17 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             half[k] = static_cast<int>(lua_tointeger(l, 2 + k));
         }
         d->keep_ground(slot, half[0], half[1]);
+        return 0;
+    });
+    method("raise", [actor_at](lua_State* l) {
+        constexpr const char* call = "a:raise";
+        const auto [d, slot] = actor_at(l, 1, call);
+        if (!lua_isinteger(l, 2) || lua_tointeger(l, 2) < -4096 || lua_tointeger(l, 2) > 4096)
+            return luaL_error(l,
+                              "%s: how far up it is drawn must be a whole number from -4096 to "
+                              "4096, for example me:raise(120). 0 puts it back on the floor.",
+                              call);
+        d->raise(slot, static_cast<int>(lua_tointeger(l, 2)));
         return 0;
     });
     method("facing", [actor_at](lua_State* l) {
@@ -1511,7 +1534,7 @@ void forget_rooms(lua_rooms& state, const lua_mod& mod) {
     // (Their functions are let go of in the mod's registry, where its state is still there.)
     for (const auto& [name, room] : state.rooms)
         if (room.mod == &mod && room.mod->state())
-            for (const int ref : {room.function, room.on_leave})
+            for (const int ref : {room.function, room.on_leave, room.skip})
                 luaL_unref(room.mod->state(), LUA_REGISTRYINDEX, ref);
     std::erase_if(state.rooms, [&](const auto& entry) { return entry.second.mod == &mod; });
     for (auto& [name, list] : state.added)
@@ -1572,7 +1595,8 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
         room.mod = &mod;
         room.options.set = name;
         if (with_options) {
-            only_keys(l, 2, {"set", "music", "music_after", "seed", "leave", "on_leave", "talks"},
+            only_keys(l, 2,
+                      {"set", "music", "music_after", "seed", "leave", "on_leave", "skip", "talks"},
                       call);
             room.options.music = string_field(l, 2, "music", call).value_or("keep");
             if (room.options.music.empty())
@@ -1644,6 +1668,18 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
                 lua_pop(l, 1);
                 if (leaving != LUA_TNIL)
                     return luaL_error(l, "%s: 'on_leave' must be a function", call);
+            }
+            const int skipping = field(l, 2, "skip");
+            if (skipping == LUA_TFUNCTION) {
+                room.skip = luaL_ref(l, LUA_REGISTRYINDEX);
+                room.options.skips = true;
+            } else {
+                lua_pop(l, 1);
+                if (skipping != LUA_TNIL)
+                    return luaL_error(l,
+                                      "%s: 'skip' must be a function, for example "
+                                      "function(r, args) r.leave() end",
+                                      call);
             }
         }
         lua_pushvalue(l, function);

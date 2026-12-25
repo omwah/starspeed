@@ -58,6 +58,7 @@
     "speed_lamp": "SPD"
   },
   "undock_hint": "%s undocks.",
+  "board_hint": "%s goes aboard.",
   "window_views": ["Looking ahead.", "Looking right.", "Looking astern.", "Looking left."],
   "view_fore": "FORE",
   "view_starboard": "STARBOARD",

@@ -44,6 +44,13 @@ TEST(ports_check, what_is_wrong_with_the_file_is_refused) {
     EXPECT_TRUE(has(check_pack(pack), false, "Give \"clamp\", which holds the ship"));
     write(pack / "rules/ports.json", R"({"ports": {"harbour.dock": {"camera": "nowhere"}}})");
     EXPECT_TRUE(has(check_pack(pack), false, "'camera' names the view \"nowhere\""));
+    for (const char* const board :
+         {R"({"room": "cellar"})", R"({"room": "tug_bridge", "entry": "attic"})"}) {
+        write(pack / "rules/ports.json",
+              R"({"ports": {"harbour.dock": {"capture": "clamp", "board": )" + std::string(board) +
+                  "}}}");
+        EXPECT_TRUE(has(check_pack(pack), false, "'harbour.dock' 'board'")) << board;
+    }
 }
 
 TEST(ports_check, a_port_on_a_body_that_is_never_placed_is_warned_of) {

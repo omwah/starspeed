@@ -41,6 +41,9 @@ struct room_options {
     std::int64_t seed = 1; ///< its own random numbers' (`r.random`), with the set's
     /// Whether the leave key (Escape, a pad's East) leaves it; otherwise only `r.leave` does.
     bool leave_by_key = true;
+    /// Whether it gives a `skip`: the leave key, the act key and a click then call that
+    /// (`room_script::skip`), and do nothing else.
+    bool skips = false;
 };
 
 class room_script {
@@ -68,6 +71,9 @@ public:
     /// opened over the room (`what` "open", `deals` 0) or closed (`what` "close", `deals` the deals
     /// made on it): the object's `on_trade` is called, as a plain call that cannot wait.
     virtual state traded(director& d, int index, std::string_view what, int deals) = 0;
+    /// The player asked to skip what the room plays: the script's `skip` is called, as a plain call
+    /// that cannot wait, with every thread going on after it unless it leaves the room.
+    virtual state skip(director& d) = 0;
     /// Whether a thread that blocks is running (waiting or not): the player's pointer and keys do
     /// nothing meanwhile but leave.
     virtual bool blocking() const = 0;

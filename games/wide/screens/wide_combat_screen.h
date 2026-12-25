@@ -27,6 +27,7 @@ namespace starspeed::games::screens {
 /// the cockpit (its minds, its scenery, its clock between the ticks, its blows) and how it is seen.
 class wide_combat_screen final : public combat_screen {
 public:
+    bool dock_now(const assets::held_port& port) override;
     /// (Throws `std::logic_error` where the species met has no rules for a wide fight.)
     explicit wide_combat_screen(assets a, core::shared_rng chance = {});
 
@@ -249,6 +250,7 @@ private:
     std::string docked_line(int body, int port) const override;
     std::optional<assets::held_port> held_now() const override;
     bool release_port() override;
+    std::optional<std::pair<std::string, std::string>> boarding_room() const override;
     /// Puts the ship in the port that held it in the cockpit before this one.
     void hold_as_before();
     void explosion_begins() override;

@@ -104,6 +104,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/systems/<place>.png` | 864 x 552 | the system page: the place, beside its name and deposits (seven) |
 | `pictures/systems/harbour_<loans>.png` | 864 x 552 | Harbour's, with the ark as each set of loans brought home leaves her (seven; `content/stand_ins.json` says when) |
 | `pictures/bridge_room_planet.png` | 1920 x 1080 | the bridge walked about once the tide chart is home: its picture with the world in light over the right-hand desk (`tools/bridge_planet.py`) |
+| `pictures/tug_bridge_room.png`, `tug_lock_room.png`, `ark_lock_room.png` | 1920 x 1080 | the three rooms of the walk from the tug's cockpit to the ark's bridge |
 | `scenes/2d/<terrain>.png` | 1920 x 820 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
 | `scenes/2d/bridge_planet.png` | 1920 x 820 | the terrain `bridge` once the tide chart is home: the world the ark is bound for in light to the right of the Warden (`tools/bridge_planet.py`, from `models/far_world.glb`) |
 | `scenes/2d/<people>_ship.png` | 1920 x 820 | a second terrain, the caller's ship as seen on the translator screen: `vellid_ship`, `orrow_ship`, `sesh_ship` (staged; the game does not draw them yet) |
@@ -936,6 +937,25 @@ The talk faces are in the order of the species' numbers (face = species - 2). A 
 with one pixel to a unit is drawn coarser, which is why `body` has a second entry of detail 1 for the 1920 x 1080
 screens: a record there should name `body` index 1. `check_fit.py` measures the design's choices, item names,
 zone names, buttons, messages and file prompts against their places.
+
+## The rooms of the boarding walk
+
+`tools/boarding_rooms.py` models the three rooms walked through to board the ark, with the bridge's camera, light and
+measures (`bridge_room.py`), and `tools/boarding_sheets.py` makes the game's files of its renders:
+
+    blender --background --factory-startup --python "$PWD/tools/boarding_rooms.py" -- "$PWD/tools/build/boarding" all
+    python3 tools/boarding_sheets.py tools/build/boarding .
+    python3 tools/boarding_sheets.py --places .     # the set files and scripts/boarding_places.lua alone; --check: they are as written
+
+- **A backdrop for each room** (`pictures/tug_bridge_room.png`, `tug_lock_room.png`, `ark_lock_room.png`, 1920 x 1080), its
+  doors shut and without the hoist. The tug's rooms are small, so they are drawn cut open with black about them, and the
+  pilot is as large as on the ark.
+- **The hoist** (`sprites/boarding_hoist_tug_bridge`, `boarding_hoist_tug_lock`) is a sprite the script moves with the pilot.
+- **Each door has two sprites** of thirteen pictures: `sprites/boarding_<door>` is what changes as it opens, under
+  whoever walks there, and `boarding_<door>_over` the wall and the leaf, over whoever is beyond it. So the pilot shows
+  through the opening alone.
+- `tools/boarding_clip.py` puts the same walk together as a video without the game, and `tools/boarding_plan.py` draws where
+  the rooms are in the tug.
 
 ## The bridge as a room
 

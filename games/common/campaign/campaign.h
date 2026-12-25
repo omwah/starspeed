@@ -276,6 +276,10 @@ public:
     /// The place of the system the ship is at in the cluster's file (from 0), -1 where it is at
     /// none; none with no game (`starspeed.ship_system`).
     std::optional<int> ship_system_index();
+    /// Puts the ship in the docking port named `<system>.<port id>` of the system it is at, which
+    /// must be one that holds a ship: in the cockpit shown, or in the next one there. No docking is
+    /// told (`starspeed.dock_ship`). False with `why`: it is not put there.
+    bool dock_ship(std::string_view port_name, std::string& why);
     /// Where a line for each call of a 3D scene's script goes (`--log`; none: nowhere).
     void set_scene3d_log(std::function<void(const std::string&)> log) {
         scene3d_log_ = std::move(log);
@@ -1101,6 +1105,7 @@ private:
     std::string undock_first_text_;        ///< and when a held ship is asked to leave another way
     supply::port_readout_words port_words_; ///< the docking readout's words
     std::string undock_hint_text_;          ///< and after the docking line, to name the undock key
+    std::string board_hint_text_;           ///< and after that, to name the board key
     /// The docking port that held the ship as its cockpit gave way to another screen (a talk, a
     /// page): the next cockpit at that system begins held there.
     struct held_at {
@@ -1114,6 +1119,9 @@ private:
     /// As a saved game made docked is loaded: the next cockpit at the ship's system begins held at
     /// the port named. A port the game no longer has is warned of, and the ship begins free.
     void hold_as_saved(const std::string& port_name);
+    /// The port named `<system>.<port id>` at the system the ship is at, where it is one that holds
+    /// a ship.
+    std::optional<held_at> holding_port(std::string_view port_name);
     /// The words of a ship with a hull and of the page after it is destroyed (`fight_words`).
     struct hull_words {
         std::string hit, low, breached, title, load, menu, quit;

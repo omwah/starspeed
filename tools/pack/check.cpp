@@ -3889,6 +3889,13 @@ private:
                             "', and this program runs no scripts to register one");
             return;
         }
+        if (const auto* const ports = whole_ ? whole_->ports() : nullptr)
+            for (const auto& [name, rule] : ports->ports)
+                if (!rule.board_room.empty())
+                    named.emplace_back(
+                        std::string(games::supply::ports_path), "'ports' '" + name + "' 'board'",
+                        rule.board_room +
+                            (rule.board_entry.empty() ? std::string() : ":" + rule.board_entry));
         const auto registered = scripts->names();
         std::set<std::string> used;
         for (const auto& name : registered) {

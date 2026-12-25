@@ -575,6 +575,17 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             lua_pushinteger(l, *at);
         return 1;
     });
+    mod.define("dock_ship", [this, unsettled](lua_State* l) {
+        unsettled("dock_ship");
+        const char* const port = luaL_checkstring(l, 1);
+        std::string why = "no game is being played";
+        const bool docked = sources_.dock_ship && sources_.dock_ship(port, why);
+        lua_pushboolean(l, docked);
+        if (docked)
+            return 1;
+        lua_pushlstring(l, why.data(), why.size());
+        return 2;
+    });
     mod.define("has_model", [this, unsettled](lua_State* l) {
         unsettled("has_model");
         const char* const model = luaL_checkstring(l, 1);

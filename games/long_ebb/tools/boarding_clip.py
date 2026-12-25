@@ -149,7 +149,7 @@ class Hoist:
 
     def __init__(self, src, name, there, gone, at):
         self.at, self.picture, self.gone = at, there, gone
-        half = way.LIFT["w"] / 2
+        half = way.HOIST["w"] / 2
         (x, y), k = at, half + 0.12
         near = np.abs(Rooms.raw(src, name[0]) - Rooms.raw(src, name[1])).max(axis=-1) > 0.028
         body = [room.seen(x + a * half, y + b * half, 0.12) for a, b in ((-1, 1), (1, 1), (1, -1))]
@@ -180,13 +180,13 @@ class Rooms:
         self.at = {"tug_bridge": [there]}
         gone = picture(src, "tug_bridge_down", first)[0]
         # Who goes down by the bridge's hoist passes behind the sill of its back wall.
-        x, half, y = way.LIFT["x"], way.LIFT["w"] / 2 + 0.3, way.REAR - 0.12
+        x, half, y = way.HOIST["x"], way.HOIST["w"] / 2 + 0.3, way.REAR - 0.12
         self.sill = ~polygon([room.seen(*p) for p in ((x - half - 0.4, y, -0.02), (x + half, y, -0.02), (x + half, y, 0.16), (x + half, y + 0.24, 0.16),
                                                       (x - half - 0.4, y + 0.24, 0.16), (x - half - 0.4, y, 0.16))])
-        self.hoist = {"tug_bridge": Hoist(src, ("tug_bridge", "tug_bridge_down"), there, gone, (way.LIFT["x"], way.LIFT["y"]))}
+        self.hoist = {"tug_bridge": Hoist(src, ("tug_bridge", "tug_bridge_down"), there, gone, (way.HOIST["x"], way.HOIST["y"]))}
         base = {}
-        for name in ("tug_lock", "ark_lock", "ark_lift"):
-            if name == "ark_lift":                    # (it starts as the ark's room is with her hatch open)
+        for name in ("tug_lock", "ark_lock", "ark_elevator"):
+            if name == "ark_elevator":                    # (it starts as the ark's room is with her hatch open)
                 shut, first = self.at["ark_lock"][-1], base["ark_lock"]
             else:
                 shut, first = picture(src, name + ".0")
@@ -202,7 +202,7 @@ class Rooms:
             if name == "tug_lock":
                 gone = picture(src, "tug_lock_up", first)[0]
                 self.hoist[name] = Hoist(src, ("tug_lock.0", "tug_lock_up"), shut, gone, way.LANDED)
-        self.wall = {"tug_lock": way.LOCK["y"], "ark_lock": way.ARK_WALL, "ark_lift": room.BULKHEAD + 0.1}
+        self.wall = {"tug_lock": way.LOCK["y"], "ark_lock": way.ARK_WALL, "ark_elevator": room.BULKHEAD + 0.1}
         # The crates in the ark's room hide who passes behind them.
         self.clear = np.ones_like(self.sill)
         for cx, cy, cz, w, d, h, turn in way.CRATES:
@@ -317,18 +317,18 @@ def script():
     stand("ark_lock", opening, "s", c[0], 1.4)
     walk("ark_lock", top, c[:4])
     stand("ark_lock", top, "n", c[3], 0.3)
-    stand("ark_lift", opening, "n", c[3], 0.8)
-    walk("ark_lift", top, c[3:])
-    stand("ark_lift", top, "s", c[4], 0.4)
-    stand("ark_lift", closing, "s", c[4], 0.8)
+    stand("ark_elevator", opening, "n", c[3], 0.8)
+    walk("ark_elevator", top, c[3:])
+    stand("ark_elevator", top, "s", c[4], 0.4)
+    stand("ark_elevator", closing, "s", c[4], 0.8)
     add("ark_lock", top, None, 0.9, lambda f: max(0.0, 2 * f - 1))
     add("ark_lock", top, None, 0.6, lambda f: 1.0)
     # and back
     c, b, a = c[::-1], b[::-1], a[::-1]
     add("ark_lock", top, None, 0.6, lambda f: max(0.0, 1 - 2 * f))
-    stand("ark_lift", opening, "s", c[0], 0.8)
-    walk("ark_lift", top, c[:2])
-    stand("ark_lift", closing, "s", c[1], 0.6)
+    stand("ark_elevator", opening, "s", c[0], 0.8)
+    walk("ark_elevator", top, c[:2])
+    stand("ark_elevator", closing, "s", c[1], 0.6)
     walk("ark_lock", top, c[1:])
     stand("ark_lock", closing, "n", c[-1], 1.4)
     cut("ark_lock")
@@ -364,7 +364,7 @@ def main():
         keep("4_tug_airlock_room_open", rooms.show("tug_lock", -1, ("stand_n", 0, w["tug_lock"][3])))
         keep("5_ark_airlock_closed", rooms.show("ark_lock", 0, None, 2.2))
         keep("6_ark_airlock_open", rooms.show("ark_lock", -1, ("stand_s", 0, (0.0, 7.0)), 2.2))
-        keep("7_ark_lift", rooms.show("ark_lift", -1, ("walk_n", 0.3, (way.CAR["x"], 2.6)), 2.6))
+        keep("7_ark_elevator", rooms.show("ark_elevator", -1, ("walk_n", 0.3, (way.CAR["x"], 2.6)), 2.6))
         return
     path = os.path.join(out, "boarding.mp4")
     ff = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1920x1080", "-r", str(FPS),

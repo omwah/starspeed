@@ -700,8 +700,16 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (failed(script.begin(d)))
             return finish(ctx);
     } else {
-        if (ctx.input.pressed("room.leave") && script.options().leave_by_key)
+        if (script.options().skips) {
+            // (A room that is watched: any of the keys that act or leave goes on to its end.)
+            const bool asked = ctx.input.pressed("room.leave") || ctx.input.pressed("room.act") ||
+                               !clicks_.empty();
+            clicks_.clear();
+            if (asked && failed(script.skip(d)))
+                return finish(ctx);
+        } else if (ctx.input.pressed("room.leave") && script.options().leave_by_key) {
             return finish(ctx);
+        }
         // (A talk on its own page has ended as the room comes back.)
         if (std::exchange(talk_page_, false))
             d.talk_ended(talk_serial_);
@@ -714,7 +722,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
                 return finish(ctx);
             d.trade_ended(trade_serial_, deals);
         }
-        if (failed(script.run(d)))
+        if (!d.leaving() && failed(script.run(d)))
             return finish(ctx);
     }
     if (!d.leaving()) {
@@ -858,9 +866,9 @@ void screen::draw(ui::screen_context& ctx) {
         const auto* const dye = dyed != d.setup().dyes.end() ? &dyed->second : nullptr;
         // (An actor at its scale, about its feet.)
         if (const int percent = d.scale_of(item.object); percent != 100)
-            o.figure->draw(r, {}, o.record.x, o.record.y, 0, 0, {percent, 100}, dye);
+            o.figure->draw(r, {}, o.record.x, o.record.y - o.raised, 0, 0, {percent, 100}, dye);
         else
-            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y, {}, dye);
+            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y - o.raised, {}, dye);
     }
     for (const auto& c : d.captions()) {
         render::text_style style;

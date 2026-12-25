@@ -702,6 +702,19 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.undock_first = undock_first_text_;
     a.port_words = port_words_;
     a.undock_hint = undock_hint_text_;
+    a.board_hint = board_hint_text_;
+    a.board_refused = fleet_near_text_;
+    if (!scratch)
+        a.on_board = [this](const std::string& room, const std::string& entry) {
+            std::string why;
+            auto made = make_room(room, std::string(), why, {entry, 0, nullptr});
+            if (!made)
+                std::fprintf(stderr,
+                             "the room '%s' that the ship is boarded through is not "
+                             "entered: %s\n",
+                             room.c_str(), why.c_str());
+            return made;
+        };
     // (A ship that a docking port held as its last cockpit gave way to a talk or a page is still
     // held there. The drive leaves it behind, and so does coming to another system.)
     if (!scratch) {

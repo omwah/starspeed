@@ -219,6 +219,7 @@ public:
         /// The ground about its feet that other actors' walks go round, half its size across and
         /// down at a scale of 100 percent (0: none).
         int ground_x = 0, ground_y = 0;
+        int raised = 0; ///< how far above its feet's place it is drawn (`raise`)
     };
     int count() const { return static_cast<int>(objects_.size()); }
     const object& at(int index) const { return objects_[static_cast<std::size_t>(index)]; }
@@ -259,6 +260,9 @@ public:
     /// The actor keeps the ground about its feet, `across` and `down` to each side of them (0 and
     /// 0: none, as it is made): the walks of the others go round it. A saved game does not keep it.
     void keep_ground(int index, int across, int down);
+    /// Draws the actor `up` units above its place (under it: less than 0), as large, and in the
+    /// same order among what is drawn, as it is at its place.
+    void raise(int index, int up) { objects_[static_cast<std::size_t>(index)].raised = up; }
     /// Stops the actor where it is (its walk ends, stopped).
     void stop(int index);
     bool moving(int index) const { return at(index).walk != 0; }

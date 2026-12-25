@@ -1,4 +1,5 @@
 {
   "checkpoints": ["cockpit", "chart", "system_view", "talk", "trade", "engine_room"],
+  "inside": {"room": "cockpit"},
   "refusal": "NOT HERE"
 }
