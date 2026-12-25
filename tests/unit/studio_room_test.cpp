@@ -67,7 +67,12 @@ json words(const std::string& text) {
 bool walks(const studio::studio_session& on) {
     const std::string line = std::string("\"") + STARSPEED_LAUNCHER + "\" --data \"" +
                              on.pack.dir().string() + "\" --walk";
+#ifdef _WIN32
+    // The command interpreter takes off a line's first and last quotes, so give it a pair to take.
+    return std::system(("\"" + line + "\"").c_str()) == 0;
+#else
     return std::system(line.c_str()) == 0;
+#endif
 }
 
 TEST(StudioRooms, EveryShippedRoomIsReadAndLeftAsItWas) {
