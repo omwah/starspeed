@@ -152,7 +152,7 @@ is clean has none. It reads and judges:
     naming the file and the place (a cut outside the sheet, a frame without ticks, a tag's frames out of the sprite, an
     event outside its tag, a layer's sprite missing, a speaker's sprite without its `idle` or `talk` tag; an Aseprite file
     that is not of indexed colour, is cut short or spoilt, or whose palette is not the game's; the list is in
-    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker, no layer and no room's set file names (as an object's `sprite` or an actor's
+    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker, no layer, no suit of `pilot.json` and no room's set file names (as an object's `sprite` or an actor's
     `costume`), a
     `sprites/<name>.json` that is not what the `sprites/<name>.ase` beside it imports to, and such an `.ase` that cannot
     be read (the game reads the JSON). A pack with sprites that does not say `format = 3` or later is a fault.

@@ -2288,6 +2288,15 @@ private:
                         actor.at("costume").is_string())
                         named.insert(actor.at("costume").get<std::string>());
         }
+        // (And the pilot page's suits, which a room's pilot wears too.)
+        if (const auto text = read_text(dir_ / "pilot.json")) {
+            const auto in = json::parse(*text, nullptr, false);
+            if (in.is_object() && in.contains("suits") && in.at("suits").is_array())
+                for (const auto& suit : in.at("suits"))
+                    if (suit.is_object() && suit.contains("costume") &&
+                        suit.at("costume").is_string())
+                        named.insert(suit.at("costume").get<std::string>());
+        }
         std::vector<std::string> read;
         for (const auto& path : in_folder("sprites", ".json")) {
             if (lfs_.contains(vfs::normalise_path(path)))
@@ -2357,7 +2366,8 @@ private:
             if (!named.contains(stem_of(path)))
                 add_warning(path, "(file)",
                             "no speaker (a scene of scenes/2d/ of kind \"sprite\"), no sprite's "
-                            "layer and no room's set file names it: the game never shows it (a "
+                            "layer, no room's set file and no suit of pilot.json names it: the "
+                            "game never shows it (a "
                             "room's script may, with r.object)");
         // (A starspeed from before sprites reads such a pack all the same, and shows its talks
         // without their speakers, saying nothing: the format makes it refuse the pack, saying a

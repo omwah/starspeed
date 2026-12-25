@@ -174,7 +174,7 @@ it; the start of each, as it says it:
 | `warning: rooms/<room>.json: (file): is not what rooms/<room>.tmj imports to (they differ at /seed)` | import the map again, or take it away: the game reads the set file |
 | `warning: rooms/<room>.tmj: (file): is a Tiled map with no set file rooms/<room>.json beside it` | import it (`starspeed-pack room import`), or take it away |
 | `warning: rooms/<room>.json: objects[2] (clock).walk_to: is outside every walkable area` | put the `walk_to` on the floor (the actor walks to the nearest point it can reach) |
-| `warning: sprites/<name>.json: (file): no speaker ..., no sprite's layer and no room's set file names it` | a room's script may still make an object of it (`r.object{...}`); else take it away |
+| `warning: sprites/<name>.json: (file): no speaker ..., no sprite's layer, no room's set file and no suit of pilot.json names it` | a room's script may still make an object of it (`r.object{...}`); else take it away |
 | `warning: sprites/<name>.json: (file): is not what sprites/<name>.ase imports to` | import the `.ase` again: the game reads the JSON |
 
 What a room's script does is known only by playing it: an error there ends the room, and the log says why, with the
