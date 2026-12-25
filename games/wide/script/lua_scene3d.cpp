@@ -423,6 +423,16 @@ private:
     std::shared_ptr<lua_scene3d> state_;
 };
 
+/// A place or a velocity in fine units, pushed as `{x, y, z}` in whole units.
+void push_units(lua_State* l, const scene3d::vec64& v) {
+    lua_createtable(l, 3, 0);
+    const std::array<std::int64_t, 3> parts{v.x, v.y, v.z};
+    for (int k = 0; k < 3; ++k) {
+        lua_pushinteger(l, static_cast<lua_Integer>(parts[static_cast<std::size_t>(k)] >> 8));
+        lua_rawseti(l, -2, k + 1);
+    }
+}
+
 // ---- the calls of `s` and of the handles -----------------------------------------------------------
 
 /// The calls a mod's scenes make, given to it once.
@@ -519,7 +529,28 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         constexpr const char* call = "body:move";
         const auto [d, slot] = moved_slot(l, 1, call);
         luaL_checktype(l, 2, LUA_TTABLE);
-        only_keys(l, 2, {"to", "path", "curve", "ticks", "ease", "nose"}, call);
+        only_keys(l, 2, {"to", "path", "curve", "ticks", "ease", "nose", "leave", "arrive"}, call);
+        // (A velocity at an end makes it a curve: `arrive`, and `leave` where it does not start as
+        // the body goes now.)
+        const auto velocity_at = [&](const char* key) -> std::optional<scene3d::vec64> {
+            std::optional<scene3d::vec64> out;
+            if (field(l, 2, key) != LUA_TNIL)
+                out = scene3d::fine_place(three_at(l, -1, scene3d::ceilings::place, call,
+                                                   "a velocity (units a second)"));
+            lua_pop(l, 1);
+            return out;
+        };
+        const auto arrive = velocity_at("arrive");
+        const auto leave = velocity_at("leave");
+        if (leave && !arrive)
+            luaL_error(l, "%s: 'leave' is given with 'arrive' (the velocity at the end)", call);
+        if (arrive)
+            for (const char* key : {"path", "curve", "ease"}) {
+                if (field(l, 2, key) != LUA_TNIL)
+                    luaL_error(l, "%s: '%s' is not for a move with 'arrive', which goes to 'to' "
+                                  "on a curve of its own", call, key);
+                lua_pop(l, 1);
+            }
         std::vector<scene3d::vec64> points;
         std::optional<std::array<scene3d::angle, 3>> docked;
         bool missing = false;
@@ -572,12 +603,27 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                         ": not made (a place of a body the scene has not)");
             return 0;
         }
-        d->bodies().move(slot, std::move(points), curve == "smooth", ticks, how, nose, d->tick());
+        if (arrive) {
+            d->bodies().curve(slot, points.front(), leave, *arrive, ticks, nose, d->tick());
+        } else {
+            d->bodies().move(slot, std::move(points), curve == "smooth", ticks, how, nose,
+                             d->tick());
+        }
         // (To a docking place with its attitude: turned to it over the same ticks.)
         if (docked && !nose)
             d->bodies().turn(slot, *docked, ticks, how, d->tick());
         log(*d, "body:move " + d->bodies().id_of(slot) + " in " + std::to_string(ticks) + " ticks");
         return 0;
+    });
+    method("where", [body_slot](lua_State* l) {
+        const auto [d, slot] = body_slot(l, 1, "body:where");
+        push_units(l, d->bodies().at(slot));
+        return 1;
+    });
+    method("going", [body_slot](lua_State* l) {
+        const auto [d, slot] = body_slot(l, 1, "body:going");
+        push_units(l, d->bodies().going(slot, d->tick()));
+        return 1;
     });
     method("place", [moved_slot, find_place, log](lua_State* l) {
         constexpr const char* call = "body:place";
@@ -739,6 +785,37 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         lua_rawgeti(l, LUA_REGISTRYINDEX, mod.make_function(std::move(f)));
         lua_setfield(l, -2, name);
     };
+    fn("where", [scene, find_place](lua_State* l) {
+        constexpr const char* call = "s.where";
+        auto& now = scene(l, "where");
+        if (const auto found = find_place(l, 1, *now.scene, call, "a place"))
+            push_units(l, found->at);
+        else
+            lua_pushnil(l);
+        return 1;
+    });
+    fn("offset", [scene](lua_State* l) {
+        scene(l, "offset");
+        const auto heading = scene3d::angle_of_degrees(luaL_checkinteger(l, 1));
+        const auto pitch = scene3d::angle_of_degrees(luaL_checkinteger(l, 2));
+        const std::int64_t length = luaL_checkinteger(l, 3);
+        luaL_argcheck(l,
+                      length >= -scene3d::ceilings::place && length <= scene3d::ceilings::place, 3,
+                      "a length within the world's range");
+        const auto part = [](std::int64_t of, std::int32_t q30) {
+            return (of * q30 + (std::int64_t{1} << 29)) >> 30;
+        };
+        const std::int64_t level = part(length, combat::wide::cos30(pitch));
+        const std::array<std::int64_t, 3> out{part(level, combat::wide::sin30(heading)),
+                                              part(level, combat::wide::cos30(heading)),
+                                              part(length, combat::wide::sin30(pitch))};
+        lua_createtable(l, 3, 0);
+        for (int k = 0; k < 3; ++k) {
+            lua_pushinteger(l, static_cast<lua_Integer>(out[static_cast<std::size_t>(k)]));
+            lua_rawseti(l, -2, k + 1);
+        }
+        return 1;
+    });
     fn("wait", [scene, log](lua_State* l) {
         auto& now = scene(l, "wait");
         const lua_Integer ticks = luaL_checkinteger(l, 1);
@@ -1663,7 +1740,13 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
     fn("sound", [scene, log, cue_known](lua_State* l) {
         auto& now = scene(l, "sound");
         const char* const cue = luaL_checkstring(l, 1);
-        auto made = now.scene->start_sound(cue_known(cue) ? cue : std::string());
+        std::int64_t fade_in = 0;
+        if (!lua_isnoneornil(l, 2)) {
+            luaL_checktype(l, 2, LUA_TTABLE);
+            only_keys(l, 2, {"fade_in"}, "s.sound");
+            fade_in = whole_field(l, 2, "fade_in", 0, scene3d::ceilings::ticks, "s.sound").value_or(0);
+        }
+        auto made = now.scene->start_sound(cue_known(cue) ? cue : std::string(), fade_in);
         if (!made)
             return luaL_error(l, "s.sound: %s", made.error().message.c_str());
         log(*now.scene, "sound " + std::string(cue) + " (" + std::to_string(*made) + ")");
@@ -1683,8 +1766,14 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
     fn("music", [scene, log, cue_known](lua_State* l) {
         auto& now = scene(l, "music");
         const char* const cue = luaL_checkstring(l, 1);
+        std::int64_t fade = 0;
+        if (!lua_isnoneornil(l, 2)) {
+            luaL_checktype(l, 2, LUA_TTABLE);
+            only_keys(l, 2, {"fade"}, "s.music");
+            fade = whole_field(l, 2, "fade", 0, scene3d::ceilings::ticks, "s.music").value_or(0);
+        }
         if (std::string_view(cue) == "stop" || cue_known(cue))
-            now.scene->music(cue);
+            now.scene->music(cue, fade);
         log(*now.scene, "music " + std::string(cue));
         return 0;
     });

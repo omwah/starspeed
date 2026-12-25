@@ -49,6 +49,9 @@ struct wide_view_assets {
     const formats::model_catalog* shield_box = nullptr;
     const combat::hit_boxes* boxes = nullptr;
     int box_species = 0;
+    /// The species whose boxes the models of the files 2 and up have (`box_species` is file 1's).
+    std::vector<int> box_allies;
+    int box_species_of(std::uint16_t model) const;
     /// The boxes of the body at an index of the world, in place of `boxes` (null: `boxes`'s for
     /// the body's model and `box_species`): a world whose model numbers are not a fight's.
     std::function<const std::vector<combat::hit_box>*(int index)> boxes_of;

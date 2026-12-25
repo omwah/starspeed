@@ -155,6 +155,9 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_smo
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_screens_test.cpp) # no screen of a journey is left a bare picture
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_playtest_test.cpp) # what the owner met on playing: highlight, unvisited systems, fly, ship view, Escape on the chart
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_saving_test.cpp) # saving and loading a run with the keys a player uses
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_encounter_test.cpp) # the encounters met on arriving, and the last copies
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_placed_ships_test.cpp) # ships an encounter places one by one, of one species or several
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_encounter_numbers_test.cpp) # what an encounter changes while it is on
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flow_test.cpp) # the play flow around the cockpit: chart pointer, journey, arrival, probe, scan, talks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tide_test.cpp) # the Ebb's stages: the Log key, approaching, stranded and drowned systems, the console's warnings, the chart's marks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_keepsakes_test.cpp) # the loans shown in the engine room while they are aboard, and the console's line when each comes
@@ -310,7 +313,7 @@ if(UNIX)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
-add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp)
+add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp ../games/long_ebb/tests/long_ebb_encounter_check_test.cpp)
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")
@@ -422,7 +425,7 @@ endforeach()
 
 # starspeed-studio's core: its changes to set files, its history and what it will not write, and the previews it has
 # the game draw.
-add_executable(starspeed_studio_tests unit/studio_test.cpp)
+add_executable(starspeed_studio_tests unit/studio_test.cpp unit/studio_room_test.cpp unit/studio_encounter_test.cpp)
 target_include_directories(starspeed_studio_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_studio_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>" STARSPEED_STUDIO="$<TARGET_FILE:starspeed-studio>")
@@ -431,6 +434,20 @@ target_link_libraries(starspeed_studio_tests PRIVATE starspeed::studio_core star
 add_dependencies(starspeed_studio_tests starspeed starspeed-studio)
 starspeed_copy_runtime_dlls(starspeed_studio_tests)
 gtest_discover_tests(starspeed_studio_tests PROPERTIES LABELS wide)
+
+# starspeed-studio's conversations: every shipped one opens and is saved unchanged, changes are ones the game's
+# readers take and are undone to the byte, and, where the window is built, the game draws a talk at a state.
+add_executable(starspeed_studio_talk_tests unit/studio_talk_test.cpp)
+target_include_directories(starspeed_studio_talk_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(starspeed_studio_talk_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_libraries(starspeed_studio_talk_tests PRIVATE starspeed::studio_core starspeed::pack_tool
+                      nlohmann_json::nlohmann_json GTest::gtest_main)
+if(TARGET starspeed::studio_stage)
+  target_link_libraries(starspeed_studio_talk_tests PRIVATE starspeed::studio_stage starspeed::formats)
+  target_compile_definitions(starspeed_studio_talk_tests PRIVATE STARSPEED_STUDIO_HAS_WINDOW)
+endif()
+starspeed_copy_runtime_dlls(starspeed_studio_talk_tests)
+gtest_discover_tests(starspeed_studio_talk_tests PROPERTIES LABELS wide)
 
 # The studio's window, where it is built: its playlist, its preview against the game's own pictures, and a picture of
 # the window drawn with no display.

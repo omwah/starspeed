@@ -1,0 +1,204 @@
+// starspeed-studio's conversations: every shipped one opens, and saving what it holds changes
+// nothing; a change is one the game's own readers take, and undone leaves the files to the byte.
+#include "studio/core/commands.h"
+#include "studio/core/project.h"
+#include "studio/core/talk.h"
+#include "temp_root.h"
+#ifdef STARSPEED_STUDIO_HAS_WINDOW
+#include "studio/window/talk_stage.h"
+#endif
+
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <map>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace studio = starspeed::studio;
+using json = nlohmann::ordered_json;
+
+const fs::path source = STARSPEED_SOURCE_DIR;
+const std::vector<std::string> packs{"games/long_ebb", "packs/examples/small-trade",
+                                     "packs/examples/small-rooms", "packs/examples/small-flight"};
+
+std::map<std::string, std::string> talk_files(const fs::path& dir) {
+    std::map<std::string, std::string> out;
+    for (const char* folder : {"dialog", "words"})
+        for (const auto& entry : fs::directory_iterator(dir / folder)) {
+            std::ifstream in(entry.path(), std::ios::binary);
+            out[entry.path().lexically_relative(dir).generic_string()] = {
+                std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        }
+    return out;
+}
+
+/// A session on a fresh copy of a pack.
+studio::studio_session opened(const std::string& name, const std::string& pack) {
+    const fs::path work = starspeed::test_files::temp_root() / ("studio-talk-" + name);
+    fs::remove_all(work);
+    fs::create_directories(work);
+    fs::copy(source / pack, work / "pack", fs::copy_options::recursive);
+    auto made = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    return {std::move(*made), {}, "test"};
+}
+
+json run(studio::studio_session& on, const std::string& command, const json& args) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_TRUE(done) << command << " " << args.dump() << ": " << done.error().message;
+    return done ? *done : json();
+}
+
+std::string refused(studio::studio_session& on, const std::string& command, const json& args) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_FALSE(done) << command << " was not refused";
+    return done ? std::string() : done.error().message;
+}
+
+TEST(StudioTalk, EveryShippedConversationOpensAndSavesUnchanged) {
+    int count = 0;
+    for (const auto& pack : packs) {
+        auto on = opened("same", pack);
+        const auto before = talk_files(on.pack.dir());
+        const json talks = run(on, "talk.list", json::object())["talks"];
+        EXPECT_FALSE(talks.empty()) << pack;
+        for (const auto& listed : talks) {
+            const std::string name = listed["talk"];
+            const json shown = run(on, "talk.show", {{"talk", name}});
+            ++count;
+            const json nothing = json::array();
+            EXPECT_EQ(run(on, "talk.set_start",
+                          {{"talk", name}, {"rules", shown["start"]}})["changed"],
+                      nothing);
+            for (const auto& state : shown["states"]) {
+                const std::string id = state["name"];
+                if (state.contains("lines")) {
+                    EXPECT_EQ(run(on, "talk.set_words", {{"talk", name},
+                                                         {"state", id},
+                                                         {"text", state["lines"]}})["changed"],
+                              nothing)
+                        << name << " " << id;
+                }
+                for (const auto& answer : state["answers"]) {
+                    json values{{"text", answer["text"]}};
+                    EXPECT_EQ(run(on, "talk.set_answer", {{"talk", name},
+                                                          {"state", id},
+                                                          {"answer", answer["answer"]},
+                                                          {"values", values}})["changed"],
+                              nothing)
+                        << name << " " << id;
+                }
+                // (Every state can be played from.)
+                run(on, "talk.play", {{"talk", name}, {"state", id}});
+            }
+            run(on, "talk.check", {{"talk", name}});
+        }
+        EXPECT_FALSE(on.pack.unsaved());
+        run(on, "save", json::object());
+        EXPECT_EQ(talk_files(on.pack.dir()), before) << pack;
+    }
+    EXPECT_GE(count, 4);
+}
+
+TEST(StudioTalk, ALineAndAChoiceAreAddedPlayedAndUndone) {
+    auto on = opened("change", "games/long_ebb");
+    const auto before = talk_files(on.pack.dir());
+    const json checked = run(on, "check", json::object());
+    const json talk{{"talk", "warden"}};
+    const auto with = [&](json more) {
+        more.update(talk);
+        return more;
+    };
+    run(on, "talk.add_state", with({{"state", "garden"},
+                                    {"text", "The seed case is nearly empty. Guard what is left."},
+                                    {"then", "$previous"}}));
+    // (Where the talk screen has no room for another line, one is not added.)
+    EXPECT_NE(refused(on, "talk.add_answer",
+                      with({{"state", "status"},
+                            {"values", {{"text", "One more?"}, {"target", "days"}}}}))
+                  .find("room for 5 lines"),
+              std::string::npos);
+    run(on, "talk.add_answer", with({{"state", "brief"},
+                                     {"values", {{"text", "And the garden?"},
+                                                 {"target", "garden"}}}}));
+    run(on, "save", json::object());
+    EXPECT_EQ(run(on, "check", json::object()), checked);
+
+    // (The new answer is offered after the others that are, and leads to the new line.)
+    const json first = run(on, "talk.play", with({{"state", "brief"}}))["steps"][0];
+    int pick = -1;
+    for (const auto& offer : first["offers"])
+        if (offer["text"] == "And the garden?")
+            pick = offer["pick"];
+    ASSERT_GE(pick, 0) << first.dump();
+    const json steps =
+        run(on, "talk.play", with({{"state", "brief"}, {"picks", {pick}}}))["steps"];
+    ASSERT_EQ(steps.size(), 2u);
+    EXPECT_EQ(steps[1]["state"], "garden");
+
+    // (An answer with a condition is left out, and says why.)
+    const json status = run(on, "talk.play", with({{"state", "status"}}))["steps"][0];
+    bool why = false;
+    for (const auto& left : status.value("left_out", json::array()))
+        why = why || left["why"].get<std::string>().find("treaty") != std::string::npos;
+    EXPECT_TRUE(why) << status.dump();
+
+    // (A state with its own buttons, one only read, and the rest of the changes.)
+    run(on, "talk.add_answer", with({{"state", "days"},
+                                     {"values", {{"text", "And if I am late?"},
+                                                 {"target", "status"}}}}));
+    run(on, "talk.set_words", with({{"state", "fuelled"}, {"text", "Full. Now go."}}));
+    run(on, "talk.rename_state", with({{"state", "garden"}, {"to", "seed_case"}}));
+    run(on, "talk.set_answer", with({{"state", "brief"},
+                                     {"answer", 0},
+                                     {"values", {{"text", "What is it you need?"}}}}));
+    int late = -1;
+    const json shown = run(on, "talk.show", talk);
+    for (const auto& state : shown["states"])
+        if (state["name"] == "days")
+            for (const auto& answer : state["answers"])
+                if (answer["text"] == "And if I am late?")
+                    late = answer["answer"];
+    ASSERT_GE(late, 0);
+    run(on, "talk.remove_answer", with({{"state", "days"}, {"answer", late}}));
+    run(on, "talk.place", with({{"boxes", {{"status", {10, 20}}}}}));
+    run(on, "talk.show", talk);
+    run(on, "save", json::object());
+    EXPECT_EQ(run(on, "check", json::object()), checked);
+
+    EXPECT_NE(refused(on, "talk.set_words", with({{"state", "fuelled"}, {"text", "“Go.”"}}))
+                  .find("cannot show"),
+              std::string::npos);
+    EXPECT_NE(refused(on, "talk.remove_state", with({{"state", "seed_case"}})).find("lead to it"),
+              std::string::npos);
+    refused(on, "talk.add_answer",
+            with({{"state", "status"}, {"values", {{"text", "No."}, {"target", "nowhere"}}}}));
+    refused(on, "set.set", {{"file", "words/screens.json"}, {"at", "speaker"}, {"value", "x"}});
+
+    while (on.pack.history() && !on.pack.history()->empty())
+        run(on, "undo", json::object());
+    EXPECT_EQ(talk_files(on.pack.dir()), before);
+}
+
+#ifdef STARSPEED_STUDIO_HAS_WINDOW
+TEST(StudioTalk, TheGameDrawsATalkAtAState) {
+    auto on = opened("draw", "games/long_ebb");
+    for (const auto& [name, state] : std::map<std::string, std::string>{
+             {"warden", "status"}, {"vellid", ""}, {"orrow", ""}, {"sesh", ""}}) {
+        const auto talk = studio::talk::load(on.pack, name);
+        ASSERT_TRUE(talk) << talk.error().message;
+        const fs::path out = on.pack.dir().parent_path() / (name + ".png");
+        const auto drawn = studio::draw_talk(on.pack, {talk->at, state, json::object(), -1}, out);
+        ASSERT_TRUE(drawn) << drawn.error().message;
+        EXPECT_GT(fs::file_size(out), 10000u) << name;
+    }
+}
+#endif
+
+} // namespace

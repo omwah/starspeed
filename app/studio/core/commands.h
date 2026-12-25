@@ -5,10 +5,17 @@
 
 #include "core/error.h"
 #include "studio/core/project.h"
+#include "studio/core/talk.h"
 
 #include <filesystem>
+#include <functional>
 #include <nlohmann/json.hpp>
+#include <memory>
 #include <string>
+
+namespace starspeed::tools::pack {
+class encounter_checker;
+} // namespace starspeed::tools::pack
 
 namespace starspeed::studio {
 
@@ -17,6 +24,12 @@ struct studio_session {
     project pack;
     std::filesystem::path game; ///< the `starspeed` program that draws the previews
     std::string author;         ///< whose changes these are, as the history tells them
+    /// Draws a talk into a .png file; empty in a program built without the means to.
+    std::function<core::result<void>(const project&, const talk::picture_request&,
+                                     const std::filesystem::path&)>
+        draw_talk = {};
+    /// The pack checker's rules for encounters, made the first time they are asked for.
+    std::shared_ptr<tools::pack::encounter_checker> encounters = {};
 };
 
 /// Whether `out` may be written as a picture: a .png file that is not one of the pack's, and is

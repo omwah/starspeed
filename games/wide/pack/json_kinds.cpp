@@ -120,6 +120,11 @@ const written_kind written[] = {
      "", "",
      "space shape cockpit view centre bar:object fuel_required fuel_onboard clear_colour:integer "
      "marks below stars:objects information plain:object steps:object eye:object mode map"},
+    {"place encounter", "an encounter at a place", "encounter.schema.json", "encounters/*.json",
+     false, "at", "",
+     "at when:array chance:integer repeat priority:integer speaks:string player:object "
+     "begins notice:string ships:objects bodies:object keeps:object",
+     false, true},
     {"cinematic layout", "the views from outside", "cinematic.schema.json",
      "layouts/cinematic.json", false, "", "",
      "muzzle glow:objects burn_glow:object free banner views"},
@@ -245,7 +250,9 @@ const written_kind written[] = {
      "bodies:objects cameras:object cockpits:object boxes:object paths:object"},
     {"room", "a room", "room.schema.json", "rooms/*.json", false, "format",
      "objects backdrop walkable actors entries",
-     "format:integer space:array shape backdrop:string colour:integer outline seed objects:objects "
+     "format:integer made_by:string made_print:string improved_from:string base_print:string "
+     "space:array shape backdrop:string colour:integer outline seed "
+     "objects:objects "
      "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects"},
     {"sequence", "a sequence", "sequence.schema.json", "sequences/*.json", false, "steps", "",
      "space:array shape steps:array"},

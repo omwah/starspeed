@@ -8,6 +8,7 @@
 #include "games/common/script/lua_species_binding.h"
 #include "script/lua_runtime.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <exception>
@@ -51,7 +52,8 @@ public:
     lua_species_key key;
     sound_numbers sounds;                 ///< what `fight.sound` finds a name's effect with
     std::vector<const lua_world*> worlds; ///< those its functions fly
-    int think = LUA_NOREF, spawn = LUA_NOREF;
+    int think = LUA_NOREF, spawn = LUA_NOREF, placed = LUA_NOREF;
+    std::vector<combat::fleet_kind> named_kinds; ///< what `kinds` names, by name
     int base = 0;                                      ///< the `base` of the call now running
     int fight = 0;                                     ///< the userdata `fight` names during a call
     lua_fight* now = nullptr;                          ///< the fight of the call now running
@@ -62,6 +64,10 @@ public:
     bool usable() const override { return !there.expired() && mod.active(); }
     bool has_think() const override { return think != LUA_NOREF; }
     bool has_spawn() const override { return spawn != LUA_NOREF; }
+    bool has_placed() const override { return placed != LUA_NOREF; }
+    std::span<const combat::fleet_kind> kinds() const override { return named_kinds; }
+    void run_placed(lua_fight& in, const std::function<int(lua_State*)>& push,
+                    const std::function<void()>& below) override;
     void run(lua_fight& in, bool thinking, const std::function<int(lua_State*)>& push,
              const std::function<std::function<void()>(lua_State*)>& asked,
              const std::function<void()>& below) override;
@@ -259,6 +265,66 @@ void binding::run(lua_fight& in, bool thinking, const std::function<int(lua_Stat
         below();
 }
 
+// (`placed` is called as `think` and `spawn` are, but with no `base` to call: the program's own
+// species place no ships.)
+void binding::run_placed(lua_fight& in, const std::function<int(lua_State*)>& push,
+                         const std::function<void()>& below) {
+    lua_State* const l = mod.state();
+    luaL_checkstack(l, 16, nullptr);
+    lua_rawgeti(l, LUA_REGISTRYINDEX, LUA_RIDX_GLOBALS);
+    lua_pushstring(l, "fight");
+    lua_rawget(l, -2);
+    const int before = luaL_ref(l, LUA_REGISTRYINDEX);
+    lua_pop(l, 1);
+    struct running {
+        binding& of;
+        lua_fight* now;
+        int before;
+        ~running() {
+            of.now = now;
+            lua_State* const s = of.mod.state();
+            lua_rawgeti(s, LUA_REGISTRYINDEX, before);
+            set_fight(s);
+            luaL_unref(s, LUA_REGISTRYINDEX, before);
+        }
+    } running_now{*this, std::exchange(now, &in), before};
+    lua_rawgeti(l, LUA_REGISTRYINDEX, fight);
+    set_fight(l);
+    lua_rawgeti(l, LUA_REGISTRYINDEX, placed);
+    const int arguments = push(l);
+    if (const auto called = mod.call(arguments, 0); !called) {
+        mod.switch_off(called.error());
+        below();
+    }
+}
+
+/// The kinds a species names: `kinds = {name = {most = 1, size = 1812}, other = {}}`.
+void read_kinds(lua_State* l, int table, std::vector<combat::fleet_kind>& out) {
+    constexpr const char* wrong =
+        "'kinds' names each kind of ship with what is known of it, for example "
+        "kinds = { hammer = { most = 1, size = 1812 }, spark = {} }";
+    if (lua_type(l, table) != LUA_TTABLE)
+        luaL_error(l, wrong);
+    for (lua_pushnil(l); lua_next(l, table) != 0; lua_pop(l, 1)) {
+        if (lua_type(l, -2) != LUA_TSTRING || !lua_istable(l, -1))
+            luaL_error(l, wrong);
+        combat::fleet_kind kind;
+        kind.name = lua_tostring(l, -2);
+        const int entry = lua_absindex(l, -1);
+        for (lua_pushnil(l); lua_next(l, entry) != 0; lua_pop(l, 1)) {
+            const std::string_view name =
+                lua_type(l, -2) == LUA_TSTRING ? lua_tostring(l, -2) : "?";
+            if ((name != "most" && name != "size") || !lua_isinteger(l, -1) ||
+                lua_tointeger(l, -1) < 0 || lua_tointeger(l, -1) > 1000000)
+                luaL_error(l, "a kind of ship gives 'most' and 'size', whole numbers of 0 to "
+                              "1000000, for example { most = 1, size = 1812 }");
+            (name == "most" ? kind.most : kind.size) = static_cast<int>(lua_tointeger(l, -1));
+        }
+        out.push_back(std::move(kind));
+    }
+    std::ranges::sort(out, {}, &combat::fleet_kind::name);
+}
+
 /// A species whose ships a mod's functions fly, over the one underneath (which may be none: a name
 /// of the mod's own): in each world whose side gives the mod's functions rules there.
 class lua_enemy_species final : public combat::enemy_species {
@@ -376,8 +442,11 @@ void lay_species(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> 
     luaL_checktype(l, table, LUA_TTABLE);
     for (lua_pushnil(l); lua_next(l, table) != 0; lua_pop(l, 1)) {
         const char* const name = lua_type(l, -2) == LUA_TSTRING ? lua_tostring(l, -2) : "?";
-        if (std::strcmp(name, "think") != 0 && std::strcmp(name, "spawn") != 0)
-            luaL_error(l, "a species has 'think' and 'spawn', not '%s'", name);
+        if (std::strcmp(name, "kinds") == 0)
+            continue;
+        if (std::strcmp(name, "think") != 0 && std::strcmp(name, "spawn") != 0 &&
+            std::strcmp(name, "placed") != 0)
+            luaL_error(l, "a species has 'think', 'spawn', 'placed' and 'kinds', not '%s'", name);
         if (!lua_isfunction(l, -1))
             luaL_error(l, "'%s' is not a function", name);
     }
@@ -393,8 +462,15 @@ void lay_species(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> 
     };
     made->think = keep("think");
     made->spawn = keep("spawn");
-    if (made->think == LUA_NOREF && made->spawn == LUA_NOREF)
-        luaL_error(l, "a species has 'think', 'spawn' or both");
+    made->placed = keep("placed");
+    lua_pushstring(l, "kinds");
+    if (lua_rawget(l, table) != LUA_TNIL)
+        read_kinds(l, lua_gettop(l), made->named_kinds);
+    lua_pop(l, 1);
+    if ((made->placed != LUA_NOREF) != !made->named_kinds.empty())
+        luaL_error(l, "a species that places ships gives both 'placed' and 'kinds'");
+    if (made->think == LUA_NOREF && made->spawn == LUA_NOREF && made->placed == LUA_NOREF)
+        luaL_error(l, "a species has 'think', 'spawn' or 'placed', or several of them");
     binding::make(made);
     host.decorate<species_override, hooks::fight_rules>(std::move(made));
 }

@@ -12,6 +12,7 @@
 #include "temp_root.h"
 #include "wide/formats/png_read.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -158,8 +159,9 @@ TEST(StudioTimeline, TheCallsOfALogBecomeTracks) {
 
 TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     const std::regex key(
-        "\"((app|menu|workspace|button|transport|check|browser|preview|inspector|playlist|track|"
-        "hint|close|error)\\.[a-z_]+)\"");
+        "\"(?!clip\\.add\")((app|menu|workspace|button|transport|check|browser|preview|inspector|"
+        "playlist|track|"
+        "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing)\\.[a-z_]+)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
         std::ifstream in(entry.path(), std::ios::binary);
@@ -171,7 +173,8 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     }
     EXPECT_GT(found, 80);
     // (The panels' keys are put together from these.)
-    for (const char* panel : {"browser", "preview", "inspector", "playlist"})
+    for (const char* panel : {"browser", "preview", "inspector", "playlist", "talks", "graph",
+                              "words", "call", "line", "things", "room", "room_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
 }
 
@@ -242,6 +245,206 @@ TEST(StudioStage, ThePictureIsTheOneTheGameDraws) {
     const auto read = starspeed::formats::decode_png(bytes);
     ASSERT_TRUE(read) << read.error().message;
     EXPECT_EQ(pixels_at(*stage, 120), read->pixels);
+}
+
+/// Ten beats of a tug flying by, with a tune and a sound, on a copy of a pack that has both.
+studio::studio_session flying(const fs::path& work) {
+    const fs::path pack = work / "pack";
+    fs::copy(source / "games/long_ebb", pack, fs::copy_options::recursive);
+    auto made = studio::project::open(pack, work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    studio::studio_session on{std::move(*made), STARSPEED_LAUNCHER, "test"};
+    const auto run = [&](const std::string& command, const json& args) {
+        const auto done = studio::run_command(on, command, args);
+        EXPECT_TRUE(done) << command << ": " << done.error().message;
+    };
+    run("timeline.new", {{"scene", "fly_by"}, {"beats", 10}});
+    run("scene.set_body", {{"scene", "fly_by"},
+                           {"id", "tug"},
+                           {"values", {{"model", "ships:tug"}, {"at", {0, -4800, 0}}}}});
+    for (const json& clip : {json{{"at", 0},
+                                  {"beats", 8},
+                                  {"kind", "move"},
+                                  {"body", "tug"},
+                                  {"movement", "starspeed.fly_to"},
+                                  {"params", {{"to", {600, -1000, 100}}, {"speed", 600}}}},
+                             json{{"at", 2},
+                                  {"beats", 4},
+                                  {"kind", "sound"},
+                                  {"cue", "effect.cockpit.ship_hum"},
+                                  {"fade_in", 1},
+                                  {"fade_out", 1}}})
+        run("clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+    run("save", json::object());
+    return on;
+}
+
+TEST(StudioStage, ATimelineIsDrawnAsTheGameDrawsItAndIsHeard) {
+    const auto work = fresh("studio_stage_timeline");
+    auto on = flying(work);
+    auto made = studio::stage::open(on.pack, nullptr);
+    ASSERT_TRUE(made) << made.error().message;
+    auto& stage = **made;
+    ASSERT_TRUE(stage.play("fly_by", ""));
+
+    std::vector<std::pair<std::int64_t, fs::path>> drawn_at;
+    for (const std::int64_t tick : {0, 1, 137, 280, 349})
+        drawn_at.emplace_back(tick, work / ("game_" + std::to_string(tick) + ".png"));
+    const auto drawn = studio::render(on.pack, on.game, {false, "fly_by", "", {}}, drawn_at);
+    ASSERT_TRUE(drawn) << drawn.error().message;
+    for (const auto& [tick, file] : drawn_at) {
+        const std::string bytes = bytes_of(file);
+        const auto read =
+            starspeed::formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
+        ASSERT_TRUE(read) << read.error().message;
+        EXPECT_EQ(pixels_at(stage, tick), read->pixels) << "tick " << tick;
+    }
+
+    // The sound begins at beat 2 (tick 70) and has ended by beat 6 (tick 210).
+    ASSERT_TRUE(stage.play("fly_by", ""));
+    std::vector<int> loudest; // of each tick
+    stage.listen([&](std::span<const std::int16_t> samples) {
+        int peak = 0;
+        for (const std::int16_t sample : samples)
+            peak = std::max(peak, std::abs(int{sample}));
+        loudest.push_back(peak);
+    });
+    ASSERT_TRUE(stage.seek(280));
+    ASSERT_GE(loudest.size(), 280u);
+    EXPECT_EQ(*std::max_element(loudest.begin(), loudest.begin() + 69), 0);
+    EXPECT_GT(*std::max_element(loudest.begin() + 100, loudest.begin() + 180), 0);
+    EXPECT_EQ(*std::max_element(loudest.begin() + 215, loudest.end()), 0);
+
+    // A tune on the timeline is heard too.
+    ASSERT_TRUE(studio::run_command(
+        on, "clip.add",
+        {{"scene", "fly_by"}, {"clip", {{"at", 0}, {"kind", "music"}, {"cue", "music.title"}}}}));
+    ASSERT_TRUE(studio::run_command(on, "save", json::object()));
+    auto with_music = studio::stage::open(on.pack, nullptr);
+    ASSERT_TRUE(with_music) << with_music.error().message;
+    ASSERT_TRUE((*with_music)->play("fly_by", ""));
+    int tune = 0;
+    (*with_music)->listen([&](std::span<const std::int16_t> samples) {
+        for (const std::int16_t sample : samples)
+            tune = std::max(tune, std::abs(int{sample}));
+    });
+    ASSERT_TRUE((*with_music)->seek(60));
+    EXPECT_GT(tune, 0);
+}
+
+TEST(StudioPanels, AClipIsShownChosenAndDeletedByItsKey) {
+    auto on = flying(fresh("studio_panels_clip"));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    ASSERT_FALSE(window.panels->timeline_model().is_null());
+    window.panels->select_member("clip:2");
+    window.frame();
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, false);
+    window.frame();
+    EXPECT_EQ(window.panels->timeline_model()["clips"].size(), 2u);
+    EXPECT_TRUE(on.pack.unsaved());
+}
+
+TEST(StudioPanels, TheDeleteKeyInATalkLeavesTheScenesClipAlone) {
+    auto on = flying(fresh("studio_panels_talk_delete"));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    ASSERT_FALSE(window.panels->timeline_model().is_null());
+    const auto clips = window.panels->timeline_model()["clips"].size();
+    window.panels->select_member("clip:2");
+    window.panels->show_talk();
+    window.frame();
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, false);
+    window.frame();
+    EXPECT_EQ(window.panels->timeline_model()["clips"].size(), clips);
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioPanels, TheThreeWorkspacesShareOneWindow) {
+    auto on = flying(fresh("studio_panels_three"));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    const auto clips = window.panels->timeline_model()["clips"].size();
+    window.panels->select_member("clip:2");
+    const auto shown = [](const char* name) {
+        const ImGuiWindow* const found = ImGui::FindWindowByName(name);
+        return found && found->Active && found->DockNode;
+    };
+    const auto settle = [&] {
+        for (int i = 0; i < 3; ++i)
+            window.frame();
+    };
+    settle();
+    const std::string preview = studio::panel("preview"), graph = studio::panel("graph");
+    const std::string room = studio::panel("room");
+    EXPECT_TRUE(shown(preview.c_str()));
+    window.panels->open_room("bridge");
+    settle();
+    EXPECT_TRUE(shown(room.c_str()));
+    EXPECT_FALSE(shown(preview.c_str()));
+    EXPECT_FALSE(shown(graph.c_str()));
+    // (A room has no clip to take out.)
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, false);
+    window.frame();
+    EXPECT_FALSE(on.pack.unsaved());
+    // A change to the room is held, and taken back from the room.
+    ASSERT_TRUE(window.panels->run(
+        "room.set_thing",
+        {{"room", "bridge"},
+         {"id", "brass_lamp"},
+         {"values", {{"name", "A brass lamp"}, {"area", {{"box", {1, 1, 9, 9}}}}}}}))
+        << window.panels->hint();
+    window.panels->room_changed();
+    EXPECT_TRUE(on.pack.unsaved());
+    window.panels->show_talk();
+    settle();
+    EXPECT_TRUE(shown(graph.c_str()));
+    EXPECT_FALSE(shown(room.c_str()));
+    window.panels->undo();
+    EXPECT_FALSE(on.pack.unsaved());
+    window.panels->open_room("bridge");
+    settle();
+    EXPECT_TRUE(shown(room.c_str()));
+    EXPECT_FALSE(shown(graph.c_str()));
+    EXPECT_EQ(window.panels->timeline_model()["clips"].size(), clips);
+}
+
+TEST(StudioPanels, EveryKindOfClipIsShownInTheInspectorAndChangesNothingByItself) {
+    auto on = flying(fresh("studio_panels_kinds"));
+    for (const json& clip :
+         {json{{"at", 0}, {"kind", "words"}, {"text", "Cast off."}},
+          json{{"at", 1}, {"kind", "choice"}, {"answers", {"Yes", "No"}}, {"default", 1}},
+          json{{"at", 2}, {"beats", 1}, {"kind", "fade"}, {"fade", "in"}},
+          json{{"at", 3}, {"kind", "values"}, {"body", "tug"}, {"values", {{"lights", 1}}}},
+          json{{"at", 4}, {"kind", "glow"}, {"body", "tug"}, {"level", 50}},
+          json{{"at", 5}, {"kind", "drive"}, {"level", 50}},
+          json{{"at", 6}, {"kind", "blow"}, {"body", "tug"}},
+          json{{"at", 7}, {"kind", "blast"}, {"body", "tug"}},
+          json{{"at", 8}, {"beats", 1}, {"kind", "shake"}, {"amount", 10}}}) {
+        const auto done =
+            studio::run_command(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+        ASSERT_TRUE(done) << done.error().message;
+    }
+    ASSERT_TRUE(studio::run_command(on, "save", json::object()));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    for (int id = 1; id <= 12; ++id) {
+        window.panels->select_member("clip:" + std::to_string(id));
+        window.frame();
+        window.frame();
+    }
+    EXPECT_FALSE(on.pack.unsaved());
 }
 
 TEST(StudioStage, AChangeNotYetSavedIsShown) {

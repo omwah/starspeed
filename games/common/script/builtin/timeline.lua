@@ -1,0 +1,247 @@
+-- A 3D scene written as a timeline: the script starspeed-studio writes holds one table of plain
+-- values and gives it to this module.
+--
+--   local timeline = { tempo = 120, beats = 20, clips = { ... }, patterns = { ... } }
+--   local player = require("starspeed.timeline")
+--   starspeed.scene3d("name", player.options(timeline), function(s) player.play(s, timeline) end)
+--
+-- Times are in beats, to a quarter of a beat; `tempo` is in beats a minute. Each is turned into
+-- ticks of the game's clock (70 a second) counted from the scene's start and rounded once, so that
+-- nothing drifts. The clips:
+--
+--   { at = 0, beats = 8, kind = "move", body = "tug", movement = "starspeed.fly_to", version = 1,
+--     params = { to = { 0, 0, 0 } } }
+--   { at = 0, kind = "camera", camera = "wide", blend = 2 }   a cut, or a move over `blend` beats
+--   { at = 4, kind = "sound", cue = "effect.x", beats = 4, fade_in = 1, fade_out = 1 }
+--   { at = 0, kind = "music", cue = "music.x", beats = 16, fade_in = 2, fade_out = 4 }
+--   { at = 8, kind = "pattern", pattern = "name" }
+--   { at = 0, beats = 4, kind = "words", text = "Cast off.", speaker = "Warden" }
+--   { at = 4, kind = "choice", answers = { "Yes", "No" }, default = 1, words = "Go?", speaker = "Warden",
+--     name = "go", timeout = 8 }
+--   { at = 0, beats = 2, kind = "fade", fade = "in", to = "black" }     or fade = "out", to = "white"
+--   { at = 8, kind = "cockpit", cockpit = "seat", hud = "layout" }     a cut to a cockpit of the set
+--   { at = 8, kind = "values", cockpit = "seat", values = { speed = 40 }, beats = 2 }
+--   { at = 8, kind = "values", body = "tug", values = { lights = 3 } }
+--   { at = 0, beats = 1, kind = "glow", body = "tug", level = 100 }    the drive's burn on a body
+--   { at = 0, beats = 4, kind = "drive", level = 100, ease = "out", along = "tug" }   the drive's rush
+--   { at = 2, kind = "blow", body = "tug", weapon = "bolt", result = "hull", from = "foe", damage = 5 }
+--   { at = 3, kind = "blast", body = "foe" }
+--   { at = 2, beats = 1, kind = "shake", amount = 80 }
+--
+-- A glow or a cockpit's numbers with `beats` go from what they were to the new value over that time. The
+-- words of a compass may name a system given to the scene: `compass = { from_arg = "to", bearing = 0,
+-- elevation = 0, in_sight = true }` (no compass where the scene was given none). At a choice the timeline
+-- holds until it is answered: every later clip comes that much later. A movement may run past the
+-- scene's end, which cuts it off.
+--
+-- A sound with no `beats` plays to its end; a tune with none plays on. A pattern is
+-- `patterns.name = { beats = 4, clips = { ... } }`, its clips timed from its own start, and is
+-- placed as often as wanted.
+local movements = require("starspeed.movements")
+
+local M = {}
+
+-- The tick of the beat `beats` of a timeline at `tempo`.
+function M.tick(tempo, beats)
+  local quarters = math.floor(beats * 4 + 0.5)
+  return (quarters * 2100 + tempo) // (2 * tempo)
+end
+
+-- The clips of the timeline with those of its patterns in their places.
+function M.clips(t)
+  local out = {}
+  for _, clip in ipairs(t.clips or {}) do
+    if clip.kind == "pattern" then
+      local pattern = (t.patterns or {})[clip.pattern]
+      if not pattern then error("The timeline has no pattern named '" .. tostring(clip.pattern) .. "'.") end
+      for _, inner in ipairs(pattern.clips or {}) do
+        local copy = {}
+        for key, value in pairs(inner) do copy[key] = value end
+        copy.at = clip.at + inner.at
+        out[#out + 1] = copy
+      end
+    else
+      out[#out + 1] = clip
+    end
+  end
+  return out
+end
+
+-- The options the scene is registered with.
+function M.options(t)
+  local music = false
+  for _, clip in ipairs(M.clips(t)) do
+    if clip.kind == "music" then music = true end
+  end
+  return { skip = "escape", music = "keep", music_after = music and "stop" or "keep" }
+end
+
+-- At one tick: what ends is ended before what starts; bodies move before a camera is cut to.
+local order = { stop = 1, sound = 2, music = 2, move = 3, later = 4, camera = 5, choice = 6 }
+
+-- What a cockpit's numbers are before the script has said: what a ramp begins from.
+local numbers = { speed = 0, throttle = 0, hull = 100, fuel = 500, missiles = 0, gun_wait = 0,
+  target_hull = 100, charge = 0 }
+
+-- The readings to give a cockpit: the values, with a compass that names a system of the scene's arguments.
+local function readings(values, args)
+  local out = {}
+  for key, value in pairs(values) do out[key] = value end
+  local compass = out.compass
+  if type(compass) == "table" and compass.from_arg then
+    local index = (args or {})[compass.from_arg]
+    local name = type(index) == "number" and starspeed.system_name(index) or nil
+    out.compass = name and { bearing = compass.bearing or 0, elevation = compass.elevation or 0, name = name,
+      in_sight = compass.in_sight == true } or false
+  end
+  return out
+end
+
+function M.play(s, t, args)
+  local queue, made = {}, 0
+  local held = 0 -- ticks spent waiting at choices
+  local function add(tick, rank, fn)
+    made = made + 1
+    local one = { tick = tick, rank = order[rank], made = made, fn = fn }
+    local at = #queue + 1
+    while at > 1 do
+      local before = queue[at - 1]
+      if before.tick < one.tick or (before.tick == one.tick and before.rank <= one.rank) then break end
+      at = at - 1
+    end
+    table.insert(queue, at, one)
+  end
+  local function tick(beats) return M.tick(t.tempo, beats) end
+
+  -- In the order of their times, so that a ramp begins where the one before it ended.
+  local clips = M.clips(t)
+  table.sort(clips, function(a, b)
+    if a.at ~= b.at then return a.at < b.at end
+    return (a.id or 0) < (b.id or 0)
+  end)
+  local glows, shown = {}, {}
+
+  -- Calls `set` with `from`..`to` at each tick from `start` for `ticks` (once, with `to`, for none).
+  local function ramp(start, ticks, from, to, set)
+    if ticks <= 0 then
+      add(start, "move", function() set(to) end)
+      return
+    end
+    for k = 0, ticks do
+      add(start + k, "move", function() set(from + (to - from) * k // ticks) end)
+    end
+  end
+
+  for _, clip in ipairs(clips) do
+    local from = tick(clip.at)
+    local to = clip.beats and tick(clip.at + clip.beats)
+    if clip.kind == "camera" then
+      local blend = clip.blend and tick(clip.at + clip.blend) - from or 0
+      add(from, "camera", function()
+        if blend > 0 then
+          s.view(s.camera(clip.camera), { blend = blend })
+        else
+          s.view(s.camera(clip.camera))
+        end
+      end)
+    elseif clip.kind == "move" then
+      local def = movements.find(clip.movement, clip.version)
+      add(from, "move", function()
+        local p = {}
+        for _, param in ipairs(def.params or {}) do p[param.name] = param.default end
+        for key, value in pairs(clip.params or {}) do p[key] = value end
+        def.run(s, s.body(clip.body), p, math.max(1, (to or from) - from), function(offset, fn)
+          add(from + offset, "later", fn)
+        end)
+      end)
+    elseif clip.kind == "sound" then
+      local playing
+      local fade_in = clip.fade_in and tick(clip.at + clip.fade_in) - from or 0
+      add(from, "sound", function() playing = s.sound(clip.cue, { fade_in = fade_in }) end)
+      if to then
+        local fade = clip.fade_out and to - tick(clip.at + clip.beats - clip.fade_out) or 0
+        add(to - fade, "stop", function() if playing then s.stop_sound(playing, fade) end end)
+      end
+    elseif clip.kind == "music" then
+      local fade_in = clip.fade_in and tick(clip.at + clip.fade_in) - from or 0
+      add(from, "music", function() s.music(clip.cue, { fade = fade_in }) end)
+      if to then
+        local fade = clip.fade_out and to - tick(clip.at + clip.beats - clip.fade_out) or 0
+        add(to - fade, "stop", function() s.music("stop", { fade = fade }) end)
+      end
+    elseif clip.kind == "words" then
+      add(from, "move", function()
+        s.say{ text = clip.text, speaker = clip.speaker, ticks = to and to - from or 0 }
+      end)
+    elseif clip.kind == "choice" then
+      add(from, "choice", function()
+        local before = s.tick()
+        s.choice{ answers = clip.answers, default = clip.default, words = clip.words, speaker = clip.speaker,
+          name = clip.name, timeout = clip.timeout and tick(clip.at + clip.timeout) - from or 0 }
+        held = held + (s.tick() - before)
+      end)
+    elseif clip.kind == "fade" then
+      add(from, "move", function()
+        s.fade{ to = clip.to or "black", ticks = (to or from) - from, out = clip.fade ~= "in" }
+      end)
+    elseif clip.kind == "cockpit" then
+      add(from, "camera", function()
+        s.view(s.cockpit(clip.cockpit), clip.hud and { hud = clip.hud } or nil)
+      end)
+    elseif clip.kind == "values" and clip.body then
+      add(from, "move", function()
+        if clip.values.lights then s.body(clip.body):lights(clip.values.lights) end
+      end)
+    elseif clip.kind == "values" then
+      local seen = shown[clip.cockpit] or {}
+      shown[clip.cockpit] = seen
+      local ticks = to and to - from or 0
+      local at_once = {}
+      for key, value in pairs(clip.values) do
+        if numbers[key] and ticks > 0 then
+          ramp(from, ticks, seen[key] or numbers[key], value, function(now)
+            s.readings(s.cockpit(clip.cockpit), { [key] = now })
+          end)
+        else
+          at_once[key] = value
+        end
+        if numbers[key] then seen[key] = value end
+      end
+      if next(at_once) then
+        add(from, "move", function() s.readings(s.cockpit(clip.cockpit), readings(at_once, args)) end)
+      end
+    elseif clip.kind == "glow" then
+      ramp(from, to and to - from or 0, glows[clip.body] or 0, clip.level, function(level)
+        s.body(clip.body):glow(level)
+      end)
+      glows[clip.body] = clip.level
+    elseif clip.kind == "drive" then
+      add(from, "move", function()
+        s.drive(clip.level, { ticks = to and to - from or 0, ease = clip.ease, along = clip.along })
+      end)
+    elseif clip.kind == "blow" then
+      add(from, "move", function()
+        s.hit{ body = clip.body, weapon = clip.weapon, result = clip.result, from = clip.from, damage = clip.damage }
+      end)
+    elseif clip.kind == "blast" then
+      add(from, "move", function() s.blast{ body = clip.body } end)
+    elseif clip.kind == "shake" then
+      add(from, "move", function() s.shake(clip.amount, (to or from) - from) end)
+    else
+      error("A timeline has no clip of the kind '" .. tostring(clip.kind) .. "'.")
+    end
+  end
+
+  local function wait_until(at)
+    if at + held > s.tick() then s.wait(at + held - s.tick()) end
+  end
+  local finish = tick(t.beats)
+  while queue[1] and queue[1].tick <= finish do
+    local one = table.remove(queue, 1)
+    wait_until(one.tick)
+    one.fn()
+  end
+  wait_until(finish)
+end
+
+return M

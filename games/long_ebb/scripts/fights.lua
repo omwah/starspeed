@@ -8,7 +8,9 @@
 --                they reach it, and all run when the first of them is destroyed; their hits upset the tug's controls (the
 --                species' `hits`)
 --
--- A fleet is small (`level` 0) or full (`level` 1 and up). Places and sizes are the fight's own units; angles are 65536
+-- A fleet is small (`level` 0) or full (`level` 1 and up). An encounter instead places its ships one by one (`placed`,
+-- given each ship's kind, place, heading and pitch); `kinds` names what can be placed, the most of each a fleet can
+-- have, and its size (for the check of overlaps). Places and sizes are the fight's own units; angles are 65536
 -- to a turn. The ships' sizes are those of their models (`models/fleet.*.json`), and a model is named by its place in
 -- its fleet's list: `0x100` is the first, `0x101` the second.
 --
@@ -115,9 +117,10 @@ local function wrap(n) return ((n + 0x8000) & 0xFFFF) - 0x8000 end
 -- A number held between two.
 local function between(n, low, high) return n < low and low or (n > high and high or n) end
 
--- Sets up one ship of `kind` for `species` at a place, facing `heading`, and gives it its index, or nil when the
--- fight's table is full. It is under way at its top speed, as a ship that has been flying in for a while.
-local function ship_at(kind, species, x, y, z, heading)
+-- Sets up one ship of `kind` for `species` at a place, facing `heading` (and `pitch`, 0 where not given), and gives
+-- it its index, or nil when the fight's table is full. It is under way at its top speed, as a ship that has been
+-- flying in for a while.
+local function ship_at(kind, species, x, y, z, heading, pitch)
   local n = fight.allocate()
   if n < 0 then return nil end
   local s = fight.object(n)
@@ -135,10 +138,21 @@ local function ship_at(kind, species, x, y, z, heading)
   s.bank_gain, s.bank_limit = BANK_GAIN, BANK_LIMIT
   s.x, s.y, s.z = x, y, z
   s.previous_x, s.previous_y, s.previous_z = x, y, z
-  s.heading, s.pitch, s.roll = heading, 0, 0
+  s.heading, s.pitch, s.roll = heading, pitch or 0, 0
   s.speed, s.want_speed = top, top
   s.target, s.cooldown, s.mode, s.flag_36, s.light = 0, 0, 0, 0, 0
   return n
+end
+
+-- A species' kind of ship, as `kinds` names it: its size, and the most of it a fleet can have.
+local function kind_of(kind, most) return { size = ships[kind].radius, most = most } end
+
+-- Sets up the ships of an encounter for `species`, in the order given; `each` is told of every one set up.
+local function place(list, species, each)
+  for _, p in ipairs(list) do
+    local n = ship_at(p.kind, species, p.x, p.y, p.z, p.heading, p.pitch)
+    if n and each then each(n, p.kind) end
+  end
 end
 
 -- Whether the ship at `i` is a ship of the fight still (not gone, not an explosion).
@@ -339,6 +353,11 @@ end
 -- The Vellid's kites: two of them, a little way off and a little apart. (Their places are not paced: they are there to be
 -- looked at while talking, and have no engines.)
 ss.species_maker("ebb_kites", {
+  kinds = { kite = kind_of("kite") },
+  placed = function(list)
+    struck = {}
+    place(list, 2)
+  end,
   spawn = function(_, _)
     struck = {}
     ship_at("kite", 2, -2250, 5400, 600, 0x8000)
@@ -482,6 +501,15 @@ local function spark_thinks(i, s)
 end
 
 ss.species_maker("ebb_hammers", {
+  -- (One hammer at most: the sparks have one leader.)
+  kinds = { hammer = kind_of("hammer", 1), spark = kind_of("spark") },
+  placed = function(list)
+    hammers.leader, hammers.passes = -1, 0
+    struck = {}
+    place(list, 3, function(n, kind)
+      if kind == "hammer" then hammers.leader = n end
+    end)
+  end,
   spawn = function(_, level)
     hammers.leader, hammers.passes = -1, 0
     struck = {}
@@ -516,6 +544,15 @@ local BREAK_CLOSE, DART_LINED_UP = 900, 0x1000
 local DART_PACE = 3
 
 ss.species_maker("ebb_skiffs", {
+  kinds = { skiff = kind_of("skiff") },
+  placed = function(list)
+    skiffs.size, skiffs.darter, skiffs.wait, skiffs.last = 0, -1, 60, -1
+    struck = {}
+    place(list, 4, function(n)
+      fight.object(n).mode = 0
+      skiffs.size = skiffs.size + 1
+    end)
+  end,
   spawn = function(_, level)
     skiffs.size, skiffs.darter, skiffs.wait, skiffs.last = 0, -1, 60, -1
     struck = {}

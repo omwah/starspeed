@@ -143,6 +143,8 @@ bool mixer::mix(voice& v, std::span<std::int16_t> frames, int sample_rate) {
         v.fade_length = std::max<std::int64_t>(1, std::llround(v.fade_seconds * sample_rate));
         v.fade_left = v.fade_length;
     }
+    const std::int64_t rise =
+        v.how.fade_in > 0 ? std::max<std::int64_t>(1, std::llround(v.how.fade_in * sample_rate)) : 0;
     for (std::size_t out = 0; out + 1 < frames.size(); out += 2) {
         std::uint64_t at = v.position >> 32;
         if (at >= length) {
@@ -162,6 +164,8 @@ bool mixer::mix(voice& v, std::span<std::int16_t> frames, int sample_rate) {
             fade = (v.fade_left * 65536) / v.fade_length;
             --v.fade_left;
         }
+        if (v.risen < rise)
+            fade = fade * v.risen++ / rise;
         for (int channel = 0; channel < 2; ++channel) {
             const std::int64_t a = sample_at(clip, at, channel);
             const std::int64_t b = sample_at(clip, next, channel);

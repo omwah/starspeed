@@ -149,6 +149,9 @@ nlohmann::json campaign::mod_state_now() {
 }
 
 core::result<void> campaign::save_to(const std::filesystem::path& file) {
+    if (throwaway_)
+        return fail(errc::unsupported, "This game was started to try an encounter, so nothing of "
+                                       "it is saved. Start a new game to play and save.");
     publish(hooks::before_save{});
     nlohmann::json doc;
     try {
@@ -647,6 +650,7 @@ campaign::load_saved_game(const std::filesystem::path& file) {
                     if (auto* const info = world_.try_get<star_system_info>(at))
                         info->trailer[1] = 1;
     }
+    note_encounter_game(); // (a game saved before the pack had encounters)
     publish(hooks::game_loaded{});
     {
         auto seen = view();

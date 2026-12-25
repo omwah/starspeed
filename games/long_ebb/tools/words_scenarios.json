@@ -28,6 +28,29 @@
       "vars": {"ebb.place": 2, "species.2.standing": 4, "have.seed_case": 6, "have.star_compass": 2}
     },
     {
+      "name": "the last copies, at Margin",
+      "vars": {"ebb.place": 2, "ebb.day": 12, "species.2.standing": 4, "encounter.last_copies.on": 1}
+    },
+    {
+      "name": "at Lectern with the case",
+      "vars": {
+        "ebb.place": 3, "ebb.day": 20, "species.2.met": 1, "species.2.standing": 4, "ebb.case_copies": 1,
+        "ebb.vellid_name": 1
+      }
+    },
+    {
+      "name": "at Lectern with the case, no name given",
+      "vars": {"ebb.place": 3, "ebb.day": 20, "species.2.met": 1, "species.2.standing": 4, "ebb.case_copies": 1}
+    },
+    {
+      "name": "late with the case",
+      "vars": {"ebb.place": 0, "ebb.day": 32, "species.2.met": 1, "species.2.standing": 4, "ebb.case_copies": 1}
+    },
+    {
+      "name": "Margin drowned, a case never brought",
+      "vars": {"ebb.place": 2, "ebb.drowned": 1, "species.2.met": 1, "ebb.case_copies": 1}
+    },
+    {
       "name": "the first meeting, at Lectern",
       "vars": {"ebb.place": 3, "species.2.standing": 4, "have.seed_case": 6, "have.star_compass": 2}
     },

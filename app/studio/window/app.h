@@ -5,6 +5,7 @@
 #include "content/content.h"
 #include "engine/render/gpu_surface.h"
 #include "studio/core/commands.h"
+#include "studio/window/room_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/theme.h"
 #include "studio/window/timeline.h"
@@ -27,6 +28,12 @@ using json = nlohmann::ordered_json;
 /// The ticks of the game's clock in a second.
 inline constexpr double ticks_a_second = 70.0;
 
+class talk_view;
+class encounter_view;
+
+/// The kind of work the window shows.
+enum class workspace { scene, talk, room, encounter };
+
 /// A panel's name to Dear ImGui: its words, and an id that stays the same in every language.
 std::string panel(const char* which);
 
@@ -38,17 +45,28 @@ std::string track_name(const timeline_track& track);
 
 /// What is chosen, and so what the inspector shows.
 struct selection {
-    enum class kind { nothing, body, camera, call, asset };
+    enum class kind { nothing, body, camera, call, asset, clip };
     kind what = kind::nothing;
     std::string name;      ///< a body's or camera's id, an asset's path in the pack
     std::size_t track = 0; ///< a call's place in the timeline
     std::size_t item = 0;
+    std::int64_t clip = 0; ///< a timeline clip's number
 };
 
 struct scene_entry {
     std::string name;
     std::string script;    ///< empty: no script registers it
     std::string script_is; ///< whose the script is
+};
+
+/// A clip of the playlist held by the pointer: moved, or its end drawn out.
+struct clip_drag {
+    std::int64_t clip = 0; ///< 0: none
+    bool resize = false;
+    double at = 0, beats = 0; ///< as they are when let go
+    std::string row;          ///< the row it is over
+    float from = 0;           ///< where the pointer took it
+    bool moved = false;
 };
 
 /// A picture as the window draws it.
@@ -73,6 +91,16 @@ public:
     /// Shows `trouble` in the hint bar.
     void tell(std::string trouble);
     const std::string& hint() const { return hint_; }
+    /// Shows `words` in the hint bar.
+    void say(std::string words);
+    /// Turns to the Room workspace, with the room `name` (empty: the pack's first) and the thing
+    /// `select` of it.
+    void open_room(const std::string& name, const std::string& select = {});
+    /// After a change to a room, or to an encounter.
+    void room_changed();
+    /// Turns to the Encounter workspace, with the encounter `name` (empty: the pack's first) and
+    /// `select` of it (`player`, `ship:<number>`).
+    void open_encounter(const std::string& name, const std::string& select = {});
 
     void open_scene(const std::string& name);
     void seek(std::int64_t tick);
@@ -90,12 +118,26 @@ public:
     void changed();
     void play_or_pause();
     void play_in_game();
+    /// Shows the Talk workspace, at a conversation and a state of it if named.
+    void show_talk(const std::string& name = {}, const std::string& state = {});
+
+    // ---- timeline scenes (editor.cpp) -------------------------------------------------------
+    /// The timeline of the scene shown (null: the scene is none the studio can change).
+    const json& timeline_model() const { return model_; }
+    /// Changes the timeline by a command (its `scene` is filled in) and shows the change.
+    std::optional<json> edit(const std::string& command, json args);
+    /// Makes a timeline scene `name`, with the set of the scene `from` (empty: an empty one),
+    /// saves it and opens it.
+    bool new_timeline(const std::string& name, const std::string& from);
 
     fonts font;
 
 private:
+    friend class talk_view;
     void read_pack();
     void read_scene();
+    /// Stops what the scene plays, as another workspace is shown.
+    void leave_scene();
     void open_stage();
     void refresh_picture();
     void watch_files();
@@ -108,11 +150,21 @@ private:
     void menu_and_transport();
     void hint_bar();
     void dock();
+    static void arrange_scene(ImGuiID space, ImVec2 size);
     void browser();
     void preview();
     void inspector();
     void playlist();
     void close_question();
+    // editor.cpp
+    void read_model();
+    void timeline_playlist();
+    void clip_inspector();
+    void other_clip_fields(const json& clip, json& values) const;
+    void new_scene_question();
+    void add_menu(const std::string& row, double beat);
+    void hear();
+    double snapped(double beats) const;
 
     studio_session& on_;
     SDL_Window* window_;
@@ -130,8 +182,8 @@ private:
     std::string scene_;
     json set_;                ///< its set file (null: none, or one the game does not read)
     std::string set_trouble_; ///< why the game does not read it
-    std::string given_;   ///< what its script is given, as JSON text
-    std::string answers_; ///< the answers taken at its choices, as `1,2` (empty: the defaults)
+    std::string given_;       ///< what its script is given, as JSON text
+    std::string answers_;     ///< the answers taken at its choices, as `1,2` (empty: the defaults)
     scene_timeline timeline_;
     std::string timeline_trouble_;
     std::unique_ptr<stage> stage_;
@@ -147,9 +199,25 @@ private:
     float beats_a_minute_ = 120;
     float zoom_ = 0; ///< points a tick in the playlist (0: the whole scene fits)
 
+    std::unique_ptr<room_view> room_;
+    std::unique_ptr<encounter_view> encounters_;
     texture picture_, asset_;
     std::string asset_shown_;
     selection chosen_;
+    // a timeline scene
+    json model_, movements_, sounds_;
+    std::string pattern_; ///< the pattern the playlist shows (empty: the scene)
+    int snap_ = 1;        ///< quarters of a beat clips are put to
+    clip_drag drag_;
+    std::string menu_row_;
+    double menu_beat_ = 0;
+    bool naming_ = false, copy_set_ = true;
+    std::string new_name_;
+    SDL_AudioStream* device_ = nullptr;
+    bool muted_ = false;
+    workspace space_ = workspace::scene;
+    std::unique_ptr<talk_view> talk_;
+    bool scene_stale_ = false; ///< the pack was changed while the scene was not shown
     std::string find_;
     std::string hint_, last_command_;
     bool hint_bad_ = false;

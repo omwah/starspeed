@@ -24,6 +24,7 @@ terminal.
 | `scene3d(name, opts, fn)` | registers a [3D scene](scenes-3d.md) (`opts` may be left out); in the main script only |
 | `play_scene3d(name, args, opts)` | asks for a 3D scene to be played (a [request](#what-a-handler-may-ask-for)); answers whether it asked |
 | `room(name, opts, fn)` | registers a [room](rooms.md) (`opts` may be left out); in the main script only |
+| `room_add(name, fn)` | adds to a [room](rooms.md#registering-a-room) another of the mod's scripts registers; in the main chunk only |
 | `room_open(name, args, opts)` | asks for a room to be entered (a [request](#what-a-handler-may-ask-for)), by `opts.entry` where given |
 | `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in |
 | `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
@@ -211,6 +212,15 @@ the next `talk_said`; and `talk_closed` if it is talked to its end. Actions that
 its opening runs, nor the words it shows): what it says and what is chosen from then on is told as ever. Their words are the game's own: keep them in the saved game (`starspeed.store`), not in a mod's files.
 
 The screens a game goes to after a talk, a fight, a journey or a new game are its [flow](game-flow.md).
+
+## Encounters
+
+A pack may place [encounters](encounters.md) at its systems. Scripts hear of them:
+
+| Event | Its fields |
+|---|---|
+| `encounter_started` | `name`, `system`: told as the ship arrives and the encounter begins |
+| `encounter_ended` | `name`, `system`, `outcome`: `won`, `peace`, `paid`, `left` or `lost` |
 
 ## Events of the screens, and of the scripts' own
 
@@ -636,6 +646,7 @@ The layout records a game's content may give, one page each:
 - [the tables a fight is made from](ship-content.md) (`content/hit_boxes.json`, `content/cockpit.json`, `models/<set>.json`, `content/starting_goods.json`, `content/ship_stats.json`, `content/cockpit.json`), and [what stands in for a picture or a model as the game goes on](ship-content.md#what-stands-in-for-a-picture-or-a-model-as-the-game-goes-on-contentstand_insjson) (`content/stand_ins.json`)
 - [a conversation's words](dialogue.md) (`words/<speaker>.json`)
 - [a conversation's graph](dialogue-graph.md) (`dialog/<graph>.json` and the index of conversations)
+- [encounters at a system](encounters.md) (`encounters/<name>.json`)
 - [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)
 - [the pilot of a new game](pilot.md) (`pilot.json`)
 - [the words and choice boxes of 3D scenes](layouts-boxes.md) (`layouts/boxes.json`)
@@ -652,7 +663,7 @@ so.
 A game made wholly of files, with no original, is a [pack](packs.md); its sounds are named in a `cues.json` ([sounds by name](sound.md)).
 
 A pack is checked, and its files' provenance is checked, with [the pack tool](pack-tool.md) (`starspeed-pack`).
-Its scenes' set files can be changed, and a moment of one drawn, with [starspeed-studio](studio.md).
+Its scenes' set files can be changed, and a moment of one drawn, with [starspeed-studio](studio.md) ([a first scene and encounter](studio-guide.md)).
 
 A game is tested with [recorded input, replay, state hashes and a list of the files a run may read](testing.md).
 

@@ -184,9 +184,9 @@ void wide_world::remove(int index) {
     }
     const bool counts =
         old_category > 2 && !(env_.options.parts_score_nothing && old_category == 7);
-    if (counts && old_owner == env_.species)
+    if (counts && is_enemy(old_owner) && !crossfire)
         score += hull * env_.numbers.score_per_hull;
-    if (counts && old_owner == env_.species) {
+    if (counts && is_enemy(old_owner)) {
         for (int j = 0; j < count; ++j) {
             auto& other = bodies[static_cast<std::size_t>(j)];
             if (other.state() != 0 && other.category == 2 && other.owner == 1 && other.kind != 0 &&
@@ -194,7 +194,9 @@ void wide_world::remove(int index) {
                 remove(j);
         }
     }
-    if (old_category != 6 && old_owner != 1 && old_owner != 0 && !side_alive(env_.species)) {
+    if (old_category != 6 && old_owner != 1 && old_owner != 0 && !side_alive(env_.species) &&
+        std::none_of(env_.allies.begin(), env_.allies.end(),
+                     [this](int ally) { return side_alive(ally); })) {
         emit(event::kind::cleared);
         finish(phase == 3 ? fight_message::scavenge_gone : fight_message::scavenge_destroyed);
     }
@@ -920,7 +922,7 @@ const shape& wide_world::shape_of_body(int index) const {
     const std::pair<std::uint64_t, std::uint64_t> place{key, parts ? o.parts_lost : 0};
     auto found = shapes_.find(place);
     if (found == shapes_.end()) {
-        const auto boxes = env_.boxes->boxes_for(o.model, env_.species);
+        const auto boxes = env_.boxes->boxes_for(o.model, box_species(o.model));
         found = shapes_
                     .emplace(place, wide::shape_of(boxes, std::max(o.radius, 1),
                                                    shape_parts{parts, parts ? o.parts_lost : 0}))
@@ -936,7 +938,7 @@ bool wide_world::lose_part(int index, int box) {
     auto& o = bodies[static_cast<std::size_t>(index)];
     if (o.state() == 0 || !(o.category == 3 || o.category == 5 || o.category == 6))
         return false;
-    const auto boxes = env_.boxes->boxes_for(o.model, env_.species);
+    const auto boxes = env_.boxes->boxes_for(o.model, box_species(o.model));
     const std::size_t listed = std::min<std::size_t>(boxes.size(), 64);
     if (static_cast<std::size_t>(box) >= listed)
         return false;
@@ -2403,14 +2405,38 @@ void wide_world::finish(fight_message text) {
         (void)env_.rng->next15();
     pieces += absorbed >> env_.numbers.salvage_absorbed_shift;
     pieces = std::min(pieces, basis);
-    for (int i = 0; i < pieces; ++i)
-        emit(event::kind::loot, salvage[env_.rng->next15() & 7]);
+    for (int i = 0; i < pieces; ++i) {
+        // (Where several species fought, each piece is from one of the wrecks in turn.)
+        const auto* table = &salvage;
+        if (!wrecks.empty()) {
+            const int of = wrecks[static_cast<std::size_t>(i) % wrecks.size()];
+            const auto at = std::find(env_.allies.begin(), env_.allies.end(), of);
+            const auto k = static_cast<std::size_t>(at - env_.allies.begin());
+            if (at != env_.allies.end() && k < ally_salvage.size())
+                table = &ally_salvage[k];
+        }
+        emit(event::kind::loot, (*table)[env_.rng->next15() & 7]);
+    }
     phase = 0;
 }
 
 void wide_world::flee(int index, std::int32_t gap) {
     if (env_.numbers.flee_distance < gap)
         remove(index);
+    // (Where several species fight, each runs on its own: the whole fight is in its retreat only
+    // once no species that has not run has ships left.)
+    if (!env_.allies.empty()) {
+        const auto owner =
+            static_cast<std::uint8_t>(bodies[static_cast<std::size_t>(index)].owner & 0x7F);
+        if (std::find(ran.begin(), ran.end(), owner) == ran.end())
+            ran.push_back(owner);
+        for (int i = 2; i < count; ++i) {
+            const auto& o = bodies[static_cast<std::size_t>(i)];
+            if (o.state() != 0 && o.category >= 3 && o.category <= 6 && !(o.owner & 0x80) &&
+                is_enemy(o.owner) && std::find(ran.begin(), ran.end(), o.owner) == ran.end())
+                return;
+        }
+    }
     if (phase != 3) {
         phase = 3;
         retreat_score = score;
@@ -2576,6 +2602,11 @@ void wide_world::hit_player(std::int32_t damage, std::int32_t from) {
         static_cast<int>(event::blow::ray) == static_cast<int>(combat::strike::weapon::ray) &&
         static_cast<int>(event::blow::beam) == static_cast<int>(combat::strike::weapon::beam));
     events[struck].other = event::struck(static_cast<event::blow>(cause.how), shielded);
+    // (Where several species fight, the blow says whose it was: the hit acts as theirs do.)
+    int by = 0;
+    if (!env_.allies.empty() && cause.set && cause.shooter >= 0 && cause.shooter < capacity())
+        by = bodies[static_cast<std::size_t>(cause.shooter)].owner & 0x7F;
+    events[struck].species = by;
     if (numbers_.hit_effects != 0) {
         if (!cause.set) {
             const i64 reach = static_cast<i64>(p.radius) * 256 * (size < 0x4000 ? 1 : -1);
@@ -2603,6 +2634,7 @@ void wide_world::hit_player(std::int32_t damage, std::int32_t from) {
     p.damage_taken += damage;
     if (p.damage_taken >= damage_unit) {
         emit(event::kind::player_hit, p.damage_taken / damage_unit);
+        events.back().species = by;
         p.damage_taken = p.damage_taken % damage_unit;
     }
 }
@@ -3008,7 +3040,7 @@ bool wide_world::fleet_ship_to_shoot(int index) const {
         return false;
     const auto& o = bodies[static_cast<std::size_t>(index)];
     // (A ship that keeps its weapons' shield turns a cannon's bolt away: it is not shot at.)
-    return o.state() != 0 && !(o.owner & 0x80) && o.owner == env_.species && o.category >= 3 &&
+    return o.state() != 0 && !(o.owner & 0x80) && is_enemy(o.owner) && o.category >= 3 &&
            o.category <= 6 && o.weapons == 0;
 }
 
@@ -3533,6 +3565,9 @@ void wide_world::shot_step(int index) {
                 } else if (gone) {
                     record_strike(how, result::hull, i, index, struck_at, self.damage_dealt,
                                   hit.box);
+                    // (Where several species fight, one's shot may destroy another's ship.)
+                    crossfire = !env_.allies.empty() && is_enemy(self.owner) &&
+                                is_enemy(other.owner);
                     explode(i);
                     emit_destroyed(i);
                     if (other.category != 7) {
@@ -3541,6 +3576,7 @@ void wide_world::shot_step(int index) {
                     } else {
                         other.owner |= 0x80;
                     }
+                    crossfire = false;
                 } else if (self.state() == 0x101) {
                     if (env_.numbers.heavy_hit < self.damage_dealt) {
                         record_strike(how, result::hull, i, index, struck_at, self.damage_dealt,
@@ -3770,6 +3806,10 @@ void wide_world::begin(const fight_setup& setup, const enemy_species* species) {
     level = setup.level;
     approach.treaty = setup.treaty;
     salvage = setup.salvage;
+    ally_salvage = setup.ally_salvage;
+    wrecks.clear();
+    ran.clear();
+    thinking = 0;
     if (setup.approach || setup.empty)
         phase = 0;
     if (!setup.empty && species)
@@ -3851,6 +3891,10 @@ std::uint64_t wide_world::hash() const {
     for (const auto& [index, extra] : extras_)
         if (extra.dock)
             add(h, index), add(h, extra.held), add(h, extra.docked ? 1 : 0);
+    for (const auto of : wrecks)
+        add(h, 0x57524B), add(h, of);
+    for (const auto of : ran)
+        add(h, 0x52414E), add(h, of);
     for (int i = 0; i < count && i < capacity(); ++i) {
         const auto& o = bodies[static_cast<std::size_t>(i)];
         add(h, o.model), add(h, o.at), add(h, o.previous), add(h, o.drift);

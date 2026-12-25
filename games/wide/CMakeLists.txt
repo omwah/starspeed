@@ -1,7 +1,7 @@
 # The wide side: the wide world and the libraries only the packs' games run on (layer wide, cmake/layers.cmake).
 
 # The wide world: whole-number maths (exact roots, a sine table, an arctangent, Q30 rotation matrices), contacts and the world itself.
-add_library(starspeed_game_combat_wide STATIC combat/wide_math.cpp combat/contact.cpp combat/gyro.cpp combat/wide_impulse.cpp combat/wide_gravity.cpp combat/wide_tug.cpp combat/manifold.cpp combat/wide_world.cpp combat/wide_fight.cpp)
+add_library(starspeed_game_combat_wide STATIC combat/wide_math.cpp combat/contact.cpp combat/gyro.cpp combat/wide_impulse.cpp combat/wide_gravity.cpp combat/wide_tug.cpp combat/manifold.cpp combat/wide_world.cpp combat/wide_fight.cpp combat/wide_alliance.cpp)
 add_library(starspeed::game_combat_wide ALIAS starspeed_game_combat_wide)
 target_include_directories(starspeed_game_combat_wide PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)
@@ -25,7 +25,7 @@ add_library(starspeed_game_wide_layouts STATIC
     supply/dialogue_json.cpp supply/hit_boxes_json.cpp supply/viewer_json.cpp supply/stand_ins_json.cpp supply/cockpit_content_json.cpp
     supply/mesh_content.cpp supply/flipbook_scene.cpp supply/sprite_json.cpp supply/sprite_ase.cpp
     supply/pack_palette.cpp supply/starting_goods_json.cpp supply/trade_refusals_json.cpp supply/system_view_layout_json.cpp
-    supply/boxes_layout_json.cpp supply/cinematic_layout_json.cpp supply/talk_layout_json.cpp
+    supply/boxes_layout_json.cpp supply/place_encounter_json.cpp supply/encounter_numbers_json.cpp supply/cinematic_layout_json.cpp supply/talk_layout_json.cpp
     supply/chart_layout_json.cpp screens/cockpit_layout_json.cpp
     pack/pack_manifest.cpp pack/json_kinds.cpp pack/window_layout_json.cpp pack/font_atlas.cpp
     pack/pilot_json.cpp)
@@ -38,7 +38,7 @@ target_link_libraries(starspeed_game_wide_layouts PRIVATE nlohmann_json::nlohman
 add_library(starspeed_game_wide_scenes STATIC
     scene3d/scene3d_set.cpp scene3d/scene3d_track.cpp scene3d/scene3d_world.cpp
     scene3d/scene3d_camera.cpp scene3d/scene3d_director.cpp scene3d/scene3d_screen.cpp
-    room/room_set.cpp room/room_director.cpp room/room_state.cpp room/walkable.cpp room/room_screen.cpp)
+    room/room_base.cpp room/room_set.cpp room/room_director.cpp room/room_state.cpp room/walkable.cpp room/room_screen.cpp)
 add_library(starspeed::game_wide_scenes ALIAS starspeed_game_wide_scenes)
 target_include_directories(starspeed_game_wide_scenes PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_scenes PUBLIC starspeed::game_screens starspeed::game_wide_view starspeed::game_wide_layouts starspeed::game_wide_present

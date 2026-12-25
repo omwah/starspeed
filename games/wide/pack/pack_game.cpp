@@ -82,14 +82,15 @@ bundled_mod_dirs(const std::filesystem::path& pack_dir, const pack_manifest& man
 
 namespace {
 
-/// The modules of `scripts/studio/` of the pack at `pack_dir`, in the order of their names' bytes
+/// The modules of `scripts/<kind>/` of the pack at `pack_dir`, in the order of their names' bytes
 /// (none where there is no such folder).
-core::result<std::vector<std::string>> studio_modules(const std::filesystem::path& pack_dir) {
+core::result<std::vector<std::string>> folder_modules(const std::filesystem::path& pack_dir,
+                                                      const std::string& kind) {
     namespace fs = std::filesystem;
     std::vector<std::string> out;
     std::error_code error;
     const auto root = fs::canonical(pack_dir, error);
-    const fs::path folder = pack_dir / "scripts" / "studio";
+    const fs::path folder = pack_dir / "scripts" / kind;
     if (error || !fs::is_directory(folder, error))
         return out;
     for (fs::directory_iterator at(folder, error), end; !error && at != end; at.increment(error)) {
@@ -105,15 +106,15 @@ core::result<std::vector<std::string>> studio_modules(const std::filesystem::pat
                                    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos)
             return core::fail(
                 core::errc::invalid,
-                "The game cannot use scripts/studio/" + file +
+                "The game cannot use scripts/" + kind + "/" + file +
                     ", because it is not a script of the pack. A script there must be a "
                     "file of the pack's own, with a name made of letters, digits, '_' and "
                     "'-'.");
-        out.push_back("scripts.studio." + stem);
+        out.push_back("scripts." + kind + "." + stem);
     }
     if (error)
         return core::fail(core::errc::io,
-                          "The game cannot read the folder scripts/studio/ of the pack.");
+                          "The game cannot read the folder scripts/" + kind + "/ of the pack.");
     std::ranges::sort(out);
     return out;
 }
@@ -123,9 +124,17 @@ core::result<std::vector<std::string>> studio_modules(const std::filesystem::pat
 core::result<std::optional<ext::found_mod>> own_script_mod(const std::filesystem::path& pack_dir,
                                                            const pack_manifest& manifest) {
     namespace fs = std::filesystem;
-    auto studio = studio_modules(pack_dir);
+    auto studio = folder_modules(pack_dir, "studio");
     if (!studio)
         return std::unexpected(studio.error());
+    // (The movements first, with the module that takes them: the studio's scenes are made of them.)
+    auto movements = folder_modules(pack_dir, "movements");
+    if (!movements)
+        return std::unexpected(movements.error());
+    if (!movements->empty()) {
+        movements->insert(movements->begin(), "starspeed.movements");
+        studio->insert(studio->begin(), movements->begin(), movements->end());
+    }
     if (manifest.script.empty() && studio->empty())
         return std::optional<ext::found_mod>{};
     if (!manifest.script.empty()) {

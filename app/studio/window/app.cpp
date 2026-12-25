@@ -1,11 +1,15 @@
 #include "studio/window/app.h"
 
+#include "studio/window/encounter_view.h"
+
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/window/strings.h"
+#include "studio/window/talk_view.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <exception>
 #include <fstream>
@@ -93,11 +97,14 @@ std::string track_name(const timeline_track& track) {
 app::app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
          std::shared_ptr<render::gpu_surface> gpu)
     : on_(on), window_(window), renderer_(renderer), gpu_(std::move(gpu)) {
+    talk_ = std::make_unique<talk_view>(*this);
     read_pack();
     open_stage();
 }
 
 app::~app() {
+    if (device_)
+        SDL_DestroyAudioStream(device_);
     SDL_DestroyTexture(picture_.held);
     SDL_DestroyTexture(asset_.held);
 }
@@ -126,6 +133,37 @@ std::optional<json> app::run(const std::string& command, const json& args, bool 
 void app::tell(std::string trouble) {
     hint_ = std::move(trouble);
     hint_bad_ = true;
+}
+
+void app::say(std::string words) {
+    hint_ = std::move(words);
+    hint_bad_ = false;
+}
+
+void app::open_room(const std::string& name, const std::string& select) {
+    leave_scene();
+    space_ = workspace::room;
+    if (!room_)
+        room_ = std::make_unique<room_view>(*this, on_, renderer_);
+    room_->open(name);
+    if (!select.empty())
+        room_->select(select);
+}
+
+void app::open_encounter(const std::string& name, const std::string& select) {
+    leave_scene();
+    space_ = workspace::encounter;
+    if (!encounters_)
+        encounters_ = std::make_unique<encounter_view>(*this, on_, renderer_);
+    encounters_->open(name);
+    if (!select.empty())
+        encounters_->select(select);
+}
+
+void app::room_changed() {
+    can_undo_ = true;
+    scene_stale_ = true;
+    say(tr("hint.changed"));
 }
 
 void app::read_pack() {
@@ -173,6 +211,8 @@ void app::open_stage() {
 
 void app::open_scene(const std::string& name) {
     scene_ = name;
+    pattern_.clear();
+    drag_ = {};
     given_.clear();
     answers_.clear();
     tick_ = 0;
@@ -227,6 +267,7 @@ void app::read_scene() {
         return;
     }
 
+    read_model();
     const auto answers = answers_of(answers_);
     json args{{"scene", scene_}, {"answers", answers}};
     if (!given_.empty()) {
@@ -237,12 +278,21 @@ void app::read_scene() {
         }
         args["args"] = given;
     }
-    const auto log = run_command(on_, "scene.log", args);
+    // (A timeline scene says how long it is itself, and the playlist shows its clips.)
+    const auto log = model_.is_null() ? run_command(on_, "scene.log", args)
+                                      : core::result<json>(json{{"lines", json::array()}});
     if (log) {
         std::vector<std::string> lines;
         for (const auto& line : log->value("lines", json::array()))
             lines.push_back(line.get<std::string>());
         timeline_ = read_timeline(lines);
+        if (!model_.is_null()) {
+            const auto tempo = model_["tempo"].get<std::int64_t>();
+            const auto quarters = std::llround(model_["beats"].get<double>() * 4);
+            timeline_.length = (quarters * 2100 + tempo) / (2 * tempo) + 1;
+            timeline_.ends = true;
+            beats_a_minute_ = static_cast<float>(tempo);
+        }
     } else {
         timeline_trouble_ = log.error().message;
     }
@@ -255,6 +305,18 @@ void app::read_scene() {
 }
 
 void app::changed() {
+    // (In the other workspaces the scene is read again only when it is next shown.)
+    if (space_ != workspace::scene) {
+        scene_stale_ = true;
+        read_pack();
+        if (space_ == workspace::talk)
+            talk_->reload();
+        else if (space_ == workspace::encounter)
+            encounters_->open({});
+        else
+            room_->open({});
+        return;
+    }
     // (The set is read by the game as the scene starts, but the changes not yet saved are only
     // over the pack's files of a stage opened with them.)
     open_stage();
@@ -262,9 +324,29 @@ void app::changed() {
     read_pack();
     read_scene();
     chosen_ = kept;
+    scene_stale_ = false;
+}
+
+void app::leave_scene() {
+    playing_ = false;
+    // (The scene's preview is not heard elsewhere, and what of it still waits to be is dropped.)
+    if (stage_)
+        stage_->listen({});
+    if (device_)
+        SDL_ClearAudioStream(device_);
+}
+
+void app::show_talk(const std::string& name, const std::string& state) {
+    leave_scene();
+    space_ = workspace::talk;
+    if (!name.empty())
+        talk_->open(name, state);
+    else
+        talk_->reload();
 }
 
 void app::reload() {
+    on_.encounters.reset(); // (the species' scripts may have changed)
     changed();
 }
 
@@ -307,8 +389,13 @@ void app::select_member(const std::string& what) {
     if (colon == std::string::npos)
         return;
     chosen_ = {};
-    chosen_.what =
-        what.substr(0, colon) == "camera" ? selection::kind::camera : selection::kind::body;
+    const std::string of = what.substr(0, colon);
+    if (of == "clip") {
+        chosen_.what = selection::kind::clip;
+        chosen_.clip = std::strtoll(what.c_str() + colon + 1, nullptr, 10);
+        return;
+    }
+    chosen_.what = of == "camera" ? selection::kind::camera : selection::kind::body;
     chosen_.name = what.substr(colon + 1);
 }
 
@@ -342,7 +429,9 @@ void app::advance() {
 /// A change made by something else (an agent, an editor) is noticed and shown.
 void app::watch_files() {
     const auto now = clock_type::now();
-    if (scene_.empty() || !set_time_ || now - watched_ < std::chrono::milliseconds(700))
+    // (A talk watches its own files; the scene's is looked at again when it is next shown.)
+    if (space_ != workspace::scene || scene_.empty() || !set_time_ ||
+        now - watched_ < std::chrono::milliseconds(700))
         return;
     watched_ = now;
     std::error_code error;
@@ -381,7 +470,12 @@ bool app::picture_file(texture& into, const std::string& path) {
 }
 
 void app::refresh_picture() {
-    if (!stage_ || scene_.empty() || !stage_trouble_.empty() || tick_ == shown_)
+    if (!stage_ || scene_.empty() || !stage_trouble_.empty()) {
+        hear();
+        return;
+    }
+    hear();
+    if (tick_ == shown_)
         return;
     if (const auto ok = stage_->seek(tick_); !ok) {
         stage_trouble_ = ok.error().message;
@@ -432,6 +526,14 @@ void app::keys() {
         redo();
     if (pressed(ImGuiKey_F5))
         reload();
+    // (The rest is the scene's: a talk and a room have no clip to take out and no time line.)
+    if (space_ != workspace::scene)
+        return;
+    if (chosen_.what == selection::kind::clip && !model_.is_null() && pressed(ImGuiKey_Delete)) {
+        const auto id = chosen_.clip;
+        chosen_ = {};
+        edit("clip.remove", {{"id", id}});
+    }
     if (pressed(ImGuiKey_Space))
         play_or_pause();
     if (pressed(ImGuiKey_Home)) {
@@ -455,10 +557,21 @@ void app::frame() {
     menu_and_transport();
     hint_bar();
     dock();
-    browser();
-    inspector();
-    playlist();
-    preview(); // (after the time line, which may move the moment shown)
+    if (space_ == workspace::talk) {
+        talk_->frame();
+    } else if (space_ == workspace::room) {
+        room_->frame();
+    } else if (space_ == workspace::encounter) {
+        encounters_->frame();
+    } else {
+        if (scene_stale_)
+            changed();
+        browser();
+        inspector();
+        playlist();
+        preview(); // (after the time line, which may move the moment shown)
+        new_scene_question();
+    }
     close_question();
     first_frame_ = false;
 }

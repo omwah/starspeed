@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "52dbc8d4dd1bbf535d76c7fae51c4971ba3af4471e61b245b806d93a5e7a2d31"
+sha256 = "46cfdfa507a79d58bdbaceebe5112911c6c5dfe618bf123e8374a297cae6e0cd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -384,7 +384,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/raiders.lua"
 generator = "hand-written"
-sha256 = "c73bf43ed48b83197aa4cc051cb1ee600cf54994b30ca68a7ba1dd5d9e07ff72"
+sha256 = "57c2aec3a1150d3ab8155da1c7fa8315151e1ab37a38135e840da2166a8e9db2"
 licence = "CC0-1.0"
 
 [[file]]

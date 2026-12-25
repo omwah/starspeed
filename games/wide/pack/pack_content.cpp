@@ -21,6 +21,7 @@
 #include "games/wide/supply/hit_boxes_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/pack_palette.h"
+#include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
 #include "games/wide/supply/stand_ins_json.h"
@@ -460,6 +461,25 @@ public:
         ending_.picture = "ending"; // (the planet is cut from `pictures/ending.png`)
         return {};
     }
+    /// Reads the encounters met on arriving at a place, `encounters/<name>.json`, by name.
+    core::result<void> read_place_encounters() {
+        constexpr std::string_view folder = "encounters/", ending = ".json";
+        for (const auto& path : files_.list()) {
+            if (!path.starts_with(folder) || !path.ends_with(ending))
+                continue;
+            auto name = path.substr(folder.size(), path.size() - folder.size() - ending.size());
+            if (name.empty() || name.find('/') != std::string::npos)
+                continue;
+            auto text = text_at(path);
+            if (!text || !*text)
+                return text ? core::result<void>{} : std::unexpected(text.error());
+            auto read = supply::read_place_encounter(**text, std::move(name), path);
+            if (!read)
+                return std::unexpected(read.error());
+            encounters_.push_back(std::move(*read));
+        }
+        return {};
+    }
     /// Reads the boxes of the pack's 3D scenes, `layouts/boxes.json`, if the pack gives them.
     core::result<void> read_boxes_layout() {
         const std::string path(supply::boxes_layout_path);
@@ -604,6 +624,9 @@ public:
     }
     bool gives_chart_layout() const override { return chart_layout_.has_value(); }
     bool gives_system_view() const override { return system_view_.has_value(); }
+    const std::vector<supply::place_encounter>& place_encounters() const override {
+        return encounters_;
+    }
     const ui::boxes_layout* boxes() const override { return boxes_ ? &*boxes_ : nullptr; }
     const screens::system_view_layout& system_view() const override {
         return system_view_ ? *system_view_ : content_source::system_view();
@@ -1019,6 +1042,7 @@ private:
     std::optional<screens::cockpit_layout> cockpit_layout_;
     std::optional<screens::system_view_layout> system_view_;
     std::optional<ui::boxes_layout> boxes_;
+    std::vector<supply::place_encounter> encounters_;
     std::optional<screens::cinematic_layout> cinematic_;
     screens::window_pages_layout window_pages_;
     std::shared_ptr<const screens::pilot_page> pilot_;
@@ -1039,7 +1063,8 @@ read_all(std::unique_ptr<pack_content> content) {
           &pack_content::read_system_view_layout, &pack_content::read_cinematic_layout,
           &pack_content::read_talk_layout, &pack_content::read_trade_layout,
           &pack_content::read_trade_buttons, &pack_content::read_window_pages_layout,
-          &pack_content::read_boxes_layout, &pack_content::read_pilot})
+          &pack_content::read_boxes_layout, &pack_content::read_pilot,
+          &pack_content::read_place_encounters})
         if (auto ok = ((*content).*read)(); !ok)
             return std::unexpected(ok.error());
     return content;

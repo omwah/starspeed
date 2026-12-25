@@ -3,6 +3,7 @@
 // and the game draws what was changed.
 #include "games/wide/scene3d/scene3d_set.h"
 #include "run_program.h"
+#include "studio/core/agent.h"
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
@@ -17,6 +18,7 @@
 #include <iterator>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <set>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -493,6 +495,177 @@ TEST(StudioCommandLine, AChangeIsSavedAndAnsweredAsOneLine) {
               std::string::npos);
 }
 
+/// A timeline scene with a tug and a marker, every clip the program's movements can make of them.
+void lay_out_timeline(studio::studio_session& on) {
+    run(on, "timeline.new", {{"scene", "fly_by"}, {"beats", 32}});
+    for (const auto& [id, at] : {std::pair{"tug", json{0, -4800, 0}},
+                                 std::pair{"mark", json{900, 0, 0}},
+                                 std::pair{"eye", json{0, 9000, 0}}})
+        run(on, "scene.set_body",
+            {{"scene", "fly_by"},
+             {"id", id},
+             {"values", {{"model", "ships:courier"}, {"at", at}}}});
+}
+
+json move_clip(double at, double beats, const std::string& movement, json params) {
+    return {{"at", at},
+            {"beats", beats},
+            {"kind", "move"},
+            {"body", "tug"},
+            {"movement", movement},
+            {"params", std::move(params)}};
+}
+
+void add_clip(studio::studio_session& on, const json& clip, const std::string& pattern = {}) {
+    json args{{"scene", "fly_by"}, {"clip", clip}};
+    if (!pattern.empty())
+        args["pattern"] = pattern;
+    run(on, "clip.add", args);
+}
+
+TEST(StudioTimeline, ClipsAndPatternsAreKeptAndWhatCannotPlayIsRefused) {
+    const fs::path work = fresh("timeline_commands");
+    auto on = opened(work);
+    lay_out_timeline(on);
+    add_clip(on, move_clip(0, 8, "starspeed.fly_to", {{"to", {0, -900, 0}}, {"speed", 500}}));
+    run(on, "pattern.add", {{"scene", "fly_by"}, {"name", "leave"}, {"beats", 8}});
+    add_clip(on, move_clip(0, 8, "starspeed.stop", json::object()), "leave");
+    add_clip(on, {{"at", 8}, {"kind", "pattern"}, {"pattern", "leave"}});
+    run(on, "pattern.copy", {{"scene", "fly_by"}, {"name", "leave"}, {"to", "leave_2"}});
+
+    const json shown = run(on, "timeline.show", {{"scene", "fly_by"}})["timeline"];
+    EXPECT_EQ(shown["beats"], 32);
+    EXPECT_EQ(shown["clips"].size(), 3u); // the camera, the movement, the pattern's use
+    EXPECT_EQ(shown["patterns"].size(), 2u);
+    EXPECT_EQ(shown["clips"][1]["version"], 1);
+    EXPECT_EQ(shown["clips"][1]["params"]["to"], (json{0, -900, 0}));
+
+    const auto says = [&](const json& clip, const std::string& words) {
+        const std::string why = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+        EXPECT_NE(why.find(words), std::string::npos) << why;
+        EXPECT_EQ(why.back(), '.') << why;
+    };
+    says(move_clip(4, 2, "starspeed.stop", json::object()), "two movements at once");
+    says(move_clip(10, 2, "starspeed.stop", json::object()), "two movements at once");
+    says(move_clip(20, 2, "starspeed.hop", json::object()), "no movement named");
+    says(move_clip(20, 2, "starspeed.fly_to", json::object()), "needs a value for 'to'");
+    says(move_clip(20, 2, "starspeed.fly_to", {{"to", {0, 0, 0}}, {"speed", -1}}),
+         "out of range");
+    says({{"at", 30}, {"beats", 4}, {"kind", "fade"}, {"fade", "out"}}, "scene ends at beat 32");
+    says(move_clip(20.1, 2, "starspeed.stop", json::object()), "quarter of a beat");
+    says({{"at", 20}, {"kind", "camera"}, {"camera", "close"}}, "no camera named");
+    says({{"at", 20}, {"kind", "sound"}, {"cue", "effect.none"}}, "no sound effects");
+    const std::string used =
+        refused(on, "pattern.remove", {{"scene", "fly_by"}, {"name", "leave"}});
+    EXPECT_NE(used.find("still used"), std::string::npos) << used;
+
+    run(on, "save");
+    EXPECT_EQ(run(on, "check")["problems"], run(on, "check")["problems"]);
+    auto again = studio::project::open(work / "pack", work / "state");
+    ASSERT_TRUE(again) << again.error().message;
+    studio::studio_session later{std::move(*again), STARSPEED_LAUNCHER, "test"};
+    EXPECT_EQ(run(later, "timeline.show", {{"scene", "fly_by"}})["timeline"], shown);
+}
+
+TEST(StudioTimeline, EveryKindOfClipPlaysAndAChoiceHoldsTheTimeline) {
+    const fs::path work = fresh("timeline_kinds");
+    auto on = opened(work);
+    run(on, "timeline.new", {{"scene", "fly_by"}, {"from", "ashgate_hail"}, {"beats", 16}});
+    for (const json& clip : {
+             json{{"at", 0}, {"beats", 2}, {"kind", "fade"}, {"fade", "in"}},
+             json{{"at", 0}, {"beats", 2}, {"kind", "words"}, {"text", "Stand \"by\".\nNow."},
+                  {"speaker", "Warden"}},
+             json{{"at", 2}, {"kind", "choice"}, {"answers", {"Yes", "No"}}, {"default", 2},
+                  {"words", "Go?"}, {"name", "go"}, {"timeout", 2}},
+             json{{"at", 3}, {"kind", "cockpit"}, {"cockpit", "seat"}},
+             json{{"at", 3}, {"beats", 1}, {"kind", "values"}, {"cockpit", "seat"},
+                  {"values", {{"speed", 70}, {"message", "Cast off"}}}},
+             json{{"at", 4}, {"kind", "values"}, {"body", "warden"}, {"values", {{"lights", 3}}}},
+             json{{"at", 4}, {"beats", 1}, {"kind", "glow"}, {"body", "warden"}, {"level", 100}},
+             json{{"at", 5}, {"beats", 2}, {"kind", "drive"}, {"level", 80}, {"along", "courier"}},
+             json{{"at", 8}, {"kind", "blow"}, {"body", "warden"}, {"from", "courier"}},
+             json{{"at", 9}, {"beats", 1}, {"kind", "shake"}, {"amount", 50}},
+             json{{"at", 10}, {"kind", "blast"}, {"body", "warden"}}})
+        add_clip(on, clip);
+    const auto says = [&](const json& clip, const std::string& words) {
+        const std::string why = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+        EXPECT_NE(why.find(words), std::string::npos) << why;
+        EXPECT_EQ(why.back(), '.') << why;
+    };
+    says({{"at", 1}, {"kind", "words"}, {"text", "Twice."}}, "two lines of words");
+    says({{"at", 1}, {"beats", 1}, {"kind", "fade"}, {"fade", "out"}}, "two fades");
+    says({{"at", 3}, {"kind", "camera"}, {"camera", "both"}}, "two cameras");
+    says({{"at", 12}, {"kind", "choice"}, {"answers", {"Yes"}}, {"default", 2}}, "'default'");
+    says({{"at", 12}, {"kind", "cockpit"}, {"cockpit", "turret"}}, "no cockpit named");
+    says({{"at", 12}, {"kind", "values"}, {"cockpit", "seat"}, {"values", {{"spd", 1}}}},
+         "no value named 'spd'");
+    says({{"at", 12}, {"kind", "glow"}, {"body", "tug"}, {"level", 5}}, "no body named");
+    says({{"at", 12}, {"kind", "blow"}, {"body", "warden"}, {"weapon", "axe"}}, "\"bolt\"");
+    run(on, "save");
+    EXPECT_EQ(run(on, "timeline.show", {{"scene", "fly_by"}})["timeline"]["clips"][2]["text"],
+              "Stand \"by\".\nNow.");
+
+    const json args{{"system", 2}};
+    const std::string log =
+        run(on, "scene.log", {{"scene", "fly_by"}, {"args", args}})["lines"].dump(1);
+    for (const char* call : {"fade in in 70", "say words (Warden)", "choice", "glow warden 100",
+                             "drive 80", "hit warden", "shake 50", "blast warden",
+                             "ended at tick 630"})
+        EXPECT_NE(log.find(call), std::string::npos) << call << "\n" << log;
+    EXPECT_EQ(log.find("a thread ended"), std::string::npos) << log;
+}
+
+TEST(StudioTimeline, MovementsJoinWithNoJumpInPlaceOrSpeed) {
+    const fs::path work = fresh("timeline_joins");
+    auto on = opened(work);
+    // A movement of the pack's own that watches the tug every tick: it fails where the tug's
+    // place or velocity jumps.
+    fs::create_directories(work / "pack/scripts/movements");
+    put(work / "pack/scripts/movements/watch.lua", R"LUA(
+require("starspeed.movements")
+starspeed.register_movement{
+  name = "test.watch", version = 1, title = "Watch",
+  params = { { name = "of", type = "body" } },
+  run = function(s, body, p, ticks, later)
+    local seen = s.body(p.of)
+    local at, v = seen:where(), seen:going()
+    for k = 1, ticks - 1 do
+      later(k, function()
+        local now, going = seen:where(), seen:going()
+        for i = 1, 3 do
+          local stepped = now[i] - at[i]
+          if math.abs(stepped - (going[i] + v[i]) // 140) > 6 then
+            error("the place jumps at tick " .. s.tick() .. " by " .. stepped)
+          end
+          if math.abs(going[i] - v[i]) > 60 then
+            error("the velocity jumps at tick " .. s.tick() .. " from " .. v[i] .. " to " .. going[i])
+          end
+        end
+        at, v = now, going
+      end)
+    end
+  end,
+}
+)LUA");
+    lay_out_timeline(on);
+    add_clip(on, move_clip(0, 8, "starspeed.fly_to", {{"to", {0, -1800, 0}}, {"speed", 500}}));
+    add_clip(on, move_clip(8, 8, "starspeed.fly_past",
+                           {{"past", {500, 0, 100}}, {"to", {0, 1800, 200}}}));
+    add_clip(on, move_clip(16, 8, "starspeed.fly_to", {{"to", {900, 2400, 0}}, {"speed", 300}}));
+    add_clip(on, move_clip(24, 6, "starspeed.stop", json::object()));
+    add_clip(on, {{"at", 0},
+                  {"beats", 32},
+                  {"kind", "move"},
+                  {"body", "eye"},
+                  {"movement", "test.watch"},
+                  {"params", {{"of", "tug"}}}});
+    run(on, "save");
+    const json lines = run(on, "scene.log", {{"scene", "fly_by"}})["lines"];
+    ASSERT_FALSE(lines.empty());
+    EXPECT_NE(lines.back().get<std::string>().find("ended at tick 1120"), std::string::npos)
+        << lines.dump(1);
+}
+
 TEST(studio_words, what_is_refused_is_said_in_whole_sentences) {
     auto on = opened(fresh("studio_sentences"));
     const std::vector<std::pair<std::string, json>> asked{
@@ -514,6 +687,69 @@ TEST(studio_words, what_is_refused_is_said_in_whole_sentences) {
             << command << ": " << said;
         EXPECT_EQ(said.back(), '.') << command << ": " << said;
     }
+}
+
+TEST(StudioAgent, AnAgentsProgramListsTheToolsAndUsesThem) {
+    const fs::path work = fresh("agent");
+    auto on = opened(work);
+    const auto say = [&](const json& message) {
+        const auto reply = studio::agent_reply(on, message.dump());
+        return reply ? json::parse(*reply) : json();
+    };
+    const auto request = [&](const std::string& method, const json& params) {
+        return say({{"jsonrpc", "2.0"}, {"id", 1}, {"method", method}, {"params", params}});
+    };
+    const json hello = request("initialize", {{"protocolVersion", "2025-06-18"}});
+    EXPECT_EQ(hello["result"]["protocolVersion"], "2025-06-18");
+    EXPECT_TRUE(hello["result"]["capabilities"].contains("tools"));
+    EXPECT_TRUE(say({{"jsonrpc", "2.0"}, {"method", "notifications/initialized"}}).is_null());
+
+    const json listed = request("tools/list", json::object())["result"]["tools"];
+    std::set<std::string> names;
+    for (const auto& tool : listed) {
+        const auto name = tool["name"].get<std::string>();
+        EXPECT_EQ(name.find('.'), std::string::npos) << name;
+        EXPECT_TRUE(names.insert(name).second) << name;
+        EXPECT_EQ(tool["inputSchema"]["type"], "object") << name;
+    }
+    EXPECT_TRUE(names.contains("encounter_new"));
+    EXPECT_TRUE(names.contains("talk_show"));
+    EXPECT_FALSE(names.contains("save"));
+
+    const auto use = [&](const std::string& tool, const json& args) {
+        return request("tools/call", {{"name", tool}, {"arguments", args}})["result"];
+    };
+    const json copied = use("scene_copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
+    EXPECT_FALSE(copied["isError"].get<bool>()) << copied;
+    // (Saved at once.)
+    EXPECT_TRUE(fs::exists(work / "pack/scripts/studio/quiet_hail.lua"));
+    EXPECT_FALSE(on.pack.unsaved());
+    const json again = use("scene_copy", {{"scene", "ashgate_hail"}, {"to", "quiet_hail"}});
+    EXPECT_TRUE(again["isError"].get<bool>()) << again;
+    EXPECT_FALSE(use("undo", json::object())["isError"].get<bool>());
+    EXPECT_FALSE(fs::exists(work / "pack/scripts/studio/quiet_hail.lua"));
+
+    EXPECT_EQ(request("tools/call", {{"name", "nothing"}})["error"]["code"], -32602);
+    EXPECT_EQ(request("resources/list", json::object())["error"]["code"], -32601);
+    EXPECT_EQ(json::parse(*studio::agent_reply(on, "not json"))["error"]["code"], -32700);
+}
+
+// The commands the guide's example gives are all taken, and leave a pack the checker passes.
+TEST(StudioAgent, TheExampleOfTheGuideStillWorks) {
+    const fs::path work = fresh("guide_example");
+    auto on = opened(work);
+    std::ifstream in(source / "docs/modding/experimental/studio-example/make.jsonl");
+    ASSERT_TRUE(in);
+    json saved;
+    for (std::string line; std::getline(in, line);) {
+        const json asked = json::parse(line);
+        saved = run(on, asked["command"].get<std::string>(), asked.value("args", json::object()));
+    }
+    EXPECT_EQ(saved["problems"], json::array()) << saved;
+    const fs::path out = work / "ambush.png";
+    run(on, "render", {{"encounter", "ambush"}, {"out", out.string()}});
+    run(on, "render",
+        {{"scene", "fly_by"}, {"args", {{"system", 0}}}, {"tick", 280}, {"out", out.string()}});
 }
 
 } // namespace

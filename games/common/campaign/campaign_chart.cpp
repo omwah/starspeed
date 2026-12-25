@@ -365,6 +365,9 @@ void campaign::forget_game() {
     travelling().journey() = {};
     travel_part().journey_from = entt::null;
     fights_part().greeting.clear();
+    encounter_.reset();
+    encounter_ships_stay_.reset();
+    throwaway_ = false;
     travelling().drive_frames() = 0;
     travelling().drive_next().reset();
     leaving_bay_ = false;
@@ -429,6 +432,7 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
         travelling().space_position() = {static_cast<std::int16_t>(home.x + 10),
                                          static_cast<std::int16_t>(home.y + 10), home.z};
     }
+    note_encounter_game();
     publish(hooks::game_started{cluster_index});
     // (A game without a chart moves the player by its flow: the game is begun, and no chart is
     // made.)
@@ -1322,6 +1326,7 @@ std::function<bool()> campaign::probe_payment() {
 }
 
 void campaign::begin_journey(entt::entity to) {
+    end_encounter("left");
     tell_at_system(true);
     travelling().journey() = {};
     for (const auto p : world_.view<player_tag, location>())
@@ -2007,6 +2012,12 @@ std::unique_ptr<ui::screen> campaign::arrival_screen(entt::entity to) {
 
 std::unique_ptr<ui::screen> campaign::arrival_screen_of(entt::entity to, bool& movie) {
     const auto& target = world_.get<star_system_info>(to);
+    // (An encounter of the place is chosen first: a flow that names a cockpit for every arrival
+    // would otherwise leave none to be met.)
+    if (auto met = begin_encounter(to)) {
+        fights_part().greeting.clear();
+        return out_of_drive(stays_after_win(std::move(met)));
+    }
     {
         // The game's flow may name where the arrival leads; with no answer it is as below.
         hooks::flow_event event;

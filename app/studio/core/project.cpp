@@ -4,8 +4,11 @@
 #include "core/utf8.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/scene3d/scene3d_set.h"
+#include "games/wide/supply/place_encounter_json.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
+#include "studio/core/room_model.h"
+#include "studio/core/talk.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -122,6 +125,19 @@ bool is_set_file(std::string_view path) {
     return in("scenes/3d/") || in("rooms/");
 }
 
+bool is_encounter_file(std::string_view path) {
+    constexpr std::string_view folder = "encounters/";
+    return path.starts_with(folder) && path.ends_with(".json") &&
+           path.size() > folder.size() + 5 &&
+           path.find('/', folder.size()) == std::string_view::npos;
+}
+
+/// Whether a room's set file says a person has taken it over from what made it.
+bool takes_over(std::string_view after) {
+    const auto set = parse_json(after);
+    return set && set->is_object() && set->contains("improved_from") && !set->contains("made_by");
+}
+
 /// Whether the studio may make `change` (see project.h).
 core::result<void> judge(const file_change& change) {
     const std::string& path = change.path;
@@ -142,6 +158,30 @@ core::result<void> judge(const file_change& change) {
             return refuse("the game would not read it (" + why->message + ")");
         return {};
     }
+    if (talk::is_talk_file(path)) {
+        if (!change.before)
+            return refuse("the studio makes no new conversation file");
+        if (const auto why = talk::unreadable(path, *change.before))
+            return refuse("the game cannot read it as it is, so the studio leaves it alone (" +
+                          *why + ")");
+        if (const auto why = talk::unreadable(path, *change.after))
+            return refuse("the game would not read it (" + *why + ")");
+        return {};
+    }
+    if (is_encounter_file(path)) {
+        if (change.before && owner_of_encounter(*change.before) != script_owner::studio)
+            return refuse("it was written or changed by hand, so the studio only reads it. The "
+                          "command encounter.copy makes a copy the studio can change");
+        if (owner_of_encounter(*change.after) != script_owner::studio)
+            return refuse("an encounter the studio writes says so under the key _studio");
+        const auto name = path.substr(11, path.size() - 16);
+        if (const auto read = games::supply::read_place_encounter(*change.after, name, path); !read)
+            return refuse("the game would not read it (" + read.error().message + ")");
+        return {};
+    }
+    // (The kept copy of the generated version a room was taken over from.)
+    if (path.starts_with("rooms/") && path.ends_with(".json.base"))
+        return {};
     if (path.ends_with(".lua")) {
         if (!change.before) {
             if (owner_of(*change.after) != script_owner::studio)
@@ -153,7 +193,8 @@ core::result<void> judge(const file_change& change) {
             return {};
         return refuse("it was written or changed by hand, so the studio only reads it");
     }
-    return refuse("the studio writes set files (scenes/3d/, rooms/) and scripts only");
+    return refuse("the studio writes set files (scenes/3d/, rooms/), conversations (dialog/, "
+                  "words/), encounters (encounters/) and scripts only");
 }
 
 /// The undo history on disk: the changes done and taken back, their texts kept in files named by
@@ -411,9 +452,21 @@ core::result<void> project::stage(step change) {
     std::erase_if(change.changes, [](const file_change& f) { return f.before == f.after; });
     if (change.changes.empty())
         return {};
-    for (const auto& file : change.changes)
+    for (const auto& file : change.changes) {
         if (auto ok = judge(file); !ok)
             return ok;
+        // (A room's set file that something else makes would be made again over the change.)
+        if (file.before && file.path.starts_with("rooms/") && file.path.ends_with(".json"))
+            if (const auto by = room_made_by(*this, file.path, *file.before);
+                by && !(file.after && takes_over(*file.after)))
+                return core::fail(core::errc::invalid,
+                                  "The studio did not change " + file.path +
+                                      ", because it is made by " + *by +
+                                      ", which would write over the change. Change that and "
+                                      "make the file again, take the file over with the command "
+                                      "room.take_over, or copy the room with room.copy. Nothing "
+                                      "was written.");
+    }
     staged_.push_back(std::move(change));
     taken_back_.clear();
     saved_undone_ = 0;
