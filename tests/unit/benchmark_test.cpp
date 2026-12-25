@@ -1027,8 +1027,10 @@ TEST(benchmark_compare, a_file_nested_past_any_results_is_refused) {
     EXPECT_FALSE(bench::parse_results(nested(64)));
     EXPECT_FALSE(bench::parse_results(nested(1000000)));
     // Brackets in a string are not levels.
-    EXPECT_TRUE(bench::parse_results(R"({"format": 1, "run": {"x": "\"[[[[)" +
-                                     std::string(100, '[') + R"("}, "sets": [], "results": []})"));
+    // Built outside the check: MSVC cannot take a raw string with a quote in it as a macro's argument.
+    const std::string in_a_string = R"({"format": 1, "run": {"x": "\"[[[[)" + std::string(100, '[') +
+                                    R"("}, "sets": [], "results": []})";
+    EXPECT_TRUE(bench::parse_results(in_a_string));
 }
 
 TEST(benchmark_compare, window_passes_are_taken_over_the_pictures_both_came_to) {
