@@ -290,6 +290,27 @@ placed in those views by the same camera goes by the same heights, so that it st
 bursts of destroyed ships, beams and rays, the target's bracket or mark, the star field and its streaks, the dust and
 the places of the far-off bodies. Nothing of the fight depends on it.
 
+## The docking readout
+
+In a fight of the wide world, the readout that guides the pilot into a [docking port](ports.md#the-readout) is put up
+over the ship's own view (from the pilot's eye or a window; not the turret's or a craft's) while the ship is within a
+port's `guide`. Without `dock_readout` nothing is shown.
+
+```json
+"dock_readout": {"x": 480, "y": 266, "line": 16, "colour": 14, "lit": 212, "shadow": 0}
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `x` | the column the rows are centred on | needed |
+| `y` | the first row's top; three rows and the row of lamps follow | needed |
+| `line` | from one row's top to the next | 12 |
+| `colour` | the palette entry of the rows, the unlit lamps and their words | 15 |
+| `lit` | the palette entry of a lit lamp and its word | 10 |
+| `shadow` | a palette entry drawn a unit down and right of everything | none |
+
+The text is set in the small font of the message line. A lit lamp is a filled square and an unlit one an empty one.
+
 ## A mark on the target
 
 The original games put the bracket cut from `bracket_picture` on the chosen target. A layout may have a mark of its own

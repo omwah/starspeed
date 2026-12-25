@@ -341,9 +341,9 @@ nothing else of the screens it makes (a cockpit a load opens tells no `cockpit_o
 | `meeting` | `species`, `level`, `attacks`: the fleet decided as it was met to attack (false where it decided not to, or decides later by what the ship does) | moment: once the screen the fleet is met in has been made, before it is shown (a fleet with no screen to meet the ship in, which lets it pass, is not met); told while a fight is on where `attacks` is true |
 | `drive_exit` | `system`: where the ship comes out, `replaceable`: a cockpit where no fight may come shows the ship coming out, which a scene placed `instead` replaces | moment: as the screen it comes out into comes on display (the cockpit at a system, a meeting's, a fight's on the way, the talk a hail from the drive opens, the ship adrift, or whatever an arrival opens) |
 | `arrived` | `system`, `species`: the system's owner (0: none), `home`: the system is the player's own people's, `replaceable`: the arrival is a home base's docking movie (only in a game with `fights`), which a scene placed `instead` replaces | moment: as the screen of the arrival comes on display, before anything of it is shown |
-| `dock_approach` | `system`, `body`: the body by its id (`sys.second` for a second body, such as a station, that has a docking place) | notice: the ship has come within the docking place's `approach` (where it is as a cockpit is begun or loaded is no coming: a ship that begins within the approach, or at the docking place, is told nothing of it until it has left and comes again; its leaving is told) |
-| `docked` | `system`, `body` | moment: the ship has docked (at the home's bay in the original games' arrival, `body` is `sys.bay`, told as the arrival's pictures end) |
-| `undocked` | `system`, `body` | notice: the ship, docked, has gone more than twice the docking place's tolerance from it (from the home's bay: as the cockpit that leaves it comes) |
+| `dock_approach` | `system`, `body`: the body by its id (`sys.second` for a second body, such as a station, that has a docking place), `port`: the [docking port](ports.md)'s id on it | notice: the ship has come within the docking place's `approach` (where it is as a cockpit is begun or loaded is no coming: a ship that begins within the approach, or at the docking place, is told nothing of it until it has left and comes again; its leaving is told) |
+| `docked` | `system`, `body`, `port` (empty at a home's bay) | moment: the ship has docked (at the home's bay in the original games' arrival, `body` is `sys.bay`, told as the arrival's pictures end) |
+| `undocked` | `system`, `body`, `port` | notice: the ship, docked, has gone more than twice the docking place's tolerance from it, or the pilot has let it go from a port that held it (from the home's bay: as the cockpit that leaves it comes) |
 | `craft_launched` | `launch_type`: its kind, from 0, `index`: its object in the cockpit's world | notice (a missile is one too) |
 | `craft_recalled` | `launch_type`, `index`: the object it was | notice: a recalled craft is back in its bay |
 | `cockpit_opened` | `system`, `quiet`: no fight is on in it as it opens | notice: as a cockpit comes on display that is not in the drive (the drive's rush, a warning or a meeting held in the drive is not one; nor is a practice fight) |
@@ -635,6 +635,7 @@ The layout records a game's content may give, one page each:
 - [the star chart](layouts-chart.md) (`layouts/chart.json`)
 - [the cockpit](layouts-cockpit.md) (`layouts/cockpit.json`)
 - [the cinematic views](layouts-cinematic.md) (`layouts/cinematic.json`)
+- [the docking ports](ports.md) (`rules/ports.json`)
 - [the engine room](layouts-engine_room.md) (`layouts/engine_room.json`)
 - [the ending](layouts-ending.md) (`layouts/ending.json`)
 - [the system view](layouts-system_view.md) (`layouts/system_view.json`)

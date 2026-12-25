@@ -371,6 +371,7 @@ void campaign::forget_game() {
     travelling().drive_frames() = 0;
     travelling().drive_next().reset();
     leaving_bay_ = false;
+    held_at_.reset();
     compared_ = {}; // (what the next game starts or is loaded with is taken, not told)
     beaten_untold_.reset();
     beaten_after_end_ = false;

@@ -67,6 +67,7 @@ target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ex
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
 # The system view's layout record.
 target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
+target_sources(starspeed_wide_tests PRIVATE unit/wide_port_test.cpp) # a docking port's clamp: the drawing in, the hold on a turning body, the release
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_layout_test.cpp) # the cinematic views' layout record: reading, refusals, warnings, schema and docs
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_camera_test.cpp) # the cinematic views' camera: each motion at set ticks, chase lag, flyby, framing, keeping out of hulls, shake, determinism, edges of the world
 target_sources(starspeed_unit_tests PRIVATE unit/wide_view_painter_test.cpp) # the wide view's painter: the fight's pictures as they were drawn before it was taken out of the combat screen, a window for any body's view, a world of bodies placed by hand drawn with no screen, one cinematic view read alone
@@ -98,6 +99,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/room_speech_test.cpp) # speech 
 target_sources(starspeed_wide_tests PRIVATE unit/sprite_ase_test.cpp) # sprites drawn in Aseprite: the reader against the same sprite as JSON, refusals, files cut short or spoilt, the import's text
 target_sources(starspeed_wide_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_wide_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place
+target_sources(starspeed_wide_tests PRIVATE unit/ports_json_test.cpp) # the docking ports' record, a body's list of ports and several ports in the wide world
 target_sources(starspeed_wide_tests PRIVATE unit/ship_content_test.cpp) # the boxes, meshes and tables a pack gives
 target_sources(starspeed_core_tests PRIVATE unit/recording_test.cpp unit/vfs_allow_test.cpp) # recorded input, replay and state hashes
 target_sources(starspeed_dos16_tests PRIVATE unit/dos_fight_test.cpp) # the fight behind an interface: the original world driven through it
@@ -313,7 +315,7 @@ if(UNIX)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
-add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp ../games/long_ebb/tests/long_ebb_encounter_check_test.cpp)
+add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp unit/ports_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp ../games/long_ebb/tests/long_ebb_encounter_check_test.cpp)
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")

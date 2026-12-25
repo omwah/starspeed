@@ -40,9 +40,9 @@ banner](#the-name-banner)).
 - The camera is worked out each tick from whole numbers and changes only what is drawn: the fight, its saved state and its
   recordings are the same with a view shown and without.
 
-- The shots that come by themselves (`auto`) are shown for `launch`, `recall_home`, `arrive`, `docked` and `destroyed`;
-  what each one means, and when a shot does not begin, is under [Automatic shots](#automatic-shots). `dock_approach` is
-  read and kept, and nothing shows it yet.
+- The shots that come by themselves (`auto`) are shown for `launch`, `recall_home`, `arrive`, `dock_approach`,
+  `docked` and `destroyed`; what each one means, and when a shot does not begin, is under
+  [Automatic shots](#automatic-shots).
 
 **The player's choices.** Settings, Display has two lines in a game that has views (and none in a game that has not;
 the original games' Settings are as they were):
@@ -59,8 +59,7 @@ The lines are in the program's own English, like the other Settings lines: a pac
 the settings file under `[video]`, as `cinematic = "steer"`, `"look"` or `"off"` (left out when `"look"`) and
 `cinematic_auto = false` (left out when true); any other word is an error naming the key, as for the other settings.
 
-Not yet: the free camera and the docking ports' `camera`. A pack that gives these keys is read in full, and its fights
-show only what is listed above.
+Not yet: the free camera. A pack that gives its key is read in full, and its fights show only what is listed above.
 
 - A pack without the file has no cinematic views, no key for them and no Settings line: nothing changes.
 - Only a game whose fights are flown in the wide world may have the file (`rules/fight_world.json` says
@@ -124,6 +123,7 @@ new `id` and change `at`.
 | `glow` | up to 8 points of the ship its drive burns from (the throats of its bells): `at` `[x, y, z]`, `radius` (1 to 2000 units: the flame's width there), `colour` (palette entry, 0 to 255), `throttle` (true, the default: as strong as the throttle; false: always whole). A 3D scene draws them as flames (see `b:glow` in [3D scenes](scenes-3d.md)) | none |
 | `burn_glow` | how the glows of the burn's lamps (its white-hot throat and the band out of the bell) are drawn in a 3D scene: `strength`, `reach`, `most` and `each`, as a list of meshes' `lamp_glow` gives them for its models (see [the meshes](ship-content.md#models-as-meshes-modelssetjson)). With `"each": "lamp"` the throat glows once, about the middle of the nozzle, where its middle is in sight | as they always were: a glow at each triangle of the throat and the band in sight |
 | `free` | the free camera, see below | none: no free camera |
+| `hud` | what is drawn over a view: `port_readout`, see [docking ports](#docking-ports) | the cockpit's places |
 | `banner` | how the view's name is flashed when the view comes up, see below | shown, 5 seconds |
 
 The glow, the muzzle and the free camera are for the game's own ship. A craft's view shows no glow.
@@ -136,7 +136,7 @@ The glow, the muzzle and the free camera are for the game's own ship. A craft's 
 | `label` | the name flashed in the top right corner when the view comes up | 1 to 20 printable ASCII characters (letters, numbers, spaces, punctuation), with no space at either end | the `id` in capitals, with spaces for the `_`s (`craft_chase` is `CRAFT CHASE`) |
 | `at` | where the camera is, from the ship's centre | `[x, y, z]`, each a whole number from -32767 to 32767 | needed |
 | `look_at` | the point the camera aims at | `[x, y, z]` as `at` | `[0, 0, 0]` |
-| `frame` | `"ship"`: aim at `look_at`. `"ship_and_target"`: aim between the ship and what it is docking with, or its target, so that both stay in the picture (`look_at` is used only while there is no target: the camera then aims at it, as a `"ship"` view does). The camera is drawn back until the angle between the two directions is at most four fifths of `fov`, so each is within two fifths of `fov` of the line of sight. `fov` is the angle across the picture: in a picture wider than it is tall, a ship and a target that are nearly one above the other can lie just outside its top or bottom edge | `"ship"`, `"ship_and_target"` | `"ship"` |
+| `frame` | `"ship"`: aim at `look_at`. `"ship_and_target"`: aim between the ship and what it is docking with (the port's mark), or else its target, so that both stay in the picture (`look_at` is used only while there is no target: the camera then aims at it, as a `"ship"` view does). The camera is drawn back until the angle between the two directions is at most four fifths of `fov`, so each is within two fifths of `fov` of the line of sight. `fov` is the angle across the picture: in a picture wider than it is tall, a ship and a target that are nearly one above the other can lie just outside its top or bottom edge | `"ship"`, `"ship_and_target"` | `"ship"` |
 | `roll` | the camera's tilt, whole degrees, clockwise as seen | -180 to 180 | 0 |
 | `fov` | the field of view across the picture, whole degrees | 20 to 120 | 60 |
 | `for` | what the view is for: `"ship"` (the game's own ship), `"craft"` (the craft the ship launches and the player flies: the hornet, the maul...) or `"both"`. The places of a craft's view are in the craft's own units and axes | `"ship"`, `"craft"`, `"both"` | `"ship"` |
@@ -217,13 +217,14 @@ pilot had. Each entry is `{"on": <event>, "seconds": <whole seconds>}`; `seconds
 | `recall_home` | a craft is taken back in |
 | `arrive` | the ship is out of the drive in a system |
 | `docked` | the ship has docked |
-| `dock_approach` | the ship enters the corridor of the port it has targeted |
+| `dock_approach` | the ship comes in to a docking port |
 | `destroyed` | the ship is destroyed |
 
 - `"seconds": 0` means for as long as the event lasts, and is only for `docked` and `dock_approach`; the other events
   last no time, so they need a time.
 - A view names an event once. Two views for the same ship that name the same event: the first in the list is used.
-- Any flying or fighting key ends an automatic shot at once, and that key does what it always does. So do the cinematic
+- Any flying or fighting key ends an automatic shot at once (except the shot of an approach to a port, which is
+  flown through), and that key does what it always does. So do the cinematic
   key (the cycle goes on from the view the pilot had), Space and V. A turn asked for with the mouse or a stick ends
   it once it comes to more than a little (about two pixels of the original's mouse, since the shot began; a pixel
   back and forth, or a stick within the dead zone round its middle, does not; a stick held out of that zone
@@ -243,9 +244,26 @@ player's choice "automatic shots" is on and the views are not off.
 | `launch` | a craft has left the bay (the launch keys), whether or not the pilot flies it. A view for the ship is shown if the ship is still flown, a view for the craft if the pilot now flies the craft (a view `for` `both` is either) |
 | `recall_home` | a recalled craft is in its bay and taken aboard |
 | `arrive` | the ship has come out of the drive into a system and stands (the end of the drive's way in). Nothing is shown while the ship is in the drive or coming in, nor when a meeting or a warning has the cockpit |
-| `docked` | the ship has docked at a docking place of the system's bodies. With `seconds` 0 the shot lasts while the ship stays docked, and ends when it leaves the dock |
+| `docked` | the ship has docked at a docking place of the system's bodies. With `seconds` 0 the shot lasts while the ship stays docked, and ends when it leaves the dock; at a [port that holds the ship](ports.md#holding-the-ship) it lasts 4 seconds instead, and the docking line is then said again |
 | `destroyed` | the ship is breaking up (see below) |
-| `dock_approach` | not shown: docking approaches are not read by the program yet, so no shot is made for it |
+| `dock_approach` | the ship has come within a [docking port](ports.md)'s `guide` from farther out (see [the approach](#the-approach)) |
+
+### The approach
+
+The shot of `dock_approach` helps the pilot bring the ship in, so it is unlike the others:
+
+- It begins when the ship, flown by the pilot, comes within a port's `guide` (without one, its `approach`) from
+  outside it. A ship that begins there, and one that a port has just let go, have come in from nowhere and are shown
+  nothing. To be shown the approach again the ship must first go a quarter farther off than `guide`.
+- The port's own [`camera`](ports.md), where it names one, is the view shown; its `seconds` are those of its
+  `dock_approach` entry, or 0. Without a `camera` it is the first view whose `auto` names `dock_approach`.
+- The flying keys, the thrusters, the mouse and the stick fly the ship while it is shown, and do not end it, whatever
+  the view's `mode`. The cinematic key, Space and V leave it as they leave any view.
+- With `"seconds": 0` it lasts until the ship docks, goes off beyond that quarter, or a hostile ship comes within the
+  radar's range (the pilot then has the cockpit back).
+- When the ship docks, the shot of `docked` takes over. A view named for both goes on without a jump, for the time
+  its `docked` entry gives.
+- A view with `"frame": "ship_and_target"` keeps the port's mark in the picture with the ship.
 
 - **How long.** `seconds` are whole seconds at the game's tick rate (a shot of 4 seconds at 70 ticks a second is shown for
   280 ticks, counting the tick it begins in). A page over the cockpit (the pause menu, the chart, the Settings) stops the
@@ -330,13 +348,23 @@ A file with a `free` that allows the free camera need not give any view.
 
 ## Docking ports
 
-A docking port will be able to name the view that shows its approach, by a `camera` key (the `id` of a view of this file)
-in `rules/ports.json`, once that file exists. A name that is no view of this file is refused:
+A port of [`rules/ports.json`](ports.md) may name the view that is to show [its approach](#the-approach), by a
+`camera` key (the `id` of a view of this file). A name that is no view of this file is refused:
 
     rules/ports.json: harbour.cradle: 'camera' names the view "dock", which layouts/cinematic.json does not have (its views: bow, stern)
 
-Without a `camera` the approach shows the first view that has the event `dock_approach` in its `auto`. Today the file of
-ports is not read, so this key has no effect yet; the program has the check ready for it.
+The [docking readout](ports.md#the-readout) is drawn over a view of the ship while it is near a port. It goes where
+the cockpit layout's `dock_readout` puts it, or where the views' own `hud.port_readout` does, which has the same keys
+([the docking readout](layouts-cockpit.md#the-docking-readout)):
+
+```json
+{
+  "hud": {"port_readout": {"x": 480, "y": 460, "line": 16, "colour": 14, "lit": 212, "shadow": 0}},
+  "views": [{"id": "bow", "at": [720, 1104, 360]}]
+}
+```
+
+A game whose cockpit layout has no `dock_readout` and that gives no `hud.port_readout` shows none.
 
 ## What `starspeed-pack check` says
 

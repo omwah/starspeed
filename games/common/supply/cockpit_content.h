@@ -101,15 +101,26 @@ struct cockpit_content {
                 /// Each number of `hull` is this many fight units (1 to 64; a body larger than
                 /// 16-bit boxes reach, a station, holds its boxes in units of 16).
                 int hull_unit = 1;
-                /// Where the ship can dock on it (the model's frame), as `dock_spec` has it.
-                struct dock_look {
+                /// A place on it where the ship can dock (in the model's frame): its mark and
+                /// attitude, and the terms as `dock_spec` has them.
+                struct port_look {
+                    std::string id = "dock"; ///< unique on the body
                     std::array<int, 3> at{};
                     std::array<int, 3> turn{};
+                    /// The way a released ship is pushed (none: from the body's middle through
+                    /// the mark).
+                    std::optional<std::array<int, 3>> out;
                     int tolerance = 20, approach = 80, speed = 2, lined = 2048, hold = 15;
+                    int guide = 0; ///< where the readout begins (0: `approach`)
+                    /// How it holds and lets go (`rules/ports.json` alone gives these): see
+                    /// `combat::wide::dock_spec`.
+                    bool clamp = false;
+                    int settle_frames = 15, release_speed = 13, release_frames = 30;
                     /// What the console says on docking here (empty: the pack's `docked` word).
                     std::string docked;
                 };
-                std::optional<dock_look> dock;
+                /// Its ports, at most eight; the first is the one a 3D scene's `<body>.dock` is.
+                std::vector<port_look> ports;
             };
             bool present = false;
             std::int64_t place_distance = 0;

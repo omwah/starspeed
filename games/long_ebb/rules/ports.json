@@ -1,0 +1,10 @@
+{
+  "bump_speed": 26,
+  "bump_percent": 100,
+  "ports": {
+    "harbour.dock": {"capture": "clamp", "tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120, "guide": 2400},
+    "lectern.dock": {"capture": "clamp", "tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120, "guide": 2400},
+    "anvil.dock": {"capture": "clamp", "tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120, "guide": 2400},
+    "shepherd.dock": {"capture": "clamp", "tolerance": 72, "lined": 2731, "speed": 13, "hold": 15, "approach": 120, "guide": 2400}
+  }
+}

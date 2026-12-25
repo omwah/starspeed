@@ -48,8 +48,9 @@
         "solid": {"description": "Whether it is kept out of every body's hit boxes (default true).", "type": "boolean"}
       }
     },
+    "hud": {"description": "What is drawn over a view of the ship.", "type": "object", "additionalProperties": false, "properties": {"port_readout": {"description": "Where the views show the docking readout (left out: where the cockpit layout's dock_readout puts it, and not at all without one).", "type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": {"x": {"description": "The column the rows are centred on.", "type": "integer", "minimum": 0}, "y": {"description": "The first row's top.", "type": "integer", "minimum": 0}, "line": {"description": "From one row's top to the next (default 12).", "type": "integer", "minimum": 1, "maximum": 200}, "colour": {"description": "The palette entry of the rows, the unlit lamps and their words (default 15).", "type": "integer", "minimum": 0, "maximum": 255}, "lit": {"description": "The palette entry of a lit lamp and its word (default 10).", "type": "integer", "minimum": 0, "maximum": 255}, "shadow": {"description": "A palette entry drawn a unit down and right of everything (default none).", "type": "integer", "minimum": 0, "maximum": 255}}}}},
     "banner": {
-      "description": "The view's name, flashed in the top right corner of the picture when the view comes up (the cinematic key reaches it, or an automatic shot begins), and the one thing drawn over a view. How it looks, and whether it is shown at all.",
+      "description": "The view's name, flashed in the top right corner of the picture when the view comes up (the cinematic key reaches it, or an automatic shot begins), over the view (as the docking readout is). How it looks, and whether it is shown at all.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -92,7 +93,7 @@
               "additionalProperties": false,
               "required": ["on"],
               "properties": {
-                "on": {"description": "launch (a craft leaves its bay), recall_home (a craft is taken back in), arrive (out of the drive in a system), docked, destroyed, or dock_approach (a targeted port's corridor is entered).", "enum": ["launch", "recall_home", "arrive", "docked", "destroyed", "dock_approach"]},
+                "on": {"description": "launch (a craft leaves its bay), recall_home (a craft is taken back in), arrive (out of the drive in a system), docked, destroyed, or dock_approach (the ship comes within a docking port's guide).", "enum": ["launch", "recall_home", "arrive", "docked", "destroyed", "dock_approach"]},
                 "seconds": {"description": "How long the shot lasts, whole seconds (default 4). 0: as long as the event lasts; only docked and dock_approach.", "type": "integer", "minimum": 0, "maximum": 60}
               }
             }

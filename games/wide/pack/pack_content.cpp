@@ -22,6 +22,7 @@
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/pack_palette.h"
 #include "games/wide/supply/place_encounter_json.h"
+#include "games/wide/supply/ports_json.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
 #include "games/wide/supply/stand_ins_json.h"
@@ -531,6 +532,22 @@ public:
         cinematic_ = std::move(*read);
         return {};
     }
+    /// Reads the docking ports' rules, `rules/ports.json`, if the pack gives them, and matches
+    /// them against the bodies and the cinematic views (read before this).
+    core::result<void> read_ports() {
+        const std::string path(supply::ports_path);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto read = supply::read_ports_json(**text, path);
+        if (!read)
+            return std::unexpected(read.error());
+        auto fitted = supply::fit_ports(*read, cockpit_, cinematic_ ? &*cinematic_ : nullptr, path);
+        if (!fitted)
+            return std::unexpected(fitted.error());
+        ports_ = std::move(*fitted);
+        return {};
+    }
     /// Reads the translator's layout record, `layouts/talk.json`, if the pack gives one.
     core::result<void> read_talk_layout() {
         auto talk = supply::read_talk_layout(files_);
@@ -622,6 +639,7 @@ public:
     std::optional<screens::cinematic_layout> cinematic_layout() const override {
         return cinematic_;
     }
+    const supply::port_rules* ports() const override { return ports_ ? &*ports_ : nullptr; }
     bool gives_chart_layout() const override { return chart_layout_.has_value(); }
     bool gives_system_view() const override { return system_view_.has_value(); }
     const std::vector<supply::place_encounter>& place_encounters() const override {
@@ -1044,6 +1062,7 @@ private:
     std::optional<ui::boxes_layout> boxes_;
     std::vector<supply::place_encounter> encounters_;
     std::optional<screens::cinematic_layout> cinematic_;
+    std::optional<supply::port_rules> ports_;
     screens::window_pages_layout window_pages_;
     std::shared_ptr<const screens::pilot_page> pilot_;
     std::size_t items_; ///< how many items the game has (the trading page's record gives a picture
@@ -1061,9 +1080,10 @@ read_all(std::unique_ptr<pack_content> content) {
           &pack_content::read_chart_layout, &pack_content::read_cockpit_layout,
           &pack_content::read_engine_room_layout, &pack_content::read_ending_layout,
           &pack_content::read_system_view_layout, &pack_content::read_cinematic_layout,
-          &pack_content::read_talk_layout, &pack_content::read_trade_layout,
-          &pack_content::read_trade_buttons, &pack_content::read_window_pages_layout,
-          &pack_content::read_boxes_layout, &pack_content::read_pilot,
+          &pack_content::read_ports, &pack_content::read_talk_layout,
+          &pack_content::read_trade_layout, &pack_content::read_trade_buttons,
+          &pack_content::read_window_pages_layout, &pack_content::read_boxes_layout,
+          &pack_content::read_pilot,
           &pack_content::read_place_encounters})
         if (auto ok = ((*content).*read)(); !ok)
             return std::unexpected(ok.error());

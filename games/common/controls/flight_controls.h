@@ -21,6 +21,7 @@ struct flight_orders {
     bool status_page = false, engine_room = false, probe = false, navigate = false;
     /// The hail of a fleet that is meeting the ship on a journey (by radio: no probe is sent).
     bool hail = false;
+    bool undock = false; ///< let go of a docking port that holds the ship
     bool spindrive = false, emergency_spindrive = false;
     bool next_view = false, match_speed = false, return_chassis = false;
     bool next_window =

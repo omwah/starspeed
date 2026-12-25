@@ -186,6 +186,20 @@ refused when it starts, naming the file and the screen. Only the pack's own file
 * Saved games of a described game written before the saved game held its description are refused, naming the
   missing description; they are not read as another game's.
 
+### Saving while docked
+
+While a [docking port](ports.md#holding-the-ship) holds the ship, the `resume` of a saved game has `docked` in its
+`texts`: the port's full name, for example `harbour.airlock`. This is so from every checkpoint, and from a room over
+one. Loading such a game puts the ship at the port's mark, held, at the first cockpit of that system, and tells no
+`docked` event.
+
+```json
+"resume": {"screen": "cockpit", "system": 0, "texts": {"docked": "harbour.airlock"}}
+```
+
+If the game no longer has a port of that name that holds a ship at the system, the game says so on the error stream
+and the ship begins where an arrival puts it. A saved game without the entry, as every older one is, loads as before.
+
 ## A module's own section
 
 A C++ module that keeps state of its own registers a section with the `save_sections` service

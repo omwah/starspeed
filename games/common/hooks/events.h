@@ -372,29 +372,32 @@ struct arrived {
 struct dock_approach {
     int system = -1;
     std::string body; ///< the body whose docking place it is, by its `sys.` id
+    std::string port; ///< the port's id on the body (empty at a home base's bay)
     static constexpr auto description() {
         return describe("dock_approach", event_kind::notice,
                         field("system", &dock_approach::system),
-                        field("body", &dock_approach::body));
+                        field("body", &dock_approach::body), field("port", &dock_approach::port));
     }
 };
 /// The ship has docked.
 struct docked {
     int system = -1;
     std::string body;
+    std::string port;
     scene_placing placing{};
     static constexpr auto description() {
         return describe("docked", event_kind::moment, field("system", &docked::system),
-                        field("body", &docked::body));
+                        field("body", &docked::body), field("port", &docked::port));
     }
 };
 /// The ship has left the docking place it was docked at.
 struct undocked {
     int system = -1;
     std::string body;
+    std::string port;
     static constexpr auto description() {
         return describe("undocked", event_kind::notice, field("system", &undocked::system),
-                        field("body", &undocked::body));
+                        field("body", &undocked::body), field("port", &undocked::port));
     }
 };
 /// A craft (or missile) has left its bay.

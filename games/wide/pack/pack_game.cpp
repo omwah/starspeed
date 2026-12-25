@@ -11,6 +11,7 @@
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "games/wide/supply/ports_json.h"
 #include "wide/formats/gltf_read.h"
 
 #include <algorithm>
@@ -709,6 +710,13 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
                 std::string(supply::cinematic_layout_path));
             !fits)
             return std::unexpected(fits.error());
+    // (A port is a place in the wide world.)
+    if ((*content)->ports() && from.data.fight_world.world != combat::fight_world::kind::wide)
+        return core::fail(core::errc::invalid,
+                          std::string(supply::ports_path) +
+                              ": Docking ports work only where the fights are flown in the wide "
+                              "world. Give rules/fight_world.json \"world\": \"wide\", or remove "
+                              "this file.");
     from.content = std::move(*content);
     auto campaign =
         common::campaign::load_with(files, save_dir, std::move(from), std::move(chance));

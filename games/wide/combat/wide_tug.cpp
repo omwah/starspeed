@@ -103,8 +103,8 @@ std::int32_t wide_world::tug_draw(std::int32_t most) {
 }
 
 bool wide_world::wingman_may_hold_tug() const {
-    if (numbers_.wingman_tug_look <= 0 || held || over || !thrust_flown() || viewpoint < 2 ||
-        viewpoint >= count)
+    if (numbers_.wingman_tug_look <= 0 || held || over || ship_is_ported() || !thrust_flown() ||
+        viewpoint < 2 || viewpoint >= count)
         return false;
     // (A ship whose engines give nothing cannot be flown.)
     if (bodies[0].top_speed <= 0 || thrust_of_player() <= 0)

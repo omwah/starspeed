@@ -1,0 +1,119 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Docking ports",
+    "description":
+        "A pack's rules/ports.json: how the docking ports of its bodies behave. A port's mark is on its body's record (content/cockpit.json, scenery.second.places.<system>.dock or ports). See docs/modding/experimental/ports.md.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "ports"
+    ],
+    "properties": {
+        "bump_speed": {
+            "description":
+                "The speed into the hull of a body with ports at which damage begins, in the fight's speed units; 0 (the default) is none.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+        },
+        "bump_percent": {
+            "description":
+                "The strength of that damage against the energy rule of a ram, a percent; 100 by default.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+        },
+        "ports": {
+            "description":
+                "By port name, <system>.<port id> (the system's name in any case; the port of a body's dock has the id dock). What a port gives here goes over its body's record.",
+            "type": "object",
+            "maxProperties": 512,
+            "additionalProperties": {
+                "$ref": "#/$defs/port"
+            }
+        }
+    },
+    "$defs": {
+        "port": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "tolerance": {
+                    "description": "How near the mark the ship's middle must be, in units.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65536
+                },
+                "approach": {
+                    "description":
+                        "Within this distance of the mark the ship is not kept out of the hull boxes, in units; not under tolerance once the two files are joined.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65536
+                },
+                "speed": {
+                    "description": "The most speed to dock at, in the fight's speed units.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                },
+                "lined": {
+                    "description":
+                        "How far from the mark's attitude the ship's nose and up may be, in 16-bit angle units (65536 to the turn).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32767
+                },
+                "hold": {
+                    "description": "How many frames in a row the terms must be met.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                },
+                "guide": {
+                    "description":
+                        "How near the mark the pilot's docking readout begins, in units; not under tolerance. Left out: approach.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65536
+                },
+                "capture": {
+                    "description":
+                        "\"clamp\" holds the ship on docking; \"none\" (the default) only says that it has docked.",
+                    "enum": ["clamp", "none"]
+                },
+                "settle_frames": {
+                    "description": "How many frames the clamp takes to draw the ship to the mark.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                },
+                "release_speed": {
+                    "description":
+                        "The speed of the push away when a held ship is let go, in the fight's speed units.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                },
+                "release_frames": {
+                    "description": "How many frames the push away lasts.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                },
+                "docked": {
+                    "description": "What the console says on docking here (up to 80 characters).",
+                    "type": "string",
+                    "maxLength": 80
+                },
+                "camera": {
+                    "description":
+                        "The view of layouts/cinematic.json, by its id, that shows the approach to this port.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                }
+            }
+        }
+    }
+}

@@ -451,9 +451,13 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             return make_cockpit(system);
         // (Before the page, which forgets the game.)
         publish(hooks::ship_destroyed{who});
+        held_at_.reset();
         return make_destroyed_page();
     };
-    a.on_pod = [this] { bring_pod_home(); };
+    a.on_pod = [this] {
+        held_at_.reset(); // (the ship is left where it was docked)
+        bring_pod_home();
+    };
     // The pod's way ends at the home base: the docking, then the cockpit (the original's ship
     // destroyed or abandoned goes on to the home base's arrival).
     a.after_pod = [this]() -> std::unique_ptr<ui::screen> {
@@ -695,6 +699,21 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             a.wingman_tug.replace(at, 2, data().items->at(layout->fighter_mind).name);
     }
     a.docked = docked_text_;
+    a.undock_first = undock_first_text_;
+    a.port_words = port_words_;
+    a.undock_hint = undock_hint_text_;
+    // (A ship that a docking port held as its last cockpit gave way to a talk or a page is still
+    // held there. The drive leaves it behind, and so does coming to another system.)
+    if (!scratch) {
+        if (!in_drive && held_at_ && held_at_->system == system)
+            a.start_held = {held_at_->body, held_at_->port};
+        held_at_.reset();
+        a.on_held = [this, system](const auto& held) {
+            held_at_.reset();
+            if (held)
+                held_at_ = {system, held->body, held->port};
+        };
+    }
     a.window_views = window_view_text_;
     // (A game with cinematic views has them in its wide fights.)
     if (auto views = content_->cinematic_layout(); views && !views->views.empty()) {
@@ -782,13 +801,14 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         return chart_from_fight(chart, ship, fighting, no_save, held);
     };
     // What the scripts are told of the docking places and the craft of this cockpit.
-    a.on_docking = [this, at = system_number(system)](int what, const std::string& body) {
+    a.on_docking = [this, at = system_number(system)](int what, const std::string& body,
+                                                      const std::string& port) {
         if (what == 0)
-            publish(hooks::dock_approach{at, body});
+            publish(hooks::dock_approach{at, body, port});
         else if (what == 1)
-            publish(hooks::docked{at, body});
+            publish(hooks::docked{at, body, port});
         else
-            publish(hooks::undocked{at, body});
+            publish(hooks::undocked{at, body, port});
     };
     a.on_craft = [this](bool launched, int type, int index) {
         if (launched)
@@ -1907,14 +1927,14 @@ std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home, std::optio
             // (The ship is in the home's bay as the movie ends, and leaves it as the cockpit
             // comes.)
             const int at = system_number(home);
-            publish(hooks::docked{at, "sys.bay"});
+            publish(hooks::docked{at, "sys.bay", ""});
             leaving_bay_ = true;
             auto next = make_cockpit(home);
             if (!next)
                 next = make_system_screen(home);
             if (next && events_ && !untold_ && events_->heard<hooks::undocked>())
                 next->tell_when_shown(dock_told,
-                                      [this, at] { publish(hooks::undocked{at, "sys.bay"}); });
+                                      [this, at] { publish(hooks::undocked{at, "sys.bay", ""}); });
             return next;
         });
 }

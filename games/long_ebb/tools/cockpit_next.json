@@ -129,6 +129,14 @@
   "h": 120,
   "focal": 410
  },
+ "dock_readout": {
+  "x": 480,
+  "y": 266,
+  "line": 16,
+  "colour": 14,
+  "lit": 212,
+  "shadow": 0
+ },
  "hull_bar": {
   "y": 383,
   "middle": 480,

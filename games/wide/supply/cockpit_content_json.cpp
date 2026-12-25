@@ -304,11 +304,125 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
     return true;
 }
 
+using port_look = cockpit_content::scenery_look::second_look::place::port_look;
+
+/// A port's `at` and `turn` (`at` needed).
+bool read_port_mark(reader& r, const json& v, const std::string& here, port_look& port) {
+    const auto* mark = list_at(v, "at");
+    if (!mark)
+        return r.fail(here, "The port has no 'at'. Give its mark in the body's frame, for "
+                            "example \"at\": [0, -300, 40].");
+    if (!r.numbers(*mark, 3, -(1 << 20), 1 << 20, port.at.data(), here + " 'at'"))
+        return false;
+    if (const auto* t = list_at(v, "turn");
+        t && !r.numbers(*t, 3, -32768, 32767, port.turn.data(), here + " 'turn'"))
+        return false;
+    return true;
+}
+
+/// A body's `dock` (one port, with its limits and words).
+bool read_dock(reader& r, const json& v, const std::string& here, port_look& port) {
+    if (!r.keys(v, {"at", "turn", "tolerance", "approach", "speed", "lined", "hold", "docked"},
+                here) ||
+        !read_port_mark(r, v, here, port))
+        return false;
+    const auto whole = [&](const char* key, long long low, long long high, int& to) {
+        const auto* a = list_at(v, key);
+        if (!a)
+            return true;
+        long long m = 0;
+        if (!r.whole(*a, low, high, m, here + " '" + key + "'"))
+            return false;
+        to = static_cast<int>(m);
+        return true;
+    };
+    if (!whole("tolerance", 1, 65536, port.tolerance) ||
+        !whole("approach", 1, 65536, port.approach) || !whole("speed", 0, 255, port.speed) ||
+        !whole("lined", 0, 32767, port.lined) || !whole("hold", 1, 65535, port.hold))
+        return false;
+    if (const auto* t = list_at(v, "docked")) {
+        if (!t->is_string() || t->get<std::string>().size() > 80)
+            return r.fail(here + " 'docked'", "must be a text of at most 80 characters");
+        port.docked = t->get<std::string>();
+    }
+    if (port.approach < port.tolerance)
+        return r.fail(here + " 'approach'", "must not be under 'tolerance'");
+    return true;
+}
+
+/// One record of a body's `ports`: its name and geometry. `system` is the body's system.
+bool read_listed_port(reader& r, const json& v, const std::string& system, const std::string& here,
+                      port_look& port) {
+    if (!v.is_object())
+        return r.fail(here, "A port must be an object, for example {\"id\": \"airlock\", "
+                            "\"at\": [0, -300, 40]}.");
+    for (const auto& [key, value] : v.items())
+        if (key != "id" && key != "at" && key != "turn" && key != "out")
+            return r.fail(here, "The key '" + key +
+                                    "' is not known here. A listed port may give id, at, turn and "
+                                    "out; its limits go in rules/ports.json.");
+    const auto* id = list_at(v, "id");
+    if (!id)
+        return r.fail(here, "The port has no 'id'. Give it a name of its own on this body, for "
+                            "example \"id\": \"airlock\".");
+    if (!r.plain_name(*id, port.id, here + " 'id'"))
+        return false;
+    // (A port is named `<system>.<id>`, and the name stays short.)
+    if (system.size() + 1 + port.id.size() > 64)
+        return r.fail(here + " 'id'", "The port's full name, the system's name, a dot and the id, "
+                                      "is longer than 64 characters. Give a shorter id.");
+    if (!read_port_mark(r, v, here, port))
+        return false;
+    if (const auto* a = list_at(v, "out")) {
+        std::array<int, 3> way{};
+        if (!r.numbers(*a, 3, -32768, 32767, way.data(), here + " 'out'"))
+            return false;
+        if (way[0] == 0 && way[1] == 0 && way[2] == 0)
+            return r.fail(here + " 'out'", "All three numbers are zero, which is no direction. "
+                                           "Give one such as [1, 0, 0], or leave 'out' out.");
+        port.out = way;
+    }
+    return true;
+}
+
+/// A body's ports: its list `ports`, or the one of its `dock`, or none.
+bool read_body_ports(reader& r, const json& body, const std::string& system,
+                     const std::string& where, std::vector<port_look>& out) {
+    const auto* dock = list_at(body, "dock");
+    const auto* list = list_at(body, "ports");
+    if (dock && list)
+        return r.fail(where, "The body gives both 'dock' and 'ports'. Give only one of them; "
+                             "'ports' can list the dock's port with the others.");
+    if (dock) {
+        port_look port;
+        if (!read_dock(r, *dock, where + " 'dock'", port))
+            return false;
+        out.push_back(std::move(port));
+    }
+    if (!list)
+        return true;
+    if (!list->is_array() || list->empty() || list->size() > 8)
+        return r.fail(where + " 'ports'",
+                      "Give a list of 1 to 8 ports, for example [{\"id\": \"airlock\", "
+                      "\"at\": [0, -300, 40]}].");
+    for (std::size_t i = 0; i < list->size(); ++i) {
+        const auto here = where + " 'ports' " + std::to_string(i);
+        port_look port;
+        if (!read_listed_port(r, (*list)[i], system, here, port))
+            return false;
+        if (std::ranges::any_of(out, [&](const port_look& p) { return p.id == port.id; }))
+            return r.fail(here + " 'id'", "Two ports of this body are named \"" + port.id +
+                                              "\". Give each port its own id.");
+        out.push_back(std::move(port));
+    }
+    return true;
+}
+
 /// The second bodies: `place_distance` (optional, the world distance the places are given at) and
 /// `places`, by a system's name in lower case, each with its `model` and `body_radius` (needed),
 /// `place` (`[right, above, towards]` from the world's middle, whole numbers; towards is checked
 /// once the bodies are read, see `check_second_places`), and the `axis`, `light`, `turn_seconds`
-/// and `turned` of a model, its mass, radar colour, hull and dock. It needs the models. (`folder`
+/// and `turned` of a model, its mass, radar colour, hull and ports. It needs the models. (`folder`
 /// and a place's `picture` were the flat discs' and are passed over.)
 bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
     const auto* m = list_at(v, "second");
@@ -338,7 +452,7 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
             return false;
         if (!r.keys(body,
                     {"model", "body_radius", "place", "axis", "light", "turn_seconds", "turned",
-                     "body_mass", "radar_colour", "hull", "hull_unit", "dock"},
+                     "body_mass", "radar_colour", "hull", "hull_unit", "dock", "ports"},
                     where, {"picture"}))
             return false;
         cockpit_content::scenery_look::second_look::place place;
@@ -423,44 +537,8 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
                                       "has a box beyond 262,144 units from the body's middle "
                                       "('hull_unit' times a corner or far side)");
         }
-        if (const auto* a = list_at(body, "dock")) {
-            const auto here = where + " 'dock'";
-            if (!r.keys(*a,
-                        {"at", "turn", "tolerance", "approach", "speed", "lined", "hold", "docked"},
-                        here))
-                return false;
-            cockpit_content::scenery_look::second_look::place::dock_look d;
-            const auto* mark = list_at(*a, "at");
-            if (!mark)
-                return r.fail(here, "'at' is needed");
-            if (!r.numbers(*mark, 3, -(1 << 20), 1 << 20, d.at.data(), here + " 'at'"))
-                return false;
-            if (const auto* t = list_at(*a, "turn");
-                t && !r.numbers(*t, 3, -32768, 32767, d.turn.data(), here + " 'turn'"))
-                return false;
-            const auto whole = [&](const char* key, long long low, long long high, int& to) {
-                const auto* v = list_at(*a, key);
-                if (!v)
-                    return true;
-                long long m = 0;
-                if (!r.whole(*v, low, high, m, here + " '" + key + "'"))
-                    return false;
-                to = static_cast<int>(m);
-                return true;
-            };
-            if (!whole("tolerance", 1, 65536, d.tolerance) ||
-                !whole("approach", 1, 65536, d.approach) || !whole("speed", 0, 255, d.speed) ||
-                !whole("lined", 0, 32767, d.lined) || !whole("hold", 1, 65535, d.hold))
-                return false;
-            if (const auto* t = list_at(*a, "docked")) {
-                if (!t->is_string() || t->get<std::string>().size() > 80)
-                    return r.fail(here + " 'docked'", "must be a text of at most 80 characters");
-                d.docked = t->get<std::string>();
-            }
-            if (d.approach < d.tolerance)
-                return r.fail(here + " 'approach'", "must not be under 'tolerance'");
-            place.dock = d;
-        }
+        if (!read_body_ports(r, body, name, where, place.ports))
+            return false;
         if (!s.second.places.emplace(lower_case(name), std::move(place)).second)
             return r.fail(where, "names a system twice (the case of a name does not count)");
     }

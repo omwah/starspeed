@@ -28,16 +28,23 @@ placed_system place_system(combat::wide::wide_world& world, const wide_scenery_b
         spec.mass = item.mass;
         spec.hull = item.hull;
         spec.hull_unit = item.hull_unit;
-        if (item.dock) {
+        spec.bump_speed = item.bump_speed;
+        spec.bump_percent = item.bump_percent;
+        for (const auto& port : item.ports) {
             combat::wide::dock_spec dock;
             for (std::size_t k = 0; k < 3; ++k) {
-                dock.at[k] = item.dock->at[k];
-                dock.turn[k] = static_cast<std::int16_t>(item.dock->turn[k]);
+                dock.at[k] = port.at[k];
+                dock.turn[k] = static_cast<std::int16_t>(port.turn[k]);
             }
-            dock.tolerance = item.dock->tolerance, dock.approach = item.dock->approach;
-            dock.speed = item.dock->speed, dock.lined = item.dock->lined;
-            dock.hold = item.dock->hold;
-            spec.dock = dock;
+            dock.tolerance = port.tolerance, dock.approach = port.approach;
+            dock.speed = port.speed, dock.lined = port.lined;
+            dock.hold = port.hold;
+            dock.guide = port.guide;
+            dock.clamp = port.clamp, dock.settle = port.settle_frames;
+            dock.release_speed = port.release_speed, dock.release_frames = port.release_frames;
+            for (std::size_t k = 0; k < 3; ++k)
+                dock.out[k] = port.out[k];
+            spec.ports.push_back(dock);
         }
         out.scenery.push_back(world.add_scenery(spec));
     }
