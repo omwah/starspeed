@@ -471,10 +471,15 @@ be one of the [places found from a body](#places-found-from-a-body).
 
 `require("starspeed.movements")` gives the movements a body can be given by name, and
 `starspeed.register_movement{name, version, title, params, run}` adds one. The program has `starspeed.fly_to`,
-`fly_past`, `stop`, `coast`, `orbit`, `dock`, `follow`, `face` and `turn_to`. A pack's own go in
+`fly_past`, `stop`, `coast`, `orbit`, `dock`, `follow`, `face` and `turn_to`, and for the camera `starspeed.camera_hold`,
+`camera_push_in`, `camera_pull_back`, `camera_pan`, `camera_orbit` and `camera_follow`
+([the studio's page](studio.md#camera-movements) says what each does). A pack's own go in
 `scripts/movements/*.lua`: the game loads them, and [starspeed-studio](studio.md) reads them to make its forms. A
 released movement does not change; a better one takes the next `version`. `run(s, body, p, ticks, later)` gets the
 scene, the body, the values and how long it lasts; `later(offset, fn)` calls `fn` so many ticks after its start.
+A movement with `moves = "camera"` is given `camera` in the body's place: `camera.new(record)` makes a camera of
+the scene from a set file's keys, and `camera.pass(records, ticks, ease)` cuts to the first and goes through the rest
+in turn over `ticks`.
 
 `require("starspeed.timeline")` plays a scene written as a table of clips on beats (movements, camera shots, sounds,
 music and patterns of them), which is what the studio writes; the module's first lines say the table's form. Its

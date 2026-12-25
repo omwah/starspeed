@@ -11,6 +11,8 @@
 --
 --   { at = 0, beats = 8, kind = "move", body = "tug", movement = "starspeed.fly_to", version = 1,
 --     params = { to = { 0, 0, 0 } } }
+--   { at = 0, beats = 8, kind = "camera_move", movement = "starspeed.camera_orbit", version = 1,
+--     params = { target = "tug" } }      a movement of the camera, which a cut ends
 --   { at = 0, kind = "camera", camera = "wide", blend = 2 }   a cut, or a move over `blend` beats
 --   { at = 4, kind = "sound", cue = "effect.x", beats = 4, fade_in = 1, fade_out = 1 }
 --   { at = 0, kind = "music", cue = "music.x", beats = 16, fade_in = 2, fade_out = 4 }
@@ -77,7 +79,7 @@ function M.options(t)
 end
 
 -- At one tick: what ends is ended before what starts; bodies move before a camera is cut to.
-local order = { stop = 1, sound = 2, music = 2, move = 3, later = 4, camera = 5, choice = 6 }
+local order = { stop = 1, sound = 2, music = 2, move = 3, later = 4, camera = 5, shot = 6, choice = 7 }
 
 -- What a cockpit's numbers are before the script has said: what a ramp begins from.
 local numbers = { speed = 0, throttle = 0, hull = 100, fuel = 500, missiles = 0, gun_wait = 0,
@@ -95,6 +97,39 @@ local function readings(values, args)
       in_sight = compass.in_sight == true } or false
   end
   return out
+end
+
+-- The values of a movement clip: the movement's defaults, and over them what the clip gives.
+local function values(def, clip)
+  local p = {}
+  for _, param in ipairs(def.params or {}) do p[param.name] = param.default end
+  for key, value in pairs(clip.params or {}) do p[key] = value end
+  return p
+end
+
+-- What a camera movement is given: the cameras it makes (named by `count`) and the way through them.
+local function rig(s, count, later)
+  local camera = {}
+  function camera.new(record)
+    record.id = "tl_camera_" .. count()
+    return s.new_camera(record)
+  end
+  function camera.pass(records, ticks, ease)
+    local made = {}
+    for i, record in ipairs(records) do made[i] = camera.new(record) end
+    s.view(made[1])
+    local legs = math.min(#made - 1, ticks - 1)
+    for k = 1, legs do
+      -- (A blend goes from the camera last shown: the first stretch starts a tick after the cut.)
+      local from = k == 1 and 1 or ticks * (k - 1) // legs
+      local to = ticks * k // legs
+      later(from, function()
+        if k > 1 then s.view(made[k]) end
+        s.view(made[k + 1], { blend = math.max(1, to - from), ease = ease or "linear" })
+      end)
+    end
+  end
+  return camera
 end
 
 function M.play(s, t, args)
@@ -119,7 +154,7 @@ function M.play(s, t, args)
     if a.at ~= b.at then return a.at < b.at end
     return (a.id or 0) < (b.id or 0)
   end)
-  local glows, shown = {}, {}
+  local glows, shown, cameras = {}, {}, 0
 
   -- Calls `set` with `from`..`to` at each tick from `start` for `ticks` (once, with `to`, for none).
   local function ramp(start, ticks, from, to, set)
@@ -147,12 +182,19 @@ function M.play(s, t, args)
     elseif clip.kind == "move" then
       local def = movements.find(clip.movement, clip.version)
       add(from, "move", function()
-        local p = {}
-        for _, param in ipairs(def.params or {}) do p[param.name] = param.default end
-        for key, value in pairs(clip.params or {}) do p[key] = value end
-        def.run(s, s.body(clip.body), p, math.max(1, (to or from) - from), function(offset, fn)
+        def.run(s, s.body(clip.body), values(def, clip), math.max(1, (to or from) - from), function(offset, fn)
           add(from + offset, "later", fn)
         end)
+      end)
+    elseif clip.kind == "camera_move" then
+      local def = movements.find(clip.movement, clip.version)
+      add(from, "shot", function()
+        local function later(offset, fn) add(from + offset, "later", fn) end
+        local function count()
+          cameras = cameras + 1
+          return cameras
+        end
+        def.run(s, rig(s, count, later), values(def, clip), math.max(1, (to or from) - from), later)
       end)
     elseif clip.kind == "sound" then
       local playing

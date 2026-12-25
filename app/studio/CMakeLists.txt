@@ -2,6 +2,7 @@
 add_library(starspeed_studio_core STATIC
     core/agent.cpp core/commands.cpp core/json_edit.cpp core/ownership.cpp core/preview.cpp core/project.cpp
     core/run_program.cpp core/movements.cpp core/timeline_commands.cpp core/timeline_script.cpp
+    core/camera_plan.cpp
     core/talk.cpp core/talk_commands.cpp core/room_commands.cpp core/room_model.cpp
     core/encounter_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
@@ -46,7 +47,8 @@ if(TARGET starspeed::platform)
   # The window itself: a library, so that its tests drive the panels too.
   add_library(starspeed_studio_ui STATIC window/app.cpp window/panels.cpp window/playlist.cpp
               window/talk_graph.cpp window/talk_view.cpp window/room_view.cpp window/theme.cpp
-              window/window.cpp window/editor.cpp window/encounter_view.cpp)
+              window/window.cpp window/editor.cpp window/encounter_view.cpp
+              window/camera_path.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats

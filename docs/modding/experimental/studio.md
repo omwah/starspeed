@@ -158,6 +158,7 @@ The kinds of clip, each with `at` (its beat) and what follows:
 |---|---|
 | `move` | `body`, `movement`, `version`, `params`, `beats` (a movement may run past the scene's end, which cuts it off) |
 | `camera` | `camera`, `blend` |
+| `camera_move` | `movement`, `version`, `params`, `beats`: a [movement of the camera](#camera-movements) |
 | `cockpit` | `cockpit` (of the set file), `hud` |
 | `sound` | `cue`, `beats`, `fade_in`, `fade_out`, `row` |
 | `music` | `cue`, `beats`, `fade_in`, `fade_out` |
@@ -172,7 +173,7 @@ The kinds of clip, each with `at` (its beat) and what follows:
 | `shake` | `amount`, `beats` |
 | `pattern` | `pattern` |
 
-A body cannot make two movements at once, nor two tunes play, two lines of words be up or two fades run. At a choice
+A body cannot make two movements at once, nor the camera, nor two tunes play, two lines of words be up or two fades run. At a choice
 the timeline holds until it is answered, and every later clip comes that much later; what was chosen is told to the
 pack's script by `scene3d_choice`. In the window the default answer is taken unless answers are given; `render` and
 `scene.log` wait at a choice with no `timeout` unless they are given `answers=[1]`. A compass may name a system given to the scene:
@@ -182,6 +183,34 @@ by their names in `cues.json`: making them is done outside the studio.
 
 A timeline has no clips yet for pictures and captions over the picture, shots, beams or boxes of its own, and a
 choice cannot lead to different clips: a scene that needs those is written by hand.
+
+### Camera movements
+
+A `camera_move` clip moves the scene's camera. It needs no camera of the set file: `target` names the body it looks
+at. It lies on the camera's row with the cuts. It may start where a cut does, and takes the camera from there; no
+cut may fall inside it, and the camera stays where the movement left it until the next cut.
+
+| Movement | What the camera does | Its values beside `target` |
+|---|---|---|
+| `starspeed.camera_hold` | stands and keeps its eye on the target | `at` |
+| `starspeed.camera_push_in` | goes from `from` to `to`, looking at the target | `from`, `to`, `ease` |
+| `starspeed.camera_pull_back` | the same, set out going away | `from`, `to`, `ease` |
+| `starspeed.camera_pan` | stands at `at` and turns from the point `from` to the point `to` | `at`, `from`, `to`, `ease` |
+| `starspeed.camera_orbit` | goes round the target | `degrees`, `start` (0 ahead of it, 180 behind), `radius`, `height`, `ease` |
+| `starspeed.camera_follow` | keeps a place behind or beside the target, late by `lag` hundredths of a second | `at`, `look_at`, `lag` |
+
+All have `fov` (degrees across). A point is three whole numbers from -32767 to 32767: right, ahead and up of the
+target, riding with it as it turns. With `with_target` false (every movement but `follow`) the points are the
+world's.
+
+```
+starspeed-studio my-pack clip.add scene=fly_by clip='{"at": 0, "beats": 8, "kind": "camera_move",
+    "movement": "starspeed.camera_orbit", "params": {"target": "tug", "degrees": 120}}'
+```
+
+In the window, right-click the camera's row and choose *Move the camera*. With the clip chosen, the inspector shows
+the camera's path from above and from the side; drag a circle to move that point. A pack's own camera movements
+(`moves = "camera"`) play and have their form, but no path is drawn for them.
 
 ## Rooms
 

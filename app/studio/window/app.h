@@ -11,6 +11,7 @@
 #include "studio/window/timeline.h"
 
 #include <SDL3/SDL.h>
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <imgui.h>
@@ -67,6 +68,16 @@ struct clip_drag {
     std::string row;          ///< the row it is over
     float from = 0;           ///< where the pointer took it
     bool moved = false;
+};
+
+/// A handle of a camera's path held by the pointer (camera_path.cpp).
+struct path_drag {
+    std::int64_t clip = 0; ///< 0: none
+    std::string handle;
+    bool side = false;                  ///< held in the view from the side
+    float scale = 1;                    ///< as it was when taken, so that the picture stays still
+    std::array<double, 2> middle{0, 0}; ///< likewise
+    json changed;                       ///< the values as they are with the handle where it is
 };
 
 /// A picture as the window draws it.
@@ -126,6 +137,10 @@ public:
     const json& timeline_model() const { return model_; }
     /// Changes the timeline by a command (its `scene` is filled in) and shows the change.
     std::optional<json> edit(const std::string& command, json args);
+    /// Where the circle `handle` of a camera's path was last drawn, seen from above or from the
+    /// side (none: not drawn yet).
+    std::optional<ImVec2> path_handle(const std::string& handle, bool side) const;
+
     /// Makes a timeline scene `name`, with the set of the scene `from` (empty: an empty one),
     /// saves it and opens it.
     bool new_timeline(const std::string& name, const std::string& from);
@@ -161,6 +176,9 @@ private:
     void timeline_playlist();
     void clip_inspector();
     void other_clip_fields(const json& clip, json& values) const;
+    /// The path of a camera movement's clip seen from above and from the side, with handles
+    /// (camera_path.cpp): true when a handle was let go, `params` changed by it.
+    bool camera_path(const json& clip, const json& movement, json& params);
     void new_scene_question();
     void add_menu(const std::string& row, double beat);
     void hear();
@@ -209,6 +227,8 @@ private:
     std::string pattern_; ///< the pattern the playlist shows (empty: the scene)
     int snap_ = 1;        ///< quarters of a beat clips are put to
     clip_drag drag_;
+    path_drag path_drag_;
+    std::map<std::pair<std::string, bool>, ImVec2> path_handles_;
     std::string menu_row_;
     double menu_beat_ = 0;
     bool naming_ = false, copy_set_ = true;

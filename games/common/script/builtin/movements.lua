@@ -11,6 +11,12 @@
 -- "number", "body", "flag" or "choice", which also has `choices`, a list of words), and may have a
 -- `default`, a `min`, a `max` and `optional = true` (one with no default may be left out only so). `run` is given the scene, the body, the values
 -- and the ticks the movement lasts; `later(offset, fn)` calls `fn` so many ticks after the start.
+--
+-- A movement with `moves = "camera"` moves the scene's camera and no body. Its `run` is given
+-- (s, camera, p, ticks, later): `camera.new(record)` makes a camera of the scene (a set file's keys),
+-- and `camera.pass(records, ticks, ease)` shows the first and goes through the others in turn over
+-- `ticks`. A parameter of type "point" is three whole numbers from -32767 to 32767.
+--
 -- It never waits. A movement starts from where the body is and as it goes, and says how it goes as
 -- it ends (`body:move{..., arrive = velocity}`), so that two joined neither jump nor jerk.
 --
@@ -24,7 +30,7 @@ local ss = starspeed
 
 local M = { registered = {} }
 
-local kinds = { place = true, number = true, body = true, flag = true, choice = true }
+local kinds = { place = true, point = true, number = true, body = true, flag = true, choice = true }
 
 local function wrong(name, what)
   error("register_movement" .. (name and (" '" .. name .. "'") or "") .. ": " .. what, 3)
@@ -42,11 +48,14 @@ function M.register(def)
   if def.params ~= nil and type(def.params) ~= "table" then wrong(def.name, "'params' must be a list.") end
   for _, p in ipairs(def.params or {}) do
     if type(p) ~= "table" or type(p.name) ~= "string" or not kinds[p.type] then
-      wrong(def.name, "each of 'params' needs a 'name' and a 'type': \"place\", \"number\", \"body\", \"flag\" or \"choice\".")
+      wrong(def.name, "each of 'params' needs a 'name' and a 'type': \"place\", \"point\", \"number\", \"body\", \"flag\" or \"choice\".")
     end
     if p.type == "choice" and (type(p.choices) ~= "table" or type(p.choices[1]) ~= "string") then
       wrong(def.name, "a parameter of type \"choice\" needs 'choices', a list of words.")
     end
+  end
+  if def.moves ~= nil and def.moves ~= "body" and def.moves ~= "camera" then
+    wrong(def.name, "'moves' must be \"body\" (the default) or \"camera\".")
   end
   local key = def.name .. "@" .. def.version
   if M.registered[key] then
@@ -237,6 +246,111 @@ M.register{
   params = { number("heading", 0, -360, 360), number("pitch", 0, -90, 90), number("roll", 0, -360, 360) },
   run = function(s, body, p, ticks)
     body:turn{ to = { p.heading, p.pitch, p.roll }, ticks = ticks, ease = "in_out" }
+  end,
+}
+
+-- ---- the program's own camera movements -------------------------------------------------------
+--
+-- `target` is the body the camera looks at. With `with_target` (the default) the camera's points are
+-- measured from the target along its own axes (right, ahead, up) and ride with it; without, they are
+-- places of the world.
+
+local function point(name, x, y, z)
+  return { name = name, type = "point", default = { x, y, z } }
+end
+
+local target = { name = "target", type = "body" }
+local with_target = { name = "with_target", type = "flag", default = true }
+local fov = number("fov", 50, 20, 120)
+local ease = { name = "ease", type = "choice", choices = { "linear", "in", "out", "in_out" }, default = "in_out" }
+
+local function held(n) return math.max(-32767, math.min(32767, n)) end
+
+-- A camera of the record given that looks at the target: of it, or of the world.
+local function watching(p, at, look_at)
+  local record = { at = at, fov = p.fov, optional = p.target:sub(1, 4) == "sys." or nil }
+  if p.with_target then record.of = p.target end
+  if look_at then
+    record.look_at = look_at
+  else
+    record.look = p.target
+  end
+  return record
+end
+
+local function between(s, camera, p, ticks)
+  camera.pass({ watching(p, p.from), watching(p, p.to) }, ticks, p.ease)
+end
+
+M.register{
+  name = "starspeed.camera_hold", version = 1, title = "Hold on a target", moves = "camera",
+  params = { target, point("at", 1800, -2400, 700), with_target, fov },
+  run = function(s, camera, p, ticks) camera.pass({ watching(p, p.at) }, ticks) end,
+}
+
+M.register{
+  name = "starspeed.camera_push_in", version = 1, title = "Push in", moves = "camera",
+  params = { target, point("from", 2400, -4800, 1200), point("to", 700, -1400, 350), with_target, fov, ease },
+  run = between,
+}
+
+M.register{
+  name = "starspeed.camera_pull_back", version = 1, title = "Pull back", moves = "camera",
+  params = { target, point("from", 700, -1400, 350), point("to", 2400, -4800, 1200), with_target, fov, ease },
+  run = between,
+}
+
+M.register{
+  name = "starspeed.camera_pan", version = 1, title = "Pan", moves = "camera",
+  params = { target, point("at", 3000, -2400, 600), point("from", 0, -700, 0), point("to", 0, 700, 0),
+    with_target, fov, ease },
+  run = function(s, camera, p, ticks)
+    camera.pass({ watching(p, p.at, p.from), watching(p, p.at, p.to) }, ticks, p.ease)
+  end,
+}
+
+M.register{
+  name = "starspeed.camera_orbit", version = 1, title = "Orbit the camera", moves = "camera",
+  params = { target, number("degrees", 90, -3600, 3600), number("start", 135, -360, 360),
+    number("radius", 2400, 1, 32767), number("height", 600, -32767, 32767), with_target, fov,
+    { name = "ease", type = "choice", choices = { "linear", "in", "out", "in_out" }, default = "linear" } },
+  run = function(s, camera, p, ticks)
+    local centre = { 0, 0, 0 }
+    if not p.with_target then
+      centre = s.where({ of = p.target, at = { 0, 0, 0 }, optional = true })
+      if not centre then return end
+    end
+    -- Straight stretches of 10 degrees or less.
+    local n = math.max(1, (math.abs(p.degrees) + 9) // 10)
+    n = math.min(n, 3600, math.max(1, ticks - 1))
+    local records = {}
+    for k = 0, n do
+      local turned
+      if p.ease == "in" then
+        turned = p.degrees * k * k // (n * n)
+      elseif p.ease == "out" then
+        turned = p.degrees * (n * n - (n - k) * (n - k)) // (n * n)
+      elseif p.ease == "in_out" then
+        turned = p.degrees * k * k * (3 * n - 2 * k) // (n * n * n)
+      else
+        turned = p.degrees * k // n
+      end
+      local out = s.offset(p.start + turned, 0, p.radius)
+      records[k + 1] = watching(p,
+        { held(centre[1] + out[1]), held(centre[2] + out[2]), held(centre[3] + p.height) })
+    end
+    camera.pass(records, ticks)
+  end,
+}
+
+M.register{
+  name = "starspeed.camera_follow", version = 1, title = "Follow", moves = "camera",
+  params = { target, point("at", 0, -2400, 600), point("look_at", 0, 600, 0), number("lag", 50, 0, 1000), fov },
+  run = function(s, camera, p, ticks)
+    local record = { of = p.target, at = p.at, look_at = p.look_at, fov = p.fov,
+      optional = p.target:sub(1, 4) == "sys." or nil }
+    if p.lag > 0 then record.motion = { kind = "chase", place_lag = p.lag, turn_lag = p.lag } end
+    camera.pass({ record }, ticks)
   end,
 }
 

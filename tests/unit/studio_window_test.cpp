@@ -447,6 +447,45 @@ TEST(StudioPanels, EveryKindOfClipIsShownInTheInspectorAndChangesNothingByItself
     EXPECT_FALSE(on.pack.unsaved());
 }
 
+TEST(StudioPanels, ACameraMovementsCircleIsDraggedAndChangesOneValue) {
+    auto on = flying(fresh("studio_panels_camera_path"));
+    const auto done = studio::run_command(on, "clip.add",
+                                          {{"scene", "fly_by"},
+                                           {"clip",
+                                            {{"at", 0},
+                                             {"beats", 4},
+                                             {"kind", "camera_move"},
+                                             {"movement", "starspeed.camera_push_in"},
+                                             {"params", {{"target", "tug"}}}}}});
+    ASSERT_TRUE(done) << done.error().message;
+    ASSERT_TRUE(studio::run_command(on, "save", json::object()));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    window.panels->select_member("clip:" + std::to_string((*done)["id"].get<int>()));
+    for (int i = 0; i < 4; ++i)
+        window.frame();
+    // (Looking at it changes nothing.)
+    EXPECT_FALSE(on.pack.unsaved());
+    const auto from = window.panels->path_handle("from", false);
+    ASSERT_TRUE(from);
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddMousePosEvent(from->x, from->y);
+    window.frame();
+    io.AddMouseButtonEvent(0, true);
+    window.frame();
+    io.AddMousePosEvent(from->x - 30, from->y);
+    window.frame();
+    io.AddMouseButtonEvent(0, false);
+    window.frame();
+    window.frame();
+    const json& clip = window.panels->timeline_model()["clips"].back();
+    ASSERT_TRUE(clip["params"].contains("from")) << clip.dump();
+    EXPECT_LT(clip["params"]["from"][0].get<int>(), 2400) << clip.dump();
+    EXPECT_EQ(clip["params"]["from"][2], 1200) << clip.dump();
+    EXPECT_FALSE(clip["params"].contains("to"));
+}
+
 TEST(StudioStage, AChangeNotYetSavedIsShown) {
     auto on = opened(fresh("studio_stage_change"));
     auto before = staged(on.pack);
