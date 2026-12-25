@@ -997,6 +997,40 @@ TEST(benchmark_compare, a_damaged_file_is_refused_or_its_results_left_out) {
     static_cast<void>(bench::comparison_text(bench::compare(odd, odd)));
 }
 
+TEST(benchmark_compare, a_verdict_is_withheld_or_noted_where_the_work_is_not_the_same) {
+    const json a = results_file(100);
+    json b = results_file(150);
+    b["results"][0]["state_hash"] = "2";
+    b["results"][0]["bodies"] = 4;
+    json with = a;
+    with["results"][0]["bodies"] = 3;
+    const auto c = bench::compare(with, b);
+    ASSERT_EQ(c.results.size(), 1u);
+    EXPECT_EQ(c.results[0].said, bench::verdict::unknown);
+    EXPECT_NE(c.results[0].why_unknown.find("state at the end differs"), std::string::npos);
+    EXPECT_NE(bench::comparison_text(c).find("the bodies given to draw differ: 3 / 4"),
+              std::string::npos)
+        << bench::comparison_text(c);
+    // With A's rate 0 there is no change to speak of, whatever the passes spread.
+    const auto none = bench::compare(results_file(0), a);
+    ASSERT_EQ(none.results.size(), 1u);
+    EXPECT_EQ(none.results[0].why_unknown, "A's value is 0");
+}
+
+TEST(benchmark_compare, a_file_nested_past_any_results_is_refused) {
+    const auto nested = [](int levels) {
+        return R"({"format": 1, "run": {}, "sets": [], "results": [], "x": )" +
+               std::string(static_cast<std::size_t>(levels), '[') +
+               std::string(static_cast<std::size_t>(levels), ']') + "}";
+    };
+    EXPECT_TRUE(bench::parse_results(nested(63)));
+    EXPECT_FALSE(bench::parse_results(nested(64)));
+    EXPECT_FALSE(bench::parse_results(nested(1000000)));
+    // Brackets in a string are not levels.
+    EXPECT_TRUE(bench::parse_results(R"({"format": 1, "run": {"x": "\"[[[[)" +
+                                     std::string(100, '[') + R"("}, "sets": [], "results": []})"));
+}
+
 TEST(benchmark_compare, window_passes_are_taken_over_the_pictures_both_came_to) {
     json a = results_file(100);
     json& r = a["results"][0];
@@ -1010,6 +1044,9 @@ TEST(benchmark_compare, window_passes_are_taken_over_the_pictures_both_came_to) 
     ASSERT_EQ(c.results.size(), 1u) << bench::comparison_text(c);
     EXPECT_DOUBLE_EQ(c.results[0].measures[0].a, 100.0);
     EXPECT_EQ(c.results[0].said, bench::verdict::noise);
+    json quick = b;
+    quick["run"]["quick"] = true;
+    EXPECT_NE(bench::compare(a, quick).left_out.at(0).why.find("quick run"), std::string::npos);
     b["results"][0]["window"]["refresh_hz"] = 144.0;
     EXPECT_EQ(bench::compare(a, b).left_out.at(0).why, "the windows differ");
 }

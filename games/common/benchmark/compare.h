@@ -19,7 +19,7 @@ inline constexpr double noise_percent = 2.0;
 /// The most bytes a results file is read as.
 inline constexpr std::size_t max_results_bytes = std::size_t{256} * 1024 * 1024;
 
-/// The second run against the first. `unknown`: the passes of one of them tell no spread.
+/// The second run against the first. `unknown`: it cannot be told (`compared_result::why_unknown`).
 enum class verdict { faster, slower, noise, unknown };
 
 /// One measure of a result in both runs.
@@ -37,6 +37,7 @@ struct compared_result {
     bool drawn = true; ///< (false: the ticks alone)
     /// By the average frame rate; by the mean tick time where nothing is drawn.
     verdict said = verdict::unknown;
+    std::string why_unknown; ///< (`unknown`) why there is no verdict
     std::vector<std::string> notes;
 };
 

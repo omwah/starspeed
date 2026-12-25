@@ -66,6 +66,33 @@ bool flagged(const json& r, std::string_view flag) {
            });
 }
 
+/// How deep a results file's arrays and objects may lie in one another; one written here has five.
+constexpr int max_depth = 64;
+
+/// Whether `text` nests no deeper than that, told before it is read: what reads a value of JSON
+/// through (to compare it or write it out) goes down a call for each level.
+bool shallow(std::string_view text) {
+    int depth = 0;
+    bool quoted = false;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (quoted) {
+            if (c == '\\')
+                ++i;
+            else if (c == '"')
+                quoted = false;
+        } else if (c == '"') {
+            quoted = true;
+        } else if (c == '[' || c == '{') {
+            if (++depth > max_depth)
+                return false;
+        } else if (c == ']' || c == '}') {
+            --depth;
+        }
+    }
+    return true;
+}
+
 /// What one result is matched by: the set, the sequence, the path, the profile, what it was
 /// measured for and, in a window, VSync.
 using key = std::tuple<std::string, std::string, std::string, std::string, std::string, bool>;
@@ -128,6 +155,9 @@ std::string differs(const json& file_a, const json& file_b, const json& a, const
         member(a, "picture") != member(b, "picture"))
         return "the picture's size differs";
     if (word(a, "purpose") == "window") {
+        // (A quick run presents the first pictures alone.)
+        if (truth(member(file_a, "run"), "quick") != truth(member(file_b, "run"), "quick"))
+            return "different frames were measured (a quick run beside a full one?)";
         const json &wa = member(a, "window"), &wb = member(b, "window");
         for (const char* of : {"pixels", "refresh_hz", "fullscreen"})
             if (member(wa, of) != member(wb, of))
@@ -213,14 +243,32 @@ compared_result compared_of(const json& a, const json& b) {
     out.drawn = out.purpose == "window" || !member(a, "fps_avg").is_null() ||
                 !member(b, "fps_avg").is_null();
     const char* spread = out.drawn ? "pass_spread_percent" : "tick_spread_percent";
-    out.said = judge(out.measures, out.drawn ? "avg FPS" : "tick ms", out.drawn, number(a, spread),
-                     number(b, spread));
+    const char* by = out.drawn ? "avg FPS" : "tick ms";
+    out.said = judge(out.measures, by, out.drawn, number(a, spread), number(b, spread));
+    if (out.said == verdict::unknown) {
+        const auto found = std::ranges::find(out.measures, by, &compared_measure::name);
+        out.why_unknown = found == out.measures.end() ? "one run does not have the measure"
+                          : !found->percent           ? "A's value is 0"
+                                                      : "the passes tell no spread";
+    }
 
     if (word(a, "content") == "differs" || word(b, "content") == "differs")
         out.notes.emplace_back("content differs from what was expected or between passes");
     if (!word(a, "state_hash").empty() && !word(b, "state_hash").empty() &&
-        word(a, "state_hash") != word(b, "state_hash"))
-        out.notes.emplace_back("the game's state at the end differs between the runs");
+        word(a, "state_hash") != word(b, "state_hash")) {
+        // (Another game was played: its speed is of other work.)
+        out.said = verdict::unknown;
+        out.why_unknown = "the game's state at the end differs between the runs";
+    }
+    const auto drawn_count = [&](const char* name, const json& va, const json& vb) {
+        if (va.is_number() && vb.is_number() && va != vb)
+            out.notes.push_back(std::string("the ") + name + " given to draw differ: " + va.dump() +
+                                " / " + vb.dump());
+    };
+    drawn_count("triangles", member(member(a, "triangles"), "drawn"),
+                member(member(b, "triangles"), "drawn"));
+    drawn_count("bodies", member(a, "bodies"), member(b, "bodies"));
+    drawn_count("draws", member(a, "draws"), member(b, "draws"));
     return out;
 }
 
@@ -285,7 +333,8 @@ std::string column(const std::string& text, std::size_t width, bool right = fals
 
 std::string value_of(const std::string& name, double v) {
     char out[64];
-    const char* pattern = name == "tick ms"                   ? "%.3f"
+    // (A tick may take under a thousandth of a millisecond.)
+    const char* pattern = name == "tick ms"                   ? (v < 0.01 ? "%.6f" : "%.3f")
                           : name == "memory MiB" || v >= 1000 ? "%.0f"
                           : name == "P99 ms"                  ? "%.2f"
                                                               : "%.1f";
@@ -317,6 +366,8 @@ std::string heading_of(const compared_result& r) {
 } // namespace
 
 core::result<json> parse_results(std::string_view text) {
+    if (!shallow(text))
+        return core::fail(core::errc::bad_format, "it is nested too deeply to be a results file");
     json file = json::parse(text, nullptr, false);
     if (!file.is_object() || !member(file, "format").is_number_integer())
         return core::fail(core::errc::bad_format, "it is not a benchmark's results file");
@@ -419,13 +470,13 @@ std::string comparison_text(const comparison& c) {
                        column(value_of(m.name, m.b), 10, true) + column(change, 10, true);
                 if (m.name == (r.drawn ? "avg FPS" : "tick ms"))
                     out += "  " + words_of_verdict(r.said) +
-                           (r.said == verdict::unknown ? ": the passes tell no spread" : "");
+                           (r.why_unknown.empty() ? "" : ": " + r.why_unknown);
                 out += "\n";
                 name.clear();
             }
             if (std::ranges::find(r.measures, r.drawn ? "avg FPS" : "tick ms",
                                   &compared_measure::name) == r.measures.end())
-                out += column(name, names) + words_of_verdict(r.said) + "\n";
+                out += column(name, names) + words_of_verdict(r.said) + ": " + r.why_unknown + "\n";
             for (const auto& note : r.notes)
                 out += "      " + note + "\n";
         }

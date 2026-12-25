@@ -105,7 +105,8 @@ json result_of(const sequence& seq, std::string_view set, const job& j, const me
             flags.emplace_back("drifting");
     }
     out["tick_ms"] = {
-        {"mean", rounded(mean(m.tick_ms))},
+        // (To a millionth: a tick is short enough for a thousandth to be a large part of it.)
+        {"mean", std::round(mean(m.tick_ms) * 1e6) / 1e6},
         {"p99", rounded(percentile(m.tick_ms, 0.99))},
         {"max", rounded(m.tick_ms.empty() ? 0 : *std::ranges::max_element(m.tick_ms))}};
 

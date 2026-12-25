@@ -119,7 +119,8 @@ the average frames a second, the 1% low, the P99 frame time, the mean tick time 
 or **slower** only where the average frame rate changed by more than 2% and by more than the spread between the passes of
 either run; otherwise it says "within noise". The other measures are shown without a verdict. Where nothing is drawn
 (`swarm_ticks`) the tick time decides, held against the spread of the passes' tick times. Where a run has only one pass
-(a quick run, a window pass) a change of over 2% has no verdict.
+(a quick run, a window pass) a change of over 2% has no verdict, and there is none where the game's state at the end
+differs between the two. A difference in the triangles, bodies or parts given to draw is noted under the result.
 
 What does not match is listed under "Not compared", each with why: a sequence in one file alone; another version or
 other files of the set; other settings, picture size, window or frames measured (so a quick run is not set against a full
