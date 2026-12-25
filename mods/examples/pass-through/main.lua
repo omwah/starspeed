@@ -9,6 +9,7 @@ local rules = {
     "travel.attacks",
     "trade.prices",
     "trade.acceptable",
+    "trade.refuse",
     "combat.damage_unit",
     "combat.hit_amount",
     "mining.mine",

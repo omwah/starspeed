@@ -39,14 +39,32 @@ int lightness(int r, int g, int b) {
     return (299 * r + 587 * g + 114 * b) / 1000;
 }
 
+/// The entry of `palette` (not the clear one) nearest the grey of half the lightness of `of`.
+int dim_entry(const content::palette& palette, int of) {
+    const auto& c = palette.colors[static_cast<std::size_t>(of)];
+    const int level = lightness(c.r, c.g, c.b) / 2;
+    int best = 1, least = -1;
+    for (std::size_t i = 1; i < palette.colors.size(); ++i) {
+        const auto& e = palette.colors[i];
+        const int r = e.r - level, g = e.g - level, b = e.b - level;
+        const int apart = r * r + g * g + b * b;
+        if (least < 0 || apart < least)
+            least = apart, best = static_cast<int>(i);
+    }
+    return best;
+}
+
 /// A picture greyed: its entries go by their lightness to the entries of `ramp` (the clear entry
-/// stays clear); a picture of RGBA art loses its colour and half of its lightness.
+/// stays clear), or with no ramp each to the palette's nearest to a grey half as light; a picture
+/// of RGBA art loses its colour and half of its lightness.
 content::image greyed(content::image picture, const content::palette& palette,
                       const std::vector<int>& ramp) {
     if (picture.format == content::pixel_format::indexed8) {
         const int last = static_cast<int>(ramp.size()) - 1;
         for (auto& p : picture.pixels)
-            if (p != 0 && last >= 0) {
+            if (p != 0 && last < 0) {
+                p = static_cast<std::uint8_t>(dim_entry(palette, p));
+            } else if (p != 0) {
                 const auto& c = palette.colors[p];
                 const int at = (lightness(c.r, c.g, c.b) * last + 127) / 255;
                 p = static_cast<std::uint8_t>(ramp[static_cast<std::size_t>(at)]);
@@ -93,9 +111,15 @@ trade_page::trade_page(assets a) : assets_(std::move(a)) {
                         p = from;
                 }
     }
-    if (l.unwanted)
+    // (Greyed: what the species does not buy, with `unwanted`; and on a page of one page what it
+    // will not trade as the table stands, and the deal's button then.)
+    if (l.unwanted || l.one_page) {
+        const auto ramp = l.unwanted ? l.unwanted->ramp : std::vector<int>{};
         for (const auto& p : pictures_)
-            greyed_pictures_.push_back(greyed(p, assets_.palette, l.unwanted->ramp));
+            greyed_pictures_.push_back(greyed(p, assets_.palette, ramp));
+        greyed_button_ = greyed(button_, assets_.palette, ramp);
+        grey_text_ = l.unwanted ? l.unwanted->text : dim_entry(assets_.palette, l.colours.text);
+    }
     marker_ = slice(sheet, l.pieces.marker);
     bar_ = slice(sheet, l.pieces.bar);
 }
@@ -193,21 +217,23 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
         r.fill_rect(v, pen_of(l.colours.scroll_bar), {in.x, in.y, in.w, height});
         r.fill_rect(v, clear, {in.x, height + in.y, in.w, in.h - height});
     };
-    auto put_text = [&](int x, int y, const std::string& text) {
-        render::text_style st;
-        st.fg = static_cast<render::color_index>(l.colours.text);
-        r.draw_text(v, assets_.label_font, st, x, y, text);
-    };
     const auto picture = [&](int item) -> const content::image& {
         return pictures_[static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(item)])];
     };
     const auto sold = [&](int item, const trade_page_cut& slot) {
-        r.draw_sprite(v, slot.x0, slot.y0, picture(item));
-        put_text(slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
-                 fill_trade_format(assets_.price_format,
-                                   static_cast<std::int8_t>(
-                                       s.session->prices().sells[static_cast<std::size_t>(item)]),
-                                   0));
+        const bool grey = s.session->refusal_of(item) != nullptr;
+        r.draw_sprite(v, slot.x0, slot.y0,
+                      grey ? greyed_pictures_[static_cast<std::size_t>(
+                                 l.item_picture[static_cast<std::size_t>(item)])]
+                           : picture(item));
+        render::text_style st;
+        st.fg = static_cast<render::color_index>(grey ? grey_text_ : l.colours.text);
+        r.draw_text(
+            v, assets_.label_font, st, slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
+            fill_trade_format(
+                assets_.price_format,
+                static_cast<std::int8_t>(s.session->prices().sells[static_cast<std::size_t>(item)]),
+                0));
     };
     if (l.one_page) {
         // One page: the lines of each list, a heading for each family in the row it takes.
@@ -347,10 +373,12 @@ std::pair<int, int> trade_page::tile_size(const content::image& picture) const {
 void trade_page::draw_table(render::renderer& r, const state& s) const {
     const auto& l = assets_.layout;
     const auto v = whole_screen(l.space);
-    auto put = [&](const std::vector<place>& slots, const std::vector<int>& items) {
+    auto put = [&](const std::vector<place>& slots, const std::vector<int>& items, bool asked) {
         for (std::size_t i = 0; i < items.size() && i < slots.size(); ++i) {
-            const auto& picture =
-                pictures_[static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(items[i])])];
+            const auto at =
+                static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(items[i])]);
+            const bool grey = asked && s.session->refusal_of(items[i]) != nullptr;
+            const auto& picture = grey ? greyed_pictures_[at] : pictures_[at];
             const auto [w, h] = tile_size(picture);
             if (w == picture.width && h == picture.height)
                 r.draw_sprite(v, slots[i].x, slots[i].y, picture);
@@ -358,8 +386,8 @@ void trade_page::draw_table(render::renderer& r, const state& s) const {
                 r.draw_sprite_scaled(v, slots[i].x, slots[i].y, w, h, picture);
         }
     };
-    put(l.offer_slots, table_entries(*s.session, false));
-    put(l.request_slots, table_entries(*s.session, true));
+    put(l.offer_slots, table_entries(*s.session, false), false);
+    put(l.request_slots, table_entries(*s.session, true), true);
     const auto& t = l.table_line;
     r.line(v, pen_of(l.colours.text), t.x0, t.y0, t.x1, t.y1);
 }
@@ -453,7 +481,7 @@ std::pair<int, int> capital_rows(const content::font& font) {
 } // namespace
 
 void trade_page::draw_button(render::renderer& r, const button& b, const content::image& picture,
-                             const std::string& words) const {
+                             const std::string& words, bool barred) const {
     const auto& l = assets_.layout;
     const auto v = whole_screen(l.space);
     const auto& f = l.face;
@@ -471,7 +499,7 @@ void trade_page::draw_button(render::renderer& r, const button& b, const content
     render::text_style st;
     st.fg = static_cast<render::color_index>(l.colours.shadow);
     r.draw_text(v, assets_.button_font, st, x + f.shadow.x, y + f.shadow.y, words);
-    st.fg = static_cast<render::color_index>(l.colours.button_text);
+    st.fg = static_cast<render::color_index>(barred ? grey_text_ : l.colours.button_text);
     r.draw_text(v, assets_.button_font, st, x, y, words);
 }
 
@@ -656,10 +684,15 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     const int stride = static_cast<int>(l.page_buttons());
     const int mode = !l.one_page && s.deals_in_resources ? 1 : 0;
     const int count = l.one_page || s.deals_in_resources ? stride : stride - 1;
-    for (int i = 0; i < count && i < static_cast<int>(l.buttons.size()); ++i)
+    for (int i = 0; i < count && i < static_cast<int>(l.buttons.size()); ++i) {
+        // (The first is the deal, which is greyed while something refused is asked for.)
+        const bool barred = i == 0 && s.session->refusal_on_table();
         draw_button(r, l.buttons[static_cast<std::size_t>(i)],
-                    i == s.selected_button ? marked(s) : button_,
-                    assets_.labels[static_cast<std::size_t>(mode * stride + i)]);
+                    i == s.selected_button ? marked(s)
+                    : barred               ? greyed_button_
+                                           : button_,
+                    assets_.labels[static_cast<std::size_t>(mode * stride + i)], barred);
+    }
     if (!s.lists_covered)
         draw_extras(r, s, static_cast<std::size_t>(std::min<int>(count, static_cast<int>(l.buttons.size()))));
     r.draw_sprite(v, l.left_list.bar_at.x, l.left_list.bar_at.y, bar_);
@@ -1038,7 +1071,8 @@ ui::screen_action original_trade_screen::press(int button) {
             if (on_deal_)
                 on_deal_(d);
         } else {
-            said_ = why_refused(kind);
+            const auto* barred = session_.refusal_on_table();
+            said_ = barred ? *barred : why_refused(kind);
             if (ways_.refused)
                 ways_.refused(-1, "deal");
         }
@@ -1296,15 +1330,25 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
             if (list[at] < 0)
                 return; // (a heading: nothing to put on the table)
             // (The table's places are the page's: the parts and the goods share them.)
-            if (paged && page_->table_entries(session_, asking).size() >=
-                             (asking ? layout.request_slots.size() : layout.offer_slots.size())) {
+            if (paged && !(asking && session_.refusal_of(list[at])) &&
+                page_->table_entries(session_, asking).size() >=
+                    (asking ? layout.request_slots.size() : layout.offer_slots.size())) {
                 ctx.play(cues::refused);
                 if (ways_.refused)
                     ways_.refused(list[at], trade_refusal_word(trade::status::table_full));
                 return;
             }
+            const auto before = session_.refusals();
             const auto result = asking ? session_.request(list[at]) : session_.offer(list[at]);
             said_.clear();
+            // (A refused item says the rule's words, and so does what has just made one refused,
+            // or a table that already holds one.)
+            if (result == trade::status::refused)
+                said_ = *session_.refusal_of(list[at]);
+            else if (const auto* why = session_.refusal_new_since(before))
+                said_ = *why;
+            else if (const auto* held = session_.refusal_on_table())
+                said_ = *held;
             if (result != trade::status::ok && ways_.refused)
                 ways_.refused(list[at], trade_refusal_word(result));
             if (result == trade::status::not_traded && !asking) {
@@ -1393,6 +1437,9 @@ trade_page::state original_trade_screen::shown_state() const {
         else if (at < page_->data().item_names.size())
             st.caption = page_->data().item_names[at];
     }
+    // (With the mark on the deal's button, why it cannot be pressed.)
+    if (const auto* barred = session_.refusal_on_table(); barred && marked_ == 0 && !viewing_)
+        st.caption = *barred;
     if (!said_.empty())
         st.caption = said_;
     if (viewing_) // (no entry of the lists is marked under the values view)

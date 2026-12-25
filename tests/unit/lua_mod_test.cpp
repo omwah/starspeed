@@ -2086,10 +2086,10 @@ protected:
 };
 
 constexpr const char* every_rule[] = {
-    "trade.prices",        "trade.acceptable", "combat.damage_unit", "combat.hit_amount",
-    "mining.mine",         "ending.ends_at",   "talk.action",        "talk.insert",
-    "world.leg_flown",     "world.arrived",    "world.fight_won",    "species.take_stock",
-    "species.settle_tally"};
+    "trade.prices",       "trade.acceptable",    "trade.refuse",   "combat.damage_unit",
+    "combat.hit_amount",  "mining.mine",         "ending.ends_at", "talk.action",
+    "talk.insert",        "world.leg_flown",     "world.arrived",  "world.fight_won",
+    "species.take_stock", "species.settle_tally"};
 
 TEST_F(lua_rules, passed_through_answer_as_underneath_and_ask_it_once) {
     std::string source;
@@ -4393,4 +4393,24 @@ TEST_F(lua_mods, a_rooms_talks_are_refused_unless_each_names_its_speaker_and_spe
                                               talks + R"( }, function(r) end))");
         EXPECT_FALSE(loaded) << talks;
     }
+}
+
+TEST_F(lua_rules, say_what_a_species_will_not_give_while_the_table_holds_something) {
+    ASSERT_TRUE(load_one(R"(
+        starspeed.override("trade.refuse", function(base, a)
+            local out = base(a).refused
+            if a.species == 3 and #a.offered > 0 then
+                out[#out + 1] = {item = a.offered[1], message = "NOT " .. a.offered[1]}
+            end
+            return {refused = out}
+        end)
+    )"));
+    const auto& trade = *ext::service_ref<hooks::trade_rules>(services_);
+    const std::vector<trade::refusal> standard{{2, "NO"}};
+    const auto answer = trade.refusals(3, {0, 0}, {}, standard);
+    ASSERT_FALSE(switched_off()) << (log_.empty() ? "" : log_[0]);
+    ASSERT_EQ(answer.size(), 2u);
+    EXPECT_EQ(answer[0], standard[0]);
+    EXPECT_EQ(answer[1].item, 0);
+    EXPECT_EQ(trade.refusals(4, {0}, {}, standard), standard);
 }

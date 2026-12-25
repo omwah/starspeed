@@ -1455,3 +1455,21 @@ TEST(pack_tool, a_benchmark_sequence_that_cannot_be_judged_is_warned_of) {
     EXPECT_TRUE(has_problem(found, "benchmarks/b.json", "title", "benchmarks/a.json"))
         << all_of(found);
 }
+
+TEST(pack_tool, the_trading_tables_refusals_are_checked) {
+    const auto to = trade_of_one_page("trade_refusals");
+    const auto rows = [&](const std::string& item) {
+        write(to / "rules/trade_refusals.json",
+              R"({"refusals": [{"offered": ["oil"], "refused": [")" + item +
+                  R"("], "message": "NO TEA FOR OIL"}]})");
+    };
+    rows("tea");
+    // (The example is of a format from before the refusals.)
+    EXPECT_NE(all_of(check_pack(to)).find("format = 7"), std::string::npos);
+    edit_all(to / "game.toml", "format = 6", "format = 7");
+    const auto found = check_pack(to);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+    rows("cocoa");
+    EXPECT_NE(all_of(check_pack(to)).find("names \"cocoa\", which is not an item of this game"),
+              std::string::npos);
+}

@@ -110,6 +110,24 @@ Three more steps of `world_events` are optional: the original games' answer to e
   source is `ebb_days`. It answers a `clock_reading` (`screens/instruments.h`): the `day` the dial reads and a `warning`
   that lights the dial's lamp. Without it the day is 0 and there is no warning. It changes nothing.
 
+## Refusing to trade
+
+A trading page of one table asks `trade_rules::refusals(species, offered, requested, standard)` after every change of
+the table: every unit on each side as item numbers, and `standard`, what the rows of
+[`rules/trade_refusals.json`](layouts-trade.md#refusing-to-trade-while-something-is-on-the-table) refuse. The answer
+is a list of items the species will not give, each with the words it says; it draws and changes nothing. A C++ module
+may wrap it, and a Lua mod overrides it as [`trade.refuse`](../README.md#overriding-rules):
+
+    ss.override("trade.refuse", function(base, a)
+        local out = base(a).refused
+        for _, id in ipairs(a.offered) do
+            if a.species == 3 and id == "ore" then
+                out[#out + 1] = {item = "hull", message = "NOT FOR ORE"}
+            end
+        end
+        return {refused = out}
+    end)
+
 ## Writing one
 
 A flow wraps the one beneath it, as the other services do:

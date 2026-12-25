@@ -59,6 +59,8 @@ const written_kind written[] = {
      "", "", "tank craft_store component_places resource_places starting_pods"},
     {"items", "the items", "items.schema.json", "rules/items.json", false, "items", "",
      "items:objects"},
+    {"trade refusals", "the trading table's refusals", "trade_refusals.schema.json",
+     "rules/trade_refusals.json", false, "refusals", "", "refusals:objects"},
     {"systems", "the systems' rules", "systems.schema.json", "rules/systems.json", false,
      "places kinds", "", "places:integer kinds fields:object"},
     {"species fields", "the species' fields", "species_fields.schema.json",

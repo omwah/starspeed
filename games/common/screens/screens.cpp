@@ -587,6 +587,8 @@ const char* trade_status_message(trade::status st) {
         return "THE TABLE IS FULL";
     case trade::status::fuel_unavailable:
         return "NO FUEL TO SPARE";
+    case trade::status::refused:
+        return ""; // (the page says the rule's own words)
     }
     return "";
 }

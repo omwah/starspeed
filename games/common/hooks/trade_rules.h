@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::hooks {
 
@@ -19,6 +20,17 @@ public:
 
     /// Whether a deal is made whose offer is worth `offered` and whose goods cost `requested`.
     virtual bool acceptable(int offered, int requested) const = 0;
+
+    /// What a species will not trade while the trading table holds what it does (`offered` and
+    /// `requested`: every unit on each side, as item numbers), given what the game's own rules
+    /// refuse (`standard`, from `rules/trade_refusals.json`). Asked after every change of a page
+    /// of one table, so it draws and changes nothing. The original games refuse nothing.
+    virtual std::vector<trade::refusal>
+    refusals(species_number species, const std::vector<int>& offered,
+             const std::vector<int>& requested, const std::vector<trade::refusal>& standard) const {
+        (void)species, (void)offered, (void)requested;
+        return standard;
+    }
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -31,6 +43,12 @@ public:
         return next_->prices(species, standard);
     }
     bool acceptable(int offered, int requested) const override { return next_->acceptable(offered, requested); }
+    std::vector<trade::refusal>
+    refusals(species_number species, const std::vector<int>& offered,
+             const std::vector<int>& requested,
+             const std::vector<trade::refusal>& standard) const override {
+        return next_->refusals(species, offered, requested, standard);
+    }
 
 protected:
     /// The rules underneath.

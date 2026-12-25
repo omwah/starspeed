@@ -54,6 +54,24 @@ void reshuffle_prices(price_row& row, std::span<const std::uint8_t> items, std::
     row.sells[sold] = prices[static_cast<std::size_t>(rng.next15() % 8)];
 }
 
+std::vector<refusal> refusals_by(const std::vector<refusal_row>& rows,
+                                 const std::vector<int>& offered) {
+    const auto among = [](const std::vector<int>& list, int item) {
+        return std::find(list.begin(), list.end(), item) != list.end();
+    };
+    std::vector<refusal> out;
+    for (const auto& row : rows) {
+        if (std::none_of(offered.begin(), offered.end(),
+                         [&](int item) { return among(row.offered, item); }))
+            continue;
+        for (const int item : row.refused)
+            if (std::none_of(out.begin(), out.end(),
+                             [item](const refusal& r) { return r.item == item; }))
+                out.push_back({item, row.message});
+    }
+    return out;
+}
+
 holdings::holdings(std::shared_ptr<const item_table> items)
     : components(items->fitted_count()), resources(items->carried_count()),
       items_(std::move(items)) {}
@@ -97,16 +115,57 @@ void session::set_holdings(const holdings& player) {
         for (std::size_t i = t->offered.size(); i-- > 0;)
             if (offered_units(t->offered[i]) > player_.count(t->offered[i]))
                 t->offered.erase(t->offered.begin() + static_cast<std::ptrdiff_t>(i));
+    judge_refusals();
 }
 
 void session::set_fuel(int fuel_level) {
     fuel_ = fuel_level;
-    if (fuel_ < numbers_.tank)
+    if (fuel_ >= numbers_.tank) {
+        auto& list = components_.requested;
+        for (std::size_t i = list.size(); i-- > 0;)
+            if (items().is_tank(list[i]))
+                list.erase(list.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+    judge_refusals();
+}
+
+void session::judge_refusals() {
+    refusals_.clear();
+    if (!refusal_rule_)
         return;
-    auto& list = components_.requested;
-    for (std::size_t i = list.size(); i-- > 0;)
-        if (items().is_tank(list[i]))
-            list.erase(list.begin() + static_cast<std::ptrdiff_t>(i));
+    const auto both = [](const std::vector<int>& a, const std::vector<int>& b) {
+        std::vector<int> all = a;
+        all.insert(all.end(), b.begin(), b.end());
+        return all;
+    };
+    for (auto& r : refusal_rule_(both(components_.offered, resources_.offered),
+                                 both(components_.requested, resources_.requested)))
+        if (items().valid(r.item) && prices_.sells[static_cast<std::size_t>(r.item)] != 0 &&
+            !refusal_of(r.item))
+            refusals_.push_back(std::move(r));
+}
+
+const std::string* session::refusal_of(int item) const {
+    for (const auto& r : refusals_)
+        if (r.item == item)
+            return &r.message;
+    return nullptr;
+}
+
+const std::string* session::refusal_on_table() const {
+    for (const auto* t : {&components_, &resources_})
+        for (const int item : t->requested)
+            if (const auto* why = refusal_of(item))
+                return why;
+    return nullptr;
+}
+
+const std::string* session::refusal_new_since(const std::vector<refusal>& before) const {
+    for (const auto& r : refusals_)
+        if (std::none_of(before.begin(), before.end(),
+                         [&](const refusal& was) { return was.item == r.item; }))
+            return &r.message;
+    return nullptr;
 }
 
 int session::available(int item) const {
@@ -142,12 +201,15 @@ status session::offer(int item) {
     if (static_cast<int>(list.size()) >= places(c))
         return status::table_full;
     list.push_back(item);
+    judge_refusals();
     return status::ok;
 }
 
 status session::request(int item) {
     if (!items().valid(item))
         return status::invalid_item;
+    if (refusal_of(item))
+        return status::refused;
     if (items().is_tank(item)) {
         if (prices_.sells[static_cast<std::size_t>(item)] == 0)
             return status::not_traded;
@@ -161,6 +223,7 @@ status session::request(int item) {
     if (static_cast<int>(list.size()) >= places(c))
         return status::table_full;
     list.push_back(item);
+    judge_refusals();
     return status::ok;
 }
 
@@ -169,6 +232,7 @@ bool session::take_back(category c, bool requested, std::size_t at) {
     if (at >= list.size())
         return false;
     list.erase(list.begin() + static_cast<std::ptrdiff_t>(at));
+    judge_refusals();
     return true;
 }
 
@@ -198,6 +262,8 @@ int session::requested_value(category c) const {
 bool deal_is_fair(int offered, int requested) { return offered != 0 && requested != 0 && offered >= requested; }
 
 bool session::acceptable(category c) const {
+    if (refusal_on_table())
+        return false;
     const int offered = offered_value(c), requested = requested_value(c);
     return rule_ ? rule_(offered, requested) : deal_is_fair(offered, requested);
 }
@@ -227,6 +293,7 @@ deal session::accept(category c) {
         t.offered.clear();
         t.requested.clear();
     }
+    judge_refusals();
     return d;
 }
 
@@ -238,6 +305,7 @@ void session::cancel(category c) {
         t.offered.clear();
         t.requested.clear();
     }
+    judge_refusals();
 }
 
 } // namespace starspeed::games::trade

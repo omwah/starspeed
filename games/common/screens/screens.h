@@ -2045,6 +2045,14 @@ public:
     const trade::session& session() const { return session_; }
     /// What decides whether a deal is made, in place of the original's test.
     void set_deal_rule(trade::deal_rule rule) { session_.set_rule(std::move(rule)); }
+    /// What the species will not trade, by what is on the table (the page of one table only).
+    void set_refusals(trade::refusal_rule rule) { session_.set_refusals(std::move(rule)); }
+    /// The line the page laid out for a pack's frame says now: what was last said, or else why
+    /// no deal can be made while something refused is asked for.
+    std::string said() const {
+        const auto* why = session_.refusal_on_table();
+        return message_.empty() && why ? *why : message_;
+    }
     /// Lets the keys of the save and load dialog work on the page.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
         file_keys_.set(std::move(open), std::move(refusal));

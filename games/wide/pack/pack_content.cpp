@@ -25,6 +25,7 @@
 #include "games/wide/supply/starting_goods_json.h"
 #include "games/wide/supply/system_view_layout_json.h"
 #include "games/wide/supply/talk_layout_json.h"
+#include "games/wide/supply/trade_refusals_json.h"
 #include "games/wide/supply/viewer_json.h"
 #include "wide/formats/gltf_read.h"
 #include "wide/formats/png_read.h"
@@ -279,6 +280,23 @@ public:
             if (!read)
                 return std::unexpected(read.error());
             trade_.starting_goods = std::move(*read);
+        }
+        // What the species will not trade while something else is on the table.
+        const std::string refusals_path = supply::trade_refusals_file;
+        auto refusals = text_at(refusals_path);
+        if (!refusals)
+            return std::unexpected(refusals.error());
+        if (*refusals) {
+            if (!table_)
+                return core::fail(core::errc::invalid,
+                                  refusals_path +
+                                      ": This file cannot be checked because the game's list of "
+                                      "items (rules/items.json) is not available. Correct any "
+                                      "error reported about the items or the rule numbers first.");
+            auto read = supply::read_trade_refusals_json(**refusals, refusals_path, *table_);
+            if (!read)
+                return std::unexpected(read.error());
+            trade_.refusals = std::move(*read);
         }
         // The book of the species' ships (the numbers their makers read).
         const std::string stats_path = "content/ship_stats.json";

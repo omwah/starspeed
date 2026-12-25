@@ -278,6 +278,7 @@ override, with the same tables.
 | `travel.meeting_seconds` | `cluster`, `species`, `seconds` (the cluster's) | `seconds`, 1 to 600: how long a meeting lasts unhailed (a game with `journey_meetings`) |
 | `trade.prices` | `species`, `sells`, `buys` (one price for each item: 23 in the original games, 0: not traded) | `sells`, `buys`, 0 to 255 |
 | `trade.acceptable` | `offered`, `requested` (what each is worth) | `acceptable` |
+| `trade.refuse` | `species`, `offered`, `requested` (the id of every unit on each side of the table), `refused` (each `item`, an id, and `message`: what the game's own rows refuse) | `refused`: what the species will not give; asked after every change of a table of one page ([refusing to trade](experimental/game-flow.md#refusing-to-trade)) |
 | `combat.damage_unit` | `cluster`, `score` (the expedition's time) | `unit`: the damage that breaks one point of the ship, 1 to 32767 |
 | `combat.hit_amount` | `species` (0: no enemy), `amount` | `amount`: what reaches the ship's systems |
 | `mining.mine` | `deposit` (the chosen deposit's byte, 255 none), `pods`, `stock` (5, by kind), `cargo` (the carried goods in the hold: 4 in the original games), `in_view`, `is_current`, `minable` | `result` (`"mined"`, `"not_in_view"`, `"not_here"`, `"no_pods"`, `"not_minable"`, `"no_deposit"`, `"already_mined"`), `deposit`, `pods`, `stock`, `cargo` |

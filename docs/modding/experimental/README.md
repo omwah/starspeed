@@ -392,7 +392,7 @@ its place in the bay from 1.
 | `talk_left` | `species`, `state`: the conversation's state it was left at | notice: the talk has left the screens without being talked to its end (a page opened over it that takes a journey, the main menu); one a saved game is loaded over tells nothing |
 | `trade_opened` | `species`: who the page trades with | notice: as a trade page comes on display (not again as a page put over it, such as the engine room, goes) |
 | `trade_closed` | `species` | notice: as it leaves the screens |
-| `trade_refused` | `species`, `item`: the item's id (`""` for a deal), `why` | notice: an item put on the table that cannot go there (`why`: `not_traded`, `none_left`, `table_full`, `fuel_unavailable`, `invalid_item`), or a deal turned down (`why`: `deal`) |
+| `trade_refused` | `species`, `item`: the item's id (`""` for a deal), `why` | notice: an item put on the table that cannot go there (`why`: `not_traded`, `none_left`, `table_full`, `fuel_unavailable`, `refused`, `invalid_item`), or a deal turned down (`why`: `deal`) |
 | `mining_failed` | `system`, `result`: `not_in_view`, `not_here`, `no_pods`, `not_minable`, `no_deposit` or `already_mined` (the words of a mining rule's answer) | notice: mining was tried and nothing was mined |
 | `hold_changed` | `item`, `delta`: what the count gained (less than 0: lost), `why` | notice: the count `hold.count` reads has changed; once for each change, an item at a time in the order of the game's list |
 | `part_fitted` | `bay`, `socket`, `part` | notice: a part is in a socket that held none or another (a ship of the game's own shape only) |

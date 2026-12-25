@@ -34,6 +34,9 @@ struct trade_content {
     /// The buttons a pack adds to the default trading page, the one a game gets when it gives no
     /// layout of its own (`layouts/trade_buttons.json`); none for a game that gives none.
     std::vector<screens::trade_extra_button> default_extra_buttons;
+    /// What the species will not give while the table holds something else, on a page of one
+    /// table (`rules/trade_refusals.json`); none for a game that gives none.
+    std::vector<trade::refusal_row> refusals;
 };
 
 } // namespace starspeed::games::supply

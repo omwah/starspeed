@@ -43,6 +43,7 @@
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
+#include "games/wide/supply/trade_refusals_json.h"
 #include "input/recording.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
@@ -137,6 +138,7 @@ public:
             check_layout_names();
             check_screens();
             check_trade_buttons();
+            check_trade_refusals();
             check_trade_headings();
             check_chart_mode();
             check_system_pictures();
@@ -1351,6 +1353,35 @@ private:
                                         "extra_buttons[" + std::to_string(k) + "] ('" +
                                             trading.default_extra_buttons[k].label + "')",
                                         trading.default_extra_buttons[k].action);
+        }
+    }
+
+    /// The trading table's refusals (their items are judged as the file is read): a pack that has
+    /// them says the format that brought them, and lays the trading page out as one page or not
+    /// at all, as a page of two tables takes no refusals.
+    void check_trade_refusals() {
+        const std::string own = games::supply::trade_refusals_file;
+        if (!has(own) || lfs_.contains(own))
+            return;
+        if (manifest_ && manifest_->format < gp::trade_refusals_format)
+            add(std::string(gp::manifest_file), "format",
+                "This pack has " + own + ", which needs pack format " +
+                    std::to_string(gp::trade_refusals_format) +
+                    ", but game.toml asks for an earlier format or for none. Set format = " +
+                    std::to_string(gp::trade_refusals_format) +
+                    " in game.toml. Without it an older starspeed would load the pack, ignore the "
+                    "file without saying so, and trade what the pack means to refuse.");
+        if (whole_ && numbers_read_) {
+            const auto& page = whole_->trading().page;
+            if (page && !page->page.layout.one_page)
+                add_warning(own, "(file)",
+                            std::string("None of the refusals in this file will happen. They "
+                                        "work only on a trading page with one table, and this "
+                                        "pack's ") +
+                                games::screens::trade_page_record_file +
+                                " has a table for each family of items. To use them, add "
+                                "\"one_page\": true to that file and remove the keys of the "
+                                "second page, or delete it to use the default page.");
         }
     }
 
