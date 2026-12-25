@@ -451,9 +451,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "captions_x": { "description": "The left of the room the lines of a caption are centred in, from the left of the cockpit's space.", "type": "integer", "minimum": 0, "maximum": 4096 },
-        "captions_y": { "description": "The top of a caption's upper line, from the top of the cockpit's space.", "type": "integer", "minimum": 0, "maximum": 4096 },
-        "captions_width": { "description": "The widest a line of it may be.", "type": "integer", "minimum": 1, "maximum": 4096 },
+        "captions_bottom": { "description": "Where a caption's lower line ends on the view screen, from the top of the cockpit's space.", "type": "integer", "minimum": 0, "maximum": 4096 },
         "letters_per_second": { "description": "A page stays for its letters at this rate, at least two seconds.", "type": "integer", "minimum": 1, "maximum": 100 },
         "connect_ticks": { "description": "The ticks from the hail to the first words.", "type": "integer", "minimum": 0, "maximum": 700 },
         "grow_ticks": { "description": "The ticks the call takes to fill the screen.", "type": "integer", "minimum": 0, "maximum": 700 },

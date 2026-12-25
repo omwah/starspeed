@@ -101,8 +101,9 @@ The captions' colours are palette entries, and 240 to 255 hold the program's own
 a hail places over the live cockpit, in place of leaving it. It needs `captions`, and a translator scene for the
 people hailed.
 
-The caller is shown on the view screen (the cockpit's window), with the captions along its foot, turning by
-themselves; the tug flies on, and the other keys are the cockpit's still. When the words are all said the caller waits.
+The view screen darkens and the caller comes up out of the dark on it (the cockpit's window), with the captions along
+its foot, broken into the same lines as at full screen and turning by themselves; the picture grows from there to the
+whole screen when the call is answered, and goes back the same way as it ends. Meanwhile the tug flies on, and the other keys are the cockpit's still. When the words are all said the caller waits.
 The hail key again, from the pilot's seat, takes the call to the whole screen, at the page it was showing, where the
 pages are turned and the choices made as in any talk with captions. There the keys are the talk's: Escape held, or the
 gamepad's east button, hangs up, as does Q at a tap, and P or Start opens the Pause menu (the actions

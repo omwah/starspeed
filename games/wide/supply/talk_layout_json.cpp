@@ -307,25 +307,22 @@ bool read_live_call(layout_reader& r, const json& in, layout& out) {
     if (!out.captions)
         return base.fail(where, "needs 'captions'");
     layout::live_call_look c;
-    const bool ok =
-        base.keys(*at,
-                  {"captions_x", "captions_y", "captions_width", "letters_per_second",
-                   "connect_ticks", "grow_ticks", "hold_ticks", "answer_words", "seat_words",
-                   "hang_up_words", "pause_words", "tap_words", "holding_words"},
-                  where) &&
-        base.number(*at, "captions_x", 0, far, c.captions_x, where) &&
-        base.number(*at, "captions_y", 0, far, c.captions_y, where) &&
-        base.number(*at, "captions_width", 1, far, c.captions_width, where) &&
-        base.number(*at, "letters_per_second", 1, 100, c.letters_per_second, where) &&
-        base.number(*at, "connect_ticks", 0, 700, c.connect_ticks, where) &&
-        base.number(*at, "grow_ticks", 0, 700, c.grow_ticks, where) &&
-        base.number(*at, "hold_ticks", 1, 700, c.hold_ticks, where) &&
-        base.words(*at, "answer_words", c.answer_words, where) &&
-        base.words(*at, "seat_words", c.seat_words, where) &&
-        base.words(*at, "hang_up_words", c.hang_up_words, where) &&
-        base.words(*at, "pause_words", c.pause_words, where) &&
-        base.words(*at, "tap_words", c.tap_words, where) &&
-        base.words(*at, "holding_words", c.holding_words, where);
+    const bool ok = base.keys(*at,
+                              {"captions_bottom", "letters_per_second", "connect_ticks",
+                               "grow_ticks", "hold_ticks", "answer_words", "seat_words",
+                               "hang_up_words", "pause_words", "tap_words", "holding_words"},
+                              where) &&
+                    base.number(*at, "captions_bottom", 0, far, c.captions_bottom, where) &&
+                    base.number(*at, "letters_per_second", 1, 100, c.letters_per_second, where) &&
+                    base.number(*at, "connect_ticks", 0, 700, c.connect_ticks, where) &&
+                    base.number(*at, "grow_ticks", 0, 700, c.grow_ticks, where) &&
+                    base.number(*at, "hold_ticks", 1, 700, c.hold_ticks, where) &&
+                    base.words(*at, "answer_words", c.answer_words, where) &&
+                    base.words(*at, "seat_words", c.seat_words, where) &&
+                    base.words(*at, "hang_up_words", c.hang_up_words, where) &&
+                    base.words(*at, "pause_words", c.pause_words, where) &&
+                    base.words(*at, "tap_words", c.tap_words, where) &&
+                    base.words(*at, "holding_words", c.holding_words, where);
     if (ok)
         out.call = std::move(c);
     return ok;
@@ -483,12 +480,11 @@ json talk_layout_to_json(const layout& l) {
                            {"review_line", c->review_line}};
     if (const auto& c = l.call)
         out["live_call"] = {
-            {"captions_x", c->captions_x},         {"captions_y", c->captions_y},
-            {"captions_width", c->captions_width}, {"letters_per_second", c->letters_per_second},
-            {"connect_ticks", c->connect_ticks},   {"grow_ticks", c->grow_ticks},
-            {"hold_ticks", c->hold_ticks},         {"answer_words", c->answer_words},
-            {"seat_words", c->seat_words},         {"hang_up_words", c->hang_up_words},
-            {"pause_words", c->pause_words},       {"tap_words", c->tap_words},
+            {"captions_bottom", c->captions_bottom}, {"letters_per_second", c->letters_per_second},
+            {"connect_ticks", c->connect_ticks},     {"grow_ticks", c->grow_ticks},
+            {"hold_ticks", c->hold_ticks},           {"answer_words", c->answer_words},
+            {"seat_words", c->seat_words},           {"hang_up_words", c->hang_up_words},
+            {"pause_words", c->pause_words},         {"tap_words", c->tap_words},
             {"holding_words", c->holding_words}};
     return out;
 }

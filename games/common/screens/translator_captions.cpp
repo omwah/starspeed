@@ -65,12 +65,29 @@ content::image soft_shade(int w, int h, int alpha) {
     return out;
 }
 
+void veil(render::renderer& r, const render::rect& area, content::rgb colour, int alpha) {
+    if (alpha <= 0 || area.w <= 0 || area.h <= 0)
+        return;
+    content::image one;
+    one.width = 1, one.height = 1;
+    one.format = content::pixel_format::rgba8;
+    one.pixels = {colour.r, colour.g, colour.b, static_cast<std::uint8_t>(std::min(alpha, 255))};
+    // (A picture of one pixel stretched is sampled to half way only: it is drawn twice as large
+    // and cut to the area.)
+    render::view inside;
+    inside.origin_x = area.x, inside.origin_y = area.y;
+    inside.max_x = area.w - 1, inside.max_y = area.h - 1;
+    r.draw_sprite_scaled(inside, 0, 0, 2 * area.w, 2 * area.h, one);
+}
+
 render::rect conversation_screen::choice_box(int k) const {
     return {choices_.x, choices_.y + k * choices_.h, choices_.w, choices_.h};
 }
 
 void conversation_screen::make_captions(const render::renderer& r) {
-    const auto* const look = captions();
+    // (Made too while the talk is shown elsewhere: a call has them on the view screen.)
+    const auto* const look =
+        tr_ && scene_ && tr_->layout.captions ? &*tr_->layout.captions : nullptr;
     if (!look || captions_of_ == menu_serial_ || runner_.finished())
         return;
     captions_of_ = menu_serial_;
@@ -103,40 +120,123 @@ void conversation_screen::hear_words() {
         transcript_.push_back({false, words});
 }
 
-void conversation_screen::open_at(const render::renderer& r, int letters) {
-    make_captions(r);
-    int before = 0;
-    for (caption_page_ = 0; caption_page_ + 1 < caption_pages(); ++caption_page_) {
-        int page = 0;
-        for (int i = caption_page_ * lines_of_a_caption;
-             i < std::min((caption_page_ + 1) * lines_of_a_caption,
-                          static_cast<int>(caption_lines_.size()));
-             ++i)
-            page += spoken_letters(caption_lines_[static_cast<std::size_t>(i)]);
-        if (before + page > letters)
-            break;
-        before += page;
-    }
+content::rgb conversation_screen::page_ground() const {
+    const int colour = tr_ ? tr_->layout.clear_colour : 0;
+    if (colour >= 240) // (the toolkit's own)
+        return ui::toolkit_colours()[static_cast<std::size_t>(colour - 240)];
+    if (scene_)
+        if (const auto& scene = scene_->image(); scene.pal)
+            return scene.pal->colors[static_cast<std::size_t>(colour)];
+    return {0, 0, 0};
 }
 
-void conversation_screen::draw_call_scene(render::renderer& r, const render::rect& area) const {
-    if (!tr_ || !scene_)
+void conversation_screen::draw_call_frame(render::renderer& r, const render::rect& window,
+                                          const render::rect& screen, int grown, int foot) {
+    if (!tr_ || !scene_ || !tr_->layout.captions)
         return;
+    const auto* const look = &*tr_->layout.captions;
+    make_captions(r);
+    // (The page's colours are the toolkit's: a cockpit's palette may have others there.)
+    ui::install_ui_palette(r);
+    const auto& l = tr_->layout;
+    // (The page's space is finer than the cockpit's: `k` of its units to one of the cockpit's.)
+    const int k = std::max(1, l.space.width / std::max(1, screen.w));
+    const auto between = [grown](int from, int to) { return from + (to - from) * grown / 256; };
+    const auto moved = [&](const render::rect& a, const render::rect& b) {
+        return render::rect{between(a.x, b.x), between(a.y, b.y), between(a.w, b.w),
+                            between(a.h, b.h)};
+    };
+    const auto ground = moved(window, screen);
+    veil(r, ground, page_ground(), 255);
+
+    // The scene: as large on the view screen as covers it, more cut off at the foot than at the
+    // head, where the speaker's face is; on the page, where the page has it.
     const auto& scene = scene_->image();
-    // (As large as covers the area, in proportion: what is over is cut off, more at the foot than
-    // at the head, where the speaker's face is.)
-    const bool by_width = static_cast<long long>(area.w) * scene.height >=
-                          static_cast<long long>(area.h) * scene.width;
-    const sprite_scale scale =
-        by_width ? sprite_scale{area.w, scene.width} : sprite_scale{area.h, scene.height};
-    const int w = scale.of(scene.width), h = scale.of(scene.height);
+    const bool by_width = static_cast<long long>(window.w) * scene.height >=
+                          static_cast<long long>(window.h) * scene.width;
+    const sprite_scale cover =
+        by_width ? sprite_scale{window.w, scene.width} : sprite_scale{window.h, scene.height};
+    const int cw = cover.of(scene.width), ch = cover.of(scene.height);
+    const auto s = moved({window.x + (window.w - cw) / 2, window.y + (window.h - ch) / 4, cw, ch},
+                         {screen.x + look->scene.x / k, screen.y + look->scene.y / k,
+                          scene.width / k, scene.height / k});
     render::view inside;
-    inside.origin_x = area.x, inside.origin_y = area.y;
-    inside.max_x = area.w - 1, inside.max_y = area.h - 1;
-    const int x = (area.w - w) / 2, y = (area.h - h) / 4;
-    r.draw_sprite_scaled(inside, x, y, w, h, scene);
+    inside.origin_x = ground.x, inside.origin_y = ground.y;
+    inside.max_x = ground.w - 1, inside.max_y = ground.h - 1;
+    r.draw_sprite_scaled(inside, s.x - ground.x, s.y - ground.y, s.w, s.h, scene);
     if (speaker_view_)
-        speaker_view_->draw(r, inside, x, y, scale);
+        speaker_view_->draw(r, inside, s.x - ground.x, s.y - ground.y,
+                            sprite_scale{s.w, scene.width});
+
+    // The bezel comes in from the edges.
+    const int top = between(0, look->bezel_top / k), edge = between(0, look->bezel_edge / k);
+    if (top > 0)
+        r.fill_rect({}, pen(look->bezel_colour), {ground.x, ground.y, ground.w, top});
+    if (edge > 0) {
+        r.fill_rect({}, pen(look->bezel_colour),
+                    {ground.x, ground.y + ground.h - edge, ground.w, edge});
+        r.fill_rect({}, pen(look->bezel_colour),
+                    {ground.x, ground.y + top, edge, ground.h - top - edge});
+        r.fill_rect({}, pen(look->bezel_colour),
+                    {ground.x + ground.w - edge, ground.y + top, edge, ground.h - top - edge});
+        outline(r, {ground.x + edge, ground.y + top, ground.w - 2 * edge, ground.h - top - edge},
+                look->bezel_line);
+    }
+
+    // The words and their shade.
+    content::font words = tr_->text_font, labels = tr_->label_font;
+    // (A finer finish of a face is for the page's size: here it would be drawn in its place.)
+    words.fine.reset(), labels.fine.reset();
+    words.detail = std::max(1, words.detail) * k;
+    labels.detail = std::max(1, labels.detail) * k;
+    const int line = look->line / k, high = labels.rows_in_units();
+    const auto write = [&](int x, int y, int colour, const content::font& font,
+                           const std::string& text) {
+        auto st = in_colour(colour);
+        r.draw_text({}, font, st, x, y, text);
+    };
+    const int from = caption_page_ * lines_of_a_caption;
+    const int shown = std::min(lines_of_a_caption, static_cast<int>(caption_lines_.size()) - from);
+    if (shown > 0) {
+        const int shade_top = foot - 2 * line - 14;
+        const auto shade = moved({window.x, shade_top, window.w, window.y + window.h - shade_top},
+                                 {screen.x + look->bezel_edge / k, screen.y + look->shade_top / k,
+                                  screen.w - 2 * (look->bezel_edge / k),
+                                  (look->shade_bottom - look->shade_top) / k});
+        if (shade_.width != shade.w || shade_.height != shade.h)
+            shade_ = soft_shade(shade.w, std::max(0, shade.h), look->shade_alpha);
+        r.draw_sprite({}, shade.x, shade.y, shade_);
+        const int bottom = between(foot, screen.y + look->bottom / k);
+        const int middle = screen.x + screen.w / 2;
+        for (int i = 0; i < shown; ++i) {
+            const auto& text = caption_lines_[static_cast<std::size_t>(from + i)];
+            write(middle - r.text_width(words, text) / 2, bottom - (shown - i) * line, look->colour,
+                  words, text);
+        }
+        if (caption_pages() > 1) {
+            const auto figure =
+                std::to_string(caption_page_ + 1) + "/" + std::to_string(caption_pages());
+            const int x = middle + (look->width / 2 + 24) / k,
+                      y = bottom - line + (line - high) / 2;
+            write(x, y, look->marks_colour, labels, figure);
+            if (caption_page_ + 1 < caption_pages())
+                ui::draw_arrow(r, {x + r.text_width(labels, figure) + 12 / k, y, high, high}, false,
+                               static_cast<render::color_index>(look->marks_colour));
+        }
+    }
+
+    // The speaker's name and the signal light, from the corner of the view screen to the bezel.
+    const int high_on_page = tr_->label_font.rows_in_units();
+    const int light_on_page = std::max(4, high_on_page / 2);
+    const int name_x = between(window.x + 12, screen.x + (look->bezel_edge + 16) / k);
+    const int name_y = between(window.y + 10, screen.y + (look->bezel_top - high_on_page) / 2 / k);
+    const int name_width = r.text_width(labels, speaker_);
+    const int light = light_on_page / k;
+    veil(r, {name_x - 6, name_y - 4, name_width + 16 / k + light + 12, high + 8}, {0, 0, 0},
+         200 * (256 - grown) / 256);
+    write(name_x, name_y, look->name_colour, labels, speaker_);
+    r.fill_rect({}, pen(look->light_colour),
+                {name_x + name_width + 16 / k, name_y + (high - light) / 2, light, light});
 }
 
 void conversation_screen::open_review(const render::renderer& r) {

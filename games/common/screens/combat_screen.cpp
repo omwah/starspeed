@@ -1868,8 +1868,6 @@ std::optional<screen_action> combat_screen::open_pause(screen_context& ctx) {
 
 void combat_screen::hold_call(std::unique_ptr<live_call> call) {
     call_ = std::move(call);
-    if (call_)
-        call_->set_space(assets_.layout.space.width);
 }
 
 void combat_screen::take_ship_back(const combat::ship_holder& ship, int missiles) {
@@ -3008,11 +3006,8 @@ void combat_screen::draw_call(screen_context& ctx) {
     if (!call_ || sim_->viewpoint() != 0 || !looks_ahead() || cinematic_shown() >= 0 || dying_ >= 0)
         return;
     const auto& w = assets_.layout.window;
-    live_call::pens pens;
-    pens.text = palette_.text, pens.dim = palette_.dim;
-    pens.highlight = palette_.highlight, pens.frame = palette_.frame;
     call_->draw_over(ctx, {w.x, w.y, w.w, w.h},
-                     {0, 0, assets_.layout.space.width, assets_.layout.space.height}, pens);
+                     {0, 0, assets_.layout.space.width, assets_.layout.space.height});
 }
 
 void combat_screen::draw(screen_context& ctx) {

@@ -127,11 +127,12 @@ TEST(long_ebb_live_call, a_call_is_answered_at_full_screen_and_leaves_the_same_c
     g.press_key("key:o");
     ASSERT_TRUE(g.until(live_call::state::full));
     EXPECT_FALSE(cockpit->captures_mouse());
-    for (int step = 0; step < 40 && g.call(); ++step) {
+    for (int step = 0; step < 40 && g.call() && g.call()->talking(); ++step) {
         const auto offers = g.call()->talk()->offers();
         g.call()->talk()->pick(offers.empty() ? 0 : offers.size() - 1);
         g.run(12);
     }
+    g.run(120); // (the picture goes away)
     EXPECT_EQ(g.call(), nullptr) << "the talk has ended";
     EXPECT_EQ(g.cockpit(), cockpit) << "and the cockpit is the one the call was held in";
     EXPECT_EQ(g.talks_open(), 0);
@@ -168,7 +169,9 @@ TEST(long_ebb_live_call, escape_tapped_does_nothing_and_held_hangs_up) {
     g.hold("key:escape");
     g.run(20);
     EXPECT_EQ(g.where(), live_call::state::full);
-    g.run(40);
+    g.run(20);
+    EXPECT_EQ(g.where(), live_call::state::closing) << "the picture goes back to the view screen";
+    g.run(100);
     EXPECT_EQ(g.call(), nullptr);
     EXPECT_EQ(g.cockpit(), cockpit) << "the key still held does not open the pause";
     EXPECT_EQ(g.talks_open(), 0);
@@ -207,6 +210,8 @@ TEST(long_ebb_live_call, q_hangs_up_only_on_a_fresh_press_at_full_screen) {
     ASSERT_EQ(g.where(), live_call::state::full);
     g.press_key("key:q");
     g.run(2);
+    EXPECT_EQ(g.where(), live_call::state::closing);
+    g.run(120);
     EXPECT_EQ(g.call(), nullptr);
 }
 
@@ -359,37 +364,35 @@ TEST(long_ebb_live_call, pictures) {
         const auto who = std::to_string(species);
         int frame = 0;
         const auto film = [&](int ticks) {
-            for (int tick = 0; tick < ticks; tick += 3) {
-                g.run(3);
+            for (int tick = 0; tick < ticks; ++tick) {
+                g.run(1);
                 if (species == vellid)
                     keep(g, "frame_" + std::to_string(10000 + frame++));
             }
         };
-        film(60);
+        film(30);
         g.press_key("key:o");
-        film(18);
+        film(12);
         keep(g, who + "_1_connecting");
-        film(90);
+        film(150);
         keep(g, who + "_2_speaking");
-        for (int tick = 0; tick < 6000 && g.where() != live_call::state::waiting; tick += 3) {
-            if (tick < 600)
-                film(3);
-            else
-                g.run(3);
-        }
+        for (int tick = 0; tick < 6000 && g.where() != live_call::state::waiting; ++tick)
+            g.run(1);
+        film(40);
         keep(g, who + "_3_waiting");
         g.press_key("key:o");
-        film(15);
+        film(16);
         keep(g, who + "_4_growing");
-        film(120);
+        film(60);
         keep(g, who + "_5_full");
         g.hold("key:escape");
         film(21);
         keep(g, who + "_6_holding");
-        film(60);
+        film(20);
         g.let_go("key:escape");
-        film(90);
-        keep(g, who + "_7_hung_up");
+        film(30);
+        keep(g, who + "_7_going");
+        film(60);
     }
 }
 

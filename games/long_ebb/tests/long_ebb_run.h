@@ -443,7 +443,7 @@ inline bool new_game(games::headless_run& walk) {
 inline games::screens::conversation_screen* talk_in_progress(games::session& session) {
     auto* top = session.screens().top();
     if (auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(top);
-        cockpit && cockpit->call())
+        cockpit && cockpit->call() && cockpit->call()->talking())
         return cockpit->call()->talk();
     if (auto* const wrapped = dynamic_cast<games::common::then_screen*>(top))
         top = wrapped->inner();

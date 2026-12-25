@@ -275,6 +275,9 @@ private:
 /// captions are written over.
 content::image soft_shade(int w, int h, int alpha);
 
+/// Draws `colour` over `area`, of which `alpha` (0 to 255) shows: a fade to it or from it.
+void veil(render::renderer& r, const render::rect& area, content::rgb colour, int alpha);
+
 class conversation_screen final : public screen {
 public:
     std::string_view name() const override { return "talk"; }
@@ -465,11 +468,29 @@ public:
     }
     /// The words shown now are kept for the review, as words shown with captions are.
     void hear_words();
-    /// Puts the captions at the page that holds the letter after the first `letters` of the words
-    /// shown (a call that goes to full screen opens at the page it was showing).
-    void open_at(const render::renderer& r, int letters);
-    /// Draws the scene and the speaker alone, filling `area` and no further.
-    void draw_call_scene(render::renderer& r, const render::rect& area) const;
+    /// Shows the page `page` of the captions (a call that goes to full screen opens at the page it
+    /// was showing).
+    void show_caption_page(const render::renderer& r, int page) {
+        make_captions(r);
+        caption_page_ = std::clamp(page, 0, std::max(0, caption_pages() - 1));
+    }
+    /// The captions' lines for what is said now, broken as the full screen breaks them.
+    const std::vector<std::string>& captions_now(const render::renderer& r) {
+        make_captions(r);
+        return caption_lines_;
+    }
+    /// Draws the call on its way from the view screen (`grown` 0: in `window`, part of the
+    /// cockpit's space `screen`) to the talk's own page of captions (`grown` 256: all of
+    /// `screen`), in the cockpit's space. On the view screen a caption's lower line ends at
+    /// `foot`.
+    void draw_call_frame(render::renderer& r, const render::rect& window,
+                         const render::rect& screen, int grown, int foot);
+    /// Where the replies of the page of captions stand, and the colour of the page under them.
+    render::rect replies_area() const {
+        return {choices_.x, choices_.y, choices_.w,
+                choices_.h * static_cast<int>(answers_.items().size())};
+    }
+    content::rgb page_ground() const;
     /// Ends the talk's tune, or has it begin again at the next tick.
     void stop_tune(screen_context& ctx) const {
         if (tune_started_ && tune_after_ != 0)

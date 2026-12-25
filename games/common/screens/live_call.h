@@ -29,6 +29,7 @@ public:
         waiting,    ///< an answer is wanted
         growing,    ///< it goes to full screen
         full,       ///< the whole screen, and the keys, are the talk's
+        closing,    ///< hung up or run out: the picture goes away
         ended,
     };
     /// What the call asked for at a tick.
@@ -62,15 +63,20 @@ public:
     /// where it was saved so (a save is no way back to the view screen).
     void reopen(bool full);
     /// Whether the keys and the pointer are the call's, and the cockpit flies with none.
-    bool holds_input() const { return state_ == state::growing || state_ == state::full; }
-    bool full_screen() const { return state_ == state::full; }
+    bool holds_input() const {
+        return state_ == state::growing || state_ == state::full || state_ == state::closing;
+    }
+    bool full_screen() const {
+        return state_ == state::full ||
+               (state_ == state::closing && from_full_ && ticks_ < words_fade_ticks);
+    }
+    /// Whether the talk is still being had (not on its way out or gone).
+    bool talking() const { return state_ != state::closing && state_ != state::ended; }
     bool over() const { return state_ == state::ended; }
     /// The talk (null once it has ended).
     const conversation_screen* talk() const;
     conversation_screen* talk();
 
-    /// The width of the cockpit's space, which the lettering's size is taken from.
-    void set_space(int width) { cockpit_width_ = width; }
     const talk_layout::live_call_look& look() const { return look_; }
 
     /// The key that called is pressed again, from the pilot's seat: the call is taken full screen.
@@ -90,14 +96,9 @@ public:
     /// leaves it; told once.
     bool take_input_break() { return std::exchange(input_break_, false); }
 
-    /// The colours the call is drawn in on the view screen.
-    struct pens {
-        render::color_index ground = 0, text = 0, dim = 0, highlight = 0, frame = 0;
-    };
     /// Draws the call on the view screen: `window` is the cockpit's window, `screen` the whole of
-    /// the cockpit's space (it grows from the one to the other).
-    void draw_over(ui::screen_context& ctx, const render::rect& window, const render::rect& screen,
-                   const pens& colours);
+    /// the cockpit's space (the picture grows from the one to the other, and shrinks back).
+    void draw_over(ui::screen_context& ctx, const render::rect& window, const render::rect& screen);
     /// Draws the call at full screen, in the talk's own space.
     void draw_full(ui::screen_context& ctx);
 
@@ -110,6 +111,13 @@ private:
     void shown(const std::string& words);
     void wrap(const render::renderer& r);
     void end(ui::screen_context* silence);
+    /// Begins the going of the picture, after which the call has ended.
+    void close();
+    /// The picture coming up on the view screen (`tick` from 0 to `connect_ticks`), and going.
+    void draw_coming(render::renderer& r, const render::rect& window, const render::rect& screen,
+                     int tick);
+    /// The ticks the replies and the keys take to come up on the full screen, and to go.
+    static constexpr int words_fade_ticks = 12;
     void go_full(const render::renderer& r);
     int pages() const;
     int page_time() const;
@@ -128,9 +136,7 @@ private:
     bool wrap_due_ = false;
     int page_ = 0, page_ticks_ = 0;
     bool go_on_ = false;    ///< the only answer is to go on, and it is given
-    content::font letters_; ///< the speaker's lettering, at the cockpit's size
-    content::image shade_;
-    int cockpit_width_ = 960;
+    bool from_full_ = false; ///< the call is closing from the full screen
     // Hanging up by the held key.
     bool holding_ = false;
     int held_ = 0, tapped_ = 0;

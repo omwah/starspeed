@@ -3,7 +3,6 @@
 
 #include "games/common/audio/cue_names.h"
 #include "games/common/screens/screens.h"
-#include "games/common/ui/talk_boxes.h"
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
@@ -87,21 +86,13 @@ void live_call::shown(const std::string& words) {
         state_ = state::speaking, ticks_ = 0;
 }
 
-// The words wrapped in the speaker's lettering at the size it has at full screen.
+// (The words are broken as the full screen breaks them, so that they do not move to other lines
+// as the call takes the screen.)
 void live_call::wrap(const render::renderer& r) {
     auto* const conversation = talk();
     if (!conversation || !std::exchange(wrap_due_, false))
         return;
-    if (const auto* const shown_in = conversation->shown_translator()) {
-        letters_ = shown_in->text_font;
-        // (The talk's space is finer than the cockpit's: the same lettering is as large on the
-        // picture where a unit of the cockpit's holds as many of its pixels.)
-        const int cockpit_width = std::max(1, cockpit_width_);
-        letters_.detail =
-            std::max(1, letters_.detail) *
-            std::max(1, (shown_in->layout.space.width + cockpit_width / 2) / cockpit_width);
-    }
-    lines_ = ui::wrap_text(r, letters_, words_, look_.captions_width);
+    lines_ = conversation->captions_now(r);
     conversation->hear_words();
 }
 
@@ -134,13 +125,8 @@ void live_call::go_full(const render::renderer& r) {
     input_break_ = true;
     go_on_ = false;
     if (auto* const conversation = talk()) {
-        // (It opens at the page being shown: the letters said before it.)
-        int letters = 0;
-        for (std::size_t i = 0;
-             i < std::min(lines_.size(), static_cast<std::size_t>(page_) * lines_of_a_page); ++i)
-            letters += spoken_letters(lines_[i]);
         conversation->set_presenter(nullptr);
-        conversation->open_at(r, letters);
+        conversation->show_caption_page(r, page_);
     }
 }
 
@@ -215,13 +201,23 @@ live_call::step live_call::update(ui::screen_context& ctx) {
     case state::full:
         take_full_keys(ctx, out);
         if (hung_up_) {
-            end(&ctx);
+            if (auto* const conversation = talk())
+                conversation->stop_tune(ctx);
             ctx.play(cues::call_hung_up);
+            close();
             return out;
         }
         if (out.pause)
             return out;
         break;
+    case state::closing: {
+        // (The words go, the picture shrinks to the view screen, and there goes out, at twice the
+        // pace it came.)
+        const int shrink = from_full_ ? words_fade_ticks + look_.grow_ticks : 0;
+        if (ticks_ >= shrink + (look_.connect_ticks + 1) / 2)
+            end(nullptr);
+        return out;
+    }
     case state::waiting:
     case state::ended:
         break;
@@ -246,12 +242,21 @@ live_call::step live_call::talk_step(ui::screen_context& ctx, step out, bool jus
     }
     // (A talk that ran to its end has stopped its own tune.)
     if (asked.over)
-        end(nullptr);
+        close();
     return out;
 }
 
+void live_call::close() {
+    from_full_ = state_ == state::full;
+    if (from_full_)
+        input_break_ = true;
+    holding_ = false;
+    state_ = state::closing;
+    ticks_ = 0;
+}
+
 void live_call::end(ui::screen_context* silence) {
-    if (state_ == state::full)
+    if (state_ == state::full || state_ == state::closing)
         input_break_ = true;
     if (auto* const conversation = talk(); conversation && silence)
         conversation->stop_tune(*silence);
@@ -281,60 +286,63 @@ void live_call::uncovered() {
         conversation->restart_tune();
 }
 
-void live_call::draw_over(ui::screen_context& ctx, const render::rect& window,
-                          const render::rect& screen, const pens& colours) {
+// The picture comes up: the view screen darkens over space, and the picture comes out of the dark.
+void live_call::draw_coming(render::renderer& r, const render::rect& window,
+                            const render::rect& screen, int tick) {
     auto* const conversation = talk();
-    if (!conversation || state_ == state::ended || state_ == state::full)
+    const int all = std::max(1, look_.connect_ticks), dark = std::max(1, all * 2 / 5);
+    if (tick < dark) {
+        veil(r, window, {0, 0, 0}, 255 * tick / dark);
+        return;
+    }
+    conversation->draw_call_frame(r, window, screen, 0, look_.captions_bottom);
+    veil(r, window, {0, 0, 0}, 255 - 255 * (tick - dark) / std::max(1, all - dark));
+}
+
+void live_call::draw_over(ui::screen_context& ctx, const render::rect& window,
+                          const render::rect& screen) {
+    auto* const conversation = talk();
+    if (!conversation || state_ == state::ended || full_screen())
         return;
     auto& r = ctx.renderer;
     wrap(r);
-    // The picture: the whole window; opening from a line across its middle, and growing from it to
-    // the whole screen.
-    render::rect area = window;
-    if (state_ == state::connecting) {
-        area.h = std::max(2, window.h * std::min(ticks_, look_.connect_ticks) /
-                                 std::max(1, look_.connect_ticks));
-        area.y = window.y + (window.h - area.h) / 2;
-    } else if (state_ == state::growing) {
-        const int of = std::max(1, look_.grow_ticks), at = std::min(ticks_, of);
-        const auto between = [&](int from, int to) { return from + (to - from) * at / of; };
-        area = {between(window.x, screen.x), between(window.y, screen.y),
-                between(window.w, screen.w), between(window.h, screen.h)};
-    }
-    r.fill_rect({}, pen(colours.ground), area);
-    conversation->draw_call_scene(r, area);
-    if (state_ == state::connecting || state_ == state::growing)
+    // (Eased: from 0 to 256 with no sudden start or stop.)
+    const auto eased = [this](int tick) {
+        const int of = std::max(1, look_.grow_ticks);
+        const int t = std::clamp(tick, 0, of) * 256 / of;
+        return t * t * (3 * 256 - 2 * t) / (256 * 256);
+    };
+    const int foot = look_.captions_bottom;
+    switch (state_) {
+    case state::connecting:
+        draw_coming(r, window, screen, ticks_);
         return;
-    const auto& small = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
-    const int high = small.rows_in_units();
-    // The speaker's name and the signal light.
-    const int name_width = r.text_width(small, told_.speaker);
-    r.fill_rect({}, pen(colours.ground), {area.x + 6, area.y + 6, name_width + 28, high + 8});
-    write(r, small, area.x + 12, area.y + 10, colours.text, colours.ground, told_.speaker);
-    r.fill_rect({}, pen(colours.highlight),
-                {area.x + 20 + name_width, area.y + 8 + high / 2, 7, 7});
+    case state::growing:
+        conversation->draw_call_frame(r, window, screen, eased(ticks_), foot);
+        return;
+    case state::closing: {
+        const int shrunk = from_full_ ? words_fade_ticks + look_.grow_ticks : 0;
+        if (ticks_ < shrunk)
+            conversation->draw_call_frame(
+                r, window, screen, eased(look_.grow_ticks - (ticks_ - words_fade_ticks)), foot);
+        else
+            draw_coming(r, window, screen, look_.connect_ticks - 2 * (ticks_ - shrunk));
+        return;
+    }
+    default:
+        break;
+    }
+    conversation->draw_call_frame(r, window, screen, 0, foot);
     // An answer is wanted: its word, blinking.
     if (state_ == state::waiting && (age_ / (ticks_per_second / 2)) % 2 == 0) {
+        const auto& small = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+        const int high = small.rows_in_units();
         const int width = r.text_width(small, look_.answer_words);
-        const int x = area.x + area.w - width - 18;
-        r.fill_rect({}, pen(colours.ground), {x, area.y + 6, width + 12, high + 8});
-        write(r, small, x + 6, area.y + 10, colours.highlight, colours.ground, look_.answer_words);
-    }
-    // The captions, over a soft shade at the window's foot.
-    if (lines_.empty())
-        return;
-    const int line = letters_.rows_in_units() + 2;
-    const int top = look_.captions_y - line;
-    const int deep = std::max(0, area.y + area.h - top);
-    if (shade_.width != area.w || shade_.height != deep)
-        shade_ = soft_shade(area.w, deep, 205);
-    r.draw_sprite({}, area.x, top, shade_);
-    const std::size_t from = static_cast<std::size_t>(page_) * lines_of_a_page;
-    for (std::size_t i = 0; i < lines_of_a_page && from + i < lines_.size(); ++i) {
-        const auto& text = lines_[from + i];
-        write(r, letters_,
-              look_.captions_x + (look_.captions_width - r.text_width(letters_, text)) / 2,
-              look_.captions_y + static_cast<int>(i) * line, colours.text, colours.ground, text);
+        const int x = window.x + window.w - width - 18;
+        veil(r, {x, window.y + 6, width + 12, high + 8}, {0, 0, 0}, 200);
+        render::text_style words;
+        words.fg = static_cast<render::color_index>(252); // (the toolkit's highlight)
+        r.draw_text({}, small, words, x + 6, window.y + 10, look_.answer_words);
     }
 }
 
@@ -368,6 +376,14 @@ void live_call::draw_full(ui::screen_context& ctx) {
         write(r, font, box.x + 12, y, static_cast<render::color_index>(look.name_colour),
               static_cast<render::color_index>(look.bezel_colour), look_.holding_words);
     }
+    // (The replies and the keys come up once the picture has the screen, and go before it
+    // leaves.)
+    const int shows =
+        state_ == state::closing ? words_fade_ticks - ticks_ : std::min(ticks_, words_fade_ticks);
+    const int hidden = 255 - 255 * shows / words_fade_ticks;
+    veil(r, conversation->replies_area(), conversation->page_ground(), hidden);
+    veil(r, {x - 4, 1, shown_in->layout.space.width - look.bezel_edge - x + 4, look.bezel_top - 2},
+         r.palette().colors[static_cast<std::size_t>(look.bezel_colour)], hidden);
 }
 
 } // namespace starspeed::games::screens
