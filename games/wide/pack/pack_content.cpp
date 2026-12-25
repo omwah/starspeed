@@ -17,6 +17,7 @@
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/cockpit_content_json.h"
 #include "games/wide/supply/dialogue_json.h"
+#include "games/wide/supply/encounter_base.h"
 #include "games/wide/supply/flipbook_scene.h"
 #include "games/wide/supply/hit_boxes_json.h"
 #include "games/wide/supply/mesh_content.h"
@@ -478,7 +479,8 @@ public:
                 return std::unexpected(read.error());
             encounters_.push_back(std::move(*read));
         }
-        return {};
+        // (An improved version stands in for its original, under the original's name.)
+        return supply::replace_improved(encounters_);
     }
     /// Reads the boxes of the pack's 3D scenes, `layouts/boxes.json`, if the pack gives them.
     core::result<void> read_boxes_layout() {

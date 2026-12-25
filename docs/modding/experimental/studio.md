@@ -111,7 +111,8 @@ cannot make a new conversation or edit a call's settings.
 |---|---|
 | `encounter.list`, `encounter.show name=N` | the encounters; one of them, whether the studio may change it, and what the checker says of it |
 | `encounter.options` | what one can name: systems, species and their kinds of ship, the ship's bays |
-| `encounter.new name=N at=SYSTEM`, `encounter.copy name=N to=M` | a new one; a copy |
+| `encounter.new name=N at=SYSTEM`, `encounter.copy name=N to=M` | a new one; a copy, which is another encounter |
+| `encounter.improve name=N`, `encounter.merge name=M`, `encounter.seen_new name=M` | an improved version of a hand-written one; takes what changed in the original; says you have looked |
 | `encounter.set name=N values={...}` | any member but the ships; `player`, `keeps` and `bodies` are merged, and `null` takes a member away |
 | `encounter.add_ship name=N species=S kind=K place=[x,y,z]` | one more ship, with `heading` and `pitch` if wanted |
 | `encounter.set_ship name=N ship=1 values={...}`, `encounter.remove_ship name=N ship=1` | ships are counted from 1, as the checker counts them |
@@ -119,8 +120,21 @@ cannot make a new conversation or edit a call's settings.
 | `render encounter=N out=FILE.png` | the cockpit as the game draws it, 140 ticks in |
 
 The studio changes an encounter only if it wrote the file: it says so under the key `_studio`, with a checksum of the
-rest. A file written or changed by hand is only read; `encounter.copy` makes one the studio can change. To try one, run
-`starspeed --data <pack> --encounter N`.
+rest. A file written or changed by hand is only read. To try one, run `starspeed --data <pack> --encounter N`.
+
+To change what a hand-written encounter does, make an improved version of it: `encounter.improve name=N`
+(**Improve this one**). It is a full copy, `encounters/N_improved.json` (or the name given with `to=`), that
+[stands in for the original](encounters.md#improved-versions): the game plays it under the original's name, so a
+`"once"` encounter cannot happen twice. The original is not touched, and the version copied is kept beside yours
+as `N_improved.json.base`. (`encounter.copy` instead makes a new encounter, which happens beside the original.)
+
+When the original has changed since, `starspeed-pack check` and `encounter.show` say so and name the parts that
+changed. `encounter.merge` (**Merge the original's changes**) goes part by part: each member of the encounter, and
+each member of `player`, `keeps` and `bodies`. What you did not touch takes the original's, what only you changed
+stays, and what both changed stays yours and is listed. The ships are merged as one list. `encounter.show` and the
+window say beforehand what it would do, and `undo` takes it back. Or copy what you want by hand and run
+`encounter.seen_new` (**I have looked at the changes**), so that the newer original is the one compared with. To go
+back to the original, `undo`, or delete your file and its `.base` yourself: the studio takes no file away.
 
 ```
 starspeed-studio my-pack encounter.new name=ambush at=Margin

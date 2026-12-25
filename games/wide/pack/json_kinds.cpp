@@ -123,7 +123,8 @@ const written_kind written[] = {
     {"place encounter", "an encounter at a place", "encounter.schema.json", "encounters/*.json",
      false, "at", "",
      "at when:array chance:integer repeat priority:integer speaks:string player:object "
-     "begins notice:string ships:objects bodies:object keeps:object",
+     "begins notice:string ships:objects bodies:object keeps:object "
+     "improves:string base_print:string",
      false, true},
     {"cinematic layout", "the views from outside", "cinematic.schema.json",
      "layouts/cinematic.json", false, "", "",

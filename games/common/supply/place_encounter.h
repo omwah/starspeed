@@ -38,7 +38,10 @@ struct encounter_start {
 };
 
 struct place_encounter {
-    std::string name;            ///< the file's name
+    std::string name;            ///< the file's name; an improved version's is its original's
+    std::string file;            ///< the file's own name, where it differs from `name`
+    std::string improves;        ///< the encounter this is an improved version of (may be empty)
+    std::string base_print;      ///< which version of that one it was copied from (may be empty)
     std::vector<std::string> at; ///< the systems it can be met at, by name
     std::vector<dialog::condition> when;
     int chance = 100;    ///< percent, for each arrival

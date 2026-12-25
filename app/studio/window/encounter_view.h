@@ -43,6 +43,7 @@ private:
     enum class drag { none, move, turn, pan };
 
     void list_panel();
+    void link_panel();
     void map_panel();
     /// One view of the map: from above (`side` false) or from the side.
     void map(bool side, ImVec2 size);
