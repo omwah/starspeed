@@ -35,12 +35,6 @@
       ],
       "state": "hand_over"
     },
-    {"when": [{"var": "have.tide_chart", "op": ">=", "value": 1}, {"var": "have.keel_weld", "op": ">=", "value": 1}], "state": "status_two"},
-    {"when": [{"var": "have.tide_chart", "op": ">=", "value": 1}, {"var": "have.wake_line", "op": ">=", "value": 1}], "state": "status_two"},
-    {"when": [{"var": "have.keel_weld", "op": ">=", "value": 1}, {"var": "have.wake_line", "op": ">=", "value": 1}], "state": "status_two"},
-    {"when": [{"var": "have.tide_chart", "op": ">=", "value": 1}], "state": "status_one"},
-    {"when": [{"var": "have.keel_weld", "op": ">=", "value": 1}], "state": "status_one"},
-    {"when": [{"var": "have.wake_line", "op": ">=", "value": 1}], "state": "status_one"},
     {"state": "status"}
   ],
   "states": {
@@ -90,80 +84,20 @@
           "effects": [{"var": "ebb.sheltered_by", "set": 4}]
         }
       ],
-      "choices": [{"target": "$end"}]
+      "choices": [{"target": "leaving"}]
     },
-    "status_one": {
-      "node": 9,
-      "remember": true,
-      "list": [
-        {"text": 2, "target": "days"},
-        {"text": 3, "target": "fuelled", "actions": ["ebb:refuel"]},
-        {
-          "text": 6,
-          "when": [
-            {"var": "species.2.treaty", "op": ">=", "value": 1},
-            {"var": "have.tide_chart", "op": ">=", "value": 1}
-          ],
-          "target": "shelter",
-          "effects": [{"var": "ebb.sheltered_by", "set": 2}]
-        },
-        {
-          "text": 7,
-          "when": [
-            {"var": "species.3.treaty", "op": ">=", "value": 1},
-            {"var": "have.keel_weld", "op": ">=", "value": 1}
-          ],
-          "target": "shelter",
-          "effects": [{"var": "ebb.sheltered_by", "set": 3}]
-        },
-        {
-          "text": 8,
-          "when": [
-            {"var": "species.4.treaty", "op": ">=", "value": 1},
-            {"var": "have.wake_line", "op": ">=", "value": 1}
-          ],
-          "target": "shelter",
-          "effects": [{"var": "ebb.sheltered_by", "set": 4}]
-        }
-      ],
-      "choices": [{"target": "$end"}]
+    "leaving": {
+      "switch": [
+        {"when": [{"var": "have.tide_chart", "op": ">=", "value": 1}, {"var": "have.keel_weld", "op": "==", "value": 0}, {"var": "have.wake_line", "op": "==", "value": 0}], "target": "farewell_one"},
+        {"when": [{"var": "have.tide_chart", "op": "==", "value": 0}, {"var": "have.keel_weld", "op": ">=", "value": 1}, {"var": "have.wake_line", "op": "==", "value": 0}], "target": "farewell_one"},
+        {"when": [{"var": "have.tide_chart", "op": "==", "value": 0}, {"var": "have.keel_weld", "op": "==", "value": 0}, {"var": "have.wake_line", "op": ">=", "value": 1}], "target": "farewell_one"},
+        {"when": [{"var": "have.tide_chart", "op": ">=", "value": 1}, {"var": "have.keel_weld", "op": ">=", "value": 1}, {"var": "have.wake_line", "op": "==", "value": 0}], "target": "farewell_two"},
+        {"when": [{"var": "have.tide_chart", "op": ">=", "value": 1}, {"var": "have.keel_weld", "op": "==", "value": 0}, {"var": "have.wake_line", "op": ">=", "value": 1}], "target": "farewell_two"},
+        {"when": [{"var": "have.tide_chart", "op": "==", "value": 0}, {"var": "have.keel_weld", "op": ">=", "value": 1}, {"var": "have.wake_line", "op": ">=", "value": 1}], "target": "farewell_two"}
+      ]
     },
-    "status_two": {
-      "node": 10,
-      "remember": true,
-      "list": [
-        {"text": 2, "target": "days"},
-        {"text": 3, "target": "fuelled", "actions": ["ebb:refuel"]},
-        {
-          "text": 6,
-          "when": [
-            {"var": "species.2.treaty", "op": ">=", "value": 1},
-            {"var": "have.tide_chart", "op": ">=", "value": 1}
-          ],
-          "target": "shelter",
-          "effects": [{"var": "ebb.sheltered_by", "set": 2}]
-        },
-        {
-          "text": 7,
-          "when": [
-            {"var": "species.3.treaty", "op": ">=", "value": 1},
-            {"var": "have.keel_weld", "op": ">=", "value": 1}
-          ],
-          "target": "shelter",
-          "effects": [{"var": "ebb.sheltered_by", "set": 3}]
-        },
-        {
-          "text": 8,
-          "when": [
-            {"var": "species.4.treaty", "op": ">=", "value": 1},
-            {"var": "have.wake_line", "op": ">=", "value": 1}
-          ],
-          "target": "shelter",
-          "effects": [{"var": "ebb.sheltered_by", "set": 4}]
-        }
-      ],
-      "choices": [{"target": "$end"}]
-    },
+    "farewell_one": {"node": 9, "continue": "$end"},
+    "farewell_two": {"node": 10, "continue": "$end"},
     "days": {
       "node": 4,
       "figures": ["ebb.day_tens", "ebb.day_ones", "ebb.left_tens", "ebb.left_ones"],

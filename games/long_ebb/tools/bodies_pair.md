@@ -430,7 +430,7 @@ and the owner's picture of her with her sails out:
    wound, an eight-sided port in a dark collar 1,326 units across with a hatch of four
    leaves 884 across, a lamp along each side of the collar and a panel of two lamps before it and abaft it. The
    tug (1,040 by 430 by 373) lies alongside it. The hall the tug flew into under her first shape is gone. The
-   Warden's "Good, you made it up from the airlock" is the story's word for it (the owner's, of 2026-12-11; the
+   Warden's "You made it up from the airlock" is the story's word for it (the owner's, of 2026-12-11; the
    line said "the tug bay" before).
 6. The four bells stand as a cross, one above, one below and one to each side, so that three show from her side
    and three from above, as the board draws them; the board's notes, the story and the ending give her four.
