@@ -276,11 +276,14 @@ void world::curve(int slot, const vec64& to, const std::optional<vec64>& leaving
     t.what = place_track::kind::curve;
     t.from = e->at;
     t.points = {held_place(to)};
-    t.leaving = leaving ? *leaving : going(slot, now);
+    // Where the body is was found at the tick last stepped to, which is the one before `now` for
+    // a script's call: the curve begins then, and still ends `ticks` after `now`, so that a body
+    // that is moving does not stand still for a tick at the join.
+    t.begun = std::min(stepped_, now);
+    t.leaving = leaving ? *leaving : going(slot, t.begun);
     t.arriving = arriving;
-    t.ticks = std::max<std::int64_t>(ticks, 1);
+    t.ticks = std::max<std::int64_t>(ticks, 1) + (now - t.begun);
     t.nose = nose;
-    t.begun = now;
     e->place = std::move(t);
 }
 

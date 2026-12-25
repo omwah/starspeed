@@ -149,8 +149,10 @@ M.register{
 M.register{
   name = "starspeed.coast", version = 1, title = "Go on as it goes",
   params = {},
-  run = function(s, body)
-    body:velocity(body:going())
+  run = function(s, body, p, ticks)
+    local at, v, to = body:where(), body:going(), {}
+    for k = 1, 3 do to[k] = at[k] + v[k] * ticks // ticks_a_second end
+    body:move{ to = to, ticks = ticks, arrive = v }
   end,
 }
 

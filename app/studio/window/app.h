@@ -38,17 +38,28 @@ std::string track_name(const timeline_track& track);
 
 /// What is chosen, and so what the inspector shows.
 struct selection {
-    enum class kind { nothing, body, camera, call, asset };
+    enum class kind { nothing, body, camera, call, asset, clip };
     kind what = kind::nothing;
     std::string name;      ///< a body's or camera's id, an asset's path in the pack
     std::size_t track = 0; ///< a call's place in the timeline
     std::size_t item = 0;
+    std::int64_t clip = 0; ///< a timeline clip's number
 };
 
 struct scene_entry {
     std::string name;
     std::string script;    ///< empty: no script registers it
     std::string script_is; ///< whose the script is
+};
+
+/// A clip of the playlist held by the pointer: moved, or its end drawn out.
+struct clip_drag {
+    std::int64_t clip = 0; ///< 0: none
+    bool resize = false;
+    double at = 0, beats = 0; ///< as they are when let go
+    std::string row;          ///< the row it is over
+    float from = 0;           ///< where the pointer took it
+    bool moved = false;
 };
 
 /// A picture as the window draws it.
@@ -91,6 +102,15 @@ public:
     void play_or_pause();
     void play_in_game();
 
+    // ---- timeline scenes (editor.cpp) -------------------------------------------------------
+    /// The timeline of the scene shown (null: the scene is none the studio can change).
+    const json& timeline_model() const { return model_; }
+    /// Changes the timeline by a command (its `scene` is filled in) and shows the change.
+    std::optional<json> edit(const std::string& command, json args);
+    /// Makes a timeline scene `name`, with the set of the scene `from` (empty: an empty one),
+    /// saves it and opens it.
+    bool new_timeline(const std::string& name, const std::string& from);
+
     fonts font;
 
 private:
@@ -113,6 +133,14 @@ private:
     void inspector();
     void playlist();
     void close_question();
+    // editor.cpp
+    void read_model();
+    void timeline_playlist();
+    void clip_inspector();
+    void new_scene_question();
+    void add_menu(const std::string& row, double beat);
+    void hear();
+    double snapped(double beats) const;
 
     studio_session& on_;
     SDL_Window* window_;
@@ -150,6 +178,17 @@ private:
     texture picture_, asset_;
     std::string asset_shown_;
     selection chosen_;
+    // a timeline scene
+    json model_, movements_, sounds_;
+    std::string pattern_; ///< the pattern the playlist shows (empty: the scene)
+    int snap_ = 1;        ///< quarters of a beat clips are put to
+    clip_drag drag_;
+    std::string menu_row_;
+    double menu_beat_ = 0;
+    bool naming_ = false, copy_set_ = true;
+    std::string new_name_;
+    SDL_AudioStream* device_ = nullptr;
+    bool muted_ = false;
     std::string find_;
     std::string hint_, last_command_;
     bool hint_bad_ = false;

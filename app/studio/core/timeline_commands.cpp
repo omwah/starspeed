@@ -453,6 +453,22 @@ json tidy(const json& clip) {
     return out;
 }
 
+/// The first row of sounds with nothing at the time of `clip`.
+std::int64_t free_row(const json& clips, const json& clip) {
+    const auto number = [](const json& of, const char* key, double fallback) {
+        return of.contains(key) && of[key].is_number() ? of[key].get<double>() : fallback;
+    };
+    const double at = number(clip, "at", 0), end = at + std::max(number(clip, "beats", 1), 0.25);
+    for (std::int64_t row = 1;; ++row)
+        if (std::ranges::none_of(clips, [&](const json& other) {
+                const double from = number(other, "at", 0);
+                return other.value("kind", std::string()) == "sound" &&
+                       other.value("row", std::int64_t{1}) == row && from < end &&
+                       at < from + number(other, "beats", 1);
+            }))
+            return row;
+}
+
 // ---- the commands ----------------------------------------------------------------------------
 
 std::string text_arg(const json& args, const char* key) {
@@ -546,6 +562,9 @@ result change_clip(studio_session& on, const std::string& command, const json& a
                     newest = std::max(newest, m["version"].get<std::int64_t>());
             clip["version"] = newest;
         }
+        // (A sound given no row goes on the first one that is free while it plays.)
+        if (clip.value("kind", std::string()) == "sound" && !clip.contains("row"))
+            clip["row"] = free_row(**clips, clip);
         (*clips)->push_back(tidy(clip));
     } else {
         id = args["id"].get<std::int64_t>();

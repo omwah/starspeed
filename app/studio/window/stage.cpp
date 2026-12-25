@@ -1,7 +1,11 @@
 #include "studio/window/stage.h"
 
+#include "audio/cue_map.h"
+#include "audio/mixer.h"
+#include "audio/sound_driver.h"
 #include "ext/mod_discovery.h"
 #include "games/builtin_modules.h"
+#include "games/common/audio/cue_names.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/front_end.h"
 #include "games/common/host/game_host.h"
@@ -39,6 +43,15 @@ struct stage::state {
     games::present::presentation* drawing = nullptr;
     games::common::campaign* engine = nullptr;
     input::bindings bindings;
+    // The game's sounds, mixed here as the launcher mixes them (with no device of an original
+    // game's beneath, so a tune made for the MT-32 alone plays from its other sources). Declared
+    // before the session: its screens stop what they started as they go.
+    audio::silent_driver silent;
+    audio::mixer mixed{nullptr};
+    std::unique_ptr<audio::cue_player> player;
+    audio_sink sink;
+    std::vector<std::int16_t> samples;
+    int frames_over = 0; ///< seventieths of a frame not yet rendered
     std::unique_ptr<games::session> session;
     std::string name, args;
     std::vector<int> answers;
@@ -62,7 +75,20 @@ struct stage::state {
 
     core::result<void> load(const project& pack, std::shared_ptr<render::gpu_surface> gpu);
     core::result<void> start();
+    void sound_a_tick();
 };
+
+/// A tick of the sound: rendered always (so that tunes and fades move on), handed on where heard.
+void stage::state::sound_a_tick() {
+    player->tick();
+    constexpr int ticks = 70;
+    const int frames = (preview_rate + frames_over) / ticks;
+    frames_over = (preview_rate + frames_over) % ticks;
+    samples.resize(static_cast<std::size_t>(frames) * 2);
+    mixed.render(samples, preview_rate);
+    if (sink)
+        sink(samples);
+}
 
 core::result<void> stage::state::load(const project& pack,
                                       std::shared_ptr<render::gpu_surface> gpu) {
@@ -156,6 +182,11 @@ core::result<void> stage::state::load(const project& pack,
     const ext::service_ref<games::present::presentation> presentation(host->services());
     drawing = &*presentation;
     drawing->use_gpu(std::move(gpu));
+
+    player = std::make_unique<audio::cue_player>(host->data().cues, silent);
+    player->play_recordings(mixed, [this](std::string_view path) { return files.read(path); });
+    player->set_music_off(std::string(games::cues::silence));
+    player->set_stop(std::string(games::cues::stop));
     return {};
 }
 
@@ -168,6 +199,7 @@ core::result<void> stage::state::start() {
         session->set_actions(host->actions());
         session->set_preferences(preferences);
         session->set_events(&host->events());
+        session->set_sound(player.get());
         session->set_requests(host->requests(), [this](const games::hooks::script_request& request,
                                                        std::string& why) {
             return engine->make_requested(request, why);
@@ -185,6 +217,7 @@ core::result<void> stage::state::start() {
     auto scene = engine->make_scene3d(name, args, why);
     if (!scene)
         return core::fail(core::errc::invalid, tr("error.cannot_play_scene", {name, why}));
+    player->stop(); // (nothing of a playing before, or of the game's title, goes on)
     session->screens().push(std::move(scene));
     at = -1;
     ended = false;
@@ -225,8 +258,13 @@ core::result<void> stage::seek(std::int64_t tick) {
             break;
         }
         ++s.at;
+        s.sound_a_tick();
     }
     return {};
+}
+
+void stage::listen(audio_sink sink) {
+    state_->sink = std::move(sink);
 }
 
 const content::image* stage::picture() {

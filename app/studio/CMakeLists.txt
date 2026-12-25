@@ -38,11 +38,11 @@ if(TARGET starspeed::platform)
   target_include_directories(starspeed_studio_stage PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
   target_link_libraries(starspeed_studio_stage PUBLIC starspeed::studio_core
                         PRIVATE starspeed::game_host starspeed::game_modules starspeed::game_campaign
-                        starspeed::ext starspeed::settings)
+                        starspeed::ext starspeed::settings starspeed::audio)
 
   # The window itself: a library, so that its tests drive the panels too.
   add_library(starspeed_studio_ui STATIC window/app.cpp window/panels.cpp window/playlist.cpp
-              window/theme.cpp window/window.cpp)
+              window/theme.cpp window/window.cpp window/editor.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats
