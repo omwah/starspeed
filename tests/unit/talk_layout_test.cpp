@@ -688,7 +688,7 @@ TEST(talk_layout, the_reader_refuses_what_is_wrong_naming_the_file_and_the_place
 /// The test's layout with captions, wide enough for a line of the test's words.
 layout captioned_layout() {
     auto l = base_layout();
-    l.captions.emplace();
+    l.captions = decltype(l.captions)::value_type{};
     auto& c = *l.captions;
     c.bezel_top = 10, c.bezel_edge = 2;
     c.scene = {2, 10};
