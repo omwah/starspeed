@@ -483,17 +483,16 @@ last page. The **Review** button (or R, or a gamepad's west button) lists what h
 the same, or Escape, closes it ([the conversation's layout](../../docs/modding/experimental/layouts-talk.md#captions)).
 
 The speaker on the translator (the Warden, the Vellid keeper, the Orrow smith, the Sesh rider) is a sprite: it plays
-the frames of its figure with the jaw open (the Warden excepted, below) while a node's words come up, for a time the
+the frames of its figure with the jaw open while a node's words come up, for a time the
 words' length gives (70 ticks and 4 for each letter, at most 20 seconds), and rests on its standing frame, breathing and looking about, while the
 player chooses. Its frames are the rendered ones of `sprites/<speaker>.png`, cut by `sprites/<speaker>.json` into the
 tags `talk` and `idle`; `scenes/2d/<speaker>.json` puts it where it stands on its hall or its ship
 ([pictures](tools/pictures.md), [sprites](../../docs/modding/experimental/sprites.md)). Each frame is shown as long as
-the speaker's old loop showed it, so it moves at the pace it did. The frames no talk plays yet (the Vellid's
+the speaker's old loop showed it (the Warden excepted, below), so it moves at the pace it did. The frames no talk plays yet (the Vellid's
 affront, the Orrow's wronged look and the Sesh's sulk) stay in the sheets.
 
-The Warden's mouth is kept shut on purpose: its `talk` plays the same jaw-shut frames as its `idle` (it breathes,
-blinks, bows its head and looks to the window at its old pace, talking or not), and its jaw-open frames stay unused in
-its sheet.
+The Warden's two tags are turns of their own ([pictures](tools/pictures.md#the-warden-toolswarden_body)): silent, it breathes,
+blinks, glances about and looks to the window; speaking, its jaw opens and shuts at the pace of speech and its hands move.
 
 To look at the game without a window:
 

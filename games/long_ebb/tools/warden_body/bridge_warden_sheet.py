@@ -36,11 +36,11 @@ LIGHT = Q.oklab(COLOURS)[:, 0]
 BROWN = Q.entries(P, only=["paint"]) + Q.entries(P, only=["vellid"])[13:]      # (mixed of all the ramps, tan comes out speckled blue and orange)
 
 
-def browns(rgb):
-    """Where the picture is brown, tan or cream: the glaze of the mask and the limbs."""
+def browns(rgb, least=.022):
+    """Where the picture is brown, tan or cream, and at the least so strongly: the glaze of the mask and the limbs."""
     lab = Q.oklab(rgb)
     hue, much = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])), np.hypot(lab[..., 1], lab[..., 2])
-    return (hue > 42) & (hue < 100) & (much > .022) & (much < .125)
+    return (hue > 42) & (hue < 100) & (much > least) & (much < .125)
 
 
 def mixed(rgb, grain, parts=4, strength=.6, allowed=None):

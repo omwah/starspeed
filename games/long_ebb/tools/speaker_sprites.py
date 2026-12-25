@@ -4,18 +4,17 @@ while it is silent and the tag it plays while it speaks.
     python3 tools/speaker_sprites.py .          # writes sprites/<speaker>.json and scenes/2d/<speaker>.json
     python3 tools/speaker_sprites.py --check .  # exits 1 if they are not what this would write
 
-The sheets (sprites/<speaker>.png) are the renders pictures.py packs: this script reads none of their
+The sheets (sprites/<speaker>.png) are the renders pictures.py (the Warden's: warden_body/call_warden_sheet.py) packs: this script reads none of their
 pixels and writes none. It writes for each of the Warden, the Vellid keeper, the Orrow smith and the
 Sesh rider:
 
 - `sprites/<speaker>.json`: the sprite. Its frames are cut from the sheet where the figure's own file
-  (warden.py, vellid.py, orrow.py, sesh.py) puts them, `COLUMNS` (the Warden's) or four to a row. The
+  (warden_call.py, vellid.py, orrow.py, sesh.py) puts them, `COLUMNS` (the Warden's) or four to a row. A
   figure's LOOP, the one long turn it used to play whatever was said, is split in two: `idle` is the
   loop with the frames whose jaw is open taken out, `talk` the loop with only those. A run of one frame
   is one frame of the sprite, shown as long as the run was. A frame the loop never shows (the Vellid's
-  `affront`, the Orrow's `wronged`, the Sesh's `sulk`) is in neither. The Warden's mouth is kept shut
-  (SHUT): its sprite has only the `idle` frames, and `talk` plays those same frames, so it breathes,
-  blinks and looks about at one pace whether it speaks or not, and its jaw never drops.
+  `affront`, the Orrow's `wronged`, the Sesh's `sulk`) is in neither. The Warden has no such
+  loop: warden_call.py gives the frames and the ticks of both its tags.
 - `scenes/2d/<speaker>.json`: the speaker (kind "sprite") a conversation's `pan` names, its sprite put
   where the figure stood before, on a scene of the screen's size.
 
@@ -36,30 +35,23 @@ import orrow  # noqa: E402
 import places  # noqa: E402
 import sesh  # noqa: E402
 import vellid  # noqa: E402
-import warden  # noqa: E402
+import warden_call  # noqa: E402
 
 # The speakers: the figure's file, the name the scene gives it, its people's number and its terrain.
 SPEAKERS = {"vellid": (vellid, "Vellid", 2, "lectern"), "orrow": (orrow, "Orrow", 3, "anvil"),
-            "sesh": (sesh, "Sesh", 4, "shepherd"), "warden": (warden, "Warden", 5, "bridge")}
+            "sesh": (sesh, "Sesh", 4, "shepherd"), "warden": (warden_call, "Warden", 5, "bridge")}
 ACROSS = 4  # frames side by side on a sheet but the Warden's
 # A scene's step in the game's ticks is STEP_TICKS / STEP_PER (two ticks of the 18.2065 Hz clock).
 STEP_TICKS, STEP_PER = 2 * 700000, 182065
 # How long a speaker talks for a node's words: the engine's own (docs/modding/experimental/sprites.md).
 TALK_TICKS = {"least": 70, "per_letter": 4, "most": 1400}
-# The speakers whose mouth is kept shut: `talk` plays the `idle` frames (the jaw-open frames are in neither).
-SHUT = {"warden"}
-
-
-def poses(figure):
-    """Each frame's pose, in the order of the sheet."""
-    return figure.POSES if figure is warden else [pose for _, pose in figure.FRAMES]
 
 
 def kinds(figure):
     """The frames of the sheet that `idle` plays and those `talk` plays: those the loop shows, by
     whether the pose's jaw is open."""
     shown = set(figure.LOOP)
-    jaw = [pose.get("jaw", 0.0) for pose in poses(figure)]
+    jaw = [pose.get("jaw", 0.0) for _, pose in figure.FRAMES]
     idle = sorted(k for k in shown if jaw[k] == 0)
     talk = sorted(k for k in shown if jaw[k] > 0)
     return idle, talk
@@ -86,8 +78,8 @@ def game_ticks(steps):
 def cells(figure):
     """Where each frame of the sheet is: [x, y, width, height]."""
     _, _, fw, fh = (v * 2 for v in places.TALK["figure"])
-    across = warden.COLUMNS if figure is warden else ACROSS
-    count = len(poses(figure))
+    across = getattr(figure, "COLUMNS", ACROSS)
+    count = len(figure.FRAMES)
     return [[(k % across) * fw, (k // across) * fh, fw, fh] for k in range(count)]
 
 
@@ -96,6 +88,11 @@ def sprite(name):
     figure = SPEAKERS[name][0]
     cut = cells(figure)
     frames, tags = [], {}
+    if figure is warden_call:                                     # (its turns are written out, in the game's ticks)
+        for tag, turn in (("idle", figure.idle()), ("talk", figure.talk())):
+            tags[tag] = {"from": len(frames), "to": len(frames) + len(turn) - 1}
+            frames += [{"cut": cut[frame], "ticks": ticks} for frame, ticks in turn]
+        return {"format": 1, "sheet": name + ".png", "frames": frames, "tags": tags}
     for tag, keep in zip(("idle", "talk"), kinds(figure)):
         first, steps = len(frames), 0
         for frame, entries in runs(figure.LOOP, set(keep)):
@@ -103,9 +100,6 @@ def sprite(name):
             steps += entries * figure.TICKS
             frames.append({"cut": cut[frame], "ticks": ticks})
         tags[tag] = {"from": first, "to": len(frames) - 1}
-        if name in SHUT:
-            tags["talk"] = dict(tags["idle"])
-            break
     return {"format": 1, "sheet": name + ".png", "frames": frames, "tags": tags}
 
 
