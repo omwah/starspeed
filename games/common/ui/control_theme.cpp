@@ -93,11 +93,10 @@ bool always_drawn(std::string_view name) {
 
 std::span<const std::string_view> look_parts() {
     static constexpr std::string_view all[] = {
-        "default",      "words",       "panel",        "tip",         "button",
-        "button.danger", "toggle",     "toggle_track", "toggle_on",   "toggle_knob",
-        "slider",       "slider_track", "slider_thumb", "choice",     "text_field",
-        "field_box",    "line",        "line_chosen",  "heads",       "tab",
-        "tab_current",  "scroll_bar"};
+        "default",      "words",        "panel",       "tip",         "button", "button.danger",
+        "toggle",       "toggle_track", "toggle_on",   "toggle_knob", "slider", "slider_track",
+        "slider_thumb", "choice",       "text_field",  "field_box",   "line",   "line_chosen",
+        "heads",        "tab",          "tab_current", "scroll_bar"};
     return all;
 }
 

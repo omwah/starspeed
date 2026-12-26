@@ -38,7 +38,7 @@ struct scheme_colours {
 /// The names of those as a file writes them, in the order above.
 struct scheme_colour_name {
     std::string_view name;
-    content::rgb scheme_colours::*colour;
+    content::rgb scheme_colours::* colour;
 };
 inline constexpr scheme_colour_name scheme_colour_names[] = {
     {"ground", &scheme_colours::ground},   {"panel", &scheme_colours::panel},

@@ -1421,7 +1421,7 @@ private:
     std::unique_ptr<const supply::content_source> content_;
     std::optional<screens::pilot_choice> new_pilot_; ///< the pilot of the new game being begun
     std::optional<screens::default_page_frame> default_pages_; ///< see `start::default_pages`
-    bool pack_ = false;                                       ///< see `start::pack`
+    bool pack_ = false;                                        ///< see `start::pack`
     /// The measures of the default pages (none: this game has none), for the body font.
     std::optional<screens::default_metrics> default_page_metrics() const;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.

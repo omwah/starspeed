@@ -29,13 +29,13 @@ void need(bool holds, const std::string& why) {
 
 /// An example of what a key of pilot.json that takes a text may say, for a wrong one to be told by.
 std::string example_of(std::string_view key) {
-    const std::string_view value = key == "id"           ? "flight"
-                                   : key == "costume"    ? "pilot_1"
-                                   : key == "background" ? "pilot_room"
-                                   : key == "title"      ? "Select your character"
+    const std::string_view value = key == "id"            ? "flight"
+                                   : key == "costume"     ? "pilot_1"
+                                   : key == "background"  ? "pilot_room"
+                                   : key == "title"       ? "Select your character"
                                    : key == "looks_title" ? "Change your suit"
                                    : key == "looks_done"  ? "Done"
-                                                         : "Begin";
+                                                          : "Begin";
     return "\"" + std::string(key) + "\": \"" + std::string(value) + "\"";
 }
 
@@ -187,10 +187,15 @@ core::result<screens::pilot_page> read_pilot_page(const std::string& text, std::
              {"title", "suit", "colours", "name", "another", "begin", "back", "looks_title",
               "looks_done"},
              "words: ");
-        page.words = {words(said, "title", "words: "),   words(said, "suit", "words: "),
-                      words(said, "colours", "words: "), words(said, "name", "words: "),
-                      words(said, "another", "words: "), words(said, "begin", "words: "),
-                      words(said, "back", "words: "),  {}, {}};
+        page.words = {words(said, "title", "words: "),
+                      words(said, "suit", "words: "),
+                      words(said, "colours", "words: "),
+                      words(said, "name", "words: "),
+                      words(said, "another", "words: "),
+                      words(said, "begin", "words: "),
+                      words(said, "back", "words: "),
+                      {},
+                      {}};
         if (said.contains("looks_title"))
             page.words.looks_title = words(said, "looks_title", "words: ");
         if (said.contains("looks_done"))

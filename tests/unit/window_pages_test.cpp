@@ -437,11 +437,10 @@ TEST(window_pages, a_menu_of_controls_fills_a_window_of_any_shape) {
             recording_renderer r;
             auto assets = moved_assets(layout);
             assets.font = font;
-            screens::cockpit_menu_screen menu(
-                "settings", assets, "Settings",
-                std::vector<screens::cockpit_menu_screen::item>(static_cast<std::size_t>(count),
-                                                                {"X", true}),
-                nullptr);
+            screens::cockpit_menu_screen menu("settings", assets, "Settings",
+                                              std::vector<screens::cockpit_menu_screen::item>(
+                                                  static_cast<std::size_t>(count), {"X", true}),
+                                              nullptr);
             menu.use_controls({});
             record(menu, r, font);
             const auto* const page = menu.controls().find("page");

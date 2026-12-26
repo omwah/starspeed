@@ -119,7 +119,8 @@ std::string refusal(const std::string& script, const std::vector<std::string>& c
     testing::internal::CaptureStderr();
     testing::internal::CaptureStdout();
     auto p = run_form("refused", script, codes);
-    const auto said = testing::internal::GetCapturedStderr() + testing::internal::GetCapturedStdout();
+    const auto said =
+        testing::internal::GetCapturedStderr() + testing::internal::GetCapturedStdout();
     EXPECT_EQ(p.form(), nullptr) << said;
     EXPECT_NE(said.find("switched off"), std::string::npos) << said;
     return said;
@@ -128,16 +129,16 @@ std::string refusal(const std::string& script, const std::vector<std::string>& c
 } // namespace
 
 TEST(lua_form, each_change_is_told_and_the_page_is_made_anew_from_the_scripts_own_state) {
-    auto p = run_form("changes",
-                      form_of(R"(
+    auto p = run_form(
+        "changes",
+        form_of(R"(
   {button = "Go", choose = function(...) set("went", 1 + select("#", ...)) end},
   {toggle = "Lamp", value = lamp, change = function(on) lamp = on; set("lamp", on and 2 or 1) end},
   {slider = "Sail", min = 0, max = 10, step = 2, value = sail, change = function(n) sail = n end},
   {choice = "To", choices = {"Quay", "Ember", "Wick"}, value = to, change = function(n) to = n end},
   {words = "Sail " .. sail})",
-                              "local lamp, sail, to = true, 4, 3"),
-                      {"key:return", "key:down", "key:return", "key:down", "key:right", "key:down",
-                       "key:right"});
+                "local lamp, sail, to = true, 4, 3"),
+        {"key:return", "key:down", "key:return", "key:down", "key:right", "key:down", "key:right"});
     ASSERT_TRUE(p.form());
     EXPECT_EQ(p.walk->screen_name(), "mod.small-trade.t");
     EXPECT_EQ(p.var("went"), 1);
@@ -152,8 +153,7 @@ TEST(lua_form, each_change_is_told_and_the_page_is_made_anew_from_the_scripts_ow
 }
 
 TEST(lua_form, what_the_script_gives_no_value_of_the_page_keeps_and_what_it_gives_it_decides) {
-    auto p = run_form("kept",
-                      form_of(R"(
+    auto p = run_form("kept", form_of(R"(
   {toggle = "Kept"},
   {toggle = "Stubborn", value = false, change = function() set("tried", 1) end},
   {tabs = {{text = "One", items = {{words = "1"}}}, {text = "Two", items = {{button = "Deep"}}}}},
@@ -184,7 +184,8 @@ TEST(lua_form, the_focus_stays_with_its_item_as_others_come_and_go) {
         << p.form()->controls().focus();
 }
 
-TEST(lua_form, text_is_typed_a_letter_at_a_time_and_the_opening_key_closes_only_when_none_is_typed) {
+TEST(lua_form,
+     text_is_typed_a_letter_at_a_time_and_the_opening_key_closes_only_when_none_is_typed) {
     const auto script = form_of(R"({text_field = "Note", letters = 8, value = note,
       change = function(text) note = text; set("letters", #text) end})",
                                 "local note = ''");
@@ -215,8 +216,8 @@ ss.page("next", function(arg) return {title = "Next", kind = "form", palette = "
     ASSERT_TRUE(back.form());
     EXPECT_EQ(back.form()->items().children.front().text, "Total 5");
     EXPECT_EQ(back.form()->controls().focus(), "button:Open");
-    auto left = run_form("left", form_of(items, "local total = 1" + next),
-                         {"key:down", "key:return"});
+    auto left =
+        run_form("left", form_of(items, "local total = 1" + next), {"key:down", "key:return"});
     EXPECT_EQ(left.walk->screen_name(), "chart");
     auto escaped = run_form("escaped", form_of(items, "local total = 1" + next), {"key:escape"});
     EXPECT_EQ(escaped.walk->screen_name(), "chart");
@@ -237,14 +238,15 @@ TEST(lua_form, the_look_is_a_files_with_the_pages_own_keys_over_it) {
     const auto scheme_of = [](played& p) {
         return p.form() ? p.form()->look().look.scheme : std::string("(no form)");
     };
-    auto p = run_form("over_file", form_of("{words = 'x'}", "", "layout = 'order_book', scheme = 'ember',"));
+    auto p = run_form("over_file",
+                      form_of("{words = 'x'}", "", "layout = 'order_book', scheme = 'ember',"));
     EXPECT_EQ(scheme_of(p), "ember");
     EXPECT_EQ(p.form()->look().area.x, 118);
     auto plain = run_form("no_file", form_of("{words = 'x'}"));
     EXPECT_EQ(scheme_of(plain), "midnight");
-    auto changed = run_form("schemes", form_of(R"({button = "Next", choose = function() at = at + 1 end})",
-                                               "local at = 1",
-                                               "scheme = ss.control_schemes()[at].name,"),
+    auto changed = run_form("schemes",
+                            form_of(R"({button = "Next", choose = function() at = at + 1 end})",
+                                    "local at = 1", "scheme = ss.control_schemes()[at].name,"),
                             {"key:return", "key:return"});
     EXPECT_EQ(scheme_of(changed), "lagoon");
     // (With no palette named, the page has the one of the game's own pages.)
@@ -262,7 +264,8 @@ TEST(lua_form, a_mistake_names_the_page_and_the_item_and_switches_the_script_off
              {R"({slider = "Sail", value = 3})",
               "item 1 (a slider \"Sail\"): a slider needs its range, 'min' and 'max', for example"},
              {R"({words = "x"}, nil, {words = "y"})", "'items': the list has a hole"},
-             {R"({button = "Go", choose = 3})", "item 1 (a button \"Go\"): 'choose' must be a function, for example"}})
+             {R"({button = "Go", choose = 3})",
+              "item 1 (a button \"Go\"): 'choose' must be a function, for example"}})
         EXPECT_NE(refusal(form_of(items)).find("page 'mod.small-trade.t': form: " + words),
                   std::string::npos)
             << words;
@@ -272,9 +275,10 @@ TEST(lua_form, a_mistake_names_the_page_and_the_item_and_switches_the_script_off
     EXPECT_NE(refusal(form_of("{words = 'x'}", "", "layout = 'none',"))
                   .find("'layout' names the file layouts/controls/none.json, and there is none"),
               std::string::npos);
-    EXPECT_NE(refusal(form_of("{button = 'Go', choose = function() error('oh') end}"), {"key:return"})
-                  .find("oh"),
-              std::string::npos);
+    EXPECT_NE(
+        refusal(form_of("{button = 'Go', choose = function() error('oh') end}"), {"key:return"})
+            .find("oh"),
+        std::string::npos);
     EXPECT_NE(refusal(form_of("{button = 'Go', choose = function() return 7 end}"), {"key:return"})
                   .find("returns nothing, \"close\" or"),
               std::string::npos);
@@ -283,8 +287,10 @@ TEST(lua_form, a_mistake_names_the_page_and_the_item_and_switches_the_script_off
 TEST(lua_form, its_function_draws_no_random_number_and_its_items_functions_may) {
     EXPECT_NE(refusal(form_of("{words = ss.random(6)}")).find("drew a random number"),
               std::string::npos);
-    auto p = run_form("random", form_of(R"({words = drawn},
-      {button = "Draw", choose = function() drawn = ss.random(6) end})", "local drawn = 9"),
+    auto p = run_form("random",
+                      form_of(R"({words = drawn},
+      {button = "Draw", choose = function() drawn = ss.random(6) end})",
+                              "local drawn = 9"),
                       {"key:return"});
     ASSERT_TRUE(p.form());
     EXPECT_NE(p.form()->items().children.front().text, "9");
@@ -357,7 +363,8 @@ TEST(lua_form, what_does_not_fit_on_the_page_is_told) {
         auto p = run_form(name, form_of(items));
         std::string out;
         if (p.form())
-            for (const auto& line : p.form()->beyond(p.run.session->renderer(), p.run.session->font()))
+            for (const auto& line :
+                 p.form()->beyond(p.run.session->renderer(), p.run.session->font()))
                 out += line + "\n";
         return out;
     };
@@ -372,10 +379,10 @@ TEST(lua_form, what_does_not_fit_on_the_page_is_told) {
 
 TEST(lua_form, the_order_book_is_kept_in_the_saved_game_and_replays_the_same) {
     // (Glassware chosen, eight wanted; then left, and opened again.)
-    const auto keyed = keys({"key:w", "key:down", "key:down", "key:return", "key:down", "key:down",
-                             "key:down", "key:down", "key:right", "key:right", "key:right",
-                             "key:right", "key:right", "key:right", "key:right", "key:right",
-                             "key:escape", "key:w"});
+    const auto keyed =
+        keys({"key:w", "key:down", "key:down", "key:return", "key:down", "key:down", "key:down",
+              "key:down", "key:right", "key:right", "key:right", "key:right", "key:right",
+              "key:right", "key:right", "key:right", "key:escape", "key:w"});
     const auto wanted = [](played& p) { return item(p, "list:").rows.at(1).cells; };
     const std::vector<std::string> row{"Glassware", "4", "8"};
     std::vector<std::uint64_t> states;

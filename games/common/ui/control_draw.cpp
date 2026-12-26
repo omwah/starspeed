@@ -225,12 +225,12 @@ void control_set::draw(render::renderer& r, const content::font& font,
         case control_kind::heads:
         case control_kind::line: {
             const bool chosen = n.kind == control_kind::line && n.options.chosen;
-            const auto look = part(n.kind == control_kind::heads             ? "heads"
-                                   : chosen && (state == control_state::normal ||
-                                                state == control_state::greyed)
-                                       ? "line_chosen"
-                                       : "line",
-                                   state);
+            const auto look =
+                part(n.kind == control_kind::heads ? "heads"
+                     : chosen && (state == control_state::normal || state == control_state::greyed)
+                         ? "line_chosen"
+                         : "line",
+                     state);
             draw_box(r, look, a);
             // (The line that was chosen has a bar at its left, with the focus or without.)
             if (const int bar = part("line_chosen", control_state::normal).mark.value_or(-1);
@@ -284,8 +284,7 @@ void control_set::draw(render::renderer& r, const content::font& font,
             const int at = static_cast<int>(static_cast<long long>(n.value - n.low) * width /
                                             (n.high - n.low));
             draw_box(r, part("slider_thumb", state), {left + at - 3, a.y + 2, 7, a.h - 4});
-            const auto number =
-                n.options.shows.empty() ? std::to_string(n.value) : n.options.shows;
+            const auto number = n.options.shows.empty() ? std::to_string(n.value) : n.options.shows;
             put(r, font, a.x + a.w - pad - r.text_width(font, number), ty, number, look);
             break;
         }

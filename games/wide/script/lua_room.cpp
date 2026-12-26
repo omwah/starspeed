@@ -137,7 +137,17 @@ public:
         bool started = false, over = false;
         int function = LUA_NOREF;   ///< (until started)
         std::vector<int> arguments; ///< (until started)
-        enum class wait { none, ticks, tag, line, choice, talk, walk, trade, looks } waits = wait::none;
+        enum class wait {
+            none,
+            ticks,
+            tag,
+            line,
+            choice,
+            talk,
+            walk,
+            trade,
+            looks
+        } waits = wait::none;
         std::int64_t until = 0; ///< ticks: the tick it goes on at
         int object = -1;        ///< tag: the object whose tag it waits to end
         std::uint64_t ends = 0; ///< and how often the tag had ended when it began to wait
@@ -1627,8 +1637,8 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
         room.options.set = name;
         if (with_options) {
             only_keys(l, 2,
-                      {"set", "music", "music_after", "seed", "leave", "on_leave", "skip", "skip_hint", "leave_hint",
-                       "talks"},
+                      {"set", "music", "music_after", "seed", "leave", "on_leave", "skip",
+                       "skip_hint", "leave_hint", "talks"},
                       call);
             room.options.music = string_field(l, 2, "music", call).value_or("keep");
             if (room.options.music.empty())

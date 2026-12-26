@@ -282,11 +282,10 @@ form_view::asked form_view::handle(ui::screen_context& ctx) {
         lay_out(ctx);
     const auto& in = ctx.input;
     stir_ = in.any_pressed() || !in.codes_pressed().empty() || in.pointer_dx() != 0 ||
-                      in.pointer_dy() != 0 || in.code_down("mouse:left") ||
-                      std::ranges::any_of(
-                          std::initializer_list<const char*>{"ui.up", "ui.down", "ui.left",
-                                                             "ui.right", "ui.select"},
-                          [&in](const char* action) { return in.down(action); });
+            in.pointer_dy() != 0 || in.code_down("mouse:left") ||
+            std::ranges::any_of(std::initializer_list<const char*>{"ui.up", "ui.down", "ui.left",
+                                                                   "ui.right", "ui.select"},
+                                [&in](const char* action) { return in.down(action); });
     asked out;
     // (A page with nothing on it can still be left.)
     if (!set_.laid_out() && in.pressed("ui.back"))

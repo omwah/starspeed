@@ -20,8 +20,8 @@
 namespace starspeed::games::common {
 namespace {
 
-/// A line of a settings page: what it reads now, and what choosing it does (`way` 1 forward, -1 back, for the lines
-/// that go through values; Return and a click go forward).
+/// A line of a settings page: what it reads now, and what choosing it does (`way` 1 forward, -1
+/// back, for the lines that go through values; Return and a click go forward).
 std::string on_off(bool on) { return on ? "On" : "Off"; }
 
 /// How a page's lines are fitted to the menu's text area: a line wider than it, in the menu's own font, is cut at the
@@ -48,7 +48,8 @@ auto toggle_of(std::string name, std::function<bool(const settings::settings&)> 
     };
 }
 
-auto choice_of(std::string name, std::function<std::vector<std::string>(const settings::settings&)> names,
+auto choice_of(std::string name,
+               std::function<std::vector<std::string>(const settings::settings&)> names,
                get_int at) {
     return [name = std::move(name), names = std::move(names), at = std::move(at)](
                ui::control_page& page, const settings::settings& s, const std::string& id,
@@ -219,7 +220,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
                 return true;
             // (A line that only tells, such as the graphics path, may be longer than the panel:
             // pointed at, it is shown whole.)
-            page.button(l.words(kept->values()), {.id = id, .tip = l.open ? "" : l.words(kept->values())});
+            page.button(l.words(kept->values()),
+                        {.id = id, .tip = l.open ? "" : l.words(kept->values())});
             return true;
         };
         form.changed = [shared, kept](std::size_t i, int value) {
@@ -309,9 +311,9 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     if (new_menus()) {
         screens::cockpit_menu_screen::controls_form form;
         // (An action's line has its name and its keys side by side; the whole is in its tip.)
-        form.describe = [known = actions_, kept, actions](
-                            std::size_t i, ui::control_page& page, const std::string& id,
-                            const render::renderer&, const content::font&) {
+        form.describe = [known = actions_, kept,
+                         actions](std::size_t i, ui::control_page& page, const std::string& id,
+                                  const render::renderer&, const content::font&) {
             if (i >= actions.size())
                 return false;
             // (As many keys as fit, then how many more: the whole is in the tip.)
@@ -400,7 +402,9 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  },
                  "0.00"),
              [](settings::settings& s, int value) { s.controls.mouse_speed = value / 4.0; }},
-            {[](const settings::settings& s) { return "Airplane control: " + on_off(s.controls.airplane); },
+            {[](const settings::settings& s) {
+                 return "Airplane control: " + on_off(s.controls.airplane);
+             },
              [](settings::settings& s, int) { s.controls.airplane = !s.controls.airplane; },
              {},
              1,
@@ -599,16 +603,20 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  [](settings::settings& s, int) { s.video.hit_effects = !s.video.hit_effects; },
                  {},
                  1,
-                 toggle_of("Hit effects", [](const settings::settings& s) { return s.video.hit_effects; }),
+                 toggle_of("Hit effects",
+                           [](const settings::settings& s) { return s.video.hit_effects; }),
                  [](settings::settings& s, int value) { s.video.hit_effects = value != 0; }});
         // (Only a game that names the views of its fights has the switch for it.)
         if (view_label_offered())
             lines.push_back(
-                {[](const settings::settings& s) { return "View label: " + on_off(s.video.view_label); },
+                {[](const settings::settings& s) {
+                     return "View label: " + on_off(s.video.view_label);
+                 },
                  [](settings::settings& s, int) { s.video.view_label = !s.video.view_label; },
                  {},
                  1,
-                 toggle_of("View label", [](const settings::settings& s) { return s.video.view_label; }),
+                 toggle_of("View label",
+                           [](const settings::settings& s) { return s.video.view_label; }),
                  [](settings::settings& s, int value) { s.video.view_label = value != 0; }});
         // (Only a game whose cockpit lets the player choose it has the field of view.)
         if (cockpit_layout_in_use().field_of_view_setting)
@@ -629,12 +637,13 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  },
                  {},
                  1,
-                 slider_of("Field of view", field_of_view_smallest, field_of_view_largest,
-                           field_of_view_step, field_of_view_chosen,
-                           [](const settings::settings& s) {
-                               return std::to_string(field_of_view_chosen(s)) + " degrees";
-                           },
-                           "000 degrees"),
+                 slider_of(
+                     "Field of view", field_of_view_smallest, field_of_view_largest,
+                     field_of_view_step, field_of_view_chosen,
+                     [](const settings::settings& s) {
+                         return std::to_string(field_of_view_chosen(s)) + " degrees";
+                     },
+                     "000 degrees"),
                  [](settings::settings& s, int value) { s.video.field_of_view = value; }});
         // (Only a game that has cinematic views has the choices of them: how they are used while
         // shown, and whether some come by themselves.)
@@ -649,56 +658,67 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  },
                  {},
                  1,
-                 choice_of("Cinematic views", names_of({"Steer", "Look only", "Off"}), [](const settings::settings& s) { return static_cast<int>(s.video.cinematic); }),
-                 [](settings::settings& s, int value) { s.video.cinematic = static_cast<settings::cinematic_way>(value); }});
-            lines.push_back({[](const settings::settings& s) {
-                                 return "Automatic shots: " + on_off(s.video.cinematic_auto);
-                             },
-                             [](settings::settings& s, int) {
-                                 s.video.cinematic_auto = !s.video.cinematic_auto;
-                             },
-                             {},
-                             1,
-                             toggle_of("Automatic shots", [](const settings::settings& s) { return s.video.cinematic_auto; }),
-                             [](settings::settings& s, int value) { s.video.cinematic_auto = value != 0; }});
+                 choice_of("Cinematic views", names_of({"Steer", "Look only", "Off"}),
+                           [](const settings::settings& s) {
+                               return static_cast<int>(s.video.cinematic);
+                           }),
+                 [](settings::settings& s, int value) {
+                     s.video.cinematic = static_cast<settings::cinematic_way>(value);
+                 }});
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return "Automatic shots: " + on_off(s.video.cinematic_auto);
+                 },
+                 [](settings::settings& s, int) {
+                     s.video.cinematic_auto = !s.video.cinematic_auto;
+                 },
+                 {},
+                 1,
+                 toggle_of("Automatic shots",
+                           [](const settings::settings& s) { return s.video.cinematic_auto; }),
+                 [](settings::settings& s, int value) { s.video.cinematic_auto = value != 0; }});
         }
         // (Only a game with rooms has the switch for the talks they show: on the talk's own page,
         // or said in the room with the choices in a strip.)
         if (const auto* rooms = room_scripts(); rooms && !rooms->names().empty())
-            lines.push_back({[](const settings::settings& s) {
-                                 return "Talks as menus: " + on_off(s.video.talks_as_menus);
-                             },
-                             [](settings::settings& s, int) {
-                                 s.video.talks_as_menus = !s.video.talks_as_menus;
-                             },
-                             {},
-                             1,
-                             toggle_of("Talks as menus", [](const settings::settings& s) { return s.video.talks_as_menus; }),
-                             [](settings::settings& s, int value) { s.video.talks_as_menus = value != 0; }});
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return "Talks as menus: " + on_off(s.video.talks_as_menus);
+                 },
+                 [](settings::settings& s, int) {
+                     s.video.talks_as_menus = !s.video.talks_as_menus;
+                 },
+                 {},
+                 1,
+                 toggle_of("Talks as menus",
+                           [](const settings::settings& s) { return s.video.talks_as_menus; }),
+                 [](settings::settings& s, int value) { s.video.talks_as_menus = value != 0; }});
         // (Only a run with a window has pictures to pace. It is the last line, so that the others
         // are where they are with a window and without: a recording made in one plays the same in
         // a run with none.)
         if (preferences_->vsync_offered())
-            lines.push_back({[](const settings::settings& s) {
-                                 return std::string(s.video.vsync ? "Vsync: On" : "Vsync: Low latency");
-                             },
-                             [](settings::settings& s, int) { s.video.vsync = !s.video.vsync; },
-                             {},
-                             1,
-                             choice_of("Vsync", names_of({"Low latency", "On"}), [](const settings::settings& s) { return s.video.vsync ? 1 : 0; }),
-                             [](settings::settings& s, int value) { s.video.vsync = value != 0; }});
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return std::string(s.video.vsync ? "Vsync: On" : "Vsync: Low latency");
+                 },
+                 [](settings::settings& s, int) { s.video.vsync = !s.video.vsync; },
+                 {},
+                 1,
+                 choice_of("Vsync", names_of({"Low latency", "On"}),
+                           [](const settings::settings& s) { return s.video.vsync ? 1 : 0; }),
+                 [](settings::settings& s, int value) { s.video.vsync = value != 0; }});
         // (Likewise the drawing between the ticks, which only a window does.)
         if (preferences_->vsync_offered())
-            lines.push_back({[](const settings::settings& s) {
-                                 return "Smooth motion: " + on_off(s.video.interpolation);
-                             },
-                             [](settings::settings& s, int) {
-                                 s.video.interpolation = !s.video.interpolation;
-                             },
-                             {},
-                             1,
-                             toggle_of("Smooth motion", [](const settings::settings& s) { return s.video.interpolation; }),
-                             [](settings::settings& s, int value) { s.video.interpolation = value != 0; }});
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return "Smooth motion: " + on_off(s.video.interpolation);
+                 },
+                 [](settings::settings& s, int) { s.video.interpolation = !s.video.interpolation; },
+                 {},
+                 1,
+                 toggle_of("Smooth motion",
+                           [](const settings::settings& s) { return s.video.interpolation; }),
+                 [](settings::settings& s, int value) { s.video.interpolation = value != 0; }});
         // (Likewise the graphics path, only in a run with a window of a game that draws on the
         // GPU, after the others. It holds from the next start: until then the line says so.)
         if (const auto started = preferences_->renderer_started())
@@ -745,8 +765,13 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                              },
                              {},
                              1,
-                             choice_of("Scaling", names_of({"Auto", "Nearest", "Sharp", "Smooth"}), [](const settings::settings& s) { return static_cast<int>(s.video.scaling); }),
-                             [](settings::settings& s, int value) { s.video.scaling = static_cast<settings::scaling_choice>(value); }});
+                             choice_of("Scaling", names_of({"Auto", "Nearest", "Sharp", "Smooth"}),
+                                       [](const settings::settings& s) {
+                                           return static_cast<int>(s.video.scaling);
+                                       }),
+                             [](settings::settings& s, int value) {
+                                 s.video.scaling = static_cast<settings::scaling_choice>(value);
+                             }});
         if (preferences_->aspect_offered())
             lines.push_back({[](const settings::settings& s) {
                                  return std::string(s.video.correct_aspect
@@ -758,8 +783,13 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                              },
                              {},
                              1,
-                             choice_of("Aspect", names_of({"Square pixels", "4:3"}), [](const settings::settings& s) { return s.video.correct_aspect ? 1 : 0; }),
-                             [](settings::settings& s, int value) { s.video.correct_aspect = value != 0; }});
+                             choice_of("Aspect", names_of({"Square pixels", "4:3"}),
+                                       [](const settings::settings& s) {
+                                           return s.video.correct_aspect ? 1 : 0;
+                                       }),
+                             [](settings::settings& s, int value) {
+                                 s.video.correct_aspect = value != 0;
+                             }});
         // (Likewise the original games' models drawn by the GPU, where there is one. Taken at the
         // next picture; where it cannot be had after all, the line says so.)
         if (preferences_->gpu_models_offered())

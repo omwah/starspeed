@@ -2062,7 +2062,8 @@ std::unique_ptr<ui::screen> combat_screen::take_hoist(screen_context& ctx,
         asked.fire = false;
         const auto& a = hoist->area;
         const int x = ctx.input.pointer_x(), y = ctx.input.pointer_y();
-        asked.hoist = asked.hoist || (clicked && x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h);
+        asked.hoist =
+            asked.hoist || (clicked && x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h);
     }
     if (!asked.hoist || pod_phase_ >= 0 || hull_gone() || over_)
         return nullptr;

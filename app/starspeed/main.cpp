@@ -36,9 +36,9 @@
 #include "games/common/present/graphics_report.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
+#include "games/common/screens/controls_test.h"
 #include "games/common/screens/form_view.h"
 #include "games/common/screens/mod_page.h"
-#include "games/common/screens/controls_test.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
 #include "games/wide/module/screen_walk.h"
@@ -225,7 +225,8 @@ int usage() {
         "\"x,y;...\"] [--answers N,N,...] [--ticks N] [--shot FILE.png [--shot-tick N]]\n"
         "                 (enter the room a script registered as NAME, in a new game; headless "
         "with --shot or --ticks)\n"
-        "       starspeed --data <game-dir> --encounter NAME [--shot FILE.png [--shot-tick N] [--keys ...]]\n"
+        "       starspeed --data <game-dir> --encounter NAME [--shot FILE.png [--shot-tick N] "
+        "[--keys ...]]\n"
         "                 (try the pack's encounter encounters/NAME.json in a new game, whatever "
         "its conditions, chance and count say; nothing of the game is saved)\n"
         "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
@@ -367,8 +368,7 @@ bool parse_args(int argc, char** argv, options& o) {
                 return false;
             }
             o.new_menus = word == "new";
-        }
-        else if (a == "--ending")
+        } else if (a == "--ending")
             o.ending = true;
         else if (a == "--walk")
             o.walk = true;

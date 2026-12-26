@@ -138,7 +138,8 @@ const written_kind written[] = {
      "space:array shape window:object star_field stars:integer streak eye:object windows "
      "indicators sky dust star_spread focal field_of_view_setting square_models radar_ranges "
      "blink_entries missiles_per_row radar:object display:object hull_bar message:object "
-     "view_label dock_readout hoist:object meter crosses slider fuel:object lights:object bars dials glow_first "
+     "view_label dock_readout hoist:object meter crosses slider fuel:object lights:object bars "
+     "dials glow_first "
      "sight_colour "
      "target_mark flight_path glare_colour doors missile crafts plain:object"},
     {"ending layout", "the ending's layout", "ending_layout.schema.json", "layouts/ending.json",

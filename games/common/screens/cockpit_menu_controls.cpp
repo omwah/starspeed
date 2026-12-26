@@ -70,8 +70,7 @@ void cockpit_menu_screen::dress() {
     faint[normal].text = greyed;
 }
 
-cockpit_menu_screen::controls_places
-cockpit_menu_screen::places(const render::renderer* r) const {
+cockpit_menu_screen::controls_places cockpit_menu_screen::places(const render::renderer* r) const {
     const auto& view = assets_.layout.window;
     const int text = assets_.font.rows_in_units(), pad = pad_of(assets_.font);
     controls_places out;
@@ -79,20 +78,17 @@ cockpit_menu_screen::places(const render::renderer* r) const {
     out.title = {left, view.y + pad, width, text};
     out.rule = {left, out.title.y + text + pad / 2, width, 1};
     const int top = out.rule.y + 1 + pad;
-    const int note = note_.empty() || !r
-                         ? 0
-                         : static_cast<int>(
-                               ui::wrap_text(*r, assets_.font, note_, width).size()) *
-                                   text +
-                               pad;
+    const int note =
+        note_.empty() || !r
+            ? 0
+            : static_cast<int>(ui::wrap_text(*r, assets_.font, note_, width).size()) * text + pad;
     const int high = std::max(1, view.y + view.h - pad - note - top);
     // As many lines as there is room for; fewer of them stand further apart and are higher, up to
     // about twice as far.
     const int least = std::max(14, text + 2);
     const int fit = std::max(1, (high + 1) / (least + 1));
-    out.shown = form_ && form_->full_height
-                    ? fit
-                    : std::clamp(static_cast<int>(items_.size()), 1, fit);
+    out.shown =
+        form_ && form_->full_height ? fit : std::clamp(static_cast<int>(items_.size()), 1, fit);
     const int step = std::clamp((high + 1) / out.shown, least + 1, least * 7 / 4);
     out.gap = std::max(1, (step - least) / 3);
     out.row = step - out.gap;
@@ -131,8 +127,7 @@ void cockpit_menu_screen::lay_out(const render::renderer& r) {
     for (std::size_t i = 0; i < items_.size(); ++i) {
         const auto id = line_prefix + std::to_string(i);
         if (!form_->describe || !form_->describe(i, page, id, r, assets_.font))
-            page.button(items_[i].label,
-                        {.id = id, .look = items_[i].dim ? "faint" : ""});
+            page.button(items_[i].label, {.id = id, .look = items_[i].dim ? "faint" : ""});
     }
     page.end();
     page.end();

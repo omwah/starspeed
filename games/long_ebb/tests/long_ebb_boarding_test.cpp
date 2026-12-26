@@ -2,10 +2,10 @@
 // ends; the board key opens the walk over the cockpit, and says so; the walk goes through the tug's
 // two rooms and the ark's airlock to her bridge, and back by the bridge's hatch to the cockpit,
 // still docked; a key goes straight to the end of either way; a game saved on the way is loaded in
-// the room it was saved in. And getting up from the helm, docked or not, by the key, the pointer and
-// a pad: about the tug's bridge, down by its hoist to the airlock room and up again, and back to the
-// controls; the suit locker below, where the pilot's looks are changed and the name is not; and
-// where the pilot may not get up.
+// the room it was saved in. And getting up from the helm, docked or not, by the key, the pointer
+// and a pad: about the tug's bridge, down by its hoist to the airlock room and up again, and back
+// to the controls; the suit locker below, where the pilot's looks are changed and the name is not;
+// and where the pilot may not get up.
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/screens/pilot_screen.h"
@@ -360,8 +360,8 @@ struct by_the_hoist : aboard {
     void click_thing(const char* id) {
         const auto b = room()->room().bounds(room()->room().find(id));
         ASSERT_TRUE(b);
-        game.walk->feed({input::input_event::kind::pointer, {}, false, b->x + b->w / 2,
-                         b->y + b->h / 2});
+        game.walk->feed(
+            {input::input_event::kind::pointer, {}, false, b->x + b->w / 2, b->y + b->h / 2});
         game.walk->run_ticks(2);
         press(*game.walk, "mouse:left");
     }
@@ -372,9 +372,7 @@ struct by_the_hoist : aboard {
         game.walk->run_ticks(2);
         return page() != nullptr;
     }
-    auto& texts() {
-        return game.run.game->world().get<games::variables>(game.player()).texts;
-    }
+    auto& texts() { return game.run.game->world().get<games::variables>(game.player()).texts; }
     /// Writes the picture into the folder LOCKER_SHOTS names, if it names one.
     /// The panes of the room, ahead, left and right, once it has been drawn.
     const std::vector<games::room::pane>& panes() {
@@ -628,8 +626,8 @@ TEST(long_ebb_hoist, the_windows_show_the_station_of_the_system_the_tug_is_at) {
             const auto& it = world.bodies[static_cast<std::size_t>(station)];
             auto& tug = world.bodies[0];
             // (A little right of dead ahead of it, 60,000 units off.)
-            tug.at = tug.previous = {it.at.x - 15000 * 256, it.at.y - 60000 * 256,
-                                     it.at.z - 2000 * 256};
+            tug.at =
+                tug.previous = {it.at.x - 15000 * 256, it.at.y - 60000 * 256, it.at.z - 2000 * 256};
             tug.set_angles(0, 0, 0);
             tug.drift = {}, tug.spin = {}, tug.speed = 0;
         }
@@ -719,7 +717,8 @@ TEST(long_ebb_hoist, the_suit_locker_changes_the_looks_and_not_the_name_and_the_
     EXPECT_EQ(a.shown(), "room.tug_bridge");
 }
 
-TEST(long_ebb_hoist, the_suit_locker_works_by_the_pointer_and_a_pad_and_backing_out_changes_nothing) {
+TEST(long_ebb_hoist,
+     the_suit_locker_works_by_the_pointer_and_a_pad_and_backing_out_changes_nothing) {
     SKIP_WITHOUT_LARGE_FILES();
     by_the_hoist a("starspeed_long_ebb_hoist_locker_ways");
     ASSERT_TRUE(a.begin());
@@ -729,8 +728,8 @@ TEST(long_ebb_hoist, the_suit_locker_works_by_the_pointer_and_a_pad_and_backing_
     a.click_thing("locker");
     ASSERT_TRUE(a.page_opens());
     const auto b = a.page()->suit_box(0);
-    a.game.walk->feed({input::input_event::kind::pointer, {}, false, (b.x + b.w / 2) * 2,
-                       (b.y + b.h / 2) * 2});
+    a.game.walk->feed(
+        {input::input_event::kind::pointer, {}, false, (b.x + b.w / 2) * 2, (b.y + b.h / 2) * 2});
     a.game.walk->run_ticks(2);
     press(*a.game.walk, "mouse:left");
     EXPECT_EQ(a.page()->choice().suit, 0u);
@@ -754,7 +753,8 @@ TEST(long_ebb_hoist, a_ship_worn_since_its_cockpit_opened_is_saved_below_as_it_i
     by_the_hoist a("starspeed_long_ebb_hoist_saved");
     ASSERT_TRUE(a.begin());
     a.cast_off();
-    auto* const ship = const_cast<games::combat::declared_ship*>(a.cockpit()->ship_model().declared());
+    auto* const ship =
+        const_cast<games::combat::declared_ship*>(a.cockpit()->ship_model().declared());
     ASSERT_TRUE(ship);
     ship->hull = 61;
     ASSERT_TRUE(a.go_below());

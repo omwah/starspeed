@@ -718,8 +718,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             std::string why;
             auto made = make_room(room, std::string(), why, {entry, 0, nullptr});
             if (!made)
-                std::fprintf(stderr,
-                             "the room '%s' that the cockpit opens is not entered: %s\n",
+                std::fprintf(stderr, "the room '%s' that the cockpit opens is not entered: %s\n",
                              room.c_str(), why.c_str());
             return made;
         };

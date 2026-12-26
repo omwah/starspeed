@@ -27,7 +27,8 @@ struct menus {
 
     menus(const char* folder, bool new_pages) : run(fresh_dir(folder)) {
         EXPECT_TRUE(run.start());
-        run.preferences->change([new_pages](settings::settings& s) { s.menus.new_pages = new_pages; });
+        run.preferences->change(
+            [new_pages](settings::settings& s) { s.menus.new_pages = new_pages; });
         run.preferences->set_graphics([] { return std::string("vulkan, a card"); });
         run.preferences->set_vsync_offered(true);
         run.preferences->set_largest_percent(200);
@@ -175,7 +176,8 @@ TEST(long_ebb_menu_pages, the_same_choices_leave_the_same_settings_by_keys_pad_a
 
     // Controls: the mouse a step faster, airplane control on.
     before.take_line(0), keys.take_line(0), pad.take_line(0), pointer.click(0);
-    before.tap("key:down"), before.tap("key:right"), before.tap("key:down"), before.tap("key:return");
+    before.tap("key:down"), before.tap("key:right"), before.tap("key:down"),
+        before.tap("key:return");
     keys.tap("key:down"), keys.tap("key:right"), keys.tap("key:down"), keys.tap("key:return");
     pad.tap("pad:dpad_down"), pad.tap("pad:dpad_right"), pad.tap("pad:dpad_down"),
         pad.tap("pad:south");
@@ -186,8 +188,7 @@ TEST(long_ebb_menu_pages, the_same_choices_leave_the_same_settings_by_keys_pad_a
         const auto& o = slider->node->options;
         const int start = std::max(slider->area.w / 2, o.label_room);
         const int track = slider->area.w - start - o.value_room - 1;
-        pointer.point(slider->area.x + start + track * 4 / 15,
-                      slider->area.y + slider->area.h / 2);
+        pointer.point(slider->area.x + start + track * 4 / 15, slider->area.y + slider->area.h / 2);
         pointer.tap("mouse:left");
         pointer.click(2);
     }
@@ -198,7 +199,8 @@ TEST(long_ebb_menu_pages, the_same_choices_leave_the_same_settings_by_keys_pad_a
     EXPECT_TRUE(before.run.preferences->values().controls.airplane);
 
     // Back (the pointer's is its right button), and Sound: all sound off, music off.
-    before.tap("key:escape"), keys.tap("key:escape"), pad.tap("pad:east"), pointer.tap("mouse:right");
+    before.tap("key:escape"), keys.tap("key:escape"), pad.tap("pad:east"),
+        pointer.tap("mouse:right");
     for (auto* const game : {&before, &keys, &pad, &pointer})
         ASSERT_EQ(game->walk->screen_name(), "settings");
     before.tap("key:down"), before.tap("key:down"), before.tap("key:return");
@@ -219,7 +221,7 @@ TEST(long_ebb_menu_pages, a_key_is_taken_and_the_page_keeps_its_place) {
     SKIP_WITHOUT_LARGE_FILES();
     menus game("starspeed_menus_capture", true);
     game.open_settings();
-    game.take_line(1); // (Keys)
+    game.take_line(1);      // (Keys)
     game.tap("key:return"); // (the menus' keys)
     ASSERT_EQ(game.walk->screen_name(), "settings_keys");
     game.tap("key:down");

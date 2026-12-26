@@ -26,9 +26,10 @@ struct copy_budget {
 /// to it in the state's registry put at the end of them (the caller's to let go).
 /// With `budget`, a copy that wants more than it has left is refused (and `spent` set); what it
 /// took is taken from it.
-std::expected<nlohmann::json, std::string>
-store_to_json(lua_State* l, int index, bool as_store = true, copy_budget* budget = nullptr,
-              std::vector<int>* functions = nullptr);
+std::expected<nlohmann::json, std::string> store_to_json(lua_State* l, int index,
+                                                         bool as_store = true,
+                                                         copy_budget* budget = nullptr,
+                                                         std::vector<int>* functions = nullptr);
 /// Empties the table at `index` and fills it from `value`, which is an object or an array (anything
 /// else leaves it empty). The table stays the one it was.
 void store_from_json(lua_State* l, int index, const nlohmann::json& value);

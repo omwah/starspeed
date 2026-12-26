@@ -49,7 +49,8 @@ inline constexpr int fit_width = -1; ///< as wide as its words
 
 struct control_options {
     std::string id{};    ///< the name the page keeps it by, where its words repeat or change
-    bool enabled = true; ///< a greyed control is skipped by the keys; a greyed container greys all in it
+    bool enabled =
+        true; ///< a greyed control is skipped by the keys; a greyed container greys all in it
     std::string why{};   ///< why it is greyed, shown when it (or one in it) is pointed at
     std::string tip{};   ///< shown when it is pointed at, or after a while with the focus
     std::string look{};  ///< a variant of the skin's look for the kind ("danger")
@@ -145,7 +146,7 @@ struct placed_control {
     bool shown = true;
     bool focusable = false; ///< can have the focus (a greyed control cannot)
     bool enabled = true;    ///< (it and all it is in)
-    std::string why{};      ///< why it is not: its own reason, or the nearest it is in that gives one
+    std::string why{}; ///< why it is not: its own reason, or the nearest it is in that gives one
     int row_group = -1;    ///< the row it is in, if any (Left and Right go round in it)
     bool in_grid = false;  ///< (a grid does not go round)
     int scroll_group = -1; ///< the scrolling area it is in, if any
@@ -237,9 +238,9 @@ private:
     int focus_index_ = 0;  ///< where the focus was among the controls (for one that has gone)
     std::map<std::string, area_state, std::less<>> scroll_;
     std::string typing_, dragging_, held_, hover_;
-    std::string pressing_;           ///< the button the pointer went down on, until it is let go
-    std::string bar_dragged_;        ///< the scrolling area whose thumb the pointer has
-    int bar_grab_ = 0;               ///< and how far down the thumb it took it
+    std::string pressing_;    ///< the button the pointer went down on, until it is let go
+    std::string bar_dragged_; ///< the scrolling area whose thumb the pointer has
+    int bar_grab_ = 0;        ///< and how far down the thumb it took it
     int held_ticks_[4] = {-1, -1, -1, -1}; ///< since a direction went down here (-1: it did not)
     int erase_ticks_ = -1;                 ///< the same of Backspace, while typing
     int focus_ticks_ = 0;

@@ -95,8 +95,8 @@ public:
         /// Makes the page that changes the pilot's looks to open over the room (`r.pilot_looks`):
         /// its screen, or null with `why`. As the player keeps a choice, `kept` is given what the
         /// pilot wears now (none: this program opens no such page).
-        std::function<std::unique_ptr<ui::screen>(
-            std::shared_ptr<std::optional<pilot_worn>> kept, std::string& why)>
+        std::function<std::unique_ptr<ui::screen>(std::shared_ptr<std::optional<pilot_worn>> kept,
+                                                  std::string& why)>
             looks;
         /// Opens the save dialog (`saving`) or the load dialog over the room: a save made from
         /// it keeps the room as `kept` (its name, arguments and state, as JSON) and resumes in it.

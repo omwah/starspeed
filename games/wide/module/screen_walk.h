@@ -74,10 +74,11 @@ struct room_runner {
 /// window: the chart, the page of each system, the trade page of each species that has prices, the
 /// conversation of each species that has one, the cockpit, the page of flying a system's Fly line
 /// opens (`flat_flight`) and the engine room if the game has the parts they belong to, and the
-/// ending if the game has one, and each page of a mod's that a key or a menu's line opens. A screen `probe` finds fault with is not made. Then, with `scenes`,
-/// each 3D scene a script registered is played to its end with no player, as many times as its
-/// branches take (the default answers first, then each other answer shown at each choice met, the
-/// defaults after it), with each of its `walk_args` and, for a set in the system it is played for
+/// ending if the game has one, and each page of a mod's that a key or a menu's line opens. A screen
+/// `probe` finds fault with is not made. Then, with `scenes`, each 3D scene a script registered is
+/// played to its end with no player, as many times as its branches take (the default answers first,
+/// then each other answer shown at each choice met, the defaults after it), with each of its
+/// `walk_args` and, for a set in the system it is played for
 /// (`"trigger"`), at each system of the cluster: one not made names the playing that failed, and
 /// why (an error of its script's, a camera inside a hull at the tick it is first shown, a picture
 /// all one colour at every tick looked at, or a scene that never ends and cannot be skipped). It

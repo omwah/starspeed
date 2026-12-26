@@ -40,8 +40,9 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
             !in.space(doc, out.space, "the file"))
             return false;
         if (!doc.contains("area") || !doc.at("area").is_object())
-            return in.fail("area", "'area' is needed: the part of the page the controls are laid out in, "
-                                   "for example {\"cut\": [20, 20, 600, 320]}.");
+            return in.fail("area",
+                           "'area' is needed: the part of the page the controls are laid out in, "
+                           "for example {\"cut\": [20, 20, 600, 320]}.");
         if (!read_control_cut(in, doc.at("area"), area, "area") ||
             !read_control_picture(in, from, doc, "palette", out.palette, "the file"))
             return false;
@@ -61,9 +62,10 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
         }
         const auto skins = doc.find("skins");
         if (skins == doc.end() || !skins->is_array() || skins->empty() || skins->size() > 8)
-            return in.fail("skins", "'skins' must be a list of 1 to 8 skins, each written here or the "
-                                    "name of a file of layouts/control_skins/, for example "
-                                    "[\"pictures\"].");
+            return in.fail("skins",
+                           "'skins' must be a list of 1 to 8 skins, each written here or the "
+                           "name of a file of layouts/control_skins/, for example "
+                           "[\"pictures\"].");
         look_colours colours;
         colours.palette = out.palette ? &*out.palette->pal : nullptr;
         colours.over = &doc;

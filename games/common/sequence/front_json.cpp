@@ -82,13 +82,15 @@ bool json_reader::words(const nlohmann::json& in, std::string_view key, std::str
                                         " is needed: give words in quotes, for example \"Fuel\".")
                       : true;
     if (!at->is_string() || at->get<std::string>().size() > 1000)
-        return fail(where, in_quotes(key) +
-                               " must be words (at most 1000 bytes) in quotes, for example \"Fuel\".");
+        return fail(where,
+                    in_quotes(key) +
+                        " must be words (at most 1000 bytes) in quotes, for example \"Fuel\".");
     const auto value = at->get<std::string>();
     if (plain && !plain_name(value))
-        return fail(where, in_quotes(key) +
-                               " must be a plain name (letters, digits, '.', '-', '_'), for example "
-                               "\"cargo_1\".");
+        return fail(where,
+                    in_quotes(key) +
+                        " must be a plain name (letters, digits, '.', '-', '_'), for example "
+                        "\"cargo_1\".");
     out = value;
     return true;
 }

@@ -3971,10 +3971,10 @@ private:
                         "), or take the map away");
     }
 
-    /// The looks of forms (a script's page of the interface's controls, `kind = "form"`): every file
-    /// of layouts/controls/ reads as a form's look and is one a script names, and every look of
-    /// layouts/control_skins/ is one a page uses. What is on a form only its function says: the walk
-    /// opens each.
+    /// The looks of forms (a script's page of the interface's controls, `kind = "form"`): every
+    /// file of layouts/controls/ reads as a form's look and is one a script names, and every look
+    /// of layouts/control_skins/ is one a page uses. What is on a form only its function says: the
+    /// walk opens each.
     void check_forms() {
         namespace sc = games::screens;
         std::vector<std::string> files, skins;
@@ -4016,7 +4016,8 @@ private:
                    text.find('\'' + name + '\'') != std::string::npos;
         };
         sc::form_sources sources;
-        sources.files = [game](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
+        sources.files =
+            [game](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
             auto bytes = game->files().read(path);
             if (!bytes)
                 return std::nullopt;
@@ -4039,9 +4040,10 @@ private:
             if (const auto read = sc::read_form_look(asked, sources); !read)
                 add(path, "(file)", read.error().message);
             if (!named(scripts, path))
-                add_warning(path, "(file)",
-                            "no script names this look (layout = \"" + stem_of(path) +
-                                "\" in the table of a page of the kind \"form\"): it is never used");
+                add_warning(
+                    path, "(file)",
+                    "no script names this look (layout = \"" + stem_of(path) +
+                        "\" in the table of a page of the kind \"form\"): it is never used");
         }
         for (const auto& path : skins) {
             const auto asked = [&](const std::string& file) {

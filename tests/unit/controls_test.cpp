@@ -537,7 +537,8 @@ TEST(page_controls, a_row_shares_its_width_and_its_height_by_the_real_widths) {
         page.button("Next");
         return page;
     });
-    EXPECT_EQ(b.set.find("Wide")->area.w, 320 - 40 - b.skin.gap); // (the one with a place has no share)
+    EXPECT_EQ(b.set.find("Wide")->area.w,
+              320 - 40 - b.skin.gap); // (the one with a place has no share)
     EXPECT_GE(b.set.find("Next")->area.y, 4 * b.font.height);
 }
 

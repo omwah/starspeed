@@ -31,7 +31,7 @@ using control_files = std::function<std::optional<std::vector<std::uint8_t>>(con
 /// How a page of controls looks.
 struct controls_look {
     std::string name;
-    std::string scheme; ///< the colour scheme it is in
+    std::string scheme;                             ///< the colour scheme it is in
     int clear = 0;                                  ///< the page's ground
     std::shared_ptr<const content::image> backdrop; ///< over it, if any
     ui::control_skin looks;

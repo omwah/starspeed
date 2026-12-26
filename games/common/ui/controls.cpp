@@ -249,7 +249,7 @@ std::vector<int> control_set::widths_in_row(const control_node& row, int width) 
     std::vector<int> out;
     int left = width, count = 0, fills = 0;
     for (const auto& child : row.children) {
-        const int own = child.options.at                     ? 0
+        const int own = child.options.at                    ? 0
                         : child.options.width == fill_width ? 0
                         : child.options.width > 0           ? child.options.width
                                                             : width_of(child);
@@ -371,8 +371,8 @@ void control_set::place(const control_node& node, const render::rect& area, cons
             }
             const int column = cell % node.count, line = cell / node.count;
             ++cell;
-            put(child,
-                {area.x + column * (w + gap_), area.y + line * (row_ + gap_), w, row_}, from);
+            put(child, {area.x + column * (w + gap_), area.y + line * (row_ + gap_), w, row_},
+                from);
         }
     } else if (node.kind == control_kind::scroll) {
         scroller s;
@@ -708,8 +708,8 @@ void control_set::type(const input::input_state& in, std::vector<control_event>&
     // (Held, it goes on erasing, as a held direction goes on moving.)
     if (!in.code_down("key:backspace"))
         erase_ticks_ = -1;
-    else if (erase_ticks_ >= 0 && !in.code_pressed("key:backspace") &&
-             repeats(++erase_ticks_) && !text.empty())
+    else if (erase_ticks_ >= 0 && !in.code_pressed("key:backspace") && repeats(++erase_ticks_) &&
+             !text.empty())
         text.pop_back();
     if (text != c.node->text)
         out.push_back({control_event::kind::changed, c.id, 0, text});
@@ -770,8 +770,7 @@ void control_set::drag_bar(int y) {
             return;
         // (The nearest line to where the thumb is held; its ends are the list's.)
         const int down = std::clamp(y - bar_grab_ - track.y, 0, room);
-        scroll_[s.id].first =
-            static_cast<int>((2LL * down * most + room) / (2LL * room));
+        scroll_[s.id].first = static_cast<int>((2LL * down * most + room) / (2LL * room));
         return;
     }
     bar_dragged_.clear(); // (it has gone, or shows all its lines)

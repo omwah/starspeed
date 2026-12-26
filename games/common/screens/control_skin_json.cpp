@@ -28,8 +28,9 @@ namespace {
 /// its number, which is told as such.
 std::string not_here(std::string_view key) {
     const auto number = entry_number(key);
-    return number.empty() ? "there is nothing called '" + std::string(key) + "' here"
-                          : "there is a value without a name here, the entry " + std::string(number);
+    return number.empty()
+               ? "there is nothing called '" + std::string(key) + "' here"
+               : "there is a value without a name here, the entry " + std::string(number);
 }
 
 } // namespace
@@ -44,13 +45,14 @@ bool known_keys(sequence::json_reader& reader, const json& in,
     for (const auto& [key, value] : in.items())
         if (std::ranges::find(known, std::string_view(key)) == known.end())
             return reader.fail(where, not_here(key) + ". What there may be is " + all +
-                                          ", for example {" + std::string(*known.begin()) + " = ...}.");
+                                          ", for example {" + std::string(*known.begin()) +
+                                          " = ...}.");
     return true;
 }
 
-bool read_control_picture(sequence::json_reader& in, const sequence::picture_source& from, const json& at,
-                  std::string_view key, std::shared_ptr<const content::image>& out,
-                  const std::string& where) {
+bool read_control_picture(sequence::json_reader& in, const sequence::picture_source& from,
+                          const json& at, std::string_view key,
+                          std::shared_ptr<const content::image>& out, const std::string& where) {
     std::string name;
     if (!in.words(at, key, name, where, false, true))
         return false;
@@ -66,7 +68,7 @@ bool read_control_picture(sequence::json_reader& in, const sequence::picture_sou
 }
 
 bool read_control_cut(sequence::json_reader& in, const json& at, render::rect& out,
-              const std::string& where) {
+                      const std::string& where) {
     const auto found = at.find("cut");
     if (found == at.end() || !found->is_array() || found->size() != 4)
         return in.fail(where,
@@ -112,9 +114,10 @@ std::string control_skin_path(std::string_view name) {
 
 core::result<json> read_control_skin_file(const control_files& files, std::string_view name) {
     if (!sequence::plain_name(name))
-        return core::fail(core::errc::invalid,
-                          "a skin file's name has 1 to 64 letters, digits, '-' and '_', for example "
-                          "\"pictures\" for the file layouts/control_skins/pictures.json.");
+        return core::fail(
+            core::errc::invalid,
+            "a skin file's name has 1 to 64 letters, digits, '-' and '_', for example "
+            "\"pictures\" for the file layouts/control_skins/pictures.json.");
     const std::string path = control_skin_path(name);
     const auto bytes = files(path);
     if (!bytes)
@@ -122,7 +125,8 @@ core::result<json> read_control_skin_file(const control_files& files, std::strin
     const std::string text(bytes->begin(), bytes->end());
     auto doc = json::parse(text, nullptr, false);
     if (doc.is_discarded())
-        return core::fail(core::errc::bad_format, path + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::bad_format,
+                          path + ": is not JSON" + core::json_fault_note(text));
     return doc;
 }
 
@@ -132,12 +136,12 @@ namespace {
 using tint_map = std::array<std::uint8_t, 256>;
 
 bool no_such_colour(sequence::json_reader& in, const std::string& name, const std::string& where) {
-    return in.fail(where, (entry_number(name).empty()
-                               ? "'" + name + "' is not a colour of the theme"
-                               : not_here(name)) +
-                              ". A colour is a palette entry from 0 "
-                              "to 255, -1 for one that is not drawn, or a name such as "
-                              "\"button\", \"panel_edge\" or \"text\".");
+    return in.fail(where,
+                   (entry_number(name).empty() ? "'" + name + "' is not a colour of the theme"
+                                               : not_here(name)) +
+                       ". A colour is a palette entry from 0 "
+                       "to 255, -1 for one that is not drawn, or a name such as "
+                       "\"button\", \"panel_edge\" or \"text\".");
 }
 
 /// A colour: an entry of the palette, -1 for none, or the name of one of the theme's.
@@ -235,7 +239,8 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
         render::rect cut{};
         int border = 1;
         tint_map tint{};
-        if (!read_control_cut(in, at, cut, where) || !in.number(at, "border", 1, 64, border, where) ||
+        if (!read_control_cut(in, at, cut, where) ||
+            !in.number(at, "border", 1, 64, border, where) ||
             !read_tint(in, at, theme, tint, where))
             return false;
         const auto parts = ui::cut_stretched(*sheet, cut, border);
@@ -257,10 +262,10 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
 bool read_controls_look(sequence::json_reader& in, const sequence::picture_source& from,
                         const json& at, const look_colours& colours, controls_look& out,
                         const std::string& where, bool named) {
-    if (!known_keys(in, at,
-                    {"name", "row", "pad", "gap", "clear", "backdrop", "tint", "theme", "scheme",
-                     "looks"},
-                    where))
+    if (!known_keys(
+            in, at,
+            {"name", "row", "pad", "gap", "clear", "backdrop", "tint", "theme", "scheme", "looks"},
+            where))
         return false;
     std::string scheme;
     if (!in.words(at, "scheme", scheme, where))
@@ -317,11 +322,10 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
             std::string all;
             for (const auto part : ui::look_parts())
                 all += (all.empty() ? "" : ", ") + std::string(part);
-            return in.fail(where + ".looks",
-                           (entry_number(name).empty()
-                                ? "no control has a part called '" + name + "'"
-                                : not_here(name)) +
-                               ". The parts a look can be given for are " + all +
+            return in.fail(where + ".looks", (entry_number(name).empty()
+                                                  ? "no control has a part called '" + name + "'"
+                                                  : not_here(name)) +
+                                                 ". The parts a look can be given for are " + all +
                                                  ".");
         }
         if (!known_keys(in, look, {"normal", "focused", "held", "greyed"}, at_look))

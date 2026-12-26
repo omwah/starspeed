@@ -69,7 +69,7 @@ std::string in_marks(std::string_view name) {
 /// nothing. Such a table comes by its numbers: it has a hole (`{"Fuel", nil, "Tea"}`), which
 /// `hole` says what to do about, or an entry with a name among them.
 std::string list_fault(const json& in, const char* hole = "Give every entry a value, for example "
-                                                         "\"\" for an empty cell.") {
+                                                          "\"\" for an empty cell.") {
     if (!in.is_object())
         return {};
     bool numbered = false;
@@ -99,14 +99,16 @@ public:
                 const core::layout_space& space)
         : in_(in), pictures_(pictures), space_(space) {}
 
-    /// Reads a list of items. `where` is the item (or the tab) they are in, empty for the form's own.
+    /// Reads a list of items. `where` is the item (or the tab) they are in, empty for the form's
+    /// own.
     bool items(const json& at, std::string_view key, std::vector<form_item>& out,
                const std::string& where, form_part inside, int depth) {
         const auto list = at.find(key);
         if (list != at.end())
-            if (const auto fault = list_fault(*list, "For an item that is only there at times, write "
-                                                     "false, for example docked and {button = "
-                                                     "\"Undock\"} or false.");
+            if (const auto fault =
+                    list_fault(*list, "For an item that is only there at times, write "
+                                      "false, for example docked and {button = "
+                                      "\"Undock\"} or false.");
                 !fault.empty())
                 return in_.fail(where, in_marks(key) + ": " + fault);
         if (list == at.end() || !is_list(*list))
@@ -136,8 +138,9 @@ public:
                bool needed = false, bool lines = false) {
         const auto found = at.find(key);
         if (found == at.end())
-            return needed ? in_.fail(where, in_marks(key) + " is needed: the words it shows, for "
-                                                          "example " +
+            return needed ? in_.fail(where, in_marks(key) +
+                                                " is needed: the words it shows, for "
+                                                "example " +
                                                 std::string(key) + " = \"Fuel\".")
                           : true;
         return one_text(*found, out, where, in_marks(key), lines);
@@ -197,9 +200,10 @@ private:
             for (auto at = in.begin(); at != in.end(); ++at)
                 (entry_number(at.key()).empty() ? named : numbered) = true;
             if (numbered && named)
-                return in_.fail(where, "a row is either a list of words or a table with 'cells', not "
-                                       "both at once, and no word of it may be nil: write, for "
-                                       "example, {cells = {\"Fuel\", 4}, enabled = false}.");
+                return in_.fail(where,
+                                "a row is either a list of words or a table with 'cells', not "
+                                "both at once, and no word of it may be nil: write, for "
+                                "example, {cells = {\"Fuel\", 4}, enabled = false}.");
             if (numbered)
                 return in_.fail(where, list_fault(in));
             if (!known_keys(in_, in, {"cells", "enabled", "why", "tip"}, where) ||
@@ -238,21 +242,22 @@ private:
     }
 
     /// Every key an item of any kind may have.
-    static constexpr std::string_view shared[] = {"id", "enabled", "why", "tip", "width", "at", "look"};
+    static constexpr std::string_view shared[] = {"id",    "enabled", "why", "tip",
+                                                  "width", "at",      "look"};
 
     bool options(const json& at, form_item& out, const std::string& where, form_part inside) {
         auto& o = out.options;
         const std::string kind = a_part(out.part);
         if (!worked(out.part) && at.contains("tip"))
-            return in_.fail(where, "only an item the player works has a 'tip': " + kind +
-                                       " shows none.");
+            return in_.fail(where,
+                            "only an item the player works has a 'tip': " + kind + " shows none.");
         if (!worked(out.part) && !holds_others(out.part))
             for (const char* const key : {"enabled", "why"})
                 if (at.contains(key))
-                    return in_.fail(where, kind + " cannot be greyed, and has no " +
-                                               in_marks(key) +
-                                               ". What the player works can be, and a panel, a row, a "
-                                               "column or a grid with all in it.");
+                    return in_.fail(where,
+                                    kind + " cannot be greyed, and has no " + in_marks(key) +
+                                        ". What the player works can be, and a panel, a row, a "
+                                        "column or a grid with all in it.");
         if (!in_.flag(at, "enabled", o.enabled, where) ||
             !words(at, "why", o.why, where, false, true) ||
             !words(at, "tip", o.tip, where, false, true) || !in_.words(at, "look", o.look, where))
@@ -280,7 +285,9 @@ private:
             // (An id is a path's part: no '/' in it.)
             id = std::string(form_part_name(out.part)) + ":";
             for (const char c : out.text)
-                id += c == '/' ? std::string("%2f") : c == '%' ? std::string("%25") : std::string(1, c);
+                id += c == '/'   ? std::string("%2f")
+                      : c == '%' ? std::string("%25")
+                                 : std::string(1, c);
         }
         const auto [first, added] = ids_.emplace(id, where);
         if (added)
@@ -289,15 +296,16 @@ private:
             return in_.fail(where, "it has the same id as " + first->second + ": " + in_marks(id) +
                                        ". Give each an id of its own.");
         if (out.part == form_part::list || out.part == form_part::tabs)
-            return in_.fail(where, "it is the second " +
-                                       std::string(out.part == form_part::list ? "list" : "strip of tabs") +
-                                       " with no 'id', as " + first->second +
-                                       " is, and the page could not tell them apart. Give one of "
-                                       "them an id, for example id = \"second\".");
-        return in_.fail(where, "it is the same as " + first->second +
-                                   ", " + a_part(out.part) +
-                                   " with the same words, and the page could not tell them apart. Give "
-                                   "one of them an id, for example id = \"second\".");
+            return in_.fail(
+                where, "it is the second " +
+                           std::string(out.part == form_part::list ? "list" : "strip of tabs") +
+                           " with no 'id', as " + first->second +
+                           " is, and the page could not tell them apart. Give one of "
+                           "them an id, for example id = \"second\".");
+        return in_.fail(where,
+                        "it is the same as " + first->second + ", " + a_part(out.part) +
+                            " with the same words, and the page could not tell them apart. Give "
+                            "one of them an id, for example id = \"second\".");
     }
 
     bool placed(const json& at, form_item& out, const std::string& where, form_part inside) {
@@ -305,18 +313,20 @@ private:
         const std::string kind = a_part(out.part);
         if (const auto width = at.find("width"); width != at.end()) {
             if (inside != form_part::row)
-                return in_.fail(where, "'width' is only for an item directly in a row, which it "
-                                       "shares with the others there. Put the item in one, for "
-                                       "example {row = {{button = \"Go\", width = 100}}}, or give it a "
-                                       "place with 'at'.");
+                return in_.fail(where,
+                                "'width' is only for an item directly in a row, which it "
+                                "shares with the others there. Put the item in one, for "
+                                "example {row = {{button = \"Go\", width = 100}}}, or give it a "
+                                "place with 'at'.");
             if (width->is_string() && width->get_ref<const std::string&>() == "fit") {
                 if (out.part != form_part::words && out.part != form_part::button &&
                     out.part != form_part::picture)
-                    return in_.fail(where, "width = \"fit\" is only for words, a button and a "
-                                           "picture, which have a width of their own: " +
-                                               kind +
-                                               " needs a whole number from 1 to 4096, for example "
-                                               "width = 200, or no 'width', for a share of the row.");
+                    return in_.fail(where,
+                                    "width = \"fit\" is only for words, a button and a "
+                                    "picture, which have a width of their own: " +
+                                        kind +
+                                        " needs a whole number from 1 to 4096, for example "
+                                        "width = 200, or no 'width', for a share of the row.");
                 o.width = ui::fit_width;
             } else if (sequence::whole_between(*width, 1, 4096)) {
                 o.width = width->get<int>();
@@ -335,11 +345,12 @@ private:
             o.at = render::rect{(*place)[0].get<int>(), (*place)[1].get<int>(),
                                 (*place)[2].get<int>(), (*place)[3].get<int>()};
             if (o.at->x + o.at->w > space_.width || o.at->y + o.at->h > space_.height)
-                return in_.fail(where, "'at' reaches outside the page, which is " +
-                                           std::to_string(space_.width) + " wide and " +
-                                           std::to_string(space_.height) +
-                                           " high: x and width together, and y and height together, "
-                                           "can be no more than that.");
+                return in_.fail(where,
+                                "'at' reaches outside the page, which is " +
+                                    std::to_string(space_.width) + " wide and " +
+                                    std::to_string(space_.height) +
+                                    " high: x and width together, and y and height together, "
+                                    "can be no more than that.");
         }
         return true;
     }
@@ -349,21 +360,19 @@ private:
               const std::string& where) {
         for (auto entry = at.begin(); entry != at.end(); ++entry) {
             const std::string& key = entry.key();
-            if (key == form_part_name(part) ||
-                std::ranges::find(shared, key) != std::end(shared) ||
+            if (key == form_part_name(part) || std::ranges::find(shared, key) != std::end(shared) ||
                 std::ranges::find(own, key) != own.end())
                 continue;
             std::string all;
             for (const auto k : own)
                 all += std::string(k) + ", ";
             const auto number = entry_number(key);
-            return in_.fail(where, a_part(part) +
-                                       (number.empty()
-                                            ? " has nothing called " + in_marks(form_letters(key))
-                                            : " takes no value without a name, as its entry " +
-                                                  std::string(number) + " is") +
-                                       ". It takes " + all +
-                                       "id, enabled, why, tip, width, at and look.");
+            return in_.fail(
+                where, a_part(part) +
+                           (number.empty() ? " has nothing called " + in_marks(form_letters(key))
+                                           : " takes no value without a name, as its entry " +
+                                                 std::string(number) + " is") +
+                           ". It takes " + all + "id, enabled, why, tip, width, at and look.");
         }
         return true;
     }
@@ -396,7 +405,8 @@ private:
         }
         if (!found)
             return in_.fail(number, "an item is a table with one of these keys, which says what it "
-                                    "is: " + all + ". For example {button = \"Done\"}.");
+                                    "is: " +
+                                        all + ". For example {button = \"Done\"}.");
         if (++count_ > ceilings::items)
             return in_.fail(number, "the page has more than " + std::to_string(ceilings::items) +
                                         " items, which is the most it can have.");
@@ -412,8 +422,8 @@ private:
             if (!out.text.empty())
                 where = number + " (" + kind + " \"" + one_line(out.text.substr(0, 40)) + "\")";
         }
-        if (inside == form_part::grid && (holds_others(out.part) || out.part == form_part::tabs ||
-                                          out.part == form_part::list))
+        if (inside == form_part::grid &&
+            (holds_others(out.part) || out.part == form_part::tabs || out.part == form_part::list))
             return in_.fail(where, "a grid holds items of one line each: " + kind +
                                        " cannot be in it. Put it in a row or a column.");
         return options(at, out, where, inside) && own_keys(at, out, where, depth);
@@ -730,14 +740,15 @@ core::result<form_item> read_form_items(const json& form, const core::layout_spa
             return in.fail("", "a page is a table.");
         for (auto at = form.begin(); at != form.end(); ++at)
             if (at.key() != "kind" && at.key() != "title" && at.key() != "layout" &&
-                at.key() != "items" && std::ranges::find(look_keys, at.key()) == std::end(look_keys))
-                return in.fail("", (entry_number(at.key()).empty()
-                                        ? "a form has nothing called " +
-                                              in_marks(form_letters(at.key()))
-                                        : "a form takes no value without a name, as its entry " +
-                                              std::string(entry_number(at.key())) + " is") +
-                                       ". It takes title, items, layout, palette, skin, scheme, "
-                                       "theme, space, shape and area.");
+                at.key() != "items" &&
+                std::ranges::find(look_keys, at.key()) == std::end(look_keys))
+                return in.fail(
+                    "", (entry_number(at.key()).empty()
+                             ? "a form has nothing called " + in_marks(form_letters(at.key()))
+                             : "a form takes no value without a name, as its entry " +
+                                   std::string(entry_number(at.key())) + " is") +
+                            ". It takes title, items, layout, palette, skin, scheme, "
+                            "theme, space, shape and area.");
         item_reader reader(in, pictures, space);
         std::string title;
         if (!reader.words(form, "title", title, ""))

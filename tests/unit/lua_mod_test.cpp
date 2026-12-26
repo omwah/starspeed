@@ -196,7 +196,7 @@ protected:
     starspeed::games::text_map texts_;
     std::map<std::string, long long> hold_; ///< what `ss.hold.count` sees, by item id
     bool playing_ = true;
-    std::string port_; ///< the docking port that holds the ship
+    std::string port_;                                     ///< the docking port that holds the ship
     std::set<std::string, std::less<>> models_{"ships:1"}; ///< what `ss.has_model` finds
     std::vector<std::string> log_;
 };
@@ -3817,15 +3817,15 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
     EXPECT_TRUE(experimental.contains("talk_said") && experimental.contains("screen_opened") &&
                 experimental.contains("arrived"));
     EXPECT_FALSE(experimental.contains("leg_flown"));
-    EXPECT_EQ(guide::table(unsettled, "## Functions"),
-              (std::set<std::string>{"menu_line",   "page",      "species_traits", "emit",
-                                     "screen.open", "talk.open", "flow.raise",     "sound",
-                                     "music",       "scene3d",   "play_scene3d",   "room",
-                                     "room_add",    "room_open", "system_name",    "system_visited",
-                                     "ship_system", "has_model", "has_sound",      "vars.set_any",
-                                     "vars.add_any", "dock_ship", "offer_call",
-                                     "offered_call", "cancel_call",    "notice",         "control_schemes",
-                                     "docked_port"}));
+    EXPECT_EQ(
+        guide::table(unsettled, "## Functions"),
+        (std::set<std::string>{"menu_line",    "page",      "species_traits",  "emit",
+                               "screen.open",  "talk.open", "flow.raise",      "sound",
+                               "music",        "scene3d",   "play_scene3d",    "room",
+                               "room_add",     "room_open", "system_name",     "system_visited",
+                               "ship_system",  "has_model", "has_sound",       "vars.set_any",
+                               "vars.add_any", "dock_ship", "offer_call",      "offered_call",
+                               "cancel_call",  "notice",    "control_schemes", "docked_port"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);

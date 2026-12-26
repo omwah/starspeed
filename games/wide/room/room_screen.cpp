@@ -637,7 +637,8 @@ void screen::point(ui::screen_context& ctx) {
 bool screen::at_rest() const {
     const auto& d = *assets_.room;
     return begun_ && !over_ && !assets_.script->blocking() && !d.choice() && !talk_ &&
-           !talk_page_ && !trade_page_ && !looks_page_ && !d.talking() && !d.leaving() && pending_act_ < 0;
+           !talk_page_ && !trade_page_ && !looks_page_ && !d.talking() && !d.leaving() &&
+           pending_act_ < 0;
 }
 
 bool screen::asks_player() const {

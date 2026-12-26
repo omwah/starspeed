@@ -67,7 +67,8 @@ TEST(pack_form_check, a_look_that_cannot_be_read_is_an_error_naming_the_file) {
 
 TEST(pack_form_check, a_look_nothing_names_is_a_warning) {
     const auto pack = copy_of("files");
-    fs::copy_file(pack / "layouts/controls/order_book.json", pack / "layouts/controls/spare_book.json");
+    fs::copy_file(pack / "layouts/controls/order_book.json",
+                  pack / "layouts/controls/spare_book.json");
     fs::copy_file(pack / "layouts/control_skins/pictures.json",
                   pack / "layouts/control_skins/spare.json");
     const auto found = check_pack(pack);

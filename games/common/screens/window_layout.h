@@ -139,7 +139,7 @@ struct page_layout {
 
 /// The colours of the menus made of the interface's controls.
 struct menu_controls_layout {
-    std::string scheme{ui::default_scheme};   ///< a ready-made scheme
+    std::string scheme{ui::default_scheme};    ///< a ready-made scheme
     std::optional<ui::scheme_colours> colours; ///< or the pack's own, in its place
     /// Single colours by name, over the scheme's: entries of the backdrop's palette, or -1 for
     /// what is not drawn.

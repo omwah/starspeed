@@ -136,8 +136,8 @@ public:
     /// Adds a line the original's menu has not, below its own, which answer the pointer as before.
     void add_line(item line, std::function<screen_action()> on_choose);
     /// The lines as controls (ui/controls.h) on a page that fills the view, in place of the words:
-    /// a pack game's new pages, in the layout's colours (`menu_controls`). Everything else of the menu stays (what a line does, the title, the
-    /// note, the way back, the taking of a key).
+    /// a pack game's new pages, in the layout's colours (`menu_controls`). Everything else of the
+    /// menu stays (what a line does, the title, the note, the way back, the taking of a key).
     struct controls_form {
         /// Adds the control of line `i` under `id` (none, or nothing added by it: a button with
         /// the line's words).

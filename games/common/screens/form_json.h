@@ -1,9 +1,9 @@
 #pragma once
 // A form: a page of the interface's controls as a script's page function describes it
 // (`starspeed.page`, `kind = "form"`; docs/modding/experimental/controls.md), its table read as
-// JSON with each function in it as a number. How it looks may be a file's, `layouts/controls/<name>.json`,
-// under the table's own keys. Reading one checks everything that can be known before it is shown,
-// so that a form that is read is one that can be laid out.
+// JSON with each function in it as a number. How it looks may be a file's,
+// `layouts/controls/<name>.json`, under the table's own keys. Reading one checks everything that
+// can be known before it is shown, so that a form that is read is one that can be laid out.
 
 #include "core/error.h"
 #include "core/layout.h"
@@ -57,8 +57,9 @@ struct form_row {
 
 struct form_item {
     form_part part = form_part::words;
-    std::string text;            ///< its words, label or title
-    ui::control_options options; ///< (`options.id` is the one it is kept by, its own or made of its words)
+    std::string text; ///< its words, label or title
+    ui::control_options
+        options; ///< (`options.id` is the one it is kept by, its own or made of its words)
     /// A switch: 0 or 1; a slider's value; a choice's or tab's place, from 0; a list's row that is
     /// marked as chosen, from 1 (0: none).
     int value = 0;
@@ -66,8 +67,8 @@ struct form_item {
     bool value_given = false; ///< the script says the value; else the page keeps the player's
     int function = -1;        ///< what to run as it is worked, by its number (-1: nothing)
     int low = 0, high = 100, step = 1;
-    int count = 0; ///< a grid's columns, a list's lines, a text field's letters
-    std::vector<std::string> names; ///< what a choice offers, the tabs' titles
+    int count = 0;                   ///< a grid's columns, a list's lines, a text field's letters
+    std::vector<std::string> names;  ///< what a choice offers, the tabs' titles
     std::vector<std::string> titles; ///< a table's
     std::vector<int> shares;         ///< and how its columns share its width
     std::vector<form_row> rows;

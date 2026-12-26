@@ -321,10 +321,10 @@ read_result<page_content> open_page::read(lua_State* l) {
         out.what = page_content::kind::form;
         auto form = store_to_json(l, table, false, nullptr, &choices_);
         if (!form)
-            return std::unexpected("the table its function returned cannot be shown: " +
-                                   form.error() +
-                                   ". A form is made of words, numbers, true and false, functions, "
-                                   "and tables of those.");
+            return std::unexpected(
+                "the table its function returned cannot be shown: " + form.error() +
+                ". A form is made of words, numbers, true and false, functions, "
+                "and tables of those.");
         whole_numbers(*form);
         out.form = std::make_shared<const nlohmann::json>(std::move(*form));
     } else {
