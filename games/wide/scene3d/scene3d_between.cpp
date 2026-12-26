@@ -40,7 +40,8 @@ wide::mat part_way(const wide::mat& from, const wide::mat& to, std::int64_t part
         return to;
     wide::mat out{};
     for (std::size_t k = 0; k < out.size(); ++k)
-        out[k] = static_cast<std::int32_t>(from[k] + (std::int64_t{to[k]} - from[k]) * part / whole);
+        out[k] =
+            static_cast<std::int32_t>(from[k] + (std::int64_t{to[k]} - from[k]) * part / whole);
     return out;
 }
 
@@ -65,7 +66,8 @@ between::picture::picture(const between* from, director& scene, std::int32_t par
     auto& world = scene.bodies();
     auto& now = world.fight().world_ref();
     bool jumped = false;
-    const auto count = std::min(from->bodies_.size(), static_cast<std::size_t>(std::max(0, now.count)));
+    const auto count =
+        std::min(from->bodies_.size(), static_cast<std::size_t>(std::max(0, now.count)));
     for (std::size_t i = 0; i < count; ++i) {
         const auto& was = from->bodies_[i];
         const int slot = static_cast<int>(i);
@@ -73,8 +75,8 @@ between::picture::picture(const between* from, director& scene, std::int32_t par
         if (was.serial == 0 || world.serial(slot) != was.serial)
             continue;
         const auto went = world.went(slot);
-        const bool moved_there = went.x != 0 || went.y != 0 || went.z != 0 || world.blast(slot) ||
-                                 world.shot(slot);
+        const bool moved_there =
+            went.x != 0 || went.y != 0 || went.z != 0 || world.blast(slot) || world.shot(slot);
         const bool elsewhere =
             body.at.x != was.at.x || body.at.y != was.at.y || body.at.z != was.at.z;
         if (elsewhere && !moved_there) {

@@ -25,8 +25,7 @@ public:
     void ask(const preview_of& what);
     /// Draws the box, where it is open. What there is to say when a video is done, or cannot be
     /// made, is put in `said` (with `bad` set for the latter).
-    void draw(const project& pack, const std::filesystem::path& game, std::string& said,
-              bool& bad);
+    void draw(const project& pack, const std::filesystem::path& game, std::string& said, bool& bad);
     bool making() const { return thread_.joinable(); }
 
 private:

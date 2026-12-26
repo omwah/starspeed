@@ -15,6 +15,7 @@
 #include "platform/child_process.h"
 #ifdef STARSPEED_HAVE_GPU
 #include "platform/gpu.h"
+
 #include <SDL3/SDL.h>
 #endif
 
@@ -127,8 +128,8 @@ std::string find_ffmpeg() {
         tried.emplace_back("ffmpeg");
     }
     for (const auto& one : tried) {
-        const auto ran = platform::run_child({one, "-hide_banner", "-loglevel", "quiet", "-version"},
-                                             {}, std::chrono::minutes(1));
+        const auto ran = platform::run_child(
+            {one, "-hide_banner", "-loglevel", "quiet", "-version"}, {}, std::chrono::minutes(1));
         if (ran && *ran == 0)
             return one;
     }
@@ -166,9 +167,8 @@ public:
             return;
         }
         const auto name = lower((*opened)->name());
-        if (!request.card_asked &&
-            (name.find("llvmpipe") != std::string::npos ||
-             name.find("swiftshader") != std::string::npos)) {
+        if (!request.card_asked && (name.find("llvmpipe") != std::string::npos ||
+                                    name.find("swiftshader") != std::string::npos)) {
             by_ = "the processor (this machine has no graphics card that Vulkan can use)";
             return;
         }
@@ -260,9 +260,8 @@ public:
             const auto to = ran_ * video_sound_rate / stage_.tick_rate;
             const auto from = static_cast<long long>(samples_.size() / 2);
             samples_.resize(static_cast<std::size_t>(to) * 2);
-            stage_.mixed->render(
-                std::span(samples_).subspan(static_cast<std::size_t>(from) * 2),
-                video_sound_rate);
+            stage_.mixed->render(std::span(samples_).subspan(static_cast<std::size_t>(from) * 2),
+                                 video_sound_rate);
         }
         return true;
     }
@@ -367,7 +366,8 @@ int make_still(const video_stage& stage, const video_request& request) {
     while (scene.ran() <= request.still_tick)
         if (!scene.tick())
             return refuse("The scene ended before tick " + std::to_string(request.still_tick) +
-                          ", after " + std::to_string(scene.ran()) + " ticks, so there is no "
+                          ", after " + std::to_string(scene.ran()) +
+                          " ticks, so there is no "
                           "picture of it. Give a smaller tick.");
     const auto& picture = drawn.draw(65536);
     const working_files files(request.out);
@@ -435,9 +435,9 @@ int make_video(const video_stage& stage, const video_request& request) {
             ended = !scene.tick();
         if (scene.ran() <= next)
             break;
-        const auto part =
-            at % fps == 0 ? std::int32_t{65536}
-                          : static_cast<std::int32_t>((at - (next - 1) * fps) * 65536 / fps);
+        const auto part = at % fps == 0
+                              ? std::int32_t{65536}
+                              : static_cast<std::int32_t>((at - (next - 1) * fps) * 65536 / fps);
         const auto& picture = drawn.draw(part);
         if (!encoder) {
             width = picture.width;
@@ -446,10 +446,22 @@ int make_video(const video_stage& stage, const video_request& request) {
                 {ffmpeg, "-hide_banner", "-loglevel", "quiet", "-f", "lavfi", "-i",
                  "color=size=64x64:duration=0.04", "-c:v", "libx264", "-f", "null", "-"},
                 {}, std::chrono::minutes(1));
-            std::vector<std::string> args{ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-                                          "-f", "rawvideo", "-pix_fmt", "rgba", "-s",
+            std::vector<std::string> args{ffmpeg,
+                                          "-hide_banner",
+                                          "-loglevel",
+                                          "error",
+                                          "-y",
+                                          "-f",
+                                          "rawvideo",
+                                          "-pix_fmt",
+                                          "rgba",
+                                          "-s",
                                           std::to_string(width) + "x" + std::to_string(height),
-                                          "-r", std::to_string(fps), "-i", "pipe:0", "-vf",
+                                          "-r",
+                                          std::to_string(fps),
+                                          "-i",
+                                          "pipe:0",
+                                          "-vf",
                                           fitted(size) + ",format=yuv420p"};
             if (probed && *probed == 0)
                 args.insert(args.end(), {"-c:v", "libx264", "-preset", "medium", "-crf", "18"});
@@ -462,8 +474,7 @@ int make_video(const video_stage& stage, const video_request& request) {
                 return refuse("FFmpeg could not be started: " + started.error().message + ".");
             encoder = std::move(*started);
         }
-        if (picture.width != width || picture.height != height ||
-            !encoder->write(picture.pixels))
+        if (picture.width != width || picture.height != height || !encoder->write(picture.pixels))
             return refuse("FFmpeg stopped before the video was done (what it said is above). " +
                           cannot_write(request.out));
         if (frames % fps == 0) {
@@ -494,8 +505,9 @@ int make_video(const video_stage& stage, const video_request& request) {
         if (!write_wav(files.sound, samples))
             return refuse(cannot_write(request.out));
         std::vector<std::string> args{
-            ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", utf8(files.pictures), "-i",
-            utf8(files.sound), "-c:v", "copy", "-c:a", "aac", "-b:a", "192k"};
+            ffmpeg, "-hide_banner",    "-loglevel", "error", "-y",   "-i",  utf8(files.pictures),
+            "-i",   utf8(files.sound), "-c:v",      "copy",  "-c:a", "aac", "-b:a",
+            "192k"};
         if (ending_of(request.out) != ".mkv")
             args.insert(args.end(), {"-movflags", "+faststart"});
         args.push_back(utf8(files.whole));
@@ -517,8 +529,8 @@ int make_video(const video_stage& stage, const video_request& request) {
     std::printf("wrote %s (%.1f s, %lld frames, %dx%d at %lld a second, %s, drawn by %s, in %.0f "
                 "s)\n",
                 utf8(request.out).c_str(), static_cast<double>(frames) / static_cast<double>(fps),
-                frames, size.width, size.height, fps,
-                stage.sound ? "with sound" : "with no sound", drawn.by().c_str(), took);
+                frames, size.width, size.height, fps, stage.sound ? "with sound" : "with no sound",
+                drawn.by().c_str(), took);
     return 0;
 }
 

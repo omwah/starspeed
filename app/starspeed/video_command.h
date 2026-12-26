@@ -30,14 +30,14 @@ inline constexpr int video_sound_rate = 48000;
 
 /// What `--video` and the options beside it ask for.
 struct video_request {
-    std::filesystem::path out;          ///< .mp4, .mkv or .mov; .png for one picture
-    std::string size = "1080p";         ///< 720p, 1080p, 1440p or 4k
-    int fps = 60;                       ///< 30 or 60
+    std::filesystem::path out;           ///< .mp4, .mkv or .mov; .png for one picture
+    std::string size = "1080p";          ///< 720p, 1080p, 1440p or 4k
+    int fps = 60;                        ///< 30 or 60
     std::optional<long long> most_ticks; ///< the video stops after this many ticks of the scene
-    long long still_tick = 0;           ///< a .png: the tick it is of
-    std::vector<int> answers;           ///< the answers taken at the scene's choices, in order
-    bool software = false;              ///< drawn by the processor whatever the machine has
-    bool card_asked = false;            ///< `--renderer gpu`: a Vulkan drawn in software serves too
+    long long still_tick = 0;            ///< a .png: the tick it is of
+    std::vector<int> answers;            ///< the answers taken at the scene's choices, in order
+    bool software = false;               ///< drawn by the processor whatever the machine has
+    bool card_asked = false; ///< `--renderer gpu`: a Vulkan drawn in software serves too
 };
 
 struct video_size {

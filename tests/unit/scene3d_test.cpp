@@ -10,6 +10,7 @@
 #include "cockpit_test_assets.h"
 #include "formats/modern/wav.h"
 #include "games/common/present/presentation.h"
+#include "games/wide/scene3d/scene3d_between.h"
 #include "games/wide/scene3d/scene3d_camera.h"
 #include "games/wide/scene3d/scene3d_director.h"
 #include "games/wide/scene3d/scene3d_screen.h"
@@ -573,6 +574,34 @@ struct scene_fixture {
         return s;
     }()};
 };
+
+TEST(scene3d_between, draws_part_of_the_way_only_what_moved_there_and_puts_it_back) {
+    scene_fixture f;
+    auto& w = f.d.bodies();
+    const int flies = *w.add(body("flies"), any_model(), 0);
+    const int put = *w.add(body("put"), any_model(), 0);
+    w.velocity(flies, fine_place({700, 0, 0}), 0);
+    w.step(1);
+    between kept;
+    kept.keep(f.d);
+    const auto& bodies = w.fight().world_ref().bodies;
+    const auto was = bodies[static_cast<std::size_t>(flies)].at;
+    w.step(2);
+    w.place(put, fine_place({500, 500, 0}), std::nullopt, 2);
+    const auto now = bodies[static_cast<std::size_t>(flies)].at;
+    const auto placed = bodies[static_cast<std::size_t>(put)].at;
+    ASSERT_NE(was.x, now.x);
+    {
+        const between::picture part(&kept, f.d, 32768);
+        EXPECT_NEAR(bodies[static_cast<std::size_t>(flies)].at.x, (was.x + now.x) / 2, 1);
+        EXPECT_EQ(bodies[static_cast<std::size_t>(put)].at, placed) << "put there, not moved there";
+    }
+    EXPECT_EQ(bodies[static_cast<std::size_t>(flies)].at, now) << "the scene is as it was";
+    // Nothing kept, or a picture of the last tick itself, moves nothing.
+    const between::picture none(nullptr, f.d, 32768);
+    const between::picture whole_tick(&kept, f.d, 65536);
+    EXPECT_EQ(bodies[static_cast<std::size_t>(flies)].at, now);
+}
 
 TEST(scene3d_director, a_wait_is_due_at_exactly_its_tick_and_a_body_wait_as_its_motions_end) {
     scene_fixture f;

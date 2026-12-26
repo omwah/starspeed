@@ -21,8 +21,7 @@ std::string usual_file(const std::string& scene) {
     const char* videos = SDL_GetUserFolder(SDL_FOLDER_VIDEOS);
     std::error_code error;
     const std::filesystem::path dir =
-        videos ? std::filesystem::path(std::u8string(
-                     reinterpret_cast<const char8_t*>(videos)))
+        videos ? std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(videos)))
                : std::filesystem::current_path(error);
     const auto file = (dir / (scene + ".mp4")).u8string();
     return {file.begin(), file.end()};
@@ -54,8 +53,8 @@ void video_panel::start(const project& pack, const std::filesystem::path& game, 
         bad = true;
         return;
     }
-    auto job = video_job::prepare(pack, game, what_, sizes[static_cast<std::size_t>(size_)], fps_,
-                                  out);
+    auto job =
+        video_job::prepare(pack, game, what_, sizes[static_cast<std::size_t>(size_)], fps_, out);
     if (!job) {
         said = job.error().message;
         bad = true;
@@ -78,9 +77,7 @@ void video_panel::draw(const project& pack, const std::filesystem::path& game, s
         thread_.join();
         job_.reset();
         bad = failed_ && !stop_;
-        said = stop_ ? tr("video.stopped")
-               : failed_ ? result_
-                         : tr("video.made", {file_});
+        said = stop_ ? tr("video.stopped") : failed_ ? result_ : tr("video.made", {file_});
     }
     const std::string title = tr("video.title", {what_.name}) + "###video";
     if (wanted_) {
@@ -110,8 +107,7 @@ void video_panel::draw(const project& pack, const std::filesystem::path& game, s
     ImGui::InputText("##video-file", &file_);
     ImGui::EndDisabled();
     if (making())
-        ImGui::TextUnformatted(
-            tr("video.making", {std::to_string(job_->seconds_made())}).c_str());
+        ImGui::TextUnformatted(tr("video.making", {std::to_string(job_->seconds_made())}).c_str());
     else if (!said.empty()) {
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wide);
         ImGui::TextUnformatted(said.c_str());

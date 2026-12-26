@@ -54,8 +54,7 @@ private:
 /// are any), settings, saves and mods of its own so that the user's are not read, and one seed so
 /// that the same scene gives the same picture.
 core::result<std::vector<std::string>> arguments(const project& pack, const scratch& room,
-                                                 const preview_of& what,
-                                                 bool own_settings = true) {
+                                                 const preview_of& what, bool own_settings = true) {
     if (room.dir().empty())
         return core::fail(core::errc::io,
                           "The studio could not make a temporary folder, so it cannot run the game "
@@ -118,11 +117,10 @@ core::result<void> render(const project& pack, const fs::path& game, const previ
         std::error_code error;
         fs::remove(picture, error);
         if (!size.empty())
-            args.insert(args.end(), {"--video", utf8(picture), "--video-size", size,
-                                     "--shot-tick", std::to_string(tick)});
+            args.insert(args.end(), {"--video", utf8(picture), "--video-size", size, "--shot-tick",
+                                     std::to_string(tick)});
         else {
-            args.insert(args.end(),
-                        {"--shot", utf8(picture), "--shot-tick", std::to_string(tick)});
+            args.insert(args.end(), {"--shot", utf8(picture), "--shot-tick", std::to_string(tick)});
             if (!what.encounter)
                 args.insert(args.end(), {"--ticks", std::to_string(tick + 1)});
         }
@@ -151,9 +149,36 @@ struct video_job::state {
 video_job::video_job(std::unique_ptr<state> held) : state_(std::move(held)) {}
 video_job::~video_job() = default;
 
+namespace {
+
+/// Whether a video may be written to `out`: not into the pack, and not over a file that is no
+/// video.
+core::result<void> may_film(const project& pack, const fs::path& out) {
+    std::error_code error;
+    const fs::path real = fs::weakly_canonical(fs::absolute(out, error), error);
+    const auto inside = real.lexically_relative(pack.dir());
+    if (!error && !inside.empty() && *inside.begin() != "..")
+        return core::fail(core::errc::invalid, "The studio does not write a video into the pack.");
+    if (!fs::exists(out, error))
+        return {};
+    // (An MP4 or a MOV names its kind from the fifth byte; a Matroska file has its own start.)
+    std::ifstream in(out, std::ios::binary);
+    char head[8] = {};
+    if (!in.read(head, 8) || (std::string_view(head + 4, 4) != "ftyp" &&
+                              std::string_view(head, 4) != "\x1a\x45\xdf\xa3"))
+        return core::fail(core::errc::invalid,
+                          "The studio did not write " + utf8(out) +
+                              ", because a file is already there and it is not a video.");
+    return {};
+}
+
+} // namespace
+
 core::result<std::unique_ptr<video_job>>
 video_job::prepare(const project& pack, const fs::path& game, const preview_of& what,
                    const std::string& size, int fps, const fs::path& out) {
+    if (auto ok = may_film(pack, out); !ok)
+        return std::unexpected(ok.error());
     auto held = std::make_unique<state>();
     auto args = arguments(pack, held->room, what, false);
     if (!args)
@@ -178,8 +203,8 @@ core::result<std::string> video_job::run(const std::atomic<bool>* stop) {
         for (const char* tail : {".making-pictures", ".making-sound", ".making"}) {
             fs::path name = s.out.stem();
             name += tail;
-            name += std::string_view(tail) == ".making-sound" ? fs::path(".wav")
-                                                              : s.out.extension();
+            name +=
+                std::string_view(tail) == ".making-sound" ? fs::path(".wav") : s.out.extension();
             fs::remove(s.out.parent_path() / name, error);
         }
         return std::unexpected(ran.error());
@@ -188,9 +213,8 @@ core::result<std::string> video_job::run(const std::atomic<bool>* stop) {
         return core::fail(core::errc::invalid,
                           "The game made no video. The game says:\n" + last_words(ran->printed));
     const auto at = ran->printed.rfind("wrote ");
-    return at == std::string::npos
-               ? "wrote " + utf8(s.out)
-               : ran->printed.substr(at, ran->printed.find('\n', at) - at);
+    return at == std::string::npos ? "wrote " + utf8(s.out)
+                                   : ran->printed.substr(at, ran->printed.find('\n', at) - at);
 }
 
 int video_job::seconds_made() const {

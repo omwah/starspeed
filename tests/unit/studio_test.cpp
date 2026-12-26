@@ -14,6 +14,7 @@
 #include "temp_root.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -469,6 +470,41 @@ TEST(StudioPreview, TheGameDrawsWhatIsHeldAndTheChangeShows) {
     put(work / "kept.png", "a person's file");
     refused(on, "render", {{"scene", "ashgate_hail"}, {"out", (work / "kept.png").string()}});
     EXPECT_EQ(slurp(work / "kept.png"), "a person's file");
+}
+
+TEST(StudioPreview, APictureOfASceneCanBeOfAGivenSizeAndWhatAVideoCannotBeIsRefused) {
+    const fs::path work = fresh("preview_sizes");
+    auto on = opened(work);
+    const fs::path out = work / "large.png";
+    run(on, "render",
+        {{"scene", "ashgate_hail"},
+         {"args", {{"system", 2}}},
+         {"tick", 30},
+         {"size", "720p"},
+         {"out", out.string()}});
+    const std::string png = slurp(out);
+    ASSERT_GT(png.size(), 24U);
+    // (A PNG's width and height, each four bytes with the greatest first.)
+    const auto number = [&](std::size_t at) {
+        std::uint32_t n = 0;
+        for (std::size_t i = at; i < at + 4; ++i)
+            n = n * 256 + static_cast<unsigned char>(png[i]);
+        return n;
+    };
+    EXPECT_EQ(number(16), 1280U);
+    EXPECT_EQ(number(20), 720U);
+    const std::string mp4 = (work / "a.mp4").string();
+    refused(on, "render", {{"scene", "ashgate_hail"}, {"size", "900p"}, {"out", out.string()}});
+    refused(on, "scene.video", {{"scene", "ashgate_hail"}, {"size", "900p"}, {"out", mp4}});
+    refused(on, "scene.video", {{"scene", "ashgate_hail"}, {"fps", 25}, {"out", mp4}});
+    refused(on, "scene.video", {{"scene", "ashgate_hail"}, {"out", (work / "a.avi").string()}});
+    EXPECT_FALSE(fs::exists(mp4));
+    // Nothing is filmed into the pack, or over a file that is no video.
+    refused(on, "scene.video",
+            {{"scene", "ashgate_hail"}, {"out", (work / "pack/a.mp4").string()}});
+    put(work / "kept.mp4", "a person's file");
+    refused(on, "scene.video", {{"scene", "ashgate_hail"}, {"out", (work / "kept.mp4").string()}});
+    EXPECT_EQ(slurp(work / "kept.mp4"), "a person's file");
 }
 
 TEST(StudioCommandLine, AChangeIsSavedAndAnsweredAsOneLine) {

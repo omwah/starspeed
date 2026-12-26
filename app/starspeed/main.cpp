@@ -14,7 +14,6 @@
 #include "audio/mt32_synth.h"
 #include "audio/sound_switch.h"
 #include "benchmark_command.h"
-#include "video_command.h"
 #include "content/content.h"
 #include "core/fnv.h"
 #include "core/frame_stages.h"
@@ -52,6 +51,7 @@
 #include "sim/refresh_grid.h"
 #include "sim/simulation.h"
 #include "vfs/vfs.h"
+#include "video_command.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>

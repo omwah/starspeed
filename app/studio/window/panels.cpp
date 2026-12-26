@@ -207,8 +207,10 @@ void app::menu_and_transport() {
     // Where it would not all go on one line, what a tooltip can say is left to one.
     const float undo_redo =
         button_width(tr("button.undo").c_str()) + px(4) + button_width(tr("button.redo").c_str());
-    const float on_the_right = button_width(tr("button.play_in_game").c_str()) +
-                               button_width(tr("button.save").c_str()) + px(40);
+    const float on_the_right =
+        button_width(tr("button.play_in_game").c_str()) + button_width(tr("button.save").c_str()) +
+        px(40) +
+        (space_ == workspace::scene ? px(8) + button_width(tr("button.make_video").c_str()) : 0.0f);
     float wide = undo_redo + on_the_right + words_width(checked) + px(32);
     if (timed)
         wide += px(130) + check_width(tr("transport.sound").c_str()) + px(130) + words_width(at) +
