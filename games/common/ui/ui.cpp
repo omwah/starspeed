@@ -72,7 +72,7 @@ const std::vector<binding_entry>& binding_table() {
          "Rooms: act on what is pointed at (a click: on what is under the pointer); skip the words "
          "a handler waits on",
          16},
-        {"room.leave", {"key:escape", "pad:east"}, "Rooms: leave the room", 16},
+        {"room.leave", {"key:escape", "pad:east"}, "Rooms: leave the room (where the room holds the player for a time: skip what may be skipped, else the Pause menu)", 16},
         {"talk.hang_up_hold", {"key:escape", "pad:east"}, "Call at full screen: held, hang up", 32},
         {"talk.hang_up", {"key:q"}, "Call at full screen: hang up", 32},
         {"talk.pause", {"key:p", "pad:start"}, "Call at full screen: the Pause menu", 32},
