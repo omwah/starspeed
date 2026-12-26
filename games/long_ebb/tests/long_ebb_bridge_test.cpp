@@ -128,6 +128,37 @@ TEST(long_ebb_bridge, the_first_visit_walks_to_the_desk_and_opens_the_brief) {
     EXPECT_EQ(game.vars()["species.5.met"], 0);
 }
 
+TEST(long_ebb_bridge, photo_mode_stands_the_room_still_and_saves_its_picture_without_words) {
+    SKIP_WITHOUT_LARGE_FILES();
+    on_the_bridge game("starspeed_long_ebb_bridge_photo");
+    ASSERT_TRUE(game.enter(std::nullopt));
+    ASSERT_TRUE(game.walk->run_ticks(30));
+    const auto tick = game.room->room().tick();
+    const auto hash = game.run.game->state_hash();
+    press(*game.walk, "key:f2");
+    ASSERT_TRUE(game.room->photo_mode());
+    const auto all = *game.room->photo_part();
+    for (int i = 0; i < 4; ++i)
+        press(*game.walk, "mouse:wheel_up");
+    game.walk->feed(long_ebb_tests::key("key:d", true));
+    game.walk->run_ticks(40);
+    game.walk->feed(long_ebb_tests::key("key:d", false));
+    const auto part = *game.room->photo_part();
+    EXPECT_EQ(part.w, all.w / 2) << "twice as close";
+    EXPECT_GT(part.x, all.w / 4) << "and moved to the right of the middle";
+    EXPECT_LE(part.x + part.w, all.w) << "and no further than the picture goes";
+    press(*game.walk, "key:p");
+    const auto saved =
+        test_files::temp_root() / "starspeed_long_ebb_bridge_photo" / "pictures" / "photo-0001.png";
+    EXPECT_TRUE(std::filesystem::exists(saved)) << saved;
+    press(*game.walk, "key:escape");
+    EXPECT_FALSE(game.room->photo_mode());
+    EXPECT_EQ(game.walk->screen_name(), "room.bridge") << "Escape leaves photo mode only";
+    EXPECT_EQ(game.run.game->state_hash(), hash);
+    // (The room's own clock has run one tick, at most, since: the key let go.)
+    EXPECT_LE(game.room->room().tick(), tick + 2);
+}
+
 TEST(long_ebb_bridge, the_act_key_skips_the_walk_to_the_desk) {
     SKIP_WITHOUT_LARGE_FILES();
     on_the_bridge game("starspeed_long_ebb_bridge_skip");

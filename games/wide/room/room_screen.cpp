@@ -1,5 +1,6 @@
 // The screen of a room (see the header).
 #include "games/wide/room/room_screen.h"
+#include "games/wide/screens/photo.h"
 
 #include "games/common/audio/cue_names.h"
 #include "games/common/screens/screens.h"
@@ -711,9 +712,125 @@ std::optional<ui::screen_action> screen::file_keys(ui::screen_context& ctx) {
     return std::nullopt;
 }
 
+// ---- photo mode ---------------------------------------------------------------------------------
+
+namespace {
+/// The closest the picture is looked at, percent, and one step of the way.
+constexpr int closest_zoom = 400, zoom_by = 25;
+} // namespace
+
+int screen::shown_per_unit() const {
+    return assets_.presentation
+               ? std::max(1, assets_.presentation->pixels_per_unit(assets_.room->setup().space))
+               : 1;
+}
+
+std::optional<render::rect> screen::photo_part() const {
+    if (!photo_)
+        return std::nullopt;
+    const auto& space = assets_.room->setup().space;
+    const int w = space.width * 100 / photo_->zoom, h = space.height * 100 / photo_->zoom;
+    return render::rect{std::clamp(static_cast<int>(photo_->x / 256) - w / 2, 0, space.width - w),
+                        std::clamp(static_cast<int>(photo_->y / 256) - h / 2, 0, space.height - h),
+                        w, h};
+}
+
+ui::screen_action screen::photo_update(ui::screen_context& ctx) {
+    const auto& in = ctx.input;
+    if (in.pressed("camera.leave") || in.pressed("flight.cinematic_next")) {
+        photo_.reset();
+        photo_banner_.hide();
+        return ui::screen_action::none();
+    }
+    photo_banner_.step();
+    auto& p = *photo_;
+    const auto& space = assets_.room->setup().space;
+    const auto held = [&](const char* action) { return in.down(action) || in.pressed(action); };
+    const auto axis = [&](const char* more, const char* less) {
+        return (held(more) ? 1 : 0) - (held(less) ? 1 : 0);
+    };
+    // The lens: a step for each press of its keys or notch of the wheel, and on while held.
+    const int closer = axis("flight.surge_forward", "flight.surge_back");
+    p.zoom_held = closer != 0 ? p.zoom_held + 1 : 0;
+    const auto notches = [&](const char* action) {
+        int n = 0;
+        for (const auto& code : in.bound().codes(action))
+            n += in.times_pressed(code);
+        return n > 0 || !in.pressed(action) ? n : 1;
+    };
+    int steps = notches("camera.zoom_in") - notches("camera.zoom_out");
+    if (p.zoom_held == 1 || (p.zoom_held > screens::photo_step_wait / 2 &&
+                             p.zoom_held % screens::photo_step_every == 0))
+        steps += closer;
+    p.zoom = std::clamp(p.zoom + steps * zoom_by, 100, closest_zoom);
+
+    // Moving over the picture: the thrusters, the turn keys, the mouse and the stick, a part of
+    // what is shown a tick.
+    const std::int64_t step = std::int64_t{space.width} * 256 * 100 / p.zoom / 90;
+    const int across = std::clamp(axis("flight.sway_right", "flight.sway_left") +
+                                      axis("flight.right", "flight.left"),
+                                  -1, 1);
+    const int up = std::clamp(axis("flight.heave_up", "flight.heave_down") +
+                                  axis("flight.pitch_up", "flight.pitch_down"),
+                              -1, 1);
+    p.x += across * step;
+    p.y -= up * step;
+    p.x += std::int64_t{in.mouse_steer_fine_dx()} * space.width * 100 / p.zoom / 320;
+    p.y += std::int64_t{in.mouse_steer_fine_dy()} * space.width * 100 / p.zoom / 320;
+    const auto pushed = [&](int v) { return std::abs(v) > 16 ? step * v / 127 : 0; };
+    p.x += pushed(in.stick_x());
+    p.y += pushed(in.stick_y());
+    // (The middle stays where the part shown is inside the picture.)
+    const std::int64_t half_w = std::int64_t{space.width} * 128 * 100 / p.zoom,
+                       half_h = std::int64_t{space.height} * 128 * 100 / p.zoom;
+    p.x = std::clamp(p.x, half_w, std::int64_t{space.width} * 256 - half_w);
+    p.y = std::clamp(p.y, half_h, std::int64_t{space.height} * 256 - half_h);
+
+    if (in.pressed("camera.save")) {
+        const int per_unit = screens::save_pixels_per_unit(shown_per_unit(), space);
+        const auto picture = screens::resampled(
+            room_picture(ctx, per_unit), *photo_part(), per_unit, space.width * per_unit,
+            space.height * per_unit);
+        screens::keep_photo(*assets_.camera_choice, picture, photo_banner_,
+                            assets_.views->banner);
+    }
+    return ui::screen_action::none();
+}
+
+content::image screen::room_picture(ui::screen_context& ctx, int per_unit) {
+    picture_only_ = true;
+    auto picture = screens::picture_at(ctx, assets_.room->setup().space, per_unit,
+                                       [this](ui::screen_context& to_file) { draw(to_file); });
+    picture_only_ = false;
+    return picture;
+}
+
+void screen::draw_photo(ui::screen_context& ctx) {
+    const auto& space = assets_.room->setup().space;
+    const int per_unit = shown_per_unit();
+    if (photo_->whole.pixels.empty())
+        photo_->whole = room_picture(ctx, per_unit);
+    const auto shown = screens::resampled(photo_->whole, *photo_part(), per_unit,
+                                          space.width * per_unit, space.height * per_unit);
+    ctx.renderer.draw_sprite_scaled({}, 0, 0, space.width, space.height, shown);
+    screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.highlight);
+}
+
 ui::screen_action screen::update(ui::screen_context& ctx) {
     if (over_)
         return ui::screen_action::pop();
+    if (photo_)
+        return photo_update(ctx);
+    if (begun_ && ctx.input.pressed("flight.cinematic_next") &&
+        screens::free_camera_offered(assets_.views.get(), assets_.camera_choice.get())) {
+        const auto& space = assets_.room->setup().space;
+        photo_ = std::make_unique<photo_state>();
+        photo_->x = std::int64_t{space.width} * 128;
+        photo_->y = std::int64_t{space.height} * 128;
+        screens::show_name(photo_banner_, assets_.views->banner, assets_.camera_choice.get(),
+                           screens::photo_mode_name);
+        return ui::screen_action::none();
+    }
     auto& d = *assets_.room;
     auto& script = *assets_.script;
     // (The save and load keys, where the game has them: the room, as it stands at rest, is kept.)
@@ -925,6 +1042,8 @@ void screen::look_out() {
 }
 
 void screen::draw(ui::screen_context& ctx) {
+    if (photo_ && !picture_only_)
+        return draw_photo(ctx);
     auto& r = ctx.renderer;
     const auto& d = *assets_.room;
     if (!found_palette_)
@@ -969,6 +1088,9 @@ void screen::draw(ui::screen_context& ctx) {
         else
             o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y - o.raised, {}, dye);
     }
+    // (Photo mode's picture is the room's painting and its people: no words or names.)
+    if (picture_only_)
+        return;
     for (const auto& c : d.captions()) {
         render::text_style style;
         style.fg = static_cast<render::color_index>(c.colour & 0xFF);

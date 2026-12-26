@@ -460,6 +460,16 @@ and its cockpit are hidden, and the camera starts where the scene's was (beside 
 photo mode's; the step key moves the bodies on by the motions they already have (the scene's script does not run). Escape
 or F2 goes back to the scene where it was, and there Escape still skips it.
 
+**Aboard the tug and the ark**, whose rooms are flat paintings, F2 is photo mode over the picture: the words, names and
+choices are hidden and the room stands still.
+
+| To | Keys | Mouse and gamepad |
+|---|---|---|
+| zoom in and out (up to four times) | R and F | the wheel; the shoulder buttons |
+| move over the picture | A, D, W, S or the arrows | move the mouse; the left stick |
+| save the picture | P | A (South) |
+| leave | Escape or F2 | B (East), Start or Back |
+
 In the blaster turret (Space) the fire key fires its barrels, T chooses the next target as in the cockpit, and G lets a
 gnat go at the chosen target without leaving the turret. On a gamepad the South button fires; the view, the target and
 the guided missile have no button there, in the turret as in the cockpit. The right shoulder button hails (O), in the

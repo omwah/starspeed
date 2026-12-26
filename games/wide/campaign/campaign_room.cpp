@@ -425,6 +425,11 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
                 return nullptr;
             });
     };
+    if (auto views = self->content_->cinematic_layout()) {
+        a.views = std::make_shared<const screens::cinematic_layout>(std::move(*views));
+        a.camera_choice = self->cinematic_choice_;
+        a.presentation = &self->presentation_service();
+    }
     a.deals = [self] { return self->deals_made_; };
     a.pause = [self](std::shared_ptr<screens::pause_request> asked) {
         return self->pause_page(std::move(asked), false, false);

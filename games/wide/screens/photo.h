@@ -5,6 +5,7 @@
 #include "games/common/screens/cinematic_layout.h"
 #include "games/wide/screens/view_banner.h"
 #include "games/common/ui/screen.h"
+#include "render/renderer.h"
 
 #include <functional>
 #include <span>
@@ -40,5 +41,10 @@ content::image picture_at(ui::screen_context& ctx, const core::layout_space& spa
 /// Saves a picture and puts up what came of it (why it failed goes to the error output).
 void keep_photo(const cinematic_choice& chosen, const content::image& picture,
                 view_banner& banner, const cinematic_banner& look);
+
+/// The part `part` (units) of a picture of `per_unit` pixels to a unit, made `width` by `height`
+/// pixels, each the blend of the four nearest.
+content::image resampled(const content::image& of, const render::rect& part, int per_unit,
+                         int width, int height);
 
 } // namespace starspeed::games::screens

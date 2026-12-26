@@ -43,6 +43,47 @@ content::image picture_at(ui::screen_context& ctx, const core::layout_space& spa
     return big.screen_image();
 }
 
+content::image resampled(const content::image& of, const render::rect& part, int per_unit,
+                         int width, int height) {
+    content::image out;
+    out.width = width;
+    out.height = height;
+    out.format = content::pixel_format::rgba8;
+    out.pixels.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
+    if (of.width <= 0 || of.height <= 0 || of.format != content::pixel_format::rgba8)
+        return out;
+    // Where each pixel of the new picture falls in the old, in 256ths of a pixel, at its middle.
+    const auto along = [per_unit](int at, int from, int length, int made, int most) {
+        const std::int64_t place = std::int64_t{from} * per_unit * 256 +
+                                   (std::int64_t{at} * 2 + 1) * length * per_unit * 128 / made - 128;
+        return std::clamp<std::int64_t>(place, 0, std::int64_t{most - 1} * 256);
+    };
+    for (int y = 0; y < height; ++y) {
+        const auto v = along(y, part.y, part.h, height, of.height);
+        const int y0 = static_cast<int>(v >> 8), y1 = std::min(y0 + 1, of.height - 1);
+        const int fy = static_cast<int>(v & 255);
+        for (int x = 0; x < width; ++x) {
+            const auto u = along(x, part.x, part.w, width, of.width);
+            const int x0 = static_cast<int>(u >> 8), x1 = std::min(x0 + 1, of.width - 1);
+            const int fx = static_cast<int>(u & 255);
+            const auto at = [&](int ax, int ay, int c) {
+                return static_cast<int>(
+                    of.pixels[(static_cast<std::size_t>(ay) * static_cast<std::size_t>(of.width) +
+                               static_cast<std::size_t>(ax)) * 4 + static_cast<std::size_t>(c)]);
+            };
+            auto* const to = &out.pixels[(static_cast<std::size_t>(y) *
+                                              static_cast<std::size_t>(width) +
+                                          static_cast<std::size_t>(x)) * 4];
+            for (int c = 0; c < 4; ++c) {
+                const int top = at(x0, y0, c) * (256 - fx) + at(x1, y0, c) * fx;
+                const int bottom = at(x0, y1, c) * (256 - fx) + at(x1, y1, c) * fx;
+                to[c] = static_cast<std::uint8_t>((top * (256 - fy) + bottom * fy + 32768) >> 16);
+            }
+        }
+    }
+    return out;
+}
+
 void keep_photo(const cinematic_choice& chosen, const content::image& picture,
                 view_banner& banner, const cinematic_banner& look) {
     if (!chosen.keep_picture)

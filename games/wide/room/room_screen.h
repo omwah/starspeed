@@ -26,6 +26,8 @@
 // where the player has asked for talks as menus, on the talk's own page over the room.
 
 #include "content/content.h"
+#include "games/common/present/presentation.h"
+#include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/cockpit_parts.h"
 #include "games/common/screens/talk_host.h"
 #include "games/common/screens/talk_presenter.h"
@@ -34,6 +36,7 @@
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/window_glass.h"
+#include "games/wide/screens/view_banner.h"
 
 #include <cstdint>
 #include <functional>
@@ -134,6 +137,12 @@ public:
         /// How many rooms before this one were gone through one after another, each left for
         /// the next on its first tick (0: it was entered otherwise).
         int chain = 0;
+        /// The game's cinematic views and the player's choices of them: photo mode is offered
+        /// where the views are and "Free camera" is on (none: no photo mode).
+        std::shared_ptr<const screens::cinematic_layout> views;
+        std::shared_ptr<screens::cinematic_choice> camera_choice;
+        /// What draws the screen, for the size a picture is saved at (not owned; none: 1).
+        present::presentation* presentation = nullptr;
     };
     explicit screen(assets a);
     ~screen() override;
@@ -146,6 +155,13 @@ public:
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
     bool uses_escape() const override { return true; }
+    /// Photo mode takes the mouse to move the picture with.
+    bool captures_mouse() const override { return photo_ != nullptr; }
+    /// Photo mode is up (the cinematic view's key): the room stands, and its picture alone, with
+    /// no words or names on it, may be zoomed, moved over and saved.
+    bool photo_mode() const { return photo_ != nullptr; }
+    /// The part of the room's picture photo mode shows, in the room's units.
+    std::optional<render::rect> photo_part() const;
 
     director& room() { return *assets_.room; }
     const director& room() const { return *assets_.room; }
@@ -211,6 +227,22 @@ public:
     }
 
 private:
+    /// What photo mode holds. The room is a flat painting: the camera is a part of it, of the
+    /// room's shape, `zoom` percent close, about (`x`, `y`) in 256ths of a unit.
+    struct photo_state {
+        int zoom = 100;
+        std::int64_t x = 0, y = 0;
+        int zoom_held = 0;
+        content::image whole; ///< the room's picture, made at the first drawing
+    };
+    std::unique_ptr<photo_state> photo_;
+    screens::view_banner photo_banner_;
+    bool picture_only_ = false; ///< the room is being drawn for photo mode: no words on it
+    ui::screen_action photo_update(ui::screen_context& ctx);
+    void draw_photo(ui::screen_context& ctx);
+    /// The room's picture alone, `per_unit` pixels to a unit.
+    content::image room_picture(ui::screen_context& ctx, int per_unit);
+    int shown_per_unit() const;
     ui::screen_action finish(ui::screen_context& ctx);
     void play_sounds(ui::screen_context& ctx);
     void stop_voices(audio::cue_player* sound);
