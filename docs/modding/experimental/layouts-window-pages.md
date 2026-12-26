@@ -30,6 +30,7 @@ or lay the pages out in a space of their own, with no cockpit behind them:
 | `backdrop` | `"cockpit"` (the default), the name of a picture (`pictures/<name>.png`, drawn at the space's top left corner with its colours), or `""` for nothing |
 | `clear` | the colour behind everything when there is no cockpit |
 | `menu` | the menus: the band the lines are centred in (`text_x`, `text_w`; a line of the Settings that is wider than it in the menu's font, as the graphics line with a long card name is, is cut at its end and finished with "..."), the title, the line under it, the first choice and the step to the next, how many choices a page shows, how much higher everything stands with one line more, where the words asking for a key stand, how many letters a line of the Settings holds, and the colours |
+| `menu_controls` | the colours of Settings and Pause when they are made of [controls](controls.md) (the settings' `[menus] new_pages`); see [below](#the-colours-of-the-new-menus) |
 | `file_dialog` | the dialog: the title, the prompt, the name typed, the list of files (its first place, rows and columns, steps), what went wrong, the longest name, `case_names` and the colours; places are from the window's corner |
 | `status_page` | the status page: the planet and its colours, each resource's pile of icons and its words, the lists of species (and the two columns), the time, the cargo, the rating and the rows of the page that congratulates; the planet and the icons are from the window's corner |
 | `mod_page` | [mods' pages](README.md#pages): the rows' left, the title and its line, the first row, the grid's cells, the rows shown, the arrow heads and how far beside them a click takes them, and the colours of the words |
@@ -37,6 +38,20 @@ or lay the pages out in a space of their own, with no cockpit behind them:
 
 The schema says each key's kind and range. Colours are palette entries; the fainter lines and the colours of a mod's
 words are put in entries the picture leaves free, looked for downwards from `faint_from` and `shades_from`.
+
+## The colours of the new menus
+
+Settings and Pause made of controls fill the whole of `window`. They are in the scheme `midnight` unless
+`menu_controls` says another: a [ready-made one](controls.md#colour-schemes),
+
+    "menu_controls": {"scheme": "brass"}
+
+or one of the pack's own, `colours`, with all thirteen of `ground`, `panel`, `raised`, `lit`, `edge`, `text`, `dim`,
+`quiet`, `heading`, `accent`, `on`, `danger` and `risk`, each `[red, green, blue]` from 0 to 255 (the schema says what
+each is for). They are put in palette entries the backdrop leaves free. As with every scheme, a colour that would be hard
+to read on what is behind it gives way to a nearby one that is not. `theme` then changes single colours by name, to an
+entry of the backdrop's palette, or to -1 for one that is not drawn: `{"panel": -1, "button_edge": -1}` leaves the
+view as it is behind bare words.
 
 ## Rules
 

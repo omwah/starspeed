@@ -4,11 +4,14 @@
 // original games' own as its default, so a record left as it is lays the pages out as they are.
 
 #include "core/layout.h"
+#include "games/common/ui/control_schemes.h"
 #include "games/common/ui/prompt_layout.h"
 #include "render/renderer.h"
 
 #include <array>
 #include <cstddef>
+#include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -134,6 +137,16 @@ struct page_layout {
     friend constexpr bool operator==(const page_layout&, const page_layout&) = default;
 };
 
+/// The colours of the menus made of the interface's controls.
+struct menu_controls_layout {
+    std::string scheme{ui::default_scheme};   ///< a ready-made scheme
+    std::optional<ui::scheme_colours> colours; ///< or the pack's own, in its place
+    /// Single colours by name, over the scheme's: entries of the backdrop's palette, or -1 for
+    /// what is not drawn.
+    std::map<std::string, int, std::less<>> theme;
+    friend bool operator==(const menu_controls_layout&, const menu_controls_layout&) = default;
+};
+
 /// The layout of all the pages drawn in the cockpit's window.
 struct window_pages_layout {
     /// What is behind the pages: the cockpit (as the original games have it).
@@ -145,6 +158,7 @@ struct window_pages_layout {
     std::string backdrop{cockpit};
     int clear = 0; ///< the colour behind everything without the cockpit
     menu_layout menu;
+    menu_controls_layout menu_controls;
     dialog_layout dialog;
     status_layout status;
     page_layout page;

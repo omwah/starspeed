@@ -2,10 +2,14 @@
 
 #include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
+#include "games/common/ui/control_schemes.h"
+#include "games/common/ui/control_skin.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <nlohmann/json.hpp>
 #include <span>
 #include <string>
@@ -236,6 +240,67 @@ std::vector<field> prompt_fields(ui::prompt_layout& q) {
     return {{"margin", &q.margin, {0, 256}}, {"side", &q.side, {0, 256}}};
 }
 
+/// Reads `menu_controls`: a scheme by name or the pack's own, and single colours over it.
+bool read_menu_controls(sequence::json_reader& read, const nlohmann::json& in,
+                        screens::menu_controls_layout& out) {
+    const auto at = in.find("menu_controls");
+    if (at == in.end())
+        return true;
+    const std::string where = "menu_controls";
+    if (!read.keys(*at, {"scheme", "colours", "theme"}, where) ||
+        !read.words(*at, "scheme", out.scheme, where))
+        return false;
+    if (ui::scheme_index(out.scheme) < 0)
+        return read.fail(where, ui::no_such_scheme(out.scheme));
+    if (const auto own = at->find("colours"); own != at->end()) {
+        const auto inside = where + ".colours";
+        if (at->contains("scheme"))
+            return read.fail(where, "'scheme' and 'colours' cannot both be given: name a "
+                                    "ready-made scheme, or write one's colours");
+        std::string all;
+        for (const auto& c : ui::scheme_colour_names)
+            all += (all.empty() ? "" : ", ") + std::string(c.name);
+        if (!own->is_object())
+            return read.fail(inside, "must be an object of the colours " + all +
+                                         ", each [red, green, blue] from 0 to 255");
+        auto& colours = out.colours.emplace();
+        for (const auto& c : ui::scheme_colour_names) {
+            std::vector<int> got;
+            if (!own->contains(c.name))
+                return read.fail(inside, "'" + std::string(c.name) +
+                                             "' is missing: a scheme has all the colours " + all +
+                                             ", each [red, green, blue] from 0 to 255");
+            if (!numbers(read, own->at(std::string(c.name)), 3, colour, c.name, inside, got))
+                return false;
+            colours.*c.colour = {static_cast<std::uint8_t>(got[0]),
+                                 static_cast<std::uint8_t>(got[1]),
+                                 static_cast<std::uint8_t>(got[2])};
+        }
+        for (const auto& [key, value] : own->items())
+            if (std::ranges::find(ui::scheme_colour_names, key, &ui::scheme_colour_name::name) ==
+                std::end(ui::scheme_colour_names))
+                return read.fail(inside, "there is no colour called '" + key +
+                                             "': a scheme's colours are " + all);
+    }
+    const auto theme = at->find("theme");
+    if (theme == at->end())
+        return true;
+    const auto inside = where + ".theme";
+    if (!theme->is_object())
+        return read.fail(inside, "must be an object of colours by their names, for example "
+                                 "{\"panel_edge\": -1}");
+    for (const auto& [name, value] : theme->items()) {
+        if (!ui::default_theme().contains(name))
+            return read.fail(inside, "there is no colour called '" + name +
+                                         "': a name is one such as \"button\", \"panel_edge\" or "
+                                         "\"text\"");
+        const int least = ui::always_drawn(name) ? 0 : -1;
+        if (!read.number(*theme, name, least, 255, out.theme[name], inside))
+            return false;
+    }
+    return true;
+}
+
 } // namespace
 
 std::vector<std::pair<std::string, std::vector<std::string>>> window_pages_keys() {
@@ -263,8 +328,8 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
         return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
     screens::window_pages_layout out;
     if (!read.keys(in,
-                   {"space", "shape", "window", "backdrop", "clear", "menu", "file_dialog",
-                    "status_page", "mod_page", "quit_prompt"},
+                   {"space", "shape", "window", "backdrop", "clear", "menu", "menu_controls",
+                    "file_dialog", "status_page", "mod_page", "quit_prompt"},
                    ""))
         return std::unexpected(read.error());
     if (!read.space(in, out.space, ""))
@@ -295,6 +360,7 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
     if (!read.number(in, "clear", colour[0], colour[1], out.clear, ""))
         return std::unexpected(read.error());
     if (!read_part(read, in, "menu", menu_fields(out.menu)) ||
+        !read_menu_controls(read, in, out.menu_controls) ||
         !read_part(read, in, "file_dialog", dialog_fields(out.dialog)) ||
         !read_part(read, in, "status_page", status_fields(out.status)) ||
         !read_part(read, in, "mod_page", page_fields(out.page)) ||

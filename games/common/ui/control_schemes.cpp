@@ -12,68 +12,57 @@ namespace {
 
 using content::rgb;
 
-/// A scheme as it is written: the few colours all the names of a theme are made of.
+/// A scheme as it is written: its names, and its colours.
 struct written_scheme {
     control_scheme named;
-    rgb ground;       ///< the page's, and the wells: a switch, a track, a field
-    rgb panel;        ///< panels, tabs and greyed buttons
-    rgb raised;       ///< buttons, and the row with the focus
-    rgb lit;          ///< a button with the focus, the tab on show
-    rgb edge;         ///< round all of these
-    rgb text;         ///< words
-    rgb dim;          ///< greyed words
-    rgb quiet;        ///< the words of the other tabs, and the knobs
-    rgb heading;      ///< a panel's title and a table's headings
-    rgb accent;       ///< round what has the focus, the mark at it, and what is held down
-    rgb on;           ///< a switch that is on
-    rgb danger, risk; ///< a button of the look `danger`, and one with the focus
+    scheme_colours colours;
 };
 
 constexpr written_scheme schemes[] = {
     {{"ember", "Ember"},
-     {24, 8, 6}, {57, 36, 36}, {92, 46, 34}, {140, 57, 26}, {230, 72, 26}, {249, 215, 160},
+     {{24, 8, 6}, {57, 36, 36}, {92, 46, 34}, {140, 57, 26}, {230, 72, 26}, {249, 215, 160},
      {136, 96, 76}, {228, 180, 113}, {246, 131, 19}, {255, 214, 130}, {156, 94, 30},
-     {120, 38, 36}, {170, 60, 39}},
+     {120, 38, 36}, {170, 60, 39}}},
     {{"lagoon", "Lagoon"},
-     {8, 37, 53}, {10, 43, 58}, {22, 77, 79}, {9, 95, 140}, {48, 156, 185}, {213, 240, 232},
+     {{8, 37, 53}, {10, 43, 58}, {22, 77, 79}, {9, 95, 140}, {48, 156, 185}, {213, 240, 232},
      {82, 133, 126}, {164, 201, 194}, {142, 191, 187}, {255, 232, 150}, {32, 98, 96},
-     {120, 38, 36}, {144, 70, 31}},
+     {120, 38, 36}, {144, 70, 31}}},
     {{"forest", "Forest"},
-     {8, 20, 10}, {20, 40, 24}, {39, 73, 71}, {44, 104, 66}, {100, 200, 116}, {213, 215, 197},
+     {{8, 20, 10}, {20, 40, 24}, {39, 73, 71}, {44, 104, 66}, {100, 200, 116}, {213, 215, 197},
      {113, 133, 114}, {167, 175, 161}, {100, 200, 116}, {255, 214, 130}, {44, 104, 66},
-     {112, 54, 75}, {142, 61, 70}},
+     {112, 54, 75}, {142, 61, 70}}},
     {{"orchid", "Orchid"},
-     {20, 10, 34}, {42, 35, 60}, {70, 54, 124}, {113, 72, 130}, {150, 120, 210}, {244, 242, 232},
+     {{20, 10, 34}, {42, 35, 60}, {70, 54, 124}, {113, 72, 130}, {150, 120, 210}, {244, 242, 232},
      {116, 100, 140}, {198, 169, 202}, {200, 110, 220}, {251, 188, 92}, {113, 72, 130},
-     {120, 38, 36}, {142, 61, 70}},
+     {120, 38, 36}, {142, 61, 70}}},
     {{"slate", "Slate"},
-     {33, 35, 40}, {37, 45, 47}, {60, 64, 78}, {96, 100, 116}, {140, 144, 158}, {244, 242, 232},
+     {{33, 35, 40}, {37, 45, 47}, {60, 64, 78}, {96, 100, 116}, {140, 144, 158}, {244, 242, 232},
      {128, 128, 128}, {188, 190, 200}, {200, 200, 200}, {255, 255, 255}, {96, 100, 116},
-     {112, 54, 75}, {142, 61, 70}},
+     {112, 54, 75}, {142, 61, 70}}},
     {{"brass", "Brass"},
-     {32, 30, 24}, {56, 43, 33}, {90, 67, 43}, {115, 70, 31}, {244, 176, 66}, {249, 215, 160},
+     {{32, 30, 24}, {56, 43, 33}, {90, 67, 43}, {115, 70, 31}, {244, 176, 66}, {249, 215, 160},
      {137, 117, 80}, {211, 149, 70}, {250, 203, 104}, {255, 232, 150}, {139, 91, 41},
-     {120, 38, 36}, {144, 70, 31}},
+     {120, 38, 36}, {144, 70, 31}}},
     {{"rose", "Rose"},
-     {42, 20, 36}, {64, 30, 50}, {112, 54, 75}, {142, 61, 70}, {228, 150, 165}, {250, 226, 214},
+     {{42, 20, 36}, {64, 30, 50}, {112, 54, 75}, {142, 61, 70}, {228, 150, 165}, {250, 226, 214},
      {140, 100, 115}, {234, 189, 170}, {243, 168, 170}, {249, 215, 160}, {138, 72, 112},
-     {120, 38, 36}, {170, 60, 39}},
+     {120, 38, 36}, {170, 60, 39}}},
     {{"phosphor", "Phosphor"},
-     {2, 4, 12}, {2, 4, 12}, {15, 36, 30}, {22, 58, 69}, {44, 104, 66}, {100, 200, 116},
+     {{2, 4, 12}, {2, 4, 12}, {15, 36, 30}, {22, 58, 69}, {44, 104, 66}, {100, 200, 116},
      {44, 104, 66}, {94, 149, 144}, {100, 200, 116}, {213, 215, 197}, {44, 104, 66},
-     {57, 36, 36}, {92, 46, 34}},
+     {57, 36, 36}, {92, 46, 34}}},
     {{"paper", "Paper"},
-     {213, 215, 197}, {244, 242, 232}, {199, 186, 182}, {250, 203, 104}, {116, 67, 74},
+     {{213, 215, 197}, {244, 242, 232}, {199, 186, 182}, {250, 203, 104}, {116, 67, 74},
      {8, 10, 24}, {140, 121, 113}, {60, 64, 78}, {120, 38, 36}, {120, 56, 40}, {121, 176, 174},
-     {219, 167, 123}, {243, 168, 109}},
+     {219, 167, 123}, {243, 168, 109}}},
     {{"glacier", "Glacier"},
-     {188, 200, 220}, {244, 242, 232}, {150, 154, 185}, {120, 170, 230}, {46, 64, 120},
+     {{188, 200, 220}, {244, 242, 232}, {150, 154, 185}, {120, 170, 230}, {46, 64, 120},
      {8, 10, 24}, {112, 115, 130}, {32, 46, 92}, {46, 64, 120}, {14, 20, 44}, {94, 149, 144},
-     {214, 158, 153}, {228, 166, 152}},
+     {214, 158, 153}, {228, 166, 152}}},
     {{"contrast", "High contrast"},
-     {2, 4, 12}, {2, 4, 12}, {2, 4, 12}, {38, 48, 101}, {255, 255, 255}, {255, 255, 255},
+     {{2, 4, 12}, {2, 4, 12}, {2, 4, 12}, {38, 48, 101}, {255, 255, 255}, {255, 255, 255},
      {140, 144, 158}, {255, 255, 255}, {255, 232, 150}, {255, 214, 130}, {24, 96, 104},
-     {120, 38, 36}, {170, 60, 39}},
+     {120, 38, 36}, {170, 60, 39}}},
 };
 
 /// Every scheme's names: the default's, then the others' in the order written.
@@ -254,12 +243,18 @@ int contrast(const content::rgb& a, const content::rgb& b) {
     return 100 * std::max(la, lb) / std::min(la, lb);
 }
 
-control_theme scheme_theme(std::string_view name, const content::palette& palette) {
-    const chooser find(palette);
+const scheme_colours* colours_of_scheme(std::string_view name) {
     const int index = scheme_index(name);
-    if (index <= 0)
-        return default_in(find);
-    const auto& s = schemes[static_cast<std::size_t>(index - 1)];
+    return index <= 0 ? nullptr : &schemes[static_cast<std::size_t>(index - 1)].colours;
+}
+
+control_theme scheme_theme(std::string_view name, const content::palette& palette) {
+    const auto* const colours = colours_of_scheme(name);
+    return colours ? scheme_theme(*colours, palette) : default_in(chooser(palette));
+}
+
+control_theme scheme_theme(const scheme_colours& s, const content::palette& palette) {
+    const chooser find(palette);
     constexpr int words = words_apart, marks = marks_apart;
     // (The words first, and what they are read on so that they can be.)
     const int text = find.nearest(s.text, {find.nearest(s.ground)}, words);

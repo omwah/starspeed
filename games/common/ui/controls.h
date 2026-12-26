@@ -245,7 +245,7 @@ private:
     int focus_ticks_ = 0;
     bool pointer_hover_ = false;
     // (The measures of the layout, from the skin and the font.)
-    int row_ = 18, pad_ = 4, gap_ = 4, text_ = 12;
+    int row_ = 18, pad_ = 4, gap_ = 4, line_gap_ = 1, text_ = 12;
     render::rect whole_{};
     const render::renderer* measuring_ = nullptr;
     const content::font* font_ = nullptr;

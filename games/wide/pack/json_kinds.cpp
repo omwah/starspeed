@@ -191,8 +191,8 @@ const written_kind written[] = {
      "background words:object name_length:integer names:array suits:objects"},
     {"window pages layout", "a window pages layout", "window_pages.schema.json",
      "layouts/window_pages.json", false, "", "",
-     "space shape window:array backdrop clear:integer menu:object file_dialog:object status_page "
-     "mod_page quit_prompt"},
+     "space shape window:array backdrop clear:integer menu:object menu_controls:object "
+     "file_dialog:object status_page mod_page quit_prompt"},
     {"controls page", "the page that shows the controls", "", "layouts/controls_test.json", false,
      "", "", "space shape area:object palette icon:object theme:object scheme:string skins:array"},
     {"form look", "how a script's form looks", "form_look.schema.json", "layouts/controls/*.json",

@@ -184,8 +184,6 @@ bool repeats(int ticks) {
     return ticks >= repeat_after && (ticks - repeat_after) % repeat_every == 0;
 }
 
-constexpr int line_gap = 1; ///< between the lines of a scrolling area
-
 } // namespace
 
 bool control_set::set(control_page page, const render::renderer& r, const content::font& font,
@@ -225,7 +223,7 @@ void control_set::lay_out(const render::renderer& r, const content::font& font,
                           const control_skin& skin, const render::rect& area) {
     measuring_ = &r;
     font_ = &font;
-    row_ = skin.row, pad_ = skin.pad, gap_ = skin.gap;
+    row_ = skin.row, pad_ = skin.pad, gap_ = skin.gap, line_gap_ = skin.line_gap;
     text_ = font.rows_in_units();
     whole_ = area;
     placed_.clear();
@@ -303,7 +301,7 @@ int control_set::height_of(const control_node& node, int width) const {
         return rows * row_ + std::max(0, rows - 1) * gap_;
     }
     case control_kind::scroll:
-        return node.count * row_ + (node.count - 1) * line_gap;
+        return node.count * row_ + (node.count - 1) * line_gap_;
     default:
         return row_;
     }
@@ -395,7 +393,7 @@ void control_set::place(const control_node& node, const render::rect& area, cons
             from.line = i;
             from.shown = i >= first && i < first + s.shown;
             put(node.children[static_cast<std::size_t>(i)],
-                {area.x, area.y + (i - first) * (row_ + line_gap), w, row_}, from);
+                {area.x, area.y + (i - first) * (row_ + line_gap_), w, row_}, from);
         }
         scrollers_[static_cast<std::size_t>(group)].end = placed_.size();
     } else {

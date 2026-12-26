@@ -425,6 +425,46 @@ TEST(window_pages, every_part_of_a_menu_is_drawn_and_answers_where_its_layout_pu
                            m.green));
 }
 
+TEST(window_pages, a_menu_of_controls_fills_a_window_of_any_shape) {
+    for (const auto& window : {render::rect{0, 0, 320, 200}, render::rect{40, 10, 240, 60},
+                               render::rect{100, 20, 90, 170}, render::rect{32, 1, 256, 106}})
+        for (const int count : {1, 3, 5, 14}) {
+            SCOPED_TRACE(std::to_string(window.w) + " by " + std::to_string(window.h) + ", " +
+                         std::to_string(count) + " lines");
+            screens::window_pages_layout layout;
+            layout.window = window;
+            const auto font = small_font();
+            recording_renderer r;
+            auto assets = moved_assets(layout);
+            assets.font = font;
+            screens::cockpit_menu_screen menu(
+                "settings", assets, "Settings",
+                std::vector<screens::cockpit_menu_screen::item>(static_cast<std::size_t>(count),
+                                                                {"X", true}),
+                nullptr);
+            menu.use_controls({});
+            record(menu, r, font);
+            const auto* const page = menu.controls().find("page");
+            ASSERT_TRUE(page);
+            EXPECT_EQ(page->area, window);
+            // (The lines are inside it, one under another, and as many as it holds are shown.)
+            int shown = 0, bottom = window.y;
+            for (const auto& c : menu.controls().placed())
+                if (c.shown && c.node->kind == ui::control_kind::button) {
+                    ++shown;
+                    EXPECT_GE(c.area.y, bottom);
+                    EXPECT_GE(c.area.x, window.x);
+                    EXPECT_LE(c.area.x + c.area.w, window.x + window.w);
+                    bottom = c.area.y + c.area.h;
+                    EXPECT_LE(bottom, window.y + window.h);
+                }
+            EXPECT_GE(shown, std::min(count, 2));
+            if (window.h > 100) {
+                EXPECT_GE(shown, std::min(count, 5));
+            }
+        }
+}
+
 TEST(window_pages,
      a_menu_with_a_line_more_than_its_page_stands_higher_by_its_layout_and_turns_pages) {
     const auto l = moved();
@@ -1468,6 +1508,48 @@ TEST(window_pages, the_schema_names_every_key_the_reader_knows_with_the_original
     const auto read = pack::read_window_pages_layout(window.dump(), "test.json");
     ASSERT_TRUE(read);
     EXPECT_TRUE(*read == original);
+}
+
+TEST(window_pages, the_new_menus_colours_are_a_scheme_by_name_or_the_packs_own) {
+    const auto read = [](const std::string& part) {
+        return pack::read_window_pages_layout("{\"menu_controls\": " + part + "}", "test.json");
+    };
+    const auto refused = [&](const std::string& part) {
+        const auto got = read(part);
+        return got ? std::string("(read)") : got.error().message;
+    };
+    const auto brass = read(R"({"scheme": "brass", "theme": {"panel_edge": -1}})");
+    ASSERT_TRUE(brass) << brass.error().message;
+    EXPECT_EQ(brass->menu_controls.scheme, "brass");
+    EXPECT_FALSE(brass->menu_controls.colours);
+    EXPECT_EQ(brass->menu_controls.theme.at("panel_edge"), -1);
+
+    nlohmann::json colours;
+    int n = 0;
+    for (const auto& c : ui::scheme_colour_names)
+        colours[std::string(c.name)] = {n, n + 1, n + 2}, n += 3;
+    const auto own = read(nlohmann::json{{"colours", colours}}.dump());
+    ASSERT_TRUE(own) << own.error().message;
+    ASSERT_TRUE(own->menu_controls.colours);
+    EXPECT_EQ(own->menu_controls.colours->ground, (content::rgb{0, 1, 2}));
+    EXPECT_EQ(own->menu_controls.colours->risk, (content::rgb{36, 37, 38}));
+
+    EXPECT_NE(refused(R"({"scheme": "mauve"})").find("no colour scheme called 'mauve'"),
+              std::string::npos);
+    EXPECT_NE(refused(nlohmann::json{{"scheme", "brass"}, {"colours", colours}}.dump())
+                  .find("cannot both be given"),
+              std::string::npos);
+    auto wrong = colours;
+    wrong["mauve"] = {1, 2, 3};
+    EXPECT_NE(refused(nlohmann::json{{"colours", wrong}}.dump()).find("no colour called 'mauve'"),
+              std::string::npos);
+    wrong = colours;
+    wrong.erase("edge");
+    EXPECT_NE(refused(nlohmann::json{{"colours", wrong}}.dump()).find("'edge' is missing"),
+              std::string::npos);
+    EXPECT_NE(refused(R"({"theme": {"buton": 3}})").find("no colour called 'buton'"),
+              std::string::npos);
+    EXPECT_NE(refused(R"({"theme": {"text": -1}})"), "(read)"); // (words are always drawn)
 }
 
 TEST(window_pages, a_layout_read_puts_every_value_where_it_says) {
