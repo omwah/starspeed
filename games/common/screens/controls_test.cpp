@@ -131,7 +131,7 @@ ui::control_page controls_test_screen::describe() const {
         page.button("Dock", {.enabled = false, .why = "Greyed: there is nothing to dock with."});
         page.end();
         page.end();
-        page.toggle("Lamps", values_.lamps, {.tip = "A switch is on or off."});
+        page.toggle("Lamps", values_.lamps, {.tip = "A box is ticked or empty."});
         page.slider("Sail", values_.sail, 0, 100, 5);
         page.choice("Course", {"Quay", "Ember", "Wick"}, values_.course);
         page.grid(3);

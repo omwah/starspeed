@@ -51,7 +51,11 @@ or one of the pack's own, `colours`, with all thirteen of `ground`, `panel`, `ra
 each is for). They are put in palette entries the backdrop leaves free. As with every scheme, a colour that would be hard
 to read on what is behind it gives way to a nearby one that is not. `theme` then changes single colours by name, to an
 entry of the backdrop's palette, or to -1 for one that is not drawn: `{"panel": -1, "button_edge": -1}` leaves the
-view as it is behind bare words.
+view as it is behind bare words. `toggles` chooses how on and off are drawn: `"check"` (a check box, the default),
+`"switch"` or `"pair"` (see [on and off](controls.md#on-and-off)).
+
+Their lines stand one unit further apart than the `line_step` of `menu`, and never nearer than 15 units. A page with
+more lines than there is room for scrolls.
 
 ## Rules
 
