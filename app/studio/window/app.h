@@ -5,6 +5,8 @@
 #include "content/content.h"
 #include "engine/render/gpu_surface.h"
 #include "studio/core/commands.h"
+#include "studio/core/ship_plan.h"
+#include "studio/window/path_model.h"
 #include "studio/window/room_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/theme.h"
@@ -64,6 +66,7 @@ struct scene_entry {
 struct clip_drag {
     std::int64_t clip = 0; ///< 0: none
     bool resize = false;
+    bool cut = false; ///< the cut at the start of the shot `clip` is moved
     double at = 0, beats = 0; ///< as they are when let go
     std::string row;          ///< the row it is over
     float from = 0;           ///< where the pointer took it
@@ -89,6 +92,24 @@ struct path_view {
     stage_point centre{};                        ///< in the path's own axes
     std::string handle;                          ///< the circle held (empty: none)
     json changed;                                ///< the values with it where it is
+};
+
+/// A place a ship's movement can be taken by: where it is in the world, and what says it.
+struct ship_handle {
+    std::string name;
+    plan_point at{};
+    json place;      ///< as the clip or the set file has it (null: not a place)
+    place_axes axes; ///< those its numbers are measured in
+};
+
+/// The way of the ship movement chosen, as the game flies it (path_model.cpp).
+struct ship_path {
+    std::string key; ///< the clip and the scene it was flown in
+    std::vector<plan_point> trail;
+    std::vector<ship_handle> handles;
+    std::vector<std::pair<std::string, plan_point>> docks; ///< the bodies with a dock
+    plan_point centre{};                                   ///< of an orbit
+    double start = 0;                                      ///< its starting heading, in degrees
 };
 
 /// A picture as the window draws it.
@@ -156,6 +177,8 @@ public:
     /// Where the circle `handle` of a camera's path was last drawn, seen from above or from the
     /// side (none: not drawn yet).
     std::optional<ImVec2> path_handle(const std::string& handle, bool side) const;
+    /// Where the line of the cut at the start of the shot `id` was last drawn on the playlist.
+    std::optional<ImVec2> cut_line(std::int64_t id) const;
     /// Likewise for a circle drawn over the preview.
     std::optional<ImVec2> preview_handle(const std::string& handle) const;
 
@@ -194,12 +217,17 @@ private:
     void timeline_playlist();
     void clip_inspector();
     void other_clip_fields(const json& clip, json& values) const;
-    /// The path of a camera movement's clip seen from above and from the side, with handles
-    /// (camera_path.cpp): true when a handle was let go, `params` changed by it.
-    bool camera_path(const json& clip, const json& movement, json& params);
-    /// The chosen clip where it is a movement of the camera whose path is drawn over the preview
-    /// (null: the preview shows the scene's own cameras).
+    /// The path of a movement's clip seen from above and from the side, with handles
+    /// (camera_path.cpp): the change a handle let go makes.
+    std::optional<path_edit> inspector_path(const json& clip, const json& movement);
+    /// The path of a movement's clip with its handles; none where none can be drawn
+    /// (path_model.cpp).
+    std::optional<path_model> movement_path(const json& clip, const json& movement);
+    void read_ship_path(const json& clip, const json& movement);
+    /// The chosen clip where it is a movement whose path is drawn over the preview (null: the
+    /// preview shows the scene's own cameras).
     const json* path_shown() const;
+    const json* movement_of_clip(const json& clip) const;
     /// Puts the preview's viewpoint where the path shown is seen from, or back (camera_view.cpp).
     void aim_preview();
     /// The path over the preview's picture, at `at` of `size`, and what the pointer does there.
@@ -254,6 +282,8 @@ private:
     clip_drag drag_;
     path_drag path_drag_;
     path_view path_view_;
+    ship_path ship_path_;
+    std::map<std::int64_t, ImVec2> cut_lines_;
     std::map<std::string, ImVec2> preview_handles_;
     std::map<std::pair<std::string, bool>, ImVec2> path_handles_;
     std::string menu_row_;

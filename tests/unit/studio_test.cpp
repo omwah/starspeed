@@ -5,6 +5,8 @@
 #include "run_program.h"
 #include "studio/core/agent.h"
 #include "studio/core/camera_plan.h"
+#include "studio/core/ship_plan.h"
+#include "studio/core/timeline_script.h"
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
@@ -673,6 +675,135 @@ TEST(StudioTimeline, ACameraMovementEndsWhereItsPathSaysItDoes) {
         EXPECT_FALSE(moved.empty());
         EXPECT_EQ(moved, slurp(work / (scene + "there.png"))) << name;
     }
+}
+
+// A push in keeps looking at its target all the way: half way it draws what a camera of the set
+// that stands there draws at the same tick.
+TEST(StudioTimeline, APushInKeepsLookingAtItsTargetAllTheWay) {
+    const fs::path work = fresh("timeline_camera_aim");
+    auto on = opened(work);
+    const json moved = camera_clip(0, 4, "starspeed.camera_push_in",
+                                   {{"target", "tug"},
+                                    {"from", {900, -1100, 200}},
+                                    {"to", {-900, -700, 200}},
+                                    {"ease", "linear"}});
+    for (const std::string scene : {"held", "stood"}) {
+        run(on, "timeline.new", {{"scene", scene}, {"beats", 8}});
+        run(on, "scene.set_body",
+            {{"scene", scene},
+             {"id", "tug"},
+             {"values", {{"model", "ships:courier"}, {"at", {0, 0, 0}}}}});
+        // (Dust streaks past a camera that moves and not past one that stands.)
+        run(on, "set.set",
+            {{"file", "scenes/3d/" + scene + ".json"}, {"at", "sky"},
+             {"value", {{"stars", false}, {"dust", false}}}});
+        run(on, "scene.set_camera",
+            {{"scene", scene},
+             {"id", "there"},
+             {"values",
+              {{"of", "tug"}, {"at", {0, -900, 200}}, {"look_at", {0, 0, 0}}, {"fov", 50}}}});
+        // (The new scene starts with a cut of its own, its clip 1.)
+        if (scene == "held")
+            run(on, "clip.add", {{"scene", scene}, {"clip", moved}});
+        else
+            run(on, "clip.set",
+                {{"scene", scene}, {"id", 1}, {"values", {{"camera", "there"}}}});
+    }
+    run(on, "save");
+    // (Tick 70 is half way through the four beats.)
+    for (const std::string scene : {"held", "stood"})
+        run(on, "render",
+            {{"scene", scene}, {"tick", 70}, {"out", (work / (scene + ".png")).string()}});
+    const std::string held = slurp(work / "held.png");
+    EXPECT_FALSE(held.empty());
+    EXPECT_EQ(held, slurp(work / "stood.png"));
+}
+
+TEST(StudioTimeline, TheCutBetweenTwoShotsMovesBothAsOneStep) {
+    const fs::path work = fresh("timeline_cut");
+    auto on = opened(work);
+    lay_out_timeline(on);
+    add_clip(on, camera_clip(0, 8, "starspeed.camera_push_in", {{"target", "tug"}}));
+    add_clip(on, camera_clip(8, 4, "starspeed.camera_hold", {{"target", "tug"}}));
+    add_clip(on, {{"at", 16}, {"kind", "camera"}, {"camera", "wide"}});
+    const auto shots = [&] {
+        std::vector<std::tuple<double, double>> out;
+        const json shown = run(on, "timeline.show", {{"scene", "fly_by"}});
+        for (const auto& clip : shown["timeline"]["clips"])
+            if (studio::is_shot(clip) && clip.value("at", 0.0) + clip.value("beats", 0.0) > 0)
+                out.emplace_back(clip.value("at", 0.0), clip.value("beats", 0.0));
+        return out;
+    };
+    const auto before = shots();
+    std::int64_t hold = 0, cut = 0;
+    const json laid = run(on, "timeline.show", {{"scene", "fly_by"}});
+    for (const auto& clip : laid["timeline"]["clips"]) {
+        if (clip.value("movement", std::string()) == "starspeed.camera_hold")
+            hold = clip["id"];
+        if (clip.value("kind", std::string()) == "camera" && clip.value("at", 0.0) == 16)
+            cut = clip["id"];
+    }
+    run(on, "clip.move_cut", {{"scene", "fly_by"}, {"id", hold}, {"at", 6}});
+    auto after = shots();
+    std::ranges::sort(after);
+    EXPECT_NE(std::ranges::find(after, std::tuple{0.0, 6.0}), after.end());
+    EXPECT_NE(std::ranges::find(after, std::tuple{6.0, 6.0}), after.end());
+    run(on, "undo");
+    EXPECT_EQ(shots(), before);
+
+    // A cut to a camera, with nothing ending at it, only comes earlier or later.
+    run(on, "clip.move_cut", {{"scene", "fly_by"}, {"id", cut}, {"at", 14.5}});
+    after = shots();
+    EXPECT_NE(std::ranges::find(after, std::tuple{14.5, 0.0}), after.end());
+
+    for (const json& at : {json(0), json(12), json(6.1)}) {
+        const std::string why =
+            refused(on, "clip.move_cut", {{"scene", "fly_by"}, {"id", hold}, {"at", at}});
+        EXPECT_NE(why.find("from 0.25 to 11.75"), std::string::npos) << why;
+    }
+}
+
+TEST(StudioTimeline, AClipKeepsItsNameAndItsNote) {
+    const fs::path work = fresh("timeline_titles");
+    auto on = opened(work);
+    lay_out_timeline(on);
+    const json added = run(on, "clip.add",
+                           {{"scene", "fly_by"},
+                            {"clip",
+                             {{"at", 1},
+                              {"kind", "words"},
+                              {"text", "Cast off."},
+                              {"title", "The first words"}}}});
+    run(on, "clip.set",
+        {{"scene", "fly_by"}, {"id", added["id"]}, {"values", {{"note", "Say it slowly."}}}});
+    run(on, "save");
+    const std::string script = slurp(work / "pack" / "scripts" / "studio" / "fly_by.lua");
+    EXPECT_NE(script.find("title = \"The first words\""), std::string::npos) << script;
+    EXPECT_NE(script.find("note = \"Say it slowly.\""), std::string::npos) << script;
+    const std::string why = refused(
+        on, "clip.set",
+        {{"scene", "fly_by"}, {"id", added["id"]}, {"values", {{"title", std::string(61, 'a')}}}});
+    EXPECT_NE(why.find("1 to 60 letters"), std::string::npos) << why;
+    run(on, "clip.set",
+        {{"scene", "fly_by"},
+         {"id", added["id"]},
+         {"values", {{"title", nullptr}, {"note", nullptr}}}});
+    const json shown = run(on, "timeline.show", {{"scene", "fly_by"}});
+    EXPECT_EQ(shown.dump().find("The first words"), std::string::npos);
+}
+
+TEST(StudioTimeline, AHandleOfAShipsPathKeepsThePlacesForm) {
+    const studio::place_axes turned{{100, 100, 0}, {0, -1, 0}, {1, 0, 0}, {0, 0, 1}};
+    EXPECT_EQ(studio::moved_place({1, 2, 3}, {4, 5.4, -6}, {}, 40), (json{4, 5, -6}));
+    EXPECT_EQ(studio::moved_place("sys.arrival", {4, 5, 6}, {}, 40), (json{4, 5, 6}));
+    EXPECT_EQ(studio::moved_place({{"of", "tug"}, {"at", {0, 0, 0}}}, {400, 100, 7}, turned, 40),
+              (json{{"of", "tug"}, {"at", {0, 300, 7}}}));
+    const json dock{{"dock", "sys.second.dock"}, {"offset", {9, 9, 9}}, {"turn", "dock"}};
+    EXPECT_EQ(studio::moved_place(dock, {600, 100, 0}, turned, 40),
+              (json{{"dock", "sys.second.dock"}, {"offset", {0, 500, 0}}, {"turn", "dock"}}));
+    // (Let go near the dock it is at the dock again.)
+    EXPECT_EQ(studio::moved_place(dock, {110, 100, 0}, turned, 40),
+              (json{{"dock", "sys.second.dock"}, {"turn", "dock"}}));
 }
 
 // A level camera looks at a body that lies on its side as one of the world does, and one that is

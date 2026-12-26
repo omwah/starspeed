@@ -220,7 +220,7 @@ TEST(StudioTimeline, TheCallsOfALogBecomeTracks) {
 
 TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     const std::regex key(
-        "\"(?!clip\\.add\")((app|menu|workspace|button|transport|check|browser|preview|inspector|"
+        "\"(?!clip\\.(?:add|move_cut)\")((app|menu|workspace|button|transport|check|browser|preview|inspector|"
         "playlist|track|"
         "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing)\\.[a-z_]+)\"");
     int found = 0;
@@ -571,6 +571,88 @@ TEST(StudioPanels, ACameraMovementsCircleIsDraggedAndChangesOneValue) {
     EXPECT_NE(after["to"], (json{700, -1400, 350}));
     EXPECT_EQ(after["to"][2], 350) << after.dump();
     EXPECT_EQ(after["from"], height);
+}
+
+TEST(StudioPanels, AShipsMovementIsDrawnAndItsPlacesAreDragged) {
+    auto on = flying(fresh("studio_panels_ship_path"));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    // (The tug flies to a point: clip 2.)
+    window.panels->select_member("clip:2");
+    for (int i = 0; i < 4; ++i)
+        window.frame();
+    EXPECT_FALSE(on.pack.unsaved());
+    const auto moved = [&] {
+        for (const auto& clip : window.panels->timeline_model()["clips"])
+            if (clip.value("id", 0) == 2)
+                return clip["params"]["to"];
+        return json();
+    };
+    const auto to = window.panels->path_handle("to", false);
+    ASSERT_TRUE(to) << window.panels->hint();
+    window.drag(*to, {to->x - 30, to->y});
+    const json after = moved();
+    EXPECT_LT(after[0].get<int>(), 600) << after.dump();
+    EXPECT_EQ(after[1], -1000) << after.dump();
+    EXPECT_EQ(after[2], 100) << after.dump();
+    for (int i = 0; i < 3; ++i)
+        window.frame();
+    // (Over the preview too.)
+    const auto over = window.panels->preview_handle("to");
+    ASSERT_TRUE(over) << window.panels->hint();
+    window.drag(*over, {over->x + 40, over->y});
+    EXPECT_NE(moved(), after);
+    // Where it sets out from is the set file's.
+    for (int i = 0; i < 3; ++i)
+        window.frame();
+    const auto start = window.panels->path_handle("start", false);
+    ASSERT_TRUE(start);
+    const auto placed = [&] {
+        const auto set = studio::run_command(on, "scene.show", {{"scene", "fly_by"}});
+        EXPECT_TRUE(set);
+        return set ? (*set)["set"]["bodies"][0]["at"] : json();
+    };
+    const json before = placed(), flown = moved();
+    window.drag(*start, {start->x + 25, start->y});
+    EXPECT_NE(placed(), before);
+    EXPECT_EQ(moved(), flown);
+    window.panels->undo();
+    EXPECT_EQ(placed(), before);
+}
+
+TEST(StudioPanels, TheCutBetweenTwoShotsIsDragged) {
+    auto on = flying(fresh("studio_panels_cut"));
+    for (const double at : {0.0, 8.0}) {
+        const auto done =
+            studio::run_command(on, "clip.add",
+                                {{"scene", "fly_by"},
+                                 {"clip",
+                                  {{"at", at},
+                                   {"beats", 8},
+                                   {"kind", "camera_move"},
+                                   {"movement", "starspeed.camera_hold"},
+                                   {"params", {{"target", "tug"}}},
+                                   {"title", at == 0 ? "First" : "Second"}}}});
+        ASSERT_TRUE(done) << done.error().message;
+    }
+    ASSERT_TRUE(studio::run_command(on, "save", json::object()));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    for (int i = 0; i < 3; ++i)
+        window.frame();
+    const json before = window.panels->timeline_model()["clips"];
+    const auto second = before.back()["id"].get<std::int64_t>();
+    const auto line = window.panels->cut_line(second);
+    ASSERT_TRUE(line);
+    window.drag(*line, {line->x - 60, line->y});
+    const json& after = window.panels->timeline_model()["clips"];
+    const double at = after.back()["at"].get<double>();
+    EXPECT_LT(at, 8) << after.dump();
+    EXPECT_EQ(after.back()["beats"].get<double>(), 16 - at) << after.dump();
+    EXPECT_EQ(after[after.size() - 2]["beats"].get<double>(), at) << after.dump();
+    window.panels->undo();
+    EXPECT_EQ(window.panels->timeline_model()["clips"], before);
 }
 
 TEST(StudioStage, AViewFromOutsideShowsWhereAPlaceFallsAndLeavesTheSceneAsItWas) {

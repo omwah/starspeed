@@ -49,6 +49,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `timeline.new`, `timeline.show`, `timeline.set` | a new [timeline scene](#timeline-scenes); its clips; its tempo and length |
 | `timeline.made` | marks a timeline as made by [a program](#scenes-made-by-a-program) |
 | `clip.add`, `clip.set`, `clip.remove` | a clip of a timeline: a movement, a camera shot, a sound, music or a pattern's use |
+| `clip.move_cut` | moves the cut between two shots, both of them at once |
 | `pattern.add`, `pattern.set`, `pattern.copy`, `pattern.remove` | patterns: clips used in several places |
 | `render` | the picture of a scene or a room after a tick, or after each of several |
 | `scene.log` | the calls a 3D scene makes, each with its tick (`--log`) |
@@ -213,6 +214,19 @@ The kinds of clip, each with `at` (its beat) and what follows:
 | `shake` | `amount`, `beats` |
 | `pattern` | `pattern` |
 
+Any clip may also have `title`, its name (up to 60 letters), and `note` (up to 500), which the game does not read. The
+window shows the name on the playlist and the note as the pointer rests on the clip, and both are in the inspector.
+On the command line:
+
+```
+starspeed-studio my-pack clip.set scene=fly_by id=2 values='{"title": "The approach", "note": "Slower at the end."}'
+starspeed-studio my-pack clip.move_cut scene=fly_by id=3 at=7.5
+```
+
+`clip.move_cut` moves the cut at the start of the shot `id` (a `camera`, `cockpit` or `camera_move` clip) to the beat
+`at`: a camera movement that ends there and the shots that start there change together, as one step to undo. In the
+window, drag the line between the two shots on the camera's row; with Shift, only the clip under the pointer changes.
+
 A body cannot make two movements at once, nor the camera, nor two tunes play, two lines of words be up or two fades run. At a choice
 the timeline holds until it is answered, and every later clip comes that much later; what was chosen is told to the
 pack's script by `scene3d_choice`. In the window the default answer is taken unless answers are given; `render` and
@@ -241,7 +255,7 @@ cut may fall inside it, and the camera stays where the movement left it until th
 
 All have `fov` (degrees across). A point is three whole numbers from -4194304 to 4194304: right, ahead and up
 of the target, riding with it as it turns. With `with_target` false (every movement but `follow`) the points are the
-world's. The first three look at the target's middle, or at the point `look_at` where it is given. With `level` true they
+world's. A push in and a pull back keep looking at that all the way. The first three look at the target's middle, or at the point `look_at` where it is given. With `level` true they
 are level with the world and not with a target that leans: their points are found from the target as the clip starts, and
 do not ride with it after that. The target may be a body of the scene's star system, such as `sys.second`.
 
@@ -257,6 +271,15 @@ raise or lower it; drag with the right button to turn the view, and use the whee
 *Show the camera's path from outside*, or play the scene, to see what the camera sees. The inspector shows the same
 path from above and from the side, with the same circles. A pack's own camera movements (`moves = "camera"`) play
 and have their form, but no path is drawn for them.
+
+### Ship paths
+
+With a `move` clip chosen, the preview and the inspector draw the way the body goes during the clip, as the game flies
+it, for the program's movements and a pack's own. A circle is a place the movement is given (`to`, `past`, the
+`offset` it keeps beside another body, the dock it docks `at`, the `end` of an orbit), and `start`, where the body's
+first movement sets out from, which is kept in the set file. Drag a circle to move it: a place found from a body or a
+dock stays found from it, and a dock place let go close to its dock is at the dock again. While a circle is held the
+way is shown as straight lines; letting go flies it again.
 
 ### Scenes made by a program
 

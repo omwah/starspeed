@@ -299,9 +299,31 @@ local function levelled(s, p, names)
   return out
 end
 
+-- The share (in 65536ths) of the way gone at the share `q` of the time, as the game eases it.
+local function eased(ease, q)
+  if ease == "in" then return q * q // 65536 end
+  if ease == "out" then return 65536 - (65536 - q) * (65536 - q) // 65536 end
+  if ease == "in_out" then return (3 * q * q * 65536 - 2 * q * q * q) >> 32 end
+  return q
+end
+
+-- A camera is blended from one to the next by its place and its angles, which would let the aim
+-- slip off the target in the middle of a long way. So the way is cut into short stretches, each
+-- beginning and ending with a camera that looks right at the target, and the easing is in where
+-- those cameras stand.
+local stretches = 32
+
 local function between(s, camera, p, ticks)
   p = levelled(s, p, { "from", "to", "look_at" })
-  if p then camera.pass({ watching(p, p.from, p.look_at), watching(p, p.to, p.look_at) }, ticks, p.ease) end
+  if not p then return end
+  local n = math.max(1, math.min(stretches, ticks - 1))
+  local records = {}
+  for k = 0, n do
+    local share, at = eased(p.ease, k * 65536 // n), {}
+    for axis = 1, 3 do at[axis] = p.from[axis] + (p.to[axis] - p.from[axis]) * share // 65536 end
+    records[k + 1] = watching(p, at, p.look_at)
+  end
+  camera.pass(records, ticks)
 end
 
 M.register{

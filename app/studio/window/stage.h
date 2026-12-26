@@ -97,6 +97,9 @@ public:
     const std::optional<stage_viewpoint>& looking_from() const;
     /// The body `id` of the scene at the tick reached (none: there is none).
     std::optional<stage_frame> body(const std::string& id);
+    /// Where a place of a set file (a point, or one found from a body or a dock) is at the tick
+    /// reached (none: the scene has no such place).
+    std::optional<stage_point> where(const std::string& place);
     /// Where a place falls in the last picture, as shares of its width and height (none: behind
     /// the eye, or no scene is shown).
     std::optional<std::array<double, 2>> on_picture(const stage_point& at);

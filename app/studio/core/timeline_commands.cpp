@@ -20,6 +20,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -423,6 +424,23 @@ core::result<void> judge_values(const world& w, const std::string& who, const js
     return {};
 }
 
+/// The longest name and note of a clip, in letters.
+constexpr std::size_t most_title = 60, most_note = 500;
+
+/// A clip's own name and note, which any kind may have.
+core::result<void> judge_titles(const std::string& who, const json& clip) {
+    for (const auto& [key, most, example] :
+         {std::tuple{"title", most_title, "Her right flank"},
+          std::tuple{"note", most_note, "Slow down before the airlock."}})
+        if (clip.contains(key) &&
+            (!clip[key].is_string() || clip[key].get<std::string>().empty() ||
+             clip[key].get<std::string>().size() > most))
+            return refuse(who + ": '" + key + "' must be text of 1 to " + std::to_string(most) +
+                          " letters, for example \"" + key + "\": \"" + example +
+                          "\". To take it away, set it to null.");
+    return {};
+}
+
 /// One clip, within `length` beats (`inside`: a pattern's, which holds no pattern).
 core::result<void> judge_clip(const world& w, const json& timeline, const json& clip,
                               double length, bool inside) {
@@ -439,14 +457,16 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
                       "blast, shake and, "
                       "outside a pattern, pattern.");
     for (const auto& [key, value] : clip.items())
-        if (key != "id" && key != "at" && key != "kind" &&
+        if (key != "id" && key != "at" && key != "kind" && key != "title" && key != "note" &&
             std::ranges::find(*keys, key) == keys->end()) {
-            std::string takes = "id, at and kind";
+            std::string takes = "id, at, kind, title and note";
             for (const auto& one : *keys)
                 takes += ", " + one;
             return refuse(who + ": a " + kind + " clip has no '" + key +
                           "'. The keys it takes are these: " + takes + ".");
         }
+    if (auto ok = judge_titles(who, clip); !ok)
+        return ok;
     if (!clip.contains("at") || !quarters(clip["at"]))
         return refuse(who + ": 'at' must be a time in beats from 0, to a quarter of a beat, such "
                             "as 4 or 2.25.");
@@ -806,7 +826,8 @@ core::result<std::pair<json*, std::size_t>> find_clip(json& timeline, std::int64
 json tidy(const json& clip) {
     json out = json::object();
     for (const char* key :
-         {"id",       "at",      "beats",  "kind",    "body",   "movement", "version",
+         {"id",       "at",      "beats",  "kind",    "title",  "note",     "body",
+          "movement", "version",
           "params",   "camera",  "blend",  "cockpit", "hud",    "cue",      "fade_in",
           "fade_out", "row",     "text",   "speaker", "words",  "answers",  "default",
           "name",     "timeout", "fade",   "to",      "values", "level",    "ease",
@@ -1083,6 +1104,49 @@ result change_pattern(studio_session& on, const std::string& command, const json
     return hold_timeline(on, command, scene, *timeline);
 }
 
+/// Moves the cut at the start of a shot: the movement that ends there and the shots that start
+/// there change together.
+result move_cut(studio_session& on, const std::string& command, const json& args) {
+    const std::string scene = text_arg(args, "scene");
+    auto timeline = timeline_of(on.pack, scene);
+    if (!timeline)
+        return timeline;
+    const auto id = args["id"].get<std::int64_t>();
+    const auto found = find_clip(*timeline, id);
+    if (!found)
+        return std::unexpected(found.error());
+    json& clips = *found->first;
+    double length = (*timeline)["beats"].get<double>();
+    for (const auto& [name, pattern] : (*timeline)["patterns"].items())
+        if (&pattern["clips"] == &clips)
+            length = pattern["beats"].get<double>();
+    const auto room = cut_of(clips, id, length);
+    if (!room)
+        return refuse("Clip " + std::to_string(id) +
+                      " has no cut to move. Give the number of a shot (a camera, camera_move or "
+                      "cockpit clip) that has another shot before it.");
+    if (!quarters(args["at"]) || args["at"].get<double>() < room->least ||
+        args["at"].get<double>() > room->most)
+        return refuse("The cut at beat " + beats_text(room->at) + " can move to a beat from " +
+                      beats_text(room->least) + " to " + beats_text(room->most) +
+                      ", to a quarter of a beat, such as " + beats_text(room->least) + ".");
+    const double to = args["at"].get<double>();
+    for (auto& clip : clips) {
+        if (!is_shot(clip))
+            continue;
+        const double at = clip.value("at", 0.0);
+        const bool moving = clip.value("kind", std::string()) == "camera_move";
+        if (at == room->at) {
+            clip["at"] = beats_value(to);
+            if (moving)
+                clip["beats"] = beats_value(at + clip.value("beats", 0.0) - to);
+        } else if (moving && at < room->at && at + clip.value("beats", 0.0) == room->at) {
+            clip["beats"] = beats_value(to - at);
+        }
+    }
+    return hold_timeline(on, command, scene, *timeline);
+}
+
 /// Marks the scene as it is now as what the program that makes it made.
 result mark_made(studio_session& on, const std::string& command, const json& args) {
     const std::string scene = text_arg(args, "scene");
@@ -1202,6 +1266,14 @@ void add_timeline_commands(std::vector<command>& all) {
          "changes a clip: moves it, resizes it, or its values",
          {scene, clip_id, {"values", type::object, true, "the keys to set; null takes one away"}},
          change_clip});
+    all.push_back({"clip.move_cut",
+                   true,
+                   "moves the cut between two shots: the earlier one's end and the later one's "
+                   "start together",
+                   {scene,
+                    {"id", type::whole, true, "the number of the shot that starts at the cut"},
+                    {"at", type::any, true, "the beat the cut goes to"}},
+                   move_cut});
     all.push_back({"clip.remove", true, "takes a clip away", {scene, clip_id}, change_clip});
     all.push_back({"pattern.add",
                    true,

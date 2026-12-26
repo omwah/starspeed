@@ -453,7 +453,11 @@ void app::preview() {
         // (With a movement of the camera chosen: its path from outside, or the scene's cameras.)
         if (chosen_.what == selection::kind::clip && !model_.is_null() &&
             (path_shown() || !path_view_.on)) {
-            ImGui::Checkbox(tr("preview.outside").c_str(), &path_view_.on);
+            ImGui::Checkbox(tr(path_shown() && path_shown()->value("kind", std::string()) == "move"
+                                   ? "preview.outside_ship"
+                                   : "preview.outside")
+                                .c_str(),
+                            &path_view_.on);
         } else {
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
                                tr("preview.own_cameras").c_str());

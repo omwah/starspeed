@@ -45,10 +45,10 @@ BODIES = {
 }
 
 
-def shot(at, until, fov, start, end, look_at, ease, level=False):
+def shot(title, at, until, fov, start, end, look_at, ease, level=False):
     """A camera that goes from `start` to `end` over the beats `at` to `until`, looking at `look_at`. `level`: the picture
     is level with the world, not with the ark (she lies a little nose up)."""
-    return {"at": at, "beats": until - at, "kind": "camera_move", "movement": "starspeed.camera_push_in", "version": 1,
+    return {"at": at, "beats": until - at, "kind": "camera_move", "title": title, "movement": "starspeed.camera_push_in", "version": 1,
             "params": {"target": ARK, "from": start, "to": end, "look_at": look_at, "level": level, "fov": fov,
                        "ease": ease}}
 
@@ -56,9 +56,9 @@ def shot(at, until, fov, start, end, look_at, ease, level=False):
 CLIPS = [
     # Three shots. All of her on the left with her sun past her bow, the world on the right, and the Marrow coming in
     # between the two; her right flank whole, the Marrow passing up it; the airlock from astern, the sun over her bow.
-    shot(0, ARK_FLANK, 62, [23095, -47500, 950], [21095, -41500, 1450], [8300, 20000, 700], "in_out", level=True),
-    shot(ARK_FLANK, AIRLOCK, 55, [32000, 1500, -3000], [29500, 0, -2200], [0, 0, 0], "linear"),
-    shot(AIRLOCK, END, 66, [7900, -7200, 1700], [6900, -5600, 1400], [4750, 3000, 1000], "linear"),
+    shot("Her, the sun and the world", 0, ARK_FLANK, 62, [23095, -47500, 950], [21095, -41500, 1450], [8300, 20000, 700], "in_out", level=True),
+    shot("Her right flank", ARK_FLANK, AIRLOCK, 55, [32000, 1500, -3000], [29500, 0, -2200], [0, 0, 0], "linear"),
+    shot("The airlock", AIRLOCK, END, 66, [7900, -7200, 1700], [6900, -5600, 1400], [4750, 3000, 1000], "linear"),
     # One move from the first tick to the last, slowing all the way (50 units a tick at first, 30 at the cut to her
     # flank, 12 at the cut to the airlock), so that nothing jumps or changes pace at the cuts.
     {"at": 0, "beats": END, "kind": "move", "body": "tug", "movement": "starspeed.move_to", "version": 1,

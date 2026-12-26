@@ -1,8 +1,7 @@
-// A camera movement's path over the preview: the scene at the moment shown, looked at from
+// A movement's path over the preview: the scene at the moment shown, looked at from
 // outside, with the path, a level grid at the target, a line dropped to it from each point, and
 // the points as circles to drag.
 
-#include "studio/core/camera_plan.h"
 #include "studio/window/app.h"
 #include "studio/window/strings.h"
 
@@ -30,29 +29,6 @@ stage_point in_world(const stage_frame& frame, const plan_point& p) {
     return out;
 }
 
-/// What a path's points are measured from, and where the target is in those axes.
-struct path_frame {
-    stage_frame frame;
-    plan_point middle{};
-};
-
-path_frame frame_of(stage& on, const json& set, const json& values) {
-    path_frame out;
-    const std::string target = values.value("target", std::string());
-    if (values.value("with_target", true)) {
-        if (const auto body = on.body(target))
-            out.frame = *body;
-        return out;
-    }
-    // (The world's points: the target stands where the set puts it, as in the inspector.)
-    for (const auto& body : set.value("bodies", json::array()))
-        if (body.value("id", std::string()) == target && body.contains("at") &&
-            body["at"].is_array() && body["at"].size() == 3)
-            for (std::size_t k = 0; k < 3; ++k)
-                out.middle[k] = body["at"][k].get<double>();
-    return out;
-}
-
 } // namespace
 
 std::optional<ImVec2> app::preview_handle(const std::string& handle) const {
@@ -73,47 +49,54 @@ const json* app::path_shown() const {
         for (const auto& one : pattern["clips"])
             if (one.value("id", std::int64_t{0}) == chosen_.clip)
                 clip = &one;
-    if (!clip || clip->value("kind", std::string()) != "camera_move" ||
+    if (!clip)
+        return nullptr;
+    const std::string kind = clip->value("kind", std::string());
+    if (kind == "move")
+        return clip;
+    if (kind != "camera_move" ||
         !plan_camera(clip->value("movement", std::string()), json::object(), {}))
         return nullptr;
     return clip;
 }
 
+const json* app::movement_of_clip(const json& clip) const {
+    for (const auto& m : movements_)
+        if (m["name"] == clip.value("movement", std::string()) &&
+            m["version"] == clip.value("version", std::int64_t{1}))
+            return &m;
+    return nullptr;
+}
+
 void app::aim_preview() {
     const json* const clip = path_view_.on && !playing_ ? path_shown() : nullptr;
-    const json* movement = nullptr;
-    if (clip)
-        for (const auto& m : movements_)
-            if (m["name"] == clip->value("movement", std::string()) &&
-                m["version"] == clip->value("version", std::int64_t{1}))
-                movement = &m;
-    if (!movement) {
+    const json* const movement = clip ? movement_of_clip(*clip) : nullptr;
+    const auto model = movement ? movement_path(*clip, *movement) : std::nullopt;
+    if (!model) {
         stage_->look_from(std::nullopt);
         return;
     }
     const std::string name = movement->value("name", std::string());
-    const json values = camera_values(*movement, clip->value("params", json::object()));
-    const auto from = frame_of(*stage_, set_, values);
     // Fitted once to a clip, so that nothing shifts under the pointer as it is changed.
     if (path_view_.clip != chosen_.clip || path_view_.movement != name) {
-        const auto plan = plan_camera(name, values, from.middle);
-        plan_point low = from.middle, high = from.middle;
+        const auto plan = model->planned(json::object());
+        plan_point low = model->middle, high = model->middle;
         const auto hold = [&](const plan_point& p) {
             for (std::size_t k = 0; k < 3; ++k) {
                 low[k] = std::min(low[k], p[k]);
                 high[k] = std::max(high[k], p[k]);
             }
         };
-        for (const auto& p : plan->path)
+        for (const auto& p : plan.path)
             hold(p);
-        for (const auto& [handle, p] : plan->handles)
+        for (const auto& [handle, p] : plan.handles)
             hold(p);
         double reach = 0;
         for (std::size_t k = 0; k < 3; ++k) {
             path_view_.centre[k] = (low[k] + high[k]) / 2;
             reach += (high[k] - low[k]) * (high[k] - low[k]);
         }
-        path_view_.distance = std::max(std::sqrt(reach) * 2.1, 1800.0);
+        path_view_.distance = std::max(std::sqrt(reach) * (model->ship ? 1.5 : 2.1), 1800.0);
         path_view_.clip = chosen_.clip;
         path_view_.movement = name;
         path_view_.handle.clear();
@@ -123,8 +106,8 @@ void app::aim_preview() {
     eye[0] -= std::sin(yaw) * std::cos(down) * path_view_.distance;
     eye[1] -= std::cos(yaw) * std::cos(down) * path_view_.distance;
     eye[2] += std::sin(down) * path_view_.distance;
-    stage_->look_from(stage_viewpoint{in_world(from.frame, eye),
-                                      in_world(from.frame, path_view_.centre), view_fov});
+    stage_->look_from(stage_viewpoint{in_world(model->frame, eye),
+                                      in_world(model->frame, path_view_.centre), view_fov});
 }
 
 void app::camera_over_preview(ImVec2 at, ImVec2 size) {
@@ -132,23 +115,15 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
     const json* const clip = path_shown();
     if (!clip)
         return;
-    const json* movement = nullptr;
-    for (const auto& m : movements_)
-        if (m["name"] == clip->value("movement", std::string()) &&
-            m["version"] == clip->value("version", std::int64_t{1}))
-            movement = &m;
+    const json* const movement = movement_of_clip(*clip);
     if (!movement)
         return;
-    const std::string name = movement->value("name", std::string());
-    const json params = clip->value("params", json::object());
-    json values = camera_values(*movement, params);
-    for (const auto& [key, value] : path_view_.changed.items())
-        if (!path_view_.handle.empty())
-            values[key] = value;
-    const auto from = frame_of(*stage_, set_, values);
-    const auto plan = plan_camera(name, values, from.middle);
-    if (!plan)
+    const auto model = movement_path(*clip, *movement);
+    if (!model)
         return;
+    const camera_plan plan =
+        model->planned(path_view_.handle.empty() ? json::object() : path_view_.changed);
+    const ImU32 path_ink = model->ship ? colour::craft : colour::camera;
 
     ImGuiIO& io = ImGui::GetIO();
     ImGui::SetCursorScreenPos(at);
@@ -157,7 +132,7 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
     const bool hovered = ImGui::IsItemHovered(), active = ImGui::IsItemActive();
 
     const auto seen = [&](const plan_point& p) -> std::optional<ImVec2> {
-        const auto share = stage_->on_picture(in_world(from.frame, p));
+        const auto share = stage_->on_picture(in_world(model->frame, p));
         if (!share)
             return std::nullopt;
         return ImVec2(at.x + static_cast<float>((*share)[0]) * size.x,
@@ -181,7 +156,7 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
     d->PushClipRect(at, ImVec2(at.x + size.x, at.y + size.y), true);
 
     // A level grid at the target.
-    const plan_point middle = from.middle;
+    const plan_point middle = model->middle;
     const double reach = path_view_.distance * .5;
     double step = 100;
     while (step * 8 < reach)
@@ -202,15 +177,15 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
         line({foot[0], foot[1] - step * .08, foot[2]}, {foot[0], foot[1] + step * .08, foot[2]},
              ink, 2);
     };
-    for (std::size_t i = 0; i + 1 < plan->path.size(); ++i)
-        line(plan->path[i], plan->path[i + 1], colour::camera, 3);
+    for (std::size_t i = 0; i + 1 < plan.path.size(); ++i)
+        line(plan.path[i], plan.path[i + 1], path_ink, 3);
     // What it looks at, from each end of its way.
-    if (!plan->path.empty()) {
-        for (const auto& aim : plan->aims)
-            line(plan->path.front(), aim, faded(colour::camera, .4f));
-        if (plan->aims.empty()) {
-            line(plan->path.front(), middle, faded(colour::camera, .4f));
-            line(plan->path.back(), middle, faded(colour::camera, .4f));
+    if (!model->ship && !plan.path.empty()) {
+        for (const auto& aim : plan.aims)
+            line(plan.path.front(), aim, faded(colour::camera, .4f));
+        if (plan.aims.empty()) {
+            line(plan.path.front(), middle, faded(colour::camera, .4f));
+            line(plan.path.back(), middle, faded(colour::camera, .4f));
         }
     }
     // The scene's own camera at this moment.
@@ -225,15 +200,15 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
         }
     }
     const ImVec2 mouse = io.MousePos;
-    for (const auto& [handle, p] : plan->handles) {
-        drop(p, colour::camera);
+    for (const auto& [handle, p] : plan.handles) {
+        drop(p, path_ink);
         const auto c = seen(p);
         if (!c)
             continue;
         preview_handles_[handle] = *c;
         const bool under = hovered && std::hypot(mouse.x - c->x, mouse.y - c->y) <= handle_size + 3;
         d->AddCircleFilled(*c, handle_size,
-                           path_view_.handle == handle || under ? colour::cream : colour::camera);
+                           path_view_.handle == handle || under ? colour::cream : path_ink);
         d->AddCircle(*c, handle_size, colour::back);
         d->AddText(ImVec2(c->x + handle_size + 3, c->y - 8), colour::text, handle.c_str());
         if (under && path_view_.handle.empty() && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
@@ -260,14 +235,14 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
         return;
     // The point under the pointer: found by trying, at the height the circle had (with Shift, at
     // the place on the level it had).
-    const auto start = plan_camera(name, camera_values(*movement, params), from.middle);
+    const auto start = model->planned(json::object());
     if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, 2))
-        for (const auto& [handle, was] : start->handles) {
+        for (const auto& [handle, was] : start.handles) {
             if (handle != path_view_.handle)
                 continue;
             const bool raise = io.KeyShift;
             plan_point now = was;
-            for (const auto& [key, held] : plan->handles)
+            for (const auto& [key, held] : plan.handles)
                 if (key == handle)
                     now = held;
             const double nudge = std::max(path_view_.distance / 20, 50.0);
@@ -299,21 +274,18 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
                 now[1] += std::clamp((ax * my - ay * mx) / det, -limit, limit);
                 found = true;
             }
-            if (found)
-                for (const auto& [key, value] :
-                     move_camera_point(name, camera_values(*movement, params), from.middle, handle,
-                                       now, raise)
-                         .items())
+            if (found) {
+                const json moved = model->moved(handle, now, raise);
+                for (const auto& [key, value] : moved.items())
                     path_view_.changed[key] = value;
+            }
         }
     if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-        json next = params;
-        for (const auto& [key, value] : path_view_.changed.items())
-            next[key] = value;
+        const auto change = model->done(path_view_.changed);
         path_view_.handle.clear();
         path_view_.changed = json::object();
-        if (next != params)
-            edit("clip.set", {{"id", chosen_.clip}, {"values", {{"params", next}}}});
+        if (change)
+            edit(change->first, change->second);
     }
 }
 

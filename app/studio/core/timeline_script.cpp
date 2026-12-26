@@ -285,4 +285,37 @@ std::optional<json> read_timeline_script(std::string_view script) {
     return std::move(out);
 }
 
+bool is_shot(const nlohmann::ordered_json& clip) {
+    const std::string kind = clip.value("kind", std::string());
+    return kind == "camera" || kind == "cockpit" || kind == "camera_move";
+}
+
+std::optional<cut_room> cut_of(const nlohmann::ordered_json& clips, std::int64_t id,
+                               double length) {
+    const nlohmann::ordered_json* shot = nullptr;
+    for (const auto& clip : clips)
+        if (clip.value("id", std::int64_t{0}) == id && is_shot(clip))
+            shot = &clip;
+    if (!shot)
+        return std::nullopt;
+    cut_room out{shot->value("at", 0.0), 0, 0};
+    double before = -1, after = length;
+    for (const auto& clip : clips) {
+        if (!is_shot(clip))
+            continue;
+        const double at = clip.value("at", 0.0);
+        if (at < out.at)
+            before = std::max(before, at);
+        else if (at > out.at)
+            after = std::min(after, at);
+        else if (clip.value("kind", std::string()) == "camera_move")
+            after = std::min(after, at + clip.value("beats", 0.0));
+    }
+    if (before < 0)
+        return std::nullopt;
+    out.least = before + 0.25;
+    out.most = after - 0.25;
+    return out;
+}
+
 } // namespace starspeed::studio

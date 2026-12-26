@@ -2,6 +2,7 @@
 // a clip, the question for a new scene, and the preview's sound. Every change is one of the
 // commands of studio/core/timeline_commands.cpp.
 
+#include "studio/core/timeline_script.h"
 #include "studio/window/app.h"
 #include "studio/window/strings.h"
 
@@ -205,6 +206,13 @@ bool choice_field(const char* label, std::string& value,
 }
 
 } // namespace
+
+std::optional<ImVec2> app::cut_line(std::int64_t id) const {
+    const auto found = cut_lines_.find(id);
+    if (found == cut_lines_.end())
+        return std::nullopt;
+    return found->second;
+}
 
 void app::read_model() {
     model_ = json();
@@ -552,7 +560,7 @@ void app::timeline_playlist() {
                      faded(colour::panel, .7f));
 
     // ---- the clips
-    std::int64_t under = 0;
+    std::int64_t under = 0, cut_under = 0;
     bool under_edge = false;
     // (Camera movements are drawn over the cuts, which last until the next thing on their row.)
     std::vector<const json*> drawn;
@@ -568,11 +576,25 @@ void app::timeline_playlist() {
         std::string row = row_of(clip);
         double at = clip.value("at", 0.0);
         double beats = shown_beats(list, clip, patterns, length);
-        if (drag_.clip == id && drag_.moved) {
+        if (drag_.clip == id && drag_.moved && !drag_.cut) {
             at = drag_.at;
             row = drag_.row;
             if (drag_.resize)
                 beats = drag_.beats;
+        }
+        if (drag_.cut && drag_.moved && is_shot(clip)) {
+            // (The shots at both sides of the cut as they will be.)
+            const auto room = cut_of(list, drag_.clip, length);
+            const bool moving = kind == "camera_move";
+            if (room && at == room->at) {
+                if (moving)
+                    beats += at - drag_.at;
+                at = drag_.at;
+                if (!moving)
+                    beats = shown_beats(list, clip, patterns, length) + room->at - drag_.at;
+            } else if (room && at < room->at && at + beats == room->at) {
+                beats = drag_.at - at;
+            }
         }
         const auto found =
             std::ranges::find_if(rows, [&](const auto& r) { return r.first == row; });
@@ -647,13 +669,39 @@ void app::timeline_playlist() {
             if (clip.contains("level"))
                 label += " " + clip["level"].dump();
         }
+        if (const std::string title = clip.value("title", std::string()); !title.empty())
+            label = title;
+        if (over && drag_.clip == 0 && clip.contains("note")) {
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(360);
+            ImGui::TextUnformatted(clip.value("note", std::string()).c_str());
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
         const ImVec4 room(a, y, b - 3, y + row_height);
         if (b - a > cut_sliver)
             d->AddText(nullptr, 0, ImVec2(a + 8, y + 7), colour::text, label.c_str(), nullptr, 0,
                        &room);
     }
-    if (under_edge || (drag_.clip != 0 && drag_.resize))
+    // (The cut between two shots, taken by its line; with Shift, the clip under the pointer is.)
+    if (hovered && !on_ruler && !io.KeyShift && drag_.clip == 0 && row_under == 0) {
+        float nearest = edge_grab;
+        for (const auto& clip : list) {
+            const auto id = clip.value("id", std::int64_t{0});
+            const auto room = cut_of(list, id, length);
+            if (room && std::abs(io.MousePos.x - x_of(room->at)) <= nearest) {
+                nearest = std::abs(io.MousePos.x - x_of(room->at));
+                cut_under = id;
+            }
+        }
+    }
+    if (under_edge || cut_under != 0 || (drag_.clip != 0 && (drag_.resize || drag_.cut)))
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+
+    cut_lines_.clear();
+    for (const auto& clip : list)
+        if (const auto id = clip.value("id", std::int64_t{0}); cut_of(list, id, length))
+            cut_lines_[id] = ImVec2(x_of(cut_of(list, id, length)->at), y_of(0) + row_height / 2);
 
     // ---- the moment shown
     if (!inside) {
@@ -679,11 +727,16 @@ void app::timeline_playlist() {
     const std::string row = row_under >= 0 && row_under < static_cast<int>(rows.size())
                                 ? rows[static_cast<std::size_t>(row_under)].first
                                 : std::string();
-    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && under != 0) {
+    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && cut_under != 0) {
+        const auto room = cut_of(list, cut_under, length);
+        drag_ = {cut_under, false, true, room->at, 0, "camera", io.MousePos.x, false};
+        chosen_ = {selection::kind::clip, {}, 0, 0, cut_under};
+    } else if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && under != 0) {
         for (const auto& clip : list)
             if (clip.value("id", std::int64_t{0}) == under) {
                 drag_ = {under,
                          under_edge,
+                         false,
                          clip.value("at", 0.0),
                          clip.value("beats", 1.0),
                          row_of(clip),
@@ -710,7 +763,11 @@ void app::timeline_playlist() {
             if (clip.value("id", std::int64_t{0}) != drag_.clip || !drag_.moved)
                 continue;
             const double moved = static_cast<double>((io.MousePos.x - drag_.from) / scale);
-            if (drag_.resize) {
+            if (drag_.cut) {
+                if (const auto room = cut_of(list, drag_.clip, length))
+                    drag_.at = std::clamp(snapped(room->at + moved), room->least,
+                                          std::max(room->least, room->most));
+            } else if (drag_.resize) {
                 drag_.beats = std::max(0.25, snapped(clip.value("beats", 1.0) + moved));
             } else {
                 drag_.at = snapped(clip.value("at", 0.0) + moved);
@@ -741,6 +798,12 @@ void app::timeline_playlist() {
     if (dropped) {
         const clip_drag held = drag_;
         drag_ = {};
+        if (held.cut && held.moved) {
+            const auto room = cut_of(list, held.clip, length);
+            if (room && room->at != held.at)
+                edit("clip.move_cut", {{"id", held.clip}, {"at", held.at}});
+            return;
+        }
         if (held.moved) {
             json values = json::object();
             if (held.resize) {
@@ -791,6 +854,14 @@ void app::clip_inspector() {
 
     json values = json::object(); // what is to be changed
     bool remove = false, open = false, copy = false;
+    std::optional<path_edit> dragged; // by a handle of the path
+    // (A clip's name is at the top; its note, which is tall, below what is changed more often.)
+    const auto own_words = [&](const char* key, const char* label, bool tall) {
+        json text = clip.value(key, std::string());
+        if (words_field(tr(label).c_str(), text, tall))
+            values[key] = text.get<std::string>().empty() ? json() : text;
+    };
+    own_words("title", "clip.title", false);
     json at = clip.value("at", 0.0);
     if (beats_field(tr("clip.at").c_str(), at))
         values["at"] = at;
@@ -834,7 +905,9 @@ void app::clip_inspector() {
                 }
         const json* const movement = movement_of(movements_, clip);
         json params = clip.value("params", json::object());
-        bool params_changed = camera && movement && camera_path(clip, *movement, params);
+        dragged =
+            movement ? inspector_path(clip, *movement) : std::nullopt;
+        bool params_changed = false;
         for (const auto& param : movement ? (*movement)["params"] : json::array()) {
             const std::string name = param["name"], type = param["type"];
             const bool given = params.contains(name);
@@ -944,6 +1017,7 @@ void app::clip_inspector() {
         other_clip_fields(clip, values);
     }
     ImGui::Dummy(ImVec2(0, 8));
+    own_words("note", "clip.note", true);
     remove = ImGui::Button(tr("clip.remove").c_str());
 
     // (A change reads the timeline again: nothing of the one drawn is used after it.)
@@ -962,6 +1036,8 @@ void app::clip_inspector() {
             edit("clip.set", {{"id", id}, {"values", {{"pattern", to}}}});
     } else if (!values.empty()) {
         edit("clip.set", {{"id", id}, {"values", values}});
+    } else if (dragged) {
+        edit(dragged->first, dragged->second);
     }
 }
 

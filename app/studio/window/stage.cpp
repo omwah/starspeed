@@ -17,6 +17,7 @@
 #include "games/common/ui/screen.h"
 #include "games/wide/scene3d/scene3d_director.h"
 #include "games/wide/scene3d/scene3d_screen.h"
+#include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/scene3d/scene3d_track.h"
 #include "settings/settings.h"
 #include "studio/window/strings.h"
@@ -25,6 +26,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <nlohmann/json.hpp>
 #include <random>
 #include <system_error>
 
@@ -401,6 +403,20 @@ std::optional<stage_frame> stage::body(const std::string& id) {
     out.ahead = axis({0, reach, 0});
     out.up = axis({0, 0, reach});
     return out;
+}
+
+std::optional<stage_point> stage::where(const std::string& place) {
+    auto* const scene = state_->shown_scene();
+    if (!scene)
+        return std::nullopt;
+    const auto value = nlohmann::json::parse(place, nullptr, false);
+    const auto read = games::scene3d::read_place(value, "starspeed-studio", "place");
+    if (!read)
+        return std::nullopt;
+    const auto spot = scene->scene().where(*read);
+    if (!spot || !*spot)
+        return std::nullopt;
+    return units_of((*spot)->at.x, (*spot)->at.y, (*spot)->at.z);
 }
 
 std::optional<std::array<double, 2>> stage::on_picture(const stage_point& at) {
