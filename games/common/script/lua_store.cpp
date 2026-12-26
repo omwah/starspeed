@@ -55,6 +55,7 @@ struct reader {
     std::size_t values = 0, text = 0;
     bool as_store = true; ///< what a saved game can hold; else a copy from one script to another
     copy_budget* budget = nullptr;
+    std::vector<int>* functions = nullptr; ///< those met, by their references
 
     bool charge(std::size_t bytes) {
         if (!budget)
@@ -104,6 +105,13 @@ struct reader {
         }
         case LUA_TTABLE:
             return table(lua_absindex(l, index), depth);
+        case LUA_TFUNCTION:
+            if (functions) {
+                lua_pushvalue(l, index);
+                functions->push_back(luaL_ref(l, LUA_REGISTRYINDEX));
+                return json{{"#function", functions->size() - 1}};
+            }
+            [[fallthrough]];
         default:
             return std::unexpected(std::string("it holds a ") + luaL_typename(l, index));
         }
@@ -207,9 +215,9 @@ void push(lua_State* l, const json& value, int depth) {
 } // namespace
 
 std::expected<json, std::string> store_to_json(lua_State* l, int index, bool as_store,
-                                               copy_budget* budget) {
+                                               copy_budget* budget, std::vector<int>* functions) {
     const int top = lua_gettop(l);
-    reader read{l, {}, 0, 0, as_store, budget};
+    reader read{l, {}, 0, 0, as_store, budget, functions};
     auto out = read.value(index, 0);
     lua_settop(l, top);
     return out;

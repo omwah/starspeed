@@ -1,0 +1,88 @@
+#pragma once
+// Reading the looks of the controls (ui/control_skin.h) from JSON: a skin's measures, colours and
+// pictures, and the colour scheme it is drawn in (ui/control_schemes.h). The page that shows the
+// controls and the pages scripts open read them alike.
+
+#include "content/content.h"
+#include "core/error.h"
+#include "games/common/sequence/sequence_screen.h"
+#include "games/common/ui/control_skin.h"
+#include "render/renderer.h"
+
+#include <cstdint>
+#include <functional>
+#include <initializer_list>
+#include <memory>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::sequence {
+class json_reader;
+}
+
+namespace starspeed::games::screens {
+
+/// The bytes of a file of the game by its path ("pictures/frame.png"), or nothing.
+using control_files = std::function<std::optional<std::vector<std::uint8_t>>(const std::string&)>;
+
+/// How a page of controls looks.
+struct controls_look {
+    std::string name;
+    std::string scheme; ///< the colour scheme it is in
+    int clear = 0;                                  ///< the page's ground
+    std::shared_ptr<const content::image> backdrop; ///< over it, if any
+    ui::control_skin looks;
+};
+
+/// What a skin's colours are taken from, beside its own.
+struct look_colours {
+    /// The palette the page is drawn in, in whose entries a scheme is found (null: no scheme but
+    /// the default can be asked for).
+    const content::palette* palette = nullptr;
+    /// The scheme asked for (empty: the skin's own, or else the default).
+    std::string scheme;
+    /// Whether the default's colours are found in the palette too, not taken by their entries.
+    bool find_default = false;
+    /// The file whose `theme` goes over the skin's and the scheme's (null: none), and its name.
+    const nlohmann::json* over = nullptr;
+    std::string over_name = "the file";
+};
+
+/// Where a skin of its own file is: `layouts/control_skins/<name>.json`.
+std::string control_skin_path(std::string_view name);
+/// Reads that file.
+core::result<nlohmann::json> read_control_skin_file(const control_files& files,
+                                                    std::string_view name);
+
+/// Reads a skin: the default's colours, the skin's `theme` over them, the scheme's over those
+/// (unless it is the default, which leaves a skin its own) and `over`'s `theme` over all.
+/// `in` says what is wrong.
+bool read_controls_look(sequence::json_reader& in, const sequence::picture_source& from,
+                        const nlohmann::json& at, const look_colours& colours, controls_look& out,
+                        const std::string& where, bool named);
+
+/// `from`, each picture read once however often it is asked for (a skin cuts most of its parts from
+/// a few).
+sequence::picture_source once_each(sequence::picture_source from);
+
+/// The number of a key a script's table gives an entry with no name ("#2": "2"), or nothing.
+std::string_view entry_number(std::string_view key);
+
+/// Whether `in` is an object with no keys but `known`; else says so, and which there are.
+bool known_keys(sequence::json_reader& reader, const nlohmann::json& in,
+                std::initializer_list<std::string_view> known, const std::string& where);
+
+/// Reads the palette picture `key` names, if it is there.
+bool read_control_picture(sequence::json_reader& in, const sequence::picture_source& from,
+                          const nlohmann::json& at, std::string_view key,
+                          std::shared_ptr<const content::image>& out, const std::string& where);
+/// Reads the four numbers of `cut`.
+bool read_control_cut(sequence::json_reader& in, const nlohmann::json& at, render::rect& out,
+                      const std::string& where);
+/// The part `cut` of `sheet` by itself, or null where it is not wholly inside it.
+std::shared_ptr<const content::image> cut_out(const content::image& sheet, const render::rect& cut);
+
+} // namespace starspeed::games::screens

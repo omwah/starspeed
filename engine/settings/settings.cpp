@@ -201,6 +201,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "audio", "mt32_roms", s.audio.mt32_roms)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "menus", "new_pages", s.menus.new_pages)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "simulation", "tick_rate", s.simulation.tick_rate))) {
         return std::unexpected(r.error());
     }
@@ -335,6 +337,9 @@ std::string to_toml(const settings& s) {
                                   {"sound", s.audio.sound},
                                   {"device", s.audio.device},
                                   {"mt32_roms", s.audio.mt32_roms}});
+    // (The new pages of the menus, written only where asked for.)
+    if (s.menus.new_pages)
+        t.insert("menus", toml::table{{"new_pages", s.menus.new_pages}});
     t.insert("simulation", toml::table{{"tick_rate", s.simulation.tick_rate}});
     t.insert("controls", toml::table{{"flight", s.controls.flight},
                                      {"mouse_speed", s.controls.mouse_speed},

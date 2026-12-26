@@ -615,6 +615,11 @@ walk_report walk_screens(campaign& engine, int cluster, const screen_probe& prob
         else
             walk.not_made("ending", "not made: the game's pages gave no ending");
     }
+    // (Each page of a mod's that a key or a menu's line opens.)
+    for (auto& page : engine.mod_pages()) {
+        const std::string label = "page (" + std::string(page->name()) + ")";
+        walk.judge(label, std::move(page));
+    }
     if (scenes)
         walk_scenes(walk, engine, *scenes, systems);
     if (rooms)

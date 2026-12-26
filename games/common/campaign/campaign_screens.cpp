@@ -5,6 +5,7 @@
 #include "games/common/hooks/page_keys.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/cockpit_maker.h"
+#include "games/common/screens/form_json.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/screens/wide_fight_parts.h"
 #include "games/common/ui/quit_prompt.h"
@@ -1634,7 +1635,40 @@ std::unique_ptr<ui::screen> campaign::make_mod_page(screens::page_source source)
         return nullptr;
     if (mod_variables())
         a.instruments = instruments();
-    return std::make_unique<screens::mod_page_screen>(std::move(a), std::move(source));
+    // (A form is read from the game's files and pictures.)
+    screens::form_sources forms;
+    forms.files = [this](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
+        auto bytes = files().read(path);
+        if (!bytes)
+            return std::nullopt;
+        return std::move(*bytes);
+    };
+    forms.pictures = [this](std::string_view name) {
+        // (Another picture may stand in for it: content/stand_ins.json.)
+        return content_->picture(stood_in(content_->stood_in().pictures, std::string(name)));
+    };
+    return std::make_unique<screens::mod_page_screen>(std::move(a), std::move(source),
+                                                      std::move(forms));
+}
+
+std::vector<std::unique_ptr<ui::screen>> campaign::mod_pages() {
+    auto seen = view();
+    std::vector<std::unique_ptr<ui::screen>> out;
+    const auto add = [&out](std::unique_ptr<ui::screen> page) {
+        if (page && std::ranges::none_of(
+                        out, [&](const auto& other) { return other->name() == page->name(); }))
+            out.push_back(std::move(page));
+    };
+    for (auto& page : ext::service_ref<hooks::page_keys>(*services_)->all(seen))
+        add(std::move(page));
+    for (const char* const menu : {"main_menu", "pause_menu"})
+        for (const auto& line :
+             ext::service_ref<hooks::menu_lines>(*services_)->below(seen, menu)) {
+            auto opened = line.choose ? line.choose() : ui::screen_action::none();
+            if (opened.next && opened.next->name().starts_with("mod."))
+                add(std::move(opened.next));
+        }
+    return out;
 }
 
 std::unique_ptr<ui::screen> campaign::page_for_keys(const input::input_state& in) {

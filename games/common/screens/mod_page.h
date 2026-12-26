@@ -6,12 +6,17 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace starspeed::games::screens {
+
+struct form_sources;
+class form_view;
 
 /// The colours the words of a mod's page may have.
 enum class page_colour { green, white, red, yellow, blue, grey };
@@ -24,7 +29,7 @@ struct page_words {
 
 /// What a mod's page shows, as plain data: the program draws it in the cockpit's dark view.
 struct page_content {
-    enum class kind { text, list, table, free };
+    enum class kind { text, list, table, free, form };
     kind what = kind::text;
     std::string title;
     std::vector<page_words> lines; ///< `text` and `list`
@@ -39,7 +44,14 @@ struct page_content {
         page_words words;
     };
     std::vector<placed> cells; ///< `free`
+    /// `form`: the script's table, each function in it as a number (form_json.h). The program lays
+    /// it out as a page of the interface's controls.
+    std::shared_ptr<const nlohmann::json> form;
 };
+
+/// What the function of a form's item is given: a switch's true or false, a slider's number, which
+/// name or row, from 1, a text field's words, or nothing (a button).
+using form_value = std::variant<std::monostate, bool, int, std::string>;
 
 /// What a choice on a list asks for.
 struct page_answer {
@@ -57,14 +69,18 @@ struct page_source {
     std::function<std::optional<page_content>()> show;
     /// Line `index` of a list has been chosen.
     std::function<page_answer(std::size_t index)> choose;
+    /// An item of a form was worked: runs its function, by its number.
+    std::function<page_answer(int function, const form_value& value)> act;
+    /// A form cannot be shown, and why: the page closes.
+    std::function<void(const std::string& why)> refuse;
     /// The action whose key opened the page, if one did: pressing it again (with no Alt held, as it
     /// opens the page) closes the page, as Escape does.
     std::string close_action;
 };
 
-/// A page a mod has made: words, a list of choices, a table, or words placed on a grid of cells.
-/// Words wrap, and the page scrolls up and down. Escape leaves it, and so does the key that opened
-/// it.
+/// A page a mod has made: words, a list of choices, a table, words placed on a grid of cells, or a
+/// form of the interface's controls. Words wrap, and the page scrolls up and down. Escape leaves
+/// it, and so does the key that opened it (but not while words are typed in a form).
 class mod_page_screen final : public screen {
 public:
     // (The grid's cells and rows, and the view's room, are the layout's: `page_layout`.)
@@ -73,10 +89,15 @@ public:
     /// How many rows a notch of the mouse's wheel scrolls.
     static constexpr int wheel_rows = 3;
 
+    /// `forms` is what a form is read from (its own palette and space left out: those of `a` are
+    /// the ones a form has that names none).
     mod_page_screen(cockpit_menu_screen::assets a, page_source source);
+    mod_page_screen(cockpit_menu_screen::assets a, page_source source, form_sources forms);
+    ~mod_page_screen() override;
 
     std::string_view name() const override { return source_.name; }
-    core::layout_space layout() const override { return assets_.layout.space; }
+    core::layout_space layout() const override;
+    bool asks_player() const override { return shows_form(); }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
 
@@ -94,10 +115,14 @@ public:
     std::size_t first_row() const { return first_; }
     std::size_t selected() const { return selected_; }
     const std::string& title() const { return content_.title; }
+    /// The form on show, or null.
+    const form_view* form() const { return shows_form() ? form_.get() : nullptr; }
 
 private:
     void lay_out(render::renderer& r);
     bool refresh(render::renderer& r);
+    bool shows_form() const { return content_.what == page_content::kind::form; }
+    screen_action update_form(screen_context& ctx);
     void follow_selection();
     /// On a list, a line wholly on the page is chosen in place of one the page has scrolled away
     /// from: the nearest to it.
@@ -122,6 +147,7 @@ private:
     std::vector<row> laid_;
     std::optional<row> heading_; ///< a table's column titles, which do not scroll
     std::size_t first_ = 0, selected_ = 0;
+    std::unique_ptr<form_view> form_;
     bool shown_ = false;
     bool covered_ = false; ///< a page opened from this one is over it
 };

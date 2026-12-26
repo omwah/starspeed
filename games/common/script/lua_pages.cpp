@@ -2,10 +2,14 @@
 
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/page_keys.h"
+#include "games/common/screens/form_json.h"
 #include "games/common/screens/mod_page.h"
+#include "games/common/script/lua_store.h"
 #include "games/common/world/components.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <expected>
 #include <lauxlib.h>
 #include <lua.h>
@@ -41,6 +45,19 @@ std::string lettering(std::string_view text) {
             out += '?';
     }
     return out;
+}
+
+/// Makes each number of `value` that is exactly whole a whole one: Lua holds what a division
+/// gives (40 / 2) with a fraction, and a form takes it as the 20 it is.
+void whole_numbers(nlohmann::json& value) {
+    constexpr double most = 9007199254740992.0; // (above it a number stands for more than one)
+    if (value.is_structured())
+        for (auto& child : value)
+            whole_numbers(child);
+    else if (value.is_number_float())
+        if (const double number = value.get<double>();
+            std::abs(number) <= most && std::trunc(number) == number)
+            value = static_cast<std::int64_t>(number);
 }
 
 /// Pushes the field `name` of the table at `table`, read raw.
@@ -164,6 +181,13 @@ public:
 
     std::optional<page_content> show();
     page_answer choose(std::size_t index);
+    page_answer act(int function, const screens::form_value& value);
+    void refuse(const std::string& why) {
+        pages_->mod->switch_off({pages_->mod->id(),
+                                 starspeed::script::script_error_kind::host,
+                                 "page '" + name_ + "': " + why,
+                                 {}});
+    }
     const std::string& name() const { return name_; }
 
 private:
@@ -173,19 +197,15 @@ private:
             luaL_unref(pages_->mod->state(), LUA_REGISTRYINDEX, choice);
         choices_.clear();
     }
-    void refuse(const std::string& why) {
-        pages_->mod->switch_off({pages_->mod->id(),
-                                 starspeed::script::script_error_kind::host,
-                                 "page '" + name_ + "': " + why,
-                                 {}});
-    }
+    /// Runs the function `choices_[index]`, given `value`, and reads what it returns.
+    page_answer run(std::size_t index, const screens::form_value& value);
     read_result<page_content> read(lua_State* l);
 
     std::shared_ptr<lua_pages> pages_;
     std::string name_;
     int argument_; ///< in the registry (`LUA_REFNIL` for none)
     maker_of_pages maker_;
-    std::vector<int> choices_; ///< of a list's lines, in the registry
+    std::vector<int> choices_; ///< of a list's lines or a form's items, in the registry
 };
 
 /// The screen's source for a page; `argument` is a reference in the registry, which the page takes
@@ -198,6 +218,10 @@ screens::page_source source_of(std::shared_ptr<lua_pages> pages, std::string nam
     source.name = page->name();
     source.show = [page] { return page->show(); };
     source.choose = [page](std::size_t index) { return page->choose(index); };
+    source.act = [page](int function, const screens::form_value& value) {
+        return page->act(function, value);
+    };
+    source.refuse = [page](const std::string& why) { page->refuse(why); };
     return source;
 }
 
@@ -293,6 +317,16 @@ read_result<page_content> open_page::read(lua_State* l) {
             out.cells.push_back({*row - 1, *column - 1, std::move(*words)});
             return {};
         });
+    } else if (*kind == "form") {
+        out.what = page_content::kind::form;
+        auto form = store_to_json(l, table, false, nullptr, &choices_);
+        if (!form)
+            return std::unexpected("the table its function returned cannot be shown: " +
+                                   form.error() +
+                                   ". A form is made of words, numbers, true and false, functions, "
+                                   "and tables of those.");
+        whole_numbers(*form);
+        out.form = std::make_shared<const nlohmann::json>(std::move(*form));
     } else {
         return std::unexpected("there is no kind of page '" + lettering(*kind) + "'");
     }
@@ -312,6 +346,7 @@ std::optional<page_content> open_page::show() {
     lua_State* const l = mod.state();
     lua_rawgeti(l, LUA_REGISTRYINDEX, function->second);
     lua_rawgeti(l, LUA_REGISTRYINDEX, argument_);
+    const auto drawn = pages_->runtime ? pages_->runtime->random_drawn() : 0;
     if (const auto ran = mod.call(1, 1); !ran) {
         mod.switch_off(ran.error());
         return std::nullopt;
@@ -322,10 +357,25 @@ std::optional<page_content> open_page::show() {
         refuse(content.error());
         return std::nullopt;
     }
+    if (content->what == page_content::kind::form && pages_->runtime &&
+        pages_->runtime->random_drawn() != drawn) {
+        refuse("its function drew a random number. The function of a form only says what is on the "
+               "page, and runs again after every change: draw the number in an item's 'change' or "
+               "'choose', and keep it in a variable the page shows.");
+        return std::nullopt;
+    }
     return std::move(*content);
 }
 
 page_answer open_page::choose(std::size_t index) {
+    return run(index, {});
+}
+
+page_answer open_page::act(int function, const screens::form_value& value) {
+    return run(static_cast<std::size_t>(function), value);
+}
+
+page_answer open_page::run(std::size_t index, const screens::form_value& value) {
     const auto close = [] { return page_answer{page_answer::what::close, nullptr}; };
     if (!live())
         return close();
@@ -334,7 +384,16 @@ page_answer open_page::choose(std::size_t index) {
     lua_mod& mod = *pages_->mod;
     lua_State* const l = mod.state();
     lua_rawgeti(l, LUA_REGISTRYINDEX, choices_[index]);
-    if (const auto ran = mod.call(0, 1); !ran) {
+    int given = 1;
+    if (const auto* const on = std::get_if<bool>(&value))
+        lua_pushboolean(l, *on ? 1 : 0);
+    else if (const auto* const number = std::get_if<int>(&value))
+        lua_pushinteger(l, *number);
+    else if (const auto* const text = std::get_if<std::string>(&value))
+        lua_pushlstring(l, text->data(), text->size());
+    else
+        given = 0;
+    if (const auto ran = mod.call(given, 1); !ran) {
         mod.switch_off(ran.error());
         return close();
     }
@@ -467,6 +526,15 @@ public:
                     return screen;
             }
         return base().pressed(view, in);
+    }
+
+    std::vector<std::unique_ptr<ui::screen>> all(hooks::campaign_view& view) override {
+        auto out = base().all(view);
+        if (!pages_->there.expired() && pages_->mod->active())
+            if (auto maker = view.page_maker())
+                if (auto screen = maker(source_of(pages_, page_, LUA_REFNIL, maker)))
+                    out.push_back(std::move(screen));
+        return out;
     }
 
 private:

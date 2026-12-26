@@ -1,0 +1,165 @@
+# Forms
+
+A [page](README.md#pages) of the kind `"form"` is made of the interface's controls: buttons, switches, sliders, choices,
+text fields, tabs, lists and tables. The page's function returns a table that says all that is on it, with the values as
+they now are; when the player changes something, the item's own function is told, and the page's is asked again. The
+script keeps the values, and the page always shows what the script says. `ss` below is `starspeed`.
+
+```lua
+local sail, lamps = 40, false
+
+ss.page("rig", function()
+  return {
+    title = "Rigging",
+    kind = "form",
+    items = {
+      { slider = "Sail", value = sail, min = 0, max = 100, step = 5, change = function(v) sail = v end },
+      { toggle = "Lamps", value = lamps, change = function(on) lamps = on end },
+      { words = sail == 0 and "The sail is furled." or "The sail draws." },
+      { row = {
+          { button = "Trim", choose = function() sail = 50 end },
+          { button = "Cut loose", look = "danger", enabled = sail > 0, why = "The sail is furled.",
+            choose = function() sail = 0; return "close" end },
+      } },
+    },
+  }
+end)
+ss.register_action("mod.my-pack.rig", { "key:r" }, "chart", "rig")
+```
+
+The [order book](../../../packs/examples/small-trade/README.md#the-order-book) of `packs/examples/small-trade` is a whole
+page to copy. A pack whose scripts have a form says `format = 7` in its `game.toml`.
+
+## How a form works
+
+A form is registered with `ss.page` and opened as every page is, by the player only: by a menu's line (`ss.menu_line`), a
+key over the star chart or a cockpit (`ss.register_action`), or another page's choice (`{open = "rig"}`). A script
+cannot open one with a request, nor can a button of the trading page, whose actions are the game's own.
+
+The page's function runs as the page is shown, after each change or choice, and as a page opened over it is left; in
+between, its last answer stands. It only says what is on the page. It may read whatever the script and the game have,
+but draws no random number (`ss.random` in it switches the script off): do that in an item's function, and keep what
+comes of it in a variable.
+
+An item's function, `change` or `choose`, is given what the table below says and returns what a list's `choose` does:
+nothing (the page is made anew), `"close"`, or `{open = <page>, arg = <value>}`. An item may have none.
+
+An item whose `value` is given always shows that value: `change` must keep the new one, or the item goes back. One with
+no `value` is kept by the page for as long as it is up, which is enough for tabs and for a list's marked row.
+
+Where the player is on the page, what is held, what is typed and where a list is scrolled stay through all this. The page
+knows an item again by its `id`, or, with none, by its kind and its words. An item needs an `id` where another of its
+kind has the same words, and where its words change as the player works it. (A list and tabs have no words: a second
+list on the page needs an `id`.)
+
+A page's variables outlive the page, but not the program: what is to be in the saved game goes in the
+[store](../README.md#what-starspeed-holds) (`ss.store`). A replay plays a form as it was played.
+
+A mistake is said in the terminal with the page's name and the item's, and switches the mod off, as in every page.
+
+## What is on a form
+
+The keys of the table are `title` (heads the page), `items`, from the top, and those of [the look](#the-look). An item is
+a table with one of these keys, which says what it is:
+
+| Item | Its other keys | Its function is given |
+|---|---|---|
+| `words = "..."` | | |
+| `button = "Go"` | `look` (`"danger"`), `choose` | nothing |
+| `toggle = "Lamps"` | `value` (true or false), `change` | true or false |
+| `slider = "Sail"` | `min`, `max` (both needed), `step` (1), `value`, `change` | a whole number |
+| `choice = "To"` | `choices` (a list of names), `value` (which, from 1), `change` | which, from 1 |
+| `text_field = "Note"` | `letters` (the most it takes, 24), `value`, `change` | the text, at each letter |
+| `list = { rows }` | `lines` (how many rows show at once, 6), `columns` (a table: `{text = "Goods", share = 3}` each), `value` (the row marked as chosen, from 1; 0 for none), `choose` | the row, from 1 |
+| `tabs = { {text = "Cargo", items = {...}}, ... }` | `value` (which is on show, from 1), `change` | which, from 1 |
+| `picture = "frame"` | `cut` (`{x, y, width, height}`) | |
+| `row = { items }`, `column = { items }` | side by side, or one under another | |
+| `grid = { items }` | `columns` (2); items of one line each | |
+| `panel = "Title"` | `items` | |
+
+Every item may have:
+
+- `id`: 1 to 24 lower case letters, digits and `_`, starting with a letter;
+- `at`: `{x, y, width, height}`, an exact place on the page, outside the rows and columns (the last one described is on
+  top);
+- `width`, directly in a row: units, or, for words, a button or a picture, `"fit"` for as wide as it is; the others share
+  what is left;
+- `enabled = false`, to grey what the player works, with `why`, the reason, shown as it is pointed at. A `row`, `column`,
+  `grid` or `panel` greys all that is in it, and its `why` stands for each that has none of its own;
+- `tip`, for what the player works: words shown as it is pointed at, or after a while with the focus.
+
+`false` in place of an item is nothing: `docked and {button = "Undock"} or false`.
+
+A row of a list is words, a list of words (one for each column), or
+`{cells = {"Fuel", 4}, enabled = false, why = "None aboard.", tip = "For the drive."}`. Whole numbers stand for their
+digits. The page shows plain ASCII, and `?` for any other character. Words that are too long for their place are cut, and
+end in `...`; those of `words` go on in the next line.
+
+A form has at most 500 items, 16 deep, and a list 1000 rows.
+
+## Working it
+
+Up and down move, left and right change a slider or a choice and move along a row, and Return works what has the focus.
+With the pointer, a button acts as it is let go: sliding off it first takes the click back. The thumb of a list's scroll
+bar can be dragged. Escape, or a gamepad's East, leaves the page, and so does the key that opened it, but not while a
+text field is typed in.
+
+## The look
+
+A form that says nothing of its look has the space and the palette of the game's own pages, and plain colours. These
+keys of its table change that:
+
+| Key | What it is |
+|---|---|
+| `layout` | the name of a file of `layouts/controls/` ([schema](../schemas/form_look.schema.json)) that has any of the keys below, for several pages to share; a key in the table goes over the file's |
+| `palette` | the picture of `pictures/` whose palette the page is drawn in |
+| `skin` | the name of a file of `layouts/control_skins/`, or the skin itself |
+| `scheme` | the [colour scheme](#colour-schemes) |
+| `theme` | single [colours](../../../packs/examples/small-trade/README.md#changing-the-colours) by name, over the scheme's |
+| `space`, `shape` | the units it is laid out in, `{across, down}`, and `"square"` or `"tall"` |
+| `area` | `{x, y, width, height}` of the part the items fill (all but a margin if left out) |
+
+## Colour schemes
+
+| Name | What it looks like |
+|---|---|
+| `midnight` | the default: navy with amber at the focus, or the skin's own colours |
+| `ember` | dark brown and orange |
+| `lagoon` | deep blue-green |
+| `forest` | dark green |
+| `orchid` | violet |
+| `slate` | greys, with white at the focus |
+| `brass` | brown and gold |
+| `rose` | wine and pink |
+| `phosphor` | green on black, like an old terminal |
+| `paper` | dark words on a light ground |
+| `glacier` | dark words on pale blue |
+| `contrast` | white on black with bright edges, for the easiest reading |
+
+A page is drawn in the `scheme` its function gives, or else its file's. No choice of the player's is behind it: a page
+that says nothing is in `midnight` for everyone. To let the player choose, put a `choice` on the page and keep the
+answer, as the order book does; `ss.control_schemes()` gives the list, each `{name = "midnight", label = "Midnight"}`.
+
+A scheme is written in colours, and drawn in the entries of the page's palette that come nearest to them, so it works
+over any palette; the fewer colours the palette has, the more alike the schemes become. Where the nearest entry would
+be hard to read, a readable one is taken: words stand 4.5 to 1 from what is behind them, and greyed words, the arrows
+and the edges at the focus 3 to 1, wherever the palette has such colours. The colours go, each over the last: the
+default's, the skin's `theme`, the scheme's (all of them, but for `midnight`, which leaves the skin its own), the page's
+`theme`.
+
+The schemes can be tried on the test page of the controls: `starspeed --data packs/examples/small-trade --ui-test`,
+"Scheme" at the bottom. That page's file, `layouts/controls_test.json`, takes `scheme` too, and its `skins` may name
+files of `layouts/control_skins/`.
+
+## Skins
+
+`layouts/control_skins/<name>.json` ([schema](../schemas/control_skin.schema.json)) is a look several pages may share:
+`row`, `pad` and `gap` (measures), `theme`, `scheme`, `backdrop` (a picture behind the page), `looks` (what each part is
+drawn with, pictures among it; a part there is not is refused) and `tint` (which recolours pictures by the theme, so that they follow a scheme). See
+[changing the colours](../../../packs/examples/small-trade/README.md#changing-the-colours).
+
+## Checking
+
+`starspeed-pack check` reads the files of `layouts/controls/` and `layouts/control_skins/`, and reports one no script
+names and a `format` that is too low. What is on a form only its function says: `starspeed --walk` opens each page a key
+or a menu's line opens, in a new game, and reports one that fails and whatever does not fit on it.

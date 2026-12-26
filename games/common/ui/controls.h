@@ -10,6 +10,7 @@
 // gives the same page every time. Looks come from a `control_skin` (control_skin.h).
 
 #include "content/content.h"
+#include "games/common/ui/scroll_bar.h"
 #include "input/input.h"
 #include "render/renderer.h"
 
@@ -48,12 +49,17 @@ inline constexpr int fit_width = -1; ///< as wide as its words
 
 struct control_options {
     std::string id{};    ///< the name the page keeps it by, where its words repeat or change
-    bool enabled = true; ///< a greyed control is skipped by the keys
-    std::string why{};   ///< why it is greyed, shown when it is pointed at
+    bool enabled = true; ///< a greyed control is skipped by the keys; a greyed container greys all in it
+    std::string why{};   ///< why it is greyed, shown when it (or one in it) is pointed at
     std::string tip{};   ///< shown when it is pointed at, or after a while with the focus
     std::string look{};  ///< a variant of the skin's look for the kind ("danger")
     int width = fill_width;
     std::optional<render::rect> at{}; ///< an exact place, outside the rows and columns
+    bool chosen = false; ///< a line: the one last taken, which stays marked without the focus
+    std::string shows{}; ///< a slider: what is written for its value, in place of the number
+    int value_room = 0;  ///< a slider: the units kept for that at its right (0: a number's)
+    int label_room = 0;  ///< a slider: the units its words need at its left, where over half
+    bool stops = false;  ///< a scrolling area: Up and Down stop at its ends, and do not go round
     /// The control a direction goes to from this one, by name, where the guess is not wanted.
     std::string up{}, down{}, left{}, right{};
 };
@@ -135,9 +141,11 @@ struct placed_control {
     const control_node* node = nullptr;
     std::string id;      ///< its group's names and its own, joined with '/'
     render::rect area{}; ///< empty for a line scrolled out of sight
+    render::rect room{}; ///< what it is to lie in: the page's area, or the exact place it is in
     bool shown = true;
     bool focusable = false; ///< can have the focus (a greyed control cannot)
-    bool enabled = true;
+    bool enabled = true;    ///< (it and all it is in)
+    std::string why{};      ///< why it is not: its own reason, or the nearest it is in that gives one
     int row_group = -1;    ///< the row it is in, if any (Left and Right go round in it)
     bool in_grid = false;  ///< (a grid does not go round)
     int scroll_group = -1; ///< the scrolling area it is in, if any
@@ -169,6 +177,7 @@ public:
     void draw(render::renderer& r, const content::font& font, const control_skin& skin) const;
 
     const std::vector<placed_control>& placed() const { return placed_; }
+    /// The control of that id; a panel or a list only where no control the player works has it.
     const placed_control* find(std::string_view id) const;
     const std::string& focus() const { return focus_; }
     /// Gives the focus to `id`, if it can have it.
@@ -188,6 +197,8 @@ private:
         std::string id;
         render::rect area{};
         int shown = 1, count = 0, bar_w = 0;
+        std::size_t end = 0; ///< how many controls were placed when its lines had been
+        bool stops = false;
     };
     enum class way { up, down, left, right };
 
@@ -195,11 +206,15 @@ private:
                  const render::rect& area);
     int height_of(const control_node& node, int width) const;
     int width_of(const control_node& node) const;
+    /// How wide each control in a row is (0 for one with a place of its own, which takes no share).
+    std::vector<int> widths_in_row(const control_node& row, int width) const;
     void place(const control_node& node, const render::rect& area, const std::string& path,
                placed_control in);
     bool follow_focus();
     int index_of(std::string_view id) const;
     int under(int x, int y) const;
+    /// Whether a control placed after the first `after` is drawn over (x, y).
+    bool covered(std::size_t after, int x, int y) const;
     void move(way direction, bool fresh);
     int neighbour(int from, way direction, bool fresh) const;
     void activate(int at, std::vector<control_event>& out);
@@ -209,6 +224,9 @@ private:
     void type(const input::input_state& in, std::vector<control_event>& out);
     void scroll_by(std::size_t area, int lines);
     bool scroll_input(const input::input_state& in);
+    scroll_bar bar_of(const scroller& s) const;
+    void drag_bar(int y);
+    void release_button(const input::input_state& in, int pointed, std::vector<control_event>& out);
 
     std::unique_ptr<control_page> page_;
     std::vector<placed_control> placed_;
@@ -219,7 +237,11 @@ private:
     int focus_index_ = 0;  ///< where the focus was among the controls (for one that has gone)
     std::map<std::string, area_state, std::less<>> scroll_;
     std::string typing_, dragging_, held_, hover_;
-    int held_ticks_[4] = {};
+    std::string pressing_;           ///< the button the pointer went down on, until it is let go
+    std::string bar_dragged_;        ///< the scrolling area whose thumb the pointer has
+    int bar_grab_ = 0;               ///< and how far down the thumb it took it
+    int held_ticks_[4] = {-1, -1, -1, -1}; ///< since a direction went down here (-1: it did not)
+    int erase_ticks_ = -1;                 ///< the same of Backspace, while typing
     int focus_ticks_ = 0;
     bool pointer_hover_ = false;
     // (The measures of the layout, from the skin and the font.)

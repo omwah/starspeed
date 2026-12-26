@@ -605,3 +605,12 @@ TEST(settings_file, talks_as_menus_is_written_into_the_file_and_back_again) {
     ASSERT_TRUE(again) << again.error().message;
     EXPECT_FALSE(parse_settings(*again)->video.talks_as_menus);
 }
+
+TEST(settings, the_menus_new_pages_are_asked_for_and_written_only_then) {
+    EXPECT_FALSE(parse_settings("").value().menus.new_pages);
+    EXPECT_EQ(to_toml(settings{}).find("new_pages"), std::string::npos);
+    const auto asked = parse_settings("[menus]\nnew_pages = true\n");
+    ASSERT_TRUE(asked);
+    EXPECT_TRUE(asked->menus.new_pages);
+    EXPECT_TRUE(parse_settings(to_toml(*asked)).value().menus.new_pages);
+}

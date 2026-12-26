@@ -91,6 +91,7 @@ target_sources(starspeed_core_tests PRIVATE unit/dialog_schema_test.cpp) # the s
 target_sources(starspeed_wide_tests PRIVATE unit/flipbook_scene_test.cpp) # a scene of frames shown in turn
 target_sources(starspeed_unit_tests PRIVATE unit/sprite_test.cpp) # sprites: the player, the reader, the drawing, and a talk's speaker that is one, through the talk pages
 target_sources(starspeed_unit_tests PRIVATE unit/room_test.cpp) # rooms: the set file, the room as it is played, and the example's lamp wheel through its screens
+target_sources(starspeed_unit_tests PRIVATE unit/lua_form_test.cpp) # the scripts' forms (ss.page, kind "form"): what is asked and told, the reader, what is refused, small-trade's order book played, saved and replayed
 target_sources(starspeed_unit_tests PRIVATE unit/room_walk_test.cpp) # walking in rooms: walkable areas and the shortest way (with a fuzz), actors, the set file's walking, the captain of small-trade's lamp wheel room
 target_sources(starspeed_unit_tests PRIVATE unit/room_exits_test.cpp) # rooms entered by entries and left by exits, saved in and loaded back into, the trade page over a room, room_state:, the Settings' Rooms keys
 target_sources(starspeed_unit_tests PRIVATE unit/text_variables_test.cpp) # the variables that hold text through small-trade copied: a talk and a script setting and testing them, a save and a load, replays
@@ -110,6 +111,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tal
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_captions_test.cpp) # its captions and their review
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_new_pilot_test.cpp) # the pilot a new game asks for: the page by keys, pad and pointer, what is kept, the name in the words
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_live_call_test.cpp) # a talk held over the live cockpit
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_menu_pages_test.cpp) # Settings and Pause as controls
 target_sources(starspeed_wide_tests PRIVATE ../games/long_ebb/tests/long_ebb_soft_text_test.cpp) # its soft letters
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fine_text_test.cpp) # its body font drawn a pixel to a pixel on the 960 by 540 screens
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_menu_bars_test.cpp) # the bar behind its menus' chosen line covers the letters, tails included
@@ -316,7 +318,7 @@ if(UNIX)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
-add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp unit/ports_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp ../games/long_ebb/tests/long_ebb_encounter_check_test.cpp)
+add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp unit/control_schemes_test.cpp unit/pack_form_check_test.cpp unit/ports_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp ../games/long_ebb/tests/long_ebb_encounter_check_test.cpp)
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")

@@ -86,6 +86,13 @@ core::result<recording> parse_recording(std::string_view text, const std::string
             headed = true;
             continue;
         }
+        if (w[0] == "menus") {
+            long long n = 0;
+            if (w.size() != 2 || !whole_number(w[1], n) || (n != 0 && n != 1))
+                return bad("`menus` is 0 or 1, for example `menus 1` for the menus' new pages");
+            out.new_menus = n == 1;
+            continue;
+        }
         if (w[0] == "seed" || w[0] == "intro") {
             long long n = 0;
             if (w.size() != 2 || !whole_number(w[1], n))
@@ -176,6 +183,8 @@ std::string recording_text(const recording& r) {
         out += "seed " + std::to_string(r.seed) + "\n";
     if (r.has_intro)
         out += std::string("intro ") + (r.intro ? "1" : "0") + "\n";
+    if (r.new_menus)
+        out += "menus 1\n";
     for (const auto& s : r.steps) {
         out += std::to_string(s.tick) + ' ';
         if (s.type == recorded_step::kind::mark) {

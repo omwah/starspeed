@@ -36,6 +36,8 @@
 #include "games/common/present/graphics_report.h"
 #include "games/common/present/presentation.h"
 #include "games/common/replay.h"
+#include "games/common/screens/form_view.h"
+#include "games/common/screens/mod_page.h"
 #include "games/common/screens/controls_test.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
@@ -108,6 +110,7 @@ struct options {
     fs::path import_sav;                 // --import-sav FILE: start from a saved game of the original
     bool ending = false;                 // --ending: show the end of the game
     bool ui_test = false;                // --ui-test: the page that shows the controls
+    std::optional<bool> new_menus;       // --menus new|old: a pack game's Settings and Pause pages
     bool walk = false;                   // --walk: make every screen the game can be asked for, say which cannot be
     std::optional<long long> walk_ticks; // --walk-ticks N: the most ticks of a 3D scene's or a room's playing in the walk
     bool approach = false;               // --approach: nobody has fired yet
@@ -178,6 +181,8 @@ int usage() {
         "                 [--ui-test]              (the page that shows the controls, for a pack "
         "that "
         "has one)\n"
+        "                 [--menus new|old]        (a pack game's Settings and Pause pages made of "
+        "controls, or of words; over the settings' [menus] new_pages)\n"
         "                 [--ending]               (show the end of the game)\n"
         "                 [--walk]                 (make every screen the game can be asked for "
         "with no "
@@ -355,6 +360,14 @@ bool parse_args(int argc, char** argv, options& o) {
             o.import_sav = v;
         else if (a == "--ui-test")
             o.ui_test = true;
+        else if (a == "--menus" && (v = value())) {
+            const std::string_view word = v;
+            if (word != "new" && word != "old") {
+                std::fprintf(stderr, "--menus takes `new` or `old`, for example --menus new\n");
+                return false;
+            }
+            o.new_menus = word == "new";
+        }
         else if (a == "--ending")
             o.ending = true;
         else if (a == "--walk")
@@ -633,6 +646,7 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
     auto& stack = session.screens();
     while (!stack.empty())
         stack.pop();
+    const bool mods = made->name().starts_with("mod.");
     stack.push(std::move(made));
     std::string wrong;
     bool open = true;
@@ -640,6 +654,14 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
         open = session.tick() && !stack.empty();
     if (open)
         wrong = one_colour_in(session.draw());
+    else if (mods)
+        wrong = "the page closed as it opened (the error stream says what is wrong with it)";
+    // (A form is also looked at for what does not fit on it.)
+    if (const auto* const page =
+            open ? dynamic_cast<const games::screens::mod_page_screen*>(stack.top()) : nullptr;
+        wrong.empty() && page && page->form())
+        for (const auto& beyond : page->form()->beyond(session.renderer(), session.font()))
+            wrong += (wrong.empty() ? "" : " ") + beyond;
     while (!stack.empty())
         stack.pop();
     return wrong;
@@ -935,6 +957,12 @@ int launch(int argc, char** argv) {
         games::present::choose_renderer(o.renderer, std::getenv("STARSPEED_RENDERER"),
                                         std::getenv("STARSPEED_SOFTWARE"), prefs.video.renderer);
     prefs.video.renderer = renderer.choice;
+    // (A replay plays with the menus' pages it was recorded with, whatever the player's file says;
+    // the command line's word is over both.)
+    if (replaying)
+        prefs.menus.new_pages = replaying->new_menus;
+    if (o.new_menus)
+        prefs.menus.new_pages = *o.new_menus;
     // (A benchmark measures the program's defaults with its own settings, whatever the player's.)
     if (job) {
         prefs = settings::settings{};
@@ -1539,6 +1567,7 @@ int launch(int argc, char** argv) {
     input::recorder recorder;
     recorder.set_seed(random_seed);
     recorder.set_intro(request.intro);
+    recorder.set_new_menus(preferences->values().menus.new_pages);
     std::uint64_t ticks_done = 0;
     schedule.add("screens", [&](sim::world&) {
         running = session.tick();

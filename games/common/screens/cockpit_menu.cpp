@@ -41,8 +41,14 @@ int cockpit_menu_screen::line_at(int x, int y, int count) const {
 std::optional<std::pair<int, int>> cockpit_menu_screen::take_pointer_place() {
     if (!pause_ || std::exchange(pointer_placed_, true))
         return std::nullopt;
-    const auto lines = static_cast<int>(std::min(items_.size(), page_));
     const auto& m = assets_.layout.menu;
+    if (form_) {
+        // (On the first line, which has the focus.)
+        const auto panel = panel_area(nullptr).first;
+        return std::pair{panel.x + panel.w / 2,
+                         panel.y + 2 * skin_.pad + assets_.font.rows_in_units() + skin_.row / 2};
+    }
+    const auto lines = static_cast<int>(std::min(items_.size(), page_));
     return std::pair{m.text_x + m.text_w / 2, m.first_y - raised_ + lines * m.line_step / 2};
 }
 
@@ -129,8 +135,11 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     if (live_ && !plain_)
         items_ = live_();
     if (capture_) {
-        if (std::exchange(capture_fresh_, false))
+        if (std::exchange(capture_fresh_, false)) {
+            if (form_)
+                lay_out(ctx.renderer);
             return screen_action::none();
+        }
         // (A notch of the wheel is no key to bind: it is passed over.)
         const auto& codes = in.codes_pressed();
         const auto code = std::ranges::find_if(
@@ -142,8 +151,15 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
             ctx.play(cues::confirm);
             taken(*code);
         }
+        if (form_) {
+            if (live_)
+                items_ = live_();
+            lay_out(ctx.renderer);
+        }
         return screen_action::none();
     }
+    if (form_)
+        return update_controls(ctx);
     if (in.pressed("ui.back") && has_back_) {
         if (back_.what == screen_action::kind::quit) // (ending the game is asked about first)
             return ui::ask_to_quit(captures_mouse(), assets_.layout.prompt);
@@ -205,6 +221,8 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& l = assets_.layout;
     const auto& m = l.menu;
+    if (form_)
+        dress();
     r.set_palette(0, assets_.palette.colors);
     if (panel_)
         panel_->apply_colours(r);
@@ -266,6 +284,13 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     };
     if (rush_frame_ >= 0)
         return; // (the view is empty but for the stars)
+    if (form_) {
+        auto& shown = capture_ ? waiting_ : set_;
+        if (!shown.laid_out())
+            lay_out(r);
+        shown.draw(r, assets_.font, skin_);
+        return;
+    }
     std::string title = capture_ ? capture_title_ : title_;
     if (!capture_ && !plain_ && items_.size() > page_)
         title += " " + std::to_string(page_shown()) + "/" +

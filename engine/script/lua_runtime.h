@@ -303,6 +303,8 @@ public:
     };
     /// Why no random number may be drawn now (null: one may).
     const char* random_refused() const { return random_refused_; }
+    /// How many random numbers the mods have drawn, all told.
+    std::uint64_t random_drawn() const { return random_drawn_; }
 
     /// Ends every thread of every mod (`thread_end::dropped`): a game is begun or loaded, and no
     /// thread of the game left goes on in it.
@@ -326,6 +328,7 @@ private:
     thread_id threads_made_ = 0;
     runtime_services services_;
     const char* random_refused_ = nullptr;
+    std::uint64_t random_drawn_ = 0;
     sandbox_limits limits_;
     std::map<std::string, std::unique_ptr<lua_mod>, std::less<>> mods_;
 };

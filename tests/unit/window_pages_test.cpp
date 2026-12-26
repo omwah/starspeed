@@ -98,6 +98,43 @@ TEST(window_pages, a_notch_of_the_wheel_is_no_key_to_bind) {
     EXPECT_EQ(bound, input::input_code("key:f"));
 }
 
+TEST(window_pages, a_menu_of_controls_drawn_before_its_first_tick_plays_as_one_not_drawn) {
+    // Drawn while its lines are the first of two sets, then ticked with the second.
+    const auto chosen = [](bool drawn) {
+        session s(small_font(), ui::default_bindings());
+        s.screens().push(std::make_unique<plain_screen>());
+        const auto lines = std::make_shared<std::vector<screens::cockpit_menu_screen::item>>(
+            std::vector<screens::cockpit_menu_screen::item>{{"One", true}});
+        std::optional<std::size_t> taken;
+        auto menu = std::make_unique<screens::cockpit_menu_screen>(
+            "settings", blank_assets(), "Menu", *lines, [&taken](std::size_t line) {
+                taken = line;
+                return ui::screen_action::none();
+            });
+        auto* const shown = menu.get();
+        menu->set_live_items([lines] { return *lines; });
+        menu->use_controls({});
+        s.screens().push(std::move(menu));
+        if (drawn) {
+            ui::theme theme{};
+            render::indexed_renderer r;
+            r.begin_frame(shown->layout());
+            const auto bound = ui::default_bindings();
+            input::input_state in{bound};
+            ui::screen_context ctx{r, in, s.font(), theme};
+            shown->draw(ctx);
+        }
+        *lines = {{"One", true}, {"Two", true}};
+        s.tap("key:down"); // (there is a line below only in the second set)
+        s.tick();
+        s.tap("key:return");
+        s.tick();
+        return taken;
+    };
+    EXPECT_EQ(chosen(false), 1u);
+    EXPECT_EQ(chosen(true), 1u);
+}
+
 TEST(window_pages, a_notch_of_the_wheel_does_not_answer_the_quit_prompt) {
     session s(small_font(), ui::default_bindings());
     s.screens().push(std::make_unique<plain_screen>());

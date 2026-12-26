@@ -3811,7 +3811,7 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
                                      "room_add",    "room_open", "system_name",    "system_visited",
                                      "ship_system", "has_model", "has_sound",      "vars.set_any",
                                      "vars.add_any", "dock_ship", "offer_call",
-                                     "offered_call", "cancel_call",    "notice"}));
+                                     "offered_call", "cancel_call",    "notice",         "control_schemes"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);

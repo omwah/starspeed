@@ -138,6 +138,9 @@ public:
     std::unique_ptr<ui::screen> make_view_clusters();
     /// Whether the first menu has the port's own lines and sub-menus (as it does when there are settings to change).
     bool has_port_menus() const { return preferences_ != nullptr; }
+    /// Whether the Settings and Pause pages are made of the interface's controls: a pack game whose
+    /// player asks for them (the settings' `[menus] new_pages`).
+    bool new_menus() const;
     /// Reads the game's data from `files` (which must hold a supported Lightspeed release).
     /// `chance` is the stream of random numbers the game draws from. (Defined by the original
     /// games' side, with their content: original_campaign.cpp, which a program that loads them
@@ -157,6 +160,7 @@ public:
         /// pages) are laid out for that frame and moved with the menu's keys. Unset (the original
         /// games, and games with a module of their own): they are the original games' own.
         std::optional<screens::default_page_frame> default_pages;
+        bool pack = false; ///< a game made of a pack's files (not an original game)
     };
     /// Starts a game from its parts, found without detecting a release of an original: a game
     /// whose content is in code or in its own files. `files` holds what the mods add and must
@@ -717,6 +721,8 @@ public:
     std::optional<long long> hold_count_of(std::string_view item) const;
     /// A mod's page over the game being played (null if it cannot be drawn).
     std::unique_ptr<ui::screen> make_mod_page(screens::page_source source);
+    /// The pages of the mods a key or a line of a menu opens, each once, as it opens them.
+    std::vector<std::unique_ptr<ui::screen>> mod_pages();
     /// The page this tick's keys ask for, over a cockpit or a chart (null: none).
     std::unique_ptr<ui::screen> page_for_keys(const input::input_state& in);
     /// Takes airplane control and the graphics detail from the player's settings, and keeps there what the cockpit's
@@ -1266,6 +1272,12 @@ private:
         std::function<void(settings::settings&, int way)> change;
         std::function<std::unique_ptr<ui::screen>()> open = {};
         int chosen_way = 1; ///< which way choosing the line goes through its values
+        /// The line as a control of the new pages (none: a button with its words), and what that
+        /// control's new value does.
+        std::function<bool(ui::control_page&, const settings::settings&, const std::string& id,
+                           const render::renderer&, const content::font&)>
+            control = {};
+        std::function<void(settings::settings&, int value)> set = {};
     };
     std::unique_ptr<ui::screen> make_settings_page(const std::string& title, std::vector<settings_line> lines);
     /// The page of the actions whose names start with `group`.
@@ -1406,6 +1418,7 @@ private:
     std::unique_ptr<const supply::content_source> content_;
     std::optional<screens::pilot_choice> new_pilot_; ///< the pilot of the new game being begun
     std::optional<screens::default_page_frame> default_pages_; ///< see `start::default_pages`
+    bool pack_ = false;                                       ///< see `start::pack`
     /// The measures of the default pages (none: this game has none), for the body font.
     std::optional<screens::default_metrics> default_page_metrics() const;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.

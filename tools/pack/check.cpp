@@ -19,6 +19,7 @@
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
+#include "games/common/screens/form_json.h"
 #include "games/common/screens/scenery_bodies.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/trade_lines.h"
@@ -75,6 +76,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -162,6 +164,7 @@ public:
             check_sprites();
             check_scenes3d();
             check_rooms();
+            check_forms();
             check_benchmarks();
             check_dialogs();
             check_palettes();
@@ -3965,6 +3968,102 @@ private:
                         (where.empty() ? std::string("they differ") : "they differ at " + where) +
                         "), and the game reads this file, not the map: import it again (" + again +
                         "), or take the map away");
+    }
+
+    /// The looks of forms (a script's page of the interface's controls, `kind = "form"`): every file
+    /// of layouts/controls/ reads as a form's look and is one a script names, and every look of
+    /// layouts/control_skins/ is one a page uses. What is on a form only its function says: the walk
+    /// opens each.
+    void check_forms() {
+        namespace sc = games::screens;
+        std::vector<std::string> files, skins;
+        for (const auto& [folder, into] :
+             {std::pair{std::string("layouts/controls"), &files},
+              std::pair{std::string("layouts/control_skins"), &skins}}) {
+            std::vector<std::string> folders{folder};
+            for (const auto& [id, mod_dir] : mod_dirs_)
+                folders.push_back(mod_dir + "/" + folder);
+            for (const auto& in : folders)
+                for (const auto& path : in_folder(in, ".json"))
+                    if (!lfs_.contains(vfs::normalise_path(path)))
+                        into->push_back(path);
+        }
+        std::string scripts;
+        bool has_form = false;
+        for (const auto& n : names_)
+            if (n.ends_with(".lua") && !lfs_.contains(vfs::normalise_path(n))) {
+                const auto text = read_text(dir_ / n).value_or(std::string());
+                static const std::regex form(R"(kind\s*=\s*["']form["'])");
+                has_form = has_form || std::regex_search(text, form);
+                scripts += text + "\n";
+            }
+        if (files.empty() && skins.empty() && !has_form)
+            return;
+        if (manifest_ && has_form && manifest_->format < gp::forms_format)
+            add(std::string(gp::manifest_file), "format",
+                "a script of the game has a page of the kind \"form\", which pack format " +
+                    std::to_string(gp::forms_format) +
+                    " brought: say format = " + std::to_string(gp::forms_format) +
+                    " (a starspeed from before it switches the game's script off as the page "
+                    "opens)");
+        auto* const game = loaded_game();
+        if (!game)
+            return;
+        const auto named = [](const std::string& text, const std::string& path) {
+            const auto name = stem_of(path);
+            return text.find('"' + name + '"') != std::string::npos ||
+                   text.find('\'' + name + '\'') != std::string::npos;
+        };
+        sc::form_sources sources;
+        sources.files = [game](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
+            auto bytes = game->files().read(path);
+            if (!bytes)
+                return std::nullopt;
+            return std::move(*bytes);
+        };
+        sources.pictures = [this](std::string_view name) { return content().picture(name); };
+        // (A look that names no palette is drawn in the one of the game's pages: any will do here.)
+        auto any = std::make_shared<content::image>();
+        any->pal.emplace();
+        sources.palette = std::move(any);
+        for (const auto& path : files) {
+            const auto text = read_text(dir_ / path);
+            if (!text)
+                continue;
+            sc::form_look_asked asked;
+            asked.keys = json::parse(*text, nullptr, false);
+            asked.what = "the look of a form";
+            if (asked.keys.is_discarded())
+                continue; // (told as every file that is not JSON is)
+            if (const auto read = sc::read_form_look(asked, sources); !read)
+                add(path, "(file)", read.error().message);
+            if (!named(scripts, path))
+                add_warning(path, "(file)",
+                            "no script names this look (layout = \"" + stem_of(path) +
+                                "\" in the table of a page of the kind \"form\"): it is never used");
+        }
+        for (const auto& path : skins) {
+            const auto asked = [&](const std::string& file) {
+                return named(read_text(dir_ / file).value_or(std::string()), path);
+            };
+            // (A skin a look's file names was read with it; any other is read here, named by a
+            // script or by none.)
+            if (const auto text = read_text(dir_ / path);
+                text && !json::parse(*text, nullptr, false).is_discarded() &&
+                std::ranges::none_of(files, asked)) {
+                sc::form_look_asked look;
+                look.keys = json::object({{"skin", stem_of(path)}});
+                look.what = "the look of a form";
+                if (const auto read = sc::read_form_look(look, sources); !read)
+                    add(path, "(file)", read.error().message);
+            }
+            if (!named(scripts, path) && std::ranges::none_of(files, asked) &&
+                !(has("layouts/controls_test.json") && asked("layouts/controls_test.json")))
+                add_warning(path, "(file)",
+                            "no page has this look (\"skin\": \"" + stem_of(path) +
+                                "\" in a file of layouts/controls/, or skin = \"" + stem_of(path) +
+                                "\" in a form's table): it is never used");
+        }
     }
 
     /// A set file a person has made their own, where its generator has since written beside it

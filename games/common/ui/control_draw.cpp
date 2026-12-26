@@ -117,16 +117,36 @@ void draw_box(render::renderer& r, const state_look& look, const render::rect& a
         draw_frame(r, {}, area, static_cast<render::color_index>(*look.frame));
 }
 
-/// `words`, cut short where they are wider than `room`.
+/// `words`, cut short where they are wider than `room`: "..." stands for what is left out, at the
+/// end, or at the start (`tail`) of what is being typed.
 std::string cut_to(const render::renderer& r, const content::font& font, std::string words,
-                   int room) {
-    while (!words.empty() && r.text_width(font, words) > room)
-        words.pop_back();
-    return words;
+                   int room, bool tail = false) {
+    if (r.text_width(font, words) <= room)
+        return words;
+    std::string dots = "...";
+    while (!dots.empty() && r.text_width(font, dots) > room)
+        dots.pop_back();
+    if (dots.size() < 3)
+        return dots;
+    while (!words.empty()) {
+        if (tail)
+            words.erase(0, 1);
+        else
+            words.pop_back();
+        if (const auto cut = tail ? dots + words : words + dots; r.text_width(font, cut) <= room) {
+            // (No room is left for a space before the dots.)
+            while (!tail && !words.empty() && words.back() == ' ')
+                words.pop_back();
+            return tail ? cut : words + dots;
+        }
+    }
+    return dots;
 }
 
 void put(render::renderer& r, const content::font& font, int x, int y, std::string_view words,
          const state_look& look) {
+    if (look.text.value_or(15) < 0)
+        return;
     render::text_style style;
     style.fg = static_cast<render::color_index>(look.text.value_or(15));
     r.draw_text({}, font, style, x, y, words);
@@ -134,6 +154,8 @@ void put(render::renderer& r, const content::font& font, int x, int y, std::stri
 
 /// An arrow's head pointing left or right, `size` columns from (x, y) its middle row.
 void draw_head(render::renderer& r, int x, int y, int size, bool right, int colour) {
+    if (colour < 0)
+        return;
     for (int i = 0; i < size; ++i) {
         const int half = right ? size - 1 - i : i;
         r.fill_rect({}, pen_of(colour), {x + i, y - half, 1, 2 * half + 1});
@@ -161,7 +183,9 @@ void control_set::draw(render::renderer& r, const content::font& font,
         const bool focusable_kind = n.kind != control_kind::words &&
                                     n.kind != control_kind::picture &&
                                     n.kind != control_kind::panel && n.kind != control_kind::heads;
-        const auto state = focusable_kind ? state_of(c) : control_state::normal;
+        const auto state = focusable_kind ? state_of(c)
+                           : c.enabled    ? control_state::normal
+                                          : control_state::greyed;
         const int ty = a.y + (a.h - text) / 2;
         const int half = a.x + a.w / 2;
         const int words_x = a.x + 2 * pad;
@@ -195,14 +219,23 @@ void control_set::draw(render::renderer& r, const content::font& font,
         case control_kind::panel: {
             const auto look = part("panel", state);
             draw_box(r, look, a);
-            if (!n.name.empty())
-                put(r, font, a.x + pad, a.y + pad, n.name, look);
+            put(r, font, a.x + pad, a.y + pad, cut_to(r, font, n.name, a.w - 2 * pad), look);
             break;
         }
         case control_kind::heads:
         case control_kind::line: {
-            const auto look = part(n.kind == control_kind::line ? "line" : "heads", state);
+            const bool chosen = n.kind == control_kind::line && n.options.chosen;
+            const auto look = part(n.kind == control_kind::heads             ? "heads"
+                                   : chosen && (state == control_state::normal ||
+                                                state == control_state::greyed)
+                                       ? "line_chosen"
+                                       : "line",
+                                   state);
             draw_box(r, look, a);
+            // (The line that was chosen has a bar at its left, with the focus or without.)
+            if (const int bar = part("line_chosen", control_state::normal).mark.value_or(-1);
+                chosen && bar >= 0)
+                r.fill_rect({}, pen_of(bar), {a.x, a.y + 2, 2, a.h - 4});
             int total = 0;
             for (const int share : n.shares)
                 total += share;
@@ -241,13 +274,18 @@ void control_set::draw(render::renderer& r, const content::font& font,
         case control_kind::slider: {
             const auto look = part("slider", state);
             draw_box(r, look, a);
-            label(look);
-            const int width = std::max(1, a.w / 2 - 6 * pad - 1);
-            draw_box(r, part("slider_track", state), {half, a.y + a.h / 2 - 3, width + 1, 6});
+            // (Words longer than half push the track along.)
+            const int start = std::max(a.w / 2, n.options.label_room);
+            put(r, font, words_x, ty, cut_to(r, font, n.name, start - 2 * pad - pad), look);
+            const int left = a.x + start;
+            const int width =
+                std::max(1, a.w - start - std::max(6 * pad, n.options.value_room) - 1);
+            draw_box(r, part("slider_track", state), {left, a.y + a.h / 2 - 3, width + 1, 6});
             const int at = static_cast<int>(static_cast<long long>(n.value - n.low) * width /
                                             (n.high - n.low));
-            draw_box(r, part("slider_thumb", state), {half + at - 3, a.y + 2, 7, a.h - 4});
-            const auto number = std::to_string(n.value);
+            draw_box(r, part("slider_thumb", state), {left + at - 3, a.y + 2, 7, a.h - 4});
+            const auto number =
+                n.options.shows.empty() ? std::to_string(n.value) : n.options.shows;
             put(r, font, a.x + a.w - pad - r.text_width(font, number), ty, number, look);
             break;
         }
@@ -272,7 +310,7 @@ void control_set::draw(render::renderer& r, const content::font& font,
             const bool here = c.id == typing_;
             const auto inner = part("field_box", here ? control_state::held : state);
             draw_box(r, inner, box);
-            const auto words = cut_to(r, font, n.text, box.w - 2 * pad - 4);
+            const auto words = cut_to(r, font, n.text, box.w - 2 * pad - 4, here);
             put(r, font, box.x + pad, ty, words, inner);
             if (here)
                 r.fill_rect({}, pen_of(inner.text.value_or(15)),
@@ -288,7 +326,8 @@ void control_set::draw(render::renderer& r, const content::font& font,
                     part(current ? "tab_current" : "tab", current ? state : control_state::normal);
                 const render::rect tab{x0, a.y, x1 - x0 - (i + 1 < count ? 2 : 0), a.h};
                 draw_box(r, look, tab);
-                const auto& words = n.parts[static_cast<std::size_t>(i)];
+                const auto words =
+                    cut_to(r, font, n.parts[static_cast<std::size_t>(i)], tab.w - pad);
                 const int wx = tab.x + (tab.w - r.text_width(font, words)) / 2;
                 put(r, font, wx, ty, words, look);
                 // (The tab on show is underlined, whatever its colours.)
@@ -311,17 +350,14 @@ void control_set::draw(render::renderer& r, const content::font& font,
     for (const auto& s : scrollers_)
         if (s.bar_w) {
             const auto look = skin.look("scroll_bar", {}, control_state::normal);
-            const scroll_bar bar{{s.area.x + s.area.w - s.bar_w, s.area.y, s.bar_w, s.area.h},
-                                 scrolled(s.id),
-                                 s.shown,
-                                 s.count};
-            bar.draw(r, {look.mark.value_or(250), look.fill.value_or(247)});
+            if (look.mark.value_or(250) >= 0)
+                bar_of(s).draw(r, {look.mark.value_or(250), look.fill.value_or(247)});
         }
     // The tip, under its control or over it, kept in the page.
     if (const auto id = tip_of(); !id.empty()) {
         const auto* c = find(id);
         const auto look = skin.look("tip", {}, control_state::normal);
-        const auto& words = c->enabled ? c->node->options.tip : c->node->options.why;
+        const auto& words = c->enabled ? c->node->options.tip : c->why;
         const auto lines = wrap_text(r, font, words, whole_.w / 2);
         int wide = 0;
         for (const auto& line : lines)

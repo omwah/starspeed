@@ -1,4 +1,4 @@
--- Small Trade's one script: the lamp wheel, a wager machine in the back room of Pell's stall at Quay,
+-- Small Trade's script: the lamp wheel, a wager machine in the back room of Pell's stall at Quay,
 -- and Pell's store room behind it, where Dobb the keeper trades.
 -- The wheel's room is rooms/lamp_wheel.json (the backdrop, the wheel's sprite in its four states, the
 -- door and the plate of its rules); Pell's talk enters it with the action room:lamp_wheel, and leaving it
@@ -148,3 +148,6 @@ ss.room("store_room", function(r, args)
     r.say({ by = captain, text = "Crates, tea, lamp oil and wire: the goods of the quay." })
   end
 end)
+
+-- The order book, a form opened over the star chart: scripts/order_book.lua.
+require("scripts.order_book")

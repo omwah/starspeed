@@ -216,7 +216,7 @@ warns about a name that is not an action, and about a code bound to two actions 
 
 Codes are:
 
-- `key:<name>`: the key's name in lower case, with spaces and hyphens written as `_` (`key:return`, `key:left_shift`,
+- `key:<name>`: the key's name in lower case, with spaces and hyphens written as `_` (`key:return`, `key:w`, `key:left_shift`,
   `key:keypad_8`; the minus key is `key:_`);
 - `mouse:left` and `mouse:right`, and `mouse:wheel_up` and `mouse:wheel_down` (a notch of the wheel each way:
   pressed and let go at once, and no action is bound to them by default);
@@ -225,6 +225,13 @@ Codes are:
   `back`, `start` and `guide`.
 
 Alt-Q (leave the program) and Alt-V (all sound off and on) are not actions and cannot be bound to other keys.
+
+A pack game's Settings and Pause pages can instead be made of controls (buttons, switches, sliders and choices, on a
+panel in the view): add `new_pages = true` under `[menus]` in the settings file, or start with `--menus new`
+(`--menus old` for the pages of words for one run). They hold the same lines. Up and down move, left and right change a
+slider or a choice, Return or South takes a button or turns a switch, and the pointer works them all; Escape, East or a
+right click goes back. A recording made with them says so (`menus 1`) and plays with them. The original games always
+have the pages of words.
 
 ## Control layers
 
