@@ -901,6 +901,36 @@ and one of words and choices over the flyby's set, `hail` (`--answers 2,1` to pl
 blows, shots and blasts over it, `strike`, and one of the drive at the system it is played for, `drive_out`
 (`--args '{"system": 0}'`).
 
+## Making a video of a scene
+
+```
+starspeed --data <game> --scene3d <name> --video FILE.mp4 [--video-size 720p|1080p|1440p|4k] [--video-fps 30|60]
+          [--args JSON] [--answers N,N,...] [--ticks N] [--renderer=software] [--no-sound]
+```
+
+makes a video of the scene, with no window: its pictures, its sounds and its music, as long as the scene is. The file
+ends in `.mp4`, `.mkv` or `.mov`. The video is 1080p at 60 frames a second unless said.
+
+- **The FFmpeg program writes the file**, so it must be installed: on Linux the package `ffmpeg`; on Windows
+  `winget install ffmpeg`, or `ffmpeg.exe` in the folder of `starspeed.exe`. `STARSPEED_FFMPEG` may name the program
+  by its full path. If it is not found, the game says so and makes nothing.
+- **The graphics card draws the pictures where there is one**, else the processor (`--renderer=software` asks for the
+  processor). Every frame is drawn however long it takes, so the video is smooth on a slow machine too. A frame
+  that falls between two of the game's ticks shows the bodies and the camera part of the way; what is put somewhere,
+  and a cut, are shown at once.
+- **The sound is mixed as the scene is played**, tick by tick, so it keeps in step with the pictures. It is the
+  sound the player's settings choose (the MT-32 or the other). Music the scene keeps (`music = "keep"`) is not
+  heard, for nothing plays when the scene starts alone.
+- **Where the scene waits for the player**, the video holds what is shown long enough to read it (2 seconds and
+  1 second for every 15 letters, 10 seconds at the most), then goes on. `--answers` says the answers taken.
+- **A scene that never ends** is stopped after 20 minutes. `--ticks N` stops it after N ticks (70 a second).
+
+A file ending in `.png` is one picture instead: of the tick `--shot-tick`, in the size asked for, drawn by the
+graphics card where there is one.
+
+In the studio, `scene.video scene=<name> out=FILE.mp4` does the same (with `size=`, `fps=`, `args=` and
+`answers=`), as does the window's **Make a video** button in a scene's workspace.
+
 ## No limits but technical ceilings
 
 There is no limit to how long a scene is, how long it waits, how many scenes follow each other, or how many bodies,

@@ -57,10 +57,13 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `talk.list`, `talk.show` and the others | the [conversations](#conversations) |
 | `encounter.list`, `encounter.show` and the others | the [encounters](#encounters) |
 | `body.list`, `body.move`, `body.reset` | where a system's [bodies](#where-a-systems-bodies-stand) stand |
+| `scene.video` | a [video](scenes-3d.md#making-a-video-of-a-scene) of a 3D scene with its sound: `scene=`, `out=`, `size=`, `fps=`, `args=`, `answers=` (needs FFmpeg) |
 | `history`, `undo`, `redo`, `save`, `discard` | the changes made |
 
 The pictures and the log are made by `starspeed` itself (the one beside `starspeed-studio`, or `--game`), with no
-window, the random seed 1 and settings of its own, so the same scene gives the same picture.
+window, the random seed 1 and settings of its own, so the same scene gives the same picture. `render` of a 3D scene
+takes `size=720p`, `1080p`, `1440p` or `4k` for a larger picture, drawn by the graphics card where there is one. A
+video is made with the player's own settings, so that it sounds as the game does for them.
 
 ## What it writes and what it leaves alone
 
