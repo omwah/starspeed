@@ -11,6 +11,9 @@
 // stopped is stopped. It takes no page and no request, and is no place to save from: what a
 // script asks to be opened waits until it has gone.
 
+#include "games/common/screens/cinematic_layout.h"
+#include "games/wide/screens/free_camera.h"
+#include "games/wide/screens/view_banner.h"
 #include "content/content.h"
 #include "formats/original/model.h"
 #include "games/common/flight/sky.h"
@@ -150,6 +153,10 @@ public:
             /// `shake_most`).
             int shake_most = 24;
         } effects;
+        /// The game's cinematic views and the player's choices of them: photo mode is offered
+        /// where the views are and "Free camera" is on (none: no photo mode).
+        std::shared_ptr<const screens::cinematic_layout> views;
+        std::shared_ptr<screens::cinematic_choice> camera_choice;
     };
     explicit screen(assets a);
     ~screen() override;
@@ -162,6 +169,15 @@ public:
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
     bool uses_escape() const override { return true; }
+    /// Photo mode takes the mouse to look with.
+    bool captures_mouse() const override { return photo_ != nullptr; }
+
+    /// Photo mode is up (the cinematic view's key): the scene stands, its script is not run, and
+    /// a free camera looks at it. Stepping the moment on moves a copy of the scene's bodies by
+    /// their motions; leaving goes back to the moment the scene was paused at.
+    bool photo_mode() const { return photo_ != nullptr; }
+    /// Photo mode's camera (null: not in it).
+    const screens::free_camera* photo_camera() const;
 
     director& scene() { return *assets_.scene; }
     /// Where a place of the world (whole units) falls in the picture of a camera, as shares of
@@ -256,6 +272,24 @@ private:
     /// Whether Left or Right was pressed with words up that have more than one page: the keys
     /// turn the pages, and neither skip the scene nor go on.
     bool pages_take_keys(const ui::screen_context& ctx);
+    /// What photo mode holds.
+    struct photo_state {
+        screens::free_camera camera;
+        combat::wide::vec anchor;
+        int viewer = 0;
+        std::optional<combat::wide::free_eye> eye_before; ///< the fight's, as it was entered
+        std::optional<world> held; ///< the bodies as paused at, once the moment has been stepped
+        int step_held = 0;
+    };
+    std::unique_ptr<photo_state> photo_;
+    screens::view_banner photo_banner_;
+    int picture_per_unit_ = 0; ///< while a picture is made to be saved (0: the screen's own)
+    void enter_photo();
+    void leave_photo();
+    ui::screen_action photo_update(ui::screen_context& ctx);
+    /// The hulls the camera is kept out of.
+    std::vector<screens::camera_hull> photo_hulls() const;
+
     /// Units of the scene's space in the picture's.
     int across(int x) const;
     int down(int y) const;

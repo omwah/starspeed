@@ -60,7 +60,7 @@ world::world(combat::environment env, int ticks_per_second, int scenery_bodies, 
     combat::fight_world numbers;
     numbers.scenery_bodies = std::max(0, scenery_bodies);
     numbers.sky_bodies = std::max(0, sky_bodies);
-    fight_ = std::make_unique<combat::wide_fight>(env, numbers);
+    fight_.of = std::make_unique<combat::wide_fight>(env, numbers);
     slots_.resize(static_cast<std::size_t>(room));
 }
 

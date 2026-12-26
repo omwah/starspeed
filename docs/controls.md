@@ -455,6 +455,11 @@ over), twice the size of the screen's picture, with the edges of the ships smoot
 fight as it would go by itself, with no one giving orders; leaving photo mode goes back to the moment you paused at, so
 nothing that happens in the steps is kept.
 
+**In a 3D scene** of the story, F2 (the gamepad's Back button) goes into photo mode at once: the scene stands, its words
+and its cockpit are hidden, and the camera starts where the scene's was (beside the ship, from a cockpit). Its keys are
+photo mode's; the step key moves the bodies on by the motions they already have (the scene's script does not run). Escape
+or F2 goes back to the scene where it was, and there Escape still skips it.
+
 In the blaster turret (Space) the fire key fires its barrels, T chooses the next target as in the cockpit, and G lets a
 gnat go at the chosen target without leaving the turret. On a gamepad the South button fires; the view, the target and
 the guided missile have no button there, in the turret as in the cockpit. The right shoulder button hails (O), in the

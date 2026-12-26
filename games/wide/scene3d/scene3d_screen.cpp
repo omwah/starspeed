@@ -1,5 +1,8 @@
 // The screen of a 3D scene (see the header).
 #include "games/wide/scene3d/scene3d_screen.h"
+#include "games/wide/combat/wide_math.h"
+#include "games/wide/screens/free_input.h"
+#include "games/wide/screens/photo.h"
 
 #include "core/frame_stages.h"
 #include "games/common/audio/cue_names.h"
@@ -643,9 +646,124 @@ void screen::draw_boxes(ui::screen_context& ctx) {
         answer_list_.draw(ctx.renderer, font, answers_look(*up, font, ctx.colors));
 }
 
+// ---- photo mode ---------------------------------------------------------------------------------
+
+const screens::free_camera* screen::photo_camera() const {
+    return photo_ ? &photo_->camera : nullptr;
+}
+
+std::vector<screens::camera_hull> screen::photo_hulls() const {
+    const auto& bodies = assets_.scene->bodies();
+    std::vector<screens::camera_hull> hulls;
+    const auto held = [](std::int64_t v) {
+        return static_cast<std::int32_t>(std::clamp<std::int64_t>(v, -(1 << 30), 1 << 30));
+    };
+    for (int slot = 0; slot < bodies.slots(); ++slot) {
+        if (!bodies.shown(slot) || !bodies.solid(slot))
+            continue;
+        const auto at = bodies.at(slot);
+        hulls.push_back({{held(at.x), held(at.y), held(at.z)},
+                         bodies.facing(slot),
+                         bodies.hull(slot),
+                         bodies.radius(slot),
+                         false});
+    }
+    return hulls;
+}
+
+void screen::enter_photo() {
+    auto& scene = *assets_.scene;
+    auto& fight = scene.bodies().fight();
+    auto p = std::make_unique<photo_state>();
+    p->eye_before = fight.free_eye();
+    const auto hulls = photo_hulls();
+    const int body = scene.viewing_cockpit() >= 0 && scene.cockpit(scene.viewing_cockpit())
+                         ? scene.cockpit_body()
+                         : -1;
+    if (body >= 0) {
+        // (From a cockpit: beside the body looked out of.)
+        const auto at = fight.world_ref().bodies[static_cast<std::size_t>(body)].at;
+        p->anchor = at;
+        p->viewer = body;
+        p->camera.start_beside(scene.bodies().facing(body), scene.bodies().radius(body));
+    } else {
+        // From the scene's camera, about the body nearest to it (where one is near).
+        const auto eye = scene.eye();
+        p->anchor = eye.at;
+        p->viewer = eye.viewer;
+        std::int64_t nearest = std::int64_t{40000} * 256;
+        for (const auto& hull : hulls) {
+            const auto away = static_cast<std::int64_t>(combat::wide::length(
+                {std::int64_t{hull.at.x} - eye.at.x, std::int64_t{hull.at.y} - eye.at.y,
+                 std::int64_t{hull.at.z} - eye.at.z}));
+            if (away < nearest)
+                nearest = away, p->anchor = hull.at;
+        }
+        p->camera.start(eye, p->anchor, scene.fov());
+    }
+    p->camera.step({}, p->anchor, hulls, scene.bodies().ticks_per_second());
+    photo_ = std::move(p);
+    screens::show_name(photo_banner_, assets_.views->banner, assets_.camera_choice.get(),
+                       screens::photo_mode_name);
+}
+
+void screen::leave_photo() {
+    auto& scene = *assets_.scene;
+    if (photo_->held)
+        scene.bodies() = std::move(*photo_->held);
+    auto& fight = scene.bodies().fight();
+    if (photo_->eye_before)
+        fight.set_free_eye(*photo_->eye_before);
+    else
+        fight.clear_free_eye();
+    photo_.reset();
+    photo_banner_.hide();
+}
+
+ui::screen_action screen::photo_update(ui::screen_context& ctx) {
+    const auto& in = ctx.input;
+    if (in.pressed("camera.leave") || in.pressed("flight.cinematic_next")) {
+        leave_photo();
+        return ui::screen_action::none();
+    }
+    photo_banner_.step();
+    auto& bodies = assets_.scene->bodies();
+    photo_->step_held = in.down("camera.step") ? photo_->step_held + 1 : 0;
+    if (in.pressed("camera.step") || (photo_->step_held > screens::photo_step_wait &&
+                                      photo_->step_held % screens::photo_step_every == 0)) {
+        if (!photo_->held)
+            photo_->held.emplace(bodies);
+        bodies.step(bodies.stepped() + 1);
+    }
+    const auto& chosen = *assets_.camera_choice;
+    photo_->camera.step(screens::read_free_camera(in, photo_->camera.fov(),
+                                                  bodies.ticks_per_second(), chosen.mouse_speed,
+                                                  chosen.airplane),
+                        photo_->anchor, photo_hulls(), bodies.ticks_per_second());
+    if (in.pressed("camera.save")) {
+        const int shown = assets_.presentation
+                              ? assets_.presentation->pixels_per_unit(assets_.layout.space)
+                              : 1;
+        picture_per_unit_ = screens::save_pixels_per_unit(shown, assets_.layout.space);
+        const auto picture =
+            screens::picture_at(ctx, assets_.layout.space, picture_per_unit_,
+                                [this](ui::screen_context& to_file) { draw(to_file); });
+        picture_per_unit_ = 0;
+        screens::keep_photo(chosen, picture, photo_banner_, assets_.views->banner);
+    }
+    return ui::screen_action::none();
+}
+
 ui::screen_action screen::update(ui::screen_context& ctx) {
     if (over_)
         return ui::screen_action::pop();
+    if (photo_)
+        return photo_update(ctx);
+    if (begun_ && ctx.input.pressed("flight.cinematic_next") &&
+        screens::free_camera_offered(assets_.views.get(), assets_.camera_choice.get())) {
+        enter_photo();
+        return ui::screen_action::none();
+    }
     auto& scene = *assets_.scene;
     auto& script = *assets_.script;
     if (!begun_) {
@@ -1246,9 +1364,16 @@ void screen::draw(ui::screen_context& ctx) {
     if (assets_.palette)
         std::copy_n(assets_.palette->colors.begin(), 240, colours.colors.begin());
     const int cockpit = scene.viewing_cockpit();
-    const auto* record = scene.cockpit(cockpit);
+    // (Photo mode looks from its own camera: no cockpit, words or fade is in its picture.)
+    const auto* record = photo_ ? nullptr : scene.cockpit(cockpit);
     const auto hud = scene.shown_hud();
     const int eye = record ? scene.cockpit_body() : 0;
+    // The pixels to a unit meshes are drawn at.
+    const auto mesh_per_unit = [this, &l] {
+        return picture_per_unit_ > 0
+                   ? picture_per_unit_
+                   : std::max(1, assets_.presentation->pixels_per_unit(l.space));
+    };
     // (A cockpit with a layout has it whatever is over its view: its focal length, its plain
     // view and its colours of the sight and the lines are its own.)
     cockpit_panel_of* made = record && eye >= 0 ? panel_of(cockpit, colours) : nullptr;
@@ -1291,7 +1416,7 @@ void screen::draw(ui::screen_context& ctx) {
     }
     // A fade of an indexed picture is the palette's, toward the colour.
     const auto& faded = scene.fading();
-    const int amount = faded ? faded->amount(scene.shown_tick()) : 0;
+    const int amount = faded && !photo_ ? faded->amount(scene.shown_tick()) : 0;
     content::rgb toward{0, 0, 0};
     if (faded && faded->colour == fade::to::white)
         toward = {255, 255, 255};
@@ -1316,6 +1441,9 @@ void screen::draw(ui::screen_context& ctx) {
         else if (hud == cockpit_record::hud_kind::plain)
             wide = cockpit_plain_place(own).view_w, high = cockpit_plain_place(own).view_h;
         focal = cockpit_focal(*record, own, wide);
+    } else if (photo_) {
+        fight.set_free_eye(photo_->camera.eye(photo_->anchor, photo_->viewer));
+        focal = screens::cinematic_focal(photo_->camera.fov(), across);
     } else {
         fight.set_free_eye(scene.eye());
         focal = screens::cinematic_focal(scene.fov(), across);
@@ -1358,11 +1486,11 @@ void screen::draw(ui::screen_context& ctx) {
                                       looked_out ? (2 * left + wide - 1) / 2 : across / 2,
                                       looked_out ? (2 * top + high - 1) / 2 : down / 2,
                                       focal};
-    if (scene.stars() || scene.dust()) {
+    if (scene.stars() || (scene.dust() && !photo_)) {
         screens::wide_sky_layers layers;
         if (scene.stars())
             layers.sky = &sky_;
-        if (scene.dust())
+        if (scene.dust() && !photo_)
             layers.dust = &dust_;
         layers.sky_colours = std::span(sky_entries_).first(static_cast<std::size_t>(sky_entry_count_));
         layers.dust_colours =
@@ -1405,12 +1533,14 @@ void screen::draw(ui::screen_context& ctx) {
         view3d.real_camera = screens::real_view_camera(fight, from);
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {
-            const int per_unit = std::max(1, assets_.presentation->pixels_per_unit(l.space));
+            const int per_unit = mesh_per_unit();
             // (Several samples a pixel where the player asked for smooth edges; what is drawn under
             // and over the meshes, the stars, words and pictures, is not of the layer.)
             core::note_smoothable();
             mesh_layer_.start(across * per_unit, down * per_unit,
-                              assets_.antialias ? *assets_.antialias : 1);
+                              picture_per_unit_ > 0   ? 4
+                              : assets_.antialias ? *assets_.antialias
+                                                  : 1);
             target.rgba = mesh_layer_.pixels();
             target.width = across * per_unit;
             target.height = down * per_unit;
@@ -1484,7 +1614,7 @@ void screen::draw(ui::screen_context& ctx) {
         const auto eye_at = world_now.view_eye_at(from);
         const auto camera = fight.view_projection(from);
         bursts_.draw(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models);
-        if (blows_shown())
+        if (blows_shown() && !(photo_ && photo_->held))
             blows_.draw_flash(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models);
         if (!layered)
             draw_glows(r, from, window);
@@ -1509,6 +1639,11 @@ void screen::draw(ui::screen_context& ctx) {
     const auto sy = [&](int y) {
         return space.height > 0 && space.height != down ? y * down / space.height : y;
     };
+    if (photo_) {
+        if (picture_per_unit_ == 0)
+            screens::draw_name(ctx, photo_banner_, assets_.views->banner, 252);
+        return;
+    }
     for (const auto* o : scene.overlays(scene.shown_tick())) {
         switch (o->what) {
         case overlay::kind::caption: {

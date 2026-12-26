@@ -393,6 +393,10 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
     a.presentation = &self->presentation_service();
     a.trig = ship->trig;
     a.antialias = self->antialias_;
+    if (auto views = self->content_->cinematic_layout()) {
+        a.views = std::make_shared<const screens::cinematic_layout>(std::move(*views));
+        a.camera_choice = self->cinematic_choice_;
+    }
     // The bodies' colours: the ships', with the fleet of the scene's species over its top block.
     content::palette colours = ship->palette;
     if (!set.palette_species.empty()) {

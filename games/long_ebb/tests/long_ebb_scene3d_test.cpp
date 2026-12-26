@@ -822,5 +822,50 @@ TEST(long_ebb_scene3d, words_and_choices_play_the_same_each_time_with_the_same_k
         EXPECT_NE(first.pictures[i], first.pictures[i - 1]) << i;
 }
 
+
+TEST(long_ebb_scene3d, photo_mode_stands_the_scene_still_and_goes_back_to_where_it_was) {
+    SKIP_WITHOUT_LARGE_FILES();
+    scene_game s("photo");
+    ASSERT_TRUE(s.game.begin());
+    s.ask("flyby");
+    ASSERT_TRUE(s.game.walk->run_ticks(100));
+    auto* const screen =
+        dynamic_cast<games::scene3d::screen*>(s.game.run.session->screens().top());
+    ASSERT_NE(screen, nullptr);
+    const auto tick = screen->scene().tick();
+    const auto game_hash = s.game.run.game->state_hash();
+    const auto where = screen->scene().bodies().at(0);
+    const auto moved = screen->scene().bodies().stepped();
+
+    tap(s, "key:f2");
+    ASSERT_TRUE(screen->photo_mode());
+    const auto start = screen->photo_camera()->now();
+    s.game.walk->feed(long_ebb_tests::key("key:r", true));
+    s.game.walk->feed(long_ebb_tests::key("key:left", true));
+    s.game.walk->run_ticks(60);
+    s.game.walk->feed(long_ebb_tests::key("key:r", false));
+    s.game.walk->feed(long_ebb_tests::key("key:left", false));
+    s.game.walk->run_ticks(1);
+    EXPECT_NE(screen->photo_camera()->now(), start);
+    EXPECT_EQ(screen->scene().tick(), tick) << "the script and its clock stand";
+    EXPECT_EQ(screen->scene().bodies().stepped(), moved);
+    for (int i = 0; i < 5; ++i)
+        tap(s, "key:.");
+    EXPECT_EQ(screen->scene().bodies().stepped(), moved + 5);
+    // (One tick, the key down: the scene goes on from the tick after it.)
+    s.game.walk->feed(long_ebb_tests::key("key:escape", true));
+    ASSERT_TRUE(s.game.walk->run_ticks(1));
+    ASSERT_FALSE(screen->photo_mode()) << "Escape leaves photo mode, and skips nothing";
+    EXPECT_EQ(s.top(), "scene3d.flyby");
+    EXPECT_EQ(screen->scene().tick(), tick);
+    EXPECT_EQ(screen->scene().bodies().stepped(), moved);
+    EXPECT_EQ(screen->scene().bodies().at(0).x, where.x);
+    EXPECT_EQ(screen->scene().bodies().at(0).y, where.y);
+    EXPECT_EQ(s.game.run.game->state_hash(), game_hash);
+    // (And the scene ends at its own tick.)
+    s.game.walk->feed(long_ebb_tests::key("key:escape", false));
+    EXPECT_EQ(s.until_top("chart", 1000), 631 - static_cast<int>(tick));
+}
+
 } // namespace
 } // namespace long_ebb_tests

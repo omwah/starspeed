@@ -47,6 +47,20 @@ using model_finder =
 using hull_finder =
     std::function<std::vector<combat::hit_box>(const body_record& body, const found_model& model)>;
 
+/// The fight a scene's bodies are in, copied with the world that holds it.
+struct held_fight {
+    std::unique_ptr<combat::wide_fight> of;
+    held_fight() = default;
+    held_fight(const held_fight& o)
+        : of(o.of ? std::make_unique<combat::wide_fight>(*o.of) : nullptr) {}
+    held_fight& operator=(const held_fight& o) { return *this = held_fight(o); }
+    held_fight(held_fight&&) = default;
+    held_fight& operator=(held_fight&&) = default;
+    combat::wide_fight* operator->() const { return of.get(); }
+    combat::wide_fight& operator*() const { return *of; }
+};
+
+/// (A copy of a world is the same moment again, to be stepped on alone: photo mode does.)
 class world {
 public:
     /// `env` gives the tables the world's maths needs (its table of bodies is made the technical
@@ -220,7 +234,7 @@ private:
     std::array<angle, 3> angles_now(int slot) const;
     void place_follower(int slot, std::int64_t now, int depth);
 
-    std::unique_ptr<combat::wide_fight> fight_;
+    held_fight fight_;
     int rate_ = 70;
     hull_finder hulls_;
     std::map<std::string, int, std::less<>> ids_;
