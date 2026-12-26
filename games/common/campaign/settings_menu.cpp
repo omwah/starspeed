@@ -321,7 +321,8 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
                 return false;
             // (As many keys as fit, then how many more: the whole is in the tip.)
             const auto words = key_line(*known, kept->values(), actions[i], 30);
-            const auto colon = words.find(": ");
+            // (The last colon: an action's name may have one of its own.)
+            const auto colon = words.rfind(": ");
             page.line(id, {words.substr(0, colon), words.substr(colon + 2)}, {1, 2},
                       {.tip = key_line(*known, kept->values(), actions[i], 200)});
             return true;
