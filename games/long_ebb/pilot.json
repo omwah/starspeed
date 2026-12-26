@@ -6,7 +6,9 @@
     "name": "Name",
     "another": "Random name",
     "begin": "Begin",
-    "back": "Back"
+    "back": "Back",
+    "looks_title": "Suit locker",
+    "looks_done": "Done"
   },
   "name_length": 16,
   "names": [

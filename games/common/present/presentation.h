@@ -98,8 +98,9 @@ struct draw_object {
     /// body far off may be drawn nearer and as much smaller, the same picture; the painters test
     /// its depth as at its true distance, so that it hides, and is hidden by, what it truly would.
     double nearer = 1.0;
-    /// The light's direction in camera space for this object alone (a mesh only; none: the
-    /// view's). A zero direction draws the mesh unlit: each face in its own colour as it stands.
+    /// The light's direction for this object alone, in the axes its orientation is given in: the
+    /// view's camera does not turn it (a mesh only; none: the view's). A zero direction draws the
+    /// mesh unlit: each face in its own colour as it stands.
     std::optional<space3d::vec3> light;
     /// A mesh the program made itself, drawn by the painters of meshes in place of the one `model`
     /// names (null: that one). It is the caller's, and is to stay where it is while a painter that

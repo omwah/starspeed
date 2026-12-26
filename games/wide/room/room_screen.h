@@ -32,6 +32,7 @@
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_script.h"
+#include "games/wide/room/window_glass.h"
 
 #include <cstdint>
 #include <functional>
@@ -54,6 +55,18 @@ public:
         /// The picture behind it (null: none, the set's colour under everything).
         std::shared_ptr<const content::image> backdrop;
         int colour = 0; ///< the palette entry under everything
+        /// The room's windows, each with the mask of its glass (null: the whole pane is glass),
+        /// and the picture of what is outside one, of that many pixels: none where it cannot be
+        /// told, and the backdrop then shows what is painted there. It is asked for once for each
+        /// window, as the room is first drawn (a room that is never drawn takes none).
+        struct glazing {
+            window_record window;
+            std::shared_ptr<const content::image> glass;
+        };
+        std::vector<glazing> windows;
+        std::function<std::optional<content::image>(const window_record& window, int width,
+                                                    int height)>
+            outside;
         /// Whether what the keys or a pad chose has a frame about it (its name shows either way).
         bool outline = true;
         /// Told once as the room is entered (before its script first runs), as an object is
@@ -79,6 +92,12 @@ public:
         /// Makes the trade page with the species `species` to open over the room (`r.trade`):
         /// its screen, or null with `why` (none: the game has no trade pages for rooms).
         std::function<std::unique_ptr<ui::screen>(int species, std::string& why)> trade;
+        /// Makes the page that changes the pilot's looks to open over the room (`r.pilot_looks`):
+        /// its screen, or null with `why`. As the player keeps a choice, `kept` is given what the
+        /// pilot wears now (none: this program opens no such page).
+        std::function<std::unique_ptr<ui::screen>(
+            std::shared_ptr<std::optional<pilot_worn>> kept, std::string& why)>
+            looks;
         /// Opens the save dialog (`saving`) or the load dialog over the room: a save made from
         /// it keeps the room as `kept` (its name, arguments and state, as JSON) and resumes in it.
         /// A loaded game's first screen is put in `sink`. Null where no dialog is made (the game
@@ -133,6 +152,10 @@ public:
     /// was, where its script failed (empty: it did not).
     bool over() const { return over_; }
     const std::string& failure() const { return failure_; }
+    /// What the room was registered with (for tests).
+    const room_options& options() const { return assets_.script->options(); }
+    /// What the windows show, once the room has been drawn (for tests).
+    const std::optional<std::vector<pane>>& panes() const { return panes_; }
     /// The voices the screen has playing for the room's sounds (for tests).
     std::size_t voices() const { return voices_.size(); }
     /// The talk shown in the room (null: none), and whether one is on its own page over it.
@@ -188,7 +211,7 @@ private:
     /// The player's pointer and keys, with no handler blocking.
     void point(ui::screen_context& ctx);
     /// The line naming the control that skips the room, where it gives one.
-    void draw_skip_hint(ui::screen_context& ctx) const;
+    void draw_foot_hint(ui::screen_context& ctx) const;
     /// Acts on the object `index`: where the player's actor walks to it first, it is sent there
     /// (and the object acted on as it arrives); else its `on_click` runs.
     void act(int index);
@@ -232,6 +255,10 @@ private:
         int x = 0, y = 0;
     };
     std::vector<cut> behinds_;
+    /// What the windows show, taken as the room is first drawn and kept until it is left (none
+    /// yet: not taken).
+    std::optional<std::vector<pane>> panes_;
+    void look_out();
     int pointed_ = -1;
     bool by_keys_ = false;
     std::map<std::int64_t, audio::voice_id> voices_;
@@ -271,6 +298,13 @@ private:
         std::make_shared<std::unique_ptr<ui::screen>>();
     /// The keys' dialog to put over the room, or the game loaded (none: neither).
     std::optional<ui::screen_action> file_keys(ui::screen_context& ctx);
+    /// The page of the pilot's looks a script asked for is open over the room: its serial, and
+    /// what the pilot wears once the player has kept a choice.
+    bool looks_page_ = false;
+    std::uint64_t looks_serial_ = 0;
+    std::shared_ptr<std::optional<pilot_worn>> looks_kept_;
+    /// Opens that page (put in `page`); false where it cannot be.
+    bool start_looks(std::uint64_t serial, std::unique_ptr<ui::screen>& page);
     /// The trade page a script asked for is open over the room: its serial, its trader and the
     /// deals made all told as it opened.
     bool trade_page_ = false;

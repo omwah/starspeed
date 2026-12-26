@@ -12,6 +12,11 @@
 -- click, goes straight to the end: the ark's bridge, or on the way back the cockpit. Their pictures, their set files and
 -- the places walked by are made by tools/boarding_sheets.py. A game saved on the way is loaded at the start of the room
 -- it was saved in, going the same way.
+--
+-- And two the pilot goes about in as the player likes, docked or not, up from the helm (layouts/cockpit.json, `hoist`):
+--
+--   tug_cockpit  the tug's bridge again: its seat and console go back to the helm, and its hoist down
+--   tug_below    the airlock room under it: the suit locker, where the pilot's looks are changed, and the hoist back up
 local ss = starspeed
 local places = require("scripts.boarding_places")
 local automatons = require("scripts.automatons")
@@ -160,4 +165,37 @@ end, function(r, pilot, way)
   swing(r, "ark_hatch", "shutting", HATCH)
   r.wait(14)
   r.go_to("tug_lock", { entry = "back" })
+end)
+
+-- The rooms the pilot goes about in, over the cockpit: the leave key goes back to it from either.
+local ABOUT = { leave_hint = "%s to return to the helm." }
+
+ss.room("tug_cockpit", ABOUT, function(r)
+  local pilot, way = r.player(), places.tug_bridge
+  -- (What is outside its windows is the flight as it stood: `windows` of its set file.)
+  r.object("controls").on_click = function() r.leave() end
+  r.object("hoist").on_click = function()
+    ride(r, pilot, way, 3, 182, false)
+    r.go_to("tug_below", { entry = "down" })
+  end
+  if r.entry() == "hoist" and not r.loaded() then
+    ride(r, pilot, way, 3, 182, true)
+    pilot:raise(0)
+  end
+end)
+
+ss.room("tug_below", ABOUT, function(r)
+  local pilot, way = r.player(), places.tug_lock
+  -- (The pilot turns round in what was chosen.)
+  r.object("locker").on_click = function()
+    if r.pilot_looks() then pilot:face("s") end
+  end
+  r.object("hoist").on_click = function()
+    ride(r, pilot, way, 1, 196, false)
+    r.go_to("tug_cockpit", { entry = "hoist" })
+  end
+  if r.entry() and not r.loaded() then
+    ride(r, pilot, way, 1, 196, true)
+    pilot:raise(0)
+  end
 end)

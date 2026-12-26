@@ -31,6 +31,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(approach_lines, lines, second_refusal)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(demand_lines, refused, first_half, second_half, met)
 // (A hail entry may leave lines out: the `warning` came later than the others.)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(hail_lines, closing, passing, approach, warning)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(hoist_words, name, fleet, drive, craft, call)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(port_readout_words, distance, right, up, ahead,
                                                 angle, closing, metres, metres_a_second, degrees,
                                                 position_lamp, angle_lamp, speed_lamp)
@@ -40,7 +41,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(fight_words, from_the_hail, from_the_warning,
                                    probe_none, fleet_near, hold_on, hold_off, assist_on, assist_off,
                                    leash, recall_on, recall_off, recall_failed, gunner, wingman,
                                    wingman_tug, docked, undock_first, undock_hint, board_hint,
-                                   port_readout, hull_hit, hull_low, hull_breached, destroyed_title,
+                                   hoist, port_readout, hull_hit, hull_low, hull_breached, destroyed_title,
                                    destroyed_load, destroyed_menu, destroyed_quit, window_views,
                                    view_fore, view_starboard, view_aft, view_port, view_turret,
                                    hails, former_name, new_name, salvage)

@@ -150,6 +150,8 @@ int format_needed(const json& set) {
     }
     if (set.contains("entries"))
         need = 3;
+    if (set.contains("windows"))
+        need = 4;
     return need;
 }
 

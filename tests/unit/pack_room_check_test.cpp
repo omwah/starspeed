@@ -1,6 +1,7 @@
 // What `starspeed-pack check` says of a pack's rooms (rooms/, the scripts' `ss.room` and a
 // conversation's action `room:<name>`). Each is made by changing one file of the example pack
 // small-trade, whose lamp wheel is a room.
+#include "formats/modern/png.h"
 #include "pack/pack_tool.h"
 #include "temp_root.h"
 
@@ -430,4 +431,59 @@ TEST(pack_room_check, a_pack_whose_rooms_have_entries_exits_or_saves_that_does_n
         ASSERT_NE(p, nullptr) << what << "\n" << all_of(found);
         EXPECT_FALSE(p->warning);
     }
+}
+
+namespace {
+
+/// The example's lamp hall with a window with `more` keys in a set file of format 4, its glass's
+/// mask `width` by `height` (0: none), in a pack of the format given.
+std::vector<problem>
+with_window(const std::string& name, const std::string& more, int width = 0, int height = 0,
+            const std::string& pack_format = "7",
+            const std::string& corners = "[[10, 10], [50, 10], [50, 30], [10, 30]]") {
+    const auto pack = copy_of("window_" + name);
+    change(pack / "game.toml", "format = 6", "format = " + pack_format);
+    change(pack / "rooms/lamp_wheel.json", R"("format": 3,)",
+           R"("format": 4, "windows": [{"id": "ahead", "wide": 60, "corners": )" + corners + more +
+               "}],");
+    if (width > 0) {
+        starspeed::content::image mask;
+        mask.width = width, mask.height = height;
+        mask.pixels.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 255);
+        const auto png = starspeed::formats::encode_png(mask);
+        EXPECT_TRUE(png);
+        if (png)
+            std::ofstream(pack / "pictures/glass.png", std::ios::binary)
+                .write(reinterpret_cast<const char*>(png->data()),
+                       static_cast<std::streamsize>(png->size()));
+    }
+    return check_pack(pack);
+}
+
+} // namespace
+
+TEST(pack_room_check, a_rooms_windows_are_judged_by_their_mask_their_system_and_the_packs_format) {
+    const std::string set = "rooms/lamp_wheel.json", glass = R"(, "glass": "glass")";
+    auto found = with_window("missing", glass);
+    const auto* p = told(found, set, "windows[0] (ahead).glass",
+                         "names the picture pictures/glass.png, which the pack has not");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_FALSE(p->warning);
+    found = with_window("size", glass, 41, 20);
+    EXPECT_NE(told(found, set, "windows[0] (ahead).glass",
+                   "is 41 by 20 pixels, and it must be the size of the box about the window's "
+                   "corners, 40 by 20"),
+              nullptr)
+        << all_of(found);
+    found = with_window("right", glass, 40, 20);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+    found = with_window("system", R"(, "on": "sys.second", "system": "Nowhere")");
+    EXPECT_NE(told(found, set, "windows[0] (ahead).system", "Nowhere"), nullptr) << all_of(found);
+    found = with_window("off", {}, 0, 0, "7", "[[1000, 10], [1050, 10], [1050, 30], [1000, 30]]");
+    p = told(found, set, "windows[0] (ahead)", "off the room's space");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_TRUE(p->warning);
+    found = with_window("format", {}, 0, 0, "6");
+    EXPECT_NE(told(found, "game.toml", "format", "which pack format 7 brought"), nullptr)
+        << all_of(found);
 }

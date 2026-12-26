@@ -114,6 +114,10 @@ inline constexpr int body_places_format = 7;
 /// from before switches its script off as the page opens.
 inline constexpr int forms_format = 7;
 
+/// The pack format that brought the windows of rooms (a set file of `rooms/` of format 4): a pack
+/// that has one needs it, as a starspeed from before refuses the set file as its room is entered.
+inline constexpr int room_windows_format = 7;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 

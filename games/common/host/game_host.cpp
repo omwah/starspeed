@@ -222,6 +222,10 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.notice = [this](std::string_view line) {
         return campaign_ && campaign_->leave_notice(line);
     };
+    sources.docked_port = [this]() -> std::string {
+        return campaign_ && campaign_->mod_variables() ? campaign_->docked_port_name()
+                                                       : std::string();
+    };
     sources.has_model = [this](std::string_view model) {
         return campaign_ && campaign_->has_scene_model(model);
     };

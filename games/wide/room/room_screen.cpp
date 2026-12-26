@@ -180,6 +180,23 @@ bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
     return true;
 }
 
+bool screen::start_looks(std::uint64_t serial, std::unique_ptr<ui::screen>& page) {
+    if (!assets_.looks) {
+        failure_ = "r.pilot_looks: this program opens no page of the pilot's looks over rooms";
+        return false;
+    }
+    std::string why;
+    looks_kept_ = std::make_shared<std::optional<pilot_worn>>();
+    page = assets_.looks(looks_kept_, why);
+    if (!page) {
+        failure_ = "r.pilot_looks: " + why;
+        return false;
+    }
+    looks_page_ = true;
+    looks_serial_ = serial;
+    return true;
+}
+
 bool screen::start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& page) {
     if (!assets_.trade) {
         failure_ = "r.trade: this program opens no trade pages over rooms";
@@ -620,7 +637,7 @@ void screen::point(ui::screen_context& ctx) {
 bool screen::at_rest() const {
     const auto& d = *assets_.room;
     return begun_ && !over_ && !assets_.script->blocking() && !d.choice() && !talk_ &&
-           !talk_page_ && !trade_page_ && !d.talking() && !d.leaving() && pending_act_ < 0;
+           !talk_page_ && !trade_page_ && !looks_page_ && !d.talking() && !d.leaving() && pending_act_ < 0;
 }
 
 bool screen::asks_player() const {
@@ -713,6 +730,17 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         // (A talk on its own page has ended as the room comes back.)
         if (std::exchange(talk_page_, false))
             d.talk_ended(talk_serial_);
+        // (The page of the pilot's looks has closed: the pilot stands there in what was kept.)
+        if (std::exchange(looks_page_, false)) {
+            const bool changed = looks_kept_->has_value();
+            if (changed)
+                if (auto worn = d.wear(std::move(**looks_kept_)); !worn) {
+                    failure_ = "r.pilot_looks: " + worn.error().message;
+                    return finish(ctx);
+                }
+            looks_kept_.reset();
+            d.looks_ended(looks_serial_, changed);
+        }
         // (The trade page has closed as the room comes back: its trader is told, then the thread
         // that asked for it goes on with the deals made.)
         if (std::exchange(trade_page_, false)) {
@@ -758,6 +786,10 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     std::unique_ptr<ui::screen> page;
     if (auto asked = d.take_talk(); asked && !d.leaving())
         if (!start_talk(ctx, *asked, page))
+            return finish(ctx);
+    // The page of the pilot's looks a script asked for: over the room.
+    if (const auto asked = d.take_looks(); asked && !d.leaving() && !page)
+        if (!start_looks(*asked, page))
             return finish(ctx);
     // A trade page a script asked for: over the room.
     if (auto asked = d.take_trade(); asked && !d.leaving() && !page) {
@@ -829,6 +861,38 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     return ui::screen_action::none();
 }
 
+void screen::look_out() {
+    panes_.emplace();
+    if (!assets_.outside)
+        return;
+    for (const auto& [window, glass] : assets_.windows) {
+        const auto [width, height] = view_size(window);
+        const auto view = assets_.outside(window, width, height);
+        if (!view)
+            continue;
+        const auto& made = panes_->emplace_back(glazed(window, *view, glass.get()));
+        // (What the backdrop has painted there is not to come back with a walk-behind.)
+        for (auto& wb : behinds_) {
+            auto& p = wb.picture;
+            const int left = std::max(made.x, wb.x), top = std::max(made.y, wb.y);
+            const int right = std::min(made.x + made.picture.width, wb.x + p.width);
+            const int foot = std::min(made.y + made.picture.height, wb.y + p.height);
+            const auto bpp = static_cast<std::size_t>(p.bytes_per_pixel());
+            for (int y = top; y < foot; ++y)
+                for (int x = left; x < right; ++x) {
+                    const auto from = static_cast<std::size_t>(y - made.y) *
+                                          static_cast<std::size_t>(made.picture.width) +
+                                      static_cast<std::size_t>(x - made.x);
+                    const auto to =
+                        static_cast<std::size_t>(y - wb.y) * static_cast<std::size_t>(p.width) +
+                        static_cast<std::size_t>(x - wb.x);
+                    if (made.picture.pixels[from * 4 + 3] >= 128)
+                        std::fill_n(p.pixels.data() + to * bpp, bpp, std::uint8_t{0});
+                }
+        }
+    }
+}
+
 void screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& d = *assets_.room;
@@ -852,6 +916,10 @@ void screen::draw(ui::screen_context& ctx) {
     ui::install_ui_palette(r);
     if (assets_.backdrop)
         r.draw_sprite({}, 0, 0, *assets_.backdrop);
+    if (!panes_)
+        look_out();
+    for (const auto& one : *panes_)
+        r.draw_sprite({}, one.x, one.y, one.picture);
     for (const auto& item : d.draw_list()) {
         if (item.behind >= 0) {
             const auto& wb = behinds_[static_cast<std::size_t>(item.behind)];
@@ -892,7 +960,7 @@ void screen::draw(ui::screen_context& ctx) {
         const auto& font = font_of(ctx, up->look.font);
         strip_.draw(r, font, strip_look(font, ctx.colors, *up));
     }
-    draw_skip_hint(ctx);
+    draw_foot_hint(ctx);
     // What is pointed at: its name over it, and a frame about it where the keys chose it and
     // the room has one.
     if (assets_.script->blocking() || pointed_ < 0 || pointed_ >= d.count() ||
@@ -924,11 +992,12 @@ void screen::draw(ui::screen_context& ctx) {
     r.draw_text({}, ctx.font, style, x + 6, y + 2, text);
 }
 
-// The small line at the foot of a room that is watched, naming the control that skips it, over a
-// shadow of itself so that it reads on any picture.
-void screen::draw_skip_hint(ui::screen_context& ctx) const {
+// The small line at the foot of a room, naming the control that skips it (where it is watched) or
+// leaves it, over a shadow of itself so that it reads on any picture.
+void screen::draw_foot_hint(ui::screen_context& ctx) const {
     const auto& options = assets_.script->options();
-    if (!options.skips || options.skip_hint.empty())
+    const auto& hint = options.skips ? options.skip_hint : options.leave_hint;
+    if (hint.empty() || (!options.skips && !options.leave_by_key))
         return;
     const auto& codes = ctx.input.bound().codes("room.leave");
     const std::string_view wanted = ctx.input.pad_last() ? "pad:" : "key:";
@@ -936,11 +1005,12 @@ void screen::draw_skip_hint(ui::screen_context& ctx) const {
         std::ranges::find_if(codes, [&](const auto& code) { return code.starts_with(wanted); });
     if (codes.empty())
         return;
-    std::string said = options.skip_hint;
+    std::string said = hint;
     if (const auto name = said.find("%s"); name != std::string::npos)
         said.replace(name, 2, ui::code_words(at != codes.end() ? *at : codes.front()));
     auto& r = ctx.renderer;
-    const auto& font = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    // (Small under what is watched; as large as the things' names where the player goes about.)
+    const auto& font = options.skips && ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
     const auto& space = assets_.room->setup().space;
     const int high = std::max(ctx.line_height, font.rows_in_units());
     const int x = std::max(0, (space.width - r.text_width(font, said)) / 2);

@@ -137,7 +137,7 @@ public:
         bool started = false, over = false;
         int function = LUA_NOREF;   ///< (until started)
         std::vector<int> arguments; ///< (until started)
-        enum class wait { none, ticks, tag, line, choice, talk, walk, trade } waits = wait::none;
+        enum class wait { none, ticks, tag, line, choice, talk, walk, trade, looks } waits = wait::none;
         std::int64_t until = 0; ///< ticks: the tick it goes on at
         int object = -1;        ///< tag: the object whose tag it waits to end
         std::uint64_t ends = 0; ///< and how often the tag had ended when it began to wait
@@ -146,6 +146,7 @@ public:
         std::uint64_t talk = 0; ///< talk: the serial of the talk it waits to end
         std::int64_t walk = 0;  ///< walk: the walk it waits to end
         std::uint64_t trade = 0; ///< trade: the serial of the trade page it waits to close
+        std::uint64_t looks = 0; ///< looks: the serial of the page of looks it waits to close
     };
 
     lua_playing(std::shared_ptr<lua_rooms> state, std::string name, registered room,
@@ -358,6 +359,11 @@ public:
         t.waits = thread::wait::trade;
         t.trade = serial;
     }
+    void wait_looks(std::size_t at, std::uint64_t serial) {
+        auto& t = threads_[at - 1];
+        t.waits = thread::wait::looks;
+        t.looks = serial;
+    }
     void wait_walk(std::size_t at, std::int64_t walk) {
         auto& t = threads_[at - 1];
         t.waits = thread::wait::walk;
@@ -470,6 +476,8 @@ private:
             return !d.walk_up(t.walk);
         case thread::wait::trade:
             return d.trade_over(t.trade);
+        case thread::wait::looks:
+            return d.looks_over(t.looks);
         }
         return false;
     }
@@ -516,6 +524,10 @@ private:
             break;
         case thread::wait::trade:
             lua_pushinteger(l, d.deals_of(threads_[at].trade));
+            given = 1;
+            break;
+        case thread::wait::looks:
+            lua_pushboolean(l, d.looks_changed(threads_[at].looks) ? 1 : 0);
             given = 1;
             break;
         default:
@@ -1492,6 +1504,21 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         now.playing->wait_talk(now.thread, d.ask_talk(name, at->second.species, slot));
         return lua_mod::yield(l, 0);
     });
+    fn("pilot_looks", [room_now, may_wait](lua_State* l) {
+        constexpr const char* call = "r.pilot_looks";
+        auto& now = room_now(l, call);
+        auto& d = *now.room;
+        may_wait(now, l, call);
+        if (!now.playing->blocks(now.thread))
+            return luaL_error(l,
+                              "%s: is for the room's function or an on_click (a thread that "
+                              "blocks), not for one r.thread started",
+                              call);
+        if (d.choice())
+            return luaL_error(l, "%s: a choice is up", call);
+        now.playing->wait_looks(now.thread, d.ask_looks());
+        return lua_mod::yield(l, 0);
+    });
     fn("trade", [room_now, may_wait, speaker_at](lua_State* l) {
         constexpr const char* call = "r.trade";
         auto& now = room_now(l, call);
@@ -1600,7 +1627,8 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
         room.options.set = name;
         if (with_options) {
             only_keys(l, 2,
-                      {"set", "music", "music_after", "seed", "leave", "on_leave", "skip", "skip_hint", "talks"},
+                      {"set", "music", "music_after", "seed", "leave", "on_leave", "skip", "skip_hint", "leave_hint",
+                       "talks"},
                       call);
             room.options.music = string_field(l, 2, "music", call).value_or("keep");
             if (room.options.music.empty())
@@ -1673,6 +1701,7 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
                 if (leaving != LUA_TNIL)
                     return luaL_error(l, "%s: 'on_leave' must be a function", call);
             }
+            room.options.leave_hint = string_field(l, 2, "leave_hint", call).value_or("");
             const int skipping = field(l, 2, "skip");
             if (skipping == LUA_TFUNCTION) {
                 room.skip = luaL_ref(l, LUA_REGISTRYINDEX);

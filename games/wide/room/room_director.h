@@ -93,6 +93,13 @@ struct trade_asked {
     std::uint64_t serial = 0;
 };
 
+/// What the chosen pilot wears in a room: the costume of the suit, and the colours of every suit's
+/// costume (`room_setup::pilot_costume` and `dyes`).
+struct pilot_worn {
+    std::string costume;
+    std::map<std::string, std::array<render::color_index, 256>, std::less<>> dyes;
+};
+
 /// The ticks words of `letters` letters are said for (and their sayer talks): 70, and 4 for each
 /// letter, at most 1400.
 std::int64_t speaking_ticks(int letters);
@@ -364,6 +371,22 @@ public:
     /// Whether a talk asked for has not ended yet.
     bool talking() const { return talks_asked_ > talks_ended_; }
 
+    // ---- the pilot's looks ----------------------------------------------------------------------
+    /// A script asks for the page that changes the pilot's looks over the room (`r.pilot_looks`):
+    /// answers its serial.
+    std::uint64_t ask_looks();
+    /// Whether that page has been asked for and not yet taken; taken.
+    std::optional<std::uint64_t> take_looks();
+    /// The page `serial` has closed; `changed`: the player kept a choice.
+    void looks_ended(std::uint64_t serial, bool changed);
+    bool looks_over(std::uint64_t serial) const { return looks_ended_ >= serial; }
+    bool looks_changed(std::uint64_t serial) const {
+        return serial == looks_ended_ && looks_changed_;
+    }
+    /// The pilot wears `worn` from now on: every actor with 'pilot' that wears the costume of the
+    /// pilot until now is dressed anew, facing as it did.
+    core::result<void> wear(pilot_worn worn);
+
     // ---- trade ----------------------------------------------------------------------------------
     /// A script asks for the trade page over the room: answers its serial (the screen takes it at
     /// the tick's end).
@@ -478,6 +501,9 @@ private:
     std::vector<std::pair<std::string, int>> answers_told_;
     std::optional<talk_asked> talk_;
     std::uint64_t talks_asked_ = 0, talks_ended_ = 0;
+    std::optional<std::uint64_t> looks_;
+    std::uint64_t looks_asked_ = 0, looks_ended_ = 0;
+    bool looks_changed_ = false;
     std::optional<trade_asked> trade_;
     std::uint64_t trades_asked_ = 0, trades_ended_ = 0;
     int last_deals_ = 0;

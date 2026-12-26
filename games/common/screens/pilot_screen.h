@@ -1,5 +1,6 @@
 #pragma once
-// The page of a new game on which the player makes the pilot: a suit, its colours and a name.
+// The page of a new game on which the player makes the pilot: a suit, its colours and a name. The
+// same page changes the looks alone later in the game.
 
 #include "games/common/screens/pilot.h"
 #include "games/common/ui/screen.h"
@@ -16,12 +17,17 @@ namespace starspeed::games::screens {
 /// '.'; Shift for capitals, and a word's first letter is a capital by itself): the first key typed
 /// takes the suggestion's place. "Random name" takes another of the pack's names by chance, so a
 /// gamepad can choose one. An empty name takes the suggestion. Backing out leaves no game begun.
+///
+/// Made with the pilot the game holds, it changes the suit and the colours alone: it opens on them,
+/// the name is shown and cannot be chosen, and `begin` is told of what is kept (it may give no
+/// screen: the page closes). Backing out changes nothing.
 class pilot_screen final : public ui::screen {
 public:
     enum class part { suit, colours, name, another, begin, back };
     using begin_with = std::function<std::unique_ptr<ui::screen>(const pilot_choice&)>;
 
     pilot_screen(std::shared_ptr<const pilot_page> page, begin_with begin);
+    pilot_screen(std::shared_ptr<const pilot_page> page, pilot_choice held, begin_with keep);
 
     std::string_view name() const override { return "pilot"; }
     core::layout_space layout() const override { return {960, 540}; }
@@ -30,6 +36,7 @@ public:
 
     part focus() const { return focus_; }
     const pilot_choice& choice() const { return choice_; }
+    bool looks_only() const { return looks_only_; }
 
     /// Where a part is drawn, in the page's units (for the pointer and for tests): the suits and
     /// the colours by their number.
@@ -56,6 +63,7 @@ private:
 
     std::shared_ptr<const pilot_page> page_;
     begin_with begin_;
+    bool looks_only_ = false;
     pilot_choice choice_;
     part focus_ = part::begin;
     std::size_t suggestion_ = 0;

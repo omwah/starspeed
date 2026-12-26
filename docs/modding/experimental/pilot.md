@@ -23,7 +23,7 @@ The Long Ebb's own [`pilot.json`](../../../games/long_ebb/pilot.json) is the exa
 
 | Key | What it is |
 |---|---|
-| `words` | every word of the page |
+| `words` | every word of the page; two may be left out: `looks_title` and `looks_done`, the title and the button of the page as [a room opens it later](#changing-the-looks-later) (without them, `title` and `begin`) |
 | `background` | a palette picture of `pictures/` drawn over the whole page (960 by 540); left out, the page is plain |
 | `name_length` | the most letters of a name, 16 (the default) to 24 |
 | `names` | 1 to 200 suggested names, printable ASCII, none longer than `name_length`; one is filled in as the page opens, and "Random name" (`words.another`) takes another of them by chance, never the one shown; the same run is offered the same names |
@@ -51,7 +51,24 @@ pilot's name, in the lettering of whoever says it. A conversation's lines are br
 An actor of a [room](rooms.md#walking) with `"pilot": true` wears the chosen suit's costume in place of its own
 `costume` (which it wears in a game without a pilot). Every actor or object whose sprite is a suit's costume is drawn
 in that suit's colours: the chosen scheme for the chosen suit, the first for the others. The room takes the choice as
-it is entered.
+it is entered, and again as it is [changed in it](#changing-the-looks-later).
+
+## Changing the looks later
+
+A room's script opens the page again with `r.pilot_looks()`, from the room's function or an `on_click`: at a locker, a
+mirror, a shop. It opens on the suit and the colours worn, and only they can be changed: the name is shown and stays. The
+call waits until the page closes, and gives back `true` where the player kept a choice (`words.looks_done`), `false`
+where they went back. A choice kept is kept with the game at once, and the pilot stands in the room in the new suit as
+the page closes; every room entered later has it too.
+
+```lua
+r.object("locker").on_click = function()
+  if r.pilot_looks() then r.player():face("s") end
+end
+```
+
+A game with no `pilot.json`, or a room played with no game in hand, has nothing to change: the room ends with an error
+that says so. The Long Ebb's [`scripts/boarding.lua`](../../../games/long_ebb/scripts/boarding.lua) has such a locker, in its room `tug_below`.
 
 ## What is kept
 

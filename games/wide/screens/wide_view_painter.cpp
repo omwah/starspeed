@@ -257,7 +257,7 @@ void wide_view_painter::draw_scenery_body(const seen_wide& item, const flight::m
     o.real_orientation = real_orientation_of(item.facing);
     o.size = static_cast<float>(item.radius * k / std::max(1, body.list_radius));
     o.nearer = k;
-    o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);
+    o.light = light_of_body(body.eye_lit ? std::nullopt : std::optional(body.light), camera);
     painter_->draw(o);
 }
 
@@ -286,7 +286,7 @@ void wide_view_painter::draw_sky_body(const seen_wide& item, const flight::matri
     o.size = static_cast<float>(item.radius) / static_cast<float>(std::max(1, body.list_radius));
     if (item.away > item.drawn_away)
         o.nearer = static_cast<double>(item.drawn_away) / static_cast<double>(item.away);
-    o.light = body.eye_lit ? space3d::vec3{0, 0, 16384} : light_in_camera(body.light, camera);
+    o.light = light_of_body(body.eye_lit ? std::nullopt : std::optional(body.light), camera);
     painter_->draw(o);
 }
 

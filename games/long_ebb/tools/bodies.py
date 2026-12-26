@@ -62,6 +62,10 @@ LIGHT_ON_PICTURE = (-1, 0)
 # How the ark lies in her picture: the way her up points (as LIGHTS gives a way) and how far she is
 # turned about it from bow-on, as a share of a whole turn (what faces the eye goes to the right).
 ARK_VIEW = {"axis": (0.1, 0.96, 0.26), "turned": 0.185}
+# And how she lies in the game, which is not how her picture has her: turned so that Harbour's sun and world are both
+# ahead of her, where the window of her bridge looks (bridge_room.py), her decks level across the glass and her airlock
+# toward the tug as it arrives. Her light comes from the side the sun is seen on from there, or that flank would be dark.
+ARK_LIES = {"axis": (0.066, 0.995, -0.081), "turned": 33888 / 65536, "light": (0.86, 0.0, 0.5)}
 # How Harbour's world lies in its picture: the way its own axis points (as LIGHTS gives a way). Its
 # ground is worked out in its own axes (view_axes), so that its model (bodies3d.py) has the same.
 HARBOUR_AXIS = (0.14, 0.95, 0.28)

@@ -258,6 +258,28 @@ TEST(scenery_models, a_light_in_the_cameras_axes_follows_the_ship_and_has_a_set_
     EXPECT_GT(std::abs(turned[2]), 16000);
 }
 
+TEST(scenery_models, a_bodys_light_stays_where_it_is_in_the_world_however_the_eye_is_turned) {
+    // What a body is lit from is fixed in the world: the painter turns it by the body's own
+    // attitude alone. From the eye, it is the way back to the eye, which turns with it.
+    const auto left = screens::world_direction({0, 1000, 0}, {-1, 0, 0});
+    for (const std::uint16_t heading : {0, 0x2000, 0x4000, 0x8000}) {
+        const auto light = screens::light_of_body(left, camera_of(heading, 0x0800, 0));
+        EXPECT_NEAR(light[0], -16384, 8) << heading;
+        EXPECT_NEAR(light[1], 0, 8) << heading;
+        EXPECT_NEAR(light[2], 0, 8) << heading;
+    }
+    const auto level = screens::light_of_body({}, flight::identity());
+    EXPECT_NEAR(level[2], 16384, 8);
+    const auto about = screens::light_of_body({}, camera_of(0x8000, 0, 0));
+    EXPECT_NEAR(about[2], -16384, 8);
+    const auto camera = camera_of(0x4000, 0, 0);
+    const auto aside = screens::light_of_body({}, camera);
+    // (Of the eye's own axes it is the way back: seen by the camera it is behind.)
+    const auto seen = screens::light_in_camera(
+        {aside[0] / 16384.0, -aside[2] / 16384.0, aside[1] / 16384.0}, camera);
+    EXPECT_NEAR(seen[2], 16384, 16);
+}
+
 TEST(scenery_models, a_systems_name_in_capitals_is_read_as_the_name_in_lower_case) {
     const auto read = [](const std::string& body) {
         return supply::read_cockpit_content_json(

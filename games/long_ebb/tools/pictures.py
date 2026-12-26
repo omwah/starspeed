@@ -444,6 +444,9 @@ def as_the_room(rgba):
 def bridge_room(src, game):
     """The ark's bridge to walk about (bridge_room.py)."""
     Q.write_indexed(os.path.join(game, "pictures", "bridge_room.png"), as_the_room(load(src, "bridge_room")), P, clear=False)
+    # (and the mask of its window's glass)
+    import bridge_room as room
+    room.write_glass(os.path.join(game, "pictures", "bridge_glass.png"), 1 - load(src, "bridge_glass")[..., 3], room.ark_window()[1])
 
 
 def system(src, game, name):

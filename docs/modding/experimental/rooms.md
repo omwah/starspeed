@@ -4,7 +4,7 @@ Experimental: a later version may change any of this. A mod that uses it says `e
 `mod.toml` (a pack's own script always does). A pack with rooms says `format = 4` in its `game.toml`, one whose
 rooms walk (a set file of format 2: [walking](#walking)) says `format = 5`, and one with entries and exits (a set file
 of format 3), a menu line or a sequence step that enters a room, a talk's `room:<name>:<entry>` or `room_state:`, or
-saving in rooms says `format = 6` ([pack formats](packs.md#which-starspeed-a-pack-needs)). The words, choices and
+saving in rooms says `format = 6`, and one with [windows](#windows) (a set file of format 4) `format = 7` ([pack formats](packs.md#which-starspeed-a-pack-needs)). The words, choices and
 talks of rooms came later under format 4 too: they are a script's calls, options and an event, and the names of two
 boxes. A starspeed from before them
 switches the script off as it loads where its main chunk uses them (a room's `talks` in `starspeed.room`'s options,
@@ -168,6 +168,7 @@ lower case letters, digits and `_`, starting with a letter; no two rooms of the 
 | `leave` | `"key"`: the leave key (Escape, a pad's East) leaves the room, at any time; `"script"`: only `r.leave` does. With `"script"`, a room that never calls `r.leave` (or whose script stops before it does) gives the player no way out but closing the program: give such a room a door, an object whose `on_click` calls `r.leave`, as small-trade's has, and leave it reachable at every moment | `"key"` |
 | `skip` | `function(r, args)`, for a room that is watched: called when the player presses the leave key, the act key or clicks, which then do nothing else. It cannot wait; it may call `r.go_to` or `r.leave`, and what the room plays goes on if it calls neither | none |
 | `skip_hint` | words, for a room with a `skip`: a small line at the foot of the picture, `%s` in it being the name of the leave key, or of the pad's control where a pad was used last, for example `"%s to skip."` | none |
+| `leave_hint` | a line at the foot of the picture in the same way, as large as the names of things, for a room without a `skip` that the leave key leaves, for example `"%s to return to the helm."` | none |
 | `on_leave` | `function(r, args)`, run once as the room is left (by the player or by `r.leave`; not where an error ended it). It cannot wait | none |
 | `talks` | the talks of the game's the room shows, by name (as `id`s are named): each `{by = id, species = n}`, the object of the room that says the talk's words and the species whose conversation it is (0 to 255): see [talks in a room](#talks-in-a-room) | none |
 
@@ -210,7 +211,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`). A starspeed from before walking refuses a set file of format 2 as its room is entered, and one from before entries a set file of format 3 | needed |
+| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, and one from before windows a set file of format 4 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner | none |
 | `colour` | the palette entry under everything | 0 |
@@ -222,6 +223,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 | `objects` | the objects the room starts with, below | none |
 | `walkable`, `walk_behinds`, `scale`, `actors` | (format 2) where actors walk, the backdrop's parts drawn over them, how big they are drawn by where they stand, and the actors the room starts with: see [walking](#walking) | none |
 | `entries` | (format 3) where the room may be entered: see [entries and exits](#entries-and-exits) | none |
+| `windows` | (format 4) the panes of the backdrop through which what is truly outside is seen: see [windows](#windows) | none |
 
 An object:
 
@@ -721,9 +723,54 @@ loads at its checkpoint with a warning. A saved game made in a room by a game wh
 a room inside its checkpoint is refused. A saved game made before rooms could be saved loads as it did. What a room
 keeps comes to 1 MiB at the most, a technical ceiling: past it the save is refused, naming it.
 
+## Windows
+
+A room on a ship or a station may have windows that show what is truly outside: the system's world, sun and stations
+where they are, the ships about and the stars, on black. A window is a pane of the backdrop, named in the set file
+(format 4); no script is needed:
+
+```json
+"windows": [
+  {"id": "ahead", "corners": [[420, 285], [1500, 285], [1500, 415], [420, 415]], "glass": "tug_glass_ahead",
+   "on": "ship", "eye": [0, 458, 151], "faces": [0, 0], "wide": 98, "high": 22}
+]
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `id` | its name, as an object's `id` is; no two windows share one | needed |
+| `corners` | the pane's four corners in the room's picture, in the room's units: top left, top right, bottom right and bottom left, as one who looks out of it has them. A pane in a side wall, whose corners are no rectangle, has the view slanted as the wall is | needed |
+| `glass` | the mask of the glass: a grey picture of `pictures/` (a PNG with no palette) as large as the box about the corners, white where the glass is and black where something is before it (a bar, a plant, a seat); a grey between shows the view partly | the whole pane is glass |
+| `on` | what the room is on: `"ship"`, the player's ship, or a body of the system as scripts name it, such as `"sys.second"` | `"ship"` |
+| `system` | the system that body is at, by its name: the window then looks out there wherever the ship is | the one the ship is at |
+| `eye` | where the one who looks out stands: `[right, ahead, up]` in whole units from the middle of what the room is on | `[0, 0, 0]` |
+| `faces` | the way the window looks from the nose of what the room is on, in whole degrees: `[right, up]`. `[-90, 0]` is a window in the left side | `[0, 0]` |
+| `wide` | how many degrees are seen across the pane, 1 to 160 | needed |
+| `high` | how many are seen from its top to its bottom, 1 to 160. Give it for a pane that the picture shows slanted: its corners then do not tell its shape | as the corners' shape has it |
+
+The view is a picture, taken once as the room is first drawn and kept until the room is left: nothing in it moves, and
+the room costs no more to draw than one more sprite. Entered again, the room looks out again. A room loaded with a
+saved game looks out as it is entered. Nothing of the flight is changed by it, and nothing is saved.
+
+What is seen:
+
+- Where a flight waits under the room (the room was opened from the cockpit), it is that flight as it stands: the ship
+  where it lies and turned as it is, and every other ship where it is. What lasts a moment (a blast, a beam) is left
+  out.
+- With no flight, it is the system with no ships about: the player's ship is at the port that holds it, or else where
+  a ship arrives. Between the stars there are the stars alone.
+- What the window is on is not seen in it, so no part of its own hull hides the view. Put the `eye` where the room is.
+- The stars, and the colours, are those of the cockpit's window (`layouts/cockpit.json`).
+
+The backdrop's own painting is what shows where the game cannot look out: a window on `"sys.second"` at a system that
+has none, or a game whose flights are not in the wide world. Paint there what may stand for the view, with a black sky.
+A window lies over the backdrop and under everything else: the objects, the actors and the walk-behinds. What a
+walk-behind has of the glass is not drawn again.
+
 ## Drawing
 
-A room is drawn as every page is, through the renderer's calls: the colour under everything, the backdrop, the objects
+A room is drawn as every page is, through the renderer's calls: the colour under everything, the backdrop, what its
+[windows](#windows) show, the objects
 and actors in their order with the walk-behinds among them (their sprites' frames, with their layers; see
 [sprites](sprites.md#drawing); an actor at its scale, stretched nearest-neighbour about its feet from where its frame's
 top left corner scales to where its bottom right one does, each rounded down, and its hit test and the place of its
@@ -765,6 +812,12 @@ Entries and exits are judged too. Faults: a room named by an entry its set file 
 step that names a room no script registers, a `room_state:` action that cannot be read, and a pack with a set file of
 format 3, a menu line or a sequence step that enters a room, `room:<name>:<entry>`, `room_state:` or a room inside a
 checkpoint of `rules/saving.json` that does not say `format = 6`.
+
+[Windows](#windows) are judged too. Faults: a `glass` that is no picture of the pack's, that is not a grey picture or
+that is not the size of the box about the corners (naming both sizes), a `system` the pack has not, a body the
+system it names has not, and a set file of format 4 in a pack that does not say `format = 7`. Warnings: a pane wholly
+off the room's space, windows in a room with no backdrop or in a game whose flights are not in the wide world, and a
+`system` for a window on the player's ship.
 
 What a room's script does is known only by playing it. `starspeed --data <game> --walk`
 ([testing](testing.md#walking-every-screen)) enters each room a script registers, in the walk's new game, as its set
@@ -813,7 +866,7 @@ room after N ticks`, the ticks it played). Without `--ticks`, a run with no wind
 technical ceiling.
 
 To see what a set file says without starting the game, `starspeed-pack room preview rooms/<name>.json` draws its
-walkable areas, holes, objects' areas, exits, entries, walk-behinds and scale line over its backdrop
+walkable areas, holes, objects' areas, exits, entries, windows, walk-behinds and scale line over its backdrop
 ([the preview](tiled-rooms.md#the-preview)).
 
 For an editor, [`docs/modding/lua/starspeed.lua`](../lua/starspeed.lua) gives the room calls' arguments as annotations
@@ -850,6 +903,9 @@ its numbers' range; each is said as such where it is met:
 | the work of the ways found in one tick of a room, all together | 4000000 edge tests: the walk past it is refused as the 17th walk is (the walk the actor was on goes on) |
 | walk-behinds of a room | 256 (each of 3 to 256 corners) |
 | the boxes about a room's walk-behinds (each cut from the backdrop once, as the room is entered) | 16777216 units all told |
+| windows of a room | 64 |
+| the box about a window's corners | 4096 units either way, and 16777216 units for all of a room's windows |
+| a window's `eye` | 1048576 units either way |
 | an actor's speed | 65536 units a second |
 | entries of a room's set file | 256 |
 | rooms gone through one after another, each left for the next at its first tick (`r.go_to`, an exit) | 16: the room past it is left, not gone on from |

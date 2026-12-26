@@ -94,6 +94,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/room_test.cpp) # rooms: the set
 target_sources(starspeed_unit_tests PRIVATE unit/lua_form_test.cpp) # the scripts' forms (ss.page, kind "form"): what is asked and told, the reader, what is refused, small-trade's order book played, saved and replayed
 target_sources(starspeed_unit_tests PRIVATE unit/room_walk_test.cpp) # walking in rooms: walkable areas and the shortest way (with a fuzz), actors, the set file's walking, the captain of small-trade's lamp wheel room
 target_sources(starspeed_unit_tests PRIVATE unit/room_exits_test.cpp) # rooms entered by entries and left by exits, saved in and loaded back into, the trade page over a room, room_state:, the Settings' Rooms keys
+target_sources(starspeed_unit_tests PRIVATE unit/room_windows_test.cpp) # the windows of rooms: the set file's record, a view laid on a pane and cut to its glass
 target_sources(starspeed_unit_tests PRIVATE unit/text_variables_test.cpp) # the variables that hold text through small-trade copied: a talk and a script setting and testing them, a save and a load, replays
 target_sources(starspeed_unit_tests PRIVATE unit/room_example_test.cpp) # the example pack small-rooms played by its recordings through its real screens: every part of the sprite and room layer, a save and a load
 target_sources(starspeed_unit_tests PRIVATE unit/room_speech_test.cpp) # speech in rooms: words over who says them, the choice strip, a talk shown in a room or as a menu

@@ -10,6 +10,9 @@
   ]},
   "bridge_room": {"var": "mod.long-ebb.ark_look", "of": [
    "bridge_room", "bridge_room_planet", "bridge_room", "bridge_room_planet", "bridge_room", "bridge_room_planet", "bridge_room", "bridge_room_planet"
+  ]},
+  "bridge_glass": {"var": "mod.long-ebb.ark_look", "of": [
+   "bridge_glass", "bridge_glass_planet", "bridge_glass", "bridge_glass_planet", "bridge_glass", "bridge_glass_planet", "bridge_glass", "bridge_glass_planet"
   ]}
  },
  "terrains": {

@@ -55,7 +55,8 @@ A 3D scene shows the pack's layout, and not an encounter's places.
 ## What does not follow
 
 These are made beforehand and go on showing the old places: the pictures of the systems' pages
-(`pictures/systems/`), pictures painted for the cockpit's window or a room's window, and the fixed places a
+(`pictures/systems/`), pictures painted for the cockpit's window or a room's window (a room's [live windows](rooms.md#windows) do follow),
+and the fixed places a
 [3D scene](scenes-3d.md) gives its own things, cameras and movements (those given from a body, such as
 `{"of": "sys.second", ...}`, follow it). The ship still arrives at the middle of the space, so a second body moved far
 off is a long flight away, and one moved close may be in the way. An encounter's ships stay where its file puts them.

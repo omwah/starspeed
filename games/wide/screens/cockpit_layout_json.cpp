@@ -743,6 +743,7 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                   "message",
                   "view_label",
                   "dock_readout",
+                  "hoist",
                   "meter",
                   "crosses",
                   "slider",
@@ -933,6 +934,33 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
             return false;
         l.dock_readout = p;
     }
+    if (const auto h = at.find("hoist"); h != at.end()) {
+        cockpit_layout::hoist_place p;
+        if (!in.keys(*h, {"area", "room", "entry"}, "hoist"))
+            return false;
+        const auto named = [&](const char* key, bool needed, std::string& out) {
+            const auto found = h->find(key);
+            if (found == h->end())
+                return !needed;
+            if (!found->is_string())
+                return false;
+            out = found->get<std::string>();
+            return !out.empty() && out.size() <= 24 && out.front() >= 'a' && out.front() <= 'z' &&
+                   std::ranges::all_of(out, [](char c) {
+                       return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+                   });
+        };
+        if (!h->contains("area") || !named("room", true, p.room) || !named("entry", false, p.entry))
+            return in.fail("hoist", "must give its place in the cockpit's picture and the room it "
+                                    "goes to, and the entry the room is entered by if it is to be "
+                                    "another than the first, for example {\"area\": {\"x\": 12, "
+                                    "\"y\": 220, \"w\": 26, \"h\": 40}, \"room\": \"hold\", "
+                                    "\"entry\": \"down\"}. A name is 1 to 24 lower case letters, "
+                                    "digits and '_', starting with a letter");
+        if (!in.rect(*h, "area", p.area, "hoist"))
+            return false;
+        l.hoist = std::move(p);
+    }
     if (const auto s = at.find("slider"); s != at.end()) {
         auto& b = l.slider;
         if (!in.keys(*s,
@@ -1042,6 +1070,8 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
         return outside("'message.clear'");
     if (l.view_label.x >= w || l.view_label.y >= h)
         return outside("'view_label'");
+    if (l.hoist && !inside(l.hoist->area, w, h))
+        return outside("'hoist.area'");
     // (A meter, crosses or fuel gauge left out is drawn nowhere: its place is not judged.)
     if (l.meter_shown && !inside(l.meter, w, h))
         return outside("'meter'");
@@ -1262,6 +1292,11 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
             {"x", d->x}, {"y", d->y}, {"line", d->line}, {"colour", d->colour}, {"lit", d->lit}};
         if (d->shadow >= 0)
             out["dock_readout"]["shadow"] = d->shadow;
+    }
+    if (const auto& h = l.hoist) {
+        out["hoist"] = {{"area", rect_json(h->area)}, {"room", h->room}};
+        if (!h->entry.empty())
+            out["hoist"]["entry"] = h->entry;
     }
     out["meter"] = rect_json(l.meter);
     if (l.meter_full > 0)

@@ -102,6 +102,15 @@ pilot_screen::pilot_screen(std::shared_ptr<const pilot_page> page, begin_with be
         background_ = true_colour(*page_->background, false);
 }
 
+pilot_screen::pilot_screen(std::shared_ptr<const pilot_page> page, pilot_choice held,
+                           begin_with keep)
+    : pilot_screen(std::move(page), std::move(keep)) {
+    looks_only_ = true;
+    choice_ = std::move(held);
+    focus_ = part::suit;
+    suggested_ = true;
+}
+
 pilot_screen::box pilot_screen::suit_box(std::size_t n) const {
     const int count = std::max<int>(static_cast<int>(page_->suits.size()), 1);
     const int w = (rows_w - (count - 1) * 10) / count;
@@ -187,10 +196,12 @@ void pilot_screen::type(const input::input_state& in) {
 
 ui::screen_action pilot_screen::finish() {
     auto chosen = choice_;
-    while (!chosen.name.empty() && chosen.name.back() == ' ')
-        chosen.name.pop_back();
-    if (chosen.name.empty() && suggestion_ < page_->names.size())
-        chosen.name = page_->names[suggestion_];
+    if (!looks_only_) {
+        while (!chosen.name.empty() && chosen.name.back() == ' ')
+            chosen.name.pop_back();
+        if (chosen.name.empty() && suggestion_ < page_->names.size())
+            chosen.name = page_->names[suggestion_];
+    }
     auto next = begin_ ? begin_(chosen) : nullptr;
     return next ? ui::screen_action::replace(std::move(next)) : ui::screen_action::pop();
 }
@@ -223,9 +234,9 @@ ui::screen_action pilot_screen::update(ui::screen_context& ctx) {
                 if (clicked)
                     choose_colours(i);
             }
-        if (name_box().holds(px, py) && clicked)
+        if (!looks_only_ && name_box().holds(px, py) && clicked)
             focus_ = part::name;
-        if (another_box().holds(px, py)) {
+        if (!looks_only_ && another_box().holds(px, py)) {
             focus_ = part::another;
             if (clicked)
                 suggest_by_chance();
@@ -245,10 +256,15 @@ ui::screen_action pilot_screen::update(ui::screen_context& ctx) {
     }
 
     const int at = static_cast<int>(focus_);
+    // (Where the name stays as it is, the keys go from the colours to the buttons and back.)
     if (in.pressed("ui.up"))
-        focus_ = focus_ == part::back ? part::another : static_cast<part>(std::max(at - 1, 0));
+        focus_ = looks_only_ && focus_ >= part::begin ? part::colours
+                 : focus_ == part::back               ? part::another
+                                                      : static_cast<part>(std::max(at - 1, 0));
     else if (in.pressed("ui.down"))
-        focus_ = static_cast<part>(std::min(at + 1, static_cast<int>(part::begin)));
+        focus_ = looks_only_ && focus_ == part::colours
+                     ? part::begin
+                     : static_cast<part>(std::min(at + 1, static_cast<int>(part::begin)));
     const bool left = in.pressed("ui.left"), right = in.pressed("ui.right");
     if (left != right) {
         const auto step = [right](std::size_t n, std::size_t count) {
@@ -284,7 +300,7 @@ ui::screen_action pilot_screen::update(ui::screen_context& ctx) {
         focus_ = part::colours;
         break;
     case part::colours:
-        focus_ = part::name;
+        focus_ = looks_only_ ? part::begin : part::name;
         break;
     case part::another:
         suggest_by_chance();
@@ -369,7 +385,8 @@ void pilot_screen::draw(ui::screen_context& ctx) {
                              picture);
     }
 
-    text(rows_x, 40, words.title, colors.highlight);
+    text(rows_x, 40, looks_only_ && !words.looks_title.empty() ? words.looks_title : words.title,
+         colors.highlight);
     fill({rows_x, 76, rows_w, 2}, colors.frame);
     text(rows_x, suits_y - 30, words.suit, focus_ == part::suit ? colors.text : colors.dim);
     for (std::size_t i = 0; i < page_->suits.size(); ++i)
@@ -390,6 +407,15 @@ void pilot_screen::draw(ui::screen_context& ctx) {
 
     const auto field = name_box();
     text(rows_x, field.y - 28, words.name, focus_ == part::name ? colors.text : colors.dim);
+    button(back_box(), words.back, false, focus_ == part::back);
+    button(begin_box(), looks_only_ && !words.looks_done.empty() ? words.looks_done : words.begin,
+           focus_ == part::begin, focus_ == part::begin);
+    if (looks_only_) {
+        // (The name alone, in no field: it is not to be changed.)
+        text(field.x, field.y + (field.h - ctx.font.rows_in_units()) / 2, choice_.name,
+             colors.text);
+        return;
+    }
     fill(field, colors.panel);
     frame(field, focus_ == part::name ? colors.highlight : colors.frame,
           focus_ == part::name ? 3 : 1);
@@ -399,8 +425,6 @@ void pilot_screen::draw(ui::screen_context& ctx) {
         fill({field.x + 12 + r.text_width(ctx.font, choice_.name), field.y + 7, 2, field.h - 14},
              colors.highlight);
     button(another_box(), words.another, false, focus_ == part::another);
-    button(back_box(), words.back, false, focus_ == part::back);
-    button(begin_box(), words.begin, focus_ == part::begin, focus_ == part::begin);
 }
 
 } // namespace starspeed::games::screens

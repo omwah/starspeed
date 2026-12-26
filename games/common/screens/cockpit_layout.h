@@ -384,6 +384,14 @@ struct cockpit_layout {
     } view_label;
     /// The readout that guides the pilot into a docking port, in a wide fight (none: not shown).
     std::optional<port_readout_place> dock_readout;
+    /// The hoist by which the pilot leaves the helm: its place in the cockpit's picture, which
+    /// the free pointer clicks, and the room it goes to, with its entry (empty: the first).
+    struct hoist_place {
+        cockpit_rect area{};
+        std::string room, entry;
+        friend bool operator==(const hoist_place&, const hoist_place&) = default;
+    };
+    std::optional<hoist_place> hoist;
     /// The gun's meter: a block of the picture bright while the gun is ready and dark from the top
     /// by what it has still to wait.
     cockpit_rect meter{0x12F, 0x13, 12, 0x15};

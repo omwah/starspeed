@@ -475,3 +475,35 @@ TEST(long_ebb_bridge, the_desk_hides_the_pilot_who_stands_behind_and_not_before)
     EXPECT_EQ(square(960, desk - 40, 940, 760), alone) << "behind the desk";
     EXPECT_NE(square(960, desk + 60, 940, 760), alone) << "before the desk";
 }
+
+TEST(long_ebb_bridge, her_window_looks_out_ahead_of_her_on_the_sun_and_the_world) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // She lies with her bow to both: the sun is left of the middle and the world right of it, on
+    // black. The room stands before them: the window's bars and plants are not in its glass.
+    on_the_bridge b("starspeed_long_ebb_bridge_window");
+    ASSERT_TRUE(b.enter(std::nullopt));
+    ASSERT_TRUE(b.walk->tick());
+    b.run.session->draw();
+    ASSERT_TRUE(b.room->panes());
+    ASSERT_EQ(b.room->panes()->size(), 1u);
+    const auto& p = b.room->panes()->front().picture;
+    ASSERT_EQ(p.width, 1272);
+    ASSERT_EQ(p.height, 380);
+    long long left = 0, middle = 0, right = 0, black = 0, before = 0;
+    for (int y = 0; y < p.height; ++y)
+        for (int x = 0; x < p.width; ++x) {
+            const auto* const at =
+                &p.pixels[(static_cast<std::size_t>(y) * 1272 + static_cast<std::size_t>(x)) * 4];
+            before += at[3] == 0;
+            black += at[3] == 255 && at[0] + at[1] + at[2] == 0;
+            const bool bright = at[3] == 255 && at[0] > 200;
+            left += bright && x < 300;
+            middle += bright && x >= 300 && x < 500;
+            right += bright && x >= 500;
+        }
+    EXPECT_GT(left, 2000) << "the sun";
+    EXPECT_GT(right, 10000) << "the world's day side";
+    EXPECT_LT(middle, 200) << "and only stars between them";
+    EXPECT_GT(black, p.width * p.height / 4);
+    EXPECT_GT(before, p.width * p.height / 20);
+}

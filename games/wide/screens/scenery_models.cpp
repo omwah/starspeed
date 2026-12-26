@@ -111,6 +111,20 @@ space3d::vec3 light_in_camera(const std::array<double, 3>& world, const flight::
     return {part(v[0]), part(v[1]), part(v[2])};
 }
 
+space3d::vec3 light_of_body(const std::optional<std::array<double, 3>>& light,
+                            const flight::matrix& camera) {
+    if (light)
+        return light_in_camera(*light, flight::identity());
+    // (How far each axis of the world goes back toward the eye: the way back, in the world.)
+    std::array<double, 3> back{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        vec axis{};
+        axis[i] = 1;
+        back[i] = seen_by(camera, axis)[2];
+    }
+    return light_in_camera(back, flight::identity());
+}
+
 space3d::mat3 mesh_orientation(const model_axes& axes, const flight::matrix& camera) {
     space3d::mat3 out{};
     for (std::size_t i = 0; i < 3; ++i) {

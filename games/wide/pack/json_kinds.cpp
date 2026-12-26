@@ -138,7 +138,7 @@ const written_kind written[] = {
      "space:array shape window:object star_field stars:integer streak eye:object windows "
      "indicators sky dust star_spread focal field_of_view_setting square_models radar_ranges "
      "blink_entries missiles_per_row radar:object display:object hull_bar message:object "
-     "view_label dock_readout meter crosses slider fuel:object lights:object bars dials glow_first "
+     "view_label dock_readout hoist:object meter crosses slider fuel:object lights:object bars dials glow_first "
      "sight_colour "
      "target_mark flight_path glare_colour doors missile crafts plain:object"},
     {"ending layout", "the ending's layout", "ending_layout.schema.json", "layouts/ending.json",
@@ -211,7 +211,7 @@ const written_kind written[] = {
      "detail_level frame_rate probe_launched probe_no_reply hail_no_reply fleet_near probe_none "
      "hold_on hold_off assist_on assist_off leash recall_on recall_off recall_failed gunner "
      "wingman wingman_tug hull_hit hull_low hull_breached destroyed_title destroyed_load "
-     "destroyed_menu destroyed_quit docked undock_first undock_hint board_hint port_readout "
+     "destroyed_menu destroyed_quit docked undock_first undock_hint board_hint hoist port_readout "
      "window_views "
      "view_fore "
      "view_starboard "
@@ -269,7 +269,8 @@ const written_kind written[] = {
      "format:integer made_by:string made_print:string improved_from:string base_print:string "
      "space:array shape backdrop:string colour:integer outline seed "
      "objects:objects "
-     "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects"},
+     "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects "
+     "windows:objects"},
     {"sequence", "a sequence", "sequence.schema.json", "sequences/*.json", false, "steps", "",
      "space:array shape steps:array"},
     {"meshes", "a list of meshes", "meshes.schema.json", "models/*.json", false, "meshes", "",

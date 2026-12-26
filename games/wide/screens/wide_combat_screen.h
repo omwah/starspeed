@@ -8,6 +8,7 @@
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/fight_view_wide.h"
 #include "games/wide/screens/hit_effects.h"
+#include "games/wide/screens/outside_view.h"
 #include "games/wide/screens/render_clock.h"
 #include "games/wide/screens/smoothed_places.h"
 #include "games/wide/screens/view_banner.h"
@@ -18,6 +19,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -139,6 +141,12 @@ public:
     /// and where the radar marks bodies, those of the system), as `draw_radar` puts them on the
     /// field.
     std::vector<flight::radar::contact_wide> radar_marks(int eye) const;
+
+    /// A picture of what is outside now, as the flight stands, from `place` on the ship (`on`
+    /// "ship") or on a body of the system's scenery ("sys.second"): what a room's windows show
+    /// while the cockpit waits under it (see outside_view.h). Drawing only: the fight and its hash
+    /// are as they were. None where there is no such body here, or no meshes are drawn.
+    std::optional<content::image> outside_picture(std::string_view on, const outside_look& place);
 
 private:
     /// What this game frame shows from the eye: taken when the frame has run (see

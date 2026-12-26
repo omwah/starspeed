@@ -121,6 +121,9 @@ struct lua_sources {
     std::function<void()> cancel_call;
     /// Leaves a line for the cockpit's console (`ss.notice`): false where it is not kept.
     std::function<bool(std::string_view line)> notice;
+    /// The name of the docking port that holds the ship now (`ss.docked_port`): empty where none
+    /// does, or no game is being played.
+    std::function<std::string()> docked_port;
     /// Whether the game has the model `<set>:<mesh>` (`ss.has_model`; none: it has none).
     std::function<bool(std::string_view model)> has_model;
     const hooks::game_data* data = nullptr; ///< the game's data, which `ss.game` shows

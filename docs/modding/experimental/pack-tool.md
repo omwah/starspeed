@@ -177,7 +177,10 @@ is clean has none. It reads and judges:
     not`); a conversation's `room_state:` action that cannot be read; and a set file of format 3, a menu line or a
     sequence step that enters a room, `room:<name>:<entry>`, `room_state:` or a room inside a checkpoint of
     `rules/saving.json` in a pack that does not say `format = 6`; and a `rules/saving.json` in a game that cannot
-    show the save and load dialog (no cockpit and no `layouts/window_pages.json`: the keys would do nothing).
+    show the save and load dialog (no cockpit and no `layouts/window_pages.json`: the keys would do nothing). Of
+    [windows](rooms.md#windows): a `glass` that is no picture of the pack's, no grey picture, or not the size of the box
+    about the corners; a `system` the pack has not, or a body it has not there; and a set file of format 4 in a pack
+    that does not say `format = 7`.
     *Warnings*: an object wholly off the room's space, a backdrop not of the size of the
     room's space, a set file no room is entered with, a room's talk said by an object its set file has not (its script
     may make it first), an actor outside every walkable area, a player's actor with no walkable area, a `walk_to` off
@@ -522,7 +525,7 @@ import` does. `check` warns where a `rooms/<name>.tmj` beside a set file no long
 
 `starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] [--scale 1-4]` draws a room's backdrop with
 its sprites as the room is entered and, over them, its walkable areas and holes, objects' areas, hotspots, exits,
-entries, walk-behinds, baselines and scale line, each in a colour of its own with a small label, and writes it as a
+entries, windows, walk-behinds, baselines and scale line, each in a colour of its own with a small label, and writes it as a
 full-colour PNG (by default `<name>_preview.png` here; 2 pixels to a unit unless `--scale` says otherwise). It is a
 picture for the room's author, with colours outside the pack's palette and a tiny font of its own, the same bytes
 every time: see [the preview](tiled-rooms.md#the-preview). A picture of more than 16777216 pixels is refused (a

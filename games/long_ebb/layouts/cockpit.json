@@ -137,6 +137,16 @@
   "lit": 212,
   "shadow": 0
  },
+ "hoist": {
+  "area": {
+   "x": 18,
+   "y": 236,
+   "w": 20,
+   "h": 48
+  },
+  "room": "tug_cockpit",
+  "entry": "seat"
+ },
  "hull_bar": {
   "y": 383,
   "middle": 480,

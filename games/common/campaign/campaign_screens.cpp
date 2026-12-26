@@ -665,13 +665,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         }
         // (A ship with a hull is saved as this cockpit has it now: what has worn it since the
         // last fight ended is not left out.)
-        if (saving) {
-            const auto* const mine = self.ship_model().declared();
-            if (mine && mine->layout && mine->layout->hull) {
-                ships().player_model() = combat::ship_holder(self.ship_model().clone());
-                spares_into_hold();
-            }
-        }
+        if (saving)
+            take_ship_of(self);
         auto dialog = file_dialog_page(saving, std::move(sink));
         save_site_.reset();
         return dialog;
@@ -717,14 +712,14 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.undock_hint = undock_hint_text_;
     a.board_hint = board_hint_text_;
     a.board_refused = fleet_near_text_;
+    a.hoist_words = hoist_words_;
     if (!scratch)
         a.on_board = [this](const std::string& room, const std::string& entry) {
             std::string why;
             auto made = make_room(room, std::string(), why, {entry, 0, nullptr});
             if (!made)
                 std::fprintf(stderr,
-                             "the room '%s' that the ship is boarded through is not "
-                             "entered: %s\n",
+                             "the room '%s' that the cockpit opens is not entered: %s\n",
                              room.c_str(), why.c_str());
             return made;
         };

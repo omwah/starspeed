@@ -117,6 +117,13 @@ FAR = 8.1
 STOOD = (0.0, -4.5, 2.25)
 SUN_SEEN = (-4.6, 2.9)
 
+# What the game shows in the window (`windows` of the set file): how many degrees across and from top to bottom, the way its
+# middle looks up from level, for the eyes at STOOD; and where on the ark they are, in units from her middle, to her right,
+# ahead and up: in her bow, behind the bridge's own glass. She is turned so that her sun and her world are ahead of her
+# (bodies.py, ARK_LIES), so the window looks straight along her.
+OUTSIDE = dict(wide=55, high=18, up=5)
+ABOARD = (0, 15000, 0)
+
 TALL = 2.45           # a person's height, the pilot's and the Warden's
 # The desk of warden.py brought down to that height: its figure's cap's top (3.44 there) at a person's, its back edge
 # (0.98 there) at a standing desk's height.
@@ -255,6 +262,36 @@ def on_the_glass(way, back=BACK, stood=STOOD):
 # ---------------------------------------------------------------------------------------------
 # The files
 
+def pane_window(ident, corners, **more):
+    """A window of a set file and the box its mask is as large as: `corners` are the pane's, from the top left round by
+    the right, and `more` its other keys."""
+    corners = [at(*c) for c in corners]
+    xs, ys = zip(*corners)
+    return dict({"id": ident, "corners": corners}, **more), (min(xs), min(ys), max(xs), max(ys))
+
+
+def ark_window():
+    """The bridge's window, as pane_window() gives it."""
+    far = BACK - STOOD[1]
+    x = far * math.tan(R(OUTSIDE["wide"] / 2))
+    low, high = (STOOD[2] + far * math.tan(R(OUTSIDE["up"] + s * OUTSIDE["high"] / 2)) for s in (-1, 1))
+    return pane_window("ahead", [(-x, BACK, high), (x, BACK, high), (x, BACK, low), (-x, BACK, low)], glass="bridge_glass",
+                       on="sys.second", system="Harbour", eye=list(ABOARD), faces=[0, OUTSIDE["up"]],
+                       wide=OUTSIDE["wide"], high=OUTSIDE["high"])
+
+
+def write_glass(path, cover, box):
+    """The mask of a window's glass: `cover`, how much of each pixel of the room's picture is glass (0 to 1), in its box."""
+    import numpy as np
+    from PIL import Image
+    x0, y0, x1, y1 = box
+    mask = np.zeros((y1 - y0, x1 - x0), dtype=np.uint8)
+    x, y = max(x0, 0), max(y0, 0)
+    part = cover[y:min(y1, HEIGHT), x:min(x1, WIDTH)]
+    mask[y - y0:y - y0 + part.shape[0], x - x0:x - x0 + part.shape[1]] = np.round(np.clip(part, 0, 1) * 255)
+    Image.fromarray(mask, "L").save(path, optimize=True)
+
+
 DESK_LINE = at(0, DESK_Y)[1]  # who stands nearer than this is before the desk
 
 
@@ -318,7 +355,7 @@ def set_file():
                     for p in polys]
     far, near = seen(0, FAR)[1], seen(0, NEAR)[1]
     return {
-        "format": 3, "made_by": "tools/bridge_room.py", "made_print": NO_PRINT, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "objects": objects,
+        "format": 4, "made_by": "tools/bridge_room.py", "made_print": NO_PRINT, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "windows": [ark_window()[0]], "objects": objects,
         "entries": [{"id": name, "at": at(*BY_HATCH), "facing": "s"} for name in ("hatch", "walked")],
         "walkable": [{"outline": [at(*p) for p in FLOOR],
                       "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE, MENDING_HOLE, *BIN_HOLES)]}],
@@ -1008,15 +1045,39 @@ def desk(M):
         B.box((s * (w / 2 - 0.26), DESK_Y, top - 0.02), (0.54, d, 0.06), M["trim"], 0.02)
 
 
+def black_sky():
+    """The sky as the eye sees it black, as it is in flight. What it throws into the room is as before."""
+    import bpy
+    nt = bpy.context.scene.world.node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_WORLD")
+    dust = out.inputs[0].links[0].from_socket
+    black = nt.nodes.new("ShaderNodeBackground")
+    black.inputs[0].default_value, black.inputs[1].default_value = (0, 0, 0, 1), 0.0
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(nt.nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"], mix.inputs[0])
+    nt.links.new(dust, mix.inputs[1])
+    nt.links.new(black.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+
+
 def bridge_room():
-    """The room's picture, nobody in it."""
+    """The room's picture, nobody in it. (The game shows what is truly outside in its window; what is painted there is
+    for where the game cannot look out.)"""
     shell()
+    black_sky()
     outside()
     desk(_materials())
     return dict(width=WIDTH, height=HEIGHT, samples=96)
 
 
-SCENES = {"bridge_room": bridge_room}
+def bridge_glass():
+    """The room with nothing outside: what is clear of it is the window's glass."""
+    shell()
+    desk(_materials())
+    return dict(width=WIDTH, height=HEIGHT, samples=64, clear=True)
+
+
+SCENES = {"bridge_room": bridge_room, "bridge_glass": bridge_glass}
 
 
 def main():

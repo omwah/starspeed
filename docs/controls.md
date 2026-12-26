@@ -284,6 +284,11 @@ pointer chooses the line it is over, and a click takes it. Where Escape has no o
 no orders, as while the ship comes out of the drive), it lets the mouse go, and a click in the window takes it
 back.
 
+A cockpit with a hoist (The Long Ebb's; `hoist` of [the cockpit layout](modding/experimental/layouts-cockpit.md#the-hoist))
+frees the pointer to click it, at the ship's own controls with no fleet near: all the while a docking port holds the
+ship, where there is nothing to steer, and elsewhere while `flight.point` (the middle mouse button) is held. Until it is
+let go the mouse does not steer, and a click fires nothing.
+
 A gamepad types no name, so in the dialog that saves it can name a new file: up from the top row of the files puts
 `SAVE1` (or the first number no saved game has) where a typed name stands, down takes it away again, and the choosing
 button saves under it. Where there is no saved game yet, the choosing button alone saves under that name.
@@ -437,6 +442,8 @@ at their whole force is full), eases back after them; while the fighter is flown
 | `flight.match_speed` | Ctrl-M | M |
 | `flight.undock` (leave a docking port) | U, gamepad right stick click | no docking ports |
 | `flight.board` (go aboard through the docking port that holds the ship) | B, gamepad left stick click (Alt-B is still the flight assist) | no docking ports |
+| `flight.hoist` (up from the helm, to walk about the tug's bridge) | Y, or a click on the plate with the two arrows on the left pillar; on a gamepad the left stick click where there is nothing to board, and with the left shoulder button held anywhere | no hoist |
+| `flight.point` (free the pointer) | the middle mouse button, held | no hoist |
 | `flight.detail` | Ctrl-D (not Alt-D) | Alt-D |
 | `flight.airplane` | no key: Settings, Controls, Airplane control | Alt-A |
 | `flight.window_next` | V (Alt-V is still the program's sound switch) | none (the original games' ships have no windows) |
@@ -508,6 +515,8 @@ settings still override them as ever.
 | `flight.pause` | `key:escape`, `pad:start` | Fight: the Pause menu |
 | `flight.undock` | `key:u`, `pad:right_stick` | Undock |
 | `flight.board` | `key:b`, `pad:left_stick` | Go aboard |
+| `flight.hoist` | `key:y` | Leave the helm |
+| `flight.point` | `mouse:middle` | Free the pointer (hold) |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) (The Long Ebb: J) |
 | `flight.engine_room` | `key:e` | Fight: the engine room (from the ship or its turret) (The Long Ebb: Tab) |
