@@ -9,6 +9,7 @@
 // (After windows.h, which it needs.)
 #include <shellapi.h>
 #else
+#include <csignal>
 #include <unistd.h>
 #endif
 
@@ -150,6 +151,86 @@ core::result<int> run_child(const std::vector<std::string>& args,
         return core::fail(core::errc::io, "its process was still running after " +
                                               std::to_string(limit.count() / 1000) +
                                               " s and was stopped");
+    return status;
+}
+
+struct fed_child::state {
+    SDL_Process* process = nullptr;
+    SDL_IOStream* input = nullptr;
+};
+
+fed_child::fed_child(std::unique_ptr<state> held) : state_(std::move(held)) {}
+
+fed_child::~fed_child() {
+    if (!state_->process)
+        return;
+    SDL_KillProcess(state_->process, true);
+    SDL_WaitProcess(state_->process, true, nullptr);
+    SDL_DestroyProcess(state_->process);
+}
+
+core::result<std::unique_ptr<fed_child>> fed_child::start(const std::vector<std::string>& args) {
+    if (args.empty())
+        return core::fail(core::errc::invalid, "cannot start a process: no program");
+#ifndef _WIN32
+    // (A program that ends early must be told as a write that failed, not end this one.)
+    std::signal(SIGPIPE, SIG_IGN);
+#endif
+    std::vector<const char*> argv;
+    for (const auto& a : args)
+        argv.push_back(a.c_str());
+    argv.push_back(nullptr);
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER,
+                           static_cast<void*>(argv.data()));
+    SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_APP);
+    SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER,
+                          SDL_PROCESS_STDIO_NULL);
+    auto held = std::make_unique<state>();
+    held->process = SDL_CreateProcessWithProperties(properties);
+    SDL_DestroyProperties(properties);
+    if (!held->process)
+        return core::fail(core::errc::io, std::string("cannot start a process: ") + SDL_GetError());
+    held->input = SDL_GetProcessInput(held->process);
+    std::unique_ptr<fed_child> out(new fed_child(std::move(held)));
+    if (!out->state_->input)
+        return core::fail(core::errc::io, std::string("cannot start a process: ") + SDL_GetError());
+    return out;
+}
+
+core::result<void> fed_child::write(std::span<const std::uint8_t> bytes) {
+    while (state_->input && !bytes.empty()) {
+        const std::size_t taken = SDL_WriteIO(state_->input, bytes.data(), bytes.size());
+        bytes = bytes.subspan(taken);
+        if (bytes.empty())
+            return {};
+        // (The pipe is full while the program works on what it has.)
+        const auto status = SDL_GetIOStatus(state_->input);
+        if (status != SDL_IO_STATUS_NOT_READY && status != SDL_IO_STATUS_READY)
+            break;
+        if (taken == 0) {
+            if (SDL_WaitProcess(state_->process, false, nullptr))
+                break;
+            SDL_Delay(1);
+        }
+    }
+    if (bytes.empty())
+        return {};
+    return core::fail(core::errc::io, "the program stopped taking its input");
+}
+
+core::result<int> fed_child::finish() {
+    if (!state_->process)
+        return core::fail(core::errc::invalid, "the process was finished already");
+    if (state_->input)
+        SDL_CloseIO(state_->input);
+    state_->input = nullptr;
+    int status = -1;
+    const bool ended = SDL_WaitProcess(state_->process, true, &status);
+    SDL_DestroyProcess(state_->process);
+    state_->process = nullptr;
+    if (!ended)
+        return core::fail(core::errc::io, "the program could not be waited for");
     return status;
 }
 

@@ -14,6 +14,7 @@
 #include "audio/mt32_synth.h"
 #include "audio/sound_switch.h"
 #include "benchmark_command.h"
+#include "video_command.h"
 #include "content/content.h"
 #include "core/fnv.h"
 #include "core/frame_stages.h"
@@ -144,6 +145,9 @@ struct options {
     std::string scene3d_args;            // --args JSON: what the scene's script is given
     std::optional<long long> scene3d_ticks; // --ticks N: stop a headless scene after N ticks
     std::optional<long long> shot_tick;  // --shot-tick N: the picture after the scene's tick N
+    fs::path video;                      // --video FILE: a video (or a .png) of the 3D scene
+    std::string video_size = "1080p";    // --video-size
+    int video_fps = 60;                  // --video-fps
     bool log = false;                    // --log: a line for each call of a scene's script
     // --answers N,N,...: a scene's choices answered at once, in order (the default after them),
     // and each key it waits for pressed at once
@@ -221,6 +225,13 @@ int usage() {
         "[--ticks N] [--shot FILE.png [--shot-tick N]]\n"
         "                 (play the 3D scene a script registered as NAME, alone; headless with "
         "--shot or --ticks)\n"
+        "       starspeed --data <game-dir> --scene3d NAME --video FILE.mp4 [--video-size "
+        "720p|1080p|1440p|4k] [--video-fps 30|60] [--args JSON] [--answers N,N,...] [--ticks N] "
+        "[--renderer=software] [--no-sound]\n"
+        "                 (make a video of the 3D scene with its sound, with no window, drawn "
+        "frame by frame by the graphics card where there is one, and written by the FFmpeg "
+        "program: 1080p at 60 frames a second unless said; a FILE ending in .png is one picture "
+        "of the tick --shot-tick instead)\n"
         "       starspeed --data <game-dir> --room NAME [--entry NAME] [--args JSON] [--clicks "
         "\"x,y;...\"] [--answers N,N,...] [--ticks N] [--shot FILE.png [--shot-tick N]]\n"
         "                 (enter the room a script registered as NAME, in a new game; headless "
@@ -487,6 +498,12 @@ bool parse_args(int argc, char** argv, options& o) {
             if (*v == '\0' || *end != '\0' || n < 1 || n > 2147483647ll)
                 return false;
             o.walk_ticks = n;
+        } else if (a == "--video" && (v = value())) {
+            o.video = v;
+        } else if (a == "--video-size" && (v = value())) {
+            o.video_size = v;
+        } else if (a == "--video-fps" && (v = value())) {
+            o.video_fps = std::atoi(v);
         } else if ((a == "--ticks" || a == "--shot-tick") && (v = value())) {
             char* end = nullptr;
             const long long n = std::strtoll(v, &end, 10);
@@ -556,7 +573,10 @@ bool parse_args(int argc, char** argv, options& o) {
         return false;
     if (!o.room.empty() && o.log)
         return false;
-    if (o.shot_tick && o.shot.empty())
+    if (o.shot_tick && o.shot.empty() && o.video.empty())
+        return false;
+    // (A video is of a 3D scene and makes its own picture file.)
+    if (!o.video.empty() && !o.shot.empty())
         return false;
     // (Each way of running has its own options: a replay has no window and takes its input from
     // the file; a recording is made of a game played in a window.)
@@ -903,7 +923,8 @@ int launch(int argc, char** argv) {
         replaying = std::move(*parsed);
     }
     // (A run with no window changes no one's settings.)
-    const bool headless = job || !o.shot.empty() || replaying || o.walk ||
+    // (A video is made with no window, as a shot is.)
+    const bool headless = job || !o.shot.empty() || !o.video.empty() || replaying || o.walk ||
                           ((!o.scene3d.empty() || !o.room.empty()) && o.scene3d_ticks);
     const bool save_dir_given = !o.save_dir.empty();
     if (o.save_dir.empty())
@@ -970,6 +991,31 @@ int launch(int argc, char** argv) {
         prefs.video.antialias = job->antialias;
         prefs.video.interpolation = job->interpolation;
     }
+    // (A video has its sound whatever the player's switches say, and the edges of its bodies
+    // smoothed. Which sound device plays it is the player's own.)
+    launcher::video_request video;
+    if (!o.video.empty()) {
+        video.out = o.video;
+        video.size = o.video_size;
+        video.fps = o.video_fps;
+        video.most_ticks = o.scene3d_ticks;
+        video.still_tick = o.shot_tick.value_or(0);
+        video.answers = o.scene3d_answers.value_or(std::vector<int>{});
+        video.software = prefs.video.renderer == settings::renderer_choice::software;
+        video.card_asked = prefs.video.renderer == settings::renderer_choice::gpu;
+        if (const auto why = launcher::video_refusal(video); !why.empty()) {
+            std::fprintf(stderr, "%s\n", why.c_str());
+            return 2;
+        }
+        if (o.scene3d.empty()) {
+            std::fputs("--video makes videos of 3D scenes: give the scene with --scene3d, for "
+                       "example --scene3d launch --video launch.mp4.\n",
+                       stderr);
+            return 2;
+        }
+        prefs.audio.sound = prefs.audio.music = prefs.audio.effects = true;
+        prefs.video.antialias = 4;
+    }
     // (A run that only draws a picture changes no one's settings.)
     const auto preferences =
         std::make_shared<games::preferences>(prefs, headless ? fs::path() : settings_path);
@@ -1010,6 +1056,13 @@ int launch(int argc, char** argv) {
         std::fprintf(stderr, "benchmark: the game is not drawn in true colour, so the size of its "
                              "picture cannot be set\n");
         return 1;
+    }
+    if (!o.video.empty()) {
+        // (Drawn large enough for the video's size.)
+        if (const auto own = policy->picture()) {
+            const auto at = launcher::video_drawing_size(video, {own->width, own->height});
+            static_cast<void>(policy->set_picture_size(at.width, at.height));
+        }
     }
     const games::host::tell_line tell = [](const std::string& line) {
         std::fprintf(stderr, "%s\n", line.c_str());
@@ -1221,7 +1274,8 @@ int launch(int argc, char** argv) {
         if (o.log)
             engine->set_scene3d_log(
                 [](const std::string& line) { std::printf("%s\n", line.c_str()); });
-        if (o.scene3d_answers)
+        // (A video takes its answers itself, after time to read the choices.)
+        if (o.scene3d_answers && o.video.empty())
             engine->set_scene3d_answers(*o.scene3d_answers);
         std::string why;
         auto scene = engine->make_scene3d(o.scene3d, o.scene3d_args, why);
@@ -1364,7 +1418,7 @@ int launch(int argc, char** argv) {
     if (replaying)
         return run_replay(
             session, [engine] { return engine ? engine->state_hash() : 0; }, *replaying, o, files);
-    if (!o.scene3d.empty() && headless)
+    if (!o.scene3d.empty() && headless && o.video.empty())
         return run_scene3d(session, o);
     if (!o.room.empty() && headless)
         return run_room(session, o);
@@ -1384,6 +1438,8 @@ int launch(int argc, char** argv) {
     sound.set_enabled(prefs.audio.music, prefs.audio.effects);
     preferences->set_mt32_missing(devices.mt32_missing(prefs.audio.mt32_roms));
     pc.sound = !o.no_sound;
+    if (!o.video.empty())
+        pc.sample_rate = launcher::video_sound_rate; // (the sound goes to a file at this rate)
     const auto choose_device = [&](const settings::settings& s) {
         if (o.no_sound)
             return; // (the switch stays empty: nothing is synthesised)
@@ -1417,6 +1473,13 @@ int launch(int argc, char** argv) {
                 session.screens().pop();
         }
     } const screens_go_first{session};
+    if (!o.video.empty()) {
+        // A video of the scene, with the sound mixed here as the window's would be. The title's
+        // tune is not of the scene, so none is started before it.
+        return launcher::make_video({session, *drawing, o.no_sound ? nullptr : &player,
+                                     o.no_sound ? nullptr : &mixed, prefs.simulation.tick_rate},
+                                    video);
+    }
     // (A game's own start-up tune is playing from the first moment.)
     if (const auto cue = game_sound->startup_cue(**host); cue && prefs.audio.sound)
         player.play(*cue);
@@ -1931,6 +1994,8 @@ int launch(int argc, char** argv) {
     }
     return 0;
 #else
+    if (!o.video.empty())
+        return launcher::make_video({session, *drawing}, video);
     std::fprintf(stderr,
                  "this build has no window support (SDL3 was not found); use --keys and --shot\n");
     return 1;

@@ -6,6 +6,8 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,5 +44,28 @@ struct child_watch {
 core::result<int> run_child(const std::vector<std::string>& args,
                             const child_environment& environment, std::chrono::milliseconds limit,
                             const child_watch& watch = {});
+
+/// A program started to be given its input as it runs (as an encoder is given pictures). Its
+/// output is dropped and it writes its errors where this process does. `args[0]` is looked for on
+/// the system's path where it names no folder.
+class fed_child {
+public:
+    static core::result<std::unique_ptr<fed_child>> start(const std::vector<std::string>& args);
+    /// Stops the program where it has not been finished.
+    ~fed_child();
+    fed_child(const fed_child&) = delete;
+    fed_child& operator=(const fed_child&) = delete;
+
+    /// Gives the program `bytes`, waiting while it takes them. Fails where it takes no more.
+    core::result<void> write(std::span<const std::uint8_t> bytes);
+    /// Ends the input and waits for the program: its exit status (below 0 where it did not end of
+    /// itself).
+    core::result<int> finish();
+
+private:
+    struct state;
+    explicit fed_child(std::unique_ptr<state> held);
+    std::unique_ptr<state> state_;
+};
 
 } // namespace starspeed::platform
