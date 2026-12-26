@@ -3,6 +3,7 @@
 #include "core/json_fault.h"
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/control_schemes.h"
+#include "games/common/ui/control_skin.h"
 
 #include <algorithm>
 #include <initializer_list>
@@ -32,8 +33,8 @@ constexpr part_entry parts[] = {
 };
 
 /// The keys of a form's look, which its file has too.
-constexpr const char* look_keys[] = {"space", "shape",  "area", "palette",
-                                     "skin",  "scheme", "theme"};
+constexpr const char* look_keys[] = {"space", "shape",  "area",  "palette",
+                                     "skin",  "scheme", "theme", "toggles"};
 
 /// The looks an item may be given beside its kind's own.
 constexpr std::string_view danger = "danger";
@@ -439,9 +440,18 @@ private:
             return only(at, part, {"choose"}, where) && function(at, "choose", out, where);
         case form_part::toggle: {
             bool on = false;
-            if (!only(at, part, {"value", "change"}, where) || !in_.flag(at, "value", on, where))
+            if (!only(at, part, {"value", "change", "style"}, where) ||
+                !in_.flag(at, "value", on, where))
                 return false;
             out.value = on ? 1 : 0;
+            if (at.contains("style")) {
+                std::string name;
+                if (!in_.words(at, "style", name, where))
+                    return false;
+                out.options.style = ui::toggle_style_of(name);
+                if (!out.options.style)
+                    return in_.fail(where, "'style': " + ui::no_such_toggle_style(name));
+            }
             return function(at, "change", out, where);
         }
         case form_part::slider:
@@ -707,7 +717,8 @@ core::result<form_look> read_form_look(const form_look_asked& asked, const form_
     out.space = from.space;
     const auto read = [&] {
         if (!known_keys(in, asked.keys,
-                        {"space", "shape", "area", "palette", "skin", "scheme", "theme"}, "") ||
+                        {"space", "shape", "area", "palette", "skin", "scheme", "theme", "toggles"},
+                        "") ||
             !in.space(asked.keys, out.space, ""))
             return false;
         const int margin = out.space.height / 20;
@@ -748,7 +759,7 @@ core::result<form_item> read_form_items(const json& form, const core::layout_spa
                              : "a form takes no value without a name, as its entry " +
                                    std::string(entry_number(at.key())) + " is") +
                             ". It takes title, items, layout, palette, skin, scheme, "
-                            "theme, space, shape and area.");
+                            "theme, toggles, space, shape and area.");
         item_reader reader(in, pictures, space);
         std::string title;
         if (!reader.words(form, "title", title, ""))

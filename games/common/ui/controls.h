@@ -14,6 +14,7 @@
 #include "input/input.h"
 #include "render/renderer.h"
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -24,6 +25,11 @@
 namespace starspeed::games::ui {
 
 struct control_skin;
+
+/// How something that is on or off is drawn: a check box (what a skin that says nothing gives), a
+/// small switch with "On" or "Off" beside it, or "Off" and "On" side by side with the one that
+/// holds filled.
+enum class toggle_style : std::uint8_t { check, toggle_switch, pair };
 
 enum class control_kind {
     words,
@@ -48,12 +54,13 @@ inline constexpr int fill_width = 0; ///< a share of what the others leave
 inline constexpr int fit_width = -1; ///< as wide as its words
 
 struct control_options {
-    std::string id{};    ///< the name the page keeps it by, where its words repeat or change
+    std::string id{}; ///< the name the page keeps it by, where its words repeat or change
     bool enabled =
         true; ///< a greyed control is skipped by the keys; a greyed container greys all in it
-    std::string why{};   ///< why it is greyed, shown when it (or one in it) is pointed at
-    std::string tip{};   ///< shown when it is pointed at, or after a while with the focus
-    std::string look{};  ///< a variant of the skin's look for the kind ("danger")
+    std::string why{};  ///< why it is greyed, shown when it (or one in it) is pointed at
+    std::string tip{};  ///< shown when it is pointed at, or after a while with the focus
+    std::string look{}; ///< a variant of the skin's look for the kind ("danger")
+    std::optional<toggle_style> style{}; ///< a toggle: its own drawing, over the skin's
     int width = fill_width;
     std::optional<render::rect> at{}; ///< an exact place, outside the rows and columns
     bool chosen = false; ///< a line: the one last taken, which stays marked without the focus
@@ -146,11 +153,13 @@ struct placed_control {
     bool shown = true;
     bool focusable = false; ///< can have the focus (a greyed control cannot)
     bool enabled = true;    ///< (it and all it is in)
-    std::string why{}; ///< why it is not: its own reason, or the nearest it is in that gives one
-    int row_group = -1;    ///< the row it is in, if any (Left and Right go round in it)
-    bool in_grid = false;  ///< (a grid does not go round)
+    std::string why{};    ///< why it is not: its own reason, or the nearest it is in that gives one
+    int row_group = -1;   ///< the row it is in, if any (Left and Right go round in it)
+    bool in_grid = false; ///< (a grid does not go round)
     int scroll_group = -1; ///< the scrolling area it is in, if any
     int line = 0;          ///< its number in that area
+    render::rect mark{};   ///< a toggle: where its box, switch or pair is
+    toggle_style style{};  ///< and which of those it is
 };
 
 /// How long a direction is held before it repeats, and how often it then does, in ticks.
@@ -209,6 +218,7 @@ private:
     int width_of(const control_node& node) const;
     /// How wide each control in a row is (0 for one with a place of its own, which takes no share).
     std::vector<int> widths_in_row(const control_node& row, int width) const;
+    void place_mark(placed_control& c, const control_skin& skin) const;
     void place(const control_node& node, const render::rect& area, const std::string& path,
                placed_control in);
     bool follow_focus();
@@ -250,6 +260,7 @@ private:
     render::rect whole_{};
     const render::renderer* measuring_ = nullptr;
     const content::font* font_ = nullptr;
+    const control_skin* skin_ = nullptr; ///< (only while laying out)
 };
 
 } // namespace starspeed::games::ui

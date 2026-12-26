@@ -71,7 +71,7 @@ struct dialog_layout {
     /// 1: the name keeps the case typed (Shift for capitals; letters, digits, '-' and '_' only; a
     /// space is '_') and a new file is named so. 0: capitals only, as the original's.
     int case_names = 0;
-    int fill = 0;                   ///< the colour the window is cleared to
+    int fill = 0; ///< the colour the window is cleared to
     int green = 2, white = 0x0F, red = 4;
     friend constexpr bool operator==(const dialog_layout&, const dialog_layout&) = default;
 };
@@ -144,6 +144,7 @@ struct menu_controls_layout {
     /// Single colours by name, over the scheme's: entries of the backdrop's palette, or -1 for
     /// what is not drawn.
     std::map<std::string, int, std::less<>> theme;
+    ui::toggle_style toggles = ui::toggle_style::check; ///< how on and off are drawn
     friend bool operator==(const menu_controls_layout&, const menu_controls_layout&) = default;
 };
 

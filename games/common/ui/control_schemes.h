@@ -19,17 +19,17 @@ inline constexpr std::string_view default_scheme = "midnight";
 
 /// The few colours all the names of a theme are made of.
 struct scheme_colours {
-    content::rgb ground{};  ///< the page's, and the wells: a switch, a track, a field
+    content::rgb ground{};  ///< the page's, and the wells: a track, a field, a pair's words
     content::rgb panel{};   ///< panels, tabs and greyed buttons
     content::rgb raised{};  ///< buttons, and the row with the focus
     content::rgb lit{};     ///< a button with the focus, the tab on show
     content::rgb edge{};    ///< round all of these
     content::rgb text{};    ///< words
     content::rgb dim{};     ///< greyed words
-    content::rgb quiet{};   ///< the words of the other tabs, and the knobs
+    content::rgb quiet{};   ///< the words of the other tabs, and the thumbs
     content::rgb heading{}; ///< a panel's title and a table's headings
     content::rgb accent{};  ///< round what has the focus, the mark at it, and what is held down
-    content::rgb on{};      ///< a switch that is on
+    content::rgb on{};      ///< the track of a switch that is on
     content::rgb danger{};  ///< a button of the look `danger`
     content::rgb risk{};    ///< and that one with the focus
     friend constexpr bool operator==(const scheme_colours&, const scheme_colours&) = default;

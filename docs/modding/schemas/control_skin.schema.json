@@ -47,10 +47,19 @@
     },
     "theme": {
       "type": "object",
-      "description": "Colours by name (button, focus_edge...) that go over the default's. A scheme other than midnight goes over these, and the page's own theme over all.",
+      "description": "Colours by name (button, focus_edge...) that go over the default's. A scheme other than midnight goes over these, and the page's own theme over all. The names switch_edge, switch_on_edge, switch_knob, switch_knob_edge and switch_knob_focus are no longer used: they are still accepted, and colour nothing.",
       "additionalProperties": {
         "$ref": "#/$defs/colour"
       }
+    },
+    "toggles": {
+      "type": "string",
+      "enum": [
+        "check",
+        "switch",
+        "pair"
+      ],
+      "description": "How on and off are drawn: a check box (the default), a small switch with On or Off beside it, or Off and On side by side."
     },
     "scheme": {
       "type": "string",
@@ -72,7 +81,7 @@
     },
     "looks": {
       "type": "object",
-      "description": "By part (button, tab_current, slider_thumb...) or part and look (button.danger): what each state is drawn with.",
+      "description": "By part (button, tab_current, slider_thumb...) or part and look (button.danger): what each state is drawn with. toggle_on is the filled track of a switch that is on, and only the fill of toggle_track is used, for the words on the filled side of a pair. toggle_knob is no longer used: it is still accepted, and draws nothing.",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,

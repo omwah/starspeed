@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "52bc7de7a06c27f2f349833ddae0446c906a03185973a7ed6cea4b83fd0cec57"
+sha256 = "18bafe2c751adcbee0bfadfe25acfae655d56f46fd1246aa72dbae49511784d5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -195,7 +195,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/control_skins/pictures.json"
 generator = "hand-written"
-sha256 = "d3090343984a742b2c477c5bc69c746032af4cefb11472088acb2bfa54603176"
+sha256 = "f86649aa3e778dfc27e02b1a5b1b92cf67450fb98aca05fb196a6e3212908772"
 licence = "CC0-1.0"
 
 [[file]]

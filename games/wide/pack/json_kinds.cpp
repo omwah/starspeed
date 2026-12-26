@@ -197,11 +197,12 @@ const written_kind written[] = {
     {"controls page", "the page that shows the controls", "", "layouts/controls_test.json", false,
      "", "", "space shape area:object palette icon:object theme:object scheme:string skins:array"},
     {"form look", "how a script's form looks", "form_look.schema.json", "layouts/controls/*.json",
-     false, "", "", "space:array shape area:array palette:string skin scheme:string theme:object"},
+     false, "", "",
+     "space:array shape area:array palette:string skin scheme:string theme:object toggles:string"},
     {"control skin", "a look of the controls", "control_skin.schema.json",
      "layouts/control_skins/*.json", false, "", "",
      "name:string row:integer pad:integer gap:integer clear backdrop:string tint:object "
-     "theme:object scheme:string looks:object"},
+     "theme:object scheme:string toggles:string looks:object"},
     {"cockpit content", "the cockpit's pictures and tables", "cockpit_content.schema.json",
      "content/cockpit.json", false, "", "",
      "picture:string bracket_picture stars:object radar:object blink lights:objects gauge_bars "

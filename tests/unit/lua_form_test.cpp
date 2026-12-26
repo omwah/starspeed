@@ -170,6 +170,34 @@ TEST(lua_form, what_the_script_gives_no_value_of_the_page_keeps_and_what_it_give
     EXPECT_EQ(item(p, "list:").value, 2); // (the row stays marked)
 }
 
+TEST(lua_form, how_on_and_off_are_drawn_is_the_skins_the_pages_or_the_items) {
+    const auto styles = [](const std::string& more) {
+        auto p = run_form("styles", form_of(R"({toggle = "Plain"},
+  {toggle = "Own", style = "switch"})",
+                                            "", more));
+        std::pair<ui::toggle_style, ui::toggle_style> got{};
+        if (const auto* const form = p.form()) {
+            got.first = form->controls().find("toggle:Plain")->style;
+            got.second = form->controls().find("toggle:Own")->style;
+        } else {
+            ADD_FAILURE() << more;
+        }
+        return got;
+    };
+    using enum ui::toggle_style;
+    EXPECT_EQ(styles(""), (std::pair{check, toggle_switch}));
+    EXPECT_EQ(styles("skin = {toggles = 'pair'},"), (std::pair{pair, toggle_switch}));
+    EXPECT_EQ(styles("skin = {toggles = 'pair'}, toggles = 'check',"),
+              (std::pair{check, toggle_switch}));
+    for (const auto& script : {form_of("{toggle = 'x', style = 'lever'}"),
+                               form_of("{words = 'x'}", "", "toggles = 'lever',"),
+                               form_of("{words = 'x'}", "", "skin = {toggles = 'lever'},")})
+        EXPECT_NE(refusal(script).find("there is no style of on and off called 'lever'. The styles "
+                                       "are check (a check box), switch"),
+                  std::string::npos)
+            << script;
+}
+
 TEST(lua_form, the_focus_stays_with_its_item_as_others_come_and_go) {
     auto p = run_form("focus",
                       form_of(R"(

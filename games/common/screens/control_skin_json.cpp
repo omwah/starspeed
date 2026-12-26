@@ -262,10 +262,10 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
 bool read_controls_look(sequence::json_reader& in, const sequence::picture_source& from,
                         const json& at, const look_colours& colours, controls_look& out,
                         const std::string& where, bool named) {
-    if (!known_keys(
-            in, at,
-            {"name", "row", "pad", "gap", "clear", "backdrop", "tint", "theme", "scheme", "looks"},
-            where))
+    if (!known_keys(in, at,
+                    {"name", "row", "pad", "gap", "clear", "backdrop", "tint", "theme", "scheme",
+                     "toggles", "looks"},
+                    where))
         return false;
     std::string scheme;
     if (!in.words(at, "scheme", scheme, where))
@@ -292,6 +292,21 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
     if (colours.over && !read_theme(in, *colours.over, theme, colours.over_name))
         return false;
     out.looks = ui::themed_skin(theme);
+    // (The skin's own style, and over it that of the page, as with the colours.)
+    const auto style = [&](const json& of, const std::string& of_where) {
+        std::string name;
+        if (!in.words(of, "toggles", name, of_where))
+            return false;
+        if (name.empty() && !of.contains("toggles"))
+            return true;
+        const auto found = ui::toggle_style_of(name);
+        if (!found)
+            return in.fail(of_where, "'toggles': " + ui::no_such_toggle_style(name));
+        out.looks.toggles = *found;
+        return true;
+    };
+    if (!style(at, where) || (colours.over && !style(*colours.over, colours.over_name)))
+        return false;
     out.clear = theme.at("background");
     tint_map tint{};
     if (!in.words(at, "name", out.name, where, named) ||

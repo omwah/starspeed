@@ -482,6 +482,10 @@ function starspeed.has_sound(cue) end
 
 -- Forms ------------------------------------------------------------------------------------------------------------
 
+---How something that is on or off is drawn: a check box (the default), a small switch with On or
+---Off beside it, or Off and On side by side.
+---@alias starspeed.toggle_style "check"|"switch"|"pair"
+
 ---@alias starspeed.scheme "midnight"|"ember"|"lagoon"|"forest"|"orchid"|"slate"|"brass"|"rose"|"phosphor"|"paper"|"glacier"|"contrast"
 
 ---What an item's function returns: nothing (the page is made anew), "close", or another page to open over this one.
@@ -495,6 +499,7 @@ function starspeed.has_sound(cue) end
 ---@field words? string|integer
 ---@field button? string its words; `choose` runs as it is taken
 ---@field toggle? string its label; `value` and `change` have true or false
+---@field style? starspeed.toggle_style a toggle's own drawing, over the page's and the skin's
 ---@field slider? string its label; needs `min` and `max`
 ---@field choice? string its label; `choices` are the names, `value` and `change` have which, from 1
 ---@field text_field? string its label; `value` and `change` have the text
@@ -535,6 +540,7 @@ function starspeed.has_sound(cue) end
 ---@field skin? string|table a file of layouts/control_skins/, or the skin itself
 ---@field scheme? starspeed.scheme the colour scheme (default "midnight")
 ---@field theme? table<string, integer> single colours by name, over the scheme's
+---@field toggles? starspeed.toggle_style how on and off are drawn, over the skin's (default "check")
 ---@field space? integer[] the units it is laid out in, {across, down}
 ---@field shape? "square"|"tall"
 ---@field area? integer[] {x, y, width, height} of the part the items fill

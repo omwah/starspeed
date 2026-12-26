@@ -315,9 +315,14 @@ std::span<const legible_colour> legible_colours() {
         {"tab_focus_edge", "background", marks_apart},
         {"field_typing_edge", "background", marks_apart},
         {"field_typing_edge", "panel", marks_apart},
-        {"switch_knob", "switch_off", marks_apart},
-        {"switch_knob", "switch_on", marks_apart},
-        {"switch_knob_focus", "switch_on", marks_apart},
+        // (A check box and its tick, a switch's edge and knob and a pair's edge and fill are
+        // drawn in the colours of the row's words, which the lines above hold to. These are for
+        // what is drawn inside them: a switch's filled track under its knob, and the words on a
+        // pair's filled side.)
+        {"switch_on", "row_text", marks_apart},
+        {"switch_on", "row_focus_text", marks_apart},
+        {"switch_off", "row_text", words_apart},
+        {"switch_off", "row_focus_text", words_apart},
         {"slider_thumb", "slider_track", marks_apart},
         {"slider_thumb_focus", "slider_track", marks_apart},
         {"scroll_bar", "panel", marks_apart},

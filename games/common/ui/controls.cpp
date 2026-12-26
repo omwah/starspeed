@@ -230,7 +230,38 @@ void control_set::lay_out(const render::renderer& r, const content::font& font,
     scrollers_.clear();
     placed_control in;
     in.room = area;
+    skin_ = &skin;
     place(page_->root(), area, {}, in);
+}
+
+void control_set::place_mark(placed_control& c, const control_skin& skin) const {
+    const auto& a = c.area;
+    c.style = c.node->options.style.value_or(skin.toggles);
+    const int word =
+        std::max(measuring_->text_width(*font_, "Off"), measuring_->text_width(*font_, "On"));
+    int wide = 0, high = 0, needed = 0;
+    switch (c.style) {
+    case toggle_style::check:
+        high = wide = needed = std::max(6, std::min(a.h - 6, text_));
+        break;
+    case toggle_style::toggle_switch:
+        high = std::max(8, std::min(a.h - 8, text_ - 2));
+        wide = 2 * high;
+        needed = wide + pad_ + word;
+        break;
+    case toggle_style::pair: {
+        high = std::min(a.h - 4, text_ + 2);
+        int cell = word + 2 * pad_;
+        // (A narrow control has narrower sides, down to the words themselves.)
+        if (const int room = a.w - 3 * pad_; 2 * cell > room)
+            cell = std::max(word + 4, room / 2);
+        wide = needed = 2 * cell;
+        break;
+    }
+    }
+    // (In the right half, or further left where it would not fit there.)
+    const int x = std::max(a.x + 2 * pad_, std::min(a.x + a.w / 2, a.x + a.w - pad_ - needed));
+    c.mark = {x, a.y + (a.h - high) / 2, wide, high};
 }
 
 int control_set::width_of(const control_node& node) const {
@@ -341,6 +372,8 @@ void control_set::place(const control_node& node, const render::rect& area, cons
         c.id = child_path(n);
         c.area = c.shown ? where : render::rect{};
         c.focusable = c.enabled && takes_focus(n.kind);
+        if (n.kind == control_kind::toggle)
+            place_mark(c, *skin_);
         placed_.push_back(std::move(c));
     };
 
@@ -667,6 +700,11 @@ void control_set::click(int at, int x, std::vector<control_event>& out) {
         const int middle = c.area.x + c.area.w / 2;
         const bool back = x >= middle && x < middle + 3 * pad_;
         change(c, (n.value + (back ? count - 1 : 1)) % count, out);
+    } else if (n.kind == control_kind::toggle && c.style == toggle_style::pair && x >= c.mark.x &&
+               x < c.mark.x + c.mark.w) {
+        // (A side of the pair chooses itself; anywhere else turns it over, as of the other
+        // styles.)
+        change(c, x >= c.mark.x + c.mark.w / 2 ? 1 : 0, out);
     } else if (n.kind == control_kind::tabs) {
         change(c, std::clamp((x - c.area.x) * count / std::max(1, c.area.w), 0, count - 1), out);
     } else {

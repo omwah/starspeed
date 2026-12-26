@@ -1558,6 +1558,19 @@ TEST(window_pages, the_new_menus_colours_are_a_scheme_by_name_or_the_packs_own) 
     EXPECT_NE(refused(R"({"theme": {"buton": 3}})").find("no colour called 'buton'"),
               std::string::npos);
     EXPECT_NE(refused(R"({"theme": {"text": -1}})"), "(read)"); // (words are always drawn)
+
+    EXPECT_EQ(brass->menu_controls.toggles, ui::toggle_style::check);
+    for (const auto& [name, style] : {std::pair{"check", ui::toggle_style::check},
+                                      std::pair{"switch", ui::toggle_style::toggle_switch},
+                                      std::pair{"pair", ui::toggle_style::pair}}) {
+        const auto chosen = read(nlohmann::json{{"toggles", name}}.dump());
+        ASSERT_TRUE(chosen) << chosen.error().message;
+        EXPECT_EQ(chosen->menu_controls.toggles, style);
+    }
+    EXPECT_NE(refused(R"({"toggles": "lever"})")
+                  .find("there is no style of on and off called 'lever'. The styles are check"),
+              std::string::npos)
+        << refused(R"({"toggles": "lever"})");
 }
 
 TEST(window_pages, a_layout_read_puts_every_value_where_it_says) {

@@ -66,7 +66,7 @@ a table with one of these keys, which says what it is:
 |---|---|---|
 | `words = "..."` | | |
 | `button = "Go"` | `look` (`"danger"`), `choose` | nothing |
-| `toggle = "Lamps"` | `value` (true or false), `change` | true or false |
+| `toggle = "Lamps"` | `value` (true or false), `change`, `style` ([how it is drawn](#on-and-off)) | true or false |
 | `slider = "Sail"` | `min`, `max` (both needed), `step` (1), `value`, `change` | a whole number |
 | `choice = "To"` | `choices` (a list of names), `value` (which, from 1), `change` | which, from 1 |
 | `text_field = "Note"` | `letters` (the most it takes, 24), `value`, `change` | the text, at each letter |
@@ -116,8 +116,27 @@ keys of its table change that:
 | `skin` | the name of a file of `layouts/control_skins/`, or the skin itself |
 | `scheme` | the [colour scheme](#colour-schemes) |
 | `theme` | single [colours](../../../packs/examples/small-trade/README.md#changing-the-colours) by name, over the scheme's |
+| `toggles` | [how on and off are drawn](#on-and-off), over the skin's |
 | `space`, `shape` | the units it is laid out in, `{across, down}`, and `"square"` or `"tall"` |
 | `area` | `{x, y, width, height}` of the part the items fill (all but a margin if left out) |
+
+## On and off
+
+Something that is on or off can be drawn in three styles:
+
+| Style | What it looks like |
+|---|---|
+| `check` | the default: a check box, ticked when it is on |
+| `switch` | a small switch with "On" or "Off" beside it: off is an empty track with the knob at the left, on a filled one with the knob at the right |
+| `pair` | "Off" and "On" side by side, the one that holds filled in |
+
+A skin chooses with `toggles` (`"toggles": "switch"`), a form with a `toggles` of its own over its skin's, and one item
+with `style`: `{toggle = "Lamps", style = "pair"}`. The Settings and Pause pages of a pack's game take `toggles` in the
+`menu_controls` of `layouts/window_pages.json`. A pack that says nothing has check boxes everywhere.
+
+Return, a click and a pad's South turn any of them over. With the pointer, a click on a side of a `pair` chooses that
+side. All three are drawn in the colour of the row's words, so that a greyed one is greyed as its words are, in every
+scheme. Where a control is narrow, the box, switch or pair moves left to fit, and its label is cut short.
 
 ## Colour schemes
 
@@ -154,7 +173,7 @@ files of `layouts/control_skins/`.
 ## Skins
 
 `layouts/control_skins/<name>.json` ([schema](../schemas/control_skin.schema.json)) is a look several pages may share:
-`row`, `pad` and `gap` (measures), `theme`, `scheme`, `backdrop` (a picture behind the page), `looks` (what each part is
+`row`, `pad` and `gap` (measures), `theme`, `scheme`, `toggles` ([how on and off are drawn](#on-and-off)), `backdrop` (a picture behind the page), `looks` (what each part is
 drawn with, pictures among it; a part there is not is refused) and `tint` (which recolours pictures by the theme, so that they follow a scheme). See
 [changing the colours](../../../packs/examples/small-trade/README.md#changing-the-colours).
 

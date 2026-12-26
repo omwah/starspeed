@@ -1,6 +1,6 @@
 {"name": "Pictures", "row": 20, "pad": 6, "gap": 4, "backdrop": "frame",
  "tint": {"216": "background", "217": "backdrop_mid", "218": "backdrop_low", "219": "panel_shade", "222": "panel_edge", "223": "star_dim", "224": "star"},
- "theme": {"text_greyed": 228, "panel": 216, "panel_edge": 222, "tip": 216, "tip_edge": 222, "button": 247, "button_edge": 223, "greyed": 247, "greyed_edge": 223, "focus": 248, "focus_edge": 250, "pressed": 221, "pressed_edge": 230, "pressed_text": 224, "danger_text": 232, "danger": 247, "danger_edge": 223, "danger_focus": 248, "field_typing": 248, "row_focus": 248, "row_focus_edge": 250, "row_pressed": 248, "row_pressed_edge": 250, "switch_off": 247, "switch_on": 248, "switch_on_edge": 250, "switch_knob": 221, "switch_knob_edge": 230, "slider_track": 247, "slider_thumb": 248, "slider_thumb_edge": 250, "field": 247, "field_typing_edge": 250, "tab": 247, "tab_current": 248, "tab_current_edge": 250},
+ "theme": {"text_greyed": 228, "panel": 216, "panel_edge": 222, "tip": 216, "tip_edge": 222, "button": 247, "button_edge": 223, "greyed": 247, "greyed_edge": 223, "focus": 248, "focus_edge": 250, "pressed": 221, "pressed_edge": 230, "pressed_text": 224, "danger_text": 232, "danger": 247, "danger_edge": 223, "danger_focus": 248, "field_typing": 248, "row_focus": 248, "row_focus_edge": 250, "row_pressed": 248, "row_pressed_edge": 250, "switch_off": 247, "switch_on": 248, "slider_track": 247, "slider_thumb": 248, "slider_thumb_edge": 250, "field": 247, "field_typing_edge": 250, "tab": 247, "tab_current": 248, "tab_current_edge": 250},
  "looks": {
    "panel": {
      "normal": {"picture": "frame", "cut": [110, 44, 420, 272], "border": 4, "tint": {"216": "panel", "222": "panel_edge", "219": "panel_shade"}}
@@ -34,14 +34,8 @@
      "focused": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_focus", "250": "row_focus_edge"}},
      "held": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "row_pressed", "250": "row_pressed_edge"}}
    },
-   "toggle_track": {
-     "normal": {"picture": "talk_buttons", "cut": [0, 0, 560, 28], "border": 2, "tint": {"247": "switch_off", "223": "switch_edge"}}
-   },
    "toggle_on": {
-     "normal": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "switch_on", "250": "switch_on_edge"}}
-   },
-   "toggle_knob": {
-     "normal": {"picture": "trade_sheet", "cut": [128, 40, 64, 24], "border": 4, "tint": {"221": "switch_knob", "230": "switch_knob_edge", "224": "focus_highlight"}}
+     "normal": {"picture": "talk_buttons", "cut": [0, 28, 560, 28], "border": 2, "tint": {"248": "switch_on", "250": "switch_on"}}
    },
    "slider_track": {
      "normal": {"picture": "talk_buttons", "cut": [0, 0, 560, 28], "border": 2, "tint": {"247": "slider_track", "223": "slider_edge"}}

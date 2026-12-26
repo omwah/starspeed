@@ -100,6 +100,22 @@ std::span<const std::string_view> look_parts() {
     return all;
 }
 
+std::optional<toggle_style> toggle_style_of(std::string_view name) {
+    if (name == "check")
+        return toggle_style::check;
+    if (name == "switch")
+        return toggle_style::toggle_switch;
+    if (name == "pair")
+        return toggle_style::pair;
+    return std::nullopt;
+}
+
+std::string no_such_toggle_style(std::string_view name) {
+    return "there is no style of on and off called '" + std::string(name) +
+           "'. The styles are check (a check box), switch (a small switch with On or Off beside "
+           "it) and pair (Off and On side by side), for example \"switch\".";
+}
+
 control_skin themed_skin(const control_theme& theme) {
     control_skin out;
     const auto colour = [&](const char* name) -> std::optional<int> {
@@ -134,10 +150,8 @@ control_skin themed_skin(const control_theme& theme) {
     }
     // (An edge and a bar, no ground: the line with the focus is told by its ground and an arrow.)
     set("line_chosen", normal, "row_text", nullptr, "panel_edge", "mark");
-    set("toggle_track", normal, nullptr, "switch_off", "switch_edge");
-    set("toggle_on", normal, nullptr, "switch_on", "switch_on_edge");
-    set("toggle_knob", normal, nullptr, "switch_knob");
-    set("toggle_knob", focused, nullptr, "switch_knob_focus");
+    set("toggle_track", normal, nullptr, "switch_off");
+    set("toggle_on", normal, nullptr, "switch_on");
     set("slider_track", normal, nullptr, "slider_track", "slider_edge");
     set("slider_thumb", normal, nullptr, "slider_thumb");
     set("slider_thumb", focused, nullptr, "slider_thumb_focus");

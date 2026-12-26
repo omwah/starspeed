@@ -41,10 +41,11 @@ struct state_look {
 };
 
 struct control_skin {
-    int row = 18; ///< how tall a control of one line is
-    int pad = 6;  ///< the room inside a control or a panel
-    int gap = 4;  ///< between controls
-    int line_gap = 1; ///< between the lines of a scrolling area
+    int row = 18;                               ///< how tall a control of one line is
+    int pad = 6;                                ///< the room inside a control or a panel
+    int gap = 4;                                ///< between controls
+    int line_gap = 1;                           ///< between the lines of a scrolling area
+    toggle_style toggles = toggle_style::check; ///< how on and off are drawn
     /// By name: "default", a part of a control (`look_parts`), or a kind and a variant
     /// ("button.danger").
     std::map<std::string, std::array<state_look, control_states>, std::less<>> looks;
@@ -53,6 +54,11 @@ struct control_skin {
     /// the variant's at rest, and then theirs in that state, each over what is before it.
     state_look look(std::string_view part, std::string_view variant, control_state state) const;
 };
+
+/// The style a file or a script writes as `name` ("check", "switch" or "pair"), if it is one.
+std::optional<toggle_style> toggle_style_of(std::string_view name);
+/// What is wrong with asking for `name`, which is no style: full sentences that name the three.
+std::string no_such_toggle_style(std::string_view name);
 
 /// The name of every look there is to give, "default" first and "button.danger" among them.
 std::span<const std::string_view> look_parts();

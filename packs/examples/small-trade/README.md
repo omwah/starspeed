@@ -66,7 +66,7 @@ two steps, one tick apart, so the screen sees it move, before it is clicked.
 
     build/linux-debug/app/starspeed --data packs/examples/small-trade --ui-test
 
-One page with words, buttons, a switch, a slider, a choice, a grid, tabs, a scrolling list, a table, a text field, a
+One page with words, buttons, a check box, a slider, a choice, a grid, tabs, a scrolling list, a table, a text field, a
 picture and tips, to try by pointer, keys and pad. "Skin" at the top changes between a plain skin and one cut from the
 pack's own pictures, and "Scheme" at the bottom between the twelve
 [colour schemes](../../../docs/modding/experimental/controls.md#colour-schemes); Escape leaves. The page is
@@ -95,15 +95,20 @@ The one at the top of the file goes over both, and over the scheme.
 | Greyed | `greyed`, `greyed_edge`, `greyed_highlight`, `text_greyed` |
 | A button of the look `danger` | `danger`, `danger_edge`, `danger_focus`, `danger_text` |
 | List rows and settings | `row_text`, `row_focus`, `row_focus_edge`, `row_focus_text`, `row_pressed`, `row_pressed_edge` |
-| Switch | `switch_off`, `switch_edge`, `switch_on`, `switch_on_edge`, `switch_knob`, `switch_knob_edge`, `switch_knob_focus` |
+| On and off | `switch_on` (the filled track of a switch), `switch_off` (the words on the filled side of a pair) |
 | Slider | `slider_track`, `slider_edge`, `slider_thumb`, `slider_thumb_edge`, `slider_thumb_focus` |
 | Text field | `field`, `field_edge`, `field_focus_edge`, `field_typing`, `field_typing_edge`, `field_text` |
 | Tabs | `tab`, `tab_edge`, `tab_text`, `tab_current`, `tab_current_edge`, `tab_current_text`, `tab_focus`, `tab_focus_edge` |
 | Scroll bar | `scroll_bar`, `scroll_track` |
 
+A check box, the default, takes the colour of the row's words; a skin's or a page's `toggles` chooses `switch` or
+`pair` instead (see [on and off](../../../docs/modding/experimental/controls.md#on-and-off)). The names `switch_edge`,
+`switch_on_edge`, `switch_knob`, `switch_knob_edge`, `switch_knob_focus` and the part `toggle_knob` are no longer used:
+a pack that gives them is still read, and they colour nothing.
+
 Some names (`highlight`, `panel_shade`, the backdrop's, the `_highlight` ones) colour only what pictures have.
 
-A skin may also give `looks` of its own: for a part of a control (`button`, `toggle_knob`, `tab_current`), at rest
+A skin may also give `looks` of its own: for a part of a control (`button`, `slider_thumb`, `tab_current`), at rest
 (`normal`), `focused`, `held` and `greyed`, its `text`, `fill`, `frame` and `mark` (a number or a theme name), or a
 `picture` with its `cut` and the width of its `border`. A picture is recoloured by `tint`, which says for an entry of
 its palette the colour it is drawn in: `"tint": { "247": "button" }`.

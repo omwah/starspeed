@@ -48,6 +48,15 @@
         }
       ]
     },
+    "toggles": {
+      "type": "string",
+      "enum": [
+        "check",
+        "switch",
+        "pair"
+      ],
+      "description": "How on and off are drawn, over the skin's: a check box (the default), a small switch with On or Off beside it, or Off and On side by side."
+    },
     "scheme": {
       "type": "string",
       "enum": [
@@ -68,7 +77,7 @@
     },
     "theme": {
       "type": "object",
-      "description": "Colours by name (button, focus_edge...) that go over the skin's and the scheme's.",
+      "description": "Colours by name (button, focus_edge...) that go over the skin's and the scheme's. The names switch_edge, switch_on_edge, switch_knob, switch_knob_edge and switch_knob_focus are no longer used: they are still accepted, and colour nothing.",
       "additionalProperties": {
         "$ref": "#/$defs/colour"
       }

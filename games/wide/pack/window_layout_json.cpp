@@ -247,11 +247,20 @@ bool read_menu_controls(sequence::json_reader& read, const nlohmann::json& in,
     if (at == in.end())
         return true;
     const std::string where = "menu_controls";
-    if (!read.keys(*at, {"scheme", "colours", "theme"}, where) ||
+    if (!read.keys(*at, {"scheme", "colours", "theme", "toggles"}, where) ||
         !read.words(*at, "scheme", out.scheme, where))
         return false;
     if (ui::scheme_index(out.scheme) < 0)
         return read.fail(where, ui::no_such_scheme(out.scheme));
+    if (at->contains("toggles")) {
+        std::string name;
+        if (!read.words(*at, "toggles", name, where))
+            return false;
+        const auto style = ui::toggle_style_of(name);
+        if (!style)
+            return read.fail(where, "'toggles': " + ui::no_such_toggle_style(name));
+        out.toggles = *style;
+    }
     if (const auto own = at->find("colours"); own != at->end()) {
         const auto inside = where + ".colours";
         if (at->contains("scheme"))
@@ -334,7 +343,8 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
     sequence::json_reader read(file);
     const auto in = nlohmann::json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid,
+                          file + ": is not JSON" + core::json_fault_note(text));
     screens::window_pages_layout out;
     if (!read.keys(in,
                    {"space", "shape", "window", "backdrop", "clear", "menu", "menu_controls",

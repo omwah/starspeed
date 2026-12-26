@@ -653,3 +653,102 @@ TEST(page_controls, a_page_of_a_few_dozen_controls_lays_out_quickly) {
     std::printf("48 controls described and laid out in %lld microseconds\n",
                 static_cast<long long>(us / times));
 }
+
+namespace {
+
+/// A switch of its own style in a row of the page, or the skin's.
+ui::control_page lamp(bool on, std::optional<ui::toggle_style> style = std::nullopt) {
+    ui::control_page page;
+    page.toggle("Lamps", on, {.style = style});
+    return page;
+}
+
+/// The pixels `mark` covers, a row after another.
+std::vector<std::uint8_t> drawn(bench& b, const render::rect& mark) {
+    b.r.clear(0, 1);
+    b.set.draw(b.r, b.font, b.skin);
+    std::vector<std::uint8_t> out;
+    for (int y = mark.y; y < mark.y + mark.h; ++y)
+        for (int x = mark.x; x < mark.x + mark.w; ++x)
+            out.push_back(b.r.get_pixel(0, x, y));
+    return out;
+}
+
+constexpr ui::toggle_style all_styles[] = {ui::toggle_style::check, ui::toggle_style::toggle_switch,
+                                           ui::toggle_style::pair};
+
+} // namespace
+
+TEST(page_controls, on_and_off_are_a_check_box_unless_the_skin_or_the_control_says_otherwise) {
+    bench plain([] { return lamp(true); });
+    EXPECT_EQ(plain.set.find("Lamps")->style, ui::toggle_style::check);
+    EXPECT_EQ(plain.set.find("Lamps")->mark.w, plain.set.find("Lamps")->mark.h);
+    plain.skin.toggles = ui::toggle_style::pair;
+    plain.lay_out();
+    EXPECT_EQ(plain.set.find("Lamps")->style, ui::toggle_style::pair);
+    bench own([] { return lamp(true, ui::toggle_style::toggle_switch); });
+    own.skin.toggles = ui::toggle_style::pair;
+    own.lay_out();
+    EXPECT_EQ(own.set.find("Lamps")->style, ui::toggle_style::toggle_switch);
+
+    EXPECT_EQ(ui::toggle_style_of("check"), ui::toggle_style::check);
+    EXPECT_EQ(ui::toggle_style_of("switch"), ui::toggle_style::toggle_switch);
+    EXPECT_EQ(ui::toggle_style_of("pair"), ui::toggle_style::pair);
+    EXPECT_FALSE(ui::toggle_style_of("Check"));
+}
+
+TEST(page_controls, a_click_on_a_side_of_the_pair_chooses_that_side) {
+    for (const bool on : {false, true}) {
+        bench b([&] { return lamp(on, ui::toggle_style::pair); });
+        const auto mark = b.set.find("Lamps")->mark;
+        const auto click_at = [&](int x) {
+            b.point(x, mark.y + mark.h / 2);
+            b.click();
+            return b.events;
+        };
+        for (const int side : {0, 1}) {
+            const int quarter = mark.x + mark.w * (1 + 2 * side) / 4;
+            const auto events = click_at(quarter);
+            if ((side == 1) == on)
+                EXPECT_TRUE(events.empty()) << on << " " << side; // (it holds already)
+            else
+                EXPECT_EQ(events, (std::vector<ui::control_event>{
+                                      {ui::control_event::kind::changed, "Lamps", side, ""}}))
+                    << on << " " << side;
+        }
+        // (On the label it turns over, as do the keys.)
+        ASSERT_EQ(click_at(mark.x / 2).size(), 1u);
+        EXPECT_EQ(b.events[0].value, on ? 0 : 1);
+        b.press("key:return");
+        ASSERT_EQ(b.events.size(), 1u);
+        EXPECT_EQ(b.events[0].value, on ? 0 : 1);
+    }
+}
+
+TEST(page_controls, each_style_stays_inside_a_narrow_control_and_on_looks_unlike_off) {
+    for (const auto style : all_styles)
+        for (const int width : {320, 120, 80}) {
+            SCOPED_TRACE(std::to_string(static_cast<int>(style)) + " in " + std::to_string(width));
+            bool on = false;
+            bench b([&] {
+                ui::control_page page;
+                page.toggle("Lamps", on, {.style = style, .at = render::rect{4, 4, width, 24}});
+                return page;
+            });
+            b.font.height = 16;
+            b.font.glyphs.assign(95, std::vector<std::uint8_t>(16, 0xF8));
+            b.font.glyphs[0].assign(16, 0);
+            b.skin = ui::themed_skin(ui::default_theme());
+            b.skin.row = 24;
+            b.lay_out();
+            const auto mark = b.set.find("Lamps")->mark;
+            EXPECT_GE(mark.x, 4);
+            EXPECT_LE(mark.x + mark.w, 4 + width);
+            EXPECT_GE(mark.y, 4);
+            EXPECT_LE(mark.y + mark.h, 28);
+            const auto off = drawn(b, mark);
+            on = true;
+            b.lay_out();
+            EXPECT_NE(drawn(b, mark), off);
+        }
+}

@@ -226,7 +226,7 @@
           ],
           "properties": {
             "ground": {
-              "description": "Behind the switches and tracks.",
+              "description": "The wells: a track, a field, and the words on the filled side of an Off and On pair.",
               "$ref": "#/$defs/rgb"
             },
             "panel": {
@@ -254,7 +254,7 @@
               "$ref": "#/$defs/rgb"
             },
             "quiet": {
-              "description": "The knobs.",
+              "description": "A slider's thumb and the words of the other tabs.",
               "$ref": "#/$defs/rgb"
             },
             "heading": {
@@ -266,7 +266,7 @@
               "$ref": "#/$defs/rgb"
             },
             "on": {
-              "description": "A switch that is on.",
+              "description": "The filled track of a switch that is on (of the style \"switch\").",
               "$ref": "#/$defs/rgb"
             },
             "danger": {
@@ -278,6 +278,11 @@
               "$ref": "#/$defs/rgb"
             }
           }
+        },
+        "toggles": {
+          "description": "How on and off are drawn on the Settings and Pause pages: a check box (the default), a small switch with On or Off beside it, or Off and On side by side.",
+          "type": "string",
+          "enum": ["check", "switch", "pair"]
         },
         "theme": {
           "description": "Single colours by name (button, panel_edge...) that go over the scheme's: an entry of the backdrop's palette, or -1 for one that is not drawn.",

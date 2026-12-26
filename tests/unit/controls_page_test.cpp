@@ -242,9 +242,13 @@ TEST(controls_page, every_colour_of_the_theme_changes_something) {
     for (const auto& [name, colour] : ui::default_theme()) {
         const auto setup = themed("\"" + name + "\": 7");
         ASSERT_EQ(setup.skins.size(), 2u);
-        EXPECT_TRUE(colours_of(setup.skins[0]) != colours_of(as_it_is.skins[0]) ||
-                    colours_of(setup.skins[1]) != colours_of(as_it_is.skins[1]))
-            << name;
+        const bool changed = colours_of(setup.skins[0]) != colours_of(as_it_is.skins[0]) ||
+                             colours_of(setup.skins[1]) != colours_of(as_it_is.skins[1]);
+        // (These are still read, so that a pack which gives them is not refused, and no longer
+        // colour anything.)
+        const bool no_longer_used =
+            name == "switch_edge" || name == "switch_on_edge" || name.starts_with("switch_knob");
+        EXPECT_EQ(changed, !no_longer_used) << name;
     }
 }
 

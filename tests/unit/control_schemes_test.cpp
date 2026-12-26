@@ -4,6 +4,8 @@
 #include "games/common/screens/control_skin_json.h"
 #include "games/common/screens/controls_test.h"
 #include "games/common/ui/control_schemes.h"
+#include "games/common/ui/ui.h"
+#include "render/indexed_renderer.h"
 #include "wide/formats/png_read.h"
 
 #include <filesystem>
@@ -101,8 +103,7 @@ TEST(control_schemes, the_default_as_the_two_looks_draw_it_can_be_read) {
     const auto skin = nlohmann::json::parse(file.begin(), file.end());
     for (const auto& [name, entry] : skin.at("theme").items())
         theme[name] = entry.get<int>();
-    // (This look's knobs are pictures with an edge of their own, which is what tells them.)
-    theme["switch_knob"] = theme["switch_knob_edge"];
+    // (This look's slider thumbs are pictures with an edge of their own, which is what tells them.)
     theme["slider_thumb"] = theme["slider_thumb_edge"];
     EXPECT_EQ(too_near(theme, palette), "") << "pictures";
 }
@@ -189,4 +190,60 @@ TEST(control_schemes, a_look_takes_one_from_its_file_and_the_theme_goes_over_it)
     ASSERT_FALSE(wrong);
     EXPECT_NE(wrong.error().message.find("no colour scheme called 'mauve'"), std::string::npos)
         << wrong.error().message;
+}
+
+TEST(control_schemes, a_check_box_a_switch_and_a_pair_can_be_seen_in_each) {
+    const auto palette = palette_of_the_pack();
+    const auto apart = [&](int a, int b) {
+        return ui::contrast(palette.colors[static_cast<std::size_t>(a)],
+                            palette.colors[static_cast<std::size_t>(b)]);
+    };
+    content::font font;
+    font.first_char = 32;
+    font.glyph_count = 95;
+    font.height = 16;
+    font.fixed_width = 6;
+    font.glyphs.assign(95, std::vector<std::uint8_t>(16, 0xF8));
+    font.glyphs[0].assign(16, 0);
+    const auto bindings = ui::default_bindings();
+    for (const auto& scheme : ui::control_schemes()) {
+        const auto theme = ui::scheme_theme(scheme.name, palette);
+        auto skin = ui::themed_skin(theme);
+        skin.row = 24;
+        for (const auto style :
+             {ui::toggle_style::check, ui::toggle_style::toggle_switch, ui::toggle_style::pair})
+            for (const bool greyed : {false, true})
+                for (const bool on : {false, true}) {
+                    SCOPED_TRACE(std::string(scheme.name) + " " +
+                                 std::to_string(static_cast<int>(style)) +
+                                 (greyed ? " greyed" : "") + (on ? " on" : " off"));
+                    ui::control_page page;
+                    // (The one below takes the focus where this one is greyed.)
+                    page.toggle("Lamps", on, {.enabled = !greyed, .style = style});
+                    page.toggle("Other", on);
+                    ui::control_set set;
+                    render::indexed_renderer r;
+                    r.clear(0, static_cast<std::uint8_t>(theme.at("background")));
+                    ASSERT_TRUE(set.set(std::move(page), r, font, skin, {0, 0, 320, 200}));
+                    set.draw(r, font, skin);
+                    const auto mark = set.find("Lamps")->mark;
+                    std::set<int> seen;
+                    for (int y = mark.y; y < mark.y + mark.h; ++y)
+                        for (int x = mark.x; x < mark.x + mark.w; ++x)
+                            seen.insert(r.get_pixel(0, x, y));
+                    // (The row's ground: the focus's, or the page's.)
+                    const int ground = theme.at(greyed ? "background" : "row_focus");
+                    const int ink = theme.at(greyed ? "text_greyed" : "row_focus_text");
+                    ASSERT_TRUE(seen.contains(ink));
+                    EXPECT_GE(apart(ink, ground), 300);
+                    if (style == ui::toggle_style::toggle_switch && on && !greyed) {
+                        ASSERT_TRUE(seen.contains(theme.at("switch_on")));
+                        EXPECT_GE(apart(ink, theme.at("switch_on")), 300);
+                    }
+                    if (style == ui::toggle_style::pair) {
+                        ASSERT_TRUE(seen.contains(theme.at("switch_off")));
+                        EXPECT_GE(apart(ink, theme.at("switch_off")), greyed ? 300 : 450);
+                    }
+                }
+    }
 }
