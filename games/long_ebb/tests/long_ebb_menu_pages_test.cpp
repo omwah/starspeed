@@ -123,8 +123,11 @@ TEST(long_ebb_menu_pages, every_line_of_every_old_page_is_a_control_of_the_new_o
     }
     ASSERT_EQ(before.labels(), after.labels());
     ASSERT_NE(after.top(), nullptr);
-    EXPECT_EQ(after.top()->page_layout().menu_controls.scheme, "brass");
-    EXPECT_FALSE(after.top()->page_layout().menu_controls.colours);
+    // (The pack's own colours, a black screen with no fill behind a line until it is chosen.)
+    const auto& asked = after.top()->page_layout().menu_controls;
+    ASSERT_TRUE(asked.colours);
+    EXPECT_EQ(asked.theme.at("panel"), -1);
+    EXPECT_EQ(asked.theme.at("button"), -1);
     for (int page = 0; page < 4; ++page) {
         before.take_line(page);
         after.take_line(page);
