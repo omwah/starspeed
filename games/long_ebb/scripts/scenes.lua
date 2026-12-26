@@ -54,7 +54,6 @@ end
 -- 1. The ark at Harbour.
 ss.scene3d("ark_at_harbour", options(), function(s)
   local tug = s.body("tug")
-  local sunward = facing_the_sun(s, "sunward", "sys.second")
   s.fade({ to = "black", ticks = 70, out = false })
   -- The Marrow is on its way in from the first tick to the last: one move in a straight line up her right
   -- side from 30,000 units astern of the airlock and 18,000 off it to the airlock, nose to her bow as she docks (her crew door, in her left
@@ -65,16 +64,16 @@ ss.scene3d("ark_at_harbour", options(), function(s)
   -- drive block and her ring.)
   tug:glow(40)
   tug:move({ to = { dock = "sys.second.dock", turn = "dock" }, ticks = 1190, ease = "out" })
-  s.wait(1)
-  -- (The sun is behind her from here: a place measured from the body that faces it, on its far side.)
-  -- (Her bow is to the sun, so she is seen from off her right quarter, her airlock's side: she is left of the middle
-  -- and the sun right of it.)
-  local between = s.spawn({ id = "between", model = "ships:tug", shown = false,
-                            at = { of = sunward, at = { 18000, 12000, 7000 } } })
-  local push, rig = camera_at(s, "push", { of = sunward, at = { 45000, -85000, 14000 } }, between, 50)
-  rig:move({ to = { of = sunward, at = { 39000, -72000, 14000 } }, ticks = 560, ease = "out" })
+  -- Three shots. She lies with her bow toward her sun and her world, so the first is from off her right quarter: all
+  -- of her on the left, her length running to the sun past her bow, the world on the right, and the Marrow coming in
+  -- below, between the two. The camera comes in slowly and the three keep their places. Then her right flank whole,
+  -- the Marrow passing up it, and last the airlock from astern, the sun over her bow and the world beyond as it docks.
+  local ahead = s.spawn({ id = "ahead", model = "ships:tug", shown = false,
+                          at = { of = "sys.second", at = { 8300, 20000, 700 } } })
+  local push, rig = camera_at(s, "push", { of = "sys.second", at = { 23000, -47000, 1000 } }, ahead, 62)
+  rig:move({ to = { of = "sys.second", at = { 21000, -41000, 1500 } }, ticks = 490, ease = "in_out" })
   s.view(push)
-  s.wait(489)
+  s.wait(490)
   s.view(s.camera("flank"))
   s.sound("effect.cockpit.ship_hum")
   s.wait(420)
