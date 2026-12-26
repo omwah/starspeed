@@ -283,9 +283,9 @@ void control_set::draw(render::renderer& r, const content::font& font,
                 if (!greyed && n.value)
                     draw_box(r, part("toggle_on", state), track);
                 edged(track);
-                r.fill_rect({}, pen_of(ink),
-                            {n.value ? track.x + wide - knob - 3 : track.x + 3, track.y + 3, knob,
-                             knob});
+                r.fill_rect(
+                    {}, pen_of(ink),
+                    {n.value ? track.x + wide - knob - 3 : track.x + 3, track.y + 3, knob, knob});
                 put(r, font, half + wide + pad, ty, n.value ? "On" : "Off", look);
             } else if (design == "check") {
                 // A box, ticked when on.
@@ -307,8 +307,7 @@ void control_set::draw(render::renderer& r, const content::font& font,
                 const int cell =
                     std::max(r.text_width(font, "Off"), r.text_width(font, "On")) + 2 * pad;
                 const render::rect both{half, a.y + (a.h - high) / 2, 2 * cell, high};
-                const int ground =
-                    part("toggle_track", control_state::normal).fill.value_or(0);
+                const int ground = part("toggle_track", control_state::normal).fill.value_or(0);
                 for (int i = 0; i < 2; ++i) {
                     const render::rect one{both.x + i * cell, both.y, cell, high};
                     const std::string_view word = i ? "On" : "Off";
