@@ -2,6 +2,10 @@
 -- Each is played once where it says so, and Escape skips any of them. They use the game's own models, sounds and
 -- star systems, and put no words up.
 --
+-- The first, ark_at_harbour, is not in this file: it is a timeline of starspeed-studio
+-- (scripts/studio/ark_at_harbour.lua), made by tools/opening_scene.py and changed in the studio's window. What plays it
+-- is below with the rest.
+--
 -- The ark herself changes as each loan is brought home to her, in any order: what is shown of her (her model, the
 -- picture of Harbour's page, her bridge) is by `mod.long-ebb.ark_look` and content/stand_ins.json (see below).
 --
@@ -51,41 +55,7 @@ local function camera_at(s, id, place, look, fov)
   return s.new_camera({ id = id, of = rig, at = { 0, 0, 0 }, look = look, fov = fov }), rig
 end
 
--- 1. The ark at Harbour.
-ss.scene3d("ark_at_harbour", options(), function(s)
-  local tug = s.body("tug")
-  s.fade({ to = "black", ticks = 70, out = false })
-  -- The Marrow is on its way in from the first tick to the last: one move in a straight line up her right
-  -- side from 30,000 units astern of the airlock and 18,000 off it to the airlock, nose to her bow as she docks (her crew door, in her left
-  -- side, to the airlock), slowing all the
-  -- way (`out`: 50 units a tick at first, 30 at the cut to her flank, 12 at the cut to the airlock, none as it
-  -- docks), so that nothing jumps or changes pace at the cuts. It is 12,100 units off at the cut to her flank
-  -- and 1,900 at the cut to the airlock. (Its line starts well out from her, to pass outside every box of her
-  -- drive block and her ring.)
-  tug:glow(40)
-  tug:move({ to = { dock = "sys.second.dock", turn = "dock" }, ticks = 1190, ease = "out" })
-  -- Three shots. She lies with her bow toward her sun and her world, so the first is from off her right quarter: all
-  -- of her on the left, her length running to the sun past her bow, the world on the right, and the Marrow coming in
-  -- below, between the two. The camera comes in slowly and the three keep their places. Then her right flank whole,
-  -- the Marrow passing up it, and last the airlock from astern, the sun over her bow and the world beyond as it docks.
-  local ahead = s.spawn({ id = "ahead", model = "ships:tug", shown = false,
-                          at = { of = "sys.second", at = { 8300, 20000, 700 } } })
-  local push, rig = camera_at(s, "push", { of = "sys.second", at = { 23000, -47000, 1000 } }, ahead, 62)
-  rig:move({ to = { of = "sys.second", at = { 21000, -41000, 1500 } }, ticks = 490, ease = "in_out" })
-  s.view(push)
-  s.wait(490)
-  s.view(s.camera("flank"))
-  s.sound("effect.cockpit.ship_hum")
-  s.wait(420)
-  s.view(s.camera("airlock"))
-  tug:glow(10)
-  s.wait(210)
-  tug:glow(0)
-  s.fade({ to = "black", ticks = 70 })
-  s.wait(70)
-end)
-
--- 2. The first departure from Harbour (`args.to`, the system the journey is for, names the compass's mark).
+-- 1. The first departure from Harbour (`args.to`, the system the journey is for, names the compass's mark).
 ss.scene3d("first_departure", options(), function(s, args)
   local tug = s.body("tug")
   s.view(s.camera("airlock"))
@@ -113,7 +83,7 @@ ss.scene3d("first_departure", options(), function(s, args)
   s.wait(105)
 end)
 
--- 3. The first sight of a system (`args.system`). With `args.replaced` the game shows nothing of the tug coming
+-- 2. The first sight of a system (`args.system`). With `args.replaced` the game shows nothing of the tug coming
 -- out (it stands in its cockpit as the scene ends), so the scene shows it all; without, the cockpit shows the rush
 -- falling away after the scene, so the scene ends in the rush.
 ss.scene3d("first_sight", options({ walk_args = { {}, { replaced = true } } }), function(s, args)
@@ -149,7 +119,7 @@ ss.scene3d("first_sight", options({ walk_args = { {}, { replaced = true } } }), 
   s.wait(70)
 end)
 
--- 4. Home to Harbour with a loan aboard.
+-- 3. Home to Harbour with a loan aboard.
 ss.scene3d("home_with_loan", options(), function(s)
   local tug = s.body("tug")
   s.view(s.camera("behind"))
@@ -199,7 +169,7 @@ local function landfall(s, ark, tug)
   s.wait(140)
 end
 
--- 5. Leaving the Shoal (`args.outcome`: "fair_wind", with the Marrow beside her, or "cast_off", alone). The ark and
+-- 4. Leaving the Shoal (`args.outcome`: "fair_wind", with the Marrow beside her, or "cast_off", alone). The ark and
 -- the tug are of the set `ships` at a seventeenth of their size (no set takes the ark at her own), seen as near as
 -- makes them as large; the system's world and sun are in its sky and look the same from anywhere. (The tug keeps well
 -- on the eye's side of her in each shot, clear of her sails and her line: beside her it is a speck.)

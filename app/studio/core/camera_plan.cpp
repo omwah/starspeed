@@ -11,7 +11,7 @@ using json = nlohmann::ordered_json;
 
 namespace {
 
-constexpr double most_point = 32767;
+constexpr double most_point = 4194304;
 constexpr std::string_view prefix = "starspeed.camera_";
 
 plan_point point_of(const json& values, const char* key) {
@@ -96,8 +96,10 @@ std::optional<camera_plan> plan_camera(std::string_view name, const json& values
         out.path = {point_of(values, "from"), point_of(values, "to")};
     if (kind == "pan")
         out.aims = {point_of(values, "from"), point_of(values, "to")};
-    if (kind == "follow")
+    if (values.contains("look_at"))
         out.aims = {point_of(values, "look_at")};
+    if (kind != "follow" && kind != "pan" && values.contains("look_at"))
+        out.handles.emplace_back("look_at", point_of(values, "look_at"));
     return out;
 }
 

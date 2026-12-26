@@ -318,7 +318,8 @@ A camera is a [cinematic view](layouts-cinematic.md)'s record (`at`, `look_at`, 
 `shake`, `avoid_hulls`), measured from a body (`"of": "<id>"`, in the body's own axes, turning with it) or, without
 `of`, from the world itself (its middle, square to its axes). It has no `id`, `label`, `mode`, `for`, `cycle` or
 `auto`: the script chooses when it is shown. Its motion is any of the views' (`fixed`, `orbit`, `drift`, `chase`,
-`flyby`, with their keys), and moves as a view's does in a fight; ticks are the scene's (70 a second).
+`flyby`, with their keys), and moves as a view's does in a fight; ticks are the scene's (70 a second). Its `at`,
+`look_at` and a drift's `to` may be as far off as the world goes, 4194304 units each way.
 
 | Key | Meaning | Default |
 |---|---|---|

@@ -27,9 +27,11 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
 /// Reads one record of the kind `views` lists (a cinematic view): the same keys, ranges and
 /// messages as the file's reader, with `where` for the place the messages name (the file's reader
 /// names `views[2]`). A view alone has no other views to share its `id` with: that is for whoever
-/// keeps it with others.
+/// keeps it with others. `furthest` is the largest number of a place, each way: the file's own
+/// unless a caller whose cameras may stand further off gives another.
 core::result<screens::cinematic_view>
-read_cinematic_view(const nlohmann::json& one, const std::string& file, const std::string& where);
+read_cinematic_view(const nlohmann::json& one, const std::string& file, const std::string& where,
+                    int furthest = 32767);
 
 /// What the game the views are for is like, which the views are judged against.
 struct cinematic_game {

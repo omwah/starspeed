@@ -170,10 +170,12 @@ std::vector<std::string> names_of_set(const s3::set_record& set) {
     return out;
 }
 
-/// Refused where the set file at `path` loses, in `after`, a name that the script of its scene
-/// gives: the script would then not run. (A file the reader does not take is judged when held.)
-core::result<void> keeps_names(const project& pack, const std::string& path,
-                               const std::string& after) {
+/// Refused where the set file `file` loses a name that the script of its scene gives, as `change`
+/// leaves that script: it would then not run. (A file the reader does not take is judged when
+/// held.)
+core::result<void> keeps_names(const project& pack, const file_change& file, const step& change) {
+    const std::string& path = file.path;
+    const std::string& after = *file.after;
     constexpr std::string_view folder = "scenes/3d/", ending = ".json";
     if (!path.starts_with(folder) || !path.ends_with(ending))
         return {};
@@ -192,9 +194,12 @@ core::result<void> keeps_names(const project& pack, const std::string& path,
         scripts->find(path.substr(folder.size(), path.size() - folder.size() - ending.size()));
     if (found == scripts->end())
         return {};
-    const auto script = text_of(pack, found->second.script);
+    auto script = text_of(pack, found->second.script);
     if (!script)
         return std::unexpected(script.error());
+    for (const auto& other : change.changes)
+        if (other.path == found->second.script && other.after)
+            script = *other.after;
     const auto kept = names_of_set(*is);
     for (const auto& name : names_of_set(*was))
         if (std::ranges::find(kept, name) == kept.end() &&
@@ -214,7 +219,7 @@ result hold(studio_session& on, const std::string& command,
     for (auto& [path, text] : after)
         change.changes.push_back({path, std::nullopt, std::move(text)});
     for (const auto& file : change.changes)
-        if (auto ok = keeps_names(on.pack, file.path, *file.after); !ok)
+        if (auto ok = keeps_names(on.pack, file, change); !ok)
             return std::unexpected(ok.error());
     json changed = json::array();
     for (const auto& file : change.changes) {

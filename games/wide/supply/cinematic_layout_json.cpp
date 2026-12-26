@@ -52,7 +52,8 @@ std::string one_of(std::span<const std::string_view> names) {
 /// Reads one record's parts; the first thing that is wrong is kept.
 class record_reader {
 public:
-    explicit record_reader(const std::string& file) : in_(file) {}
+    explicit record_reader(const std::string& file, int furthest = most_place)
+        : in_(file), furthest_(furthest) {}
 
     sequence::json_reader& in() { return in_; }
 
@@ -63,14 +64,14 @@ public:
         const auto at = from.find(key);
         if (at == from.end())
             return needed ? in_.fail(where, quoted(key) + " is needed") : true;
-        const auto fits = [](const json& v) {
-            return sequence::whole_between(v, -most_place, most_place);
+        const auto fits = [this](const json& v) {
+            return sequence::whole_between(v, -furthest_, furthest_);
         };
         if (!at->is_array() || at->size() != 3 || !fits((*at)[0]) || !fits((*at)[1]) ||
             !fits((*at)[2]))
             return in_.fail(where, quoted(key) + " must be three whole numbers from " +
-                                       std::to_string(-most_place) + " to " +
-                                       std::to_string(most_place) + " (x, y, z)");
+                                       std::to_string(-furthest_) + " to " +
+                                       std::to_string(furthest_) + " (x, y, z)");
         out = {(*at)[0].get<int>(), (*at)[1].get<int>(), (*at)[2].get<int>()};
         return true;
     }
@@ -418,6 +419,7 @@ public:
 
 private:
     sequence::json_reader in_;
+    int furthest_;
 };
 
 /// A whole number near the square root of `value` (the largest whose square is not above it).
@@ -461,8 +463,9 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
 }
 
 core::result<screens::cinematic_view>
-read_cinematic_view(const nlohmann::json& one, const std::string& file, const std::string& where) {
-    record_reader r(file);
+read_cinematic_view(const nlohmann::json& one, const std::string& file, const std::string& where,
+                    int furthest) {
+    record_reader r(file, furthest);
     cinematic_view v;
     if (!r.view_alone(one, v, where))
         return std::unexpected(r.in().error());

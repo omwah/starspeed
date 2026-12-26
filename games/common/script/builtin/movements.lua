@@ -15,7 +15,8 @@
 -- A movement with `moves = "camera"` moves the scene's camera and no body. Its `run` is given
 -- (s, camera, p, ticks, later): `camera.new(record)` makes a camera of the scene (a set file's keys),
 -- and `camera.pass(records, ticks, ease)` shows the first and goes through the others in turn over
--- `ticks`. A parameter of type "point" is three whole numbers from -32767 to 32767.
+-- `ticks`. A parameter of type "point" is three whole numbers from -4194304 to
+-- 4194304.
 --
 -- It never waits. A movement starts from where the body is and as it goes, and says how it goes as
 -- it ends (`body:move{..., arrive = velocity}`), so that two joined neither jump nor jerk.
@@ -253,14 +254,18 @@ M.register{
 --
 -- `target` is the body the camera looks at. With `with_target` (the default) the camera's points are
 -- measured from the target along its own axes (right, ahead, up) and ride with it; without, they are
--- places of the world.
+-- places of the world. `look_at`, where it is given, is the point the camera looks at in place of the
+-- target's middle, measured as its other points are. With `level` the picture is level with the
+-- world, not with the target: the points are found from the target as the movement starts, and stay.
 
 local function point(name, x, y, z)
   return { name = name, type = "point", default = { x, y, z } }
 end
 
 local target = { name = "target", type = "body" }
+local look_at = { name = "look_at", type = "point", optional = true }
 local with_target = { name = "with_target", type = "flag", default = true }
+local level = { name = "level", type = "flag", default = false }
 local fov = number("fov", 50, 20, 120)
 local ease = { name = "ease", type = "choice", choices = { "linear", "in", "out", "in_out" }, default = "in_out" }
 
@@ -278,25 +283,45 @@ local function watching(p, at, look_at)
   return record
 end
 
+-- The values with the points named as places of the world, where the movement is `level`; none
+-- where its star system has no such target.
+local function levelled(s, p, names)
+  if not p.level or not p.with_target then return p end
+  local out = {}
+  for key, value in pairs(p) do out[key] = value end
+  out.with_target = false
+  for _, name in ipairs(names) do
+    if p[name] then
+      out[name] = s.where({ of = p.target, at = p[name], optional = true })
+      if not out[name] then return nil end
+    end
+  end
+  return out
+end
+
 local function between(s, camera, p, ticks)
-  camera.pass({ watching(p, p.from), watching(p, p.to) }, ticks, p.ease)
+  p = levelled(s, p, { "from", "to", "look_at" })
+  if p then camera.pass({ watching(p, p.from, p.look_at), watching(p, p.to, p.look_at) }, ticks, p.ease) end
 end
 
 M.register{
   name = "starspeed.camera_hold", version = 1, title = "Hold on a target", moves = "camera",
-  params = { target, point("at", 1800, -2400, 700), with_target, fov },
-  run = function(s, camera, p, ticks) camera.pass({ watching(p, p.at) }, ticks) end,
+  params = { target, point("at", 1800, -2400, 700), look_at, with_target, level, fov },
+  run = function(s, camera, p, ticks)
+    p = levelled(s, p, { "at", "look_at" })
+    if p then camera.pass({ watching(p, p.at, p.look_at) }, ticks) end
+  end,
 }
 
 M.register{
   name = "starspeed.camera_push_in", version = 1, title = "Push in", moves = "camera",
-  params = { target, point("from", 2400, -4800, 1200), point("to", 700, -1400, 350), with_target, fov, ease },
+  params = { target, point("from", 2400, -4800, 1200), point("to", 700, -1400, 350), look_at, with_target, level, fov, ease },
   run = between,
 }
 
 M.register{
   name = "starspeed.camera_pull_back", version = 1, title = "Pull back", moves = "camera",
-  params = { target, point("from", 700, -1400, 350), point("to", 2400, -4800, 1200), with_target, fov, ease },
+  params = { target, point("from", 700, -1400, 350), point("to", 2400, -4800, 1200), look_at, with_target, level, fov, ease },
   run = between,
 }
 

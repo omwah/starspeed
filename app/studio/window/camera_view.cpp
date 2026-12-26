@@ -254,7 +254,7 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
     if (hovered && io.MouseWheel != 0)
         path_view_.distance =
             std::clamp(path_view_.distance * std::pow(0.87, static_cast<double>(io.MouseWheel)),
-                       300.0, 100000.0);
+                       300.0, 4000000.0);
 
     if (path_view_.handle.empty())
         return;

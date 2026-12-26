@@ -244,6 +244,23 @@ TEST(scene3d_set, refuses_what_is_wrong_naming_the_place) {
     }
 }
 
+TEST(scene3d_set, a_camera_may_stand_as_far_off_as_the_world_goes) {
+    const auto read = read_set(R"({"format": 1, "cameras": {"far": {
+        "at": [23000, -4194304, 1000], "look_at": [8300, 40000, 700],
+        "motion": {"kind": "drift", "to": [21000, -41000, 1500], "seconds": 7}}}})",
+                               "s.json");
+    ASSERT_TRUE(read) << read.error().message;
+    const auto& view = read->cameras.front().view;
+    EXPECT_EQ(view.at.y, -4194304);
+    EXPECT_EQ(view.look_at.y, 40000);
+    EXPECT_EQ(view.motion.to.y, -41000);
+    const auto over = read_set(
+        R"({"format": 1, "cameras": {"far": {"at": [0, 4194305, 0]}}})", "s.json");
+    ASSERT_FALSE(over);
+    EXPECT_NE(over.error().message.find("from -4194304 to 4194304"), std::string::npos)
+        << over.error().message;
+}
+
 TEST(scene3d_set, reads_cockpits_in_their_order_and_a_bodys_eye) {
     const auto read = read_set(R"({
       "format": 1,

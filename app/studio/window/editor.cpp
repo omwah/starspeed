@@ -861,6 +861,10 @@ void app::clip_inspector() {
                 std::vector<std::pair<std::string, std::string>> bodies;
                 for (const auto& body : set_.value("bodies", json::array()))
                     bodies.emplace_back(body.value("id", ""), body.value("id", ""));
+                // (And those of its star system that the scene has.)
+                for (const char* id : {"sys.world", "sys.world_still", "sys.second", "sys.sun"})
+                    if (stage_ && stage_->body(id))
+                        bodies.emplace_back(id, id);
                 std::string body = value.is_string() ? value.get<std::string>() : std::string();
                 if ((changed = choice_field(name.c_str(), body, bodies)))
                     value = body;

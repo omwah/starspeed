@@ -27,7 +27,7 @@ ENDING_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "too
                  "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py", "models/tug.glb", "tools/blend.py", "tools/quantise.py",
                  "tools/palette.json"]
 # The sets of the game's 3D scenes, written by hand (a hand-written file names its author).
-SCENES_3D = ("ark_at_harbour", "first_departure", "first_sight", "home_with_loan", "leaving_the_shoal")
+SCENES_3D = ("first_departure", "first_sight", "home_with_loan", "leaving_the_shoal")
 HAND = "hand-written"
 AUTHOR = "the Long Ebb writers"
 SPEAKER_SPRITES = "python3 tools/speaker_sprites.py ."
@@ -222,6 +222,8 @@ def entries():
     # the sets of the game's 3D scenes (scripts/scenes.lua), written by hand
     for n in SCENES_3D:
         out.append(("scenes/3d/%s.json" % n, HAND, "", [], None))
+    # (the first scene is a timeline of starspeed-studio, which a tool makes)
+    out.append(("scenes/3d/ark_at_harbour.json", "tools/opening_scene.py", "python3 tools/opening_scene.py", [], None))
     for n in (1, 2, 3):
         for kind in ("png", "json"):
             out.append(("sprites/bridge_pilot_%d.%s" % (n, kind), "tools/bridge_pilot_sheets.py", PILOTS, PILOT_INPUTS, None))

@@ -231,6 +231,9 @@ std::string timeline_script(const std::string& scene, const json& timeline) {
     body += std::string(table_start) + "{\n";
     body += "  tempo = " + lua_value(timeline.at("tempo")) + ",\n";
     body += "  beats = " + lua_value(timeline.at("beats")) + ",\n";
+    for (const char* key : {"made_by", "made_print"})
+        if (timeline.contains(key))
+            body += "  " + std::string(key) + " = " + lua_value(timeline.at(key)) + ",\n";
     body += "  clips = " + clip_lines(timeline.at("clips"), "  ") + ",\n";
     body += "  patterns = ";
     if (timeline.at("patterns").empty()) {

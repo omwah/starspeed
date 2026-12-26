@@ -125,12 +125,21 @@
         "look": {"description": "A body it aims at, in place of look_at.", "$ref": "#/$defs/body_id"},
         "optional": {"description": "It names a body the star system may not have: where it has not, the camera is not cut to (default false).", "type": "boolean"},
         "cinematic": {"description": "A view of layouts/cinematic.json the camera is made from.", "type": "string"},
-        "at": {"$ref": "cinematic.schema.json#/$defs/point"},
-        "look_at": {"$ref": "cinematic.schema.json#/$defs/point"},
+        "at": {"$ref": "#/$defs/point"},
+        "look_at": {"$ref": "#/$defs/point"},
         "frame": {"enum": ["ship", "ship_and_target"]},
         "roll": {"type": "integer", "minimum": -180, "maximum": 180},
         "fov": {"type": "integer", "minimum": 20, "maximum": 120},
-        "motion": {"$ref": "cinematic.schema.json#/$defs/motion"},
+        "motion": {
+          "description": "A cinematic view's motion; a drift may go as far as the world does.",
+          "anyOf": [
+            {"$ref": "cinematic.schema.json#/$defs/motion"},
+            {"type": "object", "additionalProperties": false, "required": ["kind", "to", "seconds"],
+             "properties": {"kind": {"const": "drift"}, "to": {"$ref": "#/$defs/point"},
+                            "seconds": {"type": "integer", "minimum": 1, "maximum": 120},
+                            "then": {"enum": ["hold", "back", "loop"]}}}
+          ]
+        },
         "shake": {"type": "integer", "minimum": 0, "maximum": 200},
         "avoid_hulls": {"description": "Whether the camera is kept out of every body's hull (default true). The walk refuses a camera that is not and is inside a hull as it comes to be shown.", "type": "boolean"}
       }

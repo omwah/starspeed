@@ -47,6 +47,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `check` | what `starspeed-pack check` says of the pack |
 | `movement.list`, `sound.list` | the movements and the values each takes; the pack's sounds and tunes |
 | `timeline.new`, `timeline.show`, `timeline.set` | a new [timeline scene](#timeline-scenes); its clips; its tempo and length |
+| `timeline.made` | marks a timeline as made by [a program](#scenes-made-by-a-program) |
 | `clip.add`, `clip.set`, `clip.remove` | a clip of a timeline: a movement, a camera shot, a sound, music or a pattern's use |
 | `pattern.add`, `pattern.set`, `pattern.copy`, `pattern.remove` | patterns: clips used in several places |
 | `render` | the picture of a scene or a room after a tick, or after each of several |
@@ -231,16 +232,18 @@ cut may fall inside it, and the camera stays where the movement left it until th
 
 | Movement | What the camera does | Its values beside `target` |
 |---|---|---|
-| `starspeed.camera_hold` | stands and keeps its eye on the target | `at` |
-| `starspeed.camera_push_in` | goes from `from` to `to`, looking at the target | `from`, `to`, `ease` |
-| `starspeed.camera_pull_back` | the same, set out going away | `from`, `to`, `ease` |
+| `starspeed.camera_hold` | stands and keeps its eye on the target | `at`, `look_at`, `level` |
+| `starspeed.camera_push_in` | goes from `from` to `to`, looking at the target | `from`, `to`, `look_at`, `level`, `ease` |
+| `starspeed.camera_pull_back` | the same, set out going away | `from`, `to`, `look_at`, `level`, `ease` |
 | `starspeed.camera_pan` | stands at `at` and turns from the point `from` to the point `to` | `at`, `from`, `to`, `ease` |
 | `starspeed.camera_orbit` | goes round the target | `degrees`, `start` (0 ahead of it, 180 behind), `radius`, `height`, `ease` |
 | `starspeed.camera_follow` | keeps a place behind or beside the target, late by `lag` hundredths of a second | `at`, `look_at`, `lag` |
 
-All have `fov` (degrees across). A point is three whole numbers from -32767 to 32767: right, ahead and up of the
-target, riding with it as it turns. With `with_target` false (every movement but `follow`) the points are the
-world's.
+All have `fov` (degrees across). A point is three whole numbers from -4194304 to 4194304: right, ahead and up
+of the target, riding with it as it turns. With `with_target` false (every movement but `follow`) the points are the
+world's. The first three look at the target's middle, or at the point `look_at` where it is given. With `level` true they
+are level with the world and not with a target that leans: their points are found from the target as the clip starts, and
+do not ride with it after that. The target may be a body of the scene's star system, such as `sys.second`.
 
 ```
 starspeed-studio my-pack clip.add scene=fly_by clip='{"at": 0, "beats": 8, "kind": "camera_move",
@@ -254,6 +257,19 @@ raise or lower it; drag with the right button to turn the view, and use the whee
 *Show the camera's path from outside*, or play the scene, to see what the camera sees. The inspector shows the same
 path from above and from the side, with the same circles. A pack's own camera movements (`moves = "camera"`) play
 and have their form, but no path is drawn for them.
+
+### Scenes made by a program
+
+A script of your own may make a timeline scene by these commands, and make it again when it changes: it begins with
+`timeline.new scene=NAME made_by=tools/my_scene.py` and ends with `timeline.made scene=NAME`, best in one `session`
+with one `save` at the end. `timeline.made` keeps a fingerprint of the timeline and its set file in the scene's script.
+
+The scene can then be opened in the window and changed as any other. From then on `timeline.show` answers `"edited":
+true`, and `timeline.new` with the same `made_by` refuses to begin the scene again, so that the changes are not lost.
+With `replace=true` it begins it again and they are lost (`undo` brings them back, a step at a time). A scene's script
+changed by hand outside the studio is never written over.
+
+The Long Ebb's first scene is made so, by [its own script](../../../games/long_ebb/tools/opening_scene.py).
 
 ## Rooms
 

@@ -596,8 +596,8 @@ TEST(StudioTimeline, CameraMovementsAreClipsAndWhatCannotPlayIsRefused) {
     says(camera_clip(30, 1, "starspeed.fly_to", {{"to", {0, 0, 0}}}), "goes in a move clip");
     says(move_clip(28, 2, "starspeed.camera_hold", {{"target", "tug"}}), "camera_move clip");
     says(camera_clip(30, 1, "starspeed.camera_hold", json::object()), "needs a value for 'target'");
-    says(camera_clip(30, 1, "starspeed.camera_hold", {{"target", "tug"}, {"at", {40000, 0, 0}}}),
-         "from -32767 to 32767");
+    says(camera_clip(30, 1, "starspeed.camera_hold", {{"target", "tug"}, {"at", {5000000, 0, 0}}}),
+         "from -4194304 to 4194304");
 
     const json movements = run(on, "movement.list", json::object())["movements"];
     int cameras = 0;
@@ -626,7 +626,13 @@ TEST(StudioTimeline, ACameraMovementEndsWhereItsPathSaysItDoes) {
         {"starspeed.camera_push_in",
          {{"target", "tug"}, {"from", {900, -2000, 500}}, {"to", {300, -700, 200}}}},
         {"starspeed.camera_orbit",
-         {{"target", "tug"}, {"degrees", 90}, {"start", 180}, {"radius", 900}, {"height", 250}}}};
+         {{"target", "tug"}, {"degrees", 90}, {"start", 180}, {"radius", 900}, {"height", 250}}},
+        // (Looking beside the target, from further off than a cockpit's own views may stand.)
+        {"starspeed.camera_push_in",
+         {{"target", "tug"},
+          {"from", {9000, -47000, 500}},
+          {"to", {8000, -41000, 200}},
+          {"look_at", {300, 200, 0}}}}};
     int number = 0;
     for (const auto& [name, params] : tried) {
         const std::string scene = "end_" + std::to_string(++number);
@@ -647,7 +653,11 @@ TEST(StudioTimeline, ACameraMovementEndsWhereItsPathSaysItDoes) {
         run(on, "scene.set_camera",
             {{"scene", scene},
              {"id", "there"},
-             {"values", {{"of", "tug"}, {"at", at}, {"look", "tug"}, {"fov", 50}}}});
+             {"values",
+              {{"of", "tug"},
+               {"at", at},
+               {"look_at", params.value("look_at", json{0, 0, 0})},
+               {"fov", 50}}}});
         json clip = camera_clip(0, 4, name, params);
         run(on, "clip.add", {{"scene", scene}, {"clip", clip}});
         run(on, "clip.add",
@@ -663,6 +673,39 @@ TEST(StudioTimeline, ACameraMovementEndsWhereItsPathSaysItDoes) {
         EXPECT_FALSE(moved.empty());
         EXPECT_EQ(moved, slurp(work / (scene + "there.png"))) << name;
     }
+}
+
+// A level camera looks at a body that lies on its side as one of the world does, and one that is not
+// lies over with it.
+TEST(StudioTimeline, ALevelCameraIsLevelWithTheWorld) {
+    const fs::path work = fresh("timeline_camera_level");
+    auto on = opened(work);
+    run(on, "timeline.new", {{"scene", "lying"}, {"beats", 12}});
+    run(on, "scene.set_body",
+        {{"scene", "lying"},
+         {"id", "tug"},
+         {"values", {{"model", "ships:courier"}, {"turn", {0, 0, 90}}}}});
+    run(on, "scene.set_camera",
+        {{"scene", "lying"},
+         {"id", "there"},
+         {"values", {{"at", {0, -2000, 0}}, {"look", "tug"}, {"fov", 50}}}});
+    for (const bool level : {true, false})
+        run(on, "clip.add",
+            {{"scene", "lying"},
+             {"clip", camera_clip(level ? 0 : 4, 4, "starspeed.camera_hold",
+                                  {{"target", "tug"}, {"at", {0, -2000, 0}}, {"level", level}})}});
+    run(on, "clip.add",
+        {{"scene", "lying"}, {"clip", {{"at", 8}, {"kind", "camera"}, {"camera", "there"}}}});
+    run(on, "save");
+    const auto drawn = [&](int tick) {
+        const fs::path out = work / (std::to_string(tick) + ".png");
+        run(on, "render", {{"scene", "lying"}, {"tick", tick}, {"out", out.string()}});
+        return slurp(out);
+    };
+    const std::string world = drawn(350);
+    EXPECT_FALSE(world.empty());
+    EXPECT_EQ(drawn(70), world);
+    EXPECT_NE(drawn(210), world);
 }
 
 TEST(StudioTimeline, AHandleOfACameraPathChangesTheMovementsValues) {
@@ -682,6 +725,78 @@ TEST(StudioTimeline, AHandleOfACameraPathChangesTheMovementsValues) {
                                                {0, -500, 0}, false);
     EXPECT_EQ(end, (json{{"degrees", 360}}));
     EXPECT_FALSE(studio::plan_camera("mine.swoop", orbit, {0, 0, 0}));
+    // The point looked at is one to take where the clip gives it.
+    EXPECT_EQ(studio::plan_camera("starspeed.camera_push_in", values, {0, 0, 0})->handles.size(),
+              2u);
+    json aimed = values;
+    aimed["look_at"] = {50000, 0, 10};
+    const auto plan = studio::plan_camera("starspeed.camera_push_in", aimed, {0, 0, 0});
+    ASSERT_EQ(plan->handles.size(), 3u);
+    EXPECT_EQ(plan->aims, (std::vector<studio::plan_point>{{50000, 0, 10}}));
+    EXPECT_EQ(studio::move_camera_point("starspeed.camera_push_in", aimed, {0, 0, 0}, "look_at",
+                                        {60000, 5, 0}, false),
+              (json{{"look_at", {60000, 5, 10}}}));
+}
+
+// A program that makes a scene by the commands may make it again, and not over a person's changes.
+TEST(StudioTimeline, AProgramMakesItsSceneAgainUnlessSomebodyChangedIt) {
+    const fs::path work = fresh("timeline_made");
+    auto on = opened(work);
+    const json begin{{"scene", "made"}, {"beats", 8}, {"made_by", "tools/made.py"}};
+    const auto make = [&](json with) {
+        with.update(begin);
+        run(on, "timeline.new", with);
+        run(on, "scene.set_body",
+            {{"scene", "made"}, {"id", "tug"}, {"values", {{"model", "ships:courier"}}}});
+        run(on, "clip.add",
+            {{"scene", "made"}, {"clip", move_clip(0, 4, "starspeed.stop", json::object())}});
+        run(on, "timeline.made", {{"scene", "made"}});
+        run(on, "save");
+    };
+    const auto files = [&] {
+        return slurp(work / "pack/scripts/studio/made.lua") +
+               slurp(work / "pack/scenes/3d/made.json");
+    };
+    make(json::object());
+    const std::string first = files();
+    EXPECT_EQ(run(on, "timeline.show", {{"scene", "made"}})["edited"], false);
+    make(json::object());
+    EXPECT_EQ(files(), first);
+
+    // A change of a clip, and one of the set file alone.
+    const std::vector<std::pair<std::string, json>> changes{
+        {"timeline.set", {{"scene", "made"}, {"beats", 9}}},
+        {"scene.set_body",
+         {{"scene", "made"}, {"id", "tug"}, {"values", {{"at", {0, 500, 0}}}}}}};
+    for (const auto& [command, args] : changes) {
+        run(on, command, args);
+        run(on, "save");
+        const std::string changed = files();
+        EXPECT_NE(changed, first);
+        EXPECT_EQ(run(on, "timeline.show", {{"scene", "made"}})["edited"], true) << command;
+        const std::string why = refused(on, "timeline.new", begin);
+        EXPECT_NE(why.find("was changed after tools/made.py made it"), std::string::npos) << why;
+        EXPECT_EQ(files(), changed);
+        make({{"replace", true}});
+        EXPECT_EQ(files(), first) << command;
+    }
+
+    // Another program's scene, a person's, and a script changed by hand.
+    json other = begin;
+    other["made_by"] = "tools/other.py";
+    EXPECT_NE(refused(on, "timeline.new", other).find("did not make it"), std::string::npos);
+    run(on, "timeline.new", {{"scene", "mine"}});
+    EXPECT_NE(refused(on, "timeline.made", {{"scene", "mine"}}).find("not begun by a program"),
+              std::string::npos);
+    refused(on, "timeline.new", {{"scene", "mine"}, {"made_by", "tools/made.py"}});
+    refused(on, "timeline.new", {{"scene", "new"}, {"replace", true}});
+    run(on, "save");
+    put(work / "pack/scripts/studio/made.lua",
+        slurp(work / "pack/scripts/studio/made.lua") + "-- mine\n");
+    auto later = opened(work);
+    json over = begin;
+    over["replace"] = true;
+    EXPECT_NE(refused(later, "timeline.new", over).find("changed by hand"), std::string::npos);
 }
 
 TEST(StudioTimeline, EveryKindOfClipPlaysAndAChoiceHoldsTheTimeline) {

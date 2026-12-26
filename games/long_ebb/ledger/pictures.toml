@@ -1173,15 +1173,6 @@ sha256 = "af8462887e47c6357138e723f756f63ade2f13c3df668b0fda643388bf7971d7"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/3d/ark_at_harbour.json"
-generator = "hand-written"
-author = "the Long Ebb writers"
-command = ""
-inputs = []
-sha256 = "d418a64403324eff78b2b5138ab5316c4c815e18b1fff7c3a2df17c39e25e6a0"
-licence = "CC0-1.0"
-
-[[file]]
 path = "scenes/3d/first_departure.json"
 generator = "hand-written"
 author = "the Long Ebb writers"
@@ -1215,6 +1206,14 @@ author = "the Long Ebb writers"
 command = ""
 inputs = []
 sha256 = "107a1814c6af4bdca35c5236bda6eb737694933cdeb5505f8f310dd5efa1a813"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/3d/ark_at_harbour.json"
+generator = "tools/opening_scene.py"
+command = "python3 tools/opening_scene.py"
+inputs = []
+sha256 = "3a1fe70a81dc8251471ef2fd95d573d30b053bb77fd252d3b9bfea079b1d3e71"
 licence = "CC0-1.0"
 
 [[file]]

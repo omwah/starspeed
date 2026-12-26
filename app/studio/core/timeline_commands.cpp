@@ -2,6 +2,7 @@
 // (timeline_script.h) and `starspeed.timeline` plays. Every change is judged whole, against the
 // scene's set, the movements and the pack's sounds, before it is held.
 
+#include "core/sha256.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/command_table.h"
 #include "studio/core/movements.h"
@@ -16,6 +17,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -34,7 +36,7 @@ constexpr double most_beats = 4000;
 /// How long a new scene is, in beats: ten seconds at 120 beats a minute.
 constexpr double new_beats = 20;
 /// Each number of a camera movement's point, either way (a camera record's own limit).
-constexpr std::int64_t most_point = 32767;
+constexpr std::int64_t most_point = s3::ceilings::place;
 
 std::unexpected<core::error> refuse(std::string why) {
     return core::fail(core::errc::invalid, std::move(why));
@@ -212,7 +214,7 @@ core::result<void> judge_params(const world& w, const std::string& who, const js
                     return at >= -most_point && at <= most_point;
                 }))
                 return refuse(who + ": '" + key +
-                              "' must be three whole numbers from -32767 to 32767, such as "
+                              "' must be three whole numbers from -4194304 to 4194304, such as "
                               "[0, -2400, 600].");
         } else if (auto ok = judge_place(w, who, key, value); !ok) {
             return ok;
@@ -839,6 +841,55 @@ std::int64_t free_row(const json& clips, const json& clip) {
             return row;
 }
 
+// ---- timelines another program made ----------------------------------------------------------
+
+/// The fingerprint of the timeline and its scene's set file: of their values, not their layout.
+core::result<std::string> print_of(const project& pack, const std::string& scene, json timeline) {
+    const auto text = text_of(pack, s3::set_path(scene));
+    if (!text)
+        return std::unexpected(text.error());
+    const auto set = nlohmann::json::parse(*text, nullptr, false);
+    timeline.erase("made_print");
+    const std::string whole = nlohmann::json(timeline).dump() + "\n" + set.dump();
+    return core::sha256_hex(
+        std::span(reinterpret_cast<const std::uint8_t*>(whole.data()), whole.size()));
+}
+
+/// Whether the timeline or its set file is no longer as the program that made it left it.
+core::result<bool> edited_since_made(const project& pack, const std::string& scene,
+                                     const json& timeline) {
+    const auto print = print_of(pack, scene, timeline);
+    if (!print)
+        return std::unexpected(print.error());
+    return timeline.value("made_print", json()) != json(*print);
+}
+
+/// Whether timeline.new may start the scene `scene`, whose script is there, over for the program
+/// `made_by`: what a person did to it since is given up only where `replace` says so.
+core::result<void> may_make_again(const project& pack, const std::string& scene,
+                                  const std::string& made_by, bool replace) {
+    const auto timeline = timeline_of(pack, scene);
+    if (!timeline)
+        return std::unexpected(timeline.error());
+    if (replace)
+        return {};
+    const std::string script = script_path(scene);
+    if (timeline->value("made_by", std::string()) != made_by)
+        return refuse("The pack already has " + script + ", and " + made_by +
+                      " did not make it. Nothing was changed. Choose another name for the scene, or "
+                      "give replace=true to put a new timeline in its place.");
+    const auto edited = edited_since_made(pack, scene, *timeline);
+    if (!edited)
+        return std::unexpected(edited.error());
+    if (*edited)
+        return refuse("The scene '" + scene + "' was changed after " + made_by +
+                      " made it, in " + script + " or " + s3::set_path(scene) +
+                      ". Nothing was changed, so that those changes are kept. Give replace=true to "
+                      "lose them and make the scene again, or make it under another name to "
+                      "compare the two.");
+    return {};
+}
+
 // ---- the commands ----------------------------------------------------------------------------
 
 std::string text_arg(const json& args, const char* key) {
@@ -853,6 +904,13 @@ const char* const new_set =
 
 result new_timeline(studio_session& on, const std::string& command, const json& args) {
     const std::string scene = text_arg(args, "scene"), from = text_arg(args, "from");
+    const std::string made_by = text_arg(args, "made_by");
+    const bool replace = args.value("replace", false);
+    if (replace && made_by.empty())
+        return refuse("'replace' is for a program that makes a scene again, which says who it is "
+                      "with 'made_by', for example made_by=tools/my_scene.py replace=true.");
+    if (made_by.size() > 200)
+        return refuse("'made_by' must be at most 200 letters, for example tools/my_scene.py.");
     for (const std::string& name : {scene, from.empty() ? scene : from})
         if (auto ok = named(name, "a scene"); !ok)
             return std::unexpected(ok.error());
@@ -865,14 +923,19 @@ result new_timeline(studio_session& on, const std::string& command, const json& 
     const auto had_set = on.pack.read(set);
     if (!had_script || !had_set)
         return std::unexpected(!had_script ? had_script.error() : had_set.error());
-    if (*had_script)
+    const bool again = had_script->has_value() && !made_by.empty();
+    if (*had_script && !again)
         return refuse("The pack already has " + script +
                       ". Choose another name for the new scene.");
+    if (again)
+        if (auto ok = may_make_again(on.pack, scene, made_by, replace); !ok)
+            return std::unexpected(ok.error());
     const auto listed = run_command(on, "pack.list", {{"kind", "scenes"}});
     if (!listed)
         return std::unexpected(listed.error());
     for (const auto& one : (*listed)["scenes"])
-        if (one.value("name", std::string()) == scene && one.contains("script"))
+        if (one.value("name", std::string()) == scene && one.contains("script") &&
+            one["script"] != script)
             return refuse("The script " + one["script"].get<std::string>() +
                           " already registers a scene named '" + scene +
                           "'. To put it on a timeline, make a copy under another name: "
@@ -881,7 +944,7 @@ result new_timeline(studio_session& on, const std::string& command, const json& 
     std::vector<std::pair<std::string, std::string>> files;
     std::string set_text;
     if (!from.empty()) {
-        if (*had_set)
+        if (*had_set && !again)
             return refuse("The pack already has " + set +
                           ". Choose another name, or leave 'from' "
                           "out to make a timeline for the set that is there.");
@@ -890,7 +953,7 @@ result new_timeline(studio_session& on, const std::string& command, const json& 
             return std::unexpected(copied.error());
         set_text = *copied;
         files.emplace_back(set, set_text);
-    } else if (*had_set) {
+    } else if (*had_set && !again) {
         set_text = **had_set;
     } else {
         set_text = new_set;
@@ -903,6 +966,8 @@ result new_timeline(studio_session& on, const std::string& command, const json& 
                   {"beats", args.contains("beats") ? args["beats"] : json(beats_value(new_beats))},
                   {"clips", json::array()},
                   {"patterns", json::object()}};
+    if (!made_by.empty())
+        timeline["made_by"] = made_by;
     if (!read->cameras.empty())
         timeline["clips"].push_back(
             {{"id", 1}, {"at", 0}, {"kind", "camera"}, {"camera", read->cameras.front().id}});
@@ -1017,6 +1082,24 @@ result change_pattern(studio_session& on, const std::string& command, const json
     return hold_timeline(on, command, scene, *timeline);
 }
 
+/// Marks the scene as it is now as what the program that makes it made.
+result mark_made(studio_session& on, const std::string& command, const json& args) {
+    const std::string scene = text_arg(args, "scene");
+    auto timeline = timeline_of(on.pack, scene);
+    if (!timeline)
+        return timeline;
+    if (!timeline->contains("made_by"))
+        return refuse("The scene '" + scene +
+                      "' was not begun by a program. A program begins one with the command "
+                      "timeline.new and 'made_by', its own name, for example "
+                      "made_by=tools/my_scene.py.");
+    auto print = print_of(on.pack, scene, *timeline);
+    if (!print)
+        return std::unexpected(print.error());
+    (*timeline)["made_print"] = std::move(*print);
+    return hold_timeline(on, command, scene, *timeline);
+}
+
 result change_timeline(studio_session& on, const std::string& command, const json& args) {
     const std::string scene = text_arg(args, "scene");
     auto timeline = timeline_of(on.pack, scene);
@@ -1061,13 +1144,22 @@ void add_timeline_commands(std::vector<command>& all) {
                    }});
     all.push_back({"timeline.show",
                    false,
-                   "the clips and patterns of a timeline scene",
+                   "the clips and patterns of a timeline scene, and whether one a program made was "
+                   "changed since",
                    {scene},
                    [](studio_session& on, const std::string&, const json& a) -> result {
-                       auto timeline = timeline_of(on.pack, text_arg(a, "scene"));
+                       const std::string name = text_arg(a, "scene");
+                       auto timeline = timeline_of(on.pack, name);
                        if (!timeline)
                            return timeline;
-                       return json{{"timeline", std::move(*timeline)}};
+                       json out{{"timeline", *timeline}};
+                       if (timeline->contains("made_by")) {
+                           const auto edited = edited_since_made(on.pack, name, *timeline);
+                           if (!edited)
+                               return std::unexpected(edited.error());
+                           out["edited"] = *edited;
+                       }
+                       return out;
                    }});
     all.push_back({"timeline.new",
                    true,
@@ -1076,8 +1168,18 @@ void add_timeline_commands(std::vector<command>& all) {
                    {scene,
                     {"from", type::text, false, "a scene whose set file is copied"},
                     {"tempo", type::whole, false, "beats a minute (120)"},
-                    {"beats", type::any, false, "how long it lasts, in beats (20)"}},
+                    {"beats", type::any, false, "how long it lasts, in beats (20)"},
+                    {"made_by", type::text, false,
+                     "the program that makes the scene, which may make it again"},
+                    {"replace", type::flag, false,
+                     "makes it again though it was changed since, losing the changes"}},
                    new_timeline});
+    all.push_back({"timeline.made",
+                   true,
+                   "says that the scene is now as the program that makes it wants it: a change "
+                   "after this is a person's",
+                   {scene},
+                   mark_made});
     all.push_back({"timeline.set",
                    true,
                    "changes the tempo or the length",

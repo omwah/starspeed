@@ -16,7 +16,9 @@ namespace starspeed::studio {
 std::string timeline_script(const std::string& scene, const nlohmann::ordered_json& timeline);
 
 /// The timeline of a script `timeline_script` wrote; none for any other script. Every timeline
-/// read has `tempo`, `beats`, `clips` (a list) and `patterns` (an object).
+/// read has `tempo`, `beats`, `clips` (a list) and `patterns` (an object); one that another program
+/// made by the studio's commands also has `made_by`, that program's name, and `made_print`, the
+/// fingerprint of what it made.
 std::optional<nlohmann::ordered_json> read_timeline_script(std::string_view script);
 
 /// `value` as Lua text on one line.
