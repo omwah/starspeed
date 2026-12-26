@@ -245,12 +245,18 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         if (!window.glass.empty()) {
             const auto glass = self->stood_in(self->content_->stood_in().pictures, window.glass);
             one.glass = self->content_->picture(glass);
-            std::string wrong = one.glass ? room::mask_fault(window, *one.glass)
-                                          : "the game has no picture pictures/" + glass + ".png";
-            if (!wrong.empty()) {
-                why = room::set_path(script->options().set.value_or(room_name)) + ": the window '" +
-                      window.id + "': 'glass' " +
-                      (one.glass ? "\"" + glass + "\": " : std::string()) + wrong;
+            const auto at = room::set_path(script->options().set.value_or(room_name)) +
+                            ": the window '" + window.id + "': ";
+            if (!one.glass) {
+                why = at + "its 'glass' names the picture pictures/" + glass +
+                      ".png, which the game has not. A picture of the pack is accepted (for "
+                      "example \"glass_ahead\", which is pictures/glass_ahead.png), or no 'glass' "
+                      "for a pane that is all glass.";
+                return nullptr;
+            }
+            if (const auto wrong = room::mask_fault(window, *one.glass); !wrong.empty()) {
+                why = at + "its 'glass' picture pictures/" + glass + ".png cannot be used: " +
+                      wrong + ".";
                 return nullptr;
             }
         }

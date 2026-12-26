@@ -56,8 +56,13 @@ public:
         return keys(in, std::span<const std::string_view>(known.begin(), known.size()), where);
     }
     bool keys(const json& in, std::span<const std::string_view> known, const std::string& where) {
-        if (!in.is_object())
-            return fail(where, "must be an object");
+        if (!in.is_object()) {
+            std::string all;
+            for (const auto key : known)
+                all += (all.empty() ? "'" : ", '") + std::string(key) + "'";
+            return fail(where, "must be an object, written between { and }, which may have " + all +
+                                   ", for example {}.");
+        }
         for (const auto& [key, value] : in.items())
             if (std::ranges::find(known, std::string_view(key)) == known.end())
                 return fail(where, "there is nothing called '" + key + "'");
@@ -936,6 +941,11 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     }
     if (const auto h = at.find("hoist"); h != at.end()) {
         cockpit_layout::hoist_place p;
+        if (!h->is_object())
+            return in.fail("hoist", "must be an object with the hoist's place in the cockpit's "
+                                    "picture and the room it goes to, for example {\"area\": "
+                                    "{\"x\": 12, \"y\": 220, \"w\": 26, \"h\": 40}, "
+                                    "\"room\": \"hold\"}.");
         if (!in.keys(*h, {"area", "room", "entry"}, "hoist"))
             return false;
         const auto named = [&](const char* key, bool needed, std::string& out) {

@@ -3014,6 +3014,14 @@ TEST(cockpit_layout, the_hoist_is_read_back_as_written_and_a_wrong_one_is_refuse
         EXPECT_NE(read.error().message.find("for example"), std::string::npos)
             << read.error().message;
     }
+    auto number = nlohmann::json::parse(text);
+    number["hoist"] = 3;
+    const auto no_object =
+        games::screens::read_cockpit_layout(number.dump(), "layouts/cockpit.json");
+    ASSERT_FALSE(no_object);
+    EXPECT_NE(no_object.error().message.find("hoist: must be an object with the hoist's place"),
+              std::string::npos)
+        << no_object.error().message;
     auto outside = nlohmann::json::parse(text);
     outside["hoist"]["area"]["x"] = 5000;
     const auto read = games::screens::read_cockpit_layout(outside.dump(), "layouts/cockpit.json");

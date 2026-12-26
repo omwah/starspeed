@@ -1211,3 +1211,18 @@ TEST(room_exits, the_new_display_page_stands_the_same_with_a_window_and_without)
             EXPECT_EQ(lines[i], without[i]) << i;
     }
 }
+
+TEST(room_exits, a_window_whose_glass_is_no_picture_is_refused_in_full_sentences) {
+    const auto pack = copy_of("glass");
+    replace_in(pack / "rooms/store_room.json", R"("format": 3,)",
+               R"("format": 4, "windows": [{"id": "ahead", "wide": 60, "glass": "no_such",
+                  "corners": [[10, 10], [50, 10], [50, 30], [10, 30]]}],)");
+    store_run w("glass", pack, "store.input", 0);
+    ASSERT_TRUE(w.walk);
+    std::string why;
+    EXPECT_FALSE(w.run.game->make_room("store_room", "", why, {"hall", 0, nullptr}));
+    EXPECT_NE(why.find("the window 'ahead': its 'glass' names the picture pictures/no_such.png, "
+                       "which the game has not. A picture of the pack is accepted"),
+              std::string::npos)
+        << why;
+}

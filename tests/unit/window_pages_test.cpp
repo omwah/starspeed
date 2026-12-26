@@ -1546,6 +1546,15 @@ TEST(window_pages, the_new_menus_colours_are_a_scheme_by_name_or_the_packs_own) 
     wrong.erase("edge");
     EXPECT_NE(refused(nlohmann::json{{"colours", wrong}}.dump()).find("'edge' is missing"),
               std::string::npos);
+    for (const auto& bad : {nlohmann::json(3), nlohmann::json{1, 2}, nlohmann::json{1, 2, 300}}) {
+        wrong = colours;
+        wrong["text"] = bad;
+        EXPECT_NE(refused(nlohmann::json{{"colours", wrong}}.dump())
+                      .find("'text' must be a colour written as [red, green, blue], three whole "
+                            "numbers from 0 to 255, for example [220, 180, 90]."),
+                  std::string::npos)
+            << bad;
+    }
     EXPECT_NE(refused(R"({"theme": {"buton": 3}})").find("no colour called 'buton'"),
               std::string::npos);
     EXPECT_NE(refused(R"({"theme": {"text": -1}})"), "(read)"); // (words are always drawn)

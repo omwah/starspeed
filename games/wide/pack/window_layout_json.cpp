@@ -270,7 +270,16 @@ bool read_menu_controls(sequence::json_reader& read, const nlohmann::json& in,
                 return read.fail(inside, "'" + std::string(c.name) +
                                              "' is missing: a scheme has all the colours " + all +
                                              ", each [red, green, blue] from 0 to 255");
-            if (!numbers(read, own->at(std::string(c.name)), 3, colour, c.name, inside, got))
+            const auto& given = own->at(std::string(c.name));
+            if (!given.is_array() || given.size() != 3 ||
+                !std::ranges::all_of(given, [](const nlohmann::json& n) {
+                    return sequence::whole_between(n, colour[0], colour[1]);
+                }))
+                return read.fail(inside, "'" + std::string(c.name) +
+                                             "' must be a colour written as [red, green, blue], "
+                                             "three whole numbers from 0 to 255, for example "
+                                             "[220, 180, 90].");
+            if (!numbers(read, given, 3, colour, c.name, inside, got))
                 return false;
             colours.*c.colour = {static_cast<std::uint8_t>(got[0]),
                                  static_cast<std::uint8_t>(got[1]),
