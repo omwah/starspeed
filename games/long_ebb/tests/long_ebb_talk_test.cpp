@@ -591,12 +591,13 @@ void write_picture(const std::string& file, const auto& picture) {
 
 } // namespace
 
-TEST(long_ebb_talk, a_new_game_opens_the_wardens_talk_and_leaving_it_ends_the_talk) {
+TEST(long_ebb_talk, a_new_game_begins_on_the_bridge_with_the_wardens_talk_in_the_room) {
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_new_game");
     ASSERT_TRUE(game.begin());
-    ASSERT_EQ(game.walk->screen_name(), "talk");
-    ASSERT_NE(game.talk(), nullptr);
+    ASSERT_EQ(game.walk->screen_name(), "room.bridge");
+    ASSERT_TRUE(to_the_brief(*game.walk, *game.run.session));
+    EXPECT_EQ(game.walk->screen_name(), "room.bridge") << "the talk is in the room, on no page";
     game.walk->run_ticks(6);
     const auto& picture = game.walk->picture();
     EXPECT_EQ(picture.width, 1920);
@@ -604,11 +605,14 @@ TEST(long_ebb_talk, a_new_game_opens_the_wardens_talk_and_leaving_it_ends_the_ta
     // A picture to look at, written only where a person asks for it.
     if (const char* file = std::getenv("EBB_TALK_PREVIEW"))
         write_picture(file, picture);
-    EXPECT_GT(option_count(game.talk()->runner()), 0u);
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     EXPECT_EQ(game.walk->screen_name(), "cockpit")
         << "the cockpit, not the chart nor the menu the new game was started from";
     EXPECT_EQ(game.view().vars()["species.5.met"], 1);
+    const auto* const cockpit =
+        dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    ASSERT_NE(cockpit, nullptr);
+    EXPECT_TRUE(cockpit->docked_at().has_value()) << "the tug lies docked at the ark";
     // The chart is one key (N) from that cockpit.
     ASSERT_TRUE(press(*game.walk, "key:n"));
     game.walk->run_ticks(10);
@@ -619,7 +623,7 @@ TEST(long_ebb_talk, each_people_opens_its_own_scene_and_each_picture_is_differen
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_scenes");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     ASSERT_EQ(game.walk->screen_name(), "cockpit");
     std::set<std::uint64_t> pictures;
     for (const auto& who : speakers) {
@@ -789,7 +793,8 @@ TEST(long_ebb_talk, each_speaker_talks_while_a_nodes_words_come_up_and_rests_aft
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_speakers");
     ASSERT_TRUE(game.begin());
-    // (The Warden's talk is open: a new game begins with it.)
+    ASSERT_TRUE(warden_page(*game.walk, *game.run.session, *game.run.game));
+    // (The Warden's talk is on its own page, as a call would have it.)
     int again = 0;
     for (const int number : {5, 2, 3, 4}) {
         const auto& who = *std::ranges::find(speakers, number, &speaker::number);
@@ -859,6 +864,7 @@ TEST(long_ebb_talk, a_speaker_plays_the_same_frames_at_the_same_ticks_every_time
         talk_game game(run == 0 ? "starspeed_long_ebb_talk_same_a"
                                 : "starspeed_long_ebb_talk_same_b");
         ASSERT_TRUE(game.begin());
+        ASSERT_TRUE(warden_page(*game.walk, *game.run.session, *game.run.game));
         const auto* const view = game.talk()->speaker_sprite();
         ASSERT_NE(view, nullptr);
         auto& frames = played.emplace_back();
@@ -882,6 +888,7 @@ TEST(long_ebb_talk, pictures_of_each_speaker_talking_and_resting_where_asked) {
     const char* dir = std::getenv("EBB_SPEAKER_GAME");
     talk_game game("starspeed_long_ebb_talk_shots", dir && *dir ? std::string(dir) : game_dir);
     ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(warden_page(*game.walk, *game.run.session, *game.run.game));
     std::ofstream hashes(std::string(folder) + "/hashes.txt");
     for (const int number : {5, 2, 3, 4}) {
         const std::string name = std::ranges::find(speakers, number, &speaker::number)->name;
@@ -906,7 +913,7 @@ TEST(long_ebb_talk, a_talk_names_the_trade_page_and_the_offers_table_is_the_game
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_trade");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     const auto result = act(game, 2, "trade", "");
     EXPECT_TRUE(result.handled);
     EXPECT_EQ(result.follow_up, "trade");
@@ -922,7 +929,7 @@ TEST(long_ebb_talk, where_says_where_the_talk_is_the_day_and_what_the_tug_holds)
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_where");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     auto& vars = game.view().vars();
     EXPECT_TRUE(act(game, 5, "ebb", "where").handled);
     EXPECT_EQ(vars["ebb.place"], 1) << "at Harbour with the Warden";
@@ -949,7 +956,7 @@ TEST(long_ebb_talk, give_and_gift_move_goods_between_the_tug_and_the_talk) {
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_give");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     auto& vars = game.view().vars();
     EXPECT_TRUE(act(game, 2, "ebb", "gift:ballast_ice:2").handled);
     EXPECT_EQ(game.run.game->hold_count_of("ballast_ice"), std::optional<long long>(2));
@@ -969,7 +976,7 @@ TEST(long_ebb_talk, a_loan_is_lent_once_and_a_second_gift_of_it_is_not_made) {
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_loan_once");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     auto& vars = game.view().vars();
     for (const char* loan : {"tide_chart", "keel_weld", "wake_line"}) {
         const std::string gift = std::string("gift:") + loan + ":1";
@@ -986,7 +993,7 @@ TEST(long_ebb_talk, a_fitted_part_given_leaves_its_socket_and_a_loose_one_goes_f
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_fitted");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     auto& vars = game.view().vars();
     act(game, 2, "ebb", "where");
     const auto fitted = vars["have.star_compass"];
@@ -1009,7 +1016,7 @@ TEST(long_ebb_talk, a_toll_takes_the_loose_part_the_sesh_value_least) {
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_toll");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     const auto& data = game.run.host->data();
     auto& vars = game.view().vars();
     const auto coil = data.items->find("spin_coil"), compass = data.items->find("star_compass");
@@ -1043,7 +1050,7 @@ TEST(long_ebb_talk, refuel_treaty_settle_attack_and_peace_do_what_their_names_sa
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_misc");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     auto& world = game.run.game->world();
     auto& cargo = world.get<games::trade::ship_cargo>(games::ensure_player(world));
     cargo.fuel = 100;
@@ -1070,7 +1077,7 @@ TEST(long_ebb_talk, what_was_learned_in_a_talk_is_kept_by_a_save) {
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_save");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     game.view().vars()["ebb.knows_days"] = 1;
     const auto file = fresh_dir("starspeed_long_ebb_talk_saved") / "talk.json";
     ASSERT_TRUE(game.run.game->save_to(file));
@@ -1084,7 +1091,7 @@ TEST(long_ebb_talk, what_the_tug_holds_is_read_afresh_as_a_talk_opens_and_before
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_refresh");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     auto& vars = game.view().vars();
     {
         auto view = game.view();
@@ -1116,7 +1123,7 @@ TEST(long_ebb_talk, the_script_counts_the_wagers_the_sesh_talk_tells_it_of) {
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_wager");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     auto& vars = game.view().vars();
     EXPECT_TRUE(act(game, 4, "mod.long-ebb.wager", "won").handled);
     EXPECT_TRUE(act(game, 4, "mod.long-ebb.wager", "won").handled);
@@ -1158,7 +1165,7 @@ TEST(long_ebb_talk, the_tug_counts_the_ebb_clocks_that_work_as_the_dial_does) {
     SKIP_WITHOUT_LARGE_FILES();
     talk_game game("starspeed_long_ebb_talk_working");
     ASSERT_TRUE(game.begin());
-    game.leave_talk();
+    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     auto& vars = game.view().vars();
     const auto compass = game.run.host->data().items->find("star_compass");
     auto view = game.view();

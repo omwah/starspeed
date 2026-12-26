@@ -32,7 +32,8 @@ struct caption_game {
         if (auto ok = run.start(); !ok)
             return ok;
         walk = std::make_unique<games::headless_run>(*run.session);
-        if (!through_the_title(*walk) || !new_game(*walk) || !walk->run_ticks(6))
+        if (!through_the_title(*walk) || !new_game(*walk) ||
+            !warden_page(*walk, *run.session, *run.game) || !walk->run_ticks(6))
             return ::testing::AssertionFailure() << "a new game does not start";
         return talk() ? ::testing::AssertionSuccess() : ::testing::AssertionFailure() << "no talk";
     }

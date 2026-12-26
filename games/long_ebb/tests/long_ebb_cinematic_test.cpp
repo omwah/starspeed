@@ -71,7 +71,7 @@ struct quiet_fight {
         walk = std::make_unique<games::headless_run>(*run.session);
         if (!through_the_title(*walk))
             return ::testing::AssertionFailure() << "the title does not end";
-        if (!new_game(*walk) || walk->screen_name() != "talk" ||
+        if (!new_game(*walk) || walk->screen_name() != "room.bridge" ||
             !leave_the_first_talk(*walk, *run.session, *run.game))
             return ::testing::AssertionFailure() << "a new game does not open the chart";
         entt::entity where = entt::null;

@@ -149,8 +149,8 @@ struct clip_fight {
         // let go has tests of its own in long_ebb_cinematic_test.cpp.)
         run.preferences->change([](settings::settings& s) { s.video.cinematic_auto = false; });
         walk = std::make_unique<games::headless_run>(*run.session);
-        if (!through_the_title(*walk) || !new_game(*walk) ||
-            walk->screen_name() != "talk" || !leave_the_first_talk(*walk, *run.session, *run.game))
+        if (!through_the_title(*walk) || !new_game(*walk) || walk->screen_name() != "room.bridge" ||
+            !leave_the_first_talk(*walk, *run.session, *run.game))
             return ::testing::AssertionFailure() << "a new game does not open the chart";
         auto made = run.game->make_combat(3, 1, false);
         screen = dynamic_cast<games::screens::combat_screen*>(made.get());

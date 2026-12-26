@@ -3,10 +3,10 @@
 -- Its set file is rooms/bridge.json (made with its picture by tools/bridge_room.py). The Warden's conversation is the
 -- one its calls have (dialog/warden.json), shown in the room; all else is a look and a line. The Warden walks its rounds
 -- meanwhile, and stops for a pilot who comes to it, and two automatons work: a fitter at the closed panel, and a porter who
--- carries it a part and takes it away again (scripts/automatons.lua). They say nothing. The pilot comes here from the
--- tug by the boarding walk (scripts/boarding.lua), by the entry `walked`, and goes back by it through the hatch; or from
--- the page of Harbour's system by its line, without docking or the walk, by the entry `hatch`, and the hatch goes back
--- to the page. Alone: `starspeed --data games/long_ebb --room bridge --entry hatch`.
+-- carries it a part and takes it away again (scripts/automatons.lua). They say nothing. A new game begins here, over the
+-- cockpit of the docked tug. The pilot comes here from the tug by the boarding walk (scripts/boarding.lua), by the entry
+-- `walked`, and goes back by it through the hatch, as at a new game; or from the page of Harbour's system by its line,
+-- without docking or the walk, by the entry `hatch`, and the hatch goes back to the page. Alone: `starspeed --data games/long_ebb --room bridge --entry hatch`.
 local ss = starspeed
 local numbers = require("numbers")
 local automatons = require("scripts.automatons")
@@ -58,6 +58,13 @@ local LINES = {
   cargo = "Some of the numbered crates are missing.",
   mending = "A pump, a lamp and a hinge, all waiting on parts.",
 }
+
+-- A new game begins on the bridge, with the pilot just up from the airlock: the tug is docked (scripts/scenes.lua),
+-- and the hatch leads back to it on foot. (The scene of the ark plays first. A run that moves the ship away at once,
+-- as trying an encounter does, gets no room.)
+ss.on("game_started", function()
+  ss.room_open("bridge", nil, { entry = "walked", here = true })
+end)
 
 -- (Harbour is system 0. No docking is needed: the line is there while the tug is at Harbour.)
 ss.menu_line("system_view", { label = "Go aboard", room = "bridge", entry = "hatch", system = 0 })

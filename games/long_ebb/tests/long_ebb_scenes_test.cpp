@@ -1,5 +1,6 @@
 // The Long Ebb's own 3D scenes (scripts/scenes.lua, scenes/3d) in a game played through its real
-// screens: the ark at Harbour before the Warden's first talk; the first departure from Harbour
+// screens: the ark at Harbour before a new game's
+// bridge; the first departure from Harbour
 // before the drive's rush; the first sight of a system as the tug comes out of the drive there,
 // once a system; home to Harbour with a loan aboard, once a loan. (The ark leaving the Shoal before
 // the Fair wind and the Cast off endings is seen in long_ebb_story_test.cpp and
@@ -111,7 +112,7 @@ struct scenes_game {
 
 } // namespace
 
-TEST(long_ebb_scenes, a_new_game_shows_the_ark_at_harbour_and_then_the_wardens_talk) {
+TEST(long_ebb_scenes, a_new_game_shows_the_ark_at_harbour_and_then_her_bridge) {
     SKIP_WITHOUT_LARGE_FILES();
     scenes_game s("new_game");
     ASSERT_TRUE(s.game.run.start());
@@ -119,13 +120,14 @@ TEST(long_ebb_scenes, a_new_game_shows_the_ark_at_harbour_and_then_the_wardens_t
     ASSERT_TRUE(through_the_title(*s.game.walk));
     ASSERT_TRUE(past_the_menu(*s.game.walk));
     ASSERT_EQ(s.top(), "scene3d.ark_at_harbour");
-    EXPECT_FALSE(s.on_stack("talk")) << "the Warden's talk waits for the scene";
+    EXPECT_FALSE(s.on_stack("room.bridge")) << "the bridge waits for the scene";
     ASSERT_TRUE(s.game.walk->run_ticks(250));
     keep(s.game, "scenes_new_game_ark_at_harbour");
     const long watched = 250 + watch_scenes(*s.game.walk);
     EXPECT_GT(watched, 70 * 15) << "about seventeen seconds";
     EXPECT_LT(watched, 70 * 20);
-    EXPECT_EQ(s.top(), "talk");
+    EXPECT_EQ(s.top(), "room.bridge");
+    EXPECT_TRUE(s.on_stack("cockpit")) << "the docked tug's cockpit is under the bridge";
     EXPECT_EQ(s.game.var("scene3d.ark_at_harbour.seen"), 1);
     EXPECT_EQ(s.started("ark_at_harbour"), 1);
 }

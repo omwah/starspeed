@@ -171,6 +171,7 @@ TEST(long_ebb_events, what_a_script_asks_for_opens_over_a_cockpit_with_no_fight_
     games::headless_run walk(*run.session);
     ASSERT_TRUE(walk.run_ticks(2));
     ASSERT_NE(run.game->start_new_game(1), nullptr);
+    run.host->requests()->drop_openings(); // (the ark's bridge, asked for as a game begins)
     // A cockpit in open space, quiet: the chart asked for as it opened is put over it at the end of
     // that tick.
     auto& stack = run.session->screens();
@@ -209,6 +210,7 @@ TEST(long_ebb_events,
     games::headless_run walk(*run.session);
     ASSERT_TRUE(walk.run_ticks(2));
     ASSERT_NE(run.game->start_new_game(1), nullptr);
+    run.host->requests()->drop_openings(); // (the ark's bridge, asked for as a game begins)
     // The cockpit an arrival finds at a system with another species' ships in sight, at peace.
     games::hooks::screen_args args;
     for (const auto [entity, info] : run.game->world().view<games::star_system_info>().each())

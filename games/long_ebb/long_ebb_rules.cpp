@@ -275,24 +275,17 @@ hooks::flow_step cockpit_at(entt::entity system) {
     return step;
 }
 
-/// Where the game goes between its screens: a new game opens the Warden's talk (at Harbour, where
-/// the tug lies) and, when that talk is over, the cockpit; an arrival shows the cockpit at the
-/// system, from which a probe brings up the system's page. Everything else goes where the campaign
-/// takes it.
+/// Where the game goes between its screens: a new game begins in the cockpit at Harbour, where the
+/// tug lies docked at the ark (the game's script opens the ark's bridge over it, where the Warden
+/// is met in person); an arrival shows the cockpit at the system, from which a probe brings up the
+/// system's page. Everything else goes where the campaign takes it.
 class ebb_game_flow final : public hooks::game_flow {
 public:
     std::optional<hooks::flow_step> next(hooks::campaign_view& view,
                                          const hooks::flow_event& event) override {
         using kind = hooks::flow_event::kind;
-        if (event.what == kind::game_started) {
-            const int warden = view.species_of("warden");
-            if (warden == hooks::no_species)
-                return std::nullopt;
-            opening_ = true;
-            hooks::flow_step step{"talk", {}};
-            step.args.numbers.emplace("species", warden);
-            return step;
-        }
+        if (event.what == kind::game_started)
+            return cockpit_at(tug_system(view, event.system));
         // (A run that has ended shows its ending: the pod's coming home and a talk that ended the
         // run lead there, and so does an arrival that finds it over. A system page would offer
         // more to do.)
@@ -300,11 +293,8 @@ public:
         const bool over = ended != view.vars().end() && ended->second != 0;
         if (event.what == kind::ship_lost && over)
             return hooks::flow_step{"ending", {}};
-        // (The first talk is over: the cockpit, with the chart a key from it (N), not the menu the
-        // new game was started from.)
-        if (event.what == kind::talk_ended && (std::exchange(opening_, false) || over))
-            return over ? hooks::flow_step{"ending", {}}
-                        : cockpit_at(tug_system(view, event.system));
+        if (event.what == kind::talk_ended && over)
+            return hooks::flow_step{"ending", {}};
         if (event.what == kind::arrived && event.system != entt::null)
             return over ? hooks::flow_step{"ending", {}} : cockpit_at(event.system);
         // (The probe brings up the page of the system it reached.)
@@ -319,9 +309,6 @@ public:
             return cockpit_at(tug_system(view, event.system));
         return std::nullopt;
     }
-
-private:
-    bool opening_ = false; ///< the talk a new game opened is the one open
 };
 
 /// What time and arrival do to the world: nothing is refilled by visiting home, and the escape pod

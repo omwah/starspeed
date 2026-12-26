@@ -109,6 +109,72 @@ TEST(long_ebb_boarding, a_new_game_begins_docked_and_the_console_names_the_key) 
     EXPECT_EQ(a.shown(), "cockpit");
 }
 
+TEST(long_ebb_boarding, a_new_game_is_on_the_bridge_saves_there_and_walks_back_to_the_tug) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (Twice over: the same keys draw the same pictures at the same ticks, saved and loaded on the
+    // way.)
+    std::vector<std::vector<std::uint64_t>> drawn;
+    for (const auto* const folder :
+         {"starspeed_long_ebb_boarding_new_a", "starspeed_long_ebb_boarding_new_b"}) {
+        aboard a(folder);
+        ASSERT_TRUE(a.game.run.start());
+        a.game.walk = std::make_unique<games::headless_run>(*a.game.run.session);
+        ASSERT_TRUE(through_the_title(*a.game.walk));
+        ASSERT_TRUE(new_game(*a.game.walk));
+        ASSERT_EQ(a.shown(), "room.bridge");
+        EXPECT_EQ(a.room()->room().entry(), "walked");
+        auto& pictures = drawn.emplace_back();
+        const auto look = [&](int ticks) {
+            for (int t = 0; t < ticks; ++t) {
+                a.game.walk->run_ticks(1);
+                if (t % 35 == 0)
+                    pictures.push_back(a.game.walk->picture_hash());
+            }
+        };
+        look(140);
+        ASSERT_TRUE(to_the_brief(*a.game.walk, *a.game.run.session));
+        ASSERT_EQ(a.shown(), "room.bridge") << "the Warden is heard in the room";
+        look(140);
+        for (int step = 0; step < 20 && talk_in_progress(*a.game.run.session); ++step) {
+            auto* const talk = talk_in_progress(*a.game.run.session);
+            const auto& state = *talk->runner().current();
+            talk->pick(state.continue_to.empty()
+                           ? talk->runner().lines().size() + state.choices.size() - 1
+                           : 0);
+            a.game.walk->run_ticks(6);
+        }
+        ASSERT_FALSE(talk_in_progress(*a.game.run.session));
+        ASSERT_EQ(a.shown(), "room.bridge") << "the talk over, the pilot is still aboard";
+        for (int t = 0; t < 700 && !a.room()->waits_for_player(); ++t)
+            a.game.walk->run_ticks(1);
+        // Saved on the bridge and loaded, it is the bridge again, the docked cockpit under it.
+        with_alt(a.game, "key:g");
+        ASSERT_TRUE(name_it(a.game, "onbridge"));
+        a.game.walk->run_ticks(10);
+        ASSERT_EQ(a.shown(), "room.bridge");
+        with_alt(a.game, "key:l");
+        ASSERT_TRUE(name_it(a.game, "onbridge"));
+        a.game.walk->run_ticks(20);
+        ASSERT_EQ(a.shown(), "room.bridge") << "the saved game resumes on the bridge";
+        EXPECT_FALSE(talk_in_progress(*a.game.run.session)) << "the briefing is not had twice";
+        look(70);
+        // The hatch is walked to, and the way goes back on foot to the tug, still docked.
+        const auto hatch = a.room()->room().find("hatch");
+        ASSERT_GE(hatch, 0);
+        ASSERT_TRUE(a.room()->act_on(hatch));
+        EXPECT_EQ(a.until("room.ark_lock", 70 * 30), std::vector<std::string>{"room.bridge"});
+        ASSERT_EQ(a.shown(), "room.ark_lock");
+        EXPECT_EQ(a.until("cockpit", 70 * 60),
+                  (std::vector<std::string>{"room.ark_lock", "room.tug_lock", "room.tug_bridge"}));
+        a.game.walk->run_ticks(10);
+        // (Only a docked ship is boarded from: the loaded cockpit is wrapped, so it is asked by
+        // the key.)
+        press(*a.game.walk, "key:b");
+        EXPECT_EQ(a.shown(), "room.tug_bridge");
+    }
+    EXPECT_EQ(drawn[0], drawn[1]);
+}
+
 TEST(long_ebb_boarding, the_walk_goes_to_the_bridge_and_back_to_the_docked_cockpit) {
     SKIP_WITHOUT_LARGE_FILES();
     aboard a("starspeed_long_ebb_boarding_walk");

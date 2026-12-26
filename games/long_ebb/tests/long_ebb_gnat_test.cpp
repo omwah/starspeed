@@ -93,8 +93,8 @@ struct gnat_game {
         if (auto ok = run.start(); !ok)
             return ok;
         walk = std::make_unique<games::headless_run>(*run.session);
-        if (!through_the_title(*walk) || !new_game(*walk) ||
-            walk->screen_name() != "talk" || !leave_the_first_talk(*walk, *run.session, *run.game))
+        if (!through_the_title(*walk) || !new_game(*walk) || walk->screen_name() != "room.bridge" ||
+            !leave_the_first_talk(*walk, *run.session, *run.game))
             return ::testing::AssertionFailure() << "a new game does not open the chart";
         return ::testing::AssertionSuccess();
     }

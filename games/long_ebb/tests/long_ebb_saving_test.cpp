@@ -972,7 +972,7 @@ TEST(long_ebb_saving,
     ASSERT_TRUE(through_the_title(*game.walk));
     new_game(*game.walk);
     game.walk->run_ticks(10);
-    EXPECT_EQ(game.walk->screen_name(), "talk");
+    EXPECT_EQ(game.walk->screen_name(), "room.bridge");
     EXPECT_TRUE(game.run.host->requests()->openings().empty());
     std::filesystem::remove_all(root);
 }

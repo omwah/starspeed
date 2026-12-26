@@ -125,7 +125,7 @@ TEST(long_ebb_new_pilot, keys_choose_the_suit_the_colours_and_the_name_and_the_g
     ASSERT_EQ(game.page()->focus(), pilot_screen::part::begin);
     press(*game.walk, "key:return");
     ASSERT_TRUE(skip_scenes(*game.walk));
-    ASSERT_EQ(game.walk->screen_name(), "talk");
+    ASSERT_EQ(game.walk->screen_name(), "room.bridge");
     EXPECT_EQ(game.held("pilot.suit"), "work");
     EXPECT_EQ(game.held("pilot.scheme"), "deep_blue");
     EXPECT_EQ(game.held("pilot.name"), "Ada O-Xxxxxxxxxx");
@@ -182,7 +182,7 @@ TEST(long_ebb_new_pilot, a_pad_takes_random_names_and_begins) {
     press(*game.walk, "pad:dpad_down");
     press(*game.walk, "pad:south");
     ASSERT_TRUE(skip_scenes(*game.walk));
-    EXPECT_EQ(game.walk->screen_name(), "talk");
+    EXPECT_EQ(game.walk->screen_name(), "room.bridge");
     EXPECT_EQ(game.held("pilot.name"), next);
 }
 
@@ -213,8 +213,7 @@ TEST(long_ebb_new_pilot, the_pointer_chooses_and_an_emptied_name_takes_the_sugge
 
 /// The words the talk on top says, as a listener is told them.
 std::string first_words(at_the_menu& game) {
-    const auto* const talk =
-        dynamic_cast<games::screens::conversation_screen*>(game.run.session->screens().top());
+    const auto* const talk = talk_in_progress(*game.run.session);
     std::string all;
     if (talk)
         for (const auto& line : talk->offers())
@@ -245,6 +244,7 @@ TEST(long_ebb_new_pilot, the_words_name_the_pilot_and_a_game_begun_without_the_p
             const auto name = game.page()->choice().name;
             press(*game.walk, "key:return");
             ASSERT_TRUE(skip_scenes(*game.walk));
+            ASSERT_TRUE(to_the_brief(*game.walk, *game.run.session));
             EXPECT_NE(first_words(game).find(name + " out."), std::string::npos)
                 << first_words(game);
         } else {
@@ -254,6 +254,7 @@ TEST(long_ebb_new_pilot, the_words_name_the_pilot_and_a_game_begun_without_the_p
             game.run.session->screens().push(std::move(first));
             game.walk->run_ticks(2);
             ASSERT_TRUE(skip_scenes(*game.walk));
+            ASSERT_TRUE(to_the_brief(*game.walk, *game.run.session));
             EXPECT_NE(first_words(game).find("Brawne Lasko out."), std::string::npos)
                 << first_words(game);
         }

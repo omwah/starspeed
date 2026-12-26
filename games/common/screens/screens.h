@@ -333,6 +333,9 @@ public:
     /// The tune that plays through the conversation (a sound effect of the original), and the one
     /// that stops it when the conversation is left; 0 for none.
     void set_tunes(int during, int after) { tune_ = during, tune_after_ = after; }
+    /// The talk is held in person, on a page of its own over the room it is in (a player's "Talks
+    /// as menus"): a captioned page then has no call's bezel, name or signal light.
+    void set_in_person() { in_person_ = true; }
     /// What the node's "%s" is set to (asked with the node's number; empty for none).
     void set_insert(std::function<std::string(int node)> insert) { insert_ = std::move(insert); rebuild_menu(); }
 
@@ -551,6 +554,7 @@ private:
     std::string closed_prefix_;
     std::function<std::string()> closed_why_;
     bool scene_runs_ = false;
+    bool in_person_ = false;
     int presented_ = -1;  ///< the `menu_serial_` the presenter was last told
     int menu_serial_ = 0; ///< counts the offers made afresh
     /// Tells the presenter of the node shown, where it has changed.

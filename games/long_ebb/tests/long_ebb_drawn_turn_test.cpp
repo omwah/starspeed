@@ -49,8 +49,8 @@ struct turning_fight {
             s.controls.mouse_speed = 1.25;
         });
         walk = std::make_unique<games::headless_run>(*run.session);
-        if (!through_the_title(*walk) || !new_game(*walk) ||
-            walk->screen_name() != "talk" || !leave_the_first_talk(*walk, *run.session, *run.game))
+        if (!through_the_title(*walk) || !new_game(*walk) || walk->screen_name() != "room.bridge" ||
+            !leave_the_first_talk(*walk, *run.session, *run.game))
             return ::testing::AssertionFailure() << "the game does not begin";
         auto screen = run.game->make_combat(2, 1, false);
         cockpit = dynamic_cast<screens::wide_combat_screen*>(screen.get());

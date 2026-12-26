@@ -22,6 +22,7 @@
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_module.h"
 #include "games/wide/pack/pack_game.h"
+#include "games/wide/room/room_screen.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 
@@ -432,6 +433,11 @@ inline long watch_scenes(games::headless_run& walk, long most = 70L * 60) {
     return walk.screen_name().starts_with("scene3d.") ? -1 : ticks;
 }
 
+/// The ark's bridge on top of the session, where a new game begins (null: it is not on top).
+inline games::room::screen* bridge_on_top(games::session& session) {
+    return dynamic_cast<games::room::screen*>(session.screens().top());
+}
+
 /// From the title menu's New game, past the pilot page as it opens, to the game's first screen.
 inline bool past_the_menu(games::headless_run& walk) {
     return press(walk, "key:return") &&
@@ -439,7 +445,7 @@ inline bool past_the_menu(games::headless_run& walk) {
 }
 
 /// Begins a new game from the first menu, its first line chosen, takes the pilot as the page
-/// offers them, and skips the scene of the ark that plays before the Warden's first talk.
+/// offers them, and skips the scene of the ark that plays before the pilot is on the ark's bridge.
 inline bool new_game(games::headless_run& walk) {
     return past_the_menu(walk) && skip_scenes(walk);
 }
@@ -453,17 +459,47 @@ inline games::screens::conversation_screen* talk_in_progress(games::session& ses
         return cockpit->call()->talk();
     if (auto* const wrapped = dynamic_cast<games::common::then_screen*>(top))
         top = wrapped->inner();
+    // (A talk held in a room is the room's screen's own: a test chooses in it as on a page.)
+    if (auto* const room = dynamic_cast<games::room::screen*>(top); room && room->talk())
+        top = const_cast<starspeed::games::ui::screen*>(room->talk());
     return dynamic_cast<games::screens::conversation_screen*>(top);
+}
+
+/// Brings a new game on the bridge to the Warden's first talk: the pilot walks to the desk as the
+/// Warden calls, and Return ends the call and the walk. Whether the talk is then up, in the room or
+/// on its own page over it.
+inline bool to_the_brief(games::headless_run& walk, games::session& session) {
+    for (int tick = 0; tick < 2000; ++tick) {
+        if (talk_in_progress(session))
+            return true;
+        if (tick % 20 == 10) {
+            if (!press(walk, "key:return"))
+                return false;
+        } else if (!walk.run_ticks(1)) {
+            return false;
+        }
+    }
+    return false;
 }
 
 /// Ends the conversation on top of the session by taking the last option of each state it comes to
 /// (the way out), until the screen is not a conversation.
+/// On the bridge, where a new game begins, the Warden's first talk is heard and ended and the
+/// bridge is left by Escape, for the cockpit under it.
 inline bool leave_the_talk(games::headless_run& walk, games::session& session) {
+    const bool on_the_bridge = bridge_on_top(session) != nullptr;
+    // (A new game's bridge holds the player while the Warden calls and until the talk is up.)
+    if (on_the_bridge &&
+        (!walk.run_ticks(2) || (bridge_on_top(session) && bridge_on_top(session)->blocked() &&
+                                !to_the_brief(walk, session))))
+        return false;
     for (int step = 0; step < 80; ++step) {
         auto* const talk =
-            dynamic_cast<games::screens::conversation_screen*>(session.screens().top());
+            on_the_bridge
+                ? talk_in_progress(session)
+                : dynamic_cast<games::screens::conversation_screen*>(session.screens().top());
         if (!talk)
-            return true;
+            return !on_the_bridge || (press(walk, "key:escape") && !bridge_on_top(session));
         const auto* const state = talk->runner().current();
         const std::size_t count = !state
                                       ? 0
@@ -477,6 +513,22 @@ inline bool leave_the_talk(games::headless_run& walk, games::session& session) {
             return false;
     }
     return false;
+}
+
+/// Takes a new game off the ark's bridge and has the Warden's first talk on the talk's own page
+/// instead, as a call from the cockpit would open it: for a test of that page. False if it cannot.
+inline bool warden_page(games::headless_run& walk, games::session& session,
+                        games::common::campaign& game) {
+    if (!bridge_on_top(session))
+        return false;
+    session.screens().pop();
+    games::hooks::screen_args args;
+    args.numbers["species"] = 5;
+    auto page = game.make_named("talk", args);
+    if (!page)
+        return false;
+    session.screens().push(std::move(page));
+    return walk.run_ticks(2) && walk.screen_name() == "talk";
 }
 
 /// Leaves the Warden's first talk, which ends in the cockpit, and puts the chart on the screens in

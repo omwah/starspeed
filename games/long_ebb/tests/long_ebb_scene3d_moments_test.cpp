@@ -292,7 +292,7 @@ TEST(long_ebb_scene3d_moments, a_scene_placed_once_a_game_is_played_once) {
     EXPECT_EQ(s.var("played"), 1);
 }
 
-TEST(long_ebb_scene3d_moments, before_the_game_starts_the_first_talk_is_held_back) {
+TEST(long_ebb_scene3d_moments, before_the_game_starts_the_cockpit_and_the_bridge_are_held_back) {
     SKIP_WITHOUT_LARGE_FILES();
     for (const char* where : {"before", "after"}) {
         SCOPED_TRACE(where);
@@ -308,9 +308,10 @@ TEST(long_ebb_scene3d_moments, before_the_game_starts_the_first_talk_is_held_bac
         ASSERT_TRUE(through_the_title(*s.game.walk));
         ASSERT_TRUE(past_the_menu(*s.game.walk));
         ASSERT_EQ(s.top(), "scene3d.moment");
-        EXPECT_EQ(s.on_stack("talk"), std::string(where) == "after");
-        ASSERT_TRUE(s.until(200, [&] { return s.top() != "scene3d.moment"; }));
-        EXPECT_EQ(s.top(), "talk") << "the Warden's talk comes as the scene ends";
+        EXPECT_EQ(s.on_stack("cockpit"), std::string(where) == "after");
+        EXPECT_FALSE(s.on_stack("room.bridge")) << "the bridge waits for the scene";
+        ASSERT_TRUE(s.until(200, [&] { return s.top() == "room.bridge"; }))
+            << "the ark's bridge comes as the scene ends";
     }
 }
 
@@ -334,6 +335,14 @@ TEST(long_ebb_scene3d_moments, a_talk_plays_its_scenes_as_it_opens_as_it_ends_an
     s.game.walk = std::make_unique<games::headless_run>(*s.game.run.session);
     ASSERT_TRUE(through_the_title(*s.game.walk));
     ASSERT_TRUE(past_the_menu(*s.game.walk));
+    ASSERT_TRUE(s.until(5, [&] { return s.top() == "room.bridge"; }));
+    // (The talk is had on its own page, as a call would have it.)
+    s.game.run.session->screens().pop();
+    games::hooks::screen_args args;
+    args.numbers["species"] = 5;
+    auto page = s.game.run.game->make_named("talk", args);
+    ASSERT_NE(page, nullptr);
+    s.game.run.session->screens().push(std::move(page));
     ASSERT_TRUE(s.until(5, [&] { return s.top() == "scene3d.moment"; }))
         << "the opening's scene plays as the talk opens";
     EXPECT_TRUE(s.on_stack("talk"));

@@ -557,8 +557,8 @@ TEST(long_ebb_journeys, harbour_at_the_start_shows_its_world_the_ark_and_the_war
     game.walk = std::make_unique<games::headless_run>(*game.run.session);
     ASSERT_TRUE(through_the_title(*game.walk));
     ASSERT_TRUE(new_game(*game.walk));
-    ASSERT_EQ(game.walk->screen_name(), "talk");
-    // The Warden's first talk is left by its way out, and the game goes on to the cockpit at
+    ASSERT_EQ(game.walk->screen_name(), "room.bridge");
+    // The Warden's first talk is left by its way out and the bridge by Escape, to the cockpit at
     // Harbour, which is looked at as it stands.
     ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
     ASSERT_EQ(game.walk->screen_name(), "cockpit");

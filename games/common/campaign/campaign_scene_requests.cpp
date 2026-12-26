@@ -128,6 +128,9 @@ campaign::make_room_talk(int species, std::shared_ptr<screens::talk_presenter> p
     if (presenter) {
         talk->set_presenter(std::move(presenter));
         talk->set_tunes(0, 0);
+    } else {
+        // (On its own page over the room, it is a talk in person still.)
+        talk->set_in_person();
     }
     return made;
 }

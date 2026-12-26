@@ -14,8 +14,8 @@ It is a [pack](../../docs/modding/experimental/packs.md) (`game.toml`) that runs
 
 The game is being built a screen at a time. Today it starts to its title, with the tune playing, then its menu
 (New game, Load game, Settings, Quit) and the Settings, load and quit pages laid out in the game's own frame. A new
-game opens the Warden's talk on the bridge of the Patient Hand, which ends in the tug's cockpit at Harbour (the
-chart is one key, N, from it), and the four peoples' talks are shown over their own
+game begins with the tug docked at Harbour and the pilot on the bridge of the *Patient Hand*, where the Warden is met in
+person (the tug's cockpit is under the room; the chart is one key, N, from it), and the four peoples' talks are shown over their own
 scenes, in their own faces of the talk font, with the trading page opened from them. The picture is 1920 by 1080 in
 true colour; the window shows it whole at any size, filtered where it is scaled (`smooth` in `game.toml`), and the
 letters have shaded edges (the fonts are soft; `soft_text = false` in `game.toml` draws them whole again). The body font
@@ -114,7 +114,7 @@ bridge's hatch, or Escape, goes back to the page, and a game saved there is load
 
 **The game's 3D scenes** (`scripts/scenes.lua`, their sets in `scenes/3d/`; Escape skips each, and none puts words up):
 the *Patient Hand* before her gold sun and the *Marrow* coming alongside her airlock, as a new game begins and before the
-Warden's first talk; the tug backing off the airlock and turning out, the first time it leaves Harbour; the tug in the
+pilot is on the ark's bridge; the tug backing off the airlock and turning out, the first time it leaves Harbour; the tug in the
 drive's rush and the place ahead, the first time it comes to each of the other six systems (with no fleet met on the
 way); the tug coming in past the ark to the airlock, as it comes home with a loan it has not brought home before; and
 the ark, her sails spread, going from Harbour before the Fair wind and the Cast off endings, the *Marrow* at her bow

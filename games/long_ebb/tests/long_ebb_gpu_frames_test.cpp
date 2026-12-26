@@ -856,6 +856,7 @@ TEST_F(long_ebb_gpu_frames, the_long_ebbs_four_speakers_come_out_on_the_gpu_talk
     games::headless_run walk(*c.run.session);
     ASSERT_TRUE(through_the_title(walk));
     ASSERT_TRUE(new_game(walk));
+    ASSERT_TRUE(warden_page(walk, *c.run.session, *c.run.game));
     // (The row of the scene the captions' shade starts at.)
     std::ifstream layout_file(game_dir + "/layouts/talk.json", std::ios::binary);
     const auto layout = games::supply::talk_layout_from_json(nlohmann::json::parse(layout_file),

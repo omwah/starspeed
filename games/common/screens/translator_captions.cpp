@@ -387,27 +387,30 @@ void conversation_screen::draw_captions(screen_context& ctx) {
         speaker_view_->draw(r, inside, 0, 0);
     }
 
-    // The bezel: the name, the light and the button that opens the list.
+    // The bezel: the name, the light and the button that opens the list. (In person there is no
+    // call, and only the button.)
     // (No wider than leaves something inside it.)
     const int top = std::clamp(look.bezel_top, 0, H - 1);
     const int edge = std::clamp(look.bezel_edge, 0, std::min((W - 1) / 2, H - 1 - top));
-    r.fill_rect({}, pen(look.bezel_colour), {0, 0, W, top});
-    r.fill_rect({}, pen(look.bezel_colour), {0, H - edge, W, edge});
-    r.fill_rect({}, pen(look.bezel_colour), {0, top, edge, H - top - edge});
-    r.fill_rect({}, pen(look.bezel_colour), {W - edge, top, edge, H - top - edge});
-    outline(r, {edge, top, W - 2 * edge, H - top - edge}, look.bezel_line);
     const int high = tr_->label_font.rows_in_units();
-    const int name_x = edge + 16, name_y = (top - high) / 2;
     const auto write = [&](int x, int y, int colour, const content::font& font,
                            const std::string& text) {
         auto st = in_colour(colour);
         r.draw_text({}, font, st, x, y, text);
     };
-    write(name_x, name_y, look.name_colour, tr_->label_font, speaker_);
-    const int light = std::max(4, high / 2);
-    r.fill_rect(
-        {}, pen(look.light_colour),
-        {name_x + r.text_width(tr_->label_font, speaker_) + 16, (top - light) / 2, light, light});
+    if (!in_person_) {
+        r.fill_rect({}, pen(look.bezel_colour), {0, 0, W, top});
+        r.fill_rect({}, pen(look.bezel_colour), {0, H - edge, W, edge});
+        r.fill_rect({}, pen(look.bezel_colour), {0, top, edge, H - top - edge});
+        r.fill_rect({}, pen(look.bezel_colour), {W - edge, top, edge, H - top - edge});
+        outline(r, {edge, top, W - 2 * edge, H - top - edge}, look.bezel_line);
+        const int name_x = edge + 16, name_y = (top - high) / 2;
+        write(name_x, name_y, look.name_colour, tr_->label_font, speaker_);
+        const int light = std::max(4, high / 2);
+        r.fill_rect({}, pen(look.light_colour),
+                    {name_x + r.text_width(tr_->label_font, speaker_) + 16, (top - light) / 2,
+                     light, light});
+    }
     const auto& button = look.review_button;
     if (review_)
         r.fill_rect({}, pen(look.bezel_line), button);

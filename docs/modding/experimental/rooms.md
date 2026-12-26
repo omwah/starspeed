@@ -396,7 +396,8 @@ differs is where it is shown:
 The player may ask for **talks as menus** (Settings, Display, Talks as menus: `talks_as_menus = true` under `[video]`
 in the settings file, off by default, the line offered only by a game with rooms): a room's talk is then shown on its
 own page (the translator, or the plain talk page) over the room, with the speaker its conversation gives, and the
-room's script goes on as the room comes back.
+room's script goes on as the room comes back. Where the translator page has captions (its layout's `captions`), a page
+over a room draws no bezel, name or signal light, which are a call's: the talk is in person.
 
 A room opens no talk over another: `r.talk` in a room entered from a talk (as small-trade's lamp wheel is, by Pell's
 action `room:lamp_wheel`) ends the room with an error that says so; enter such a room by `starspeed.room_open` instead.

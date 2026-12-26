@@ -62,8 +62,10 @@ struct play {
         walk = std::make_unique<games::headless_run>(*run.session);
         if (!through_the_title(*walk))
             return ::testing::AssertionFailure() << "the title does not end";
-        if (!new_game(*walk) || walk->screen_name() != "talk")
-            return ::testing::AssertionFailure() << "a new game does not open the Warden's talk";
+        if (!new_game(*walk) || walk->screen_name() != "room.bridge")
+            return ::testing::AssertionFailure() << "a new game does not begin on the ark's bridge";
+        if (!to_the_brief(*walk, *run.session))
+            return ::testing::AssertionFailure() << "the Warden does not talk on the bridge";
         speaker = 5;
         // (The briefing is read through: the needs, the pay, and the lines between.)
         ++spent.talks;

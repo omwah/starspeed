@@ -35,8 +35,8 @@ struct quiet_fight {
         if (auto ok = run.start(); !ok)
             return ok;
         walk = std::make_unique<games::headless_run>(*run.session);
-        if (!through_the_title(*walk) || !new_game(*walk) ||
-            walk->screen_name() != "talk" || !leave_the_first_talk(*walk, *run.session, *run.game))
+        if (!through_the_title(*walk) || !new_game(*walk) || walk->screen_name() != "room.bridge" ||
+            !leave_the_first_talk(*walk, *run.session, *run.game))
             return ::testing::AssertionFailure() << "a new game does not open the chart";
         auto& numbers = run.host->data_to_set().fight_world;
         numbers.thrust_cancel = 0;
