@@ -38,7 +38,13 @@ struct video_request {
     std::vector<int> answers;            ///< the answers taken at the scene's choices, in order
     bool software = false;               ///< drawn by the processor whatever the machine has
     bool card_asked = false; ///< `--renderer gpu`: a Vulkan drawn in software serves too
+    /// `--video-owner`: the process that asked for the video; it is given up when that one ends
+    /// (0: nobody is watched).
+    long long owner = 0;
 };
+
+/// The longest video, in seconds: its sound still fits in a WAV file.
+inline constexpr long long longest_video_seconds = 6 * 60 * 60;
 
 struct video_size {
     int width = 0, height = 0;
@@ -61,6 +67,8 @@ struct video_stage {
     audio::cue_player* sound = nullptr;
     audio::mixer* mixed = nullptr;
     int tick_rate = 70;
+    /// Why the scene ended in an error of its script's, filled in as it ends (empty: none).
+    const std::string* failure = nullptr;
 };
 
 /// Makes what `request` asks of the 3D scene on top of the session's screens. Returns the

@@ -45,6 +45,28 @@ bool starts_as(const std::string& name, const std::string& prefix) {
 
 } // namespace
 
+long long process_id() {
+#ifdef _WIN32
+    return static_cast<long long>(GetCurrentProcessId());
+#else
+    return static_cast<long long>(getpid());
+#endif
+}
+
+bool parent_still_runs(long long parent) {
+#ifdef _WIN32
+    const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(parent));
+    if (!process)
+        return false;
+    const bool running = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+    CloseHandle(process);
+    return running;
+#else
+    // (A process whose parent ends is given to another.)
+    return static_cast<long long>(getppid()) == parent;
+#endif
+}
+
 std::string argument_utf8(int index, const char* given) {
 #ifdef _WIN32
     int count = 0;
@@ -198,8 +220,9 @@ core::result<std::unique_ptr<fed_child>> fed_child::start(const std::vector<std:
     return out;
 }
 
-core::result<void> fed_child::write(std::span<const std::uint8_t> bytes) {
-    while (state_->input && !bytes.empty()) {
+core::result<void> fed_child::write(std::span<const std::uint8_t> bytes,
+                                    const std::function<bool()>& give_up) {
+    while (state_->input && !bytes.empty() && !(give_up && give_up())) {
         const std::size_t taken = SDL_WriteIO(state_->input, bytes.data(), bytes.size());
         bytes = bytes.subspan(taken);
         if (bytes.empty())
@@ -219,14 +242,22 @@ core::result<void> fed_child::write(std::span<const std::uint8_t> bytes) {
     return core::fail(core::errc::io, "the program stopped taking its input");
 }
 
-core::result<int> fed_child::finish() {
+core::result<int> fed_child::finish(const std::function<bool()>& give_up) {
     if (!state_->process)
         return core::fail(core::errc::invalid, "the process was finished already");
     if (state_->input)
         SDL_CloseIO(state_->input);
     state_->input = nullptr;
     int status = -1;
-    const bool ended = SDL_WaitProcess(state_->process, true, &status);
+    bool ended = SDL_WaitProcess(state_->process, false, &status);
+    while (!ended && !(give_up && give_up())) {
+        SDL_Delay(5);
+        ended = SDL_WaitProcess(state_->process, false, &status);
+    }
+    if (!ended) {
+        SDL_KillProcess(state_->process, true);
+        SDL_WaitProcess(state_->process, true, &status);
+    }
     SDL_DestroyProcess(state_->process);
     state_->process = nullptr;
     if (!ended)

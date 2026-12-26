@@ -43,6 +43,7 @@
 #include "games/common/ui/screen.h"
 #include "games/wide/module/screen_walk.h"
 #include "games/wide/room/room_screen.h"
+#include "games/wide/scene3d/scene3d_screen.h"
 #include "input/recording.h"
 #include "settings/settings.h"
 #include "settings/settings_file.h"
@@ -55,6 +56,7 @@
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -74,6 +76,7 @@
 #include <vector>
 
 #ifdef STARSPEED_HAVE_SDL
+#include "platform/child_process.h"
 #include "platform/sdl_platform.h"
 #endif
 
@@ -148,6 +151,7 @@ struct options {
     fs::path video;                      // --video FILE: a video (or a .png) of the 3D scene
     std::string video_size = "1080p";    // --video-size
     int video_fps = 60;                  // --video-fps
+    long long video_owner = 0;           // --video-owner PID
     bool log = false;                    // --log: a line for each call of a scene's script
     // --answers N,N,...: a scene's choices answered at once, in order (the default after them),
     // and each key it waits for pressed at once
@@ -227,11 +231,12 @@ int usage() {
         "--shot or --ticks)\n"
         "       starspeed --data <game-dir> --scene3d NAME --video FILE.mp4 [--video-size "
         "720p|1080p|1440p|4k] [--video-fps 30|60] [--args JSON] [--answers N,N,...] [--ticks N] "
-        "[--renderer=software] [--no-sound]\n"
+        "[--renderer=software] [--no-sound] [--video-owner PID]\n"
         "                 (make a video of the 3D scene with its sound, with no window, drawn "
         "frame by frame by the graphics card where there is one, and written by the FFmpeg "
         "program: 1080p at 60 frames a second unless said; a FILE ending in .png is one picture "
-        "of the tick --shot-tick instead)\n"
+        "of the tick --shot-tick instead; --video-owner gives the video up when the process PID, "
+        "which started this one, ends)\n"
         "       starspeed --data <game-dir> --room NAME [--entry NAME] [--args JSON] [--clicks "
         "\"x,y;...\"] [--answers N,N,...] [--ticks N] [--shot FILE.png [--shot-tick N]]\n"
         "                 (enter the room a script registered as NAME, in a new game; headless "
@@ -499,7 +504,15 @@ bool parse_args(int argc, char** argv, options& o) {
                 return false;
             o.walk_ticks = n;
         } else if (a == "--video" && (v = value())) {
+#ifdef STARSPEED_HAVE_SDL
+            // (On Windows, a name outside the code page is in the wide command line alone.)
+            const std::string name = platform::argument_utf8(i, v);
+            o.video = fs::path(std::u8string(name.begin(), name.end()));
+#else
             o.video = v;
+#endif
+        } else if (a == "--video-owner" && (v = value())) {
+            o.video_owner = std::atoll(v);
         } else if (a == "--video-size" && (v = value())) {
             o.video_size = v;
         } else if (a == "--video-fps" && (v = value())) {
@@ -994,15 +1007,29 @@ int launch(int argc, char** argv) {
     // (A video has its sound whatever the player's switches say, and the edges of its bodies
     // smoothed. Which sound device plays it is the player's own.)
     launcher::video_request video;
+    // (Why a video's scene ended in an error of its script's.)
+    const auto video_failure = std::make_shared<std::string>();
     if (!o.video.empty()) {
-        video.out = o.video;
+        // (FFmpeg takes a name such as -x.mp4 or a:b.mp4 for something else, so it is given
+        // the whole path.)
+        std::error_code absent;
+        video.out = fs::absolute(o.video, absent);
+        if (absent)
+            video.out = o.video;
+        video.owner = o.video_owner;
         video.size = o.video_size;
         video.fps = o.video_fps;
         video.most_ticks = o.scene3d_ticks;
         video.still_tick = o.shot_tick.value_or(0);
         video.answers = o.scene3d_answers.value_or(std::vector<int>{});
-        video.software = prefs.video.renderer == settings::renderer_choice::software;
-        video.card_asked = prefs.video.renderer == settings::renderer_choice::gpu;
+        // (The player's settings choose neither: a video is drawn by the card where there is one
+        // unless this run asks otherwise, and at the game's own 70 ticks a second.)
+        const auto asked = games::present::choose_renderer(
+            o.renderer, std::getenv("STARSPEED_RENDERER"), std::getenv("STARSPEED_SOFTWARE"),
+            settings::settings{}.video.renderer);
+        video.software = asked.choice == settings::renderer_choice::software;
+        video.card_asked = asked.choice == settings::renderer_choice::gpu;
+        prefs.simulation.tick_rate = settings::settings{}.simulation.tick_rate;
         if (const auto why = launcher::video_refusal(video); !why.empty()) {
             std::fprintf(stderr, "%s\n", why.c_str());
             return 2;
@@ -1274,9 +1301,19 @@ int launch(int argc, char** argv) {
         if (o.log)
             engine->set_scene3d_log(
                 [](const std::string& line) { std::printf("%s\n", line.c_str()); });
-        // (A video takes its answers itself, after time to read the choices.)
-        if (o.scene3d_answers && o.video.empty())
+        // (A video takes its answers itself, after time to read the choices; one picture takes
+        // them as `--shot` does, so that a tick shows the same moment.)
+        std::string ending = o.video.extension().string();
+        for (auto& c : ending)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const bool moving = !o.video.empty() && ending != ".png";
+        if (o.scene3d_answers && !moving)
             engine->set_scene3d_answers(*o.scene3d_answers);
+        if (!o.video.empty())
+            engine->set_scene3d_done(
+                [failure = video_failure](const games::scene3d::screen& ended) {
+                    *failure = ended.failure();
+                });
         std::string why;
         auto scene = engine->make_scene3d(o.scene3d, o.scene3d_args, why);
         if (!scene) {
@@ -1477,7 +1514,8 @@ int launch(int argc, char** argv) {
         // A video of the scene, with the sound mixed here as the window's would be. The title's
         // tune is not of the scene, so none is started before it.
         return launcher::make_video({session, *drawing, o.no_sound ? nullptr : &player,
-                                     o.no_sound ? nullptr : &mixed, prefs.simulation.tick_rate},
+                                     o.no_sound ? nullptr : &mixed, prefs.simulation.tick_rate,
+                                     video_failure.get()},
                                     video);
     }
     // (A game's own start-up tune is playing from the first moment.)

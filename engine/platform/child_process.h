@@ -26,6 +26,12 @@ struct child_environment {
 /// The file of the program that is running, in UTF-8 (empty where the system does not say).
 std::string own_program();
 
+/// The number the system knows this process by.
+long long process_id();
+
+/// Whether the process `parent`, which started this one, is still running.
+bool parent_still_runs(long long parent);
+
 /// The program's argument `index` in UTF-8. On Windows it is taken from the command line in wide
 /// characters, which `main`'s own are not; elsewhere, and where that fails, it is `given`.
 std::string argument_utf8(int index, const char* given);
@@ -57,10 +63,12 @@ public:
     fed_child& operator=(const fed_child&) = delete;
 
     /// Gives the program `bytes`, waiting while it takes them. Fails where it takes no more.
-    core::result<void> write(std::span<const std::uint8_t> bytes);
+    /// Where `give_up` (if given) says so meanwhile, it fails.
+    core::result<void> write(std::span<const std::uint8_t> bytes,
+                             const std::function<bool()>& give_up = {});
     /// Ends the input and waits for the program: its exit status (below 0 where it did not end of
-    /// itself).
-    core::result<int> finish();
+    /// itself). Where `give_up` (if given) says so meanwhile, the program is stopped and it fails.
+    core::result<int> finish(const std::function<bool()>& give_up = {});
 
 private:
     struct state;

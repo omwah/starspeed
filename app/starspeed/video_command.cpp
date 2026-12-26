@@ -15,14 +15,15 @@
 #include "platform/child_process.h"
 #ifdef STARSPEED_HAVE_GPU
 #include "platform/gpu.h"
-
-#include <SDL3/SDL.h>
 #endif
 
+#include <SDL3/SDL.h>
 #include <chrono>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <system_error>
 #endif
@@ -85,6 +86,9 @@ std::string video_refusal(const video_request& request) {
                "--video-size 1440p.";
     if (request.fps != 30 && request.fps != 60)
         return "A video has 30 or 60 frames a second, for example --video-fps 30.";
+    if (request.most_ticks && *request.most_ticks > longest_video_seconds * 70)
+        return "A video is at most 6 hours long, so --ticks can be at most " +
+               std::to_string(longest_video_seconds * 70) + ".";
     return {};
 }
 
@@ -105,6 +109,31 @@ constexpr std::chrono::hours longest_file_work{2};
 
 /// A scene nothing ends is stopped after this many seconds of the game.
 constexpr long long most_seconds = 20 * 60;
+
+/// Set once the program has been told to stop.
+volatile std::sig_atomic_t told_to_stop = 0;
+
+extern "C" void on_stop_signal(int) {
+    told_to_stop = 1;
+}
+
+/// From here on, being told to stop is noticed between two pictures, so that FFmpeg is stopped
+/// and the working files are taken away.
+void listen_for_stop() {
+    // (SDL would turn the signals into events that nobody here reads.)
+    SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+    std::signal(SIGINT, on_stop_signal);
+    std::signal(SIGTERM, on_stop_signal);
+#ifdef SIGHUP
+    std::signal(SIGHUP, on_stop_signal);
+#endif
+#ifdef SIGBREAK
+    std::signal(SIGBREAK, on_stop_signal);
+#endif
+}
+
+constexpr const char* given_up =
+    "The video was stopped before it was done, and no file was written.";
 
 /// The FFmpeg program: STARSPEED_FFMPEG's, else the one beside this program, else the system's.
 /// Empty where none runs.
@@ -242,31 +271,91 @@ games::scene3d::screen* scene_of(games::session& session) {
     return stack.empty() ? nullptr : dynamic_cast<games::scene3d::screen*>(stack.top());
 }
 
+/// The sound of a video, written to a WAV file as it is mixed: only the last second is held, so
+/// that the end can be cut to the pictures' length and faded.
+class wav_file {
+public:
+    bool open(const fs::path& path) {
+        out_.open(path, std::ios::binary);
+        header(0);
+        return static_cast<bool>(out_);
+    }
+    /// Adds samples, two sides after each other.
+    void add(std::span<const std::int16_t> samples) {
+        held_.insert(held_.end(), samples.begin(), samples.end());
+        constexpr std::size_t keep = video_sound_rate * 2;
+        if (held_.size() > keep * 2)
+            write(held_.size() - keep);
+    }
+    /// Ends the file at `frames` frames of sound, the last tenth of a second faded out.
+    bool finish(long long frames) {
+        const auto wanted = std::max<long long>(0, frames * 2 - written_);
+        held_.resize(static_cast<std::size_t>(wanted));
+        const std::size_t tail = std::min<std::size_t>(video_sound_rate / 10, held_.size() / 2);
+        for (std::size_t i = 0; i < tail; ++i)
+            for (std::size_t side = 0; side < 2; ++side) {
+                auto& s = held_[held_.size() - 2 * (i + 1) + side];
+                s = static_cast<std::int16_t>(s * static_cast<long long>(i) /
+                                              static_cast<long long>(tail));
+            }
+        write(held_.size());
+        out_.seekp(0);
+        header(static_cast<std::uint32_t>(written_ * 2));
+        out_.close();
+        return !out_.fail();
+    }
+
+private:
+    void put(std::uint32_t value, int bytes) {
+        for (int i = 0; i < bytes; ++i)
+            out_.put(static_cast<char>((value >> (8 * i)) & 0xFF));
+    }
+    void header(std::uint32_t data) {
+        out_.write("RIFF", 4), put(36 + data, 4), out_.write("WAVEfmt ", 8);
+        put(16, 4), put(1, 2), put(2, 2), put(video_sound_rate, 4), put(video_sound_rate * 4, 4);
+        put(4, 2), put(16, 2), out_.write("data", 4), put(data, 4);
+    }
+    void write(std::size_t samples) {
+        for (std::size_t i = 0; i < samples; ++i)
+            put(static_cast<std::uint16_t>(held_[i]), 2);
+        held_.erase(held_.begin(), held_.begin() + static_cast<std::ptrdiff_t>(samples));
+        written_ += static_cast<long long>(samples);
+    }
+
+    std::ofstream out_;
+    std::vector<std::int16_t> held_;
+    long long written_ = 0; ///< samples written, both sides counted
+};
+
 /// The scene played a tick at a time with nobody there: what waits for the player is given time
 /// to be read, then answered; and the sound of each tick is mixed as it goes.
 class performance {
 public:
-    performance(const video_stage& stage, const video_request& request)
-        : stage_(stage), answers_(request.answers) {}
+    /// With `nobody` false, nothing is pressed or answered here (a picture's answers are the
+    /// campaign's, taken as `--shot` takes them). `sound` null: the sound is not kept.
+    performance(const video_stage& stage, const video_request& request, bool nobody,
+                wav_file* sound)
+        : stage_(stage), answers_(request.answers), nobody_(nobody), kept_(sound) {}
 
     /// Runs one tick; false where the scene has ended.
     bool tick() {
-        answer();
+        if (nobody_)
+            answer();
         if (!stage_.session.tick() || stage_.session.screens().empty())
             return false;
         ++ran_;
         if (stage_.sound && stage_.mixed) {
             stage_.sound->tick();
             const auto to = ran_ * video_sound_rate / stage_.tick_rate;
-            const auto from = static_cast<long long>(samples_.size() / 2);
-            samples_.resize(static_cast<std::size_t>(to) * 2);
-            stage_.mixed->render(std::span(samples_).subspan(static_cast<std::size_t>(from) * 2),
-                                 video_sound_rate);
+            samples_.resize(static_cast<std::size_t>(to - mixed_) * 2);
+            mixed_ = to;
+            stage_.mixed->render(samples_, video_sound_rate);
+            if (kept_)
+                kept_->add(samples_);
         }
         return true;
     }
     long long ran() const { return ran_; }
-    std::vector<std::int16_t>& samples() { return samples_; }
 
 private:
     void answer() {
@@ -306,38 +395,28 @@ private:
     const video_stage& stage_;
     std::vector<int> answers_;
     std::size_t answered_ = 0;
-    long long ran_ = 0, held_ = 0;
-    std::vector<std::int16_t> samples_;
+    bool nobody_;
+    wav_file* kept_;
+    long long ran_ = 0, held_ = 0, mixed_ = 0;
+    std::vector<std::int16_t> samples_; ///< one tick's
 };
 
-bool write_wav(const fs::path& path, std::span<const std::int16_t> samples) {
-    std::ofstream out(path, std::ios::binary);
-    const auto put = [&out](std::uint32_t value, int bytes) {
-        for (int i = 0; i < bytes; ++i)
-            out.put(static_cast<char>((value >> (8 * i)) & 0xFF));
-    };
-    const auto data = static_cast<std::uint32_t>(samples.size() * 2);
-    out.write("RIFF", 4), put(36 + data, 4), out.write("WAVEfmt ", 8);
-    put(16, 4), put(1, 2), put(2, 2), put(video_sound_rate, 4), put(video_sound_rate * 4, 4);
-    put(4, 2), put(16, 2), out.write("data", 4), put(data, 4);
-    for (const auto s : samples)
-        put(static_cast<std::uint16_t>(s), 2);
-    return static_cast<bool>(out.flush());
-}
-
-/// The files a video is made in beside `out`, taken away again however it ends.
+/// The files a video is made in beside `out`, taken away again however it ends. Their names are
+/// this run's own: `<name>.making-<owner>-<this process>-…`.
 struct working_files {
     fs::path pictures, sound, whole;
-    explicit working_files(const fs::path& out) {
-        const auto beside = [&out](const std::string& tail) {
+    working_files(const fs::path& out, long long owner) {
+        const std::string run =
+            ".making-" + std::to_string(owner) + "-" + std::to_string(platform::process_id());
+        const auto beside = [&out, &run](const std::string& tail) {
             fs::path name = out.stem();
-            name += fs::path(tail);
+            name += fs::path(run + tail);
             return out.parent_path() / name;
         };
         const auto ending = utf8(out.extension());
-        pictures = beside(".making-pictures" + ending);
-        sound = beside(".making-sound.wav");
-        whole = beside(".making" + ending);
+        pictures = beside("-pictures" + ending);
+        sound = beside("-sound.wav");
+        whole = beside("-whole" + ending);
     }
     ~working_files() {
         std::error_code ignored;
@@ -354,6 +433,10 @@ int refuse(const std::string& words) {
     return 1;
 }
 
+std::string script_failed(const std::string& why) {
+    return "The scene's script failed, so nothing was written. The script says: " + why;
+}
+
 std::string cannot_write(const fs::path& out) {
     return "The file " + utf8(out) +
            " could not be written. Check that its folder exists, can be written to and has room.";
@@ -361,16 +444,19 @@ std::string cannot_write(const fs::path& out) {
 
 int make_still(const video_stage& stage, const video_request& request) {
     const auto size = *video_size_named(request.size);
-    performance scene(stage, request);
+    performance scene(stage, request, false, nullptr);
     artist drawn(stage, request);
     while (scene.ran() <= request.still_tick)
-        if (!scene.tick())
+        if (!scene.tick()) {
+            if (stage.failure && !stage.failure->empty())
+                return refuse(script_failed(*stage.failure));
             return refuse("The scene ended before tick " + std::to_string(request.still_tick) +
                           ", after " + std::to_string(scene.ran()) +
                           " ticks, so there is no "
                           "picture of it. Give a smaller tick.");
+        }
     const auto& picture = drawn.draw(65536);
-    const working_files files(request.out);
+    const working_files files(request.out, request.owner);
     auto png = formats::encode_png(picture);
     if (!png)
         return refuse(png.error().message);
@@ -414,11 +500,20 @@ int make_video(const video_stage& stage, const video_request& request) {
         return refuse(no_ffmpeg);
     const auto size = *video_size_named(request.size);
     const auto began = std::chrono::steady_clock::now();
-    const working_files files(request.out);
+    listen_for_stop();
+    const std::function<bool()> abandoned = [owner = request.owner] {
+        return told_to_stop != 0 || (owner != 0 && !platform::parent_still_runs(owner));
+    };
+    // (Made before the programs that write them, so that they are taken away after those end.)
+    const working_files files(request.out, request.owner);
+    wav_file sound;
+    const bool heard = stage.sound && stage.mixed;
+    if (heard && !sound.open(files.sound))
+        return refuse(cannot_write(request.out));
     // (Frames fall between the game's ticks: the scene is drawn part of the way there.)
     scene_of(stage.session)->draw_between_ticks(true);
 
-    performance scene(stage, request);
+    performance scene(stage, request, true, heard ? &sound : nullptr);
     artist drawn(stage, request);
     const long long rate = stage.tick_rate, fps = request.fps;
     const long long most = request.most_ticks.value_or(most_seconds * rate);
@@ -427,12 +522,16 @@ int make_video(const video_stage& stage, const video_request& request) {
     long long frames = 0;
     bool ended = false;
     for (;; ++frames) {
+        if (abandoned())
+            return refuse(given_up);
         // Frame `frames` shows the scene at tick `frames` * rate / fps, between the tick before
         // and the tick at or after it.
         const long long at = frames * rate;
         const long long next = (at + fps - 1) / fps;
         while (!ended && scene.ran() <= next && scene.ran() < most)
             ended = !scene.tick();
+        if (stage.failure && !stage.failure->empty())
+            return refuse(script_failed(*stage.failure));
         if (scene.ran() <= next)
             break;
         const auto part = at % fps == 0
@@ -467,6 +566,12 @@ int make_video(const video_stage& stage, const video_request& request) {
                 args.insert(args.end(), {"-c:v", "libx264", "-preset", "medium", "-crf", "18"});
             else
                 args.insert(args.end(), {"-c:v", "mpeg4", "-q:v", "3"});
+            // (At 4K FFmpeg's threads and the frames it looks ahead over hold gigabytes.)
+            if (size.height >= 2160) {
+                args.insert(args.end(), {"-threads", "8"});
+                if (probed && *probed == 0)
+                    args.insert(args.end(), {"-x264-params", "rc-lookahead=20"});
+            }
             args.insert(args.end(), {"-color_primaries", "bt709", "-color_trc", "bt709",
                                      "-colorspace", "bt709", utf8(files.pictures)});
             auto started = platform::fed_child::start(args);
@@ -474,9 +579,12 @@ int make_video(const video_stage& stage, const video_request& request) {
                 return refuse("FFmpeg could not be started: " + started.error().message + ".");
             encoder = std::move(*started);
         }
-        if (picture.width != width || picture.height != height || !encoder->write(picture.pixels))
-            return refuse("FFmpeg stopped before the video was done (what it said is above). " +
-                          cannot_write(request.out));
+        if (picture.width != width || picture.height != height ||
+            !encoder->write(picture.pixels, abandoned))
+            return refuse(
+                abandoned() ? std::string(given_up)
+                            : "FFmpeg stopped before the video was done (what it said is above). " +
+                                  cannot_write(request.out));
         if (frames % fps == 0) {
             std::printf("video: %lld s made\n", frames / fps);
             std::fflush(stdout);
@@ -484,25 +592,18 @@ int make_video(const video_stage& stage, const video_request& request) {
     }
     if (!encoder)
         return refuse("The scene ended before its first picture, so there is no video.");
-    const auto encoded = encoder->finish();
+    const auto encoded = encoder->finish(abandoned);
+    if (abandoned())
+        return refuse(given_up);
     if (!encoded || *encoded != 0)
         return refuse("FFmpeg could not write the pictures (what it said is above). " +
                       cannot_write(request.out));
 
     std::error_code error;
     fs::path made = files.pictures;
-    if (stage.sound && stage.mixed) {
+    if (heard) {
         // The sound is as long as the pictures, to the sample, and does not stop with a click.
-        auto& samples = scene.samples();
-        samples.resize(static_cast<std::size_t>(frames * video_sound_rate / fps) * 2);
-        const std::size_t tail = std::min<std::size_t>(video_sound_rate / 10, samples.size() / 2);
-        for (std::size_t i = 0; i < tail; ++i)
-            for (std::size_t side = 0; side < 2; ++side) {
-                auto& s = samples[samples.size() - 2 * (i + 1) + side];
-                s = static_cast<std::int16_t>(s * static_cast<long long>(i) /
-                                              static_cast<long long>(tail));
-            }
-        if (!write_wav(files.sound, samples))
+        if (!sound.finish(frames * video_sound_rate / fps))
             return refuse(cannot_write(request.out));
         std::vector<std::string> args{
             ffmpeg, "-hide_banner",    "-loglevel", "error", "-y",   "-i",  utf8(files.pictures),
@@ -511,7 +612,12 @@ int make_video(const video_stage& stage, const video_request& request) {
         if (ending_of(request.out) != ".mkv")
             args.insert(args.end(), {"-movflags", "+faststart"});
         args.push_back(utf8(files.whole));
-        const auto joined = platform::run_child(args, {}, longest_file_work);
+        auto joiner = platform::fed_child::start(args);
+        if (!joiner)
+            return refuse("FFmpeg could not be started: " + joiner.error().message + ".");
+        const auto joined = (*joiner)->finish(abandoned);
+        if (abandoned())
+            return refuse(given_up);
         if (!joined || *joined != 0)
             return refuse("FFmpeg could not join the sound to the pictures (what it said is "
                           "above). " +
