@@ -1,6 +1,7 @@
 #include "studio/window/app.h"
 
 #include "games/wide/scene3d/scene3d_set.h"
+#include "studio/core/timeline_script.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/talk_view.h"
@@ -288,8 +289,8 @@ void app::read_scene() {
         timeline_ = read_timeline(lines);
         if (!model_.is_null()) {
             const auto tempo = model_["tempo"].get<std::int64_t>();
-            const auto quarters = std::llround(model_["beats"].get<double>() * 4);
-            timeline_.length = (quarters * 2100 + tempo) / (2 * tempo) + 1;
+            timeline_.length =
+                tick_of_beat(model_["beats"].get<double>(), static_cast<double>(tempo)) + 1;
             timeline_.ends = true;
             beats_a_minute_ = static_cast<float>(tempo);
         }

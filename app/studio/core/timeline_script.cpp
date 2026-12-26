@@ -285,10 +285,30 @@ std::optional<json> read_timeline_script(std::string_view script) {
     return std::move(out);
 }
 
+std::int64_t tick_of_beat(double beats, double tempo) {
+    return static_cast<std::int64_t>(std::floor(beats * 4200 / tempo + 0.5));
+}
+
+bool same_beat(double a, double b) {
+    return std::abs(a - b) < 1e-7;
+}
+
 bool is_shot(const nlohmann::ordered_json& clip) {
     const std::string kind = clip.value("kind", std::string());
     return kind == "camera" || kind == "cockpit" || kind == "camera_move";
 }
+
+namespace {
+
+/// The first quarter of a beat after `beats`, and the last one before it.
+double quarter_after(double beats) {
+    return (std::floor(beats * 4 + 1e-6) + 1) / 4;
+}
+double quarter_before(double beats) {
+    return (std::ceil(beats * 4 - 1e-6) - 1) / 4;
+}
+
+} // namespace
 
 std::optional<cut_room> cut_of(const nlohmann::ordered_json& clips, std::int64_t id,
                                double length) {
@@ -307,17 +327,20 @@ std::optional<cut_room> cut_of(const nlohmann::ordered_json& clips, std::int64_t
         const double at = clip.value("at", 0.0);
         const bool moving = clip.value("kind", std::string()) == "camera_move";
         const double end = at + (moving ? clip.value("beats", 0.0) : 0.0);
-        if (at < out.at)
-            least = std::max(least, moving && end < out.at ? end : at + 0.25);
-        else if (at > out.at)
+        if (same_beat(at, out.at)) {
+            if (moving)
+                after = std::min(after, end);
+        } else if (at > out.at) {
             after = std::min(after, at);
-        else if (moving)
-            after = std::min(after, end);
+        } else {
+            const bool gap = moving && end < out.at && !same_beat(end, out.at);
+            least = std::max(least, gap ? end : quarter_after(at));
+        }
     }
     if (least < 0)
         return std::nullopt;
     out.least = least;
-    out.most = after - 0.25;
+    out.most = quarter_before(after);
     return out;
 }
 

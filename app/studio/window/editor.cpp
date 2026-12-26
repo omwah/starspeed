@@ -604,13 +604,13 @@ void app::timeline_playlist() {
             // (The shots at both sides of the cut as they will be.)
             const auto room = cut_of(list, drag_.clip, length);
             const bool moving = kind == "camera_move";
-            if (room && at == room->at) {
+            if (room && same_beat(at, room->at)) {
                 if (moving)
                     beats += at - drag_.at;
                 at = drag_.at;
                 if (!moving)
                     beats = shown_beats(list, clip, patterns, length) + room->at - drag_.at;
-            } else if (room && at < room->at && at + beats == room->at) {
+            } else if (room && at < room->at && same_beat(at + beats, room->at)) {
                 beats = drag_.at - at;
             }
         }

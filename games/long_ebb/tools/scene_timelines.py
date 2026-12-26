@@ -355,9 +355,12 @@ class Studio:
                                         stdout=subprocess.PIPE, encoding="utf-8")
 
     def __call__(self, command, **args):
-        self.program.stdin.write(json.dumps({"command": command, "args": args}) + "\n")
-        self.program.stdin.flush()
-        line = self.program.stdout.readline()
+        try:
+            self.program.stdin.write(json.dumps({"command": command, "args": args}) + "\n")
+            self.program.stdin.flush()
+            line = self.program.stdout.readline()
+        except OSError:
+            line = ""
         if not line:
             sys.exit("starspeed-studio stopped before it answered the command %s." % command)
         answer = json.loads(line)
@@ -366,7 +369,10 @@ class Studio:
         return answer["result"]
 
     def close(self):
-        self.program.stdin.close()
+        try:
+            self.program.stdin.close()
+        except OSError:
+            pass  # (it stopped by itself, which has been said)
         self.program.wait()
 
 

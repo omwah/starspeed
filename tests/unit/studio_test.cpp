@@ -655,8 +655,7 @@ TEST(StudioTimeline, ASceneCanPlayDifferentlyForWhatItIsGiven) {
 
     run(on, "save");
     const auto played = [&](bool is_alone) {
-        return run(on, "scene.log",
-                   {{"scene", "fly_by"}, {"args", {{"alone", is_alone}}}})["lines"]
+        return run(on, "scene.log", {{"scene", "fly_by"}, {"args", {{"alone", is_alone}}}})["lines"]
             .dump(1);
     };
     const std::string together = played(false), by_itself = played(true);
@@ -667,6 +666,61 @@ TEST(StudioTimeline, ASceneCanPlayDifferentlyForWhatItIsGiven) {
     EXPECT_NE(by_itself.find("body:hide tug"), std::string::npos) << by_itself;
     EXPECT_NE(by_itself.find("ended at tick 280"), std::string::npos) << by_itself;
     EXPECT_NE(together.find("ended at tick 1120"), std::string::npos) << together;
+}
+
+TEST(StudioTimeline, AMovementCutOffDoesNothingAfterItsClip) {
+    auto on = opened(fresh("timeline_over"));
+    lay_out_timeline(on);
+    // (An orbit of 8 legs of a beat each, of which 4 are flown; then another movement.)
+    json orbit = move_clip(0, 4, "starspeed.orbit", {{"of", "mark"}, {"degrees", 360}});
+    orbit["over"] = 8;
+    add_clip(on, orbit);
+    add_clip(on, move_clip(4, 8, "starspeed.move_to", {{"to", {0, 900, 0}}}));
+    run(on, "save");
+    const json log = run(on, "scene.log", {{"scene", "fly_by"}, {"args", json::object()}});
+    int legs = 0;
+    std::string last;
+    for (const auto& line : log["lines"])
+        if (const std::string one = line; one.find("body:move tug") != std::string::npos) {
+            ++legs;
+            last = one;
+        }
+    EXPECT_EQ(legs, 5) << log["lines"].dump(1);
+    EXPECT_NE(last.find("in 280 ticks"), std::string::npos) << last;
+}
+
+TEST(StudioTimeline, ATimeNearATickIsThatTickAndItsCutsCanBeMoved) {
+    EXPECT_EQ(studio::tick_of_beat(26.014285714285716, 60), 1821);
+    EXPECT_EQ(studio::tick_of_beat(0.25, 120), 9);
+    auto on = opened(fresh("timeline_ticks"));
+    lay_out_timeline(on); // (35 ticks a beat)
+    add_clip(on, camera_clip(0.0857, 5.9143, "starspeed.camera_hold", {{"target", "tug"}}));
+    add_clip(on, camera_clip(6, 4, "starspeed.camera_hold", {{"target", "tug"}}));
+    const auto shot = [&](std::size_t back) {
+        const json clips = run(on, "timeline.show", {{"scene", "fly_by"}})["timeline"]["clips"];
+        return clips[clips.size() - back];
+    };
+    EXPECT_EQ(shot(2)["at"].get<double>(), 3.0 / 35);
+    const auto cut = shot(1)["id"];
+    // (The first ends where the second starts, though their numbers do not add up exactly.)
+    run(on, "clip.move_cut", {{"scene", "fly_by"}, {"id", cut}, {"at", 4.25}});
+    EXPECT_NEAR(shot(2)["at"].get<double>() + shot(2)["beats"].get<double>(), 4.25, 1e-9);
+    EXPECT_EQ(shot(1)["at"], 4.25);
+    EXPECT_EQ(shot(1)["beats"], 5.75);
+    const std::string why =
+        refused(on, "clip.move_cut", {{"scene", "fly_by"}, {"id", cut}, {"at", 0}});
+    EXPECT_NE(why.find("from 0.25 to 9.75"), std::string::npos) << why;
+    EXPECT_NE(refused(on, "clip.set", {{"scene", "fly_by"}, {"id", cut}, {"values", {{"at", 4.3}}}})
+                  .find("whole tick"),
+              std::string::npos);
+
+    run(on, "pattern.add", {{"scene", "fly_by"}, {"name", "beat"}, {"beats", 2}});
+    const json used{{"at", 12},
+                    {"kind", "pattern"},
+                    {"pattern", "beat"},
+                    {"when", {{"arg", "alone"}, {"is", true}}}};
+    const std::string no = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", used}});
+    EXPECT_NE(no.find("It takes id, at, kind, title, note, pattern."), std::string::npos) << no;
 }
 
 // A movement's camera stands where the same camera of the set file would: at the end of a push in

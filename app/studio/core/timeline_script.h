@@ -4,6 +4,7 @@
 
 #include "core/error.h"
 
+#include <cstdint>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -21,8 +22,15 @@ std::string timeline_script(const std::string& scene, const nlohmann::ordered_js
 /// fingerprint of what it made.
 std::optional<nlohmann::ordered_json> read_timeline_script(std::string_view script);
 
+/// The tick of the game's clock (70 a second) the beat `beats` falls on at `tempo` beats a minute:
+/// the nearest, as `starspeed.timeline` counts it.
+std::int64_t tick_of_beat(double beats, double tempo);
+
+/// Whether two times in beats are the same one: a sum of times on ticks is not exact.
+bool same_beat(double a, double b);
+
 /// Where the cut at the start of a shot can go: the beat it is at, and the first and last it can
-/// be dragged to.
+/// be dragged to (where the first is after the last, there is no room to move it).
 struct cut_room {
     double at = 0, least = 0, most = 0;
 };

@@ -60,7 +60,8 @@ int size_for_display(float display) {
 core::result<std::optional<int>> read_interface_size(const std::filesystem::path& dir) {
     const auto file = dir / size_file;
     std::ifstream in(file, std::ios::binary);
-    if (!in)
+    std::error_code error;
+    if (!in && !std::filesystem::exists(file, error))
         return std::optional<int>();
     const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     const auto read = nlohmann::json::parse(text, nullptr, false);

@@ -65,8 +65,8 @@ inline float readable(float size) {
 
 /// The next of the sizes above or below `percent` (`by`: 1 or -1), no farther than the last.
 int next_interface_size(int percent, int by);
-/// The size for a display whose own scaling is `display` (1: none): the usual one up to a
-/// quarter more, else the nearest of the sizes.
+/// The size for a display whose own scaling is `display` (1: none): the usual one below a
+/// fifth more, else the nearest of the sizes.
 int size_for_display(float display);
 /// The size kept in `dir`: none where none was chosen. A file that says none of the sizes is an
 /// error.

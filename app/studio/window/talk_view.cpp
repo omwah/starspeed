@@ -29,7 +29,7 @@ void dim(const std::string& words) {
 }
 
 void heading(const fonts& font, const std::string& words) {
-    ImGui::Dummy(ImVec2(0, 4));
+    ImGui::Dummy(px(0, 4));
     ImGui::PushFont(font.bold, 0);
     ImGui::TextUnformatted(words.c_str());
     ImGui::PopFont();

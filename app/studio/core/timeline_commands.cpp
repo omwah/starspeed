@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <initializer_list>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <optional>
@@ -49,7 +50,8 @@ std::string script_path(const std::string& scene) {
 
 std::string beats_text(double beats) {
     char out[32];
-    std::snprintf(out, sizeof out, "%g", beats);
+    // (Nine digits: a time on a tick, given back as it was told, is still that tick.)
+    std::snprintf(out, sizeof out, "%.9g", beats);
     return out;
 }
 
@@ -229,24 +231,54 @@ core::result<void> judge_params(const world& w, const std::string& who, const js
     return {};
 }
 
-/// Two times in beats that differ by less are the same: a sum of times to a tick is not exact.
-constexpr double same_time = 1e-7;
+/// The time in beats a timeline at `tempo` has for `beats`: a quarter of a beat as it is, and one
+/// told as near to a whole tick of the game's clock (70 a second) as a person writes it, that tick.
+/// None for any other.
+std::optional<double> time_of(double beats, double tempo) {
+    if (!(beats >= 0 && beats <= most_beats))
+        return std::nullopt;
+    if (beats * 4 == std::floor(beats * 4))
+        return beats;
+    const double ticks = beats * 4200 / tempo, nearest = std::round(ticks);
+    if (std::abs(ticks - nearest) < 0.01)
+        return nearest * tempo / 4200;
+    return std::nullopt;
+}
 
-/// Whether `v` is a time in beats a timeline at `tempo` can have: to a quarter of a beat, or to a
-/// whole tick of the game's clock (70 a second).
 bool timed(const json& v, double tempo) {
-    if (!v.is_number())
-        return false;
-    const double x = v.get<double>();
-    if (x < 0 || x > most_beats)
-        return false;
-    const double ticks = x * 4200 / tempo;
-    return x * 4 == std::floor(x * 4) || std::abs(ticks - std::round(ticks)) < same_time;
+    return v.is_number() && time_of(v.get<double>(), tempo);
+}
+
+/// The keys of a clip that are times in beats.
+constexpr const char* time_keys[] = {"at",      "beats",    "over",   "blend",
+                                     "fade_in", "fade_out", "timeout"};
+
+/// Puts each time told nearly on a tick on it, so that two of them that are the same are equal.
+void settle_times(json& timeline) {
+    const json tempo = timeline.value("tempo", json());
+    if (!tempo.is_number() || tempo.get<double>() <= 0)
+        return; // (refused by the judge)
+    const auto settle = [&](json& of, const char* key) {
+        if (of.is_object() && of.contains(key) && of[key].is_number())
+            if (const auto time = time_of(of[key].get<double>(), tempo.get<double>()))
+                of[key] = beats_value(*time);
+    };
+    const auto settle_clips = [&](json& clips) {
+        for (auto& clip : clips)
+            for (const char* key : time_keys)
+                settle(clip, key);
+    };
+    settle(timeline, "beats");
+    settle_clips(timeline["clips"]);
+    for (auto& [name, pattern] : timeline["patterns"].items()) {
+        settle(pattern, "beats");
+        settle_clips(pattern["clips"]);
+    }
 }
 
 /// The end of the words that refuse a time.
-constexpr const char* how_timed =
-    "to a quarter of a beat or to a whole tick of the game's clock (70 a second)";
+constexpr const char* how_timed = "to a quarter of a beat or to a whole tick of the game's clock "
+                                  "(70 a second) at the scene's tempo";
 
 /// The kinds of clip, with the keys each may have beside `id`, `at` and `kind`.
 const std::vector<std::string>* keys_of_kind(const std::string& kind) {
@@ -476,10 +508,12 @@ core::result<void> judge_when(const std::string& who, const json& clip) {
         return when.contains(key) &&
                (when[key].is_boolean() || when[key].is_string() || whole(when[key]));
     };
-    if (!when.is_object() || when.size() != 2 || !when.contains("arg") || !when["arg"].is_string() ||
-        value("is") == value("is_not"))
+    if (!when.is_object() || when.size() != 2 || !when.contains("arg") ||
+        !when["arg"].is_string() || value("is") == value("is_not"))
         return refuse(who + ": 'when' must name an argument of the scene and one value it is or "
-                            "is not, for example {\"arg\": \"replaced\", \"is\": true}.");
+                            "is not (true, false, text or a whole number), for example "
+                            "{\"arg\": \"replaced\", \"is\": true} or {\"arg\": \"outcome\", "
+                            "\"is_not\": \"cast_off\"}.");
     return {};
 }
 
@@ -513,9 +547,10 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
                       "outside a pattern, pattern.");
     for (const auto& [key, value] : clip.items())
         if (key != "id" && key != "at" && key != "kind" && key != "title" && key != "note" &&
-            (key != "when" || kind == "pattern") &&
-            std::ranges::find(*keys, key) == keys->end()) {
-            std::string takes = "id, at, kind, title, note and when";
+            (key != "when" || kind == "pattern") && std::ranges::find(*keys, key) == keys->end()) {
+            std::string takes = "id, at, kind, title, note";
+            if (kind != "pattern")
+                takes += ", when";
             for (const auto& one : *keys)
                 takes += ", " + one;
             return refuse(who + ": a " + kind + " clip has no '" + key +
@@ -528,11 +563,16 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
     if (!clip.contains("at") || !timed(clip["at"], tempo))
         return refuse(who + ": 'at' must be a time in beats from 0, " + how_timed +
                       ", such as 4 or 2.25.");
-    for (const char* key : {"beats", "over", "blend", "fade_in", "fade_out", "timeout"})
-        if (clip.contains(key) && !timed(clip[key], tempo))
+    const double at = clip["at"].get<double>();
+    // (How long it lasts may also be what is left to a quarter of a beat from a start on a tick.)
+    const auto ends_on_time = [&](const std::string& key) {
+        return key == "beats" && clip[key].is_number() && clip[key].get<double>() > 0 &&
+               timed(json(at + clip[key].get<double>()), tempo);
+    };
+    for (const char* key : time_keys)
+        if (clip.contains(key) && !timed(clip[key], tempo) && !ends_on_time(key))
             return refuse(who + ": '" + key + "' must be a number of beats, " + how_timed +
                           ", such as 4 or 0.5.");
-    const double at = clip["at"].get<double>();
     double beats = clip.value("beats", 0.0);
     if (kind == "pattern") {
         const std::string name = clip.value("pattern", std::string());
@@ -546,7 +586,8 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
         return refuse(who + ": 'over' is how long the movement would take, and the clip cuts it "
                             "off before, so it must be more than 'beats', for example 6 beside "
                             "\"beats\": 5.");
-    if ((!moves && at + beats > length + same_time) || at >= length)
+    const double end = at + beats;
+    if ((!moves && end > length && !same_beat(end, length)) || at >= length)
         return refuse(who + " would end at beat " + beats_text(at + beats) + ", after the " +
                       (inside ? "pattern" : "scene") + " ends at beat " + beats_text(length) +
                       ". Move or shorten it, or make the " + (inside ? "pattern" : "scene") +
@@ -700,6 +741,11 @@ std::vector<json> expanded(const json& timeline) {
     return out;
 }
 
+/// Whether `a` is an earlier time than `b`, and not the same one.
+bool before(double a, double b) {
+    return a < b && !same_beat(a, b);
+}
+
 /// Nothing does two things at once: a body two movements, the music two tunes, two cuts at once.
 core::result<void> judge_overlaps(const json& timeline) {
     const auto clips = expanded(timeline);
@@ -712,7 +758,7 @@ core::result<void> judge_overlaps(const json& timeline) {
         for (const auto& cut : clips)
             if (const std::string kind = cut["kind"]; kind == "camera" || kind == "cockpit") {
                 const double at = cut["at"].get<double>();
-                if (at > from + same_time && at < to - same_time && !exclusive(moving, cut))
+                if (before(from, at) && before(at, to) && !exclusive(moving, cut))
                     return refuse("At beat " + beats_text(at) +
                                   " a camera would be cut to in the middle of a camera movement "
                                   "(clips " +
@@ -733,26 +779,26 @@ core::result<void> judge_overlaps(const json& timeline) {
                 continue;
             const double from = a["at"].get<double>(), other = b["at"].get<double>();
             const double to = from + a.value("beats", 0.0), end = other + b.value("beats", 0.0);
-            const bool across = from < end - same_time && other < to - same_time;
+            const bool across = before(from, end) && before(other, to),
+                       together = same_beat(from, other);
             // (A glow or a drive set at once is what one that starts with it changes from.)
-            const bool begins = from == other && a.contains("beats") != b.contains("beats");
+            const bool begins = together && a.contains("beats") != b.contains("beats");
             std::string why;
             if (kind == "move" && a["body"] == b["body"] && across)
                 why = "the body '" + a["body"].get<std::string>() + "' would make two movements";
-            else if (kind == "music" && (across || from == other))
+            else if (kind == "music" && (across || together))
                 why = "two tunes would play";
-            else if (kind == "camera" && from == other)
+            else if (kind == "camera" && together)
                 why = "two cameras would be cut to";
             else if (kind == "camera_move" && across)
                 why = "the camera would make two movements";
-            else if (kind == "words" && (across || from == other))
+            else if (kind == "words" && (across || together))
                 why = "two lines of words would be up";
-            else if (kind == "fade" && (across || from == other))
+            else if (kind == "fade" && (across || together))
                 why = "the picture would make two fades";
-            else if (kind == "glow" && a["body"] == b["body"] && !begins &&
-                     (across || from == other))
+            else if (kind == "glow" && a["body"] == b["body"] && !begins && (across || together))
                 why = "the body '" + a["body"].get<std::string>() + "' would have two glows";
-            else if (kind == "drive" && !begins && (across || from == other))
+            else if (kind == "drive" && !begins && (across || together))
                 why = "the drive would do two things";
             if (!why.empty())
                 return refuse("At beat " + beats_text(std::max(from, other)) + " " + why +
@@ -806,10 +852,11 @@ core::result<void> judge_timeline(const world& w, const json& timeline) {
     if (timeline.contains("walk_args")) {
         const json& walk = timeline["walk_args"];
         if (!walk.is_array() || walk.empty() || walk.size() > 16 ||
-            !std::ranges::all_of(
-                walk, [](const json& one) { return one.is_object() && !one.empty(); }))
+            !std::ranges::all_of(walk,
+                                 [](const json& one) { return one.is_object() && !one.empty(); }))
             return refuse("'walk_args' must be a list of 1 to 16 sets of arguments for the pack's "
-                          "check to play the scene with, such as [{\"replaced\": false}, "
+                          "check to play the scene with, each with one argument or more, such as "
+                          "[{\"replaced\": false}, "
                           "{\"replaced\": true}].");
     }
     // (Before the clips: one that places a pattern reads how long that is.)
@@ -817,8 +864,10 @@ core::result<void> judge_timeline(const world& w, const json& timeline) {
         if (auto ok = named(name, "a pattern"); !ok)
             return ok;
         if (!timed(pattern["beats"], pace) || pattern["beats"].get<double>() <= 0)
-            return refuse("The pattern '" + name + "' needs a length in beats above 0 and at most "
-                          "4000, " + how_timed + ", such as 4.");
+            return refuse("The pattern '" + name +
+                          "' needs a length in beats above 0 and at most "
+                          "4000, " +
+                          how_timed + ", such as 4.");
     }
     for (const auto& clip : timeline["clips"])
         if (auto ok = judge_clip(w, timeline, clip, length.get<double>(), false); !ok)
@@ -846,7 +895,8 @@ core::result<std::string> script_of(const std::string& scene, const json& timeli
 
 /// Holds the timeline as the scene's script, after it is judged.
 result hold_timeline(studio_session& on, const std::string& command, const std::string& scene,
-                     const json& timeline) {
+                     json timeline) {
+    settle_times(timeline);
     const auto w = world_of(on.pack, scene);
     if (!w)
         return std::unexpected(w.error());
@@ -901,17 +951,15 @@ core::result<std::pair<json*, std::size_t>> find_clip(json& timeline, std::int64
 json tidy(const json& clip) {
     json out = json::object();
     for (const char* key :
-         {"id",       "at",     "beats",  "over",    "kind",    "title",   "note",    "when",
-          "body",     "movement",
-          "version",  "params", "camera", "blend",   "cockpit", "hud",     "cue",     "fade_in",
-          "fade_out", "row",    "text",   "speaker", "words",   "answers", "default", "name",
-          "timeout",  "fade",   "to",     "values",  "level",   "ease",    "along",   "weapon",
-          "result",   "from",   "damage", "amount",  "pattern"})
+         {"id",      "at",       "beats",    "over",   "kind",   "title",   "note",    "when",
+          "body",    "movement", "version",  "params", "camera", "blend",   "cockpit", "hud",
+          "cue",     "fade_in",  "fade_out", "row",    "text",   "speaker", "words",   "answers",
+          "default", "name",     "timeout",  "fade",   "to",     "values",  "level",   "ease",
+          "along",   "weapon",   "result",   "from",   "damage", "amount",  "pattern"})
         if (clip.contains(key) && !clip[key].is_null()) {
             const json& v = clip[key];
             const std::string_view name = key;
-            const bool beats = name == "at" || name == "beats" || name == "over" || name == "blend" ||
-                               name == "fade_in" || name == "fade_out" || name == "timeout";
+            const bool beats = std::ranges::find(time_keys, name) != std::end(time_keys);
             out[key] = beats && v.is_number() ? beats_value(v.get<double>()) : v;
         }
     // (What is not one of these is kept, so that the judge names it.)
@@ -1065,6 +1113,7 @@ result new_timeline(studio_session& on, const std::string& command, const json& 
                   {"patterns", json::object()}};
     if (!made_by.empty())
         timeline["made_by"] = made_by;
+    settle_times(timeline);
     if (!read->cameras.empty())
         timeline["clips"].push_back(
             {{"id", 1}, {"at", 0}, {"kind", "camera"}, {"camera", read->cameras.front().id}});
@@ -1200,23 +1249,28 @@ result move_cut(studio_session& on, const std::string& command, const json& args
         return refuse("Clip " + std::to_string(id) +
                       " has no cut to move. Give the number of a shot (a camera, camera_move or "
                       "cockpit clip) that has another shot before it.");
-    if (!timed(args["at"], (*timeline)["tempo"].get<double>()) ||
-        args["at"].get<double>() < room->least ||
-        args["at"].get<double>() > room->most)
+    if (room->least > room->most)
+        return refuse("The cut at beat " + beats_text(room->at) +
+                      " cannot be moved, because there is no quarter of a beat free between the "
+                      "shots before and after it. Move or shorten one of those first.");
+    const double tempo = (*timeline)["tempo"].get<double>();
+    const auto asked =
+        args["at"].is_number() ? time_of(args["at"].get<double>(), tempo) : std::optional<double>();
+    if (!asked || before(*asked, room->least) || before(room->most, *asked))
         return refuse("The cut at beat " + beats_text(room->at) + " can move to a beat from " +
-                      beats_text(room->least) + " to " + beats_text(room->most) +
-                      ", " + how_timed + ", such as " + beats_text(room->least) + ".");
-    const double to = args["at"].get<double>();
+                      beats_text(room->least) + " to " + beats_text(room->most) + ", " + how_timed +
+                      ", such as " + beats_text(room->least) + ".");
+    const double to = *asked;
     for (auto& clip : clips) {
         if (!is_shot(clip))
             continue;
         const double at = clip.value("at", 0.0);
         const bool moving = clip.value("kind", std::string()) == "camera_move";
-        if (at == room->at) {
+        if (same_beat(at, room->at)) {
             clip["at"] = beats_value(to);
             if (moving)
                 clip["beats"] = beats_value(at + clip.value("beats", 0.0) - to);
-        } else if (moving && at < room->at && at + clip.value("beats", 0.0) == room->at) {
+        } else if (moving && at < room->at && same_beat(at + clip.value("beats", 0.0), room->at)) {
             clip["beats"] = beats_value(to - at);
         }
     }

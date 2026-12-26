@@ -234,10 +234,12 @@ A scene may play differently for what it is given. Any clip but a pattern's use 
 argument and one value it is or is not: `"when": {"arg": "replaced", "is": true}`, or `"is_not"`. Two clips that are
 never both played may be at the same time. An `end` clip with a `when` ends the scene early for those arguments.
 `timeline.set walk_args=[{"replaced": false}, {"replaced": true}]` says what `starspeed-pack check` plays the scene
-with. In the window, type the arguments in the field above the picture to see each way.
+with. In the window, type the arguments in the field above the picture to see each way; `when`, `over` and the `end`
+clip are set with the commands.
 
 A movement may be cut off before it is over, so that another takes the body from there: `"over": 6` beside
-`"beats": 5` times the movement as one of 6 beats and ends the clip after 5. A glow or a drive set at once (no
+`"beats": 5` times the movement as one of 6 beats and ends the clip after 5. Put
+the other movement there: with none, the body goes on with what it was doing last. A glow or a drive set at once (no
 `beats`) may start at the same beat as one that changes it over a time: it is what that one changes from.
 
 A body cannot make two movements at once, nor the camera, nor two tunes play, two lines of words be up or two fades run. At a choice

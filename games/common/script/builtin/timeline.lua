@@ -35,7 +35,8 @@
 -- Any clip may be played only for some of the arguments the scene is given:
 -- `when = { arg = "replaced", is = true }`, or `when = { arg = "outcome", is_not = "cast_off" }`.
 -- A movement may be cut off before it is over: with `over = 6` beside `beats = 5` it goes as a
--- movement of 6 beats does, and the clip ends after 5, where another movement may take the body.
+-- movement of 6 beats does, and the clip ends after 5, where another movement takes the body (with
+-- none there, the body goes on with what it was doing last).
 -- `walk_args = { { replaced = false }, { replaced = true } }` in the timeline says what the pack's
 -- check plays the scene with.
 -- A glow or a cockpit's numbers with `beats` go from what they were to the new value over that time. The
@@ -174,8 +175,10 @@ function M.play(s, t, args)
   end
   -- (A glow or a drive set at once comes before one that starts to change it at the same beat.)
   local function changes(c) return (c.kind == "glow" or c.kind == "drive") and c.beats and 1 or 0 end
+  -- (By ticks: a time in a pattern is a sum, which may be a hair off the same time written out.)
   table.sort(clips, function(a, b)
-    if a.at ~= b.at then return a.at < b.at end
+    local first, second = tick(a.at), tick(b.at)
+    if first ~= second then return first < second end
     if changes(a) ~= changes(b) then return changes(a) < changes(b) end
     return (a.id or 0) < (b.id or 0)
   end)
@@ -209,7 +212,8 @@ function M.play(s, t, args)
       add(from, "move", function()
         local lasts = clip.over and tick(clip.at + clip.over) or to or from
         def.run(s, s.body(clip.body), values(def, clip), math.max(1, lasts - from), function(offset, fn)
-          add(from + offset, "later", fn)
+          -- (What a movement cut off would do later is left out: the body may be another's by then.)
+          if not clip.over or from + offset < to then add(from + offset, "later", fn) end
         end)
       end)
     elseif clip.kind == "camera_move" then

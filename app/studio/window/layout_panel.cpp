@@ -257,7 +257,7 @@ void encounter_view::map_panel() {
         ImGui::TextUnformatted(tr("encounter.read_only_short").c_str());
         ImGui::PopStyleColor();
     }
-    ImGui::SameLine(0, 14);
+    ImGui::SameLine(0, px(14));
 
     std::vector<layout_item> items;
     for (std::size_t i = 0; i <= ships(); ++i) {
