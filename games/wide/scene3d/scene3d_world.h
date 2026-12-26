@@ -150,6 +150,8 @@ public:
                                std::int64_t now);
     /// Whether the body in `slot` is a blast; how many blasts and shots there are.
     bool blast(int slot) const;
+    /// Whether the body in `slot` is a shot (put where it goes, a tick at a time).
+    bool shot(int slot) const;
     int blasts() const { return blasts_; }
     int shots() const { return shots_; }
     /// The optional surfaces a body shows (bits 0 to 7).

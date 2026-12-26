@@ -11,6 +11,7 @@
 #include "games/common/space3d/view.h"
 #include "games/wide/combat/wide_math.h"
 #include "games/wide/screens/cinematic_camera.h"
+#include "games/wide/screens/dust_between.h"
 #include "games/wide/screens/fight_view_wide.h"
 #include "games/wide/screens/real_turns.h"
 #include "games/wide/screens/wide_marks.h"
@@ -265,6 +266,7 @@ void screen::move_dust() {
         };
         dust_.advance(went(0), went(1), went(2));
     }
+    dust_pace_ = pace;
     dust_at_ = now;
     dust_placed_ = true;
 }
@@ -766,6 +768,8 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     }
     auto& scene = *assets_.scene;
     auto& script = *assets_.script;
+    if (between_on_)
+        between_.keep(scene);
     if (!begun_) {
         begun_ = true;
         if (assets_.began)
@@ -1356,6 +1360,11 @@ void screen::draw(ui::screen_context& ctx) {
     auto& fight = scene.bodies().fight();
     const auto& l = assets_.layout;
     const int across = l.space.width, down = l.space.height;
+    // (A video's frame between two ticks: the bodies and the camera part of the way, until the
+    // picture is made.)
+    const between::picture part(between_on_ ? &between_ : nullptr, scene, ctx.sub_tick);
+    const auto& eye_now = part.seen().eye;
+    const int fov_now = part.seen().fov;
     // The colours: the bodies' over those it found, the toolkit's kept (240 to 255), the sky's; in
     // a cockpit with its picture, the picture's under the ships'.
     if (!found_palette_)
@@ -1445,8 +1454,8 @@ void screen::draw(ui::screen_context& ctx) {
         fight.set_free_eye(photo_->camera.eye(photo_->anchor, photo_->viewer));
         focal = screens::cinematic_focal(photo_->camera.fov(), across);
     } else {
-        fight.set_free_eye(scene.eye());
-        focal = screens::cinematic_focal(scene.fov(), across);
+        fight.set_free_eye(eye_now);
+        focal = screens::cinematic_focal(fov_now, across);
     }
 
     core::stage_scope world(core::stage::world);
@@ -1492,6 +1501,14 @@ void screen::draw(ui::screen_context& ctx) {
             layers.sky = &sky_;
         if (scene.dust() && !photo_)
             layers.dust = &dust_;
+        if (between_on_ && dust_placed_) {
+            // (The specks are seen from where the camera is drawn, not where they were moved to.)
+            const std::array<std::int32_t, 3> from{eye_now.at.x, eye_now.at.y, eye_now.at.z};
+            layers.dust_shift = screens::dust_shift_between(
+                dust_at_, {from[0] >> 8, from[1] >> 8, from[2] >> 8}, {}, 0, dust_pace_);
+            for (std::size_t k = 0; k < 3; ++k)
+                layers.dust_beyond[k] = from[k] - (from[k] >> 8) * 256;
+        }
         layers.sky_colours = std::span(sky_entries_).first(static_cast<std::size_t>(sky_entry_count_));
         layers.dust_colours =
             std::span(dust_entries_).first(static_cast<std::size_t>(dust_entry_count_));

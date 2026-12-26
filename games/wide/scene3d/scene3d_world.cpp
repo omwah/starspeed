@@ -469,6 +469,11 @@ core::result<int> world::add_shot(const found_model& model, bool ours, const vec
     return slot;
 }
 
+bool world::shot(int slot) const {
+    const auto* e = at_slot(slot);
+    return e && e->shot;
+}
+
 bool world::blast(int slot) const {
     const auto* e = at_slot(slot);
     return e && e->blast;

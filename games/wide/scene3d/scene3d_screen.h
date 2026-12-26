@@ -23,6 +23,7 @@
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
+#include "games/wide/scene3d/scene3d_between.h"
 #include "games/wide/scene3d/scene3d_director.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/screens/burst_effects.h"
@@ -180,6 +181,10 @@ public:
     const screens::free_camera* photo_camera() const;
 
     director& scene() { return *assets_.scene; }
+    /// From the next tick on, a picture asked for between two ticks (`screen_context::sub_tick`)
+    /// shows the bodies and the camera part of the way (see `scene3d_between.h`): a video's
+    /// frames. A game being played never asks for it.
+    void draw_between_ticks(bool on) { between_on_ = on; }
     /// Where a place of the world (whole units) falls in the picture of a camera, as shares of
     /// its width and height from its top left (none: behind the eye). Of the last picture drawn.
     std::optional<std::array<double, 2>> on_picture(const std::array<std::int64_t, 3>& at) const;
@@ -329,6 +334,8 @@ private:
     const assets::cockpit_art::craft_pictures* craft_art(const cockpit_record& cockpit) const;
 
     assets assets_;
+    between between_;
+    bool between_on_ = false;
     std::string name_;
     bool begun_ = false, over_ = false, skipped_ = false;
     std::string failure_;
@@ -351,6 +358,7 @@ private:
     int sky_entry_count_ = 0, dust_entry_count_ = 0;
     std::array<int, 3> dust_at_{};
     bool dust_placed_ = false;
+    int dust_pace_ = 100; ///< per cent: how far the specks go for the way the eye goes
     std::array<std::uint8_t, 256> colours_{};
     render::mesh_layer mesh_layer_;
     render::mesh_layer fade_layer_; ///< the fade's cover, over a picture with meshes
