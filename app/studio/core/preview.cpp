@@ -7,6 +7,7 @@
 #include <fstream>
 #include <random>
 #include <system_error>
+#include <thread>
 
 namespace starspeed::studio {
 
@@ -172,6 +173,28 @@ core::result<void> may_film(const project& pack, const fs::path& out) {
     return {};
 }
 
+/// Takes away the working files of the videos of `out` that this process asked for. A file a
+/// program that is ending still holds is tried again for a while.
+void take_away_working_files(const fs::path& out) {
+    const std::string start =
+        utf8(out.stem()) + ".making-" + std::to_string(own_process_id()) + "-";
+    for (int tries = 0; tries < 50; ++tries) {
+        std::error_code error;
+        std::vector<fs::path> found;
+        for (fs::directory_iterator at(out.parent_path(), error), end; !error && at != end;
+             at.increment(error))
+            if (utf8(at->path().filename()).starts_with(start))
+                found.push_back(at->path());
+        bool held = false;
+        for (const auto& file : found)
+            if (!fs::remove(file, error) && error)
+                held = true;
+        if (!held)
+            return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+}
+
 } // namespace
 
 core::result<std::unique_ptr<video_job>>
@@ -188,8 +211,9 @@ video_job::prepare(const project& pack, const fs::path& game, const preview_of& 
     held->out = fs::absolute(out, error);
     if (error)
         held->out = out;
-    args->insert(args->end(), {"--video", utf8(held->out), "--video-size", size, "--video-fps",
-                               std::to_string(fps)});
+    args->insert(args->end(),
+                 {"--video", utf8(held->out), "--video-size", size, "--video-fps",
+                  std::to_string(fps), "--video-owner", std::to_string(own_process_id())});
     held->args = std::move(*args);
     return std::unique_ptr<video_job>(new video_job(std::move(held)));
 }
@@ -199,14 +223,8 @@ core::result<std::string> video_job::run(const std::atomic<bool>* stop) {
     const auto ran = run_program(s.game, s.args, s.room.dir() / "printed.txt", longest_film, stop);
     std::error_code error;
     if (!ran) {
-        // (A game stopped leaves the files it was making.)
-        for (const char* tail : {".making-pictures", ".making-sound", ".making"}) {
-            fs::path name = s.out.stem();
-            name += tail;
-            name +=
-                std::string_view(tail) == ".making-sound" ? fs::path(".wav") : s.out.extension();
-            fs::remove(s.out.parent_path() / name, error);
-        }
+        // (A game killed before it could, or on Windows, leaves the files it was making.)
+        take_away_working_files(s.out);
         return std::unexpected(ran.error());
     }
     if (ran->status != 0 || !fs::is_regular_file(s.out, error))

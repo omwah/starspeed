@@ -19,6 +19,8 @@ class encounter_checker;
 
 namespace starspeed::studio {
 
+class video_jobs;
+
 /// What the commands work on.
 struct studio_session {
     project pack;
@@ -30,6 +32,11 @@ struct studio_session {
         draw_talk = {};
     /// The pack checker's rules for encounters, made the first time they are asked for.
     std::shared_ptr<tools::pack::encounter_checker> encounters = {};
+    /// Whether the studio goes on after a command (an agent's, a session's), so that a video
+    /// may be started and left to be made.
+    bool stays = false;
+    /// The videos started (none until one is).
+    std::shared_ptr<video_jobs> videos = {};
 };
 
 /// Whether `out` may be written as a picture: a .png file that is not one of the pack's, and is

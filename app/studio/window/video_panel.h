@@ -27,6 +27,10 @@ public:
     /// made, is put in `said` (with `bad` set for the latter).
     void draw(const project& pack, const std::filesystem::path& game, std::string& said, bool& bad);
     bool making() const { return thread_.joinable(); }
+    /// Gives up the video being made and waits until the game making it has ended.
+    void give_up();
+    /// Opens the box again, where another question has taken its place.
+    void show_again() { wanted_ = true; }
 
 private:
     void start(const project& pack, const std::filesystem::path& game, std::string& said,
@@ -34,7 +38,8 @@ private:
 
     preview_of what_;
     bool wanted_ = false;
-    int size_ = 1; ///< of the sizes offered
+    bool replace_asked_ = false; ///< the file is there, and whether to replace it is asked
+    int size_ = 1;               ///< of the sizes offered
     int fps_ = 60;
     std::string file_;
     std::unique_ptr<video_job> job_;

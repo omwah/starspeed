@@ -253,6 +253,7 @@ int main(int argc, char** argv) {
     if (name == "agent") {
         if (on.author == "command line")
             on.author = "agent";
+        on.stays = true;
         for (std::string line; std::getline(std::cin, line);)
             if (const auto reply = studio::agent_reply(on, line))
                 std::cout << *reply << std::endl;
@@ -260,6 +261,7 @@ int main(int argc, char** argv) {
     }
 
     if (name == "session") {
+        on.stays = true;
         bool all_right = true;
         for (std::string line; std::getline(std::cin, line);) {
             if (line.find_first_not_of(" \t\r") == std::string::npos)

@@ -505,6 +505,11 @@ TEST(StudioPreview, APictureOfASceneCanBeOfAGivenSizeAndWhatAVideoCannotBeIsRefu
     put(work / "kept.mp4", "a person's file");
     refused(on, "scene.video", {{"scene", "ashgate_hail"}, {"out", (work / "kept.mp4").string()}});
     EXPECT_EQ(slurp(work / "kept.mp4"), "a person's file");
+    // A video is started and left only in a studio that stays open.
+    refused(on, "scene.video_start", {{"scene", "ashgate_hail"}, {"out", mp4}});
+    on.stays = true;
+    refused(on, "scene.video_status", {{"job", 1}});
+    refused(on, "scene.video_stop", {{"job", 1}});
 }
 
 TEST(StudioCommandLine, AChangeIsSavedAndAnsweredAsOneLine) {

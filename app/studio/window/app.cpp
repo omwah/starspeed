@@ -536,7 +536,7 @@ void app::make_video() {
 }
 
 void app::close_asked() {
-    if (on_.pack.unsaved())
+    if (on_.pack.unsaved() || video_.making())
         asking_ = true;
     else
         open_ = false;

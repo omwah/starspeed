@@ -61,6 +61,14 @@ std::wstring quoted(const std::wstring& arg) {
 
 } // namespace
 
+long long own_process_id() {
+#ifdef _WIN32
+    return static_cast<long long>(GetCurrentProcessId());
+#else
+    return static_cast<long long>(getpid());
+#endif
+}
+
 core::result<program_run> run_program(const fs::path& program, const std::vector<std::string>& args,
                                       const fs::path& capture, std::chrono::seconds limit,
                                       const std::atomic<bool>* stop) {
@@ -85,20 +93,38 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     start.dwFlags = STARTF_USESTDHANDLES;
     start.hStdOutput = start.hStdError = into;
     PROCESS_INFORMATION made{};
-    const BOOL started = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE,
-                                        CREATE_NO_WINDOW, nullptr, nullptr, &start, &made);
+    // (A job holds the program and every program it starts, so that they end together: stopped,
+    // or with this process.)
+    const HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    if (job) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+    }
+    const BOOL started =
+        CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE,
+                       CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr, nullptr, &start, &made);
     CloseHandle(into);
-    if (!started)
+    if (!started) {
+        if (job)
+            CloseHandle(job);
         return failed("could not be started");
+    }
+    const bool held = job && AssignProcessToJobObject(job, made.hProcess);
+    ResumeThread(made.hThread);
     bool ended = false;
     while (!ended && std::chrono::steady_clock::now() < until && !(stop && stop->load()))
         ended = WaitForSingleObject(made.hProcess, 50) == WAIT_OBJECT_0;
     DWORD status = 1;
     if (ended)
         GetExitCodeProcess(made.hProcess, &status);
+    else if (held)
+        TerminateJobObject(job, 1);
     else
         TerminateProcess(made.hProcess, 1);
     WaitForSingleObject(made.hProcess, INFINITE);
+    if (job)
+        CloseHandle(job);
     CloseHandle(made.hThread);
     CloseHandle(made.hProcess);
     if (!ended && stop && stop->load())
@@ -134,8 +160,18 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
             return failed("was lost while it ran");
         const bool asked = stop && stop->load();
         if (asked || std::chrono::steady_clock::now() > until) {
-            kill(pid, SIGKILL);
-            waitpid(pid, &status, 0);
+            // (Asked first, so that it takes away what it was making and stops what it
+            // started.)
+            kill(pid, SIGTERM);
+            const auto patience = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            pid_t gone = 0;
+            while ((gone = waitpid(pid, &status, WNOHANG)) == 0 &&
+                   std::chrono::steady_clock::now() < patience)
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            if (gone == 0) {
+                kill(pid, SIGKILL);
+                waitpid(pid, &status, 0);
+            }
             return failed(asked ? "was stopped before it was done"
                                 : "did not finish in time and was stopped");
         }

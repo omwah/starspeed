@@ -35,8 +35,17 @@ video_panel::~video_panel() {
         thread_.join();
 }
 
+void video_panel::give_up() {
+    if (!making())
+        return;
+    stop_ = true;
+    thread_.join();
+    job_.reset();
+}
+
 void video_panel::ask(const preview_of& what) {
     if (!making()) {
+        replace_asked_ = false;
         if (what.name != what_.name || file_.empty())
             file_ = usual_file(what.name);
         what_ = what;
@@ -104,7 +113,8 @@ void video_panel::draw(const project& pack, const std::filesystem::path& game, s
     ImGui::RadioButton("60", &fps_, 60);
     ImGui::TextUnformatted(tr("video.file").c_str());
     ImGui::SetNextItemWidth(wide);
-    ImGui::InputText("##video-file", &file_);
+    if (ImGui::InputText("##video-file", &file_))
+        replace_asked_ = false;
     ImGui::EndDisabled();
     if (making())
         ImGui::TextUnformatted(tr("video.making", {std::to_string(job_->seconds_made())}).c_str());
@@ -117,9 +127,26 @@ void video_panel::draw(const project& pack, const std::filesystem::path& game, s
     if (making()) {
         if (ImGui::Button(tr("video.stop").c_str()))
             stop_ = true;
-    } else {
-        if (ImGui::Button(tr("video.make").c_str()))
+    } else if (replace_asked_) {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wide);
+        ImGui::TextUnformatted(tr("video.there").c_str());
+        ImGui::PopTextWrapPos();
+        if (ImGui::Button(tr("video.replace").c_str())) {
+            replace_asked_ = false;
             start(pack, game, said, bad);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("video.keep").c_str()) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            replace_asked_ = false;
+    } else {
+        if (ImGui::Button(tr("video.make").c_str())) {
+            std::error_code error;
+            if (std::filesystem::exists(
+                    std::filesystem::path(std::u8string(file_.begin(), file_.end())), error))
+                replace_asked_ = true;
+            else
+                start(pack, game, said, bad);
+        }
         ImGui::SameLine();
         if (ImGui::Button(tr("video.close").c_str()) || ImGui::IsKeyPressed(ImGuiKey_Escape))
             ImGui::CloseCurrentPopup();

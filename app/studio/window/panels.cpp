@@ -875,9 +875,30 @@ void app::close_question() {
         ImGui::OpenPopup("###close");
     const ImVec2 middle = ImGui::GetMainViewport()->GetCenter();
     ImGui::SetNextWindowPos(middle, ImGuiCond_Appearing, ImVec2(.5f, .5f));
-    if (!ImGui::BeginPopupModal((tr("close.title") + "###close").c_str(), nullptr,
-                                ImGuiWindowFlags_AlwaysAutoResize))
+    if (!ImGui::BeginPopupModal(
+            (tr(video_.making() ? "close.video_title" : "close.title") + "###close").c_str(),
+            nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
+    // (A video being made is asked about first: closing would give it up.)
+    if (video_.making()) {
+        ImGui::TextUnformatted(tr("close.video").c_str());
+        if (ImGui::Button(tr("close.give_up_video").c_str())) {
+            video_.give_up();
+            if (!on_.pack.unsaved()) {
+                asking_ = false;
+                open_ = false;
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("close.stay").c_str())) {
+            asking_ = false;
+            video_.show_again();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+        return;
+    }
     ImGui::TextUnformatted(tr("close.words").c_str());
     const auto done = [this](bool close) {
         asking_ = false;

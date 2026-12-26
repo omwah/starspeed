@@ -11,6 +11,7 @@
 #include "studio/core/preview.h"
 #include "studio/core/talk.h"
 #include "studio/core/talk_commands.h"
+#include "studio/core/video_jobs.h"
 
 #include <algorithm>
 #include <cctype>
@@ -630,7 +631,8 @@ result draw(studio_session& on, const json& args) {
     return json{{"pictures", written}};
 }
 
-result film(studio_session& on, const json& args) {
+/// The video `args` ask for, made ready.
+core::result<std::unique_ptr<video_job>> video_asked(studio_session& on, const json& args) {
     const auto what = what_to_play(args);
     if (!what)
         return std::unexpected(what.error());
@@ -639,19 +641,60 @@ result film(studio_session& on, const json& args) {
         return std::unexpected(ok.error());
     const std::int64_t fps = args.contains("fps") ? args["fps"].get<std::int64_t>() : 60;
     if (fps != 30 && fps != 60)
-        return refuse("A video has 30 or 60 frames a second, for example fps=30.");
+        return core::fail(core::errc::invalid,
+                          "A video has 30 or 60 frames a second, for example fps=30.");
     const fs::path out = path_of(args["out"].get<std::string>());
     const auto ending = utf8(out.extension());
     if (ending != ".mp4" && ending != ".mkv" && ending != ".mov")
-        return refuse("The video's file must end in .mp4, .mkv or .mov, for example "
-                      "out=launch.mp4.");
-    auto job = video_job::prepare(on.pack, on.game, *what, size, static_cast<int>(fps), out);
+        return core::fail(core::errc::invalid,
+                          "The video's file must end in .mp4, .mkv or .mov, for example "
+                          "out=launch.mp4.");
+    return video_job::prepare(on.pack, on.game, *what, size, static_cast<int>(fps), out);
+}
+
+result film(studio_session& on, const json& args) {
+    auto job = video_asked(on, args);
     if (!job)
         return std::unexpected(job.error());
     const auto said = (*job)->run();
     if (!said)
         return std::unexpected(said.error());
-    return json{{"video", utf8(out)}, {"says", *said}};
+    return json{{"video", utf8(path_of(args["out"].get<std::string>()))}, {"says", *said}};
+}
+
+json told(int number, const video_progress& one) {
+    json out{{"job", number}, {"video", utf8(one.out)}, {"state", one.state}};
+    if (one.state == "making")
+        out["seconds"] = one.seconds;
+    else if (!one.says.empty())
+        out["says"] = one.says;
+    return out;
+}
+
+result film_start(studio_session& on, const json& args) {
+    if (!on.stays)
+        return refuse("scene.video_start is for a studio that stays open, an agent's or a "
+                      "session's. Use scene.video, which waits until the video is made.");
+    auto job = video_asked(on, args);
+    if (!job)
+        return std::unexpected(job.error());
+    if (!on.videos)
+        on.videos = std::make_shared<video_jobs>();
+    const auto out = path_of(args["out"].get<std::string>());
+    const auto number = on.videos->start(std::move(*job), out);
+    if (!number)
+        return std::unexpected(number.error());
+    return told(*number, *on.videos->progress(*number));
+}
+
+result film_of(studio_session& on, const json& args, bool stop) {
+    const auto number = static_cast<int>(args["job"].get<std::int64_t>());
+    if (!on.videos)
+        on.videos = std::make_shared<video_jobs>();
+    const auto one = stop ? on.videos->stop(number) : on.videos->progress(number);
+    if (!one)
+        return std::unexpected(one.error());
+    return told(number, *one);
 }
 
 result log_of(studio_session& on, const json& args) {
@@ -851,6 +894,28 @@ const std::vector<command>& commands() {
              "where there is one; it takes minutes, and needs the FFmpeg program",
              filmed,
              [](studio_session& on, const std::string&, const json& a) { return film(on, a); }},
+            {"scene.video_start", false,
+             "starts a video as scene.video makes it and answers at once with its job number, so "
+             "that a long one can be waited for",
+             filmed,
+             [](studio_session& on, const std::string&, const json& a) {
+                 return film_start(on, a);
+             }},
+            {"scene.video_status",
+             false,
+             "how a video started has got on: making (with the seconds made), done, failed or "
+             "stopped",
+             {{"job", type::whole, true, "the number scene.video_start gave"}},
+             [](studio_session& on, const std::string&, const json& a) {
+                 return film_of(on, a, false);
+             }},
+            {"scene.video_stop",
+             false,
+             "gives up a video started; no file is written",
+             {{"job", type::whole, true, "the number scene.video_start gave"}},
+             [](studio_session& on, const std::string&, const json& a) {
+                 return film_of(on, a, true);
+             }},
             {"history",
              false,
              "the changes saved, oldest first",
