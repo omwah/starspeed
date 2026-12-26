@@ -318,6 +318,8 @@ TEST(StudioFiles, ALinkIsNeitherReadNorWrittenNorCopied) {
     fs::create_symlink(work / "outside/away.lua", pack / "scripts/linked.lua", error);
     if (error)
         GTEST_SKIP() << "no links can be made here";
+    // (The pack's own rooms make way for the link.)
+    fs::remove_all(pack / "rooms");
     fs::create_directory_symlink(work / "outside", pack / "rooms", error);
     ASSERT_FALSE(error);
     // (Where the studio once wrote before it put a file in its place.)
