@@ -685,7 +685,10 @@ TEST(pack_front_end, the_display_settings_have_the_cinematic_lines_only_in_a_gam
     for (const bool views : {false, true}) {
         pack_run run(fresh_dir("starspeed_pack_front_cinematic_settings_test"), laid_out_pages(), {},
                      pack_copy(views));
-        const auto kept = std::make_shared<games::preferences>(settings::settings{});
+        // (The pages of words, where the arrows and Return step through a line's values.)
+        settings::settings asked;
+        asked.menus.new_pages = false;
+        const auto kept = std::make_shared<games::preferences>(asked);
         run.before_front = [&] { run.game->set_preferences(kept); };
         ASSERT_TRUE(run.start());
         run.press("key:space");

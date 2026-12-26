@@ -21,7 +21,9 @@ intro 0
 ```
 
 - The first line names the format. `seed` is where the random stream starts and `intro` (0 or 1) is whether the logos
-  were shown; both are optional.
+  were shown; both are optional. A line `menus 1` plays the run with the Settings and Pause pages made of controls,
+  as the game shows them to a player; without it they are pages of words. A recording made with `--record` has the line
+  where it needs it.
 - Every other line starts with a **tick**, counted from 0. A step at tick N is seen by the Nth tick. `down`, `up` and
   `repeat` take an input's code (`key:space`, `pad:south`, `mouse:left`: see the [controls](../../controls.md));
   `pointer` takes the pixels of the picture, `stick` how far a stick is pushed, a signed byte each way (-128 to 127).

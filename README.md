@@ -224,6 +224,10 @@ written by hand:
     device = "adlib"       # the sound card played: "adlib" or "mt32"
     mt32_roms = ""         # a folder with the MT-32's ROMs, searched before the usual ones
 
+    [menus]
+    new_pages = true       # a pack game's Settings and Pause pages are made of controls (check boxes, sliders,
+                           # choices); false: pages of words; --menus overrides it; only written when false
+
     [simulation]
     tick_rate = 70         # ticks per second; 70 matches the original
 

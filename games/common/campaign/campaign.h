@@ -138,8 +138,8 @@ public:
     std::unique_ptr<ui::screen> make_view_clusters();
     /// Whether the first menu has the port's own lines and sub-menus (as it does when there are settings to change).
     bool has_port_menus() const { return preferences_ != nullptr; }
-    /// Whether the Settings and Pause pages are made of the interface's controls: a pack game whose
-    /// player asks for them (the settings' `[menus] new_pages`).
+    /// Whether the Settings and Pause pages are made of the interface's controls: a pack game, unless
+    /// its player asks for the pages of words (the settings' `[menus] new_pages = false`).
     bool new_menus() const;
     /// Reads the game's data from `files` (which must hold a supported Lightspeed release).
     /// `chance` is the stream of random numbers the game draws from. (Defined by the original

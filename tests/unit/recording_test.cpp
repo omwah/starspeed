@@ -401,7 +401,7 @@ TEST(fnv, differs_with_the_order_of_what_is_added_and_prints_sixteen_digits) {
 TEST(recording, says_when_the_menus_new_pages_were_on) {
     const auto plain = starspeed::input::parse_recording("starspeed-input 1\n", "old");
     ASSERT_TRUE(plain);
-    EXPECT_FALSE(plain->new_menus) << "an old recording plays on the old pages";
+    EXPECT_FALSE(plain->new_menus) << "a recording that does not name them plays on the old pages";
     EXPECT_EQ(starspeed::input::recording_text(*plain).find("menus"), std::string::npos);
     const auto asked = starspeed::input::parse_recording("starspeed-input 1\nmenus 1\n", "new");
     ASSERT_TRUE(asked);

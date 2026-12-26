@@ -76,9 +76,9 @@ namespace starspeed::settings {
 ///     mt32_roms = ""         # a folder with the MT-32's ROMs, searched before the usual ones
 ///
 ///     [menus]
-///     new_pages = true       # the Settings and Pause pages of a pack game are made of the
-///                            # interface's controls (--menus overrides it); written only when
-///                            # true; the original games leave it alone
+///     new_pages = false      # the Settings and Pause pages of a pack game are pages of words,
+///                            # not made of the interface's controls (--menus overrides it);
+///                            # written only when false; the original games leave it alone
 ///
 ///     [simulation]
 ///     tick_rate = 70         # ticks per second; 70 matches the original
@@ -177,7 +177,7 @@ struct settings {
     } audio;
     struct {
         /// The Settings and Pause pages of a pack game are made of the interface's controls.
-        bool new_pages = false;
+        bool new_pages = true;
     } menus;
     struct {
         int tick_rate = 70;

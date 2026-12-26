@@ -192,7 +192,7 @@ int usage() {
         "that "
         "has one)\n"
         "                 [--menus new|old]        (a pack game's Settings and Pause pages made of "
-        "controls, or of words; over the settings' [menus] new_pages)\n"
+        "controls (the default), or of words; over the settings' [menus] new_pages)\n"
         "                 [--ending]               (show the end of the game)\n"
         "                 [--walk]                 (make every screen the game can be asked for "
         "with no "
@@ -1669,7 +1669,8 @@ int launch(int argc, char** argv) {
     input::recorder recorder;
     recorder.set_seed(random_seed);
     recorder.set_intro(request.intro);
-    recorder.set_new_menus(preferences->values().menus.new_pages);
+    // (Only a pack game has the menus of controls: an original game's recording does not name them.)
+    recorder.set_new_menus(!policy->pack_id().empty() && preferences->values().menus.new_pages);
     std::uint64_t ticks_done = 0;
     schedule.add("screens", [&](sim::world&) {
         running = session.tick();

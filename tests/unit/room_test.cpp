@@ -436,6 +436,9 @@ struct wheel_run {
         EXPECT_TRUE(run.start());
         if (!run.session)
             return;
+        // (On the menus' pages it was recorded with, as the program replays it.)
+        run.preferences->change(
+            [&](settings::settings& s) { s.menus.new_pages = recording->new_menus; });
         run.host->random().seed(recording->seed);
         walk.emplace(*run.session, [this] { return run.game->state_hash(); });
         EXPECT_TRUE(walk->play(*recording));

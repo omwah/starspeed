@@ -655,6 +655,8 @@ TEST(long_ebb, the_display_settings_offer_a_field_of_view_from_sixty_to_one_hund
     SKIP_WITHOUT_LARGE_FILES();
     long_ebb_run run(fresh_dir("starspeed_long_ebb_fov_page"));
     ASSERT_TRUE(run.start());
+    // (The pages of words, where Return steps a value on as the arrows do.)
+    run.preferences->change([](settings::settings& s) { s.menus.new_pages = false; });
     games::headless_run walk(*run.session);
     ASSERT_TRUE(through_the_title(walk));
     ASSERT_TRUE(press(walk, "key:down"));

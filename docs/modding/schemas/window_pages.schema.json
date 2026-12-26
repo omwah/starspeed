@@ -182,7 +182,7 @@
       }
     },
     "menu_controls": {
-      "description": "The colours of the menus made of the interface's controls (Settings and Pause, where the player has asked for the new pages): a ready-made scheme, or the pack's own (one of `scheme` and `colours`, not both).",
+      "description": "The colours of the menus made of the interface's controls (Settings and Pause, unless the player has asked for pages of words): a ready-made scheme, or the pack's own (one of `scheme` and `colours`, not both).",
       "type": "object",
       "additionalProperties": false,
       "properties": {

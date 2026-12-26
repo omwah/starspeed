@@ -341,8 +341,8 @@ std::string to_toml(const settings& s) {
                                   {"sound", s.audio.sound},
                                   {"device", s.audio.device},
                                   {"mt32_roms", s.audio.mt32_roms}});
-    // (The new pages of the menus, written only where asked for.)
-    if (s.menus.new_pages)
+    // (The menus' pages, written only where the pages of words are asked for.)
+    if (!s.menus.new_pages)
         t.insert("menus", toml::table{{"new_pages", s.menus.new_pages}});
     t.insert("simulation", toml::table{{"tick_rate", s.simulation.tick_rate}});
     t.insert("controls", toml::table{{"flight", s.controls.flight},

@@ -1,6 +1,6 @@
-// The Settings and Pause pages of a pack game made of the interface's controls (the settings'
-// `[menus] new_pages`), against the pages of words that stay the default: every line of the one is
-// on the other, the same choices leave the same settings, and keys, pad and pointer all reach them.
+// The Settings and Pause pages of a pack game made of the interface's controls, which are the
+// default, against the pages of words asked for (the settings' `[menus] new_pages = false`): every
+// line of the one is on the other, the same choices leave the same settings, and keys, pad and pointer all reach them.
 
 #include "formats/modern/png.h"
 #include "games/common/screens/cockpit_menu.h"
@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -25,10 +26,12 @@ struct menus {
     long_ebb_run run;
     std::unique_ptr<games::headless_run> walk;
 
-    menus(const char* folder, bool new_pages) : run(fresh_dir(folder)) {
+    /// `new_pages` none: the pages are left as the settings have them.
+    menus(const char* folder, std::optional<bool> new_pages) : run(fresh_dir(folder)) {
         EXPECT_TRUE(run.start());
-        run.preferences->change(
-            [new_pages](settings::settings& s) { s.menus.new_pages = new_pages; });
+        if (new_pages)
+            run.preferences->change(
+                [new_pages](settings::settings& s) { s.menus.new_pages = *new_pages; });
         run.preferences->set_graphics([] { return std::string("vulkan, a card"); });
         run.preferences->set_vsync_offered(true);
         run.preferences->set_largest_percent(200);
@@ -84,7 +87,7 @@ struct menus {
     }
     std::string settings_text() const {
         auto values = run.preferences->values();
-        values.menus.new_pages = false;
+        values.menus.new_pages = true;
         return settings::to_toml(values);
     }
     /// Writes the picture as `name`.png into the folder MENU_SHOTS names, if it names one.
@@ -105,13 +108,18 @@ constexpr const char* pages[] = {"controls", "keys", "sound", "display"};
 
 } // namespace
 
-TEST(long_ebb_menu_pages, the_old_pages_stay_until_the_new_are_asked_for) {
+TEST(long_ebb_menu_pages, the_new_pages_are_the_default_and_the_old_can_be_asked_for) {
     SKIP_WITHOUT_LARGE_FILES();
-    menus game("starspeed_menus_default", false);
-    EXPECT_FALSE(game.run.preferences->values().menus.new_pages);
-    game.open_settings();
-    ASSERT_NE(game.top(), nullptr);
-    EXPECT_FALSE(game.top()->controls().laid_out());
+    for (const bool old : {false, true}) {
+        menus game(old ? "starspeed_menus_asked_old" : "starspeed_menus_default", std::nullopt);
+        if (old)
+            game.run.preferences->change(
+                [](settings::settings& s) { s.menus.new_pages = false; });
+        EXPECT_EQ(game.run.preferences->values().menus.new_pages, !old);
+        game.open_settings();
+        ASSERT_NE(game.top(), nullptr);
+        EXPECT_EQ(game.top()->controls().laid_out(), !old);
+    }
 }
 
 TEST(long_ebb_menu_pages, every_line_of_every_old_page_is_a_control_of_the_new_one) {

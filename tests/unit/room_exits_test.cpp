@@ -560,6 +560,9 @@ struct store_run {
         EXPECT_TRUE(run.start());
         if (!run.session)
             return;
+        // (On the menus' pages it was recorded with, as the program replays it.)
+        run.preferences->change(
+            [&](settings::settings& s) { s.menus.new_pages = played->new_menus; });
         run.game->set_room_done([this](const room::screen& s) {
             ++rooms_left;
             failure = s.failure();
@@ -1151,7 +1154,6 @@ TEST(room_exits, the_new_pages_keep_their_colours_over_a_cockpit_that_writes_its
     long_ebb_tests::long_ebb_run run(saves, (source / "packs/examples/small-flight").string());
     run.request.intro = 0;
     ASSERT_TRUE(run.start());
-    run.preferences->change([](settings::settings& s) { s.menus.new_pages = true; });
     headless_run walk(*run.session);
     ASSERT_TRUE(walk.run_ticks(3));
     ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
@@ -1185,7 +1187,6 @@ TEST(room_exits, the_new_display_page_stands_the_same_with_a_window_and_without)
         long_ebb_tests::long_ebb_run run(saves, example.string());
         run.request.intro = 0;
         ASSERT_TRUE(run.start());
-        run.preferences->change([](settings::settings& s) { s.menus.new_pages = true; });
         if (window) {
             run.preferences->set_graphics([] { return std::string("vulkan, a card"); });
             run.preferences->set_vsync_offered(true);

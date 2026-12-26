@@ -205,6 +205,12 @@ screen_action cockpit_menu_screen::update_controls(screen_context& ctx) {
     if (live_)
         items_ = live_();
     lay_out(ctx.renderer);
+    // (The line chosen is the one with the focus, as `selected` tells it.)
+    const std::string_view focus = set_.focus();
+    if (const auto name = focus.substr(focus.rfind('/') + 1); name.starts_with(line_prefix)) {
+        const auto digits = name.substr(std::string_view(line_prefix).size());
+        std::from_chars(digits.data(), digits.data() + digits.size(), selected_);
+    }
     return screen_action::none();
 }
 
