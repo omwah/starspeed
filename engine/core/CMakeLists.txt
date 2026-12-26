@@ -1,6 +1,10 @@
-add_library(starspeed_core STATIC sim_clock.cpp rng.cpp sha256.cpp frame_stages.cpp process_stats.cpp)
+add_library(starspeed_core STATIC sim_clock.cpp rng.cpp sha256.cpp frame_stages.cpp process_stats.cpp
+                              work_pool.cpp)
 add_library(starspeed::core ALIAS starspeed_core)
 target_include_directories(starspeed_core PUBLIC ${PROJECT_SOURCE_DIR}/engine)
+# (The painters share their work among threads: work_pool.h.)
+find_package(Threads REQUIRED)
+target_link_libraries(starspeed_core PRIVATE Threads::Threads)
 if(WIN32)
   # (The memory the process has used and the processor's name, for reports of speed.)
   target_link_libraries(starspeed_core PRIVATE psapi advapi32)

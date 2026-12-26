@@ -46,7 +46,8 @@ public:
     /// Draws a pass on the layer's pixels (`width` x `height`, four bytes a pixel), as the painter
     /// that made it draws. `depth` is room it may use (it sizes it itself). Passes that are not of
     /// a GPU (`on_gpu`) are drawn on several threads at once in a layer of several samples, each
-    /// thread on pixels and with room of its own: they only read what they share.
+    /// thread on pixels and with room of its own: they only read what they share. A painting may
+    /// itself share its rows among threads (`core::share_work`).
     using painting = std::function<void(const pass& self, std::uint8_t* rgba, int width, int height,
                                         std::vector<float>& depth)>;
     struct pass {

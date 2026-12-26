@@ -60,7 +60,7 @@ add_executable(starspeed_unit_tests
   unit/rule_numbers_test.cpp unit/system_layout_test.cpp unit/subsystem_absence_test.cpp unit/mesh_painter_test.cpp
   unit/pack_front_end_test.cpp unit/engine_room_layout_test.cpp unit/cockpit_layout_test.cpp
   unit/ending_layout_test.cpp unit/talk_layout_test.cpp unit/display_test.cpp unit/original_meshes_test.cpp
-  unit/run_policy_test.cpp)
+  unit/run_policy_test.cpp unit/paint_threads_test.cpp)
 target_include_directories(starspeed_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_unit_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::dos16_sim starspeed::input starspeed::settings starspeed::formats starspeed::lodepng starspeed::import starspeed::port_files starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed::game_screens starspeed::game_session starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight starspeed::game_present starspeed::game_dos16_present starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::game_hooks starspeed::game_campaign starspeed::game_hyperspeed starspeed::game_originals starspeed::game_sequence starspeed::game_modules starspeed::game_host starspeed_platform_codes tomlplusplus::tomlplusplus GTest::gtest_main)

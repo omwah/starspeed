@@ -2,6 +2,7 @@
 
 #include "content/convert.h"
 #include "core/frame_stages.h"
+#include "core/work_pool.h"
 #include "games/common/space3d/matrix.h"
 #include "games/common/space3d/real_matrix.h"
 #include "games/wide/present/ball_picture.h"
@@ -17,9 +18,12 @@
 #include <cstring>
 #include <limits>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -458,6 +462,104 @@ void paint_ball(const mesh_model& model, const mesh_placement& place, const pain
     }
 }
 
+/// Calls `fill(a, b, c, colour)` for each triangle to be filled of the triangles `first` to
+/// `last - 1` of `part` (a well formed one) of a model placed so, in their order: those turned
+/// away left out where `cull` says, those reaching nearer than the original draws cut there.
+template <class Fill>
+void part_triangles(const mesh_model::part& part, const mesh_placement& place, bool lit, bool cull,
+                    std::size_t first, std::size_t last, Fill&& fill) {
+    for (std::size_t t = first * 3; t < last * 3 && t + 2 < part.indices.size(); t += 3) {
+        std::array<std::array<double, 3>, 3> cam{};
+        std::array<std::array<double, 3>, 3> at{};
+        std::array<double, 3> facing{};
+        bool behind = false, ahead = false;
+        for (std::size_t n = 0; n < 3; ++n) {
+            const auto& p = part.points[part.indices[t + n]];
+            at[n] = {p.x, p.y, p.z};
+            facing = {facing[0] + p.nx, facing[1] + p.ny, facing[2] + p.nz};
+        }
+        if (cull && turned_away(place.eye, at))
+            continue;
+        for (std::size_t n = 0; n < 3; ++n) {
+            const auto& p = part.points[part.indices[t + n]];
+            cam[n] = place.camera_of({p.x, p.y, p.z});
+            (cam[n][2] < near_depth ? behind : ahead) = true;
+        }
+        if (!ahead)
+            continue; // (a triangle wholly nearer than the original draws is left out)
+        float shade = 1.0f;
+        const bool stepped = lit && !part.lamp && !part.run.empty();
+        std::size_t entry = 0;
+        if (lit && !part.lamp) {
+            auto normal =
+                cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
+                      {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
+            const double length = std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] +
+                                            normal[2] * normal[2]);
+            if (length > 0) {
+                // (Turned to face the way its points' normals do.)
+                const double sense =
+                    normal[0] * facing[0] + normal[1] * facing[1] + normal[2] * facing[2];
+                const double towards =
+                    (normal[0] * place.light[0] + normal[1] * place.light[1] +
+                     normal[2] * place.light[2]) /
+                    length * (sense < 0 ? -1 : 1);
+                shade = std::min(
+                    1.0f, ambient + diffuse * static_cast<float>(std::max(0.0, towards)));
+                if (stepped)
+                    entry = run_entry(std::min<std::size_t>(part.run.size(), 8), towards);
+            }
+        }
+        std::array<std::uint8_t, 3> colour{};
+        if (stepped)
+            colour = part.run[entry]; // (a colour run's entry is written as it stands)
+        else
+            for (std::size_t ch = 0; ch < 3; ++ch)
+                colour[ch] = static_cast<std::uint8_t>(
+                    std::lround(std::clamp(part.colour[ch] * shade, 0.0f, 1.0f) * 255.0f));
+        // (A triangle reaching nearer than the original draws is cut at that depth, so that
+        // what is in front of it is still drawn.)
+        std::array<std::array<double, 3>, 4> poly{cam[0], cam[1], cam[2]};
+        std::size_t sides = 3;
+        if (behind) {
+            std::array<std::array<double, 3>, 4> kept{};
+            sides = 0;
+            for (std::size_t n = 0; n < 3; ++n) {
+                const auto& from = cam[n];
+                const auto& to = cam[(n + 1) % 3];
+                const bool from_in = from[2] >= near_depth, to_in = to[2] >= near_depth;
+                if (from_in)
+                    kept[sides++] = from;
+                if (from_in != to_in) {
+                    const double k = (near_depth - from[2]) / (to[2] - from[2]);
+                    kept[sides++] = {from[0] + k * (to[0] - from[0]),
+                                     from[1] + k * (to[1] - from[1]), near_depth};
+                }
+            }
+            poly = kept;
+        }
+        std::array<screen_point, 4> corners{};
+        // (A raised part is tested nearer by its layers: see `raised_depth`. The depth is 1 at
+        // the nearest the original draws and 0 far away, kept so in a float whose steps are
+        // as fine as the depth is small: see `screen_point`.)
+        const double raise = part.raised != 0 && turned_to(place.eye, at, facing)
+                                 ? std::min(part.raised, most_raised) * raised_depth
+                                 : 0;
+        for (std::size_t n = 0; n < sides; ++n) {
+            const auto where = place.on_picture(poly[n]);
+            const double z = where[2];
+            corners[n] = {where[0], where[1], (near_depth / z + raise) * place.nearer};
+        }
+        for (std::size_t n = 2; n < sides; ++n)
+            fill(corners[0], corners[n - 1], corners[n], colour);
+    }
+}
+
+/// Whether the model's parts are lit, and whether its faces turned away are left out.
+std::pair<bool, bool> lit_and_culled(const mesh_model& model, const mesh_placement& place) {
+    return {place.light != std::array<float, 3>{}, culled_hand(model, place) != 0};
+}
+
 /// Draws `model` placed so on `target`'s RGBA picture, flat-shaded, inside `cut`.
 void paint_flat(const mesh_model& model, const mesh_placement& place, const paint_target& target,
                 const render::rect& cut, std::vector<float>& depth) {
@@ -467,97 +569,14 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
         paint_ball(model, place, target, cut, depth);
         return;
     }
-    const bool lit = place.light != std::array<float, 3>{};
-    const bool cull = culled_hand(model, place) != 0;
-    for (const auto& part : model.parts) {
-        if (!well_formed(part))
-            continue;
-        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
-            std::array<std::array<double, 3>, 3> cam{};
-            std::array<std::array<double, 3>, 3> at{};
-            std::array<double, 3> facing{};
-            bool behind = false, ahead = false;
-            for (std::size_t n = 0; n < 3; ++n) {
-                const auto& p = part.points[part.indices[t + n]];
-                at[n] = {p.x, p.y, p.z};
-                facing = {facing[0] + p.nx, facing[1] + p.ny, facing[2] + p.nz};
-            }
-            if (cull && turned_away(place.eye, at))
-                continue;
-            for (std::size_t n = 0; n < 3; ++n) {
-                const auto& p = part.points[part.indices[t + n]];
-                cam[n] = place.camera_of({p.x, p.y, p.z});
-                (cam[n][2] < near_depth ? behind : ahead) = true;
-            }
-            if (!ahead)
-                continue; // (a triangle wholly nearer than the original draws is left out)
-            float shade = 1.0f;
-            const bool stepped = lit && !part.lamp && !part.run.empty();
-            std::size_t entry = 0;
-            if (lit && !part.lamp) {
-                auto normal =
-                    cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
-                          {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
-                const double length = std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] +
-                                                normal[2] * normal[2]);
-                if (length > 0) {
-                    // (Turned to face the way its points' normals do.)
-                    const double sense =
-                        normal[0] * facing[0] + normal[1] * facing[1] + normal[2] * facing[2];
-                    const double towards =
-                        (normal[0] * place.light[0] + normal[1] * place.light[1] +
-                         normal[2] * place.light[2]) /
-                        length * (sense < 0 ? -1 : 1);
-                    shade = std::min(
-                        1.0f, ambient + diffuse * static_cast<float>(std::max(0.0, towards)));
-                    if (stepped)
-                        entry = run_entry(std::min<std::size_t>(part.run.size(), 8), towards);
-                }
-            }
-            std::array<std::uint8_t, 3> colour{};
-            if (stepped)
-                colour = part.run[entry]; // (a colour run's entry is written as it stands)
-            else
-                for (std::size_t ch = 0; ch < 3; ++ch)
-                    colour[ch] = static_cast<std::uint8_t>(
-                        std::lround(std::clamp(part.colour[ch] * shade, 0.0f, 1.0f) * 255.0f));
-            // (A triangle reaching nearer than the original draws is cut at that depth, so that
-            // what is in front of it is still drawn.)
-            std::array<std::array<double, 3>, 4> poly{cam[0], cam[1], cam[2]};
-            std::size_t sides = 3;
-            if (behind) {
-                std::array<std::array<double, 3>, 4> kept{};
-                sides = 0;
-                for (std::size_t n = 0; n < 3; ++n) {
-                    const auto& from = cam[n];
-                    const auto& to = cam[(n + 1) % 3];
-                    const bool from_in = from[2] >= near_depth, to_in = to[2] >= near_depth;
-                    if (from_in)
-                        kept[sides++] = from;
-                    if (from_in != to_in) {
-                        const double k = (near_depth - from[2]) / (to[2] - from[2]);
-                        kept[sides++] = {from[0] + k * (to[0] - from[0]),
-                                         from[1] + k * (to[1] - from[1]), near_depth};
-                    }
-                }
-                poly = kept;
-            }
-            std::array<screen_point, 4> corners{};
-            // (A raised part is tested nearer by its layers: see `raised_depth`. The depth is 1 at
-            // the nearest the original draws and 0 far away, kept so in a float whose steps are
-            // as fine as the depth is small: see `screen_point`.)
-            const double raise = part.raised != 0 && turned_to(place.eye, at, facing)
-                                     ? std::min(part.raised, most_raised) * raised_depth
-                                     : 0;
-            for (std::size_t n = 0; n < sides; ++n) {
-                const auto where = place.on_picture(poly[n]);
-                const double z = where[2];
-                corners[n] = {where[0], where[1], (near_depth / z + raise) * place.nearer};
-            }
-            for (std::size_t n = 2; n < sides; ++n)
-                fill_triangle(corners[0], corners[n - 1], corners[n], colour, target, cut, depth);
-        }
-    }
+    const auto [lit, cull] = lit_and_culled(model, place);
+    for (const auto& part : model.parts)
+        if (well_formed(part))
+            part_triangles(part, place, lit, cull, 0, part.indices.size() / 3,
+                           [&](const screen_point& a, const screen_point& b, const screen_point& c,
+                               const std::array<std::uint8_t, 3>& colour) {
+                               fill_triangle(a, b, c, colour, target, cut, depth);
+                           });
 }
 
 /// The four bytes of the pixel at `x`, `y` of the target's RGBA picture.
@@ -754,29 +773,48 @@ struct lamp_in_sight {
     float depth; ///< what is nearer than this hides the glow (see `glow_depth`)
 };
 
-/// The lamps of `model` (its parts whose material is emissive) in sight on `target`, added to
-/// `seen`: a lamp is in sight where the pixel at one of its sights (see `for_lamps`) shows the
-/// lamp's own colour (nothing nearer is drawn over it there).
-void lamps_in_sight(const mesh_model& model, const mesh_placement& place,
-                    const paint_target& target, const render::rect& cut,
-                    std::vector<lamp_in_sight>& seen) {
+/// A lamp that may be in sight, and the pixels it is in sight at where one shows its colour.
+struct lamp_looked_for {
+    lamp_in_sight lamp;
+    sight_pixels sights;
+};
+
+/// The lamps of `model` (its parts whose material is emissive) that may be in sight inside `cut`,
+/// added to `found`. Nothing of the picture is read.
+void lamps_to_look_for(const mesh_model& model, const mesh_placement& place,
+                       const render::rect& cut, std::vector<lamp_looked_for>& found) {
     if (model.glows.strength <= 0)
         return;
     for_lamps(model, place, cut,
               [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, float depth,
                   double size, const sight_pixels& sights) {
-                  // (Not seen if something else is drawn over the lamp at each of them.)
-                  bool shown = false;
-                  for (const auto& [sx, sy] : sights) {
-                      const auto* at = pixel_at(target, sx, sy);
-                      bool here = true;
-                      for (std::size_t ch = 0; ch < 3; ++ch)
-                          here = here && std::abs(int{at[ch]} - int{colour[ch]}) <= 4;
-                      shown = shown || here;
-                  }
-                  if (shown)
-                      seen.push_back({colour, cx, cy, size, model.glows, depth});
+                  found.push_back({{colour, cx, cy, size, model.glows, depth}, sights});
               });
+}
+
+/// Whether the lamp is in sight on `target`: the pixel at one of its sights shows the lamp's own
+/// colour (nothing else is drawn over it there).
+bool in_sight(const lamp_looked_for& looked, const paint_target& target) {
+    bool shown = false;
+    for (const auto& [sx, sy] : looked.sights) {
+        const auto* at = pixel_at(target, sx, sy);
+        bool here = true;
+        for (std::size_t ch = 0; ch < 3; ++ch)
+            here = here && std::abs(int{at[ch]} - int{looked.lamp.colour[ch]}) <= 4;
+        shown = shown || here;
+    }
+    return shown;
+}
+
+/// The lamps of `model` in sight on `target` (see `for_lamps` and `in_sight`), added to `seen`.
+void lamps_in_sight(const mesh_model& model, const mesh_placement& place,
+                    const paint_target& target, const render::rect& cut,
+                    std::vector<lamp_in_sight>& seen) {
+    std::vector<lamp_looked_for> found;
+    lamps_to_look_for(model, place, cut, found);
+    for (const auto& looked : found)
+        if (in_sight(looked, target))
+            seen.push_back(looked.lamp);
 }
 
 /// A soft glow about each lamp of `seen`: a few concentric discs of the lamp's colour, each
@@ -872,6 +910,322 @@ void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> dr
 
 /// The meshes placed for a pass, in the order drawn.
 using placed_meshes = std::vector<std::pair<const mesh_model*, mesh_placement>>;
+
+// The software painter shares a pass among threads so that its picture is byte for byte that of
+// one thread. The triangles are worked out in runs, each into a list of its own; they are then
+// filled in bands of rows, each band taking its triangles in the order drawn. A pixel is in one
+// band, so it takes the same colours and depths in the same order. A model's lamps' glows read
+// and blend what has been drawn: they are kept until something drawn later would fall on a pixel
+// they read or blend (or the pass ends), and the bands are filled before they are laid.
+
+/// Triangles worked out at a time by one thread.
+constexpr std::size_t run_triangles = 2048;
+/// The most triangles kept to be filled (which bounds the memory of a large pass).
+constexpr std::size_t most_kept = 16 * run_triangles;
+/// Under this much work (the pixels of the triangles' boxes, and some for each triangle) they are
+/// filled on the calling thread: waking others would cost more than they save.
+constexpr std::int64_t small_work = 40000, triangle_work = 32;
+
+/// A triangle to be filled, or a ball to be drawn.
+struct piece {
+    screen_point a, b, c;
+    std::array<std::uint8_t, 3> colour;
+    const mesh_model* ball = nullptr;
+    const mesh_placement* ball_place = nullptr;
+};
+
+/// A box of pixels, its last column and row among them (none where it is turned about).
+struct pixel_box {
+    int x0 = std::numeric_limits<int>::max(), y0 = std::numeric_limits<int>::max();
+    int x1 = std::numeric_limits<int>::min(), y1 = std::numeric_limits<int>::min();
+
+    bool empty() const { return x0 > x1 || y0 > y1; }
+    void take(const pixel_box& o) {
+        x0 = std::min(x0, o.x0), y0 = std::min(y0, o.y0);
+        x1 = std::max(x1, o.x1), y1 = std::max(y1, o.y1);
+    }
+    bool meets(const pixel_box& o) const {
+        return !empty() && !o.empty() && x0 <= o.x1 && o.x0 <= x1 && y0 <= o.y1 && o.y0 <= y1;
+    }
+};
+
+pixel_box box_of(const render::rect& r) {
+    return {r.x, r.y, r.x + r.w - 1, r.y + r.h - 1};
+}
+
+/// The pixels of `cut` that filling the piece may touch (as `fill_triangle` bounds them).
+pixel_box box_of(const piece& p, const render::rect& cut) {
+    if (p.ball)
+        return box_of(cut);
+    const auto& [a, b, c] = std::tie(p.a, p.b, p.c);
+    return {std::max(cut.x, static_cast<int>(std::floor(std::min({a.x, b.x, c.x})))),
+            std::max(cut.y, static_cast<int>(std::floor(std::min({a.y, b.y, c.y})))),
+            std::min(cut.x + cut.w - 1, static_cast<int>(std::ceil(std::max({a.x, b.x, c.x})))),
+            std::min(cut.y + cut.h - 1, static_cast<int>(std::ceil(std::max({a.y, b.y, c.y}))))};
+}
+
+/// A run of one part's triangles (none: a ball) of the pass's `model`th mesh, and what came of it.
+struct triangle_run {
+    std::size_t model = 0;
+    const mesh_model::part* part = nullptr;
+    std::size_t first = 0, last = 0;
+    bool lit = false, cull = false;
+};
+
+/// The lists a pass is painted with, kept from one pass to the next so as not to be made anew.
+struct band_scratch {
+    std::vector<triangle_run> runs;
+    std::vector<std::size_t> tasks; ///< the first run of each task, and the end
+    std::vector<std::vector<piece>> made; ///< the pieces of each run being worked out
+    std::vector<piece> kept;              ///< to be filled, in the order drawn
+    std::vector<std::vector<std::uint32_t>> bins;
+    /// Lamps waiting, of each model that has some, and the pixels they read or blend.
+    std::vector<std::vector<lamp_looked_for>> waiting;
+    std::vector<pixel_box> waiting_on;
+};
+
+/// A set of lists for as long as a pass is painted: one a pass has had before, where one is free.
+/// (As many are kept as passes have been painted at once, the samples of a layer at most, however
+/// many threads there are.)
+class borrowed_scratch {
+public:
+    borrowed_scratch() {
+        const std::lock_guard lock(guard());
+        if (!spare().empty()) {
+            lists_ = std::move(spare().back());
+            spare().pop_back();
+        } else {
+            lists_ = std::make_unique<band_scratch>();
+        }
+    }
+    ~borrowed_scratch() {
+        const std::lock_guard lock(guard());
+        spare().push_back(std::move(lists_));
+    }
+    borrowed_scratch(const borrowed_scratch&) = delete;
+    borrowed_scratch& operator=(const borrowed_scratch&) = delete;
+    band_scratch& lists() { return *lists_; }
+
+private:
+    static std::mutex& guard() {
+        static std::mutex m;
+        return m;
+    }
+    static std::vector<std::unique_ptr<band_scratch>>& spare() {
+        static std::vector<std::unique_ptr<band_scratch>> kept;
+        return kept;
+    }
+    std::unique_ptr<band_scratch> lists_;
+};
+
+/// Fills the pieces kept, in bands of rows shared among the threads.
+void fill_kept(band_scratch& s, const paint_target& target, const render::rect& cut,
+               std::vector<float>& depth) {
+    if (s.kept.empty())
+        return;
+    const auto fill = [&](const piece& p, const render::rect& within) {
+        if (p.ball)
+            paint_ball(*p.ball, *p.ball_place, target, within, depth);
+        else
+            fill_triangle(p.a, p.b, p.c, p.colour, target, within, depth);
+    };
+    std::int64_t work = 0;
+    for (std::size_t n = 0; n < s.kept.size() && work < small_work; ++n) {
+        const auto box = box_of(s.kept[n], cut);
+        work += triangle_work;
+        if (!box.empty())
+            work += std::int64_t{box.x1 - box.x0 + 1} * (box.y1 - box.y0 + 1);
+    }
+    // (Several bands a thread, so that a thread done with an empty part of the picture takes more
+    // of a crowded one.)
+    const int threads = core::work_threads();
+    const int tall = std::max(8, cut.h / (threads * 6));
+    const int bands = (cut.h + tall - 1) / tall;
+    if (work < small_work || bands < 2) {
+        for (const auto& p : s.kept)
+            fill(p, cut);
+        s.kept.clear();
+        return;
+    }
+    s.bins.resize(std::max(s.bins.size(), static_cast<std::size_t>(bands)));
+    for (auto& bin : s.bins)
+        bin.clear();
+    for (std::size_t n = 0; n < s.kept.size(); ++n) {
+        const auto box = box_of(s.kept[n], cut);
+        if (box.empty())
+            continue;
+        for (int b = (box.y0 - cut.y) / tall; b <= (box.y1 - cut.y) / tall; ++b)
+            s.bins[static_cast<std::size_t>(b)].push_back(static_cast<std::uint32_t>(n));
+    }
+    core::share_work(bands, [&](int b) {
+        render::rect within = cut;
+        within.y = cut.y + b * tall;
+        within.h = std::min(tall, cut.y + cut.h - within.y);
+        for (const auto n : s.bins[static_cast<std::size_t>(b)])
+            fill(s.kept[n], within);
+    });
+    s.kept.clear();
+}
+
+/// Fills what is kept, then lays the glows waiting, a model's at a time in the order drawn.
+void settle(band_scratch& s, const paint_target& target, const render::rect& cut,
+            std::vector<float>& depth) {
+    {
+        const core::stage_scope painting(core::stage::mesh_paint);
+        fill_kept(s, target, cut, depth);
+    }
+    const core::stage_scope glowing(core::stage::mesh_glows);
+    std::vector<lamp_in_sight> seen;
+    for (const auto& lamps : s.waiting) {
+        // (Which of a model's lamps are in sight is read before any of its glows is laid on.)
+        seen.clear();
+        for (const auto& looked : lamps)
+            if (in_sight(looked, target))
+                seen.push_back(looked.lamp);
+        lay_glows(seen, target, cut, depth);
+    }
+    s.waiting.clear();
+    s.waiting_on.clear();
+}
+
+/// The pixels the lamps read and those their glows blend.
+pixel_box box_of(std::span<const lamp_looked_for> lamps) {
+    pixel_box box;
+    for (const auto& [lamp, sights] : lamps) {
+        for (const auto& [x, y] : sights)
+            box.take({x, y, x, y});
+        for (std::size_t ring = 0; ring < render::glow_weight.size(); ++ring) {
+            const int r = render::glow_disc(glow_size(lamp.size), ring, lamp.look)[0];
+            box.take({lamp.cx - r, lamp.cy - r, lamp.cx + r, lamp.cy + r});
+        }
+    }
+    return box;
+}
+
+/// Each mesh of `placed` painted flat on `target` inside `cut` and then its lamps' glows added, in
+/// the order given, shared among `core::work_threads` threads.
+void paint_meshes(std::span<const std::pair<const mesh_model*, mesh_placement>> placed,
+                  const paint_target& target, const render::rect& cut, std::vector<float>& depth) {
+    if (core::work_threads() <= 1) {
+        for (const auto& [model, place] : placed) {
+            {
+                const core::stage_scope painting(core::stage::mesh_paint);
+                paint_flat(*model, place, target, cut, depth);
+            }
+            const core::stage_scope glowing(core::stage::mesh_glows);
+            add_glows(*model, place, target, cut, depth);
+        }
+        return;
+    }
+    borrowed_scratch borrowed;
+    band_scratch& s = borrowed.lists();
+    s.runs.clear();
+    s.kept.clear();
+    s.waiting.clear();
+    s.waiting_on.clear();
+    core::stage_scope painting(core::stage::mesh_paint);
+    for (std::size_t m = 0; m < placed.size(); ++m) {
+        const auto& [model, place] = placed[m];
+        if (wholly_outside(*model, place, cut))
+            continue;
+        if (model->ball) {
+            s.runs.push_back({m});
+            continue;
+        }
+        const auto [lit, cull] = lit_and_culled(*model, place);
+        for (const auto& part : model->parts) {
+            if (!well_formed(part))
+                continue;
+            const std::size_t triangles = part.indices.size() / 3;
+            for (std::size_t at = 0; at < triangles; at += run_triangles)
+                s.runs.push_back(
+                    {m, &part, at, std::min(triangles, at + run_triangles), lit, cull});
+        }
+    }
+    painting.end();
+
+    // (The runs from `made_from` to `made_to` are worked out, each into its list of `made`.)
+    std::size_t run = 0, made_from = 0, made_to = 0;
+    const auto make = [&](std::size_t r) {
+        const auto& run = s.runs[r];
+        const auto& [model, place] = placed[run.model];
+        auto& out = s.made[r - made_from];
+        out.clear();
+        if (!run.part) {
+            out.push_back({{}, {}, {}, {}, model, &place});
+            return;
+        }
+        part_triangles(*run.part, place, run.lit, run.cull, run.first, run.last,
+                       [&](const screen_point& a, const screen_point& b, const screen_point& c,
+                           const std::array<std::uint8_t, 3>& colour) {
+                           out.push_back({a, b, c, colour});
+                       });
+    };
+
+    // Model by model in order: its runs, then its lamps.
+    std::vector<lamp_looked_for> lamps;
+    for (std::size_t m = 0; m < placed.size(); ++m) {
+        for (; run < s.runs.size() && s.runs[run].model == m; ++run) {
+            if (run == made_to) {
+                // The next runs' triangles, as many as may be kept, a few runs to a task (small
+                // parts together).
+                const core::stage_scope making(core::stage::mesh_paint);
+                made_from = run;
+                s.tasks.assign(1, run);
+                std::size_t all = 0, in_task = 0;
+                while (made_to < s.runs.size() && all < most_kept) {
+                    const auto n = std::max<std::size_t>(1, s.runs[made_to].last -
+                                                                s.runs[made_to].first);
+                    all += n, in_task += n, ++made_to;
+                    if (in_task >= run_triangles / 4) {
+                        s.tasks.push_back(made_to);
+                        in_task = 0;
+                    }
+                }
+                if (s.tasks.back() != made_to)
+                    s.tasks.push_back(made_to);
+                s.made.resize(std::max(s.made.size(), made_to - made_from));
+                const auto task = [&](int t) {
+                    for (std::size_t r = s.tasks[static_cast<std::size_t>(t)];
+                         r < s.tasks[static_cast<std::size_t>(t) + 1]; ++r)
+                        make(r);
+                };
+                const int tasks = static_cast<int>(s.tasks.size()) - 1;
+                if (all < run_triangles)
+                    for (int t = 0; t < tasks; ++t)
+                        task(t);
+                else
+                    core::share_work(tasks, task);
+            }
+            const auto& out = s.made[run - made_from];
+            if (out.empty())
+                continue;
+            if (!s.waiting_on.empty()) {
+                // (What is drawn over a lamp waiting, or its glow, comes after the glow.)
+                pixel_box box;
+                for (const auto& p : out)
+                    box.take(box_of(p, cut));
+                if (std::ranges::any_of(s.waiting_on,
+                                        [&](const pixel_box& w) { return w.meets(box); }))
+                    settle(s, target, cut, depth);
+            }
+            s.kept.insert(s.kept.end(), out.begin(), out.end());
+            if (s.kept.size() >= most_kept) {
+                const core::stage_scope filling(core::stage::mesh_paint);
+                fill_kept(s, target, cut, depth);
+            }
+        }
+        const auto& [model, place] = placed[m];
+        const core::stage_scope glowing(core::stage::mesh_glows);
+        lamps.clear();
+        lamps_to_look_for(*model, place, cut, lamps);
+        if (!lamps.empty()) {
+            s.waiting_on.push_back(box_of(lamps));
+            s.waiting.push_back(lamps);
+        }
+    }
+    settle(s, target, cut, depth);
+}
 
 /// Which form each model with coarser ones was last drawn in: by the model and by which of its
 /// draws of a picture it is, so that two ships of a kind each keep their own (a ship that goes may
@@ -973,12 +1327,8 @@ public:
             place_mesh(view_, object, target_.width, target_.height, target_.per_unit);
         const auto cut = window_pixels(view_, target_);
         placing.end();
-        {
-            const core::stage_scope painting(core::stage::mesh_paint);
-            paint_flat(*model, place, target_, cut, depth_);
-        }
-        const core::stage_scope glowing(core::stage::mesh_glows);
-        add_glows(*model, place, target_, cut, depth_);
+        const std::pair<const mesh_model*, mesh_placement> alone{model, place};
+        paint_meshes({&alone, 1}, target_, cut, depth_);
     }
 
     void end() override {
@@ -998,14 +1348,7 @@ public:
                      depth.assign(static_cast<std::size_t>(width) *
                                       static_cast<std::size_t>(height),
                                   -std::numeric_limits<float>::infinity());
-                     for (const auto& [model, place] : placed) {
-                         {
-                             const core::stage_scope painting(core::stage::mesh_paint);
-                             paint_flat(*model, place, target, cut, depth);
-                         }
-                         const core::stage_scope glowing(core::stage::mesh_glows);
-                         add_glows(*model, place, target, cut, depth);
-                     }
+                     paint_meshes(placed, target, cut, depth);
                  },
                  false,
                  {},

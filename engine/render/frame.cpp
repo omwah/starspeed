@@ -1,14 +1,12 @@
 #include "render/frame.h"
 
 #include "core/frame_stages.h"
+#include "core/work_pool.h"
 #include "render/raster.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cstring>
 #include <span>
-#include <system_error>
-#include <thread>
 #include <utility>
 
 namespace starspeed::render {
@@ -96,28 +94,6 @@ void paint_pass(const mesh_layer::pass& p, std::uint8_t* rgba, int width, int he
 
 } // namespace
 
-namespace {
-
-/// Does `work` for each of 0 to `count` - 1, on up to `threads` threads (this one among them).
-void share_out(int count, int threads, const std::function<void(int)>& work) {
-    std::atomic<int> next{0};
-    const auto run = [&] {
-        for (int i = next++; i < count; i = next++)
-            work(i);
-    };
-    std::vector<std::jthread> others;
-    for (int t = 1; t < std::min(count, threads); ++t) {
-        try {
-            others.emplace_back(run);
-        } catch (const std::system_error&) {
-            break; // (No more threads to be had: those there are do it all.)
-        }
-    }
-    run();
-}
-
-} // namespace
-
 void mesh_layer::paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& drawn) const {
     if (whole_ && all_on_gpu() && whole_(*this, rgba))
         return;
@@ -125,21 +101,25 @@ void mesh_layer::paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& 
     const auto bytes = width * static_cast<std::size_t>(picture_.height) * 4;
     // (A pass of a GPU's asks its device for its pixels, and so is drawn on this thread.)
     const bool here = std::ranges::any_of(passes_, [](const pass& p) { return p.on_gpu; });
-    const int threads = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
     if (drawn.size() < static_cast<std::size_t>(samples_))
         drawn.resize(static_cast<std::size_t>(samples_));
-    share_out(samples_, here ? 1 : threads, [&](int s) {
+    const auto one = [&](int s) {
         auto& own = drawn[static_cast<std::size_t>(s)];
         own.rgba.assign(bytes, 0);
         for (const auto& p : passes_)
             if (p.paint && p.in_sample(s))
                 paint_pass(p, own.rgba.data(), picture_.width, picture_.height, own.depth,
                            own.scratch, palette_);
-    });
+    };
+    if (here)
+        for (int s = 0; s < samples_; ++s)
+            one(s);
+    else
+        core::share_work(samples_, one);
     // The mean, a band of rows at a time, in whole numbers, as average.frag works it out.
     constexpr int band = 32;
     const auto n = static_cast<std::uint32_t>(samples_);
-    share_out((picture_.height + band - 1) / band, threads, [&](int which) {
+    core::share_work((picture_.height + band - 1) / band, [&](int which) {
         const auto from = static_cast<std::size_t>(which) * band * width * 4;
         const auto to = std::min(bytes, from + band * width * 4);
         for (std::size_t i = from; i < to; i += 4) {
