@@ -99,17 +99,19 @@ struct sdl_platform::impl {
             y = y * static_cast<float>(s.height) / static_cast<float>(picture_h);
     }
 #ifdef STARSPEED_HAVE_GPU
-    std::shared_ptr<sdl_gpu_surface> gpu; ///< asked for and had; the renderer may share its device
+    /// The GPU, while the window is its own and the executor makes the pictures; after its device
+    /// was lost it is kept here, lost, until another is opened or the window is closed.
+    std::shared_ptr<sdl_gpu_surface> gpu;
     /// The GPU executor, while the window is the GPU's own (then there is no renderer).
     std::unique_ptr<gpu_frame_executor> executor;
     bool window_claimed = false; ///< the window is the GPU device's
-    bool gpu_for_executor = false; ///< the GPU was opened by `use_executor`, which closes it
     content::image overlay_shown; ///< the overlay's lines as a picture, for the executor
     bool overlay_stale = true;    ///< the lines changed since it was made
 #endif
     std::string executor_trouble;     ///< why the executor was asked for and is not in use
     content::image fallback;          ///< a frame's picture made in software, where the executor is not
-    std::string gpu_trouble;          ///< why asked for and not had
+    std::string gpu_trouble;          ///< why asked for and not had (the device itself)
+    bool device_lost = false;         ///< the GPU in use failed while the window was open
     std::vector<std::string> overlay; ///< lines drawn over the window (not the picture)
     bool vsync_wanted = true;         ///< presents asked to wait for the refresh
     bool vsync_working = false;       ///< and they do
@@ -169,24 +171,14 @@ struct sdl_platform::impl {
                          vsync_wanted ? "on" : "off", SDL_GetError());
     }
 
-    /// Makes the window's renderer: on the GPU's device where there is one that can present to
-    /// the window, else SDL's own choice.
+    /// Makes the window's renderer, which shows the pictures made on the processor.
     bool make_renderer() {
-#if defined(STARSPEED_HAVE_GPU) && SDL_VERSION_ATLEAST(3, 4, 0)
-        if (gpu && !gpu->lost())
-            renderer = SDL_CreateGPURenderer(gpu->device(), window);
-#endif
-        if (!renderer) {
-            // (A driver the player named, by SDL_RENDER_DRIVER, is kept to.)
-            const char* named = SDL_GetHint(SDL_HINT_RENDER_DRIVER);
-            bool choose = vulkan_renderer_first && !(named && *named);
-#ifdef STARSPEED_HAVE_GPU
-            // (Not on Vulkan again once the GPU's device has been lost.)
-            choose = choose && !(gpu && gpu->lost());
-#endif
-            renderer = SDL_CreateRenderer(
-                window, choose ? "gpu,vulkan,opengl,opengles2,software" : nullptr);
-        }
+        // (A driver the player named, by SDL_RENDER_DRIVER, is kept to. And not on Vulkan again
+        // once the GPU's device has been lost.)
+        const char* named = SDL_GetHint(SDL_HINT_RENDER_DRIVER);
+        const bool choose = vulkan_renderer_first && !(named && *named) && !device_lost;
+        renderer = SDL_CreateRenderer(window,
+                                      choose ? "gpu,vulkan,opengl,opengles2,software" : nullptr);
         if (renderer && (SDL_GetWindowFlags(window) & SDL_WINDOW_OPENGL))
             opengl_used = true;
         return renderer != nullptr;
@@ -260,34 +252,44 @@ struct sdl_platform::impl {
         window_claimed = false;
     }
 
+    /// Lets the GPU go: from here on it is lost to whoever still holds it, who then draws on the
+    /// processor.
+    void close_gpu() {
+        if (gpu)
+            gpu->shut_down();
+        gpu.reset();
+    }
+
     /// The executor failed (`why`): the GPU is not drawn with again, the window is given back and
     /// gets a renderer of its own, and frames are made in software from here on.
     void executor_lost(std::string why) {
         executor.reset();
         release_window();
         executor_trouble = std::move(why);
-        renderer_lost();
+        if (gpu)
+            gpu->mark_lost();
+        device_lost = true;
+        renderer_again();
     }
 
-    /// The executor cannot show a frame even as a whole picture (`why`): it is given up, with the
-    /// GPU still drawing the meshes; the window is given back and gets a renderer of its own, and
-    /// frames are made in software from here on.
+    /// The executor cannot show a frame even as a whole picture (`why`): it is given up, and the
+    /// GPU with it (there is no drawing on the GPU without the executor); the window is given back
+    /// and gets a renderer of its own, and frames are made in software from here on.
     void executor_given_up(std::string why) {
         executor.reset();
         release_window();
         executor_trouble = std::move(why);
+        close_gpu();
         renderer_again();
     }
 #endif
 
-    /// The renderer's device went: the GPU is not drawn with again, and the window gets a renderer
-    /// of its own (with its picture made again at the next frame).
+    /// The renderer's device went, or the executor's: the window gets a renderer of its own (with
+    /// its picture made again at the next frame), and a GPU in use is not drawn with again.
     void renderer_lost() {
 #ifdef STARSPEED_HAVE_GPU
         if (executor)
             return executor_lost("the GPU's device was lost");
-        if (gpu)
-            gpu->mark_lost();
 #endif
         renderer_again();
     }
@@ -376,7 +378,7 @@ sdl_platform::~sdl_platform() {
         SDL_WaitForGPUIdle(impl_->gpu->device());
     impl_->executor.reset();
     impl_->release_window();
-    // (After the renderer that may share its device. Painters may hold it on, lost.)
+    // (Painters may hold it on, lost.)
     if (impl_->gpu)
         impl_->gpu->shut_down();
     impl_->gpu.reset();
@@ -406,10 +408,9 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     // (The path is chosen before the window is made: a GPU first, if asked for.)
 #ifdef STARSPEED_HAVE_GPU
     if (c.gpu) {
-        if (auto gpu = sdl_gpu_surface::create()) {
+        if (auto gpu = sdl_gpu_surface::create())
             i.gpu = std::move(*gpu);
-            i.gpu_for_executor = c.gpu_for_executor_alone;
-        } else
+        else
             i.gpu_trouble = gpu.error().message;
     }
 #else
@@ -436,12 +437,15 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     if (!i.window)
         return fail(errc::io, std::string("SDL_CreateWindow: ") + SDL_GetError());
 #ifdef STARSPEED_HAVE_GPU
-    // (The window is the GPU's, with no renderer, where the executor is asked for and can be had.)
-    const bool on_gpu = c.gpu_executor && i.take_window_for_executor();
+    // (The window is the GPU's, with no renderer, where the GPU is asked for and its executor can
+    // be had. Where it cannot, the device is let go: nothing is drawn on it without the executor.)
+    const bool on_gpu = c.gpu && i.take_window_for_executor();
+    if (!on_gpu)
+        i.close_gpu();
 #else
     const bool on_gpu = false;
-    if (c.gpu_executor)
-        i.executor_trouble = "this build has no GPU path";
+    if (c.gpu)
+        i.executor_trouble = i.gpu_trouble;
 #endif
     if (!on_gpu) {
         if (!i.make_renderer())
@@ -667,8 +671,8 @@ core::result<void> sdl_platform::present_frame(const render::frame& frame) {
             if (again == on_gpu::shown)
                 return {};
             // (Refused even so, as a picture larger than the executor's textures can be: the
-            // executor is given up and the picture made shown on the window's own renderer, as
-            // where the GPU is lost, but for the meshes, which the GPU goes on drawing.)
+            // executor is given up, and the GPU with it, and the picture made shown on the
+            // window's own renderer, as where the GPU is lost.)
             if (again == on_gpu::refused)
                 i.executor_given_up("the executor cannot show a picture of " +
                                     std::to_string(i.fallback.width) + " x " +
@@ -719,10 +723,7 @@ bool sdl_platform::use_executor(bool on) {
         SDL_WaitForGPUIdle(i.gpu->device());
         i.executor.reset();
         i.release_window();
-        if (std::exchange(i.gpu_for_executor, false)) {
-            i.gpu->shut_down();
-            i.gpu.reset();
-        }
+        i.close_gpu();
         i.executor_trouble.clear();
         i.renderer_again();
         return i.renderer != nullptr;
@@ -737,28 +738,20 @@ bool sdl_platform::use_executor(bool on) {
     // own, and on Wayland NVIDIA's driver crashes making the swapchain of a device that was opened
     // while such a renderer was still there.)
     i.drop_renderer();
-    // (A GPU that was lost is opened anew.)
-    if (i.gpu && i.gpu->lost()) {
-        i.gpu->shut_down();
-        i.gpu.reset();
+    // (A GPU that was lost is let go, and one opened anew.)
+    i.close_gpu();
+    auto made = sdl_gpu_surface::create();
+    if (!made) {
+        i.gpu_trouble = i.executor_trouble = made.error().message;
+        i.renderer_again();
+        return false;
     }
-    if (!i.gpu) {
-        auto made = sdl_gpu_surface::create();
-        if (!made) {
-            i.gpu_trouble = i.executor_trouble = made.error().message;
-            i.renderer_again();
-            return false;
-        }
-        i.gpu = std::move(*made);
-        i.gpu_trouble.clear();
-        i.gpu_for_executor = true;
-    }
+    i.gpu = std::move(*made);
+    i.gpu_trouble.clear();
+    i.device_lost = false;
     if (!i.take_window_for_executor()) {
         const auto why = i.executor_trouble;
-        if (std::exchange(i.gpu_for_executor, false)) {
-            i.gpu->shut_down();
-            i.gpu.reset();
-        }
+        i.close_gpu();
         i.renderer_again();
         i.executor_trouble = why;
         return false;
@@ -815,8 +808,14 @@ void sdl_platform::set_overlay(std::vector<std::string> lines) {
     impl_->overlay = std::move(lines);
 }
 
+bool sdl_platform::gpu_lost() const {
+    return impl_->device_lost;
+}
+
 std::shared_ptr<render::gpu_surface> sdl_platform::gpu() const {
 #ifdef STARSPEED_HAVE_GPU
+    if (!impl_->executor)
+        return nullptr;
     return impl_->gpu;
 #else
     return nullptr;

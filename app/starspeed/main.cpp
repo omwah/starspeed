@@ -120,9 +120,11 @@ struct options {
     // --renderer=auto|gpu|software (--software: software): the graphics path, over the
     // environment's and the settings' (see games::present::choose_renderer)
     std::optional<settings::renderer_choice> renderer;
-    // --gpu-executor, --no-gpu-executor: whether the GPU makes the pictures and shows them (also
-    // STARSPEED_GPU_EXECUTOR=1 or 0); neither: it does for a pack game, not for the original games
-    std::optional<bool> gpu_executor;
+    // --gpu-executor: the GPU makes the pictures and shows them (also STARSPEED_GPU_EXECUTOR=1),
+    // which a pack game does anyway and the original games only when asked
+    bool gpu_executor = false;
+    // --no-gpu-executor, which is no longer taken: given, it is said and ignored
+    bool no_gpu_executor = false;
     fs::path record;                     // --record FILE: write the input of the run down
     fs::path replay;                     // --replay FILE: play a recording, with no window
     fs::path hashes;                     // --hashes FILE: with --replay, where the marks' hashes go
@@ -200,8 +202,6 @@ int usage() {
         "                 [--gpu-executor]         (with the GPU: it makes each picture from the "
         "frame's layers and shows it on the window; a pack game does so without being asked, the "
         "original games' 320x200 picture only when asked; also STARSPEED_GPU_EXECUTOR=1)\n"
-        "                 [--no-gpu-executor]      (a pack game's pictures are finished on the "
-        "processor, the GPU drawing its models only; also STARSPEED_GPU_EXECUTOR=0)\n"
         "                 [--vsync on|low-latency] (pictures wait for the display's refresh, or "
         "do not and may tear; also STARSPEED_VSYNC; over the settings)\n"
         "                 [--interpolation on|off] (pictures drawn between the game's ticks at the "
@@ -232,7 +232,7 @@ int usage() {
         "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
         "[--shot FILE.png]   (headless)\n"
         "       starspeed --benchmark [--data <pack-dir>] [--benchmark-resolution "
-        "1280x720|1920x1080|2560x1440|3840x2160] [--benchmark-paths software,readback,executor] "
+        "1280x720|1920x1080|2560x1440|3840x2160] [--benchmark-paths software,executor] "
         "[--benchmark-profiles standard,medium,high] "
         "[--benchmark-scenes a,b] [--benchmark-quick] [--benchmark-window] "
         "[--benchmark-out FILE.json] "
@@ -388,7 +388,7 @@ bool parse_args(int argc, char** argv, options& o) {
         } else if (a == "--gpu-executor")
             o.gpu_executor = true;
         else if (a == "--no-gpu-executor")
-            o.gpu_executor = false;
+            o.no_gpu_executor = true;
         else if (a == "--no-sound")
             o.no_sound = true;
         else if (a == "--record" && (v = value()))
@@ -1133,11 +1133,14 @@ int launch(int argc, char** argv) {
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     const ext::service_ref<games::present::presentation> drawing((*host)->services());
     // (With the executor the window is the GPU's, and the GPU makes the frames: a pack game's way
-    // unless said otherwise. A game that does not draw on the GPU, as the original games, opens it
-    // only when the executor is asked for.)
-    const auto executor_said = games::present::gpu_executor_asked(
-        o.gpu_executor, std::getenv("STARSPEED_GPU_EXECUTOR"));
-    const bool executor_asked = executor_said == true;
+    // on any path but software. A game that does not draw on the GPU, as the original games, opens
+    // it only when the executor is asked for.)
+    const char* const executor_variable = std::getenv("STARSPEED_GPU_EXECUTOR");
+    const bool executor_asked =
+        games::present::software_forced(o.gpu_executor, executor_variable);
+    for (const auto& said :
+         games::present::removed_executor_words(o.no_gpu_executor, executor_variable))
+        std::fprintf(stderr, "graphics: %s\n", said.c_str());
     // Whether the original games' models may be drawn by the GPU (Settings, Display;
     // STARSPEED_GPU_MODELS): only in an original game, in a window, on a path that is not software.
     // The session begins with the game's own renderer, and turns to them once the executor is in
@@ -1448,10 +1451,6 @@ int launch(int argc, char** argv) {
     const bool models_drawn = models_offered && prefs.video.gpu_models;
     pc.gpu = games::present::gpu_opened(drawing->wants_gpu(), renderer.choice,
                                         executor_asked || models_drawn);
-    pc.gpu_executor =
-        pc.gpu && (models_drawn || games::present::executor_on_gpu_path(
-                                       renderer.choice, executor_said, drawing->wants_gpu()));
-    pc.gpu_for_executor_alone = !drawing->wants_gpu() && !executor_asked;
     pc.executor_switchable = models_offered;
     pc.vsync = prefs.video.vsync;
     auto plat = platform::sdl_platform::create(pc);
@@ -1464,15 +1463,19 @@ int launch(int argc, char** argv) {
     // Which path draws, said once, and again if the GPU is lost.
     // (The fallback: a GPU device, its features, its pipelines, and where any of them cannot be
     // had, software; the first step that failed is the reason.)
-    const std::string software_why = !drawing->wants_gpu() && !pc.gpu ? "not used by this game"
-                                     : software_forced
-                                         ? games::present::chosen_software_reason(renderer)
-                                         : games::present::software_reason((*plat)->gpu_trouble());
+    // (The GPU is not had where its device cannot be, or where the window or the executor on it
+    // cannot: then nothing is drawn on it.)
+    const std::string gpu_not_had = !(*plat)->gpu_trouble().empty() ? (*plat)->gpu_trouble()
+                                                                    : (*plat)->executor_trouble();
+    std::string software_why = !drawing->wants_gpu() && !pc.gpu ? "not used by this game"
+                               : software_forced
+                                   ? games::present::chosen_software_reason(renderer)
+                                   : games::present::software_reason(gpu_not_had);
     std::fprintf(stderr, "%s\n", games::present::graphics_line(gpu.get(), software_why).c_str());
     if (drawing->wants_gpu())
         std::fprintf(stderr, "graphics: %s\n", games::present::renderer_words(renderer).c_str());
-    if (!gpu && !(*plat)->gpu_trouble().empty())
-        std::fprintf(stderr, "graphics: %s\n", (*plat)->gpu_trouble().c_str());
+    if (!gpu && !gpu_not_had.empty())
+        std::fprintf(stderr, "graphics: %s\n", gpu_not_had.c_str());
     if (!gpu && renderer.choice == settings::renderer_choice::gpu && drawing->wants_gpu())
         std::fprintf(
             stderr, "graphics: the gpu was asked for and cannot be had (%s); drawing in software\n",
@@ -1482,16 +1485,14 @@ int launch(int argc, char** argv) {
     session.describe_frames(on_gpu_executor);
     // (Without a GPU the line above has said software and why: more is said of the executor only
     // where it was asked for.)
-    if (pc.gpu_executor && (gpu || executor_asked)) {
+    if (pc.gpu && (gpu || executor_asked)) {
         std::fprintf(stderr, "graphics: %s\n", games::present::executor_words(on_gpu_executor).c_str());
         if (!on_gpu_executor)
-            std::fprintf(stderr, "graphics: %s: %s\n",
-                         executor_asked ? "the gpu executor was asked for"
-                                        : "the gpu executor cannot be had",
+            std::fprintf(stderr, "graphics: the gpu executor was asked for: %s\n",
                          (*plat)->executor_trouble().c_str());
     }
     preferences->set_graphics(
-        [&gpu, software_why] { return games::present::graphics_path(gpu.get(), software_why); });
+        [&gpu, &software_why] { return games::present::graphics_path(gpu.get(), software_why); });
     bool gpu_loss_told = false;
     // The frame-time readout (F3), with the stages of each picture (core/frame_stages.h); measured
     // too, for the log alone, with STARSPEED_TICK_STATS=1. Off, it costs no clock reads.
@@ -1766,6 +1767,13 @@ int launch(int argc, char** argv) {
             woke, sim::drawn_time(refreshes, clock.between_ticks() && pacing.vsync, woke),
             refreshes.period());
         const int ticks_run = clock.pass(advanced_to);
+        // (An executor given up with its device still sound, as over a picture too large for it:
+        // the GPU is let go, and the painters draw on the processor from here on.)
+        if (on_gpu_executor && !(*plat)->executor_active() && !(*plat)->gpu_lost()) {
+            software_why = "picture too large";
+            gpu.reset();
+            drawing->use_gpu(nullptr);
+        }
         if (gpu && !gpu_loss_told && gpu->lost()) {
             gpu_loss_told = true;
             std::fprintf(stderr, "graphics: the GPU was lost; drawing with the software painter\n");
@@ -1774,8 +1782,8 @@ int launch(int argc, char** argv) {
                              games::present::executor_words(false).c_str());
         }
         if (on_gpu_executor && !(*plat)->executor_active()) {
-            // (The executor failed: the frames are made in software, as without it. Where the GPU
-            // is still in use, the executor alone was given up: said here, once.)
+            // (The executor failed: the frames are made in software, as without it. Where the
+            // device was not lost, the executor was given up: said here, once.)
             // The original games' models are drawn as the original draws them from here on.
             on_gpu_executor = false;
             session.describe_frames(false);

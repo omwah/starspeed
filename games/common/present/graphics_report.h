@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::games::present {
 
@@ -20,18 +21,18 @@ namespace starspeed::games::present {
 /// GPU is had in steps, and the first that fails gives the reason: the device ("no vulkan device";
 /// "device creation failed" for a failure that names no step), a feature the game needs that the
 /// device lacks ("no <feature>", from `render::missing_feature`: "no depth format", "no storage
-/// buffers"), the shaders and pipelines made on it ("pipelines not made"). No message is "unknown".
+/// buffers"), the shaders and pipelines made on it ("pipelines not made"), the window it is to show
+/// on ("the window cannot use the gpu"). No message is "unknown".
 std::string software_reason(std::string_view creation_error);
 
 /// Whether the software path is forced: by the command-line flag, or by an environment variable
 /// that is set to something other than empty, "0", "false", "no" or "off" (in any case).
 bool software_forced(bool flag, const char* environment_value);
 
-/// What was said of the GPU executor: yes (`--gpu-executor`, or STARSPEED_GPU_EXECUTOR set to
-/// something `software_forced` takes), no (`--no-gpu-executor`, or the variable set to "0",
-/// "false", "no" or "off", in any case), or nothing (no flag, and the variable unset or empty),
-/// which leaves it to the game. The command line's (`flag`) is taken over the environment's.
-std::optional<bool> gpu_executor_asked(std::optional<bool> flag, const char* environment_value);
+/// What to say of a run that asks for the GPU executor to be left out, which is no longer taken
+/// (`--no-gpu-executor`, given as `no_flag`, or STARSPEED_GPU_EXECUTOR set to "0", "false", "no"
+/// or "off", in any case): a sentence for each that asks, saying it is ignored; none otherwise.
+std::vector<std::string> removed_executor_words(bool no_flag, const char* environment_value);
 
 /// What `STARSPEED_GPU_MODELS` asks for, the original games' models drawn by the GPU (the
 /// launcher reads it over the settings' `[video] gpu_models`; nothing here reads the environment).
@@ -76,17 +77,13 @@ std::string chosen_software_reason(const renderer_decision& decision);
 /// "software", where "default", "settings", "environment" or "command line".
 std::string renderer_words(const renderer_decision& decision);
 
-/// Whether the GPU executor makes the pictures: never on the software path; else as `asked` says
-/// (`gpu_executor_asked`), and where nothing was said, for a game that draws on the GPU
-/// (`game_draws_on_gpu`: a pack game) on "auto" and "gpu" alike, and not for the original games.
-bool executor_on_gpu_path(settings::renderer_choice choice, std::optional<bool> asked,
-                          bool game_draws_on_gpu);
-
-/// Whether a run with a window opens the GPU: for a game that draws on it (`game_draws_on_gpu`, a
-/// pack game's meshes) on a path that is not software; and for one that does not (the original
+/// Whether a run with a window has the GPU make the pictures (the GPU is opened and the executor
+/// takes the window): for a game that draws on it (`game_draws_on_gpu`, a pack game's meshes) on a
+/// path that is not software, "auto" and "gpu" alike; and for one that does not (the original
 /// games, whose pictures are 320x200 of palette indices drawn on the processor) only where the GPU
-/// executor was asked for (`executor_asked`), which then shows
-/// them on the GPU (the palette looked up and the picture scaled there).
+/// executor was asked for (`executor_asked`: `--gpu-executor`, STARSPEED_GPU_EXECUTOR or their
+/// models drawn by the GPU), which then shows them on the GPU (the palette looked up and the picture
+/// scaled there).
 bool gpu_opened(bool game_draws_on_gpu, settings::renderer_choice choice, bool executor_asked);
 
 /// The scaling in use for the scaling chosen (`[video] scaling`): that one, or for "auto" the

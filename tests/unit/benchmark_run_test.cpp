@@ -123,25 +123,15 @@ TEST(benchmark_program, writes_the_results_of_two_sequences) {
         << printed;
 }
 
-TEST(benchmark_program, draws_with_the_gpu_and_reads_back) {
-    const char* require = std::getenv("STARSPEED_REQUIRE_GPU");
-    const bool required = require && std::string(require) == "1";
-    int status = 0;
+TEST(benchmark_program, the_removed_read_back_path_is_refused_in_words) {
     std::string printed;
-    const json file = quick_run("readback", status, printed);
-    ASSERT_TRUE(file.is_object()) << printed;
-    if (file["results"].empty() && !required)
-        GTEST_SKIP() << "no GPU: " << printed;
-    ASSERT_EQ(status, 0) << printed;
-    ASSERT_EQ(file["results"].size(), 2u) << printed;
-    EXPECT_TRUE(file["machine"]["gpu"].is_string());
-    for (const auto& r : file["results"]) {
-        ASSERT_FALSE(r.contains("error")) << r["error"];
-        EXPECT_TRUE(r["gpu_wait_ms_mean"].is_number());
-        EXPECT_EQ(r["flags"].dump().find("gpu_fault"), std::string::npos) << printed;
-    }
-    // (The scene's ships are meshes: the GPU was waited for.)
-    EXPECT_TRUE(file["results"][0]["stages_ms"].contains("gpu_wait")) << file["results"][0].dump();
+    EXPECT_NE(launch("--benchmark --data " + quoted(pack()) +
+                         " --benchmark-paths software,readback",
+                     printed),
+              0);
+    EXPECT_NE(printed.find("The drawing path 'readback' has been removed"), std::string::npos)
+        << printed;
+    EXPECT_NE(printed.find("--benchmark-paths software,executor"), std::string::npos) << printed;
 }
 
 TEST(benchmark_program, the_executor_path_is_measured_off_screen) {
@@ -225,7 +215,7 @@ TEST(benchmark_program, runs_each_profile_and_what_smooth_motion_costs) {
               "antialias": false})");
     std::string printed;
     const int status = launch("--benchmark --data " + quoted(dir) +
-                                  " --benchmark-paths readback --benchmark-profiles high,standard "
+                                  " --benchmark-paths executor --benchmark-profiles high,standard "
                                   "--benchmark-resolution 1280x720 --benchmark-out " +
                                   quoted(out),
                               printed);

@@ -104,7 +104,16 @@ key key_of(const json& r) {
 
 std::string path_words(const std::string& name) {
     const auto p = path_of(name);
+    if (name == removed_path_name)
+        return "GPU with read-back";
     return p ? std::string(words_of(*p)) : name;
+}
+
+/// Why a result of one file alone is not compared: `only` says which file has it.
+std::string only_in(const json& r, std::string only) {
+    if (word(r, "path") == removed_path_name)
+        only += ", and that way of drawing has been removed";
+    return only;
 }
 
 /// The words a result that is not compared is told by.
@@ -411,7 +420,7 @@ comparison compare(const json& a, const json& b) {
             continue;
         const auto other = in_b.find(of);
         if (other == in_b.end()) {
-            out.left_out.push_back({label(r), "only in A"});
+            out.left_out.push_back({label(r), only_in(r, "only in A")});
             continue;
         }
         const json& s = *other->second;
@@ -431,7 +440,7 @@ comparison compare(const json& a, const json& b) {
     for (const auto& r : member(b, "results")) {
         const key of = key_of(r);
         if (matched.try_emplace(of, &r).second)
-            out.left_out.push_back({label(r), "only in B"});
+            out.left_out.push_back({label(r), only_in(r, "only in B")});
     }
     return out;
 }

@@ -11,7 +11,7 @@ measure. Experimental.
 | Option | What it does |
 |---|---|
 | `--benchmark-resolution` | the picture's size: `1280x720`, `1920x1080` (the default), `2560x1440` or `3840x2160` |
-| `--benchmark-paths` | `software`, `readback` (the GPU draws the meshes, the picture is read back), `executor` (the GPU puts the whole picture together, off screen); all three by default |
+| `--benchmark-paths` | `software` (the processor draws), `executor` (the GPU puts the whole picture together, off screen); both by default |
 | `--benchmark-profiles` | `standard` (no anti-aliasing), `medium` (4x), `high` (8x); all three by default, with smooth motion in each |
 | `--benchmark-scenes a,b` | only these sequences, by their files' names; there is no score then |
 | `--benchmark-quick` | one timed pass each, of every fourth frame, to see that everything runs; there is no score |
@@ -28,9 +28,11 @@ A sequence is played once to check what it shows, then timed, then once more wit
 The ticks of every frame are run every time. In software, where drawing takes the run its time, the pass that checks
 draws the first frame, the last, one in 20 and each tick `expect` names, and the pass with timers one in 10; the timed
 passes of a full run draw every frame. A GPU is given every frame, and draws the first one over and over for a second
-before a timed pass, untimed, so that everything is loaded. That does not hold its clocks up: a GPU that has time to
-spare between frames lowers them again, so the figures of the read-back path depend on how busy it was. They are
-marked "clocks not held"; what anti-aliasing adds there can come out far off, or below nothing.
+before a timed pass, untimed, so that everything is loaded.
+
+A results file made by an earlier version may hold figures of a third path, `readback` (the GPU drew the meshes and the
+processor finished the picture), which has been removed. `--benchmark-compare` still reads them: against a new file they
+are listed as not compared, and two earlier files are compared whole. `--benchmark-paths readback` is refused.
 
 The standard set's sequences, by the names `--benchmark-scenes` takes (a name that is not there is answered with the
 list):
@@ -68,7 +70,7 @@ of meshes a frame with a part the processor drew (`cpu_layers_per_frame`).
 ## In a window
 
 `--benchmark-window` opens a window for each path and sequence and presents the picture as the game does in play: the
-software and read-back paths through the window's renderer, the executor on the window itself. These are the only
+software path through the window's renderer, the executor on the window itself. These are the only
 figures that compare the paths, since only they include handing the picture to the display. They are no part of a
 score.
 
@@ -81,7 +83,7 @@ Each sequence is played twice, at the same 60 pictures a second of the game's ti
 warming:
 
 - **VSync off:** as fast as the path can hand pictures over: frames a second and the 1% low. By mailbox, which the
-  executor and the window's GPU renderer (the read-back path's) use where they can, a newer picture takes the place of
+  executor and a window's GPU renderer (where the software path is shown by one) use where they can, a newer picture takes the place of
   one not yet shown: the rate is of pictures handed over.
 - **VSync on:** each picture waits for a refresh: the refreshes that showed no new picture, over the whole pass, and
   the longest time between two pictures.
@@ -194,9 +196,9 @@ Each result also has `triangles`, as `expect` states them and as drawn, and `bod
 `differs` or, where nothing was compared, `unchecked`. There is no score where something differs, between the
 passes, from what is expected or in the state at the end of the paths.
 
-On the read-back path a frame's time is the whole frame's: the ticks, the processor's work, the GPU's drawing and
-copying the picture back. A table by triangle count, as the standard set's ladder makes, is therefore of what the
-whole frame costs at that count, not of the GPU's triangle rate; the wait for the GPU stands beside it (`GPU ms`).
+A frame's time is the whole frame's: the ticks, the processor's work and, on the GPU path, the GPU's drawing. A table by
+triangle count, as the standard set's ladder makes, is therefore of what the whole frame costs at that count, not of the
+GPU's triangle rate; the wait for the GPU stands beside it (`GPU ms`).
 
 ## The score
 

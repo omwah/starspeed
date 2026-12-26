@@ -25,7 +25,7 @@ public:
     sdl_gpu_surface(const sdl_gpu_surface&) = delete;
     sdl_gpu_surface& operator=(const sdl_gpu_surface&) = delete;
 
-    /// The device, for a 2D renderer that shares it (null once shut down).
+    /// The device, for what draws on it beside the painters (null once shut down).
     SDL_GPUDevice* device() const { return device_; }
     /// Marks the device lost (the platform was told so): nothing more is drawn with it.
     void mark_lost() { lost_ = true; }

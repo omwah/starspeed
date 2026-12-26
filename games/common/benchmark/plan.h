@@ -13,11 +13,14 @@
 
 namespace starspeed::games::benchmark {
 
-/// How a frame is drawn: by the processor; with the meshes on the GPU and read back; or by the
-/// GPU's executor, which puts the whole picture together on the device.
-enum class draw_path { software, readback, executor };
+/// How a frame is drawn: by the processor, or by the GPU's executor, which puts the whole picture
+/// together on the device.
+enum class draw_path { software, executor };
 
-inline constexpr std::array<std::string_view, 3> path_names{"software", "readback", "executor"};
+inline constexpr std::array<std::string_view, 2> path_names{"software", "executor"};
+/// A path earlier results files hold and nothing is measured on now: the GPU drawing the meshes
+/// and the processor finishing the picture.
+inline constexpr std::string_view removed_path_name = "readback";
 constexpr std::string_view name_of(draw_path p) {
     return path_names[static_cast<std::size_t>(p)];
 }

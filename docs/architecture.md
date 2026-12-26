@@ -346,18 +346,19 @@ own picture (`session::draw`) is made the same way. The original games' renderer
 The GPU executor (`platform::gpu_frame_executor`, engine/platform/gpu_frames.h) makes the picture of a frame on the
 GPU, for a window that is the GPU device's own (its swapchain: 8-bit colour, not converted, one frame in flight, the
 present mode the vsync setting asks for, as SDL's GPU renderer had it). It is how a pack game's pictures are made
-with the GPU in use, unless refused (`--no-gpu-executor` or `STARSPEED_GPU_EXECUTOR=0`: the GPU then draws the meshes
-alone and the picture is finished on the processor, as it is where the executor cannot be had).
+with the GPU in use. There is no drawing on the GPU without it: a pack game's picture is made either wholly by the
+executor or wholly by the processor, and where the window cannot be had for the GPU or the executor not made, the GPU
+is let go and everything is drawn on the processor. (The studio, which shows its pictures in its own window, has the
+painters draw on a GPU and read each picture back.)
 The original games, which draw nothing on the GPU, open one only when asked for it (`--gpu-executor` or
-`STARSPEED_GPU_EXECUTOR=1`, or their models drawn by the GPU; `games::present::gpu_opened`): their frame is
+`STARSPEED_GPU_EXECUTOR=1`, or their models drawn by the GPU): their frame is
 the indexed renderer's whole picture of 320x200 palette indices, sent as the index plane (only the rows that changed)
 with its palette, and composed by the same pass (`compose.frag` looks the palette up), so that their picture is the
 default path's byte for byte; a lost device or a picture it cannot take leaves them to the window's own renderer as it
 does a pack game. The renderer the player chooses (`[video] renderer`, `--renderer`,
 `STARSPEED_RENDERER`: auto, gpu or software; `games::present::choose_renderer`) decides only whether the GPU is
-opened; whether the executor makes the pictures on that path is asked of one function,
-`games::present::executor_on_gpu_path`: never for `software`; else as asked for or refused, and where nothing was said,
-for a game that draws on the GPU. Each plane of the frame is a texture of the picture's size (indices and marks as 8-bit
+opened, and with it the executor (`games::present::gpu_opened`): never for `software`; else for a game that draws on
+the GPU, and for an original game only as above. Each plane of the frame is a texture of the picture's size (indices and marks as 8-bit
 whole numbers, colours as four, read with `texelFetch`, so no sampler rounds an index); each frame the executor
 compares every row it would send with a copy of what the texture holds and sends only the rows that changed, through
 one transfer buffer cycled by SDL, and the two palettes (the frame's, and the one the meshes were put in under) only
@@ -384,7 +385,7 @@ picture is the mean of them in whole numbers: the colour of the samples that dre
 of all, so that a smoothed edge is laid over the stars behind it with no dark fringe. In software the samples are drawn on
 several threads. On the GPU one drawer records them all (`platform::gpu_layer_drawer`, engine/platform/gpu_layer.h): each
 sample is drawn on the layer's target, added to a target of half floats (add.frag), and the sums divided (average.frag,
-the same arithmetic), for the executor in the frame's command buffer, and for the read-back path by
+the same arithmetic), for the executor in the frame's command buffer, and for a layer read back (below) by
 `gpu_surface::draw_samples`, which reads one picture back; a layer of one sample is drawn by it too, so that its glows
 have the pass's depth to be hidden by. A device that cannot blend on half floats has each sample of several read back
 and the mean made on the processor, and there, as where a layer has a pass the processor draws, the glows are laid with
@@ -403,17 +404,17 @@ lamp's surroundings (`gpu_glow::depth`: the nearest the lamp's own plane comes a
 reach nearer, against the pass's depth, as the software painter does); and the compose pass reads that target where it read
 the layer sent. Nothing is waited for or read back, and no picture of the layer is made on the processor. The passes
 stay on the layer: if the renderer later makes that frame whole (a palette change with colours waiting, a read of the
-page) it draws them as before, through the read back. A layer with a pass drawn on the processor alone (the mask a
+page) it draws them on the GPU and reads the picture back. A layer with a pass drawn on the processor alone (the mask a
 body's fade cuts into it, the software painter's; or pixels laid on it at once, as a 3D scene's fade lays its colour
-with `mesh_layer::fill`) is drawn as before: its passes drawn on the processor and through the GPU's read back (`render::draw_layer_passes`)
-and the layer sent as a plane. A screen that reads the page (a dissolve's snapshot) makes the renderer make the frame
+with `mesh_layer::fill`) is not drawn in the frame's command buffer: its passes are drawn one by one
+(`render::draw_layer_passes`), the GPU painter's on the GPU and read back, and the layer is sent as a plane. A screen that reads the page (a dissolve's snapshot) makes the renderer make the frame
 whole in software first, as it always does; the description is then a frame without a layer. Where the executor does
 not make a frame, the layer's passes are drawn when it is presented, whatever becomes of it after
 (`sdl_platform::present_frame`), so that none holding the device's meshes is left for a later tick. A frame the executor cannot take (planes shorter than
 the picture) is made in software and shown through the executor as a whole picture; one it cannot show even so (a
-picture wider or higher than 16384 pixels) has the executor given up: the window is given back to a renderer of its
-own and every frame after is made in software, the GPU still drawing the meshes. A device that fails gives the window
-back the same way, and the GPU is not drawn with again. While the window is the GPU's there is no SDL renderer, so
+picture wider or higher than 16384 pixels) has the executor given up, and the GPU with it: the window is given back to
+a renderer of its own and every frame after is made in software, its meshes too. A device that fails gives the window
+back the same way. While the window is the GPU's there is no SDL renderer, so
 SDL's lost-device event (`SDL_EVENT_RENDER_DEVICE_LOST`) does not come: a lost device shows as a command buffer, a
 swapchain picture or a submission refused, and each of those is taken as the device failing.
 
@@ -431,7 +432,7 @@ lamp's middle). A pixel a pass draws fully clear (a texture's clear texel) also
 covers what an earlier pass drew there, where the read back left that pixel as it was.
 
 The world's brushes are drawn by the executor too, where the renderer keeps them (it does while it keeps layers for
-the executor: `renderer::keeps_brushes`; the read-back path and the software path never do, and draw exactly as before).
+the executor: `renderer::keeps_brushes`; the software path never does, and draws exactly as before).
 The combat screen's sky and dust (`combat_screen::draw_sky`) are then drawn on the cockpit's picture as ever and also
 told as strokes (`render::brush_stroke`: from one unit's middle to another's, a unit thick, in a palette entry, 20
 bytes) at their finer places; `cockpit_compositor::show` shows each unit of the view that still holds what the brushes

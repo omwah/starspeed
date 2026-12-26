@@ -28,6 +28,9 @@ std::string software_reason(std::string_view creation_error) {
     if (creation_error.find("shader") != std::string_view::npos ||
         creation_error.find("pipeline") != std::string_view::npos)
         return "pipelines not made";
+    if (creation_error.find("cannot be the GPU's") != std::string_view::npos ||
+        creation_error.find("swapchain cannot be set") != std::string_view::npos)
+        return "the window cannot use the gpu";
     return "device creation failed";
 }
 
@@ -40,12 +43,17 @@ bool software_forced(bool flag, const char* environment_value) {
     return !v.empty() && v != "0" && v != "false" && v != "no" && v != "off";
 }
 
-std::optional<bool> gpu_executor_asked(std::optional<bool> flag, const char* environment_value) {
-    if (flag)
-        return flag;
-    if (!environment_value || !*environment_value)
-        return std::nullopt;
-    return software_forced(false, environment_value);
+std::vector<std::string> removed_executor_words(bool no_flag, const char* environment_value) {
+    constexpr std::string_view why =
+        " is no longer taken, so it is ignored. A pack game's pictures are made either wholly by "
+        "the GPU or wholly by the processor; for the processor, run with --renderer=software.";
+    std::vector<std::string> out;
+    if (no_flag)
+        out.push_back("--no-gpu-executor" + std::string(why));
+    // (Set to anything, and not something that asks for the executor: it asks for none.)
+    if (environment_value && *environment_value && !software_forced(false, environment_value))
+        out.push_back("STARSPEED_GPU_EXECUTOR=" + std::string(environment_value) + std::string(why));
+    return out;
 }
 
 renderer_decision choose_renderer(std::optional<settings::renderer_choice> command_line,
@@ -98,11 +106,6 @@ std::string renderer_words(const renderer_decision& decision) {
         break;
     }
     return "renderer " + settings::renderer_word(decision.choice) + " (" + where + ")";
-}
-
-bool executor_on_gpu_path(settings::renderer_choice choice, std::optional<bool> asked,
-                          bool game_draws_on_gpu) {
-    return choice != settings::renderer_choice::software && asked.value_or(game_draws_on_gpu);
 }
 
 bool gpu_opened(bool game_draws_on_gpu, settings::renderer_choice choice, bool executor_asked) {

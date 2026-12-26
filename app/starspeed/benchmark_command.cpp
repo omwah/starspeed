@@ -234,8 +234,7 @@ constexpr std::chrono::minutes silence_limit{5};
 constexpr std::chrono::minutes window_silence_limit{1};
 
 struct wanted_run {
-    std::vector<bench::draw_path> paths{bench::draw_path::software, bench::draw_path::readback,
-                                        bench::draw_path::executor};
+    std::vector<bench::draw_path> paths{bench::draw_path::software, bench::draw_path::executor};
     std::vector<bench::profile> profiles{bench::scored_profiles.begin(),
                                          bench::scored_profiles.end()};
     int width = 1920, height = 1080;
@@ -248,11 +247,19 @@ std::optional<wanted_run> wanted_of(const benchmark_options& o) {
         out.paths.clear();
         for (const auto& name : list_of(o.paths)) {
             const auto path = bench::path_of(name);
+            if (name == bench::removed_path_name) {
+                std::fprintf(
+                    stderr,
+                    "benchmark: The drawing path 'readback' has been removed: a pack game is drawn "
+                    "either wholly by the GPU or wholly by the processor. The paths are software "
+                    "and executor, as in --benchmark-paths software,executor.\n");
+                return std::nullopt;
+            }
             if (!path) {
                 std::fprintf(
                     stderr,
                     "benchmark: There is no drawing path named '%s'. The paths are software, "
-                    "readback and executor, as in --benchmark-paths software,readback.\n",
+                    "executor, as in --benchmark-paths software,executor.\n",
                     name.c_str());
                 return std::nullopt;
             }
@@ -1029,8 +1036,7 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         config.logical_width = config.window_width = job.width;
         config.logical_height = config.window_height = job.height;
         config.sound = false;
-        config.gpu = job.path != bench::draw_path::software;
-        config.gpu_executor = job.path == bench::draw_path::executor;
+        config.gpu = job.path == bench::draw_path::executor;
         config.vsync = false;
         // (As a pack's game is played: nothing changes renderer, so the window's is SDL's own
         // choice.)
@@ -1039,10 +1045,10 @@ int run_benchmark_job(const bench::job& job, const benchmark_stage& stage) {
         if (!made)
             return tell({{"unavailable", made.error().message}});
         window = std::move(*made);
-        if (config.gpu && !window->gpu())
-            return tell({{"unavailable", window->gpu_trouble()}});
-        if (config.gpu_executor && !window->executor_active())
-            return tell({{"unavailable", window->executor_trouble()}});
+        if (config.gpu && !window->executor_active())
+            return tell({{"unavailable", !window->gpu_trouble().empty()
+                                             ? window->gpu_trouble()
+                                             : window->executor_trouble()}});
     }
 #endif
     std::shared_ptr<render::gpu_surface> gpu;

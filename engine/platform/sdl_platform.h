@@ -34,19 +34,16 @@ struct platform_config {
     bool fullscreen = false;
     int sample_rate = 44100;
     bool sound = true; ///< open an audio device (without one, or if none can be had, the game is silent)
-    /// Open a GPU for the mesh painter (Vulkan), and present on it where it can share the window.
-    /// Chosen before the window is made; without one the game goes on without (`gpu()` is null).
+    /// Have the GPU make the pictures (Vulkan): a GPU is opened, the window is its own (its
+    /// swapchain) and frames told in their layers are made on it (`present_frame`: the GPU
+    /// executor), the mesh painters drawing on the same device (`gpu()`). Chosen before the window
+    /// is made. Where the GPU cannot be had, the window cannot be had for it or the executor not
+    /// made, the game goes on without any of it: `gpu()` is null and everything is drawn on the
+    /// processor (`executor_trouble` says why).
     bool gpu = false;
     /// Presents wait for the display's refresh (vsync); false: they do not (the low-latency
     /// choice: mailbox or immediate, which may tear).
     bool vsync = true;
-    /// With the GPU had (`gpu`), the window is the GPU's own (its swapchain) and frames told in
-    /// their layers are made on it (`present_frame`: the GPU executor). Where the window cannot be
-    /// had for it, or the executor not made, the window is presented as without (`executor_trouble`
-    /// says why).
-    bool gpu_executor = false;
-    /// The GPU is opened for the executor alone: `use_executor(false)` closes it with the executor.
-    bool gpu_for_executor_alone = false;
     /// Above 0 (both): the window is made this size in place of a multiple of the game's, or, where
     /// the display has no room for it, filling the display.
     int window_width = 0;
@@ -100,11 +97,10 @@ public:
     /// as `present` does. The frame's layer has its passes drawn first, where they are not yet,
     /// whichever way the frame is then made (none is left for a later tick). A frame the executor
     /// cannot take is made in software and shown through it as a whole picture; where it cannot
-    /// show that either, the executor is given up (`executor_active` false, `executor_trouble`
-    /// saying why, the GPU still in use for the meshes) and the window gets a renderer of its own,
-    /// as below. Should the GPU fail
-    /// on the way, it is lost from then on (`gpu()` says so), the window gets a renderer of its
-    /// own, and this frame and those after are made in software. From here on pointer positions
+    /// show that either, the executor is given up and the GPU with it (`executor_active` false,
+    /// `executor_trouble` saying why, `gpu()` null and whoever held it finds it lost) and the
+    /// window gets a renderer of its own. Should the GPU fail on the way, the same happens and
+    /// `gpu_lost` says so; this frame and those after are made in software. From here on pointer positions
     /// are told in the picture's pixels.
     core::result<void> present_frame(const render::frame& frame);
 
@@ -120,7 +116,7 @@ public:
     /// renderer again (false), while the game runs. Turned on, the GPU is opened where it is not
     /// yet; where it or the executor cannot be had, the window is as it was and `executor_trouble`
     /// says why. (On Wayland it cannot be had once the window has been drawn with OpenGL: see
-    /// `platform_config::executor_switchable`.) Turned off, a GPU opened here is closed again
+    /// `platform_config::executor_switchable`.) Turned off, the GPU is closed again
     /// (`gpu()` null; one held elsewhere is lost from then on). Returns whether the pictures are
     /// now made as asked.
     bool use_executor(bool on);
@@ -184,10 +180,15 @@ public:
     /// 400).
     int largest_percent() const;
 
-    /// The GPU, if one was asked for and could be had (null otherwise). Once the device is lost
-    /// it says so (`lost()`), and the window is presented without it. It may be held past the
-    /// platform: it is lost from then on, and does nothing.
+    /// The GPU, while the executor makes the pictures (null otherwise: nothing is drawn on a GPU
+    /// without it). Once the device is lost, or the executor given up, one held says so
+    /// (`lost()`), and its painters draw on the processor. It may be held past the platform: it is
+    /// lost from then on, and does nothing.
     std::shared_ptr<render::gpu_surface> gpu() const;
+
+    /// Whether the GPU's device failed or was lost while the window was open (false where the
+    /// executor alone was given up).
+    bool gpu_lost() const;
 
     /// Why a GPU was asked for and not had (the creation's message; empty when had or not asked
     /// for).

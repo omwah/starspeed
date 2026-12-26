@@ -29,8 +29,6 @@ std::string_view words_of(draw_path p) {
     switch (p) {
     case draw_path::software:
         return "Software";
-    case draw_path::readback:
-        return "GPU with read-back";
     case draw_path::executor:
         break;
     }

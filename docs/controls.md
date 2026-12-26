@@ -164,20 +164,22 @@ Renderer), else `auto`. `auto` is the GPU where one can be had and software wher
 GPU cannot be had the log says that it was asked for; `software` never opens a GPU. The GPU is had in steps: a Vulkan
 device, then the features the game needs of it (a depth format for the meshes), then its shaders and pipelines; the
 first step that fails gives the reason the game falls back to software, told once in the start-up log
-(`graphics: software (no vulkan device)`, `(no depth format)`, `(pipelines not made)`, `(device creation failed)`;
+(`graphics: software (no vulkan device)`, `(no depth format)`, `(pipelines not made)`, `(device creation failed)`, `(the window cannot use the gpu)`;
 `(forced)` from the command line or the environment, `(chosen)` from the settings) with the line after it saying the
 choice and where it was made (`graphics: renderer auto (default)`). The Display page's Graphics line shows the path in
 use; its Renderer line (only in a window, and only in a game that draws on the GPU) chooses Auto, GPU or Software, which
 holds from the next start (the line says `(next start)` until then).
 
-On the GPU, on `auto` or `gpu` alike, a pack game's whole picture is made there too, by the GPU executor. It differs very
+On the GPU, on `auto` or `gpu` alike, a pack game's whole picture is made there, by the GPU executor. It differs very
 slightly from the software painter's: partly clear colours by a shade, lamps' glows and the stars a little softer.
-`--no-gpu-executor` (or `STARSPEED_GPU_EXECUTOR=0`) keeps the GPU for the models alone and finishes the picture on the
-processor, which is slower. Where the executor cannot be had the game does that by itself and the log says why. The original games draw their 320x200 pictures in software and open no GPU;
+A pack game's pictures are made either wholly by the GPU or wholly by the processor: where the
+GPU cannot be had, cannot take the window or fails while playing, everything is drawn by the processor, and the log says
+why. (`--no-gpu-executor` and `STARSPEED_GPU_EXECUTOR=0`, which earlier versions took, are ignored with a line in the
+log; use `--renderer=software`.) The original games draw their 320x200 pictures in software and open no GPU;
 asked for the executor (and not `software`), they open one for it alone: the GPU looks up the palette of each picture
 and scales it to the window, the picture the same as without it (at the nearest pixel, pixel for pixel at a whole
 multiple of its size). A run with no window (`--shot`, `--replay`, `--walk`) never opens a GPU, whatever is asked for:
-its pictures are the software painter's. (The benchmark is apart: it opens the GPU for its GPU paths without a window,
+its pictures are the software painter's. (The benchmark is apart: it opens the GPU for its GPU path without a window,
 and with `--benchmark-window` opens windows of its own, which are to be left alone while they are measured; see
 [benchmarks](modding/experimental/benchmarks.md).)
 

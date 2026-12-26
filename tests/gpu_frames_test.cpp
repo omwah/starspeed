@@ -1661,7 +1661,6 @@ std::unique_ptr<platform::sdl_platform> executor_window(int w = 64, int h = 40,
     platform::platform_config config;
     config.four_by_three = four_by_three;
     config.gpu = true;
-    config.gpu_executor = true;
     config.sound = false;
     config.logical_width = w;
     config.logical_height = h;
@@ -1735,12 +1734,13 @@ void expect_pointer_back(platform::sdl_platform& window, int x, int y, int pictu
 TEST(gpu_frame_window, the_window_is_the_gpus_with_an_unconverted_swapchain_and_shows_frames) {
     auto window = executor_window();
     ASSERT_NE(window, nullptr);
-    if (!window->gpu()) {
+    if (!window->executor_active()) {
         if (test::gpu_required())
-            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no GPU: " << window->gpu_trouble();
+            FAIL() << "STARSPEED_REQUIRE_GPU=1 and no GPU: " << window->gpu_trouble()
+                   << window->executor_trouble();
         GTEST_SKIP() << "no GPU";
     }
-    ASSERT_TRUE(window->executor_active()) << window->executor_trouble();
+    ASSERT_NE(window->gpu(), nullptr);
     EXPECT_TRUE(window->executor_trouble().empty());
     two_plane_renderer r(1, space_of(64, 40));
     r.set_palette(0, ramp());
@@ -1858,6 +1858,8 @@ TEST(gpu_frame_window, a_lost_device_leaves_the_frames_to_software_on_a_renderer
     EXPECT_TRUE(had->lost());
     EXPECT_FALSE(window->executor_active());
     EXPECT_FALSE(window->executor_trouble().empty());
+    EXPECT_EQ(window->gpu(), nullptr);
+    EXPECT_TRUE(window->gpu_lost());
     // The frames are made in software and presented on the window's own renderer.
     EXPECT_TRUE(window->present_frame(frame_of(r)));
     EXPECT_TRUE(window->present(rgba_picture(64, 40, {1, 2, 3, 255})));
@@ -1999,14 +2001,18 @@ TEST(gpu_frame_window, a_frame_the_executor_cannot_show_even_as_a_picture_gives_
     f.height = wide.height;
     // (Shown on the window's own renderer, which may refuse a texture so wide too: then this frame
     // alone fails.)
+    const auto had = window->gpu();
+    ASSERT_NE(had, nullptr);
     (void)window->present_frame(f);
     EXPECT_FALSE(window->executor_active());
     EXPECT_NE(window->executor_trouble().find("16385 x 1"), std::string::npos)
         << window->executor_trouble();
-    // The GPU is not taken to be lost (the meshes are still drawn on it), and the frames after are
-    // made in software and shown on the window's own renderer.
-    ASSERT_NE(window->gpu(), nullptr);
-    EXPECT_FALSE(window->gpu()->lost());
+    // The GPU is let go with it (nothing is drawn on it without the executor), though its device
+    // did not fail: whoever held it finds it lost and draws on the processor, and the frames after
+    // are made in software and shown on the window's own renderer.
+    EXPECT_EQ(window->gpu(), nullptr);
+    EXPECT_TRUE(had->lost());
+    EXPECT_FALSE(window->gpu_lost());
     two_plane_renderer r(1, space_of(64, 40));
     r.set_palette(0, ramp());
     r.clear(0, 30);
@@ -2019,12 +2025,12 @@ TEST(gpu_frame_window, without_the_gpu_asked_for_the_window_is_as_before) {
     test::choose_gpu_drivers();
     platform::platform_config config;
     config.gpu = false;
-    config.gpu_executor = true;
     config.sound = false;
     auto window = platform::sdl_platform::create(config);
     ASSERT_TRUE(window) << window.error().message;
     EXPECT_FALSE((*window)->executor_active());
-    EXPECT_FALSE((*window)->executor_trouble().empty());
+    EXPECT_TRUE((*window)->executor_trouble().empty());
+    EXPECT_EQ((*window)->gpu(), nullptr);
     two_plane_renderer r(1, space_of(64, 40));
     r.set_palette(0, ramp());
     r.clear(0, 30);
@@ -2213,7 +2219,6 @@ TEST(gpu_frame_window, a_saved_scale_too_large_for_the_display_in_the_shape_show
         platform::platform_config config;
         config.sound = false;
         config.gpu = with_executor;
-        config.gpu_executor = with_executor;
         config.scale = saved;
         config.four_by_three = true;
         auto window = platform::sdl_platform::create(config);
@@ -2296,7 +2301,7 @@ TEST(gpu_executor_window, the_executor_is_taken_and_given_back_while_the_window_
                             platform::shown_shape(960, 600, true, {320, 200}));
         EXPECT_TRUE(window.use_executor(false));
         EXPECT_FALSE(window.executor_active());
-        EXPECT_EQ(window.gpu(), nullptr) << "opened for the executor alone";
+        EXPECT_EQ(window.gpu(), nullptr) << "closed with the executor";
         EXPECT_TRUE(held->lost()) << "one who holds it finds it lost";
         EXPECT_TRUE(window.present(*original_frame(plain).picture));
         EXPECT_TRUE(window.present_again());
@@ -2309,8 +2314,6 @@ TEST(gpu_executor_window, a_window_that_began_as_the_gpus_is_given_back_and_take
     platform::platform_config config;
     config.sound = false;
     config.gpu = true;
-    config.gpu_executor = true;
-    config.gpu_for_executor_alone = true;
     auto made = platform::sdl_platform::create(config);
     ASSERT_TRUE(made) << made.error().message;
     auto& window = **made;

@@ -167,7 +167,7 @@ TEST(benchmark_job, is_read_back_as_written) {
     j.data = "/a/pack";
     j.sequence = "/a/pack/benchmarks/x.json";
     j.out = "/t/result.json";
-    j.path = bench::draw_path::readback;
+    j.path = bench::draw_path::executor;
     j.width = 2560;
     j.height = 1440;
     j.quick = true;
@@ -465,7 +465,7 @@ TEST(benchmark_report, a_result_has_its_measures_and_a_score_says_why_it_is_none
     EXPECT_TRUE(r["read_back_bytes_mean"].is_null());
     // A GPU path tells what it read back, and the layers the processor drew, a frame.
     bench::job gpu_job;
-    gpu_job.path = bench::draw_path::readback;
+    gpu_job.path = bench::draw_path::executor;
     bench::measured m;
     m.stages.emplace();
     m.stages->frames = 4;
@@ -476,8 +476,8 @@ TEST(benchmark_report, a_result_has_its_measures_and_a_score_says_why_it_is_none
     EXPECT_EQ(on_gpu["cpu_layers_per_frame"], 0.5);
 
     const std::vector<bench::draw_path> paths{bench::draw_path::software,
-                                              bench::draw_path::readback};
-    const std::vector<bench::draw_path> missing{bench::draw_path::readback};
+                                              bench::draw_path::executor};
+    const std::vector<bench::draw_path> missing{bench::draw_path::executor};
     auto results = json::array({r});
     const std::vector<bench::profile> profiles{bench::profile::standard};
     const auto why = [&](const std::string& unmeasured) {
@@ -505,18 +505,18 @@ TEST(benchmark_report, content_that_differs_withholds_the_score) {
             {"content", content}, {"state_hash", state}};
     };
     const std::vector<bench::draw_path> paths{bench::draw_path::software,
-                                              bench::draw_path::readback};
+                                              bench::draw_path::executor};
     const bench::job j;
     const std::vector<bench::profile> profiles{bench::profile::standard};
     const bool assertions = bench::build_info()["assertions"].get<bool>();
 
-    auto same = json::array({result("software", "ok", "1"), result("readback", "unchecked", "1")});
+    auto same = json::array({result("software", "ok", "1"), result("executor", "unchecked", "1")});
     bench::mark_differing_states(same);
     EXPECT_EQ(same[1]["content"], "unchecked");
     EXPECT_EQ(bench::scores_of(same, "s", paths, profiles, j, "")[0]["performance"].is_number(),
               !assertions);
 
-    auto apart = json::array({result("software", "ok", "1"), result("readback", "ok", "2")});
+    auto apart = json::array({result("software", "ok", "1"), result("executor", "ok", "2")});
     bench::mark_differing_states(apart);
     EXPECT_EQ(apart[0]["content"], "differs");
     EXPECT_EQ(apart[1]["content"], "differs");
@@ -560,21 +560,19 @@ TEST(benchmark_report, a_cost_that_cannot_be_taken_at_its_word_is_marked) {
     const auto has = [](const std::string& in, const char* what) {
         return in.find(what) != std::string::npos;
     };
-    const auto back = told("readback", 9.9, 3);
-    EXPECT_TRUE(has(back, "clocks not held")) << back;
+    const auto back = told("software", 9.9, 3);
     EXPECT_TRUE(has(back, "within noise")) << back; // (0.1 ms, under the passes' 0.2)
     EXPECT_FALSE(has(back, "processor cost")) << back;
     const auto device = told("executor", 9, 0.001);
     EXPECT_TRUE(has(device, "processor cost: AA 4x")) << device;
     EXPECT_TRUE(has(device, "+1.00")) << device;
     EXPECT_FALSE(has(device, "within noise")) << device;
-    EXPECT_FALSE(has(device, "clocks not held")) << device;
     const auto waited = told("executor", 9, 3);
     EXPECT_FALSE(has(waited, "processor cost")) << waited;
     EXPECT_FALSE(has(waited, "1 pass")) << waited;
     // With one pass there is no spread to hold a cost against, and it is said.
     spread = json();
-    const auto once = told("readback", 9.9, 3);
+    const auto once = told("software", 9.9, 3);
     EXPECT_TRUE(has(once, "+0.10 (1 pass)")) << once;
     EXPECT_FALSE(has(once, "within noise")) << once;
 }
@@ -803,9 +801,9 @@ TEST(benchmark_report, a_window_ranking_is_refused_or_qualified) {
     const auto has = [](const std::string& in, const char* what) {
         return in.find(what) != std::string::npos;
     };
-    const auto readback = made(bench::draw_path::readback, 100, 20, shown, false);
+    const auto software = made(bench::draw_path::software, 100, 20, shown, false);
     const auto executor = made(bench::draw_path::executor, 100, 20.1, shown, false);
-    const auto tied = told(readback, executor);
+    const auto tied = told(software, executor);
     EXPECT_TRUE(has(tied, "1= ")) << tied;
     EXPECT_TRUE(has(tied, "too near to be told apart")) << tied;
     EXPECT_TRUE(has(tied, "may present by mailbox")) << tied;
@@ -821,12 +819,12 @@ TEST(benchmark_report, a_window_ranking_is_refused_or_qualified) {
 
     auto faulted = executor;
     faulted[1]["flags"].push_back("gpu_fault");
-    const auto lost = told(readback, faulted);
+    const auto lost = told(software, faulted);
     EXPECT_TRUE(has(lost, "not ranked: executor (Scene: the GPU failed")) << lost;
 
     json other = shown;
     other["refresh_hz"] = 60.0;
-    const auto apart = told(readback, made(bench::draw_path::executor, 100, 10, other, false));
+    const auto apart = told(software, made(bench::draw_path::executor, 100, 10, other, false));
     EXPECT_TRUE(has(apart, "their windows differ")) << apart;
     EXPECT_FALSE(has(apart, "Ranked by")) << apart;
 }
@@ -916,6 +914,24 @@ TEST(benchmark_compare, ticks_alone_are_judged_by_the_tick_time) {
     b["results"][0]["tick_ms"]["mean"] = 0.3;
     EXPECT_EQ(verdict_of(a, b), bench::verdict::faster);
     EXPECT_EQ(verdict_of(b, a), bench::verdict::slower);
+}
+
+TEST(benchmark_compare, an_earlier_files_read_back_figures_are_read_and_told_as_removed) {
+    // An earlier file holds a result on the read-back path too: beside a file of now it is listed
+    // by that path's words with why, and the others are compared; two earlier files compare whole.
+    json earlier = results_file(100);
+    json read_back = earlier["results"][0];
+    read_back["path"] = "readback";
+    earlier["results"].push_back(read_back);
+    const auto c = bench::compare(earlier, results_file(100));
+    ASSERT_EQ(c.results.size(), 1u) << bench::comparison_text(c);
+    ASSERT_EQ(c.left_out.size(), 1u);
+    EXPECT_EQ(c.left_out[0].what, "Crowd (GPU with read-back, standard)");
+    EXPECT_EQ(c.left_out[0].why, "only in A, and that way of drawing has been removed");
+    const auto both = bench::compare(earlier, earlier);
+    EXPECT_EQ(both.results.size(), 2u);
+    EXPECT_NE(bench::comparison_text(both).find("GPU with read-back, standard"), std::string::npos)
+        << bench::comparison_text(both);
 }
 
 TEST(benchmark_compare, what_does_not_match_is_listed_and_says_why) {

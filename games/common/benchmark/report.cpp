@@ -297,9 +297,6 @@ json definitions() {
          "bytes copied back from the GPU a frame, from the pass with stage timers"},
         {"cpu_layers_per_frame",
          "layers of meshes a frame with a pass drawn by the processor, from the same pass"},
-        {"gpu_clocks",
-         "not held: a GPU that idles between frames runs slower, so the read-back path's figures "
-         "depend on how busy it was"},
         {"drifting", "the first and last timed pass more than 5% apart"},
         {"performance", "100 x the harmonic mean of the scenes' average frames a second"},
         {"smoothness", "100 x the harmonic mean of the scenes' 1% lows"},
@@ -605,7 +602,6 @@ std::string costs_of(const json& results, std::string_view path) {
     const std::vector<std::pair<std::string, std::string>> named{
         {"medium", "AA 4x"}, {"high", "AA 8x"}, {"motion off", "smooth motion"}};
     constexpr std::size_t names = 34, width = 17;
-    const bool read_back = path == name_of(draw_path::readback);
     std::string out = "\n" + padded("feature costs, ms a frame", names);
     for (const auto& [column, words] : named)
         if (columns.contains(column))
@@ -652,16 +648,10 @@ std::string costs_of(const json& results, std::string_view path) {
             if (!motion && path == name_of(draw_path::executor) && !waited(base) && !waited(other))
                 by_processor += (by_processor.empty() ? "" : ", ") + words;
         }
-        if (read_back)
-            out += "   clocks not held";
         if (!by_processor.empty())
             out += "   processor cost: " + by_processor;
         out += "\n";
     }
-    if (read_back)
-        out +=
-            "  clocks not held: a GPU that idles between frames runs slower, so these can be far "
-            "off, or\n  below nothing\n";
     return any ? out : std::string();
 }
 
@@ -748,7 +738,8 @@ std::string window_of(const json& results) {
         (vsync ? made.on : made.off) = &r;
         if (!window && r.contains("window") && r["window"].contains("pixels"))
             window = &r["window"];
-        // (SDL's "gpu" renderer, the read-back path's, takes mailbox where it can too.)
+        // (SDL's "gpu" renderer, which the software path may be shown by, takes mailbox where it
+        // can too.)
         if (!vsync && r.contains("window")) {
             const auto presenter = text_of(r["window"], "presenter");
             mailbox = mailbox || presenter.ends_with("mailbox") || presenter == "gpu renderer";
@@ -948,7 +939,7 @@ std::string window_of(const json& results) {
         out += "  T: a pass stopped at its time. Each scene is compared over the pictures that "
                "every ranked path\n  came to.\n";
     if (mailbox)
-        out += "  With VSync off the GPU paths may present by mailbox: the rate is then of "
+        out += "  With VSync off a path may present by mailbox: the rate is then of "
                "pictures handed over,\n  not all of which are shown.\n";
     if (unchecked)
         out += "  The display's refresh rate is not known: whether VSync took effect was not "
@@ -1017,8 +1008,6 @@ std::string summary(const json& file, std::string_view set_title) {
         if (numbers)
             out += "              Performance   Smoothness\n";
         out += rows;
-        if (p == draw_path::readback)
-            out += "  (clocks not held: see the feature costs)\n";
         out += "\n" + table_of(file["results"], headline, first);
         out += costs_of(file["results"], headline);
     }
