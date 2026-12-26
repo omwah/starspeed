@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <imgui_stdlib.h>
 
 namespace starspeed::studio {
@@ -32,6 +33,12 @@ void field_column(const char* label) {
 std::string short_name(const std::string& name) {
     const auto dot = name.find('.');
     return dot == std::string::npos ? name : name.substr(dot + 1);
+}
+
+std::string beats_said(double beats) {
+    char out[32];
+    std::snprintf(out, sizeof out, "%.2f", beats);
+    return out;
 }
 
 const json* movement_of(const json& movements, const json& clip) {
@@ -195,6 +202,39 @@ bool whole_number_field(const char* label, json& value) {
         v = number;
         return true;
     });
+}
+
+/// A value as the window says it: text as it is, anything else as the file has it.
+std::string said(const json& value) {
+    return value.is_string() ? value.get<std::string>() : value.dump();
+}
+
+/// A field that can be typed in or picked from, with an arrow beside it: true when `value` is
+/// then another than it was.
+bool picked_field(const char* label, json& value, const json& known) {
+    bool changed = held_field(label, value, [&known](json& v) {
+        std::string text = said(v);
+        ImGui::SetNextItemWidth(known.empty() ? -1 : -ImGui::GetFrameHeight() - px(2));
+        if (!ImGui::InputText("##v", &text))
+            return false;
+        const json read = json::parse(text, nullptr, false);
+        v = read.is_boolean() || read.is_number_integer() ? read : json(text);
+        return true;
+    });
+    if (known.empty())
+        return changed;
+    ImGui::SameLine(0, px(2));
+    ImGui::PushID(label);
+    if (ImGui::BeginCombo("##known", nullptr, ImGuiComboFlags_NoPreview)) {
+        for (const auto& one : known)
+            if (ImGui::Selectable(said(one).c_str(), one == value) && one != value) {
+                value = one;
+                changed = true;
+            }
+        ImGui::EndCombo();
+    }
+    ImGui::PopID();
+    return changed;
 }
 
 bool choice_field(const char* label, std::string& value,
@@ -587,6 +627,7 @@ void app::timeline_playlist() {
     std::ranges::stable_partition(drawn, [](const json* clip) {
         return clip->value("kind", std::string()) != "camera_move";
     });
+    const json given = json::parse(given_, nullptr, false);
     for (const json* const one : drawn) {
         const json& clip = *one;
         const auto id = clip.value("id", std::int64_t{0});
@@ -647,8 +688,30 @@ void app::timeline_playlist() {
             : kind == "words" || kind == "choice" || kind == "pattern"     ? colour::words
                                                                            : colour::effect;
         const ImVec2 from(a + 1, y + px(3)), to(b - 1, y + row_height - px(3));
-        d->AddRectFilled(from, to, faded(mark, over ? .45f : .3f), px(4));
-        d->AddRectFilled(from, ImVec2(a + px(4), to.y), mark, px(2));
+        // (A clip that what the script is given now leaves out is drawn pale.)
+        const bool left_out = !played_with(clip, given);
+        const float strength = left_out ? .35f : 1.0f;
+        d->AddRectFilled(from, to, faded(mark, (over ? .45f : .3f) * strength), px(4));
+        d->AddRectFilled(from, ImVec2(a + px(4), to.y), faded(mark, strength), px(2));
+        // (A clip of one way the scene is played: a dashed line along its top and foot, of which
+        // only what is in sight is drawn: a long scene drawn near has many dashes.)
+        if (clip.contains("when")) {
+            const float dash = px(8), hidden = std::max(left - a, 0.0f);
+            for (float x = a + px(2) + dash * std::floor(hidden / dash);
+                 x < std::min(b - px(2), right); x += dash) {
+                const float until = std::min(x + dash / 2, b - px(2));
+                d->AddLine(ImVec2(x, from.y), ImVec2(until, from.y), colour::amber, px(1.5f));
+                d->AddLine(ImVec2(x, to.y), ImVec2(until, to.y), colour::amber, px(1.5f));
+            }
+        }
+        // (A movement cut short: a torn end.)
+        if (clip.contains("over"))
+            for (float h = from.y; h + px(6) <= to.y + .5f; h += px(6)) {
+                d->AddLine(ImVec2(b - px(2), h), ImVec2(b - px(7), h + px(3)), colour::amber,
+                           px(1.5f));
+                d->AddLine(ImVec2(b - px(7), h + px(3)), ImVec2(b - px(2), h + px(6)),
+                           colour::amber, px(1.5f));
+            }
         // (The fades of a sound, as slopes at its ends.)
         const float in = static_cast<float>(clip.value("fade_in", 0.0)) * scale;
         const float out = static_cast<float>(clip.value("fade_out", 0.0)) * scale;
@@ -689,10 +752,25 @@ void app::timeline_playlist() {
         }
         if (const std::string title = clip.value("title", std::string()); !title.empty())
             label = title;
-        if (over && drag_.clip == 0 && clip.contains("note")) {
+        std::vector<std::string> tips;
+        if (clip.contains("when")) {
+            const json& when = clip["when"];
+            const bool is = when.contains("is");
+            tips.push_back(tr(is ? "clip.tip_when" : "clip.tip_except",
+                              {when.value("arg", std::string()),
+                               said(when.value(is ? "is" : "is_not", json()))}));
+            if (left_out)
+                tips.push_back(tr("clip.tip_left_out"));
+        }
+        if (clip.contains("over"))
+            tips.push_back(tr("clip.tip_cut", {beats_said(clip.value("over", 0.0))}));
+        if (clip.contains("note"))
+            tips.push_back(clip.value("note", std::string()));
+        if (over && drag_.clip == 0 && !tips.empty()) {
             ImGui::BeginTooltip();
             ImGui::PushTextWrapPos(px(360));
-            ImGui::TextUnformatted(clip.value("note", std::string()).c_str());
+            for (const auto& tip : tips)
+                ImGui::TextUnformatted(tip.c_str());
             ImGui::PopTextWrapPos();
             ImGui::EndTooltip();
         }
@@ -898,11 +976,16 @@ void app::clip_inspector() {
                             &over_time))
             values["beats"] = over_time ? json(1) : json();
     }
-    if (clip.contains("beats") && kind != "pattern") {
+    if (kind == "move") {
+        movement_length_fields(clip, values);
+    } else if (clip.contains("beats") && kind != "pattern") {
         json beats = clip.value("beats", 1.0);
         if (beats_field(tr("clip.beats").c_str(), beats))
             values["beats"] = beats;
     }
+    // (A pattern's use is played as a whole: its own clips can say when.)
+    if (kind != "pattern")
+        when_fields(clip, values);
 
     if (kind == "move" || kind == "camera_move") {
         const bool camera = kind == "camera_move";
@@ -1057,6 +1140,79 @@ void app::clip_inspector() {
     } else if (dragged) {
         edit(dragged->first, dragged->second);
     }
+}
+
+/// How long a movement lasts, and whether it is cut short before it is over.
+void app::movement_length_fields(const json& clip, json& values) const {
+    const double at = clip.value("at", 0.0), beats = clip.value("beats", 1.0);
+    bool cut = clip.contains("over");
+    if (ImGui::Checkbox(tr("clip.cut_short").c_str(), &cut)) {
+        if (!cut) {
+            values["over"] = json();
+        } else if (beats > 0.25) {
+            // (The movement stays as it is timed, and ends a quarter of a beat sooner.)
+            values["over"] = beats;
+            values["beats"] = (std::ceil(beats * 4) - 1) / 4;
+        } else {
+            values["over"] = (std::floor(beats * 4) + 1) / 4;
+        }
+    }
+    if (!clip.contains("over")) {
+        json length = beats;
+        if (beats_field(tr("clip.beats").c_str(), length))
+            values["beats"] = length;
+        return;
+    }
+    json end = at + beats;
+    if (beats_field(tr("clip.cut_at").c_str(), end))
+        values["beats"] = end.get<double>() - at;
+    json over = clip.value("over", beats);
+    if (beats_field(tr("clip.over").c_str(), over))
+        values["over"] = over;
+}
+
+/// Which of the ways the scene is played the clip is in.
+void app::when_fields(const json& clip, json& values) const {
+    const json when = clip.value("when", json());
+    const json given = json::parse(given_, nullptr, false);
+    const json known = scene_arguments(model_, set_, given);
+    const std::string key = when.contains("is_not") ? "is_not" : "is";
+    std::string now = when.is_null() ? "" : key;
+    if (choice_field(tr("clip.plays").c_str(), now,
+                     {{"", tr("clip.plays_always")},
+                      {"is", tr("clip.plays_when")},
+                      {"is_not", tr("clip.plays_except")}})) {
+        if (now.empty()) {
+            values["when"] = json();
+            return;
+        }
+        // (A first choice: the argument and value the scene is best known to be given.)
+        std::string arg = when.value("arg", std::string());
+        json value = when.value(key, json());
+        if (when.is_null()) {
+            for (const auto& [name, held] : known.items())
+                if (arg.empty() || (value.is_null() && !held.empty())) {
+                    arg = name;
+                    value = held.empty() ? json() : held.front();
+                }
+            if (arg.empty())
+                arg = "variant";
+        }
+        values["when"] = {{"arg", arg}, {now, value.is_null() ? json(true) : value}};
+        return;
+    }
+    if (when.is_null())
+        return;
+    json names = json::array();
+    for (const auto& [name, held] : known.items())
+        names.push_back(name);
+    const std::string arg = when.value("arg", std::string());
+    json name = arg;
+    if (picked_field(tr("clip.argument").c_str(), name, names))
+        values["when"] = {{"arg", said(name)}, {key, when.value(key, json(true))}};
+    json value = when.value(key, json());
+    if (picked_field(tr("clip.argument_value").c_str(), value, known.value(arg, json::array())))
+        values["when"] = {{"arg", arg}, {key, value}};
 }
 
 /// The fields of the kinds of clip that are neither movements, shots, sounds nor patterns: what is

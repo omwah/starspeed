@@ -241,6 +241,8 @@ private:
     void timeline_playlist();
     void clip_inspector();
     void other_clip_fields(const json& clip, json& values) const;
+    void movement_length_fields(const json& clip, json& values) const;
+    void when_fields(const json& clip, json& values) const;
     /// The path of a movement's clip seen from above and from the side, with handles
     /// (camera_path.cpp): the change a handle let go makes.
     std::optional<path_edit> inspector_path(const json& clip, const json& movement);

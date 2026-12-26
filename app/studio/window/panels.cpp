@@ -590,12 +590,41 @@ void app::preview() {
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
                            tr("preview.given").c_str());
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(std::max(px(120), ImGui::GetContentRegionAvail().x - px(260)));
+        // (The ways a timeline scene says it is played can be picked beside the field.)
+        const json ways =
+            model_.is_null() ? json::array() : model_.value("walk_args", json::array());
+        const float arrow = ways.empty() ? 0 : ImGui::GetFrameHeight() + px(4);
+        ImGui::SetNextItemWidth(std::max(px(120), ImGui::GetContentRegionAvail().x - px(260) - arrow));
         std::string typed = given_;
         if (ImGui::InputTextWithHint("##given", tr("preview.given_hint").c_str(), &typed,
                                      ImGuiInputTextFlags_EnterReturnsTrue)) {
             given_ = typed;
             read_scene();
+        }
+        if (!ways.empty()) {
+            ImGui::SameLine(0, px(4));
+            if (ImGui::BeginCombo("##ways", nullptr, ImGuiComboFlags_NoPreview)) {
+                std::string chosen;
+                for (const auto& way : ways) {
+                    std::string words;
+                    for (const auto& [name, value] : way.items())
+                        words += (words.empty() ? "" : ", ") + name + " = " +
+                                 (value.is_string() ? value.get<std::string>() : value.dump());
+                    if (ImGui::Selectable(words.c_str())) {
+                        // (What else is given, such as the system, is kept.)
+                        json now = json::parse(given_, nullptr, false);
+                        if (!now.is_object())
+                            now = json::object();
+                        now.update(way);
+                        chosen = now.dump();
+                    }
+                }
+                ImGui::EndCombo();
+                if (!chosen.empty()) {
+                    given_ = chosen;
+                    read_scene();
+                }
+            }
         }
         same_line_if_fits(ImGui::CalcTextSize(tr("preview.answers").c_str()).x + px(88), px(20));
         ImGui::AlignTextToFramePadding();

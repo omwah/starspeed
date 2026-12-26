@@ -42,6 +42,17 @@ bool is_shot(const nlohmann::ordered_json& clip);
 /// beats). None where `id` is no shot, or no shot is before it.
 std::optional<cut_room> cut_of(const nlohmann::ordered_json& clips, std::int64_t id, double length);
 
+/// Whether `clip` is played where the scene's script is given `args`: its "when" holds, or it
+/// has none (as `starspeed.timeline` judges it).
+bool played_with(const nlohmann::ordered_json& clip, const nlohmann::ordered_json& args);
+
+/// The arguments a timeline scene is known to be given, each with the values known for it: from
+/// its "walk_args", its clips, the set's system where it is the trigger's, and `given`. An object
+/// of lists.
+nlohmann::ordered_json scene_arguments(const nlohmann::ordered_json& timeline,
+                                       const nlohmann::ordered_json& set,
+                                       const nlohmann::ordered_json& given);
+
 /// `value` as Lua text on one line.
 std::string lua_value(const nlohmann::ordered_json& value);
 

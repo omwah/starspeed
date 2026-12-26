@@ -6,6 +6,7 @@
 #include "run_program.h"
 #include "studio/core/commands.h"
 #include "studio/core/preview.h"
+#include "studio/core/timeline_script.h"
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/layout_view.h"
@@ -510,6 +511,60 @@ TEST(StudioPanels, EveryKindOfClipIsShownInTheInspectorAndChangesNothingByItself
     EXPECT_FALSE(on.pack.unsaved());
 }
 
+TEST(StudioTimeline, AClipsWaysArePlayedAsTheGameJudgesAndItsArgumentsAreKnown) {
+    using ordered = nlohmann::ordered_json;
+    const ordered is = {{"when", {{"arg", "replaced"}, {"is", true}}}};
+    const ordered is_not = {{"when", {{"arg", "replaced"}, {"is_not", true}}}};
+    EXPECT_TRUE(studio::played_with(ordered::object(), {}));
+    EXPECT_TRUE(studio::played_with(is, {{"replaced", true}}));
+    EXPECT_FALSE(studio::played_with(is, ordered::object()));
+    EXPECT_FALSE(studio::played_with(is_not, {{"replaced", true}}));
+    EXPECT_TRUE(studio::played_with(is_not, {}));
+
+    const ordered timeline = {{"walk_args", {{{"outcome", "fair_wind"}}}},
+                              {"clips", {is, {{"when", {{"arg", "outcome"}, {"is_not", "off"}}}}}},
+                              {"patterns", ordered::object()}};
+    const ordered set = {{"system", {{"at", "trigger"}}}};
+    const ordered known = studio::scene_arguments(timeline, set, {{"system", 2}});
+    EXPECT_EQ(
+        known,
+        (ordered{{"outcome", {"fair_wind", "off"}}, {"replaced", {true, false}}, {"system", {2}}}));
+}
+
+TEST(StudioPanels, AMovementIsCutShortByItsBoxAndOneUndoPutsItBack) {
+    auto on = flying(fresh("studio_panels_cut_short"));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    const auto movement = [&] {
+        const auto& clips = window.panels->timeline_model()["clips"];
+        for (const auto& clip : clips)
+            if (clip["kind"] == "move")
+                return clip;
+        return clips[0];
+    };
+    const auto before = movement();
+    ASSERT_EQ(before["kind"], "move");
+    window.panels->select_member("clip:" + before["id"].dump());
+    for (int i = 0; i < 4; ++i)
+        window.frame();
+    const ImGuiWindow* const inspector =
+        ImGui::FindWindowByName(studio::panel("inspector").c_str());
+    ASSERT_NE(inspector, nullptr);
+    // (Down the left edge, where the boxes are, until a click changes the clip.)
+    const float x = inspector->Pos.x + 18;
+    for (float y = inspector->Pos.y + 40;
+         y < inspector->Pos.y + inspector->Size.y && movement() == before; y += 6)
+        window.click(x, y);
+    const auto cut = movement();
+    ASSERT_TRUE(cut.contains("over")) << cut.dump();
+    EXPECT_EQ(cut["over"], before["beats"]);
+    EXPECT_LT(cut["beats"].get<double>(), before["beats"].get<double>());
+    window.panels->undo();
+    window.frame();
+    EXPECT_EQ(movement(), before);
+}
+
 TEST(StudioPanels, ACameraMovementsCircleIsDraggedAndChangesOneValue) {
     auto on = flying(fresh("studio_panels_camera_path"));
     const auto done = studio::run_command(on, "clip.add",
@@ -522,7 +577,8 @@ TEST(StudioPanels, ACameraMovementsCircleIsDraggedAndChangesOneValue) {
                                              {"params", {{"target", "tug"}}}}}});
     ASSERT_TRUE(done) << done.error().message;
     ASSERT_TRUE(studio::run_command(on, "save", json::object()));
-    panels_alone window(on);
+    // (Tall enough that the inspector shows its path under the clip's fields.)
+    panels_alone window(on, 1280, 1000);
     window.panels->open_scene("fly_by");
     window.frame();
     window.panels->select_member("clip:" + std::to_string((*done)["id"].get<int>()));
@@ -577,7 +633,8 @@ TEST(StudioPanels, ACameraMovementsCircleIsDraggedAndChangesOneValue) {
 
 TEST(StudioPanels, AShipsMovementIsDrawnAndItsPlacesAreDragged) {
     auto on = flying(fresh("studio_panels_ship_path"));
-    panels_alone window(on);
+    // (Tall enough that the inspector shows its path under the clip's fields.)
+    panels_alone window(on, 1280, 1000);
     window.panels->open_scene("fly_by");
     window.frame();
     // (The tug flies to a point: clip 2.)
@@ -654,7 +711,8 @@ studio::studio_session crossing(const fs::path& work, const json& at, const json
 TEST(StudioPanels, AShipsPlacesAreFoundFromWhereTheOtherBodyIsAsTheyAreTaken) {
     auto on = crossing(fresh("studio_panels_ship_beside"), {{"of", "mark"}, {"at", {0, -4800, 0}}},
                        {{"of", "mark"}, {"at", {0, -500, 0}}});
-    panels_alone window(on);
+    // (Tall enough that the inspector shows its path under the clip's fields.)
+    panels_alone window(on, 1280, 1000);
     window.panels->open_scene("fly_by");
     window.frame();
     window.panels->select_member("clip:2");

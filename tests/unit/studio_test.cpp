@@ -648,7 +648,8 @@ TEST(StudioTimeline, ASceneCanPlayDifferentlyForWhatItIsGiven) {
         EXPECT_EQ(why.back(), '.') << why;
     };
     says(with(move_clip(1, 1, "starspeed.stop", json::object()), "when", alone), "two movements");
-    says(with(move_clip(10, 2, "starspeed.stop", json::object()), "over", 2), "more than 'beats'");
+    says(with(move_clip(10, 2, "starspeed.stop", json::object()), "over", 2),
+         "take longer than the clip");
     says({{"at", 8}, {"kind", "end"}, {"when", {{"arg", "alone"}}}}, "'when' must name");
     // (The drive set and the ramp from it share a beat; another during the ramp does not.)
     says({{"at", 1}, {"kind", "drive"}, {"level", 50}, {"beats", 1}}, "the drive would do two");

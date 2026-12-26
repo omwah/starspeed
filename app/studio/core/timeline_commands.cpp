@@ -583,9 +583,10 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
     // (A movement may be cut off by the end.)
     const bool moves = kind == "move" || kind == "camera_move";
     if (clip.contains("over") && clip["over"].get<double>() <= beats)
-        return refuse(who + ": 'over' is how long the movement would take, and the clip cuts it "
-                            "off before, so it must be more than 'beats', for example 6 beside "
-                            "\"beats\": 5.");
+        return refuse(who + ": a movement that is cut short must take longer than the clip "
+                            "lasts, so 'over' must be more than 'beats', for example 6 beside 5. "
+                            "In the window, give 'Movement takes' more beats or untick 'Cut the "
+                            "movement short'.");
     const double end = at + beats;
     if ((!moves && end > length && !same_beat(end, length)) || at >= length)
         return refuse(who + " would end at beat " + beats_text(at + beats) + ", after the " +

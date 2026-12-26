@@ -298,6 +298,64 @@ bool is_shot(const nlohmann::ordered_json& clip) {
     return kind == "camera" || kind == "cockpit" || kind == "camera_move";
 }
 
+bool played_with(const json& clip, const json& args) {
+    if (!clip.contains("when"))
+        return true;
+    const json& when = clip["when"];
+    const std::string arg = when.value("arg", std::string());
+    const json value = args.is_object() && args.contains(arg) ? args[arg] : json();
+    if (when.contains("is"))
+        return value == when["is"];
+    return value != when.value("is_not", json());
+}
+
+json scene_arguments(const json& timeline, const json& set, const json& given) {
+    json out = json::object();
+    const auto know = [&](const std::string& name, const json& value) {
+        if (name.empty())
+            return;
+        json& values = out[name];
+        if (values.is_null())
+            values = json::array();
+        if (value.is_null() || value.is_structured() ||
+            std::ranges::find(values, value) != values.end())
+            return;
+        values.push_back(value);
+        // (A flag has both its values.)
+        if (value.is_boolean())
+            values.push_back(!value.get<bool>());
+    };
+    const auto all_of = [&](const json& args) {
+        if (args.is_object())
+            for (const auto& [name, value] : args.items())
+                know(name, value);
+    };
+    const auto clips_of = [&](const json& clips) {
+        for (const auto& clip : clips) {
+            if (clip.contains("when"))
+                know(clip["when"].value("arg", std::string()),
+                     clip["when"].contains("is") ? clip["when"]["is"]
+                                                 : clip["when"].value("is_not", json()));
+            if (clip.contains("values") && clip["values"].contains("compass") &&
+                clip["values"]["compass"].is_object())
+                know(clip["values"]["compass"].value("from_arg", std::string()), json());
+        }
+    };
+    if (timeline.contains("walk_args"))
+        for (const auto& args : timeline["walk_args"])
+            all_of(args);
+    if (timeline.contains("clips"))
+        clips_of(timeline["clips"]);
+    if (timeline.contains("patterns"))
+        for (const auto& [name, pattern] : timeline["patterns"].items())
+            clips_of(pattern["clips"]);
+    if (set.is_object() && set.contains("system") && set["system"].is_object() &&
+        set["system"].value("at", json()) == json("trigger"))
+        know("system", json());
+    all_of(given);
+    return out;
+}
+
 namespace {
 
 /// The first quarter of a beat after `beats`, and the last one before it.
