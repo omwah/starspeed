@@ -442,7 +442,7 @@ with_window(const std::string& name, const std::string& more, int width = 0, int
             const std::string& pack_format = "7",
             const std::string& corners = "[[10, 10], [50, 10], [50, 30], [10, 30]]") {
     const auto pack = copy_of("window_" + name);
-    change(pack / "game.toml", "format = 6", "format = " + pack_format);
+    change(pack / "game.toml", "format = 7\n", "format = " + pack_format + "\n");
     change(pack / "rooms/lamp_wheel.json", R"("format": 3,)",
            R"("format": 4, "windows": [{"id": "ahead", "wide": 60, "corners": )" + corners + more +
                "}],");
@@ -484,6 +484,8 @@ TEST(pack_room_check, a_rooms_windows_are_judged_by_their_mask_their_system_and_
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_TRUE(p->warning);
     found = with_window("format", {}, 0, 0, "6");
-    EXPECT_NE(told(found, "game.toml", "format", "which pack format 7 brought"), nullptr)
+    EXPECT_NE(told(found, "game.toml", "format",
+                   "has windows (its format 4), which pack format 7 brought"),
+              nullptr)
         << all_of(found);
 }
