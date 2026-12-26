@@ -341,7 +341,7 @@ void wide_combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int
     // left them). So are they after a view has begun or ended, or the window has changed, between
     // two frames: the fight is looked at as a frame looks at it only when a frame runs.)
     // (So is the view flown from while it is drawn on the render clock, between the ticks.)
-    const bool outside = cinematic_moved_ || cinematic_now_ >= 0 || drawing_on_clock_;
+    const bool outside = cinematic_moved_ || outside_now() || drawing_on_clock_;
     const bool settled = !view_stale_ && !view_from_copy_ && view_.eye == eye && !outside;
     if (!settled) {
         unsettled = look_out_wide(*sim_->wide(), {eye, &look, window}, false, false);

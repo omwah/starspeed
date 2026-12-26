@@ -91,6 +91,7 @@ fi
 wide_paths=(games/wide/combat games/common/combat/fight_world.h games/common/flight/wide
             games/wide/screens/fight_view_wide.h games/wide/screens/fight_view_wide.cpp
             games/wide/screens/cinematic_camera.h games/wide/screens/cinematic_camera.cpp
+            games/wide/screens/free_camera.h games/wide/screens/free_camera.cpp
             games/wide/script/lua_wide_fields.h games/wide/script/lua_wide_fields.cpp
             games/wide/scene3d/scene3d_set.h games/wide/scene3d/scene3d_set.cpp
             games/wide/scene3d/scene3d_track.h games/wide/scene3d/scene3d_track.cpp

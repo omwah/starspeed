@@ -596,6 +596,9 @@ void campaign::set_preferences(std::shared_ptr<preferences> kept) {
                                    : s.video.cinematic == settings::cinematic_way::look ? way::look
                                                                                         : way::off;
         cinematic_choice_->automatic = s.video.cinematic_auto;
+        cinematic_choice_->free_camera = s.video.free_camera;
+        cinematic_choice_->mouse_speed = s.controls.mouse_speed;
+        cinematic_choice_->airplane = s.controls.airplane;
         cinematic_choice_->ticks_per_second = std::max(1, s.simulation.tick_rate);
         *field_of_view_ = s.video.field_of_view;
         flight_tuning_->mouse_speed = s.controls.mouse_speed;

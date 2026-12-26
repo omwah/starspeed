@@ -430,6 +430,11 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         if (const auto* rooms = room_scripts(); rooms && !rooms->names().empty())
             groups.push_back(
                 {named("Rooms"), {}, [this] { return make_keys_page("Rooms keys", "room."); }});
+        // (The free camera's own keys, in a game that has them.)
+        if (cinematic_views_offered())
+            groups.push_back({named("Free camera"), {}, [this] {
+                                  return make_keys_page("Free camera keys", "camera.");
+                              }});
         // (The actions mods have added, where there are any.)
         if (std::any_of(actions_->table().begin(), actions_->table().end(),
                         [](const auto& e) { return e.action.starts_with("mod."); }))
@@ -683,6 +688,16 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  toggle_of("Automatic shots",
                            [](const settings::settings& s) { return s.video.cinematic_auto; }),
                  [](settings::settings& s, int value) { s.video.cinematic_auto = value != 0; }});
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return "Free camera: " + on_off(s.video.free_camera);
+                 },
+                 [](settings::settings& s, int) { s.video.free_camera = !s.video.free_camera; },
+                 {},
+                 1,
+                 toggle_of("Free camera",
+                           [](const settings::settings& s) { return s.video.free_camera; }),
+                 [](settings::settings& s, int value) { s.video.free_camera = value != 0; }});
         }
         // (Only a game with rooms has the switch for the talks they show: on the talk's own page,
         // or said in the room with the choices in a strip.)

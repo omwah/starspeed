@@ -312,7 +312,11 @@ TEST(long_ebb_cinematic,
             EXPECT_FALSE(screen.cinematic_automatic());
         }
         ASSERT_TRUE(press(*game.walk, "key:f2"));
-        EXPECT_EQ(screen.cinematic_shown(), -1) << "after the last, the ordinary view";
+        EXPECT_EQ(screen.cinematic_shown(), -1);
+        EXPECT_TRUE(screen.free_camera_on()) << "after the last view, the free camera";
+        ASSERT_TRUE(press(*game.walk, "key:f2"));
+        EXPECT_FALSE(screen.free_camera_on()) << "and after it, the ordinary view";
+        EXPECT_EQ(screen.cinematic_shown(), -1);
     }
 }
 
@@ -356,6 +360,8 @@ TEST(long_ebb_cinematic,
     }
     ASSERT_TRUE(press(*game.walk, "key:f2"));
     EXPECT_EQ(screen.cinematic_shown(), -1);
+    EXPECT_EQ(screen.view_name_banner().label(), "FREE CAMERA");
+    ASSERT_TRUE(press(*game.walk, "key:f2"));
     EXPECT_FALSE(screen.view_name_banner().visible());
 
     // The bow stands still with the tug at rest: its picture with the name and without it differ

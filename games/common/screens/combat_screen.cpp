@@ -1865,6 +1865,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     screen_context unheard{ctx.renderer, no_input,         ctx.font,   ctx.colors, ctx.line_height,
                            ctx.sound,    ctx.cockpit_font, ctx.layout, ctx.tick,   ctx.sub_tick};
     left_by_drive_ = false;
+    take_view_input(call_ && call_->holds_input() ? unheard.input : ctx.input);
     auto action = step(call_ && call_->holds_input() ? unheard : ctx);
     stepped(); // (after the frame of this tick, if one ran)
     tell_of_hostilities();
@@ -2005,7 +2006,7 @@ void combat_screen::take_ship_back(const combat::ship_holder& ship, int missiles
 
 bool combat_screen::pointer_free() const {
     return assets_.layout.hoist && assets_.cockpit && assets_.on_board && dying_ < 0 && !over_ &&
-           pod_phase_ < 0 && !hull_gone() && sim_->viewpoint() == 0 && cinematic_shown() < 0 &&
+           pod_phase_ < 0 && !hull_gone() && sim_->viewpoint() == 0 && !view_outside() &&
            hoist_refusal().empty() && (point_held_ || held_now());
 }
 
@@ -2209,8 +2210,12 @@ screen_action combat_screen::step(screen_context& ctx) {
     auto asked = controls_->orders(ctx.input, situation());
     // A look-only view does not hear the flying and fighting keys; a shot that came by itself ends
     // at the first of them, which acts.
-    if (cinematic_looks_only())
+    if (cinematic_looks_only()) {
         silence_flying(asked);
+        // (The pad's shoulder is the free camera's lens.)
+        if (view_outside() && cinematic_shown() < 0)
+            asked.hail = false;
+    }
     else if (flying_order(asked))
         note_flying();
     using choice = assets::pause_request::choice;
@@ -2830,12 +2835,15 @@ void combat_screen::use_mesh_layer(present::paint_target& target, bool fresh) {
     const auto* const drawing = assets_.player.presentation;
     if (!drawing || !drawing->draws_meshes() || target.pixels != compositor_.picture().data())
         return;
-    const int per_unit = std::max(1, drawing->pixels_per_unit(assets_.layout.space));
+    const int per_unit = picture_per_unit_ > 0
+                             ? picture_per_unit_
+                             : std::max(1, drawing->pixels_per_unit(assets_.layout.space));
     const int width = assets_.layout.space.width * per_unit;
     const int height = assets_.layout.space.height * per_unit;
     if (fresh || !mesh_layer_ready_ || mesh_layer_.width() != width ||
         mesh_layer_.height() != height)
-        mesh_layer_.start(width, height);
+        // (A picture to be saved has its edges smoothed: four samples a pixel.)
+        mesh_layer_.start(width, height, picture_per_unit_ > 0 ? 4 : 1);
     target.rgba = mesh_layer_.pixels();
     target.width = width;
     target.height = height;
@@ -3305,7 +3313,7 @@ cockpit_compositor::panel_readings combat_screen::panel_readings() const {
 
 void combat_screen::draw_call(screen_context& ctx) {
     // (On the view screen: the pilot's own view out of the front, and no other.)
-    if (sim_->viewpoint() != 0 || !looks_ahead() || cinematic_shown() >= 0 || dying_ >= 0)
+    if (sim_->viewpoint() != 0 || !looks_ahead() || view_outside() || dying_ >= 0)
         return;
     const auto& w = assets_.layout.window;
     if (!call_ && ringing_ && (ring_ticks_ / 35) % 2 == 0) {
@@ -3334,7 +3342,7 @@ void combat_screen::draw(screen_context& ctx) {
     take_stars();
     draw_scene(ctx);
     // (A cinematic view is the world only: nothing is shaken over it, and it shakes by itself.)
-    if (!assets_.cockpit || cinematic_shown() >= 0) {
+    if (!assets_.cockpit || view_outside()) {
         draw_call(ctx);
         return;
     }

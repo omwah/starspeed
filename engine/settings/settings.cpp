@@ -160,6 +160,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
                         "settings: [video] cinematic must be \"steer\", \"look\" or \"off\"");
         if (!(r = read(t, "video", "cinematic_auto", s.video.cinematic_auto)))
             return std::unexpected(r.error());
+        if (!(r = read(t, "video", "free_camera", s.video.free_camera)))
+            return std::unexpected(r.error());
     }
     if (!(r = read(t, "video", "talks_as_menus", s.video.talks_as_menus)))
         return std::unexpected(r.error());
@@ -312,6 +314,8 @@ std::string to_toml(const settings& s) {
         video.insert("cinematic", cinematic_word(s.video.cinematic));
     if (!s.video.cinematic_auto)
         video.insert("cinematic_auto", s.video.cinematic_auto);
+    if (!s.video.free_camera)
+        video.insert("free_camera", s.video.free_camera);
     // (And talks as menus, written only where asked for: the file of a game without rooms is as
     // it was.)
     if (s.video.talks_as_menus)

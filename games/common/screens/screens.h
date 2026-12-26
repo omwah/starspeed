@@ -1669,6 +1669,12 @@ public:
     /// What the cinematic key does: the first view of the cycle, then each next, then the ordinary
     /// view again after the last (and nothing where the cycle is empty).
     virtual void next_cinematic() {}
+    /// The picture is the world from a camera outside what is flown (a cinematic view or the
+    /// free camera): no cockpit is drawn.
+    virtual bool view_outside() const { return cinematic_shown() >= 0; }
+    /// What the player's input asks of a free camera in this tick (taken whether one is shown or
+    /// not, before the cockpit's step).
+    virtual void take_view_input(const input::input_state& /*in*/) {}
     /// A flying key or order (the throttle, a launch, a turn) was given: it ends a shot that came
     /// by itself.
     virtual void note_flying() {}
@@ -1901,6 +1907,9 @@ protected:
     /// Puts the layer of meshes on `target` (which draws on the cockpit's picture) if the
     /// presentation draws meshes; `fresh` empties it, otherwise what was drawn on it is kept.
     void use_mesh_layer(present::paint_target& target, bool fresh);
+    /// While a picture is made to be saved: the pixels to a unit its meshes are drawn at, with
+    /// their edges smoothed (0: the screen's own).
+    int picture_per_unit_ = 0;
     void draw_target_model();
     void draw_target_model_into(std::uint8_t* pixels, int stride);
     void draw_target_hull(render::renderer& r);

@@ -6,6 +6,7 @@
 #include "games/wide/screens/blow_art.h"
 #include "games/wide/screens/burst_effects.h"
 #include "games/wide/screens/cinematic_camera.h"
+#include "games/wide/screens/free_camera.h"
 #include "games/wide/screens/fight_view_wide.h"
 #include "games/wide/screens/hit_effects.h"
 #include "games/wide/screens/outside_view.h"
@@ -77,6 +78,18 @@ public:
     void next_cinematic() override;
     /// The eye of the camera of the view shown (none when no view is).
     std::optional<combat::wide::free_eye> cinematic_eye() const;
+    // ---- the free camera ---------------------------------------------------------------------
+    //
+    // A game with cinematic views, with the player's "Free camera" on, has a free camera as the
+    // last stop of the cinematic key. It looks and does nothing else: it is a look-only view
+    // while the game runs.
+
+    /// The free camera is shown.
+    bool free_camera_on() const { return free_on_; }
+    const free_camera& camera_shown() const { return free_; }
+    bool view_outside() const override { return outside_now(); }
+    void take_view_input(const input::input_state& in) override;
+
     /// The name flashed over the view that has just come up (see `view_banner`).
     const view_banner& view_name_banner() const { return view_banner_; }
     /// A view from outside the ship is shown, or the cockpit's view of a wide fight (the ship's,
@@ -343,11 +356,30 @@ private:
     void flash_cinematic_viewer(int victim, bool shield) override;
     /// The picture of the view shown: the whole screen, the world only.
     void draw_cinematic_scene(screen_context& ctx);
+    /// The free camera is offered: the game's views and the player's "Free camera".
+    bool free_possible() const;
+    /// A camera outside what is flown is shown.
+    bool outside_now() const { return cinematic_now_ >= 0 || free_on_; }
+    /// The body it is of.
+    int outside_viewer() const;
+    /// Where the camera outside is: the body `viewer` as it is.
+    combat::wide::vec anchor_of(int viewer) const;
+    /// The camera `camera` started from the view that is shown, or from beside the ship.
+    void start_free(free_camera& camera);
+    void begin_free();
+    void end_free();
+    void step_free();
+    /// Puts a name in the top right corner, over the picture.
+    void show_banner(std::string_view label);
+    int camera_ticks_per_second() const;
     /// The view's name in the top right corner, over the picture, while its banner is up.
     void draw_view_banner(screen_context& ctx);
     /// Puts the banner of the view `index` up (where the layout shows banners).
     void show_view_banner(int index);
     view_banner view_banner_; ///< a display only: the fight does not know of it
+    free_camera free_;
+    bool free_on_ = false;
+    free_camera_input free_in_; ///< what the player asked of the camera in this tick
     /// The window the view is drawn in: the whole screen, with the view's field of view.
     space3d::view_window cinematic_window() const;
     /// A flying key or order (the throttle, a launch, a turn) was given: it ends a shot that came

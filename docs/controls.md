@@ -417,10 +417,29 @@ view, or on the Settings: in a look-only view they do nothing (the pause, the ch
 goes on), in a steer view they fly the ship as ever. Space and V leave a cinematic view and then do what they always do. The
 original games have no such views, and F2 does nothing in them.
 
-Such a game has two more lines on Settings, Display: "Cinematic views" (Look only, the usual choice; Steer; or Off, which
-gives no view at all and ends one that is shown) and "Automatic shots" (On or Off: the views a game shows by itself).
+Such a game has three more lines on Settings, Display: "Cinematic views" (Look only, the usual choice; Steer; or Off, which
+gives no view at all and ends one that is shown), "Automatic shots" (On or Off: the views a game shows by itself) and
+"Free camera" (On, the usual choice, or Off).
 They are kept in the settings file under `[video]` as `cinematic = "steer"` or `"off"` and `cinematic_auto = false`
-(left out while they are the usual choices). A game without views does not show the lines.
+(left out while they are the usual choices; "Free camera" Off is `free_camera = false`). A game without views does not
+show the lines.
+
+**The free camera** is the last stop of F2: after the last view (or at the first press, with "Cinematic views" Off) comes
+a camera that you move yourself, and the press after it goes back to the ordinary view. It starts where the last view
+stood. It only looks: the ship holds its course, and the flying and fighting keys do nothing to it while it is shown.
+Its name stands at the top right for five seconds, and nothing else is over the picture.
+
+| To | Keys | Mouse and gamepad |
+|---|---|---|
+| go left and right, up and down | the thruster keys A and D, W and S | the direction pad |
+| go forward and back | the thruster keys R and F | |
+| turn | the arrows (the ship's turn keys) | move the mouse; the left stick |
+| tilt | the roll thrusters Q and E, or Shift with Left and Right | X and Y (West and North) |
+| zoom in and out | | the wheel; the shoulder buttons |
+
+The keys are the thrusters' own, so changing those changes these too. The camera goes faster the farther it is from the
+ship (no farther than 2 km), and it is solid: it stops at a hull and slides along it. Its Keys page ("Free camera") holds
+the zoom.
 
 In the blaster turret (Space) the fire key fires its barrels, T chooses the next target as in the cockpit, and G lets a
 gnat go at the chosen target without leaving the turret. On a gamepad the South button fires; the view, the target and
@@ -495,6 +514,8 @@ settings still override them as ever.
 | `talk.hang_up_hold` | `key:escape`, `pad:east` | Call at full screen: held, hang up |
 | `talk.hang_up` | `key:q` | Call at full screen: hang up |
 | `talk.pause` | `key:p`, `pad:start` | Call at full screen: the Pause menu |
+| `camera.zoom_in` | `mouse:wheel_up`, `pad:right_shoulder` | Free camera: a longer lens (closer) |
+| `camera.zoom_out` | `mouse:wheel_down`, `pad:left_shoulder` | Free camera: a wider lens |
 | `flight.pitch_up` | `key:up`, `key:keypad_8` | Fight: nose up (the ship, or the craft or turret looked from) |
 | `flight.pitch_down` | `key:down`, `key:keypad_2` | Fight: nose down |
 | `flight.left` | `key:left`, `key:keypad_4` | Fight: turn left (with Shift: roll) |

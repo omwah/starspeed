@@ -4,11 +4,15 @@
 // records are what the file says, kept as it was read (places in the ship's units, angles in whole
 // degrees, times in the units the file gives them). Nothing here moves a camera or draws.
 
+#include "content/content.h"
+#include "core/layout.h"
+#include "core/error.h"
 #include "games/common/screens/port_readout_layout.h"
 #include "render/gpu_surface.h"
 
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -198,6 +202,24 @@ struct cinematic_choice {
     way views = way::look;
     bool automatic = true;
     int ticks_per_second = 70;
+    /// The free camera and photo mode are offered (the Settings' "Free camera").
+    bool free_camera = false;
+    /// How fast the mouse turns a free camera (the Settings' mouse speed, 1 its own), and whether
+    /// its up and down are the airplane control's.
+    double mouse_speed = 1.0;
+    bool airplane = false;
+    /// Writes a picture of photo mode to a new file and gives its name, or says why it could not
+    /// (none: no picture is saved, as in a test).
+    std::function<core::result<std::string>(const content::image&)> keep_picture;
 };
+
+/// The pixels to a unit a picture of photo mode is saved at, on a screen drawn at `screen`
+/// pixels to a unit of `space`: twice the screen's, and no wider than 7680.
+constexpr int save_pixels_per_unit(int screen, const core::layout_space& space) {
+    const int across = space.width > 0 ? space.width : 1;
+    const int twice = 2 * (screen > 0 ? screen : 1);
+    const int most = 7680 / across > 1 ? 7680 / across : 1;
+    return twice < most ? twice : most;
+}
 
 } // namespace starspeed::games::screens

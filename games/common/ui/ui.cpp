@@ -10,7 +10,7 @@ namespace starspeed::games::ui {
 const std::vector<binding_entry>& binding_table() {
     // Where an action is used: the fight (1), the menus and the trading screens (2), or both; the
     // trading page's own reading of the menu keys (8), which tells a key from a click and the space
-    // bar from the other choosing keys; a room (16); a call at full screen (32).
+    // bar from the other choosing keys; a room (16); a call at full screen (32); a free camera (64).
     static const std::vector<binding_entry> table{
         {"ui.up", {"key:up", "pad:dpad_up"}, "Menus: move up", 2 | 16},
         {"ui.down", {"key:down", "pad:dpad_down"}, "Menus: move down", 2 | 16},
@@ -76,6 +76,14 @@ const std::vector<binding_entry>& binding_table() {
         {"talk.hang_up_hold", {"key:escape", "pad:east"}, "Call at full screen: held, hang up", 32},
         {"talk.hang_up", {"key:q"}, "Call at full screen: hang up", 32},
         {"talk.pause", {"key:p", "pad:start"}, "Call at full screen: the Pause menu", 32},
+        {"camera.zoom_in",
+         {"mouse:wheel_up", "pad:right_shoulder"},
+         "Free camera: a longer lens (closer)",
+         64},
+        {"camera.zoom_out",
+         {"mouse:wheel_down", "pad:left_shoulder"},
+         "Free camera: a wider lens",
+         64},
         {"flight.pitch_up",
          {"key:up", "key:keypad_8"},
          "Fight: nose up (the ship, or the craft or turret looked from)",
@@ -464,6 +472,8 @@ std::string binding_label(const std::string& action) {
         {"talk.pause", "Pause a call"},
         {"flight.pitch_up", "Nose up"},
         {"flight.pitch_down", "Nose down"},
+        {"camera.zoom_in", "Zoom in"},
+        {"camera.zoom_out", "Zoom out"},
         {"flight.left", "Turn left"},
         {"flight.right", "Turn right"},
         {"flight.shift", "Roll (hold)"},

@@ -8,6 +8,8 @@
 #include "games/common/combat/fight_pace.h"
 #include "games/common/flight/projection.h"
 #include "games/wide/combat/wide_math.h"
+#include "games/wide/screens/free_input.h"
+#include "games/wide/screens/photo.h"
 #include "games/wide/screens/port_readout.h"
 #include "games/wide/screens/real_turns.h"
 #include "games/wide/screens/system_look.h"
@@ -309,7 +311,7 @@ void wide_combat_screen::death_bursts_step() {
     std::vector<burst_effects::blast> blasts;
     // (Seen from outside the ship the bursts are about the wreck; from the cockpit, before the
     // eye.)
-    const auto& places = cinematic_now_ >= 0 ? death_places_outside : death_places;
+    const auto& places = outside_now() ? death_places_outside : death_places;
     for (std::size_t i = 0; i < places.size(); ++i) {
         const auto& p = places[i];
         if (dying_ < p.from)
@@ -339,7 +341,7 @@ void wide_combat_screen::draw_death(render::renderer& r, const space3d::view_win
 void wide_combat_screen::draw(screen_context& ctx) {
     combat_screen::draw(ctx);
     // (In a cinematic view the readout is drawn with the view.)
-    if (assets_.cockpit && cinematic_now_ < 0 && assets_.layout.dock_readout &&
+    if (assets_.cockpit && !outside_now() && assets_.layout.dock_readout &&
         sim_->viewpoint() == 0)
         draw_port_readout(ctx, *assets_.layout.dock_readout);
 }
@@ -358,7 +360,7 @@ void wide_combat_screen::draw_port_readout(screen_context& ctx,
 }
 
 void wide_combat_screen::draw_view(screen_context& ctx) {
-    if (cinematic_now_ >= 0) {
+    if (outside_now()) {
         draw_cinematic_scene(ctx);
         return;
     }
@@ -520,7 +522,7 @@ wide_combat_screen::drawn_in_picture(int index, const screen_context& ctx) const
     if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
         return std::nullopt;
     const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
-    const auto when = cinematic_now_ >= 0 ? std::optional(outside_place(picture_part(ctx)))
+    const auto when = cinematic_now_ >= 0 || free_on_ ? std::optional(outside_place(picture_part(ctx)))
                                           : flown_view_place(ctx);
     if (when)
         if (const auto shown = smoothed_.blend(static_cast<std::size_t>(index), b, *when))
@@ -532,7 +534,7 @@ std::optional<combat::wide::vec> wide_combat_screen::drawn_at(int index, std::in
     if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
         return std::nullopt;
     const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
-    if (cinematic_now_ >= 0 || (part < render_clock::one && world_on_clock()))
+    if (cinematic_now_ >= 0 || free_on_ || (part < render_clock::one && world_on_clock()))
         if (const auto shown =
                 smoothed_.blend(static_cast<std::size_t>(index), b, outside_place(part)))
             return shown->at;
@@ -544,7 +546,7 @@ std::optional<combat::wide::mat> wide_combat_screen::drawn_attitude(int index,
     if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
         return std::nullopt;
     const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
-    if (cinematic_now_ >= 0 || (part < render_clock::one && world_on_clock()))
+    if (cinematic_now_ >= 0 || free_on_ || (part < render_clock::one && world_on_clock()))
         if (const auto shown =
                 smoothed_.blend(static_cast<std::size_t>(index), b, outside_place(part)))
             return shown->facing;
@@ -920,7 +922,7 @@ void wide_combat_screen::draw_hit_effects(render::renderer& r, int eye,
     // its victim as it is drawn. The world's bodies are at their drawn places while the picture of
     // the view is made.)
     std::vector<std::array<std::int32_t, 3>> placed;
-    const bool follows = cinematic_now_ >= 0 || drawing_on_clock_;
+    const bool follows = outside_now() || drawing_on_clock_;
     if (follows) {
         const auto& world = wide.world_ref();
         for (auto& it : blow_view_.items()) {
@@ -963,10 +965,14 @@ std::optional<flight_path_place> wide_combat_screen::flight_path_now() const {
 
 std::optional<combat_screen::scene_eye> wide_combat_screen::outside_eye() const {
     // (A cinematic view is of the whole screen, from the camera outside what is flown.)
-    if (cinematic_now_ < 0)
+    if (!outside_now())
         return std::nullopt;
-    return scene_eye{cinematic_viewer_, cinematic_viewer_ == 0 ? &attitude_ : &missile_attitude_,
-                     cinematic_window()};
+    const int viewer = outside_viewer();
+    return scene_eye{viewer, viewer == 0 ? &attitude_ : &missile_attitude_, cinematic_window()};
+}
+
+int wide_combat_screen::outside_viewer() const {
+    return cinematic_now_ >= 0 ? cinematic_viewer_ : sim_->viewpoint() == 1 ? 0 : sim_->viewpoint();
 }
 
 void wide_combat_screen::time_was_covered() {
@@ -984,12 +990,18 @@ void wide_combat_screen::step_outside_views() {
     if (cinematic_now_ >= 0 && !exploding() &&
         (cinematic_blocked() || sim_->viewpoint() != cinematic_viewer_ || !cinematic_possible()))
         end_cinematic();
+    // (The free camera ends as a view does, and as what is flown changes.)
+    if (free_on_ && !exploding() &&
+        (cinematic_blocked() || sim_->viewpoint() != cinematic_viewer_ || !free_possible()))
+        end_free();
     answer_cinematic_events();
     // (The pilot needs the cockpit; the docking's own shot has taken over before this.)
     if (approach_over())
         end_cinematic();
-    if (!std::exchange(cinematic_fresh_, false))
+    if (!std::exchange(cinematic_fresh_, false)) {
         step_cinematic();
+        step_free();
+    }
     if (shot_over())
         end_automatic();
     // (The banner's time is counted in the ticks the cockpit runs: a page over it, or the pause,
@@ -1010,7 +1022,7 @@ bool wide_combat_screen::loss_shot_shown() const {
 bool wide_combat_screen::moves_between_ticks() const {
     if (call_full())
         return false; // (the talk has the screen)
-    return cinematic_now_ >= 0 || world_on_clock();
+    return cinematic_now_ >= 0 || free_on_ || world_on_clock();
 }
 
 std::optional<render_clock::place>
@@ -1084,6 +1096,8 @@ std::vector<int> wide_combat_screen::cinematic_cycle() const {
 }
 
 bool wide_combat_screen::cinematic_looks_only() const {
+    if (free_on_)
+        return true;
     // (An approach is flown, whatever its view's mode.)
     if (cinematic_now_ < 0 || cinematic_auto_ || approach_)
         return false;
@@ -1132,17 +1146,97 @@ bool wide_combat_screen::begin_cinematic(int index, bool automatic, bool loss) {
 }
 
 void wide_combat_screen::show_view_banner(int index) {
+    show_banner(assets_.cinematic->views[static_cast<std::size_t>(index)].shown_label());
+}
+
+void wide_combat_screen::show_banner(std::string_view label) {
     const auto& banner = assets_.cinematic->banner;
-    if (!banner.show)
+    show_name(view_banner_, banner, assets_.cinematic_chosen.get(), label);
+}
+
+int wide_combat_screen::camera_ticks_per_second() const {
+    return assets_.cinematic_chosen ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
+                                    : cinematic_camera::default_ticks_per_second;
+}
+
+// ---- the free camera --------------------------------------------------------------
+
+bool wide_combat_screen::free_possible() const {
+    return free_camera_offered(assets_.cinematic.get(), assets_.cinematic_chosen.get()) &&
+           assets_.cockpit && sim_->wide();
+}
+
+combat::wide::vec wide_combat_screen::anchor_of(int viewer) const {
+    return sim_->wide()->world_ref().bodies[static_cast<std::size_t>(viewer)].at;
+}
+
+void wide_combat_screen::start_free(free_camera& camera) {
+    const int viewer = outside_viewer();
+    const auto& world = sim_->wide()->world_ref();
+    const auto& me = world.bodies[static_cast<std::size_t>(viewer)];
+    if (free_on_) {
+        camera.set(free_.now());
+    } else if (const auto eye = sim_->wide()->free_eye(); cinematic_now_ >= 0 && eye) {
+        camera.start(*eye, me.at,
+                     assets_.cinematic->views[static_cast<std::size_t>(cinematic_now_)].fov);
+    } else {
+        camera.start_beside(me.facing, me.radius);
+    }
+    // (Out of any hull the start may be in.)
+    camera.step({}, me.at, world_hulls(world, viewer), camera_ticks_per_second());
+}
+
+void wide_combat_screen::begin_free() {
+    const int viewer = sim_->viewpoint();
+    start_free(free_);
+    end_cinematic();
+    free_on_ = true;
+    cinematic_viewer_ = viewer;
+    free_in_ = {};
+    sim_->wide()->set_free_eye(free_.eye(anchor_of(viewer), viewer));
+    dust_eye_ = -1;
+    view_from_copy_ = true;
+    show_banner(free_camera_name);
+}
+
+void wide_combat_screen::end_free() {
+    if (!free_on_)
         return;
-    const int rate = assets_.cinematic_chosen
-                         ? std::max(1, assets_.cinematic_chosen->ticks_per_second)
-                         : cinematic_camera::default_ticks_per_second;
-    view_banner_.set_duration(banner.seconds * rate);
-    view_banner_.show(assets_.cinematic->views[static_cast<std::size_t>(index)].shown_label());
+    free_on_ = false;
+    cinematic_moved_ = false;
+    view_banner_.hide();
+    if (sim_->wide())
+        sim_->wide()->clear_free_eye();
+    dust_eye_ = -1;
+    view_from_copy_ = true;
+}
+
+void wide_combat_screen::take_view_input(const input::input_state& in) {
+    free_in_ = {};
+    if (!free_on_ || !assets_.cinematic_chosen)
+        return;
+    const auto& chosen = *assets_.cinematic_chosen;
+    free_in_ = read_free_camera(in, free_.fov(), camera_ticks_per_second(), chosen.mouse_speed,
+                                chosen.airplane);
+}
+
+void wide_combat_screen::step_free() {
+    // (The camera watches the ship break up from where the player has it.)
+    if (!free_on_ || !sim_->wide())
+        return;
+    auto& world = sim_->wide()->world_ref();
+    const smoothed_places::scope drawn(world, smoothed_, outside_place());
+    const int viewer = cinematic_viewer_;
+    const auto anchor = anchor_of(viewer);
+    free_.step(free_in_, anchor, world_hulls(world, viewer), camera_ticks_per_second());
+    sim_->wide()->set_free_eye(free_.eye(anchor, viewer));
+    cinematic_moved_ = true;
+    // The dust goes by as the camera moves (as with a cinematic view's).
+    move_dust_wide(false, 14, 3);
 }
 
 void wide_combat_screen::end_cinematic() {
+    end_free();
     if (cinematic_now_ < 0)
         return;
     cinematic_now_ = -1;
@@ -1215,7 +1309,7 @@ constexpr int held_shot_seconds = 4;
 bool wide_combat_screen::begin_shot(const cinematic_note& n) {
     const bool loss = n.what == cinematic_event::destroyed;
     // (An approach is shown only when the pilot picks it.)
-    if (!cinematic_possible() || n.what == cinematic_event::dock_approach)
+    if (!cinematic_possible() || free_on_ || n.what == cinematic_event::dock_approach)
         return false;
     if (assets_.cinematic_chosen && !assets_.cinematic_chosen->automatic)
         return false;
@@ -1288,6 +1382,11 @@ void wide_combat_screen::next_cinematic() {
     // (A shot by itself is left first: the key goes on from the view the pilot had.)
     if (cinematic_now_ >= 0 && cinematic_auto_)
         end_automatic();
+    // (The free camera is the last stop: the key leaves it for the cockpit.)
+    if (free_on_) {
+        end_free();
+        return;
+    }
     const auto near = approach_view_now();
     // From the cockpit near a port: first its approach.
     if (cinematic_now_ < 0 && near) {
@@ -1303,9 +1402,15 @@ void wide_combat_screen::next_cinematic() {
     const bool from_approach = approach_.has_value();
     const auto next = std::find_if(cycle.begin(), cycle.end(),
                                    [&](int i) { return from_approach ? i != shown : i > shown; });
-    end_cinematic();
-    if (next != cycle.end())
+    if (next != cycle.end()) {
+        end_cinematic();
         show_cinematic(*next);
+    } else if (free_possible() && !exploding() && !cinematic_blocked() && sim_->viewpoint() != 1) {
+        // (From where the last view stands, so that the picture does not jump.)
+        begin_free();
+    } else {
+        end_cinematic();
+    }
 }
 
 std::optional<combat::wide::free_eye> wide_combat_screen::cinematic_eye() const {
@@ -1376,7 +1481,7 @@ void wide_combat_screen::step_cinematic() {
 }
 
 void wide_combat_screen::flash_cinematic_viewer(int victim, bool shield) {
-    if (cinematic_now_ < 0 || !sim_->wide() || victim != cinematic_viewer_)
+    if (!(cinematic_now_ >= 0 || free_on_) || !sim_->wide() || victim != cinematic_viewer_)
         return;
     // (As the fight sets the flash of a body that is struck: its hull bright, or its shield as
     // boxes for as many frames.)
@@ -1387,7 +1492,8 @@ void wide_combat_screen::flash_cinematic_viewer(int victim, bool shield) {
 space3d::view_window wide_combat_screen::cinematic_window() const {
     const auto& l = assets_.layout;
     const int across = l.space.width, down = l.space.height;
-    const int fov = assets_.cinematic->views[static_cast<std::size_t>(cinematic_now_)].fov;
+    const int fov = free_on_ ? free_.fov()
+                               : assets_.cinematic->views[static_cast<std::size_t>(cinematic_now_)].fov;
     return {
         0, 0, across - 1, down - 1, (across - 1) / 2, (down - 1) / 2, cinematic_focal(fov, across)};
 }
@@ -1398,7 +1504,7 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& l = assets_.layout;
     const int across = l.space.width, down = l.space.height;
-    const int viewer = cinematic_viewer_;
+    const int viewer = outside_viewer();
     // (Every body is drawn where it is between the frames, as the camera was worked out about
     // them, and the camera where it is between its steps, the part of the next tick gone by, a
     // tick late; put back as they were when the picture is made.)
@@ -1424,10 +1530,15 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
         eye_between(const eye_between&) = delete;
         eye_between& operator=(const eye_between&) = delete;
     };
-    const auto index = static_cast<std::size_t>(cinematic_now_);
+    const auto index = static_cast<std::size_t>(std::max(cinematic_now_, 0));
+    // (The free camera goes with the ship as it is drawn.)
+    const auto before = sim_->wide()->free_eye();
+    if (free_on_)
+        sim_->wide()->set_free_eye(free_.eye(anchor_of(viewer), viewer));
     // (The camera only where it was stepped in that tick: one that stands, as while the ship
     // breaks up, is drawn where it stands.)
-    const bool blends = part < render_clock::one && cinematic_stepped_ &&
+    const bool blends = cinematic_now_ >= 0 && part < render_clock::one &&
+                        cinematic_stepped_ &&
                         index < cinematic_cameras_.size() && cinematic_cameras_[index].ready() &&
                         sim_->wide()->free_eye() &&
                         *sim_->wide()->free_eye() == cinematic_cameras_[index].eye();
@@ -1472,10 +1583,13 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     }
     // What is drawn over the picture: the docking readout where the ship nears a port, and the
     // name of the view that has come up.
-    if (viewer == 0)
+    if (viewer == 0 && cinematic_now_ >= 0)
         if (const auto& place = assets_.cinematic->port_readout ? assets_.cinematic->port_readout
                                                                 : assets_.layout.dock_readout)
             draw_port_readout(ctx, *place);
+    // (The camera as it was.)
+    if (free_on_ && before)
+        sim_->wide()->set_free_eye(*before);
     draw_view_banner(ctx);
 }
 

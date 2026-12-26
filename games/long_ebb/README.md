@@ -255,7 +255,7 @@ another file is named:
 | `throttle_spool` | 6 | Frames over which the thrust builds up when more speed is asked. |
 | `throttle_catch_up` | 32 | **Braking** with the flight assist on: the most speed taken off in a frame (32 is a speed of 1), and never more than the thrust. At 32, 90 to rest takes 90 frames (6 s). |
 | `thrust_power_ref` | 72 | The power at which the engines have the whole thrust; with less the thrust is less in proportion. Leave it at two stacks' power. |
-| `thruster_sway`, `thruster_heave`, `thruster_surge`, `thruster_top` | 12288, 12288, 12288, 20 | The maneuvering thrusters (WASD, QE, Space and Ctrl) and the most speed they give. The numbers above do not change them. |
+| `thruster_sway`, `thruster_heave`, `thruster_surge`, `thruster_top` | 12288, 12288, 12288, 20 | The maneuvering thrusters (WASD, QE, R and F) and the most speed they give. The numbers above do not change them. |
 
 `player_top_speed` in `rules/fight.json` does not set the tug's speed: the cockpit puts the power's speed in its place
 as soon as it opens. The 36 of a cell stack is `numbers.power_per_cell` of `rules/ship.json`. Cell stacks past two raise

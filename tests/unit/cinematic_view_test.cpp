@@ -202,6 +202,7 @@ struct fight {
         std::make_shared<screens::cinematic_choice>();
     stub_rules rules;
     int pages = 0; ///< pages the cockpit asked to put over itself
+    std::shared_ptr<screens::wide_combat_screen::assets::pause_request> asked; ///< the last pause
 
     explicit fight(std::vector<cinematic_view> views, const options& o = {}) {
         layout = screens::original_cockpit_layout();
@@ -240,9 +241,11 @@ struct fight {
             a.cinematic_chosen = chosen;
         }
         if (o.pausable)
-            a.on_pause = [this](std::shared_ptr<screens::wide_combat_screen::assets::pause_request>,
-                                bool, bool) -> std::unique_ptr<ui::screen> {
+            a.on_pause = [this](
+                             std::shared_ptr<screens::wide_combat_screen::assets::pause_request> r,
+                             bool, bool) -> std::unique_ptr<ui::screen> {
                 ++pages;
+                asked = std::move(r);
                 return std::make_unique<a_page>();
             };
         if (o.pausable)
@@ -3665,4 +3668,91 @@ TEST(cinematic_banner, the_fight_is_the_same_with_the_banner_and_without_it_at_e
     ASSERT_EQ(a.hashes.size(), b.hashes.size());
     for (std::size_t i = 0; i < a.hashes.size(); ++i)
         ASSERT_EQ(a.hashes[i], b.hashes[i]) << "after tick " << i;
+}
+
+// ---- the free camera ----
+
+namespace {
+
+/// A fight with the free camera offered, the thrusters on their keys.
+std::unique_ptr<fight> free_fight(const options& o = {}) {
+    auto f = std::make_unique<fight>(three_views(), o);
+    f->chosen->free_camera = true;
+    f->bindings.set("flight.sway_left", {"key:a"});
+    f->bindings.set("flight.sway_right", {"key:d"});
+    f->bindings.set("flight.heave_up", {"key:w"});
+    f->bindings.set("flight.heave_down", {"key:s"});
+    f->bindings.set("flight.surge_forward", {"key:r"});
+    f->bindings.set("flight.surge_back", {"key:f"});
+    f->bindings.set("flight.roll_left", {"key:q"});
+    f->bindings.set("flight.roll_right", {"key:e"});
+    return f;
+}
+
+/// Holds `code` for `n` ticks.
+void hold(fight& f, const char* code, int n) {
+    f.key(code, true);
+    f.frames(n);
+    f.key(code, false);
+    f.frames(1);
+}
+
+options busy_fight() {
+    options o;
+    o.places = {{300, 900, 0}, {-400, 1200, 100}};
+    o.pausable = true;
+    return o;
+}
+
+} // namespace
+
+TEST(free_camera_view, it_is_the_last_stop_of_the_cinematic_key) {
+    const auto f = free_fight();
+    f->frames(2);
+    for (const int expected : {0, 1, 2}) {
+        f->tap("key:f2");
+        EXPECT_EQ(f->screen->cinematic_shown(), expected);
+        EXPECT_FALSE(f->screen->free_camera_on());
+    }
+    const auto from = f->wide().free_eye();
+    f->tap("key:f2");
+    EXPECT_EQ(f->screen->cinematic_shown(), -1);
+    ASSERT_TRUE(f->screen->free_camera_on());
+    ASSERT_TRUE(f->wide().free_eye());
+    EXPECT_EQ(f->wide().free_eye()->at.x, from->at.x) << "it starts where the last view stood";
+    EXPECT_EQ(f->wide().free_eye()->at.z, from->at.z);
+    EXPECT_EQ(f->screen->view_name_banner().label(), "FREE CAMERA");
+    f->tap("key:f2");
+    EXPECT_FALSE(f->screen->free_camera_on());
+    EXPECT_FALSE(f->wide().free_eye());
+}
+
+TEST(free_camera_view, with_the_views_off_the_key_goes_straight_to_it_and_without_it_is_off) {
+    options o;
+    o.way = screens::cinematic_choice::way::off;
+    const auto f = free_fight(o);
+    f->frames(2);
+    f->tap("key:f2");
+    EXPECT_TRUE(f->screen->free_camera_on());
+    f->chosen->free_camera = false;
+    f->frames(1);
+    EXPECT_FALSE(f->screen->free_camera_on());
+    f->tap("key:f2");
+    EXPECT_FALSE(f->screen->free_camera_on());
+}
+
+TEST(free_camera_view, looking_and_moving_leave_the_fight_as_it_is) {
+    const auto f = free_fight(busy_fight());
+    const auto plain = free_fight(busy_fight());
+    f->frames(2), plain->frames(2);
+    for (int i = 0; i < 4; ++i)
+        f->tap("key:f2"), plain->frames(2);
+    ASSERT_TRUE(f->screen->free_camera_on());
+    const auto start = f->screen->camera_shown().now();
+    for (const char* code : {"key:a", "key:w", "key:r", "key:e", "key:left", "key:up"}) {
+        hold(*f, code, 40);
+        plain->frames(41);
+        EXPECT_EQ(f->screen->sim().hash(), plain->screen->sim().hash()) << code;
+    }
+    EXPECT_NE(f->screen->camera_shown().now(), start);
 }

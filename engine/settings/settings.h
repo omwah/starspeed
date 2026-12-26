@@ -61,6 +61,8 @@ namespace starspeed::settings {
 ///                            # only when not "look"; only a game that has views offers it
 ///     cinematic_auto = true  # views that come by themselves at a moment of the fight (written
 ///                            # only when false)
+///     free_camera = true     # the free camera (after the views of F2) and photo mode are offered
+///                            # (written only when false; only a game that has views offers them)
 ///     talks_as_menus = false # a talk a game's room shows is on the talk's own page, not said
 ///                            # over the room's people with its choices in a strip (written only
 ///                            # when true; only a game with rooms offers it)
@@ -149,6 +151,8 @@ struct settings {
         cinematic_way cinematic = cinematic_way::look;
         /// Cinematic views that come by themselves at a moment of the fight.
         bool cinematic_auto = true;
+        /// The free camera and photo mode are offered (a game that has cinematic views).
+        bool free_camera = true;
         /// A talk a room shows is on the talk's own page (a game that has rooms).
         bool talks_as_menus = false;
         /// The graphics path asked for, from the next start (a game that draws on the GPU).
