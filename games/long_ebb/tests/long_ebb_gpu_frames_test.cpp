@@ -489,7 +489,7 @@ TEST_F(long_ebb_gpu_frames, the_standard_sets_blows_come_out_on_the_gpu_as_in_so
 
 TEST_F(long_ebb_gpu_frames, the_standard_sets_busy_room_comes_out_on_the_gpu_as_in_software) {
     // The benchmark's room, its pilots, Warden and automatons walking and at work: a picture at
-    // every hundredth tick of its twenty seconds.
+    // every hundredth tick of its twenty seconds (70 ticks each).
     SKIP_WITHOUT_LARGE_FILES();
     checked_run c("gpu_frames_busy_room",
                   std::string(STARSPEED_SOURCE_DIR) + "/packs/benchmark/standard-1");
@@ -506,7 +506,7 @@ TEST_F(long_ebb_gpu_frames, the_standard_sets_busy_room_comes_out_on_the_gpu_as_
     stack.push(std::move(made));
     std::vector<content::image> pictures;
     keep_made = &pictures;
-    for (int tick = 0; tick <= 1200; ++tick) {
+    for (int tick = 0; tick <= 1400; ++tick) {
         ASSERT_TRUE(c.run.session->tick());
         if (tick % 100 != 0)
             continue;
@@ -517,7 +517,7 @@ TEST_F(long_ebb_gpu_frames, the_standard_sets_busy_room_comes_out_on_the_gpu_as_
         keep_shot("busy_room_" + std::to_string(tick), pictures.front());
     }
     keep_made = nullptr;
-    EXPECT_EQ(tally.pictures, 13);
+    EXPECT_EQ(tally.pictures, 15);
     EXPECT_TRUE(tally.trouble.empty()) << tally.told();
     EXPECT_TRUE(c.log.differences.empty()) << c.differences();
     report("the standard set's busy room");

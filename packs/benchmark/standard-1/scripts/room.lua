@@ -3,8 +3,8 @@
 -- work. No one is asked for anything: the room plays 20 seconds of itself (and goes on for as long as it is left open).
 -- Nothing here draws a random number, so every run is the same.
 
--- The lines the pilots and the Warden walk along, over and over; the eye's side of the hall is down the picture, and who is
--- nearer is larger. A walker rests at every other place of its round.
+-- The lines the pilots and the Warden walk along, over and over; the eye's side of the hall is down the picture, and
+-- who is nearer is larger. A walker rests at every other place of its round.
 local ROUNDS = {
   pilot_1 = { { 160, 334 }, { 285, 334 }, { 285, 304 }, { 160, 304 } },
   pilot_2 = { { 470, 344 }, { 340, 344 }, { 340, 322 }, { 470, 322 } },
@@ -104,7 +104,7 @@ starspeed.room("hall", { leave = "key" }, function(r)
       end
     end)
   end
-  -- Those who stand talk by turns, and the Warden between them.
+  -- Those who sell talk by turns.
   r.thread(function()
     local who = { "vellid", "orrow", "sesh" }
     while true do

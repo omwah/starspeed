@@ -2,8 +2,7 @@ Standard set 1: licence
 
 Everything in this directory (the models, pictures, sprites, rooms, fonts, recordings, words, numbers and tables, the Lua
 scripts in scripts/ and the Python scripts in tools/) is dedicated to the public domain under CC0 1.0 Universal, whose
-legal code follows. ASSETS.toml lists the art with what made each file and its SHA-256. The robot in sources/robot.glb is by
-Tomás Laulhé (Quaternius), changed by Don McCurdy, and is under the same terms.
+legal code follows. ASSETS.toml lists the art with what made each file and its SHA-256.
 
 ----------------------------------------------------------------------------------------------------
 

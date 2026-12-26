@@ -7,13 +7,13 @@ allowed = ["CC0-1.0"]
 [[file]]
 path = "LICENSE"
 generator = "hand-written"
-sha256 = "f3b28b168da0a5b5004f05a44d9c544685c9fa8a7ba04c707275089166ede8b1"
+sha256 = "c684d1394214556c327ddd87c1cb4be49843c1d3c9857b5e0ff103f5725b1cf9"
 licence = "CC0-1.0"
 
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "e1263d2e8bd59e6b22421c0de8d42db678a1b82039bba9265176239f0fc16d3f"
+sha256 = "bffcfc601dfdbbe7db7968ba8843776c3e8cadfab66cd6052f0fccd10d494c90"
 licence = "CC0-1.0"
 
 [[file]]
@@ -544,7 +544,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/room.lua"
 generator = "hand-written"
-sha256 = "b5ed3d5bbf45b4f318586317cccfb35040dde83247b189fc5cba32da251fa18f"
+sha256 = "24136ce30072725b67e441d20ac7afb011493befa838bd6b0aa7761cb7d3a9b6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1218,7 +1218,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/derive.py"
 generator = "hand-written"
-sha256 = "52ea75cbcc3a64154109b02c18c8958cb244eaafd26163d9c27af58d5ac38b4c"
+sha256 = "d4824b82635e2757d8ba1a00f023135889680e0ed4f7722c560881dfb5df3e01"
 licence = "CC0-1.0"
 
 [[file]]

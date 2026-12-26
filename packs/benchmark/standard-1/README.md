@@ -22,10 +22,11 @@ starspeed --data packs/benchmark/standard-1 --fight 2:1
 
 ## How it is made
 
-`python3 tools/derive.py` makes the models, pictures and sprites again from The Long Ebb's (`games/long_ebb`), with Python's standard library alone; `python3 tools/derive.py ladder` makes one part. The room
-follows rays in plain Python: some ten to fifteen minutes on twenty threads. The pilots', the Warden's and the automatons' sprites are not made
-again: they are byte-for-byte copies of The Long Ebb's. The scripts, the rules, the layouts and the recording are written by
-hand (the rules began as The Long Ebb's).
+`python3 tools/derive.py` makes the models, pictures and sprites again from The Long Ebb's (`games/long_ebb`), with
+Python's standard library alone; `python3 tools/derive.py ladder` makes one part. The room follows rays in plain Python:
+some ten to fifteen minutes on twenty threads. The sprites of the pilots, the Warden and the automatons are The Long
+Ebb's own files, copied unchanged. The scripts, the rules, the layouts and the recording are written by hand (the rules
+began as The Long Ebb's).
 
 `SET.json` holds the SHA-256 of every file. While it says `"frozen": false` the set may still change, and figures taken with it are not
 to be compared; `python3 tools/derive.py books` writes it again after a change. Art that changes what is drawn changes
@@ -33,5 +34,7 @@ the sequences' expected values too: `tools/benchmark_expect.py` of the project w
 how at its top). `ASSETS.toml` says what made each file,
 and where what was not made here is from. Everything is CC0 1.0 (`LICENSE`).
 
-The 2D screens are laid out in 640 by 360 units. The hall's people and things are drawn at four pixels to a unit and shown at a
-quarter of their size, so they stay sharp at 2560 x 1440 and above; the cockpit's panel is one pixel to a unit.
+The 2D screens are laid out in 640 by 360 units. The hall's things and those who sell are drawn at four
+pixels to a unit and shown at a quarter of their size; those who walk and work are shown at 14 to 26 percent of theirs,
+by how near they are. At 2560 x 1440 no picture is enlarged by more than a twentieth. The cockpit's panel is one pixel
+to a unit.
