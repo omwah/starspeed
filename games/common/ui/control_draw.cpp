@@ -5,6 +5,7 @@
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 #include <utility>
 
@@ -260,15 +261,77 @@ void control_set::draw(render::renderer& r, const content::font& font,
             const auto look = part("toggle", state);
             draw_box(r, look, a);
             label(look);
-            // (The knob's side and a word say it, not the colour alone.)
-            const int high = a.h - 6, wide = 2 * high + 4;
-            const render::rect track{half, a.y + 3, wide, high};
-            draw_box(r, part(n.value ? "toggle_on" : "toggle_track", state), track);
-            const int knob = high - 2;
-            draw_box(r, part("toggle_knob", state),
-                     {n.value ? track.x + wide - knob - 2 : track.x + 2, track.y + 1,
-                      knob + (n.value ? 1 : 0), knob});
-            put(r, font, half + wide + pad, ty, n.value ? "On" : "Off", look);
+            // (WORK IN PROGRESS: STARSPEED_TOGGLE_DESIGN picks a design on trial, "switch",
+            // "check" or "pair"; unset draws the switch as it was. To be removed, with the
+            // designs not chosen.)
+            const char* const env = std::getenv("STARSPEED_TOGGLE_DESIGN");
+            const std::string_view design = env ? env : "";
+            const bool greyed = state == control_state::greyed;
+            const int ink = look.text.value_or(15);
+            const auto edged = [&](const render::rect& box) { // (two units thick)
+                if (ink < 0)
+                    return;
+                const auto colour = static_cast<render::color_index>(ink);
+                draw_frame(r, {}, box, colour);
+                draw_frame(r, {}, {box.x + 1, box.y + 1, box.w - 2, box.h - 2}, colour);
+            };
+            if (design == "switch") {
+                // A small switch and its word. A greyed one is drawn in the greyed words' colour.
+                const int high = std::min(a.h - 8, text - 2), wide = 2 * high;
+                const render::rect track{half, a.y + (a.h - high) / 2, wide, high};
+                const int knob = high - 6;
+                if (!greyed && n.value)
+                    draw_box(r, part("toggle_on", state), track);
+                edged(track);
+                r.fill_rect({}, pen_of(ink),
+                            {n.value ? track.x + wide - knob - 3 : track.x + 3, track.y + 3, knob,
+                             knob});
+                put(r, font, half + wide + pad, ty, n.value ? "On" : "Off", look);
+            } else if (design == "check") {
+                // A box, ticked when on.
+                const int side = std::min(a.h - 6, text);
+                const render::rect box{half, a.y + (a.h - side) / 2, side, side};
+                edged(box);
+                if (n.value) {
+                    // (A tick four units thick: a short stroke down, a long one up.)
+                    const int left = box.x + 4, foot = box.y + side - 8;
+                    const int down = (side - 8) / 3, up = side - 8 - down - 1;
+                    for (int i = 0; i <= down; ++i)
+                        r.fill_rect({}, pen_of(ink), {left + i, foot - down + i, 1, 4});
+                    for (int i = 1; i <= up; ++i)
+                        r.fill_rect({}, pen_of(ink), {left + down + i, foot - i, 1, 4});
+                }
+            } else if (design == "pair") {
+                // "Off" and "On" side by side, the one that holds filled.
+                const int high = std::min(a.h - 4, text + 2);
+                const int cell =
+                    std::max(r.text_width(font, "Off"), r.text_width(font, "On")) + 2 * pad;
+                const render::rect both{half, a.y + (a.h - high) / 2, 2 * cell, high};
+                const int ground =
+                    part("toggle_track", control_state::normal).fill.value_or(0);
+                for (int i = 0; i < 2; ++i) {
+                    const render::rect one{both.x + i * cell, both.y, cell, high};
+                    const std::string_view word = i ? "On" : "Off";
+                    auto written = look;
+                    if (i == (n.value ? 1 : 0)) {
+                        if (ink >= 0)
+                            r.fill_rect({}, pen_of(ink), one);
+                        written.text = ground;
+                    }
+                    put(r, font, one.x + (cell - r.text_width(font, word)) / 2, ty, word, written);
+                }
+                edged(both);
+            } else {
+                // (The knob's side and a word say it, not the colour alone.)
+                const int high = a.h - 6, wide = 2 * high + 4;
+                const render::rect track{half, a.y + 3, wide, high};
+                draw_box(r, part(n.value ? "toggle_on" : "toggle_track", state), track);
+                const int knob = high - 2;
+                draw_box(r, part("toggle_knob", state),
+                         {n.value ? track.x + wide - knob - 2 : track.x + 2, track.y + 1,
+                          knob + (n.value ? 1 : 0), knob});
+                put(r, font, half + wide + pad, ty, n.value ? "On" : "Off", look);
+            }
             break;
         }
         case control_kind::slider: {
