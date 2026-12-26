@@ -3,10 +3,7 @@
   "seed": 2,
   "system": {"at": "Harbour"},
   "sky": {"stars": true, "dust": false},
-  "bodies": [
-    {"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player",
-     "at": {"dock": "sys.second.dock", "turn": "dock"}}
-  ],
+  "bodies": [{"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player", "at": {"dock": "sys.second.dock", "turn": "dock"}}, {"id": "out", "model": "ships:tug", "shown": false, "at": {"of": "sys.second", "at": [90000, 30000, 12000]}}],
   "cameras": {
     "airlock": {"of": "sys.second", "at": [4600, 9000, 3200], "look_at": [3600, 600, 0], "fov": 55},
     "behind": {"of": "tug", "at": [900, 3600, 700], "look_at": [0, 0, 0], "fov": 60}

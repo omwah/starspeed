@@ -26,10 +26,8 @@ ENDING = BLENDER + "tools/rooms.py -- %s tools/build && python3 tools/pictures.p
 ENDING_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/ending_art.py", "tools/ending_places.py", "tools/systems.py",
                  "tools/ark.py", "tools/ark_mk2.py", "tools/glb_read.py", "models/tug.glb", "tools/blend.py", "tools/quantise.py",
                  "tools/palette.json"]
-# The sets of the game's 3D scenes, written by hand (a hand-written file names its author).
-SCENES_3D = ("first_departure", "first_sight", "home_with_loan", "leaving_the_shoal")
-HAND = "hand-written"
-AUTHOR = "the Long Ebb writers"
+# The game's 3D scenes, whose sets are made with their timelines by one script.
+SCENES_3D = ("ark_at_harbour", "first_departure", "first_sight", "home_with_loan", "leaving_the_shoal")
 SPEAKER_SPRITES = "python3 tools/speaker_sprites.py ."
 FONT_INPUTS = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
 
@@ -221,9 +219,7 @@ def entries():
         out.append(("pictures/tug_glass_%s.png" % n, "tools/tug_cockpit.py", about, inputs, sum(b"tug_bridge")))
     # the sets of the game's 3D scenes (scripts/scenes.lua), written by hand
     for n in SCENES_3D:
-        out.append(("scenes/3d/%s.json" % n, HAND, "", [], None))
-    # (the first scene is a timeline of starspeed-studio, which a tool makes)
-    out.append(("scenes/3d/ark_at_harbour.json", "tools/opening_scene.py", "python3 tools/opening_scene.py", [], None))
+        out.append(("scenes/3d/%s.json" % n, "tools/scene_timelines.py", "python3 tools/scene_timelines.py", [], None))
     for n in (1, 2, 3):
         for kind in ("png", "json"):
             out.append(("sprites/bridge_pilot_%d.%s" % (n, kind), "tools/bridge_pilot_sheets.py", PILOTS, PILOT_INPUTS, None))
@@ -238,8 +234,6 @@ def main():
         with open(os.path.join(GAME, path), "rb") as f:
             digest = hashlib.sha256(f.read()).hexdigest()
         lines += ["[[file]]", 'path = "%s"' % path, 'generator = "%s"' % gen]
-        if gen == HAND:
-            lines.append('author = "%s"' % AUTHOR)
         lines += ['command = "%s"' % cmd, "inputs = [%s]" % ", ".join('"%s"' % i for i in inputs)]
         if seed is not None:
             lines.append("seed = %d" % seed)

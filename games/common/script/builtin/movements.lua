@@ -230,7 +230,7 @@ M.register{
   name = "starspeed.follow", version = 1, title = "Keep beside",
   params = { { name = "of", type = "body" }, { name = "offset", type = "place" } },
   run = function(s, body, p)
-    body:follow{ of = p.of, offset = p.offset }
+    body:follow{ of = s.body(p.of), offset = p.offset }
   end,
 }
 
@@ -247,6 +247,29 @@ M.register{
   params = { number("heading", 0, -360, 360), number("pitch", 0, -90, 90), number("roll", 0, -360, 360) },
   run = function(s, body, p, ticks)
     body:turn{ to = { p.heading, p.pitch, p.roll }, ticks = ticks, ease = "in_out" }
+  end,
+}
+
+M.register{
+  name = "starspeed.face_place", version = 1, title = "Turn to face a place",
+  params = { { name = "toward", type = "place" } },
+  run = function(s, body, p, ticks)
+    if s.where(p.toward) then body:face{ toward = p.toward, ticks = ticks } end
+  end,
+}
+
+M.register{
+  name = "starspeed.place", version = 1, title = "Put at",
+  params = {
+    { name = "to", type = "place" },
+    number("heading", nil, -360, 360, true),
+    number("pitch", nil, -90, 90, true),
+    number("roll", nil, -360, 360, true),
+  },
+  run = function(s, body, p)
+    if not s.where(p.to) then return end
+    local turn = (p.heading or p.pitch or p.roll) and { p.heading or 0, p.pitch or 0, p.roll or 0 } or nil
+    body:place{ at = p.to, turn = turn }
   end,
 }
 

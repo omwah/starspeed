@@ -1173,47 +1173,43 @@ sha256 = "af8462887e47c6357138e723f756f63ade2f13c3df668b0fda643388bf7971d7"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scenes/3d/first_departure.json"
-generator = "hand-written"
-author = "the Long Ebb writers"
-command = ""
+path = "scenes/3d/ark_at_harbour.json"
+generator = "tools/scene_timelines.py"
+command = "python3 tools/scene_timelines.py"
 inputs = []
-sha256 = "7f640fad9fdaa3c403de4210293cf7a61e823f488d1fa9fe1d26e8b626e904fd"
+sha256 = "3a1fe70a81dc8251471ef2fd95d573d30b053bb77fd252d3b9bfea079b1d3e71"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/3d/first_departure.json"
+generator = "tools/scene_timelines.py"
+command = "python3 tools/scene_timelines.py"
+inputs = []
+sha256 = "ad32acd015a94e46ff303ee9bed71a150c1ddff23e49ced5f6c822a1567db4df"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/3d/first_sight.json"
-generator = "hand-written"
-author = "the Long Ebb writers"
-command = ""
+generator = "tools/scene_timelines.py"
+command = "python3 tools/scene_timelines.py"
 inputs = []
 sha256 = "564f0c578211b0724d4d3648fabd83c8aa314af2111fd07c3a410e8ba5e4d179"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/3d/home_with_loan.json"
-generator = "hand-written"
-author = "the Long Ebb writers"
-command = ""
+generator = "tools/scene_timelines.py"
+command = "python3 tools/scene_timelines.py"
 inputs = []
 sha256 = "92526fbe4e3d8c7912201df49a3cdba463de8421f0587d50d54bb9489e628737"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/3d/leaving_the_shoal.json"
-generator = "hand-written"
-author = "the Long Ebb writers"
-command = ""
+generator = "tools/scene_timelines.py"
+command = "python3 tools/scene_timelines.py"
 inputs = []
-sha256 = "107a1814c6af4bdca35c5236bda6eb737694933cdeb5505f8f310dd5efa1a813"
-licence = "CC0-1.0"
-
-[[file]]
-path = "scenes/3d/ark_at_harbour.json"
-generator = "tools/opening_scene.py"
-command = "python3 tools/opening_scene.py"
-inputs = []
-sha256 = "3a1fe70a81dc8251471ef2fd95d573d30b053bb77fd252d3b9bfea079b1d3e71"
+sha256 = "431da526dc7f1c34273e385abb5b88949a19ee9bd961140c822d021c17a213e7"
 licence = "CC0-1.0"
 
 [[file]]

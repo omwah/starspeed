@@ -179,7 +179,8 @@ A new scene's name may not start with `room_`: the studio keeps those file names
 
 ## Timeline scenes
 
-A timeline scene is made of clips on beats (to a quarter of a beat; 120 beats a minute unless told otherwise). The
+A timeline scene is made of clips on beats (to a quarter of a beat, or to a whole tick of the game's clock, 70 a
+second; 120 beats a minute unless told otherwise). The
 studio writes it as `scripts/studio/NAME.lua`, a table that the game's `starspeed.timeline` module plays
 ([3D scenes](scenes-3d.md#movements-and-timelines)).
 
@@ -197,7 +198,7 @@ The kinds of clip, each with `at` (its beat) and what follows:
 
 | Kind | Keys |
 |---|---|
-| `move` | `body`, `movement`, `version`, `params`, `beats` (a movement may run past the scene's end, which cuts it off) |
+| `move` | `body`, `movement`, `version`, `params`, `beats` (a movement may run past the scene's end, which cuts it off), `over` |
 | `camera` | `camera`, `blend` |
 | `camera_move` | `movement`, `version`, `params`, `beats`: a [movement of the camera](#camera-movements) |
 | `cockpit` | `cockpit` (of the set file), `hud` |
@@ -206,12 +207,13 @@ The kinds of clip, each with `at` (its beat) and what follows:
 | `words` | `text`, `speaker`, `beats` (left out: until other words) |
 | `choice` | `answers`, `default`, `words`, `speaker`, `name`, `timeout` |
 | `fade` | `fade` (`"out"` or `"in"`), `to` (`"black"` or `"white"`), `beats` |
-| `values` | `cockpit` and `values` (the readings of `s.readings`), or `body` and `values` (`lights`); with `beats` the numbers go to their new values over that time |
+| `values` | `cockpit` and `values` (the readings of `s.readings`), or `body` and `values` (`lights`, and `shown`: false hides the body, true shows it); with `beats` the numbers go to their new values over that time |
 | `glow` | `body`, `level`, `beats` (to go to it over a time) |
 | `drive` | `level`, `beats`, `ease`, `along` |
 | `blow` | `body`, `weapon`, `result`, `from`, `damage` |
 | `blast` | `body` |
 | `shake` | `amount`, `beats` |
+| `end` | the scene ends at its beat, before its length |
 | `pattern` | `pattern` |
 
 Any clip may also have `title`, its name (up to 60 letters), and `note` (up to 500), which the game does not read. The
@@ -227,6 +229,16 @@ starspeed-studio my-pack clip.move_cut scene=fly_by id=3 at=7.5
 `at`: a camera movement that ends there and the shots that start there change together, as one step to undo. A movement that ends before the cut is left as it is, and the cut goes
 no further back than its end. In the
 window, drag the line between the two shots on the camera's row; with Shift, only the clip under the pointer changes.
+
+A scene may play differently for what it is given. Any clip but a pattern's use may have `when`, which names an
+argument and one value it is or is not: `"when": {"arg": "replaced", "is": true}`, or `"is_not"`. Two clips that are
+never both played may be at the same time. An `end` clip with a `when` ends the scene early for those arguments.
+`timeline.set walk_args=[{"replaced": false}, {"replaced": true}]` says what `starspeed-pack check` plays the scene
+with. In the window, type the arguments in the field above the picture to see each way.
+
+A movement may be cut off before it is over, so that another takes the body from there: `"over": 6` beside
+`"beats": 5` times the movement as one of 6 beats and ends the clip after 5. A glow or a drive set at once (no
+`beats`) may start at the same beat as one that changes it over a time: it is what that one changes from.
 
 A body cannot make two movements at once, nor the camera, nor two tunes play, two lines of words be up or two fades run. At a choice
 the timeline holds until it is answered, and every later clip comes that much later; what was chosen is told to the
@@ -295,7 +307,7 @@ true`, and `timeline.new` with the same `made_by` refuses to begin the scene aga
 With `replace=true` it begins it again and they are lost (`undo` brings them back, a step at a time). A scene's script
 changed by hand outside the studio is never written over.
 
-The Long Ebb's first scene is made so, by [its own script](../../../games/long_ebb/tools/opening_scene.py).
+The Long Ebb's 3D scenes are made so, by [a script of its own](../../../games/long_ebb/tools/scene_timelines.py).
 
 ## Rooms
 

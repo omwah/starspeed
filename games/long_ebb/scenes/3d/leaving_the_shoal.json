@@ -3,9 +3,6 @@
   "seed": 5,
   "system": {"at": "Harbour", "hide": ["sys.second"]},
   "sky": {"stars": true, "dust": false},
-  "bodies": [
-    {"id": "ark", "model": "ships:ark_unfurled", "kind": "ship", "owner": "none", "at": [0, 0, 0]},
-    {"id": "tug", "model": "ships:tug_beside_ark", "kind": "ship", "owner": "player", "at": [0, 1300, 0],
-     "shown": false}
-  ]
+  "bodies": [{"id": "ark", "model": "ships:ark_unfurled", "kind": "ship", "owner": "none", "at": [0, 0, 0]}, {"id": "tug", "model": "ships:tug_beside_ark", "kind": "ship", "owner": "player", "shown": false, "at": [0, 1300, 0]}, {"id": "sunward_sun", "model": "ships:tug", "shown": false, "at": {"toward": "sys.sun", "distance": 4000000}}, {"id": "sunward", "model": "ships:tug", "shown": false, "at": {"of": "ark", "at": [0, 0, 0]}}, {"id": "far_world", "model": "ships:far_world", "turn": [141, 24, -8], "shown": false, "at": [-52040, 84885, -75712]}, {"id": "far_sun", "model": "ships:far_sun", "turn": [110, 36, -20], "shown": false, "at": [-8273, 3653, -5907]}, {"id": "before_rig", "model": "ships:tug", "shown": false, "at": [0, 0, 0]}, {"id": "astern_rig", "model": "ships:tug", "shown": false, "at": [0, 0, 0]}, {"id": "arrive_rig", "model": "ships:tug", "shown": false, "at": [2179, -1499, 3043]}],
+  "cameras": {"opening": {"at": [0, 0, 0], "look_at": [0, 1000, 0], "fov": 60}, "before": {"of": "before_rig", "at": [0, 0, 0], "look": "ark", "fov": 50}, "astern": {"of": "astern_rig", "at": [0, 0, 0], "look": "ark", "fov": 45}, "arrive": {"of": "arrive_rig", "at": [0, 0, 0], "look": "ark", "fov": 52}}
 }

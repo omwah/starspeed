@@ -127,11 +127,12 @@ before the scenes were made is marked as it loads with what it has done already 
 once a day has passed or a system has been visited, each system visited, a loan aboard at Harbour), so that only
 what it has not done is shown.
 
-The first of them, `ark_at_harbour`, is a [timeline of starspeed-studio](../../docs/modding/experimental/studio.md#timeline-scenes),
-`scripts/studio/ark_at_harbour.lua`, and not in `scripts/scenes.lua`, which only plays it. `tools/opening_scene.py` makes
-it by the studio's commands, and `starspeed-studio games/long_ebb window scene=ark_at_harbour` opens it to change its
-cameras and ships by hand. The tool does not write over what was changed there: it stops and lists the differences, unless
-it is run with `--replace`.
+All five are [timelines of starspeed-studio](../../docs/modding/experimental/studio.md#timeline-scenes),
+`scripts/studio/<name>.lua`; `scripts/scenes.lua` only plays them. `tools/scene_timelines.py` makes them by the studio's
+commands, and `starspeed-studio games/long_ebb window scene=<name>` opens one to change its cameras and ships by hand.
+`first_sight` and `leaving_the_shoal` play differently for what they are given: type it in the field above the picture
+(`{"replaced": true}`, `{"outcome": "cast_off"}`). The tool does not write over what was changed in the window: it
+lists the differences and leaves that scene, unless it is run with `--replace`.
 
 **The ark changes as each loan is brought home** (docked at her with it aboard), in any order: the tide chart puts a dome on
 her forward deckhouse, lights her bow and shows the world she is bound for over a desk of her bridge; the keel weld plates

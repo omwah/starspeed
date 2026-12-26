@@ -618,6 +618,57 @@ TEST(StudioTimeline, CameraMovementsAreClipsAndWhatCannotPlayIsRefused) {
     EXPECT_NE(log.find("ended at tick 1120"), std::string::npos) << log;
 }
 
+TEST(StudioTimeline, ASceneCanPlayDifferentlyForWhatItIsGiven) {
+    const fs::path work = fresh("timeline_when");
+    auto on = opened(work);
+    lay_out_timeline(on);
+    const json alone{{"arg", "alone"}, {"is", true}};
+    const json both{{"arg", "alone"}, {"is_not", true}};
+    const auto with = [](json clip, const char* key, const json& value) {
+        clip[key] = value;
+        return clip;
+    };
+    // (Two movements of one body at once, never both played; one cut off before it is over, at a
+    // time to a tick, where the next takes the body.)
+    add_clip(on, with(move_clip(0, 4, "starspeed.follow", {{"of", "mark"}, {"offset", {0, 9, 0}}}),
+                      "when", both));
+    add_clip(on, with(move_clip(0, 4, "starspeed.face_place", {{"toward", {0, 900, 0}}}), "when",
+                      alone));
+    add_clip(on, with(move_clip(4, 2, "starspeed.move_to", {{"to", {0, 900, 0}}}), "over", 3));
+    add_clip(on, move_clip(6, 1.0 / 35, "starspeed.place", {{"to", {0, 0, 0}}, {"heading", 90}}));
+    add_clip(on, {{"at", 0}, {"kind", "drive"}, {"level", 100}});
+    add_clip(on, {{"at", 0}, {"beats", 2}, {"kind", "drive"}, {"level", 0}});
+    add_clip(on, {{"at", 1}, {"kind", "values"}, {"body", "tug"}, {"values", {{"shown", false}}}});
+    add_clip(on, {{"at", 8}, {"kind", "end"}, {"when", alone}});
+    run(on, "timeline.set", {{"scene", "fly_by"}, {"walk_args", {{{"alone", true}}}}});
+
+    const auto says = [&](const json& clip, const std::string& words) {
+        const std::string why = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+        EXPECT_NE(why.find(words), std::string::npos) << why;
+        EXPECT_EQ(why.back(), '.') << why;
+    };
+    says(with(move_clip(1, 1, "starspeed.stop", json::object()), "when", alone), "two movements");
+    says(with(move_clip(10, 2, "starspeed.stop", json::object()), "over", 2), "more than 'beats'");
+    says({{"at", 8}, {"kind", "end"}, {"when", {{"arg", "alone"}}}}, "'when' must name");
+    // (The drive set and the ramp from it share a beat; another during the ramp does not.)
+    says({{"at", 1}, {"kind", "drive"}, {"level", 50}, {"beats", 1}}, "the drive would do two");
+
+    run(on, "save");
+    const auto played = [&](bool is_alone) {
+        return run(on, "scene.log",
+                   {{"scene", "fly_by"}, {"args", {{"alone", is_alone}}}})["lines"]
+            .dump(1);
+    };
+    const std::string together = played(false), by_itself = played(true);
+    EXPECT_EQ(together.find("a thread ended"), std::string::npos) << together;
+    EXPECT_NE(together.find("body:follow tug of mark"), std::string::npos) << together;
+    EXPECT_EQ(by_itself.find("body:follow"), std::string::npos) << by_itself;
+    EXPECT_NE(by_itself.find("body:move tug in 105 ticks"), std::string::npos) << by_itself;
+    EXPECT_NE(by_itself.find("body:hide tug"), std::string::npos) << by_itself;
+    EXPECT_NE(by_itself.find("ended at tick 280"), std::string::npos) << by_itself;
+    EXPECT_NE(together.find("ended at tick 1120"), std::string::npos) << together;
+}
+
 // A movement's camera stands where the same camera of the set file would: at the end of a push in
 // and of an orbit, the game draws the same picture as that camera, and as the window's path ends.
 TEST(StudioTimeline, ACameraMovementEndsWhereItsPathSaysItDoes) {

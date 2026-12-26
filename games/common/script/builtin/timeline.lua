@@ -5,7 +5,7 @@
 --   local player = require("starspeed.timeline")
 --   starspeed.scene3d("name", player.options(timeline), function(s) player.play(s, timeline) end)
 --
--- Times are in beats, to a quarter of a beat; `tempo` is in beats a minute. Each is turned into
+-- Times are in beats, to a quarter of a beat or to a whole tick; `tempo` is in beats a minute. Each is turned into
 -- ticks of the game's clock (70 a second) counted from the scene's start and rounded once, so that
 -- nothing drifts. The clips:
 --
@@ -29,7 +29,15 @@
 --   { at = 2, kind = "blow", body = "tug", weapon = "bolt", result = "hull", from = "foe", damage = 5 }
 --   { at = 3, kind = "blast", body = "foe" }
 --   { at = 2, beats = 1, kind = "shake", amount = 80 }
+--   { at = 8, kind = "values", body = "tug", values = { shown = false } }   hides a body, or shows it
+--   { at = 6, kind = "end" }                            the scene ends here, before its length
 --
+-- Any clip may be played only for some of the arguments the scene is given:
+-- `when = { arg = "replaced", is = true }`, or `when = { arg = "outcome", is_not = "cast_off" }`.
+-- A movement may be cut off before it is over: with `over = 6` beside `beats = 5` it goes as a
+-- movement of 6 beats does, and the clip ends after 5, where another movement may take the body.
+-- `walk_args = { { replaced = false }, { replaced = true } }` in the timeline says what the pack's
+-- check plays the scene with.
 -- A glow or a cockpit's numbers with `beats` go from what they were to the new value over that time. The
 -- words of a compass may name a system given to the scene: `compass = { from_arg = "to", bearing = 0,
 -- elevation = 0, in_sight = true }` (no compass where the scene was given none). At a choice the timeline
@@ -43,10 +51,18 @@ local movements = require("starspeed.movements")
 
 local M = {}
 
--- The tick of the beat `beats` of a timeline at `tempo`.
+-- The tick of the beat `beats` of a timeline at `tempo`: the nearest, a half one rounded up.
 function M.tick(tempo, beats)
-  local quarters = math.floor(beats * 4 + 0.5)
-  return (quarters * 2100 + tempo) // (2 * tempo)
+  return math.floor(beats * 4200 / tempo + 0.5)
+end
+
+-- Whether the clip is played with the arguments given.
+function M.wanted(clip, args)
+  local when = clip.when
+  if not when then return true end
+  local value = (args or {})[when.arg]
+  if when.is ~= nil then return value == when.is end
+  return value ~= when.is_not
 end
 
 -- The clips of the timeline with those of its patterns in their places.
@@ -75,7 +91,7 @@ function M.options(t)
   for _, clip in ipairs(M.clips(t)) do
     if clip.kind == "music" then music = true end
   end
-  return { skip = "escape", music = "keep", music_after = music and "stop" or "keep" }
+  return { skip = "escape", music = "keep", music_after = music and "stop" or "keep", walk_args = t.walk_args }
 end
 
 -- At one tick: what ends is ended before what starts; bodies move before a camera is cut to.
@@ -149,9 +165,18 @@ function M.play(s, t, args)
   local function tick(beats) return M.tick(t.tempo, beats) end
 
   -- In the order of their times, so that a ramp begins where the one before it ended.
-  local clips = M.clips(t)
+  local clips, finish = {}, tick(t.beats)
+  for _, clip in ipairs(M.clips(t)) do
+    if M.wanted(clip, args) then
+      clips[#clips + 1] = clip
+      if clip.kind == "end" then finish = math.min(finish, tick(clip.at)) end
+    end
+  end
+  -- (A glow or a drive set at once comes before one that starts to change it at the same beat.)
+  local function changes(c) return (c.kind == "glow" or c.kind == "drive") and c.beats and 1 or 0 end
   table.sort(clips, function(a, b)
     if a.at ~= b.at then return a.at < b.at end
+    if changes(a) ~= changes(b) then return changes(a) < changes(b) end
     return (a.id or 0) < (b.id or 0)
   end)
   local glows, shown, cameras = {}, {}, 0
@@ -182,7 +207,8 @@ function M.play(s, t, args)
     elseif clip.kind == "move" then
       local def = movements.find(clip.movement, clip.version)
       add(from, "move", function()
-        def.run(s, s.body(clip.body), values(def, clip), math.max(1, (to or from) - from), function(offset, fn)
+        local lasts = clip.over and tick(clip.at + clip.over) or to or from
+        def.run(s, s.body(clip.body), values(def, clip), math.max(1, lasts - from), function(offset, fn)
           add(from + offset, "later", fn)
         end)
       end)
@@ -233,6 +259,8 @@ function M.play(s, t, args)
     elseif clip.kind == "values" and clip.body then
       add(from, "move", function()
         if clip.values.lights then s.body(clip.body):lights(clip.values.lights) end
+        if clip.values.shown == true then s.body(clip.body):show() end
+        if clip.values.shown == false then s.body(clip.body):hide() end
       end)
     elseif clip.kind == "values" then
       local seen = shown[clip.cockpit] or {}
@@ -269,7 +297,7 @@ function M.play(s, t, args)
       add(from, "move", function() s.blast{ body = clip.body } end)
     elseif clip.kind == "shake" then
       add(from, "move", function() s.shake(clip.amount, (to or from) - from) end)
-    else
+    elseif clip.kind ~= "end" then
       error("A timeline has no clip of the kind '" .. tostring(clip.kind) .. "'.")
     end
   end
@@ -277,7 +305,6 @@ function M.play(s, t, args)
   local function wait_until(at)
     if at + held > s.tick() then s.wait(at + held - s.tick()) end
   end
-  local finish = tick(t.beats)
   while queue[1] and queue[1].tick <= finish do
     local one = table.remove(queue, 1)
     wait_until(one.tick)

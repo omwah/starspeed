@@ -1,10 +1,10 @@
--- starspeed-studio wrote this file; changed by hand, the studio only reads it. sha256: 4e96926c5c54dc0363e792f0c1e478c67e9cb60f643aa8b430048fa893ebe291
+-- starspeed-studio wrote this file; changed by hand, the studio only reads it. sha256: 17e6a1e7cf54f3e9648ec59466b4cad24556441fe65516df78c7464951202e8d
 -- A scene on a timeline: its movements, camera shots, sounds and music.
 local timeline = {
   tempo = 60,
   beats = 17,
-  made_by = "tools/opening_scene.py",
-  made_print = "d4809c03e792e5e6d2d17c432ba5b89e0429d7270bc43c31faff9e7603b4fc42",
+  made_by = "tools/scene_timelines.py",
+  made_print = "53a23f0ed6501cf4b08b51e5152cfd6ea3e0d813622acd61e9003a6c8a2ccfa1",
   clips = {
     { id = 1, at = 0, beats = 7, kind = "camera_move", title = "Her, the sun and the world", movement = "starspeed.camera_push_in", version = 1, params = { target = "sys.second", from = { 23095, -47500, 950 }, to = { 21095, -41500, 1450 }, look_at = { 8300, 20000, 700 }, level = true, fov = 62, ease = "in_out" } },
     { id = 2, at = 7, beats = 6, kind = "camera_move", title = "Her right flank", movement = "starspeed.camera_push_in", version = 1, params = { target = "sys.second", from = { 32000, 1500, -3000 }, to = { 29500, 0, -2200 }, look_at = { 0, 0, 0 }, level = false, fov = 55, ease = "linear" } },

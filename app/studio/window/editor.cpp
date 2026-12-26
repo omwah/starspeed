@@ -47,6 +47,9 @@ std::string row_of(const json& clip) {
         return "camera";
     if (kind == "choice")
         return "words";
+    // (The scene's early end goes beside the fades: most scenes have none, and it needs no row.)
+    if (kind == "end")
+        return "fade";
     return kind;
 }
 

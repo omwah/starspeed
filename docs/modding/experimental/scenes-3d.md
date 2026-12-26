@@ -472,7 +472,7 @@ be one of the [places found from a body](#places-found-from-a-body).
 
 `require("starspeed.movements")` gives the movements a body can be given by name, and
 `starspeed.register_movement{name, version, title, params, run}` adds one. The program has `starspeed.fly_to`,
-`fly_past`, `stop`, `coast`, `orbit`, `dock`, `follow`, `face` and `turn_to`, and for the camera `starspeed.camera_hold`,
+`fly_past`, `move_to`, `stop`, `coast`, `orbit`, `dock`, `follow`, `face`, `face_place`, `turn_to` and `place`, and for the camera `starspeed.camera_hold`,
 `camera_push_in`, `camera_pull_back`, `camera_pan`, `camera_orbit` and `camera_follow`
 ([the studio's page](studio.md#camera-movements) says what each does). A pack's own go in
 `scripts/movements/*.lua`: the game loads them, and [starspeed-studio](studio.md) reads them to make its forms. A
