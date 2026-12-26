@@ -250,8 +250,8 @@ void control_set::place_mark(placed_control& c, const control_skin& skin) const 
         needed = wide + pad_ + word;
         break;
     case toggle_style::pair: {
-        high = std::min(a.h - 4, text_ + 2);
-        int cell = word + 2 * pad_;
+        high = std::max(8, std::min(a.h - 4, text_ + 2));
+        int cell = word + std::max(6, 2 * pad_);
         // (A narrow control has narrower sides, down to the words themselves.)
         if (const int room = a.w - 3 * pad_; 2 * cell > room)
             cell = std::max(word + 4, room / 2);
@@ -259,8 +259,10 @@ void control_set::place_mark(placed_control& c, const control_skin& skin) const 
         break;
     }
     }
-    // (In the right half, or further left where it would not fit there.)
-    const int x = std::max(a.x + 2 * pad_, std::min(a.x + a.w / 2, a.x + a.w - pad_ - needed));
+    // (In the right half, or further left where it would not fit there: in a very narrow control as
+    // far as its edge, so that it does not reach into what is beside it.)
+    const int x =
+        std::max(a.x, std::min(a.x + std::max(a.w / 2, 2 * pad_), a.x + a.w - pad_ - needed));
     c.mark = {x, a.y + (a.h - high) / 2, wide, high};
 }
 

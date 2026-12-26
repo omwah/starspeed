@@ -752,3 +752,52 @@ TEST(page_controls, each_style_stays_inside_a_narrow_control_and_on_looks_unlike
             EXPECT_NE(drawn(b, mark), off);
         }
 }
+
+TEST(page_controls, each_style_shows_on_and_off_in_the_lowest_row_there_is) {
+    // (A skin's `row` is 8 or more, whatever the font.)
+    for (const auto style : all_styles)
+        for (const int row : {8, 9, 12, 13, 14, 18, 24}) {
+            SCOPED_TRACE(std::to_string(static_cast<int>(style)) + " in a row of " +
+                         std::to_string(row));
+            bool on = false;
+            bench b([&] { return lamp(on, style); });
+            b.font.height = 16;
+            // (Letters that draw nothing: the shape alone is to say it.)
+            b.font.glyphs.assign(95, std::vector<std::uint8_t>(16, 0));
+            b.skin = ui::themed_skin(ui::default_theme());
+            b.skin.row = row;
+            b.lay_out();
+            const auto mark = b.set.find("Lamps")->mark;
+            const auto off = drawn(b, mark);
+            on = true;
+            b.lay_out();
+            EXPECT_NE(drawn(b, mark), off);
+        }
+}
+
+TEST(page_controls, a_very_narrow_pair_moves_to_the_edge_and_not_into_what_is_beside_it) {
+    bench b([] {
+        ui::control_page page;
+        page.toggle("Lamps", true,
+                    {.style = ui::toggle_style::pair, .at = render::rect{4, 4, 60, 24}});
+        return page;
+    });
+    b.skin.pad = 10;
+    b.lay_out();
+    const auto mark = b.set.find("Lamps")->mark;
+    EXPECT_GE(mark.x, 4);
+    EXPECT_LE(mark.x + mark.w, 4 + 60);
+}
+
+TEST(page_controls, the_words_of_a_pair_can_be_read_where_the_switchs_track_is_not_drawn) {
+    bench b([] { return lamp(true, ui::toggle_style::pair); });
+    b.font.height = 16;
+    b.font.glyphs.assign(95, std::vector<std::uint8_t>(16, 0xF8));
+    auto theme = ui::default_theme();
+    theme["switch_off"] = -1;
+    b.skin = ui::themed_skin(theme);
+    b.lay_out();
+    const auto seen = drawn(b, b.set.find("Lamps")->mark);
+    EXPECT_EQ(std::ranges::count(seen, 0), 0);
+    EXPECT_GT(std::ranges::count(seen, theme.at("row_focus")), 0);
+}

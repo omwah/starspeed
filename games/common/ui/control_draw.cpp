@@ -277,7 +277,9 @@ void control_set::draw(render::renderer& r, const content::font& font,
             case toggle_style::check:
                 edged(mark);
                 if (n.value && mark.h < 12) { // (too small for a tick)
-                    r.fill_rect({}, pen_of(ink), {mark.x + 3, mark.y + 3, mark.w - 6, mark.h - 6});
+                    const int in = mark.h < 8 ? 2 : 3; // (the smallest is filled to its edge)
+                    r.fill_rect({}, pen_of(ink),
+                                {mark.x + in, mark.y + in, mark.w - 2 * in, mark.h - 2 * in});
                 } else if (n.value) {
                     // (A tick four units thick: a short stroke down, a long one up.)
                     const int left = mark.x + 4, foot = mark.y + mark.h - 8;
@@ -301,9 +303,11 @@ void control_set::draw(render::renderer& r, const content::font& font,
             }
             case toggle_style::pair: {
                 const int cell = mark.w / 2;
-                // (The words of the filled side are in the colour of a switch's empty track.)
-                const int ground =
-                    std::max(0, part("toggle_track", control_state::normal).fill.value_or(0));
+                // (The words of the filled side are in the colour of a switch's empty track, or of
+                // the row where a theme has that not drawn.)
+                int ground = part("toggle_track", control_state::normal).fill.value_or(-1);
+                if (ground < 0)
+                    ground = std::max(0, look.fill.value_or(0));
                 for (int i = 0; i < 2; ++i) {
                     const render::rect one{mark.x + i * cell, mark.y, cell, mark.h};
                     const std::string_view word = i ? "On" : "Off";
