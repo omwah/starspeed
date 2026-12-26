@@ -923,13 +923,18 @@ ends in `.mp4`, `.mkv` or `.mov`. The video is 1080p at 60 frames a second unles
   heard, for nothing plays when the scene starts alone.
 - **Where the scene waits for the player**, the video holds what is shown long enough to read it (2 seconds and
   1 second for every 15 letters, 10 seconds at the most), then goes on. `--answers` says the answers taken.
-- **A scene that never ends** is stopped after 20 minutes. `--ticks N` stops it after N ticks (70 a second).
+- **A scene that never ends** is stopped after 20 minutes. `--ticks N` stops it after N ticks (70 a second), 6
+  hours at the most.
+- **The player's settings** choose the sound device only: the video is drawn by the graphics card where there is
+  one (only `--renderer`, `--software` or their variables say otherwise) and runs at the game's own speed.
+- **No file is written** where the scene's script fails, or where the program is stopped before the video is done.
 
 A file ending in `.png` is one picture instead: of the tick `--shot-tick`, in the size asked for, drawn by the
-graphics card where there is one.
+graphics card where there is one. It shows the same moment as `--shot` does: its choices are answered at once by
+`--answers`, and nothing is pressed for the player.
 
 In the studio, `scene.video scene=<name> out=FILE.mp4` does the same (with `size=`, `fps=`, `args=` and
-`answers=`), as does the window's **Make a video** button in a scene's workspace.
+`answers=`; `scene.video_start` for one not waited for), as does the window's **Make a video** button in a scene's workspace.
 
 ## No limits but technical ceilings
 

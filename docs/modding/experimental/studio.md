@@ -58,6 +58,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `encounter.list`, `encounter.show` and the others | the [encounters](#encounters) |
 | `body.list`, `body.move`, `body.reset` | where a system's [bodies](#where-a-systems-bodies-stand) stand |
 | `scene.video` | a [video](scenes-3d.md#making-a-video-of-a-scene) of a 3D scene with its sound: `scene=`, `out=`, `size=`, `fps=`, `args=`, `answers=` (needs FFmpeg) |
+| `scene.video_start`, `scene.video_status`, `scene.video_stop` | the same video started and left to be made, in a studio that stays open (`agent`, `session`): `start` takes what `scene.video` takes and answers with a `job` number; `status job=` says `making`, `done`, `failed` or `stopped`; `stop job=` gives it up. The videos end with the studio |
 | `history`, `undo`, `redo`, `save`, `discard` | the changes made |
 
 The pictures and the log are made by `starspeed` itself (the one beside `starspeed-studio`, or `--game`), with no
