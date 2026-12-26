@@ -41,7 +41,7 @@ void warn(const std::string& words) {
 }
 
 void heading(const std::string& words) {
-    ImGui::Dummy(ImVec2(0, 4));
+    ImGui::Dummy(px(0, 4));
     ImGui::SeparatorText(words.c_str());
 }
 
@@ -256,10 +256,11 @@ void room_view::play_in_game() {
 
 void room_view::arrange(ImGuiID space, ImVec2 size) {
     ImGuiID middle = space;
-    const ImGuiID left =
-        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, 250 / size.x, nullptr, &middle);
-    const ImGuiID right =
-        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, 372 / (size.x - 250), nullptr, &middle);
+    const ImGuiID left = ImGui::DockBuilderSplitNode(
+        middle, ImGuiDir_Left, panel_px(250, size.x) / size.x, nullptr, &middle);
+    const ImGuiID right = ImGui::DockBuilderSplitNode(
+        middle, ImGuiDir_Right, panel_px(372, size.x) / (size.x - panel_px(250, size.x)), nullptr,
+        &middle);
     ImGui::DockBuilderDockWindow(panel("things").c_str(), left);
     ImGui::DockBuilderDockWindow(panel("room").c_str(), middle);
     ImGui::DockBuilderDockWindow(panel("room_inspector").c_str(), right);
@@ -272,7 +273,7 @@ void room_view::frame() {
 }
 
 void room_view::things_panel() {
-    ImGui::Begin(panel("things").c_str());
+    ImGui::Begin(panel("things").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     ImGui::SetNextItemWidth(-1);
     std::string room = room_;
     if (combo("##room", room, rooms_) && room != room_)
@@ -291,9 +292,9 @@ void room_view::things_panel() {
             if (ImGui::Selectable((name + "##" + id).c_str(), !chosen_entry_ && chosen_ == id))
                 select(id);
             if (!note.empty()) {
-                ImGui::SameLine(
-                    std::max(ImGui::CalcTextSize(name.c_str()).x + 16,
-                             ImGui::GetWindowWidth() - ImGui::CalcTextSize(note.c_str()).x - 14));
+                ImGui::SameLine(std::max(ImGui::CalcTextSize(name.c_str()).x + px(16),
+                                         ImGui::GetWindowWidth() -
+                                             ImGui::CalcTextSize(note.c_str()).x - px(14)));
                 ImGui::TextUnformatted(note.c_str());
             }
             if (one.contains("warning"))
@@ -307,7 +308,7 @@ void room_view::things_panel() {
                 chosen_entry_ = true;
             }
         }
-        ImGui::Dummy(ImVec2(0, 8));
+        ImGui::Dummy(px(0, 8));
         if (ImGui::Button(tr("rooms.add_thing").c_str(), ImVec2(-1, 0)))
             adding_ = true;
         if (ImGui::Button(tr("rooms.the_room").c_str(), ImVec2(-1, 0))) {
@@ -319,18 +320,18 @@ void room_view::things_panel() {
 }
 
 void room_view::picture_panel() {
-    ImGui::Begin(panel("room").c_str(), nullptr, ImGuiWindowFlags_NoScrollbar);
+    ImGui::Begin(panel("room").c_str(), nullptr, ImGuiWindowFlags_NoScrollWithMouse);
     if (info_.is_null()) {
         dim(room_.empty() ? tr("rooms.none") : trouble_);
         ImGui::End();
         return;
     }
     ImGui::Checkbox(tr("rooms.show_floor").c_str(), &show_floor_);
-    ImGui::SameLine();
+    same_line_if_fits(check_width(tr("rooms.show_things").c_str()));
     ImGui::Checkbox(tr("rooms.show_things").c_str(), &show_things_);
-    ImGui::SameLine();
+    same_line_if_fits(check_width(tr("rooms.show_hides").c_str()));
     ImGui::Checkbox(tr("rooms.show_hides").c_str(), &show_hides_);
-    ImGui::SameLine(0, 20);
+    same_line_if_fits(button_width(tr("rooms.show_click").c_str()), px(20));
     ImGui::BeginDisabled(chosen_.empty() || chosen_entry_);
     if (ImGui::Button(tr("rooms.show_click").c_str())) {
         clicked_picture_ = true;
@@ -338,7 +339,7 @@ void room_view::picture_panel() {
     }
     ImGui::EndDisabled();
     if (clicked_picture_) {
-        ImGui::SameLine();
+        same_line_if_fits(button_width(tr("rooms.show_room").c_str()));
         if (ImGui::Button(tr("rooms.show_room").c_str())) {
             clicked_picture_ = false;
             stale_ = true;
@@ -350,7 +351,8 @@ void room_view::picture_panel() {
         warn(trouble_);
     refresh_picture();
 
-    const ImVec2 room = ImGui::GetContentRegionAvail();
+    ImVec2 room = ImGui::GetContentRegionAvail();
+    room.y = std::max(room.y, px(120));
     const float scale = std::max(0.01f, std::min(room.x / space_.x, room.y / space_.y));
     const ImVec2 shown(space_.x * scale, space_.y * scale);
     const ImVec2 cursor = ImGui::GetCursorScreenPos();
@@ -372,7 +374,7 @@ void room_view::picture_panel() {
     // (A floor drawn in Tiled, or made by a generator, is changed there.)
     const auto near_point = [&](ImVec2 p) {
         const ImVec2 s = to_screen(p);
-        return std::abs(s.x - mouse.x) <= 7 && std::abs(s.y - mouse.y) <= 7;
+        return std::abs(s.x - mouse.x) <= hit(7) && std::abs(s.y - mouse.y) <= hit(7);
     };
 
     // ---- the floor and what hides ------------------------------------------------------------
@@ -380,11 +382,12 @@ void room_view::picture_panel() {
         std::vector<ImVec2> points;
         for (const auto& one : corners)
             points.push_back(to_screen(point_of(one)));
-        d->AddPolyline(points.data(), static_cast<int>(points.size()), ink, 2.0f,
+        d->AddPolyline(points.data(), static_cast<int>(points.size()), ink, px(2),
                        ImDrawFlags_Closed);
         if (editable)
             for (const auto& p : points)
-                d->AddRectFilled(ImVec2(p.x - 3, p.y - 3), ImVec2(p.x + 3, p.y + 3), ink);
+                d->AddRectFilled(ImVec2(p.x - px(3), p.y - px(3)), ImVec2(p.x + px(3), p.y + px(3)),
+                                 ink);
     };
     json walkable = set.value("walkable", json::array());
     json behinds = set.value("walk_behinds", json::array());
@@ -416,9 +419,9 @@ void room_view::picture_panel() {
     bool under_entry = false;
     const auto label = [&](ImVec2 at, const std::string& words, ImU32 ink) {
         const ImVec2 size = ImGui::CalcTextSize(words.c_str());
-        d->AddRectFilled(at, ImVec2(at.x + size.x + 8, at.y + size.y + 2), faded(colour::back, .8f),
-                         3);
-        d->AddText(ImVec2(at.x + 4, at.y + 1), ink, words.c_str());
+        d->AddRectFilled(at, ImVec2(at.x + size.x + px(8), at.y + size.y + px(2)),
+                         faded(colour::back, .8f), px(3));
+        d->AddText(ImVec2(at.x + px(4), at.y + px(1)), ink, words.c_str());
     };
     if (show_things_)
         for (const auto& one : info_["things"]) {
@@ -454,7 +457,7 @@ void room_view::picture_panel() {
                 low = ImVec2(at.x - w, at.y - w * 3);
                 high = ImVec2(at.x + w, at.y);
             }
-            d->AddRect(to_screen(low), to_screen(high), ink, 3.0f, 0, picked ? 2.0f : 1.0f);
+            d->AddRect(to_screen(low), to_screen(high), ink, px(3), 0, px(picked ? 2.0f : 1.0f));
             if (picked ||
                 (here.x >= low.x && here.x <= high.x && here.y >= low.y && here.y <= high.y))
                 label(to_screen(low), record.value("name", id), ink);
@@ -466,14 +469,14 @@ void room_view::picture_panel() {
             const bool box = record.contains("area") && record["area"].contains("box");
             if (box && can) {
                 const ImVec2 corner = to_screen(high);
-                d->AddRectFilled(ImVec2(corner.x - 5, corner.y - 5),
-                                 ImVec2(corner.x + 5, corner.y + 5), colour::cream);
+                d->AddRectFilled(ImVec2(corner.x - px(5), corner.y - px(5)),
+                                 ImVec2(corner.x + px(5), corner.y + px(5)), colour::cream);
             }
             if (record.contains("walk_to")) {
                 const ImVec2 stand = to_screen(point_of(record["walk_to"]));
-                d->AddEllipse(stand, ImVec2(14, 6), colour::teal, 0, 0, 2);
-                d->AddCircleFilled(stand, 3, colour::teal);
-                label(ImVec2(stand.x + 16, stand.y - 8), tr("rooms.stands"), colour::teal);
+                d->AddEllipse(stand, px(14, 6), colour::teal, 0, 0, px(2));
+                d->AddCircleFilled(stand, px(3), colour::teal);
+                label(ImVec2(stand.x + px(16), stand.y - px(8)), tr("rooms.stands"), colour::teal);
             }
             if (pressed && !adding_ && can) {
                 if (record.contains("walk_to") && near_point(point_of(record["walk_to"])))
@@ -498,10 +501,11 @@ void room_view::picture_panel() {
         if (picked && drag_ == drag::entry)
             at = point_of(dragged_["at"]);
         const ImVec2 s = to_screen(at);
-        d->AddTriangleFilled(ImVec2(s.x, s.y), ImVec2(s.x - 7, s.y - 12), ImVec2(s.x + 7, s.y - 12),
+        d->AddTriangleFilled(ImVec2(s.x, s.y), ImVec2(s.x - px(7), s.y - px(12)),
+                             ImVec2(s.x + px(7), s.y - px(12)),
                              picked ? colour::cream : colour::sound);
         if (picked || near_point(at))
-            label(ImVec2(s.x + 8, s.y - 16), id, colour::sound);
+            label(ImVec2(s.x + px(8), s.y - px(16)), id, colour::sound);
         if (near_point(at))
             under = id, under_entry = true;
         if (picked && pressed && editable && near_point(at) && !adding_) {
@@ -589,7 +593,7 @@ void room_view::picture_panel() {
                             hole[drag_corner_] = placed;
             }
         } else if (drag_ == drag::new_box) {
-            d->AddRect(to_screen(drag_from_), mouse, colour::cream, 0.0f, 0, 2.0f);
+            d->AddRect(to_screen(drag_from_), mouse, colour::cream, 0.0f, 0, px(2));
         }
         if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
             const drag done = drag_;
@@ -643,7 +647,7 @@ bool room_view::steps_editor(json& steps, const std::string& clicked) {
         ImGui::PushID(static_cast<int>(i));
         ImGui::Separator();
         std::string kind = step.value("do", std::string("say"));
-        ImGui::SetNextItemWidth(-40);
+        ImGui::SetNextItemWidth(-px(40));
         if (combo("##do", kind, step_kinds, "step.")) {
             step = json{{"do", kind}};
             if (kind == "say")
@@ -850,7 +854,7 @@ void room_view::thing_inspector(const json& one) {
             change("room.click", {{"room", room_}, {"id", id}, {"steps", steps_}});
         ImGui::PopID();
     }
-    ImGui::Dummy(ImVec2(0, 10));
+    ImGui::Dummy(px(0, 10));
     ImGui::BeginDisabled(!can);
     if (ImGui::Button(tr("rooms.remove").c_str()) &&
         change("room.remove_thing", {{"room", room_}, {"id", id}}))
@@ -984,7 +988,7 @@ void room_view::room_inspector() {
         triggers_.push_back({{"when", "enter"}, {"steps", json::array()}});
         write = true;
     }
-    ImGui::SameLine();
+    same_line_if_fits(button_width(tr("rooms.add_every").c_str()));
     if (ImGui::Button(tr("rooms.add_every").c_str())) {
         triggers_.push_back({{"when", "every"}, {"ticks", 700}, {"steps", json::array()}});
         write = true;
@@ -995,7 +999,7 @@ void room_view::room_inspector() {
 
     heading(tr("rooms.copy"));
     ImGui::InputTextWithHint("##copy", tr("rooms.copy_hint").c_str(), &copy_name_);
-    ImGui::SameLine();
+    same_line_if_fits(button_width(tr("rooms.copy_button").c_str()));
     if (ImGui::Button(tr("rooms.copy_button").c_str()) &&
         change("room.copy", {{"room", room_}, {"to", copy_name_}})) {
         const auto name = copy_name_;
@@ -1006,9 +1010,9 @@ void room_view::room_inspector() {
 }
 
 void room_view::inspector_panel() {
-    ImGui::Begin(panel("room_inspector").c_str());
+    ImGui::Begin(panel("room_inspector").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     if (info_.is_object()) {
-        ImGui::PushItemWidth(-110);
+        item_width_beside(110);
         // (Copies: a change reads the room again while the panel is drawn.)
         if (const json* one = chosen_entry_ ? entry(chosen_) : thing(chosen_)) {
             const json held = *one;

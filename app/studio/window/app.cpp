@@ -523,13 +523,50 @@ void app::close_asked() {
         open_ = false;
 }
 
+void app::start_size(int percent, int display, std::filesystem::path keep) {
+    size_ = wanted_size_ = percent;
+    display_size_ = display;
+    size_kept_in_ = std::move(keep);
+}
+
+void app::choose_size(std::optional<int> percent) {
+    wanted_size_ = percent.value_or(display_size_);
+    say(tr("hint.size", {std::to_string(wanted_size_)}));
+    if (size_kept_in_.empty())
+        return;
+    if (const auto kept = write_interface_size(size_kept_in_, percent); !kept)
+        tell(kept.error().message);
+}
+
+/// Takes the size chosen, between two frames: nothing drawn is left with half of each.
+void app::apply_size() {
+    if (wanted_size_ == size_)
+        return;
+    const float width = ImGui::GetMainViewport()->Size.x;
+    const float was = static_cast<float>(size_) / 100, now = static_cast<float>(wanted_size_) / 100;
+    set_style(wanted_size_);
+    widen_panels(panel_factor(now, width) / panel_factor(was, width));
+    zoom_ *= now / was;
+    top_height_ = hint_height_ = 0;
+    size_ = wanted_size_;
+}
+
 void app::keys() {
     const ImGuiIO& io = ImGui::GetIO();
-    if (io.WantTextInput)
-        return;
     const auto pressed = [](ImGuiKeyChord chord) {
         return ImGui::Shortcut(chord, ImGuiInputFlags_RouteGlobal);
     };
+    // (The size is changed while something is typed too.)
+    if (pressed(ImGuiMod_Ctrl | ImGuiKey_Equal) ||
+        pressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Equal) ||
+        pressed(ImGuiMod_Ctrl | ImGuiKey_KeypadAdd))
+        choose_size(next_interface_size(wanted_size_, 1));
+    if (pressed(ImGuiMod_Ctrl | ImGuiKey_Minus) || pressed(ImGuiMod_Ctrl | ImGuiKey_KeypadSubtract))
+        choose_size(next_interface_size(wanted_size_, -1));
+    if (pressed(ImGuiMod_Ctrl | ImGuiKey_0) || pressed(ImGuiMod_Ctrl | ImGuiKey_Keypad0))
+        choose_size(std::nullopt);
+    if (io.WantTextInput)
+        return;
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_S))
         save();
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_Z))
@@ -586,6 +623,7 @@ void app::frame() {
     }
     close_question();
     first_frame_ = false;
+    apply_size();
 }
 
 } // namespace starspeed::studio

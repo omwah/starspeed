@@ -179,7 +179,7 @@ void encounter_view::body_inspector() {
         ImGui::PopStyleColor();
     }
     ImGui::PushID(id.c_str());
-    ImGui::PushItemWidth(-190);
+    item_width_beside(190);
     ImGui::BeginDisabled(layout_->locked() || !bodies_editable());
     bool changed = typed(tr("layout.distance").c_str(), distance, "%.0f", body_edit_);
     changed |= typed(tr("layout.round").c_str(), bearing, "%.3f", body_edit_);
@@ -215,8 +215,7 @@ void encounter_view::body_inspector() {
 }
 
 void encounter_view::map_panel() {
-    ImGui::Begin(panel("map").c_str(), nullptr,
-                 ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::Begin(panel("map").c_str(), nullptr, ImGuiWindowFlags_NoScrollWithMouse);
     if (!system_.empty()) {
         // (Only the player's ship, where ships arrive, to judge the sun and worlds by.)
         layout_item own;

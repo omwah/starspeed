@@ -11,7 +11,8 @@ namespace starspeed::studio {
 
 namespace {
 
-constexpr float above_height = 170, side_height = 100, margin = 18, handle_size = 6;
+// (In the usual size's points.)
+constexpr float above_height = 170, side_height = 100, usual_margin = 18, usual_handle_size = 6;
 
 } // namespace
 
@@ -27,7 +28,7 @@ std::optional<path_edit> app::inspector_path(const json& clip, const json& movem
     if (path_drag_.clip != 0 && path_drag_.clip != id)
         path_drag_ = {};
     const auto model = movement_path(clip, movement);
-    ImGui::Dummy(ImVec2(0, 6));
+    ImGui::Dummy(px(0, 6));
     if (!model) {
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::faint), "%s",
                            tr("path.none").c_str());
@@ -40,6 +41,7 @@ std::optional<path_edit> app::inspector_path(const json& clip, const json& movem
 
     std::optional<path_edit> let_go;
     path_handles_.clear();
+    const float margin = px(usual_margin), handle_size = px(usual_handle_size);
     for (const bool side : {false, true}) {
         // The two axes seen: across and up the picture.
         const std::size_t across = side ? 1 : 0, upward = side ? 2 : 1;
@@ -48,8 +50,8 @@ std::optional<path_edit> app::inspector_path(const json& clip, const json& movem
                               : model->ship ? "path.ship_above"
                                             : "path.above")
                                .c_str());
-        const ImVec2 size(std::max(ImGui::GetContentRegionAvail().x, 60.0f),
-                          side ? side_height : above_height);
+        const ImVec2 size(std::max(ImGui::GetContentRegionAvail().x, px(60)),
+                          px(side ? side_height : above_height));
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         ImGui::InvisibleButton(side ? "##side" : "##above", size);
         const bool hovered = ImGui::IsItemHovered();
@@ -83,21 +85,21 @@ std::optional<path_edit> app::inspector_path(const json& clip, const json& movem
 
         ImDrawList* const d = ImGui::GetWindowDrawList();
         const ImVec2 far(origin.x + size.x, origin.y + size.y);
-        d->AddRectFilled(origin, far, colour::back, 4);
+        d->AddRectFilled(origin, far, colour::back, px(4));
         d->PushClipRect(origin, far, true);
         const ImVec2 t = at(middle);
         if (model->ship)
             // (Where the ship sets out from.)
-            d->AddCircle(t, 4, colour::craft, 0, 2);
+            d->AddCircle(t, px(4), colour::craft, 0, px(2));
         // The target, its nose ahead (from above: up; from the side: to the right).
         else if (side)
-            d->AddTriangleFilled(ImVec2(t.x + 9, t.y), ImVec2(t.x - 7, t.y - 5),
-                                 ImVec2(t.x - 7, t.y + 5), colour::craft);
+            d->AddTriangleFilled(ImVec2(t.x + px(9), t.y), ImVec2(t.x - px(7), t.y - px(5)),
+                                 ImVec2(t.x - px(7), t.y + px(5)), colour::craft);
         else
-            d->AddTriangleFilled(ImVec2(t.x, t.y - 9), ImVec2(t.x + 5, t.y + 7),
-                                 ImVec2(t.x - 5, t.y + 7), colour::craft);
+            d->AddTriangleFilled(ImVec2(t.x, t.y - px(9)), ImVec2(t.x + px(5), t.y + px(7)),
+                                 ImVec2(t.x - px(5), t.y + px(7)), colour::craft);
         for (std::size_t i = 0; i + 1 < plan.path.size(); ++i)
-            d->AddLine(at(plan.path[i]), at(plan.path[i + 1]), ink, 2);
+            d->AddLine(at(plan.path[i]), at(plan.path[i + 1]), ink, px(2));
         // What it looks at: a thin line from each end of its way.
         if (!model->ship && !plan.path.empty()) {
             if (plan.aims.empty()) {
@@ -113,11 +115,12 @@ std::optional<path_edit> app::inspector_path(const json& clip, const json& movem
             path_handles_[{handle, side}] = c;
             const ImVec2 mouse = ImGui::GetIO().MousePos;
             const bool under =
-                hovered && std::hypot(mouse.x - c.x, mouse.y - c.y) <= handle_size + 3;
+                hovered && std::hypot(mouse.x - c.x, mouse.y - c.y) <= hit(usual_handle_size + 3);
             const bool held =
                 path_drag_.clip == id && path_drag_.side == side && path_drag_.handle == handle;
             d->AddCircleFilled(c, handle_size, held || under ? colour::cream : ink);
-            d->AddText(ImVec2(c.x + handle_size + 2, c.y - 8), colour::text, handle.c_str());
+            d->AddText(ImVec2(c.x + handle_size + px(2), c.y - px(8)), colour::text,
+                       handle.c_str());
             if (under && path_drag_.clip == 0 && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
                 path_drag_ = {id, handle, side, scale, centre, json::object()};
         }

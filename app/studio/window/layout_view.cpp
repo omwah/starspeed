@@ -74,9 +74,17 @@ double round_step(double about) {
     return step;
 }
 
-void words(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text) {
-    d->AddText(ImVec2(at.x + 1, at.y + 1), colour::back, text.c_str());
-    d->AddText(at, ink, text.c_str());
+/// Words with a shadow, over several lines where they are wider than `wrap` (0: never).
+void words(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, float wrap = 0) {
+    d->AddText(nullptr, 0, ImVec2(at.x + 1, at.y + 1), colour::back, text.c_str(), nullptr, wrap);
+    d->AddText(nullptr, 0, at, ink, text.c_str(), nullptr, wrap);
+}
+
+/// Words over the bottom of a view from `at` to `end`, as many lines as they need.
+void words_below(ImDrawList* d, ImVec2 at, ImVec2 end, ImU32 ink, const std::string& text) {
+    const float wrap = std::max(end.x - at.x - px(16), px(40));
+    const float tall = ImGui::CalcTextSize(text.c_str(), nullptr, false, wrap).y;
+    words(d, ImVec2(at.x + px(8), end.y - tall - px(5)), ink, text, wrap);
 }
 
 bool near_to(ImVec2 a, ImVec2 b, float within) {
@@ -272,20 +280,20 @@ layout_edit layout_view::frame(const std::vector<layout_item>& items, const std:
     if (held_ >= static_cast<int>(items.size()))
         cancel();
 
-    now_ = mode_.value_or(ImGui::GetContentRegionAvail().x >= wide_enough ? mode::both
-                                                                          : mode::space);
+    now_ = mode_.value_or(ImGui::GetContentRegionAvail().x >= px(wide_enough) ? mode::both
+                                                                              : mode::space);
     bar();
     const ImVec2 left = ImGui::GetContentRegionAvail();
     marks_.clear();
     load(system);
 
-    constexpr float gap = 6;
+    const float gap = px(6);
     if (now_ == mode::space) {
         space(left, items, editable, chosen, out);
     } else if (now_ == mode::maps) {
         const float above = std::floor(left.y * .62f);
         map(0, ImVec2(left.x, above), items, editable, chosen, out);
-        map(1, ImVec2(left.x, std::max(60.0f, left.y - above - gap)), items, editable, chosen,
+        map(1, ImVec2(left.x, std::max(px(60), left.y - above - gap)), items, editable, chosen,
             out);
     } else {
         const float wide = std::floor(left.x * .62f);
@@ -296,26 +304,29 @@ layout_edit layout_view::frame(const std::vector<layout_item>& items, const std:
         ImGui::BeginGroup();
         const float above = std::floor(left.y * .58f);
         map(0, ImVec2(left.x - wide - gap, above), items, editable, chosen, out);
-        map(1, ImVec2(left.x - wide - gap, std::max(60.0f, left.y - above - gap)), items,
-            editable, chosen, out);
+        map(1, ImVec2(left.x - wide - gap, std::max(px(60), left.y - above - gap)), items, editable,
+            chosen, out);
         ImGui::EndGroup();
     }
     return out;
 }
 
 void layout_view::bar() {
+    bool first_pick = true;
     const auto pick = [&](const char* key, mode m) {
+        if (!first_pick)
+            same_line_if_fits(check_width(tr(key).c_str()));
+        first_pick = false;
         if (ImGui::RadioButton(tr(key).c_str(), now_ == m))
             mode_ = now_ = m;
-        ImGui::SameLine();
     };
     pick("layout.space", mode::space);
     pick("layout.maps", mode::maps);
     pick("layout.both", mode::both);
-    ImGui::SameLine(0, 14);
+    same_line_if_fits(button_width(tr("encounter.fit").c_str()), px(14));
     if (ImGui::Button(tr("encounter.fit").c_str()))
         fit();
-    ImGui::SameLine();
+    same_line_if_fits(check_width(tr("layout.lock").c_str()));
     ImGui::Checkbox(tr("layout.lock").c_str(), &locked_);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", tr("layout.lock_tip").c_str());
@@ -323,7 +334,7 @@ void layout_view::bar() {
         bool first = true;
         const auto button = [&](const char* key, view_from from) {
             if (!first)
-                ImGui::SameLine();
+                same_line_if_fits(button_width(tr(key).c_str()));
             first = false;
             if (ImGui::Button(tr(key).c_str()))
                 look(from);
@@ -340,18 +351,18 @@ void layout_view::bar() {
 void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool editable,
                         int& chosen, layout_edit& out) {
     const ImVec2 corner = ImGui::GetCursorScreenPos();
-    size.x = std::max(size.x, 64.0f);
-    size.y = std::max(size.y, 64.0f);
+    size.x = std::max(size.x, px(64));
+    size.y = std::max(size.y, px(64));
     ImGui::InvisibleButton("##space", size,
                            ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight |
                                ImGuiButtonFlags_MouseButtonMiddle);
     const bool hovered = ImGui::IsItemHovered(), activated = ImGui::IsItemActivated(),
                let_go = ImGui::IsItemDeactivated();
     ImDrawList* const d = ImGui::GetWindowDrawList();
-    d->AddRectFilled(corner, ImVec2(corner.x + size.x, corner.y + size.y), colour::back, 4);
+    d->AddRectFilled(corner, ImVec2(corner.x + size.x, corner.y + size.y), colour::back, px(4));
     const auto trouble = [&](const std::string& what) {
-        d->AddText(nullptr, 0, ImVec2(corner.x + 10, corner.y + 10), colour::amber, what.c_str(),
-                   nullptr, size.x - 20);
+        d->AddText(nullptr, 0, ImVec2(corner.x + px(10), corner.y + px(10)), colour::amber,
+                   what.c_str(), nullptr, size.x - px(20));
     };
     if (!scene_) {
         trouble(scene_trouble_);
@@ -436,7 +447,7 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
             b = b + (a - b) * ((near - db) / (da - db));
         const auto p = screen(a), q = screen(b);
         if (p && q)
-            d->AddLine(*p, *q, ink, thick);
+            d->AddLine(*p, *q, ink, px(thick));
     };
     d->PushClipRect(at, end, true);
 
@@ -462,7 +473,7 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
     grip on = grip::none;
     const auto handle_at = [&](grip what, int who, ImVec2 p, float within) {
         marks_.push_back({what, who, false, p});
-        if (near_to(mouse, p, within))
+        if (near_to(mouse, p, hit(within)))
             under = who, on = what;
     };
 
@@ -474,8 +485,8 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
             if (!c)
                 continue;
             const ImU32 ink = body_ink(worlds[i].id);
-            d->AddCircle(*c, 9, ink, 0, 2);
-            words(d, ImVec2(c->x + 12, c->y - 7), ink, body_words(worlds[i].id));
+            d->AddCircle(*c, px(9), ink, 0, px(2));
+            words(d, ImVec2(c->x + px(12), c->y - px(7)), ink, body_words(worlds[i].id));
             if (editable)
                 handle_at(grip::body, static_cast<int>(i), *c, 12);
         }
@@ -496,24 +507,25 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
         if (!seen)
             continue;
         const ImVec2 c(at.x + static_cast<float>(seen->x), at.y + static_cast<float>(seen->y));
-        const float r = std::max(9.0f, static_cast<float>(one.size * view.focal() / seen->depth));
+        const float r = std::max(px(9), static_cast<float>(one.size * view.focal() / seen->depth));
         if (picked)
-            d->AddCircle(c, r + 3, colour::cream, 0, 2);
-        if (who == 0 || one.wrong || r < 12)
-            d->AddCircle(c, r, ink, 0, 1.5f);
+            d->AddCircle(c, r + px(3), colour::cream, 0, px(2));
+        if (who == 0 || one.wrong || r < px(12))
+            d->AddCircle(c, r, ink, 0, px(1.5f));
         std::string label = (one.wrong ? "! " : "") + one.label;
         if (one.place[2] != 0)
             label += "  " + tr(one.place[2] > 0 ? "layout.up_by" : "layout.down_by",
                                {whole(std::abs(one.place[2]))});
-        words(d, ImVec2(c.x + std::min(r, 60.0f) * .7f + 6, c.y + 6),
+        words(d, ImVec2(c.x + std::min(r, px(60)) * .7f + px(6), c.y + px(6)),
               picked ? colour::cream : ink, label);
         // Its nose.
         if (const auto tip = screen(p + layout::nose(degrees(one.heading), degrees(one.pitch)) *
                                             std::max(one.size * 1.6, 400.0)))
-            d->AddLine(c, *tip, ink, 2);
+            d->AddLine(c, *tip, ink, px(2));
         // (A ship that stays where it is takes no hold from a world behind it.)
         if (!ships_fixed_)
-            handle_at(grip::move, who, c, std::min(r, 40.0f));
+            // (`handle_at` takes a usual size's reach.)
+            handle_at(grip::move, who, c, std::min(r, px(40)) / std::max(ui_scale(), 1.0f));
     }
 
     // The handles of the ship chosen.
@@ -524,7 +536,8 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
         const vec3 p = at_of(one);
         if (const auto seen = view.project(p)) {
             const ImVec2 c(at.x + static_cast<float>(seen->x), at.y + static_cast<float>(seen->y));
-            const double ring = 64 * seen->depth / view.focal(); // (64 points, at any zoom)
+            // (64 points of the usual size, at any zoom.)
+            const double ring = static_cast<double>(px(64)) * seen->depth / view.focal();
             const double h = degrees(one.heading);
             // Turning: a level ring with a knob where the nose is.
             for (int a = 0; a < 360; a += 10)
@@ -535,31 +548,32 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
                 line(p + layout::nose(h, a) * (ring * 1.5),
                      p + layout::nose(h, a + 10) * (ring * 1.5), faded(colour::words, .7f), 1.5f);
             if (const auto k = screen(p + layout::nose(h, 0) * ring)) {
-                d->AddCircleFilled(*k, 7, colour::camera);
-                d->AddCircle(*k, 7, colour::back);
+                d->AddCircleFilled(*k, px(7), colour::camera);
+                d->AddCircle(*k, px(7), colour::back);
                 handle_at(grip::heading, main, *k, 10);
             }
             if (const auto k = screen(p + layout::nose(h, degrees(one.pitch)) * (ring * 1.5))) {
-                d->AddRectFilled(ImVec2(k->x - 6, k->y - 6), ImVec2(k->x + 6, k->y + 6),
-                                 colour::words, 2);
+                d->AddRectFilled(ImVec2(k->x - px(6), k->y - px(6)),
+                                 ImVec2(k->x + px(6), k->y + px(6)), colour::words, px(2));
                 handle_at(grip::pitch, main, *k, 10);
             }
             // Up and down: a double arrow above the ship.
-            const ImVec2 a(c.x, c.y - 52);
-            d->AddLine(c, ImVec2(a.x, a.y + 14), faded(colour::cream, .6f));
-            d->AddRectFilled(ImVec2(a.x - 9, a.y - 15), ImVec2(a.x + 9, a.y + 15),
-                             faded(colour::back, .85f), 4);
-            d->AddTriangleFilled(ImVec2(a.x, a.y - 13), ImVec2(a.x - 7, a.y - 3),
-                                 ImVec2(a.x + 7, a.y - 3), colour::cream);
-            d->AddTriangleFilled(ImVec2(a.x, a.y + 13), ImVec2(a.x + 7, a.y + 3),
-                                 ImVec2(a.x - 7, a.y + 3), colour::cream);
+            const ImVec2 a(c.x, c.y - px(52));
+            d->AddLine(c, ImVec2(a.x, a.y + px(14)), faded(colour::cream, .6f));
+            d->AddRectFilled(ImVec2(a.x - px(9), a.y - px(15)), ImVec2(a.x + px(9), a.y + px(15)),
+                             faded(colour::back, .85f), px(4));
+            d->AddTriangleFilled(ImVec2(a.x, a.y - px(13)), ImVec2(a.x - px(7), a.y - px(3)),
+                                 ImVec2(a.x + px(7), a.y - px(3)), colour::cream);
+            d->AddTriangleFilled(ImVec2(a.x, a.y + px(13)), ImVec2(a.x + px(7), a.y + px(3)),
+                                 ImVec2(a.x - px(7), a.y + px(3)), colour::cream);
             handle_at(grip::raise, main, a, 14);
         }
     }
-    words(d, ImVec2(at.x + 8, at.y + 6), colour::dim,
-          seat_ ? tr("layout.seat_words") : tr("layout.grid_words", {whole(step)}));
-    words(d, ImVec2(at.x + 8, end.y - 20), colour::dim,
-          tr(editable && !ships_fixed_ ? "layout.space_hint" : "layout.space_hint_read"));
+    words(d, ImVec2(at.x + px(8), at.y + px(6)), colour::dim,
+          seat_ ? tr("layout.seat_words") : tr("layout.grid_words", {whole(step)}),
+          std::max(end.x - at.x - px(16), px(40)));
+    words_below(d, at, end, colour::dim,
+                tr(editable && !ships_fixed_ ? "layout.space_hint" : "layout.space_hint_read"));
     if (grip_ == grip::none && hovered) {
         if (on == grip::raise)
             ImGui::SetTooltip("%s", tr("layout.raise_tip").c_str());
@@ -644,7 +658,7 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
             } else {
                 // The angle whose knob is nearest the pointer; of two as near, the one nearer
                 // to what it was.
-                const double ring = 64 * depth / view.focal();
+                const double ring = static_cast<double>(px(64)) * depth / view.focal();
                 const bool heading = grip_ == grip::heading;
                 double best = 1e30;
                 const int was = angle_;
@@ -696,7 +710,7 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
                                         layout::from_front};
     const auto name =
         m.free ? tr("layout.any_angle") : tr(names[static_cast<std::size_t>(m.from)]);
-    ImGui::SetNextItemWidth(120);
+    ImGui::SetNextItemWidth(px(120));
     if (ImGui::BeginCombo("##from", name.c_str())) {
         for (int i = 0; i < 3; ++i)
             if (ImGui::Selectable(tr(names[i]).c_str(),
@@ -713,11 +727,11 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
         }
         ImGui::EndCombo();
     }
-    ImGui::SameLine();
+    same_line_if_fits(button_width(tr("layout.everything").c_str()));
     const bool everything = ImGui::Button(tr("layout.everything").c_str());
     if (m.free) {
         float t = static_cast<float>(m.plane.turn), l = static_cast<float>(m.plane.tilt);
-        const float wide = std::max(60.0f, (size.x - 90) / 2);
+        const float wide = std::max(px(60), (size.x - px(90)) / 2);
         ImGui::SetNextItemWidth(wide);
         if (ImGui::SliderFloat((tr("layout.turn") + "##turn").c_str(), &t, -180, 180, "%.0f"))
             m.plane.turn = t;
@@ -726,8 +740,8 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
         if (ImGui::SliderFloat((tr("layout.tilt") + "##tilt").c_str(), &l, 0, 90, "%.0f"))
             m.plane.tilt = l;
     }
-    size.y = std::max(40.0f, size.y - (ImGui::GetCursorPosY() - began));
-    size.x = std::max(size.x, 64.0f);
+    size.y = std::max(px(40), size.y - (ImGui::GetCursorPosY() - began));
+    size.x = std::max(size.x, px(64));
     const ImVec2 at = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton("##map", size,
                            ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight |
@@ -778,10 +792,10 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
 
     ImDrawList* const d = ImGui::GetWindowDrawList();
     const ImVec2 end(at.x + size.x, at.y + size.y);
-    d->AddRectFilled(at, end, colour::back, 4);
+    d->AddRectFilled(at, end, colour::back, px(4));
     d->PushClipRect(at, end, true);
     // a grid of round distances, about 80 points apart
-    const double step = round_step(70 / m.scale);
+    const double step = round_step(px(70) / m.scale);
     for (int axis = 0; axis < 2; ++axis) {
         const double middle = layout::dot(m.middle, axis == 0 ? right : up);
         const double half = (axis == 0 ? size.x : size.y) / 2 / m.scale;
@@ -794,7 +808,8 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
                 d->AddLine(ImVec2(at.x, centre.y - off), ImVec2(end.x, centre.y - off), ink);
         }
     }
-    words(d, ImVec2(at.x + 8, at.y + 6), colour::faint, tr("layout.map_grid", {distance_words(step)}));
+    words(d, ImVec2(at.x + px(8), at.y + px(6)), colour::faint,
+          tr("layout.map_grid", {distance_words(step)}));
 
     const ImVec2 mouse = io.MousePos;
     int under = -1, under_body = -1;
@@ -805,33 +820,35 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
     for (std::size_t i = 0; i < worlds.size(); ++i) {
         const auto& b = worlds[i];
         ImVec2 c = screen(at_of(b));
-        const bool off =
-            c.x < at.x + 10 || c.x > end.x - 10 || c.y < at.y + 10 || c.y > end.y - 10;
+        const bool off = c.x < at.x + px(10) || c.x > end.x - px(10) || c.y < at.y + px(10) ||
+                         c.y > end.y - px(10);
         const ImU32 ink = body_ink(b.id);
         if (off) {
             const float dx = c.x - centre.x, dy = c.y - centre.y;
-            const float k = std::min((size.x / 2 - 12) / std::max(std::abs(dx), 1e-3f),
-                                     (size.y / 2 - 12) / std::max(std::abs(dy), 1e-3f));
+            const float k = std::min((size.x / 2 - px(12)) / std::max(std::abs(dx), 1e-3f),
+                                     (size.y / 2 - px(12)) / std::max(std::abs(dy), 1e-3f));
             c = ImVec2(centre.x + dx * k, centre.y + dy * k);
             const float length = std::max(std::hypot(dx, dy), 1e-3f);
             const ImVec2 u(dx / length, dy / length);
-            d->AddTriangleFilled(ImVec2(c.x + u.x * 9, c.y + u.y * 9),
-                                 ImVec2(c.x - u.y * 6, c.y + u.x * 6),
-                                 ImVec2(c.x + u.y * 6, c.y - u.x * 6), ink);
+            d->AddTriangleFilled(ImVec2(c.x + u.x * px(9), c.y + u.y * px(9)),
+                                 ImVec2(c.x - u.y * px(6), c.y + u.x * px(6)),
+                                 ImVec2(c.x + u.y * px(6), c.y - u.x * px(6)), ink);
         } else {
-            const float r = std::max(6.0f, static_cast<float>(b.radius * m.scale));
-            d->AddCircle(c, r, ink, 0, locked_ ? 2.0f : 3.0f);
+            const float r = std::max(px(6), static_cast<float>(b.radius * m.scale));
+            d->AddCircle(c, r, ink, 0, px(locked_ ? 2.0f : 3.0f));
             if (number == 0)
                 marks_.push_back({grip::body, static_cast<int>(i), true, c});
-            if (!locked_ && near_to(mouse, c, std::min(std::max(r, 9.0f), 40.0f)))
+            if (!locked_ && near_to(mouse, c, std::min(std::max(r, hit(9)), px(40))))
                 under_body = static_cast<int>(i);
         }
         const std::string label =
             body_words(b.id) + "  " +
             distance_words(layout::length(at_of(b) - at_of(shown.front())));
         const ImVec2 text = ImGui::CalcTextSize(label.c_str());
-        ImVec2 where(std::clamp(c.x + 10, at.x + 4, std::max(at.x + 4, end.x - text.x - 4)),
-                     std::clamp(c.y - 7, at.y + 22, std::max(at.y + 22, end.y - text.y - 22)));
+        ImVec2 where(
+            std::clamp(c.x + px(10), at.x + px(4), std::max(at.x + px(4), end.x - text.x - px(4))),
+            std::clamp(c.y - px(7), at.y + px(22),
+                       std::max(at.y + px(22), end.y - text.y - px(22))));
         const float way = where.y > centre.y ? -1.0f : 1.0f;
         for (std::size_t k = 0; k < written.size(); ++k)
             for (const auto& r : written)
@@ -847,21 +864,22 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
         const int who = static_cast<int>(i);
         const auto& one = shown[i];
         const ImVec2 c = screen(at_of(one));
-        const float r = std::max(4.0f, static_cast<float>(one.size * m.scale));
+        const float r = std::max(px(4), static_cast<float>(one.size * m.scale));
         const ImU32 ink = one.wrong ? colour::bad : one.ink;
         const bool picked = picked_.contains(who);
         d->AddCircleFilled(c, r, faded(ink, .28f), 0);
-        d->AddCircle(c, r, ink, 0, picked ? 3.0f : 1.5f);
+        d->AddCircle(c, r, ink, 0, px(picked ? 3.0f : 1.5f));
         if (one.wrong) // (not by colour alone)
-            d->AddText(ImVec2(c.x - 3, c.y - 7), colour::cream, "!");
+            d->AddText(ImVec2(c.x - px(3), c.y - px(7)), colour::cream, "!");
         const vec3 n = layout::nose(degrees(one.heading), degrees(one.pitch));
         const auto nx = static_cast<float>(layout::dot(n, right)),
                    ny = static_cast<float>(layout::dot(n, up));
-        const float length = std::max(r + 14, 20.0f);
+        const float length = std::max(r + px(14), px(20));
         const ImVec2 tip(c.x + nx * length, c.y - ny * length);
-        d->AddLine(c, tip, ink, 2);
-        d->AddCircleFilled(tip, who == chosen && turns ? 5.0f : 2.5f, ink);
-        words(d, ImVec2(c.x + r + 4, c.y + 2), picked ? colour::cream : colour::dim, one.label);
+        d->AddLine(c, tip, ink, px(2));
+        d->AddCircleFilled(tip, px(who == chosen && turns ? 5.0f : 2.5f), ink);
+        words(d, ImVec2(c.x + r + px(4), c.y + px(2)), picked ? colour::cream : colour::dim,
+              one.label);
         if (number == 0) {
             marks_.push_back({grip::move, who, true, c});
             if (who == chosen && turns)
@@ -869,17 +887,17 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
         }
         if (ships_fixed_)
             continue;
-        if (near_to(mouse, c, std::max(r, 9.0f)))
+        if (near_to(mouse, c, std::max(r, hit(9))))
             under = who, on_tip = false;
-        else if (turns && who == chosen && near_to(mouse, tip, 8))
+        else if (turns && who == chosen && near_to(mouse, tip, hit(8)))
             under = who, on_tip = true;
     }
     if (grip_ == grip::box && pane_ == number)
         d->AddRect(ImVec2(std::min(from_screen_.x, mouse.x), std::min(from_screen_.y, mouse.y)),
                    ImVec2(std::max(from_screen_.x, mouse.x), std::max(from_screen_.y, mouse.y)),
                    colour::cream);
-    words(d, ImVec2(at.x + 8, end.y - 20), colour::faint,
-          tr(editable && !ships_fixed_ ? "layout.map_hint" : "layout.map_hint_read"));
+    words_below(d, at, end, colour::faint,
+                tr(editable && !ships_fixed_ ? "layout.map_hint" : "layout.map_hint_read"));
     d->PopClipRect();
 
     if (hovered && io.MouseWheel != 0) {

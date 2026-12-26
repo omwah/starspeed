@@ -9,9 +9,11 @@
 #include "studio/core/json_edit.h"
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
 #include "studio/window/talk_stage.h"
+#include "studio/window/theme.h"
 #include "studio/window/window.h"
 #endif
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -55,6 +57,9 @@ constexpr std::string_view usage =
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
     "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
     "height=N).\n"
+    "scale=75, 100, 125, 150, 175 or 200 shows the whole interface at that per cent of its usual\n"
+    "size for this run. In the window, View > Interface size and Ctrl plus, Ctrl minus and Ctrl 0\n"
+    "change it and keep the choice.\n"
     "language=CODE shows the window in that language, from the file CODE.json; anything the file\n"
     "leaves out stays in English.\n"
     "A value that reads as JSON is taken so (7, [1,2], {\"fov\":40}), else as text.\n"
@@ -173,7 +178,18 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.width = static_cast<int>(number);
         else if (key == "height" && number >= 480 && number <= 8192)
             options.height = static_cast<int>(number);
-        else {
+        else if (key == "scale") {
+            if (std::ranges::find(studio::interface_sizes, number) ==
+                    studio::interface_sizes.end() ||
+                value != std::to_string(number)) {
+                std::fprintf(stderr,
+                             "starspeed-studio: scale=%s is not an interface size. It takes 75, "
+                             "100, 125, 150, 175 or 200, for example scale=150.\n",
+                             value.c_str());
+                return 2;
+            }
+            options.scale = static_cast<int>(number);
+        } else {
             std::fputs(usage.data(), stderr);
             return 2;
         }

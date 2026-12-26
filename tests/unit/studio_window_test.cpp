@@ -11,6 +11,7 @@
 #include "studio/window/layout_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
+#include "studio/window/theme.h"
 #include "studio/window/timeline.h"
 #include "temp_root.h"
 #include "wide/formats/png_read.h"
@@ -968,6 +969,128 @@ ImVec2 held(panels_alone& window, grip what, int who, bool map = false) {
     const auto at = window.panels->encounters()->layout().handle(what, who, map);
     EXPECT_TRUE(at) << "no handle of kind " << static_cast<int>(what) << " for " << who;
     return at.value_or(ImVec2(0, 0));
+}
+
+/// What of the window's panels is cut off: a panel that cannot be scrolled the way its things go
+/// past its edge.
+std::string cut_off() {
+    std::string out;
+    for (const ImGuiWindow* one : GImGui->Windows) {
+        if (!one->WasActive || one->Hidden || (one->Flags & ImGuiWindowFlags_ChildWindow))
+            continue;
+        const float wide = one->ContentSize.x + 2 * one->WindowPadding.x;
+        const float tall = one->ContentSize.y + 2 * one->WindowPadding.y + one->TitleBarHeight;
+        if (!(one->Flags & ImGuiWindowFlags_HorizontalScrollbar) && wide > one->Size.x + 1)
+            out += std::string(one->Name) + " is " + std::to_string(wide - one->Size.x) +
+                   " too wide; ";
+        if ((one->Flags & ImGuiWindowFlags_NoScrollbar) && tall > one->Size.y + 1)
+            out += std::string(one->Name) + " is " + std::to_string(tall - one->Size.y) +
+                   " too tall; ";
+    }
+    return out;
+}
+
+void settle(panels_alone& window) {
+    for (int i = 0; i < 6; ++i)
+        window.frame();
+}
+
+void press(panels_alone& window, ImGuiKey key) {
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddKeyEvent(ImGuiMod_Ctrl, true);
+    io.AddKeyEvent(key, true);
+    window.frame();
+    io.AddKeyEvent(key, false);
+    io.AddKeyEvent(ImGuiMod_Ctrl, false);
+    window.frame();
+    window.frame();
+}
+
+TEST(StudioSize, TheStepsAndTheDisplaysSize) {
+    EXPECT_EQ(studio::next_interface_size(100, 1), 125);
+    EXPECT_EQ(studio::next_interface_size(100, -1), 75);
+    EXPECT_EQ(studio::next_interface_size(75, -1), 75);
+    EXPECT_EQ(studio::next_interface_size(200, 1), 200);
+    EXPECT_EQ(studio::size_for_display(0), 100);
+    EXPECT_EQ(studio::size_for_display(1), 100);
+    EXPECT_EQ(studio::size_for_display(1.5f), 150);
+    EXPECT_EQ(studio::size_for_display(3), 200);
+}
+
+TEST(StudioSize, TheChoiceIsKeptAndABadFileSaysWhatItMustBe) {
+    const auto dir = fresh("studio_size_kept");
+    auto read = studio::read_interface_size(dir);
+    ASSERT_TRUE(read);
+    EXPECT_FALSE(*read);
+    ASSERT_TRUE(studio::write_interface_size(dir, 75));
+    read = studio::read_interface_size(dir);
+    ASSERT_TRUE(read);
+    EXPECT_EQ(*read, 75);
+    ASSERT_TRUE(studio::write_interface_size(dir, std::nullopt));
+    read = studio::read_interface_size(dir);
+    ASSERT_TRUE(read);
+    EXPECT_FALSE(*read);
+    std::ofstream(dir / "interface.json") << R"({"interface_size": 110})";
+    const auto bad = studio::read_interface_size(dir);
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("with 75, 100, 125, 150, 175 or 200."), std::string::npos)
+        << bad.error().message;
+}
+
+TEST(StudioSize, TheKeysChangeItAndThePanelsAndTheChoiceIsKept) {
+    const auto work = fresh("studio_size_keys");
+    auto on = flying(work);
+    panels_alone window(on, 1600, 900);
+    window.panels->start_size(100, 100, work / "kept");
+    window.panels->open_scene("fly_by");
+    settle(window);
+    const auto width = [] {
+        return ImGui::FindWindowByName(studio::panel("inspector").c_str())->Size.x;
+    };
+    const float usual = width();
+    press(window, ImGuiKey_Equal);
+    press(window, ImGuiKey_Equal);
+    EXPECT_EQ(window.panels->size_shown(), 150);
+    EXPECT_EQ(ImGui::GetStyle().FontScaleMain, 1.5f);
+    settle(window);
+    EXPECT_GT(width(), usual * 1.4f);
+    auto kept = studio::read_interface_size(work / "kept");
+    ASSERT_TRUE(kept);
+    EXPECT_EQ(*kept, 150);
+    press(window, ImGuiKey_Minus);
+    EXPECT_EQ(window.panels->size_shown(), 125);
+    press(window, ImGuiKey_0);
+    EXPECT_EQ(window.panels->size_shown(), 100);
+    settle(window);
+    EXPECT_NEAR(width(), usual, 3);
+    kept = studio::read_interface_size(work / "kept");
+    ASSERT_TRUE(kept);
+    EXPECT_FALSE(*kept);
+}
+
+TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
+    auto on = flying(fresh("studio_size_clip"));
+    for (const auto& [width, height] : {std::pair{1280, 720}, std::pair{1600, 900}}) {
+        panels_alone window(on, width, height);
+        window.panels->open_scene("fly_by");
+        for (const int size : {75, 100, 150, 200}) {
+            SCOPED_TRACE(std::to_string(width) + " at " + std::to_string(size));
+            window.panels->choose_size(size);
+            window.panels->show_scene();
+            window.panels->select_member("clip:1");
+            settle(window);
+            EXPECT_EQ(cut_off(), "") << "scene";
+            window.panels->show_talk();
+            settle(window);
+            EXPECT_EQ(cut_off(), "") << "talk";
+            window.panels->open_room({});
+            settle(window);
+            EXPECT_EQ(cut_off(), "") << "room";
+            window.panels->open_encounter({});
+            settle(window);
+            EXPECT_EQ(cut_off(), "") << "encounter";
+        }
+    }
 }
 
 TEST(StudioLayout, TheShipsAreDrawnWithTheirModels) {

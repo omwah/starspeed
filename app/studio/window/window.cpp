@@ -102,7 +102,23 @@ int run_window(studio_session& on, const window_options& options) {
         layout.assign(name.begin(), name.end());
         io.IniFilename = layout.c_str();
     }
-    const fonts loaded = set_theme(data / "fonts");
+    // (The size chosen before; a picture of the window is the same on every machine.)
+    const int display =
+        shot ? 100 : size_for_display(SDL_GetDisplayContentScale(SDL_GetDisplayForWindow(window)));
+    std::filesystem::path keep;
+    std::optional<int> chosen;
+    std::string size_trouble;
+    if (!shot) {
+        keep = default_state_dir();
+        if (const auto read = read_interface_size(keep))
+            chosen = *read;
+        else
+            size_trouble = read.error().message;
+        if (!size_trouble.empty())
+            std::fprintf(stderr, "starspeed-studio: %s\n", size_trouble.c_str());
+    }
+    const int size = options.scale != 0 ? options.scale : chosen.value_or(display);
+    const fonts loaded = set_theme(data / "fonts", size);
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
@@ -117,6 +133,7 @@ int run_window(studio_session& on, const window_options& options) {
     {
         app panels(on, window, renderer, gpu);
         panels.font = loaded;
+        panels.start_size(size, display, keep);
         // (The first scene, else the one asked for.)
         std::string first = options.scene;
         if (first.empty()) {
@@ -136,6 +153,8 @@ int run_window(studio_session& on, const window_options& options) {
             panels.open_encounter(options.encounter, options.select);
         if (!language_trouble.empty())
             panels.tell(language_trouble);
+        if (!size_trouble.empty())
+            panels.tell(size_trouble);
 
         int frames = 0;
         while (panels.open()) {

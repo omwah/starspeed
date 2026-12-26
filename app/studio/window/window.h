@@ -22,6 +22,9 @@ struct window_options {
     std::string language = "en"; ///< the language of the window's words
     std::filesystem::path shot;  ///< draw the window into this .png with no window shown, and end
     int width = 1600, height = 900; ///< the window's size
+    /// The interface's size in per cent, for this run (0: the one chosen before, else the
+    /// display's own; a picture of the window is at 100).
+    int scale = 0;
 };
 
 /// Runs the window until it is closed. @return the program's exit status.

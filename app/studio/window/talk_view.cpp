@@ -292,10 +292,11 @@ void talk_view::frame() {
 
 void talk_view::arrange(ImGuiID space, ImVec2 size) {
     ImGuiID middle = space;
-    const ImGuiID left =
-        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, 270 / size.x, nullptr, &middle);
-    ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, 460 / (size.x - 270),
-                                                nullptr, &middle);
+    const ImGuiID left = ImGui::DockBuilderSplitNode(
+        middle, ImGuiDir_Left, panel_px(270, size.x) / size.x, nullptr, &middle);
+    ImGuiID right = ImGui::DockBuilderSplitNode(
+        middle, ImGuiDir_Right, panel_px(460, size.x) / (size.x - panel_px(270, size.x)), nullptr,
+        &middle);
     const ImGuiID bottom =
         ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .32f, nullptr, &middle);
     const ImGuiID under =
@@ -308,7 +309,7 @@ void talk_view::arrange(ImGuiID space, ImVec2 size) {
 }
 
 void talk_view::browser() {
-    ImGui::Begin(panel("talks").c_str());
+    ImGui::Begin(panel("talks").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     ImGui::SetNextItemWidth(-1);
     ImGui::InputTextWithHint("##find", tr("talk.find").c_str(), &find_);
     heading(app_.font, tr("talk.conversations"));
@@ -340,7 +341,7 @@ void talk_view::browser() {
     for (const auto& variable : shown_["variables"]) {
         const auto name = variable.get<std::string>();
         ImGui::PushID(name.c_str());
-        ImGui::SetNextItemWidth(52);
+        ImGui::SetNextItemWidth(px(52));
         std::string typed = values_.contains(name) ? values_[name] : std::string();
         if (ImGui::InputTextWithHint("##v", "0", &typed)) {
             values_[name] = typed;
@@ -385,7 +386,7 @@ void talk_view::browser() {
 
 /// The states as running text, with a mark where one caption ends and the next begins.
 void talk_view::lines() {
-    ImGui::Begin(panel("words").c_str());
+    ImGui::Begin(panel("words").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     dim(tr("talk.words_hint"));
     if (talk_)
         for (const auto& one : shown_["states"]) {
@@ -407,10 +408,10 @@ void talk_view::lines() {
             }
             const ImVec2 at = ImGui::GetCursorScreenPos();
             const float wide = ImGui::GetContentRegionAvail().x;
-            constexpr float names = 150, counts = 90;
-            const float room = std::max(wide - names - counts, 120.0f);
-            const float high =
-                ImGui::CalcTextSize(marked.c_str(), nullptr, false, room).y + 8;
+            const float names = std::min(px(150), wide * .35f),
+                        counts = std::min(px(90), wide * .25f);
+            const float room = std::max(wide - names - counts, px(60));
+            const float high = ImGui::CalcTextSize(marked.c_str(), nullptr, false, room).y + px(8);
             ImGui::PushID(name.c_str());
             if (ImGui::Selectable("##line", name == state_, 0, ImVec2(wide, high))) {
                 select(name);
@@ -418,12 +419,15 @@ void talk_view::lines() {
             }
             ImGui::PopID();
             ImDrawList* const d = ImGui::GetWindowDrawList();
-            d->AddRectFilled(ImVec2(at.x, at.y), ImVec2(at.x + 3, at.y + high - 4), colour::words);
-            d->AddText(ImVec2(at.x + 10, at.y + 2), colour::dim, name.c_str());
-            d->AddText(nullptr, 0, ImVec2(at.x + names, at.y + 2), colour::text, marked.c_str(),
+            d->AddRectFilled(ImVec2(at.x, at.y), ImVec2(at.x + px(3), at.y + high - px(4)),
+                             colour::words);
+            const ImVec4 of_name(at.x, at.y, at.x + names - px(6), at.y + high);
+            d->AddText(nullptr, 0, ImVec2(at.x + px(10), at.y + px(2)), colour::dim, name.c_str(),
+                       nullptr, 0, &of_name);
+            d->AddText(nullptr, 0, ImVec2(at.x + names, at.y + px(2)), colour::text, marked.c_str(),
                        nullptr, room);
             if (captions > 0)
-                d->AddText(ImVec2(at.x + wide - counts, at.y + 2),
+                d->AddText(ImVec2(at.x + wide - counts, at.y + px(2)),
                            captions > 3 ? colour::amber : colour::faint,
                            tr(captions == 1 ? "talk.caption_one" : "talk.caption_many",
                               {std::to_string(captions)})
@@ -459,7 +463,7 @@ void talk_view::refresh_picture() {
 }
 
 void talk_view::preview() {
-    ImGui::Begin(panel("call").c_str());
+    ImGui::Begin(panel("call").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     refresh_picture();
     if (!talk_) {
         ImGui::End();
@@ -483,7 +487,8 @@ void talk_view::preview() {
         dim(tr("talk.caption_of", {std::to_string(showing_.caption + 1),
                                    std::to_string(showing_.captions)}));
     }
-    const ImVec2 room = ImGui::GetContentRegionAvail();
+    ImVec2 room = ImGui::GetContentRegionAvail();
+    room.y = std::max(room.y, px(200));
     if (!stage_trouble_.empty()) {
         dim(stage_trouble_);
     } else if (picture_.held && room.x > 0) {
@@ -517,7 +522,7 @@ void talk_view::preview() {
 }
 
 void talk_view::inspector() {
-    ImGui::Begin(panel("line").c_str());
+    ImGui::Begin(panel("line").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     const json* const found = state(state_);
     if (!talk_ || !found) {
         dim(tr("talk.no_state"));
@@ -596,7 +601,7 @@ void talk_view::inspector() {
         ImGui::PushID(static_cast<int>(i));
         ImGui::TextColored(ink(colour::dim), "%s",
                            tr(line ? "talk.kind_line" : "talk.kind_button").c_str());
-        ImGui::SameLine(ImGui::GetContentRegionAvail().x - 24);
+        ImGui::SameLine(ImGui::GetContentRegionAvail().x - px(24));
         if (ImGui::SmallButton("x"))
             ask("talk.remove_answer", {{"state", state_}, {"answer", i}});
         if (ImGui::IsItemHovered())
@@ -641,11 +646,11 @@ void talk_view::inspector() {
         };
         if (ImGui::Button(tr("talk.add_line").c_str()))
             add("line");
-        ImGui::SameLine();
+        same_line_if_fits(button_width(tr("talk.add_button").c_str()));
         if (ImGui::Button(tr("talk.add_button").c_str()))
             add("button");
     }
-    ImGui::Dummy(ImVec2(0, 8));
+    ImGui::Dummy(px(0, 8));
     if (ImGui::Button(tr("talk.remove_state").c_str()))
         ask("talk.remove_state", {{"state", state_}});
     ImGui::End();

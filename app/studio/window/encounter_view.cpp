@@ -44,7 +44,7 @@ void coloured(ImU32 ink, const std::string& words) {
 }
 
 void heading(const std::string& words) {
-    ImGui::Dummy(ImVec2(0, 4));
+    ImGui::Dummy(px(0, 4));
     ImGui::SeparatorText(words.c_str());
 }
 
@@ -309,10 +309,11 @@ void encounter_view::try_it() {
 
 void encounter_view::arrange(ImGuiID space, ImVec2 size) {
     ImGuiID middle = space;
-    const ImGuiID left =
-        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, 232 / size.x, nullptr, &middle);
-    const ImGuiID right =
-        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, 380 / (size.x - 232), nullptr, &middle);
+    const ImGuiID left = ImGui::DockBuilderSplitNode(
+        middle, ImGuiDir_Left, panel_px(232, size.x) / size.x, nullptr, &middle);
+    const ImGuiID right = ImGui::DockBuilderSplitNode(
+        middle, ImGuiDir_Right, panel_px(380, size.x) / (size.x - panel_px(232, size.x)), nullptr,
+        &middle);
     ImGuiID bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .38f, nullptr, &middle);
     const ImGuiID picture =
         ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Left, .48f, nullptr, &bottom);
@@ -332,7 +333,7 @@ void encounter_view::frame() {
 }
 
 void encounter_view::list_panel() {
-    ImGui::Begin(panel("encounters").c_str());
+    ImGui::Begin(panel("encounters").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     for (const auto& one : names_)
         if (ImGui::Selectable(one.c_str(), system_.empty() && one == name_))
             open(one);
@@ -385,14 +386,14 @@ void encounter_view::list_panel() {
 void encounter_view::link_panel() {
     if (const json replaced = info_["replaced_by"]; replaced.is_string()) {
         const auto version = replaced.get<std::string>();
-        ImGui::Dummy(ImVec2(0, 4));
+        ImGui::Dummy(px(0, 4));
         coloured(colour::amber, tr("encounter.replaced_by", {version}));
         if (ImGui::Button(tr("encounter.open_improved").c_str(), ImVec2(-1, 0)))
             open(version);
         return;
     }
     if (const json improves = info_["improves"]; improves.is_string()) {
-        ImGui::Dummy(ImVec2(0, 4));
+        ImGui::Dummy(px(0, 4));
         dim(tr("encounter.improves", {improves.get<std::string>()}));
         if (info_["original_changed"] != true)
             return;
@@ -426,7 +427,7 @@ void encounter_view::link_panel() {
     }
     if (editable_)
         return;
-    ImGui::Dummy(ImVec2(0, 4));
+    ImGui::Dummy(px(0, 4));
     if (ImGui::Button(tr("encounter.improve").c_str(), ImVec2(-1, 0)))
         if (const auto made = owner_.run("encounter.improve", {{"name", name_}})) {
             owner_.room_changed();
@@ -435,7 +436,8 @@ void encounter_view::link_panel() {
 }
 
 void encounter_view::inspector_panel() {
-    ImGui::Begin(panel("encounter_inspector").c_str());
+    ImGui::Begin(panel("encounter_inspector").c_str(), nullptr,
+                 ImGuiWindowFlags_HorizontalScrollbar);
     if (!system_.empty()) {
         ImGui::TextUnformatted(system_.c_str());
         dim(tr("layout.system_words"));
@@ -477,7 +479,7 @@ void encounter_view::inspector_panel() {
         ImGui::End();
         return;
     }
-    ImGui::PushItemWidth(-130);
+    item_width_beside(130);
     ImGui::BeginDisabled(!editable_);
     ImGui::PushID(chosen_);
     if (chosen_ == the_encounter)
@@ -541,7 +543,7 @@ void encounter_view::ship_inspector(std::size_t index) {
         return;
     }
     dim(tr("encounter.size", {std::to_string(size_of(ship))}));
-    ImGui::Dummy(ImVec2(0, 6));
+    ImGui::Dummy(px(0, 6));
     if (ImGui::Button(tr("encounter.remove_ship").c_str(), ImVec2(-1, 0))) {
         chosen_ = the_encounter;
         change("encounter.remove_ship", {{"name", name_}, {"ship", index + 1}});
@@ -709,7 +711,7 @@ void encounter_view::encounter_inspector() {
     std::string notice = edited_.is_object() && edited_.value("id", std::string()) == "notice"
                              ? edited_.value("value", std::string())
                              : doc_.value("notice", std::string());
-    ImGui::InputTextMultiline("##notice", &notice, ImVec2(-1, 52),
+    ImGui::InputTextMultiline("##notice", &notice, ImVec2(-1, px(52)),
                               ImGuiInputTextFlags_WordWrap);
     if (ImGui::IsItemActive())
         edited_ = json{{"id", "notice"}, {"value", notice}};
@@ -729,7 +731,7 @@ void encounter_view::encounter_inspector() {
             const std::string variable = one["var"].get<std::string>();
             ImGui::TextUnformatted(variable.c_str());
             std::string op = one["op"].get<std::string>();
-            ImGui::SetNextItemWidth(70);
+            ImGui::SetNextItemWidth(px(70));
             if (combo("##op", op, {"==", "!=", "<", "<=", ">", ">="})) {
                 one["op"] = op;
                 set("when", when);
@@ -738,7 +740,7 @@ void encounter_view::encounter_inspector() {
             }
             ImGui::SameLine();
             int value = one["value"].get<int>();
-            ImGui::SetNextItemWidth(110);
+            ImGui::SetNextItemWidth(px(110));
             if (number("##value", value, edited_, -farthest, farthest)) {
                 one["value"] = value;
                 set("when", when);
@@ -757,7 +759,7 @@ void encounter_view::encounter_inspector() {
         }
         ImGui::PopID();
     }
-    ImGui::SetNextItemWidth(-130);
+    ImGui::SetNextItemWidth(-std::min(px(130), ImGui::GetContentRegionAvail().x * .6f));
     ImGui::InputTextWithHint("##variable", tr("encounter.variable").c_str(), &variable_);
     ImGui::SameLine();
     ImGui::BeginDisabled(variable_.empty());
@@ -797,7 +799,7 @@ void encounter_view::encounter_inspector() {
 }
 
 void encounter_view::happens_panel() {
-    ImGui::Begin(panel("happens").c_str());
+    ImGui::Begin(panel("happens").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     if (!system_.empty()) {
         const json found =
             bodies_.is_object() ? bodies_.value("problems", json::array()) : json::array();
@@ -825,7 +827,7 @@ void encounter_view::happens_panel() {
         try_it();
     ImGui::EndDisabled();
     ImGui::PopStyleColor(2);
-    ImGui::SameLine();
+    same_line_if_fits(px(200));
     dim(tr(on_.pack.unsaved() ? "encounter.save_first" : "encounter.try_hint"));
 
     const auto problems = info_.value("problems", json::array());
@@ -851,7 +853,7 @@ void encounter_view::happens_panel() {
         if (why_["replaced_by"].is_string())
             coloured(colour::amber,
                      tr("encounter.replaced_by", {why_["replaced_by"].get<std::string>()}));
-        ImGui::SetNextItemWidth(90);
+        ImGui::SetNextItemWidth(px(90));
         if (ImGui::InputInt(tr("encounter.seen").c_str(), &seen_)) {
             seen_ = std::max(seen_, 0);
             ask_why();
@@ -863,7 +865,7 @@ void encounter_view::happens_panel() {
             const auto variable = one["variable"].get<std::string>();
             int value = tried_.contains(variable) ? tried_[variable] : 0;
             ImGui::PushID(static_cast<int>(i));
-            ImGui::SetNextItemWidth(90);
+            ImGui::SetNextItemWidth(px(90));
             const bool typed = ImGui::InputInt("##tried", &value);
             ImGui::SameLine();
             const json written = one["condition"];
@@ -892,7 +894,7 @@ void encounter_view::happens_panel() {
 }
 
 void encounter_view::picture_panel() {
-    ImGui::Begin(panel("wheelhouse").c_str(), nullptr, ImGuiWindowFlags_NoScrollbar);
+    ImGui::Begin(panel("wheelhouse").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     if (info_.is_null()) {
         ImGui::End();
         return;
@@ -929,7 +931,8 @@ void encounter_view::picture_panel() {
         dim(tr("encounter.picture_old"));
     }
     if (picture_) {
-        const ImVec2 room = ImGui::GetContentRegionAvail();
+        ImVec2 room = ImGui::GetContentRegionAvail();
+        room.y = std::max(room.y, px(120));
         const float by = std::min(room.x / static_cast<float>(picture_w_),
                                   room.y / static_cast<float>(picture_h_));
         ImGui::Image(reinterpret_cast<ImTextureID>(picture_),

@@ -14,9 +14,19 @@ namespace starspeed::studio {
 
 namespace {
 
-constexpr float names_width = 150, ruler_height = 24, row_height = 30, edge_grab = 7;
+// (In the usual size's points.)
+constexpr float usual_names_width = 150, usual_ruler_height = 24, usual_row_height = 30,
+                usual_edge_grab = 7;
 /// How much of a cut shows before a camera movement that starts with it.
-constexpr float cut_sliver = 12;
+constexpr float usual_cut_sliver = 12;
+
+/// Where the fields of the inspector start: past the label, and no farther than half the panel
+/// where the panel is narrow.
+void field_column(const char* label) {
+    const float words = ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x;
+    const float wide = ImGui::GetContentRegionAvail().x;
+    ImGui::SameLine(std::max(words, std::min(px(150), wide * .5f)));
+}
 
 /// The last part of a cue's or a movement's name, which is what tells it from the others.
 std::string short_name(const std::string& name) {
@@ -114,7 +124,7 @@ template <typename Draw> bool held_field(const char* label, json& value, Draw&& 
     static ImGuiID editing_id = 0;
     ImGui::AlignTextToFramePadding();
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s", label);
-    ImGui::SameLine(150);
+    field_column(label);
     ImGui::SetNextItemWidth(-1);
     ImGui::PushID(label);
     const ImGuiID id = ImGui::GetID("v");
@@ -149,7 +159,7 @@ bool beats_field(const char* label, json& value) {
 void field_label(const char* label) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s", label);
-    ImGui::SameLine(150);
+    field_column(label);
     ImGui::SetNextItemWidth(-1);
 }
 
@@ -157,7 +167,7 @@ void field_label(const char* label) {
 bool words_field(const char* label, json& value, bool tall = false) {
     return held_field(label, value, [tall](json& v) {
         std::string text = v.is_string() ? v.get<std::string>() : std::string();
-        if (!(tall ? ImGui::InputTextMultiline("##v", &text, ImVec2(-1, 70))
+        if (!(tall ? ImGui::InputTextMultiline("##v", &text, ImVec2(-1, px(70)))
                    : ImGui::InputText("##v", &text)))
             return false;
         v = text;
@@ -431,7 +441,7 @@ void app::timeline_playlist() {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(tr("edit.showing").c_str());
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(170);
+    ImGui::SetNextItemWidth(px(170));
     const std::string shown =
         pattern_.empty() ? tr("edit.the_scene") : tr("edit.pattern", {pattern_});
     if (ImGui::BeginCombo("##showing", shown.c_str())) {
@@ -442,7 +452,7 @@ void app::timeline_playlist() {
                 pattern_ = name;
         ImGui::EndCombo();
     }
-    ImGui::SameLine();
+    same_line_if_fits(button_width(tr("edit.new_pattern").c_str()));
     if (ImGui::Button(tr("edit.new_pattern").c_str())) {
         std::string name = "pattern1";
         for (int i = 2; model_["patterns"].contains(name); ++i)
@@ -450,10 +460,11 @@ void app::timeline_playlist() {
         if (edit("pattern.add", {{"name", name}, {"beats", 4}}))
             pattern_ = name;
     }
-    ImGui::SameLine(0, 20);
+    same_line_if_fits(ImGui::CalcTextSize(tr("edit.snap").c_str()).x + px(138), px(20));
+    ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(tr("edit.snap").c_str());
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(130);
+    ImGui::SetNextItemWidth(px(130));
     const char* const snaps[] = {"edit.snap_quarter", "edit.snap_beat", "edit.snap_bar"};
     const int quarters[] = {1, 4, 16};
     int at_snap = snap_ == 16 ? 2 : snap_ == 4 ? 1 : 0;
@@ -463,10 +474,11 @@ void app::timeline_playlist() {
                 snap_ = quarters[i];
         ImGui::EndCombo();
     }
-    ImGui::SameLine(0, 20);
+    same_line_if_fits(ImGui::CalcTextSize(tr("edit.length").c_str()).x + px(88), px(20));
+    ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(tr("edit.length").c_str());
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(80);
+    ImGui::SetNextItemWidth(px(80));
     const bool inside = !pattern_.empty();
     const json& patterns = model_["patterns"];
     const json list = inside ? patterns[pattern_]["clips"] : model_["clips"];
@@ -481,9 +493,7 @@ void app::timeline_playlist() {
             edit("timeline.set", {{"beats", typed_length}});
         return; // (the timeline has been read again)
     }
-    ImGui::SameLine(0, 20);
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::faint), "%s",
-                       tr("edit.hint").c_str());
+    usage_hint(tr("edit.hint").c_str());
 
     // ---- the rows
     std::vector<std::pair<std::string, std::string>> rows; // key, words
@@ -507,25 +517,29 @@ void app::timeline_playlist() {
         rows.emplace_back("sound:" + std::to_string(i), tr("row.sound", {std::to_string(i)}));
     rows.emplace_back("music", tr("row.music"));
 
-    ImGui::BeginChild("clips", ImVec2(0, 0), ImGuiChildFlags_None,
+    ImGui::BeginChild("clips", ImVec2(0, std::max(ImGui::GetContentRegionAvail().y, px(100))),
+                      ImGuiChildFlags_None,
                       ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGuiIO& io = ImGui::GetIO();
-    const float view = ImGui::GetContentRegionAvail().x - names_width - 24;
-    const float fitted = std::max(view, 100.0f) / static_cast<float>(length);
+    const float names_width = px(usual_names_width), ruler_height = px(usual_ruler_height),
+                row_height = px(usual_row_height), edge_grab = hit(usual_edge_grab),
+                cut_sliver = px(usual_cut_sliver);
+    const float view = ImGui::GetContentRegionAvail().x - names_width - px(24);
+    const float fitted = std::max(view, px(100)) / static_cast<float>(length);
     if (ImGui::IsWindowHovered() && io.MouseWheel != 0) {
         if (io.KeyCtrl)
             zoom_ = std::clamp((zoom_ > 0 ? zoom_ : fitted) * std::pow(1.2f, io.MouseWheel), fitted,
-                               400.0f);
+                               std::max(px(400), fitted));
         else if (io.KeyShift)
-            ImGui::SetScrollX(ImGui::GetScrollX() - io.MouseWheel * 80);
+            ImGui::SetScrollX(ImGui::GetScrollX() - io.MouseWheel * px(80));
         else
             ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseWheel * row_height);
     }
     const float scale = zoom_ > 0 ? zoom_ : fitted; // points a beat
-    const float height = ruler_height + row_height * static_cast<float>(rows.size()) + 4;
+    const float height = ruler_height + row_height * static_cast<float>(rows.size()) + px(4);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton("area",
-                           ImVec2(names_width + static_cast<float>(length) * scale + 24,
+                           ImVec2(names_width + static_cast<float>(length) * scale + px(24),
                                   std::max(height, ImGui::GetContentRegionAvail().y)),
                            ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
     const bool hovered = ImGui::IsItemHovered(), active = ImGui::IsItemActive();
@@ -551,13 +565,14 @@ void app::timeline_playlist() {
                    colour::raised);
     for (int b = 0; static_cast<double>(b) <= length; ++b) {
         const bool bar = b % 4 == 0;
-        if (!bar && scale < 9)
+        if (!bar && scale < px(9))
             continue;
         const float x = x_of(b);
-        d->AddLine(ImVec2(x, top + (bar ? 2 : ruler_height - 7)), ImVec2(x, bottom),
+        d->AddLine(ImVec2(x, top + (bar ? px(2) : ruler_height - px(7))), ImVec2(x, bottom),
                    bar ? colour::line : colour::raised);
-        if (bar && (scale * 4 >= 28 || b % 16 == 0))
-            d->AddText(ImVec2(x + 4, top + 3), colour::text, std::to_string(b / 4 + 1).c_str());
+        if (bar && (scale * 4 >= px(28) || b % 16 == 0))
+            d->AddText(ImVec2(x + px(4), top + px(3)), colour::text,
+                       std::to_string(b / 4 + 1).c_str());
     }
     d->AddRectFilled(ImVec2(x_of(length), top + ruler_height), ImVec2(right, bottom),
                      faded(colour::panel, .7f));
@@ -604,7 +619,7 @@ void app::timeline_playlist() {
         if (found == rows.end())
             continue;
         const float y = y_of(static_cast<std::size_t>(found - rows.begin()));
-        float a = x_of(at), b = std::max(x_of(at + beats), a + 8);
+        float a = x_of(at), b = std::max(x_of(at + beats), a + hit(8));
         // (Where a cut starts with a camera movement, the cut keeps a sliver at the front, so
         // that it can still be taken.)
         const bool shares = std::ranges::any_of(list, [&](const json& other) {
@@ -620,7 +635,7 @@ void app::timeline_playlist() {
             b = a + cut_sliver;
         const bool resizes = clip.contains("beats") || kind == "move" || kind == "music";
         const bool over = hovered && !on_ruler && io.MousePos.x >= a && io.MousePos.x < b &&
-                          io.MousePos.y >= y + 2 && io.MousePos.y < y + row_height - 2;
+                          io.MousePos.y >= y + px(2) && io.MousePos.y < y + row_height - px(2);
         if (over) {
             under = id;
             under_edge = resizes && io.MousePos.x > b - edge_grab;
@@ -631,19 +646,19 @@ void app::timeline_playlist() {
             : kind == "sound"                                              ? colour::sound
             : kind == "words" || kind == "choice" || kind == "pattern"     ? colour::words
                                                                            : colour::effect;
-        const ImVec2 from(a + 1, y + 3), to(b - 1, y + row_height - 3);
-        d->AddRectFilled(from, to, faded(mark, over ? .45f : .3f), 4);
-        d->AddRectFilled(from, ImVec2(a + 4, to.y), mark, 2);
+        const ImVec2 from(a + 1, y + px(3)), to(b - 1, y + row_height - px(3));
+        d->AddRectFilled(from, to, faded(mark, over ? .45f : .3f), px(4));
+        d->AddRectFilled(from, ImVec2(a + px(4), to.y), mark, px(2));
         // (The fades of a sound, as slopes at its ends.)
         const float in = static_cast<float>(clip.value("fade_in", 0.0)) * scale;
         const float out = static_cast<float>(clip.value("fade_out", 0.0)) * scale;
         if (in > 0)
-            d->AddLine(ImVec2(a + 1, to.y - 1), ImVec2(a + in, from.y + 1), mark, 2);
+            d->AddLine(ImVec2(a + 1, to.y - 1), ImVec2(a + in, from.y + 1), mark, px(2));
         if (out > 0)
-            d->AddLine(ImVec2(b - out, from.y + 1), ImVec2(b - 1, to.y - 1), mark, 2);
+            d->AddLine(ImVec2(b - out, from.y + 1), ImVec2(b - 1, to.y - 1), mark, px(2));
         if (chosen_.what == selection::kind::clip && chosen_.clip == id)
-            d->AddRect(ImVec2(a + 1, y + 2), ImVec2(b - 1, y + row_height - 2), colour::cream, 4,
-                       2.0f);
+            d->AddRect(ImVec2(a + 1, y + px(2)), ImVec2(b - 1, y + row_height - px(2)),
+                       colour::cream, px(4), px(2));
         std::string label;
         if (kind == "move" || kind == "camera_move") {
             const json* const m = movement_of(movements_, clip);
@@ -676,15 +691,15 @@ void app::timeline_playlist() {
             label = title;
         if (over && drag_.clip == 0 && clip.contains("note")) {
             ImGui::BeginTooltip();
-            ImGui::PushTextWrapPos(360);
+            ImGui::PushTextWrapPos(px(360));
             ImGui::TextUnformatted(clip.value("note", std::string()).c_str());
             ImGui::PopTextWrapPos();
             ImGui::EndTooltip();
         }
-        const ImVec4 room(a, y, b - 3, y + row_height);
+        const ImVec4 room(a, y, b - px(3), y + row_height);
         if (b - a > cut_sliver)
-            d->AddText(nullptr, 0, ImVec2(a + 8, y + 7), colour::text, label.c_str(), nullptr, 0,
-                       &room);
+            d->AddText(nullptr, 0, ImVec2(a + px(8), y + px(7)), colour::text, label.c_str(),
+                       nullptr, 0, &room);
     }
     // (The cut between two shots, taken by its line; with Shift, the clip under the pointer is.)
     if (hovered && !on_ruler && !io.KeyShift && drag_.clip == 0 && row_under == 0) {
@@ -710,20 +725,21 @@ void app::timeline_playlist() {
     if (!inside) {
         const double beat = ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
         const float head = x_of(static_cast<double>(tick_) / beat);
-        d->AddLine(ImVec2(head, top + 2), ImVec2(head, bottom), colour::cream, 2);
-        d->AddTriangleFilled(ImVec2(head - 6, top), ImVec2(head + 6, top), ImVec2(head, top + 11),
-                             colour::cream);
+        d->AddLine(ImVec2(head, top + px(2)), ImVec2(head, bottom), colour::cream, px(2));
+        d->AddTriangleFilled(ImVec2(head - px(6), top), ImVec2(head + px(6), top),
+                             ImVec2(head, top + px(11)), colour::cream);
     }
 
     // ---- the names, which stay as it scrolls
     d->AddRectFilled(ImVec2(names, top), ImVec2(names + names_width, bottom), colour::panel);
     for (std::size_t r = 0; r < rows.size(); ++r) {
         const float y = y_of(r);
-        if (y < top + ruler_height - 4)
+        if (y < top + ruler_height - px(4))
             continue;
-        d->AddRectFilled(ImVec2(names, y + 1), ImVec2(names + names_width - 2, y + row_height - 1),
-                         colour::raised);
-        d->AddText(font.bold, 15, ImVec2(names + 10, y + 7), colour::text, rows[r].second.c_str());
+        d->AddRectFilled(ImVec2(names, y + 1),
+                         ImVec2(names + names_width - px(2), y + row_height - 1), colour::raised);
+        d->AddText(font.bold, px(readable(15)), ImVec2(names + px(10), y + px(7)), colour::text,
+                   rows[r].second.c_str());
     }
 
     // ---- the pointer
@@ -760,7 +776,7 @@ void app::timeline_playlist() {
     }
     bool dropped = false;
     if (drag_.clip != 0) {
-        if (std::abs(io.MousePos.x - drag_.from) > 3)
+        if (std::abs(io.MousePos.x - drag_.from) > px(3))
             drag_.moved = true;
         for (const auto& clip : list) {
             if (clip.value("id", std::int64_t{0}) != drag_.clip || !drag_.moved)
@@ -1013,12 +1029,12 @@ void app::clip_inspector() {
         if (choice_field(tr("clip.pattern_name").c_str(), name, names))
             values["pattern"] = name;
         open = ImGui::Button(tr("clip.open_pattern").c_str());
-        ImGui::SameLine();
+        same_line_if_fits(button_width(tr("clip.own_copy").c_str()));
         copy = ImGui::Button(tr("clip.own_copy").c_str());
     } else {
         other_clip_fields(clip, values);
     }
-    ImGui::Dummy(ImVec2(0, 8));
+    ImGui::Dummy(px(0, 8));
     own_words("note", "clip.note", true);
     remove = ImGui::Button(tr("clip.remove").c_str());
 
@@ -1188,13 +1204,14 @@ void app::new_scene_question() {
     if (!ImGui::BeginPopupModal((tr("new.title") + "###new").c_str(), nullptr,
                                 ImGuiWindowFlags_AlwaysAutoResize))
         return;
+    ImGui::SetNextItemWidth(px(320));
     ImGui::InputTextWithHint(tr("new.name").c_str(), tr("new.name_hint").c_str(), &new_name_);
     if (!scene_.empty())
         ImGui::Checkbox(tr("new.copy_set", {scene_}).c_str(), &copy_set_);
     // (Why it was not made is said here as well as in the hint bar, which the question covers.)
     if (hint_bad_) {
         ImGui::PushStyleColor(ImGuiCol_Text, colour::bad);
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 420);
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + px(420));
         ImGui::TextUnformatted(hint_.c_str());
         ImGui::PopTextWrapPos();
         ImGui::PopStyleColor();

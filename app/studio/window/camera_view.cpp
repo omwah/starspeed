@@ -13,7 +13,7 @@ namespace starspeed::studio {
 
 namespace {
 
-constexpr float handle_size = 7;
+constexpr float usual_handle_size = 7; ///< in the usual size's points
 constexpr int view_fov = 50;
 
 double radians(double degrees) {
@@ -139,6 +139,7 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
                       at.y + static_cast<float>((*share)[1]) * size.y);
     };
     ImDrawList* const d = ImGui::GetWindowDrawList();
+    const float handle_size = px(usual_handle_size);
     const auto line = [&](const plan_point& a, const plan_point& b, ImU32 ink, float thick = 1) {
         // (In pieces, so that only the part behind the eye is lost.)
         constexpr int pieces = 16;
@@ -149,7 +150,7 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
                 p[k] = a[k] + (b[k] - a[k]) * i / pieces;
             const auto next = seen(p);
             if (last && next)
-                d->AddLine(*last, *next, ink, thick);
+                d->AddLine(*last, *next, ink, px(thick));
             last = next;
         }
     };
@@ -194,9 +195,10 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
         if (share) {
             const ImVec2 c(at.x + static_cast<float>((*share)[0]) * size.x,
                            at.y + static_cast<float>((*share)[1]) * size.y);
-            d->AddRect(ImVec2(c.x - 8, c.y - 6), ImVec2(c.x + 8, c.y + 6), colour::cream, 2, 2.0f);
+            d->AddRect(ImVec2(c.x - px(8), c.y - px(6)), ImVec2(c.x + px(8), c.y + px(6)),
+                       colour::cream, px(2), px(2));
             // (Under its mark, clear of the name of a circle it stands on.)
-            d->AddText(ImVec2(c.x - 12, c.y + 9), colour::cream, tr("path.camera").c_str());
+            d->AddText(ImVec2(c.x - px(12), c.y + px(9)), colour::cream, tr("path.camera").c_str());
         }
     }
     const ImVec2 mouse = io.MousePos;
@@ -206,18 +208,19 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
         if (!c)
             continue;
         preview_handles_[handle] = *c;
-        const bool under = hovered && std::hypot(mouse.x - c->x, mouse.y - c->y) <= handle_size + 3;
+        const bool under =
+            hovered && std::hypot(mouse.x - c->x, mouse.y - c->y) <= hit(usual_handle_size + 3);
         d->AddCircleFilled(*c, handle_size,
                            path_view_.handle == handle || under ? colour::cream : path_ink);
         d->AddCircle(*c, handle_size, colour::back);
-        d->AddText(ImVec2(c->x + handle_size + 3, c->y - 8), colour::text, handle.c_str());
+        d->AddText(ImVec2(c->x + handle_size + px(3), c->y - px(8)), colour::text, handle.c_str());
         if (under && path_view_.handle.empty() && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
             path_view_.handle = handle;
             path_view_.changed = json::object();
         }
     }
-    d->AddText(nullptr, 0, ImVec2(at.x + 8, at.y + 6), colour::dim, tr("path.over").c_str(),
-               nullptr, size.x - 16);
+    d->AddText(nullptr, 0, ImVec2(at.x + px(8), at.y + px(6)), colour::dim, tr("path.over").c_str(),
+               nullptr, size.x - px(16));
     d->PopClipRect();
 
     // Turning and nearing.

@@ -17,7 +17,7 @@ namespace starspeed::studio {
 
 namespace {
 
-constexpr float top_height = 46, hint_height = 26;
+constexpr float top_height = 46, hint_height = 26, button_height = 30;
 
 enum class icon { start, play, pause, loop };
 
@@ -33,20 +33,22 @@ bool sign_button(const char* id, icon what, ImVec2 size, bool on, const char* ti
     const ImU32 ink = what == icon::play || what == icon::pause ? colour::back
                       : on                                      ? colour::teal
                                                                 : colour::text;
-    d->AddRectFilled(at, ImVec2(at.x + size.x, at.y + size.y), back, 5);
+    d->AddRectFilled(at, ImVec2(at.x + size.x, at.y + size.y), back, px(5));
     const float x = at.x + size.x / 2, y = at.y + size.y / 2;
+    // (The signs are drawn in the usual size's points from the middle.)
+    const auto p = [x, y](float dx, float dy) { return ImVec2(x + px(dx), y + px(dy)); };
     if (what == icon::play)
-        d->AddTriangleFilled(ImVec2(x - 5, y - 7), ImVec2(x + 7, y), ImVec2(x - 5, y + 7), ink);
+        d->AddTriangleFilled(p(-5, -7), p(7, 0), p(-5, 7), ink);
     else if (what == icon::pause) {
-        d->AddRectFilled(ImVec2(x - 6, y - 7), ImVec2(x - 2, y + 7), ink);
-        d->AddRectFilled(ImVec2(x + 2, y - 7), ImVec2(x + 6, y + 7), ink);
+        d->AddRectFilled(p(-6, -7), p(-2, 7), ink);
+        d->AddRectFilled(p(2, -7), p(6, 7), ink);
     } else if (what == icon::start) {
-        d->AddRectFilled(ImVec2(x - 6, y - 6), ImVec2(x - 3, y + 6), ink);
-        d->AddTriangleFilled(ImVec2(x + 6, y - 6), ImVec2(x + 6, y + 6), ImVec2(x - 3, y), ink);
+        d->AddRectFilled(p(-6, -6), p(-3, 6), ink);
+        d->AddTriangleFilled(p(6, -6), p(6, 6), p(-3, 0), ink);
     } else {
-        d->PathArcTo(ImVec2(x, y), 6.5f, 0.5f, 5.6f);
-        d->PathStroke(ink, 2.0f);
-        d->AddTriangleFilled(ImVec2(x + 2, y - 4), ImVec2(x + 9, y - 6), ImVec2(x + 7, y + 1), ink);
+        d->PathArcTo(ImVec2(x, y), px(6.5f), 0.5f, 5.6f);
+        d->PathStroke(ink, px(2));
+        d->AddTriangleFilled(p(2, -4), p(9, -6), p(7, 1), ink);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", tip);
@@ -55,7 +57,7 @@ bool sign_button(const char* id, icon what, ImVec2 size, bool on, const char* ti
 
 /// A heading of the inspector.
 void heading(const fonts& font, const char* words) {
-    ImGui::Dummy(ImVec2(0, 4));
+    ImGui::Dummy(px(0, 4));
     ImGui::PushFont(font.bold, 0);
     ImGui::TextUnformatted(words);
     ImGui::PopFont();
@@ -90,8 +92,8 @@ bool row(const std::string& label, const std::string& id, ImU32 mark, bool chose
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const bool pressed = ImGui::Selectable(("      " + label + "##" + id).c_str(), chosen);
     const float y = at.y + ImGui::GetTextLineHeight() / 2;
-    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x + 6, y - 4), ImVec2(at.x + 14, y + 4),
-                                              mark, 2);
+    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x + px(6), y - px(4)),
+                                              ImVec2(at.x + px(14), y + px(4)), mark, px(2));
     return pressed;
 }
 
@@ -120,12 +122,29 @@ void app::menu_and_transport() {
         if (ImGui::BeginMenu(tr("menu.view").c_str())) {
             if (ImGui::MenuItem(tr("menu.reset_layout").c_str()))
                 reset_layout_ = true;
+            if (ImGui::BeginMenu(tr("menu.size").c_str())) {
+                for (const int one : interface_sizes)
+                    if (ImGui::MenuItem(tr("menu.size_percent", {std::to_string(one)}).c_str(),
+                                        nullptr, size_ == one))
+                        choose_size(one);
+                ImGui::Separator();
+                if (ImGui::MenuItem(tr("menu.size_larger").c_str(), "Ctrl+Plus", false,
+                                    size_ < interface_sizes.back()))
+                    choose_size(next_interface_size(size_, 1));
+                if (ImGui::MenuItem(tr("menu.size_smaller").c_str(), "Ctrl+Minus", false,
+                                    size_ > interface_sizes.front()))
+                    choose_size(next_interface_size(size_, -1));
+                if (ImGui::MenuItem(tr("menu.size_usual").c_str(), "Ctrl+0"))
+                    choose_size(std::nullopt);
+                ImGui::EndMenu();
+            }
             ImGui::EndMenu();
         }
         // the workspaces
-        ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() / 2 - 150));
+        ImGui::SetCursorPosX(
+            std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() / 2 - px(150)));
         if (ImGui::MenuItem(tr("workspace.scene").c_str(), nullptr, space_ == workspace::scene))
-            space_ = workspace::scene;
+            show_scene();
         if (ImGui::MenuItem(tr("workspace.talk").c_str(), nullptr, space_ == workspace::talk) &&
             space_ != workspace::talk)
             show_talk();
@@ -147,117 +166,165 @@ void app::menu_and_transport() {
             where += "   encounters/" + encounters_->encounter();
         else if (space_ == workspace::scene && !scene_.empty())
             where += "   scenes/3d/" + scene_;
-        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - ImGui::CalcTextSize(where.c_str()).x - 12);
-        ImGui::TextUnformatted(where.c_str());
+        // (Where it does not fit, its end is shown, and the whole when pointed at.)
+        const float space = ImGui::GetWindowWidth() - ImGui::GetCursorPosX() - px(12);
+        std::string shown = where;
+        std::size_t cut = 0;
+        while (cut < where.size() && ImGui::CalcTextSize(shown.c_str()).x > space) {
+            do
+                ++cut;
+            while (cut < where.size() && (static_cast<unsigned char>(where[cut]) & 0xC0) == 0x80);
+            shown = "..." + where.substr(cut);
+        }
+        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - ImGui::CalcTextSize(shown.c_str()).x -
+                             px(12));
+        ImGui::TextUnformatted(shown.c_str());
+        if (cut > 0 && ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", where.c_str());
         ImGui::EndMainMenuBar();
     }
 
     const ImGuiViewport* const view = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(view->WorkPos);
-    ImGui::SetNextWindowSize(ImVec2(view->WorkSize.x, top_height));
+    // (As tall as its rows were the last time.)
+    ImGui::SetNextWindowSize(ImVec2(view->WorkSize.x, std::max(px(top_height), top_height_)));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
     ImGui::Begin("##transport", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
-    constexpr float h = 30;
+    const float h = px(button_height);
+    const auto words_width = [](const std::string& words) {
+        return ImGui::CalcTextSize(words.c_str()).x;
+    };
     const bool timed = space_ == workspace::scene;
+    const std::string checked = problems_.empty()
+                                    ? tr("check.good")
+                                    : tr(problems_.size() == 1 ? "check.one" : "check.many",
+                                         {std::to_string(problems_.size())});
+    const std::string at = tr("transport.moment", {seconds(tick_), std::to_string(tick_),
+                                                   std::to_string(timeline_.length)});
+    // Where it would not all go on one line, what a tooltip can say is left to one.
+    const float undo_redo =
+        button_width(tr("button.undo").c_str()) + px(4) + button_width(tr("button.redo").c_str());
+    const float on_the_right = button_width(tr("button.play_in_game").c_str()) +
+                               button_width(tr("button.save").c_str()) + px(40);
+    float wide = undo_redo + on_the_right + words_width(checked) + px(32);
+    if (timed)
+        wide += px(130) + check_width(tr("transport.sound").c_str()) + px(130) + words_width(at) +
+                words_width(tr("transport.tempo")) + px(64);
+    else if (space_ == workspace::talk)
+        wide += words_width(tr("talk.title")) + px(24);
+    const bool compact = wide > ImGui::GetContentRegionAvail().x;
     // (The transport and the tempo are the scene's: a talk and a room have neither.)
     ImGui::BeginGroup();
     if (space_ == workspace::talk) {
         ImGui::AlignTextToFramePadding();
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::cream), "%s",
                            tr("talk.title").c_str());
-        ImGui::SameLine(0, 24);
     } else if (timed) {
-        if (sign_button("start", icon::start, ImVec2(34, h), false,
+        if (sign_button("start", icon::start, ImVec2(px(34), h), false,
                         tr("transport.to_start").c_str())) {
             playing_ = false;
             seek(0);
         }
-        ImGui::SameLine(0, 4);
-        if (sign_button("play", playing_ ? icon::pause : icon::play, ImVec2(50, h), playing_,
+        ImGui::SameLine(0, px(4));
+        if (sign_button("play", playing_ ? icon::pause : icon::play, ImVec2(px(50), h), playing_,
                         tr("transport.play").c_str()))
             play_or_pause();
-        ImGui::SameLine(0, 4);
-        if (sign_button("loop", icon::loop, ImVec2(34, h), loop_, tr("transport.loop").c_str()))
+        ImGui::SameLine(0, px(4));
+        if (sign_button("loop", icon::loop, ImVec2(px(34), h), loop_, tr("transport.loop").c_str()))
             loop_ = !loop_;
-        ImGui::SameLine(0, 8);
+        ImGui::SameLine(0, px(8));
         bool sound = !muted_;
-        if (ImGui::Checkbox(tr("transport.sound").c_str(), &sound))
+        if (ImGui::Checkbox(compact ? "##sound" : tr("transport.sound").c_str(), &sound))
             muted_ = !sound;
+        if (compact && ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", tr("transport.sound").c_str());
 
         // the moment: bar, beat and tick of the beat
         const double beat = ticks_a_second * 60.0 / std::max(beats_a_minute_, 1.0f);
         const auto beats = static_cast<long long>(std::floor(static_cast<double>(tick_) / beat));
         const auto rest = tick_ - std::llround(static_cast<double>(beats) * beat);
-        ImGui::SameLine(0, 16);
-        ImGui::PushFont(font.mono, 22);
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::cream), "%lld.%lld.%02lld",
-                           beats / 4 + 1, beats % 4 + 1,
-                           static_cast<long long>(std::max<std::int64_t>(rest, 0)));
+        ImGui::PushFont(font.mono, readable(22));
+        char moment[64];
+        std::snprintf(moment, sizeof moment, "%lld.%lld.%02lld", beats / 4 + 1, beats % 4 + 1,
+                      static_cast<long long>(std::max<std::int64_t>(rest, 0)));
+        same_line_if_fits(words_width(moment), px(12));
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::cream), "%s", moment);
         ImGui::PopFont();
-        ImGui::SameLine(0, 12);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
-                           tr("transport.moment", {seconds(tick_), std::to_string(tick_),
-                                                   std::to_string(timeline_.length)})
-                               .c_str());
-        ImGui::SameLine(0, 24);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
-                           tr("transport.tempo").c_str());
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(56);
+        if (compact) {
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", at.c_str());
+            same_line_if_fits(px(56), px(12));
+        } else {
+            same_line_if_fits(words_width(at), px(12));
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s", at.c_str());
+            same_line_if_fits(words_width(tr("transport.tempo")) + ImGui::GetStyle().ItemSpacing.x +
+                                  px(56),
+                              px(24));
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                               tr("transport.tempo").c_str());
+            ImGui::SameLine();
+        }
+        ImGui::SetNextItemWidth(px(56));
         ImGui::DragFloat("##tempo", &beats_a_minute_, 1, 30, 240, "%.0f");
         // (A timeline scene's tempo is its own, and is changed in it.)
         if (ImGui::IsItemDeactivatedAfterEdit() && !model_.is_null())
             edit("timeline.set", {{"tempo", std::llround(beats_a_minute_)}});
-        ImGui::SameLine(0, 24);
+        else if (compact && ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", tr("transport.tempo").c_str());
     }
+    if (space_ == workspace::talk || timed)
+        same_line_if_fits(undo_redo, px(compact ? 8 : 24));
     ImGui::BeginDisabled(!can_undo_);
-    if (ImGui::Button(tr("button.undo").c_str(), ImVec2(0, h - 2)))
+    if (ImGui::Button(tr("button.undo").c_str(), ImVec2(0, h - px(2))))
         undo();
     ImGui::EndDisabled();
-    ImGui::SameLine(0, 4);
+    ImGui::SameLine(0, px(4));
     ImGui::BeginDisabled(!can_redo_);
-    if (ImGui::Button(tr("button.redo").c_str(), ImVec2(0, h - 2)))
+    if (ImGui::Button(tr("button.redo").c_str(), ImVec2(0, h - px(2))))
         redo();
     ImGui::EndDisabled();
     ImGui::EndGroup();
 
     // on the right: saving, the checker, the game
-    const std::string checked = problems_.empty()
-                                    ? tr("check.good")
-                                    : tr(problems_.size() == 1 ? "check.one" : "check.many",
-                                         {std::to_string(problems_.size())});
-    const float right = ImGui::CalcTextSize(checked.c_str()).x +
-                        ImGui::CalcTextSize(tr("button.play_in_game").c_str()).x +
-                        ImGui::CalcTextSize(tr("button.save").c_str()).x + 100;
-    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() - right));
+    // (Short, the count alone: what the problems are is shown when it is pointed at.)
+    const std::string count = !compact            ? checked
+                              : problems_.empty() ? std::string()
+                                                  : "! " + std::to_string(problems_.size());
+    // (On the right of the line where there is room, else at the start of the next.)
+    const float right = words_width(count) + on_the_right;
+    const float line_ends = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    if (ImGui::GetItemRectMax().x + px(8) + right <= line_ends)
+        ImGui::SameLine(std::max(0.0f, ImGui::GetWindowWidth() - right));
     ImGui::AlignTextToFramePadding();
     ImGui::TextColored(
         ImGui::ColorConvertU32ToFloat4(problems_.empty() ? colour::sound : colour::amber), "%s",
-        checked.c_str());
+        count.c_str());
     if (!problems_.empty() && ImGui::IsItemHovered()) {
         ImGui::BeginTooltip();
+        if (compact)
+            ImGui::TextUnformatted(checked.c_str());
         for (const auto& one : problems_)
             ImGui::TextUnformatted(one.c_str());
         ImGui::EndTooltip();
     }
-    ImGui::SameLine(0, 16);
+    ImGui::SameLine(0, px(compact ? 8 : 16));
     const bool unsaved = on_.pack.unsaved();
     ImGui::BeginDisabled(!unsaved);
     if (unsaved) {
         ImGui::PushStyleColor(ImGuiCol_Button, colour::amber);
         ImGui::PushStyleColor(ImGuiCol_Text, colour::back);
     }
-    if (ImGui::Button(tr("button.save").c_str(), ImVec2(0, h - 2)))
+    if (ImGui::Button(tr("button.save").c_str(), ImVec2(0, h - px(2))))
         save();
     if (unsaved)
         ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
-    ImGui::SameLine(0, 8);
+    ImGui::SameLine(0, px(8));
     const bool nothing = space_ == workspace::talk   ? true
                          : space_ == workspace::room ? room_->room().empty()
                          : space_ == workspace::encounter
@@ -266,7 +333,7 @@ void app::menu_and_transport() {
     ImGui::BeginDisabled(unsaved || nothing);
     ImGui::PushStyleColor(ImGuiCol_Button, colour::cream);
     ImGui::PushStyleColor(ImGuiCol_Text, colour::back);
-    if (ImGui::Button(tr("button.play_in_game").c_str(), ImVec2(0, h - 2))) {
+    if (ImGui::Button(tr("button.play_in_game").c_str(), ImVec2(0, h - px(2)))) {
         if (space_ == workspace::room)
             room_->play_in_game();
         else if (space_ == workspace::encounter)
@@ -276,23 +343,14 @@ void app::menu_and_transport() {
     }
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
+    top_height_ =
+        std::max(px(top_height), ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y +
+                                     ImGui::GetStyle().WindowPadding.y);
     ImGui::End();
 }
 
 void app::hint_bar() {
     const ImGuiViewport* const view = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(
-        ImVec2(view->WorkPos.x, view->WorkPos.y + view->WorkSize.y - hint_height));
-    ImGui::SetNextWindowSize(ImVec2(view->WorkSize.x, hint_height));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(8, 8));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12, 3));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, colour::back);
-    ImGui::Begin("##hint", nullptr,
-                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
-                     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar(3);
     std::string hint = hint_;
     std::replace(hint.begin(), hint.end(), '\n', ' ');
     if (hint.empty())
@@ -301,19 +359,58 @@ void app::hint_bar() {
                   : space_ == workspace::encounter
                       ? (encounters_->system().empty() ? "encounter.hint" : "layout.system_hint")
                       : "hint.start");
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(hint_bad_ ? colour::bad : colour::text), "%s",
-                       hint.c_str());
-    if (!last_command_.empty()) {
-        std::string command = last_command_;
-        if (command.size() > 90)
-            command = command.substr(0, 87) + "...";
-        ImGui::PushFont(font.mono, 13);
-        const float width = ImGui::CalcTextSize(command.c_str()).x;
-        const std::string& last = tr("hint.last_command");
-        ImGui::SameLine(ImGui::GetWindowWidth() - width - ImGui::CalcTextSize(last.c_str()).x - 24);
+    std::string command = last_command_;
+    if (command.size() > 90)
+        command = command.substr(0, 87) + "...";
+    const std::string& last = tr("hint.last_command");
+
+    // (A long message goes on over more lines, and the command goes below it where there is no
+    // room beside it: the bar is as tall as they are.)
+    const float inner = view->WorkSize.x - 2 * px(12);
+    const ImVec2 said = ImGui::CalcTextSize(hint.c_str(), nullptr, false, inner);
+    float last_width = 0, command_width = 0, command_height = 0;
+    if (!command.empty()) {
+        ImGui::PushFont(font.mono, readable(13));
+        const ImVec2 size = ImGui::CalcTextSize(command.c_str(), nullptr, false, inner);
+        command_width = size.x;
+        command_height = size.y;
+        last_width = ImGui::CalcTextSize(last.c_str()).x;
+        ImGui::PopFont();
+    }
+    const bool beside = !command.empty() && said.y < 1.5f * ImGui::GetTextLineHeight() &&
+                        said.x + last_width + command_width + px(36) <= inner;
+    const float below =
+        command.empty() || beside ? 0 : command_height + ImGui::GetStyle().ItemSpacing.y;
+    hint_height_ = std::min(std::max(px(hint_height), said.y + below + 2 * px(3) + px(2)),
+                            view->WorkSize.y / 3);
+
+    ImGui::SetNextWindowPos(
+        ImVec2(view->WorkPos.x, view->WorkPos.y + view->WorkSize.y - hint_height_));
+    ImGui::SetNextWindowSize(ImVec2(view->WorkSize.x, hint_height_));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, px(8, 8));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, px(12, 3));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, colour::back);
+    ImGui::Begin("##hint", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
+                     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(3);
+    ImGui::PushStyleColor(ImGuiCol_Text, hint_bad_ ? colour::bad : colour::text);
+    ImGui::TextWrapped("%s", hint.c_str());
+    ImGui::PopStyleColor();
+    if (!command.empty()) {
+        ImGui::PushFont(font.mono, readable(13));
+        if (beside)
+            ImGui::SameLine(ImGui::GetWindowWidth() - command_width - last_width - px(24));
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::faint), "%s", last.c_str());
-        ImGui::SameLine(ImGui::GetWindowWidth() - width - 12);
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::teal), "%s", command.c_str());
+        if (beside)
+            ImGui::SameLine(ImGui::GetWindowWidth() - command_width - px(12));
+        else
+            same_line_if_fits(command_width);
+        ImGui::PushStyleColor(ImGuiCol_Text, colour::teal);
+        ImGui::TextWrapped("%s", command.c_str());
+        ImGui::PopStyleColor();
         ImGui::PopFont();
     }
     ImGui::End();
@@ -321,25 +418,49 @@ void app::hint_bar() {
 
 void app::arrange_scene(ImGuiID space, ImVec2 size) {
     ImGuiID middle = space;
-    const ImGuiID left =
-        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, 264 / size.x, nullptr, &middle);
+    const ImGuiID left = ImGui::DockBuilderSplitNode(
+        middle, ImGuiDir_Left, panel_px(264, size.x) / size.x, nullptr, &middle);
     const ImGuiID bottom =
         ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .44f, nullptr, &middle);
-    const ImGuiID right =
-        ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, 332 / (size.x - 264), nullptr, &middle);
+    const ImGuiID right = ImGui::DockBuilderSplitNode(
+        middle, ImGuiDir_Right, panel_px(332, size.x) / (size.x - panel_px(264, size.x)), nullptr,
+        &middle);
     ImGui::DockBuilderDockWindow(panel("browser").c_str(), left);
     ImGui::DockBuilderDockWindow(panel("playlist").c_str(), bottom);
     ImGui::DockBuilderDockWindow(panel("inspector").c_str(), right);
     ImGui::DockBuilderDockWindow(panel("preview").c_str(), middle);
 }
 
+namespace {
+
+/// The dockspaces' names, in the order of `workspace`.
+constexpr const char* dock_names[] = {"dock", "dock_talk", "dock_room", "dock_encounter"};
+
+void widen(ImGuiDockNode* node, float by) {
+    for (ImGuiDockNode* const child : node->ChildNodes)
+        if (child) {
+            // (The middle takes what the others leave, whatever it says.)
+            if (!child->IsCentralNode())
+                child->SizeRef.x = std::floor(child->SizeRef.x * by);
+            widen(child, by);
+        }
+}
+
+} // namespace
+
+void app::widen_panels(float by) const {
+    for (const ImGuiID space : dock_spaces_)
+        if (ImGuiDockNode* const node = space ? ImGui::DockBuilderGetNode(space) : nullptr)
+            widen(node, by);
+}
+
 void app::dock() {
     const ImGuiViewport* const view = ImGui::GetMainViewport();
-    const ImVec2 at(view->WorkPos.x, view->WorkPos.y + top_height);
-    const ImVec2 size(view->WorkSize.x, view->WorkSize.y - top_height - hint_height);
+    const ImVec2 at(view->WorkPos.x, view->WorkPos.y + top_height_);
+    const ImVec2 size(view->WorkSize.x, view->WorkSize.y - top_height_ - hint_height_);
     ImGui::SetNextWindowPos(at);
     ImGui::SetNextWindowSize(size);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4, 2));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, px(4, 2));
     ImGui::PushStyleColor(ImGuiCol_WindowBg, colour::back);
     ImGui::Begin("##host", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
@@ -348,8 +469,9 @@ void app::dock() {
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
     // (In the order of `workspace`.)
-    const ImGuiID spaces[] = {ImGui::GetID("dock"), ImGui::GetID("dock_talk"),
-                              ImGui::GetID("dock_room"), ImGui::GetID("dock_encounter")};
+    const ImGuiID spaces[] = {ImGui::GetID(dock_names[0]), ImGui::GetID(dock_names[1]),
+                              ImGui::GetID(dock_names[2]), ImGui::GetID(dock_names[3])};
+    std::ranges::copy(spaces, dock_spaces_.begin());
     const ImGuiID space = spaces[static_cast<int>(space_)];
     // (The other workspaces' arrangements are kept while they are not shown. One not made yet is
     // left alone: keeping it would make it empty, and its panels would then float.)
@@ -377,7 +499,7 @@ void app::dock() {
 }
 
 void app::browser() {
-    ImGui::Begin(panel("browser").c_str());
+    ImGui::Begin(panel("browser").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     ImGui::SetNextItemWidth(-1);
     ImGui::InputTextWithHint("##find", tr("browser.find").c_str(), &find_);
     const auto section = [this](const char* key, std::size_t count, bool open) {
@@ -447,7 +569,8 @@ void app::browser() {
 }
 
 void app::preview() {
-    ImGui::Begin(panel("preview").c_str(), nullptr, ImGuiWindowFlags_NoScrollbar);
+    // (A scrollbar only where its rows leave the picture too little room.)
+    ImGui::Begin(panel("preview").c_str(), nullptr, ImGuiWindowFlags_NoScrollWithMouse);
     if (!scene_.empty()) {
         ImGui::AlignTextToFramePadding();
         // (With a movement of the camera chosen: its path from outside, or the scene's cameras.)
@@ -462,18 +585,20 @@ void app::preview() {
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
                                tr("preview.own_cameras").c_str());
         }
-        ImGui::SameLine(0, 20);
+        same_line_if_fits(ImGui::CalcTextSize(tr("preview.given").c_str()).x + px(128), px(20));
+        ImGui::AlignTextToFramePadding();
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
                            tr("preview.given").c_str());
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(std::max(120.0f, ImGui::GetContentRegionAvail().x - 260));
+        ImGui::SetNextItemWidth(std::max(px(120), ImGui::GetContentRegionAvail().x - px(260)));
         std::string typed = given_;
         if (ImGui::InputTextWithHint("##given", tr("preview.given_hint").c_str(), &typed,
                                      ImGuiInputTextFlags_EnterReturnsTrue)) {
             given_ = typed;
             read_scene();
         }
-        ImGui::SameLine(0, 20);
+        same_line_if_fits(ImGui::CalcTextSize(tr("preview.answers").c_str()).x + px(88), px(20));
+        ImGui::AlignTextToFramePadding();
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
                            tr("preview.answers").c_str());
         ImGui::SameLine();
@@ -486,7 +611,8 @@ void app::preview() {
         }
     }
     refresh_picture();
-    const ImVec2 room = ImGui::GetContentRegionAvail();
+    ImVec2 room = ImGui::GetContentRegionAvail();
+    room.y = std::max(room.y, px(120));
     if (!stage_trouble_.empty() || scene_.empty()) {
         dim(scene_.empty() ? tr("preview.no_scene") : stage_trouble_);
     } else if (picture_.held && room.x > 0 && room.y > 0) {
@@ -506,18 +632,19 @@ void app::preview() {
 }
 
 void app::inspector() {
-    ImGui::Begin(panel("inspector").c_str());
+    ImGui::Begin(panel("inspector").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     const auto title = [this](ImU32 mark, const std::string& name, const std::string& sub) {
         const ImVec2 at = ImGui::GetCursorScreenPos();
-        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + 3),
-                                                  ImVec2(at.x + 4, at.y + 36), mark, 2);
-        ImGui::Indent(12);
+        const float tall = ImGui::GetTextLineHeight() * 2 + px(6);
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + px(3)),
+                                                  ImVec2(at.x + px(4), at.y + tall), mark, px(2));
+        ImGui::Indent(px(12));
         ImGui::PushFont(font.bold, 17);
         ImGui::TextUnformatted(name.c_str());
         ImGui::PopFont();
         dim(sub);
-        ImGui::Unindent(12);
-        ImGui::Dummy(ImVec2(0, 4));
+        ImGui::Unindent(px(12));
+        ImGui::Dummy(px(0, 4));
     };
 
     // One value of the set file, at `at`: a field that writes it with `set.set` when left.
@@ -532,16 +659,16 @@ void app::inspector() {
         ImGui::PushID(at.c_str());
         if (value.is_object()) {
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s", key.c_str());
-            ImGui::Indent(14);
+            ImGui::Indent(px(14));
             for (const auto& [inner, held] : value.items())
                 self(self, inner, held, at + "/" + inner);
-            ImGui::Unindent(14);
+            ImGui::Unindent(px(14));
             ImGui::PopID();
             return;
         }
         ImGui::AlignTextToFramePadding();
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s", key.c_str());
-        ImGui::SameLine(112);
+        ImGui::SameLine(px(112));
         ImGui::SetNextItemWidth(-1);
         // (A field keeps what is typed in it until it is left; the file is written then.)
         static json editing;
@@ -619,7 +746,7 @@ void app::inspector() {
         for (const auto& [key, value] : member->items())
             if (key != "id")
                 field(field, key, value, at + "/" + key);
-        ImGui::Dummy(ImVec2(0, 6));
+        ImGui::Dummy(px(0, 6));
         dim(tr("inspector.held"));
     } else if (chosen_.what == selection::kind::call && chosen_.track < timeline_.tracks.size() &&
                chosen_.item < timeline_.tracks[chosen_.track].items.size()) {
@@ -639,7 +766,7 @@ void app::inspector() {
                 tr("inspector.to_tick", {std::to_string(item.end), seconds(item.end)}).c_str());
         heading(font, tr("inspector.the_call").c_str());
         dim(item.call);
-        ImGui::Dummy(ImVec2(0, 6));
+        ImGui::Dummy(px(0, 6));
         dim(tr("inspector.read_only"));
     } else if (chosen_.what == selection::kind::asset) {
         title(colour::effect, leaf(chosen_.name), chosen_.name);
@@ -660,7 +787,7 @@ void app::inspector() {
                 ImGui::Text("%d x %d", asset_.width, asset_.height);
                 const float wide = ImGui::GetContentRegionAvail().x;
                 const float scale = std::min(wide / static_cast<float>(asset_.width),
-                                             320.0f / static_cast<float>(asset_.height));
+                                             px(320) / static_cast<float>(asset_.height));
                 ImGui::Image(reinterpret_cast<ImTextureID>(asset_.held),
                              ImVec2(static_cast<float>(asset_.width) * scale,
                                     static_cast<float>(asset_.height) * scale));
@@ -718,7 +845,7 @@ void app::close_question() {
         save();
         done(!on_.pack.unsaved());
     }
-    ImGui::SameLine();
+    same_line_if_fits(button_width(tr("close.discard").c_str()));
     if (ImGui::Button(tr("close.discard").c_str())) {
         run("discard", json::object());
         done(true);

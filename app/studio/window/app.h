@@ -159,7 +159,19 @@ public:
     /// `select` of it (`player`, `ship:<number>`).
     void open_encounter(const std::string& name, const std::string& select = {});
 
+    // ---- the interface's size ---------------------------------------------------------------
+    /// The size the window starts at: the style is at `percent` already, `display` is the size of
+    /// the display, and a choice made from here on is kept in `keep` (empty: not kept).
+    void start_size(int percent, int display, std::filesystem::path keep);
+    /// Shows the whole interface at `percent` (none: the display's own size) from the next frame,
+    /// and keeps the choice.
+    void choose_size(std::optional<int> percent);
+    /// The size shown, in per cent.
+    int size_shown() const { return size_; }
+
     void open_scene(const std::string& name);
+    /// Turns to the Scene workspace.
+    void show_scene() { space_ = workspace::scene; }
     void seek(std::int64_t tick);
     void select_member(const std::string& what);
 
@@ -208,6 +220,9 @@ private:
     void watch_files();
     void advance();
     void keys();
+    void apply_size();
+    /// Makes the docked panels wider or narrower by `by` (panels.cpp).
+    void widen_panels(float by) const;
     bool picture_file(texture& into, const std::string& path);
     void upload(texture& into, const content::image& picture);
 
@@ -308,6 +323,10 @@ private:
     std::string hint_, last_command_;
     bool hint_bad_ = false;
     bool open_ = true, asking_ = false, reset_layout_ = false, first_frame_ = true;
+    int size_ = 100, wanted_size_ = 100, display_size_ = 100;
+    std::filesystem::path size_kept_in_;
+    float top_height_ = 0, hint_height_ = 0; ///< as they were last drawn (0: not drawn yet)
+    std::array<ImGuiID, 4> dock_spaces_{};   ///< the workspaces' dockspaces, once drawn
 };
 
 } // namespace starspeed::studio

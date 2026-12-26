@@ -434,10 +434,27 @@ There is no free view of a scene's stage and no moving of a scene's things with 
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
 Mono ([their licences](../../../app/studio/fonts/README.md)).
 
+### Interface size
+
+The whole window can be shown larger or smaller: text, buttons, rows, the handles that are dragged and how near the
+pointer must come to them. **View > Interface size** offers 75, 100, 125, 150, 175 and 200% of the usual size;
+Ctrl plus and Ctrl minus go one step, and Ctrl 0 goes back to the display's usual size. That is 100%, or on a display
+the system scales by a fifth or more, the nearest step to it. The choice is kept for the next run, in
+`interface.json` beside the panel layout. Text is drawn anew at each size, so it stays sharp, and at 75% no text is
+drawn smaller than 11 points and nothing has to be pointed at more exactly than usual. The pictures the game draws
+(the preview, a room, the wheelhouse, the 3D view) are not scaled: they fit their panels as ever.
+
+At a new size the side panels grow or shrink with it, though in a narrow window no further than leaves the middle
+its room. Rows of buttons and fields wrap onto more lines, and a panel too narrow or too short for what is in it
+scrolls.
+
+The command line has no size to set; `window scale=150` shows the window at a size for that run, and keeps nothing.
+A picture made with `window shot=` is at 100% unless `scale=` says otherwise.
+
 `window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID`,
-`select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `language=CODE`), with `talk=NAME [state=NAME]` the
-Talk workspace, with `room=NAME [select=ID]` the Room workspace, and with `encounter=NAME [select=ship:N]` the
-Encounter workspace.
+`select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `scale=N`, `language=CODE`), with
+`talk=NAME [state=NAME]` the Talk workspace, with `room=NAME [select=ID]` the Room workspace, and with
+`encounter=NAME [select=ship:N]` the Encounter workspace.
 
 ### Words
 
