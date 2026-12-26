@@ -489,3 +489,20 @@ TEST(pack_room_check, a_rooms_windows_are_judged_by_their_mask_their_system_and_
               nullptr)
         << all_of(found);
 }
+
+TEST(pack_room_check, a_pack_of_the_flat_world_with_a_hoist_is_told_it_has_no_cockpit) {
+    // (A pack's cockpit flies the wide world only, so no pilot of a flat one reaches a hoist.)
+    const auto pack = temp_root() / "pack_room_check_flat_hoist" / "small-flight";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(source / "packs/examples/small-flight", pack, fs::copy_options::recursive);
+    fs::remove(pack / "rules/fight_world.json");
+    change(pack / "layouts/cockpit.json", "\"glow_first\":",
+           "\"hoist\": {\"area\": {\"x\": 12, \"y\": 220, \"w\": 26, \"h\": 40}, "
+           "\"room\": \"hold\"},\n  \"glow_first\":");
+    const auto found = check_pack(pack);
+    const auto* p = told(found, "rules/fight_world.json", "world",
+                         "or no fight and no cockpit can be made");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_FALSE(p->warning);
+}

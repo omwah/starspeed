@@ -55,7 +55,10 @@ std::optional<std::uint64_t> dos_combat_screen::frames_made() const {
 
 controls::flight_situation dos_combat_screen::situation() const {
     return {world().viewpoint, assets_.airplane_control && *assets_.airplane_control,
-            world().objects[static_cast<std::size_t>(world().viewpoint)].turn_rate, world().held};
+            world().objects[static_cast<std::size_t>(world().viewpoint)].turn_rate, world().held,
+            100, false,
+            // (A pack with a hoist frees the pointer for it, and the mouse then steers nothing.)
+            pointer_free()};
 }
 
 void dos_combat_screen::steer() {
