@@ -880,6 +880,16 @@
    "facing": "n",
    "speed": 104,
    "layer": 0
+  },
+  {
+   "id": "spare",
+   "costume": "automaton_porter_loaded",
+   "at": [
+    320,
+    336
+   ],
+   "layer": -5,
+   "shown": false
   }
  ]
 }

@@ -772,8 +772,10 @@ def movers():
         one("porter_%d" % (i + 1), "automaton_porter", x, y, way, 104)
     for i, (x, y, way) in enumerate(((175, 262, "n"), (455, 262, "n"), (500, 338, "e"), (150, 322, "w"), (300, 278, "n"))):
         one("fitter_%d" % (i + 1), "automaton_fitter", x, y, way, 104)
+    # Never shown: the porters' other sprite is read as the room is entered, so that no frame of the run waits for the file.
+    out.append({"id": "spare", "costume": "automaton_porter_loaded", "at": [MIDDLE, Y25], "layer": -5, "shown": False})
     for actor in out:
-        if not actor["speed"]:
+        if "speed" in actor and not actor["speed"]:
             del actor["speed"]
     return out
 
