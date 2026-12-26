@@ -582,6 +582,15 @@ core::result<preview_of> what_to_play(const json& args) {
     return out;
 }
 
+core::result<void> video_size_is_known(const std::string& size) {
+    if (size == "720p" || size == "1080p" || size == "1440p" || size == "4k")
+        return {};
+    return core::fail(core::errc::invalid,
+                      "'" + size +
+                          "' is not a size. The sizes are 720p, 1080p, 1440p and 4k, for example "
+                          "size=1080p.");
+}
+
 result draw(studio_session& on, const json& args) {
     const auto what = what_to_play(args);
     if (!what)
@@ -595,6 +604,13 @@ result draw(studio_session& on, const json& args) {
                           ", for example 70 for one second.");
         ticks.push_back(one.get<std::int64_t>());
     }
+    const std::string size = args.contains("size") ? args["size"].get<std::string>() : "";
+    if (!size.empty() && (what->room || what->encounter))
+        return refuse("A size is for the pictures of a 3D scene only: leave size out for a room "
+                      "or an encounter.");
+    if (args.contains("size"))
+        if (auto ok = video_size_is_known(size); !ok)
+            return std::unexpected(ok.error());
     if (ticks.empty() || ticks.size() > 64)
         return refuse("Give from 1 to 64 ticks, for example tick=70 or tick=[0,70].");
     const fs::path out = path_of(args["out"].get<std::string>());
@@ -609,9 +625,33 @@ result draw(studio_session& on, const json& args) {
         written.push_back(utf8(file));
         pictures.emplace_back(tick, std::move(file));
     }
-    if (auto ok = render(on.pack, on.game, *what, pictures); !ok)
+    if (auto ok = render(on.pack, on.game, *what, pictures, size); !ok)
         return std::unexpected(ok.error());
     return json{{"pictures", written}};
+}
+
+result film(studio_session& on, const json& args) {
+    const auto what = what_to_play(args);
+    if (!what)
+        return std::unexpected(what.error());
+    const std::string size = args.contains("size") ? args["size"].get<std::string>() : "1080p";
+    if (auto ok = video_size_is_known(size); !ok)
+        return std::unexpected(ok.error());
+    const std::int64_t fps = args.contains("fps") ? args["fps"].get<std::int64_t>() : 60;
+    if (fps != 30 && fps != 60)
+        return refuse("A video has 30 or 60 frames a second, for example fps=30.");
+    const fs::path out = path_of(args["out"].get<std::string>());
+    const auto ending = utf8(out.extension());
+    if (ending != ".mp4" && ending != ".mkv" && ending != ".mov")
+        return refuse("The video's file must end in .mp4, .mkv or .mov, for example "
+                      "out=launch.mp4.");
+    auto job = video_job::prepare(on.pack, on.game, *what, size, static_cast<int>(fps), out);
+    if (!job)
+        return std::unexpected(job.error());
+    const auto said = (*job)->run();
+    if (!said)
+        return std::unexpected(said.error());
+    return json{{"video", utf8(out)}, {"says", *said}};
 }
 
 result log_of(studio_session& on, const json& args) {
@@ -675,6 +715,16 @@ const std::vector<command>& commands() {
         drawn.push_back({"tick", type::any, false, "the tick, or a list of them (70 a second)"});
         drawn.push_back(
             {"out", type::text, true, "the .png file (with several ticks, _<tick> is added)"});
+        drawn.push_back({"size", type::text, false,
+                         "a 3D scene only: 720p, 1080p, 1440p or 4k, drawn by the graphics card "
+                         "where there is one, with the bodies' edges smoothed"});
+        std::vector<argument> filmed{{"scene", type::text, true, "the 3D scene's name"}};
+        filmed.insert(filmed.end(),
+                      {{"out", type::text, true, "the .mp4, .mkv or .mov file"},
+                       {"size", type::text, false, "720p, 1080p (the usual), 1440p or 4k"},
+                       {"fps", type::whole, false, "frames a second: 30 or 60 (the usual)"},
+                       {"args", type::object, false, "what the script is given"},
+                       {"answers", type::list, false, "the answers taken at its choices"}});
         std::vector<command> made{
             {"describe",
              false,
@@ -796,6 +846,11 @@ const std::vector<command>& commands() {
              [](studio_session& on, const std::string&, const json& a) { return log_of(on, a); }},
             {"render", false, "a picture of a scene, a room or an encounter at a tick", drawn,
              [](studio_session& on, const std::string&, const json& a) { return draw(on, a); }},
+            {"scene.video", false,
+             "a video of a 3D scene with its sound, drawn frame by frame by the graphics card "
+             "where there is one; it takes minutes, and needs the FFmpeg program",
+             filmed,
+             [](studio_session& on, const std::string&, const json& a) { return film(on, a); }},
             {"history",
              false,
              "the changes saved, oldest first",

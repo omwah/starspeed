@@ -343,6 +343,14 @@ void app::menu_and_transport() {
     }
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
+    if (space_ == workspace::scene) {
+        // (A video is of the scene as it is here, changes not yet saved included.)
+        ImGui::SameLine(0, px(8));
+        ImGui::BeginDisabled(scene_.empty());
+        if (ImGui::Button(tr("button.make_video").c_str(), ImVec2(0, h - px(2))))
+            make_video();
+        ImGui::EndDisabled();
+    }
     top_height_ =
         std::max(px(top_height), ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y +
                                      ImGui::GetStyle().WindowPadding.y);

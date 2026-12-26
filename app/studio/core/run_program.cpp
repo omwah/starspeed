@@ -62,7 +62,8 @@ std::wstring quoted(const std::wstring& arg) {
 } // namespace
 
 core::result<program_run> run_program(const fs::path& program, const std::vector<std::string>& args,
-                                      const fs::path& capture, std::chrono::seconds limit) {
+                                      const fs::path& capture, std::chrono::seconds limit,
+                                      const std::atomic<bool>* stop) {
     const auto failed = [&](const std::string& why) {
         const auto name = program.u8string();
         return core::fail(core::errc::io,
@@ -89,9 +90,9 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     CloseHandle(into);
     if (!started)
         return failed("could not be started");
-    const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(limit).count();
-    const bool ended =
-        WaitForSingleObject(made.hProcess, static_cast<DWORD>(left)) == WAIT_OBJECT_0;
+    bool ended = false;
+    while (!ended && std::chrono::steady_clock::now() < until && !(stop && stop->load()))
+        ended = WaitForSingleObject(made.hProcess, 50) == WAIT_OBJECT_0;
     DWORD status = 1;
     if (ended)
         GetExitCodeProcess(made.hProcess, &status);
@@ -100,6 +101,8 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     WaitForSingleObject(made.hProcess, INFINITE);
     CloseHandle(made.hThread);
     CloseHandle(made.hProcess);
+    if (!ended && stop && stop->load())
+        return failed("was stopped before it was done");
     if (!ended)
         return failed("did not finish in time and was stopped");
     // (A crash's status is past any a program of ours gives.)
@@ -129,10 +132,12 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
             break;
         if (done < 0 && errno != EINTR)
             return failed("was lost while it ran");
-        if (std::chrono::steady_clock::now() > until) {
+        const bool asked = stop && stop->load();
+        if (asked || std::chrono::steady_clock::now() > until) {
             kill(pid, SIGKILL);
             waitpid(pid, &status, 0);
-            return failed("did not finish in time and was stopped");
+            return failed(asked ? "was stopped before it was done"
+                                : "did not finish in time and was stopped");
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }

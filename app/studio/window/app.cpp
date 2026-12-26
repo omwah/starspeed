@@ -517,6 +517,24 @@ void app::play_in_game() {
     }
 }
 
+void app::make_video() {
+    preview_of what;
+    what.name = scene_;
+    what.args = given_;
+    // (The answers as the field has them, as `1,2`.)
+    for (std::size_t from = 0; from < answers_.size();) {
+        auto to = answers_.find(',', from);
+        if (to == std::string::npos)
+            to = answers_.size();
+        if (const int number = std::atoi(answers_.substr(from, to - from).c_str()); number > 0)
+            what.answers.push_back(number);
+        from = to + 1;
+    }
+    hint_.clear();
+    hint_bad_ = false;
+    video_.ask(what);
+}
+
 void app::close_asked() {
     if (on_.pack.unsaved())
         asking_ = true;
@@ -623,6 +641,7 @@ void app::frame() {
         new_scene_question();
     }
     close_question();
+    video_.draw(on_.pack, on_.game, hint_, hint_bad_);
     first_frame_ = false;
     apply_size();
 }

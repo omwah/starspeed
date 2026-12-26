@@ -2,6 +2,7 @@
 
 #include "studio/core/run_program.h"
 
+#include <charconv>
 #include <chrono>
 #include <fstream>
 #include <random>
@@ -15,6 +16,8 @@ namespace {
 
 /// The longest a run of the game is waited for.
 constexpr std::chrono::seconds longest_run{600};
+/// The longest the making of a video is waited for (4K on a processor alone is slow).
+constexpr std::chrono::seconds longest_film{12 * 3600};
 
 std::string utf8(const fs::path& path) {
     const auto text = path.u8string();
@@ -51,7 +54,8 @@ private:
 /// are any), settings, saves and mods of its own so that the user's are not read, and one seed so
 /// that the same scene gives the same picture.
 core::result<std::vector<std::string>> arguments(const project& pack, const scratch& room,
-                                                 const preview_of& what) {
+                                                 const preview_of& what,
+                                                 bool own_settings = true) {
     if (room.dir().empty())
         return core::fail(core::errc::io,
                           "The studio could not make a temporary folder, so it cannot run the game "
@@ -70,14 +74,14 @@ core::result<std::vector<std::string>> arguments(const project& pack, const scra
                                  : what.room    ? "--room"
                                                 : "--scene3d",
                                  what.name,
-                                 "--settings",
-                                 utf8(room.dir() / "settings.toml"),
                                  "--save-dir",
                                  utf8(room.dir() / "saves"),
                                  "--mods",
                                  utf8(room.dir() / "mods"),
                                  "--seed",
                                  "1"};
+    if (own_settings)
+        out.insert(out.end(), {"--settings", utf8(room.dir() / "settings.toml")});
     if (!what.entry.empty())
         out.insert(out.end(), {"--entry", what.entry});
     if (!what.clicks.empty())
@@ -102,7 +106,8 @@ std::string last_words(const std::string& printed) {
 } // namespace
 
 core::result<void> render(const project& pack, const fs::path& game, const preview_of& what,
-                          const std::vector<std::pair<std::int64_t, fs::path>>& ticks) {
+                          const std::vector<std::pair<std::int64_t, fs::path>>& ticks,
+                          const std::string& size) {
     const scratch room;
     const auto given = arguments(pack, room, what);
     if (!given)
@@ -112,9 +117,15 @@ core::result<void> render(const project& pack, const fs::path& game, const previ
         const fs::path picture = room.dir() / "picture.png";
         std::error_code error;
         fs::remove(picture, error);
-        args.insert(args.end(), {"--shot", utf8(picture), "--shot-tick", std::to_string(tick)});
-        if (!what.encounter)
-            args.insert(args.end(), {"--ticks", std::to_string(tick + 1)});
+        if (!size.empty())
+            args.insert(args.end(), {"--video", utf8(picture), "--video-size", size,
+                                     "--shot-tick", std::to_string(tick)});
+        else {
+            args.insert(args.end(),
+                        {"--shot", utf8(picture), "--shot-tick", std::to_string(tick)});
+            if (!what.encounter)
+                args.insert(args.end(), {"--ticks", std::to_string(tick + 1)});
+        }
         const auto ran = run_program(game, args, room.dir() / "printed.txt", longest_run);
         if (!ran)
             return std::unexpected(ran.error());
@@ -129,6 +140,67 @@ core::result<void> render(const project& pack, const fs::path& game, const previ
                                   ". Check that its folder exists and can be written to.");
     }
     return {};
+}
+
+struct video_job::state {
+    scratch room;
+    fs::path game, out;
+    std::vector<std::string> args;
+};
+
+video_job::video_job(std::unique_ptr<state> held) : state_(std::move(held)) {}
+video_job::~video_job() = default;
+
+core::result<std::unique_ptr<video_job>>
+video_job::prepare(const project& pack, const fs::path& game, const preview_of& what,
+                   const std::string& size, int fps, const fs::path& out) {
+    auto held = std::make_unique<state>();
+    auto args = arguments(pack, held->room, what, false);
+    if (!args)
+        return std::unexpected(args.error());
+    std::error_code error;
+    held->game = game;
+    held->out = fs::absolute(out, error);
+    if (error)
+        held->out = out;
+    args->insert(args->end(), {"--video", utf8(held->out), "--video-size", size, "--video-fps",
+                               std::to_string(fps)});
+    held->args = std::move(*args);
+    return std::unique_ptr<video_job>(new video_job(std::move(held)));
+}
+
+core::result<std::string> video_job::run(const std::atomic<bool>* stop) {
+    state& s = *state_;
+    const auto ran = run_program(s.game, s.args, s.room.dir() / "printed.txt", longest_film, stop);
+    std::error_code error;
+    if (!ran) {
+        // (A game stopped leaves the files it was making.)
+        for (const char* tail : {".making-pictures", ".making-sound", ".making"}) {
+            fs::path name = s.out.stem();
+            name += tail;
+            name += std::string_view(tail) == ".making-sound" ? fs::path(".wav")
+                                                              : s.out.extension();
+            fs::remove(s.out.parent_path() / name, error);
+        }
+        return std::unexpected(ran.error());
+    }
+    if (ran->status != 0 || !fs::is_regular_file(s.out, error))
+        return core::fail(core::errc::invalid,
+                          "The game made no video. The game says:\n" + last_words(ran->printed));
+    const auto at = ran->printed.rfind("wrote ");
+    return at == std::string::npos
+               ? "wrote " + utf8(s.out)
+               : ran->printed.substr(at, ran->printed.find('\n', at) - at);
+}
+
+int video_job::seconds_made() const {
+    std::ifstream in(state_->room.dir() / "printed.txt", std::ios::binary);
+    int seconds = 0;
+    constexpr std::string_view said = "video: ";
+    for (std::string line; std::getline(in, line);)
+        if (line.starts_with(said))
+            std::from_chars(line.data() + said.size(), line.data() + line.size(), seconds);
+    return seconds;
 }
 
 core::result<std::vector<std::string>> timeline(const project& pack, const fs::path& game,

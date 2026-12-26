@@ -11,6 +11,7 @@
 #include "studio/window/stage.h"
 #include "studio/window/theme.h"
 #include "studio/window/timeline.h"
+#include "studio/window/video_panel.h"
 
 #include <SDL3/SDL.h>
 #include <array>
@@ -187,6 +188,8 @@ public:
     void changed();
     void play_or_pause();
     void play_in_game();
+    /// Opens the box that makes a video of the scene shown.
+    void make_video();
     /// Shows the Talk workspace, at a conversation and a state of it if named.
     void show_talk(const std::string& name = {}, const std::string& state = {});
 
@@ -296,6 +299,7 @@ private:
     float beats_a_minute_ = 120;
     float zoom_ = 0; ///< points a tick in the playlist (0: the whole scene fits)
 
+    video_panel video_;
     std::unique_ptr<room_view> room_;
     std::unique_ptr<encounter_view> encounters_;
     texture picture_, asset_;
