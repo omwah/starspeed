@@ -1641,7 +1641,7 @@ void screen::draw(ui::screen_context& ctx) {
     };
     if (photo_) {
         if (picture_per_unit_ == 0)
-            screens::draw_name(ctx, photo_banner_, assets_.views->banner, 252);
+            screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.text);
         return;
     }
     for (const auto* o : scene.overlays(scene.shown_tick())) {

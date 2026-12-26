@@ -18,6 +18,7 @@
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
 #include "games/wide/combat/wide_fight.h"
+#include "games/wide/combat/wide_math.h"
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/wide_combat_screen.h"
 #include "input/recording.h"
@@ -3808,4 +3809,25 @@ TEST(free_camera_view, photo_mode_saves_a_picture_larger_than_the_screen) {
     EXPECT_EQ(kept[0].width, f->layout.space.width * 2);
     EXPECT_EQ(kept[0].height, f->layout.space.height * 2);
     EXPECT_EQ(f->screen->view_name_banner().label(), "PICTURE SAVED");
+}
+
+TEST(free_camera_view, beside_a_ship_it_stands_behind_and_above_and_looks_at_it) {
+    namespace wide = combat::wide;
+    for (const int heading : {0, 0x3000, 0x8000, 0xD000}) {
+        const auto facing = wide::from_angles(static_cast<wide::angle>(heading) << 16, 1u << 27, 0);
+        screens::free_camera camera;
+        camera.start_beside(facing, 100);
+        const auto eye = camera.eye({0, 0, 0}, 0);
+        const auto back = wide::unrotate(facing, {eye.at.x, eye.at.y, eye.at.z});
+        EXPECT_LT(back.y, 0) << "behind";
+        EXPECT_GT(back.z, 0) << "above";
+        // The way it looks (its own forward) points at the ship's middle.
+        const auto ahead = wide::rotate(eye.facing, {0, 1 << 20, 0});
+        const auto to = wide::length({eye.at.x, eye.at.y, eye.at.z});
+        const double along = -(static_cast<double>(ahead.x) * eye.at.x +
+                               static_cast<double>(ahead.y) * eye.at.y +
+                               static_cast<double>(ahead.z) * eye.at.z) /
+                             (static_cast<double>(to) * (1 << 20));
+        EXPECT_GT(along, 0.999) << heading;
+    }
 }

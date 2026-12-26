@@ -86,12 +86,12 @@ void free_camera::start_beside(const mat& facing, std::int32_t radius) {
     pose_.fov = 60;
     // (The heading and pitch, in the ship's axes, that look back at its middle.)
     const vec64 back = unrotate(facing, {-offset.x, -offset.y, -offset.z});
-    pose_.yaw = static_cast<std::int32_t>(atan2_turn(back.x, back.y));
+    pose_.yaw = static_cast<std::int32_t>(atan2_turn(back.y, back.x));
     const i64 level = static_cast<i64>(
         isqrt64(static_cast<std::uint64_t>((back.x >> 4) * (back.x >> 4) +
                                            (back.y >> 4) * (back.y >> 4)))
         << 4);
-    pose_.pitch = static_cast<std::int32_t>(atan2_turn(back.z, level));
+    pose_.pitch = static_cast<std::int32_t>(atan2_turn(level, back.z));
 }
 
 void free_camera::step(const free_camera_input& in, const vec& anchor,

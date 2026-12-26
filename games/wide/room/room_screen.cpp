@@ -813,7 +813,7 @@ void screen::draw_photo(ui::screen_context& ctx) {
     const auto shown = screens::resampled(photo_->whole, *photo_part(), per_unit,
                                           space.width * per_unit, space.height * per_unit);
     ctx.renderer.draw_sprite_scaled({}, 0, 0, space.width, space.height, shown);
-    screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.highlight);
+    screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.text);
 }
 
 ui::screen_action screen::update(ui::screen_context& ctx) {
