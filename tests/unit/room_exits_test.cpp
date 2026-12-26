@@ -10,6 +10,7 @@
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence.h"
 #include "games/common/sequence/sequence_screen.h"
+#include "games/common/ui/control_schemes.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/campaign/wide_campaign.h"
 #include "games/wide/room/room_director.h"
@@ -17,7 +18,6 @@
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/room_state.h"
 #include "games/wide/supply/sprite_json.h"
-#include "games/common/ui/control_schemes.h"
 #include "input/recording.h"
 #include "render/indexed_renderer.h"
 #include "save/save.h"
@@ -1148,9 +1148,12 @@ TEST(room_exits, the_new_pages_keep_their_colours_over_a_cockpit_that_writes_its
     ui::screen_context ctx{r, in, run.session->font(), theme};
     page->draw(ctx);
     for (const auto& wanted : ui::default_scheme_colours()) {
-        EXPECT_TRUE(std::ranges::any_of(r.palette().colors, [&](const content::rgb& c) {
-            return c.r == wanted.r && c.g == wanted.g && c.b == wanted.b;
-        })) << int(wanted.r) << ", " << int(wanted.g) << ", " << int(wanted.b);
+        EXPECT_TRUE(std::ranges::any_of(r.palette().colors,
+                                        [&](const content::rgb& c) {
+                                            return c.r == wanted.r && c.g == wanted.g &&
+                                                   c.b == wanted.b;
+                                        }))
+            << int(wanted.r) << ", " << int(wanted.g) << ", " << int(wanted.b);
     }
 }
 

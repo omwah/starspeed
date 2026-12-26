@@ -335,12 +335,9 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
     if (!preferences_)
         return nullptr;
     const auto named = [](std::string words) { return [words](const settings::settings&) { return words; }; };
-    const auto page = [this, named](const std::string& name,
-                                    std::function<std::vector<settings_line>()> lines,
-                                    bool grows_in_a_window = false) {
-        return settings_line{named(name), {}, [this, name, lines, grows_in_a_window] {
-                                 return make_settings_page(name, lines(), grows_in_a_window);
-                             }};
+    const auto page = [this, named](const std::string& name, std::function<std::vector<settings_line>()> lines) {
+        // (The Display page has lines that only a run with a window has.)
+        return settings_line{named(name), {}, [this, name, lines] { return make_settings_page(name, lines(), name == "Display"); }};
     };
     std::vector<settings_line> top;
     top.push_back(page("Controls", [catalog = flight_layers_] {
@@ -849,7 +846,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                          settings::antialias_choices[static_cast<std::size_t>(value)];
                  }});
         return lines;
-    }, true));
+    }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)
     top.push_back({named("Restore all defaults"), [](settings::settings& s, int) {
                        const settings::settings usual;

@@ -875,15 +875,16 @@ core::result<void> may_make_again(const project& pack, const std::string& scene,
         return {};
     const std::string script = script_path(scene);
     if (timeline->value("made_by", std::string()) != made_by)
-        return refuse("The pack already has " + script + ", and " + made_by +
-                      " did not make it. Nothing was changed. Choose another name for the scene, or "
-                      "give replace=true to put a new timeline in its place.");
+        return refuse(
+            "The pack already has " + script + ", and " + made_by +
+            " did not make it. Nothing was changed. Choose another name for the scene, or "
+            "give replace=true to put a new timeline in its place.");
     const auto edited = edited_since_made(pack, scene, *timeline);
     if (!edited)
         return std::unexpected(edited.error());
     if (*edited)
-        return refuse("The scene '" + scene + "' was changed after " + made_by +
-                      " made it, in " + script + " or " + s3::set_path(scene) +
+        return refuse("The scene '" + scene + "' was changed after " + made_by + " made it, in " +
+                      script + " or " + s3::set_path(scene) +
                       ". Nothing was changed, so that those changes are kept. Give replace=true to "
                       "lose them and make the scene again, or make it under another name to "
                       "compare the two.");

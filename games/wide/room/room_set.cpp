@@ -736,8 +736,8 @@ bool read_windows(const json& doc, sequence::json_reader& in, room_set& out) {
             w.high = high;
         // (The view is drawn at its own size, which `high` can make far larger than the pane.)
         const auto [across, down] = view_size(w);
-        area += std::max(static_cast<long long>(box.w) * box.h,
-                         static_cast<long long>(across) * down);
+        area +=
+            std::max(static_cast<long long>(box.w) * box.h, static_cast<long long>(across) * down);
         if (across > ceilings::window_side || down > ceilings::window_side ||
             area > ceilings::window_area)
             return too_large();

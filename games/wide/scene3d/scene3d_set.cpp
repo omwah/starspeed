@@ -427,8 +427,8 @@ public:
             return true;
         }
         view["id"] = c.id;
-        auto read = supply::read_cinematic_view(view, file_of(), where,
-                                                static_cast<int>(ceilings::place));
+        auto read =
+            supply::read_cinematic_view(view, file_of(), where, static_cast<int>(ceilings::place));
         if (!read)
             return in_.fail("", strip_file(read.error().message));
         c.view = std::move(*read);

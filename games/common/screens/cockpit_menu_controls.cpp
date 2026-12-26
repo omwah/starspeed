@@ -64,8 +64,8 @@ void cockpit_menu_screen::dress() {
         looked.colors[static_cast<std::size_t>(entry)] = colours[i];
         assets_.palette.colors[static_cast<std::size_t>(entry--)] = colours[i];
     }
-    auto theme = scheme ? ui::scheme_theme(*scheme, looked)
-                        : ui::scheme_theme(ui::default_scheme, looked);
+    auto theme =
+        scheme ? ui::scheme_theme(*scheme, looked) : ui::scheme_theme(ui::default_scheme, looked);
     for (const auto& [name, own] : asked.theme)
         theme[name] = own;
     skin_ = ui::themed_skin(theme);

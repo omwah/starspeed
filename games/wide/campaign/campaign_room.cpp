@@ -255,8 +255,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
                 return nullptr;
             }
             if (const auto wrong = room::mask_fault(window, *one.glass); !wrong.empty()) {
-                why = at + "its 'glass' picture pictures/" + glass + ".png cannot be used: " +
-                      wrong + ".";
+                why = at + "its 'glass' picture pictures/" + glass +
+                      ".png cannot be used: " + wrong + ".";
                 return nullptr;
             }
         }

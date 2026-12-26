@@ -507,8 +507,8 @@ TEST(pack_room_check, a_pack_of_the_flat_world_with_a_hoist_is_told_it_has_no_co
            "\"hoist\": {\"area\": {\"x\": 12, \"y\": 220, \"w\": 26, \"h\": 40}, "
            "\"room\": \"hold\"},\n  \"glow_first\":");
     const auto found = check_pack(pack);
-    const auto* p = told(found, "rules/fight_world.json", "world",
-                         "or no fight and no cockpit can be made");
+    const auto* p =
+        told(found, "rules/fight_world.json", "world", "or no fight and no cockpit can be made");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_FALSE(p->warning);
 }

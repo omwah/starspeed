@@ -254,8 +254,8 @@ TEST(scene3d_set, a_camera_may_stand_as_far_off_as_the_world_goes) {
     EXPECT_EQ(view.at.y, -4194304);
     EXPECT_EQ(view.look_at.y, 40000);
     EXPECT_EQ(view.motion.to.y, -41000);
-    const auto over = read_set(
-        R"({"format": 1, "cameras": {"far": {"at": [0, 4194305, 0]}}})", "s.json");
+    const auto over =
+        read_set(R"({"format": 1, "cameras": {"far": {"at": [0, 4194305, 0]}}})", "s.json");
     ASSERT_FALSE(over);
     EXPECT_NE(over.error().message.find("from -4194304 to 4194304"), std::string::npos)
         << over.error().message;

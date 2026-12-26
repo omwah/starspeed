@@ -462,9 +462,9 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
     return l;
 }
 
-core::result<screens::cinematic_view>
-read_cinematic_view(const nlohmann::json& one, const std::string& file, const std::string& where,
-                    int furthest) {
+core::result<screens::cinematic_view> read_cinematic_view(const nlohmann::json& one,
+                                                          const std::string& file,
+                                                          const std::string& where, int furthest) {
     record_reader r(file, furthest);
     cinematic_view v;
     if (!r.view_alone(one, v, where))

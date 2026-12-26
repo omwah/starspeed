@@ -675,8 +675,8 @@ TEST(StudioTimeline, ACameraMovementEndsWhereItsPathSaysItDoes) {
     }
 }
 
-// A level camera looks at a body that lies on its side as one of the world does, and one that is not
-// lies over with it.
+// A level camera looks at a body that lies on its side as one of the world does, and one that is
+// not lies over with it.
 TEST(StudioTimeline, ALevelCameraIsLevelWithTheWorld) {
     const fs::path work = fresh("timeline_camera_level");
     auto on = opened(work);
@@ -766,8 +766,7 @@ TEST(StudioTimeline, AProgramMakesItsSceneAgainUnlessSomebodyChangedIt) {
     // A change of a clip, and one of the set file alone.
     const std::vector<std::pair<std::string, json>> changes{
         {"timeline.set", {{"scene", "made"}, {"beats", 9}}},
-        {"scene.set_body",
-         {{"scene", "made"}, {"id", "tug"}, {"values", {{"at", {0, 500, 0}}}}}}};
+        {"scene.set_body", {{"scene", "made"}, {"id", "tug"}, {"values", {{"at", {0, 500, 0}}}}}}};
     for (const auto& [command, args] : changes) {
         run(on, command, args);
         run(on, "save");
