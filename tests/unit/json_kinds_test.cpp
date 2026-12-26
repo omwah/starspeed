@@ -273,10 +273,11 @@ TEST(JsonKinds, WhatTellsKindsThatShareAKey) {
     v = judged("layouts/world.json", world);
     ASSERT_EQ(v.found, rule::misplaced);
     EXPECT_EQ(v.target, "rules/fight_world.json");
-    // (A cockpit layout goes to layouts/cockpits/ under its own name, or to layouts/cockpit.json.)
-    EXPECT_EQ(judged("rules/seat.json", {{"windows", json::array()}}).target,
+    // (A cockpit layout goes to layouts/cockpits/ under its own name, or to layouts/cockpit.json.
+    // `windows` does not tell it: a room has windows too.)
+    EXPECT_EQ(judged("rules/seat.json", {{"indicators", json::array()}}).target,
               "layouts/cockpits/seat.json");
-    EXPECT_EQ(judged("rules/cockpit.json", {{"windows", json::array()}}).target,
+    EXPECT_EQ(judged("rules/cockpit.json", {{"indicators", json::array()}}).target,
               "layouts/cockpit.json");
     // (The trading page's buttons alone are the buttons' file: the layout needs much more.)
     EXPECT_EQ(judged("content/buttons.json", {{"extra_buttons", json::array()}}).target,
