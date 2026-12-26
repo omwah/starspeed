@@ -383,7 +383,8 @@ its meshes placed a part of a pixel aside (`render::sample_place`, `place_mesh`'
 size in pixels and seen or hidden sample by sample. Each sample is drawn on a clear picture of its own, and the layer's
 picture is the mean of them in whole numbers: the colour of the samples that drew on the pixel, and as alpha their share
 of all, so that a smoothed edge is laid over the stars behind it with no dark fringe. In software the samples are drawn on
-several threads. On the GPU one drawer records them all (`platform::gpu_layer_drawer`, engine/platform/gpu_layer.h): each
+several threads, and each drawing of the meshes, with one sample or many, is shared among threads in bands of rows
+(`core/work_pool`). On the GPU one drawer records them all (`platform::gpu_layer_drawer`, engine/platform/gpu_layer.h): each
 sample is drawn on the layer's target, added to a target of half floats (add.frag), and the sums divided (average.frag,
 the same arithmetic), for the executor in the frame's command buffer, and for a layer read back (below) by
 `gpu_surface::draw_samples`, which reads one picture back; a layer of one sample is drawn by it too, so that its glows

@@ -258,8 +258,8 @@ std::optional<wanted_run> wanted_of(const benchmark_options& o) {
             if (!path) {
                 std::fprintf(
                     stderr,
-                    "benchmark: There is no drawing path named '%s'. The paths are software, "
-                    "executor, as in --benchmark-paths software,executor.\n",
+                    "benchmark: There is no drawing path named '%s'. The paths are software "
+                    "and executor, as in --benchmark-paths software,executor.\n",
                     name.c_str());
                 return std::nullopt;
             }
