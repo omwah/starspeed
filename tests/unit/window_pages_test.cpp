@@ -464,6 +464,33 @@ TEST(window_pages, a_menu_of_controls_fills_a_window_of_any_shape) {
         }
 }
 
+TEST(window_pages, the_lines_of_a_menu_of_controls_stand_as_far_apart_as_those_of_words) {
+    screens::window_pages_layout layout;
+    layout.window = {0, 0, 320, 200};
+    for (const int line_step : {20, 30}) {
+        SCOPED_TRACE(line_step);
+        layout.menu.line_step = line_step;
+        const auto font = small_font();
+        recording_renderer r;
+        auto assets = moved_assets(layout);
+        assets.font = font;
+        screens::cockpit_menu_screen menu(
+            "settings", assets, "Settings",
+            std::vector<screens::cockpit_menu_screen::item>(3, {"X", true}), nullptr);
+        menu.use_controls({});
+        record(menu, r, font);
+        std::vector<render::rect> rows;
+        for (const auto& c : menu.controls().placed())
+            if (c.shown && c.node->kind == ui::control_kind::button)
+                rows.push_back(c.area);
+        ASSERT_EQ(rows.size(), 3u);
+        // (A unit more than the words' own step, for the frame round the one with the focus.)
+        EXPECT_EQ(rows[1].y - rows[0].y, line_step + 1);
+        EXPECT_EQ(rows[2].y - rows[1].y, line_step + 1);
+        EXPECT_EQ(rows[0].h, line_step);
+    }
+}
+
 TEST(window_pages,
      a_menu_with_a_line_more_than_its_page_stands_higher_by_its_layout_and_turns_pages) {
     const auto l = moved();

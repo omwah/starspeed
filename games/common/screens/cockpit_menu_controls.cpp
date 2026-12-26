@@ -82,6 +82,14 @@ void cockpit_menu_screen::dress() {
     faint[normal].text = greyed;
 }
 
+namespace {
+
+/// The nearest two lines of controls ever stand, for a layout with its words closer than a control
+/// can be.
+constexpr int least_step = 15;
+
+} // namespace
+
 cockpit_menu_screen::controls_places cockpit_menu_screen::places(const render::renderer* r) const {
     const auto& view = assets_.layout.window;
     const int text = assets_.font.rows_in_units(), pad = pad_of(assets_.font);
@@ -95,14 +103,16 @@ cockpit_menu_screen::controls_places cockpit_menu_screen::places(const render::r
             ? 0
             : static_cast<int>(ui::wrap_text(*r, assets_.font, note_, width).size()) * text + pad;
     const int high = std::max(1, view.y + view.h - pad - note - top);
-    // As many lines as there is room for; fewer of them stand further apart and are higher, up to
-    // about twice as far.
-    const int least = std::max(14, text + 2);
-    const int fit = std::max(1, (high + 1) / (least + 1));
+    // The lines stand as far apart as those of the menus of words (the layout's `line_step`, where
+    // words are known to fit) and a unit more, for the frame round the one with the focus, so that
+    // a page of controls is as large as one of those; a page with more than there is room for
+    // scrolls.
+    const int step =
+        std::clamp(assets_.layout.menu.line_step + 1, least_step, std::max(least_step, high + 1));
+    const int fit = std::max(1, (high + 1) / step);
     out.shown =
         form_ && form_->full_height ? fit : std::clamp(static_cast<int>(items_.size()), 1, fit);
-    const int step = std::clamp((high + 1) / out.shown, least + 1, least * 7 / 4);
-    out.gap = std::max(1, (step - least) / 3);
+    out.gap = 1;
     out.row = step - out.gap;
     out.lines = {left, top, width, high};
     out.note_y = view.y + view.h - note;

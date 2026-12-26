@@ -186,7 +186,9 @@ void control_set::draw(render::renderer& r, const content::font& font,
         const auto state = focusable_kind ? state_of(c)
                            : c.enabled    ? control_state::normal
                                           : control_state::greyed;
-        const int ty = a.y + (a.h - text) / 2;
+        // (In a row lower than the font's lines the words stand a unit higher: their tails reach
+        // further down than their capitals do up.)
+        const int ty = a.y + (a.h - text) / 2 - (a.h < text ? 1 : 0);
         const int half = a.x + a.w / 2;
         const int words_x = a.x + 2 * pad;
         // (The words of a control with its value in the right half.)
