@@ -1145,6 +1145,17 @@ private:
         std::string body, port;
     };
     std::optional<held_at> held_at_;
+    /// The port, by its name, that `dock_ship` was asked for (or a saved game held) while the ship
+    /// was adrift by its system, as a new game that opens on the chart has it. A journey to that
+    /// system docks the ship there as it arrives. A journey to another leaves the port behind, and
+    /// a cockpit that begins held has met it.
+    struct berth_ahead {
+        entt::entity system = entt::null;
+        std::string port_name;
+    };
+    std::optional<berth_ahead> berth_ahead_;
+    /// Has the next cockpit at the port's system begin held there.
+    void hold_next_at(const held_at& port, std::string_view port_name);
     /// As a saved game made docked is loaded: the next cockpit at the ship's system begins held at
     /// the port named. A port the game no longer has is warned of, and the ship begins free.
     void hold_as_saved(const std::string& port_name);

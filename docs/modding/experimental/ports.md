@@ -142,10 +142,13 @@ other lines the console has waiting.
 
 `starspeed.dock_ship("harbour.airlock")` puts the ship in a port that holds it, at the system the ship is at: at once in
 the cockpit shown, where a ship coming out of the drive stands still at once, and otherwise in the next cockpit there.
-It is for a scene that ends with the ship docked. A ship that then sets out leaves the port behind it, so one asked for
-before a journey (at `game_started`, in a game that opens on the chart) is not held after it: ask at `arrived`. No
-`docked` or `drive_exit` is told for it. It answers true, or false
+It is for a scene that ends with the ship docked. No `docked` or `drive_exit` is told for it. It answers true, or false
 and a sentence saying why the ship was not put there: the system has no such port, or there is a fight.
+
+A ship that then sets out for another system leaves the port behind it. A new game that opens on the chart begins with
+the ship a little way off its first system, and its first journey may be to that system: a port asked for at
+`game_started` then holds the ship as it arrives there, just before `arrived` is told, unless a fight waits for it. A
+game saved on that journey does not keep the port asked for; ask at `arrived` where that matters.
 
 `starspeed.docked_port()` gives the name of the port that holds the ship now, as `dock_ship` takes it, or `nil` where
 none does. In a room opened over the cockpit it tells whether the ship waits docked.

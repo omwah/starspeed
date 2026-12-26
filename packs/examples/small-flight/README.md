@@ -11,9 +11,8 @@ that close on you, hold off and shoot. At Haven a depot hangs over a pale moon, 
 It is the answer to a question the other example, `small-trade`, leaves open: *can a pack fly and fight with no C++?*
 Yes. Everything the player sees here (the cockpit, the fight, the ship's parts, the engine room, the raiders' ships and
 how they think) comes from the files in this directory. The only code is the pack's script: `scripts/raiders.lua`, and the
-3D scene at Ashgate it takes from `scripts/ashgate.lua` and the depot's part from
-`scripts/depot.lua`. What a pack needs to fly and fight is listed under "What a flying
-pack needs" below, with the places where a first try goes wrong.
+3D scene at Ashgate it takes from `scripts/ashgate.lua` and the depot's part from `scripts/depot.lua`. What a pack
+needs to fly and fight is listed under "What a flying pack needs" below, with the places where a first try goes wrong.
 
 It shows one of each part a pack can give:
 
@@ -108,8 +107,9 @@ your own:
   farther on. The cockpit looks out from there, and a mark too close to a wall fills the window with it.
 - A port that lets go should push the ship farther than twice `tolerance`, or the pilot must fly out before it can
   take the ship again. Here the push is 300 units and `tolerance` 96, and the ship has no way to back up.
-- A new game here opens on the chart, and its first journey is to the system the ship is already at. Setting out lets
-  a berth go, so `dock_ship` is asked for on `arrived`, not on `game_started`.
+- A new game here opens on the chart, with the courier a little way off Haven. The script asks for `dock_ship` on
+  `arrived`, so that the courier is berthed on its first visit whenever that is, also after a journey elsewhere first
+  or in a game saved and loaded before it. Asked for on `game_started`, it holds only if Haven is the first journey.
 
 ## What the files are
 

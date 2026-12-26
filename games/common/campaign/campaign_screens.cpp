@@ -457,10 +457,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // (Before the page, which forgets the game.)
         publish(hooks::ship_destroyed{who});
         held_at_.reset();
+        berth_ahead_.reset();
         return make_destroyed_page();
     };
     a.on_pod = [this] {
         held_at_.reset(); // (the ship is left where it was docked)
+        berth_ahead_.reset();
         bring_pod_home();
     };
     // The pod's way ends at the home base: the docking, then the cockpit (the original's ship
@@ -725,8 +727,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // (A ship that a docking port held as its last cockpit gave way to a talk or a page is still
     // held there. The drive leaves it behind, and so does coming to another system.)
     if (!scratch) {
-        if (!in_drive && held_at_ && held_at_->system == system)
+        if (!in_drive && held_at_ && held_at_->system == system) {
             a.start_held = {held_at_->body, held_at_->port};
+            berth_ahead_.reset();
+        }
         held_at_.reset();
         a.on_held = [this, system](const auto& held) {
             held_at_.reset();

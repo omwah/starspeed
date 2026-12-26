@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "cd8773bf61ad6752325f50f9223f8f1fd1891fc7c310ce97af995ca795353be6"
+sha256 = "71f6ad5bd802d78a4600daed3728493083afb39cb7b0ac606365c7ff7204a480"
 licence = "CC0-1.0"
 
 [[file]]
@@ -120,7 +120,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "0c377e4f6d8d7a64336a89a15b5163e024066bce59d7f830fea9cf9872e981d6"
+sha256 = "5052d5a927e8bcbafa4bacd914dead7bba5ef82716cefdc966c68d2540329d51"
 licence = "CC0-1.0"
 
 [[file]]
@@ -431,7 +431,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/depot.lua"
 generator = "hand-written"
-sha256 = "3f52c89efe8d1088611a558a7fe98a0ae1a923c69b6846b18779d42b4c547618"
+sha256 = "daab646fb1fa6fd894990aa8de78c86997af7edb026b289340600289c36cc3fb"
 licence = "CC0-1.0"
 
 [[file]]

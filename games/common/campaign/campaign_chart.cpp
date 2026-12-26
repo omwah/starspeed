@@ -372,6 +372,7 @@ void campaign::forget_game() {
     travelling().drive_next().reset();
     leaving_bay_ = false;
     held_at_.reset();
+    berth_ahead_.reset();
     compared_ = {}; // (what the next game starts or is loaded with is taken, not told)
     beaten_untold_.reset();
     beaten_after_end_ = false;
@@ -1346,6 +1347,8 @@ std::function<bool()> campaign::probe_payment() {
 
 void campaign::begin_journey(entt::entity to) {
     end_encounter("left");
+    if (berth_ahead_ && berth_ahead_->system != to)
+        berth_ahead_.reset();
     tell_at_system(true);
     travelling().journey() = {};
     for (const auto p : world_.view<player_tag, location>())
@@ -2015,6 +2018,14 @@ std::unique_ptr<ui::screen> campaign::arrival_screen(entt::entity to) {
         call_arrived();
     if (shown && events_ && !untold_) {
         tell_drive_exit(*shown, to);
+        // (A berth asked for before the journey is taken as one asked for at `arrived` is, and just
+        // before that is told. Where a fight waits instead, there is none.)
+        const auto berth = std::exchange(berth_ahead_, std::nullopt);
+        if (berth && berth->system == to)
+            shown->tell_when_shown(arrival_told, [this, port = berth->port_name] {
+                std::string why;
+                dock_ship(port, why);
+            });
         const auto& target = world_.get<star_system_info>(to);
         // (Where the arrival is a movie, a 3D scene placed instead of it has what follows the
         // movie come after the scene.)

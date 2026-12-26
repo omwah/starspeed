@@ -147,6 +147,13 @@ std::optional<campaign::held_at> campaign::holding_port(std::string_view port_na
     return std::nullopt;
 }
 
+void campaign::hold_next_at(const held_at& port, std::string_view port_name) {
+    held_at_ = port;
+    berth_ahead_.reset();
+    if (has_subsystem(subsystem_names::travel) && travelling().ship_adrift())
+        berth_ahead_ = berth_ahead{port.system, std::string(port_name)};
+}
+
 bool campaign::dock_ship(std::string_view port_name, std::string& why) {
     const auto port = holding_port(port_name);
     if (!port) {
@@ -168,14 +175,16 @@ bool campaign::dock_ship(std::string_view port_name, std::string& why) {
             if (cockpit->dock_now({port->body, port->port}))
                 return true;
         }
-    held_at_ = port;
+    hold_next_at(*port, port_name);
     return true;
 }
 
 void campaign::hold_as_saved(const std::string& port_name) {
-    held_at_ = holding_port(port_name);
-    if (held_at_)
+    if (const auto port = holding_port(port_name)) {
+        hold_next_at(*port, port_name);
         return;
+    }
+    held_at_.reset();
     std::fprintf(stderr,
                  "warning: the saved game was made docked at the port '%s', but the system the "
                  "ship is at has no port of that name that holds a ship, so the ship begins free "

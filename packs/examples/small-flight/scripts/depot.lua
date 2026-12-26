@@ -8,9 +8,9 @@ local HAVEN = 0                -- Haven's place in clusters/1.json, from 0, as t
 local PORT = "haven.arm"       -- "<system>.<port id>", as rules/ports.json names it
 
 -- The first time the courier comes to Haven it is berthed: its crew tows it in while the page of the system is up, and
--- it is found held at the arm in the next cockpit there ("Fly" on the page). No `docked` is told for this. Setting out
--- lets a berth go, so asking at `game_started` would be undone by the new game's own journey to Haven. After this once
--- the pilot flies in by hand.
+-- it is found held at the arm in the next cockpit there ("Fly" on the page). No `docked` is told for this. It is
+-- asked for here and not at `game_started`, so that it holds whenever the first visit is, also after a journey to
+-- another system first. After this once the pilot flies in by hand.
 ss.on("arrived", function(e)
   if e.system ~= HAVEN or ss.vars.get("mod.small-flight.depot_berthed") ~= 0 then return end
   local docked, why = ss.dock_ship(PORT)

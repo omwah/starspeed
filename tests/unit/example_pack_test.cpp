@@ -739,6 +739,32 @@ TEST(example_flight_pack, the_courier_is_berthed_goes_aboard_undocks_and_docks_a
     EXPECT_NE(adrift.find(", screen cockpit,"), std::string::npos) << adrift;
 }
 
+TEST(example_flight_pack, a_berth_asked_for_as_a_new_game_opens_on_the_chart_waits_at_that_system) {
+    // The script asks at `game_started`, before the journey the chart begins; what holds the ship is
+    // said at `arrived` and as the room opens (B opens it only while the port holds the ship).
+    const auto pack = starspeed::test_files::temp_root() / "example_pack" / "berth_ahead";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(flight, pack, fs::copy_options::recursive);
+    write(pack / "scripts/depot.lua", R"(local ss = starspeed
+ss.on("game_started", function() print("asked: " .. tostring(ss.dock_ship("haven.arm"))) end)
+ss.on("arrived", function(e) print("arrived at " .. e.system) end)
+ss.on("undocked", function(e) print("left the port " .. e.port) end)
+ss.room("berth", {}, function(r) print("aboard at " .. tostring(ss.docked_port())) end)
+)");
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / "berth_ahead.input";
+    const auto recorded = text_of(flight / "recordings/dock.input");
+    const auto undocks = recorded.find("1100 down key:escape");
+    ASSERT_NE(undocks, std::string::npos);
+    write(file, recorded.substr(0, undocks) + "1100 end\n");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+    EXPECT_NE(said.find("asked: true"), std::string::npos) << said;
+    EXPECT_NE(said.find("arrived at 0"), std::string::npos) << said;
+    EXPECT_NE(said.find("aboard at haven.arm"), std::string::npos) << said;
+    EXPECT_NE(said.find(", screen room.berth,"), std::string::npos) << said;
+}
+
 TEST(example_flight_pack, a_practice_fight_is_made_against_the_raiders) {
     const auto file = starspeed::test_files::temp_root() / "example_pack" / "practice.input";
     write(file, "starspeed-input 1\nseed 3\nintro 0\n300 end\n");
