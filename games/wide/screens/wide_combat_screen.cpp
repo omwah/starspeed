@@ -1280,18 +1280,21 @@ void wide_combat_screen::step_photo_time() {
     in.shield_back_extra = ship_->shield_back_extra();
     in.fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
     in.power = sim_->at(0).speed != 0;
-    sim_->step(in, assets_.species.get());
+    // (The copy's ships do not think: a species' own thinking may be a script's, whose memory and
+    // random numbers are the real fight's, and the copy must leave no mark on them. So the ships
+    // coast on as they were going, and what is in flight flies on.)
+    sim_->step(in, nullptr);
     view_from_copy_ = true;
 }
 
 std::optional<ui::screen_action> wide_combat_screen::hold_for_photo(screen_context& ctx) {
     if (!photo_) {
-        if (!paused_ || paused_->what != assets::pause_request::choice::photo)
+        // (Where photo mode cannot be entered after all, as when the free camera has been
+        // turned off from the pause's Settings, the pause ends as it always does.)
+        if (!paused_ || paused_->what != assets::pause_request::choice::photo || !photo_possible())
             return std::nullopt;
         paused_.reset();
         last_tick_ = ctx.tick;
-        if (!photo_possible())
-            return std::nullopt;
         enter_photo();
         return ui::screen_action::none();
     }

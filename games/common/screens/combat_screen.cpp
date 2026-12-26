@@ -2215,9 +2215,18 @@ screen_action combat_screen::step(screen_context& ctx) {
     // at the first of them, which acts.
     if (cinematic_looks_only()) {
         silence_flying(asked);
-        // (The pad's shoulder is the free camera's lens.)
-        if (view_outside() && cinematic_shown() < 0)
-            asked.hail = false;
+        if (view_outside() && cinematic_shown() < 0) {
+            // (The key that launches a probe does nothing: the free camera only looks.)
+            asked.probe = false;
+            // (The pad's shoulder is the free camera's lens: a hail that came of it alone is not
+            // one, and one asked for by any other control is.)
+            const auto& bound = ctx.input.bound();
+            const auto& lens = bound.codes("camera.zoom_in");
+            if (!std::ranges::any_of(bound.codes("flight.hail"), [&](const auto& code) {
+                    return ctx.input.code_pressed(code) && std::ranges::find(lens, code) == lens.end();
+                }))
+                asked.hail = false;
+        }
     }
     else if (flying_order(asked))
         note_flying();
@@ -3315,21 +3324,31 @@ cockpit_compositor::panel_readings combat_screen::panel_readings() const {
 }
 
 void combat_screen::draw_call(screen_context& ctx) {
-    // (On the view screen: the pilot's own view out of the front, and no other.)
-    if (sim_->viewpoint() != 0 || !looks_ahead() || view_outside() || dying_ >= 0)
-        return;
-    const auto& w = assets_.layout.window;
-    if (!call_ && ringing_ && (ring_ticks_ / 35) % 2 == 0) {
-        // The light of a call that rings, blinking over the window.
+    // The light of a call that rings, blinking, its right side at `right` or its left at `left`.
+    const auto light = [&](int left, int right, int y) {
+        if ((ring_ticks_ / 35) % 2 != 0)
+            return;
         auto& r = ctx.renderer;
         const auto& small = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
         const int high = small.rows_in_units(), width = r.text_width(small, ringing_->light);
-        const int x = w.x + w.w - width - 18;
-        veil(r, {x, w.y + 6, width + 12, high + 8}, {0, 0, 0}, 200);
+        const int x = left >= 0 ? left : right - width - 18;
+        veil(r, {x, y, width + 12, high + 8}, {0, 0, 0}, 200);
         render::text_style words;
         words.fg = static_cast<render::color_index>(252); // (the toolkit's highlight)
-        r.draw_text({}, small, words, x + 6, w.y + 10, ringing_->light);
+        r.draw_text({}, small, words, x + 6, y + 4, ringing_->light);
+    };
+    // (Over the free camera, at the top left: the view's name has the top right.)
+    if (view_outside()) {
+        if (shows_ringing_outside() && !call_ && ringing_ && dying_ < 0)
+            light(8, 0, 8);
+        return;
     }
+    // (On the view screen: the pilot's own view out of the front, and no other.)
+    if (sim_->viewpoint() != 0 || !looks_ahead() || dying_ >= 0)
+        return;
+    const auto& w = assets_.layout.window;
+    if (!call_ && ringing_)
+        light(-1, w.x + w.w, w.y + 6);
     if (!call_)
         return;
     call_->draw_over(ctx, {w.x, w.y, w.w, w.h},

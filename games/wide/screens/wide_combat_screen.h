@@ -93,6 +93,7 @@ public:
     /// The camera shown: photo mode's, or else the free camera.
     const free_camera& camera_shown() const { return photo_ ? photo_camera_ : free_; }
     bool view_outside() const override { return outside_now(); }
+    bool shows_ringing_outside() const override { return free_on_ && !photo_; }
     void take_view_input(const input::input_state& in) override;
     bool photo_possible() const override;
     std::optional<ui::screen_action> hold_for_photo(screen_context& ctx) override;

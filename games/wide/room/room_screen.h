@@ -234,6 +234,10 @@ private:
         std::int64_t x = 0, y = 0;
         int zoom_held = 0;
         content::image whole; ///< the room's picture, made at the first drawing
+        /// The part of it last drawn, and what it was made for: made again when that changes.
+        content::image shown;
+        render::rect shown_part{};
+        int shown_per_unit = 0;
     };
     std::unique_ptr<photo_state> photo_;
     screens::view_banner photo_banner_;

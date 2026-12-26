@@ -439,7 +439,8 @@ Its name stands at the top right for five seconds, and nothing else is over the 
 
 The keys are the thrusters' own, so changing those changes these too. The camera goes faster the farther it is from the
 ship (no farther than 2 km), and it is solid: it stops at a hull and slides along it. Its Keys page ("Free camera") holds
-the zoom and photo mode's keys.
+the zoom and photo mode's keys. While it is on, the probe key does nothing; a call that rings is shown at the top left
+and is answered with the hail key (the gamepad's right shoulder zooms here and does not answer).
 
 **Photo mode** is the free camera with the game stopped: "Photo mode" in the Pause menu, over the cockpit. The camera
 moves, turns, tilts and zooms as above (its lens goes from 100 degrees across to 15), and:
@@ -451,9 +452,9 @@ moves, turns, tilts and zooms as above (its lens goes from 100 degrees across to
 | leave | Escape or F2 | B (East), Start or Back |
 
 A saved picture is a PNG file in the folder `pictures` of the save folder (`photo-0001.png` and on; no file is written
-over), twice the size of the screen's picture, with the edges of the ships smoothed. Stepping the moment on moves the
-fight as it would go by itself, with no one giving orders; leaving photo mode goes back to the moment you paused at, so
-nothing that happens in the steps is kept.
+over), twice the size of the game's frame, with the edges of the ships smoothed. Stepping the moment on moves what is
+in flight as it was going: shots and missiles fly on and hit, and the ships coast, as no one flies them and no enemy
+thinks. Leaving photo mode goes back to the moment you paused at, so nothing that happens in the steps is kept.
 
 **In a 3D scene** of the story, F2 (the gamepad's Back button) goes into photo mode at once: the scene stands, its words
 and its cockpit are hidden, and the camera starts where the scene's was (beside the ship, from a cockpit). Its keys are

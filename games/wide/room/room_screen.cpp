@@ -808,11 +808,18 @@ content::image screen::room_picture(ui::screen_context& ctx, int per_unit) {
 void screen::draw_photo(ui::screen_context& ctx) {
     const auto& space = assets_.room->setup().space;
     const int per_unit = shown_per_unit();
-    if (photo_->whole.pixels.empty())
+    const auto part = *photo_part();
+    const bool new_size = photo_->shown_per_unit != per_unit;
+    if (new_size || photo_->whole.pixels.empty())
         photo_->whole = room_picture(ctx, per_unit);
-    const auto shown = screens::resampled(photo_->whole, *photo_part(), per_unit,
-                                          space.width * per_unit, space.height * per_unit);
-    ctx.renderer.draw_sprite_scaled({}, 0, 0, space.width, space.height, shown);
+    const auto& was = photo_->shown_part;
+    if (new_size || was.x != part.x || was.y != part.y || was.w != part.w || was.h != part.h) {
+        photo_->shown = screens::resampled(photo_->whole, part, per_unit, space.width * per_unit,
+                                           space.height * per_unit);
+        photo_->shown_part = part;
+        photo_->shown_per_unit = per_unit;
+    }
+    ctx.renderer.draw_sprite_scaled({}, 0, 0, space.width, space.height, photo_->shown);
     screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.text);
 }
 

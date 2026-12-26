@@ -113,9 +113,16 @@ core::result<std::string> keep_new_picture(const std::filesystem::path& dir,
         if (std::filesystem::exists(path, ec))
             continue;
         std::ofstream out(path, std::ios::binary);
-        if (!out.write(reinterpret_cast<const char*>(png->data()),
-                       static_cast<std::streamsize>(png->size())))
+        if (!out)
             return failed();
+        out.write(reinterpret_cast<const char*>(png->data()),
+                  static_cast<std::streamsize>(png->size()));
+        // (What the stream held back is written at the close: a full disk may show only then.)
+        out.close();
+        if (!out) {
+            std::filesystem::remove(path, ec); // (no half a picture is left)
+            return failed();
+        }
         return std::string(name);
     }
     return core::fail(core::errc::invalid,

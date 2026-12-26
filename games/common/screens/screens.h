@@ -1672,6 +1672,9 @@ public:
     /// The picture is the world from a camera outside what is flown (a cinematic view, the free
     /// camera or photo mode): no cockpit is drawn.
     virtual bool view_outside() const { return cinematic_shown() >= 0; }
+    /// The view outside is one flown from by hand (the free camera, live): a call that rings is
+    /// still told of over it, and may be answered.
+    virtual bool shows_ringing_outside() const { return false; }
     /// What the player's input asks of a free camera in this tick (taken whether one is shown or
     /// not, before the cockpit's step).
     virtual void take_view_input(const input::input_state& /*in*/) {}

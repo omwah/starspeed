@@ -1,6 +1,7 @@
 // The parts of photo mode (see the header).
 #include "games/wide/screens/photo.h"
 
+#include "core/work_pool.h"
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
@@ -58,7 +59,9 @@ content::image resampled(const content::image& of, const render::rect& part, int
                                    (std::int64_t{at} * 2 + 1) * length * per_unit * 128 / made - 128;
         return std::clamp<std::int64_t>(place, 0, std::int64_t{most - 1} * 256);
     };
-    for (int y = 0; y < height; ++y) {
+    // (Bands of rows, shared over the threads: each writes its own rows.)
+    constexpr int band = 32;
+    const auto row = [&](int y) {
         const auto v = along(y, part.y, part.h, height, of.height);
         const int y0 = static_cast<int>(v >> 8), y1 = std::min(y0 + 1, of.height - 1);
         const int fy = static_cast<int>(v & 255);
@@ -80,7 +83,11 @@ content::image resampled(const content::image& of, const render::rect& part, int
                 to[c] = static_cast<std::uint8_t>((top * (256 - fy) + bottom * fy + 32768) >> 16);
             }
         }
-    }
+    };
+    core::share_work((height + band - 1) / band, [&](int b) {
+        for (int y = b * band; y < std::min(height, (b + 1) * band); ++y)
+            row(y);
+    });
     return out;
 }
 

@@ -120,7 +120,13 @@ public:
             b.set_angles(0, 0, 0);
         }
     }
+    /// Makes the ships' thinking a script's: it has a memory outside the fight, draws from the
+    /// fight's random numbers and moves its ships by both.
+    void remember_in(std::shared_ptr<int> memory) { memory_ = std::move(memory); }
     void think_wide(combat::wide::wide_world& w, int index, const combat::senses&) const override {
+        if (memory_)
+            w.bodies[static_cast<std::size_t>(index)].at.x +=
+                256 * (++*memory_ % 32 + w.env().rng->next15() % 32);
         // (A ray on the ship from this one, each frame it thinks: the first sentry's.)
         if (ray_ && index == 2)
             w.ray = index;
@@ -129,6 +135,7 @@ public:
 private:
     std::vector<place> places_;
     bool ray_;
+    std::shared_ptr<int> memory_;
 };
 
 /// A view of the test fixture: the camera at (x, y, z) from the ship's middle, looking at it.
@@ -184,6 +191,7 @@ struct options {
     bool windows = false;
     bool pausable = false;
     bool with_hull = false;
+    std::shared_ptr<int> thoughts; ///< given: the ships' thinking is a script's (see `sentries`)
     std::optional<screens::cinematic_banner> banner; ///< the layout's banner record, if not the default
     std::function<void(screens::cockpit_layout&)> change_layout;
     std::function<void(screens::wide_combat_screen::assets&)> change_assets;
@@ -227,7 +235,9 @@ struct fight {
         auto catalog = formats::parse_model_catalog(big_triangle());
         EXPECT_TRUE(catalog);
         a.enemy = std::make_shared<formats::model_catalog>(std::move(*catalog));
-        a.species = std::make_shared<sentries>(o.places, o.ray);
+        auto species = std::make_shared<sentries>(o.places, o.ray);
+        species->remember_in(o.thoughts);
+        a.species = std::move(species);
         a.approach = true;
         a.world_numbers = o.numbers;
         a.world_numbers.world = fight_world::kind::wide;
@@ -3793,6 +3803,106 @@ TEST(free_camera_view, photo_mode_stands_still_and_leaves_the_fight_as_it_found_
     plain->tap("key:escape");
     f->frames(100), plain->frames(100);
     EXPECT_EQ(f->screen->sim().hash(), plain->screen->sim().hash());
+}
+
+TEST(free_camera_view, stepping_in_photo_mode_leaves_no_mark_on_a_scripted_species) {
+    auto stepped_with = busy_fight(), plain_with = busy_fight();
+    stepped_with.thoughts = std::make_shared<int>(0);
+    plain_with.thoughts = std::make_shared<int>(0);
+    const auto f = free_fight(stepped_with);
+    const auto plain = free_fight(plain_with);
+    f->frames(20), plain->frames(20);
+    ASSERT_GT(*stepped_with.thoughts, 0) << "the ships do think in this fight";
+    enter_photo(*f);
+    const int thought = *stepped_with.thoughts;
+    hold(*f, "key:.", 60);
+    EXPECT_EQ(*stepped_with.thoughts, thought) << "the steps run none of the species' thinking";
+    f->tap("key:escape"); // (leave photo mode, to the Pause menu)
+    f->tap("key:escape"); // (nothing chosen: resume)
+    plain->tap("key:escape");
+    plain->tap("key:escape");
+    for (int i = 0; i < 300; ++i) {
+        f->frames(1), plain->frames(1);
+        ASSERT_EQ(f->screen->sim().hash(), plain->screen->sim().hash()) << i;
+    }
+    EXPECT_EQ(*stepped_with.thoughts, *plain_with.thoughts);
+}
+
+TEST(free_camera_view, the_probe_key_does_nothing_in_the_free_camera) {
+    const auto f = free_fight(busy_fight());
+    const auto plain = free_fight(busy_fight());
+    f->frames(2), plain->frames(2);
+    for (int i = 0; i < 4; ++i)
+        f->tap("key:f2"), plain->frames(2);
+    ASSERT_TRUE(f->screen->free_camera_on());
+    f->tap("key:p"), plain->frames(2);
+    f->frames(20), plain->frames(20);
+    EXPECT_EQ(f->screen->sim().hash(), plain->screen->sim().hash());
+    // (The key does launch one from the cockpit.)
+    f->tap("key:f2"), plain->frames(2);
+    ASSERT_FALSE(f->screen->free_camera_on());
+    f->tap("key:p"), plain->frames(2);
+    EXPECT_NE(f->screen->sim().hash(), plain->screen->sim().hash());
+}
+
+TEST(free_camera_view, a_ringing_call_is_shown_and_answered_by_hail_but_not_by_the_lens_shoulder) {
+    auto answered = std::make_shared<int>(0);
+    auto rings = std::make_shared<bool>(false);
+    auto o = busy_fight();
+    o.change_assets = [answered, rings](screens::wide_combat_screen::assets& a) {
+        a.ring = [rings](bool) -> std::optional<screens::wide_combat_screen::assets::ringing> {
+            if (!*rings)
+                return std::nullopt;
+            return screens::wide_combat_screen::assets::ringing{"Caller", "A call.", "CALL", 210};
+        };
+        a.answer_offer = [answered](screens::combat_screen&) {
+            ++*answered;
+            return std::unique_ptr<screens::live_call>();
+        };
+    };
+    const auto f = free_fight(o);
+    f->bindings.set("flight.hail", {"key:o", "pad:right_shoulder"});
+    f->bindings.set("camera.zoom_in", {"mouse:wheel_up", "pad:right_shoulder"});
+    f->frames(2);
+    for (int i = 0; i < 4; ++i)
+        f->tap("key:f2");
+    ASSERT_TRUE(f->screen->free_camera_on());
+    f->frames(400); // (the view's name has gone)
+    // The light blinks at the top left: some of the frames of a ring differ there.
+    const auto corner = [&] {
+        const auto all = f->picture();
+        std::vector<std::uint8_t> part;
+        for (int y = 0; y < 30; ++y)
+            part.insert(part.end(), all.pixels.begin() + y * all.width * 4,
+                        all.pixels.begin() + (y * all.width + 60) * 4);
+        return part;
+    };
+    const auto before = corner();
+    *rings = true;
+    int lit = 0;
+    for (int i = 0; i < 70; ++i) {
+        f->frames(1);
+        lit += corner() != before;
+    }
+    EXPECT_GT(lit, 10);
+    f->tap("pad:right_shoulder");
+    EXPECT_EQ(*answered, 0);
+    EXPECT_TRUE(f->screen->free_camera_on());
+    f->tap("key:o");
+    EXPECT_EQ(*answered, 1);
+}
+
+TEST(free_camera_view, photo_mode_chosen_after_the_free_camera_is_turned_off_just_resumes) {
+    const auto f = free_fight(busy_fight());
+    f->frames(5);
+    f->tap("key:escape");
+    ASSERT_TRUE(f->asked);
+    f->chosen->free_camera = false; // (turned off in the pause's Settings)
+    f->asked->what = screens::wide_combat_screen::assets::pause_request::choice::photo;
+    const auto before = f->screen->sim().hash();
+    f->frames(20);
+    EXPECT_FALSE(f->screen->photo_mode());
+    EXPECT_NE(f->screen->sim().hash(), before) << "the fight goes on";
 }
 
 TEST(free_camera_view, photo_mode_saves_a_picture_larger_than_the_screen) {
