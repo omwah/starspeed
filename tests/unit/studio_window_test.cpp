@@ -1128,6 +1128,27 @@ TEST(StudioSize, TheKeysChangeItAndThePanelsAndTheChoiceIsKept) {
 
 TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
     auto on = flying(fresh("studio_size_clip"));
+    // (A movement of one of the scene's ways, cut short: every field of a clip is shown.)
+    std::string movement;
+    const auto shown = studio::run_command(on, "timeline.show", {{"scene", "fly_by"}});
+    ASSERT_TRUE(shown) << shown.error().message;
+    for (const auto& clip : (*shown)["timeline"]["clips"])
+        if (clip["kind"] == "move" && movement.empty()) {
+            movement = "clip:" + clip["id"].dump();
+            const auto set =
+                studio::run_command(on, "clip.set",
+                                    {{"scene", "fly_by"},
+                                     {"id", clip["id"]},
+                                     {"values",
+                                      {{"over", clip["beats"].get<double>() + 1},
+                                       {"when", {{"arg", "replaced"}, {"is", true}}}}}});
+            ASSERT_TRUE(set) << set.error().message;
+        }
+    ASSERT_FALSE(movement.empty());
+    const auto ways = studio::run_command(
+        on, "timeline.set",
+        {{"scene", "fly_by"}, {"walk_args", {{{"replaced", false}}, {{"replaced", true}}}}});
+    ASSERT_TRUE(ways) << ways.error().message;
     for (const auto& [width, height] : {std::pair{1280, 720}, std::pair{1600, 900}}) {
         panels_alone window(on, width, height);
         window.panels->open_scene("fly_by");
@@ -1135,7 +1156,7 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
             SCOPED_TRACE(std::to_string(width) + " at " + std::to_string(size));
             window.panels->choose_size(size);
             window.panels->show_scene();
-            window.panels->select_member("clip:1");
+            window.panels->select_member(movement);
             settle(window);
             EXPECT_EQ(cut_off(), "") << "scene";
             window.panels->show_talk();

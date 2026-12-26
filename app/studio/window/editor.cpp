@@ -204,9 +204,19 @@ bool whole_number_field(const char* label, json& value) {
     });
 }
 
-/// A value as the window says it: text as it is, anything else as the file has it.
+/// The value typed as `text`: true, false or a whole number, what is between quotes as text, and
+/// anything else as the text it is.
+json typed_value(const std::string& text) {
+    const json read = json::parse(text, nullptr, false);
+    return read.is_boolean() || read.is_number_integer() || read.is_string() ? read : json(text);
+}
+
+/// A value as the window says it, which typed gives the value again: text as it is, but between
+/// quotes where it would be taken for something else; anything else as the file has it.
 std::string said(const json& value) {
-    return value.is_string() ? value.get<std::string>() : value.dump();
+    if (value.is_string() && typed_value(value.get<std::string>()) == value)
+        return value.get<std::string>();
+    return value.dump();
 }
 
 /// A field that can be typed in or picked from, with an arrow beside it: true when `value` is
@@ -217,8 +227,7 @@ bool picked_field(const char* label, json& value, const json& known) {
         ImGui::SetNextItemWidth(known.empty() ? -1 : -ImGui::GetFrameHeight() - px(2));
         if (!ImGui::InputText("##v", &text))
             return false;
-        const json read = json::parse(text, nullptr, false);
-        v = read.is_boolean() || read.is_number_integer() ? read : json(text);
+        v = typed_value(text);
         return true;
     });
     if (known.empty())
@@ -1209,7 +1218,8 @@ void app::when_fields(const json& clip, json& values) const {
     const std::string arg = when.value("arg", std::string());
     json name = arg;
     if (picked_field(tr("clip.argument").c_str(), name, names))
-        values["when"] = {{"arg", said(name)}, {key, when.value(key, json(true))}};
+        values["when"] = {{"arg", name.is_string() ? name.get<std::string>() : name.dump()},
+                          {key, when.value(key, json(true))}};
     json value = when.value(key, json());
     if (picked_field(tr("clip.argument_value").c_str(), value, known.value(arg, json::array())))
         values["when"] = {{"arg", arg}, {key, value}};

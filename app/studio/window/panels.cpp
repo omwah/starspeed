@@ -585,16 +585,20 @@ void app::preview() {
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
                                tr("preview.own_cameras").c_str());
         }
-        same_line_if_fits(ImGui::CalcTextSize(tr("preview.given").c_str()).x + px(128), px(20));
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
-                           tr("preview.given").c_str());
-        ImGui::SameLine();
         // (The ways a timeline scene says it is played can be picked beside the field.)
         const json ways =
             model_.is_null() ? json::array() : model_.value("walk_args", json::array());
         const float arrow = ways.empty() ? 0 : ImGui::GetFrameHeight() + px(4);
-        ImGui::SetNextItemWidth(std::max(px(120), ImGui::GetContentRegionAvail().x - px(260) - arrow));
+        same_line_if_fits(ImGui::CalcTextSize(tr("preview.given").c_str()).x + px(128) + arrow,
+                          px(20));
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                           tr("preview.given").c_str());
+        ImGui::SameLine();
+        // (In a narrow panel the field gives way, so that the arrow beside it is in reach.)
+        const float line = ImGui::GetContentRegionAvail().x - arrow;
+        ImGui::SetNextItemWidth(
+            std::max(px(40), std::min(std::max(px(120), line - px(260)), line)));
         std::string typed = given_;
         if (ImGui::InputTextWithHint("##given", tr("preview.given_hint").c_str(), &typed,
                                      ImGuiInputTextFlags_EnterReturnsTrue)) {

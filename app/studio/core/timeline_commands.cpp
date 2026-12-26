@@ -509,7 +509,7 @@ core::result<void> judge_when(const std::string& who, const json& clip) {
                (when[key].is_boolean() || when[key].is_string() || whole(when[key]));
     };
     if (!when.is_object() || when.size() != 2 || !when.contains("arg") ||
-        !when["arg"].is_string() || value("is") == value("is_not"))
+        !when["arg"].is_string() || when["arg"] == "" || value("is") == value("is_not"))
         return refuse(who + ": 'when' must name an argument of the scene and one value it is or "
                             "is not (true, false, text or a whole number), for example "
                             "{\"arg\": \"replaced\", \"is\": true} or {\"arg\": \"outcome\", "

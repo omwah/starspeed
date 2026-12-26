@@ -651,6 +651,7 @@ TEST(StudioTimeline, ASceneCanPlayDifferentlyForWhatItIsGiven) {
     says(with(move_clip(10, 2, "starspeed.stop", json::object()), "over", 2),
          "take longer than the clip");
     says({{"at", 8}, {"kind", "end"}, {"when", {{"arg", "alone"}}}}, "'when' must name");
+    says({{"at", 8}, {"kind", "end"}, {"when", {{"arg", ""}, {"is", true}}}}, "'when' must name");
     // (The drive set and the ramp from it share a beat; another during the ramp does not.)
     says({{"at", 1}, {"kind", "drive"}, {"level", 50}, {"beats", 1}}, "the drive would do two");
 
@@ -721,7 +722,7 @@ TEST(StudioTimeline, ATimeNearATickIsThatTickAndItsCutsCanBeMoved) {
                     {"pattern", "beat"},
                     {"when", {{"arg", "alone"}, {"is", true}}}};
     const std::string no = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", used}});
-    EXPECT_NE(no.find("It takes id, at, kind, title, note, pattern."), std::string::npos) << no;
+    EXPECT_NE(no.find(": id, at, kind, title, note, pattern."), std::string::npos) << no;
 }
 
 // A movement's camera stands where the same camera of the set file would: at the end of a push in
