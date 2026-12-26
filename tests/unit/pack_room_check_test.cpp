@@ -483,6 +483,12 @@ TEST(pack_room_check, a_rooms_windows_are_judged_by_their_mask_their_system_and_
     p = told(found, set, "windows[0] (ahead)", "off the room's space");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_TRUE(p->warning);
+    // (With no system named, a body that no system of the pack has is warned of.)
+    found = with_window("nobody", R"(, "on": "sys.nothing")");
+    p = told(found, set, "windows[0] (ahead).on",
+             "no system of the pack has a body called 'sys.nothing'");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_TRUE(p->warning);
     found = with_window("format", {}, 0, 0, "6");
     EXPECT_NE(told(found, "game.toml", "format",
                    "has windows (its format 4), which pack format 7 brought"),

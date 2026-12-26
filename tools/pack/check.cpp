@@ -4526,11 +4526,21 @@ private:
                         "so a window has nothing to look out on, and shows what the backdrop has "
                         "painted there.");
         std::set<std::string> systems;
+        std::vector<std::string> spelled; // (the same, as the clusters spell them)
         for (const int n : cluster_numbers_)
             if (!lfs_.contains(vfs::normalise_path("clusters/" + std::to_string(n) + ".json")))
                 if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
-                    for (const auto& one : (*cluster)->systems)
+                    for (const auto& one : (*cluster)->systems) {
                         systems.insert(small_letters(one.name));
+                        spelled.push_back(one.name);
+                    }
+        // Whether any system of the pack has a body of this name.
+        const auto somewhere = [&](const std::string& body) {
+            return std::ranges::any_of(spelled, [&](const std::string& system) {
+                const auto there = bodies_of(system, layout_of(system));
+                return std::ranges::find(there, body, &body_fact::id) != there.end();
+            });
+        };
         for (std::size_t i = 0; i < set.windows.size(); ++i) {
             const auto& w = set.windows[i];
             const std::string place = "windows[" + std::to_string(i) + "] (" + w.id + ")";
@@ -4550,8 +4560,16 @@ private:
                 else if (const auto wrong = rm::mask_fault(w, *mask); !wrong.empty())
                     add(file, place + ".glass", picture + ": " + wrong);
             }
-            if (w.system.empty())
+            if (w.system.empty()) {
+                if (w.on != "ship" && !spelled.empty() && !somewhere(w.on))
+                    add_warning(file, place + ".on",
+                                "no system of the pack has a body called '" + w.on +
+                                    "', so the window shows what the backdrop has painted there. "
+                                    "Use \"ship\", or a body that 'scenery' of "
+                                    "content/cockpit.json gives a system, for example "
+                                    "\"sys.second\".");
                 continue;
+            }
             if (!systems.empty() && !systems.contains(small_letters(w.system))) {
                 add(file, place + ".system",
                     "no system of the pack is called '" + w.system +
