@@ -1669,12 +1669,19 @@ public:
     /// What the cinematic key does: the first view of the cycle, then each next, then the ordinary
     /// view again after the last (and nothing where the cycle is empty).
     virtual void next_cinematic() {}
-    /// The picture is the world from a camera outside what is flown (a cinematic view or the
-    /// free camera): no cockpit is drawn.
+    /// The picture is the world from a camera outside what is flown (a cinematic view, the free
+    /// camera or photo mode): no cockpit is drawn.
     virtual bool view_outside() const { return cinematic_shown() >= 0; }
     /// What the player's input asks of a free camera in this tick (taken whether one is shown or
     /// not, before the cockpit's step).
     virtual void take_view_input(const input::input_state& /*in*/) {}
+    /// Photo mode can be entered from the cockpit as it stands (the Pause menu offers it).
+    virtual bool photo_possible() const { return false; }
+    /// In photo mode: the update is the photo mode's own, and nothing else of the cockpit runs
+    /// (none: the cockpit goes on as ever).
+    virtual std::optional<screen_action> hold_for_photo(screen_context& /*ctx*/) {
+        return std::nullopt;
+    }
     /// A flying key or order (the throttle, a launch, a turn) was given: it ends a shot that came
     /// by itself.
     virtual void note_flying() {}

@@ -1825,6 +1825,8 @@ void combat_screen::count_time_covered(const screen_context& ctx, bool from_paus
 }
 
 screen_action combat_screen::update(screen_context& ctx) {
+    if (auto held = hold_for_photo(ctx))
+        return std::move(*held);
     update_begins();
     count_time_covered(ctx, paused_ != nullptr);
     tell_of_hostilities();
@@ -1947,6 +1949,7 @@ screen_action combat_screen::step_call(screen_context& ctx, screen_action action
 
 std::optional<screen_action> combat_screen::open_pause(screen_context& ctx) {
     paused_ = std::make_shared<assets::pause_request>();
+    paused_->may_photo = photo_possible();
     if (auto menu = assets_.on_pause(paused_, practice_, save_refused())) {
         palette_.restore(ctx.renderer);
         ctx.play(cues::stop);

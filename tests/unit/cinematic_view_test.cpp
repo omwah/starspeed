@@ -3670,7 +3670,7 @@ TEST(cinematic_banner, the_fight_is_the_same_with_the_banner_and_without_it_at_e
         ASSERT_EQ(a.hashes[i], b.hashes[i]) << "after tick " << i;
 }
 
-// ---- the free camera ----
+// ---- the free camera and photo mode ----
 
 namespace {
 
@@ -3695,6 +3695,18 @@ void hold(fight& f, const char* code, int n) {
     f.frames(n);
     f.key(code, false);
     f.frames(1);
+}
+
+/// Pauses, chooses "Photo mode" and lets the cockpit come back to it.
+void enter_photo(fight& f) {
+    f.key("key:escape", true);
+    f.frames(1);
+    f.key("key:escape", false);
+    ASSERT_TRUE(f.asked);
+    ASSERT_TRUE(f.asked->may_photo);
+    f.asked->what = screens::wide_combat_screen::assets::pause_request::choice::photo;
+    f.frames(1);
+    ASSERT_TRUE(f.screen->photo_mode());
 }
 
 options busy_fight() {
@@ -3755,4 +3767,45 @@ TEST(free_camera_view, looking_and_moving_leave_the_fight_as_it_is) {
         EXPECT_EQ(f->screen->sim().hash(), plain->screen->sim().hash()) << code;
     }
     EXPECT_NE(f->screen->camera_shown().now(), start);
+}
+
+TEST(free_camera_view, photo_mode_stands_still_and_leaves_the_fight_as_it_found_it) {
+    const auto f = free_fight(busy_fight());
+    const auto plain = free_fight(busy_fight());
+    f->frames(20), plain->frames(20);
+    enter_photo(*f);
+    const auto paused = f->screen->sim().hash();
+    const auto start = f->screen->camera_shown().now();
+    hold(*f, "key:r", 30);
+    hold(*f, "key:left", 30);
+    EXPECT_NE(f->screen->camera_shown().now(), start);
+    EXPECT_EQ(f->screen->sim().hash(), paused) << "nothing runs as the camera moves";
+    f->tap("key:.");
+    f->tap("key:.");
+    EXPECT_NE(f->screen->sim().hash(), paused) << "a step moves the moment on";
+    f->tap("key:escape");
+    EXPECT_FALSE(f->screen->photo_mode());
+    EXPECT_EQ(f->screen->sim().hash(), paused) << "and leaving goes back to it";
+    EXPECT_EQ(f->pages, 2) << "back at the Pause menu";
+    // (The menu closed with Resume, the fight goes on as one never photographed does: the plain
+    // one is paused and resumed once too.)
+    plain->tap("key:escape");
+    f->frames(100), plain->frames(100);
+    EXPECT_EQ(f->screen->sim().hash(), plain->screen->sim().hash());
+}
+
+TEST(free_camera_view, photo_mode_saves_a_picture_larger_than_the_screen) {
+    const auto f = free_fight(busy_fight());
+    std::vector<content::image> kept;
+    f->chosen->keep_picture = [&](const content::image& picture) -> core::result<std::string> {
+        kept.push_back(picture);
+        return std::string("photo-0001.png");
+    };
+    f->frames(10);
+    enter_photo(*f);
+    f->tap("key:p");
+    ASSERT_EQ(kept.size(), 1u);
+    EXPECT_EQ(kept[0].width, f->layout.space.width * 2);
+    EXPECT_EQ(kept[0].height, f->layout.space.height * 2);
+    EXPECT_EQ(f->screen->view_name_banner().label(), "PICTURE SAVED");
 }

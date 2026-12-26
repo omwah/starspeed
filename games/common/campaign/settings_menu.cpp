@@ -430,7 +430,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         if (const auto* rooms = room_scripts(); rooms && !rooms->names().empty())
             groups.push_back(
                 {named("Rooms"), {}, [this] { return make_keys_page("Rooms keys", "room."); }});
-        // (The free camera's own keys, in a game that has them.)
+        // (The free camera's and photo mode's own keys, in a game that has them.)
         if (cinematic_views_offered())
             groups.push_back({named("Free camera"), {}, [this] {
                                   return make_keys_page("Free camera keys", "camera.");

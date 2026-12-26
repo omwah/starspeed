@@ -65,6 +65,8 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
                 return ui::screen_action::none();
             }, true);
         }
+    if (asked->may_photo)
+        add("Photo mode", close_with(choice::photo));
     if (preferences_)
         add("Settings", [this](screens::cockpit_menu_screen&) {
             auto page = settings_page();

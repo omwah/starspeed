@@ -1,4 +1,5 @@
 #include "core/json_fault.h"
+#include "formats/modern/png.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/screen_parts.h"
@@ -6,6 +7,9 @@
 #include "games/common/old_names.h"
 #include "games/common/preferences.h"
 #include "games/common/world/species_ids.h"
+
+#include <cstdio>
+#include <fstream>
 
 namespace starspeed::games::common {
 
@@ -85,6 +89,41 @@ private:
     std::function<const combat::ship_rules&()> service_;
 };
 
+
+/// Writes `picture` as the next PNG file of `dir` (photo-0001.png and on; no file is written
+/// over), and gives its name.
+core::result<std::string> keep_new_picture(const std::filesystem::path& dir,
+                                           const content::image& picture) {
+    const auto failed = [&] {
+        return core::fail(core::errc::io,
+                          "The picture could not be written to the folder " + dir.string() +
+                              ". Check that the folder can be made and written to.");
+    };
+    const auto png = formats::encode_png(picture);
+    if (!png)
+        return std::unexpected(png.error());
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (ec)
+        return failed();
+    for (int n = 1; n <= 9999; ++n) {
+        char name[32];
+        std::snprintf(name, sizeof name, "photo-%04d.png", n);
+        const auto path = dir / name;
+        if (std::filesystem::exists(path, ec))
+            continue;
+        std::ofstream out(path, std::ios::binary);
+        if (!out.write(reinterpret_cast<const char*>(png->data()),
+                       static_cast<std::streamsize>(png->size())))
+            return failed();
+        return std::string(name);
+    }
+    return core::fail(core::errc::invalid,
+                      "The folder " + dir.string() +
+                          " already holds photo-0001.png to photo-9999.png. Move some of them "
+                          "elsewhere, then save again.");
+}
+
 } // namespace
 
 void campaign::fit_ship_to_game() {
@@ -111,6 +150,10 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->rng_ = std::move(chance);
     g->files_ = &files;
     g->save_dir_ = save_dir;
+    g->cinematic_choice_->keep_picture = [pictures = save_dir / "pictures"](
+                                             const content::image& picture) {
+        return keep_new_picture(pictures, picture);
+    };
     g->build_id_ = std::move(from.build_id);
     // The subsystems the game has: the others are left out, and what one needs is checked.
     if (from.subsystems) {

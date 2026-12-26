@@ -922,7 +922,7 @@ void wide_combat_screen::draw_hit_effects(render::renderer& r, int eye,
     // its victim as it is drawn. The world's bodies are at their drawn places while the picture of
     // the view is made.)
     std::vector<std::array<std::int32_t, 3>> placed;
-    const bool follows = outside_now() || drawing_on_clock_;
+    const bool follows = (outside_now() && !photo_) || drawing_on_clock_;
     if (follows) {
         const auto& world = wide.world_ref();
         for (auto& it : blow_view_.items()) {
@@ -1020,8 +1020,8 @@ bool wide_combat_screen::loss_shot_shown() const {
 }
 
 bool wide_combat_screen::moves_between_ticks() const {
-    if (call_full())
-        return false; // (the talk has the screen)
+    if (call_full() || photo_)
+        return false; // (the talk has the screen; photo mode's moment stands)
     return cinematic_now_ >= 0 || free_on_ || world_on_clock();
 }
 
@@ -1159,7 +1159,7 @@ int wide_combat_screen::camera_ticks_per_second() const {
                                     : cinematic_camera::default_ticks_per_second;
 }
 
-// ---- the free camera --------------------------------------------------------------
+// ---- the free camera and photo mode --------------------------------------------------------------
 
 bool wide_combat_screen::free_possible() const {
     return free_camera_offered(assets_.cinematic.get(), assets_.cinematic_chosen.get()) &&
@@ -1233,6 +1233,114 @@ void wide_combat_screen::step_free() {
     cinematic_moved_ = true;
     // The dust goes by as the camera moves (as with a cinematic view's).
     move_dust_wide(false, 14, 3);
+}
+
+bool wide_combat_screen::photo_possible() const {
+    return free_possible() && !cinematic_blocked() && !exploding() && sim_->viewpoint() != 1;
+}
+
+void wide_combat_screen::enter_photo() {
+    start_free(photo_camera_);
+    photo_eye_before_ = sim_->wide()->free_eye();
+    const int viewer = outside_viewer();
+    photo_ = true;
+    sim_->wide()->set_free_eye(photo_camera_.eye(anchor_of(viewer), viewer));
+    view_from_copy_ = true;
+    show_banner(photo_mode_name);
+}
+
+void wide_combat_screen::leave_photo() {
+    // (The moment as it was paused: the copy that was run on is thrown away.)
+    if (photo_held_)
+        sim_ = std::move(photo_held_);
+    photo_ = false;
+    view_banner_.hide();
+    if (photo_eye_before_)
+        sim_->wide()->set_free_eye(*photo_eye_before_);
+    else
+        sim_->wide()->clear_free_eye();
+    photo_eye_before_.reset();
+    dust_eye_ = -1;
+    view_from_copy_ = true;
+}
+
+// A frame of the fight's world alone, run on a copy of the fight with numbers of its own: no
+// orders, no minds, and nothing of what it brings about reaches the ship or the campaign.
+void wide_combat_screen::step_photo_time() {
+    if (!photo_held_) {
+        photo_chance_ = core::shared_rng(rng_.state());
+        photo_held_ = std::move(sim_);
+        sim_ = photo_held_->clone();
+        sim_->wide()->world_ref().env().rng = &photo_chance_;
+    }
+    combat::frame_input in;
+    in.shield_front = ship_->shield_front();
+    in.shield_back = ship_->shield_back();
+    in.shield_front_extra = ship_->shield_front_extra();
+    in.shield_back_extra = ship_->shield_back_extra();
+    in.fifth_group_third = static_cast<std::uint8_t>(ship_->weapon_lock());
+    in.power = sim_->at(0).speed != 0;
+    sim_->step(in, assets_.species.get());
+    view_from_copy_ = true;
+}
+
+std::optional<ui::screen_action> wide_combat_screen::hold_for_photo(screen_context& ctx) {
+    if (!photo_) {
+        if (!paused_ || paused_->what != assets::pause_request::choice::photo)
+            return std::nullopt;
+        paused_.reset();
+        last_tick_ = ctx.tick;
+        if (!photo_possible())
+            return std::nullopt;
+        enter_photo();
+        return ui::screen_action::none();
+    }
+    // (The game's ticks go by under photo mode as under the pause: none of them is the fight's.)
+    last_tick_ = ctx.tick;
+    const auto& in = ctx.input;
+    if (in.pressed("camera.leave") || in.pressed("flight.cinematic_next") || !photo_possible()) {
+        leave_photo();
+        if (auto menu = open_pause(ctx))
+            return std::move(*menu);
+        return ui::screen_action::none();
+    }
+    view_banner_.step();
+    const bool stepping = in.pressed("camera.step");
+    photo_step_held_ = in.down("camera.step") ? photo_step_held_ + 1 : 0;
+    if (stepping || (photo_step_held_ > photo_step_wait && photo_step_held_ % photo_step_every == 0))
+        step_photo_time();
+    auto& world = sim_->wide()->world_ref();
+    const int viewer = outside_viewer();
+    const auto anchor = anchor_of(viewer);
+    const double speed = assets_.cinematic_chosen ? assets_.cinematic_chosen->mouse_speed : 1.0;
+    photo_camera_.step(read_free_camera(in, photo_camera_.fov(), camera_ticks_per_second(), speed,
+                                        assets_.cinematic_chosen &&
+                                            assets_.cinematic_chosen->airplane),
+                       anchor, world_hulls(world, viewer), camera_ticks_per_second());
+    sim_->wide()->set_free_eye(photo_camera_.eye(anchor, viewer));
+    if (in.pressed("camera.save"))
+        save_photo(ctx);
+    return ui::screen_action::none();
+}
+
+content::image wide_combat_screen::photo_picture(screen_context& ctx, int per_unit) {
+    picture_per_unit_ = per_unit;
+    auto picture = picture_at(ctx, assets_.layout.space, per_unit,
+                              [this](screen_context& to_file) { draw(to_file); });
+    picture_per_unit_ = 0;
+    mesh_layer_ready_ = false;
+    return picture;
+}
+
+void wide_combat_screen::save_photo(screen_context& ctx) {
+    if (!assets_.cinematic_chosen)
+        return;
+    const int screen = assets_.player.presentation
+                           ? assets_.player.presentation->pixels_per_unit(assets_.layout.space)
+                           : 1;
+    keep_photo(*assets_.cinematic_chosen,
+               photo_picture(ctx, save_pixels_per_unit(screen, assets_.layout.space)),
+               view_banner_, assets_.cinematic->banner);
 }
 
 void wide_combat_screen::end_cinematic() {
@@ -1492,7 +1600,8 @@ void wide_combat_screen::flash_cinematic_viewer(int victim, bool shield) {
 space3d::view_window wide_combat_screen::cinematic_window() const {
     const auto& l = assets_.layout;
     const int across = l.space.width, down = l.space.height;
-    const int fov = free_on_ ? free_.fov()
+    const int fov = photo_     ? photo_camera_.fov()
+                    : free_on_ ? free_.fov()
                                : assets_.cinematic->views[static_cast<std::size_t>(cinematic_now_)].fov;
     return {
         0, 0, across - 1, down - 1, (across - 1) / 2, (down - 1) / 2, cinematic_focal(fov, across)};
@@ -1510,8 +1619,11 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     // tick late; put back as they were when the picture is made.)
     // (Only a screen that was updated in the game's last tick is drawn between it and the one
     // before: one under a page is drawn as it stands.)
-    const std::int32_t part = picture_part(ctx);
-    const smoothed_places::scope drawn(sim_->wide()->world_ref(), smoothed_, outside_place(part));
+    const std::int32_t part = photo_ ? std::int32_t{render_clock::one} : picture_part(ctx);
+    // (Photo mode's moment stands: the bodies are drawn where they are.)
+    std::optional<smoothed_places::scope> drawn;
+    if (!photo_)
+        drawn.emplace(sim_->wide()->world_ref(), smoothed_, outside_place(part));
     // (Between the ticks what is seen keeps its parts of a unit, and the dust is seen from where
     // the camera is drawn.)
     const drawing_flag between(drawing_between_, part < render_clock::one);
@@ -1533,11 +1645,11 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     const auto index = static_cast<std::size_t>(std::max(cinematic_now_, 0));
     // (The free camera goes with the ship as it is drawn.)
     const auto before = sim_->wide()->free_eye();
-    if (free_on_)
+    if (free_on_ && !photo_)
         sim_->wide()->set_free_eye(free_.eye(anchor_of(viewer), viewer));
     // (The camera only where it was stepped in that tick: one that stands, as while the ship
     // breaks up, is drawn where it stands.)
-    const bool blends = cinematic_now_ >= 0 && part < render_clock::one &&
+    const bool blends = !photo_ && cinematic_now_ >= 0 && part < render_clock::one &&
                         cinematic_stepped_ &&
                         index < cinematic_cameras_.size() && cinematic_cameras_[index].ready() &&
                         sim_->wide()->free_eye() &&
@@ -1552,11 +1664,13 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     core::stage_scope world(core::stage::world);
     r.clear(0, 0);
     compositor_.clear();
+    // (Photo mode shows no dust: it is the trail of a motion that has stopped.)
+    flight::dust none;
     if (sky_on())
-        draw_sky(look, dust, 0, 0, across, down, focal);
+        draw_sky(look, photo_ ? none : dust, 0, 0, across, down, focal);
     else {
         compositor_.points(stars, down);
-        if (l.dust.count > 0)
+        if (l.dust.count > 0 && !photo_)
             draw_sky(look, dust, 0, 0, across, down, focal);
     }
     const auto cockpit_window = std::exchange(scene_view_.window, whole);
@@ -1570,7 +1684,9 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     }
     // What the blows did, over the ships (and over their meshes): bursts and flashes are in the
     // world, where they happened.
-    draw_hit_effects(r, viewer, whole);
+    // (The blows' flashes and sparks are of the moment paused at: not of one stepped on from it.)
+    if (!photo_held_)
+        draw_hit_effects(r, viewer, whole);
     if (dying_ >= 0 && assets_.math) {
         // The ship's breaking up, where the ship is (the bursts are laid out about it, in its
         // axes).
@@ -1583,14 +1699,15 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     }
     // What is drawn over the picture: the docking readout where the ship nears a port, and the
     // name of the view that has come up.
-    if (viewer == 0 && cinematic_now_ >= 0)
+    if (viewer == 0 && cinematic_now_ >= 0 && !photo_)
         if (const auto& place = assets_.cinematic->port_readout ? assets_.cinematic->port_readout
                                                                 : assets_.layout.dock_readout)
             draw_port_readout(ctx, *place);
-    // (The camera as it was.)
-    if (free_on_ && before)
+    // (The camera as it was; the name is no part of a picture that is saved.)
+    if (free_on_ && !photo_ && before)
         sim_->wide()->set_free_eye(*before);
-    draw_view_banner(ctx);
+    if (picture_per_unit_ == 0)
+        draw_view_banner(ctx);
 }
 
 void wide_combat_screen::draw_view_banner(screen_context& ctx) {

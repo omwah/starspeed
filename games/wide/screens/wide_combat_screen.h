@@ -78,17 +78,27 @@ public:
     void next_cinematic() override;
     /// The eye of the camera of the view shown (none when no view is).
     std::optional<combat::wide::free_eye> cinematic_eye() const;
-    // ---- the free camera ---------------------------------------------------------------------
+    // ---- the free camera and photo mode ------------------------------------------------------
     //
     // A game with cinematic views, with the player's "Free camera" on, has a free camera as the
-    // last stop of the cinematic key. It looks and does nothing else: it is a look-only view
-    // while the game runs.
+    // last stop of the cinematic key, and photo mode in the Pause menu. Both look and do nothing
+    // else: the free camera is a look-only view while the game runs, and in photo mode the fight
+    // stands. Photo mode may step the frozen moment on: a copy of the fight is run, and leaving
+    // photo mode throws the copy away, so the game goes on from where it was paused.
 
-    /// The free camera is shown.
+    /// The free camera is shown (flying, not in photo mode).
     bool free_camera_on() const { return free_on_; }
-    const free_camera& camera_shown() const { return free_; }
+    /// Photo mode is up.
+    bool photo_mode() const { return photo_; }
+    /// The camera shown: photo mode's, or else the free camera.
+    const free_camera& camera_shown() const { return photo_ ? photo_camera_ : free_; }
     bool view_outside() const override { return outside_now(); }
     void take_view_input(const input::input_state& in) override;
+    bool photo_possible() const override;
+    std::optional<ui::screen_action> hold_for_photo(screen_context& ctx) override;
+    /// The picture of photo mode as it is saved: `per_unit` pixels to a unit, its meshes'
+    /// edges smoothed.
+    content::image photo_picture(screen_context& ctx, int per_unit);
 
     /// The name flashed over the view that has just come up (see `view_banner`).
     const view_banner& view_name_banner() const { return view_banner_; }
@@ -359,7 +369,7 @@ private:
     /// The free camera is offered: the game's views and the player's "Free camera".
     bool free_possible() const;
     /// A camera outside what is flown is shown.
-    bool outside_now() const { return cinematic_now_ >= 0 || free_on_; }
+    bool outside_now() const { return cinematic_now_ >= 0 || free_on_ || photo_; }
     /// The body it is of.
     int outside_viewer() const;
     /// Where the camera outside is: the body `viewer` as it is.
@@ -369,6 +379,10 @@ private:
     void begin_free();
     void end_free();
     void step_free();
+    void enter_photo();
+    void leave_photo();
+    void step_photo_time();
+    void save_photo(screen_context& ctx);
     /// Puts a name in the top right corner, over the picture.
     void show_banner(std::string_view label);
     int camera_ticks_per_second() const;
@@ -377,9 +391,17 @@ private:
     /// Puts the banner of the view `index` up (where the layout shows banners).
     void show_view_banner(int index);
     view_banner view_banner_; ///< a display only: the fight does not know of it
-    free_camera free_;
+    free_camera free_, photo_camera_;
     bool free_on_ = false;
+    bool photo_ = false;
     free_camera_input free_in_; ///< what the player asked of the camera in this tick
+    /// The eye there was as photo mode began, put back as it is left.
+    std::optional<combat::wide::free_eye> photo_eye_before_;
+    /// While photo mode steps the moment on: the fight as it was paused (`sim_` is then a copy of
+    /// it, with a stream of numbers of its own).
+    std::unique_ptr<combat::fight_sim> photo_held_;
+    core::shared_rng photo_chance_;
+    int photo_step_held_ = 0; ///< the ticks the step key has been held
     /// The window the view is drawn in: the whole screen, with the view's field of view.
     space3d::view_window cinematic_window() const;
     /// A flying key or order (the throttle, a launch, a turn) was given: it ends a shot that came

@@ -10,7 +10,8 @@ namespace starspeed::games::ui {
 const std::vector<binding_entry>& binding_table() {
     // Where an action is used: the fight (1), the menus and the trading screens (2), or both; the
     // trading page's own reading of the menu keys (8), which tells a key from a click and the space
-    // bar from the other choosing keys; a room (16); a call at full screen (32); a free camera (64).
+    // bar from the other choosing keys; a room (16); a call at full screen (32); a free camera and
+    // photo mode (64).
     static const std::vector<binding_entry> table{
         {"ui.up", {"key:up", "pad:dpad_up"}, "Menus: move up", 2 | 16},
         {"ui.down", {"key:down", "pad:dpad_down"}, "Menus: move down", 2 | 16},
@@ -78,12 +79,22 @@ const std::vector<binding_entry>& binding_table() {
         {"talk.pause", {"key:p", "pad:start"}, "Call at full screen: the Pause menu", 32},
         {"camera.zoom_in",
          {"mouse:wheel_up", "pad:right_shoulder"},
-         "Free camera: a longer lens (closer)",
+         "Free camera and photo mode: a longer lens (closer)",
          64},
         {"camera.zoom_out",
          {"mouse:wheel_down", "pad:left_shoulder"},
-         "Free camera: a wider lens",
+         "Free camera and photo mode: a wider lens",
          64},
+        {"camera.save",
+         {"key:p", "pad:south"},
+         "Photo mode: save the picture as a PNG file",
+         64},
+        {"camera.step",
+         {"key:.", "pad:right_stick"},
+         "Photo mode: move the frozen moment on by one step (held: on and on); leaving photo mode "
+         "goes back to the moment it began",
+         64},
+        {"camera.leave", {"key:escape", "pad:east", "pad:start"}, "Photo mode: leave", 64},
         {"flight.pitch_up",
          {"key:up", "key:keypad_8"},
          "Fight: nose up (the ship, or the craft or turret looked from)",
@@ -474,6 +485,9 @@ std::string binding_label(const std::string& action) {
         {"flight.pitch_down", "Nose down"},
         {"camera.zoom_in", "Zoom in"},
         {"camera.zoom_out", "Zoom out"},
+        {"camera.save", "Save picture"},
+        {"camera.step", "Step on"},
+        {"camera.leave", "Leave photo mode"},
         {"flight.left", "Turn left"},
         {"flight.right", "Turn right"},
         {"flight.shift", "Roll (hold)"},

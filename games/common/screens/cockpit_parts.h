@@ -13,13 +13,15 @@ struct light_rect {
 
 /// What the pause menu asks of the cockpit as it closes.
 struct pause_request {
-    enum class choice : std::uint8_t { none, leave, save, load };
+    enum class choice : std::uint8_t { none, leave, save, load, photo };
     choice what = choice::none;
     /// Asked over a room, or a talk in one, not over a cockpit: the menu opens the load dialog
     /// itself, and a game read there takes the place of everything on the screens.
     bool over_room = false;
     /// Over a room: whether the game may be saved as the room stands (else its line is dim).
     bool may_save = true;
+    /// Over a cockpit that photo mode can be entered from as it stands: the menu offers it.
+    bool may_photo = false;
 };
 
 } // namespace starspeed::games::screens

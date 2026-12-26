@@ -439,7 +439,21 @@ Its name stands at the top right for five seconds, and nothing else is over the 
 
 The keys are the thrusters' own, so changing those changes these too. The camera goes faster the farther it is from the
 ship (no farther than 2 km), and it is solid: it stops at a hull and slides along it. Its Keys page ("Free camera") holds
-the zoom.
+the zoom and photo mode's keys.
+
+**Photo mode** is the free camera with the game stopped: "Photo mode" in the Pause menu, over the cockpit. The camera
+moves, turns, tilts and zooms as above (its lens goes from 100 degrees across to 15), and:
+
+| To | Keys | Gamepad |
+|---|---|---|
+| save the picture | P | A (South) |
+| move the frozen moment on by one step (held: on and on) | . (full stop) | the right stick pressed |
+| leave | Escape or F2 | B (East), Start or Back |
+
+A saved picture is a PNG file in the folder `pictures` of the save folder (`photo-0001.png` and on; no file is written
+over), twice the size of the screen's picture, with the edges of the ships smoothed. Stepping the moment on moves the
+fight as it would go by itself, with no one giving orders; leaving photo mode goes back to the moment you paused at, so
+nothing that happens in the steps is kept.
 
 In the blaster turret (Space) the fire key fires its barrels, T chooses the next target as in the cockpit, and G lets a
 gnat go at the chosen target without leaving the turret. On a gamepad the South button fires; the view, the target and
@@ -514,8 +528,11 @@ settings still override them as ever.
 | `talk.hang_up_hold` | `key:escape`, `pad:east` | Call at full screen: held, hang up |
 | `talk.hang_up` | `key:q` | Call at full screen: hang up |
 | `talk.pause` | `key:p`, `pad:start` | Call at full screen: the Pause menu |
-| `camera.zoom_in` | `mouse:wheel_up`, `pad:right_shoulder` | Free camera: a longer lens (closer) |
-| `camera.zoom_out` | `mouse:wheel_down`, `pad:left_shoulder` | Free camera: a wider lens |
+| `camera.zoom_in` | `mouse:wheel_up`, `pad:right_shoulder` | Free camera and photo mode: a longer lens (closer) |
+| `camera.zoom_out` | `mouse:wheel_down`, `pad:left_shoulder` | Free camera and photo mode: a wider lens |
+| `camera.save` | `key:p`, `pad:south` | Photo mode: save the picture as a PNG file |
+| `camera.step` | `key:.`, `pad:right_stick` | Photo mode: move the frozen moment on by one step (held: on and on); leaving photo mode goes back to the moment it began |
+| `camera.leave` | `key:escape`, `pad:east`, `pad:start` | Photo mode: leave |
 | `flight.pitch_up` | `key:up`, `key:keypad_8` | Fight: nose up (the ship, or the craft or turret looked from) |
 | `flight.pitch_down` | `key:down`, `key:keypad_2` | Fight: nose down |
 | `flight.left` | `key:left`, `key:keypad_4` | Fight: turn left (with Shift: roll) |
