@@ -1,7 +1,7 @@
 {
   "format": 3,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "9bc11d22ca9866a39b4076bd4f8579f4d985697ed99aa62caace344917e7a989",
+  "made_print": "38514fa0cd8973961ae8b4ebc419d104595869bc07503cee50dabed5b6c91550",
   "space": [1920, 1080],
   "backdrop": "tug_lock_room",
   "outline": false,
@@ -11,7 +11,7 @@
       "id": "hoist",
       "sprite": "boarding_hoist_tug_lock",
       "at": [1583, 967],
-      "baseline": 1,
+      "baseline": 925,
       "name": "The hoist",
       "walk_to": [1583, 967],
       "facing": "s"
@@ -32,6 +32,10 @@
       "outline": [
         [590, 1007],
         [1673, 1007],
+        [1634, 936],
+        [1435, 936],
+        [1427, 914],
+        [1622, 914],
         [1528, 740],
         [1330, 716],
         [1289, 690],

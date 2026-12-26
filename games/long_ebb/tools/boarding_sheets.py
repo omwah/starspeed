@@ -84,6 +84,25 @@ def crates():
     return out
 
 
+RAIL_IN = 0.07       # how far in from the platform's edge the hoist's rails stand (boarding_rooms.hoist)
+RAIL_OFF = 0.2       # how far off a rail feet are kept
+
+
+def hoist_line(spot):
+    """The hoist's baseline: its farther rail. It is drawn over all that stands farther off (the suit locker, and who
+    walks behind the rail), and under who stands on it or nearer."""
+    return room.at(spot[0], spot[1] + way.HOIST["w"] / 2 - RAIL_IN)[1]
+
+
+def rail_notch(spot, wall):
+    """The hoist's farther rail, cut out of the floor whose side at x = `wall` it runs out of: the four corners to
+    go into that side, in the order of rising y."""
+    half = way.HOIST["w"] / 2
+    end = spot[0] - math.copysign(half + RAIL_OFF, wall - spot[0])
+    y = spot[1] + half - RAIL_IN
+    return [(wall, y - RAIL_OFF), (end, y - RAIL_OFF), (end, y + RAIL_OFF), (wall, y + RAIL_OFF)]
+
+
 def set_file(name):
     walk = way.WALKS[name]
     far, near = max(p[1] for p in walk), room.NEAR
@@ -94,7 +113,8 @@ def set_file(name):
     objects, behinds, actors = [], [], []
     if name in RIDES:
         spot = way.WALKS[name][-1 if name == "tug_bridge" else 0]
-        objects.append({"id": "hoist", "sprite": "boarding_hoist_" + name, "at": room.at(*spot), "baseline": 1})
+        objects.append({"id": "hoist", "sprite": "boarding_hoist_" + name, "at": room.at(*spot),
+                        "baseline": hoist_line((way.HOIST["x"], way.HOIST["y"]) if name == "tug_bridge" else way.LANDED)})
     for door, d in DOORS.items():
         if d["room"] != name:
             continue
@@ -111,6 +131,12 @@ def set_file(name):
         sill = [(x - half - 0.4, y, -0.02), (x + half, y, -0.02), (x + half, y, 0.16), (x + half, y + 0.24, 0.16),
                 (x - half - 0.4, y + 0.24, 0.16)]
         behinds.append({"poly": [[int(round(v)) for v in room.seen(*p)] for p in sill], "baseline": room.HEIGHT})
+        # And so does who walks near that wall: the rest of the sill, and its two posts there, stand before their feet.
+        long = way.SIDE + 0.3 - (x + half)
+        rest = room.solid_box(x + half + long / 2, y + 0.06, 0, long, 0.36, 0.16)
+        behinds.append({"poly": room.hull(rest), "baseline": room.HEIGHT})
+        behinds += [{"poly": room.hull(room.solid_box(post, way.REAR, 0.02, 0.34, 0.3, 0.24)), "baseline": room.HEIGHT}
+                    for post in (-2.1, 2.1)]
     elif name == "tug_lock":
         x = way.LOCK["x"]
         objects += suit_locker()
@@ -150,7 +176,8 @@ def suit_locker():
 
 BY_LOCKER = (3.95, 1.45)      # where the pilot stands to change
 # The floor there: from the hoist to the back wall, round the crate, beside the rack of bottles, before the locker.
-BELOW = [(-2.65, -4.0), (5.1, -4.0), (5.1, 1.3), (3.4, 1.9), (3.1, 2.6), (-0.1, 3.3), (-3.6, 3.3), (-3.6, -1.4),
+# (On the hoist's side of the room the floor goes in round the rail at the back of the platform.)
+BELOW = [(-2.65, -4.0), (5.1, -4.0), *rail_notch(way.LANDED, 5.1), (5.1, 1.3), (3.4, 1.9), (3.1, 2.6), (-0.1, 3.3), (-3.6, 3.3), (-3.6, -1.4),
          (-2.65, -1.7)]
 SEAT = (0.15, 2.45)           # the pilot's seat on the bridge (boarding_rooms.tug_bridge)
 BY_SEAT = (1.35, 1.6)         # and where the pilot stands up from it: the walk's own first place
@@ -189,7 +216,9 @@ def cockpit():
          "area": {"poly": [[int(round(v)) for v in room.seen(*p)] for p in console]}}]
     out["entries"] = [{"id": "seat", "at": by_seat, "facing": "s"}, {"id": "hoist", "at": landed, "facing": "s"}]
     far = 3.3
-    out["walkable"] = [{"outline": [room.at(*p) for p in ((-5.6, 1.0), (4.6, 1.0), (4.6, far), (-5.6, far))],
+    # (The rail at the back of the hoist's platform, out of the floor's left side.)
+    rail = rail_notch((way.HOIST["x"], way.HOIST["y"]), -5.6)
+    out["walkable"] = [{"outline": [room.at(*p) for p in ((-5.6, 1.0), (4.6, 1.0), (4.6, far), (-5.6, far), *reversed(rail))],
                         "holes": [[room.at(x + u, y + v) for u, v in ((-0.95, -0.65), (0.95, -0.65), (0.95, 0.5), (-0.95, 0.5))]]}]
     out["scale"]["far"] = [int(round(room.seen(0, far)[1])), int(round(100 * room.unit(far) / room.unit(room.NEAR)))]
     out["actors"][0]["player"] = True

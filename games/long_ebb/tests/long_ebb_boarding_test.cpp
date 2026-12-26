@@ -13,6 +13,7 @@
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/wide/combat/wide_world.h"
 #include "games/wide/room/room_screen.h"
+#include "games/wide/room/room_set.h"
 #include "games/wide/screens/wide_combat_screen.h"
 
 #include <algorithm>
@@ -20,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -824,4 +826,165 @@ TEST(long_ebb_hoist, the_drive_keeps_the_pilot_at_the_controls) {
     press(*a.game.walk, "key:y");
     ASSERT_EQ(a.shown(), "cockpit");
     EXPECT_EQ(a.cockpit()->banner(), drive_line);
+}
+
+// ---- the hoist among what stands round it, and its rails ----------------------------------------
+
+namespace {
+
+using games::room::walk_point;
+
+/// Where `id` comes in the order the room's things are drawn in (-1: it is not drawn).
+int drawn_at(const games::room::director& room, const char* id) {
+    const auto list = room.draw_list();
+    for (std::size_t i = 0; i < list.size(); ++i)
+        if (list[i].object >= 0 && list[i].object == room.find(id))
+            return static_cast<int>(i);
+    return -1;
+}
+
+/// A tug room's farther rail where it stands over the floor, in the room's units: a line across
+/// the picture from `left` to `right` at `y`.
+struct rail {
+    const char* room;
+    int left, right, y;
+    /// Whether a walk from `a` to `b` goes through it.
+    bool crossed(walk_point a, walk_point b) const {
+        if ((a.second < y) == (b.second < y))
+            return false;
+        const int x = a.first + (b.first - a.first) * (y - a.second) / (b.second - a.second);
+        return x > left && x < right;
+    }
+};
+constexpr rail bridge_rail{"tug_cockpit", 366, 494, 698};
+constexpr rail lock_rail{"tug_below", 1460, 1660, 925};
+
+/// Ticks while the room `name` is on top and does not wait for the player, asking of each tick
+/// that its hoist is drawn over the suit locker (where the room has one) and under the pilot who
+/// stands on it. HOIST_SHOTS, if set, names a folder that gets a picture every 14 ticks.
+void watch_ride(by_the_hoist& a, const std::string& name, const std::string& shots) {
+    int tick = 0, watched = 0;
+    for (; tick < 2000 && a.shown() == name; ++tick) {
+        const auto& room = a.room()->room();
+        // (A room of the walk takes nothing from the player, and is watched until it is left.)
+        if (name != "room.tug_lock" && tick > 2 && a.room()->waits_for_player())
+            break;
+        const int hoist = drawn_at(room, "hoist");
+        ASSERT_GE(hoist, 0);
+        if (room.find("locker") >= 0) {
+            ASSERT_LT(drawn_at(room, "locker"), hoist) << name << ", tick " << tick;
+            ++watched;
+        }
+        // (Raised off the deck, the pilot is on the hoist.)
+        if (room.at(room.find("pilot")).raised != 0) {
+            ASSERT_LT(hoist, drawn_at(room, "pilot")) << name << ", tick " << tick;
+        }
+        if (const char* const folder = std::getenv("HOIST_SHOTS"); folder && tick % 14 == 1) {
+            const auto png = formats::encode_png(a.game.run.session->draw());
+            ASSERT_TRUE(png.has_value());
+            const std::string number = std::to_string(1000 + tick).substr(1);
+            std::ofstream out(std::filesystem::path(folder) / (shots + "_" + number + ".png"),
+                              std::ios::binary);
+            out.write(reinterpret_cast<const char*>(png->data()),
+                      static_cast<std::streamsize>(png->size()));
+        }
+        ASSERT_TRUE(a.game.walk->run_ticks(1));
+    }
+    ASSERT_GT(tick, 20) << name;
+    if (name == "room.tug_below" || name == "room.tug_lock") {
+        ASSERT_GT(watched, 20);
+    }
+}
+
+} // namespace
+
+TEST(long_ebb_hoist, the_hoist_is_drawn_over_the_suit_locker_all_through_its_rides) {
+    SKIP_WITHOUT_LARGE_FILES();
+    by_the_hoist a("starspeed_long_ebb_hoist_order");
+    ASSERT_TRUE(a.begin());
+    press(*a.game.walk, "key:y");
+    ASSERT_TRUE(a.up());
+    a.click_thing("hoist");
+    watch_ride(a, "room.tug_cockpit", "1_bridge_down");
+    ASSERT_EQ(a.shown(), "room.tug_below");
+    watch_ride(a, "room.tug_below", "2_below_down");
+    a.click_thing("hoist");
+    watch_ride(a, "room.tug_below", "3_below_up");
+    ASSERT_EQ(a.shown(), "room.tug_cockpit");
+    watch_ride(a, "room.tug_cockpit", "4_bridge_up");
+}
+
+TEST(long_ebb_hoist, the_walk_aboard_draws_its_hoist_over_the_suit_locker_too) {
+    SKIP_WITHOUT_LARGE_FILES();
+    by_the_hoist a("starspeed_long_ebb_hoist_walk_order");
+    ASSERT_TRUE(a.begin());
+    press(*a.game.walk, "key:b");
+    a.until("room.tug_lock", 70 * 60);
+    ASSERT_EQ(a.shown(), "room.tug_lock");
+    watch_ride(a, "room.tug_lock", "5_walk_down");
+}
+
+TEST(long_ebb_hoist, the_farther_rail_of_the_hoist_is_walked_round_and_leaves_no_floor_cut_off) {
+    for (const rail& r : {bridge_rail, lock_rail}) {
+        std::ifstream in(std::filesystem::path(STARSPEED_SOURCE_DIR) / "games/long_ebb/rooms" /
+                             (std::string(r.room) + ".json"),
+                         std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(in), {}};
+        const auto set = games::room::read_set(text, r.room);
+        ASSERT_TRUE(set.has_value());
+        const auto& floor = *set->walks;
+        for (int x = r.left; x < r.right; x += 4)
+            EXPECT_EQ(floor.area_of({x, r.y}), -1) << r.room << " at " << x;
+        // Every place of the floor is walked to from every entry, never through the rail.
+        int places = 0;
+        for (const auto& entry : set->entries)
+            for (int y = 500; y < 1080; y += 7)
+                for (int x = 250; x < 1750; x += 13) {
+                    if (floor.area_of({x, y}) != 0)
+                        continue;
+                    const auto way = floor.find({entry.x, entry.y}, {x, y});
+                    ASSERT_TRUE(way.reaches) << r.room << " to " << x << ", " << y;
+                    walk_point from{entry.x, entry.y};
+                    for (const walk_point& to : way.points) {
+                        ASSERT_FALSE(r.crossed(from, to)) << r.room << " to " << x << ", " << y;
+                        ASSERT_FALSE(r.crossed(to, from)) << r.room << " to " << x << ", " << y;
+                        from = to;
+                    }
+                    ++places;
+                }
+        EXPECT_GT(places, 100) << r.room;
+    }
+}
+
+TEST(long_ebb_hoist, a_pilot_walking_back_to_the_hoist_goes_round_its_rail) {
+    SKIP_WITHOUT_LARGE_FILES();
+    by_the_hoist a("starspeed_long_ebb_hoist_rail");
+    ASSERT_TRUE(a.begin());
+    press(*a.game.walk, "key:y");
+    ASSERT_TRUE(a.up());
+    // In each room: to a place of the floor beyond the rail, then to the hoist by a click.
+    const auto there_and_back = [&](const rail& r, walk_point beyond) {
+        a.room()->queue_click(beyond.first, beyond.second);
+        a.game.walk->run_ticks(600);
+        const auto pilot = [&] {
+            const auto& room = a.room()->room();
+            const auto& at = room.at(room.find("pilot")).record;
+            return walk_point{at.x, at.y};
+        };
+        ASSERT_EQ(pilot(), beyond) << r.room;
+        walk_point from = pilot();
+        a.click_thing("hoist");
+        for (int t = 0; t < 600 && a.shown() == std::string("room.") + r.room; ++t) {
+            const walk_point to = pilot();
+            ASSERT_FALSE(r.crossed(from, to))
+                << r.room << " from " << from.first << ", " << from.second;
+            ASSERT_FALSE(r.crossed(to, from)) << r.room;
+            from = to;
+            a.game.walk->run_ticks(1);
+        }
+    };
+    there_and_back(bridge_rail, {540, 668});
+    ASSERT_TRUE(a.below());
+    there_and_back(lock_rail, {1300, 760});
+    ASSERT_TRUE(a.up());
 }

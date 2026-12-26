@@ -1,12 +1,12 @@
 {
   "format": 4,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "f4668595023c6d3cc2848e4e3119c9dc3c25945af9137e5c4e1cc8340a6c14ca",
+  "made_print": "d53f342451ac6852e8b6de3ac1d1118f85b3828a7918d751dfa244ba0e608dd5",
   "space": [1920, 1080],
   "backdrop": "tug_bridge_room",
   "outline": false,
   "seed": 5,
-  "objects": [{"id": "hoist", "sprite": "boarding_hoist_tug_bridge", "at": [390, 734], "baseline": 1}],
+  "objects": [{"id": "hoist", "sprite": "boarding_hoist_tug_bridge", "at": [390, 734], "baseline": 698}],
   "entries": [{"id": "out", "at": [1109, 728], "facing": "s"}, {"id": "back", "at": [390, 734], "facing": "s"}],
   "walkable": [{"outline": [[329, 752], [1208, 752], [1198, 709], [355, 709]]}],
   "windows": [
@@ -41,7 +41,12 @@
       "high": 20
     }
   ],
-  "walk_behinds": [{"poly": [[199, 772], [496, 772], [495, 752], [500, 742], [204, 742]], "baseline": 1080}],
+  "walk_behinds": [
+    {"poly": [[199, 772], [496, 772], [495, 752], [500, 742], [204, 742]], "baseline": 1080},
+    {"poly": [[493, 757], [500, 742], [1693, 742], [1703, 757], [1702, 775], [494, 775]], "baseline": 1080},
+    {"poly": [[699, 743], [702, 731], [741, 731], [741, 756], [739, 769], [700, 769]], "baseline": 1080},
+    {"poly": [[1179, 731], [1218, 731], [1221, 743], [1220, 769], [1181, 769], [1179, 756]], "baseline": 1080}
+  ],
   "scale": {"far": [728, 77], "near": [1043, 100]},
   "actors": [{"id": "pilot", "costume": "bridge_pilot_1", "at": [1109, 728], "facing": "s", "speed": 290, "pilot": true}]
 }

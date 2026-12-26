@@ -912,7 +912,7 @@ path = "rooms/tug_bridge.json"
 generator = "tools/boarding_sheets.py"
 command = "python3 tools/boarding_sheets.py --places ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
-sha256 = "65c85a8585a341ce11a9d974a461532919a4983473c33abb435d0e1215ffe84a"
+sha256 = "ef8bfd283d0559624e318f9b9ede8d510ba3f5491b8d3321ec31f7e099311e47"
 licence = "CC0-1.0"
 
 [[file]]
@@ -928,7 +928,7 @@ path = "rooms/tug_lock.json"
 generator = "tools/boarding_sheets.py"
 command = "python3 tools/boarding_sheets.py --places ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
-sha256 = "68164b0c7f78b79a256a3de111675396775579ccdbfea5dab3be3dd80a06023b"
+sha256 = "77b905fd66ee75dc02f41cdffb5f896efe5568c713d6b50d8aec7607448a9e64"
 licence = "CC0-1.0"
 
 [[file]]
@@ -952,7 +952,7 @@ path = "rooms/tug_below.json"
 generator = "tools/boarding_sheets.py"
 command = "python3 tools/boarding_sheets.py --places ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
-sha256 = "660c2239ed6e75ef4ec504be21507d7ce030ab614f4a372c330bef6083b219c9"
+sha256 = "69906727b91594ddea66d7925cb1a527aaca0b6a9b65304c8582b0f5d61ddf80"
 licence = "CC0-1.0"
 
 [[file]]
@@ -960,7 +960,7 @@ path = "rooms/tug_cockpit.json"
 generator = "tools/boarding_sheets.py"
 command = "python3 tools/boarding_sheets.py --places ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
-sha256 = "6379965fb65b2a61aa120d14a130a24bd3d4f661e8ad486abf9bcc0d670da862"
+sha256 = "211e35cded19e77b545eba89a8e03499885dd23fbfe880da8fce06b8a7483e58"
 licence = "CC0-1.0"
 
 [[file]]

@@ -1,13 +1,13 @@
 {
   "format": 3,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "a6cddf0cdc85f98a0390ec71454f8293fbc9b096f65492dca538b46f627d1100",
+  "made_print": "8a7b90d63c03d227cdbdb54c371db4e3e1fb8bb743616e8efb6f63c6452a624e",
   "space": [1920, 1080],
   "backdrop": "tug_lock_room",
   "outline": false,
   "seed": 5,
   "objects": [
-    {"id": "hoist", "sprite": "boarding_hoist_tug_lock", "at": [1583, 967], "baseline": 1},
+    {"id": "hoist", "sprite": "boarding_hoist_tug_lock", "at": [1583, 967], "baseline": 925},
     {
       "id": "tug_hatch",
       "sprite": "boarding_tug_hatch",
