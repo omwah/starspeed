@@ -110,6 +110,17 @@ TEST(room_windows, what_is_wrong_with_windows_is_refused_naming_the_place) {
     says(set_with(one(R"(, "high": 170)")), "high");
     says(set_with(one(R"(, "tint": 3)")), "tint");
     says(set_with(one({}, "[[0, 0], [5000, 0], [5000, 20], [0, 20]]")), "a technical ceiling");
+    // (A thin pane whose 'high' would have its view drawn more than 4096 units high.)
+    says(set_with(one(R"(, "high": 160)", "[[0, 0], [2000, 0], [2000, 8], [0, 8]]")),
+         "a technical ceiling");
+    // (Panes of 1000 by 10, each of whose views is 1000 by some 3900: the fifth is too many,
+    // though the boxes about their corners come to little.)
+    std::string many = "[";
+    for (int i = 0; i < 5; ++i)
+        many += std::string(i ? "," : "") + R"({"id": "w)" + std::to_string(i) +
+                R"(", "corners": [[0, 0], [1000, 0], [1000, 10], [0, 10]], "wide": 60, )" +
+                R"("high": 132})";
+    says(set_with(many + "]"), "windows[4]");
     says(set_with(R"([{"id": "a", "corners": [[1, 1], [5, 1], [5, 5], [1, 5]], "wide": 60},
                       {"id": "a", "corners": [[1, 1], [5, 1], [5, 5], [1, 5]], "wide": 60}])"),
          "there is a window with the id");

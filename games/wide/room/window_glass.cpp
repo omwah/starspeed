@@ -111,7 +111,7 @@ std::pair<int, int> view_size(const window_record& window) {
                                        std::max(between(c[0], c[3]), between(c[1], c[2])))))};
     constexpr double half = std::numbers::pi / 360;
     const double high = width * std::tan(*window.high * half) / std::tan(window.wide * half);
-    return {width, std::clamp(static_cast<int>(std::lround(high)), 1, ceilings::window_side)};
+    return {width, std::max(1, static_cast<int>(std::lround(high)))};
 }
 
 std::string mask_fault(const window_record& window, const content::image& mask) {

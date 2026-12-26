@@ -904,7 +904,7 @@ its numbers' range; each is said as such where it is met:
 | walk-behinds of a room | 256 (each of 3 to 256 corners) |
 | the boxes about a room's walk-behinds (each cut from the backdrop once, as the room is entered) | 16777216 units all told |
 | windows of a room | 64 |
-| the box about a window's corners | 4096 units either way, and 16777216 units for all of a room's windows |
+| the box about a window's corners, and the view drawn for it (its height follows `high`) | 4096 units either way, and 16777216 units for all of a room's windows, each counted by the larger of the two |
 | a window's `eye` | 1048576 units either way |
 | an actor's speed | 65536 units a second |
 | entries of a room's set file | 256 |

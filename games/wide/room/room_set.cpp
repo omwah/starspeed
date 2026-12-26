@@ -693,15 +693,18 @@ bool read_windows(const json& doc, sequence::json_reader& in, room_set& out) {
         if (auto why = corners_fault(w.corners); !why.empty())
             return in.fail(where, why);
         const auto box = box_of(w.corners);
-        area += static_cast<long long>(box.w) * box.h;
-        if (box.w > ceilings::window_side || box.h > ceilings::window_side ||
-            area > ceilings::window_area)
-            return in.fail(where, "the box about the corners is more than " +
+        const auto too_large = [&in, &where] {
+            return in.fail(where, "the box about the corners, or the view drawn for the window, is "
+                                  "more than " +
                                       std::to_string(ceilings::window_side) +
                                       " units either way, or those of the windows come to more "
                                       "than " +
                                       std::to_string(ceilings::window_area) +
-                                      " units all told (a technical ceiling)");
+                                      " units all told (a technical ceiling); a smaller pane or a "
+                                      "smaller 'high' is accepted");
+        };
+        if (box.w > ceilings::window_side || box.h > ceilings::window_side)
+            return too_large();
         if (!in.words(one, "glass", w.glass, where, false, true) ||
             !in.words(one, "on", w.on, where) || !in.words(one, "system", w.system, where))
             return false;
@@ -731,6 +734,13 @@ bool read_windows(const json& doc, sequence::json_reader& in, room_set& out) {
             return false;
         if (one.contains("high"))
             w.high = high;
+        // (The view is drawn at its own size, which `high` can make far larger than the pane.)
+        const auto [across, down] = view_size(w);
+        area += std::max(static_cast<long long>(box.w) * box.h,
+                         static_cast<long long>(across) * down);
+        if (across > ceilings::window_side || down > ceilings::window_side ||
+            area > ceilings::window_area)
+            return too_large();
         out.windows.push_back(std::move(w));
     }
     return true;
