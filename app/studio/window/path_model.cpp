@@ -40,8 +40,10 @@ place_axes axes_of(stage& on, const json& place) {
     if (!place.is_object())
         return out;
     if (place.contains("toward")) {
-        if (const auto at = on.where(
-                json{{"of", place["toward"]}, {"at", {0, 0, 0}}, {"optional", true}}.dump())) {
+        // (Asked for by the place itself, as a body of the sky has no place of its own.)
+        json one = place;
+        one["distance"] = 1 << 20;
+        if (const auto at = on.where(one.dump())) {
             const double far = std::hypot((*at)[0], (*at)[1], (*at)[2]);
             if (far > 0)
                 out.ahead = {(*at)[0] / far, (*at)[1] / far, (*at)[2] / far};
@@ -72,6 +74,7 @@ place_axes axes_of(stage& on, const json& place) {
 
 /// The beat of the scene at which the clip `id` starts first (none: it is in no used list).
 std::optional<double> beat_of_clip(const json& model, std::int64_t id) {
+    std::optional<double> first;
     for (const auto& clip : model["clips"])
         if (clip.value("id", std::int64_t{0}) == id)
             return clip.value("at", 0.0);
@@ -79,9 +82,11 @@ std::optional<double> beat_of_clip(const json& model, std::int64_t id) {
         for (const auto& inner : pattern["clips"])
             if (inner.value("id", std::int64_t{0}) == id)
                 for (const auto& use : model["clips"])
-                    if (use.value("pattern", std::string()) == name)
-                        return use.value("at", 0.0) + inner.value("at", 0.0);
-    return std::nullopt;
+                    if (use.value("pattern", std::string()) == name) {
+                        const double at = use.value("at", 0.0) + inner.value("at", 0.0);
+                        first = std::min(first.value_or(at), at);
+                    }
+    return first;
 }
 
 /// Whether no other movement of the body starts before the beat `at`: the body then stands where
@@ -133,6 +138,56 @@ void app::read_ship_path(const json& clip, const json& movement) {
         std::max(from, std::min(tick_of(*starts + clip.value("beats", 0.0)),
                                 tick_of(model_.value("beats", 0.0)) - 1));
     stage_->listen({});
+
+    const json values = camera_values(movement, clip.value("params", json::object()));
+    const std::string name = movement.value("name", std::string());
+    using kind = ship_handle::kind;
+    const auto hold = [&](kind what, const std::string& handle, const json& place,
+                          const plan_point& at, const place_axes& axes) {
+        ship_path_.handles.push_back({what, handle, at, place, axes});
+    };
+    const auto places = [&](const auto& each) {
+        for (const auto& param : movement["params"])
+            if (const std::string held = param["name"];
+                param["type"] == "place" && values.contains(held))
+                each(held, values[held]);
+    };
+    // (A place found from another body is found as that body is when the place is taken: the set
+    // file's as the scene begins, a movement's as its clip starts.)
+    if (first_movement(model_, body, id, *starts) && stage_->seek(0))
+        for (const auto& one : set_.value("bodies", json::array()))
+            if (one.value("id", std::string()) == body) {
+                const json place = one.value("at", json::array({0, 0, 0}));
+                if (const auto at = stage_->where(place.dump()))
+                    hold(kind::start, "start", place, *at, axes_of(*stage_, place));
+            }
+    plan_point centre{};
+    const json around{{"of", values.value("of", json())}, {"at", {0, 0, 0}}};
+    if (stage_->seek(from)) {
+        places([&](const std::string& held, const json& value) {
+            // (A pack's movement may have a value of the name of the set file's place.)
+            if (held == "start")
+                std::erase_if(ship_path_.handles,
+                              [](const auto& one) { return one.what == kind::start; });
+            if (held == "offset" && values.contains("of"))
+                return;
+            if (const auto at = stage_->where(value.dump()))
+                hold(kind::place, held, value, *at, axes_of(*stage_, value));
+        });
+        if (name == "starspeed.dock") {
+            for (const char* other : {"sys.world", "sys.world_still", "sys.second", "sys.sun"}) {
+                const json place{{"dock", std::string(other) + ".dock"}, {"optional", true}};
+                if (const auto at = stage_->where(place.dump()))
+                    ship_path_.docks.emplace_back(other, *at);
+            }
+            for (const auto& [other, at] : ship_path_.docks)
+                if (values.value("at", std::string()) == other)
+                    hold(kind::dock, "at", json(), at, {});
+        }
+        if (name == "starspeed.orbit")
+            centre = stage_->where(around.dump()).value_or(centre);
+    }
+
     for (int k = 0; k <= trail_pieces; ++k) {
         if (!stage_->seek(from + (to - from) * k / trail_pieces))
             break;
@@ -142,57 +197,28 @@ void app::read_ship_path(const json& clip, const json& movement) {
             break;
     }
 
-    json values = camera_values(movement, clip.value("params", json::object()));
-    const std::string name = movement.value("name", std::string());
-    const auto hold = [&](const std::string& handle, const json& place, const plan_point& at) {
-        ship_path_.handles.push_back({handle, at, place, axes_of(*stage_, place)});
-    };
-    if (!ship_path_.trail.empty() && first_movement(model_, body, id, *starts))
-        for (const auto& one : set_.value("bodies", json::array()))
-            if (one.value("id", std::string()) == body) {
-                const json place = one.value("at", json::array({0, 0, 0}));
-                hold("start", place, ship_path_.trail.front());
-            }
-    for (const auto& param : movement["params"]) {
-        const std::string held = param["name"], type = param["type"];
-        if (type != "place" || !values.contains(held))
-            continue;
-        const json& value = values[held];
-        if (held == "offset") {
-            // (A place beside another body, along that body's axes.)
-            if (value.is_array() && values.contains("of")) {
-                const json place{{"of", values["of"]}, {"at", value}};
-                if (const auto at = stage_->where(place.dump()))
-                    hold(held, place, *at);
-            }
-        } else if (const auto at = stage_->where(value.dump())) {
-            hold(held, value, *at);
-        }
-    }
-    if (name == "starspeed.dock") {
-        for (const char* other : {"sys.world", "sys.world_still", "sys.second", "sys.sun"}) {
-            const json place{{"dock", std::string(other) + ".dock"}, {"optional", true}};
-            if (const auto at = stage_->where(place.dump()))
-                ship_path_.docks.emplace_back(other, *at);
-        }
-        for (const auto& [other, at] : ship_path_.docks)
-            if (values.value("at", std::string()) == other)
-                hold("at", json(), at);
-    }
+    // (Kept beside another body to the end, along that body's axes.)
+    places([&](const std::string& held, const json& value) {
+        if (held != "offset" || !values.contains("of") || !value.is_array())
+            return;
+        const json place{{"of", values["of"]}, {"at", value}};
+        if (const auto at = stage_->where(place.dump()))
+            hold(kind::offset, held, place, *at, axes_of(*stage_, place));
+    });
     if (name == "starspeed.orbit" && !ship_path_.trail.empty()) {
-        const json place{{"of", values.value("of", std::string())}, {"at", {0, 0, 0}}};
-        if (const auto centre = stage_->where(place.dump())) {
+        if (const auto last = stage_->where(around.dump())) {
             const plan_point& first = ship_path_.trail.front();
-            const double right = first[0] - (*centre)[0], ahead = first[1] - (*centre)[1];
-            ship_path_.centre = *centre;
+            const double right = first[0] - centre[0], ahead = first[1] - centre[1];
+            ship_path_.centre = *last;
             ship_path_.start = std::atan2(right, ahead) * 180 / std::numbers::pi;
             const double radius = values.contains("radius") ? values["radius"].get<double>()
                                                             : std::hypot(right, ahead);
             const double end = (ship_path_.start + values.value("degrees", 90.0)) *
                                std::numbers::pi / 180;
-            hold("end", json(),
-                 {(*centre)[0] + radius * std::sin(end), (*centre)[1] + radius * std::cos(end),
-                  first[2]});
+            hold(kind::turn, "end", json(),
+                 {(*last)[0] + radius * std::sin(end), (*last)[1] + radius * std::cos(end),
+                  first[2]},
+                 {});
         }
     }
     static_cast<void>(stage_->seek(before));
@@ -286,20 +312,20 @@ std::optional<path_model> app::movement_path(const json& clip, const json& movem
             for (std::size_t k = 0; k < 3; ++k)
                 to[k] = changed[handle.name][k].get<double>();
             json next = params;
-            if (handle.name == "start") {
+            if (handle.what == ship_handle::kind::start) {
                 const json place = moved_place(handle.place, to, handle.axes, snap);
                 if (place == handle.place)
                     return std::nullopt;
                 return path_edit{"scene.set_body", {{"id", body}, {"values", {{"at", place}}}}};
             }
-            if (handle.name == "at") {
+            if (handle.what == ship_handle::kind::dock) {
                 // (The dock nearest to where it is let go.)
                 const auto apart = [&](const std::pair<std::string, plan_point>& dock) {
                     return std::hypot(dock.second[0] - to[0], dock.second[1] - to[1],
                                       dock.second[2] - to[2]);
                 };
                 next["at"] = std::ranges::min_element(held.docks, {}, apart)->first;
-            } else if (handle.name == "end") {
+            } else if (handle.what == ship_handle::kind::turn) {
                 const double right = to[0] - held.centre[0], ahead = to[1] - held.centre[1];
                 const double turned =
                     std::atan2(right, ahead) * 180 / std::numbers::pi - held.start;
@@ -308,8 +334,8 @@ std::optional<path_model> app::movement_path(const json& clip, const json& movem
                     std::llround(turned + 360 * std::round((now - turned) / 360)), -3600, 3600);
                 next["radius"] = std::clamp<std::int64_t>(
                     std::llround(std::hypot(right, ahead)), 1, 4000000);
-            } else if (handle.name == "offset") {
-                next["offset"] = moved_place(handle.place, to, handle.axes, snap)["at"];
+            } else if (handle.what == ship_handle::kind::offset) {
+                next[handle.name] = moved_place(handle.place, to, handle.axes, snap)["at"];
             } else {
                 next[handle.name] = moved_place(handle.place, to, handle.axes, snap);
             }

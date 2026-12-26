@@ -229,6 +229,7 @@ void app::read_scene() {
     set_trouble_.clear();
     timeline_ = {};
     timeline_trouble_.clear();
+    ship_path_ = {}; // (flown again: the pack, or what the scene is given, may be another)
     shown_ = -1;
     set_time_.reset();
     if (scene_.empty())

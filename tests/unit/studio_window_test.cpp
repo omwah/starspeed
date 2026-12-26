@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -619,6 +620,138 @@ TEST(StudioPanels, AShipsMovementIsDrawnAndItsPlacesAreDragged) {
     EXPECT_EQ(moved(), flown);
     window.panels->undo();
     EXPECT_EQ(placed(), before);
+}
+
+/// A scene of the small example pack, where a courier flies from `at` to `to` (its clip 2; clip 1
+/// is the cut the scene starts with) while a second one, set down before it, goes to the right.
+studio::studio_session crossing(const fs::path& work, const json& at, const json& to) {
+    auto on = opened(work);
+    const auto run = [&](const std::string& command, const json& args) {
+        const auto done = studio::run_command(on, command, args);
+        EXPECT_TRUE(done) << command << ": " << done.error().message;
+    };
+    run("timeline.new", {{"scene", "fly_by"}, {"beats", 10}});
+    for (const auto& [id, place] : {std::pair{"mark", json{0, 0, 0}}, std::pair{"tug", at}})
+        run("scene.set_body", {{"scene", "fly_by"},
+                               {"id", id},
+                               {"values", {{"model", "ships:courier"}, {"at", place}}}});
+    for (const auto& [id, place] : {std::pair{"tug", to}, std::pair{"mark", json{3000, 0, 0}}})
+        run("clip.add", {{"scene", "fly_by"},
+                         {"clip",
+                          {{"at", 0},
+                           {"beats", 8},
+                           {"kind", "move"},
+                           {"body", id},
+                           {"movement", "starspeed.move_to"},
+                           {"params", {{"to", place}}}}}});
+    run("save", json::object());
+    return on;
+}
+
+// A place found from a body that itself moves is that body's as the place is taken: the set file's
+// as the scene begins, the movement's as its clip starts.
+TEST(StudioPanels, AShipsPlacesAreFoundFromWhereTheOtherBodyIsAsTheyAreTaken) {
+    auto on = crossing(fresh("studio_panels_ship_beside"),
+                       {{"of", "mark"}, {"at", {0, -4800, 0}}},
+                       {{"of", "mark"}, {"at", {0, -500, 0}}});
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    window.panels->select_member("clip:2");
+    for (int i = 0; i < 4; ++i)
+        window.frame();
+    const auto start = window.panels->path_handle("start", false);
+    const auto to = window.panels->path_handle("to", false);
+    ASSERT_TRUE(start && to) << window.panels->hint();
+    EXPECT_NEAR(start->x, to->x, 1);
+    window.drag(*start, {start->x, start->y + 20});
+    const auto set = studio::run_command(on, "scene.show", {{"scene", "fly_by"}});
+    ASSERT_TRUE(set);
+    for (const auto& body : (*set)["set"]["bodies"])
+        if (body["id"] == "tug") {
+            EXPECT_EQ(body["at"]["of"], "mark") << body.dump();
+            EXPECT_NEAR(body["at"]["at"][0].get<int>(), 0, 60) << body.dump();
+            EXPECT_LT(body["at"]["at"][1].get<int>(), -4800) << body.dump();
+        }
+}
+
+// A pack may name a movement's place as the program's own movements name other things.
+TEST(StudioPanels, APacksPlaceNamedAtIsDraggedAsAPlace) {
+    const auto work = fresh("studio_panels_ship_names");
+    auto on = crossing(work, {0, -4800, 0}, {600, -1000, 100});
+    fs::create_directories(work / "pack/scripts/movements");
+    std::ofstream(work / "pack/scripts/movements/hop.lua", std::ios::binary)
+        << "require(\"starspeed.movements\")\n"
+           "starspeed.register_movement{ name = \"my_pack.hop\", version = 1, title = \"Hop\",\n"
+           "  params = { { name = \"at\", type = \"place\" }, { name = \"end\", type = \"place\" } },\n"
+           "  run = function(s, body, p, ticks) body:move{ to = p.at, ticks = ticks } end }\n";
+    const auto set = studio::run_command(
+        on, "clip.set",
+        {{"scene", "fly_by"},
+         {"id", 2},
+         {"values",
+          {{"movement", "my_pack.hop"},
+           {"version", 1},
+           {"params", {{"at", {600, -1000, 100}}, {"end", {900, 0, 100}}}}}}});
+    ASSERT_TRUE(set) << set.error().message;
+    ASSERT_TRUE(studio::run_command(on, "save", json::object()));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    window.panels->select_member("clip:2");
+    for (const char* const name : {"at", "end"}) {
+        for (int i = 0; i < 4; ++i)
+            window.frame();
+        const auto params = [&] {
+            for (const auto& clip : window.panels->timeline_model()["clips"])
+                if (clip.value("id", 0) == 2)
+                    return clip["params"];
+            return json();
+        };
+        const json before = params();
+        const auto handle = window.panels->path_handle(name, false);
+        ASSERT_TRUE(handle) << window.panels->hint();
+        window.drag(*handle, {handle->x - 30, handle->y});
+        json after = params();
+        EXPECT_LT(after[name][0].get<int>(), before[name][0].get<int>()) << after.dump();
+        after[name] = before[name];
+        EXPECT_EQ(after, before);
+    }
+}
+
+TEST(StudioPanels, ACircleRaisedWithShiftKeepsWhatItWasMovedByBefore) {
+    auto on = crossing(fresh("studio_panels_ship_shift"), {0, -4800, 0}, {600, -1000, 100});
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.frame();
+    window.panels->select_member("clip:2");
+    for (int i = 0; i < 4; ++i)
+        window.frame();
+    window.rest();
+    const auto over = window.panels->preview_handle("to");
+    ASSERT_TRUE(over) << window.panels->hint();
+    ImGuiIO& io = ImGui::GetIO();
+    const auto go = [&](float x, float y) {
+        io.AddMousePosEvent(x, y);
+        for (int i = 0; i < 4; ++i)
+            window.frame();
+    };
+    go(over->x, over->y);
+    io.AddMouseButtonEvent(0, true);
+    go(over->x + 60, over->y);
+    io.AddKeyEvent(ImGuiMod_Shift, true);
+    go(over->x + 60, over->y - 40);
+    io.AddMouseButtonEvent(0, false);
+    window.frame();
+    io.AddKeyEvent(ImGuiMod_Shift, false);
+    window.frame();
+    for (const auto& clip : window.panels->timeline_model()["clips"])
+        if (clip.value("id", 0) == 2) {
+            const json to = clip["params"]["to"];
+            EXPECT_GT(std::hypot(to[0].get<double>() - 600, to[1].get<double>() + 1000), 50)
+                << to.dump();
+            EXPECT_GT(to[2].get<int>(), 100) << to.dump();
+        }
 }
 
 TEST(StudioPanels, TheCutBetweenTwoShotsIsDragged) {

@@ -275,7 +275,12 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
                 found = true;
             }
             if (found) {
-                const json moved = model->moved(handle, now, raise);
+                json moved = model->moved(handle, now, raise);
+                // (A point keeps what it was moved by before Shift was pressed or let go.)
+                if (moved.contains(handle) && moved[handle].is_array()) {
+                    const std::size_t other = raise ? 0 : 2;
+                    moved[handle][other] = model->moved(handle, now, !raise)[handle][other];
+                }
                 for (const auto& [key, value] : moved.items())
                     path_view_.changed[key] = value;
             }

@@ -299,21 +299,24 @@ std::optional<cut_room> cut_of(const nlohmann::ordered_json& clips, std::int64_t
     if (!shot)
         return std::nullopt;
     cut_room out{shot->value("at", 0.0), 0, 0};
-    double before = -1, after = length;
+    // (A movement that ends at the cut gives way with it; one that ends before it does not.)
+    double least = -1, after = length;
     for (const auto& clip : clips) {
         if (!is_shot(clip))
             continue;
         const double at = clip.value("at", 0.0);
+        const bool moving = clip.value("kind", std::string()) == "camera_move";
+        const double end = at + (moving ? clip.value("beats", 0.0) : 0.0);
         if (at < out.at)
-            before = std::max(before, at);
+            least = std::max(least, moving && end < out.at ? end : at + 0.25);
         else if (at > out.at)
             after = std::min(after, at);
-        else if (clip.value("kind", std::string()) == "camera_move")
-            after = std::min(after, at + clip.value("beats", 0.0));
+        else if (moving)
+            after = std::min(after, end);
     }
-    if (before < 0)
+    if (least < 0)
         return std::nullopt;
-    out.least = before + 0.25;
+    out.least = least;
     out.most = after - 0.25;
     return out;
 }

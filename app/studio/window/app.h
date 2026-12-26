@@ -96,6 +96,15 @@ struct path_view {
 
 /// A place a ship's movement can be taken by: where it is in the world, and what says it.
 struct ship_handle {
+    /// What a handle let go changes.
+    enum class kind {
+        start,  ///< the place the set file gives the body
+        place,  ///< the value of the movement named as the handle is
+        offset, ///< likewise, a place kept beside another body
+        dock,   ///< the body docked at
+        turn    ///< how far an orbit goes round, and how wide
+    };
+    kind what = kind::place;
     std::string name;
     plan_point at{};
     json place;      ///< as the clip or the set file has it (null: not a place)

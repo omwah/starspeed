@@ -427,6 +427,12 @@ core::result<void> judge_values(const world& w, const std::string& who, const js
 /// The longest name and note of a clip, in letters.
 constexpr std::size_t most_title = 60, most_note = 500;
 
+/// The letters of a text, whatever bytes each takes.
+std::size_t letters(const std::string& text) {
+    return static_cast<std::size_t>(std::ranges::count_if(
+        text, [](char c) { return (static_cast<unsigned char>(c) & 0xc0) != 0x80; }));
+}
+
 /// A clip's own name and note, which any kind may have.
 core::result<void> judge_titles(const std::string& who, const json& clip) {
     for (const auto& [key, most, example] :
@@ -434,7 +440,7 @@ core::result<void> judge_titles(const std::string& who, const json& clip) {
           std::tuple{"note", most_note, "Slow down before the airlock."}})
         if (clip.contains(key) &&
             (!clip[key].is_string() || clip[key].get<std::string>().empty() ||
-             clip[key].get<std::string>().size() > most))
+             letters(clip[key].get<std::string>()) > most))
             return refuse(who + ": '" + key + "' must be text of 1 to " + std::to_string(most) +
                           " letters, for example \"" + key + "\": \"" + example +
                           "\". To take it away, set it to null.");

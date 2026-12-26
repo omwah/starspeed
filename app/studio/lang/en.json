@@ -98,7 +98,7 @@
   "edit.snap_beat": "a beat",
   "edit.snap_bar": "a bar",
   "edit.length": "Length in beats",
-  "edit.hint": "Right-click a row to add. Drag clips, their ends and cuts (Shift: no cut). Delete removes.",
+  "edit.hint": "Right-click a row to add. Drag a clip, its end or a cut (hold Shift to leave the cut). Delete removes a clip.",
   "row.camera": "Camera",
   "row.patterns": "Patterns",
   "row.sound": "Sound {0}",

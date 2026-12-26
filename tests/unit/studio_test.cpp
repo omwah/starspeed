@@ -761,6 +761,13 @@ TEST(StudioTimeline, TheCutBetweenTwoShotsMovesBothAsOneStep) {
             refused(on, "clip.move_cut", {{"scene", "fly_by"}, {"id", hold}, {"at", at}});
         EXPECT_NE(why.find("from 0.25 to 11.75"), std::string::npos) << why;
     }
+
+    // Before a gap the earlier movement stays as it is, so the cut goes no further than its end.
+    run(on, "clip.set", {{"scene", "fly_by"}, {"id", hold}, {"values", {{"at", 9}}}});
+    const std::string gap =
+        refused(on, "clip.move_cut", {{"scene", "fly_by"}, {"id", hold}, {"at", 7}});
+    EXPECT_NE(gap.find("from 8 to 12.75"), std::string::npos) << gap;
+    run(on, "clip.move_cut", {{"scene", "fly_by"}, {"id", hold}, {"at", 8}});
 }
 
 TEST(StudioTimeline, AClipKeepsItsNameAndItsNote) {
@@ -784,6 +791,21 @@ TEST(StudioTimeline, AClipKeepsItsNameAndItsNote) {
         on, "clip.set",
         {{"scene", "fly_by"}, {"id", added["id"]}, {"values", {{"title", std::string(61, 'a')}}}});
     EXPECT_NE(why.find("1 to 60 letters"), std::string::npos) << why;
+    // A letter counts as one however many bytes it takes; and what would end the text in the script
+    // stays inside it.
+    std::string accented;
+    for (int i = 0; i < 60; ++i)
+        accented += "\xc3\xa9";
+    const std::string odd = "\" } } os.exit(1) --[[ ]] \\\n\r\t local timeline = { %d";
+    run(on, "clip.set",
+        {{"scene", "fly_by"},
+         {"id", added["id"]},
+         {"values", {{"title", accented}, {"note", odd}}}});
+    run(on, "save");
+    const json kept = run(on, "timeline.show", {{"scene", "fly_by"}})["timeline"]["clips"].back();
+    EXPECT_EQ(kept["title"], accented);
+    EXPECT_EQ(kept["note"], odd);
+    EXPECT_EQ(run(on, "scene.log", {{"scene", "fly_by"}}).count("lines"), 1u);
     run(on, "clip.set",
         {{"scene", "fly_by"},
          {"id", added["id"]},
