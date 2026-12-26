@@ -1229,3 +1229,62 @@ TEST(room_exits, a_window_whose_glass_is_no_picture_is_refused_in_full_sentences
               std::string::npos)
         << why;
 }
+
+TEST(room_exits, a_room_that_holds_the_player_skips_then_opens_the_pause_menu_then_lets_go) {
+    const auto pack = copy_of("hold");
+    auto script = text_of(pack / "scripts/wheel.lua");
+    script += R"(
+ss.room("cell", { set = false }, function(r)
+  if r.loaded() then return end
+  r.hold("%s to skip.")
+  r.wait(300)
+  r.set_var("skipped", r.skipped() and 1 or 0)
+  r.hold()
+  r.thread(function()
+    r.wait(400)
+    r.hold(false)
+  end)
+end)
+ss.room("wrong", { set = false }, function(r) r.hold(5) end)
+)";
+    std::ofstream(pack / "scripts/wheel.lua", std::ios::binary) << script;
+    store_run w("hold", pack, "store.input", 500);
+    ASSERT_TRUE(w.walk);
+    ASSERT_TRUE(w.to_rest());
+    // (The room of the recording is left first: a game is saved in one room alone.)
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    while (w.walk->screen_name() == "talk")
+        w.run.session->screens().pop();
+    const auto under = w.walk->screen_name();
+    auto* const cell = w.enter("cell");
+    ASSERT_NE(cell, nullptr);
+    // Something to skip: the leave key skips it, once, and does not leave.
+    EXPECT_TRUE(cell->room().may_skip());
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    ASSERT_EQ(w.walk->screen_name(), "room.cell");
+    EXPECT_FALSE(cell->room().may_skip());
+    ASSERT_TRUE(w.to_rest());
+    EXPECT_EQ(w.variable("room.cell.skipped"), 1);
+    // Nothing to skip: the leave key opens the Pause menu, whose Save game is had at rest.
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    ASSERT_EQ(w.walk->screen_name(), "pause_menu");
+    ASSERT_TRUE(w.walk->run_ticks(500)) << "the room waits under the menu";
+    EXPECT_TRUE(cell->room().held());
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:down"));
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_TRUE(w.walk->run_ticks(3));
+    EXPECT_EQ(w.walk->screen_name(), "file_dialog");
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    ASSERT_TRUE(w.walk->run_ticks(3));
+    ASSERT_EQ(w.walk->screen_name(), "room.cell") << "the save is asked for once";
+    // Let go, it is left as any room.
+    ASSERT_TRUE(w.walk->run_ticks(400));
+    EXPECT_FALSE(cell->room().held());
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    EXPECT_EQ(w.walk->screen_name(), under);
+    EXPECT_EQ(w.failure, "");
+    // What it does not take is refused in words that say what it takes.
+    static_cast<void>(w.enter("wrong"));
+    EXPECT_NE(w.failure.find("r.hold: takes the words of the skip hint"), std::string::npos)
+        << w.failure;
+}

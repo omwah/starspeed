@@ -117,11 +117,15 @@ TEST(long_ebb_bridge, the_first_visit_walks_to_the_desk_and_opens_the_brief) {
         ASSERT_TRUE(game.walk->tick());
     ASSERT_NE(game.room->talk(), nullptr) << "the Warden does not speak";
     EXPECT_GT(game.pilot().first, hatch.first + 300) << "the pilot stands at the desk";
-    // Escape leaves in the middle of it.
+    // Escape does not leave in the middle of it: it opens the Pause menu, and closes it again.
     press(*game.walk, "key:escape");
     game.walk->run_ticks(3);
-    EXPECT_TRUE(game.left);
-    EXPECT_EQ(game.failure, "");
+    EXPECT_EQ(game.walk->screen_name(), "pause_menu");
+    press(*game.walk, "key:escape");
+    game.walk->run_ticks(3);
+    EXPECT_FALSE(game.left);
+    EXPECT_NE(game.room->talk(), nullptr) << "the talk goes on";
+    EXPECT_EQ(game.vars()["species.5.met"], 0);
 }
 
 TEST(long_ebb_bridge, the_act_key_skips_the_walk_to_the_desk) {

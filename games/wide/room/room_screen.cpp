@@ -166,6 +166,16 @@ bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
             failure_ = "r.talk(\"" + asked.name + "\"): " + why;
             return false;
         }
+        // (Held in the room, the leave key opens the Pause menu over the page too. The game is
+        // not saved there, as no talk in a room is.)
+        if (auto* const talk = dynamic_cast<screens::conversation_screen*>(page.get());
+            talk && assets_.pause && assets_.room->held())
+            talk->set_leave_page([pause = assets_.pause] {
+                auto asked_there = std::make_shared<screens::pause_request>();
+                asked_there->over_room = true;
+                asked_there->may_save = false;
+                return pause(std::move(asked_there));
+            });
         talk_page_ = true;
         return true;
     }
@@ -672,6 +682,10 @@ std::optional<ui::screen_action> screen::file_keys(ui::screen_context& ctx) {
     }
     if (!saving && !loading && save_held_ && at_rest())
         saving = true;
+    // (Save game, chosen in the Pause menu over the room.)
+    if (const auto asked = std::exchange(paused_, nullptr);
+        asked && asked->what == screens::pause_request::choice::save)
+        saving = true;
     if (!saving && !loading)
         return std::nullopt;
     // (The load key, or the save taken, lets a held save go.)
@@ -725,9 +739,25 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             clicks_.clear();
             if (asked && failed(script.skip(d)))
                 return finish(ctx);
+        } else if (ctx.input.pressed("room.leave") && d.held()) {
+            // (Held in the room: the key skips what may be skipped, else it opens the Pause menu.)
+            if (d.may_skip()) {
+                d.skip_held();
+                d.skip_lines();
+            } else if (assets_.pause) {
+                paused_ = std::make_shared<screens::pause_request>();
+                paused_->over_room = true;
+                paused_->may_save = at_rest();
+                if (auto menu = assets_.pause(paused_))
+                    return ui::screen_action::push(std::move(menu));
+                paused_.reset();
+            }
         } else if (ctx.input.pressed("room.leave") && script.options().leave_by_key) {
             return finish(ctx);
         }
+        if (ctx.input.pressed("room.act") && d.may_skip() && script.blocking() && !d.choice() &&
+            !talk_)
+            d.skip_held();
         // (A talk on its own page has ended as the room comes back.)
         if (std::exchange(talk_page_, false))
             d.talk_ended(talk_serial_);
@@ -997,8 +1027,12 @@ void screen::draw(ui::screen_context& ctx) {
 // leaves it, over a shadow of itself so that it reads on any picture.
 void screen::draw_foot_hint(ui::screen_context& ctx) const {
     const auto& options = assets_.script->options();
-    const auto& hint = options.skips ? options.skip_hint : options.leave_hint;
-    if (hint.empty() || (!options.skips && !options.leave_by_key))
+    const auto& d = *assets_.room;
+    const bool skips = options.skips || d.may_skip();
+    const auto& hint = d.may_skip()    ? d.held_skip_hint()
+                       : options.skips ? options.skip_hint
+                                       : options.leave_hint;
+    if (hint.empty() || (!skips && (!options.leave_by_key || d.held())))
         return;
     const auto& codes = ctx.input.bound().codes("room.leave");
     const std::string_view wanted = ctx.input.pad_last() ? "pad:" : "key:";
@@ -1011,7 +1045,7 @@ void screen::draw_foot_hint(ui::screen_context& ctx) const {
         said.replace(name, 2, ui::code_words(at != codes.end() ? *at : codes.front()));
     auto& r = ctx.renderer;
     // (Small under what is watched; as large as the things' names where the player goes about.)
-    const auto& font = options.skips && ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    const auto& font = skips && ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
     const auto& space = assets_.room->setup().space;
     const int high = std::max(ctx.line_height, font.rows_in_units());
     const int x = std::max(0, (space.width - r.text_width(font, said)) / 2);

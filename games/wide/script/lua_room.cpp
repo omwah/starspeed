@@ -1107,6 +1107,28 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         now.playing->wait_never(now.thread);
         return lua_mod::yield(l, 0);
     });
+    fn("hold", [room_now](lua_State* l) {
+        constexpr const char* call = "r.hold";
+        auto& now = room_now(l, call);
+        if (lua_isnoneornil(l, 1)) {
+            now.room->hold({});
+        } else if (lua_isboolean(l, 1) && !lua_toboolean(l, 1)) {
+            now.room->let_go();
+        } else if (lua_type(l, 1) == LUA_TSTRING) {
+            now.room->hold(text_at(l, 1, call, "the skip hint"));
+        } else {
+            return luaL_error(l,
+                              "%s: takes the words of the skip hint (for example \"%%s to "
+                              "skip.\"), nothing to hold with nothing to skip, or false to let "
+                              "the player go",
+                              call);
+        }
+        return 0;
+    });
+    fn("skipped", [room_now](lua_State* l) {
+        lua_pushboolean(l, room_now(l, "r.skipped").room->skipped() ? 1 : 0);
+        return 1;
+    });
     fn("entry", [room_now](lua_State* l) {
         const auto& entry = room_now(l, "r.entry").room->entry();
         if (entry.empty())

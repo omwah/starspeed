@@ -425,6 +425,22 @@ public:
     /// Where the room goes as it is left (none: back).
     const std::optional<going_on>& going() const { return going_; }
 
+    /// The player is held in the room (`r.hold`): the leave key does not leave it. With a
+    /// `skip_hint` there is something to skip: the leave key and the act key skip it, and the hint
+    /// is at the foot of the picture; with none, the leave key opens the Pause menu. (Not kept in
+    /// a saved game: the room's function holds again as it is loaded.)
+    void hold(std::string skip_hint) {
+        held_ = true, skipped_ = false;
+        skip_hint_ = std::move(skip_hint);
+    }
+    void let_go() { held_ = false, skipped_ = false, skip_hint_.clear(); }
+    bool held() const { return held_; }
+    const std::string& held_skip_hint() const { return skip_hint_; }
+    /// Whether what is played may be skipped now, that it is, and whether it has been.
+    bool may_skip() const { return held_ && !skip_hint_.empty() && !skipped_; }
+    void skip_held() { skipped_ = true; }
+    bool skipped() const { return skipped_; }
+
     // ---- saving ---------------------------------------------------------------------------------
     /// What the room keeps in a saved game, as it stands now.
     kept_room kept() const;
@@ -513,6 +529,8 @@ private:
     std::vector<std::int64_t> playing_; ///< sounds that loop, started and not stopped
     std::int64_t next_sound_ = 1;
     bool leaving_ = false;
+    bool held_ = false, skipped_ = false;
+    std::string skip_hint_;
     std::optional<going_on> going_;
     std::string entry_;
     bool restored_ = false;

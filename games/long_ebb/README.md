@@ -15,7 +15,8 @@ It is a [pack](../../docs/modding/experimental/packs.md) (`game.toml`) that runs
 The game is being built a screen at a time. Today it starts to its title, with the tune playing, then its menu
 (New game, Load game, Settings, Quit) and the Settings, load and quit pages laid out in the game's own frame. A new
 game begins with the tug docked at Harbour and the pilot on the bridge of the *Patient Hand*, where the Warden is met in
-person (the tug's cockpit is under the room; the chart is one key, N, from it), and the four peoples' talks are shown over their own
+person (the tug's cockpit is under the room; the chart is one key, N, from it). Escape skips the pilot's walk to the desk, and
+the bridge is not left before the briefing is over: until then Escape opens the Pause menu. The four peoples' talks are shown over their own
 scenes, in their own faces of the talk font, with the trading page opened from them. The picture is 1920 by 1080 in
 true colour; the window shows it whole at any size, filtered where it is scaled (`smooth` in `game.toml`), and the
 letters have shaded edges (the fonts are soft; `soft_text = false` in `game.toml` draws them whole again). The body font

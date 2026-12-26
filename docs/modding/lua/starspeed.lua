@@ -738,6 +738,16 @@ function r.go_to(room, opts) end
 ---@return string?
 function r.entry() end
 
+---Holds the player in the room: the leave key does not leave it. With words, there is something to skip: the leave key
+---and the act key skip it (r.skipped), and the words are at the foot of the picture. With nothing, the leave key opens
+---the Pause menu. With false, the player is let go. The room's function holds again where a saved game is loaded.
+---@param hint? string|false the skip hint, %s in it being the name of the leave key, for example "%s to skip."
+function r.hold(hint) end
+
+---Whether the player has skipped since the last r.hold with a hint.
+---@return boolean
+function r.skipped() end
+
 ---Whether the room was entered by a saved game's load, standing as it was saved (its function runs again).
 ---@return boolean
 function r.loaded() end

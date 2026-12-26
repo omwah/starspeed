@@ -426,6 +426,9 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
             });
     };
     a.deals = [self] { return self->deals_made_; };
+    a.pause = [self](std::shared_ptr<screens::pause_request> asked) {
+        return self->pause_page(std::move(asked), false, false);
+    };
     // (The save and load keys, in a game that says where it may be saved: a save from the room
     // resumes in it, over the checkpoint the game names it inside.)
     if (self->data().saving.declared)

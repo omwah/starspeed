@@ -26,6 +26,17 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
             return ui::screen_action::pop();
         };
     };
+    const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
+    const auto load_from_here = [this, self](screens::cockpit_menu_screen&) {
+        auto sink = std::make_shared<std::unique_ptr<ui::screen>>();
+        auto dialog = file_dialog_page(false, sink);
+        if (!dialog)
+            return ui::screen_action::none();
+        (*self)->leave_for_what_comes(std::move(sink), [](std::unique_ptr<ui::screen> loaded) {
+            return ui::screen_action::restart(std::move(loaded));
+        });
+        return ui::screen_action::push(std::move(dialog));
+    };
     add("Resume", close_with(choice::none));
     if (practice)
         add("Leave practice", close_with(choice::leave));
@@ -33,7 +44,13 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
         for (const auto& [label, what] : {std::pair{"Save game", choice::save}, std::pair{"Load game", choice::load}}) {
             // (Loading is refused only in a battle; saving also where the game declares that it
             // may not be saved.)
-            if (!no_save && (what == choice::load || may_save_on("cockpit"))) {
+            if (asked->over_room && what == choice::load) {
+                add(label, load_from_here);
+                continue;
+            }
+            if (!no_save &&
+                (what == choice::load ||
+                 (asked->over_room ? asked->may_save : may_save_on("cockpit")))) {
                 add(label, close_with(what));
                 continue;
             }
@@ -66,7 +83,6 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
     add("Quit game", [this](screens::cockpit_menu_screen&) {
         return ui::ask_to_quit(false, content_of_game().window_pages().prompt);
     });
-    const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>("pause_menu", std::move(a), "Pause", std::move(items),
         [does = std::move(does), self](std::size_t i) { return does[i](**self); });
     *self = menu.get();

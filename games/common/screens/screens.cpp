@@ -1197,6 +1197,9 @@ screen_action conversation_screen::update(screen_context& ctx) {
     if (taken_ < 0 && scroll_dir_ == 0 && !pending_ && !presenter_)
         if (auto filed = file_keys_.poll(ctx.input, name(), entt::null))
             return std::move(*filed);
+    if (leave_page_ && !review_ && ctx.input.pressed("room.leave"))
+        if (auto over = leave_page_())
+            return screen_action::push(std::move(over));
     int chosen = -1;
     // (The plain page for a pack's frame turns the pages of words that do not fit.)
     if (metrics_ && !(tr_ && scene_) && !presenter_)

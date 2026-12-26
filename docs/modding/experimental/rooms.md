@@ -291,6 +291,7 @@ else.
 | `r.tick()` | the room's tick, from 0 as it is entered |
 | `r.thread(fn)` | starts `fn(r)` as a thread that blocks nothing (a lamp that flickers now and then, a clock): it runs in this tick, after the thread that started it, and waits as any does. It is dropped as the room is left |
 | `r.leave()` | leaves the room at the end of this tick (its `on_leave` runs); the thread that asks goes no further |
+| `r.hold(hint)`, `r.skipped()` | holds the player in the room for a time, as for a briefing they are not to miss: the leave key does not leave it. With words (`r.hold("%s to skip.")`) there is something to skip: the leave key and the act key end the words a handler waits on, and `r.skipped()` is true from then until the next `r.hold`; the words are at the foot of the picture, `%s` being the name of the key, as in `skip_hint`. With nothing (`r.hold()`) the leave key opens the Pause menu over the room, and over a talk's own page in it (Settings and Load game work there; Save game only where the room is [at rest](#saving-in-a-room)). `r.hold(false)` lets the player go. An exit, `r.leave` and `r.go_to` still leave the room. It is not kept in a saved game: the room's function holds again as it runs |
 | `r.go_to(name, opts)` | leaves the room at the end of this tick for another, which takes its place: see [entries and exits](#entries-and-exits) |
 | `r.entry()`, `r.loaded()` | the entry the room was entered by (`nil`: none), and whether it was entered by a saved game's load ([saving](#saving-in-a-room)) |
 | `r.var(name)`, `r.set_var(name, n)` | a variable of the room's own: the game's variable `room.<room>.<name>` (`name` as `id`s are named; 0 where none is set), a whole number from -2147483647 to 2147483647, saved with the game and read by a conversation's conditions as any of its variables; with no game in hand both raise an error. `entered` (how many times the game has entered the room, which seeds its numbers) is the program's: `r.var` reads it, and `r.set_var` (or a talk's `room_state:entered=...`) setting it raises an error |
@@ -642,7 +643,7 @@ offers (a game without rooms does not, as it does not offer Talks as menus).
 
 ## Leaving and errors
 
-The room is left by the leave key, by `r.leave`, or by an error. Left by the player or by `r.leave`, every thread of
+The room is left by the leave key (unless `r.hold` holds the player there), by `r.leave`, or by an error. Left by the player or by `r.leave`, every thread of
 the room's is dropped where it waits, a talk shown in it ends where it is (it tells `talk_left`, then ends as a talk
 does: the species met, its standings held, `talk_closed`), and `on_leave` runs once. What a handler wrote before was written to the game at
 once: a handler that writes what it decides in one go, before it shows it (as the lamp wheel settles a pull before the

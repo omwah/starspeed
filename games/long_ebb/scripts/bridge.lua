@@ -61,7 +61,7 @@ local LINES = {
 
 -- A new game begins on the bridge, with the pilot just up from the airlock: the tug is docked (scripts/scenes.lua),
 -- and the hatch leads back to it on foot. (The scene of the ark plays first. A run that moves the ship away at once,
--- as trying an encounter does, gets no room.)
+-- as trying an encounter does, gets no room. The bridge is not left before the Warden's briefing is over.)
 ss.on("game_started", function()
   ss.room_open("bridge", nil, { entry = "walked", here = true })
 end)
@@ -219,17 +219,19 @@ ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
 
   automatons(r, PORTER, GROUND)
 
-  -- The first time aboard, the pilot walks from the hatch to the desk and is briefed. The act key ends the Warden's
-  -- call and the walk with it.
-  if r.entry() and not r.loaded() and not briefed() then
+  -- The first time aboard, the pilot walks from the hatch to the desk and is briefed, and does not leave the bridge until
+  -- that is over: the leave key and the act key skip the walk, then the leave key opens the Pause menu.
+  if (r.entry() or r.loaded()) and not briefed() then
+    r.hold("%s to skip.")
     pilot:walk_to(AT_DESK[1], AT_DESK[2], { wait = false })
-    if r.say({ by = warden, text = LINES.called, ticks = 210 }) then
-      pilot:place(AT_DESK[1], AT_DESK[2])
-    end
-    while pilot:moving() do r.wait(1) end
+    r.say({ by = warden, text = LINES.called, ticks = 210 })
+    while pilot:moving() and not r.skipped() do r.wait(1) end
+    if r.skipped() then pilot:place(AT_DESK[1], AT_DESK[2]) end
+    r.hold()
     pilot:face("e")
     face_pilot()
     talk()
+    r.hold(false)
     r.thread(function() rounds("desk") end)
   elseif r.loaded() then
     r.thread(function() rounds(nil) end)

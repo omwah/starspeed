@@ -424,10 +424,12 @@ void conversation_screen::draw_captions(screen_context& ctx) {
 
     // The caption: the page's lines, in the speaker's own lettering, their foot where it stays.
     if (!caption_lines_.empty()) {
-        const int deep = look.shade_bottom - look.shade_top, wide = W - 2 * edge;
+        // (Between the bezel's sides; with no bezel, right across.)
+        const int side = in_person_ ? 0 : edge;
+        const int deep = look.shade_bottom - look.shade_top, wide = W - 2 * side;
         if (shade_.height != deep || shade_.width != wide)
             shade_ = soft_shade(wide, std::max(0, deep), look.shade_alpha);
-        r.draw_sprite({}, edge, look.shade_top, shade_);
+        r.draw_sprite({}, side, look.shade_top, shade_);
         const int from = caption_page_ * lines_of_a_caption;
         const int shown =
             std::min(lines_of_a_caption, static_cast<int>(caption_lines_.size()) - from);

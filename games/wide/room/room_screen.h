@@ -26,6 +26,7 @@
 // where the player has asked for talks as menus, on the talk's own page over the room.
 
 #include "content/content.h"
+#include "games/common/screens/cockpit_parts.h"
 #include "games/common/screens/talk_host.h"
 #include "games/common/screens/talk_presenter.h"
 #include "games/common/ui/screen.h"
@@ -107,6 +108,11 @@ public:
             bool saving, const nlohmann::json& kept,
             std::shared_ptr<std::unique_ptr<ui::screen>> sink, std::string& refusal)>
             files;
+        /// Makes the Pause menu over the room (or over a talk's page in it), which the leave key
+        /// opens where the player is held in the room: it says in `asked` what was chosen as it
+        /// closes. Null where the game has none (none: the key does nothing).
+        std::function<std::unique_ptr<ui::screen>(std::shared_ptr<screens::pause_request> asked)>
+            pause;
         /// How many deals the game's trade pages have made all told (to count those of a page
         /// opened over the room; none: none are counted).
         std::function<std::uint64_t()> deals;
@@ -291,6 +297,8 @@ private:
     void answer_alone();
     /// A click at (`x`, `y`): on what is there, else the floor.
     void click_at(int x, int y);
+    /// What the Pause menu opened over the room is asked (null: none was).
+    std::shared_ptr<screens::pause_request> paused_;
     /// The save and load keys: a save waits for the room to be at rest.
     bool save_held_ = false;
     std::int64_t refused_ = 0; ///< the caption that says a save was refused (0: none)

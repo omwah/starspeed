@@ -336,6 +336,11 @@ public:
     /// The talk is held in person, on a page of its own over the room it is in (a player's "Talks
     /// as menus"): a captioned page then has no call's bezel, name or signal light.
     void set_in_person() { in_person_ = true; }
+    /// What the key that leaves a room opens over the talk's page (the Pause menu, where the room
+    /// under it may not be left): none, and the key does nothing.
+    void set_leave_page(std::function<std::unique_ptr<screen>()> page) {
+        leave_page_ = std::move(page);
+    }
     /// What the node's "%s" is set to (asked with the node's number; empty for none).
     void set_insert(std::function<std::string(int node)> insert) { insert_ = std::move(insert); rebuild_menu(); }
 
@@ -555,6 +560,7 @@ private:
     std::function<std::string()> closed_why_;
     bool scene_runs_ = false;
     bool in_person_ = false;
+    std::function<std::unique_ptr<screen>()> leave_page_;
     int presented_ = -1;  ///< the `menu_serial_` the presenter was last told
     int menu_serial_ = 0; ///< counts the offers made afresh
     /// Tells the presenter of the node shown, where it has changed.

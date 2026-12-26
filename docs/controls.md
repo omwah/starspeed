@@ -334,6 +334,9 @@ In a cockpit that is taking orders, Escape (without Shift) or a gamepad's Start 
   a battle. Main menu asks first, since what is not saved is lost.
 - in a practice fight: Resume, Leave practice, Settings and Quit game.
 
+A room that holds the player for a time, as The Long Ebb's ark does until the Warden's briefing is over, opens the same
+menu with the key that otherwise leaves it (Escape, or a gamepad's East button).
+
 A game that says where it may be saved (a game of its own, see [the saved game](modding/experimental/saves.md)) also
 opens the save dialog with Alt and G, and the load dialog with Alt and L, on its star chart and on a system's page;
 the originals have them in the cockpit alone.
@@ -486,7 +489,7 @@ settings still override them as ever.
 | `room.next` | `key:tab`, `pad:right_shoulder` | Rooms: point at the next thing that can be pointed at (with Shift: the one before) |
 | `room.previous` | `pad:left_shoulder` | Rooms: point at the thing before |
 | `room.act` | `key:return`, `key:space`, `pad:south`, `mouse:left` | Rooms: act on what is pointed at (a click: on what is under the pointer); skip the words a handler waits on |
-| `room.leave` | `key:escape`, `pad:east` | Rooms: leave the room |
+| `room.leave` | `key:escape`, `pad:east` | Rooms: leave the room (where the room holds the player for a time: skip what may be skipped, else the Pause menu) |
 | `talk.hang_up_hold` | `key:escape`, `pad:east` | Call at full screen: held, hang up |
 | `talk.hang_up` | `key:q` | Call at full screen: hang up |
 | `talk.pause` | `key:p`, `pad:start` | Call at full screen: the Pause menu |

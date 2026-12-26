@@ -8,6 +8,7 @@
 // and where the pilot may not get up.
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/pilot_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
@@ -173,6 +174,155 @@ TEST(long_ebb_boarding, a_new_game_is_on_the_bridge_saves_there_and_walks_back_t
         EXPECT_EQ(a.shown(), "room.tug_bridge");
     }
     EXPECT_EQ(drawn[0], drawn[1]);
+}
+
+namespace {
+
+/// A new game as far as the ark's bridge, its scene skipped by Escape as a player does.
+::testing::AssertionResult to_the_bridge(aboard& a, bool talks_as_menus) {
+    if (auto ok = a.game.run.start(); !ok)
+        return ok;
+    a.game.run.preferences->change([talks_as_menus](settings::settings& s) {
+        s.video.cinematic_auto = false;
+        s.video.talks_as_menus = talks_as_menus;
+    });
+    a.game.walk = std::make_unique<games::headless_run>(*a.game.run.session);
+    if (!through_the_title(*a.game.walk) || !new_game(*a.game.walk) || a.shown() != "room.bridge")
+        return ::testing::AssertionFailure() << "no bridge: " << a.shown();
+    return ::testing::AssertionSuccess();
+}
+
+/// Whether the Warden has been met, as the game's variables have it.
+bool briefed(aboard& a) {
+    auto& world = a.game.run.game->world();
+    for (const auto e : world.view<games::player_tag, games::variables>())
+        return world.get<games::variables>(e).values["species.5.met"] != 0;
+    return false;
+}
+
+/// The last answer of each state the Warden's talk comes to (Leave), until it is over.
+void end_the_brief(aboard& a) {
+    for (int step = 0; step < 20; ++step) {
+        auto* const talk = talk_in_progress(*a.game.run.session);
+        if (!talk)
+            break;
+        const auto& state = *talk->runner().current();
+        talk->pick(state.continue_to.empty()
+                       ? talk->runner().lines().size() + state.choices.size() - 1
+                       : 0);
+        a.game.walk->run_ticks(6);
+    }
+    a.game.walk->run_ticks(10);
+}
+
+/// The words of the Pause menu's line `label`, chosen by the keys.
+::testing::AssertionResult take_line(aboard& a, const std::string& label) {
+    const auto* const menu = dynamic_cast<games::screens::cockpit_menu_screen*>(
+        a.game.run.session->screens().top());
+    if (!menu)
+        return ::testing::AssertionFailure() << "no menu; on top: " << a.shown();
+    for (std::size_t i = 0; i < menu->items().size(); ++i)
+        if (menu->items()[i].label == label) {
+            while (menu->selected() != i)
+                press(*a.game.walk, menu->selected() < i ? "key:down" : "key:up");
+            press(*a.game.walk, "key:return");
+            return ::testing::AssertionSuccess();
+        }
+    return ::testing::AssertionFailure() << "no line " << label;
+}
+
+} // namespace
+
+TEST(long_ebb_boarding, a_new_game_keeps_the_pilot_on_the_bridge_until_the_briefing_is_over) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (In the room, and on the talk's own page.)
+    for (const bool menus : {false, true}) {
+        SCOPED_TRACE(menus ? "talks as menus" : "talks in rooms");
+        aboard a(menus ? "starspeed_long_ebb_held_menus" : "starspeed_long_ebb_held_room");
+        ASSERT_TRUE(to_the_bridge(a, menus));
+        a.game.walk->run_ticks(20);
+        // Nothing is acted on while the pilot walks: the hatch leads nowhere.
+        EXPECT_FALSE(a.room()->act_on(a.room()->room().find("hatch")));
+        EXPECT_TRUE(a.room()->room().may_skip());
+        // Escape skips the walk, and the briefing begins on the bridge.
+        press(*a.game.walk, "key:escape");
+        for (int t = 0; t < 10 && !talk_in_progress(*a.game.run.session); ++t)
+            a.game.walk->run_ticks(1);
+        ASSERT_NE(talk_in_progress(*a.game.run.session), nullptr) << a.shown();
+        ASSERT_EQ(a.shown(), menus ? "talk" : "room.bridge");
+        a.game.walk->run_ticks(30);
+        // Then it opens the Pause menu, and closes it, as often as it is pressed.
+        for (int again = 0; again < 3; ++again) {
+            press(*a.game.walk, "key:escape");
+            ASSERT_EQ(a.shown(), "pause_menu");
+            a.game.walk->run_ticks(5);
+            press(*a.game.walk, "key:escape");
+            a.game.walk->run_ticks(3);
+            ASSERT_EQ(a.shown(), menus ? "talk" : "room.bridge");
+            ASSERT_NE(talk_in_progress(*a.game.run.session), nullptr);
+        }
+        // The settings are reached from it; saving is refused there, as in any talk in a room.
+        press(*a.game.walk, "key:escape");
+        ASSERT_TRUE(take_line(a, "Save game"));
+        EXPECT_EQ(a.shown(), "pause_menu") << "no save in the middle of the briefing";
+        ASSERT_TRUE(take_line(a, "Settings"));
+        a.game.walk->run_ticks(2);
+        EXPECT_NE(a.shown(), "pause_menu");
+        press(*a.game.walk, "key:escape");
+        a.game.walk->run_ticks(2);
+        ASSERT_EQ(a.shown(), "pause_menu");
+        press(*a.game.walk, "key:escape");
+        a.game.walk->run_ticks(3);
+        EXPECT_FALSE(briefed(a));
+        // Leaving the talk early leaves the pilot on the bridge; the bridge is then left as ever.
+        end_the_brief(a);
+        ASSERT_EQ(a.shown(), "room.bridge");
+        EXPECT_TRUE(briefed(a));
+        EXPECT_FALSE(a.room()->room().held());
+        press(*a.game.walk, "key:escape");
+        a.game.walk->run_ticks(3);
+        EXPECT_EQ(a.shown(), "cockpit");
+    }
+}
+
+TEST(long_ebb_boarding, a_game_is_loaded_from_the_pause_menu_in_the_briefing) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const bool menus : {false, true}) {
+        SCOPED_TRACE(menus ? "talks as menus" : "talks in rooms");
+        aboard a(menus ? "starspeed_long_ebb_held_load_menus" : "starspeed_long_ebb_held_load");
+        ASSERT_TRUE(to_the_bridge(a, menus));
+        // (A save asked for in the walk is made as the briefing ends.)
+        a.game.walk->run_ticks(20);
+        with_alt(a.game, "key:g");
+        ASSERT_EQ(a.shown(), "room.bridge");
+        ASSERT_TRUE(to_the_brief(*a.game.walk, *a.game.run.session));
+        end_the_brief(a);
+        ASSERT_TRUE(name_it(a.game, "briefed"));
+        a.game.walk->run_ticks(10);
+        // Another new game, and the first loaded in the middle of its briefing.
+        auto& session = *a.game.run.session;
+        while (!session.screens().empty())
+            session.screens().pop();
+        session.screens().push(a.game.run.game->begin_new_game(1));
+        a.game.walk->run_ticks(2);
+        ASSERT_TRUE(skip_scenes(*a.game.walk));
+        ASSERT_TRUE(to_the_brief(*a.game.walk, session));
+        a.game.walk->run_ticks(10);
+        ASSERT_FALSE(briefed(a));
+        press(*a.game.walk, "key:escape");
+        ASSERT_TRUE(take_line(a, "Load game"));
+        ASSERT_TRUE(name_it(a.game, "briefed"));
+        a.game.walk->run_ticks(20);
+        ASSERT_EQ(a.shown(), "room.bridge");
+        EXPECT_TRUE(briefed(a));
+        EXPECT_FALSE(a.room()->room().held());
+        EXPECT_EQ(talk_in_progress(session), nullptr);
+        // (Nothing of the game that was left is under it.)
+        press(*a.game.walk, "key:escape");
+        a.game.walk->run_ticks(3);
+        ASSERT_EQ(a.shown(), "cockpit");
+        EXPECT_EQ(session.screens().size(), 1u);
+    }
 }
 
 TEST(long_ebb_boarding, the_walk_goes_to_the_bridge_and_back_to_the_docked_cockpit) {
