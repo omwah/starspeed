@@ -1153,3 +1153,61 @@ TEST(room_exits, the_new_pages_keep_their_colours_over_a_cockpit_that_writes_its
         })) << int(wanted.r) << ", " << int(wanted.g) << ", " << int(wanted.b);
     }
 }
+
+TEST(room_exits, the_new_display_page_stands_the_same_with_a_window_and_without) {
+    // small-trade's Display page has few lines of its own, and more in a run with a window: a
+    // recording made with a pointer in one must find each line at the same place in the other.
+    std::vector<render::rect> without;
+    for (const bool window : {false, true}) {
+        const auto saves = test_files::temp_root() / "room_exits_display_page";
+        fs::remove_all(saves);
+        long_ebb_tests::long_ebb_run run(saves, example.string());
+        run.request.intro = 0;
+        ASSERT_TRUE(run.start());
+        run.preferences->change([](settings::settings& s) { s.menus.new_pages = true; });
+        if (window) {
+            run.preferences->set_graphics([] { return std::string("vulkan, a card"); });
+            run.preferences->set_vsync_offered(true);
+            run.preferences->set_renderer_started(settings::renderer_choice::automatic);
+            run.preferences->set_picture_offered(true, false);
+        }
+        headless_run walk(*run.session);
+        ASSERT_TRUE(walk.run_ticks(3));
+        const auto top = [&] {
+            return dynamic_cast<const screens::cockpit_menu_screen*>(run.session->screens().top());
+        };
+        // (Down to the line of this name, and into it.)
+        const auto open = [&](const std::string& name) {
+            const auto* const menu = top();
+            ASSERT_NE(menu, nullptr);
+            std::size_t at = 0;
+            while (at < menu->items().size() && menu->items()[at].label != name)
+                ++at;
+            ASSERT_LT(at, menu->items().size()) << name;
+            for (std::size_t i = 0; i < at; ++i)
+                ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+            ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+            ASSERT_TRUE(walk.run_ticks(3));
+        };
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+        ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+        ASSERT_EQ(walk.screen_name(), "settings");
+        open("Display");
+        const auto* const menu = top();
+        ASSERT_NE(menu, nullptr);
+        std::vector<render::rect> lines;
+        for (const auto& c : menu->controls().placed())
+            if (c.shown && c.id.starts_with("page/lines/line"))
+                lines.push_back(c.area);
+        if (!window) {
+            ASSERT_LE(menu->items().size(), 7u) << "a page that is short of itself";
+            ASSERT_GE(lines.size(), 3u);
+            without = lines;
+            continue;
+        }
+        ASSERT_GT(menu->items().size(), without.size());
+        ASSERT_GE(lines.size(), without.size());
+        for (std::size_t i = 0; i < without.size(); ++i)
+            EXPECT_EQ(lines[i], without[i]) << i;
+    }
+}

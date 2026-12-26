@@ -178,7 +178,9 @@ int round_about(int at, int way, int count) { return ((at + way) % count + count
 
 } // namespace
 
-std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& title, std::vector<settings_line> lines) {
+std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& title,
+                                                         std::vector<settings_line> lines,
+                                                         bool grows_in_a_window) {
     screens::cockpit_menu_screen::assets a;
     if (!preferences_ || !menu_assets(a))
         return nullptr;
@@ -231,8 +233,9 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
             }
         };
         // (A page with lines that only a window has is as high without them, and does not go round,
-        // so that a recording made in a window plays the same in a run with none.)
-        const bool long_page = shared->size() > 7;
+        // so that a recording made in a window plays the same in a run with none. Which page that
+        // is cannot be told by how many lines it has, which differs between the two.)
+        const bool long_page = grows_in_a_window || shared->size() > 7;
         form.full_height = long_page;
         form.stops = long_page;
         menu->use_controls(std::move(form));
@@ -332,8 +335,12 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
     if (!preferences_)
         return nullptr;
     const auto named = [](std::string words) { return [words](const settings::settings&) { return words; }; };
-    const auto page = [this, named](const std::string& name, std::function<std::vector<settings_line>()> lines) {
-        return settings_line{named(name), {}, [this, name, lines] { return make_settings_page(name, lines()); }};
+    const auto page = [this, named](const std::string& name,
+                                    std::function<std::vector<settings_line>()> lines,
+                                    bool grows_in_a_window = false) {
+        return settings_line{named(name), {}, [this, name, lines, grows_in_a_window] {
+                                 return make_settings_page(name, lines(), grows_in_a_window);
+                             }};
     };
     std::vector<settings_line> top;
     top.push_back(page("Controls", [catalog = flight_layers_] {
@@ -842,7 +849,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                          settings::antialias_choices[static_cast<std::size_t>(value)];
                  }});
         return lines;
-    }));
+    }, true));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)
     top.push_back({named("Restore all defaults"), [](settings::settings& s, int) {
                        const settings::settings usual;

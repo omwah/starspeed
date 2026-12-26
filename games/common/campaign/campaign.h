@@ -1280,7 +1280,10 @@ private:
             control = {};
         std::function<void(settings::settings&, int value)> set = {};
     };
-    std::unique_ptr<ui::screen> make_settings_page(const std::string& title, std::vector<settings_line> lines);
+    /// A page of the Settings. `grows_in_a_window`: it has lines that only a run with a window has.
+    std::unique_ptr<ui::screen> make_settings_page(const std::string& title,
+                                                   std::vector<settings_line> lines,
+                                                   bool grows_in_a_window = false);
     /// The page of the actions whose names start with `group`.
     std::unique_ptr<ui::screen> make_keys_page(const std::string& title, const std::string& group);
     std::shared_ptr<bool> airplane_control_ = std::make_shared<bool>(false);
