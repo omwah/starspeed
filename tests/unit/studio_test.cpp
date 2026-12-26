@@ -5,12 +5,12 @@
 #include "run_program.h"
 #include "studio/core/agent.h"
 #include "studio/core/camera_plan.h"
-#include "studio/core/ship_plan.h"
-#include "studio/core/timeline_script.h"
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/project.h"
+#include "studio/core/ship_plan.h"
+#include "studio/core/timeline_script.h"
 #include "temp_root.h"
 
 #include <algorithm>
@@ -695,7 +695,8 @@ TEST(StudioTimeline, APushInKeepsLookingAtItsTargetAllTheWay) {
              {"values", {{"model", "ships:courier"}, {"at", {0, 0, 0}}}}});
         // (Dust streaks past a camera that moves and not past one that stands.)
         run(on, "set.set",
-            {{"file", "scenes/3d/" + scene + ".json"}, {"at", "sky"},
+            {{"file", "scenes/3d/" + scene + ".json"},
+             {"at", "sky"},
              {"value", {{"stars", false}, {"dust", false}}}});
         run(on, "scene.set_camera",
             {{"scene", scene},
@@ -706,8 +707,7 @@ TEST(StudioTimeline, APushInKeepsLookingAtItsTargetAllTheWay) {
         if (scene == "held")
             run(on, "clip.add", {{"scene", scene}, {"clip", moved}});
         else
-            run(on, "clip.set",
-                {{"scene", scene}, {"id", 1}, {"values", {{"camera", "there"}}}});
+            run(on, "clip.set", {{"scene", scene}, {"id", 1}, {"values", {{"camera", "there"}}}});
     }
     run(on, "save");
     // (Tick 70 is half way through the four beats.)
@@ -774,13 +774,11 @@ TEST(StudioTimeline, AClipKeepsItsNameAndItsNote) {
     const fs::path work = fresh("timeline_titles");
     auto on = opened(work);
     lay_out_timeline(on);
-    const json added = run(on, "clip.add",
-                           {{"scene", "fly_by"},
-                            {"clip",
-                             {{"at", 1},
-                              {"kind", "words"},
-                              {"text", "Cast off."},
-                              {"title", "The first words"}}}});
+    const json added = run(
+        on, "clip.add",
+        {{"scene", "fly_by"},
+         {"clip",
+          {{"at", 1}, {"kind", "words"}, {"text", "Cast off."}, {"title", "The first words"}}}});
     run(on, "clip.set",
         {{"scene", "fly_by"}, {"id", added["id"]}, {"values", {{"note", "Say it slowly."}}}});
     run(on, "save");

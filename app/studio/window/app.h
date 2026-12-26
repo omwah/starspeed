@@ -66,7 +66,7 @@ struct scene_entry {
 struct clip_drag {
     std::int64_t clip = 0; ///< 0: none
     bool resize = false;
-    bool cut = false; ///< the cut at the start of the shot `clip` is moved
+    bool cut = false;         ///< the cut at the start of the shot `clip` is moved
     double at = 0, beats = 0; ///< as they are when let go
     std::string row;          ///< the row it is over
     float from = 0;           ///< where the pointer took it

@@ -134,9 +134,8 @@ void app::read_ship_path(const json& clip, const json& movement) {
     const std::int64_t before = std::max<std::int64_t>(stage_->at(), 0);
     const std::int64_t from = tick_of(*starts);
     // (A movement may run past the scene's end, where nothing is left to look at.)
-    const std::int64_t to =
-        std::max(from, std::min(tick_of(*starts + clip.value("beats", 0.0)),
-                                tick_of(model_.value("beats", 0.0)) - 1));
+    const std::int64_t to = std::max(from, std::min(tick_of(*starts + clip.value("beats", 0.0)),
+                                                    tick_of(model_.value("beats", 0.0)) - 1));
     stage_->listen({});
 
     const json values = camera_values(movement, clip.value("params", json::object()));
@@ -213,8 +212,8 @@ void app::read_ship_path(const json& clip, const json& movement) {
             ship_path_.start = std::atan2(right, ahead) * 180 / std::numbers::pi;
             const double radius = values.contains("radius") ? values["radius"].get<double>()
                                                             : std::hypot(right, ahead);
-            const double end = (ship_path_.start + values.value("degrees", 90.0)) *
-                               std::numbers::pi / 180;
+            const double end =
+                (ship_path_.start + values.value("degrees", 90.0)) * std::numbers::pi / 180;
             hold(kind::turn, "end", json(),
                  {(*last)[0] + radius * std::sin(end), (*last)[1] + radius * std::cos(end),
                   first[2]},
@@ -297,8 +296,8 @@ std::optional<path_model> app::movement_path(const json& clip, const json& movem
         for (const auto& one : held.handles)
             if (one.name == handle) {
                 plan_point at = one.at;
-                for (std::size_t k = side ? 1 : 0;
-                     k < (side ? std::size_t{3} : std::size_t{2}); ++k)
+                for (std::size_t k = side ? 1 : 0; k < (side ? std::size_t{3} : std::size_t{2});
+                     ++k)
                     at[k] = to[k];
                 changed[handle] = json::array({at[0], at[1], at[2]});
             }
@@ -332,8 +331,8 @@ std::optional<path_model> app::movement_path(const json& clip, const json& movem
                 const double now = values.value("degrees", 90.0);
                 next["degrees"] = std::clamp<std::int64_t>(
                     std::llround(turned + 360 * std::round((now - turned) / 360)), -3600, 3600);
-                next["radius"] = std::clamp<std::int64_t>(
-                    std::llround(std::hypot(right, ahead)), 1, 4000000);
+                next["radius"] =
+                    std::clamp<std::int64_t>(std::llround(std::hypot(right, ahead)), 1, 4000000);
             } else if (handle.what == ship_handle::kind::offset) {
                 next[handle.name] = moved_place(handle.place, to, handle.axes, snap)["at"];
             } else {

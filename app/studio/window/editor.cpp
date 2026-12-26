@@ -905,8 +905,7 @@ void app::clip_inspector() {
                 }
         const json* const movement = movement_of(movements_, clip);
         json params = clip.value("params", json::object());
-        dragged =
-            movement ? inspector_path(clip, *movement) : std::nullopt;
+        dragged = movement ? inspector_path(clip, *movement) : std::nullopt;
         bool params_changed = false;
         for (const auto& param : movement ? (*movement)["params"] : json::array()) {
             const std::string name = param["name"], type = param["type"];

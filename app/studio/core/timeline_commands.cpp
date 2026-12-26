@@ -438,9 +438,8 @@ core::result<void> judge_titles(const std::string& who, const json& clip) {
     for (const auto& [key, most, example] :
          {std::tuple{"title", most_title, "Her right flank"},
           std::tuple{"note", most_note, "Slow down before the airlock."}})
-        if (clip.contains(key) &&
-            (!clip[key].is_string() || clip[key].get<std::string>().empty() ||
-             letters(clip[key].get<std::string>()) > most))
+        if (clip.contains(key) && (!clip[key].is_string() || clip[key].get<std::string>().empty() ||
+                                   letters(clip[key].get<std::string>()) > most))
             return refuse(who + ": '" + key + "' must be text of 1 to " + std::to_string(most) +
                           " letters, for example \"" + key + "\": \"" + example +
                           "\". To take it away, set it to null.");
@@ -832,12 +831,11 @@ core::result<std::pair<json*, std::size_t>> find_clip(json& timeline, std::int64
 json tidy(const json& clip) {
     json out = json::object();
     for (const char* key :
-         {"id",       "at",      "beats",  "kind",    "title",  "note",     "body",
-          "movement", "version",
-          "params",   "camera",  "blend",  "cockpit", "hud",    "cue",      "fade_in",
-          "fade_out", "row",     "text",   "speaker", "words",  "answers",  "default",
-          "name",     "timeout", "fade",   "to",      "values", "level",    "ease",
-          "along",    "weapon",  "result", "from",    "damage", "amount",   "pattern"})
+         {"id",       "at",     "beats",  "kind",    "title",   "note",    "body",    "movement",
+          "version",  "params", "camera", "blend",   "cockpit", "hud",     "cue",     "fade_in",
+          "fade_out", "row",    "text",   "speaker", "words",   "answers", "default", "name",
+          "timeout",  "fade",   "to",     "values",  "level",   "ease",    "along",   "weapon",
+          "result",   "from",   "damage", "amount",  "pattern"})
         if (clip.contains(key) && !clip[key].is_null()) {
             const json& v = clip[key];
             const std::string_view name = key;

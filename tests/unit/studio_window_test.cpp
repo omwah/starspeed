@@ -2,10 +2,10 @@
 // the pictures the game itself draws, after going back in time too, and shows a change before it
 // is saved; and the window can be drawn with no display.
 #include "engine/platform/gpu.h"
+#include "formats/modern/png.h"
 #include "run_program.h"
 #include "studio/core/commands.h"
 #include "studio/core/preview.h"
-#include "formats/modern/png.h"
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/layout_view.h"
@@ -16,13 +16,12 @@
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <set>
-#include <array>
 #include <gtest/gtest.h>
 #include <imgui.h>
 #include <imgui_impl_sdlrenderer3.h>
@@ -30,6 +29,7 @@
 #include <iterator>
 #include <nlohmann/json.hpp>
 #include <regex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -221,7 +221,8 @@ TEST(StudioTimeline, TheCallsOfALogBecomeTracks) {
 
 TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     const std::regex key(
-        "\"(?!clip\\.(?:add|move_cut)\")((app|menu|workspace|button|transport|check|browser|preview|inspector|"
+        "\"(?!clip\\.(?:add|move_cut)\")((app|menu|workspace|button|transport|check|browser|"
+        "preview|inspector|"
         "playlist|track|"
         "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing)\\.[a-z_]+)\"");
     int found = 0;
@@ -651,8 +652,7 @@ studio::studio_session crossing(const fs::path& work, const json& at, const json
 // A place found from a body that itself moves is that body's as the place is taken: the set file's
 // as the scene begins, the movement's as its clip starts.
 TEST(StudioPanels, AShipsPlacesAreFoundFromWhereTheOtherBodyIsAsTheyAreTaken) {
-    auto on = crossing(fresh("studio_panels_ship_beside"),
-                       {{"of", "mark"}, {"at", {0, -4800, 0}}},
+    auto on = crossing(fresh("studio_panels_ship_beside"), {{"of", "mark"}, {"at", {0, -4800, 0}}},
                        {{"of", "mark"}, {"at", {0, -500, 0}}});
     panels_alone window(on);
     window.panels->open_scene("fly_by");
@@ -683,16 +683,17 @@ TEST(StudioPanels, APacksPlaceNamedAtIsDraggedAsAPlace) {
     std::ofstream(work / "pack/scripts/movements/hop.lua", std::ios::binary)
         << "require(\"starspeed.movements\")\n"
            "starspeed.register_movement{ name = \"my_pack.hop\", version = 1, title = \"Hop\",\n"
-           "  params = { { name = \"at\", type = \"place\" }, { name = \"end\", type = \"place\" } },\n"
+           "  params = { { name = \"at\", type = \"place\" }, { name = \"end\", type = \"place\" } "
+           "},\n"
            "  run = function(s, body, p, ticks) body:move{ to = p.at, ticks = ticks } end }\n";
-    const auto set = studio::run_command(
-        on, "clip.set",
-        {{"scene", "fly_by"},
-         {"id", 2},
-         {"values",
-          {{"movement", "my_pack.hop"},
-           {"version", 1},
-           {"params", {{"at", {600, -1000, 100}}, {"end", {900, 0, 100}}}}}}});
+    const auto set =
+        studio::run_command(on, "clip.set",
+                            {{"scene", "fly_by"},
+                             {"id", 2},
+                             {"values",
+                              {{"movement", "my_pack.hop"},
+                               {"version", 1},
+                               {"params", {{"at", {600, -1000, 100}}, {"end", {900, 0, 100}}}}}}});
     ASSERT_TRUE(set) << set.error().message;
     ASSERT_TRUE(studio::run_command(on, "save", json::object()));
     panels_alone window(on);
@@ -757,16 +758,15 @@ TEST(StudioPanels, ACircleRaisedWithShiftKeepsWhatItWasMovedByBefore) {
 TEST(StudioPanels, TheCutBetweenTwoShotsIsDragged) {
     auto on = flying(fresh("studio_panels_cut"));
     for (const double at : {0.0, 8.0}) {
-        const auto done =
-            studio::run_command(on, "clip.add",
-                                {{"scene", "fly_by"},
-                                 {"clip",
-                                  {{"at", at},
-                                   {"beats", 8},
-                                   {"kind", "camera_move"},
-                                   {"movement", "starspeed.camera_hold"},
-                                   {"params", {{"target", "tug"}}},
-                                   {"title", at == 0 ? "First" : "Second"}}}});
+        const auto done = studio::run_command(on, "clip.add",
+                                              {{"scene", "fly_by"},
+                                               {"clip",
+                                                {{"at", at},
+                                                 {"beats", 8},
+                                                 {"kind", "camera_move"},
+                                                 {"movement", "starspeed.camera_hold"},
+                                                 {"params", {{"target", "tug"}}},
+                                                 {"title", at == 0 ? "First" : "Second"}}}});
         ASSERT_TRUE(done) << done.error().message;
     }
     ASSERT_TRUE(studio::run_command(on, "save", json::object()));

@@ -37,8 +37,8 @@ json moved_place(const json& place, const plan_point& to, const place_axes& axes
     if (place.is_object() && place.contains("dock")) {
         json out = place;
         const json offset = local();
-        if (std::hypot(offset[0].get<double>(), offset[1].get<double>(),
-                       offset[2].get<double>()) < snap)
+        if (std::hypot(offset[0].get<double>(), offset[1].get<double>(), offset[2].get<double>()) <
+            snap)
             out.erase("offset");
         else
             out["offset"] = offset;

@@ -44,7 +44,10 @@ std::optional<path_edit> app::inspector_path(const json& clip, const json& movem
         // The two axes seen: across and up the picture.
         const std::size_t across = side ? 1 : 0, upward = side ? 2 : 1;
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
-                           tr(side ? "path.side" : model->ship ? "path.ship_above" : "path.above").c_str());
+                           tr(side          ? "path.side"
+                              : model->ship ? "path.ship_above"
+                                            : "path.above")
+                               .c_str());
         const ImVec2 size(std::max(ImGui::GetContentRegionAvail().x, 60.0f),
                           side ? side_height : above_height);
         const ImVec2 origin = ImGui::GetCursorScreenPos();

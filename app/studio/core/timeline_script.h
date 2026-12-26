@@ -32,8 +32,7 @@ bool is_shot(const nlohmann::ordered_json& clip);
 
 /// The room of the cut at the start of the shot `id` among `clips` (`length`: their list's, in
 /// beats). None where `id` is no shot, or no shot is before it.
-std::optional<cut_room> cut_of(const nlohmann::ordered_json& clips, std::int64_t id,
-                               double length);
+std::optional<cut_room> cut_of(const nlohmann::ordered_json& clips, std::int64_t id, double length);
 
 /// `value` as Lua text on one line.
 std::string lua_value(const nlohmann::ordered_json& value);
