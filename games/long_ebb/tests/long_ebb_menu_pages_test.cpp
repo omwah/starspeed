@@ -237,6 +237,17 @@ TEST(long_ebb_menu_pages, a_key_is_taken_and_the_page_keeps_its_place) {
     game.tap("key:escape");
     EXPECT_FALSE(game.top()->capturing());
     EXPECT_EQ(game.walk->screen_name(), "settings_keys");
+    // (A key two actions have is told in both their lines, beside the name and not in it.)
+    game.click(2);
+    ASSERT_TRUE(game.top()->capturing());
+    game.tap("key:j");
+    for (const int line : {1, 2}) {
+        const auto* const c = game.control(line);
+        ASSERT_NE(c, nullptr);
+        ASSERT_EQ(c->node->parts.size(), 2u);
+        EXPECT_EQ(c->node->parts[0].find("also"), std::string::npos) << c->node->parts[0];
+        EXPECT_NE(c->node->parts[1].find("(also: "), std::string::npos) << c->node->parts[1];
+    }
 }
 
 TEST(long_ebb_menu_pages, the_pause_menu_has_its_lines_as_buttons) {
