@@ -285,11 +285,11 @@ TEST(long_ebb_scene3d, anti_aliasing_smooths_the_ark_and_off_leaves_every_pictur
     }
 }
 
-TEST(long_ebb_scene3d, the_tug_passes_in_front_of_the_ark_and_her_far_lamps_stay_behind_her) {
+TEST(long_ebb_scene3d, the_tug_passes_in_front_of_the_ark_and_her_far_windows_stay_behind_her) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The first scene, the ark some 90,000 units off in its first shot and drawn nearer and
-    // smaller. At tick 104 the lamps on the far side of her ring do not show on its near side;
-    // at tick 1000, the airlock's shot, the tug, on her near side, is whole over her flank.
+    // The first scene, the ark some 50,000 units off in its first shot. At tick 104 the windows on
+    // the far side of her ring do not show through the edge of its near side; at tick 1000, the
+    // airlock's shot, the tug, on her near side, is whole over her flank.
     scene_game s("ark_order", false);
     std::string why;
     ASSERT_TRUE(s.game.begin());
@@ -302,7 +302,7 @@ TEST(long_ebb_scene3d, the_tug_passes_in_front_of_the_ark_and_her_far_lamps_stay
             continue;
         const auto seen = ark_order_seen(session.draw());
         if (tick == 104) {
-            EXPECT_EQ(seen.far_lamps, 0);
+            EXPECT_EQ(seen.far_windows, 0);
         } else {
             EXPECT_GE(seen.tugs_side, 500);
         }
