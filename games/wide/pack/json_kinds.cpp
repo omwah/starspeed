@@ -46,7 +46,7 @@ const written_kind written[] = {
     {"talk prices", "the talks' prices", "talk_prices.schema.json", "talk_prices.json", false,
      "tables", "", "tables:object"},
     {"sounds", "the sounds (cues.json)", "", "cues.json", false, "cues", "",
-     "cues:object numbers soundfont"},
+     "cues:object numbers soundfont places:object"},
     // (The two sound drivers' files are told apart only by their names.)
     {"sound driver data", "the sound driver's data (sound.json)", "", "sound.json", false, "",
      "layout effects callbacks", "layout:object effects callbacks"},
