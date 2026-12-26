@@ -14,6 +14,7 @@
 #include "input/input.h"
 #include "render/renderer.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -144,6 +145,24 @@ struct control_event {
     friend bool operator==(const control_event&, const control_event&) = default;
 };
 
+/// Where the value of a control begins, from its left: the right half, past the gutter.
+inline int value_column(int width, int gutter) {
+    return width / 2 + gutter;
+}
+
+/// Where a slider's track begins: there too, or further along where its words need the room.
+inline int slider_start(int width, int label_room, int gutter) {
+    return std::max(value_column(width, gutter), label_room + gutter);
+}
+
+/// Where cell `i` of a line starts, and the most its words may take, for a line laid in `area`.
+struct cell_place {
+    int x = 0;
+    int room = 0;
+};
+cell_place line_cell(const control_node& line, std::size_t i, const render::rect& area, int pad,
+                     int gutter);
+
 /// A control where it was laid out.
 struct placed_control {
     const control_node* node = nullptr;
@@ -160,6 +179,7 @@ struct placed_control {
     int line = 0;          ///< its number in that area
     render::rect mark{};   ///< a toggle: where its box, switch or pair is
     toggle_style style{};  ///< and which of those it is
+    bool tip_repeats = false; ///< its tip says only what is on screen, whole: it is not shown
 };
 
 /// How long a direction is held before it repeats, and how often it then does, in ticks.
@@ -219,6 +239,7 @@ private:
     /// How wide each control in a row is (0 for one with a place of its own, which takes no share).
     std::vector<int> widths_in_row(const control_node& row, int width) const;
     void place_mark(placed_control& c, const control_skin& skin) const;
+    bool tip_repeats(const placed_control& c) const;
     void place(const control_node& node, const render::rect& area, const std::string& path,
                placed_control in);
     bool follow_focus();
@@ -257,6 +278,7 @@ private:
     bool pointer_hover_ = false;
     // (The measures of the layout, from the skin and the font.)
     int row_ = 18, pad_ = 4, gap_ = 4, line_gap_ = 1, text_ = 12;
+    int gutter_ = 0;
     render::rect whole_{};
     const render::renderer* measuring_ = nullptr;
     const content::font* font_ = nullptr;

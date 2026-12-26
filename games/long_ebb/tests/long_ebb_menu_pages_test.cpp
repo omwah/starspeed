@@ -192,9 +192,11 @@ TEST(long_ebb_menu_pages, the_same_choices_leave_the_same_settings_by_keys_pad_a
     {
         const auto* const slider = pointer.control(1);
         ASSERT_TRUE(slider);
-        // (The track is the right half; the fifth of sixteen steps is a little over a quarter.)
+        // (The track is the right half, past the gutter; the fifth of sixteen steps is a little over a quarter.)
         const auto& o = slider->node->options;
-        const int start = std::max(slider->area.w / 2, o.label_room);
+        const int gutter =
+            2 * std::max(6, pointer.run.session->font().rows_in_units() / 4);
+        const int start = games::ui::slider_start(slider->area.w, o.label_room, gutter);
         const int track = slider->area.w - start - o.value_room - 1;
         pointer.point(slider->area.x + start + track * 4 / 15, slider->area.y + slider->area.h / 2);
         pointer.tap("mouse:left");

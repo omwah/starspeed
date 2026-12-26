@@ -189,11 +189,12 @@ void control_set::draw(render::renderer& r, const content::font& font,
         // (In a row lower than the font's lines the words stand a unit higher: their tails reach
         // further down than their capitals do up.)
         const int ty = a.y + (a.h - text) / 2 - (a.h < text ? 1 : 0);
-        const int half = a.x + a.w / 2;
+        // (Where the value of a control begins; its words end a gutter before it.)
+        const int half = a.x + value_column(a.w, skin.gutter);
         const int words_x = a.x + 2 * pad;
         // (The words of a control with its value in the right half.)
         const auto label = [&](const state_look& look) {
-            put(r, font, words_x, ty, cut_to(r, font, n.name, half - words_x - pad), look);
+            put(r, font, words_x, ty, cut_to(r, font, n.name, a.x + a.w / 2 - words_x - pad), look);
         };
         const auto part = [&](std::string_view name, control_state s) {
             return skin.look(name, variant, s);
@@ -238,16 +239,9 @@ void control_set::draw(render::renderer& r, const content::font& font,
             if (const int bar = part("line_chosen", control_state::normal).mark.value_or(-1);
                 chosen && bar >= 0)
                 r.fill_rect({}, pen_of(bar), {a.x, a.y + 2, 2, a.h - 4});
-            int total = 0;
-            for (const int share : n.shares)
-                total += share;
-            const int room = a.w - 3 * pad;
-            int so_far = 0;
-            for (std::size_t i = 0; i < n.parts.size() && i < n.shares.size() && total > 0; ++i) {
-                const int x = words_x + room * so_far / total;
-                so_far += n.shares[i];
-                const int end = words_x + room * so_far / total;
-                put(r, font, x, ty, cut_to(r, font, n.parts[i], end - x - 2), look);
+            for (std::size_t i = 0; i < n.parts.size() && i < n.shares.size(); ++i) {
+                const auto cell = line_cell(n, i, a, pad, skin.gutter);
+                put(r, font, cell.x, ty, cut_to(r, font, n.parts[i], cell.room), look);
             }
             break;
         }
@@ -329,8 +323,9 @@ void control_set::draw(render::renderer& r, const content::font& font,
             const auto look = part("slider", state);
             draw_box(r, look, a);
             // (Words longer than half push the track along.)
-            const int start = std::max(a.w / 2, n.options.label_room);
-            put(r, font, words_x, ty, cut_to(r, font, n.name, start - 2 * pad - pad), look);
+            const int start = slider_start(a.w, n.options.label_room, skin.gutter);
+            put(r, font, words_x, ty,
+                cut_to(r, font, n.name, start - skin.gutter - 3 * pad), look);
             const int left = a.x + start;
             const int width =
                 std::max(1, a.w - start - std::max(6 * pad, n.options.value_room) - 1);
@@ -359,7 +354,7 @@ void control_set::draw(render::renderer& r, const content::font& font,
             const auto look = part("text_field", state);
             draw_box(r, look, a);
             label(look);
-            const render::rect box{half, a.y + 2, a.w - a.w / 2 - pad, a.h - 4};
+            const render::rect box{half, a.y + 2, a.x + a.w - pad - half, a.h - 4};
             const bool here = c.id == typing_;
             const auto inner = part("field_box", here ? control_state::held : state);
             draw_box(r, inner, box);

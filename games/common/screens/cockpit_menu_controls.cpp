@@ -70,6 +70,8 @@ void cockpit_menu_screen::dress() {
         theme[name] = own;
     skin_ = ui::themed_skin(theme);
     skin_.pad = skin_.gap = pad_of(assets_.font);
+    // (A clear strip between a line's words and its value, or the two columns of a keys page.)
+    skin_.gutter = 2 * pad_of(assets_.font);
     skin_.toggles = asked.toggles;
     // (The page's title is words in a heading's colour, with a line under them.)
     constexpr auto normal = static_cast<std::size_t>(ui::control_state::normal);

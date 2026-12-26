@@ -467,6 +467,42 @@ TEST(page_controls, the_scroll_thumb_is_dragged_to_both_ends) {
     EXPECT_EQ(b.set.scrolled("list"), part) << "let go, it stays";
 }
 
+TEST(page_controls, a_tip_that_only_repeats_what_is_shown_whole_is_not_put_up) {
+    const std::string over(60, 'w'); // (wider than the page: 8 units a letter)
+    bench b([&] {
+        ui::control_page page;
+        page.button("Same", {.tip = "Same"});
+        page.button("Other", {.tip = "more about it"});
+        page.button(over, {.id = "cut", .tip = over});
+        page.line("whole", {"Fire", "Space"}, {1, 2}, {.tip = "Fire: Space"});
+        page.line("fewer", {"Fire", "Space +1"}, {1, 2}, {.tip = "Fire: Space, F"});
+        page.line("short", {"Fire", over}, {1, 2}, {.tip = "Fire: " + over});
+        return page;
+    });
+    for (const auto& [id, shown] : std::vector<std::pair<std::string, bool>>{
+             {"Same", false}, {"Other", true}, {"cut", true}, {"whole", false},
+             {"fewer", true}, {"short", true}}) {
+        b.point_at(id);
+        EXPECT_EQ(b.set.tip_of(), shown ? id : "") << id;
+    }
+}
+
+TEST(page_controls, a_gutter_is_kept_between_a_lines_cells_and_before_a_value) {
+    bench b([] {
+        ui::control_page page;
+        page.line("l", {"a", "b"}, {1, 2});
+        return page;
+    });
+    const auto* const line = b.set.find("l");
+    const auto first = ui::line_cell(*line->node, 0, line->area, 6, 0);
+    const auto close = ui::line_cell(*line->node, 1, line->area, 6, 0);
+    const auto apart = ui::line_cell(*line->node, 1, line->area, 6, 12);
+    EXPECT_EQ(ui::line_cell(*line->node, 0, line->area, 6, 12).x, first.x);
+    EXPECT_EQ(apart.x, close.x + 12);
+    EXPECT_EQ(apart.x + apart.room, close.x + close.room) << "it ends where it did";
+    EXPECT_EQ(ui::value_column(line->area.w, 12), line->area.w / 2 + 12);
+}
+
 TEST(page_controls, a_group_is_greyed_with_one_reason_and_the_nearest_is_told) {
     bench b([] {
         ui::control_page page;

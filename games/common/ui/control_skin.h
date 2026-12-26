@@ -44,6 +44,9 @@ struct control_skin {
     int row = 18;                               ///< how tall a control of one line is
     int pad = 6;                                ///< the room inside a control or a panel
     int gap = 4;                                ///< between controls
+    /// Kept clear between a row's words and what is beside them: a control's value, or the next
+    /// cell of a line.
+    int gutter = 0;
     int line_gap = 1;                           ///< between the lines of a scrolling area
     toggle_style toggles = toggle_style::check; ///< how on and off are drawn
     /// By name: "default", a part of a control (`look_parts`), or a kind and a variant

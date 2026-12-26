@@ -224,6 +224,7 @@ void control_set::lay_out(const render::renderer& r, const content::font& font,
     measuring_ = &r;
     font_ = &font;
     row_ = skin.row, pad_ = skin.pad, gap_ = skin.gap, line_gap_ = skin.line_gap;
+    gutter_ = skin.gutter;
     text_ = font.rows_in_units();
     whole_ = area;
     placed_.clear();
@@ -262,8 +263,66 @@ void control_set::place_mark(placed_control& c, const control_skin& skin) const 
     // (In the right half, or further left where it would not fit there: in a very narrow control as
     // far as its edge, so that it does not reach into what is beside it.)
     const int x =
-        std::max(a.x, std::min(a.x + std::max(a.w / 2, 2 * pad_), a.x + a.w - pad_ - needed));
+        std::max(a.x, std::min(a.x + std::max(value_column(a.w, gutter_), 2 * pad_),
+                               a.x + a.w - pad_ - needed));
     c.mark = {x, a.y + (a.h - high) / 2, wide, high};
+}
+
+cell_place line_cell(const control_node& line, std::size_t i, const render::rect& area, int pad,
+                     int gutter) {
+    int total = 0, before = 0;
+    for (std::size_t k = 0; k < line.shares.size(); ++k) {
+        total += line.shares[k];
+        if (k < i)
+            before += line.shares[k];
+    }
+    if (total <= 0 || i >= line.shares.size())
+        return {area.x + 2 * pad, 0};
+    const int room = area.w - 3 * pad, words_x = area.x + 2 * pad;
+    const int x = words_x + room * before / total + (i ? gutter : 0);
+    const int end = words_x + room * (before + line.shares[i]) / total;
+    return {x, end - x - 2};
+}
+
+bool control_set::tip_repeats(const placed_control& c) const {
+    const auto& n = *c.node;
+    const auto& tip = c.enabled ? n.options.tip : c.why;
+    if (tip.empty())
+        return false;
+    const auto& a = c.area;
+    const auto wide = [&](const std::string& words) { return measuring_->text_width(*font_, words); };
+    if (n.kind == control_kind::line) {
+        std::string spaced, coloned;
+        for (std::size_t i = 0; i < n.parts.size(); ++i) {
+            if (wide(n.parts[i]) > line_cell(n, i, a, pad_, gutter_).room)
+                return false; // (cut short: the tip has the whole)
+            spaced += (i ? " " : "") + n.parts[i];
+            coloned += (i ? ": " : "") + n.parts[i];
+        }
+        return tip == spaced || tip == coloned;
+    }
+    if (tip != n.name)
+        return false;
+    // (The room the words have, as they are drawn: control_draw.cpp.)
+    int room = 0;
+    switch (n.kind) {
+    case control_kind::button:
+        room = a.w - 4 * pad_;
+        break;
+    case control_kind::toggle:
+        room = c.mark.x - (a.x + 2 * pad_) - pad_;
+        break;
+    case control_kind::slider:
+        room = slider_start(a.w, n.options.label_room, gutter_) - 3 * pad_ - gutter_;
+        break;
+    case control_kind::choice:
+    case control_kind::text_field:
+        room = a.w / 2 - 3 * pad_; // (the gutter is kept clear beside them)
+        break;
+    default: // (words are wrapped, not cut)
+        return n.kind == control_kind::words;
+    }
+    return wide(n.name) <= room;
 }
 
 int control_set::width_of(const control_node& node) const {
@@ -376,6 +435,8 @@ void control_set::place(const control_node& node, const render::rect& area, cons
         c.focusable = c.enabled && takes_focus(n.kind);
         if (n.kind == control_kind::toggle)
             place_mark(c, *skin_);
+        if (c.shown)
+            c.tip_repeats = tip_repeats(c);
         placed_.push_back(std::move(c));
     };
 
@@ -520,7 +581,8 @@ int control_set::scrolled(std::string_view id) const {
 std::string control_set::tip_of() const {
     const auto says = [this](const std::string& id) {
         const auto* c = find(id);
-        return c && c->shown && !(c->enabled ? c->node->options.tip : c->why).empty();
+        return c && c->shown && !c->tip_repeats &&
+               !(c->enabled ? c->node->options.tip : c->why).empty();
     };
     if (pointer_hover_ && says(hover_))
         return hover_;
@@ -649,9 +711,9 @@ void control_set::change(const placed_control& c, int value, std::vector<control
 }
 
 void control_set::slide(const placed_control& c, int x, std::vector<control_event>& out) {
-    // (The track is the right half of the control: see control_draw.cpp.)
+    // (The track is in the right half of the control: see control_draw.cpp.)
     const auto& n = *c.node;
-    const int start = std::max(c.area.w / 2, n.options.label_room);
+    const int start = slider_start(c.area.w, n.options.label_room, gutter_);
     const int left = c.area.x + start,
               width = std::max(1, c.area.w - start - std::max(6 * pad_, n.options.value_room) - 1);
     const int part = std::clamp(x - left, 0, width);
@@ -690,7 +752,7 @@ void control_set::click(int at, int x, std::vector<control_event>& out) {
     const auto& n = *c.node;
     const int count = static_cast<int>(n.parts.size());
     if (n.kind == control_kind::slider) {
-        if (x >= c.area.x + std::max(c.area.w / 2, n.options.label_room) - pad_) {
+        if (x >= c.area.x + slider_start(c.area.w, n.options.label_room, gutter_) - pad_) {
             dragging_ = c.id;
             slide(c, x, out);
         }
@@ -699,7 +761,7 @@ void control_set::click(int at, int x, std::vector<control_event>& out) {
         pressing_ = c.id;
     } else if (n.kind == control_kind::choice) {
         // (The arrow before the value goes back; anywhere else goes on.)
-        const int middle = c.area.x + c.area.w / 2;
+        const int middle = c.area.x + value_column(c.area.w, gutter_);
         const bool back = x >= middle && x < middle + 3 * pad_;
         change(c, (n.value + (back ? count - 1 : 1)) % count, out);
     } else if (n.kind == control_kind::toggle && c.style == toggle_style::pair && x >= c.mark.x &&
