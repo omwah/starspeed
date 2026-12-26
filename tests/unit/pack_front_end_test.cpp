@@ -709,12 +709,13 @@ TEST(pack_front_end, the_display_settings_have_the_cinematic_lines_only_in_a_gam
             }
             continue;
         }
-        // The old lines are all there, in their order, and the two new ones follow them.
-        ASSERT_EQ(lines.size(), without_views.size() + 2);
+        // The old lines are all there, in their order, and the three new ones follow them.
+        ASSERT_EQ(lines.size(), without_views.size() + 3);
         EXPECT_TRUE(std::equal(without_views.begin(), without_views.end(), lines.begin()));
-        EXPECT_EQ(lines[lines.size() - 2], "Cinematic views: Look only");
-        EXPECT_EQ(lines[lines.size() - 1], "Automatic shots: On");
-        const int first = static_cast<int>(lines.size()) - 2;
+        EXPECT_EQ(lines[lines.size() - 3], "Cinematic views: Look only");
+        EXPECT_EQ(lines[lines.size() - 2], "Automatic shots: On");
+        EXPECT_EQ(lines[lines.size() - 1], "Free camera: On");
+        const int first = static_cast<int>(lines.size()) - 3;
         for (int i = 0; i < first; ++i)
             run.press("key:down");
         // The arrows go through steer, look only and off, both ways, round.
@@ -744,7 +745,7 @@ TEST(pack_front_end, the_display_settings_have_the_cinematic_lines_only_in_a_gam
         EXPECT_TRUE(kept->values().video.cinematic_auto);
         run.press("key:return");
         EXPECT_FALSE(kept->values().video.cinematic_auto);
-        EXPECT_EQ(words().back(), "Automatic shots: Off");
+        EXPECT_EQ(words()[static_cast<std::size_t>(first) + 1], "Automatic shots: Off");
         run.press("key:left");
         EXPECT_TRUE(kept->values().video.cinematic_auto);
         run.press("key:right");
