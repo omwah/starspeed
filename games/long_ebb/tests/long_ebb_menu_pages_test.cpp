@@ -122,6 +122,9 @@ TEST(long_ebb_menu_pages, every_line_of_every_old_page_is_a_control_of_the_new_o
         game->keep(std::string(game == &before ? "old" : "new") + "_settings");
     }
     ASSERT_EQ(before.labels(), after.labels());
+    ASSERT_NE(after.top(), nullptr);
+    EXPECT_EQ(after.top()->page_layout().menu_controls.scheme, "brass");
+    EXPECT_FALSE(after.top()->page_layout().menu_controls.colours);
     for (int page = 0; page < 4; ++page) {
         before.take_line(page);
         after.take_line(page);
