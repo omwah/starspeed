@@ -1,0 +1,18 @@
+{
+  "bump_speed": 40,
+  "ports": {
+    "haven.arm": {
+      "tolerance": 96,
+      "lined": 4096,
+      "speed": 24,
+      "release_speed": 40,
+      "release_frames": 60,
+      "hold": 15,
+      "approach": 400,
+      "guide": 4000,
+      "capture": "clamp",
+      "docked": "Docked at Haven depot.",
+      "board": {"room": "berth"}
+    }
+  }
+}

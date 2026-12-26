@@ -597,13 +597,14 @@ TEST(example_flight_pack, the_walk_makes_every_screen_the_game_has) {
     EXPECT_NE(said.find("walk: trade (species 3"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: talk (species 3"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: scene3d (ashgate_hail): made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: room (berth): made"), std::string::npos) << said;
 }
 
 TEST(example_flight_pack, the_pack_has_a_recording_for_the_chart_a_fight_the_engine_room_and_the_journey) {
     std::vector<std::string> screens;
     for (const auto& recording : recordings_of(flight))
         screens.push_back(expected_screen(recording));
-    for (const std::string want : {"chart", "cockpit", "engine_room", "system_view"})
+    for (const std::string want : {"chart", "cockpit", "engine_room", "system_view", "room.berth"})
         EXPECT_NE(std::ranges::find(screens, want), screens.end()) << "no recording ends on " << want;
 }
 
@@ -706,6 +707,36 @@ TEST(example_flight_pack,
         replayed(recorded.substr(0, at) + "5600 down key:escape\n5601 up key:escape\n6000 end\n",
                  "ashgate_escape");
     EXPECT_NE(escaped.find(", screen cockpit,"), std::string::npos) << escaped;
+}
+
+TEST(example_flight_pack, the_courier_is_berthed_goes_aboard_undocks_and_docks_again_at_havens_depot) {
+    // dock.input: berthed on coming to Haven, aboard and back, undocked, one tap of throttle, docked by the
+    // pilot's own flying, and aboard again. The script prints what the port's events tell it.
+    const auto replay_said = [&](const std::string& text, const std::string& name) {
+        const auto file = starspeed::test_files::temp_root() / "example_pack" / (name + ".input");
+        write(file, text);
+        std::string said;
+        EXPECT_EQ(launch(flight, "--replay " + quoted(file), said), 0) << said;
+        return said;
+    };
+    const auto recorded = text_of(flight / "recordings/dock.input");
+    const auto flown = replay_said(recorded, "dock_flown");
+    const auto left = flown.find("left the port arm");
+    ASSERT_NE(left, std::string::npos) << flown;
+    EXPECT_NE(flown.find("docked at the depot", left), std::string::npos) << flown;
+    EXPECT_EQ(flown.find("was not berthed"), std::string::npos) << flown;
+    EXPECT_NE(flown.find(", screen room.berth,"), std::string::npos) << flown;
+    // Without the tap the courier stays where the port pushed it: not docked again, and with no port
+    // holding it the board key opens nothing.
+    auto drifting = recorded;
+    const std::string tap_lines = "1500 down key:=\n1501 up key:=\n";
+    const auto at = drifting.find(tap_lines);
+    ASSERT_NE(at, std::string::npos);
+    drifting.erase(at, tap_lines.size());
+    const auto adrift = replay_said(drifting, "dock_adrift");
+    EXPECT_NE(adrift.find("left the port arm"), std::string::npos) << adrift;
+    EXPECT_EQ(adrift.find("docked at the depot"), std::string::npos) << adrift;
+    EXPECT_NE(adrift.find(", screen cockpit,"), std::string::npos) << adrift;
 }
 
 TEST(example_flight_pack, a_practice_fight_is_made_against_the_raiders) {

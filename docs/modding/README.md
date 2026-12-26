@@ -5,7 +5,8 @@ To make a whole game of your own as a pack, start with the
 [`packs/examples/small-trade`](../../packs/examples/small-trade/README.md), a game of files and one short script that
 trades and talks, with a room or two;
 [`packs/examples/small-flight`](../../packs/examples/small-flight/README.md), a game of files and one Lua script that
-flies and fights, with its own cockpit, ship, engine room, 3D models and raiders; and
+flies and fights, with its own cockpit, ship, engine room, 3D models and raiders, and a depot to
+[dock at](../../packs/examples/small-flight/README.md#docking-at-havens-depot) with a room to go aboard; and
 [`packs/examples/small-rooms`](../../packs/examples/small-rooms/README.md), the 2D layer of sprites and rooms in one
 place: sprite speakers, rooms drawn in the Tiled editor, objects, walking, talks, trade and saves in rooms. The
 [sprites and rooms](experimental/sprites-and-rooms.md) page tells that layer in one read.

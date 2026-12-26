@@ -80,3 +80,6 @@ end)
 
 -- The 3D scene at Ashgate, the wardens' post: scripts/ashgate.lua.
 require("scripts.ashgate")
+
+-- Haven's depot, where the courier docks: scripts/depot.lua.
+require("scripts.depot")

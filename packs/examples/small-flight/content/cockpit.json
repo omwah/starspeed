@@ -167,5 +167,18 @@
    "width": 9,
    "height": 7
   }
- ]
+ ],
+ "scenery": {
+  "directions": [[0, 1000, 0]],
+  "world": {"body_radius": 5000},
+  "models": {"set": "bodies", "places": {"haven": {"model": "moon"}}},
+  "second": {"places": {"haven": {"model": "depot", "body_radius": 783, "place": [0, 0, 21000], "hull": [
+     {"from": [-168, -144, -120], "size": [336, 432, 240]},
+     {"from": [-36, -720, -36], "size": [72, 576, 72]},
+     {"from": [-84, -768, -84], "size": [168, 48, 168]},
+     {"from": [168, -72, -72], "size": [120, 288, 144]},
+     {"from": [-288, -72, -72], "size": [120, 288, 144]}
+    ], "ports": [{"id": "arm", "at": [0, -1296, 0]}]}}},
+  "bodies": {"world_distance": 25000, "sun_distance": 1000000}
+ }
 }

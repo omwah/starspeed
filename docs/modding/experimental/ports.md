@@ -8,6 +8,9 @@ world only ([the wide world](fight-world.md)).
 
 A port is two things: a mark on the body, and the terms of docking there.
 
+The example pack [`packs/examples/small-flight`](../../../packs/examples/small-flight/README.md#docking-at-havens-depot)
+has one that holds the ship, with a room behind it and a recording that docks there.
+
 ## The mark: on the body's record
 
 A body is a `scenery.second.places.<system>` entry of `content/cockpit.json` ([the tables a fight is made
@@ -139,7 +142,9 @@ other lines the console has waiting.
 
 `starspeed.dock_ship("harbour.airlock")` puts the ship in a port that holds it, at the system the ship is at: at once in
 the cockpit shown, where a ship coming out of the drive stands still at once, and otherwise in the next cockpit there.
-It is for a scene that ends with the ship docked. No `docked` or `drive_exit` is told for it. It answers true, or false
+It is for a scene that ends with the ship docked. A ship that then sets out leaves the port behind it, so one asked for
+before a journey (at `game_started`, in a game that opens on the chart) is not held after it: ask at `arrived`. No
+`docked` or `drive_exit` is told for it. It answers true, or false
 and a sentence saying why the ship was not put there: the system has no such port, or there is a fight.
 
 `starspeed.docked_port()` gives the name of the port that holds the ship now, as `dock_ship` takes it, or `nil` where

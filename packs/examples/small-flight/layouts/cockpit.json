@@ -15,6 +15,7 @@
   "radar": {"x": 26, "y": 262, "w": 100, "h": 75},
   "display": {"x": 518, "y": 262, "w": 100, "h": 75},
   "hull_bar": {"y": 340, "middle": 320, "clear_from": 240, "clear_to": 400, "whole_colour": 233, "left_colour": 235},
+  "dock_readout": {"x": 480, "y": 180, "line": 12, "colour": 224, "lit": 237, "shadow": 216},
   "message": {"clear": {"x": 170, "y": 214, "w": 300, "h": 12}, "text": [172, 215], "colour": 224},
   "meter": {"x": 424, "y": 265, "w": 8, "h": 46, "full": 420},
   "crosses": {"x": 236, "y": 308, "w": 20, "h": 10},

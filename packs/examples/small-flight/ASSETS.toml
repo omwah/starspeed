@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "46cfdfa507a79d58bdbaceebe5112911c6c5dfe618bf123e8374a297cae6e0cd"
+sha256 = "cd8773bf61ad6752325f50f9223f8f1fd1891fc7c310ce97af995ca795353be6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -38,13 +38,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/cockpit.json"
 generator = "hand-written"
-sha256 = "cd2e78deae7de273cd38f64522571dc035e265e9dee9f06d90a21f97f4505d55"
+sha256 = "b009dbfd3bb548b58960f46e156bfec384ed07bb8c4e59812250e16c32ffdce7"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/fight_words.json"
 generator = "hand-written"
-sha256 = "4f1ac4528e667c3ed4b63ca71f458b2bfcb158ec78773da6e6a37f65a650f6bd"
+sha256 = "ee35d386d0a057232d778118fb9ca9c068a12596bab61686fcbc91d7be4e07e3"
 licence = "CC0-1.0"
 
 [[file]]
@@ -120,7 +120,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "7d536144b14aace492b00a9371bea5f88c535f888f956b904c33b38a7ba21e87"
+sha256 = "0c377e4f6d8d7a64336a89a15b5163e024066bce59d7f830fea9cf9872e981d6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -132,7 +132,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/cockpit.json"
 generator = "hand-written"
-sha256 = "c6f2e8adbd6b4bfd934ac6540113111bdf17552ad895678eccb234b6af7d408f"
+sha256 = "a00496d7e5cbcfcca3047d27c84ea45a0db703b01da9dcfcad1a8a4179a912d4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -152,6 +152,13 @@ licence = "CC0-1.0"
 path = "menus.json"
 generator = "hand-written"
 sha256 = "aa120b088a2a4b659cc7f979d235fe42aa59bd6818515a141664a20029b9eaad"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/bodies.json"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "65d216a47065e99293339e104ca7d311b3d190fc29adecefe6932aa45bc2b347"
 licence = "CC0-1.0"
 
 [[file]]
@@ -190,6 +197,13 @@ sha256 = "cd4894d94df93ca1606ec38107639083d9a412e4f6e59a6d09f4f1095fb482cd"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/depot.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "5f87515c92a0873fc86952f79f872caf33e2ef1b3b90c634354fff00e6a95da6"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/fleet.raiders.json"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
@@ -211,6 +225,13 @@ sha256 = "32d0031c682f2e48a8c0e8b88d3f921cf4c456da0fe7eec9cec39d13b0bf5964"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/moon.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+sha256 = "7e15786a094023e600ce053b6a4389798098ba37880a0e6146de13aad80d02bb"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/raider.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
@@ -229,6 +250,14 @@ path = "models/spark.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
 sha256 = "e2985b2cfa7d47ed8e6a1eb6da3618b6b236f5a2cd8514d0a9df003ee8dd744e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/berth.png"
+generator = "tools/berth.py"
+command = "python3 tools/berth.py"
+inputs = ["tools/palette.json"]
+sha256 = "3e72f12b9dc2254a9a38affbed8067d2318d385398526950815e3673112e39e9"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a painted navigation star-chart seen from straight above that fills the whole picture edge to edge, with no frame, no border, no lamps and no machinery. A dark deep-blue starfield dusted with many tiny faint stars and a soft violet nebula haze, thin pale-blue gridlines and a few clearly visible concentric range rings centred in the middle, the middle two thirds calm so that markers can be drawn over it, slightly darker toward the edges, no large bright stars, no planets, no ships, flat painted style
@@ -310,6 +339,12 @@ sha256 = "cab0dcc862fbe22c27012ccc8cb3d0ada0ab9905b1c0e83fb931420bb889dc18"
 licence = "CC0-1.0"
 
 [[file]]
+path = "recordings/dock.input"
+generator = "hand-written"
+sha256 = "df256daa66de990ee49dc703d516a59beca49b56f04db1194778e2e1448de7cb"
+licence = "CC0-1.0"
+
+[[file]]
 path = "recordings/engine_room.input"
 generator = "hand-written"
 sha256 = "e1d7149835921dda7a9b11778726e9ced6c0f21cedcfc37d8c17f69044eb1a2f"
@@ -328,6 +363,12 @@ sha256 = "edb50361686526f2cae9272c741acc80ed8a8047c2ecaa24635176ceeccfeb44"
 licence = "CC0-1.0"
 
 [[file]]
+path = "rooms/berth.json"
+generator = "hand-written"
+sha256 = "7d2720aa232b0b9a8c74dd0fc8ae9f5c60d14ba13c1c6c7f2bf6b05ca76d1d27"
+licence = "CC0-1.0"
+
+[[file]]
 path = "rules/fight.json"
 generator = "hand-written"
 sha256 = "4cf85447b257dd14fcf1bc66a5f4a068086cea0e40da5d7413bd156e12d16c16"
@@ -342,7 +383,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "b7a4aa4154cbd0d5d74f7250f1164b7d5ef62323267d2e351e729fc4bc2613b4"
+sha256 = "9fc43a9c4d9a240b44e469f48d7ff8752917d8e0cf8be7ce2bfb6ec5136bd66e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -355,6 +396,12 @@ licence = "CC0-1.0"
 path = "rules/numbers.json"
 generator = "hand-written"
 sha256 = "1eff1a0545def2601f3a5faa37d8621f140e0b91a63a25ad1518e0b08c256a2e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/ports.json"
+generator = "hand-written"
+sha256 = "715091fd2eb38fd8a37ed16cd01dde02ef99e10e7948f5781171cec201db7989"
 licence = "CC0-1.0"
 
 [[file]]
@@ -382,9 +429,15 @@ sha256 = "c6627fe53595ebf0923a74a9484222e8a841529d27c17f99bd85f404a59ccf83"
 licence = "CC0-1.0"
 
 [[file]]
+path = "scripts/depot.lua"
+generator = "hand-written"
+sha256 = "3f52c89efe8d1088611a558a7fe98a0ae1a923c69b6846b18779d42b4c547618"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scripts/raiders.lua"
 generator = "hand-written"
-sha256 = "57c2aec3a1150d3ab8155da1c7fa8315151e1ab37a38135e840da2166a8e9db2"
+sha256 = "fdbdb4b3af823124f09fa12b71f4d339a31709c1596bf55f30089c7c34cbd4dc"
 licence = "CC0-1.0"
 
 [[file]]
@@ -438,6 +491,12 @@ sha256 = "8e3df51d40b0ac6b8a7520e188131b8a1cd6fce1c4d725b940931d832a78dd1d"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/berth.py"
+generator = "hand-written"
+sha256 = "d55da117c448e52b74f09d11a05992ccd79311c21275db009dc7c80d88c7204f"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/cockpit.py"
 generator = "hand-written"
 sha256 = "dccbab65237fc456afca7b803d2dde635155fc79339ab5055a4c08914f830806"
@@ -452,13 +511,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "947e7ee85bae9c2eebf94775b0693cc923f6f66b4353d039225eb195b9ffeb59"
+sha256 = "2cc71721a0fc678abce44161c2bc63be7055a90745d3fcd34b1dc27c73b3da56"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/models.py"
 generator = "hand-written"
-sha256 = "1621ab12a8f13df0add8fb86ec36e8f769e636851320b61acf40493dd0acebc0"
+sha256 = "90387632610b8ad457a54e71e53b03ed1b4b588e69db4be9e25e10d6db54c527"
 licence = "CC0-1.0"
 
 [[file]]

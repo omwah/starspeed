@@ -850,9 +850,27 @@ TEST(room_exits, rooms_that_go_on_at_their_first_tick_stop_at_the_ceiling) {
     EXPECT_EQ(w.walk->screen_name(), under);
 }
 
+namespace {
+
+/// A copy of small-flight with its room taken out: a game without rooms.
+fs::path flight_without_rooms() {
+    const fs::path pack = test_files::temp_root() / "room_exits_no_rooms" / "small-flight";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(source / "packs/examples/small-flight", pack, fs::copy_options::recursive);
+    // (Its one room is the depot's: the script that registers it, the port that opens it and
+    // its set file go.)
+    std::ofstream(pack / "scripts/depot.lua", std::ios::binary) << "\n";
+    fs::remove(pack / "rules/ports.json");
+    fs::remove_all(pack / "rooms");
+    return pack;
+}
+
+} // namespace
+
 TEST(room_exits, the_keys_of_the_settings_have_a_page_of_the_rooms_only_in_a_game_with_rooms) {
     for (const bool rooms : {true, false}) {
-        const fs::path pack = rooms ? example : source / "packs/examples/small-flight";
+        const fs::path pack = rooms ? example : flight_without_rooms();
         const auto saves = test_files::temp_root() / "room_exits_settings";
         fs::remove_all(saves);
         long_ebb_tests::long_ebb_run run(saves, pack.string());
@@ -1061,7 +1079,7 @@ TEST(room_exits, no_save_is_made_in_a_room_over_a_cockpit_that_holds_a_fight) {
     fs::remove_all(pack);
     fs::create_directories(pack.parent_path());
     fs::copy(source / "packs/examples/small-flight", pack, fs::copy_options::recursive);
-    replace_in(pack / "game.toml", "format = 3\n", "format = 6\n");
+    replace_in(pack / "game.toml", "format = 4\n", "format = 6\n");
     {
         std::ofstream out(pack / "scripts/raiders.lua", std::ios::binary | std::ios::app);
         out << "\nstarspeed.room(\"hold\", { set = false }, function(r, args) end)\n";

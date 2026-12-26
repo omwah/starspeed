@@ -1,0 +1,16 @@
+{
+ "meshes": [
+  {
+   "name": "moon",
+   "file": "moon.glb",
+   "scale": 24,
+   "radius": 2400
+  },
+  {
+   "name": "depot",
+   "file": "depot.glb",
+   "scale": 24,
+   "radius": 783
+  }
+ ]
+}

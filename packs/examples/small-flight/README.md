@@ -5,12 +5,14 @@ courier in a cluster of four systems: Haven (your berth), Gaunt (a cold, empty s
 Ashgate (a wardens' post that sells fuel and buys scrap). The lanes run through the raiders' reach: on a journey the
 raiders run alongside the ship in the drive, and then drop it out of warp into a fight. The courier has a cockpit with a
 radar, a lance, shields and parts that the raiders knock out and the engine room replaces; the raiders are three ships
-that close on you, hold off and shoot.
+that close on you, hold off and shoot. At Haven a depot hangs over a pale moon, with an arm to
+[dock at](#docking-at-havens-depot) and a berth to go aboard.
 
 It is the answer to a question the other example, `small-trade`, leaves open: *can a pack fly and fight with no C++?*
 Yes. Everything the player sees here (the cockpit, the fight, the ship's parts, the engine room, the raiders' ships and
 how they think) comes from the files in this directory. The only code is the pack's script: `scripts/raiders.lua`, and the
-3D scene at Ashgate it takes from `scripts/ashgate.lua`. What a pack needs to fly and fight is listed under "What a flying
+3D scene at Ashgate it takes from `scripts/ashgate.lua` and the depot's part from
+`scripts/depot.lua`. What a pack needs to fly and fight is listed under "What a flying
 pack needs" below, with the places where a first try goes wrong.
 
 It shows one of each part a pack can give:
@@ -28,6 +30,7 @@ It shows one of each part a pack can give:
 | 3D models and hit boxes | `models/`, `content/hit_boxes.json` |
 | Fight numbers | `rules/fight.json`, `rules/fight_shape.json` |
 | The raiders' fight | `scripts/raiders.lua`, `rules/fight_world.json` |
+| A docking port, and a room behind it | `rules/ports.json`, `content/cockpit.json` (`scenery`), `scripts/depot.lua`, `rooms/berth.json` |
 | A 3D scene with a choice | `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json` |
 | A talk's speaker that is a sprite, drawn in Aseprite files | `scenes/2d/warden.json`, `sprites/`, `tools/sprites.py`, `tools/aseio.py` |
 | Recordings that prove it | `recordings/` |
@@ -58,6 +61,7 @@ ends on, which the test of this pack (`tests/unit/example_pack_test.cpp`) checks
 
 | Recording | Ends on | What it does |
 |---|---|---|
+| `dock.input` | the berth (a room) | comes to Haven, is berthed, flies the courier out and docks it again, and reads the berth's log |
 | `chart.input` | the chart | New game; chooses Gaunt on the map |
 | `fight.input` | the cockpit | sets out for Gaunt, is ambushed, taps the fire key: three bolts, three raiders destroyed |
 | `engine_room.input` | the engine room | the same, but stops firing with a raider still up, then E: a lance emitter the raiders knocked out shows its mark |
@@ -69,6 +73,43 @@ here hold off on the line the lance goes along, so a recording that only fires h
 shot about every 110 frames of the fight) and one bolt destroys a raider, so the three of them take three shots. When the
 last one is gone the script writes `fight won: the raiders are gone` in the log, which `--replay` prints and the test of
 this pack looks for.
+
+## Docking at Haven's depot
+
+Start a new game and press Return on Haven, where the chart begins: the courier comes to its own berth and, this first
+time, is towed in. Choose "Fly" on Haven's page. The courier is held at the depot's arm and the message line says what
+may be done: B goes aboard into the berth (Escape, or a click on the hatch, comes back), and U lets the courier go. The
+port pushes it straight back; tap throttle up (`=`) once and watch the readout: distance, angle and closing speed, with
+a lamp each for position, angle and speed. With all three lit for a moment the arm takes hold.
+
+A port is mostly data. From the ground up:
+
+1. **The body.** `content/cockpit.json` gives Haven two bodies in `scenery`: the moon (`models`) and the depot
+   (`second`), with the depot's hit boxes (`hull`) and its port's mark (`ports`: an `id`, and `at` in the depot's own
+   frame). Bodies are placed only together: `directions`, `world`, `models` and `bodies` are all needed, and
+   `rules/fight_world.json` must allow as many (`"scenery_bodies": 2`). The models and their list
+   (`models/bodies.json`) are written by `tools/models.py`; the hull boxes are its `solid` parts.
+2. **The terms.** `rules/ports.json`, by the port's full name `haven.arm`: how near, how straight and how slow
+   (`tolerance`, `lined`, `speed`, `hold`), where the readout begins (`guide`), that the port holds the ship
+   (`capture`), how it lets go (`release_speed`, `release_frames`), what the console says (`docked`), the room going
+   aboard opens (`board`), and the speed at which running into the hull does damage (`bump_speed`).
+3. **The readout.** `dock_readout` in `layouts/cockpit.json` says where it is drawn, and `port_readout` in
+   `content/fight_words.json` gives its words.
+4. **The room.** `rooms/berth.json` is three hotspots on a backdrop (`pictures/berth.png`, drawn by
+   `tools/berth.py`), and `scripts/depot.lua` runs it. A pack with rooms says `format = 4` or more in `game.toml`.
+5. **The script** (`scripts/depot.lua`), for what data cannot say: `starspeed.dock_ship` berths the courier the first
+   time it arrives at Haven, the events `dock_approach`, `docked` and `undocked` say what the pilot does (the dockings
+   are counted in a variable), and `starspeed.docked_port` tells the room whether the courier is still held.
+
+Every key and call is in [docking ports](../../../docs/modding/experimental/ports.md). Things to know when you make
+your own:
+
+- Put the mark well clear of the hull: the ship's middle goes to the mark, so its nose stands half its length
+  farther on. The cockpit looks out from there, and a mark too close to a wall fills the window with it.
+- A port that lets go should push the ship farther than twice `tolerance`, or the pilot must fly out before it can
+  take the ship again. Here the push is 300 units and `tolerance` 96, and the ship has no way to back up.
+- A new game here opens on the chart, and its first journey is to the system the ship is already at. Setting out lets
+  a berth go, so `dock_ship` is asked for on `arrived`, not on `game_started`.
 
 ## What the files are
 

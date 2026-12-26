@@ -3,11 +3,12 @@
 id = "small-flight"
 name = "Small Flight"
 api = 1
-format = 3
+# (A pack with rooms says format 4 or more.)
+format = 4
 # The parts of the campaign the game has. `ship` and `fights` bring the cockpit, the ship and the fights.
 subsystems = ["chart", "travel", "ship", "fights", "trade", "talks"]
 # The script: how the raiders' ships are set up and how they fly (scripts/raiders.lua), and the 3D scene at
-# Ashgate it takes from scripts/ashgate.lua.
+# Ashgate it takes from scripts/ashgate.lua, and Haven's depot it takes from scripts/depot.lua.
 script = "scripts/raiders.lua"
 
 [program]

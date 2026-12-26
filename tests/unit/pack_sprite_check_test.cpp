@@ -77,7 +77,7 @@ TEST(pack_sprite_check, a_pack_with_sprites_that_does_not_say_their_format_is_an
          {std::pair{"format_2", std::string("format = 2\n")}, {"format_none", std::string()}}) {
         SCOPED_TRACE(name);
         const auto pack = copy_of(name);
-        change(pack / "game.toml", "format = 3\n", given);
+        change(pack / "game.toml", "format = 4\n", given);
         const auto found = check_pack(pack);
         const auto* p = told(found, "game.toml", "which pack format 3 brought: say format = 3");
         ASSERT_NE(p, nullptr) << all_of(found);

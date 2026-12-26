@@ -36,6 +36,7 @@ IMPORT_COMMAND = "starspeed-pack sprite import sprites/warden.ase"
 RULES = [
     ("tools/palette.json", "tools/pictures.py", PICTURES, ["tools/prompts.json"], "CC0-1.0"),
     ("pictures/room_*.png", "tools/room.py", PICTURES, ["tools/palette.json"], "CC0-1.0"),
+    ("pictures/berth.png", "tools/berth.py", "python3 tools/berth.py", ["tools/palette.json"], "CC0-1.0"),
     ("layouts/engine_room.json", "tools/room.py", PICTURES, [], "CC0-1.0"),
     ("sprites/*.ase", "tools/sprites.py", "python3 tools/sprites.py", ["tools/palette.json"], "CC0-1.0"),
     # (The warden is brought in from her Aseprite file; the JSON keeps the mouth layer and "hit" written by hand.)

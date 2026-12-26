@@ -1,0 +1,34 @@
+starspeed-input 1
+# expect-screen: room.berth
+# Small Flight: docking at Haven's depot. New game, then Return on Haven, the system the chart begins on: the courier
+# comes to its own berth, the depot's crew tows it in (scripts/depot.lua) and the page of Haven comes up. Fly on that
+# page shows the cockpit with the courier held at the arm. B goes aboard through the port into the berth; Escape comes
+# back. U lets the courier go and the port pushes it back along the arm's line; one tap of throttle up (=) takes it in
+# again, slow and lined up, with the docking readout up, and the port holds it. B goes aboard once more, and a click on
+# the log reads the one docking flown.
+# Replay: starspeed --data <pack> --replay <this file>
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+40 down key:return
+41 up key:return
+900 down key:up
+901 up key:up
+910 down key:return
+911 up key:return
+970 down key:b
+971 up key:b
+1100 down key:escape
+1101 up key:escape
+1150 down key:u
+1151 up key:u
+1500 down key:=
+1501 up key:=
+2400 down key:b
+2401 up key:b
+2500 pointer 640 300
+2501 pointer 642 316
+2510 down mouse:left
+2511 up mouse:left
+2560 end

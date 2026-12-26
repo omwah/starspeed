@@ -3,6 +3,8 @@
  "fleet_destroyed": "The raiders are broken.",
  "hail_no_reply": "No reply to the hail.",
  "fleet_near": "A fleet is near.",
+ "port_readout": {"distance": "DIST", "right": "RIGHT", "up": "UP", "ahead": "AHEAD", "angle": "OFF", "closing": "CLOSING",
+  "metres": "m", "metres_a_second": "m/s", "degrees": "deg", "position_lamp": "POS", "angle_lamp": "ANG", "speed_lamp": "SPD"},
  "hails": {
   "raiders": {
    "closing": "Raiders close on the courier. Hold on, or fight.",

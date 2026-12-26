@@ -457,9 +457,27 @@ TEST(room_speech, a_room_entered_from_a_talk_opens_no_talk_over_it) {
         << w.failure;
 }
 
+namespace {
+
+/// A copy of small-flight with its room taken out: a game without rooms.
+fs::path flight_without_rooms() {
+    const fs::path pack = test_files::temp_root() / "room_speech_no_rooms" / "small-flight";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(source / "packs/examples/small-flight", pack, fs::copy_options::recursive);
+    // (Its one room is the depot's: the script that registers it, the port that opens it and
+    // its set file go.)
+    std::ofstream(pack / "scripts/depot.lua", std::ios::binary) << "\n";
+    fs::remove(pack / "rules/ports.json");
+    fs::remove_all(pack / "rooms");
+    return pack;
+}
+
+} // namespace
+
 TEST(room_speech, the_display_settings_offer_talks_as_menus_only_in_a_game_with_rooms) {
     for (const bool rooms : {true, false}) {
-        const fs::path pack = rooms ? example : source / "packs/examples/small-flight";
+        const fs::path pack = rooms ? example : flight_without_rooms();
         // (No saves: the main menu's Load game is passed over, and Settings is the next line.)
         const auto saves = test_files::temp_root() / "room_speech_settings";
         fs::remove_all(saves);

@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "space": [640, 360],
+  "backdrop": "berth",
+  "objects": [
+    {"id": "hatch", "name": "The hatch to the courier", "area": {"box": [44, 96, 112, 196]}},
+    {"id": "log", "name": "The berth's log", "area": {"box": [262, 116, 116, 84]}},
+    {"id": "window", "name": "The window", "area": {"box": [454, 84, 144, 112]}}
+  ]
+}
