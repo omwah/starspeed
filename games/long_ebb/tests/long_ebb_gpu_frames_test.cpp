@@ -487,6 +487,42 @@ TEST_F(long_ebb_gpu_frames, the_standard_sets_blows_come_out_on_the_gpu_as_in_so
     report("the standard set's blows");
 }
 
+TEST_F(long_ebb_gpu_frames, the_standard_sets_busy_room_comes_out_on_the_gpu_as_in_software) {
+    // The benchmark's room, its pilots, Warden and automatons walking and at work: a picture at
+    // every hundredth tick of its twenty seconds.
+    SKIP_WITHOUT_LARGE_FILES();
+    checked_run c("gpu_frames_busy_room",
+                  std::string(STARSPEED_SOURCE_DIR) + "/packs/benchmark/standard-1");
+    check_on_gpu(c);
+    ASSERT_TRUE(c.run.start());
+    static_cast<void>(c.run.game->start_new_game(1));
+    c.run.host->requests()->drop_openings();
+    std::string why;
+    auto made = c.run.game->make_room("hall", "{}", why, {});
+    ASSERT_NE(dynamic_cast<games::room::screen*>(made.get()), nullptr) << why;
+    auto& stack = c.run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(made));
+    std::vector<content::image> pictures;
+    keep_made = &pictures;
+    for (int tick = 0; tick <= 1200; ++tick) {
+        ASSERT_TRUE(c.run.session->tick());
+        if (tick % 100 != 0)
+            continue;
+        c.log.where = "hall tick " + std::to_string(tick);
+        pictures.clear();
+        c.run.session->draw();
+        ASSERT_EQ(pictures.size(), 1u) << g->error;
+        keep_shot("busy_room_" + std::to_string(tick), pictures.front());
+    }
+    keep_made = nullptr;
+    EXPECT_EQ(tally.pictures, 13);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
+    EXPECT_TRUE(c.log.differences.empty()) << c.differences();
+    report("the standard set's busy room");
+}
+
 TEST_F(long_ebb_gpu_frames, the_example_packs_screens_come_out_on_the_gpu) {
     for (const char* pack : {"small-trade", "small-flight"}) {
         SCOPED_TRACE(pack);

@@ -41,18 +41,10 @@ def files(set_):
     return sorted(out)
 
 
-ROBOT = """# "RobotExpressive": model by Tomás Laulhé (Quaternius), changed by Don McCurdy; CC0-1.0, as its README there says.
-# source: https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb
-# downloaded: 2026-12-23, unchanged
-"""
-
-
 def _made(path):
     """(comment, generator, part of derive.py, inputs, seed) of a file of the ledger."""
     kind, _, name = path.partition("/")
     stem = name.rsplit(".", 1)[0]
-    if path == "sources/robot.glb":
-        return ROBOT, "downloaded", None, [], None
     if kind == "fonts" and name.endswith(".png"):
         return "# source: games/long_ebb/%s, unchanged (drawn there by tools/font.py)\n" % path, "copied from The Long Ebb", None, [], None
     if path == "recordings/swarm_flight.input":
@@ -73,12 +65,13 @@ def _made(path):
             return "", "tools/effects.py", "effects", ["tools/png.py"], None
         return "# source: games/long_ebb/pictures (cockpit.png and its sheets)\n", "tools/cockpit.py", "cockpit", ["tools/png.py"], None
     if kind == "sprites" and name.endswith(".png"):
-        if stem in ("warden", "orrow", "sesh", "vellid"):
+        if stem.startswith(("bridge_", "automaton_")):
+            return "# source: games/long_ebb/sprites/%s, unchanged\n" % name, "copied from The Long Ebb", "room", [], None
+        if stem in ("orrow", "sesh", "vellid"):
             return "# source: games/long_ebb/sprites/%s\n" % name, "tools/room.py", "room", ["tools/png.py"], None
-        if stem in ("porter", "steward", "courier"):
-            return "# The robot of sources/robot.glb (Tomás Laulhé, CC0-1.0), painted.\n", "tools/room.py", "room", \
-                ["tools/robot.py", "tools/mesh.py", "tools/rays.py", "tools/png.py", "sources/robot.glb"], None
         return "", "tools/room.py", "room", ["tools/mesh.py", "tools/rays.py", "tools/png.py"], None
+    if kind == "sprites" and stem.startswith(("bridge_", "automaton_")):
+        return "# source: games/long_ebb/sprites/%s, unchanged\n" % name, "copied from The Long Ebb", "room", [], None
     if kind in ("sprites", "rooms"):
         return "", "tools/room.py", "room", [], None
     if kind == "models" or path == "tools/steps.json":

@@ -12,12 +12,12 @@ with the horizon at line HORIZON of the room (a view camera's shifted lens: what
 import json
 import math
 import os
+import shutil
 
 import png
 from cockpit import write_json
 from mesh import add, box, dot, frame, lathe, moved, mul, normal, ring_solid, sub, tube, turn_x, turn_y, turn_z, unit
 from rays import Tree, share
-from robot import Robot
 
 WIDE, HIGH, FINE = 640, 360, 4
 FOCAL, EYE, HORIZON = 686.0, 3.4, 100.0
@@ -696,8 +696,7 @@ def _bounds(piece):
 
 
 # The people who stand: Long Ebb sprite, the size of its picture here, the middle of its foot in the room, the lines cut away.
-PEOPLE = [("vellid", .62, (178, 211), 551), ("sesh", .62, (430, 214), 600), ("orrow", .78, (574, 247), 584),
-          ("warden", .74, (78, 318), 623)]
+PEOPLE = [("vellid", .62, (178, 211), 551), ("sesh", .62, (430, 214), 600), ("orrow", .78, (574, 247), 584)]
 
 
 def _shrunk(i):
@@ -743,133 +742,40 @@ def people(ebb, set_, palette):
         print("room: %s, %d pictures of %d x %d" % (name, len(cuts), w, h), flush=True)
 
 
-COATS = {"porter": {"Main": "rust", "Grey": "steel", "Black": "dark", "Eye": "cool"},
-         "steward": {"Main": "teal", "Grey": "cream", "Black": "dark", "Eye": "cool"},
-         "courier": {"Main": "ochre", "Grey": "rib", "Black": "dark", "Eye": "cool"}}
-TALL = 352        # Pixels from the walker's foot to the top of its head, at 100 percent.
+# The people and machines who walk and work are The Long Ebb's own sprites, copied byte for byte: each name's sheet of
+# pictures, and the sprites that cut from it.
+CURRENT = {"bridge_pilot_1": ("bridge_pilot_1",), "bridge_pilot_2": ("bridge_pilot_2",),
+           "bridge_pilot_3": ("bridge_pilot_3",), "bridge_warden": ("bridge_warden",),
+           "automaton_porter": ("automaton_porter", "automaton_porter_loaded"),
+           "automaton_fitter": ("automaton_fitter",), "automaton_part": ("automaton_part",)}
 
 
-def _rounded(rows):
-    """Faces with a normal at each corner, run on over the edges that are not sharp: (points, stuff, three normals)."""
-    faces, about = [], {}
-    for points, stuff in rows:
-        n = normal(points)
-        faces.append((points, stuff, unit(n), n))
-        for p in points:
-            about.setdefault(tuple(round(c, 4) for c in p), []).append((unit(n), n))
+def current(ebb, set_):
+    for sheet, sprites in CURRENT.items():
+        for name in [sheet + ".png"] + [s + ".json" for s in sprites]:
+            shutil.copyfile(os.path.join(ebb, "sprites", name), os.path.join(set_, "sprites", name))
+
+
+def movers():
+    """The room's actors who walk and work, as they stand when it is entered."""
     out = []
-    for points, stuff, flat, _ in faces:
-        corners = []
-        for p in points:
-            total = (0.0, 0.0, 0.0)
-            for one, whole in about[tuple(round(c, 4) for c in p)]:
-                if dot(one, flat) > .68:
-                    total = add(total, whole)
-            corners.append(unit(total))
-        out.append((points, stuff, corners))
+
+    def one(name, costume_, x, y, way, speed):
+        out.append({"id": name, "costume": costume_, "at": [x, y], "facing": way, "speed": speed, "layer": 0})
+
+    # The speeds are The Long Ebb's own for each, so that the feet keep pace with the floor.
+    for i, (x, y) in enumerate(((160, 334), (470, 344), (200, 268), (490, 298), (100, 344), (390, 334))):
+        one("pilot_%d" % (i + 1), "bridge_pilot_%d" % (i % 3 + 1), x, y, "s", 290)
+    one("warden", "bridge_warden", 180, 312, "s", 167)
+    for i, (x, y, way) in enumerate(((150, 290, "w"), (480, 310, "e"), (360, 262, "w"), (130, 342, "w"))):
+        one("part_%d" % (i + 1), "automaton_part", x, y, way, 0)
+        one("porter_%d" % (i + 1), "automaton_porter", x, y, way, 104)
+    for i, (x, y, way) in enumerate(((175, 262, "n"), (455, 262, "n"), (500, 338, "e"), (150, 322, "w"), (300, 278, "n"))):
+        one("fitter_%d" % (i + 1), "automaton_fitter", x, y, way, 104)
+    for actor in out:
+        if not actor["speed"]:
+            del actor["speed"]
     return out
-
-
-def _between(points, corners, p):
-    """The normal at a place of a face, between those of its corners."""
-    a, b, c = points
-    e, f, g = sub(b, a), sub(c, a), sub(p, a)
-    ee, ef, ff, ge, gf = dot(e, e), dot(e, f), dot(f, f), dot(g, e), dot(g, f)
-    k = ee * ff - ef * ef or 1e-12
-    v, w = (ff * ge - ef * gf) / k, (ee * gf - ef * ge) / k
-    return unit(add(add(mul(corners[0], 1 - v - w), mul(corners[1], v)), mul(corners[2], w)))
-
-
-def _walker(i):
-    faces, w, h, ox, oy = _scene["poses"][i]
-    tree = Tree([f[0] for f in faces])
-    tilt = math.radians(12)
-    ahead = (0.0, -math.sin(tilt), -math.cos(tilt))        # The eye is on the robot's +z side, a little above.
-    top = (0.0, math.cos(tilt), -math.sin(tilt))
-    key, rim = unit((-.55, .8, .62)), unit((.5, .45, -.85))
-    k = 4.39 / TALL
-    out = []
-    for y in range(h):
-        row = []
-        for x in range(w):
-            votes, lit = {}, [0.0, 0.0, 0.0]
-            for s in range(4):
-                px, py = (x + (s + .5) / 4 - ox) * k, (oy - y - (DOWN[s] + .5) / 4) * k
-                o = add(add((px, 0.0, 0.0), mul(top, py)), mul(ahead, -20))
-                got = tree.hit(o, ahead)
-                if not got:
-                    continue
-                points, stuff, corners = faces[got[1]]
-                n = _between(points, corners, add(o, mul(ahead, got[0])))
-                if dot(n, ahead) > 0:
-                    n = mul(n, -1)
-                p = add(o, mul(ahead, got[0] - .003))
-                a = max(0.0, dot(n, key))
-                if a and tree.blocked(p, key):
-                    a = 0.0
-                c = max(0.0, dot(n, rim))
-                if c and tree.blocked(p, rim):
-                    c = 0.0
-                up = .5 + .5 * n[1]
-                sheen = max(0.0, dot(unit(sub(key, ahead)), n)) ** 40 * (a > 0)
-                votes[stuff] = votes.get(stuff, 0) + 1
-                if stuff == "Eye":
-                    # A lens with a light behind it: bright in the middle, and a glint of the key light.
-                    f = -dot(n, ahead)
-                    f = (.12 + 2.6 * max(0.0, f - .5) ** 2) * (1 if f < .93 else .35) + 5 * max(0.0, dot(n, unit((-.4, .5, .8))) - .9)
-                    lit = [v + f for v in lit]
-                    continue
-                for j, (kc, rc, fc) in enumerate(((1.0, .35, .1), (.83, .8, .12), (.62, 1.05, .19))):
-                    lit[j] += a * kc * 1.9 + c * rc * 1.5 + fc * (.6 + up) + sheen * 1.2 * kc
-            seen = sum(votes.values())
-            row.append((max(votes, key=lambda m: (votes[m], m)),) + tuple(l / seen for l in lit) if seen >= 2 else None)
-        out.append(row)
-    return out
-
-
-def walkers(set_, palette):
-    """The three who walk: one robot from three sides, walking and standing, in three coats of paint."""
-    robot = Robot(os.path.join(set_, "sources/robot.glb"))
-    steps, w, h, ox, oy = 12, 400, 408, 200, 380
-    long = robot.length("Walking")
-    poses, runs, stand, walk = [], [], {}, {}
-    turns = {"s": 0.0, "n": math.pi, "e": math.pi / 2}
-    for action, name, count, whole in (("walk", "Walking", steps, long), ("stand", "Idle", 6, robot.length("Idle"))):
-        for way, turn in turns.items():
-            first = len(poses)
-            for i in range(count):
-                faces = []
-                for a, b, c, stuff in robot.pose(name, whole * i / count):
-                    t = turn_y(turn)
-                    faces.append(((t(a), t(b), t(c)), stuff))
-                poses.append((_rounded(faces), w, h, ox, oy))
-                ticks = round(70 * whole * (i + 1) / count) - round(70 * whole * i / count)
-                runs.append(ticks)
-            (walk if action == "walk" else stand)[way] = (first, len(poses) - 1)
-    _scene["poses"] = poses
-    drawn = share(_walker, len(poses), 1)
-    near = png.Nearest(palette, range(1, 224))
-    shade = near(14, 16, 20)
-    for coat, stuffs in COATS.items():
-        pictures = []
-        for pose in drawn:
-            rows = []
-            for y, line in enumerate(pose):
-                row = bytearray(w)
-                for x, at in enumerate(line):
-                    if at:
-                        c = STUFF[stuffs[at[0]]][0]
-                        gain = {"Black": 1.6, "Eye": 1.0}.get(at[0], 1.25)
-                        row[x] = near(*(min(255, tone(c[j] * at[j + 1] * gain)) for j in range(3)))
-                    elif ((x - ox) / 96) ** 2 + ((y - oy + 2) / 19) ** 2 < 1:
-                        row[x] = shade
-                rows.append(row)
-            pictures.append(rows)
-        sheet, places = pack(pictures)
-        png.write(os.path.join(set_, "sprites/%s.png" % coat), sheet, palette, True)
-        frames = [{"cut": [x, y, w, h], "origin": [ox, oy], "ticks": t} for (x, y), t in zip(places, runs)]
-        costume(os.path.join(set_, "sprites/%s.json" % coat), coat + ".png", frames, stand, walk)
-    print("room: walkers, %d pictures of %d x %d" % (len(poses), w, h), flush=True)
 
 
 # --- the small things that move ---
@@ -1235,13 +1141,10 @@ def make(ebb, set_):
     for row in later:
         if row[2] == -1:
             actor(*row)
-    actor("warden", "warden", -1)
     for name in ("planter", "crates", "pillar", "rail"):
         actor(name, name, 1)
-    walkers(set_, palette)
-    lanes = [("porter", [250, 262], "e"), ("steward", [420, 318], "w"), ("courier", [330, 338], "w")]
-    for name, at, way in lanes:
-        actors.append({"id": name, "costume": name, "at": at, "facing": way, "speed": 300, "layer": 0})
+    current(ebb, set_)
+    actors += movers()
     behind = []
     for name in ("planter", "crates", "pillar", "rail"):
         x0, y0, x1, y1 = fronts[name]

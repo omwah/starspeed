@@ -6,7 +6,7 @@ ASSETS.toml and is always done last. It needs Python 3.10 and nothing else, has 
 fixed seed, and gives the same files every time. The ladder and the room follow rays in plain Python on all
 processors: some minutes each.
 
-The sources are files of The Long Ebb (games/long_ebb, CC0-1.0) and sources/robot.glb (CC0-1.0, see ASSETS.toml).
+The sources are files of The Long Ebb (games/long_ebb, CC0-1.0).
 Their SHA-256 are in tools/sources.json: a source that has changed since is said so, and the files made from it are then
 another set, not this one.
 """

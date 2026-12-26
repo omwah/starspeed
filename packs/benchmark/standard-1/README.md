@@ -7,7 +7,7 @@ The scenes the benchmark shows and times, as a pack of its own. It is not a game
 | `ark_approach` | a tug flies in to a great ship before a blue world: large models and lamps |
 | `crowd` | 96 ships in layers, with shots and blasts: many models |
 | `swarm_flight` | a fight with 40 ships that steer and shoot, from the tug's cockpit and then from outside, played from `recordings/swarm_flight.input` |
-| `busy_room` | a market hall with four large speakers, 48 small moving things and three walkers |
+| `busy_room` | a market hall with three large speakers, 48 small moving things, and The Long Ebb's people and machines: six pilots and the Warden walking and gesturing, four porters carrying parts and five fitters at work |
 | `bursts` | ships blown up close to the eye, with sparks and beams |
 | `ladder_one_*`, `ladder_many_*` | 2, 10, 50, 200 and 800 thousand triangles, as one detailed model and as many simple ones, before one camera, drawn without anti-aliasing in every profile (`--antialias` overrides that) |
 | `swarm_ticks` | the swarm with nothing drawn; it has no score |
@@ -22,9 +22,9 @@ starspeed --data packs/benchmark/standard-1 --fight 2:1
 
 ## How it is made
 
-`python3 tools/derive.py` makes the models, pictures and sprites again from The Long Ebb's (`games/long_ebb`) and from
-`sources/robot.glb`, with Python's standard library alone; `python3 tools/derive.py ladder` makes one part. The room
-follows rays in plain Python: some ten to fifteen minutes on twenty threads. The scripts, the rules, the layouts and the recording are written by
+`python3 tools/derive.py` makes the models, pictures and sprites again from The Long Ebb's (`games/long_ebb`), with Python's standard library alone; `python3 tools/derive.py ladder` makes one part. The room
+follows rays in plain Python: some ten to fifteen minutes on twenty threads. The pilots', the Warden's and the automatons' sprites are not made
+again: they are byte-for-byte copies of The Long Ebb's. The scripts, the rules, the layouts and the recording are written by
 hand (the rules began as The Long Ebb's).
 
 `SET.json` holds the SHA-256 of every file. While it says `"frozen": false` the set may still change, and figures taken with it are not

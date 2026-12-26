@@ -13,7 +13,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "5234f4f6f18a1db5bb11a08e50f6a1ed4c7137a34572ee877394168e82aa873e"
+sha256 = "e1263d2e8bd59e6b22421c0de8d42db678a1b82039bba9265176239f0fc16d3f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -31,7 +31,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "benchmarks/busy_room.json"
 generator = "hand-written"
-sha256 = "868b9b9528f80baa8e99ddf3aa7789a6a125d1648f931b6171701adda32380ca"
+sha256 = "1f790d946e747b02af8542cd257670d520979b9dee14f3d53fe475f22406cb86"
 licence = "CC0-1.0"
 
 [[file]]
@@ -459,7 +459,7 @@ licence = "CC0-1.0"
 path = "rooms/hall.json"
 generator = "tools/room.py"
 command = "python3 tools/derive.py room"
-sha256 = "3521a1cc871eb82dc57f8a3a6f1a793ccc38d8ad555f52d592308e0d6430de77"
+sha256 = "9ebe994c62990eb6dc1f37914b28f4b8261f3ddf4952b55aef407096a4517057"
 licence = "CC0-1.0"
 
 # begun from: games/long_ebb/rules/fight.json
@@ -544,7 +544,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/room.lua"
 generator = "hand-written"
-sha256 = "f1b137ecfd8d353b196b5188e3cc22d1ea57b35e1ae9abde26aed3417d2d2217"
+sha256 = "b5ed3d5bbf45b4f318586317cccfb35040dde83247b189fc5cba32da251fa18f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -559,19 +559,66 @@ generator = "hand-written"
 sha256 = "0ad7d810ba096252e8d8d485a155bfa1c536ac53db49a919de8a2f9ca7a60593"
 licence = "CC0-1.0"
 
-# "RobotExpressive": model by Tomás Laulhé (Quaternius), changed by Don McCurdy; CC0-1.0, as its README there says.
-# source: https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb
-# downloaded: 2026-12-23, unchanged
-[[file]]
-path = "sources/robot.glb"
-generator = "downloaded"
-sha256 = "047f5e5fb3bb6d378bd1df16ca6137f2a596c99b3a1b5690b4020c05aaf6f319"
-licence = "CC0-1.0"
-
 [[file]]
 path = "species.json"
 generator = "hand-written"
 sha256 = "6cdac1c96bc0a7ec2adac4c4d8ed8545c15b80cf57e7ab4e09529bdaea29a1ba"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/automaton_fitter.json, unchanged
+[[file]]
+path = "sprites/automaton_fitter.json"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "b3a4e69aeefbe2d2725978ac982c62e4520b0e4afee62286e041e73792d955b2"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/automaton_fitter.png, unchanged
+[[file]]
+path = "sprites/automaton_fitter.png"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "1d9f817a4aafdfd7dc281013fc5bbc3ff2b1df916c6ca2829154c700098a76dc"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/automaton_part.json, unchanged
+[[file]]
+path = "sprites/automaton_part.json"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "e0a6c85e0300dc1e2dcf4974a2e95fdaa4f574111b4cd187e27e5783e533c852"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/automaton_part.png, unchanged
+[[file]]
+path = "sprites/automaton_part.png"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "aaac0f27312566c65faba93c265b644d4d7e81e19ad7b7d8a2f4947324d28b9b"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/automaton_porter.json, unchanged
+[[file]]
+path = "sprites/automaton_porter.json"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "d858e8b54bc7e550efd9072f7b666693cce4dec0e9629228ef2bb5f10ce49a0d"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/automaton_porter.png, unchanged
+[[file]]
+path = "sprites/automaton_porter.png"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "25a4818cc9cc595991454b629996e56ff5412182039bd8f9237c1df24f29fd99"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/automaton_porter_loaded.json, unchanged
+[[file]]
+path = "sprites/automaton_porter_loaded.json"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "f0d5f71adfd18a330bca35e7c57a3030ba59a9ce2b566b406dc0175133cb33e8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -589,20 +636,68 @@ inputs = ["tools/mesh.py", "tools/rays.py", "tools/png.py"]
 sha256 = "468b645af827d1b0eec61023fa994c545b438047a261dd4a4f2229dc80c27ec2"
 licence = "CC0-1.0"
 
+# source: games/long_ebb/sprites/bridge_pilot_1.json, unchanged
 [[file]]
-path = "sprites/courier.json"
-generator = "tools/room.py"
+path = "sprites/bridge_pilot_1.json"
+generator = "copied from The Long Ebb"
 command = "python3 tools/derive.py room"
-sha256 = "537ad5dc7dd4a090259eb3c1be128f0a3de244501446b9b51e61ee8427a353b3"
+sha256 = "6fdd8e6db219770ce4fd8a856dc80a97b3d1b60b5c4a231a5cd55e68ac7cf6c3"
 licence = "CC0-1.0"
 
-# The robot of sources/robot.glb (Tomás Laulhé, CC0-1.0), painted.
+# source: games/long_ebb/sprites/bridge_pilot_1.png, unchanged
 [[file]]
-path = "sprites/courier.png"
-generator = "tools/room.py"
+path = "sprites/bridge_pilot_1.png"
+generator = "copied from The Long Ebb"
 command = "python3 tools/derive.py room"
-inputs = ["tools/robot.py", "tools/mesh.py", "tools/rays.py", "tools/png.py", "sources/robot.glb"]
-sha256 = "c74a755ee6adb4e3bfccb303c31d1713d60af0a2d527d7dd6dd8de5aa9e7f4da"
+sha256 = "573e0217fe0a41dc69a1baaf99e770f9fdf8f371294d1b3a64943070a835bd69"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/bridge_pilot_2.json, unchanged
+[[file]]
+path = "sprites/bridge_pilot_2.json"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "5519a89610074e2069b94643552515a9e317d356ed9356a208d1b2c72acee0df"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/bridge_pilot_2.png, unchanged
+[[file]]
+path = "sprites/bridge_pilot_2.png"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "08e187e0ab1d3d2b4ee232c01345a7fe4dd3a87af259333fea23713173699704"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/bridge_pilot_3.json, unchanged
+[[file]]
+path = "sprites/bridge_pilot_3.json"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "3eef9257847d0a7adeecd5b0f75bc9cd9d18db3049be02e315b290e2d06dd08e"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/bridge_pilot_3.png, unchanged
+[[file]]
+path = "sprites/bridge_pilot_3.png"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "e20d2eeb65a68034011ced1f86b923761101d4935d724538cd8bd83999d261d2"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/bridge_warden.json, unchanged
+[[file]]
+path = "sprites/bridge_warden.json"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "5e18eaf751b8640167e3e1fe460ae39b5e8bb66fe62aef113b48c2c89250e0eb"
+licence = "CC0-1.0"
+
+# source: games/long_ebb/sprites/bridge_warden.png, unchanged
+[[file]]
+path = "sprites/bridge_warden.png"
+generator = "copied from The Long Ebb"
+command = "python3 tools/derive.py room"
+sha256 = "42337a694df8edfa0c04d411ae19e31ce15f8b0e0d76bb88e5bd500cbb5c6ef5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -927,22 +1022,6 @@ sha256 = "5c4b6171e7b41421b0fc6738ebb2b89d03f2a9ddc723603e768af5fbb3a7621a"
 licence = "CC0-1.0"
 
 [[file]]
-path = "sprites/porter.json"
-generator = "tools/room.py"
-command = "python3 tools/derive.py room"
-sha256 = "02d90b160e9c20455632d2255cce46fd1674c26fce1fe7b24274319981236ed8"
-licence = "CC0-1.0"
-
-# The robot of sources/robot.glb (Tomás Laulhé, CC0-1.0), painted.
-[[file]]
-path = "sprites/porter.png"
-generator = "tools/room.py"
-command = "python3 tools/derive.py room"
-inputs = ["tools/robot.py", "tools/mesh.py", "tools/rays.py", "tools/png.py", "sources/robot.glb"]
-sha256 = "db081992f21f5f232c1731402574ecee6c928a243ee64eb7dfca5824e58e5b6a"
-licence = "CC0-1.0"
-
-[[file]]
 path = "sprites/rail.json"
 generator = "tools/room.py"
 command = "python3 tools/derive.py room"
@@ -1095,22 +1174,6 @@ sha256 = "3529add847e565371c332fdf662067493180bdf1ff565c43850293ece9ef7816"
 licence = "CC0-1.0"
 
 [[file]]
-path = "sprites/steward.json"
-generator = "tools/room.py"
-command = "python3 tools/derive.py room"
-sha256 = "0d467b3af4850e86dfd870bfb2ab1d7e1928ba852d605fec93c10d199cb22124"
-licence = "CC0-1.0"
-
-# The robot of sources/robot.glb (Tomás Laulhé, CC0-1.0), painted.
-[[file]]
-path = "sprites/steward.png"
-generator = "tools/room.py"
-command = "python3 tools/derive.py room"
-inputs = ["tools/robot.py", "tools/mesh.py", "tools/rays.py", "tools/png.py", "sources/robot.glb"]
-sha256 = "ea9cadfb88132e4e3d810ebf59c47e5729be61aceb0bcccf1785be3af807002a"
-licence = "CC0-1.0"
-
-[[file]]
 path = "sprites/things.png"
 generator = "tools/room.py"
 command = "python3 tools/derive.py room"
@@ -1135,22 +1198,6 @@ sha256 = "5afb9c2b8df3f7fb71d513f17856c604b313842dbc15306c8994db8419fbb775"
 licence = "CC0-1.0"
 
 [[file]]
-path = "sprites/warden.json"
-generator = "tools/room.py"
-command = "python3 tools/derive.py room"
-sha256 = "ff874227b5b2ab51c93efbfa752bcc077e8bdc2aa1c6b28bd073150f13d215c8"
-licence = "CC0-1.0"
-
-# source: games/long_ebb/sprites/warden.png
-[[file]]
-path = "sprites/warden.png"
-generator = "tools/room.py"
-command = "python3 tools/derive.py room"
-inputs = ["tools/png.py"]
-sha256 = "68761c702950546f7ce3b5c197f2a3a15c574c9c7d9d08265f6bf31f57aea842"
-licence = "CC0-1.0"
-
-[[file]]
 path = "tools/ark.py"
 generator = "hand-written"
 sha256 = "373f72309e763ea61235114d345f62fac83f64d1a425159c21161926dda8f8e4"
@@ -1159,7 +1206,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/books.py"
 generator = "hand-written"
-sha256 = "8e470275232e74671a4ea100d34de2015ca073bd666932a060294d63a5cb5ff0"
+sha256 = "f1a4444566a7be174f1c9a3bcd17a025031ff38775f686f44ba413f51dbdf7f6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1171,7 +1218,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/derive.py"
 generator = "hand-written"
-sha256 = "eb4e463e7a25162b5088014c75f211035c0bdee0ebdf5d1565458b2828c564c7"
+sha256 = "52ea75cbcc3a64154109b02c18c8958cb244eaafd26163d9c27af58d5ac38b4c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1211,15 +1258,9 @@ sha256 = "5d7f13e009a3ff1283c894dea44c090fa8f00510227951058d22881ad28885fe"
 licence = "CC0-1.0"
 
 [[file]]
-path = "tools/robot.py"
-generator = "hand-written"
-sha256 = "940412258c64c488767577d92ea38890ce014fe8ebbcbe44d73a9aaabafea8fe"
-licence = "CC0-1.0"
-
-[[file]]
 path = "tools/room.py"
 generator = "hand-written"
-sha256 = "47b856a5e8cba3077e4bb0b7bcd575d351a3dc698225c14335f888ff74d33c5c"
+sha256 = "d7ffe036560736717f12fed548f541870f36132fb5ebf13668c8cf8596b39e7a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1231,7 +1272,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/sources.json"
 generator = "hand-written"
-sha256 = "76497bd746e48f760527f577b409931f674ebb0c100d176cf52cc5364d7f5efd"
+sha256 = "874b917a3da8ea6c911bfc0d17da81bbdeb195b3715375bef748869da79a7d2f"
 licence = "CC0-1.0"
 
 [[file]]

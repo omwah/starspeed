@@ -630,15 +630,6 @@
    "layer": -1
   },
   {
-   "id": "warden",
-   "costume": "warden",
-   "at": [
-    320,
-    336
-   ],
-   "layer": -1
-  },
-  {
    "id": "planter",
    "costume": "planter",
    "at": [
@@ -675,36 +666,219 @@
    "layer": 1
   },
   {
-   "id": "porter",
-   "costume": "porter",
+   "id": "pilot_1",
+   "costume": "bridge_pilot_1",
    "at": [
-    250,
-    262
+    160,
+    334
+   ],
+   "facing": "s",
+   "speed": 290,
+   "layer": 0
+  },
+  {
+   "id": "pilot_2",
+   "costume": "bridge_pilot_2",
+   "at": [
+    470,
+    344
+   ],
+   "facing": "s",
+   "speed": 290,
+   "layer": 0
+  },
+  {
+   "id": "pilot_3",
+   "costume": "bridge_pilot_3",
+   "at": [
+    200,
+    268
+   ],
+   "facing": "s",
+   "speed": 290,
+   "layer": 0
+  },
+  {
+   "id": "pilot_4",
+   "costume": "bridge_pilot_1",
+   "at": [
+    490,
+    298
+   ],
+   "facing": "s",
+   "speed": 290,
+   "layer": 0
+  },
+  {
+   "id": "pilot_5",
+   "costume": "bridge_pilot_2",
+   "at": [
+    100,
+    344
+   ],
+   "facing": "s",
+   "speed": 290,
+   "layer": 0
+  },
+  {
+   "id": "pilot_6",
+   "costume": "bridge_pilot_3",
+   "at": [
+    390,
+    334
+   ],
+   "facing": "s",
+   "speed": 290,
+   "layer": 0
+  },
+  {
+   "id": "warden",
+   "costume": "bridge_warden",
+   "at": [
+    180,
+    312
+   ],
+   "facing": "s",
+   "speed": 167,
+   "layer": 0
+  },
+  {
+   "id": "part_1",
+   "costume": "automaton_part",
+   "at": [
+    150,
+    290
+   ],
+   "facing": "w",
+   "layer": 0
+  },
+  {
+   "id": "porter_1",
+   "costume": "automaton_porter",
+   "at": [
+    150,
+    290
+   ],
+   "facing": "w",
+   "speed": 104,
+   "layer": 0
+  },
+  {
+   "id": "part_2",
+   "costume": "automaton_part",
+   "at": [
+    480,
+    310
    ],
    "facing": "e",
-   "speed": 300,
    "layer": 0
   },
   {
-   "id": "steward",
-   "costume": "steward",
+   "id": "porter_2",
+   "costume": "automaton_porter",
    "at": [
-    420,
-    318
+    480,
+    310
+   ],
+   "facing": "e",
+   "speed": 104,
+   "layer": 0
+  },
+  {
+   "id": "part_3",
+   "costume": "automaton_part",
+   "at": [
+    360,
+    262
    ],
    "facing": "w",
-   "speed": 300,
    "layer": 0
   },
   {
-   "id": "courier",
-   "costume": "courier",
+   "id": "porter_3",
+   "costume": "automaton_porter",
    "at": [
-    330,
+    360,
+    262
+   ],
+   "facing": "w",
+   "speed": 104,
+   "layer": 0
+  },
+  {
+   "id": "part_4",
+   "costume": "automaton_part",
+   "at": [
+    130,
+    342
+   ],
+   "facing": "w",
+   "layer": 0
+  },
+  {
+   "id": "porter_4",
+   "costume": "automaton_porter",
+   "at": [
+    130,
+    342
+   ],
+   "facing": "w",
+   "speed": 104,
+   "layer": 0
+  },
+  {
+   "id": "fitter_1",
+   "costume": "automaton_fitter",
+   "at": [
+    175,
+    262
+   ],
+   "facing": "n",
+   "speed": 104,
+   "layer": 0
+  },
+  {
+   "id": "fitter_2",
+   "costume": "automaton_fitter",
+   "at": [
+    455,
+    262
+   ],
+   "facing": "n",
+   "speed": 104,
+   "layer": 0
+  },
+  {
+   "id": "fitter_3",
+   "costume": "automaton_fitter",
+   "at": [
+    500,
     338
    ],
+   "facing": "e",
+   "speed": 104,
+   "layer": 0
+  },
+  {
+   "id": "fitter_4",
+   "costume": "automaton_fitter",
+   "at": [
+    150,
+    322
+   ],
    "facing": "w",
-   "speed": 300,
+   "speed": 104,
+   "layer": 0
+  },
+  {
+   "id": "fitter_5",
+   "costume": "automaton_fitter",
+   "at": [
+    300,
+    278
+   ],
+   "facing": "n",
+   "speed": 104,
    "layer": 0
   }
  ]
