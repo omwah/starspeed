@@ -17,7 +17,9 @@
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/room_state.h"
 #include "games/wide/supply/sprite_json.h"
+#include "games/common/ui/control_schemes.h"
 #include "input/recording.h"
+#include "render/indexed_renderer.h"
 #include "save/save.h"
 #include "temp_root.h"
 
@@ -1120,5 +1122,34 @@ TEST(room_exits, no_save_is_made_in_a_room_over_a_cockpit_that_holds_a_fight) {
         ASSERT_TRUE(room) << why;
         EXPECT_EQ(run.game->room_save_refusal().empty(), !fight)
             << walk.screen_name() << ": " << run.game->room_save_refusal();
+    }
+}
+
+TEST(room_exits, the_new_pages_keep_their_colours_over_a_cockpit_that_writes_its_lamps) {
+    // small-flight's cockpit glows in the entries 246 to 250 and blinks in 251 to 254, which its
+    // panel writes on every frame: the Settings' and Pause's colours are kept out of them.
+    const auto saves = test_files::temp_root() / "room_exits_page_colours";
+    fs::remove_all(saves);
+    long_ebb_tests::long_ebb_run run(saves, (source / "packs/examples/small-flight").string());
+    run.request.intro = 0;
+    ASSERT_TRUE(run.start());
+    run.preferences->change([](settings::settings& s) { s.menus.new_pages = true; });
+    headless_run walk(*run.session);
+    ASSERT_TRUE(walk.run_ticks(3));
+    ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+    ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+    ASSERT_EQ(walk.screen_name(), "settings");
+    auto* const page = run.session->screens().top();
+    render::indexed_renderer r;
+    r.begin_frame(page->layout());
+    const auto bound = ui::default_bindings();
+    input::input_state in{bound};
+    ui::theme theme{};
+    ui::screen_context ctx{r, in, run.session->font(), theme};
+    page->draw(ctx);
+    for (const auto& wanted : ui::default_scheme_colours()) {
+        EXPECT_TRUE(std::ranges::any_of(r.palette().colors, [&](const content::rgb& c) {
+            return c.r == wanted.r && c.g == wanted.g && c.b == wanted.b;
+        })) << int(wanted.r) << ", " << int(wanted.g) << ", " << int(wanted.b);
     }
 }

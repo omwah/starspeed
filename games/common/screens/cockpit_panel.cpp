@@ -146,4 +146,11 @@ void cockpit_panel::apply_colours(render::renderer& r) const {
     }
 }
 
+std::vector<int> cockpit_panel::written_entries() const {
+    std::vector<int> out(blink_.entries().begin(), blink_.entries().end());
+    for (int i = 0; i < flight::palette_cycle::length; ++i)
+        out.push_back(assets_.layout.glow_first + i);
+    return out;
+}
+
 } // namespace starspeed::games::screens

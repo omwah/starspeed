@@ -36,6 +36,16 @@ void cockpit_menu_screen::dress() {
             used[pixel] = true;
     // (Nor in the menu's own colours, which the rest of the menu is written in.)
     used[assets_.layout.menu.green] = used[assets_.layout.menu.white] = true;
+    // (Nor in the entries the cockpit's panel writes over on every frame: its glow and its
+    // blinking lamps.)
+    content::palette looked = assets_.palette;
+    if (panel_) {
+        for (const int entry : panel_->written_entries()) {
+            used[entry] = true;
+            // (The theme is not to find a colour there either.)
+            looked.colors[static_cast<std::size_t>(entry)] = looked.colors[0];
+        }
+    }
     const auto& asked = assets_.layout.menu_controls;
     const auto* const scheme =
         asked.colours ? &*asked.colours : ui::colours_of_scheme(asked.scheme);
@@ -51,10 +61,11 @@ void cockpit_menu_screen::dress() {
             --entry;
         if (entry <= 0)
             break;
+        looked.colors[static_cast<std::size_t>(entry)] = colours[i];
         assets_.palette.colors[static_cast<std::size_t>(entry--)] = colours[i];
     }
-    auto theme = scheme ? ui::scheme_theme(*scheme, assets_.palette)
-                        : ui::scheme_theme(ui::default_scheme, assets_.palette);
+    auto theme = scheme ? ui::scheme_theme(*scheme, looked)
+                        : ui::scheme_theme(ui::default_scheme, looked);
     for (const auto& [name, own] : asked.theme)
         theme[name] = own;
     skin_ = ui::themed_skin(theme);

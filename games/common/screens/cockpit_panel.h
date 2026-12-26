@@ -88,6 +88,9 @@ public:
     /// Sets the glow's and the blinking colours in the renderer's palette.
     void apply_colours(render::renderer& r) const;
 
+    /// The palette entries `apply_colours` may write: the glow and the blinking lamps.
+    std::vector<int> written_entries() const;
+
 private:
     assets assets_;
     std::vector<std::uint8_t> panel_, light_now_;
