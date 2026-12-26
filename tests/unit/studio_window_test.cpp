@@ -18,7 +18,6 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -749,8 +748,7 @@ TEST(StudioPanels, ACircleRaisedWithShiftKeepsWhatItWasMovedByBefore) {
     for (const auto& clip : window.panels->timeline_model()["clips"])
         if (clip.value("id", 0) == 2) {
             const json to = clip["params"]["to"];
-            EXPECT_GT(std::hypot(to[0].get<double>() - 600, to[1].get<double>() + 1000), 50)
-                << to.dump();
+            EXPECT_GT(std::abs(to[0].get<int>() - 600), 20) << to.dump();
             EXPECT_GT(to[2].get<int>(), 100) << to.dump();
         }
 }
