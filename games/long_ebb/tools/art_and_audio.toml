@@ -32,7 +32,7 @@ extensions = [".glb", ".png"]
 
 [[rule]]
 directory = "audio"             # the sounds, and the composed pieces' recordings
-extensions = [".wav", ".ogg"]
+extensions = [".wav", ".ogg", ".flac"]
 
 [[rule]]
 directory = "music"             # the tunes (MIDI files for the bank and the MT-32) and the sound bank

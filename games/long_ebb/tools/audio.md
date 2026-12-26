@@ -108,14 +108,14 @@ under an envelope, under synthesized layers.
 
 | FSD50K (Freesound number) | Title | Author | Used in |
 |---|---|---|---|
-| 369119 | VSH-20-fist-thump-metal pipe-short | newagesoup | lance, hit_taken (and its variant 1), bump, bump_heavy, launch, chart_mine, bay_arrival, bay_turn, drive_spin_up |
+| 369119 | VSH-20-fist-thump-metal pipe-short | newagesoup | lance, hit_taken (and its variant 1), bump, bump_heavy, launch, chart_mine, bay_arrival, bay_turn, drive_spin_up, amb_bay |
 | 369111 | VSH-12-fist-thump-metal pipe-short | newagesoup | system_damaged, bump_heavy, bay_arrival (and the variants 2 and 3 of hit_taken and bump) |
-| 273466 | Big door creak | jemburyturner | bump_heavy |
+| 273466 | Big door creak | jemburyturner | bump_heavy, amb_cockpit, amb_engine_room, amb_bay |
 | 204110 | Rocks in a bucket | Hortilux | explosion, chart_mine |
 | 234782 | Steam/hiss | wubitog | launch, pod_rush |
 | 48980 | Metal Door Slam_SoundSmith | Lunardrive | menu_departure, engine_room_open |
-| 386203 | Ratchet - Vlc - Tighten 1 | ldezem | gun_ready, engine_room_open, bay_turn |
-| 219488 | Extractor Fan 02 | JarredGibb | engine_room_open |
+| 386203 | Ratchet - Vlc - Tighten 1 | ldezem | gun_ready, engine_room_open, bay_turn, amb_cockpit |
+| 219488 | Extractor Fan 02 | JarredGibb | engine_room_open, amb_engine_room |
 | 208718 | Wardrobe_Sliding_Door_close_Slow_metal_004 | tompallant | bay_doors, bay_doors_open |
 | 406197 | door metal big heavy close kinda slam thud echo offmic | kyles | bay_doors |
 | 327534 | hissing_gas - zischendes gas | Taberius | bay_doors_open |
@@ -526,6 +526,24 @@ writes `cues.json` from it with the program's names):
 - The ledger check is `tools/check_ledger_audio.py`, named for its area so that it does not collide with another
   area's.
 
+## The background sounds of places
+
+`amb_cockpit`, `amb_engine_room` and `amb_bay` are stereo loops, 14 to 16 dB under the effects as rendered, shipped as
+48,000 Hz, stereo, 16 bit FLAC (lossless, so each loop's end runs into its start; 1.8 MB the three). `cues.json` names
+them `ambience.cabin`, `ambience.engine_room` and `ambience.bay`, each at a volume of about a half, which puts them
+under the music, and its `"places"` says which screens have which (`docs/modding/experimental/sound.md`, *Background
+sounds of places*):
+
+| Screens | Sound |
+|---|---|
+| the cockpit (`cockpit`, `practice_fight`), and the rooms aboard the tug (`room.tug_bridge`, `tug_cockpit`, `tug_lock`, `tug_below`) | `ambience.cabin` |
+| the engine room (`engine_room`) | `ambience.engine_room` |
+| the ark's airlock (`room.ark_lock`) | `ambience.bay` |
+| the ark's bridge (`room.bridge`), the title and main menu, 3D scenes, sequences, the credits and the ending | none |
+
+A screen not named (the chart, a system's page, trading, a talk, the Pause menu) keeps the sound of the screen under
+it. No bed has been made for the ark's bridge or for a station.
+
 ## What the game would need
 
 Sounds that are designed (in `tools/sfx_design/`, heard on the audition page) but that no cue can play as they are
@@ -534,12 +552,6 @@ meant to without a change to the program:
 - **Held engine hums.** `ship_hum_loop` (6 s) and `craft_hum_loop` (4 s) are loops. The cockpit would have to start
   `effect.cockpit.ship_hum` (or the craft's) as a voice, as it does the drive's, and stop that voice with a short fade
   where it now sends `control.engines_quiet` (the throttle shut, a change of view); the cues would then loop them.
-- **Ambience beds.** `amb_engine_room` (12 s), `amb_bay` and `amb_cockpit` (16 s each) are stereo loops, 14 to 16 dB
-  under the effects, to sit under the music. No cue name exists for a bed: the program would need names (such as
-  `ambience.engine_room`, `ambience.bay`, `ambience.cockpit`) in `games/common/audio/cue_names.h`, a screen starting
-  its bed as a looping voice when it opens and stopping it (with a fade) when it closes or is covered, and a bus or a
-  volume of its own so a player can turn beds down apart from effects. Being stereo they would ship as Ogg Vorbis (a
-  16 s stereo bed is 3 MB as WAV), which loops exactly in this mixer.
 - **Variants.** A cue whose sources were chosen among at random (without repeating the last) would let the variants
   of the guns, hits, bumps and menu step ship.
 

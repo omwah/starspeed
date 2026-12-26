@@ -276,3 +276,137 @@ INSTANTIATE_TEST_SUITE_P(games, shipped_cues, ::testing::Values("lightspeed", "h
                          [](const auto& info) { return std::string(info.param); });
 
 } // namespace
+
+namespace places {
+
+constexpr auto beds = R"({"cues": {
+    "ambience.cabin": {"sources": [{"recording": "cabin.wav", "loop": true}]},
+    "ambience.hall": {"volume": 0.5, "sources": [{"recording": "hall.wav", "loop": true}]}},
+  "places": {"cockpit": "ambience.cabin", "room.hall": "ambience.hall", "main_menu": null,
+             "scene3d.*": null}})";
+
+/// A mono WAV file of `frames` frames at 22,050 Hz, all of one value.
+starspeed::core::byte_vector wav(std::size_t frames, std::int16_t value) {
+    starspeed::core::byte_vector out;
+    const auto text = [&out](const char* t) {
+        for (; *t; ++t)
+            out.push_back(static_cast<std::uint8_t>(*t));
+    };
+    const auto word = [&out](std::uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i)
+            out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+    };
+    const auto size = static_cast<std::uint32_t>(2 * frames);
+    text("RIFF"), word(36 + size, 4), text("WAVEfmt "), word(16, 4), word(1, 2), word(1, 2);
+    word(22050, 4), word(44100, 4), word(2, 2), word(16, 2), text("data"), word(size, 4);
+    for (std::size_t i = 0; i < frames; ++i)
+        word(static_cast<std::uint16_t>(value), 2);
+    return out;
+}
+
+TEST(cue_places, say_what_each_screen_sounds_like) {
+    const auto map = audio::cue_map::parse(beds);
+    ASSERT_TRUE(map) << map.error().message;
+    EXPECT_TRUE(map->has_places());
+    EXPECT_EQ(map->find("ambience.cabin")->kind, audio::cue_class::ambience);
+    EXPECT_EQ(map->bed_of("cockpit"), "ambience.cabin");
+    EXPECT_EQ(map->bed_of("room.hall"), "ambience.hall");
+    EXPECT_EQ(map->bed_of("main_menu"), "");
+    EXPECT_EQ(map->bed_of("scene3d.arrival"), "");
+    EXPECT_FALSE(map->bed_of("chart"));
+    EXPECT_FALSE(map->bed_of("room.other"));
+    EXPECT_FALSE(map->bed_of("scene3d"));
+    EXPECT_FALSE(audio::cue_map::parse(R"({"cues": {}})")->has_places());
+}
+
+TEST(cue_places, refuse_what_cannot_be_a_background_sound_in_full_sentences) {
+    const std::string cue =
+        R"({"cues": {"ambience.a": {"sources": [{"recording": "a.wav", "loop": true}]},
+                     "effect.b": {"sources": [{"recording": "b.wav"}]}}, "places": )";
+    for (const char* places : {R"([])", R"({"cockpit": 3})", R"({"Cock pit": null})",
+                               R"({".*": null})", R"({"cockpit": "ambience.missing"})",
+                               R"({"cockpit": "effect.b"})"}) {
+        const auto read = audio::cue_map::parse(cue + places + "}");
+        ASSERT_FALSE(read) << places;
+        EXPECT_NE(read.error().message.find("places"), std::string::npos) << read.error().message;
+        EXPECT_EQ(read.error().message.back(), '.') << read.error().message;
+    }
+    for (const char* source : {R"({"recording": "a.wav"})", R"({"midi": "a.mid", "loop": true})",
+                               R"({"driver": "any", "effect": 1})"}) {
+        const auto read = audio::cue_map::parse(
+            std::string(R"({"cues": {"ambience.a": {"sources": [)") + source + "]}}}");
+        ASSERT_FALSE(read) << source;
+        EXPECT_NE(read.error().message.find("ambience.a: this is a background sound"),
+                  std::string::npos)
+            << read.error().message;
+    }
+}
+
+TEST(cue_places, a_layer_goes_over_them_screen_by_screen) {
+    auto map = audio::cue_map::parse(beds);
+    ASSERT_TRUE(map);
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(map->add_layer("mod", R"({"cues": {"ambience.wind": {"new": true,
+        "sources": [{"recording": "wind.wav", "loop": true}]}},
+        "places": {"cockpit": "ambience.wind", "chart": "ambience.cabin", "room.hall": null}})",
+                               warnings));
+    EXPECT_EQ(map->bed_of("cockpit"), "ambience.wind");
+    EXPECT_EQ(map->bed_of("chart"), "ambience.cabin");
+    EXPECT_EQ(map->bed_of("room.hall"), "");
+    EXPECT_EQ(map->bed_of("main_menu"), "");
+    EXPECT_FALSE(
+        map->add_layer("mod", R"({"cues": {}, "places": {"chart": "ambience.none"}})", warnings));
+    EXPECT_EQ(map->bed_of("chart"), "ambience.cabin");
+}
+
+TEST(cue_places, the_sound_of_a_place_plays_on_until_another_is_asked_for_or_all_is_switched_off) {
+    const auto map = audio::cue_map::parse(beds);
+    ASSERT_TRUE(map);
+    noted driver;
+    audio::mixer mixed;
+    audio::cue_player player(*map, driver);
+    player.play_recordings(mixed, [](std::string_view file)
+                                      -> starspeed::core::result<starspeed::core::byte_vector> {
+        return wav(1000, file == "cabin.wav" ? 1000 : 2000);
+    });
+    player.set_stop("control.stop");
+    const auto level = [&mixed](double seconds) {
+        std::vector<std::int16_t> out(2 * static_cast<std::size_t>(seconds * 22050));
+        mixed.render(out, 22050);
+        return static_cast<int>(out.back());
+    };
+    player.set_ambience("ambience.cabin");
+    EXPECT_NEAR(level(0.5), 500, 5) << "it rises over a second";
+    player.set_ambience("ambience.cabin");
+    EXPECT_NEAR(level(1.0), 1000, 1) << "asked for again it does not start again, and it loops";
+    EXPECT_EQ(mixed.effects_playing(), 0) << "it takes no effect voice";
+    player.play("control.stop");
+    mixed.stop_music();
+    EXPECT_NEAR(level(0.1), 1000, 1) << "control.stop leaves it";
+    // Another one crosses over (the second's volume is a half).
+    player.set_ambience("ambience.hall");
+    EXPECT_NEAR(level(0.5), 500 + 500, 5);
+    EXPECT_NEAR(level(1.0), 1000, 1);
+    // The effects switched off silences it, and on again it comes back as it is next said.
+    player.set_enabled(true, false);
+    player.set_ambience("ambience.hall");
+    EXPECT_EQ(level(0.1), 0);
+    player.set_enabled(true, true);
+    player.set_ambience("ambience.hall");
+    EXPECT_NEAR(level(1.5), 1000, 1);
+    player.stop();
+    EXPECT_EQ(level(0.1), 0) << "the sound switched off stops it at once";
+    player.set_ambience("ambience.hall");
+    EXPECT_NEAR(level(1.5), 1000, 1);
+    player.set_ambience("");
+    EXPECT_NEAR(level(0.5), 500, 5) << "it falls over a second";
+    EXPECT_EQ(level(0.6), 0);
+    // It is not to be asked for by name.
+    std::string told;
+    player.on_trouble([&told](std::string_view what) { told = what; });
+    player.play("ambience.cabin");
+    EXPECT_EQ(level(0.1), 0);
+    EXPECT_NE(told.find("only \"places\""), std::string::npos) << told;
+}
+
+} // namespace places

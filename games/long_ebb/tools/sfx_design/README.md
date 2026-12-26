@@ -41,5 +41,5 @@ has no random choice among several, so one variant ships: the first, unless `VAR
 ## Not shipped
 
 `drive_journey` (the drive's whole journey in one file, for listening), `ship_hum_loop` and `craft_hum_loop` (held
-engine notes), and the three ambience loops `amb_engine_room`, `amb_bay` and `amb_cockpit` (stereo) are in the design
-but not in the game: no cue plays them yet (see *What the game would need* in `tools/audio.md`).
+engine notes) are in the design but not in the game: no cue plays them yet (see *What the game would need* in
+`tools/audio.md`). The three ambience loops are shipped, as FLAC (see *The background sounds of places* there).

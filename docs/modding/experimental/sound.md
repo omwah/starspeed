@@ -26,8 +26,8 @@ and says so. Such a mod changes how the drivers play an effect with `sound.json`
     }
 
 **Names** are `<class>.<area>.<what>` or `<class>.<what>` (two parts or more), in lower-case letters, digits and `_`.
-The class is `music` (a tune), `effect` (a sound effect) or `control` (silencing a tune or moving it on); an entry's
-`"class"` may say otherwise.
+The class is `music` (a tune), `effect` (a sound effect), `control` (silencing a tune or moving it on) or `ambience`
+(the background sound of a place, [below](#background-sounds-of-places)); an entry's `"class"` may say otherwise.
 
 **Sources** are tried in order, and the first that can play now is used:
 
@@ -68,6 +68,42 @@ mathematics library may differ in the last bits.
 
 **`numbers`** says which cue an effect number means, for code that has a number (a species' fight code). Every
 number must name a cue.
+
+## Background sounds of places
+
+A place can have a sound of its own that goes on while the player is there: the air of a cabin, the hum of a hall. Give
+it as a cue whose name begins with `ambience.`, and say in `"places"`, beside `"cues"`, which screens have it:
+
+    {
+      "cues": {
+        "ambience.cabin": {"volume": 0.5, "sources": [{"recording": "audio/cabin.flac", "loop": true}]},
+        "ambience.hall":  {"volume": 0.5, "sources": [{"recording": "audio/hall.ogg", "loop": true}]}
+      },
+      "places": {
+        "cockpit": "ambience.cabin",
+        "room.hall": "ambience.hall",
+        "main_menu": null,
+        "scene3d.*": null
+      }
+    }
+
+- **Screens** are named as `screen_opened` tells them: `cockpit`, `chart`, `engine_room`, `talk`, `trade`,
+  `system_view`, a room as `room.<name>`, a 3D scene as `scene3d.<name>`, a sequence as `sequence.<name>`. A name
+  ending in `.*` stands for every screen that begins so; an exact name is taken first.
+- **The topmost screen that `"places"` names chooses.** A screen it does not name changes nothing, so a menu, a chart
+  or a talk opened over the cockpit keeps the cockpit's sound. `null` makes a screen quiet. With no screen on display
+  named, it is quiet.
+- **It plays on without a break** between screens of the same sound, and crosses over to another, or fades out, in one
+  second. It also plays on through fights, calls and `control.stop`.
+- **The player's settings** apply as to effects: *Sound* or *Effects* switched off silences it, and switched on again
+  it comes back. It takes none of the eight effect voices, and the *Music* switch leaves it alone.
+- **Sources** must be recordings with `"loop": true` (FLAC, OGG or WAV; an MP3 cannot loop without a gap), of one or
+  two channels. `volume` sets how loud it is: keep it under the tunes and the effects. Only `"places"` plays an
+  `ambience` cue; asking for one by name (`ss.sound`, say) plays nothing and says so.
+- **It is only heard.** It changes nothing of the game, its saved games or its recordings of play.
+- A mod's `cues.json` may give `"places"` of its own, which go over the pack's screen by screen, and may name the
+  pack's `ambience` cues or new ones (`"new": true`). A place that names no `ambience` cue is an error when the file is
+  read.
 
 ## Music on the MT-32
 
@@ -164,6 +200,9 @@ Loading a game, or any other start afresh of the screens (the main menu from the
 ending), does to a tune from a recording, a MIDI file or on the MT-32 what `control.silence` does, where the game's
 `cues.json` has it (stopped, or faded), so a tune of the screens left (a talk's, say) does not play on into the
 game loaded; nothing is sent to an original game's driver.
+
+`control.stop` leaves the [background sound](#background-sounds-of-places) of a place playing, which the screens
+shown choose; switching the sound off stops it too.
 
 A looping effect is stopped by nothing but a stop of everything, unless the program that started it asks for its
 voice to be stopped: the spindrive's hum is, and fades out over 30 milliseconds (a voice already fading out when

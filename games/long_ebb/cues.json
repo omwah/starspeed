@@ -50,6 +50,9 @@
     "effect.drive.spin_up": {"priority": 5, "volume": 0.5, "sources": [{"recording": "audio/drive_spin_up.wav"}]},
     "effect.drive.loop": {"priority": 5, "volume": 0.5, "sources": [{"recording": "audio/drive_loop.wav", "loop": true}]},
     "effect.drive.spin_down": {"priority": 5, "volume": 0.5, "sources": [{"recording": "audio/drive_spin_down.wav"}]},
+    "ambience.cabin": {"volume": 0.5, "sources": [{"recording": "audio/amb_cockpit.flac", "loop": true}]},
+    "ambience.engine_room": {"volume": 0.5, "sources": [{"recording": "audio/amb_engine_room.flac", "loop": true}]},
+    "ambience.bay": {"volume": 0.55, "sources": [{"recording": "audio/amb_bay.flac", "loop": true}]},
     "effect.cockpit.hit": {"priority": 4, "volume": 0.6, "sources": [{"recording": "audio/hit_taken.wav"}]},
     "control.silence": {"when_recorded": "fade_out", "sources": [{"driver": "any", "effect": 240}]}
   },
@@ -65,5 +68,21 @@
     "243": "music.talk.orrow",
     "244": "music.talk.sesh",
     "245": "music.talk.warden"
+  },
+  "places": {
+    "cockpit": "ambience.cabin",
+    "practice_fight": "ambience.cabin",
+    "room.tug_bridge": "ambience.cabin",
+    "room.tug_cockpit": "ambience.cabin",
+    "room.tug_lock": "ambience.cabin",
+    "room.tug_below": "ambience.cabin",
+    "engine_room": "ambience.engine_room",
+    "room.ark_lock": "ambience.bay",
+    "room.bridge": null,
+    "main_menu": null,
+    "credits": null,
+    "ending": null,
+    "scene3d.*": null,
+    "sequence.*": null
   }
 }

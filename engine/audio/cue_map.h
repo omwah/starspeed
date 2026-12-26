@@ -26,8 +26,9 @@ namespace starspeed::audio {
 
 struct sample_clip;
 
-/// What a cue is: a tune, a sound effect, or a control (silencing and the like).
-enum class cue_class { music, effect, control };
+/// What a cue is: a tune, a sound effect, a control (silencing and the like), or the background
+/// sound of a place, which the screens shown choose (see `cue_map::bed_of`).
+enum class cue_class { music, effect, control, ambience };
 
 /// Play a cue through an original driver.
 struct driver_source {
@@ -107,6 +108,13 @@ public:
     const cue* find(std::string_view name) const;
     /// The cue the effect number means, or null.
     const cue* by_number(int effect) const;
+    /// The background sound of the screen of this name, as `"places"` says: the ambience cue's
+    /// name, or empty where the screen is to be quiet. None where `"places"` does not name the
+    /// screen, which then changes nothing (the screen under it says). An exact name is taken
+    /// before a name ending in `.*`, which names every screen beginning as it does.
+    std::optional<std::string_view> bed_of(std::string_view screen) const;
+    /// Whether any screen has a say about the background sound.
+    bool has_places() const { return !places_.empty(); }
     /// Every name, sorted.
     std::vector<std::string> names() const;
     /// Whether no file was read into it.
@@ -120,6 +128,7 @@ public:
 private:
     std::map<std::string, cue, std::less<>> cues_;
     std::map<int, std::string> numbers_;
+    std::map<std::string, std::string, std::less<>> places_; ///< screen to ambience cue (or none)
     std::string soundfont_;
     bool takes_layers_ = false;
 };
@@ -191,8 +200,16 @@ public:
     /// Plays what an effect number means in this game; a number with no name goes to the driver as
     /// it is.
     void play_number(int effect);
-    /// Stops everything.
+    /// Stops everything, the background sound too (the sound switched off).
     void stop();
+    /// The background sound to be heard from now on (empty: none), to be said every tick. The same
+    /// name again changes nothing while it plays; another one crosses over in a second. It plays
+    /// from its own place in the mixer, with the effects' switch, and `control.stop` leaves it be.
+    /// It is started again here if it was lost (the effects switched off and on, say). Without a
+    /// mixer nothing is heard.
+    void set_ambience(std::string_view name);
+    /// The background sound asked for last (empty: none).
+    std::string_view ambience() const { return ambience_; }
     /// One simulation tick: the driver steps, a tune on the MT-32 plays on by one tick, and the ticks
     /// of a closing tune from a recording or MIDI are counted.
     void tick();
@@ -278,6 +295,7 @@ private:
     std::size_t clip_budget_ = default_clip_budget;
     std::optional<core::byte_vector> soundfont_; ///< read when first wanted (empty: none)
     std::string music_off_, stop_;
+    std::string ambience_; ///< the background sound asked for last
     bool driver_tune_ = false;                  ///< the last tune went to the driver
     std::optional<std::uint32_t> closing_left_; ///< ticks left of a closing tune from a recording
 };

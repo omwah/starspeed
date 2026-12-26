@@ -73,7 +73,16 @@ public:
     /// Lowers the tune to nothing over `seconds`, then stops it. While a fade is under way, another
     /// changes nothing.
     void fade_music(double seconds);
-    /// Stops everything, but for the effect voices that are fading out already (`stop_effect`):
+    /// Plays a background sound, in place of the one playing, which goes on fading out if
+    /// `stop_ambience` had been told to fade it. It keeps apart from the effects' voices and
+    /// follows the effects' switch. Returns whether it plays.
+    bool play_ambience(std::shared_ptr<const sample_clip> clip, const voice_settings& how);
+    /// Fades the background sound out over `seconds` and stops it; with 0 or less, stops it and
+    /// any still fading out at once.
+    void stop_ambience(double seconds);
+    /// Whether a background sound plays that is not on its way out.
+    bool ambience_playing() const;
+    /// Stops the tune and the effects (not the background sound), but for the effect voices that are fading out already (`stop_effect`):
     /// they finish their fade, which is what keeps them from ending with a click.
     void stop_all();
     /// The player's switches: a bus switched off is silent, and what it played is stopped.
@@ -107,6 +116,7 @@ private:
     mutable std::mutex mutex_;
     voice music_;
     std::array<voice, effect_voices> effects_;
+    std::array<voice, 3> beds_; ///< the background sound and those still fading out
     std::uint64_t next_ = 0;
     bool music_on_ = true, effects_on_ = true;
 };

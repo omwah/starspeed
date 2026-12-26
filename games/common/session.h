@@ -159,6 +159,9 @@ private:
     std::function<std::unique_ptr<ui::screen>(const input::input_state&)> page_keys_;
 
     void switch_sound(bool on);
+    /// Has the background sound that the screens shown call for heard (cues.json, "places"): the
+    /// topmost screen that has a say chooses, and a screen with none leaves it to the one under it.
+    void sound_the_place();
 
     ext::event_bus* events_ = nullptr;
     ext::event_bus::token loaded_token_ = 0, started_token_ = 0;

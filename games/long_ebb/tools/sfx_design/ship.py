@@ -23,10 +23,15 @@ dips where they are out of phase) nor an equal-power one (which swells where the
 `crossfade` weighs the two by the correlation it measures between them, so that the power of the sum stays that of
 the two sides. `check_levels.py` holds the level across each join.
 
-Needs numpy. Writes nothing for a sound the render lacks, and says so.
+The background sounds of places (`AMBIENCE`) are stereo loops, written as 48,000 Hz, stereo, 16 bit FLAC (with the same
+dither, each channel's own), which keeps every frame where it is, so the loop's end runs into its start as in the render.
+They are not trimmed. Writing them needs ffmpeg.
+
+Needs numpy, and ffmpeg for the background sounds. Writes nothing for a sound the render lacks, and says so.
 """
 import json
 import os
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -44,6 +49,8 @@ SHIPPED = ["lance", "blaster", "hit_taken", "system_damaged", "bump", "bump_heav
            "gun_ready", "ship_engines_start", "ship_hum", "craft_engines_start", "craft_hum", "drive_slowing",
            "pass_by", "pod_rush", "engine_room_open", "chart_mine", "bay_arrival", "bay_doors", "bay_doors_open",
            "bay_turn", "call_ringing", "call_waiting", "call_urgent", "call_live", "call_hung_up", "call_ended"]
+# The background sounds of places, stereo loops (the file is audio/<id>.flac).
+AMBIENCE = ["amb_cockpit", "amb_engine_room", "amb_bay"]
 # A variant other than the first, where the listener chose one (id: variant number).
 VARIANTS = {}
 
@@ -51,18 +58,21 @@ UP_FRAMES = 3 * RATE          # the spin-up: 3.000 s, so the run's loop starts a
 JOIN = int(0.060 * RATE)      # the cross-fades of the drive's joins
 
 
-def read(path):
-    """A WAV file's frames, mono, as floats in -1 to 1."""
+def read(path, wanted=1):
+    """A WAV file's frames as floats in -1 to 1: mono, or (with `wanted` 2) a row of two for each stereo frame."""
     with wave.open(path, "rb") as f:
         rate, channels, width = f.getframerate(), f.getnchannels(), f.getsampwidth()
         raw = f.readframes(f.getnframes())
-    if rate != RATE or channels != 1 or width not in (2, 3):
-        raise SystemExit(f"{path}: is {rate} Hz, {channels} channels, {8 * width} bit; wanted {RATE} Hz mono")
+    if rate != RATE or channels != wanted or width not in (2, 3):
+        raise SystemExit(f"{path}: is {rate} Hz, {channels} channels, {8 * width} bit; "
+                         f"wanted {RATE} Hz with {wanted} channel(s)")
     if width == 2:
-        return np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0
-    b = np.frombuffer(raw, np.uint8).reshape(-1, 3).astype(np.int64)
-    v = b[:, 0] | (b[:, 1] << 8) | (b[:, 2] << 16)
-    return np.where(v >= 1 << 23, v - (1 << 24), v).astype(np.float64) / float(1 << 23)
+        x = np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0
+    else:
+        b = np.frombuffer(raw, np.uint8).reshape(-1, 3).astype(np.int64)
+        v = b[:, 0] | (b[:, 1] << 8) | (b[:, 2] << 16)
+        x = np.where(v >= 1 << 23, v - (1 << 24), v).astype(np.float64) / float(1 << 23)
+    return x.reshape(-1, 2) if wanted == 2 else x
 
 
 def uniform(count, seed):
@@ -119,6 +129,14 @@ def write(path, frames):
         f.writeframes(frames.tobytes())
 
 
+def write_bed(path, x, seed):
+    """A stereo loop (a row of two for each frame) as a 16-bit FLAC file."""
+    frames = np.column_stack((to_16(x[:, 0], seed), to_16(x[:, 1], seed + 15101)))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", "-",
+                    "-c:a", "flac", "-compression_level", "8", "-map_metadata", "-1", "-fflags", "+bitexact",
+                    "-flags:a", "+bitexact", path], input=frames.tobytes(), check=True)
+
+
 def seed_of(name):
     return sum((i + 1) * ord(c) for i, c in enumerate(name)) + 1207
 
@@ -137,10 +155,10 @@ def main(argv):
     with open(os.path.join(render, "resolved.json"), encoding="utf-8") as f:
         sounds = {s["id"]: s for s in json.load(f)["sounds"]}
 
-    def master(sid):
+    def master(sid, channels=1):
         n = VARIANTS.get(sid, 1)
         variant = next(v for v in sounds[sid]["variants"] if v["n"] == n)
-        return read(os.path.join(render, variant["file"])), variant["gain_db"]
+        return read(os.path.join(render, variant["file"]), channels), variant["gain_db"]
 
     os.makedirs(out, exist_ok=True)
     written = []
@@ -150,6 +168,13 @@ def main(argv):
             continue
         x, _ = master(sid)
         write(os.path.join(out, sid + ".wav"), to_16(trimmed(x), seed_of(sid)))
+        written.append(sid)
+
+    for sid in AMBIENCE:
+        if sid not in sounds:
+            print(f"{sid}: not in {render}: not written", file=sys.stderr)
+            continue
+        write_bed(os.path.join(out, sid + ".flac"), master(sid, 2)[0], seed_of(sid))
         written.append(sid)
 
     if all(s in sounds for s in ("drive_spin_up", "drive_loop", "drive_spin_down")):

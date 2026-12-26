@@ -454,6 +454,73 @@ TEST(long_ebb, a_game_loaded_from_a_talk_fades_the_talks_tune) {
     EXPECT_FALSE(sound.mixed.music_playing()) << "the talk's tune does not play on in the game loaded";
 }
 
+TEST(long_ebb, each_place_has_its_own_background_sound_and_the_rest_keep_what_is_under_them) {
+    SKIP_WITHOUT_LARGE_FILES();
+    long_ebb_run run(fresh_dir("starspeed_long_ebb_places"));
+    ASSERT_TRUE(run.start());
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(games::pack::read_pack_cues(run.files, run.host->data_to_set(), warnings));
+    EXPECT_TRUE(warnings.empty());
+    const auto& cues = run.host->data().cues;
+    // What the game says of its screens.
+    for (const char* cabin : {"cockpit", "practice_fight", "room.tug_bridge", "room.tug_cockpit",
+                              "room.tug_lock", "room.tug_below"})
+        EXPECT_EQ(cues.bed_of(cabin), "ambience.cabin") << cabin;
+    EXPECT_EQ(cues.bed_of("engine_room"), "ambience.engine_room");
+    EXPECT_EQ(cues.bed_of("room.ark_lock"), "ambience.bay");
+    for (const char* quiet : {"main_menu", "room.bridge", "sequence.title", "ending", "credits"})
+        EXPECT_EQ(cues.bed_of(quiet), "") << quiet;
+    for (const char* kept : {"chart", "system_view", "trade", "talk", "settings", "file_dialog"})
+        EXPECT_FALSE(cues.bed_of(kept)) << kept;
+
+    games::headless_run walk(*run.session);
+    sounded sound(run);
+    ASSERT_TRUE(walk.tick());
+    EXPECT_EQ(sound.player.ambience(), "") << "the title";
+    ASSERT_TRUE(through_the_title(walk));
+    ASSERT_TRUE(new_game(walk));
+    ASSERT_EQ(walk.screen_name(), "room.bridge");
+    walk.run_ticks(2);
+    EXPECT_EQ(sound.player.ambience(), "") << "no sound was made for the ark's bridge";
+    ASSERT_TRUE(leave_the_talk(walk, *run.session));
+    ASSERT_EQ(walk.screen_name(), "cockpit");
+    walk.run_ticks(2);
+    EXPECT_EQ(sound.player.ambience(), "ambience.cabin");
+    sound.hear(2.0);
+    EXPECT_TRUE(sound.mixed.ambience_playing()) << "the recording is read and loops";
+    ASSERT_TRUE(run.game->save_to(run.game->save_file_named("cabin")));
+    run.session->screens().apply(games::ui::screen_action::push(run.game->meet(5, 1)));
+    walk.run_ticks(2);
+    ASSERT_EQ(walk.screen_name(), "talk");
+    EXPECT_EQ(sound.player.ambience(), "ambience.cabin") << "a talk over the cockpit keeps it";
+    // A game loaded from the talk: the cockpit's sound goes on.
+    walk.feed(key("key:left_alt", true));
+    walk.run_ticks(1);
+    press(walk, "key:l");
+    walk.feed(key("key:left_alt", false));
+    walk.run_ticks(6);
+    ASSERT_EQ(walk.screen_name(), "file_dialog");
+    for (const char c : std::string("cabin"))
+        press(walk, ("key:" + std::string(1, c)).c_str());
+    press(walk, "key:return");
+    walk.run_ticks(8);
+    ASSERT_EQ(walk.screen_name(), "cockpit");
+    EXPECT_EQ(sound.player.ambience(), "ambience.cabin");
+    EXPECT_TRUE(sound.mixed.ambience_playing());
+    // The sound switched off (Alt-V) and on again.
+    const auto switch_sound = [&walk] {
+        walk.feed(key("key:left_alt", true));
+        walk.run_ticks(1);
+        press(walk, "key:v");
+        walk.feed(key("key:left_alt", false));
+        walk.run_ticks(2);
+    };
+    switch_sound();
+    EXPECT_FALSE(sound.mixed.ambience_playing());
+    switch_sound();
+    EXPECT_TRUE(sound.mixed.ambience_playing());
+}
+
 TEST(long_ebb, its_general_midi_bank_plays_every_program_the_kit_and_the_ebb_instruments) {
     SKIP_WITHOUT_LARGE_FILES();
     vfs::vfs files;

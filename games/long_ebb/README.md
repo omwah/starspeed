@@ -572,7 +572,7 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 | `models/*.glb`, `content/ships.json` | `blender --background --factory-startup --python tools/ships.py` | [models](tools/models.md) |
 | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `python3 tools/bodies3d.py .` (the shapes: `tools/stations.py`) | [the three stations](tools/stations.md): one a people, each larger than the ark, with hit boxes and a tug bay; not placed in a fight yet |
 | `pictures/` (with `pictures/systems/`, the seven places of the system page), `scenes/2d/`, `sprites/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py` (which runs `speaker_sprites.py` for the speakers' sprites; `python3 tools/speaker_sprites.py .` writes them alone from the sheets there are), `sheets.py` | [pictures](tools/pictures.md) |
-| `audio/*.wav`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/gm_bank.py` (from MuseScore's `MS Basic.sf3`, with `tools/bank.py`'s Ebb instruments), `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
+| `audio/*.wav`, `audio/*.flac`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/gm_bank.py` (from MuseScore's `MS Basic.sf3`, with `tools/bank.py`'s Ebb instruments), `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
 | `music/*_mt32.mid`, `music/*_gm.mid`, `audio/*_gm.ogg` | `python3 tools/music_import.py` (from the pieces' working folders, outside the repository) | [the composed music](tools/audio.md#the-composed-music) |
 | `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |
 | `cues.json` | `python3 tools/cues_merge.py` | below |
@@ -612,6 +612,7 @@ The sound notes name each effect for what it is; the program's screens ask for a
 | `bay_arrival.wav`, `bay_doors.wav`, `bay_doors_open.wav`, `bay_turn.wav` | the program's names | `effect.bay.arrival`, `effect.bay.doors`, `effect.bay.doors_open`, `effect.bay.turn` |
 | `ui_refused.wav`, `menu_departure.wav` | the program's names | `effect.ui.refused`, `effect.menu.departure` |
 | `hit_given.wav`, `hail.wav`, `deal.wav`, `menu_move.wav` | `effect.fight.hit_given`, `effect.fight.hail`, `effect.trade.deal`, `effect.ui.move` | the same: the program has no name for these, so the game's own code and script ask for them |
+| `amb_cockpit.flac`, `amb_engine_room.flac`, `amb_bay.flac` | `amb_cockpit`, `amb_engine_room`, `amb_bay` | `ambience.cabin`, `ambience.engine_room`, `ambience.bay`: the background sounds of places, played where `"places"` says (see [the sound notes](tools/audio.md#the-background-sounds-of-places)) |
 
 `numbers` in `cues.json` are the program's own sound numbers (3 a craft's blasters, 5 launch, 6 main gun, 9 explosion, 10 a
 bump and 15 a heavy bump, which are all this game's fights send those two numbers for), not the notes' numbers

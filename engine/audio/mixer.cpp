@@ -111,14 +111,58 @@ void mixer::stop_all() {
             v = {};
 }
 
+bool mixer::play_ambience(std::shared_ptr<const sample_clip> clip, const voice_settings& how) {
+    if (!clip || clip->frames() == 0)
+        return false;
+    std::lock_guard lock(mutex_);
+    if (!effects_on_)
+        return false;
+    // (A free place; with all of them fading out, the one nearest its end.)
+    auto* into = &beds_.front();
+    for (auto& v : beds_) {
+        if (!v.active()) {
+            into = &v;
+            break;
+        }
+        if (v.fade_left >= 0 && (into->fade_left < 0 || v.fade_left < into->fade_left))
+            into = &v;
+    }
+    for (auto& v : beds_)
+        if (&v != into && v.active() && v.fade_seconds <= 0)
+            v = {};
+    *into = {};
+    into->clip = std::move(clip);
+    into->how = how;
+    return true;
+}
+
+void mixer::stop_ambience(double seconds) {
+    std::lock_guard lock(mutex_);
+    for (auto& v : beds_) {
+        if (seconds <= 0)
+            v = {};
+        else if (v.active() && v.fade_seconds <= 0)
+            v.fade_seconds = seconds, v.fade_left = -1;
+    }
+}
+
+bool mixer::ambience_playing() const {
+    std::lock_guard lock(mutex_);
+    return std::any_of(beds_.begin(), beds_.end(),
+                       [](const voice& v) { return v.active() && v.fade_seconds <= 0; });
+}
+
 void mixer::set_enabled(bool music, bool effects) {
     std::lock_guard lock(mutex_);
     music_on_ = music, effects_on_ = effects;
     if (!music)
         music_ = {};
-    if (!effects)
+    if (!effects) {
         for (auto& v : effects_)
             v = {};
+        for (auto& v : beds_)
+            v = {};
+    }
 }
 
 bool mixer::music_playing() const {
@@ -192,6 +236,9 @@ void mixer::render(std::span<std::int16_t> frames, int sample_rate) {
     if (music_.active() && !mix(music_, frames, sample_rate))
         music_.clip.reset(); // (the clip is held elsewhere too: nothing is freed here)
     for (auto& v : effects_)
+        if (v.active() && !mix(v, frames, sample_rate))
+            v.clip.reset();
+    for (auto& v : beds_)
         if (v.active() && !mix(v, frames, sample_rate))
             v.clip.reset();
 }

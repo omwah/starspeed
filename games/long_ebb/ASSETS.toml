@@ -6,6 +6,39 @@
 version = 1
 allowed = ["CC0-1.0", "MIT"]
 
+# recording: fsd50k-dev/273466 (jemburyturner, CC0-1.0)
+# recording: fsd50k-dev/369119 (newagesoup, CC0-1.0)
+[[file]]
+path = "audio/amb_bay.flac"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "9d66cf3d08a941e40484c9724da6d9286edbb6460b0aa551f91b4d56d62afbd1"
+licence = "CC0-1.0"
+
+# recording: fsd50k-dev/273466 (jemburyturner, CC0-1.0)
+# recording: fsd50k-dev/386203 (ldezem, CC0-1.0)
+[[file]]
+path = "audio/amb_cockpit.flac"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "03926d7d45e6596cc879a6c9abd91ce76364366f7127612748e2184ec05694e2"
+licence = "CC0-1.0"
+
+# recording: fsd50k-dev/219488 (JarredGibb, CC0-1.0)
+# recording: fsd50k-dev/273466 (jemburyturner, CC0-1.0)
+[[file]]
+path = "audio/amb_engine_room.flac"
+generator = "tools/sfx_design/ship.py"
+command = "python3 tools/sfx_design/ship.py RENDER"
+inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
+seed = 1207
+sha256 = "002a79564488426d5dba862c7181e427d6417cb69bb3b42878a8bc5c744b3eae"
+licence = "CC0-1.0"
+
 # recording: fsd50k-dev/369111 (newagesoup, CC0-1.0)
 # recording: fsd50k-dev/369119 (newagesoup, CC0-1.0)
 [[file]]

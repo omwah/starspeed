@@ -412,7 +412,21 @@ bool session::tick() {
     return running;
 }
 
+void session::sound_the_place() {
+    // (The sound alone: nothing of the game's state is read or changed but the screens' names.)
+    if (!sound_ || !sound_on_ || !sound_->map().has_places())
+        return;
+    std::string_view bed;
+    for (std::size_t i = stack_.size(); i-- > 0;)
+        if (const auto said = sound_->map().bed_of(stack_.at(i)->name())) {
+            bed = *said;
+            break;
+        }
+    sound_->set_ambience(bed);
+}
+
 void session::note_screen(std::uint64_t before) {
+    sound_the_place();
     if (on_display() != before)
         state_.ignore_held();
 }

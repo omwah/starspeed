@@ -77,7 +77,7 @@ def merged():
     for number, name in NUMBERS.items():
         if name not in cues:
             raise SystemExit("number %s names %s, which is no cue" % (number, name))
-    return {"soundfont": fragment["soundfont"], "cues": cues, "numbers": NUMBERS}
+    return {"soundfont": fragment["soundfont"], "cues": cues, "numbers": NUMBERS, "places": fragment["places"]}
 
 
 def text():
@@ -90,6 +90,10 @@ def text():
     numbers = list(out["numbers"].items())
     for i, (number, name) in enumerate(numbers):
         lines.append("    %s: %s%s" % (json.dumps(number), json.dumps(name), "," if i + 1 < len(numbers) else ""))
+    lines += ["  },", '  "places": {']
+    places = list(out["places"].items())
+    for i, (screen, name) in enumerate(places):
+        lines.append("    %s: %s%s" % (json.dumps(screen), json.dumps(name), "," if i + 1 < len(places) else ""))
     lines += ["  }", "}", ""]
     return "\n".join(lines)
 

@@ -47,9 +47,11 @@ cue_class class_of(const std::string& name) {
         return cue_class::effect;
     if (first == "control")
         return cue_class::control;
+    if (first == "ambience")
+        return cue_class::ambience;
     throw std::runtime_error("\"" + name +
-                             "\" is no cue's name: it must be music, effect or control, a dot, "
-                             "and lower-case words");
+                             "\" is no cue's name: it must be music, effect, control or ambience, "
+                             "a dot, and lower-case words");
 }
 
 /// The file's extension, in lower case, with its dot.
@@ -194,6 +196,8 @@ entry_read read_cue(const std::string& name, const json& entry, bool layer,
             c.kind = cue_class::effect;
         else if (given == "control")
             c.kind = cue_class::control;
+        else if (given == "ambience")
+            c.kind = cue_class::ambience;
         else
             throw std::runtime_error(name + ": there is no such class");
     }
@@ -239,6 +243,13 @@ void settle(cue& c) {
             if (std::holds_alternative<mt32_source>(source))
                 throw std::runtime_error(
                     c.name + ": a source of \"mt32\" plays a tune, and this cue is an effect");
+    if (c.kind == cue_class::ambience)
+        for (const auto& source : c.sources)
+            if (const auto* r = std::get_if<recording_source>(&source); !r || !r->loop)
+                throw std::runtime_error(
+                    c.name + ": this is a background sound, so each of its sources must be a "
+                             "recording that loops, for example {\"recording\": "
+                             "\"audio/hall.flac\", \"loop\": true}.");
     for (const auto& source : c.sources)
         if (const auto* d = std::get_if<driver_source>(&source)) {
             c.effect = d->effect, c.argument = d->argument;
@@ -259,6 +270,57 @@ void settle(cue& c) {
                     c.name + ": the game waits for this tune, so each recording and MIDI "
                              "source needs \"length_ticks\"");
         }
+}
+
+/// A screen's name as `"places"` may give it: lower-case letters, digits, `_` and dots between
+/// them, or such a name followed by `.*`.
+bool is_screen_name(std::string_view name) {
+    if (name.ends_with(".*"))
+        name.remove_suffix(2);
+    return !name.empty() && name.front() != '.' && name.back() != '.' &&
+           name.find("..") == std::string_view::npos &&
+           std::all_of(name.begin(), name.end(), [](char c) {
+               return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.';
+           });
+}
+
+/// Reads `"places"` over those already in `into`.
+void read_places(const json& parsed, std::map<std::string, std::string, std::less<>>& into) {
+    if (!parsed.contains("places"))
+        return;
+    const auto& places = parsed.at("places");
+    if (!places.is_object())
+        throw std::runtime_error("\"places\" must be an object that gives screens their "
+                                 "background sounds, for example {\"cockpit\": "
+                                 "\"ambience.cabin\"}.");
+    for (const auto& [screen, value] : places.items()) {
+        if (!is_screen_name(screen))
+            throw std::runtime_error("\"places\": \"" + screen +
+                                     "\" is not a screen's name. A screen's name is lower-case "
+                                     "words with dots between them, for example \"cockpit\" or "
+                                     "\"room.hall\", and may end in \".*\", for example "
+                                     "\"scene3d.*\".");
+        if (!value.is_null() && !value.is_string())
+            throw std::runtime_error("\"places\": \"" + screen +
+                                     "\" must be the name of an ambience cue, for example "
+                                     "\"ambience.cabin\", or null for a screen that is quiet.");
+        into.insert_or_assign(screen, value.is_null() ? std::string() : value.get<std::string>());
+    }
+}
+
+/// Throws unless every place names a background sound there is, or none.
+void check_places(const std::map<std::string, std::string, std::less<>>& places,
+                  const std::map<std::string, cue, std::less<>>& cues) {
+    for (const auto& [screen, name] : places) {
+        if (name.empty())
+            continue;
+        const auto at = cues.find(name);
+        if (at == cues.end() || at->second.kind != cue_class::ambience)
+            throw std::runtime_error("\"places\": \"" + screen + "\" names \"" + name +
+                                     "\", which is not an ambience cue of \"cues\". Give a cue "
+                                     "whose name begins with \"ambience.\", or null for a screen "
+                                     "that is quiet.");
+    }
 }
 
 /// How many single-letter changes make `a` into `b`.
@@ -285,7 +347,7 @@ core::result<cue_map> cue_map::parse(std::string_view json_text,
                                      std::vector<std::string>* warnings) {
     try {
         const json parsed = json::parse(json_text);
-        only(parsed, "the file", {"cues", "numbers", "soundfont"});
+        only(parsed, "the file", {"cues", "numbers", "soundfont", "places"});
         cue_map out;
         if (!parsed.contains("cues") || !parsed.at("cues").is_object())
             throw std::runtime_error("the file needs \"cues\", an object");
@@ -294,6 +356,8 @@ core::result<cue_map> cue_map::parse(std::string_view json_text,
             settle(read.c);
             out.cues_.emplace(name, std::move(read.c));
         }
+        read_places(parsed, out.places_);
+        check_places(out.places_, out.cues_);
         if (parsed.contains("soundfont"))
             out.soundfont_ = path_of(parsed.at("soundfont"), "\"soundfont\"");
         if (parsed.contains("numbers")) {
@@ -321,7 +385,7 @@ core::result<void> cue_map::add_layer(std::string_view owner, std::string_view j
         owner.empty() ? std::string("cues.json") : std::string(owner) + ": cues.json";
     try {
         const json parsed = json::parse(json_text);
-        only(parsed, "the file", {"cues", "numbers", "soundfont"});
+        only(parsed, "the file", {"cues", "numbers", "soundfont", "places"});
         if (!parsed.contains("cues") || !parsed.at("cues").is_object())
             throw std::runtime_error("the file needs \"cues\", an object");
         cue_map out = *this;
@@ -363,6 +427,8 @@ core::result<void> cue_map::add_layer(std::string_view owner, std::string_view j
             settle(read.c);
             out.cues_.insert_or_assign(name, std::move(read.c));
         }
+        read_places(parsed, out.places_);
+        check_places(out.places_, out.cues_);
         if (parsed.contains("soundfont"))
             out.soundfont_ = path_of(parsed.at("soundfont"), "\"soundfont\"");
         if (parsed.contains("numbers")) {
@@ -405,6 +471,17 @@ const cue* cue_map::by_number(int effect) const {
     return at == numbers_.end() ? nullptr : find(at->second);
 }
 
+std::optional<std::string_view> cue_map::bed_of(std::string_view screen) const {
+    if (const auto at = places_.find(screen); at != places_.end())
+        return at->second;
+    for (auto dot = screen.rfind('.'); dot != std::string_view::npos && dot > 0;
+         dot = screen.rfind('.', dot - 1))
+        if (const auto at = places_.find(std::string(screen.substr(0, dot)) + ".*");
+            at != places_.end())
+            return at->second;
+    return std::nullopt;
+}
+
 std::vector<std::string> cue_map::names() const {
     std::vector<std::string> out;
     for (const auto& [name, c] : cues_)
@@ -415,8 +492,10 @@ std::vector<std::string> cue_map::names() const {
 cue_player::cue_player(const cue_map& map, sound_driver& driver) : map_(map), driver_(driver) {}
 
 cue_player::~cue_player() {
-    if (mixer_)
+    if (mixer_) {
         mixer_->stop_all(); // (so that it holds no clip of ours)
+        mixer_->stop_ambience(0);
+    }
 }
 
 void cue_player::play_recordings(mixer& out, file_reader read) {
@@ -518,7 +597,44 @@ bool cue_player::voice_playing(voice_id id) const {
     return mixer_ && mixer_->effect_playing(id);
 }
 
+void cue_player::set_ambience(std::string_view name) {
+    if (!mixer_)
+        return;
+    if (name == ambience_ && (name.empty() || mixer_->ambience_playing()))
+        return;
+    constexpr double cross_seconds = 1.0;
+    if (name != ambience_) {
+        mixer_->stop_ambience(cross_seconds);
+        ambience_ = name;
+    }
+    const auto* const c = name.empty() ? nullptr : map_.find(name);
+    if (!c || c->kind != cue_class::ambience)
+        return;
+    for (const auto& source : c->sources) {
+        const auto* const r = std::get_if<recording_source>(&source);
+        if (!r)
+            continue;
+        auto clip = recording(r->file);
+        if (!clip || clip->frames() == 0)
+            continue;
+        voice_settings how;
+        how.volume = c->volume;
+        how.loop = true;
+        const auto start = static_cast<std::size_t>(static_cast<std::uint64_t>(r->loop_start_ms) *
+                                                    static_cast<std::uint64_t>(clip->rate) / 1000u);
+        how.loop_start = start < clip->frames() ? start : 0;
+        how.fade_in = cross_seconds;
+        mixer_->play_ambience(std::move(clip), how);
+        return;
+    }
+}
+
 void cue_player::send(const cue& c, voice_id* voice, double fade_in) {
+    if (c.kind == cue_class::ambience) {
+        trouble(c.name + ": this is a background sound, which only \"places\" in cues.json plays, "
+                         "so a request for it by name plays nothing.");
+        return;
+    }
     for (const auto& source : c.sources)
         if (start(c, source, voice, fade_in))
             return;
@@ -771,7 +887,7 @@ void cue_player::stop() {
     driver_.stop();
     stop_mt32_tune();
     if (mixer_)
-        mixer_->stop_all();
+        mixer_->stop_all(), mixer_->stop_ambience(0);
     driver_tune_ = false;
     closing_left_.reset();
 }
