@@ -300,6 +300,17 @@ port's `guide`. Without `dock_readout` nothing is shown.
 "dock_readout": {"x": 480, "y": 266, "line": 16, "colour": 14, "lit": 212, "shadow": 0}
 ```
 
+| Key | Meaning | Default |
+|---|---|---|
+| `x` | the column the rows are centred on | needed |
+| `y` | the first row's top; three rows and the row of lamps follow | needed |
+| `line` | from one row's top to the next | 12 |
+| `colour` | the palette entry of the rows, the unlit lamps and their words | 15 |
+| `lit` | the palette entry of a lit lamp and its word | 10 |
+| `shadow` | a palette entry drawn a unit down and right of everything | none |
+
+The text is set in the small font of the message line. A lit lamp is a filled square and an unlit one an empty one.
+
 ## The hoist
 
 `hoist` gives the pilot a way to leave the helm and go about in the ship, as by a hoist: a place of the cockpit's picture (`area`)
@@ -321,14 +332,9 @@ way, and the Settings do not list its two actions.
 
 | Key | Meaning | Default |
 |---|---|---|
-| `x` | the column the rows are centred on | needed |
-| `y` | the first row's top; three rows and the row of lamps follow | needed |
-| `line` | from one row's top to the next | 12 |
-| `colour` | the palette entry of the rows, the unlit lamps and their words | 15 |
-| `lit` | the palette entry of a lit lamp and its word | 10 |
-| `shadow` | a palette entry drawn a unit down and right of everything | none |
-
-The text is set in the small font of the message line. A lit lamp is a filled square and an unlit one an empty one.
+| `area` | the place in the cockpit's picture, `{"x", "y", "w", "h"}`, inside the layout's space | needed |
+| `room` | the [room](rooms.md) it goes to: 1 to 24 lower case letters, digits and `_`, starting with a letter | needed |
+| `entry` | the entry the room is entered by, named as a room is | the room's first |
 
 ## A mark on the target
 
