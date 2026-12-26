@@ -87,8 +87,8 @@ it as a cue whose name begins with `ambience.`, and say in `"places"`, beside `"
       }
     }
 
-- **Screens** are named as `screen_opened` tells them: `cockpit`, `chart`, `engine_room`, `talk`, `trade`,
-  `system_view`, a room as `room.<name>`, a 3D scene as `scene3d.<name>`, a sequence as `sequence.<name>`. A name
+- **Screens** are named as `screen_opened` tells them: `cockpit`, `practice_fight`, `chart`, `engine_room`,
+  `talk`, `trade`, `system_view`, `main_menu`, a room as `room.<name>`, a 3D scene as `scene3d.<name>`, a sequence as `sequence.<name>`. A name
   ending in `.*` stands for every screen that begins so; an exact name is taken first.
 - **The topmost screen that `"places"` names chooses.** A screen it does not name changes nothing, so a menu, a chart
   or a talk opened over the cockpit keeps the cockpit's sound. `null` makes a screen quiet. With no screen on display
@@ -102,8 +102,8 @@ it as a cue whose name begins with `ambience.`, and say in `"places"`, beside `"
   `ambience` cue; asking for one by name (`ss.sound`, say) plays nothing and says so.
 - **It is only heard.** It changes nothing of the game, its saved games or its recordings of play.
 - A mod's `cues.json` may give `"places"` of its own, which go over the pack's screen by screen, and may name the
-  pack's `ambience` cues or new ones (`"new": true`). A place that names no `ambience` cue is an error when the file is
-  read.
+  pack's `ambience` cues or new ones (`"new": true`). Its file has `"cues"` all the same, `{}` where it changes no
+  cue. A place that names no `ambience` cue is an error when the file is read.
 
 ## Music on the MT-32
 

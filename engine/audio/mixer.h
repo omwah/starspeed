@@ -82,8 +82,9 @@ public:
     void stop_ambience(double seconds);
     /// Whether a background sound plays that is not on its way out.
     bool ambience_playing() const;
-    /// Stops the tune and the effects (not the background sound), but for the effect voices that are fading out already (`stop_effect`):
-    /// they finish their fade, which is what keeps them from ending with a click.
+    /// Stops the tune and the effects (not the background sound), but for the effect voices that are
+    /// fading out already (`stop_effect`): they finish their fade, which is what keeps them from
+    /// ending with a click.
     void stop_all();
     /// The player's switches: a bus switched off is silent, and what it played is stopped.
     void set_enabled(bool music, bool effects);

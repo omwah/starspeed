@@ -323,7 +323,7 @@ TEST(cue_places, refuse_what_cannot_be_a_background_sound_in_full_sentences) {
     const std::string cue =
         R"({"cues": {"ambience.a": {"sources": [{"recording": "a.wav", "loop": true}]},
                      "effect.b": {"sources": [{"recording": "b.wav"}]}}, "places": )";
-    for (const char* places : {R"([])", R"({"cockpit": 3})", R"({"Cock pit": null})",
+    for (const char* places : {R"([])", R"({"cockpit": 3})", R"({"cockpit": ""})", R"({"Cock pit": null})",
                                R"({".*": null})", R"({"cockpit": "ambience.missing"})",
                                R"({"cockpit": "effect.b"})"}) {
         const auto read = audio::cue_map::parse(cue + places + "}");
@@ -394,6 +394,16 @@ TEST(cue_places, the_sound_of_a_place_plays_on_until_another_is_asked_for_or_all
     player.set_enabled(true, true);
     player.set_ambience("ambience.hall");
     EXPECT_NEAR(level(1.5), 1000, 1);
+    // Places passed by quickly leave one sound at the end, however little of each was heard (and
+    // with no device, which hears none of them).
+    for (int i = 0; i < 6; ++i)
+        for (const char* place : {"ambience.cabin", "", "ambience.hall"}) {
+            player.set_ambience(place);
+            if (i > 2)
+                level(0.01);
+        }
+    EXPECT_NEAR(level(1.5), 1000, 1);
+    EXPECT_TRUE(mixed.ambience_playing());
     player.stop();
     EXPECT_EQ(level(0.1), 0) << "the sound switched off stops it at once";
     player.set_ambience("ambience.hall");
@@ -407,6 +417,38 @@ TEST(cue_places, the_sound_of_a_place_plays_on_until_another_is_asked_for_or_all
     player.play("ambience.cabin");
     EXPECT_EQ(level(0.1), 0);
     EXPECT_NE(told.find("only \"places\""), std::string::npos) << told;
+}
+
+TEST(cue_places, a_sound_that_cannot_be_read_is_tried_once_and_none_is_read_with_the_effects_off) {
+    const auto map = audio::cue_map::parse(beds);
+    ASSERT_TRUE(map);
+    noted driver;
+    audio::mixer mixed;
+    int read = 0, told = 0;
+    {
+        audio::cue_player player(*map, driver);
+        player.play_recordings(mixed, [&read](std::string_view file)
+                                          -> starspeed::core::result<starspeed::core::byte_vector> {
+            ++read;
+            if (file == "hall.wav")
+                return starspeed::core::fail(starspeed::core::errc::not_found, "it is not there");
+            return wav(1000, 1000);
+        });
+        player.on_trouble([&told](std::string_view) { ++told; });
+        player.set_enabled(true, false);
+        for (int tick = 0; tick < 3; ++tick)
+            player.set_ambience("ambience.cabin");
+        EXPECT_EQ(read, 0);
+        player.set_enabled(true, true);
+        for (int tick = 0; tick < 3; ++tick)
+            player.set_ambience("ambience.hall");
+        EXPECT_EQ(read, 1);
+        EXPECT_EQ(told, 1);
+        EXPECT_FALSE(mixed.ambience_playing());
+        player.set_ambience("ambience.cabin");
+        EXPECT_TRUE(mixed.ambience_playing());
+    }
+    EXPECT_FALSE(mixed.ambience_playing()) << "it goes with the player that began it";
 }
 
 } // namespace places

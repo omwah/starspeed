@@ -300,7 +300,8 @@ void read_places(const json& parsed, std::map<std::string, std::string, std::les
                                      "words with dots between them, for example \"cockpit\" or "
                                      "\"room.hall\", and may end in \".*\", for example "
                                      "\"scene3d.*\".");
-        if (!value.is_null() && !value.is_string())
+        if (!value.is_null() &&
+            (!value.is_string() || value.get_ref<const std::string&>().empty()))
             throw std::runtime_error("\"places\": \"" + screen +
                                      "\" must be the name of an ambience cue, for example "
                                      "\"ambience.cabin\", or null for a screen that is quiet.");
@@ -607,6 +608,8 @@ void cue_player::set_ambience(std::string_view name) {
         mixer_->stop_ambience(cross_seconds);
         ambience_ = name;
     }
+    if (!effects_on_)
+        return; // (nothing is read for it: it starts as it is next said with the effects on)
     const auto* const c = name.empty() ? nullptr : map_.find(name);
     if (!c || c->kind != cue_class::ambience)
         return;
@@ -905,7 +908,7 @@ bool cue_player::closing_tune_done() const {
 }
 
 void cue_player::set_enabled(bool music, bool effects) {
-    music_on_ = music;
+    music_on_ = music, effects_on_ = effects;
     if (!music)
         stop_mt32_tune();
     if (mixer_)

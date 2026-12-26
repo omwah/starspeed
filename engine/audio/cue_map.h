@@ -295,7 +295,8 @@ private:
     std::size_t clip_budget_ = default_clip_budget;
     std::optional<core::byte_vector> soundfont_; ///< read when first wanted (empty: none)
     std::string music_off_, stop_;
-    std::string ambience_; ///< the background sound asked for last
+    std::string ambience_;    ///< the background sound asked for last
+    bool effects_on_ = true; ///< the effects' switch, which the background sound follows
     bool driver_tune_ = false;                  ///< the last tune went to the driver
     std::optional<std::uint32_t> closing_left_; ///< ticks left of a closing tune from a recording
 };
