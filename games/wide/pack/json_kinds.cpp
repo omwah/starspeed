@@ -216,7 +216,7 @@ const written_kind written[] = {
      "content/model_looks.json", false, "", "",
      "lamps:object parts:object emitters:object marks:object areas:object same_as:object"},
     {"textures", "the textures models may wear", "textures.schema.json", "textures/textures.json",
-     false, "textures", "", "textures:objects"},
+     false, "textures", "", "textures:object"},
     {"particles", "the kinds of particles", "particles.schema.json", "content/particles.json",
      false, "", "", "", true},
     {"fight words", "the fights' words", "fight_words.schema.json", "content/fight_words.json",

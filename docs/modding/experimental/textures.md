@@ -103,7 +103,7 @@ a sun begins at 25.
 Settings, Display, **Surface detail**: On or Off (`[video] surface_detail`, or `--surface-detail`), offered in a game that
 has textures. A player who never chose has it on with a graphics card and off without one, where the processor draws the
 picture and patterns cost it time. A picture made without a window (`--shot`, `--video`) shows them unless told
-`--surface-detail off`. Nothing of them is read back into the game.
+`--surface-detail off`, and the studio always shows them. Nothing of them is read back into the game.
 
 ## What the check tells
 

@@ -264,6 +264,8 @@ core::result<void> stage::state::load(const project& pack, std::shared_ptr<rende
     const ext::service_ref<games::present::presentation> presentation(host->services());
     drawing = &*presentation;
     drawing->use_gpu(std::move(gpu));
+    // (As the pictures and videos the game makes with no window have them, whatever draws here.)
+    drawing->show_surface_detail(true);
 
     player = std::make_unique<audio::cue_player>(host->data().cues, silent);
     player->play_recordings(mixed, [this](std::string_view path) { return files.read(path); });
