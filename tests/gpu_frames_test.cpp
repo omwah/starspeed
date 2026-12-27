@@ -138,6 +138,51 @@ TEST_F(gpu_frame, the_planes_marks_and_palette_come_out_as_the_software_executor
     }
 }
 
+TEST_F(gpu_frame, a_picture_made_wrongly_is_told_with_the_step_that_went_wrong) {
+    // The messages the comparisons of whole runs give, for faults made here: a picture wrong only as
+    // it was read, one spoilt on the device after it was made, and one wrong every time.
+    two_plane_renderer r(1, space_of(40, 25));
+    r.set_palette(0, ramp());
+    r.clear(0, 5);
+    const auto before = software(r.describe_frame());
+    r.fill_rect({}, {200}, {12, 6, 7, 3});
+    const auto f = r.describe_frame();
+    const auto truth = software(f);
+    const auto told = [&](const content::image& made, const content::image& wanted) {
+        const auto wrong_in = [&](const content::image& p) {
+            return test::compare_frame_pictures(p, wanted, {}).wrong;
+        };
+        return g->made_wrongly(f, made, wanted, before, wrong_in(made), wrong_in);
+    };
+    const auto has = [](const std::string& text, const char* part) {
+        return text.find(part) != std::string::npos;
+    };
+    ASSERT_EQ(g->make(f).pixels, truth.pixels) << g->error;
+    const auto read_wrong = told(before, truth);
+    EXPECT_TRUE(has(read_wrong, "of 21 wrong pixels, 21 hold what the picture before")) << read_wrong;
+    EXPECT_TRUE(has(read_wrong, " 6: 12-18 (7) 7: 12-18 (7) 8: 12-18 (7)\n")) << read_wrong;
+    EXPECT_TRUE(has(read_wrong, "read again: right")) << read_wrong;
+
+    ASSERT_EQ(g->make(f).pixels, truth.pixels) << g->error;
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(g->gpu().device());
+    ASSERT_NE(cmd, nullptr) << SDL_GetError();
+    SDL_GPUColorTargetInfo clear{};
+    clear.texture = g->executor().picture();
+    clear.load_op = SDL_GPU_LOADOP_CLEAR;
+    clear.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_EndGPURenderPass(SDL_BeginGPURenderPass(cmd, &clear, 1, nullptr));
+    ASSERT_TRUE(SDL_SubmitGPUCommandBuffer(cmd)) << SDL_GetError();
+    auto black = truth;
+    std::ranges::fill(black.pixels, std::uint8_t{0});
+    const auto spoilt = told(black, truth);
+    EXPECT_TRUE(has(spoilt, "read again: 1000 wrong pixels, the same ones")) << spoilt;
+    EXPECT_TRUE(has(spoilt, "made again of what the device holds: right")) << spoilt;
+
+    const auto always = told(g->make(f), before);
+    EXPECT_TRUE(has(always, "made again of what the device holds: 21 wrong")) << always;
+    EXPECT_TRUE(has(always, "all of it sent anew: 21 wrong pixels, the same ones")) << always;
+}
+
 TEST(gpu_offscreen, its_pictures_are_the_software_executors_frame_after_frame) {
     test::choose_gpu_drivers();
     auto gpu = platform::open_gpu();

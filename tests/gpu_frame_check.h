@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -118,6 +119,7 @@ struct frame_difference {
     std::size_t beyond = 0;   ///< of them, those beyond the tolerance
     std::size_t brushed = 0;  ///< pixels the brushes may differ on (not compared)
     std::size_t brushed_differ = 0; ///< of them, those that differ
+    std::vector<std::size_t> wrong; ///< the pixels that make it not `ok` (row-major)
     bool ok() const { return same_size && inexact == 0 && beyond == 0; }
     std::string told() const {
         if (!same_size)
@@ -161,8 +163,9 @@ inline frame_difference compare_frame_pictures(const content::image& made,
             d.worst_blended = std::max(d.worst_blended, most);
             // (Where `discs` counts the glows' discs laid on a pixel, it may differ by one a disc.)
             if (most > std::max(tolerance, i < discs.size() ? int{discs[i]} : 0))
-                ++d.beyond;
+                ++d.beyond, d.wrong.push_back(i);
         } else if (most != 0) {
+            d.wrong.push_back(i);
             if (d.inexact++ == 0)
                 d.first_inexact = i;
             d.worst_inexact = std::max(d.worst_inexact, most);
@@ -436,6 +439,82 @@ public:
                                made);
         out +=
             "\n  shown again: " + told_difference(show(shown.width, shown.height, scaling), wanted);
+        return out;
+    }
+
+    /// What is told of a picture `made` of `f` that is not the one wanted, `truth`: `made` was the
+    /// last this made, `wrong` are its wrong pixels, and `wrong_in` gives those of another picture
+    /// of `f`. Where they are (the first rows, each from its first to its last), what one holds, how
+    /// many hold what the picture `before` (empty: none) had there, what the frame sent, and which
+    /// step is at fault: the picture is read again undrawn (right then: the read back was wrong, not
+    /// the drawing), made again of what the device holds (right then: the drawing was wrong; wrong
+    /// then: a texture holds what was not sent to it) and made again with all of it sent anew (wrong
+    /// then: it goes wrong every time).
+    std::string
+    made_wrongly(const render::frame& f, const content::image& made, const content::image& truth,
+                 const content::image& before, const std::vector<std::size_t>& wrong,
+                 const std::function<std::vector<std::size_t>(const content::image&)>& wrong_in) {
+        const auto sent = executor_->sent();
+        if (wrong.empty() || made.width <= 0 || made.pixels.size() != truth.pixels.size())
+            return "nothing to tell: no wrong pixels, or pictures of two sizes";
+        const auto across = static_cast<std::size_t>(made.width);
+        const auto same = [](const content::image& a, const content::image& b, std::size_t at) {
+            return std::equal(a.pixels.begin() + static_cast<std::ptrdiff_t>(at * 4),
+                              a.pixels.begin() + static_cast<std::ptrdiff_t>(at * 4 + 4),
+                              b.pixels.begin() + static_cast<std::ptrdiff_t>(at * 4));
+        };
+        const auto colour = [](const content::image& p, std::size_t at) {
+            std::string out;
+            for (std::size_t c = 0; c < 4; ++c)
+                out += (c ? "," : "") + std::to_string(int{p.pixels[at * 4 + c]});
+            return out;
+        };
+        std::string out = "on " + gpu_->name() + ", " + gpu_->driver_version() + ", a picture of " +
+                          std::to_string(made.width) + "x" + std::to_string(made.height) +
+                          "\n  the first wrong pixel: " + colour(made, wrong.front()) + " for " +
+                          colour(truth, wrong.front());
+        if (before.pixels.size() == made.pixels.size()) {
+            const auto held = std::ranges::count_if(
+                wrong, [&](std::size_t at) { return same(made, before, at); });
+            out += "\n  of " + std::to_string(wrong.size()) + " wrong pixels, " +
+                   std::to_string(held) + " hold what the picture before had there";
+        }
+        out += "\n  rows (first to last wrong pixel, how many):";
+        constexpr int most_rows = 48;
+        int rows = 0;
+        for (std::size_t i = 0; i < wrong.size(); ++rows) {
+            const auto y = wrong[i] / across;
+            std::size_t end = i;
+            while (end < wrong.size() && wrong[end] / across == y)
+                ++end;
+            if (rows < most_rows)
+                out += " " + std::to_string(y) + ": " + std::to_string(wrong[i] % across) + "-" +
+                       std::to_string(wrong[end - 1] % across) + " (" + std::to_string(end - i) +
+                       ")";
+            i = end;
+        }
+        if (rows > most_rows)
+            out += " and " + std::to_string(rows - most_rows) + " rows more";
+        out += "\n  rows sent, by plane:";
+        for (const int n : sent.rows)
+            out += " " + std::to_string(n);
+        out += sent.palettes ? ", and the palettes" : "";
+        out += sent.layer_drawn ? ", the layer drawn by the GPU" : "";
+        const auto told = [&](const content::image& p) {
+            if (p.pixels.size() != made.pixels.size())
+                return "no picture (" + error + ")";
+            const auto off = wrong_in(p);
+            return off.empty() ? std::string("right")
+                               : std::to_string(off.size()) + " wrong pixels" +
+                                     (off == wrong ? ", the same ones" : "");
+        };
+        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_->device());
+        out += "\n  read again: " +
+               told(cmd ? read(cmd, executor_->picture(), executor_->width(), executor_->height())
+                        : content::image{});
+        out += "\n  made again of what the device holds: " + told(make(f));
+        executor_->forget();
+        out += "\n  made again, all of it sent anew: " + told(make(f));
         return out;
     }
 

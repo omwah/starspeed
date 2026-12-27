@@ -91,6 +91,7 @@ protected:
                     });
             };
         }
+        before = {};
         c.log.also = [this, &c, meshes_on_gpu](const render::frame& f,
                                                const content::image& truth) {
             ++tally.pictures;
@@ -121,8 +122,11 @@ protected:
             loose.insert(loose.end(), glows.begin(), glows.end());
             // (The brushes' pixels are not compared here: the GPU draws them at their finer places.
             // Every other pixel is.)
-            const auto d = test::compare_frame_pictures(made, truth, loose, meshes_on_gpu ? 3 : 2,
-                                                        brushed, discs);
+            const auto compared = [&](const content::image& picture) {
+                return test::compare_frame_pictures(picture, truth, loose, meshes_on_gpu ? 3 : 2,
+                                                    brushed, discs);
+            };
+            const auto d = compared(made);
             if (!d.same_size) {
                 tally.note(c.log.where + ": the sizes differ");
                 return;
@@ -133,9 +137,18 @@ protected:
             tally.worst = std::max(tally.worst, d.worst_blended);
             tally.beyond += d.beyond;
             if (!d.ok()) {
-                tally.note(c.log.where + ": " + d.told());
+                const auto& stack = c.run.session->screens();
+                tally.note(c.log.where + ": picture " + std::to_string(c.log.pictures) +
+                           " of the run, " +
+                           (stack.empty() ? "no screen" : std::string(stack.top()->name())) + ": " +
+                           d.told() + "\n  " +
+                           g->made_wrongly(f, made, truth, before, d.wrong,
+                                           [&](const content::image& picture) {
+                                               return compared(picture).wrong;
+                                           }));
                 keep_pictures(c.log.where, made, truth);
             }
+            before = truth;
         };
     }
 
@@ -201,6 +214,7 @@ protected:
 
     std::unique_ptr<test::gpu_frames> g;
     gpu_tally tally;
+    content::image before; ///< the software executor's picture before, of the run checked
     /// Where given, each picture the GPU made is kept here too.
     std::vector<content::image>* keep_made = nullptr;
 };
