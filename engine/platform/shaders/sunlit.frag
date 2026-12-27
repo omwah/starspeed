@@ -1,4 +1,7 @@
 #version 450
+#ifdef PATTERNED
+#extension GL_GOOGLE_include_directive : require
+#endif
 // The mesh painter's fragment shader for a face lit by a sun: as mesh.frag, with the light amount
 // taking the sun only where no shadow map holds something nearer it. A face of a colour run takes
 // its first entry, its night colour, in shadow. The first (sharpest) map the point lies in is
@@ -47,6 +50,11 @@ layout(set = 3, binding = 0) uniform paint {
     vec4 lamp_texel;        // x, y: a texel of each lamp map, for each unit away from the lamp
     mat4 to_lamp_map[2];    // model to each lamp map's clip space (depth: near over the distance)
 };
+#ifdef PATTERNED
+#define PATTERN_BINDING 6
+#include "pattern.glsl"
+#include "pattern_mark.glsl"
+#endif
 
 // Whether the sun reaches `depth` at `at` (in texels), taken between the four texels about it.
 float reaches(sampler2D map, vec2 at, float depth) {
@@ -130,6 +138,10 @@ float lamplight(vec3 n, vec3 to_eye, out vec3 glow, out vec3 caught) {
 }
 
 void main() {
+#ifdef PATTERNED
+    vec4 found = pattern_here();
+    vec4 over = laid_over(found, marking_here(uv));
+#endif
     float lit = 1.0;
     if (towards > 0.0) {
         if (max(abs(in_map0.x), abs(in_map0.y)) < 0.99)
@@ -158,16 +170,25 @@ void main() {
         // The sun takes the run's steps. A lamp moves evenly from that step towards the brighter
         // ones, so its light fades out with no edge where a step would change.
         float along = min(float(at) + lamp * float(steps - 1), float(max(steps - 1, 0)));
-        int low = int(along);
         // (The run's own colour, tinted a little by a lamp near by.)
+#ifdef PATTERNED
+        vec3 c = over_run(run_moved(along, pattern_detail(found, max(t, along / float(steps)))), over);
+#else
+        int low = int(along);
         vec3 c = mix(run[low].rgb, run[min(low + 1, steps - 1)].rgb, along - float(low));
+#endif
         if (lamp > 0.0)
             c = mix(c, glow / lamp, min(lamp * 0.2, 0.2));
         c = mix(c, run[steps - 1].rgb, max(caught.r, max(caught.g, caught.b)));
         colour_out = vec4(c, 1.0);
         return;
     }
+#ifdef PATTERNED
+    vec4 c = marked == 1 ? colour : texture(picture, uv) * colour;
+    c.rgb = (c.rgb * (1.0 - over.a) + over.rgb) * (1.0 + pattern_detail(found, 1.0));
+#else
     vec4 c = texture(picture, uv) * colour;
+#endif
     vec3 shown = min(c.rgb * (vec3(min(ambient + diffuse * sun, 1.0)) + glow) + glow * 0.06,
                      vec3(1.0));
     colour_out = vec4(shown + caught * (vec3(1.0) - shown), c.a);

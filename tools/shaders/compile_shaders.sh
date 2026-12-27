@@ -1,7 +1,8 @@
 #!/bin/bash
 # Compiles every shader of the GPU path (engine/platform/shaders/*.vert and *.frag) to SPIR-V with the pinned
 # glslang release, checks each with spirv-val, and writes engine/platform/shaders/shaders.h, which is committed: no
-# build needs a shader compiler. A shader NAME.vert is the array NAME_vertex there, NAME.frag NAME_fragment. Needs
+# build needs a shader compiler. A shader NAME.vert is the array NAME_vertex there, NAME.frag NAME_fragment; one that
+# asks whether PATTERNED is defined is there a second time with it defined, NAME_patterned_vertex. Needs
 # glslang and spirv-tools (on Ubuntu the packages glslang-tools and spirv-tools).
 # Usage: tools/shaders/compile_shaders.sh [path to glslang]
 #        tools/shaders/compile_shaders.sh --check [path to glslang]
@@ -45,11 +46,18 @@ for source in engine/platform/shaders/*.vert engine/platform/shaders/*.frag; do
         *.vert) name=${name}_vertex ;;
         *.frag) name=${name}_fragment ;;
     esac
-    "$glslang" -V --target-env vulkan1.0 -o "$out/$name.spv" "$source" > "$out/$name.log" ||
-        { cat "$out/$name.log" >&2; exit 1; }
-    [ $check = 1 ] || cat "$out/$name.log"
-    spirv-val --target-env vulkan1.0 "$out/$name.spv"
-    compiled+=("$name=$file=$out/$name.spv")
+    variants=("$name")
+    # (One for a mesh with a pattern or a marking too, from the same source.)
+    grep -q "^#ifdef PATTERNED" "$source" && variants+=("${name%_*}_patterned_${name##*_}")
+    for variant in "${variants[@]}"; do
+        defined=()
+        [ "$variant" = "$name" ] || defined=(-DPATTERNED)
+        "$glslang" -V --target-env vulkan1.0 "${defined[@]}" -o "$out/$variant.spv" "$source" \
+            > "$out/$variant.log" || { cat "$out/$variant.log" >&2; exit 1; }
+        [ $check = 1 ] || cat "$out/$variant.log"
+        spirv-val --target-env vulkan1.0 "$out/$variant.spv"
+        compiled+=("$variant=$file=$out/$variant.spv")
+    done
 done
 written=$header
 [ $check = 1 ] && written=$out/shaders.h

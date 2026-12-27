@@ -80,7 +80,249 @@ struct sunlit_paint_block {
 };
 static_assert(sizeof(sunlit_paint_block) == 800);
 
+/// And of what is laid on a mesh (pattern.glsl).
+struct laid_block {
+    float seen_from[4];
+    std::int32_t pattern_kind, pattern_lay, marked;
+    float strength;
+    float mark_share, lowest;
+    float unused[2];
+};
+static_assert(sizeof(laid_block) == 48);
+
+/// How many pictures a sunlit mesh's shader has before those of its pattern.
+constexpr std::uint32_t sunlit_samplers = 1 + render::sun_maps + render::lamp_maps;
+
 } // namespace
+
+sdl_gpu_surface::three_pipelines sdl_gpu_surface::make_three(
+    std::span<const std::uint32_t> vertex_code, std::span<const std::uint32_t> fragment_code,
+    std::uint32_t samplers) const {
+    three_pipelines made;
+    auto* vertex = make_shader(device_, vertex_code, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+    auto* fragment =
+        make_shader(device_, fragment_code, SDL_GPU_SHADERSTAGE_FRAGMENT, samplers, 2);
+    if (vertex && fragment) {
+        SDL_GPUVertexBufferDescription buffer{};
+        buffer.slot = 0;
+        buffer.pitch = sizeof(render::gpu_vertex);
+        buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+        SDL_GPUVertexAttribute attributes[4]{};
+        attributes[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+                         offsetof(render::gpu_vertex, x)};
+        attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+                         offsetof(render::gpu_vertex, nx)};
+        attributes[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
+                         offsetof(render::gpu_vertex, u)};
+        attributes[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
+                         offsetof(render::gpu_vertex, s)};
+        SDL_GPUColorTargetDescription target{};
+        target.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        SDL_GPUGraphicsPipelineCreateInfo pipe{};
+        pipe.vertex_shader = vertex;
+        pipe.fragment_shader = fragment;
+        pipe.vertex_input_state.vertex_buffer_descriptions = &buffer;
+        pipe.vertex_input_state.num_vertex_buffers = 1;
+        pipe.vertex_input_state.vertex_attributes = attributes;
+        pipe.vertex_input_state.num_vertex_attributes = 4;
+        pipe.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        pipe.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+        pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+        pipe.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+        pipe.depth_stencil_state.enable_depth_test = true;
+        pipe.depth_stencil_state.enable_depth_write = true;
+        pipe.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER;
+        pipe.target_info.color_target_descriptions = &target;
+        pipe.target_info.num_color_targets = 1;
+        pipe.target_info.has_depth_stencil_target = true;
+        pipe.target_info.depth_stencil_format = depth_format_;
+        made.both = SDL_CreateGPUGraphicsPipeline(device_, &pipe);
+        pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_BACK;
+        made.kept = SDL_CreateGPUGraphicsPipeline(device_, &pipe);
+        pipe.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
+        made.mirrored = SDL_CreateGPUGraphicsPipeline(device_, &pipe);
+    }
+    if (vertex)
+        SDL_ReleaseGPUShader(device_, vertex);
+    if (fragment)
+        SDL_ReleaseGPUShader(device_, fragment);
+    if (!made.both || !made.kept || !made.mirrored)
+        release_three(made);
+    return made;
+}
+
+void sdl_gpu_surface::release_three(three_pipelines& three) const {
+    for (auto* pipeline : {three.both, three.kept, three.mirrored})
+        if (pipeline)
+            SDL_ReleaseGPUGraphicsPipeline(device_, pipeline);
+    three = {};
+}
+
+core::result<void> sdl_gpu_surface::make_patterned() {
+    if (!patterned_tried_) {
+        patterned_tried_ = true;
+        patterned_ =
+            make_three(shaders::mesh_patterned_vertex, shaders::mesh_patterned_fragment, 3);
+        patterned_ball_ =
+            make_three(shaders::ball_patterned_vertex, shaders::ball_patterned_fragment, 3);
+        SDL_GPUSamplerCreateInfo sampler{};
+        sampler.min_filter = SDL_GPU_FILTER_LINEAR;
+        sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
+        sampler.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+        sampler.max_lod = 16;
+        sampler.enable_anisotropy = true;
+        sampler.max_anisotropy = 4;
+        for (auto* mode :
+             {&sampler.address_mode_u, &sampler.address_mode_v, &sampler.address_mode_w})
+            *mode = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+        pattern_sampler_ = SDL_CreateGPUSampler(device_, &sampler);
+        for (auto* mode :
+             {&sampler.address_mode_u, &sampler.address_mode_v, &sampler.address_mode_w})
+            *mode = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+        mark_sampler_ = SDL_CreateGPUSampler(device_, &sampler);
+        if (!patterned_.both || !patterned_ball_.both || !pattern_sampler_ || !mark_sampler_)
+            release_patterned();
+    }
+    if (!patterned_.both)
+        return core::fail(errc::unsupported, "gpu: the device cannot draw patterns on models");
+    return {};
+}
+
+void sdl_gpu_surface::release_patterned() {
+    release_three(patterned_);
+    release_three(patterned_ball_);
+    release_three(patterned_sunlit_);
+    for (auto** sampler : {&pattern_sampler_, &mark_sampler_}) {
+        if (*sampler)
+            SDL_ReleaseGPUSampler(device_, *sampler);
+        *sampler = nullptr;
+    }
+}
+
+core::result<int> sdl_gpu_surface::upload_pattern(const render::pattern& laid) {
+    if (lost())
+        return core::fail(errc::io, "gpu: the device is lost");
+    if (laid.levels.empty() || laid.width() <= 0 || laid.height() <= 0)
+        return core::fail(errc::invalid, "gpu: a pattern must have a picture");
+    if (auto made = make_patterned(); !made)
+        return std::unexpected(made.error());
+    if (no_round_ == none_yet) {
+        // (The shaders have a round pattern too: one that changes nothing.)
+        no_round_ = being_made;
+        render::pattern plain;
+        plain.round = true;
+        content::image grey;
+        grey.width = 1, grey.height = 6;
+        grey.format = content::pixel_format::indexed8;
+        grey.pixels.assign(6, render::middle_grey);
+        plain.levels.push_back(std::move(grey));
+        auto kept = upload_pattern(plain);
+        no_round_ = kept ? *kept : none_yet;
+        if (!kept)
+            return kept;
+    }
+    const std::uint32_t faces = laid.round ? 6 : 1;
+    const bool grey = laid.levels.front().format == content::pixel_format::indexed8;
+    const std::uint32_t channels = grey ? 1 : 4;
+    SDL_GPUTextureCreateInfo info{};
+    info.type = laid.round ? SDL_GPU_TEXTURETYPE_CUBE : SDL_GPU_TEXTURETYPE_2D;
+    info.format = grey ? SDL_GPU_TEXTUREFORMAT_R8_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    info.width = static_cast<std::uint32_t>(laid.width());
+    info.height = static_cast<std::uint32_t>(laid.height());
+    info.layer_count_or_depth = faces;
+    info.num_levels = static_cast<std::uint32_t>(laid.levels.size());
+    // (All its copies in one piece of memory, each square at a multiple of four bytes.)
+    const auto padded = [](std::uint32_t n) { return (n + 3) & ~3u; };
+    std::vector<std::uint8_t> bytes;
+    std::vector<SDL_GPUTextureRegion> regions;
+    std::vector<std::uint32_t> offsets;
+    for (std::size_t level = 0; level < laid.levels.size(); ++level) {
+        const auto& image = laid.levels[level];
+        const auto w = static_cast<std::uint32_t>(image.width);
+        const auto h = static_cast<std::uint32_t>(image.height) / faces;
+        const std::uint32_t size = w * h * channels;
+        if (image.pixels.size() != std::size_t{size} * faces)
+            return core::fail(errc::invalid, "gpu: a pattern's copy has too few pixels");
+        for (std::uint32_t face = 0; face < faces; ++face) {
+            SDL_GPUTextureRegion region{};
+            region.mip_level = static_cast<std::uint32_t>(level);
+            region.layer = face;
+            region.w = w, region.h = h, region.d = 1;
+            regions.push_back(region);
+            offsets.push_back(static_cast<std::uint32_t>(bytes.size()));
+            const auto from = image.pixels.begin() + static_cast<std::ptrdiff_t>(face * size);
+            bytes.insert(bytes.end(), from, from + static_cast<std::ptrdiff_t>(size));
+            bytes.resize(padded(static_cast<std::uint32_t>(bytes.size())));
+        }
+    }
+    SDL_GPUTexture* texture = SDL_CreateGPUTexture(device_, &info);
+    if (!texture)
+        return std::unexpected(refused("a pattern"));
+    if (auto done = upload(bytes.data(), static_cast<std::uint32_t>(bytes.size()),
+                           [&](SDL_GPUCopyPass* copy, SDL_GPUTransferBuffer* transfer) {
+                               for (std::size_t n = 0; n < regions.size(); ++n) {
+                                   regions[n].texture = texture;
+                                   SDL_GPUTextureTransferInfo from{};
+                                   from.transfer_buffer = transfer;
+                                   from.offset = offsets[n];
+                                   SDL_UploadToGPUTexture(copy, &from, &regions[n], false);
+                               }
+                           });
+        !done) {
+        SDL_ReleaseGPUTexture(device_, texture);
+        return std::unexpected(done.error());
+    }
+    patterns_[next_] = {texture, laid.round, laid.what};
+    return next_++;
+}
+
+void sdl_gpu_surface::release_pattern(int laid) {
+    if (!device_)
+        return;
+    if (const auto it = patterns_.find(laid); it != patterns_.end()) {
+        SDL_ReleaseGPUTexture(device_, it->second.texture);
+        patterns_.erase(it);
+    }
+}
+
+sdl_gpu_surface::found_laid sdl_gpu_surface::laid_on(const render::gpu_draw& d) const {
+    found_laid out;
+    if (!d.laid.any() || !patterned_.both || no_round_ < 0)
+        return out;
+    const bool round = d.laid.lay != render::pattern_lay::faces;
+    if (const auto at = patterns_.find(d.laid.pattern);
+        at != patterns_.end() && at->second.round == round)
+        out.pattern = &at->second;
+    if (const auto at = patterns_.find(d.laid.mark); at != patterns_.end() && d.ball <= 0)
+        out.mark = &at->second;
+    return out;
+}
+
+void sdl_gpu_surface::bind_laid(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass,
+                                const render::gpu_draw& d, const found_laid& laid,
+                                std::uint32_t samplers) const {
+    if (laid.mark) {
+        const SDL_GPUTextureSamplerBinding mark{laid.mark->texture, mark_sampler_};
+        SDL_BindGPUFragmentSamplers(pass, 0, &mark, 1);
+    }
+    const bool round = laid.pattern && laid.pattern->round;
+    const SDL_GPUTextureSamplerBinding pictures[2] = {
+        {laid.pattern && !round ? laid.pattern->texture : white_, pattern_sampler_},
+        {round ? laid.pattern->texture : patterns_.at(no_round_).texture, pattern_sampler_}};
+    SDL_BindGPUFragmentSamplers(pass, samplers, pictures, 2);
+    laid_block block{};
+    std::memcpy(block.seen_from, d.eye.data(), 3 * sizeof(float));
+    block.pattern_kind = !laid.pattern ? 0
+                         : laid.pattern->what == render::pattern::kind::detail ? 1
+                                                                               : 2;
+    block.pattern_lay = static_cast<std::int32_t>(d.laid.lay);
+    block.marked = laid.mark ? 1 : 0;
+    block.strength = d.laid.strength;
+    block.mark_share = d.laid.mark_share;
+    block.lowest = d.laid.lowest;
+    SDL_PushGPUFragmentUniformData(cmd, 1, &block, sizeof block);
+}
 
 void sdl_gpu_surface::make_sunlit() const {
     sunlit_tried_ = true;
@@ -453,6 +695,11 @@ void sdl_gpu_surface::shut_down() {
     }
     for (auto& [id, t] : textures_)
         SDL_ReleaseGPUTexture(device_, t);
+    for (auto& [id, p] : patterns_)
+        SDL_ReleaseGPUTexture(device_, p.texture);
+    patterns_.clear();
+    no_round_ = none_yet;
+    release_patterned();
     release_layer();
     release_sunlit();
     samples_.reset();
@@ -519,6 +766,30 @@ std::string sdl_gpu_surface::driver_version() const {
 core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
                                            SDL_GPUBuffer* buffer, SDL_GPUTexture* texture,
                                            std::uint32_t w, std::uint32_t h) {
+    return upload(data, size, [&](SDL_GPUCopyPass* copy, SDL_GPUTransferBuffer* transfer) {
+        if (texture) {
+            SDL_GPUTextureTransferInfo from{};
+            from.transfer_buffer = transfer;
+            SDL_GPUTextureRegion region{};
+            region.texture = texture;
+            region.w = w;
+            region.h = h;
+            region.d = 1;
+            SDL_UploadToGPUTexture(copy, &from, &region, false);
+        } else {
+            SDL_GPUTransferBufferLocation from{};
+            from.transfer_buffer = transfer;
+            SDL_GPUBufferRegion region{};
+            region.buffer = buffer;
+            region.size = size;
+            SDL_UploadToGPUBuffer(copy, &from, &region, false);
+        }
+    });
+}
+
+core::result<void> sdl_gpu_surface::upload(
+    const void* data, std::uint32_t size,
+    const std::function<void(SDL_GPUCopyPass*, SDL_GPUTransferBuffer*)>& record) {
     if (lost())
         return core::fail(errc::io, "gpu: the device is lost");
     SDL_GPUTransferBufferCreateInfo info{};
@@ -546,23 +817,7 @@ core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
         SDL_ReleaseGPUTransferBuffer(device_, transfer);
         return std::unexpected(refused("a copy pass"));
     }
-    if (texture) {
-        SDL_GPUTextureTransferInfo from{};
-        from.transfer_buffer = transfer;
-        SDL_GPUTextureRegion region{};
-        region.texture = texture;
-        region.w = w;
-        region.h = h;
-        region.d = 1;
-        SDL_UploadToGPUTexture(copy, &from, &region, false);
-    } else {
-        SDL_GPUTransferBufferLocation from{};
-        from.transfer_buffer = transfer;
-        SDL_GPUBufferRegion region{};
-        region.buffer = buffer;
-        region.size = size;
-        SDL_UploadToGPUBuffer(copy, &from, &region, false);
-    }
+    record(copy, transfer);
     SDL_EndGPUCopyPass(copy);
     SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
     const bool done = fence && SDL_WaitForGPUFences(device_, true, &fence, 1);
@@ -721,6 +976,19 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
                             (!shadows_in_ || shadows_in_ == cmd);
         if (sunlit)
             wanted = d.cull > 0 ? sunlit_kept_ : d.cull < 0 ? sunlit_mirrored_ : sunlit_;
+        // (What has a pattern or a marking has shaders of its own; all else is drawn as ever.)
+        auto laid = laid_on(d);
+        if (laid.any() && sunlit && !std::exchange(patterned_sunlit_tried_, true))
+            patterned_sunlit_ = make_three(shaders::sunlit_patterned_vertex,
+                                           shaders::sunlit_patterned_fragment,
+                                           sunlit_samplers + 2);
+        if (laid.any()) {
+            const auto& three = sunlit ? patterned_sunlit_ : ball ? patterned_ball_ : patterned_;
+            if (three.both)
+                wanted = three.of(d.cull);
+            else
+                laid = {};
+        }
         if (wanted != bound)
             SDL_BindGPUGraphicsPipeline(pass, bound = wanted);
         const auto texture = textures_.find(d.texture);
@@ -784,6 +1052,8 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
                             sizeof paint.lamp_facing);
             }
             SDL_PushGPUFragmentUniformData(cmd, 0, &paint, sizeof paint);
+            if (laid.any())
+                bind_laid(cmd, pass, d, laid, sunlit_samplers);
             SDL_DrawGPUIndexedPrimitives(pass, mesh->second.index_count, 1, 0, 0, 0);
             continue;
         }
@@ -804,6 +1074,8 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             std::memcpy(look.light, d.light.data(), sizeof look.light);
             look.side = d.ball;
             SDL_PushGPUFragmentUniformData(cmd, 0, &look, sizeof look);
+            if (laid.any())
+                bind_laid(cmd, pass, d, laid, 1);
             SDL_DrawGPUIndexedPrimitives(pass, mesh->second.index_count, 1, 0, 0, 0);
             continue;
         }
@@ -812,6 +1084,8 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
         std::memcpy(paint.run, d.run.data(), sizeof paint.run);
         paint.steps = std::clamp(d.steps, 0, 8);
         SDL_PushGPUFragmentUniformData(cmd, 0, &paint, sizeof paint);
+        if (laid.any())
+            bind_laid(cmd, pass, d, laid, 1);
         SDL_DrawGPUIndexedPrimitives(pass, mesh->second.index_count, 1, 0, 0, 0);
     }
 }
@@ -1017,6 +1291,10 @@ public:
     core::result<int> upload_texture(const content::image& rgba) override {
         return gpu_->upload_texture(rgba);
     }
+    core::result<int> upload_pattern(const render::pattern& laid) override {
+        return gpu_->upload_pattern(laid);
+    }
+    void release_pattern(int laid) override { gpu_->release_pattern(laid); }
     void release_mesh(int mesh) override { gpu_->release_mesh(mesh); }
     void release_texture(int texture) override { gpu_->release_texture(texture); }
     core::result<content::image> draw_layer(int width, int height, const render::rect& scissor,

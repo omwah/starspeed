@@ -1,4 +1,7 @@
 #version 450
+#ifdef PATTERNED
+#extension GL_GOOGLE_include_directive : require
+#endif
 // The fragment shader of a ball painted from a picture: the side of a cube the pixel's place lies
 // towards, the ground the picture has there, and the tone of that ground's run for how far the
 // ball faces the light there (the brightest where the view is not lit), as it stands. The picture
@@ -13,8 +16,15 @@ layout(set = 3, binding = 0) uniform ball {
     vec4 light; // xyz: towards the light in model space (length 1); w above 0: not lit
     int side;   // pixels of each side of the cube
 };
+#ifdef PATTERNED
+#define PATTERN_BINDING 1
+#include "pattern.glsl"
+#endif
 
 void main() {
+#ifdef PATTERNED
+    vec4 found = pattern_here();
+#endif
     vec3 n = normalize(at);
     // (The model's own axes, as its file has them: half a turn about the up axis.)
     vec3 d = vec3(-n.x, n.y, -n.z);
@@ -38,11 +48,29 @@ void main() {
     ivec2 place = clamp(ivec2((on + along) * (0.5 * float(side) / along)), ivec2(0), ivec2(side - 1));
     int ground = int(texelFetch(picture, ivec2(place.x >> 2, face * side + place.y), 0)[place.x & 3] * 255.0 + 0.5);
     int tone = 7;
+#ifdef PATTERNED
+    float facing = 1.0;
+#endif
     if (light.w == 0.0) {
         float towards = dot(n, light.xyz);
         tone = towards > 0.0 ? 1 + min(6, int(floor(towards * 7.0))) : 0;
+#ifdef PATTERNED
+        facing = towards;
+#endif
     }
+#ifdef PATTERNED
+    float reached = float(tone);
+    if (tone > 0)
+        reached = clamp(reached + pattern_detail(found, facing), 1.0, 7.0);
+    tone = int(reached);
+    int next = (ground + min(tone + 1, 7)) % 256;
+#endif
     int entry = (ground + tone) % 256;
     int wide = side / 4;
     colour_out = vec4(texelFetch(picture, ivec2(entry % wide, 6 * side + entry / wide), 0).rgb, 1.0);
+#ifdef PATTERNED
+    colour_out.rgb = mix(colour_out.rgb,
+                         texelFetch(picture, ivec2(next % wide, 6 * side + next / wide), 0).rgb,
+                         reached - float(tone));
+#endif
 }

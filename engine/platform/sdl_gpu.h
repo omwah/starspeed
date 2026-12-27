@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL.h>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <span>
@@ -42,6 +43,8 @@ public:
     core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
                                   std::span<const std::uint32_t> indices) override;
     core::result<int> upload_texture(const content::image& rgba) override;
+    core::result<int> upload_pattern(const render::pattern& laid) override;
+    void release_pattern(int laid) override;
     void release_mesh(int mesh) override;
     void release_texture(int texture) override;
     core::result<content::image> draw_layer(int width, int height, const render::rect& scissor,
@@ -79,6 +82,41 @@ private:
         SDL_GPUBuffer* indices = nullptr;
         std::uint32_t index_count = 0;
     };
+    /// The pipelines of one sort of mesh, one to each `gpu_draw::cull` (0, 1 and -1).
+    struct three_pipelines {
+        SDL_GPUGraphicsPipeline* both = nullptr;
+        SDL_GPUGraphicsPipeline* kept = nullptr;
+        SDL_GPUGraphicsPipeline* mirrored = nullptr;
+        SDL_GPUGraphicsPipeline* of(int cull) const {
+            return cull > 0 ? kept : cull < 0 ? mirrored : both;
+        }
+    };
+    /// A pattern on the device.
+    struct kept_pattern {
+        SDL_GPUTexture* texture = nullptr;
+        bool round = false;
+        render::pattern::kind what = render::pattern::kind::detail;
+    };
+    /// What the draw `d` has laid on it of what the device holds (null: nothing of that).
+    struct found_laid {
+        const kept_pattern* pattern = nullptr;
+        const kept_pattern* mark = nullptr;
+        bool any() const { return pattern || mark; }
+    };
+    found_laid laid_on(const render::gpu_draw& d) const;
+    /// Binds the pictures of a patterned draw and gives its shader the rest: its pattern after the
+    /// first `samplers` pictures.
+    void bind_laid(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const render::gpu_draw& d,
+                   const found_laid& laid, std::uint32_t samplers) const;
+    /// Makes the pipelines of what has a pattern or a marking, and their samplers, with the first
+    /// pattern. Where one cannot be had none is kept, and it is an error.
+    core::result<void> make_patterned();
+    /// Three pipelines of a mesh's shaders with patterns (none: one could not be made).
+    three_pipelines make_three(std::span<const std::uint32_t> vertex_code,
+                               std::span<const std::uint32_t> fragment_code,
+                               std::uint32_t samplers) const;
+    void release_three(three_pipelines& three) const;
+    void release_patterned();
     sdl_gpu_surface() = default;
     /// Draws the layer, reads it back and maps what was read: its pixels until the read-back
     /// buffer is unmapped (by the caller).
@@ -89,6 +127,10 @@ private:
     core::result<void> upload(const void* data, std::uint32_t size, SDL_GPUBuffer* buffer,
                               SDL_GPUTexture* texture = nullptr, std::uint32_t w = 0,
                               std::uint32_t h = 0);
+    /// The same with the copying left to `record`, from the transfer buffer that holds `data`.
+    core::result<void> upload(
+        const void* data, std::uint32_t size,
+        const std::function<void(SDL_GPUCopyPass*, SDL_GPUTransferBuffer*)>& record);
     /// Makes the layer's targets and read-back buffer for a size, keeping them for the next.
     core::result<void> size_layer(int width, int height);
     /// Says the device failed at `what` (a command buffer, a submission), and keeps it from
@@ -145,6 +187,17 @@ private:
     SDL_GPUGraphicsPipeline* ball_ = nullptr;              ///< the same three for a ball
     SDL_GPUGraphicsPipeline* ball_kept_ = nullptr;         ///< (`gpu_draw::ball`)
     SDL_GPUGraphicsPipeline* ball_mirrored_ = nullptr;
+    /// The same three of each sort for what has a pattern or a marking, and what those are looked
+    /// up with: smoothly, between a picture's smaller copies too.
+    bool patterned_tried_ = false;
+    three_pipelines patterned_, patterned_ball_;
+    mutable bool patterned_sunlit_tried_ = false;
+    mutable three_pipelines patterned_sunlit_;
+    SDL_GPUSampler* pattern_sampler_ = nullptr; ///< repeated
+    SDL_GPUSampler* mark_sampler_ = nullptr;    ///< held to its edge
+    static constexpr int none_yet = -1, being_made = -2;
+    int no_round_ = none_yet; ///< a round pattern that changes nothing, bound where there is none
+    std::map<int, kept_pattern> patterns_;
     SDL_GPUSampler* sampler_ = nullptr;
     SDL_GPUTexture* white_ = nullptr;
     SDL_GPUTextureFormat depth_format_ = SDL_GPU_TEXTUREFORMAT_D16_UNORM;

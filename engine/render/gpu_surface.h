@@ -5,6 +5,7 @@
 
 #include "content/content.h"
 #include "core/error.h"
+#include "render/pattern.h"
 #include "render/renderer.h"
 #include "render/sun.h"
 
@@ -20,11 +21,25 @@
 
 namespace starspeed::render {
 
-/// One point of a mesh: where it is, which way its surface faces, and where on its picture.
+/// One point of a mesh: where it is, which way its surface faces, where on its picture (or on the
+/// marking its face has), and where on the pattern laid on it.
 struct gpu_vertex {
     float x = 0, y = 0, z = 0;
     float nx = 0, ny = 0, nz = 1;
     float u = 0, v = 0;
+    float s = 0, t = 0;
+};
+
+/// What is laid on the surface of a mesh drawn (see pattern.h): numbers of patterns as
+/// `upload_pattern` gave them, or -1.
+struct gpu_laid {
+    int pattern = -1;
+    int mark = -1; ///< looked up at the points' `u` and `v`, in place of the mesh's own picture
+    pattern_lay lay = pattern_lay::faces;
+    float strength = 0;   ///< how far a detail pattern goes at the most
+    float mark_share = 1; ///< how much of the marking shows
+    float lowest = 0;     ///< the lowest place on a colour run it darkens a lit face to
+    bool any() const { return pattern >= 0 || mark >= 0; }
 };
 
 /// One mesh to draw in a layer.
@@ -35,7 +50,7 @@ struct gpu_draw {
     /// far, the greater kept).
     std::array<float, 16> clip{};
     /// How much nearer its faces turned to `eye` (in model space) are tested, in the depth kept
-    /// (0: none is). `eye` is given where `raise` or `shine` is above 0.
+    /// (0: none is). `eye` is given where `raise` or `shine` is above 0, and with a sun's pattern.
     float raise = 0;
     std::array<float, 3> eye{};
     /// Which faces are left out. 0: none. Else those turned away, taking a face whose corners
@@ -67,6 +82,7 @@ struct gpu_draw {
     std::shared_ptr<const lamp_set> lamps;
     float shine = 0;     ///< how much it catches their light, 0 to 1 (only a draw with `sun`)
     float sun_share = 1; ///< how much of the sun reaches the whole body (a world may hide it)
+    gpu_laid laid; ///< its pattern and marking (none: drawn exactly as without them)
 };
 
 /// How a lamp's glow is drawn: three discs about the lamp's middle, outermost first, each laying
@@ -172,6 +188,13 @@ public:
                                           std::span<const std::uint32_t> indices) = 0;
     /// Keeps an RGBA picture on the device. Returns its number.
     virtual core::result<int> upload_texture(const content::image& rgba) = 0;
+    /// Keeps a pattern with its smaller copies on the device. Returns its number. A device that
+    /// draws none refuses it, and what would wear it is drawn without.
+    virtual core::result<int> upload_pattern(const pattern& laid) {
+        (void)laid;
+        return core::fail(core::errc::unsupported, "gpu: this device draws no patterns");
+    }
+    virtual void release_pattern(int laid) { (void)laid; }
     virtual void release_mesh(int mesh) = 0;
     virtual void release_texture(int texture) = 0;
 

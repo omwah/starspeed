@@ -3,11 +3,14 @@
 /// worked out in. The GPU painter's `mesh.frag` follows the same order:
 ///
 ///   1. the light amount: how far the face is turned to the light;
-///   2. the colour: the base colour lit by that amount, or the step of the colour run it picks.
+///      Shadows and lamps are in it;
+///   2. the colour: the base colour lit by that amount, or the step of the colour run it picks;
+///   3. a pattern: the colour made a little lighter or darker, or moved towards the next step of
+///      the run (see pattern.h);
+///   4. a marking over it, in the same light;
+///   5. shine.
 ///
-/// (A lamp's glow is laid over the finished picture afterwards.) What is added later has its place
-/// in this order: shadows and lamps in the light amount, then a pattern and a marking over the
-/// colour, then shine, then the glows.
+/// (A lamp's glow is laid over the finished picture afterwards.)
 
 #include <algorithm>
 #include <array>
@@ -37,7 +40,8 @@ struct surface {
     std::vector<std::array<std::uint8_t, 3>> run;
     /// A lamp: drawn at full brightness, and given a soft glow by the painters.
     bool lamp = false;
-    /// It gives light itself (a sun), so that nothing shades it. No painter reads it yet.
+    /// It gives light itself (a sun): no lamp or shadow falls on it. Only a surface with a pattern
+    /// laid as a sun's says so.
     bool gives_light = false;
     /// How much it catches the light, 0 (dull) to 1: hard glints of the sun and of lamps, drawn by the
     /// GPU painter alone and only where the view is lit by them (`view3d::shine`).

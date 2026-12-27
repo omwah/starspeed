@@ -6,6 +6,12 @@
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
 layout(location = 2) in vec2 uv;
+#ifdef PATTERNED
+layout(location = 3) in vec2 on_pattern;
+
+layout(location = 7) out vec2 out_on_pattern;
+layout(location = 8) out vec3 out_in_model;
+#endif
 
 layout(location = 0) out vec2 out_uv;
 layout(location = 1) out float out_shade;
@@ -22,6 +28,10 @@ void main() {
     if (raised.w > 0.0 && dot(normal, raised.xyz - position) >= 0.0)
         gl_Position.z += raised.w * gl_Position.w;
     out_uv = uv;
+#ifdef PATTERNED
+    out_on_pattern = on_pattern;
+    out_in_model = position;
+#endif
     out_towards = dot(normal, light.xyz);
     out_shade = light.w + max(out_towards, 0.0);
 }
