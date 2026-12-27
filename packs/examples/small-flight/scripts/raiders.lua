@@ -13,8 +13,10 @@ local PHASE_FIGHT = 2   -- the fight's phase once shots may be exchanged
 -- for each working part of the courier's fourth bay, so with the courier as fitted (four coils, 350) one hit destroys a
 -- raider, and so does one from a ship with only two coils (250).
 local ships, fleets = starspeed.fleet_ships("raiders")
-local RAIDER = ships.raider
-local GUN = RAIDER.weapons.bolt
+local RAIDER = ships.raider or error("rules/fleet_ships.json: \"raiders\" needs a ship named \"raider\", because "
+  .. "scripts/raiders.lua flies it. Put it back under \"ships\".")
+local GUN = RAIDER.weapons.bolt or error("rules/fleet_ships.json: the ship \"raider\" of \"raiders\" needs a weapon named "
+  .. "\"bolt\", because scripts/raiders.lua fires it. Put it back under \"weapons\".")
 -- How near a raider comes to the courier before it stops. It is a gap, as the gun's reach is: the distance between the
 -- two ships less their two radii (`fight.aim_at` tells it), so a stand-off of 250 is 666 units centre to centre.
 local STAND_OFF = 250
@@ -44,11 +46,11 @@ starspeed.species_maker("raider_wing", {
   end,
 
   -- `level` is 0 to 3: how big a fleet. The file has two fleets, a small one of two raiders and a larger one of three,
-  -- and a level past the last takes the last. They start ahead of the
+  -- a level past the last takes the last, and one below 0 the first. They start ahead of the
   -- courier on lines that run a few units off its nose (the courier's lance goes straight ahead and the raiders hold
   -- their stand-off on those lines, so that a pilot who does no more than fire hits them: see the README).
   spawn = function(_, level)
-    for _, ship in ipairs(fleets[math.min(level + 1, #fleets)]) do
+    for _, ship in ipairs(fleets[math.max(1, math.min(level + 1, #fleets))]) do
       raider_at(ship.place[1], ship.place[2], ship.place[3], ship.heading, ship.pitch)
     end
   end,

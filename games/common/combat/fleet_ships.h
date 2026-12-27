@@ -65,6 +65,17 @@ struct fleet_ships {
     friend bool operator==(const fleet_ships&, const fleet_ships&) = default;
 };
 
+/// The engines of a kind of ship as a fight has them.
+struct flown_engines {
+    int top_speed = 0, accel = 0;
+    friend bool operator==(const flown_engines&, const flown_engines&) = default;
+};
+
+/// The top speed and acceleration of `ship` at the percent of all ships (`ship_speed_percent`) and
+/// then at the pace, as a script flies it: a top speed cut at 32767 takes the acceleration down
+/// with it, so that the time to reach it stays, and engines that push at all push by 1 or more.
+flown_engines engines_at(const fleet_ship_kind& ship, int ship_percent, int pace);
+
 /// What is wrong with the fleets of a people whose script can set up `kinds`, one sentence each: a
 /// kind it does not know, or more of one than it takes. Empty: nothing.
 std::vector<std::string> fleets_beyond(const fleet_people& people,

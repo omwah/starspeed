@@ -76,13 +76,21 @@ TEST(long_ebb_encounter_check, a_fleet_its_script_cannot_lead_is_refused) {
     const std::string one = R"({"kind": "hammer", "place": [0, 9000, 0]},)";
     const auto at = text.find(one);
     ASSERT_NE(at, std::string::npos);
-    std::ofstream(file) << text.insert(at, one);
+    text.insert(at, one);
+    const std::string spark = "\"model\": 257";
+    ASSERT_NE(text.find(spark), std::string::npos);
+    std::ofstream(file) << text.replace(text.find(spark), spark.size(), "\"model\": 300");
     std::string all;
     for (const auto& p : starspeed::tools::pack::check_pack(pack))
         all += starspeed::tools::pack::format(p) + "\n";
     EXPECT_NE(all.find("rules/fleet_ships.json: peoples.orrow.fleets: Fleet 2 has 2 ships of the "
                        "kind hammer"),
               std::string::npos)
+        << all;
+    EXPECT_NE(
+        all.find("rules/fleet_ships.json: peoples.orrow.ships: The model of the ship spark is "
+                 "300, and models/fleet.hammers.json has no such model."),
+        std::string::npos)
         << all;
 }
 

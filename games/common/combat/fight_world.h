@@ -9,6 +9,7 @@
 /// Angles are in 16-bit units of a turn (65536 to the turn) so that they read like the numbers the
 /// species' scripts use. Per-mille numbers are thousandths.
 #include <cstdint>
+#include <span>
 
 namespace starspeed::games::combat {
 
@@ -488,12 +489,22 @@ struct fight_world {
     int craft_thruster_top = 0;
 
     /// Which numbers the game gave in its file (the loader's concern): one bit each, in the order
-    /// of the loader's table (`game_data_files.cpp`, which is not the struct's), the first 64 in
+    /// of `fight_world_fields()` (which is not the struct's), the first 64 in
     /// `given` and those after them in `given_more` (its bit 0 is the 65th).
     std::uint64_t given = 0;
     std::uint64_t given_more = 0;
 
     friend bool operator==(const fight_world&, const fight_world&) = default;
 };
+
+/// One of the numbers as a file gives it: its name, where it is kept, and its range.
+struct fight_world_field {
+    const char* key;
+    int fight_world::* member;
+    int least, most;
+};
+
+/// Every number a file may give.
+std::span<const fight_world_field> fight_world_fields();
 
 } // namespace starspeed::games::combat

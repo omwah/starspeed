@@ -4,6 +4,11 @@
 #include "studio/core/data_fields.h"
 #include "studio/core/json_edit.h"
 
+#include <charconv>
+#include <optional>
+#include <string_view>
+#include <utility>
+
 namespace starspeed::studio {
 
 using json = nlohmann::ordered_json;
@@ -22,6 +27,84 @@ json pace_shown(const held_game& game) {
             {"file", "rules/fight_world.json"}};
 }
 
+namespace {
+
+template <class Whole, class Fields>
+std::optional<int> number_of(const Whole& whole, const Fields& fields, std::string_view name) {
+    for (const auto& field : fields)
+        if (field.key == name)
+            return whole.*field.member;
+    return std::nullopt;
+}
+
+/// A number of a kind of launched craft as the fight takes it; none for what is no number, and for
+/// where it starts (a place that depends on the fight).
+std::optional<int> craft_number(const held_game& game, std::string_view at) {
+    const auto& all = game.data().fight_shape.launch_types;
+    std::size_t index = 0;
+    const auto [end, error] = std::from_chars(at.data(), at.data() + at.size(), index);
+    if (error != std::errc{} || end == at.data() + at.size() || *end != '/' || index >= all.size())
+        return std::nullopt;
+    const std::string_view name(end + 1, at.data() + at.size());
+    const auto& craft = all[index];
+    // (What a craft does not say of itself is the fight's.)
+    if (name == "turn_rate")
+        return craft.turn_rate > 0 ? craft.turn_rate : game.data().fight_numbers.missile_turn_rate;
+    if (name == "missile_mass")
+        return craft.missile_mass > 0 ? craft.missile_mass : game.data().fight_world.missile_mass;
+    if (name == "top_speed")
+        return craft.top_speed > 0 ? craft.top_speed : craft.speed;
+    if (name == "model")
+        return craft.model >= 0 ? craft.model : (craft.damage > 0 ? 2 : 0);
+    using games::combat::launch_type;
+    static constexpr std::pair<std::string_view, int launch_type::*> numbers[] = {
+        {"damage", &launch_type::damage},
+        {"parts", &launch_type::parts},
+        {"guidance", &launch_type::guidance},
+        {"speed", &launch_type::speed},
+        {"accel", &launch_type::accel},
+        {"turn_gain", &launch_type::turn_gain},
+        {"steer_after", &launch_type::steer_after},
+        {"eject_speed", &launch_type::eject_speed},
+        {"eject_frames", &launch_type::eject_frames},
+        {"eject_release_frames", &launch_type::eject_release_frames}};
+    for (const auto& [called, member] : numbers)
+        if (called == name)
+            return craft.*member;
+    return std::nullopt;
+}
+
+/// The number the game has for a value its file leaves out.
+std::optional<int> number_in_game(const held_game& game, const named_value& value) {
+    const auto& data = game.data();
+    if (value.file == "rules/fight.json")
+        return number_of(data.fight_numbers, games::combat::fight_number_fields(), value.at);
+    if (value.file == "rules/fight_world.json")
+        return number_of(data.fight_world, games::combat::fight_world_fields(), value.at);
+    if (value.file == "rules/numbers.json") {
+        if (value.at == "tank")
+            return data.numbers.tank;
+        if (value.at == "craft_store")
+            return data.numbers.craft_store;
+        if (value.at == "starting_pods")
+            return data.numbers.starting_pods;
+    }
+    if (value.file == "rules/ship.json" && data.ship.hull) {
+        if (value.at == "hull/points_per_percent")
+            return data.ship.hull->points_per_percent;
+        if (value.at == "hull/low")
+            return data.ship.hull->low;
+        if (value.at == "hull/plating_percent")
+            return data.ship.hull->plating_percent;
+    }
+    constexpr std::string_view craft = "launch_types/";
+    if (value.file == "rules/fight_shape.json" && value.at.starts_with(craft))
+        return craft_number(game, std::string_view(value.at).substr(craft.size()));
+    return std::nullopt;
+}
+
+} // namespace
+
 json value_shown(const held_game& game, const named_value& value) {
     json out;
     const auto text = game.texts->find(value.file);
@@ -29,8 +112,9 @@ json value_shown(const held_game& game, const named_value& value) {
         text == game.texts->end() ? json::object() : json::parse(text->second, nullptr, false);
     const auto field = data_field_at(value.file, doc, value.at);
     if (field) {
-        // (Left out of the file, it is what the game's readers take it for.)
-        out["value"] = field->there ? field->value : field->usual;
+        // (Left out of the file, it is what the game takes it for.)
+        const auto held = field->there ? std::nullopt : number_in_game(game, value);
+        out["value"] = field->there ? field->value : (held ? json(*held) : field->usual);
         out["there"] = field->there;
         if (!field->meaning.empty())
             out["meaning"] = field->meaning;

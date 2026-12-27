@@ -11,6 +11,7 @@
 #include "games/builtin_modules.h"
 #include "games/common/benchmark/run.h"
 #include "games/common/benchmark/sequence_json.h"
+#include "games/common/campaign/fleet_models.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/subsystem.h"
 #include "games/common/combat/fleet_ships.h"
@@ -940,7 +941,8 @@ private:
     }
 
     /// The fleets of `rules/fleet_ships.json`: each holds only kinds of ship the people's script
-    /// can set up, and no more of one than the script takes.
+    /// can set up, and no more of one than the script takes. And the models of its ships and
+    /// weapons: each is in the list it is drawn from.
     void check_fleets() {
         if (!manifest_ || !fs::is_regular_file(dir_ / games::common::fleet_ships_file))
             return;
@@ -950,6 +952,11 @@ private:
         note_species_ships(*game);
         const std::string file(games::common::fleet_ships_file);
         for (const auto& [name, people] : game->data().fleet_ships.peoples) {
+            const auto* const traits = game->data().traits(game->data().species_of(name));
+            if (traits)
+                for (const auto& wrong :
+                     games::common::models_beyond(people, *traits, game_content()))
+                    add(file, "peoples." + name + ".ships", wrong);
             const auto known = species_kinds_.find(name);
             if (known == species_kinds_.end())
                 continue; // (its script does not say what it can set up)

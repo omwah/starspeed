@@ -125,6 +125,22 @@ TEST(ship_engines, the_power_makes_the_top_speed_and_the_thrust) {
     EXPECT_EQ(combat::engines_thrust(world, 90, 100), 0);
 }
 
+// (The two steps the scripts take: a top speed past the most takes the engines down with it, and
+// engines that push at all push by 1.)
+TEST(fleet_ships, the_engines_as_flown_keep_within_their_limits) {
+    combat::fleet_ship_kind ship;
+    ship.top_speed = 120, ship.accel = 1;
+    EXPECT_EQ(combat::engines_at(ship, 100, 200), (combat::flown_engines{240, 2}));
+    EXPECT_EQ(combat::engines_at(ship, 100, 50), (combat::flown_engines{60, 1}));
+    EXPECT_EQ(combat::engines_at(ship, 1, 100), (combat::flown_engines{1, 1}));
+    ship.top_speed = 20000, ship.accel = 1000;
+    EXPECT_EQ(combat::engines_at(ship, 100, 200), (combat::flown_engines{32767, 1638}));
+    ship.top_speed = 0, ship.accel = 2000;
+    EXPECT_EQ(combat::engines_at(ship, 5000, 400), (combat::flown_engines{0, 32767}));
+    ship.accel = 0;
+    EXPECT_EQ(combat::engines_at(ship, 5000, 400), (combat::flown_engines{0, 0}));
+}
+
 TEST(fleet_ships, the_long_ebbs_and_small_flights_files_read) {
     for (const char* const pack : {"games/long_ebb", "packs/examples/small-flight"}) {
         std::ifstream in(fs::path(STARSPEED_SOURCE_DIR) / pack / common::fleet_ships_file,

@@ -29,7 +29,7 @@
           "additionalProperties": {"$ref": "#/$defs/ship"}
         },
         "fleets": {
-          "description": "The fleets by size, the smallest first: one to four. A fight larger than the last one has the last one's ships.",
+          "description": "The fleets by size, the smallest first: one to four. Journeys meet only the first two, the small and the full one. A fight larger than the last one has the last one's ships.",
           "type": "array",
           "minItems": 1,
           "maxItems": 4,

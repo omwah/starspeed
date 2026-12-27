@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/combat/fleet_ships.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
@@ -16,7 +17,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <functional>
 #include <gtest/gtest.h>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -657,4 +660,152 @@ TEST(long_ebb_fights, the_hornet_firing_for_seconds_does_not_spin) {
     game.walk->feed(key("key:return", false));
     EXPECT_GT(most_bodies, before) << "it fired";
     EXPECT_EQ(most, 0) << "firing does not spin the hornet";
+}
+
+namespace {
+
+using fleet_file = nlohmann::json;
+
+/// The run reads a copy of the game as its pack, with `change` made to the ships of its peoples.
+void with_fleet_file(long_ebb_run& run, const char* name,
+                     const std::function<void(fleet_file&)>& change) {
+    const auto dir = fresh_dir(name);
+    std::filesystem::copy(game_dir, dir, std::filesystem::copy_options::recursive);
+    auto ships = fleet_file::parse(std::ifstream(game_dir + "/rules/fleet_ships.json"));
+    change(ships["peoples"]);
+    std::ofstream(dir / "rules/fleet_ships.json", std::ios::trunc) << ships.dump();
+    auto source = vfs::directory_source::open(dir.string());
+    ASSERT_TRUE(source);
+    run.files = vfs::vfs{};
+    run.files.mount("pack", std::move(*source));
+}
+
+/// `change` made to every kind of ship of every people.
+std::function<void(fleet_file&)> every_ship(std::function<void(fleet_file&)> change) {
+    return [change = std::move(change)](fleet_file& peoples) {
+        for (auto& people : peoples)
+            for (auto& ship : people["ships"])
+                change(ship);
+    };
+}
+
+} // namespace
+
+// (A ship faster than its bolts has no place to aim at that they meet: what it aims at grows with
+// every guess. Whatever the file may hold, the script flies on, and the ships are as fast as the
+// studio says.)
+TEST(long_ebb_fights, ships_and_weapons_at_the_limits_of_the_file_do_not_stop_the_script) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto slow_weapons = [](fleet_file& ship) {
+        if (ship.contains("weapons"))
+            for (auto& weapon : ship["weapons"])
+                weapon["speed"] = 1;
+    };
+    const auto fast = [](fleet_file& ship) { ship["top_speed"] = 32767, ship["accel"] = 2000; };
+    const struct {
+        const char* name;
+        std::function<void(fleet_file&)> change;
+        int pace, ship_speed;
+    } cases[] = {{"slow_weapons", every_ship(slow_weapons), 200, 100},
+                 {"fast_ships", every_ship(fast), 200, 100},
+                 {"both", every_ship([&](fleet_file& s) { slow_weapons(s), fast(s); }), 400, 5000},
+                 {"fast_shots",
+                  [&](fleet_file& peoples) {
+                      every_ship([&](fleet_file& ship) {
+                          fast(ship);
+                          ship["turn_rate"] = 32767;
+                          if (ship.contains("weapons"))
+                              for (auto& weapon : ship["weapons"])
+                                  weapon.update({{"speed", 32767},
+                                                 {"reach", 32767},
+                                                 {"cooldown", 0},
+                                                 {"life", 32767},
+                                                 {"damage", 1}});
+                      })(peoples);
+                      // (As far off as a ship can start, which is by the edge of the world.)
+                      for (auto& people : peoples)
+                          for (auto& fleet : people["fleets"])
+                              fleet[0]["place"] = {-1000000, 1000000, 1000000};
+                  },
+                  400, 5000}};
+    for (const auto& one : cases)
+        for (int species = 2; species <= 4; ++species)
+            for (int level = 0; level <= 1; ++level) {
+                SCOPED_TRACE(std::string(one.name) + ", species " + std::to_string(species) +
+                             ", level " + std::to_string(level));
+                fight_game game("starspeed_long_ebb_fights_limits");
+                with_fleet_file(game.run, "starspeed_long_ebb_fights_limits_pack", one.change);
+                game.run.pace = one.pace;
+                game.run.change_fight_world = [&](games::combat::fight_world& world) {
+                    world.ship_speed_percent = one.ship_speed;
+                };
+                testing::internal::CaptureStderr();
+                const auto begun = game.begin();
+                auto* const screen = begun ? game.fight(species, level, false, 1) : nullptr;
+                std::vector<games::combat::flown_engines> flown;
+                if (screen)
+                    for (const auto& body : wide_world_of(*screen).bodies)
+                        if (body.category == 5 && body.owner == species)
+                            flown.push_back({body.top_speed, body.accel});
+                if (screen)
+                    game.walk->run_ticks(1500);
+                const auto errors = testing::internal::GetCapturedStderr();
+                ASSERT_TRUE(begun);
+                ASSERT_NE(screen, nullptr);
+                EXPECT_EQ(errors.find("switched off"), std::string::npos) << errors;
+                const auto& data = game.run.host->data();
+                const auto& people = data.fleet_ships.peoples.at(data.traits(species)->name);
+                const auto& fleet =
+                    people.fleets[static_cast<std::size_t>(level) % people.fleets.size()];
+                ASSERT_EQ(flown.size(), fleet.size());
+                for (std::size_t i = 0; i < fleet.size(); ++i)
+                    EXPECT_EQ(flown[i],
+                              games::combat::engines_at(people.ships.at(fleet[i].kind),
+                                                        people.paced ? one.ship_speed : 100,
+                                                        people.paced ? one.pace : 100));
+            }
+}
+
+TEST(long_ebb_fights, a_level_below_the_first_has_the_first_fleet) {
+    SKIP_WITHOUT_LARGE_FILES();
+    fight_game game("starspeed_long_ebb_fights_level");
+    testing::internal::CaptureStderr();
+    const auto begun = game.begin();
+    auto* const screen = begun ? game.fight(3, -1, false, 60) : nullptr;
+    const auto errors = testing::internal::GetCapturedStderr();
+    ASSERT_TRUE(begun);
+    ASSERT_NE(screen, nullptr);
+    EXPECT_EQ(errors.find("switched off"), std::string::npos) << errors;
+    int ships = 0;
+    for (const auto& body : wide_world_of(*screen).bodies)
+        ships += body.category == 5 && body.owner == 3 ? 1 : 0;
+    EXPECT_EQ(ships, 2);
+}
+
+TEST(long_ebb_fights, a_ship_or_a_weapon_the_script_needs_is_named_when_it_is_not_there) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto told = [](const std::function<void(fleet_file&)>& change) {
+        fight_game game("starspeed_long_ebb_fights_missing");
+        with_fleet_file(game.run, "starspeed_long_ebb_fights_missing_pack", change);
+        testing::internal::CaptureStderr();
+        const auto started = game.run.start();
+        return testing::internal::GetCapturedStderr() + started.message();
+    };
+    const auto weapon = told([](fleet_file& peoples) {
+        auto& weapons = peoples["orrow"]["ships"]["spark"]["weapons"];
+        weapons["lamp"] = weapons["light"];
+        weapons.erase("light");
+    });
+    EXPECT_NE(weapon.find("the ship \"spark\" of \"orrow\" needs a weapon named \"light\""),
+              std::string::npos)
+        << weapon;
+    const auto ship = told([](fleet_file& peoples) {
+        auto& sesh = peoples["sesh"];
+        sesh["ships"]["raft"] = sesh["ships"]["skiff"];
+        sesh["ships"].erase("skiff");
+        for (auto& fleet : sesh["fleets"])
+            for (auto& one : fleet)
+                one["kind"] = "raft";
+    });
+    EXPECT_NE(ship.find("\"sesh\" needs a ship named \"skiff\""), std::string::npos) << ship;
 }

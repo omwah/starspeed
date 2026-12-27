@@ -1,10 +1,24 @@
 #include "games/common/combat/fleet_ships.h"
 
+#include "games/common/combat/fight_pace.h"
 #include "games/common/combat/placed_ship.h"
 
 #include <algorithm>
 
 namespace starspeed::games::combat {
+
+flown_engines engines_at(const fleet_ship_kind& ship, int ship_percent, int pace) {
+    constexpr int fastest = 32767;
+    long long top = at_pace(at_pace(ship.top_speed, ship_percent), pace),
+              accel = at_pace(at_pace(ship.accel, ship_percent), pace);
+    if (top > fastest) {
+        accel = accel * fastest / top;
+        top = fastest;
+    }
+    if (ship.accel > 0)
+        accel = std::clamp<long long>(accel, 1, fastest);
+    return {static_cast<int>(top), static_cast<int>(accel)};
+}
 
 std::vector<std::string> fleets_beyond(const fleet_people& people,
                                        std::span<const fleet_kind> kinds) {

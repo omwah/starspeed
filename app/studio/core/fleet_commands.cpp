@@ -1,6 +1,7 @@
 // The studio's commands for the ships of the peoples a game fights and for their fleets, all named
 // `fleet.`: rules/fleet_ships.json. See commands.h.
 
+#include "games/common/campaign/fleet_models.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/combat/placed_ship.h"
 #include "games/common/hooks/fight_rules.h"
@@ -30,6 +31,9 @@ using games::combat::fleet_weapon;
 constexpr const char* ships_file = "rules/fleet_ships.json";
 constexpr int fastest = 32767;
 constexpr int most_fleets = 4;
+/// A fleet met on a journey is of level 0 or 1.
+constexpr std::size_t journey_fleets = 2;
+constexpr const char* journeys_words = "Journeys meet only the first two fleets, small and full.";
 
 std::unexpected<core::error> refuse(std::string why) {
     return core::fail(core::errc::invalid, std::move(why));
@@ -45,8 +49,8 @@ struct pace_of_people {
         ships = game.data().fight_world.ship_speed_percent;
         pace = game.data().fight_world.pace_percent;
     }
-    int ship_speed(int value) const {
-        return std::min(at_pace(at_pace(value, ships), pace), fastest);
+    games::combat::flown_engines engines(const fleet_ship_kind& ship) const {
+        return games::combat::engines_at(ship, ships, pace);
     }
     int distance(int value) const { return at_pace(value, pace); }
     /// How fast a weapon's shot flies: its own speed, or the fights'.
@@ -114,7 +118,7 @@ json shown_weapon(const held_game& game, const pace_of_people& pace, const fleet
 
 json shown_ship(const held_game& game, const fleet_people& people, const fleet_ship_kind& ship) {
     const pace_of_people pace(game, people);
-    const int top = pace.ship_speed(ship.top_speed), accel = pace.ship_speed(ship.accel);
+    const auto [top, accel] = pace.engines(ship);
     json as_flown{{"top_speed", top}, {"accel", accel}};
     if (accel > 0)
         as_flown["frames_to_top_speed"] = (top + accel - 1) / accel;
@@ -215,6 +219,8 @@ result show_fleet(studio_session& on, const std::string&, const json& args) {
              : "The script takes speeds, distances and starting places as they are written, "
                "whatever the pace of the fights is.",
          "A fight larger than the last fleet has the ships of the last fleet."});
+    if (people->ships->fleets.size() > journey_fleets)
+        out["says"].push_back(journeys_words);
     return out;
 }
 
@@ -243,7 +249,7 @@ void say_who_is_faster(data_edit& to, const held_game& before, const held_game& 
     constexpr std::array<measure, 2> measures{
         {{"flies faster than",
           [](const held_game& game, const fleet_people& p, const fleet_ship_kind& ship) {
-              return pace_of_people(game, p).ship_speed(ship.top_speed);
+              return pace_of_people(game, p).engines(ship).top_speed;
           }},
          {"turns faster than", [](const held_game&, const fleet_people&,
                                   const fleet_ship_kind& ship) { return ship.turn_rate; }}}};
@@ -271,6 +277,18 @@ void say_who_is_faster(data_edit& to, const held_game& before, const held_game& 
                            with_article(kind) + ".");
             }
         }
+}
+
+/// What is wrong with a model of `changed`, the people's ships as they are to be, that was not
+/// wrong with them before.
+std::optional<std::string> new_wrong_model(const held_game& game, const people_asked& people,
+                                           const fleet_people& changed) {
+    const auto& traits = *game.data().traits(people.number);
+    const auto before = games::common::models_beyond(*people.ships, traits, *game.content);
+    for (const auto& wrong : games::common::models_beyond(changed, traits, *game.content))
+        if (std::ranges::find(before, wrong) == before.end())
+            return wrong;
+    return std::nullopt;
 }
 
 result set_fleet_ship(studio_session& on, const std::string& command, const json& args) {
@@ -306,6 +324,17 @@ result set_fleet_ship(studio_session& on, const std::string& command, const json
         if (const auto ok = set_named(edit, *game, *found, now); !ok)
             return std::unexpected(ok.error());
     }
+    auto changed = *people->ships;
+    for (const auto& [name, now] : args["values"].items()) {
+        auto& ship = changed.ships.at(kind);
+        const auto dot = name.find('.');
+        if (name == "model")
+            ship.model = now.get<int>();
+        else if (dot != std::string::npos && name.substr(dot) == ".model")
+            ship.weapons.at(name.substr(0, dot)).model = now.get<int>();
+    }
+    if (const auto wrong = new_wrong_model(*game, *people, changed))
+        return refuse(*wrong + " Nothing was written.");
     return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
         const auto& its = after.data().fleet_ships.peoples.at(people->name);
         const auto& ship = its.ships.at(kind);
@@ -317,9 +346,16 @@ result set_fleet_ship(studio_session& on, const std::string& command, const json
         };
         const auto& given = args["values"];
         if (given.contains("top_speed"))
-            flown_as("top speed", ship.top_speed, pace.ship_speed(ship.top_speed));
+            flown_as("top speed", ship.top_speed, pace.engines(ship).top_speed);
         if (given.contains("accel"))
-            flown_as("acceleration", ship.accel, pace.ship_speed(ship.accel));
+            flown_as("acceleration", ship.accel, pace.engines(ship).accel);
+        const int pushed = people->ships->ships.at(kind).accel;
+        if (pushed > 0 && ship.accel == 0)
+            to.say("The " + kind +
+                   " no longer flies by thrust, because its accel is 0. It keeps the speed it "
+                   "starts with, unless the pack's script changes it.");
+        else if (pushed == 0 && ship.accel > 0)
+            to.say("The " + kind + " now flies by thrust. It had no accel before.");
         for (const auto& [called, weapon] : ship.weapons) {
             if (given.contains(called + ".reach"))
                 flown_as("reach of the weapon " + called, weapon.reach,
@@ -338,7 +374,8 @@ result set_fleet_ship(studio_session& on, const std::string& command, const json
     });
 }
 
-/// The fleet that the argument `size` names, from 0; one more than there are is a new one.
+/// The fleet that the argument `size` names, from 0; one more than there are is a new one. A full
+/// fleet is the second, the one a journey can meet besides the small one.
 core::result<std::size_t> size_asked(const held_game& game, const people_asked& people,
                                      const json& size) {
     const auto count = people.ships->fleets.size();
@@ -346,7 +383,7 @@ core::result<std::size_t> size_asked(const held_game& game, const people_asked& 
     if (size == "small")
         return std::size_t{0};
     if (size == "full" && count > 1)
-        return count - 1;
+        return std::size_t{1};
     if (whole_from(size, 1, static_cast<long long>(most)))
         return size.get<std::size_t>() - 1;
     std::string how = "The size must be small, " + std::string(count > 1 ? "full, " : "") +
@@ -437,6 +474,14 @@ result set_fleet_ships(studio_session& on, const std::string& command, const jso
                         "Fleet " + std::to_string(*index + 1));
             return refuse(why + " Nothing was written.");
         }
+    {
+        auto changed = *people->ships;
+        if (*index == changed.fleets.size())
+            changed.fleets.emplace_back();
+        changed.fleets[*index] = fleet;
+        if (const auto wrong = new_wrong_model(*game, *people, changed))
+            return refuse(*wrong + " Nothing was written.");
+    }
     data_edit edit(on);
     const std::string list = "peoples/" + place_part(people->name) + "/fleets";
     const bool added = *index == people->ships->fleets.size();
@@ -473,6 +518,9 @@ result set_fleet_ships(studio_session& on, const std::string& command, const jso
         else if (*index + 1 == its.fleets.size())
             to.say("Every fight with the " + people_words(after, people->number) + " of size " +
                    std::to_string(*index + 1) + " or larger has these ships.");
+        if (*index >= journey_fleets)
+            to.say(journeys_words + (" Fleet " + std::to_string(*index + 1)) +
+                   " comes only in a fight that asks for a larger one, such as a practice fight.");
         if (its.paced && after.data().fight_world.pace_percent != 100)
             to.say("The places are taken at the pace of the fights, " +
                    std::to_string(after.data().fight_world.pace_percent) +
@@ -514,8 +562,8 @@ void add_fleet_commands(std::vector<command>& all) {
          with_data_arguments(
              {people,
               {"size", type::any, true,
-               "small, full, or the fleet's number from 1. One more than there are adds a larger "
-               "fleet"},
+               "small (the first fleet), full (the second), or the fleet's number from 1. One more "
+               "than there are adds a larger fleet. Journeys meet only the first two"},
               {"ships", type::list, true,
                "every ship of the fleet: kind, place (across, ahead and up from the player's "
                "ship), and heading and pitch where they are not 32768 (facing the player) and 0"}}),

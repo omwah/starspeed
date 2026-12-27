@@ -1225,3 +1225,90 @@ TEST(StudioShips, WhatTheGameWouldNotTakeIsRefusedInWords) {
     EXPECT_EQ(preview["changes"][0]["was"], 1100);
     EXPECT_FALSE(on.pack.unsaved());
 }
+
+TEST(StudioShips, AFullFleetIsTheSecondAndJourneysMeetNoLargerOne) {
+    auto on = opened("starspeed_studio_ships_sizes");
+    const auto fleet = [](int ships) {
+        json out = json::array();
+        for (int i = 0; i < ships; ++i)
+            out.push_back({{"kind", "skiff"}, {"place", {3000 * i, 9000, 0}}});
+        return out;
+    };
+    const auto set = [&](const json& size, int ships) {
+        return run(on, "fleet.set_ships",
+                   {{"people", "sesh"}, {"size", size}, {"ships", fleet(ships)}});
+    };
+    const auto journeys = "Journeys meet only the first two fleets, small and full.";
+    EXPECT_FALSE(says(set("full", 4), journeys));
+    EXPECT_FALSE(says(run(on, "fleet.show", {{"people", "sesh"}}), journeys));
+    EXPECT_TRUE(says(set(3, 5), std::string(journeys) + " Fleet 3 comes only in a fight"));
+    EXPECT_TRUE(says(set(3, 6), journeys));
+    // (Full is still the second, now that there is a third.)
+    EXPECT_EQ(set("full", 2)["changes"][0]["at"], "peoples/sesh/fleets/1");
+    const json shown = run(on, "fleet.show", {{"people", "sesh"}});
+    EXPECT_TRUE(says(shown, journeys));
+    EXPECT_EQ(shown["fleets"][1]["ships"].size(), 2u);
+    EXPECT_EQ(shown["fleets"][2]["ships"].size(), 6u);
+}
+
+TEST(StudioShips, AModelTheListDoesNotHaveIsRefused) {
+    auto on = opened("starspeed_studio_ships_models");
+    const auto set = [&](const json& values) {
+        return refused(on, "fleet.set",
+                       {{"people", "orrow"}, {"kind", "spark"}, {"values", values}});
+    };
+    EXPECT_TRUE(has(set({{"model", 258}}),
+                    "The model of the ship spark is 258, and models/fleet.hammers.json has no such "
+                    "model. It has 2 models, so the number must be from 256 to 257."));
+    EXPECT_TRUE(
+        has(set({{"light.model", 26}}),
+            "The model of the weapon light of the ship spark is 26, and models/ships.json"));
+    EXPECT_FALSE(on.pack.unsaved());
+    run(on, "fleet.set",
+        {{"people", "orrow"}, {"kind", "spark"}, {"values", {{"model", 256}, {"hull", 900}}}});
+}
+
+TEST(StudioShips, WhatAFileLeavesOutIsShownAsTheGameHasIt) {
+    auto on = opened("starspeed_studio_ships_left_out", small_flight);
+    const json values = run(on, "ship.show")["values"];
+    for (const auto& [group, all] : values.items())
+        for (const auto& [name, value] : all.items())
+            EXPECT_FALSE(value["value"].is_null()) << group << " " << name;
+    EXPECT_EQ(values["gun"]["gun_speed"]["value"], 300);
+    EXPECT_FALSE(values["gun"]["gun_speed"]["there"].get<bool>());
+    EXPECT_EQ(values["stores"]["craft_store"]["value"], 10);
+    auto ebb = opened("starspeed_studio_ships_left_out_ebb");
+    for (auto* const pack : {&on, &ebb})
+        for (const auto& craft : run(*pack, "craft.show")["craft"])
+            for (const auto& [name, value] : craft["values"].items())
+                if (name != "launch_at") { // (a place under the ship that depends on the craft)
+                    EXPECT_FALSE(value["value"].is_null()) << craft["craft"] << " " << name;
+                }
+    const json dart = run(on, "craft.show")["craft"][0]["values"];
+    EXPECT_EQ(dart["turn_rate"]["value"], 12288) << "missile_turn_rate";
+    EXPECT_EQ(dart["top_speed"]["value"], dart["speed"]["value"]);
+    EXPECT_EQ(dart["model"]["value"], 2);
+}
+
+TEST(StudioShips, EnginesAtTheirLimitsAreShownAsFlown) {
+    auto on = opened("starspeed_studio_ships_engines");
+    const json fast = run(on, "fleet.set",
+                          {{"people", "orrow"},
+                           {"kind", "spark"},
+                           {"values", {{"top_speed", 20000}, {"accel", 1000}}}});
+    EXPECT_TRUE(says(fast, "The acceleration of the spark is 1000, which is 1638 at the pace"));
+    const json flown = run(on, "fleet.show", {{"people", "orrow"}})["ships"]["spark"]["as_flown"];
+    EXPECT_EQ(flown["top_speed"], 32767);
+    EXPECT_EQ(flown["accel"], 1638);
+    EXPECT_EQ(flown["frames_to_top_speed"], 21);
+    const auto thrust = [&](int accel) {
+        return run(on, "fleet.set",
+                   {{"people", "orrow"}, {"kind", "spark"}, {"values", {{"accel", accel}}}});
+    };
+    EXPECT_TRUE(says(thrust(0), "The spark no longer flies by thrust, because its accel is 0."));
+    EXPECT_TRUE(says(thrust(4), "The spark now flies by thrust."));
+    EXPECT_TRUE(says(run(on, "ship.set", {{"values", {{"thrust_accel", 0}}}}),
+                     "A new game's ship no longer flies by thrust, because thrust_accel is 0."));
+    EXPECT_TRUE(says(run(on, "ship.set", {{"values", {{"thrust_accel", 64}}}}),
+                     "A new game's ship now flies by thrust. Its thrust as flown is 128."));
+}

@@ -642,8 +642,9 @@ is as it was: its script has the numbers itself.
 ```
 
 A people is named as in `species.json`. It has one to 16 kinds of ship, and one to four `fleets`, the smallest first, each
-a list of one to 16 ships in the order they are set up. A fight's level is 0 to 3: level 0 has the first fleet, and a level
-past the last fleet has the last one.
+a list of one to 16 ships in the order they are set up. A fight's level is 0 to 3: level 0 has the first fleet, the small
+one, and level 1 the second, the full one. A level past the last fleet has the last one. Journeys meet only these first
+two: a third and a fourth fleet come only in a fight that asks for level 2 or 3, such as a practice fight.
 
 | Of a ship | What it is | Range | Left out |
 |---|---|---|---|
@@ -652,7 +653,7 @@ past the last fleet has the last one.
 | `top_speed` | in speed units | 0 to 32767 | needed |
 | `accel` | the most its engines change its velocity in a frame, in speed units | 0 to 2000 | 0: it does not fly by thrust |
 | `turn_rate` | a frame turns it by at most a fifteenth of this, 65536 to the turn | 0 to 32767 | needed |
-| `model` | 256 is the first model of its people's list, 257 the second | 256 to 511 | needed |
+| `model` | 256 is the first model of its people's list (`models/fleet.<name>.json`), 257 the second; the check refuses one the list does not have | 256 to 511 | needed |
 | `mass`, `hold_mass` | what a bump, a shot and a blast weigh it at, and what its hold on its attitude is reckoned for | 0 to 65535 | 0: its hull; its mass |
 | `weapons` | at most eight, by name: `damage`, `reach` (the gap under which it fires), `cooldown` and `life` (frames), `model` (from the player's side's list), `speed` (0 or left out: `bolt_speed` of `rules/fight.json`) | as the schema says | none |
 
@@ -676,7 +677,7 @@ out as the table above says. It is an error where the game has no such file, or 
 The file is refused, naming the place, for an unknown key, a value out of its range, a people that is not in `species.json`
 and a fleet with a ship that is not among the people's `ships`. Only the pack's own file counts, and a mod cannot change it.
 `starspeed-pack check` also refuses a fleet with a kind the script's `kinds` do not name, or with more of one than its
-`most`. The file is not kept in saved games: a change to it reaches games already begun, at their next fight.
+`most`, and a `model` that is not in the list it is drawn from. The file is not kept in saved games: a change to it reaches games already begun, at their next fight.
 
 ## The ship
 

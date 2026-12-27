@@ -201,6 +201,14 @@ void say_results(data_edit& to, const held_game& before, const held_game& after)
         if (was.contains(name) && was[name] != now)
             to.say("The " + words_of_result(name) + " of a new game's ship is now " +
                    one_line(now) + ". It was " + one_line(was[name]) + ".");
+    // (Told only where the ship flies by thrust.)
+    if (was.contains("thrust") && !is.contains("thrust"))
+        to.say("A new game's ship no longer flies by thrust, because thrust_accel is 0. It flies "
+               "where its nose points, at the speed that is set. Its thrust as flown was " +
+               one_line(was["thrust"]) + ".");
+    else if (is.contains("thrust") && !was.contains("thrust"))
+        to.say("A new game's ship now flies by thrust. Its thrust as flown is " +
+               one_line(is["thrust"]) + ".");
 }
 
 json shown_bays(const held_game& game) {

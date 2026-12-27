@@ -340,7 +340,8 @@ starspeed-studio my-pack craft.set craft=1 values='{"damage": 300}'
 ```
 
 The answer to a change says what the ship's parts then come to, where that is something else than before: its top speed,
-its thrust, the damage of its gun. `comes_to` gives speeds at the [pace of the fights](fight-world.md#the-pace-of-a-fight).
+its thrust, the damage of its gun, and whether it still flies by thrust. A value the file leaves out is shown as the game
+has it, with `there` false. `comes_to` gives speeds at the [pace of the fights](fight-world.md#the-pace-of-a-fight).
 `player_top_speed` of `rules/fight.json` cannot be changed here, because it does not set how fast the ship flies:
 `player_speed_percent` and the ship's power do.
 
@@ -357,7 +358,7 @@ the studio says so and does not change them.
 | `fleet.list` | the peoples, their kinds of ship, and how many of each come in a fleet of each size |
 | `fleet.show people=P` | every number of the ships and their weapons, as written and as flown (`as_flown`), and each fleet's ships with their places |
 | `fleet.set people=P kind=K values={...}` | changes a kind of ship: `hull`, `radius`, `top_speed`, `accel`, `turn_rate`, `model`, `mass`, `hold_mass`, and a weapon's `damage`, `reach`, `cooldown`, `speed`, `life` and `model` with the weapon's name before it, as `heavy.damage` |
-| `fleet.set_ships people=P size=N ships=[...]` | the ships of one fleet: `size` is `small`, `full` or a number from 1, and one more than there are adds a larger fleet. Each ship has `kind` and `place`, and may have `heading` and `pitch` |
+| `fleet.set_ships people=P size=N ships=[...]` | the ships of one fleet: `size` is `small` (the first fleet), `full` (the second) or a number from 1, and one more than there are adds a larger fleet. Each ship has `kind` and `place`, and may have `heading` and `pitch` |
 
 ```
 starspeed-studio my-pack fleet.set people=raiders kind=raider values='{"hull": 150, "bolt.damage": 25}'
@@ -365,8 +366,10 @@ starspeed-studio my-pack fleet.set_ships people=raiders size=small ships='[{"kin
 ```
 
 The answer says how fast a changed speed is flown, and which ship now flies or turns faster than which. It warns of ships
-that start inside each other. A fleet with more of a kind than the pack's script can set up is refused. Games already
-begun take these changes too, at their next fight.
+that start inside each other. Journeys meet only the first two fleets, small and full: a third or a fourth comes only in
+a fight that asks for a larger one, such as a practice fight, and the answer says so. A fleet with more of a kind than the
+pack's script can set up is refused, and so is a model that is not in the list it is drawn from. Games already begun take
+these changes too, at their next fight.
 
 ## Any value of a data file
 

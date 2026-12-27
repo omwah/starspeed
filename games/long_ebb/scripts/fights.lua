@@ -11,7 +11,8 @@
 -- THE NUMBERS. What each kind of ship is (hull, size, speed, engines, turning, model, mass), what its weapons do, and
 -- which ships a fleet has and where they start are in `rules/fleet_ships.json`; how the ships fly and fight is here.
 --
--- A fleet is small (`level` 0: the file's first list of `fleets`) or full (`level` 1 and up: the second). An encounter
+-- A fleet is small (`level` 0: the file's first list of `fleets`) or full (`level` 1 and up: the second, or the file's
+-- third and fourth for the levels 2 and 3, if it has them). An encounter
 -- instead places its ships one by one (`placed`, given each ship's kind, place, heading and pitch); `kinds` names what
 -- can be placed, the most of each a fleet can have, and its size (for the check of overlaps). Places and sizes are the
 -- fight's own units; angles are 65536 to a turn. The ships' sizes are those of their models (`models/fleet.*.json`), and
@@ -58,7 +59,7 @@ local FASTEST = 32767
 local function sped(n) return (n * fight.ship_speed // 100) * fight.pace // 100 end
 
 -- The fleets by the number of their species, as `rules/fleet_ships.json` gives them: `ships`, the numbers of each kind;
--- `starts`, the ships of a small fleet and of a full one; and `paced`, whether the numbers are taken at the fight's pace.
+-- `starts`, the ships of each fleet, the smallest first; and `paced`, whether the numbers are taken at the fight's pace.
 --
 -- Of the ships' numbers: a ship is gone when it has taken twice its `hull` (the tug's lance does 150 a hit with its two
 -- lenses and a shot comes every 0.35 seconds, so a hammer takes some forty-three hits, a skiff seventeen and a spark
@@ -87,13 +88,27 @@ for number, name in pairs({ [2] = "vellid", [3] = "orrow", [4] = "sesh" }) do
       end
     end
   end
-  fleets[number] = { ships = ships, starts = starts, paced = is_paced }
+  fleets[number] = { name = name, ships = ships, starts = starts, paced = is_paced }
+end
+
+-- A kind of ship of a species that the thinking below is written for, which the file must have.
+local function ship_named(species, kind)
+  local fleet = fleets[species]
+  return fleet.ships[kind] or error("rules/fleet_ships.json: \"" .. fleet.name .. "\" needs a ship named \"" .. kind
+    .. "\", because scripts/fights.lua flies it. Put it back under \"ships\".")
+end
+
+-- A weapon of such a ship, which the file must have too.
+local function weapon_named(species, kind, called)
+  return ship_named(species, kind).weapons[called] or error("rules/fleet_ships.json: the ship \"" .. kind .. "\" of \""
+    .. fleets[species].name .. "\" needs a weapon named \"" .. called
+    .. "\", because scripts/fights.lua fires it. Put it back under \"weapons\".")
 end
 
 -- The weapons the ships' thinking fires.
-local HEAVY = fleets[3].ships.hammer.weapons.heavy
-local LIGHT = fleets[3].ships.spark.weapons.light
-local DART = fleets[4].ships.skiff.weapons.dart
+local HEAVY = weapon_named(3, "hammer", "heavy")
+local LIGHT = weapon_named(3, "spark", "light")
+local DART = weapon_named(4, "skiff", "dart")
 
 -- A speed or a distance of a weapon or a fleet, at the fight's pace where its numbers are paced.
 local function pace_of(whose, n) return whose.paced and paced(n) or n end
@@ -102,8 +117,11 @@ local function pace_of(whose, n) return whose.paced and paced(n) or n end
 local function bolt_speed(weapon) return math.max(1, math.min(FASTEST, pace_of(weapon, weapon.speed))) end
 local FURTHEST_MARK = 0x7FFF
 
--- The furthest from a ship that the place it aims its bolt at is taken (`bolt_place`), well inside the world.
+-- The furthest from a ship, along an axis, that the place it aims its bolt at is taken (`bolt_place`).
 local AIM_REACH = 1000000
+
+-- The places of the world run from -WORLD_EDGE to just under WORLD_EDGE along each axis: the engine refuses one outside.
+local WORLD_EDGE = 0x400000
 
 -- The share (percent) of the tug's own velocity (or a craft's) that a ship leads when it fires: none.
 local TARGET_LEAD = 0
@@ -129,6 +147,16 @@ local DRAWING_OFF, DRAW_OFF_FRAMES = 9, 45
 local function between(n, low, high) return n < low and low or (n > high and high or n) end
 
 local function abs(n) return n < 0 and -n or n end
+
+-- A place's number along an axis, held inside the world.
+local function in_world(n) return between(n, -WORLD_EDGE, WORLD_EDGE - 1) end
+
+-- A way brought back along itself until no axis of it is longer than AIM_REACH.
+local function within_reach(x, y, z)
+  local most = math.max(abs(x), abs(y), abs(z))
+  if most <= AIM_REACH then return x, y, z end
+  return x * AIM_REACH // most, y * AIM_REACH // most, z * AIM_REACH // most
+end
 
 -- An angle held in sixteen bits, as a signed number (a turn that goes round comes out as the short way).
 local function wrap(n) return ((n + 0x8000) & 0xFFFF) - 0x8000 end
@@ -179,11 +207,12 @@ local function place(list, species, each)
   end
 end
 
--- The ships of a species' fleet of this `level`, as `place` takes them (a level past the last fleet is the last's).
+-- The ships of a species' fleet of this `level`, as `place` takes them (a level past the last fleet is the last's, and one
+-- below 0 the first's).
 local function fleet_of(species, level)
   local fleet = fleets[species]
   local list = {}
-  for k, ship in ipairs(fleet.starts[math.min(level + 1, #fleet.starts)]) do
+  for k, ship in ipairs(fleet.starts[between(level + 1, 1, #fleet.starts)]) do
     local at = ship.place
     list[k] = { kind = ship.kind, x = pace_of(fleet, at[1]), y = pace_of(fleet, at[2]), z = pace_of(fleet, at[3]),
       heading = ship.heading, pitch = ship.pitch }
@@ -235,7 +264,7 @@ local function length(x, y, z) return root(x * x + y * y + z * z) end
 -- `steep` it pitches to the place however far round it is.
 local function head_for(i, x, y, z, gain, steep)
   local s = fight.object(i)
-  local a = fight.aim_point(i, x, y, z)
+  local a = fight.aim_point(i, in_world(x), in_world(y), in_world(z))
   s.want_yaw = urge(a.yaw_error, gain)
   if steep or abs(a.yaw_error) < ASTERN then
     s.want_pitch = urge(a.pitch_error, gain)
@@ -254,18 +283,16 @@ local function bolt_place(i, at, weapon)
   local vy = theirs.y * TARGET_LEAD // 100 - mine.y
   local vz = theirs.z * TARGET_LEAD // 100 - mine.z
   local dx, dy, dz = t.x - s.x, t.y - s.y, t.z - s.z
-  local x, y, z = dx, dy, dz
+  local x, y, z = within_reach(dx, dy, dz)
   local speed = bolt_speed(weapon)
-  -- (How far the bolt goes of itself gives how long the two velocities have to act; a few goes settle it.)
+  -- (How far the bolt goes of itself gives how long the two velocities have to act; a few goes settle it. A ship faster
+  -- than its bolt has no place that the bolt meets: the guess grows with every go. Only the way matters then, so every
+  -- guess is brought back within AIM_REACH before the next is made of it, and none outgrows a whole number.)
   for _ = 1, 3 do
     local far = length(x, y, z)
-    x, y, z = dx + vx * far // speed, dy + vy * far // speed, dz + vz * far // speed
+    x, y, z = within_reach(dx + vx * far // speed, dy + vy * far // speed, dz + vz * far // speed)
   end
-  -- (A ship faster than its bolt has no place that the bolt meets: the guess grows with every go and could leave
-  -- the world, which the engine refuses. Only the way matters, so what is past AIM_REACH is brought back along it.)
-  local far = length(x, y, z)
-  if far > AIM_REACH then x, y, z = x * AIM_REACH // far, y * AIM_REACH // far, z * AIM_REACH // far end
-  return s.x + x, s.y + y, s.z + z
+  return in_world(s.x + x), in_world(s.y + y), in_world(s.z + z)
 end
 
 -- How the ship at `i` is lined up for a shot of `weapon` at `at`.
