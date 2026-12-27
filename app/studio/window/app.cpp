@@ -3,9 +3,9 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/encounter_view.h"
+#include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 #include "studio/window/talk_view.h"
-#include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <cctype>
@@ -98,6 +98,7 @@ app::app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
          std::shared_ptr<render::gpu_surface> gpu)
     : on_(on), window_(window), renderer_(renderer), gpu_(std::move(gpu)) {
     talk_ = std::make_unique<talk_view>(*this);
+    resources_ = std::make_unique<resource_panel>(*this, on_, renderer_, gpu_, window_ != nullptr);
     read_pack();
     open_stage();
 }
@@ -106,7 +107,6 @@ app::~app() {
     if (device_)
         SDL_DestroyAudioStream(device_);
     SDL_DestroyTexture(picture_.held);
-    SDL_DestroyTexture(asset_.held);
 }
 
 std::optional<json> app::run(const std::string& command, const json& args, bool shown) {
@@ -170,30 +170,17 @@ void app::read_pack() {
     if (const auto info = run("pack.info", json::object(), false))
         pack_name_ = info->value("name", std::string());
     scenes_.clear();
-    assets_.clear();
     if (const auto list = run("pack.list", json::object(), false)) {
         for (const auto& one : list->value("scenes", json::array()))
             scenes_.push_back({one.value("name", std::string()), one.value("script", std::string()),
                                one.value("script_is", std::string())});
-    }
-    // (The files themselves, for the browser: the commands name them without their endings.)
-    for (const auto& file : on_.pack.files()) {
-        const auto in = [&file](std::string_view folder) { return file.starts_with(folder); };
-        const char* kind = in("rooms/") && file.ends_with(".json")     ? "browser.rooms"
-                           : in("dialog/") && file.ends_with(".json")  ? "browser.conversations"
-                           : in("models/") && file.ends_with(".glb")   ? "browser.models"
-                           : in("pictures/") && file.ends_with(".png") ? "browser.pictures"
-                           : in("audio/") || in("music/")              ? "browser.sounds"
-                           : file.ends_with(".lua")                    ? "browser.scripts"
-                                                                       : nullptr;
-        if (kind)
-            assets_[kind].push_back(file);
     }
     if (const auto check = run("check", json::object(), false)) {
         problems_.clear();
         for (const auto& one : check->value("problems", json::array()))
             problems_.push_back(one.get<std::string>());
     }
+    resources_->read();
     const auto history = run("history", json::object(), false);
     can_undo_ = on_.pack.unsaved() || (history && !history->value("steps", json::array()).empty());
 }
@@ -330,7 +317,13 @@ void app::changed() {
     scene_stale_ = false;
 }
 
+void app::show_scene() {
+    resources_->forget();
+    space_ = workspace::scene;
+}
+
 void app::leave_scene() {
+    resources_->forget();
     playing_ = false;
     // (The scene's preview is not heard elsewhere, and what of it still waits to be is dropped.)
     if (stage_)
@@ -394,6 +387,7 @@ void app::select_member(const std::string& what) {
     if (colon == std::string::npos)
         return;
     chosen_ = {};
+    resources_->forget();
     const std::string of = what.substr(0, colon);
     if (of == "clip") {
         chosen_.what = selection::kind::clip;
@@ -461,17 +455,6 @@ void app::upload(texture& into, const content::image& from) {
         SDL_SetTextureBlendMode(into.held, SDL_BLENDMODE_BLEND);
     }
     SDL_UpdateTexture(into.held, nullptr, from.pixels.data(), from.width * 4);
-}
-
-bool app::picture_file(texture& into, const std::string& path) {
-    std::ifstream in(on_.pack.dir() / path_of(path), std::ios::binary);
-    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
-                                          std::istreambuf_iterator<char>()};
-    auto read = formats::decode_png(bytes);
-    if (!read)
-        return false;
-    upload(into, *read);
-    return into.held != nullptr;
 }
 
 void app::refresh_picture() {
@@ -622,11 +605,13 @@ void app::keys() {
 
 void app::frame() {
     watch_files();
+    resources_->act();
     keys();
     advance();
     menu_and_transport();
     hint_bar();
     dock();
+    resources_->browser();
     if (space_ == workspace::talk) {
         talk_->frame();
     } else if (space_ == workspace::room) {
@@ -636,12 +621,13 @@ void app::frame() {
     } else {
         if (scene_stale_)
             changed();
-        browser();
+        scene_contents();
         inspector();
         playlist();
         preview(); // (after the time line, which may move the moment shown)
         new_scene_question();
     }
+    resources_->end_frame(ImGui::GetMainViewport()->WorkPos.y + top_height_);
     close_question();
     video_.draw(on_.pack, on_.game, hint_, hint_bad_);
     first_frame_ = false;

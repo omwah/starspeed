@@ -2,6 +2,7 @@
 
 #include "studio/window/talk_view.h"
 
+#include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 
 #include <algorithm>
@@ -301,7 +302,7 @@ void talk_view::arrange(ImGuiID space, ImVec2 size) {
         ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .32f, nullptr, &middle);
     const ImGuiID under =
         ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, .58f, nullptr, &right);
-    ImGui::DockBuilderDockWindow(panel("talks").c_str(), left);
+    resource_panel::dock(left, workspace::talk, "talks");
     ImGui::DockBuilderDockWindow(panel("graph").c_str(), middle);
     ImGui::DockBuilderDockWindow(panel("words").c_str(), bottom);
     ImGui::DockBuilderDockWindow(panel("call").c_str(), right);
@@ -523,6 +524,11 @@ void talk_view::preview() {
 
 void talk_view::inspector() {
     ImGui::Begin(panel("line").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
+    if (app_.resources().inspecting()) {
+        app_.resources().inspector();
+        ImGui::End();
+        return;
+    }
     const json* const found = state(state_);
     if (!talk_ || !found) {
         dim(tr("talk.no_state"));

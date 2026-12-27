@@ -1,6 +1,7 @@
 #include "studio/window/room_view.h"
 
 #include "studio/window/app.h"
+#include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 #include "wide/formats/png_read.h"
 
@@ -261,7 +262,7 @@ void room_view::arrange(ImGuiID space, ImVec2 size) {
     const ImGuiID right = ImGui::DockBuilderSplitNode(
         middle, ImGuiDir_Right, panel_px(372, size.x) / (size.x - panel_px(250, size.x)), nullptr,
         &middle);
-    ImGui::DockBuilderDockWindow(panel("things").c_str(), left);
+    resource_panel::dock(left, workspace::room, "things");
     ImGui::DockBuilderDockWindow(panel("room").c_str(), middle);
     ImGui::DockBuilderDockWindow(panel("room_inspector").c_str(), right);
 }
@@ -1011,6 +1012,11 @@ void room_view::room_inspector() {
 
 void room_view::inspector_panel() {
     ImGui::Begin(panel("room_inspector").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
+    if (owner_.resources().inspecting()) {
+        owner_.resources().inspector();
+        ImGui::End();
+        return;
+    }
     if (info_.is_object()) {
         item_width_beside(110);
         // (Copies: a change reads the room again while the panel is drawn.)

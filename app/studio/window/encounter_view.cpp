@@ -2,6 +2,7 @@
 
 #include "studio/window/app.h"
 #include "studio/window/layout_view.h"
+#include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 #include "wide/formats/png_read.h"
 
@@ -317,7 +318,7 @@ void encounter_view::arrange(ImGuiID space, ImVec2 size) {
     ImGuiID bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .38f, nullptr, &middle);
     const ImGuiID picture =
         ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Left, .48f, nullptr, &bottom);
-    ImGui::DockBuilderDockWindow(panel("encounters").c_str(), left);
+    resource_panel::dock(left, workspace::encounter, "encounters");
     ImGui::DockBuilderDockWindow(panel("map").c_str(), middle);
     ImGui::DockBuilderDockWindow(panel("wheelhouse").c_str(), picture);
     ImGui::DockBuilderDockWindow(panel("happens").c_str(), bottom);
@@ -438,6 +439,11 @@ void encounter_view::link_panel() {
 void encounter_view::inspector_panel() {
     ImGui::Begin(panel("encounter_inspector").c_str(), nullptr,
                  ImGuiWindowFlags_HorizontalScrollbar);
+    if (owner_.resources().inspecting()) {
+        owner_.resources().inspector();
+        ImGui::End();
+        return;
+    }
     if (!system_.empty()) {
         ImGui::TextUnformatted(system_.c_str());
         dim(tr("layout.system_words"));

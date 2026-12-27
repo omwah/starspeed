@@ -2,11 +2,13 @@
 // timeline of the studio's it is read only (the timeline's own playlist is editor.cpp).
 
 #include "studio/window/app.h"
+#include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <imgui_internal.h>
 
 namespace starspeed::studio {
 
@@ -42,6 +44,17 @@ ImU32 colour_of(const timeline_track& track, const json& set) {
 
 void app::playlist() {
     ImGui::Begin(panel("playlist").c_str(), nullptr, ImGuiWindowFlags_NoScrollWithMouse);
+    playlist_rows_.clear();
+    // (A scene that is no timeline of the studio's takes nothing: that is said.)
+    if (const ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+        model_.is_null() && resources_->dragged() &&
+        ImGui::BeginDragDropTargetCustom(ImRect(at, ImVec2(at.x + size.x, at.y + size.y)),
+                                         ImGui::GetID("drop"))) {
+        ImGui::SetTooltip("%s", tr("assets.drop.read_only").c_str());
+        if (ImGui::AcceptDragDropPayload(resource_payload))
+            tell(tr("assets.drop.read_only"));
+        ImGui::EndDragDropTarget();
+    }
     const float names_width = px(usual_names_width), ruler_height = px(usual_ruler_height),
                 row_height = px(usual_row_height);
     if (!model_.is_null() && timeline_trouble_.empty()) {

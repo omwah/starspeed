@@ -5,12 +5,15 @@
 #include "studio/core/movements.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/app.h"
+#include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <imgui_internal.h>
 #include <imgui_stdlib.h>
+#include <utility>
 
 namespace starspeed::studio {
 
@@ -335,6 +338,113 @@ void app::hear() {
     stage_->listen([to = device_](std::span<const std::int16_t> samples) {
         SDL_PutAudioStreamData(to, samples.data(), static_cast<int>(samples.size_bytes()));
     });
+}
+
+void app::drop_resource(const std::string& id, const std::string& row, double beat) {
+    const auto* const one = resources_->find(id);
+    if (!one)
+        return;
+    if (model_.is_null()) {
+        tell(tr("assets.drop.read_only"));
+        return;
+    }
+    const bool inside = !pattern_.empty();
+    const double length = inside ? model_["patterns"][pattern_]["beats"].get<double>()
+                                 : model_["beats"].get<double>();
+    json args{{"name", id}, {"at", std::clamp(snapped(beat), 0.0, std::max(length - 0.25, 0.0))}};
+    if (inside)
+        args["pattern"] = pattern_;
+    if (one->kind == "movement" && one->moves != "camera") {
+        if (row.starts_with("body:"))
+            args["body"] = row.substr(5);
+        else if (row.starts_with("fx:"))
+            args["body"] = row.substr(3);
+    } else if (one->kind == "sound" && row.starts_with("sound:")) {
+        args["row"] = std::stoll(row.substr(6));
+    }
+    if (const auto done = edit("timeline.drop", args)) {
+        resources_->forget();
+        if (done->contains("id"))
+            chosen_ = {selection::kind::clip, {}, 0, 0, done->value("id", std::int64_t{0})};
+        else if (done->contains("body"))
+            chosen_ = {selection::kind::body, done->value("body", std::string())};
+    }
+}
+
+std::optional<ImVec2> app::playlist_place(const std::string& row, double beat) const {
+    const auto found = playlist_rows_.find(row);
+    if (found == playlist_rows_.end())
+        return std::nullopt;
+    return ImVec2(playlist_left_ + static_cast<float>(beat) * playlist_scale_, found->second);
+}
+
+/// A resource dragged over the playlist: the rows that can take it are lit, a line stands at the
+/// time it would be put at, and let go it is put there. `at` is where beat 0 of the first row is.
+void app::drop_on_playlist(const std::vector<std::pair<std::string, std::string>>& rows, ImVec2 at,
+                           float scale, double length) {
+    playlist_rows_.clear();
+    playlist_left_ = at.x;
+    playlist_scale_ = scale;
+    const float row_height = px(usual_row_height);
+    for (std::size_t r = 0; r < rows.size(); ++r)
+        playlist_rows_[rows[r].first] = at.y + row_height * (static_cast<float>(r) + .5f);
+    const auto* const one = resources_->dragged();
+    if (!one)
+        return;
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    const auto under = static_cast<int>(std::floor((mouse.y - at.y) / row_height));
+    const std::string row = under >= 0 && under < static_cast<int>(rows.size())
+                                ? rows[static_cast<std::size_t>(under)].first
+                                : std::string();
+    const bool moves_body = one->kind == "movement" && one->moves != "camera";
+    const auto takes = [&](const std::string& key) {
+        return one->kind == "sound"      ? key.starts_with("sound:")
+               : one->kind == "music"    ? key == "music"
+               : moves_body              ? key.starts_with("body:")
+               : one->kind == "movement" ? key == "camera"
+                                         : false;
+    };
+    const ImVec2 corner = ImGui::GetWindowPos();
+    const ImVec2 end(corner.x + ImGui::GetWindowWidth(), corner.y + ImGui::GetWindowHeight());
+    ImDrawList* const d = ImGui::GetWindowDrawList();
+    const float left = std::max(at.x, corner.x + px(usual_names_width));
+    ImGui::PushClipRect(ImVec2(left, corner.y + px(usual_ruler_height)), end, true);
+    for (std::size_t r = 0; r < rows.size(); ++r)
+        if (takes(rows[r].first)) {
+            const float y = at.y + row_height * static_cast<float>(r);
+            const bool here = rows[r].first == row;
+            d->AddRectFilled(ImVec2(left, y + 1), ImVec2(end.x, y + row_height - 1),
+                             faded(colour::teal, here ? .38f : .16f));
+        }
+    ImGui::PopClipRect();
+    if (!ImGui::BeginDragDropTargetCustom(ImRect(corner, end), ImGui::GetID("drop")))
+        return;
+    const bool on_body = row.starts_with("body:") || row.starts_with("fx:");
+    const bool listed = one->kind == "sound" || one->kind == "music" || one->kind == "movement" ||
+                        one->kind == "model";
+    const double beat = std::clamp(snapped(static_cast<double>((mouse.x - at.x) / scale)), 0.0,
+                                   std::max(length - 0.25, 0.0));
+    const std::string words = !listed ? tr("assets.drop.never", {tr("assets.one." + one->kind)})
+                              : moves_body && !on_body ? tr("assets.drop.on_body")
+                              : one->kind == "model"   ? tr("assets.drop.model", {beats_said(beat)})
+                                                       : tr("assets.drop.at", {beats_said(beat)});
+    const bool good = listed && (!moves_body || on_body);
+    if (good) {
+        const float x = at.x + static_cast<float>(beat) * scale;
+        d->AddLine(ImVec2(x, corner.y), ImVec2(x, end.y), colour::teal, px(2));
+    }
+    ImGui::SetTooltip("%s\n%s", one->title.c_str(), words.c_str());
+    const std::string id = one->id();
+    const bool let_go =
+        ImGui::AcceptDragDropPayload(resource_payload,
+                                     ImGuiDragDropFlags_AcceptNoDrawDefaultRect) != nullptr;
+    ImGui::EndDragDropTarget();
+    if (!let_go)
+        return;
+    if (!good)
+        tell(words);
+    else
+        dropped_ = {id, row, beat};
 }
 
 void app::add_menu(const std::string& row, double beat) {
@@ -883,7 +993,13 @@ void app::timeline_playlist() {
                               std::max(0.0, length - 0.25));
         ImGui::OpenPopup("add");
     }
+    drop_on_playlist(rows, ImVec2(left, origin.y + ruler_height), scale, length);
     ImGui::EndChild();
+    if (dropped_) {
+        const auto [id, onto, beat] = *std::exchange(dropped_, std::nullopt);
+        drop_resource(id, onto, beat);
+        return; // (the timeline has been read again)
+    }
     if (dropped) {
         const clip_drag held = drag_;
         drag_ = {};
@@ -1099,6 +1215,13 @@ void app::clip_inspector() {
         std::string cue = clip.value("cue", std::string());
         if (choice_field(tr("clip.cue").c_str(), cue, cues))
             values["cue"] = cue;
+        if (ImGui::Button(tr("assets.pick_cue").c_str()))
+            resources_->pick(tr("clip.cue"), {kind}, cue,
+                             [this, id = clip["id"]](const resource& r) {
+                                 edit("clip.set", {{"id", id}, {"values", {{"cue", r.name}}}});
+                             });
+        if (const auto let_go = resources_->dropped_here(kind))
+            values["cue"] = let_go->name;
         for (const char* key : {"fade_in", "fade_out"}) {
             if (std::string_view(key) == "fade_out" && !clip.contains("beats"))
                 continue;

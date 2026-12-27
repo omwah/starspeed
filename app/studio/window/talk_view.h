@@ -27,6 +27,8 @@ public:
     void reload();
     /// Chooses the conversation and, if wanted, a state of it.
     void open(const std::string& name, const std::string& state = {});
+    /// The conversation shown (empty: none).
+    const std::string& name() const { return name_; }
     /// The panels of the workspace.
     void frame();
     /// Puts them in the space `space` of size `size`, where no arrangement is kept.

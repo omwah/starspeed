@@ -44,11 +44,11 @@ made. **Undo** (Ctrl+Z) takes back a change, also after saving.
 
 The courier, the pack's own ship, flies past the camera. Then the camera cuts to a view with the second ship in it.
 
-1. Choose **Scene** at the top. In the Browser, on the left, click `ashgate_hail`: the new scene will start with its
-   ships and cameras.
-2. Click **New timeline scene**. Type `fly_by` as the name, leave **Start with the bodies and cameras of ashgate_hail**
-   ticked, and click **Make it**. The Playlist at the bottom now has one clip in the row **Camera**, named `behind`:
-   the scene begins on that camera.
+1. Choose **Scene** at the top. In the Browser, on the left, double-click `ashgate_hail`: the new scene will start with
+   its ships and cameras. (A single click only shows a thing in the Inspector.)
+2. Under **In this scene**, below the Browser, click **New timeline scene**. Type `fly_by` as the name, leave **Start with
+   the bodies and cameras of ashgate_hail** ticked, and click **Make it**. The Playlist at the bottom now has one clip in
+   the row **Camera**, named `behind`: the scene begins on that camera.
 3. Under **Bodies of this scene** click `courier`. In the Inspector, on the right, set **at** to `-900`, `-5000`, `0`.
    (Drag a number, or double-click it to type.) The three numbers are across, ahead and up.
 4. In the Playlist, right-click the row **courier** at its very start, and choose **Add a movement**, then

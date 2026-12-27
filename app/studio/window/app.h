@@ -36,6 +36,7 @@ inline constexpr double ticks_a_second = 70.0;
 
 class talk_view;
 class encounter_view;
+class resource_panel;
 
 /// The kind of work the window shows.
 enum class workspace { scene, talk, room, encounter };
@@ -51,9 +52,9 @@ std::string track_name(const timeline_track& track);
 
 /// What is chosen, and so what the inspector shows.
 struct selection {
-    enum class kind { nothing, body, camera, call, asset, clip };
+    enum class kind { nothing, body, camera, call, clip };
     kind what = kind::nothing;
-    std::string name;      ///< a body's or camera's id, an asset's path in the pack
+    std::string name;      ///< a body's or camera's id
     std::size_t track = 0; ///< a call's place in the timeline
     std::size_t item = 0;
     std::int64_t clip = 0; ///< a timeline clip's number
@@ -159,6 +160,8 @@ public:
     std::shared_ptr<render::gpu_surface> gpu() const { return gpu_; }
     /// The Encounter view (null: not opened yet).
     encounter_view* encounters() { return encounters_.get(); }
+    /// The browser of everything the pack has.
+    resource_panel& resources() { return *resources_; }
 
     app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
         std::shared_ptr<render::gpu_surface> gpu);
@@ -197,7 +200,9 @@ public:
 
     void open_scene(const std::string& name);
     /// Turns to the Scene workspace.
-    void show_scene() { space_ = workspace::scene; }
+    void show_scene();
+    workspace shown_workspace() const { return space_; }
+    const std::string& scene_shown() const { return scene_; }
     void seek(std::int64_t tick);
     void select_member(const std::string& what);
 
@@ -223,6 +228,11 @@ public:
     const json& timeline_model() const { return model_; }
     /// Changes the timeline by a command (its `scene` is filled in) and shows the change.
     std::optional<json> edit(const std::string& command, json args);
+    /// Puts a resource of the pack on the timeline shown at `beat`; `row` is the playlist's row it
+    /// is let go on (empty: none).
+    void drop_resource(const std::string& id, const std::string& row, double beat);
+    /// Where a time of a row of the playlist was last drawn (none: there is no such row).
+    std::optional<ImVec2> playlist_place(const std::string& row, double beat) const;
     /// Where the circle `handle` of a camera's path was last drawn, seen from above or from the
     /// side (none: not drawn yet).
     std::optional<ImVec2> path_handle(const std::string& handle, bool side) const;
@@ -250,6 +260,7 @@ public:
 
 private:
     friend class talk_view;
+    friend class resource_panel;
     void read_pack();
     void read_scene();
     /// Stops what the scene plays, as another workspace is shown.
@@ -262,7 +273,6 @@ private:
     void apply_size();
     /// Makes the docked panels wider or narrower by `by` (panels.cpp).
     void widen_panels(float by) const;
-    bool picture_file(texture& into, const std::string& path);
     void upload(texture& into, const content::image& picture);
 
     // panels (panels.cpp, playlist.cpp)
@@ -270,7 +280,9 @@ private:
     void hint_bar();
     void dock();
     static void arrange_scene(ImGuiID space, ImVec2 size);
-    void browser();
+    void scene_contents();
+    void drop_on_playlist(const std::vector<std::pair<std::string, std::string>>& rows, ImVec2 at,
+                          float scale, double length);
     void preview();
     void inspector();
     void playlist();
@@ -325,7 +337,6 @@ private:
     // the pack
     std::string pack_name_;
     std::vector<scene_entry> scenes_;
-    std::map<std::string, std::vector<std::string>> assets_; ///< a kind's file paths
     std::vector<std::string> problems_;
     bool can_undo_ = false, can_redo_ = false;
 
@@ -353,8 +364,8 @@ private:
     video_panel video_;
     std::unique_ptr<room_view> room_;
     std::unique_ptr<encounter_view> encounters_;
-    texture picture_, asset_;
-    std::string asset_shown_;
+    texture picture_;
+    std::unique_ptr<resource_panel> resources_;
     selection chosen_;
     // a timeline scene
     json model_, movements_, sounds_;
@@ -366,6 +377,14 @@ private:
     light_view lights_;
     ship_path ship_path_;
     std::map<std::int64_t, ImVec2> cut_lines_;
+    std::map<std::string, float> playlist_rows_; ///< the middle of each, as last drawn
+    float playlist_left_ = 0, playlist_scale_ = 0;
+    /// A resource let go on the playlist: its id, the row and the beat.
+    struct let_go {
+        std::string id, row;
+        double beat = 0;
+    };
+    std::optional<let_go> dropped_;
     std::map<std::string, ImVec2> preview_handles_;
     std::map<std::pair<std::string, bool>, ImVec2> path_handles_;
     std::string menu_row_;
@@ -377,7 +396,6 @@ private:
     workspace space_ = workspace::scene;
     std::unique_ptr<talk_view> talk_;
     bool scene_stale_ = false; ///< the pack was changed while the scene was not shown
-    std::string find_;
     std::string hint_, last_command_;
     bool hint_bad_ = false;
     bool open_ = true, asking_ = false, reset_layout_ = false, first_frame_ = true;

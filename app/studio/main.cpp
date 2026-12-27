@@ -59,6 +59,7 @@ constexpr std::string_view usage =
     "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
     "height=N, lights=off, medium, high or no-card, and around=yes, which looks at the body\n"
     "selected from outside).\n"
+    "show=ID shows a resource in the Inspector, for example show=model:ships:tug.\n"
     "scale=75, 100, 125, 150, 175 or 200 shows the whole interface at that per cent of its usual\n"
     "size for this run. In the window, View > Interface size and Ctrl plus, Ctrl minus and Ctrl 0\n"
     "change it and keep the choice.\n"
@@ -177,6 +178,8 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.lights = value;
         else if (key == "around" && value == "yes")
             options.around = true;
+        else if (key == "show")
+            options.shown = value;
         else if (key == "language")
             options.language = value;
         else if (key == "shot")

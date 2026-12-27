@@ -570,9 +570,29 @@ starspeed-studio [options] my-pack window encounter=NAME [select=player|ship:N]
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
 runs at the bottom. It has one workspace each for scenes, conversations, rooms and encounters, chosen at the top; each keeps its
-own arrangement of panels. The scene's:
+own arrangement of panels.
 
-- **Browser:** the pack's scenes, the bodies and cameras of the scene chosen, and its files.
+The **Browser**, at the left, is the same in every workspace: [everything the pack has](#everything-a-pack-has).
+
+- Type to search (`room:bridge` finds the room and not its pictures), choose one kind, or choose **Used here** (what the scene, conversation, room or encounter shown
+  uses), **Starred** or **Recent**. **Large pictures** shows a grid. The small pictures are drawn by the game, a few at a
+  time while nothing else is going on, and are kept beside the undo histories, not in the pack.
+- A click shows a thing in the Inspector: its picture, its files and what uses it. A model turns (drag it, and use the
+  wheel to come nearer), a sprite, a scene and a movement play, and a sound or a tune is heard. **Back**, or a click in
+  another panel, brings back what the Inspector had.
+- A double click opens it where it is edited: a scene in Scene, a conversation in Talk, a room in Room, an encounter or
+  a star system in Encounter. The other kinds have no such screen yet.
+- Drag a sound, a tune, a movement or a model onto the Playlist of a timeline scene. The rows that can take it light up
+  and a line shows the beat. A movement goes on the row of the ship it moves.
+- A body's **model** and a sound clip's **Cue** can be chosen in the Browser: the button beside the field shows only what
+  fits, with the present one marked. They also take what is dragged onto that button or field.
+- Right-click for the star, the folder and the rest.
+
+`show=ID` on the command line starts the window with a resource in the Inspector, as `show=model:ships:tug`.
+
+The scene's other panels:
+
+- **In this scene:** the bodies and cameras of the scene chosen.
 - **Preview:** the scene's own cameras, drawn by the game itself at the moment chosen, with its sounds and music
   while it plays (the Sound box turns them off; music made only for the MT-32 is silent here). The fields
   above the picture hold what the scene's script is given (a scene set where its trigger was is given the first
@@ -580,7 +600,7 @@ own arrangement of panels. The scene's:
 - **Inspector:** the values of the camera or body chosen. A change is held and shown, and written by Save.
 - **Playlist:** for a timeline scene, its clips, one row for the camera (and cockpits), each body and its effects, each
   cockpit's instruments, the patterns, words, fades, the drive, shakes, sounds and music. Right-click a row to add, drag a clip to move it and its right end to make it longer, Delete removes it,
-  and the Inspector holds its values. It can show the scene or one pattern. New timeline scene (in the Browser) makes
+  and the Inspector holds its values. It can show the scene or one pattern. New timeline scene (under In this scene) makes
   one; it is saved at once. For any other scene the playlist shows what the scene does, taken from `scene.log`, and
   is read only.
 - **Transport:** play, pause, loop, undo, redo, what the checker says, and Play in the game (with the pack as saved).

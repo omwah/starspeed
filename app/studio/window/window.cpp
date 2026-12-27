@@ -4,6 +4,7 @@
 #include "formats/modern/png.h"
 #include "studio/core/project.h"
 #include "studio/window/app.h"
+#include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 
 #include <SDL3/SDL.h>
@@ -158,6 +159,11 @@ int run_window(studio_session& on, const window_options& options) {
             panels.tell(language_trouble);
         if (!size_trouble.empty())
             panels.tell(size_trouble);
+
+        if (shot)
+            panels.resources().draw_at_once();
+        if (!options.shown.empty())
+            panels.resources().choose(options.shown);
 
         int frames = 0;
         while (panels.open()) {

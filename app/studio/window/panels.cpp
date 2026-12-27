@@ -2,6 +2,7 @@
 
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
+#include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 #include "studio/window/talk_view.h"
 
@@ -68,19 +69,6 @@ void dim(const std::string& words) {
     ImGui::PushStyleColor(ImGuiCol_Text, colour::dim);
     ImGui::TextWrapped("%s", words.c_str());
     ImGui::PopStyleColor();
-}
-
-bool matches(const std::string& name, const std::string& find) {
-    return find.empty() ||
-           std::search(name.begin(), name.end(), find.begin(), find.end(), [](char a, char b) {
-               return std::tolower(static_cast<unsigned char>(a)) ==
-                      std::tolower(static_cast<unsigned char>(b));
-           }) != name.end();
-}
-
-std::string leaf(const std::string& path) {
-    const auto slash = path.rfind('/');
-    return slash == std::string::npos ? path : path.substr(slash + 1);
 }
 
 ImU32 body_colour(const json& body) {
@@ -435,7 +423,7 @@ void app::arrange_scene(ImGuiID space, ImVec2 size) {
     const ImGuiID right = ImGui::DockBuilderSplitNode(
         middle, ImGuiDir_Right, panel_px(332, size.x) / (size.x - panel_px(264, size.x)), nullptr,
         &middle);
-    ImGui::DockBuilderDockWindow(panel("browser").c_str(), left);
+    resource_panel::dock(left, workspace::scene, "contents");
     ImGui::DockBuilderDockWindow(panel("playlist").c_str(), bottom);
     ImGui::DockBuilderDockWindow(panel("inspector").c_str(), right);
     ImGui::DockBuilderDockWindow(panel("preview").c_str(), middle);
@@ -444,7 +432,8 @@ void app::arrange_scene(ImGuiID space, ImVec2 size) {
 namespace {
 
 /// The dockspaces' names, in the order of `workspace`.
-constexpr const char* dock_names[] = {"dock", "dock_talk", "dock_room", "dock_encounter"};
+constexpr const char* dock_names[] = {"dock_scene_2", "dock_talk_2", "dock_room_2",
+                                      "dock_encounter_2"};
 
 void widen(ImGuiDockNode* node, float by) {
     for (ImGuiDockNode* const child : node->ChildNodes)
@@ -508,27 +497,9 @@ void app::dock() {
     ImGui::End();
 }
 
-void app::browser() {
-    ImGui::Begin(panel("browser").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
-    ImGui::SetNextItemWidth(-1);
-    ImGui::InputTextWithHint("##find", tr("browser.find").c_str(), &find_);
-    const auto section = [this](const char* key, std::size_t count, bool open) {
-        ImGui::SetNextItemOpen(open || !find_.empty(),
-                               find_.empty() ? ImGuiCond_Once : ImGuiCond_Always);
-        ImGui::PushFont(font.bold, 0);
-        const bool shown = ImGui::TreeNodeEx(
-            key, ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
-            "%s  (%zu)", tr(key).c_str(), count);
-        ImGui::PopFont();
-        return shown;
-    };
-
-    if (section("browser.scenes", scenes_.size(), true))
-        for (const auto& one : scenes_)
-            if (matches(one.name, find_) &&
-                row(one.name, "scene" + one.name, colour::screen, one.name == scene_) &&
-                one.name != scene_)
-                open_scene(one.name);
+/// What the scene shown has, below the browser.
+void app::scene_contents() {
+    ImGui::Begin(panel("contents").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     ImGui::BeginDisabled(on_.pack.unsaved());
     if (ImGui::Button(tr("browser.new_timeline").c_str(), ImVec2(-1, 0))) {
         naming_ = true;
@@ -536,44 +507,31 @@ void app::browser() {
         copy_set_ = !scene_.empty();
     }
     ImGui::EndDisabled();
-
+    const auto section = [this](const char* key, std::size_t count) {
+        ImGui::SetNextItemOpen(true, ImGuiCond_Once);
+        ImGui::PushFont(font.bold, 0);
+        const bool shown = ImGui::TreeNodeEx(
+            key, ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
+            "%s  (%zu)", tr(key).c_str(), count);
+        ImGui::PopFont();
+        return shown;
+    };
     if (set_.is_object()) {
         const json bodies = set_.value("bodies", json::array());
         const json cameras = set_.value("cameras", json::object());
-        if (section("browser.bodies", bodies.size(), true))
+        if (section("browser.bodies", bodies.size()))
             for (const auto& body : bodies) {
                 const auto id = body.value("id", std::string());
-                if (matches(id, find_) &&
-                    row(id + "   " + body.value("model", std::string()), "body" + id,
+                if (row(id + "   " + body.value("model", std::string()), "body" + id,
                         body_colour(body),
                         chosen_.what == selection::kind::body && chosen_.name == id))
                     chosen_ = {selection::kind::body, id};
             }
-        if (section("browser.cameras", cameras.size(), true))
+        if (section("browser.cameras", cameras.size()))
             for (const auto& [id, camera] : cameras.items())
-                if (matches(id, find_) &&
-                    row(id, "camera" + id, colour::camera,
+                if (row(id, "camera" + id, colour::camera,
                         chosen_.what == selection::kind::camera && chosen_.name == id))
                     chosen_ = {selection::kind::camera, id};
-    }
-
-    struct kind {
-        const char* name;
-        ImU32 mark;
-    };
-    for (const kind k :
-         {kind{"browser.models", colour::ship}, kind{"browser.pictures", colour::effect},
-          kind{"browser.sounds", colour::sound}, kind{"browser.rooms", colour::words},
-          kind{"browser.conversations", hex(0xEE7E9B)}, kind{"browser.scripts", colour::faint}}) {
-        const auto found = assets_.find(k.name);
-        const std::size_t count = found == assets_.end() ? 0 : found->second.size();
-        if (!section(k.name, count, false) || found == assets_.end())
-            continue;
-        for (const auto& path : found->second)
-            if (matches(path, find_) &&
-                row(leaf(path), path, k.mark,
-                    chosen_.what == selection::kind::asset && chosen_.name == path))
-                chosen_ = {selection::kind::asset, path};
     }
     ImGui::End();
 }
@@ -681,6 +639,11 @@ void app::preview() {
 
 void app::inspector() {
     ImGui::Begin(panel("inspector").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
+    if (resources_->inspecting()) {
+        resources_->inspector();
+        ImGui::End();
+        return;
+    }
     const auto title = [this](ImU32 mark, const std::string& name, const std::string& sub) {
         const ImVec2 at = ImGui::GetCursorScreenPos();
         const float tall = ImGui::GetTextLineHeight() * 2 + px(6);
@@ -742,8 +705,45 @@ void app::inspector() {
                 now = number, touched = true;
         } else if (now.is_string()) {
             std::string text = now.get<std::string>();
+            const bool model = key == "model" && at.starts_with("bodies/");
+            if (model)
+                ImGui::SetNextItemWidth(std::max(
+                    ImGui::GetContentRegionAvail().x - button_width("...") - px(4), px(60)));
             if (ImGui::InputText("##v", &text))
                 now = text, touched = true;
+            // (A model is also chosen in the browser, or dragged here from it.)
+            if (model) {
+                const bool edited = ImGui::IsItemDeactivatedAfterEdit(),
+                           entered = ImGui::IsItemActivated();
+                if (const auto let_go = resources_->dropped_here("model")) {
+                    write(at, let_go->name);
+                    ImGui::PopID();
+                    return;
+                }
+                ImGui::SameLine(0, px(4));
+                if (ImGui::Button("..."))
+                    resources_->pick(key, {"model"}, text, [this, file, at](const resource& r) {
+                        if (run("set.set", {{"file", file}, {"at", at}, {"value", r.name}})) {
+                            const auto command = last_command_;
+                            changed();
+                            last_command_ = command;
+                            can_undo_ = true;
+                            hint_ = tr("hint.changed");
+                        }
+                    });
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("%s", tr("assets.pick_model").c_str());
+                if (touched || entered) {
+                    editing = now;
+                    editing_at = file + at;
+                }
+                if (edited && editing_at == file + at) {
+                    write(at, editing);
+                    editing_at.clear();
+                }
+                ImGui::PopID();
+                return;
+            }
         } else if (now.is_array() && !now.empty() && now.size() <= 4 &&
                    std::all_of(now.begin(), now.end(),
                                [](const json& n) { return n.is_number_integer(); })) {
@@ -818,31 +818,6 @@ void app::inspector() {
         dim(item.call);
         ImGui::Dummy(px(0, 6));
         dim(tr("inspector.read_only"));
-    } else if (chosen_.what == selection::kind::asset) {
-        title(colour::effect, leaf(chosen_.name), chosen_.name);
-        std::error_code error;
-        const auto bytes = std::filesystem::file_size(
-            on_.pack.dir() /
-                std::filesystem::path(std::u8string(chosen_.name.begin(), chosen_.name.end())),
-            error);
-        if (!error)
-            ImGui::TextUnformatted(tr("inspector.bytes", {std::to_string(bytes)}).c_str());
-        if (chosen_.name.ends_with(".png")) {
-            if (asset_shown_ != chosen_.name) {
-                asset_shown_ = chosen_.name;
-                if (!picture_file(asset_, chosen_.name))
-                    asset_shown_.clear();
-            }
-            if (asset_.held && asset_shown_ == chosen_.name) {
-                ImGui::Text("%d x %d", asset_.width, asset_.height);
-                const float wide = ImGui::GetContentRegionAvail().x;
-                const float scale = std::min(wide / static_cast<float>(asset_.width),
-                                             px(320) / static_cast<float>(asset_.height));
-                ImGui::Image(reinterpret_cast<ImTextureID>(asset_.held),
-                             ImVec2(static_cast<float>(asset_.width) * scale,
-                                    static_cast<float>(asset_.height) * scale));
-            }
-        }
     } else if (!scene_.empty()) {
         title(colour::screen, scene_, tr("inspector.scene").c_str());
         for (const auto& one : scenes_) {

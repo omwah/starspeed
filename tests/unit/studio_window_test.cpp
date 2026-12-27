@@ -6,10 +6,13 @@
 #include "run_program.h"
 #include "studio/core/commands.h"
 #include "studio/core/preview.h"
+#include "studio/core/resources.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/layout_view.h"
+#include "studio/window/resource_panel.h"
+#include "studio/window/resource_picture.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
 #include "studio/window/theme.h"
@@ -32,6 +35,7 @@
 #include <regex>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -225,7 +229,8 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         "\"(?!clip\\.(?:add|move_cut)\")((app|menu|workspace|button|transport|check|browser|"
         "preview|inspector|"
         "playlist|track|"
-        "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights)\\.[a-z_]+)\"");
+        "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets)\\.[a-z_]+"
+        "(?:\\.[a-z_]+)*)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
         std::ifstream in(entry.path(), std::ios::binary);
@@ -237,8 +242,11 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     }
     EXPECT_GT(found, 80);
     // (The panels' keys are put together from these.)
-    for (const char* panel : {"browser", "preview", "inspector", "playlist", "talks", "graph",
-                              "words", "call", "line", "things", "room", "room_inspector"})
+    for (const auto kind : studio::resource_kinds)
+        for (const char* key : {"assets.one.", "assets.many."})
+            EXPECT_TRUE(studio::has_words(key + std::string(kind))) << key << kind;
+    for (const char* panel : {"browser", "contents", "preview", "inspector", "playlist", "talks",
+                              "graph", "words", "call", "line", "things", "room", "room_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
     for (const char* strength : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"})
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
@@ -1376,6 +1384,227 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
             settle(window);
             EXPECT_EQ(cut_off(), "") << "encounter";
         }
+    }
+}
+
+/// Puts `text` in the browser's field, so that what has it in its name is listed.
+void look_for(panels_alone& window, const std::string& text) {
+    const auto* const browser = ImGui::FindWindowByName(
+        studio::resource_panel::window_name(window.panels->shown_workspace()).c_str());
+    ASSERT_NE(browser, nullptr);
+    window.rest();
+    window.click(browser->Pos.x + 60, browser->Pos.y + browser->TitleBarHeight + 20);
+    ImGui::GetIO().AddInputCharactersUTF8(text.c_str());
+    settle(window);
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Escape, false);
+}
+
+ImVec2 row_of(panels_alone& window, const std::string& id) {
+    const auto at = window.panels->resources().place_of(id);
+    EXPECT_TRUE(at) << id << " is not in sight";
+    return at.value_or(ImVec2(0, 0));
+}
+
+TEST(StudioBrowser, OneClickShowsAResourceAndTwoOpenItInItsWorkspace) {
+    const auto work = fresh("studio_browser_open");
+    auto pack = studio::project::open(source / "games/long_ebb", work / "state");
+    ASSERT_TRUE(pack);
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    panels_alone window(on);
+    window.panels->open_scene("first_sight");
+    settle(window);
+    const std::pair<const char*, studio::workspace> opened_in[] = {
+        {"conversation:warden", studio::workspace::talk},
+        {"room:bridge", studio::workspace::room},
+        {"encounter:last_copies", studio::workspace::encounter},
+        {"system:Margin", studio::workspace::encounter},
+        {"scene:home_with_loan", studio::workspace::scene}};
+    for (const auto& [id, where] : opened_in) {
+        SCOPED_TRACE(id);
+        const auto before = window.panels->shown_workspace();
+        look_for(window, id);
+        ImVec2 at = row_of(window, id);
+        window.rest();
+        window.click(at.x, at.y);
+        EXPECT_EQ(window.panels->resources().chosen(), id);
+        EXPECT_EQ(window.panels->shown_workspace(), before);
+        window.rest();
+        window.click(at.x, at.y);
+        window.click(at.x, at.y);
+        settle(window);
+        EXPECT_EQ(window.panels->shown_workspace(), where);
+        EXPECT_FALSE(window.panels->resources().inspecting());
+        // (The field is emptied for the next.)
+        window.rest();
+        const auto* const browser = ImGui::FindWindowByName(
+            studio::resource_panel::window_name(window.panels->shown_workspace()).c_str());
+        window.click(browser->Pos.x + 60, browser->Pos.y + browser->TitleBarHeight + 20);
+        press(window, ImGuiKey_A);
+        ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
+        window.frame();
+        ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, false);
+        settle(window);
+    }
+    EXPECT_EQ(window.panels->scene_shown(), "home_with_loan");
+    EXPECT_EQ(window.panels->encounters()->system(), "Margin");
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioBrowser, ASoundDraggedToThePlaylistIsPutAtTheTimeAndOneUndoTakesItAway) {
+    auto on = flying(fresh("studio_browser_drag"));
+    panels_alone window(on, 1600, 1000);
+    window.panels->open_scene("fly_by");
+    settle(window);
+    const auto clips = window.panels->timeline_model()["clips"].size();
+    const auto sounds = studio::run_command(on, "sound.list", json::object());
+    ASSERT_TRUE(sounds);
+    const std::string cue = (*sounds)["sounds"][0];
+    look_for(window, cue);
+    const auto from = row_of(window, "sound:" + cue);
+    const auto to = window.panels->playlist_place("sound:2", 4);
+    ASSERT_TRUE(to);
+    window.drag(from, ImVec2(to->x + 2, to->y));
+    settle(window);
+    const json now = window.panels->timeline_model()["clips"];
+    ASSERT_EQ(now.size(), clips + 1);
+    EXPECT_EQ(now.back()["cue"], cue);
+    EXPECT_EQ(now.back()["at"], 4);
+    EXPECT_EQ(now.back()["row"], 2);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(window.panels->timeline_model()["clips"].size(), clips);
+}
+
+TEST(StudioBrowser, WhatIsShownIsLeftByAClickInAnotherPanelAndDeleteTakesNothingUnseen) {
+    auto on = flying(fresh("studio_browser_leave"));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    settle(window);
+    const auto clips = window.panels->timeline_model()["clips"].size();
+    window.panels->select_member("clip:1");
+    window.panels->resources().choose("scene:fly_by");
+    settle(window);
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, false);
+    settle(window);
+    EXPECT_EQ(window.panels->timeline_model()["clips"].size(), clips);
+    EXPECT_TRUE(window.panels->resources().inspecting());
+    const auto* const preview = ImGui::FindWindowByName(studio::panel("preview").c_str());
+    ASSERT_NE(preview, nullptr);
+    window.click(preview->Pos.x + preview->Size.x / 2, preview->Pos.y + preview->Size.y - 20);
+    EXPECT_FALSE(window.panels->resources().inspecting());
+}
+
+TEST(StudioBrowser, TheInspectorShowsEveryKindWithNothingCutOff) {
+    const auto work = fresh("studio_browser_kinds");
+    auto pack = studio::project::open(source / "games/long_ebb", work / "state");
+    ASSERT_TRUE(pack);
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    panels_alone window(on, 1600, 900);
+    window.panels->open_scene("first_sight");
+    settle(window);
+    const auto list = studio::resources_of(on);
+    for (const auto kind : studio::resource_kinds) {
+        // (The tug among the models: many scenes name it, so that the Inspector has to scroll.)
+        const auto one = kind == "model"
+                             ? std::ranges::find(list.all, "ships:tug", &studio::resource::name)
+                             : std::ranges::find(list.all, kind, &studio::resource::kind);
+        ASSERT_NE(one, list.all.end()) << kind;
+        window.panels->resources().choose(one->id());
+        settle(window);
+        EXPECT_EQ(window.panels->resources().chosen(), one->id());
+        EXPECT_EQ(cut_off(), "") << kind;
+        const auto* const inspector = ImGui::FindWindowByName(studio::panel("inspector").c_str());
+        ASSERT_NE(inspector, nullptr);
+        EXPECT_EQ(inspector->ScrollMax.x, 0) << kind << " needs scrolling sideways";
+    }
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+/// Pictures of the Browser, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioBrowser, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = flying(fresh("studio_browser_stills"));
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    window.panels->open_scene("fly_by");
+    settle(window);
+    look_for(window, "movement:");
+    const auto from = row_of(window, "movement:starspeed.fly_past");
+    const auto to = window.panels->playlist_place("body:tug", 8);
+    ASSERT_TRUE(to);
+    window.rest();
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddMousePosEvent(from.x, from.y);
+    window.frame();
+    io.AddMouseButtonEvent(0, true);
+    window.frame();
+    for (int i = 1; i <= 8; ++i) {
+        const float t = static_cast<float>(i) / 8;
+        io.AddMousePosEvent(from.x + (to->x - from.x) * t, from.y + (to->y - from.y) * t);
+        window.frame();
+    }
+    window.save(out / "browser_drag.png");
+    io.AddMouseButtonEvent(0, false);
+    settle(window);
+    window.save(out / "browser_dropped.png");
+    window.panels->undo();
+    settle(window);
+    const auto* const browser = ImGui::FindWindowByName(
+        studio::resource_panel::window_name(window.panels->shown_workspace()).c_str());
+    window.rest();
+    window.click(browser->Pos.x + 60, browser->Pos.y + browser->TitleBarHeight + 20);
+    press(window, ImGuiKey_A);
+    io.AddKeyEvent(ImGuiKey_Delete, true);
+    window.frame();
+    io.AddKeyEvent(ImGuiKey_Delete, false);
+    settle(window);
+    look_for(window, "model:ships");
+    window.panels->resources().draw_at_once();
+    // (The box stands beside the kinds, or below them where a scroll bar leaves no room.)
+    for (const ImVec2 box : {ImVec2(153, 99), ImVec2(20, 127)})
+        if (!window.panels->resources().large_pictures())
+            window.click(browser->Pos.x + box.x, browser->Pos.y + box.y);
+    window.panels->resources().choose("model:ships:tug");
+    settle(window);
+    window.save(out / "browser_large_pictures.png");
+    EXPECT_EQ(ImGui::FindWindowByName(studio::panel("inspector").c_str())->ScrollMax.x, 0);
+}
+
+TEST(StudioBrowser, EveryKindOfPictureIsDrawnAndASoundIsHeard) {
+    const auto work = fresh("studio_browser_pictures");
+    auto pack = studio::project::open(source / "games/long_ebb", work / "state");
+    ASSERT_TRUE(pack);
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    const auto list = studio::resources_of(on);
+    studio::resource_viewer viewer(on.pack, nullptr);
+    for (const char* id : {"model:ships:tug", "system:Harbour", "scene:first_sight", "room:bridge",
+                           "conversation:warden", "encounter:last_copies",
+                           "sprite:automaton_porter", "movement:starspeed.fly_to"}) {
+        const auto* const one = list.find(id);
+        ASSERT_NE(one, nullptr) << id;
+        studio::resource_look look;
+        const auto drawn = viewer.picture(*one, look);
+        ASSERT_TRUE(drawn) << id << ": " << drawn.error().message;
+        EXPECT_LE(std::max(drawn->width, drawn->height), look.size);
+        const auto lit =
+            std::ranges::count_if(drawn->pixels, [](auto v) { return v > 60 && v < 255; });
+        EXPECT_GT(lit, 200) << id;
+    }
+    // (A model turned is another picture.)
+    studio::resource_look front, back;
+    back.yaw = 20;
+    const auto& tug = *list.find("model:ships:tug");
+    EXPECT_NE(viewer.picture(tug, front)->pixels, viewer.picture(tug, back)->pixels);
+    for (const char* kind : {"sound", "music"}) {
+        const auto one = std::ranges::find(list.all, kind, &studio::resource::kind);
+        const auto sound = studio::resource_sound(on.pack, *one);
+        ASSERT_TRUE(sound) << one->name << ": " << sound.error().message;
+        EXPECT_GT(std::ranges::max(studio::loudness(*sound, 50)), .01f) << one->name;
     }
 }
 
