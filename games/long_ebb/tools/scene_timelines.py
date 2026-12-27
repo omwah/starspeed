@@ -78,6 +78,20 @@ def glow(at, level, when=None):
     return clip("glow", at, when=when, body="tug", level=level)
 
 
+def light(at, name, level, over=None, who="tug", when=None):
+    """Turns the lamp `name` (content/model_looks.json) of a body to `level` per cent from the tick `at` on, over
+    `over` ticks."""
+    out = clip("light", at, when=when, body=who, light=name, level=level)
+    if over:
+        out["fade_in"] = beats(over)
+    return out
+
+
+def sidelights(level):
+    """The tug's red and green lamps: at their full they flood its sides with their colours."""
+    return [light(0, name, level) for name in ("port", "starboard")]
+
+
 def sound(at, cue, ticks=None, fade_out=None, when=None):
     out = clip("sound", at, ticks, when=when, cue="effect." + cue)
     if fade_out:
@@ -95,6 +109,13 @@ def body(name, model, at, **keys):
 
 def tug(at):
     return body("tug", "ships:tug", at, kind="ship", owner="player")
+
+
+def ark_lamps():
+    """The lamps of the Patient Hand: a star system's body has none of its own, so they are those of a small ark that
+    stands where she does and turned as she is, out of sight inside her hull."""
+    return body("ark_lamps", "ships:ark", {"dock": DOCK, "offset": [-2529, -496, 16], "turn": "dock"}, kind="ship",
+                owner="none")
 
 
 SEAT = {"seat": {"of": "tug", "layout": "ship"}}
