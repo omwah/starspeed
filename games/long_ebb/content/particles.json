@@ -4,5 +4,9 @@
   "drive_trail": {"shape": "streak", "colours": [[206, 246, 246], [116, 196, 200], [56, 104, 112]], "size": [1.8, 1],
                   "length": 130, "life": 0.75, "speed": [1900, 2400], "spread": 2, "rate": 26, "strength": 60},
   "airlock_air": {"shape": "puff", "colours": [[206, 214, 224], [150, 160, 172]], "size": [8, 80], "life": 1.5,
-                  "speed": [160, 320], "spread": 24, "rate": 20, "strength": 13}
+                  "speed": [160, 320], "spread": 24, "rate": 20, "strength": 13},
+  "bridge_dust": {"shape": "dot", "colours": [[214, 196, 160]], "size": [2.1, 2.1], "life": 8, "speed": [3, 11],
+                  "spread": 180, "rate": 1.2, "fall": 0.6, "sway": 16, "fade": [30, 40], "strength": 38},
+  "valve_steam": {"shape": "puff", "colours": [[196, 208, 220]], "size": [3, 24], "life": 2.2, "speed": [55, 85],
+                  "spread": 9, "rate": 9, "fall": -20, "drag": 0.9, "sway": 5, "fade": [8, 85], "strength": 12}
 }

@@ -79,7 +79,7 @@ path = "rooms/bridge.json"
 generator = "tools/bridge_room.py"
 command = "python3 tools/bridge_room.py ."
 inputs = ["tools/bridge_room.py"]
-sha256 = "4301562e1e8262a2fb9199336d8d64883eed89341f12cc73f1b2c6a48a2832a4"
+sha256 = "5264cdf647b1590bd0485a3e39b319e9eddb41fa705ba039683ee0bd0580abfd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -952,7 +952,7 @@ path = "rooms/tug_below.json"
 generator = "tools/boarding_sheets.py"
 command = "python3 tools/boarding_sheets.py --places ."
 inputs = ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"]
-sha256 = "69906727b91594ddea66d7925cb1a527aaca0b6a9b65304c8582b0f5d61ddf80"
+sha256 = "64e4f4e32d23d5f69b437794c4b57eb0bd672518bc0fb815d6b4639d401cafb6"
 licence = "CC0-1.0"
 
 [[file]]

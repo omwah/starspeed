@@ -1,7 +1,7 @@
 {
-  "format": 3,
+  "format": 5,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "38514fa0cd8973961ae8b4ebc419d104595869bc07503cee50dabed5b6c91550",
+  "made_print": "65eb1b46eb2e1d1ec0cfcdf33653e18f92141038b2f172a1a7e9b90a54e36407",
   "space": [1920, 1080],
   "backdrop": "tug_lock_room",
   "outline": false,
@@ -58,5 +58,6 @@
       "player": true
     }
   ],
-  "walk_behinds": [{"poly": [[367, 841], [382, 788], [551, 782], [556, 882], [548, 939], [374, 946]], "baseline": 913}]
+  "walk_behinds": [{"poly": [[367, 841], [382, 788], [551, 782], [556, 882], [548, 939], [374, 946]], "baseline": 913}],
+  "emitters": [{"id": "valve", "effect": "valve_steam", "at": [441, 572], "facing": [1, -3], "baseline": 793}]
 }

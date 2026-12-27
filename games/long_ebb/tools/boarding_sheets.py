@@ -200,6 +200,13 @@ def below():
              for u in (-1, 1) for v in (-1, 1) for z in (0, h)]
     out["walk_behinds"] = [{"poly": room.hull(crate), "baseline": room.at(0, cy)[1]}]
     out["actors"][0]["player"] = True
+    # A wisp of steam (content/particles.json) from the farthest of the air bottles, at the red wheel of its valve: whoever
+    # stands nearer than the bottle hides it.
+    x, y, _ = way.BOTTLES
+    valve = (x + 0.42, y + 0.6)
+    out["format"] = 5
+    out["emitters"] = [{"id": "valve", "effect": "valve_steam", "at": [int(round(v)) for v in room.seen(*valve, 1.98)],
+                        "facing": [1, -3], "baseline": room.at(0, valve[1])[1]}]
     return out
 
 

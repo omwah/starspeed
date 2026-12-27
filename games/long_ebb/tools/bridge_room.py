@@ -295,6 +295,12 @@ def write_glass(path, cover, box):
 DESK_LINE = at(0, DESK_Y)[1]  # who stands nearer than this is before the desk
 
 
+# Dust in the sun's light (content/particles.json): in the shaft from the middle of the window to the light it
+# throws on the floor, in the picture's units, before everything in the room.
+DUST = {"id": "sunlight", "effect": "bridge_dust", "at": [0, 0],
+        "area": {"poly": [[760, 400], [1040, 400], [1420, 1040], [1040, 1040]]}}
+
+
 def set_file():
     left, right = -1, 1
     window = [(-MULLIONS[1], BACK, SILL + 0.3), (MULLIONS[1], BACK, SILL + 0.3), (-MULLIONS[1], BACK, WINDOW_TOP), (MULLIONS[1], BACK, WINDOW_TOP)]
@@ -355,7 +361,7 @@ def set_file():
                     for p in polys]
     far, near = seen(0, FAR)[1], seen(0, NEAR)[1]
     return {
-        "format": 4, "made_by": "tools/bridge_room.py", "made_print": NO_PRINT, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "windows": [ark_window()[0]], "objects": objects,
+        "format": 5, "made_by": "tools/bridge_room.py", "made_print": NO_PRINT, "space": [WIDTH, HEIGHT], "backdrop": "bridge_room", "outline": False, "seed": 5, "windows": [ark_window()[0]], "emitters": [DUST], "objects": objects,
         "entries": [{"id": name, "at": at(*BY_HATCH), "facing": "s"} for name in ("hatch", "walked")],
         "walkable": [{"outline": [at(*p) for p in FLOOR],
                       "holes": [[at(*p) for p in h] for h in (DESK_HOLE, TABLE_HOLE, CASE_HOLE, MENDING_HOLE, *BIN_HOLES)]}],
