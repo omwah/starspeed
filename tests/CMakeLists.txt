@@ -70,6 +70,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
 target_sources(starspeed_wide_tests PRIVATE unit/wide_port_test.cpp) # a docking port's clamp: the drawing in, the hold on a turning body, the release
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_layout_test.cpp) # the cinematic views' layout record: reading, refusals, warnings, schema and docs
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_camera_test.cpp) # the cinematic views' camera: each motion at set ticks, chase lag, flyby, framing, keeping out of hulls, shake, determinism, edges of the world
+target_sources(starspeed_wide_tests PRIVATE unit/film_camera_test.cpp) # a recording's camera: a take made into keys, its file and refusals
 target_sources(starspeed_unit_tests PRIVATE unit/wide_view_painter_test.cpp) # the wide view's painter: the fight's pictures as they were drawn before it was taken out of the combat screen, a window for any body's view, a world of bodies placed by hand drawn with no screen, one cinematic view read alone
 target_sources(starspeed_wide_tests PRIVATE unit/scene3d_test.cpp) # 3D scenes without a script: the set file, the motions, the world, what a scene is at each tick
 target_sources(starspeed_unit_tests PRIVATE unit/cinematic_view_test.cpp) # the cinematic views in a wide fight: the key and its cycle, the picture (the world only), look-only and steer, shots that come by themselves, the ship lost, the fight unchanged

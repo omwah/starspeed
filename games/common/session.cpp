@@ -241,6 +241,8 @@ public:
     std::optional<std::uint64_t> frames_made() const override { return scene_->frames_made(); }
     std::uint64_t screen_serial() const override { return scene_->screen_serial(); }
     std::string_view name() const override { return scene_->name(); }
+    ui::screen* shown_screen() override { return scene_->shown_screen(); }
+    std::uint64_t run_hash() const override { return scene_->run_hash(); }
     shown_tells take_shown_tells() override { return scene_->take_shown_tells(); }
     ui::screen_action open_page(ui::screen_context& ctx,
                                 std::unique_ptr<ui::screen> page) override {

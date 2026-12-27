@@ -3941,3 +3941,34 @@ TEST(free_camera_view, beside_a_ship_it_stands_behind_and_above_and_looks_at_it)
         EXPECT_GT(along, 0.999) << heading;
     }
 }
+
+TEST(filmed_recording, a_film_camera_changes_the_picture_and_nothing_else) {
+    const auto f = free_fight(busy_fight());
+    const auto plain = free_fight(busy_fight());
+    f->frames(20), plain->frames(20);
+    ASSERT_TRUE(f->screen->film_possible());
+    screens::free_camera camera;
+    f->screen->film_start(camera);
+    const auto start = camera.now();
+    screens::free_camera_input in;
+    in.ahead = -1, in.yaw = 300;
+    for (int i = 0; i < 80; ++i) {
+        const auto before = camera.now();
+        f->screen->update(*f->ctx);
+        f->screen->film_step(camera, in);
+        f->screen->film_show(screens::film_shot{before, camera.now()});
+        f->ctx->sub_tick = 32768;
+        f->screen->draw(*f->ctx);
+        f->ctx->sub_tick = 65536;
+        const auto filmed = f->picture();
+        f->screen->film_show(std::nullopt);
+        f->screen->draw(*f->ctx);
+        f->input->end_tick();
+        plain->frames(1);
+        ASSERT_EQ(f->screen->sim().hash(), plain->screen->sim().hash()) << "after tick " << i;
+        EXPECT_NE(filmed.pixels, f->picture().pixels) << i;
+        ASSERT_EQ(f->picture().pixels, plain->picture().pixels) << "the own view after it, " << i;
+        ASSERT_FALSE(f->wide().free_eye()) << "the fight's eye is as it was";
+    }
+    EXPECT_NE(camera.now(), start);
+}

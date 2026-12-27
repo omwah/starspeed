@@ -24,16 +24,19 @@ namespace starspeed::input {
 ///     12 pointer 160 100      (the pointer is at these pixels of the picture)
 ///     14 stick 0 -128         (a stick is pushed this far, a signed byte each way)
 ///     20 mark first_menu      (the state is hashed here)
+///     25 check 0f3a...        (the state's hash as recorded here, 16 hex digits; a replay must
+///                              come to the same)
 ///     30 end                  (the run lasts until this tick; optional)
 ///
 /// A step at tick N is seen by the Nth tick (ticks are counted from 0). Blank lines and lines
 /// that start with # are left out. Steps are in the order of their ticks.
 struct recorded_step {
-    enum class kind { input, mark };
+    enum class kind { input, mark, check };
     kind type = kind::input;
     std::uint64_t tick = 0;
     input_event event; ///< for an input
     std::string mark;  ///< for a mark: its name
+    std::uint64_t hash = 0; ///< for a check: the state's hash
 };
 
 struct recording {
@@ -68,6 +71,8 @@ class recorder {
 public:
     /// Notes an input at `tick`.
     void note(std::uint64_t tick, const input_event& e);
+    /// Notes the state's hash at `tick`.
+    void check(std::uint64_t tick, std::uint64_t hash);
     /// Notes a mark at `tick`. @return false for a name that cannot be one.
     bool mark(std::uint64_t tick, const std::string& name);
     /// The recording so far, lasting until `tick`.

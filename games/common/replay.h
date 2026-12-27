@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,10 @@ struct state_mark {
     std::uint64_t hash = 0;
     friend bool operator==(const state_mark&, const state_mark&) = default;
 };
+
+/// The hash a recording's `check` lines hold: the screens on display by name, what each holds that
+/// the game's state does not (`ui::screen::run_hash`), and the game's state (`game_state`).
+std::uint64_t check_hash(session& run, const std::function<std::uint64_t()>& game_state);
 
 /// A run of a game driven in process, with no window and no launcher: input goes in at a tick, the
 /// simulation ticks, and the screen on display, a hash of the state and the picture come out. It is
@@ -53,6 +58,16 @@ public:
     /// Plays a recording from the first tick: each step is given at its tick, the marks are taken,
     /// and the run lasts until the recording's end. @return false if the game ended first.
     bool play(const input::recording& recording);
+    /// The same as far as `until` ticks done (or the recording's end, if that is first), going on
+    /// from where the last call stopped. @return false if the game ended or parted from the
+    /// recording first.
+    bool play_to(const input::recording& recording, std::uint64_t until);
+    /// Has the recording's pointer given `times` as far from the corner: for a run that draws a
+    /// picture so many times as wide and high as the one recorded.
+    void scale_pointer(int times) { pointer_times_ = times; }
+    /// The tick of the first `check` of a recording played that did not come out as recorded
+    /// (none: all did). `play` answers false there.
+    std::optional<std::uint64_t> diverged_at() const { return diverged_; }
     /// Takes the state's hash now, under `name`. @return false for a name that cannot name a mark.
     /// With `hash_pictures` on, the hash of the picture is taken too (see `picture_marks`).
     bool mark(const std::string& name);
@@ -87,6 +102,10 @@ private:
     std::vector<state_mark> marks_;
     bool hash_pictures_ = false;
     std::vector<state_mark> picture_marks_;
+    std::optional<std::uint64_t> diverged_;
+    std::size_t next_step_ = 0;
+    int pointer_times_ = 1;
+    bool ended_ = false;
 };
 
 /// The marks (or the picture marks) as text, a line to each: `<name> <tick> <hash in sixteen hex digits>`. A replay writes

@@ -70,6 +70,7 @@ prints (as [the flying example](../../../packs/examples/small-flight/README.md) 
 | --- | --- |
 | `--record FILE` | play in the window as usual, and write the input down when the window closes. `--mark-every N` also puts a mark every N ticks (named `tickN`). Not with `--shot` or `--keys` |
 | `--replay FILE` | no window: play the recording, each step at its tick, until its end, and print the screen and the state's hash. No settings are written. `--shot FILE.png` writes the last picture, `--hashes FILE` the hash of the state at every mark, one to a line (`NAME TICK HASH`), and `--picture-hashes FILE` the same lines with the hash of the picture at the mark (its size, pixels and colours; a change to how a picture is drawn that should leave it as it was shows in these and in no other hash). Not with `--keys` or `--record` |
+| `--replay FILE --video OUT.mp4`, `--replay FILE --film` | [a video of the recording](#a-video-of-a-recording), and [filming it](#filming-a-recording) with the free camera |
 | `--seed N` | start the random stream at N. A run without it starts it by the clock (a recording keeps the seed it was made with, and a replay uses it) |
 | `--scene3d NAME` | play the [3D scene](scenes-3d.md#trying-a-scene) a script registered as NAME, alone, with no game; `--args JSON`, `--log` (a line for each call of its script), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys` or `--walk` |
 | `--room NAME` | enter the [room](rooms.md#trying-a-room) a script registered as NAME, alone, in a new game; `--entry NAME` (one of its set file's entries), `--args JSON`, `--clicks "x,y;..."` (clicks at places of the room, each as it next takes one), `--answers N,N,...` (no player: its choices answered at once, words skipped, pages over it closed), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys`, `--record`, `--walk`, `--scene3d`, `--log`, `--ending`, `--import-sav` or `--fight`. Without `--ticks`, a run with no window stops after 360,000 ticks (a technical ceiling) |
@@ -81,7 +82,11 @@ fixed seed, a mark at every tick, and writes the hash of every picture; `tools/p
 files against an earlier run's.
 
 A replay is made with the same options as the recording (`--data`, `--mods`, `--fight`, `--import-sav` and the like);
-they are not kept in the file, nor is the settings file, which should be named the same in both. The pointer is put where
+they are not kept in the file. The settings and the saved games there were as the recording began are kept beside it,
+in the folder `FILE.start`: a replay of a recording with such a folder uses its settings (unless `--settings` names
+others) and a copy of its saved games (unless `--save-dir` names a folder), and leaves the player's own alone. The
+recording also holds a check of the game's state once a second (`70 check <hash>`); a replay that does not come to the
+same stops and says at which tick. The pointer is put where
 a screen asks for it before each tick, which a window does once a frame; a recording of a game that is played in the
 window can therefore differ at a pointer-placing screen from its replay, if the window runs several ticks a frame.
 
@@ -157,6 +162,68 @@ name>"}`, and so on; a request that cannot be made is said in the run's output (
 done`). Change the number and run it again to take each page in turn. A `--walk` does not follow such requests (it lists them), so this needs `--replay`. A game whose title menu has
 another first line, or a game with a script that opens something over the chart first, needs the recording to
 match: record it once with `--record`.
+
+## A video of a recording
+
+```
+starspeed --data <game> --replay run.txt --video run.mp4 [--video-size 720p|1080p|1440p|4k] [--video-fps 30|60]
+          [--ticks N] [--camera FILE | --no-camera] [--unchecked] [--renderer=software] [--no-sound]
+```
+
+makes a video of the recording as it was played, with its sound and no window: every frame is drawn, however long that
+takes. Rooms, menus and the cockpit appear as they were on the screen. It is made as
+[a video of a scene](scenes-3d.md#making-a-video-of-a-scene) is: the same sizes, the same FFmpeg program, one picture
+for a file ending in `.png` (of the tick `--shot-tick`), and no file written where it is stopped or fails. Give the
+other options the recording was made with (`--mods`, `--fight` and so on).
+
+- **The video fails if the game no longer plays the recording as it was played** (the game, a mod, the settings or
+  the saved games changed): the checks in the recording find that out, and nothing is written. Record the run again.
+- **A recording with no checks** (made by an older version, or written by hand) is refused; `--unchecked` makes the
+  video of it as it comes out, which may not be what was played.
+- **The camera**: where `run.txt.camera` is beside the recording, the video is seen through it. `--camera FILE` takes
+  another file, `--no-camera` none.
+
+## Filming a recording
+
+```
+starspeed --data <game> --replay run.txt --film [--camera FILE]
+```
+
+plays the recording in a window, with its sound, while you fly the [free camera](../../controls.md#the-long-ebb) over
+it. What you press only moves the camera and the replay: the game gets the recorded input alone, so the camera changes
+nothing that happens. It is for pack games.
+
+| To | Keys | Gamepad |
+|---|---|---|
+| take the free camera; press again for the game's own view | F2 | Back |
+| move, turn, roll and zoom the camera | as the free camera in a fight: the thruster keys, the arrows, the mouse, the wheel | the sticks and shoulder buttons |
+| pause the replay, and go on | P | A (South) |
+| go one tick on, while paused (held: on and on) | . (full stop) | the right stick pressed |
+| be done | Escape, or close the window | B (East) or Start |
+
+The camera starts beside the ship, looking at it. Each press of F2 that takes it, and every move made while the replay
+is paused, is a cut in the video: the picture jumps there. Screens other than the flight (rooms, menus, pages) are
+shown as they were, whatever the camera. When the recording ends, or at Escape, the camera's path is written to
+`run.txt.camera` (the file of an earlier take is kept as `run.txt.camera.old`); if the free camera was never taken,
+nothing is written.
+
+### The camera file
+
+Text, one key to a line, in the order of their ticks (70 to a second):
+
+```
+starspeed-camera 1
+# anything after a # is left out
+175 cut -78801 -216505 66560 3641 -2933 0 55
+245 to 7772 -222584 66560 -364 -3029 0 55
+840 game
+```
+
+`cut` puts the free camera there at once, `to` moves it there evenly from the key before, and `game` goes back to the
+game's own view. After the tick: where the camera is from the ship flown, right, ahead and up in the world's axes, in
+256ths of a unit; its heading, pitch and roll in 65536ths of a turn; and the width of its view in degrees (15 to 100).
+A `cut` may end with `level` and nine numbers, the attitude the angles are measured in (a rotation in Q30), which
+`--film` writes; without them the angles are measured in the world's axes. It holds for the `to` keys after it.
 
 ## Walking every screen
 

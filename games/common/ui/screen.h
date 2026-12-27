@@ -88,6 +88,11 @@ public:
     virtual std::string_view name() const = 0;
     /// A number no other screen has had: of this screen, or of the one it is showing in its place.
     virtual std::uint64_t screen_serial() const { return serial_; }
+    /// The screen that is shown: this one, or the one it shows in its place.
+    virtual screen* shown_screen() { return this; }
+    /// A hash of what the screen holds that decides how the game goes on and that the game's saved
+    /// state does not (a cockpit's fight): 0 for a screen with none. A recording's checks hold it.
+    virtual std::uint64_t run_hash() const { return 0; }
     /// The space the screen lays itself out in.
     virtual core::layout_space layout() const { return {}; }
     /// Whether the screen is drawn over the one under it, in that one's space.

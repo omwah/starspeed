@@ -170,6 +170,47 @@ TEST(recorder, refuses_a_mark_that_could_not_be_read_back) {
     EXPECT_EQ(r.finish(1).steps.size(), 1u);
 }
 
+TEST(recording, a_check_is_written_and_read_back) {
+    input::recorder r;
+    r.check(70, 0x00ff00ff12345678ull);
+    const auto text = input::recording_text(r.finish(70));
+    EXPECT_NE(text.find("70 check 00ff00ff12345678\n"), std::string::npos) << text;
+    const auto read = input::parse_recording(text, "c.txt");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->steps[0].hash, 0x00ff00ff12345678ull);
+    for (const char* bad : {"2 check\n", "2 check 12\n", "2 check 00ff00ff1234567g\n"})
+        EXPECT_FALSE(input::parse_recording(std::string("starspeed-input 1\n") + bad, "c.txt"))
+            << bad;
+}
+
+TEST(replay, parts_from_a_recording_whose_check_does_not_come_out) {
+    rig live;
+    games::headless_run run(live.session, live.probe());
+    input::recorder recorder;
+    run.record_to(&recorder);
+    run.run_ticks(5);
+    recorder.check(run.ticks(), games::check_hash(live.session, live.probe()));
+    run.feed(key("key:space", true));
+    run.run_ticks(2);
+    run.feed(key("key:space", false));
+    run.run_ticks(3);
+    recorder.check(run.ticks(), games::check_hash(live.session, live.probe()));
+    auto recording = recorder.finish(run.ticks());
+    {
+        rig again;
+        games::headless_run replay(again.session, again.probe());
+        EXPECT_TRUE(replay.play(recording));
+        EXPECT_FALSE(replay.diverged_at());
+    }
+    ++recording.steps.back().hash;
+    rig again;
+    games::headless_run replay(again.session, again.probe());
+    for (std::uint64_t t = 1; t < recording.end; ++t)
+        ASSERT_TRUE(replay.play_to(recording, t)) << t;
+    EXPECT_FALSE(replay.play_to(recording, recording.end));
+    EXPECT_EQ(replay.diverged_at(), recording.end);
+}
+
 TEST(replay, a_recorded_walk_played_again_gives_the_same_state_at_every_mark) {
     // The walk is recorded as it is played live: input given as it comes, a mark now and then.
     rig live;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cstdio>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -165,9 +166,15 @@ core::result<recording> parse_recording(std::string_view text, const std::string
                            std::to_string(max_recorded_name) + ")");
             step.type = recorded_step::kind::mark;
             step.mark = std::string(w[2]);
+        } else if (kind == "check") {
+            const auto* const last = w.size() == 3 ? w[2].data() + w[2].size() : nullptr;
+            if (w.size() != 3 || w[2].size() != 16 ||
+                std::from_chars(w[2].data(), last, step.hash, 16).ptr != last)
+                return bad("`check` takes a hash of 16 hex digits");
+            step.type = recorded_step::kind::check;
         } else
             return bad("`" + std::string(kind) +
-                       "` is not a step (down, up, repeat, pointer, stick, mark or end)");
+                       "` is not a step (down, up, repeat, pointer, stick, mark, check or end)");
         out.steps.push_back(std::move(step));
     }
     if (!headed)
@@ -189,6 +196,11 @@ std::string recording_text(const recording& r) {
         out += std::to_string(s.tick) + ' ';
         if (s.type == recorded_step::kind::mark) {
             out += "mark " + s.mark;
+        } else if (s.type == recorded_step::kind::check) {
+            char digits[17];
+            std::snprintf(digits, sizeof digits, "%016llx",
+                          static_cast<unsigned long long>(s.hash));
+            out += std::string("check ") + digits;
         } else {
             switch (s.event.type) {
             case input_event::kind::button:
@@ -215,6 +227,14 @@ void recorder::note(std::uint64_t tick, const input_event& e) {
     recorded_step s;
     s.tick = tick;
     s.event = e;
+    rec_.steps.push_back(std::move(s));
+}
+
+void recorder::check(std::uint64_t tick, std::uint64_t hash) {
+    recorded_step s;
+    s.type = recorded_step::kind::check;
+    s.tick = tick;
+    s.hash = hash;
     rec_.steps.push_back(std::move(s));
 }
 

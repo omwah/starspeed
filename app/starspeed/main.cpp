@@ -21,6 +21,7 @@
 #include "dos16/audio/opl_synth.h"
 #include "dos16/sim/frame_cadence.h"
 #include "ext/mod_discovery.h"
+#include "film_command.h"
 #include "formats/modern/png.h"
 #include "games/builtin_modules.h"
 #include "games/common/audio/cue_names.h"
@@ -131,6 +132,10 @@ struct options {
     bool no_gpu_executor = false;
     fs::path record;                     // --record FILE: write the input of the run down
     fs::path replay;                     // --replay FILE: play a recording, with no window
+    bool film = false;      // --film: with --replay, in a window, to fly the free camera
+    fs::path camera;        // --camera FILE: the camera file, over the one beside it
+    bool no_camera = false; // --no-camera: a video of the recording as it was played
+    bool unchecked = false; // --unchecked: a video of a recording with no checks
     fs::path hashes;                     // --hashes FILE: with --replay, where the marks' hashes go
     fs::path picture_hashes;             // --picture-hashes FILE: with --replay, the hash of the picture at each mark
     int mark_every = 0;                  // --mark-every N: with --record, a mark every N ticks
@@ -250,6 +255,15 @@ int usage() {
         "its conditions, chance and count say; nothing of the game is saved)\n"
         "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
         "[--shot FILE.png]   (headless)\n"
+        "       starspeed --data <game-dir> --replay FILE --film [--camera FILE]\n"
+        "                 (play the recording in a window and fly the free camera over it: F2 "
+        "takes the camera and gives it back, P pauses, . goes one tick on, Escape is done; the "
+        "camera's path is written to FILE.camera beside the recording)\n"
+        "       starspeed --data <game-dir> --replay FILE --video OUT.mp4 [--video-size "
+        "720p|1080p|1440p|4k] [--video-fps 30|60] [--ticks N] [--camera FILE | --no-camera] "
+        "[--unchecked] [--renderer=software] [--no-sound] [--video-owner PID]\n"
+        "                 (make a video of the recording, seen through its camera file where it "
+        "has one; --unchecked makes it of a recording that holds no checks)\n"
         "       starspeed --benchmark [--data <pack-dir>] [--benchmark-resolution "
         "1280x720|1920x1080|2560x1440|3840x2160] [--benchmark-paths software,executor] "
         "[--benchmark-profiles standard,medium,high] "
@@ -414,6 +428,14 @@ bool parse_args(int argc, char** argv, options& o) {
             o.record = v;
         else if (a == "--replay" && (v = value()))
             o.replay = v;
+        else if (a == "--film")
+            o.film = true;
+        else if (a == "--camera" && (v = value()))
+            o.camera = v;
+        else if (a == "--no-camera")
+            o.no_camera = true;
+        else if (a == "--unchecked")
+            o.unchecked = true;
         else if (a == "--hashes" && (v = value()))
             o.hashes = v;
         else if (a == "--picture-hashes" && (v = value()))
@@ -587,8 +609,25 @@ bool parse_args(int argc, char** argv, options& o) {
     if (alone && (o.walk || !o.replay.empty() || !o.keys.empty() || o.ending ||
                   !o.import_sav.empty() || o.fight_species != 0 || !o.record.empty()))
         return false;
-    if (!alone && (!o.scene3d_args.empty() || o.scene3d_ticks ||
-                   (o.shot_tick && o.encounter.empty()) || o.log || o.scene3d_answers))
+    const bool replay_video = !o.replay.empty() && !o.video.empty();
+    if (o.film && (o.replay.empty() || !o.video.empty() || !o.shot.empty() || !o.hashes.empty() ||
+                   !o.picture_hashes.empty() || o.no_camera)) {
+        std::fputs("--film plays a recording in a window to fly the free camera over it, and "
+                   "takes --camera alone besides, for example --replay run.txt --film.\n",
+                   stderr);
+        return false;
+    }
+    if (((!o.camera.empty() || o.no_camera) && !replay_video && !o.film) ||
+        (o.unchecked && !replay_video) || (o.no_camera && !o.camera.empty())) {
+        std::fputs("--camera, --no-camera and --unchecked go with a video of a recording (and "
+                   "--camera with --film), for example --replay run.txt --video run.mp4; only one "
+                   "of --camera and --no-camera is given.\n",
+                   stderr);
+        return false;
+    }
+    if (!alone &&
+        (!o.scene3d_args.empty() || (o.scene3d_ticks && !replay_video) ||
+         (o.shot_tick && o.encounter.empty() && !replay_video) || o.log || o.scene3d_answers))
         return false;
     if (!o.encounter.empty() &&
         (alone || o.walk || !o.replay.empty() || !o.record.empty() || o.ending ||
@@ -838,13 +877,20 @@ int run_room(games::session& session, const options& o) {
 /// at its marks to `--hashes`, the hashes of the picture at its marks to `--picture-hashes`, and the
 /// last picture to `--shot` when they are given.
 int run_replay(games::session& session, const games::headless_run::probe& state,
-               const input::recording& recording, const options& o, const vfs::vfs& files) {
+               const input::recording& recording, const options& o, const vfs::vfs& files,
+               int tick_rate) {
     games::headless_run run(session, state);
     run.stop_when([&files] { return asked_for_refused_file(files); });
     run.hash_pictures(!o.picture_hashes.empty());
     const bool finished = run.play(recording);
     if (run.stopped())
         return 3;
+    if (run.diverged_at()) {
+        std::fprintf(
+            stderr, "%s\n",
+            launcher::parted_words(run, recording, tick_rate, "so the replay was stopped").c_str());
+        return 1;
+    }
     if (!finished)
         std::fprintf(stderr, "the game ended at tick %llu, before the end of the recording\n",
                      static_cast<unsigned long long>(run.ticks()));
@@ -954,12 +1000,23 @@ int launch(int argc, char** argv) {
     const bool save_dir_given = !o.save_dir.empty();
     if (o.save_dir.empty())
         o.save_dir = default_save_dir();
+    // What a replay started from, where its recording kept it: the settings there were, and (below)
+    // a copy of the saved games, so that the player's own are neither read nor written.
+    std::error_code start_error;
+    const bool kept_start =
+        replaying && fs::is_directory(launcher::start_folder(o.replay), start_error);
+    if (kept_start && o.settings_file.empty())
+        o.settings_file = launcher::start_folder(o.replay) / "settings.toml";
+    const bool no_settings_kept =
+        kept_start && !fs::exists(o.settings_file, start_error) &&
+        o.settings_file == launcher::start_folder(o.replay) / "settings.toml";
 
     // The settings: the file named, else the user's own if there is one. A named file that does not parse ends the
     // program; the user's own is passed over (and left alone), so that a slip in it does not lock the game up.
     settings::settings prefs;
     const fs::path settings_path = o.settings_file.empty() ? settings::default_settings_file() : o.settings_file;
-    if (std::error_code ec; !job && (!o.settings_file.empty() || fs::exists(settings_path, ec))) {
+    if (std::error_code ec;
+        !job && !no_settings_kept && (!o.settings_file.empty() || fs::exists(settings_path, ec))) {
         std::ifstream in(settings_path);
         const std::string text((std::istreambuf_iterator<char>(in)),
                                std::istreambuf_iterator<char>());
@@ -1043,19 +1100,49 @@ int launch(int argc, char** argv) {
             settings::settings{}.video.renderer);
         video.software = asked.choice == settings::renderer_choice::software;
         video.card_asked = asked.choice == settings::renderer_choice::gpu;
-        prefs.simulation.tick_rate = settings::settings{}.simulation.tick_rate;
+        // (A recording is played at the rate it was made at; a scene at the game's own.)
+        if (!replaying)
+            prefs.simulation.tick_rate = settings::settings{}.simulation.tick_rate;
         if (const auto why = launcher::video_refusal(video); !why.empty()) {
             std::fprintf(stderr, "%s\n", why.c_str());
             return 2;
         }
-        if (o.scene3d.empty()) {
-            std::fputs("--video makes videos of 3D scenes: give the scene with --scene3d, for "
-                       "example --scene3d launch --video launch.mp4.\n",
+        if (o.scene3d.empty() && !replaying) {
+            std::fputs("--video makes videos of 3D scenes and of recordings: give --scene3d NAME "
+                       "or --replay FILE, for example --replay run.txt --video run.mp4.\n",
                        stderr);
             return 2;
         }
+        if (replaying && !o.unchecked && !launcher::has_checks(*replaying)) {
+            std::fprintf(stderr,
+                         "%s holds no checks (it was made by an older version, or written by "
+                         "hand), so it cannot be told whether the game still plays it as it was "
+                         "played. Record it again with --record, or add --unchecked to make the "
+                         "video as it comes out.\n",
+                         o.replay.string().c_str());
+            return 1;
+        }
         prefs.audio.sound = prefs.audio.music = prefs.audio.effects = true;
         prefs.video.antialias = 4;
+    }
+    // The camera a video of a recording is seen through.
+    games::screens::camera_path camera;
+    if (replaying && !o.video.empty() && !o.no_camera) {
+        const auto file = o.camera.empty() ? launcher::camera_file(o.replay) : o.camera;
+        std::error_code absent;
+        if (fs::exists(file, absent)) {
+            auto read = launcher::read_camera(file);
+            if (!read) {
+                std::fprintf(stderr, "%s\n", read.error().message.c_str());
+                return 1;
+            }
+            camera = std::move(*read);
+            std::printf("video: the free camera is taken from %s\n", file.string().c_str());
+        } else if (!o.camera.empty()) {
+            std::fprintf(stderr, "There is no camera file %s. Make one with --replay %s --film.\n",
+                         file.string().c_str(), o.replay.string().c_str());
+            return 1;
+        }
     }
     // (A run that only draws a picture changes no one's settings.)
     const auto preferences =
@@ -1098,11 +1185,22 @@ int launch(int argc, char** argv) {
                              "picture cannot be set\n");
         return 1;
     }
+    // (How many times as wide the picture is drawn as the recording's pointer is told in.)
+    int pointer_times = 1;
+    if (o.film && policy->pack_id().empty()) {
+        std::fputs("--film is for pack games, which are flown in a world a free camera can see; "
+                   "the original games have no free camera. --replay with --video makes a video "
+                   "of their recordings.\n",
+                   stderr);
+        return 1;
+    }
     if (!o.video.empty()) {
         // (Drawn large enough for the video's size.)
         if (const auto own = policy->picture()) {
             const auto at = launcher::video_drawing_size(video, {own->width, own->height});
-            static_cast<void>(policy->set_picture_size(at.width, at.height));
+            const int own_width = own->width;
+            if (policy->set_picture_size(at.width, at.height) && own_width > 0)
+                pointer_times = at.width / own_width;
         }
     }
     const games::host::tell_line tell = [](const std::string& line) {
@@ -1110,6 +1208,22 @@ int launch(int argc, char** argv) {
     };
     if (!save_dir_given)
         o.save_dir = policy->save_dir_of(o.save_dir);
+    launcher::start_copy start;
+    if (kept_start && !save_dir_given) {
+        auto copied = start.make(launcher::start_folder(o.replay));
+        if (!copied) {
+            std::fprintf(stderr, "%s\n", copied.error().message.c_str());
+            return 1;
+        }
+        o.save_dir = *copied;
+    }
+    // (A recording keeps where it started, before anything of it is changed.)
+    if (!o.record.empty()) {
+        if (const auto kept = launcher::keep_start(o.record, o.save_dir, settings_path); !kept) {
+            std::fprintf(stderr, "%s\n", kept.error().message.c_str());
+            return 1;
+        }
+    }
     // The player's mods: their files shadow the game's (see docs/modding). Which game it is decides
     // which of them load (files that hold no game are reported below).
     ext::builtin_names builtins;
@@ -1466,9 +1580,17 @@ int launch(int argc, char** argv) {
                         asked.mod.c_str());
         return walked.not_made == 0 ? 0 : 1;
     }
-    if (replaying)
+    if (replaying && o.video.empty() && !o.film)
         return run_replay(
-            session, [engine] { return engine ? engine->state_hash() : 0; }, *replaying, o, files);
+            session, [engine] { return engine ? engine->state_hash() : 0; }, *replaying, o, files,
+            prefs.simulation.tick_rate);
+    // A recording played for a video or to be filmed.
+    std::optional<games::headless_run> replay;
+    if (replaying) {
+        replay.emplace(session, [engine] { return engine ? engine->state_hash() : 0; });
+        replay->stop_when([&files] { return asked_for_refused_file(files); });
+        replay->scale_pointer(pointer_times);
+    }
     if (!o.scene3d.empty() && headless && o.video.empty())
         return run_scene3d(session, o);
     if (!o.room.empty() && headless)
@@ -1527,9 +1649,16 @@ int launch(int argc, char** argv) {
     if (!o.video.empty()) {
         // A video of the scene, with the sound mixed here as the window's would be. The title's
         // tune is not of the scene, so none is started before it.
+        std::optional<launcher::replay_story> story;
+        if (replaying) {
+            story.emplace(session, *replay, *replaying, camera, prefs.simulation.tick_rate);
+            // (The recording has the game's start-up tune, as it was heard.)
+            if (const auto cue = game_sound->startup_cue(**host); cue && !o.no_sound)
+                player.play(*cue);
+        }
         return launcher::make_video({session, *drawing, o.no_sound ? nullptr : &player,
                                      o.no_sound ? nullptr : &mixed, prefs.simulation.tick_rate,
-                                     video_failure.get()},
+                                     video_failure.get(), story ? &*story : nullptr},
                                     video);
     }
     // (A game's own start-up tune is playing from the first moment.)
@@ -1568,6 +1697,13 @@ int launch(int argc, char** argv) {
                                         executor_asked || models_drawn);
     pc.executor_switchable = models_offered;
     pc.vsync = prefs.video.vsync;
+    if (o.film) {
+        return launcher::film_recording(
+            {session, *replay, *drawing, player, mixed, *replaying, prefs.simulation.tick_rate,
+             prefs.audio.volume, o.camera.empty() ? launcher::camera_file(o.replay) : o.camera,
+             prefs.controls.mouse_speed, prefs.controls.airplane},
+            pc);
+    }
     auto plat = platform::sdl_platform::create(pc);
     if (!plat) {
         std::fprintf(stderr, "%s\n", plat.error().message.c_str());
@@ -1686,6 +1822,13 @@ int launch(int argc, char** argv) {
     // (Only a pack game has the menus of controls: an original game's recording does not name them.)
     recorder.set_new_menus(!policy->pack_id().empty() && preferences->values().menus.new_pages);
     std::uint64_t ticks_done = 0;
+    std::uint64_t checked_at = 0;
+    const auto check_recorded = [&] {
+        checked_at = ticks_done;
+        recorder.check(ticks_done, games::check_hash(session, [engine] {
+                           return engine ? engine->state_hash() : 0;
+                       }));
+    };
     schedule.add("screens", [&](sim::world&) {
         running = session.tick();
         player.tick(); // (the device's driver steps here)
@@ -1693,6 +1836,10 @@ int launch(int argc, char** argv) {
         if (!o.record.empty() && o.mark_every > 0 &&
             ticks_done % static_cast<std::uint64_t>(o.mark_every) == 0)
             recorder.mark(ticks_done, "tick" + std::to_string(ticks_done));
+        // (Once a second, what a replay must come to.)
+        if (!o.record.empty() && running &&
+            ticks_done % static_cast<std::uint64_t>(std::max(1, prefs.simulation.tick_rate)) == 0)
+            check_recorded();
         if (asked_for_refused_file(files))
             running = false;
     });
@@ -2038,6 +2185,8 @@ int launch(int argc, char** argv) {
             last_drawn_ns));
     }
     if (!o.record.empty()) {
+        if (checked_at != ticks_done || ticks_done == 0)
+            check_recorded();
         std::ofstream out(o.record, std::ios::binary);
         out << input::recording_text(recorder.finish(ticks_done));
         if (!out) {
@@ -2047,6 +2196,12 @@ int launch(int argc, char** argv) {
     }
     return 0;
 #else
+    if (o.film) {
+        std::fputs("This copy of the program was built without SDL3, so it cannot open a window "
+                   "to film in.\n",
+                   stderr);
+        return 1;
+    }
     if (!o.video.empty())
         return launcher::make_video({session, *drawing}, video);
     std::fprintf(stderr,

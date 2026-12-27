@@ -1,9 +1,10 @@
 #pragma once
-// The maker of videos of 3D scenes (`--video`): the scene is played off line, a tick at a time,
-// its frames are drawn at their own times (between the ticks where they fall there), by the
-// graphics card where there is one, and its sound is mixed tick by tick as it goes, so that the
-// two are in step however slowly the machine draws. The FFmpeg program writes the file. The
-// studio's commands and buttons make their videos by running the game with it.
+// The maker of videos of 3D scenes and of recordings (`--video`): the scene or the recording is
+// played off line, a tick at a time, its frames are drawn at their own times (between the ticks
+// where they fall there), by the graphics card where there is one, and its sound is mixed tick by
+// tick as it goes, so that the two are in step however slowly the machine draws. The FFmpeg
+// program writes the file. The studio's commands and buttons make their videos by running the
+// game with it.
 
 #include <cstdint>
 #include <filesystem>
@@ -60,6 +61,22 @@ std::string video_refusal(const video_request& request);
 /// least whole number of times it that is at least as large as the video.
 video_size video_drawing_size(const video_request& request, video_size own);
 
+/// A recording of a game as a video is made of it.
+class video_story {
+public:
+    virtual ~video_story() = default;
+    /// The ticks the recording lasts.
+    virtual long long length() const = 0;
+    /// One tick. False where the game has ended, or has parted from the recording.
+    virtual bool tick() = 0;
+    /// Why nothing is to be written, as whole sentences (empty: nothing is wrong).
+    virtual std::string failure() const = 0;
+    /// Before the picture of the tick `ran` (the ticks done), and after it: what the picture is
+    /// seen through.
+    virtual void before_picture(long long ran) = 0;
+    virtual void after_picture() = 0;
+};
+
 /// What a video is made of. `sound` and `mixed` are null where the run has no sound.
 struct video_stage {
     games::session& session;
@@ -69,10 +86,13 @@ struct video_stage {
     int tick_rate = 70;
     /// Why the scene ended in an error of its script's, filled in as it ends (empty: none).
     const std::string* failure = nullptr;
+    /// The recording the video is of (null: the 3D scene on top of the session's screens).
+    video_story* replay = nullptr;
 };
 
-/// Makes what `request` asks of the 3D scene on top of the session's screens. Returns the
-/// program's exit status, and says on the output streams what it made or why it could not.
+/// Makes what `request` asks of the recording, or of the 3D scene on top of the session's
+/// screens. Returns the program's exit status, and says on the output streams what it made or why
+/// it could not.
 int make_video(const video_stage& stage, const video_request& request);
 
 } // namespace starspeed::launcher

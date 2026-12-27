@@ -1582,6 +1582,7 @@ public:
     /// holds none.
     bool holds_a_fight() const override;
     bool is_a_cockpit() const override { return true; }
+    std::uint64_t run_hash() const override { return sim_->hash(); }
     /// Whether it is a practice fight.
     bool practice() const { return practice_; }
     screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page) override;

@@ -6,8 +6,9 @@
 #include "games/wide/screens/blow_art.h"
 #include "games/wide/screens/burst_effects.h"
 #include "games/wide/screens/cinematic_camera.h"
-#include "games/wide/screens/free_camera.h"
 #include "games/wide/screens/fight_view_wide.h"
+#include "games/wide/screens/film_camera.h"
+#include "games/wide/screens/free_camera.h"
 #include "games/wide/screens/hit_effects.h"
 #include "games/wide/screens/outside_view.h"
 #include "games/wide/screens/render_clock.h"
@@ -28,7 +29,7 @@ namespace starspeed::games::screens {
 
 /// The cockpit of a fight flown in the wide world (`combat::wide_fight`): what that world adds to
 /// the cockpit (its minds, its scenery, its clock between the ticks, its blows) and how it is seen.
-class wide_combat_screen final : public combat_screen {
+class wide_combat_screen final : public combat_screen, public filmable {
 public:
     bool dock_now(const assets::held_port& port) override;
     /// (Throws `std::logic_error` where the species met has no rules for a wide fight.)
@@ -100,6 +101,12 @@ public:
     /// The picture of photo mode as it is saved: `per_unit` pixels to a unit, its meshes'
     /// edges smoothed.
     content::image photo_picture(screen_context& ctx, int per_unit);
+
+    // ---- a recording filmed (see film_camera.h) -----------------------------------------------
+    bool film_possible() const override;
+    void film_start(free_camera& camera) override { start_free(camera); }
+    void film_step(free_camera& camera, const free_camera_input& in) override;
+    void film_show(const std::optional<film_shot>& shot) override { film_ = shot; }
 
     /// The name flashed over the view that has just come up (see `view_banner`).
     const view_banner& view_name_banner() const { return view_banner_; }
@@ -393,6 +400,13 @@ private:
     void show_view_banner(int index);
     view_banner view_banner_; ///< a display only: the fight does not know of it
     free_camera free_, photo_camera_;
+    /// What the pictures are seen through while a recording is filmed (set for a picture, never
+    /// while the game ticks).
+    std::optional<film_shot> film_;
+    bool filmed() const { return film_ && film_possible(); }
+    /// The body a film's camera is about: what is flown (the ship, while the turret is looked
+    /// from).
+    int film_viewer() const { return sim_->viewpoint() == 1 ? 0 : sim_->viewpoint(); }
     bool free_on_ = false;
     bool photo_ = false;
     free_camera_input free_in_; ///< what the player asked of the camera in this tick

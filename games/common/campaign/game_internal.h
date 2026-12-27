@@ -95,6 +95,8 @@ public:
     bool keeps_layout() const override { return inner_->keeps_layout(); }
     std::uint64_t screen_serial() const override { return inner_->screen_serial(); }
     std::string_view name() const override { return inner_->name(); }
+    ui::screen* shown_screen() override { return inner_->shown_screen(); }
+    std::uint64_t run_hash() const override { return inner_->run_hash(); }
     bool takes_requests() const override { return inner_->takes_requests(); }
     bool takes_pages() const override { return inner_->takes_pages(); }
     bool holds_a_fight() const override { return inner_->holds_a_fight(); }
@@ -165,6 +167,8 @@ public:
     bool keeps_layout() const override { return inner_->keeps_layout(); }
     std::uint64_t screen_serial() const override { return inner_->screen_serial(); }
     std::string_view name() const override { return inner_->name(); }
+    ui::screen* shown_screen() override { return inner_->shown_screen(); }
+    std::uint64_t run_hash() const override { return inner_->run_hash(); }
     bool takes_requests() const override { return inner_->takes_requests(); }
     bool holds_a_fight() const override { return inner_->holds_a_fight(); }
     bool is_a_cockpit() const override { return inner_->is_a_cockpit(); }

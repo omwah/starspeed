@@ -339,10 +339,14 @@ public:
 
     /// Runs one tick; false where the scene has ended.
     bool tick() {
-        if (nobody_)
+        if (nobody_ && !stage_.replay)
             answer();
-        if (!stage_.session.tick() || stage_.session.screens().empty())
+        if (stage_.replay) {
+            if (!stage_.replay->tick() || stage_.session.screens().empty())
+                return false;
+        } else if (!stage_.session.tick() || stage_.session.screens().empty()) {
             return false;
+        }
         ++ran_;
         if (stage_.sound && stage_.mixed) {
             stage_.sound->tick();
@@ -428,13 +432,19 @@ struct working_files {
     working_files& operator=(const working_files&) = delete;
 };
 
+/// Why nothing is to be written of what has been played (empty: all is well).
+std::string went_wrong(const video_stage& stage) {
+    if (stage.replay)
+        return stage.replay->failure();
+    if (stage.failure && !stage.failure->empty())
+        return "The scene's script failed, so nothing was written. The script says: " +
+               *stage.failure;
+    return {};
+}
+
 int refuse(const std::string& words) {
     std::fprintf(stderr, "%s\n", words.c_str());
     return 1;
-}
-
-std::string script_failed(const std::string& why) {
-    return "The scene's script failed, so nothing was written. The script says: " + why;
 }
 
 std::string cannot_write(const fs::path& out) {
@@ -447,15 +457,22 @@ int make_still(const video_stage& stage, const video_request& request) {
     performance scene(stage, request, false, nullptr);
     artist drawn(stage, request);
     while (scene.ran() <= request.still_tick)
-        if (!scene.tick()) {
-            if (stage.failure && !stage.failure->empty())
-                return refuse(script_failed(*stage.failure));
-            return refuse("The scene ended before tick " + std::to_string(request.still_tick) +
-                          ", after " + std::to_string(scene.ran()) +
+        if (!scene.tick() || (stage.replay && !stage.replay->failure().empty())) {
+            if (const auto why = went_wrong(stage); !why.empty())
+                return refuse(why);
+            return refuse(std::string(stage.replay ? "The recording" : "The scene") +
+                          " ended before tick " + std::to_string(request.still_tick) + ", after " +
+                          std::to_string(scene.ran()) +
                           " ticks, so there is no "
                           "picture of it. Give a smaller tick.");
         }
+    if (const auto why = went_wrong(stage); !why.empty())
+        return refuse(why);
+    if (stage.replay)
+        stage.replay->before_picture(scene.ran());
     const auto& picture = drawn.draw(65536);
+    if (stage.replay)
+        stage.replay->after_picture();
     const working_files files(request.out, request.owner);
     auto png = formats::encode_png(picture);
     if (!png)
@@ -488,9 +505,9 @@ int make_still(const video_stage& stage, const video_request& request) {
 } // namespace
 
 int make_video(const video_stage& stage, const video_request& request) {
-    if (!scene_of(stage.session))
-        return refuse("--video makes videos of 3D scenes: give the scene with --scene3d, for "
-                      "example --scene3d launch --video launch.mp4.");
+    if (!stage.replay && !scene_of(stage.session))
+        return refuse("--video makes videos of 3D scenes and of recordings: give --scene3d NAME "
+                      "or --replay FILE, for example --replay run.txt --video run.mp4.");
     if (ending_of(request.out) == ".png")
         return make_still(stage, request);
 
@@ -511,12 +528,17 @@ int make_video(const video_stage& stage, const video_request& request) {
     if (heard && !sound.open(files.sound))
         return refuse(cannot_write(request.out));
     // (Frames fall between the game's ticks: the scene is drawn part of the way there.)
-    scene_of(stage.session)->draw_between_ticks(true);
+    if (!stage.replay)
+        scene_of(stage.session)->draw_between_ticks(true);
 
     performance scene(stage, request, true, heard ? &sound : nullptr);
     artist drawn(stage, request);
     const long long rate = stage.tick_rate, fps = request.fps;
-    const long long most = request.most_ticks.value_or(most_seconds * rate);
+    // (A recording is played to its end, or as far as `--ticks` says.)
+    const long long most =
+        stage.replay
+            ? std::min(stage.replay->length(), request.most_ticks.value_or(stage.replay->length()))
+            : request.most_ticks.value_or(most_seconds * rate);
     std::unique_ptr<platform::fed_child> encoder;
     int width = 0, height = 0;
     long long frames = 0;
@@ -530,14 +552,18 @@ int make_video(const video_stage& stage, const video_request& request) {
         const long long next = (at + fps - 1) / fps;
         while (!ended && scene.ran() <= next && scene.ran() < most)
             ended = !scene.tick();
-        if (stage.failure && !stage.failure->empty())
-            return refuse(script_failed(*stage.failure));
+        if (const auto why = went_wrong(stage); !why.empty())
+            return refuse(why);
         if (scene.ran() <= next)
             break;
         const auto part = at % fps == 0
                               ? std::int32_t{65536}
                               : static_cast<std::int32_t>((at - (next - 1) * fps) * 65536 / fps);
+        if (stage.replay)
+            stage.replay->before_picture(scene.ran());
         const auto& picture = drawn.draw(part);
+        if (stage.replay)
+            stage.replay->after_picture();
         if (!encoder) {
             width = picture.width;
             height = picture.height;
@@ -591,7 +617,8 @@ int make_video(const video_stage& stage, const video_request& request) {
         }
     }
     if (!encoder)
-        return refuse("The scene ended before its first picture, so there is no video.");
+        return refuse(std::string(stage.replay ? "The recording" : "The scene") +
+                      " ended before its first picture, so there is no video.");
     const auto encoded = encoder->finish(abandoned);
     if (abandoned())
         return refuse(given_up);
@@ -627,7 +654,7 @@ int make_video(const video_stage& stage, const video_request& request) {
     fs::rename(made, request.out, error);
     if (error)
         return refuse(cannot_write(request.out));
-    if (!ended && !request.most_ticks)
+    if (!ended && !request.most_ticks && !stage.replay)
         std::printf("video: the scene had not ended after %lld minutes, so the video stops there\n",
                     most_seconds / 60);
     const double took =

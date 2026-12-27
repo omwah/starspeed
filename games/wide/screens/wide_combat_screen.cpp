@@ -338,7 +338,24 @@ void wide_combat_screen::draw_death(render::renderer& r, const space3d::view_win
                       assets_.layout.square_models);
 }
 
+bool wide_combat_screen::film_possible() const {
+    return sim_->wide() && assets_.cockpit && !cinematic_blocked() && !photo_ && !call_full();
+}
+
+void wide_combat_screen::film_step(free_camera& camera, const free_camera_input& in) {
+    auto& world = sim_->wide()->world_ref();
+    const smoothed_places::scope drawn(world, smoothed_, outside_place());
+    const int viewer = film_viewer();
+    camera.step(in, anchor_of(viewer), world_hulls(world, viewer), camera_ticks_per_second());
+}
+
 void wide_combat_screen::draw(screen_context& ctx) {
+    // (Seen from a film's camera: the world alone, as in a cinematic view.)
+    if (filmed()) {
+        take_stars();
+        draw_scene(ctx);
+        return;
+    }
     combat_screen::draw(ctx);
     // (In a cinematic view the readout is drawn with the view.)
     if (assets_.cockpit && !outside_now() && assets_.layout.dock_readout &&
@@ -360,7 +377,7 @@ void wide_combat_screen::draw_port_readout(screen_context& ctx,
 }
 
 void wide_combat_screen::draw_view(screen_context& ctx) {
-    if (outside_now()) {
+    if (outside_now() || filmed()) {
         draw_cinematic_scene(ctx);
         return;
     }
@@ -972,6 +989,8 @@ std::optional<combat_screen::scene_eye> wide_combat_screen::outside_eye() const 
 }
 
 int wide_combat_screen::outside_viewer() const {
+    if (film_)
+        return film_viewer();
     return cinematic_now_ >= 0 ? cinematic_viewer_ : sim_->viewpoint() == 1 ? 0 : sim_->viewpoint();
 }
 
@@ -1603,9 +1622,11 @@ void wide_combat_screen::flash_cinematic_viewer(int victim, bool shield) {
 space3d::view_window wide_combat_screen::cinematic_window() const {
     const auto& l = assets_.layout;
     const int across = l.space.width, down = l.space.height;
-    const int fov = photo_     ? photo_camera_.fov()
-                    : free_on_ ? free_.fov()
-                               : assets_.cinematic->views[static_cast<std::size_t>(cinematic_now_)].fov;
+    const int fov = film_    ? film_->now.fov
+                    : photo_ ? photo_camera_.fov()
+                    : free_on_
+                        ? free_.fov()
+                        : assets_.cinematic->views[static_cast<std::size_t>(cinematic_now_)].fov;
     return {
         0, 0, across - 1, down - 1, (across - 1) / 2, (down - 1) / 2, cinematic_focal(fov, across)};
 }
@@ -1648,14 +1669,20 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     const auto index = static_cast<std::size_t>(std::max(cinematic_now_, 0));
     // (The free camera goes with the ship as it is drawn.)
     const auto before = sim_->wide()->free_eye();
-    if (free_on_ && !photo_)
+    if (film_) {
+        // (A film's camera, the part of the next tick gone by; its place is from the ship as
+        // drawn.)
+        free_camera seen;
+        seen.set(camera_between(film_->before, film_->now, part));
+        sim_->wide()->set_free_eye(seen.eye(anchor_of(viewer), viewer));
+    } else if (free_on_ && !photo_) {
         sim_->wide()->set_free_eye(free_.eye(anchor_of(viewer), viewer));
+    }
     // (The camera only where it was stepped in that tick: one that stands, as while the ship
     // breaks up, is drawn where it stands.)
-    const bool blends = !photo_ && cinematic_now_ >= 0 && part < render_clock::one &&
-                        cinematic_stepped_ &&
-                        index < cinematic_cameras_.size() && cinematic_cameras_[index].ready() &&
-                        sim_->wide()->free_eye() &&
+    const bool blends = !film_ && !photo_ && cinematic_now_ >= 0 && part < render_clock::one &&
+                        cinematic_stepped_ && index < cinematic_cameras_.size() &&
+                        cinematic_cameras_[index].ready() && sim_->wide()->free_eye() &&
                         *sim_->wide()->free_eye() == cinematic_cameras_[index].eye();
     const eye_between camera_now(*sim_->wide(), blends ? &cinematic_cameras_[index] : nullptr,
                                  part);
@@ -1667,13 +1694,15 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     core::stage_scope world(core::stage::world);
     r.clear(0, 0);
     compositor_.clear();
-    // (Photo mode shows no dust: it is the trail of a motion that has stopped.)
+    // (Photo mode shows no dust: it is the trail of a motion that has stopped. Nor does a film's
+    // camera, which the dust has not followed.)
     flight::dust none;
+    const bool still = photo_ || film_;
     if (sky_on())
-        draw_sky(look, photo_ ? none : dust, 0, 0, across, down, focal);
+        draw_sky(look, still ? none : dust, 0, 0, across, down, focal);
     else {
         compositor_.points(stars, down);
-        if (l.dust.count > 0 && !photo_)
+        if (l.dust.count > 0 && !still)
             draw_sky(look, dust, 0, 0, across, down, focal);
     }
     const auto cockpit_window = std::exchange(scene_view_.window, whole);
@@ -1702,14 +1731,20 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     }
     // What is drawn over the picture: the docking readout where the ship nears a port, and the
     // name of the view that has come up.
-    if (viewer == 0 && cinematic_now_ >= 0 && !photo_)
+    if (viewer == 0 && cinematic_now_ >= 0 && !photo_ && !film_)
         if (const auto& place = assets_.cinematic->port_readout ? assets_.cinematic->port_readout
                                                                 : assets_.layout.dock_readout)
             draw_port_readout(ctx, *place);
     // (The camera as it was; the name is no part of a picture that is saved.)
-    if (free_on_ && !photo_ && before)
+    if (film_) {
+        if (before)
+            sim_->wide()->set_free_eye(*before);
+        else
+            sim_->wide()->clear_free_eye();
+    } else if (free_on_ && !photo_ && before) {
         sim_->wide()->set_free_eye(*before);
-    if (picture_per_unit_ == 0)
+    }
+    if (picture_per_unit_ == 0 && !film_)
         draw_view_banner(ctx);
 }
 
