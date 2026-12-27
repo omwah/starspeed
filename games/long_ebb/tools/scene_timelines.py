@@ -232,6 +232,12 @@ def first_sight():
             cut(0, "rush", "The rush"),
             clip("drive", 0, level=100, along="tug"),
             glow(0, 100),
+            # (In the drive only its own fire lights it; its lamps come up as the place does.)
+            *sidelights(20),
+            light(0, "work", 0),
+            light(0, "stern", 0),
+            light(210, "work", 100, 70, when=standing),
+            light(210, "stern", 100, 70, when=standing),
             sound(0, "drive.loop", when=rushing),
             sound(0, "drive.loop", 185, fade_out=10, when=standing),
             cut(175, "ahead", "The place ahead"),
