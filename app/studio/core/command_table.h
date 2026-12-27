@@ -52,6 +52,9 @@ void add_body_commands(std::vector<command>& all);
 /// Adds the commands of star systems (system_commands.cpp).
 void add_system_commands(std::vector<command>& all);
 
+/// Adds the commands that add, rename and remove star systems (system_list_commands.cpp).
+void add_system_list_commands(std::vector<command>& all);
+
 /// Adds the commands of prices (price_commands.cpp).
 void add_price_commands(std::vector<command>& all);
 

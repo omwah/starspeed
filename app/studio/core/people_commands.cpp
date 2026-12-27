@@ -305,6 +305,8 @@ result show_journeys(studio_session& on, const std::string&, const json&) {
         for (std::size_t i = 0; i < cluster.systems.size(); ++i)
             for (std::size_t j = i + 1; j < cluster.systems.size(); ++j) {
                 const auto &a = cluster.systems[i], &b = cluster.systems[j];
+                if (a.retired || b.retired)
+                    continue;
                 journeys.push_back({{"from", a.name},
                                     {"to", b.name},
                                     {"length", journey_length(a, b)},

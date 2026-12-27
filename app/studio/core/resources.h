@@ -61,6 +61,9 @@ std::map<std::string, std::vector<std::string>> uses_of(const project& pack,
 /// `burst`, those in comments left out. (The `effect` of a shot is another thing.)
 std::set<std::string> bursts_in(std::string_view script);
 
+/// Whether what `path` says is of the game (and not a tool's, a test's or a licence's).
+bool is_read(const std::string& path);
+
 /// What one person marked of a pack's resources, by their ids.
 struct resource_marks {
     std::vector<std::string> starred;

@@ -187,9 +187,9 @@ core::result<void> judge(const file_change& change) {
         if (!was || !is || !is->is_object() || !is->contains("systems"))
             return refuse("it cannot be read");
         const auto& lines = is->at("systems");
-        if (!lines.is_array() || lines.size() != was->at("systems").size() ||
+        if (!lines.is_array() || lines.size() < was->at("systems").size() ||
             !std::ranges::all_of(lines, [](const auto& line) { return line.is_string(); }))
-            return refuse("its list of the systems' lines must keep as many texts as it has");
+            return refuse("its list of the systems' lines must keep the texts it has");
         was->erase("systems");
         is->erase("systems");
         if (*was != *is)

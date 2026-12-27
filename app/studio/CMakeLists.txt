@@ -7,7 +7,8 @@ add_library(starspeed_studio_core STATIC
     core/talk.cpp core/talk_commands.cpp core/room_commands.cpp core/room_model.cpp
     core/encounter_commands.cpp core/body_commands.cpp
     core/held_game.cpp core/made_files.cpp core/data_edit.cpp core/data_fields.cpp
-    core/data_commands.cpp core/system_commands.cpp core/price_commands.cpp core/people_commands.cpp
+    core/data_commands.cpp core/system_commands.cpp core/system_list_commands.cpp
+    core/system_mentions.cpp core/price_commands.cpp core/people_commands.cpp
     core/looks.cpp core/looks_edit.cpp core/light_commands.cpp core/particles.cpp core/particle_commands.cpp
     core/resources.cpp core/resource_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)

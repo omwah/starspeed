@@ -222,9 +222,27 @@ bool moved_on(const link& linked, const json& doc) {
     return linked.now && !from.empty() && games::supply::encounter_print(*linked.now) != from;
 }
 
+/// Puts what files call a system in place of the name it is shown by, where the two differ: an
+/// encounter finds its systems by the first.
+void name_as_files_do(studio_session& on, json& at) {
+    if (at.is_array())
+        for (auto& one : at)
+            name_as_files_do(on, one);
+    if (!at.is_string())
+        return;
+    const auto& known = checker_of(on).facts().systems;
+    if (std::ranges::none_of(known, [&](const auto& s) { return at == s.system; }))
+        for (const auto& s : known)
+            if (at == s.name) {
+                at = s.system;
+                return;
+            }
+}
+
 /// Holds `doc` as the encounter `name`, as one step, and says what is wrong with it now.
-result keep(studio_session& on, const std::string& command, const std::string& file,
-            const json& doc) {
+result keep(studio_session& on, const std::string& command, const std::string& file, json doc) {
+    if (doc.contains("at"))
+        name_as_files_do(on, doc["at"]);
     const std::string text = owned_encounter(doc);
     auto held = hold(on, command, {{file, text}});
     if (held)
@@ -332,7 +350,7 @@ result options(studio_session& on, const std::string&, const json&) {
     const auto& facts = checker_of(on).facts();
     json systems = json::array(), peoples = json::array(), bays = json::array();
     for (const auto& s : facts.systems)
-        systems.push_back({{"name", s.system}, {"cluster", s.cluster}});
+        systems.push_back({{"name", s.system}, {"cluster", s.cluster}, {"called", s.name}});
     for (const auto& s : facts.peoples) {
         json kinds = json::array();
         for (const auto& k : s.kinds)

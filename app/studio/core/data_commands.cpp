@@ -234,8 +234,16 @@ result set(studio_session& on, const std::string& command, const json& args) {
     narrow(on.pack, file, *field);
     const auto& value = args["value"];
     if (file.starts_with("clusters/") && field->at.ends_with("/name"))
-        return refuse("The studio does not rename a system, because other files find it by its "
-                      "name. Nothing was written.");
+        return refuse("A system's name has a command of its own, for example system.rename "
+                      "system=Harbour name=\"Far Reach\". Nothing was written.");
+    if (file.starts_with("clusters/") && field->at.ends_with("/retired"))
+        return refuse("A system is taken out of new games with system.remove and brought back with "
+                      "system.restore, for example system.remove system=Harbour. Nothing was "
+                      "written.");
+    if (file.starts_with("clusters/") && field->at.ends_with("/id"))
+        return refuse("A system's id is what other files find it by, so the studio does not change "
+                      "it. The name that is shown is changed with system.rename. Nothing was "
+                      "written.");
     // (Null takes a value out of the file, except where the file must have one and it may be null,
     // as in a list.)
     const bool taken_out = value.is_null() && !field->needed;

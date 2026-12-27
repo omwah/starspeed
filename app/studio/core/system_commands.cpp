@@ -52,12 +52,6 @@ json deposits_of(const held_game& game, const content::star_system& system) {
     return out;
 }
 
-/// The line of a system's page: the program's list of them goes by the place in the list.
-std::string page_line(const held_game& game, std::size_t index) {
-    const auto& lines = game.content->screens().system_page.descriptions;
-    return index < lines.size() ? lines[index] : std::string();
-}
-
 /// Whether `text` has the number `number` as a word of its own.
 bool has_number(std::string_view text, int number) {
     const auto word = std::to_string(number);
@@ -111,6 +105,10 @@ result list(studio_session& on, const std::string&, const json&) {
                    {"deposits", std::ranges::count_if(
                                     system.deposits, [](auto deposit) { return deposit != 0xFF; })},
                    {"file", one.file}};
+        if (!system.id.empty())
+            entry["id"] = system.id;
+        if (system.retired)
+            entry["retired"] = true;
         for (const auto& [name, value] : system.fields)
             entry["fields"][name] = value;
         out.push_back(std::move(entry));
@@ -133,13 +131,17 @@ result show(studio_session& on, const std::string&, const json& args) {
         return std::unexpected(found.error());
     const auto& [game, place] = *found;
     const auto& system = place.in(game);
-    const auto key = in_small_letters(system.name);
+    const auto key = in_small_letters(system.key());
     const std::string at = place.at() + "/";
     json out{{"system", system.name}, {"cluster", place.cluster}, {"number", place.index}};
     json values;
-    values["name"] = only_read(system.name, place.file,
-                               "Other files find the system by its name, so the studio does not "
-                               "change it.");
+    if (system.retired)
+        out["retired"] = true;
+    values["name"] = told(system.name, place.file, at + "name", "system.rename");
+    if (!system.id.empty())
+        values["id"] = only_read(system.id, place.file,
+                                 "Other files find the system by its id, so the studio does not "
+                                 "change it.");
     values["position"] =
         told({system.x, system.y, system.z}, place.file, at + "position", "system.set");
     values["holder"] =
@@ -179,7 +181,7 @@ result show(studio_session& on, const std::string&, const json& args) {
     const auto& people = game.species_name(system.species);
     json trade{{"people", people}, {"file", "prices.json"}, {"change_with", "price.set"}};
     trade["traded"] = game.data().prices.contains(people);
-    const auto own = game.data().system_prices.find(games::trade::system_key(system.name));
+    const auto own = game.data().system_prices.find(games::trade::system_key(system.key()));
     trade["own_prices"] = own != game.data().system_prices.end();
     tell_source(trade, game, "prices.json");
     trade["see"] = "price.show system=" + system.name;
@@ -187,7 +189,7 @@ result show(studio_session& on, const std::string&, const json& args) {
 
     json journeys = json::array();
     for (const auto& other : systems_of(game)) {
-        if (other.cluster != place.cluster || other.index == place.index)
+        if (other.cluster != place.cluster || other.index == place.index || other.in(game).retired)
             continue;
         const auto& to = other.in(game);
         journeys.push_back({{"to", to.name},
@@ -304,8 +306,9 @@ result set(studio_session& on, const std::string& command, const json& args) {
                 say_old_numbers(edit, system.name, page_line(game, place.index), name, was->second,
                                 value);
         } else if (name == "name") {
-            return refuse("The studio does not rename a system, because other files find it by its "
-                          "name. Nothing was written.");
+            return refuse("The name has a command of its own, system.rename, for example "
+                          "system.rename system=" +
+                          system.name + " name=\"Far Reach\".");
         } else if (name == "deposits") {
             return refuse("The deposits have a command of their own, system.set_deposits, for "
                           "example system.set_deposits system=" +
@@ -402,32 +405,8 @@ result set_words(studio_session& on, const std::string& command, const json& arg
         return refuse("The text must be one line that is not empty, for example text=\"A quiet "
                       "harbour under a pale moon.\"");
     data_edit edit(on);
-    const std::string list = "system_page/descriptions";
-    json lines = edit.value(screen_words_file, list);
-    if (!edit.text(screen_words_file))
-        return refuse("The pack has no content/screen_words.json, so there is no line to change. "
-                      "Make the file with the text {} in it, and run the command again.");
-    core::result<void> ok;
-    if (lines.is_array() && place.index < lines.size()) {
-        ok = edit.set(screen_words_file, list + "/" + std::to_string(place.index), line);
-    } else {
-        // (The lines go by the systems' numbers, so those before it get empty ones.)
-        if (!lines.is_array())
-            lines = json::array();
-        while (lines.size() < place.index)
-            lines.push_back("");
-        lines.push_back(line);
-        ok = edit.set(screen_words_file, list, lines);
-    }
-    if (!ok)
+    if (const auto ok = write_page_line(on, edit, place.index, line); !ok)
         return std::unexpected(ok.error());
-    if (const auto second = on.pack.read(second_words_file);
-        second && *second && is_system_words_file(second_words_file, **second)) {
-        const auto at = "systems/" + std::to_string(place.index);
-        if (edit.value(second_words_file, at).is_string())
-            if (ok = edit.set(second_words_file, at, line); !ok)
-                return std::unexpected(ok.error());
-    }
     if (const auto others = same_line(game, place); !others.empty())
         edit.say("The same line is on the page of " + listed(others) +
                  " too, because a line goes by the system's place in its cluster's file. The "
@@ -436,6 +415,53 @@ result set_words(studio_session& on, const std::string& command, const json& arg
 }
 
 } // namespace
+
+std::string page_line(const held_game& game, std::size_t index) {
+    const auto& lines = game.content->screens().system_page.descriptions;
+    return index < lines.size() ? lines[index] : std::string();
+}
+
+core::result<void> write_page_line(studio_session& on, data_edit& edit, std::size_t index,
+                                   const std::string& line) {
+    const std::string list = "system_page/descriptions";
+    if (!edit.text(screen_words_file))
+        return refuse("The pack has no content/screen_words.json, so there is no line to change. "
+                      "Make the file with the text {} in it, and run the command again.");
+    json lines = edit.value(screen_words_file, list);
+    core::result<void> ok;
+    if (lines.is_array() && index == lines.size()) {
+        ok = edit.append(screen_words_file, list, line);
+    } else if (lines.is_array() && index < lines.size()) {
+        ok = edit.set(screen_words_file, list + "/" + std::to_string(index), line);
+    } else {
+        // (The lines go by the systems' numbers, so those before it get empty ones.)
+        if (!lines.is_array())
+            lines = json::array();
+        while (lines.size() < index)
+            lines.push_back("");
+        lines.push_back(line);
+        ok = edit.set(screen_words_file, list, lines);
+    }
+    if (!ok)
+        return ok;
+    if (const auto second = on.pack.read(second_words_file);
+        second && *second && is_system_words_file(second_words_file, **second))
+        if (const auto held = edit.value(second_words_file, "systems"); held.is_array()) {
+            if (index == held.size())
+                return edit.append(second_words_file, "systems", line);
+            if (index < held.size())
+                return edit.set(second_words_file, "systems/" + std::to_string(index), line);
+        }
+    return {};
+}
+
+bool has_layout_of(const project& pack, const std::string& path, const std::string& key) {
+    const auto text = pack.read(path);
+    if (!text || !*text)
+        return false;
+    const auto read = games::supply::read_body_layout(**text, path);
+    return read && in_small_letters(read->system) == key;
+}
 
 std::vector<system_place> systems_of(const held_game& game) {
     std::vector<system_place> out;
@@ -446,8 +472,12 @@ std::vector<system_place> systems_of(const held_game& game) {
 }
 
 core::result<system_place> system_called(const held_game& game, const std::string& name) {
+    const auto all = systems_of(game);
+    for (const auto& one : all)
+        if (in_small_letters(one.in(game).key()) == in_small_letters(name))
+            return one;
     std::vector<std::string> known;
-    for (const auto& one : systems_of(game)) {
+    for (const auto& one : all) {
         const auto& called = one.in(game).name;
         if (in_small_letters(called) == in_small_letters(name))
             return one;
@@ -499,19 +529,26 @@ std::vector<std::string> journeys_changed(const held_game& before, const held_ga
     for (std::size_t i = 0; i < places.size(); ++i)
         for (std::size_t j = i + 1; j < places.size(); ++j) {
             const auto &a = places[i], &b = places[j];
-            if (a.cluster != b.cluster || !before.clusters.contains(a.cluster) ||
-                before.clusters.at(a.cluster).systems.size() <= b.index)
+            if (a.cluster != b.cluster)
                 continue;
-            const int was = journey_legs_between(before, a.cluster, a.in(before), b.in(before));
-            const int now = journey_legs_between(after, a.cluster, a.in(after), b.in(after));
+            // (0: a new game had no such journey, or has none.)
+            const auto held = before.clusters.find(a.cluster);
+            const bool there = held != before.clusters.end() &&
+                               held->second.systems.size() > b.index && !a.in(before).retired &&
+                               !b.in(before).retired;
+            const int was =
+                there ? journey_legs_between(before, a.cluster, a.in(before), b.in(before)) : 0;
+            const int now = a.in(after).retired || b.in(after).retired
+                                ? 0
+                                : journey_legs_between(after, a.cluster, a.in(after), b.in(after));
             longest_was = std::max(longest_was, was);
             const auto way = a.in(after).name + " to " + b.in(after).name;
             if (now > longest)
                 longest = now, from_to = way;
-            if (was != now)
+            if (was != now && was != 0 && now != 0)
                 out.push_back(way + ": " + count(was) + ", now " + std::to_string(now) + ".");
         }
-    if (longest != longest_was)
+    if (longest != longest_was && longest != 0 && longest_was != 0)
         out.push_back("The longest journey was " + count(longest_was) + " and is now " +
                       std::to_string(longest) + " (" + from_to + ").");
     return out;

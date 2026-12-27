@@ -1070,6 +1070,7 @@ const std::vector<command>& commands() {
         add_encounter_commands(made);
         add_body_commands(made);
         add_system_commands(made);
+        add_system_list_commands(made);
         add_price_commands(made);
         add_people_commands(made);
         add_data_commands(made);

@@ -217,7 +217,7 @@ TEST(StudioData, ASystemIsShownWholeAndItsJourneysAreTold) {
     EXPECT_EQ(values["drowns_on"]["most"], 60);
     EXPECT_EQ(values["deposits"]["kinds"], json({"ice"}));
     EXPECT_EQ(values["words"]["also_in"], "words/screens.json");
-    EXPECT_TRUE(values["name"]["change_with"].is_null());
+    EXPECT_EQ(values["name"]["change_with"], "system.rename");
     EXPECT_EQ(entry_of(shown["journeys"], "to", "Harbour")["legs"], 1);
     EXPECT_EQ(entry_of(shown["journeys"], "to", "Shepherd")["legs"], 3);
     // (Moved away from Harbour, the way there is longer, and a preview changes nothing.)
@@ -249,7 +249,7 @@ TEST(StudioData, WhatASystemCannotHaveIsRefusedInPlainWords) {
     EXPECT_TRUE(has(set({{"holder", "gulls"}}), "Its peoples are: vellid"));
     EXPECT_TRUE(has(set({{"kind", "city"}}), "home, colony or empty"));
     EXPECT_TRUE(has(set({{"drowns_on", 61}}), "from 0 to 60"));
-    EXPECT_TRUE(has(set({{"name", "Rim"}}), "does not rename a system"));
+    EXPECT_TRUE(has(set({{"name", "Rim"}}), "system.rename system=Margin"));
     EXPECT_TRUE(has(set({{"mood", 1}}), "no value named mood"));
     EXPECT_TRUE(
         has(refused(on, "system.set_deposits", {{"system", "Margin"}, {"deposits", {"gold"}}}),
@@ -379,7 +379,7 @@ TEST(StudioData, AnyValueIsFoundWithItsMeaningAndRange) {
     };
     EXPECT_TRUE(has(set("rules/fight.json", "gun_speed", -1), "a whole number from 0 to 32767"));
     EXPECT_TRUE(has(set("rules/fight.json", "gun_sped", 1), "no single value"));
-    EXPECT_TRUE(has(set("clusters/1.json", "systems/0/name", "Rim"), "does not rename a system"));
+    EXPECT_TRUE(has(set("clusters/1.json", "systems/0/name", "Rim"), "system.rename"));
     EXPECT_TRUE(has(set("content/hit_boxes.json", "player/0", 1), "content/hit_boxes.json"));
     EXPECT_TRUE(has(set("cues.json", "numbers", 1), "is not a data file the studio knows"));
     EXPECT_TRUE(
@@ -561,16 +561,16 @@ TEST(StudioData, AValueOfSeveralKindsIsReadAndSet) {
 TEST(StudioData, ASystemWithASlashInItsNameHasPlacesThatCanBeUsed) {
     auto on = opened("starspeed_studio_data_slash", small_flight);
     auto cluster = slurp(on.pack.dir() / "clusters/1.json");
-    cluster.replace(cluster.find("Ashgate"), 7, "Ash/gate");
+    cluster.replace(cluster.find("Skerry"), 6, "Sker/ry");
     spill(on.pack.dir() / "clusters/1.json", cluster);
-    run(on, "price.adjust", {{"system", "Ash/gate"}, {"item", "scrap"}, {"buys", 1}});
+    run(on, "price.adjust", {{"system", "Sker/ry"}, {"item", "scrap"}, {"buys", 1}});
     const json listed =
         run(on, "data.fields", {{"file", "prices.json"}, {"at", "systems"}})["fields"];
     ASSERT_EQ(listed.size(), 1u) << listed.dump();
-    EXPECT_EQ(listed[0]["at"], "systems/Ash~1gate/change/buys/scrap");
+    EXPECT_EQ(listed[0]["at"], "systems/Sker~1ry/change/buys/scrap");
     run(on, "data.set", {{"file", "prices.json"}, {"at", listed[0]["at"]}, {"value", 2}});
     EXPECT_EQ(run(on, "data.get", {{"file", "prices.json"}, {"at", listed[0]["at"]}})["value"], 2);
-    run(on, "price.adjust", {{"system", "Ash/gate"}, {"item", "scrap"}, {"buys", nullptr}});
+    run(on, "price.adjust", {{"system", "Sker/ry"}, {"item", "scrap"}, {"buys", nullptr}});
     EXPECT_FALSE(json::parse(**on.pack.read("prices.json")).contains("systems"));
 }
 
@@ -724,4 +724,181 @@ TEST(StudioData, TheRangesToldAreThoseOfTheReaders) {
         }
     }
     EXPECT_GT(tried, 200);
+}
+
+TEST(StudioSystems, OneIsAddedAtTheEndWithTheLookOfAnother) {
+    auto on = opened("starspeed_studio_systems_add");
+    const std::string cluster = "clusters/1.json", cockpit = "content/cockpit.json",
+                      ports = "rules/ports.json", words = "content/screen_words.json",
+                      second = "words/screens.json";
+    const json list = run(on, "system.list")["systems"];
+    const json args{{"name", "Far Reach"}, {"position", {60, 90, 5}}, {"like", "lectern"}};
+    there_and_back(on, "system.add", args, {cluster, cockpit, ports, words, second});
+    const json bare{{"name", "Far Reach"}, {"position", {60, 90, 5}}};
+    const json plain = run(on, "system.add",
+                           {{"name", "Far Reach"}, {"position", {60, 90, 5}}, {"preview", true}});
+    EXPECT_EQ(plain["changed"], json({cluster}));
+    EXPECT_TRUE(says(plain, "Games already begun do not get Far Reach."));
+    EXPECT_FALSE(on.pack.unsaved());
+
+    const json answer = run(on, "system.add", args);
+    EXPECT_TRUE(says(answer, "far_reach.dock"));
+    const json now = run(on, "system.list")["systems"];
+    ASSERT_EQ(now.size(), list.size() + 1);
+    for (std::size_t i = 0; i < list.size(); ++i)
+        EXPECT_EQ(now[i], list[i]);
+    EXPECT_EQ(now.back()["system"], "Far Reach");
+    EXPECT_EQ(now.back()["id"], "far_reach");
+    EXPECT_EQ(now.back()["holder"], "nobody");
+    run(on, "save");
+    const auto scenery = json::parse(slurp(on.pack.dir() / cockpit))["scenery"];
+    for (const char* part : {"models", "second", "sky"})
+        EXPECT_EQ(scenery[part]["places"]["far_reach"], scenery[part]["places"]["lectern"]) << part;
+    const auto terms = json::parse(slurp(on.pack.dir() / ports))["ports"];
+    EXPECT_EQ(terms["far_reach.dock"], terms["lectern.dock"]);
+    const auto lines = json::parse(slurp(on.pack.dir() / words))["system_page"]["descriptions"];
+    EXPECT_EQ(lines[list.size()], lines[2]);
+    // (What was added is found, changed and priced as the others are.)
+    run(on, "system.set", {{"system", "far reach"}, {"values", {{"holder", "vellid"}}}});
+    run(on, "price.adjust", {{"system", "Far Reach"}, {"item", "ballast_ice"}, {"buys", 1}});
+
+    EXPECT_TRUE(has(refused(on, "system.add", bare), "The pack has a system called Far Reach"));
+    EXPECT_TRUE(has(refused(on, "system.add", {{"name", " x"}, {"position", {1, 2, 3}}}),
+                    "without spaces at its ends"));
+    EXPECT_TRUE(has(refused(on, "system.add", {{"name", "X"}, {"position", {1, 2}}}),
+                    "three whole numbers"));
+    EXPECT_TRUE(
+        has(refused(on, "system.add", {{"name", "X"}, {"position", {1, 2, 3}}, {"cluster", 7}}),
+            "Its clusters are: 1."));
+}
+
+TEST(StudioSystems, ARenamedOneIsStillFoundByWhatItWasCalled) {
+    auto on = opened("starspeed_studio_systems_rename");
+    const std::string cluster = "clusters/1.json";
+    const auto original = slurp(on.pack.dir() / cluster);
+    EXPECT_EQ(
+        there_and_back(on, "system.rename", {{"system", "Harbour"}, {"name", "Haven"}}, {cluster}),
+        1);
+    const json answer = run(on, "system.rename", {{"system", "harbour"}, {"name", "Haven"}});
+    EXPECT_EQ(answer["changed"], json({cluster}));
+    EXPECT_TRUE(says(answer, "Games already begun keep the name Harbour."));
+    EXPECT_FALSE(answer["still_say"].empty());
+    const json first = run(on, "system.list")["systems"][0];
+    EXPECT_EQ(first["system"], "Haven");
+    EXPECT_EQ(first["id"], "Harbour");
+    // By either name it is the same, with its look, its docking places and its prices.
+    for (const char* name : {"Haven", "harbour"}) {
+        const json shown = run(on, "system.show", {{"system", name}});
+        EXPECT_EQ(shown["system"], "Haven") << name;
+        EXPECT_EQ(shown["values"]["id"]["value"], "Harbour");
+        EXPECT_TRUE(std::ranges::any_of(shown["elsewhere"], [](const json& one) {
+            return one["what"] == "Its docking places";
+        }));
+    }
+    run(on, "price.adjust", {{"system", "Haven"}, {"item", "ballast_ice"}, {"buys", 1}});
+    run(on, "save");
+    EXPECT_TRUE(json::parse(slurp(on.pack.dir() / "prices.json"))["systems"].contains("Harbour"));
+    run(on, "undo");
+    // A second name keeps the first id, and the first name again needs none.
+    run(on, "system.rename", {{"system", "Haven"}, {"name", "Mooring"}});
+    EXPECT_EQ(run(on, "system.list")["systems"][0]["id"], "Harbour");
+    run(on, "system.rename", {{"system", "Mooring"}, {"name", "Harbour"}});
+    run(on, "save");
+    EXPECT_EQ(slurp(on.pack.dir() / cluster), original);
+
+    EXPECT_TRUE(has(refused(on, "system.rename", {{"system", "Harbour"}, {"name", "slag"}}),
+                    "The pack has a system called Slag"));
+    EXPECT_TRUE(
+        has(refused(on, "data.set", {{"file", cluster}, {"at", "systems/0/name"}, {"value", "X"}}),
+            "system.rename"));
+    EXPECT_TRUE(has(refused(on, "system.set", {{"system", "Harbour"}, {"values", {{"name", "X"}}}}),
+                    "system.rename"));
+}
+
+TEST(StudioSystems, OneIsRemovedOnlyWhenNothingMentionsIt) {
+    auto on = opened("starspeed_studio_systems_remove", small_flight);
+    const std::string cluster = "clusters/1.json";
+    const auto original = slurp(on.pack.dir() / cluster);
+    // Haven is where a game begins; a script and a conversation know Ashgate, a sentence Gaunt.
+    EXPECT_TRUE(has(refused(on, "system.remove", {{"system", "Haven"}}), "A game begins at Haven"));
+    const auto ashgate = refused(on, "system.remove", {{"system", "Ashgate"}});
+    EXPECT_TRUE(has(ashgate, "scripts/ashgate.lua line 14 (ashgate)")) << ashgate;
+    const json gaunt = run(on, "system.mentions", {{"system", "Gaunt"}});
+    EXPECT_TRUE(gaunt["found_by"].empty()) << gaunt.dump(1);
+    EXPECT_FALSE(gaunt["its_own"].empty()) << gaunt.dump(1);
+
+    const json skerry = run(on, "system.mentions", {{"system", "Skerry"}});
+    EXPECT_EQ(skerry["can_be_removed"], true) << skerry.dump(1);
+    EXPECT_TRUE(skerry["numbers"].empty()) << skerry.dump(1);
+    EXPECT_EQ(there_and_back(on, "system.remove", {{"system", "Skerry"}}, {cluster}), 1);
+    const json answer = run(on, "system.remove", {{"system", "Skerry"}});
+    EXPECT_TRUE(says(answer, "New games leave out Skerry."));
+    EXPECT_TRUE(says(answer, "Games already begun keep Skerry"));
+    const json list = run(on, "system.list")["systems"];
+    ASSERT_EQ(list.size(), 4u);
+    EXPECT_EQ(list[3]["retired"], true);
+    EXPECT_TRUE(has(refused(on, "system.remove", {{"system", "Skerry"}}), "removed already"));
+    EXPECT_TRUE(has(refused(on, "system.add", {{"name", "skerry"}, {"position", {1, 2, 3}}}),
+                    "still in begun ones"));
+    for (const auto& way : run(on, "journey.show")["clusters"][0]["journeys"])
+        EXPECT_TRUE(way["from"] != "Skerry" && way["to"] != "Skerry") << way.dump();
+    run(on, "system.restore", {{"system", "Skerry"}});
+    EXPECT_TRUE(
+        has(refused(on, "system.restore", {{"system", "Skerry"}}), "nothing to bring back"));
+    EXPECT_EQ(**on.pack.read(cluster), original) << "the file is as it was, byte for byte";
+}
+
+TEST(StudioSystems, EachWayAPackMentionsOneIsFoundWithItsLine) {
+    const fs::path pack =
+        starspeed::test_files::temp_root() / "starspeed_studio_systems_mentions" / "pack";
+    auto on = opened("starspeed_studio_systems_mentions", small_flight);
+    const auto of = [&](const std::string& list) {
+        std::string out;
+        for (const auto& one : run(on, "system.mentions", {{"system", "Skerry"}})[list])
+            out +=
+                one["file"].get<std::string>() + ":" + std::to_string(one["line"].get<int>()) + " ";
+        return out;
+    };
+    EXPECT_EQ(of("found_by"), "");
+    // A script: texts between quotes and long ones count, comments do not.
+    spill(pack / "scripts/more.lua", "-- skerry\n"
+                                     "--[[ \"skerry\"\n]]\n"
+                                     "local a = 'skerry.dock'\n"
+                                     "local b = [[\nThe rock of Skerry.]]\n"
+                                     "local c = \"the skerrys\"\n");
+    EXPECT_EQ(of("found_by"), "scripts/more.lua:4 ");
+    EXPECT_EQ(of("said_in_words"), "scripts/more.lua:5 ");
+    // An encounter and a stand-in; its own prices, a member spelled alike and a kind are none.
+    spill(pack / "encounters/rock.json", "{\n  \"at\": [\"Haven\",\n    \"Skerry\"],\n"
+                                         "  \"ships\": []\n}\n");
+    spill(
+        pack / "content/stand_ins.json",
+        "{\"pictures\": {\n\"systems/skerry\": {\"var\": \"story.look\", \"of\": [\"haven\"]}}}\n");
+    spill(pack / "layouts/more.json", "{\"skerry\": 4, \"kind\": \"skerry\"}\n");
+    EXPECT_EQ(of("found_by"),
+              "content/stand_ins.json:2 encounters/rock.json:3 scripts/more.lua:4 ");
+    fs::remove(pack / "encounters/rock.json");
+    fs::remove(pack / "content/stand_ins.json");
+    // Bare numbers: a script's comparisons, by a name it gives the number too, and a
+    // conversation's.
+    spill(pack / "scripts/more.lua", "local HOME = 0\n"
+                                     "ss.on('arrived', function(e)\n"
+                                     "  if e.system == 3 then x() end -- e.system == 1\n"
+                                     "  if e.system ~= HOME then x() end\n"
+                                     "  if 2 == e.system then x() end\n"
+                                     "  if ss.system_visited(1) then x() end\n"
+                                     "  if e.system == there then x() end\n"
+                                     "  if e.systems or e.system < 0 then count = 3 end\n"
+                                     "end)\n");
+    spill(pack / "dialog/more.json",
+          "{\"states\": [\n{\"when\": [{\"var\": \"story.place\", \"op\": \"==\", "
+          "\"value\": 4}]}]}\n");
+    EXPECT_EQ(of("numbers"), "dialog/more.json:2 scripts/more.lua:3 scripts/more.lua:4 "
+                             "scripts/more.lua:5 scripts/more.lua:6 ");
+    fs::remove(pack / "dialog/more.json");
+    fs::remove(pack / "layouts/more.json");
+    const auto why = refused(on, "system.remove", {{"system", "Skerry"}});
+    EXPECT_TRUE(has(why, "scripts/more.lua line 3 (if e.system == 3 then x() end)")) << why;
+    EXPECT_TRUE(has(why, "numbers_checked=true")) << why;
+    run(on, "system.remove", {{"system", "Skerry"}, {"numbers_checked", true}});
 }

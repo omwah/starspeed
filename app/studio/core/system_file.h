@@ -1,6 +1,7 @@
 #pragma once
 // A star system as its cluster's file gives it, and how far it is from the others.
 
+#include "studio/core/data_edit.h"
 #include "studio/core/held_game.h"
 
 #include <nlohmann/json.hpp>
@@ -25,8 +26,20 @@ struct system_place {
 /// Every system of the game, cluster by cluster.
 std::vector<system_place> systems_of(const held_game& game);
 
-/// The system called `name` (capital letters do not count); an error that names those there are.
+/// The system called `name`, by what files call it or else by the name shown (capital letters do
+/// not count); an error that names those there are.
 core::result<system_place> system_called(const held_game& game, const std::string& name);
+
+/// The line on the page of the systems with the number `index` (empty: none).
+std::string page_line(const held_game& game, std::size_t index);
+
+/// Writes that line, in the second list of them too where the pack has one.
+core::result<void> write_page_line(studio_session& on, data_edit& edit, std::size_t index,
+                                   const std::string& line);
+
+/// Whether the pack's file `path` (in `bodies/`) says where the bodies of the system stand that
+/// files call `key` (in small letters).
+bool has_layout_of(const project& pack, const std::string& path, const std::string& key);
 
 /// The species called `name` in the game's files or its words, or by its number; 0 for "nobody".
 core::result<int> people_called(const held_game& game, const nlohmann::ordered_json& name);

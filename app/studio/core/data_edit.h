@@ -31,6 +31,9 @@ public:
     /// Sets the value at `at`, making the objects it lies in where they are not there.
     core::result<void> set(const std::string& file, const std::string& at,
                            const nlohmann::ordered_json& value);
+    /// Adds `value` after the last one of the list at `list`.
+    core::result<void> append(const std::string& file, const std::string& list,
+                              const nlohmann::ordered_json& value);
     /// Takes away what is at `at`, and with `emptied` the objects that hold nothing more by it.
     core::result<void> remove(const std::string& file, const std::string& at, bool emptied = false);
 

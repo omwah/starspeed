@@ -161,9 +161,10 @@ void add_systems(const project& pack, const std::set<std::string>& files, resour
         const json systems = doc.is_object() ? doc.value("systems", json()) : json();
         if (systems.is_array())
             for (const auto& system : systems)
-                if (const auto name = text_in(system, "name");
+                if (const auto title = text_in(system, "name"), id = text_in(system, "id"),
+                    name = id.empty() ? title : id;
                     !name.empty() && known.insert(name).second)
-                    out.all.push_back({"system", name, name, {path}, 0, {}, {}});
+                    out.all.push_back({"system", name, title, {path}, 0, {}, {}});
     }
 }
 
@@ -332,22 +333,6 @@ bool names(const named_in& in, const std::string& path, const resource& what) {
     return under(what.name, anywhere); // (cues, movements and systems have names of their own)
 }
 
-/// Whether what `path` says is of the game (and not a tool's, a test's or a licence's).
-bool is_read(const std::string& path) {
-    if (path.find('/') == std::string::npos)
-        return path.ends_with(".lua") || (path.ends_with(".json") && path != "cues.json");
-    if (path.ends_with(".lua"))
-        return !path.starts_with("tools/") && !path.starts_with("tests/");
-    if (!path.ends_with(".json"))
-        return false;
-    for (const std::string_view folder :
-         {"content/", "rules/", "layouts/", "scenes/2d/", "scenes/3d/", "rooms/", "dialog/",
-          "words/", "encounters/", "sequences/", "clusters/", "sprites/", "bodies/", "fonts/"})
-        if (path.starts_with(folder))
-            return true;
-    return false;
-}
-
 /// The files the marks are in, each a list of ids. (Two, so that looking at a resource never writes
 /// over a star given meanwhile by an agent or another window.)
 constexpr const char* starred_file = "starred.json";
@@ -386,6 +371,21 @@ core::result<void> write_ids(const project& pack, const char* name,
 }
 
 } // namespace
+
+bool is_read(const std::string& path) {
+    if (path.find('/') == std::string::npos)
+        return path.ends_with(".lua") || (path.ends_with(".json") && path != "cues.json");
+    if (path.ends_with(".lua"))
+        return !path.starts_with("tools/") && !path.starts_with("tests/");
+    if (!path.ends_with(".json"))
+        return false;
+    for (const std::string_view folder :
+         {"content/", "rules/", "layouts/", "scenes/2d/", "scenes/3d/", "rooms/", "dialog/",
+          "words/", "encounters/", "sequences/", "clusters/", "sprites/", "bodies/", "fonts/"})
+        if (path.starts_with(folder))
+            return true;
+    return false;
+}
 
 const resource* resource_list::find(std::string_view id) const {
     const auto found = std::ranges::find_if(all, [&](const resource& r) { return r.id() == id; });

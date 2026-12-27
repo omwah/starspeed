@@ -115,6 +115,22 @@ core::result<void> data_edit::set(const std::string& file, const std::string& at
     return {};
 }
 
+core::result<void> data_edit::append(const std::string& file, const std::string& list,
+                                     const json& value) {
+    const auto now = text(file);
+    if (!now)
+        return std::unexpected(now.error());
+    const auto held = json_at(*now, list);
+    auto made = held && held->is_array()
+                    ? json_set(*now, list + "/-", value)
+                    : core::fail(core::errc::not_found, "there is no list at " + list);
+    if (!made)
+        return core::fail(made.error().code, file + ": " + made.error().message + ".");
+    texts_[file] = std::move(*made);
+    note(file, list + "/" + std::to_string(held->size()), nullptr, value);
+    return {};
+}
+
 core::result<void> data_edit::remove(const std::string& file, const std::string& at, bool emptied) {
     auto now = text(file);
     if (!now)
@@ -149,7 +165,20 @@ void data_edit::say_who_gets_it(const held_game& before) {
         const auto parts = place_parts(one.at);
         const auto starts = [&](std::string_view with) { return one.at.starts_with(with); };
         if (one.file.starts_with("clusters/") && parts.size() > 1) {
-            const auto name = value(one.file, parts[0] + "/" + parts[1] + "/name");
+            const auto place = parts[0] + "/" + parts[1];
+            const auto name = value(one.file, place + "/name");
+            if (one.at == place && one.was.is_null() && name.is_string()) {
+                say("Games already begun do not get " + name.get<std::string>() +
+                    ". The change reaches new games only.");
+                continue;
+            }
+            if (one.at.ends_with("/id"))
+                continue; // (told with the name)
+            if (one.at.ends_with("/name") && one.was.is_string()) {
+                say("Games already begun keep the name " + one.was.get<std::string>() +
+                    ". The change reaches new games only.");
+                continue;
+            }
             say("Games already begun keep " +
                 (name.is_string() ? name.get<std::string>() : std::string("the system")) +
                 " as it was. The change reaches new games only.");

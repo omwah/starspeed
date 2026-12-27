@@ -238,10 +238,23 @@ starspeed-studio my-pack system.set_deposits system=Harbour deposits='["ice", "i
 | `system.set system=S values={...}` | `position`, `kind`, `holder` and the pack's own fields |
 | `system.set_deposits system=S deposits=[...]` | what the scoop finds there, five places at most |
 | `system.set_words system=S text=T` | what the system's page says of it |
+| `system.add name=N position=[x,y,z]` | a new system at the end of the list, so that no number changes. With `like=S` it gets the look, the docking terms and the page line of that system; without, it has none. A name with blanks or other signs in it gets a plain `id` for the files (`Far Reach`: `far_reach`). `cluster=C` where the pack has several |
+| `system.rename system=S name=N` | changes the name that is shown. The old one is kept as the system's [`id`](packs.md#a-systems-id-and-systems-taken-out), so every file and script still finds it. Under `still_say` are the words that still have the old name |
+| `system.mentions system=S` | where the pack mentions the system, by file and line |
+| `system.remove system=S` | takes it out of new games ([`retired`](packs.md#a-systems-id-and-systems-taken-out)). Refused while anything mentions it, and for the system a game begins at |
+| `system.restore system=S` | brings it back |
 
 The answer to a change tells the journeys whose legs it changes, and a number the words still have. What a new game
 copies from a system (its place, kind, holder, deposits and fields) reaches new games only; a game already begun keeps
-the system as it was. A system is not renamed here, because other files find it by its name.
+the system as it was: it has no system added since, and keeps one removed since, with its look.
+
+`system.mentions` reads the encounters, scenes, rooms, conversations, stand-ins, menus, words and scripts. Its answer
+has four lists: `found_by` (what finds the system by its name), `said_in_words`, `its_own` (its look, prices, docking
+places and page line, which stay in the pack and do not hinder a removal) and `numbers`. The last has the lines that
+give a system by a bare number, such as `e.system == 4`, or compare one with it. A program cannot tell which system
+those mean, so `system.remove` shows them and is refused until `numbers_checked=true` says that a person has looked. A
+script that says `starspeed.system("slag")` in place of the number has no such lines. Comments are not looked at, and a name
+that a script puts together as it runs is not found.
 
 With `preview=true` each of the commands of this section and the next three says all of this and writes nothing.
 

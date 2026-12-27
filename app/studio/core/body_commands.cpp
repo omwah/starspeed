@@ -56,8 +56,11 @@ core::result<std::string> system_named(studio_session& on, const std::string& na
     for (const auto& s : checker_of(on).facts().systems) {
         if (small_letters(s.system) == small_letters(name))
             return s.system;
-        known += (known.empty() ? "" : ", ") + s.system;
+        known += (known.empty() ? "" : ", ") + s.name;
     }
+    for (const auto& s : checker_of(on).facts().systems)
+        if (small_letters(s.name) == small_letters(name))
+            return s.system;
     return core::fail(core::errc::not_found,
                       "The pack has no system named " + name + ". Its systems are: " + known + ".");
 }

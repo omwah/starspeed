@@ -60,12 +60,19 @@ std::optional<trade::price_row> row_at(const held_game& game, const std::string&
                : trade::at_system(found->second, change->second);
 }
 
-/// The systems a people holds, by name.
-std::vector<std::string> held_by(const held_game& game, int people) {
-    std::vector<std::string> out;
+/// The systems a people holds in a new game.
+std::vector<content::star_system> held_by(const held_game& game, int people) {
+    std::vector<content::star_system> out;
     for (const auto& one : systems_of(game))
-        if (one.in(game).species == people)
-            out.push_back(one.in(game).name);
+        if (one.in(game).species == people && !one.in(game).retired)
+            out.push_back(one.in(game));
+    return out;
+}
+
+std::vector<std::string> names_of(const std::vector<content::star_system>& systems) {
+    std::vector<std::string> out;
+    for (const auto& one : systems)
+        out.push_back(one.name);
     return out;
 }
 
@@ -92,14 +99,14 @@ json show_people(const held_game& game, int number) {
     json out{{"people", name},
              {"called", people_words(game, number)},
              {"file", prices_file},
-             {"hold_at", held_by(game, number)}};
+             {"hold_at", names_of(held_by(game, number))}};
     tell_source(out, game, prices_file);
     const auto row = game.data().prices.find(name);
     out["prices"] = row == game.data().prices.end() ? json::array() : lines_of(game, row->second);
     json changed = json::array();
     for (const auto& system : held_by(game, number))
-        if (game.data().system_prices.contains(trade::system_key(system)))
-            changed.push_back(system);
+        if (game.data().system_prices.contains(trade::system_key(system.key())))
+            changed.push_back(system.name);
     out["changed_at"] = changed;
     return out;
 }
@@ -113,8 +120,8 @@ json show_system(const held_game& game, const system_place& place, int people) {
              {"file", prices_file}};
     tell_source(out, game, prices_file);
     json lines = json::array();
-    const auto here = row_at(game, name, system.name);
-    const auto change = game.data().system_prices.find(trade::system_key(system.name));
+    const auto here = row_at(game, name, system.key());
+    const auto change = game.data().system_prices.find(trade::system_key(system.key()));
     if (here) {
         const auto& own = game.data().prices.at(name);
         for (int i = 0; i < static_cast<int>(game.data().items->size()); ++i) {
@@ -204,8 +211,10 @@ resale best_resale(const held_game& game, int item) {
     for (const auto& a : places)
         for (const auto& b : places) {
             const auto &from = a.in(game), &to = b.in(game);
-            const auto bought = row_at(game, game.species_name(from.species), from.name);
-            const auto sold = row_at(game, game.species_name(to.species), to.name);
+            if (from.retired || to.retired)
+                continue;
+            const auto bought = row_at(game, game.species_name(from.species), from.key());
+            const auto sold = row_at(game, game.species_name(to.species), to.key());
             if (!bought || !sold)
                 continue;
             const int paid = price_at(*bought, true, item), got = price_at(*sold, false, item);
@@ -327,15 +336,15 @@ result set(studio_session& on, const std::string& command, const json& args) {
                    " hold no system, so these prices count only where one of their fleets trades.");
         else
             to.say("These prices hold at every system of the " + people_words(after, people) +
-                   ": " + listed(held) + ".");
+                   ": " + listed(names_of(held)) + ".");
         for (const auto& system : held) {
-            const auto found = after.data().system_prices.find(trade::system_key(system));
+            const auto found = after.data().system_prices.find(trade::system_key(system.key()));
             if (found == after.data().system_prices.end())
                 continue;
             for (const auto* const side : {&found->second.sells, &found->second.buys})
                 if (side->change.contains(*item) || side->price.contains(*item))
-                    to.say(system + " has a price of its own for " + id +
-                           ". The command price.show system=" + system + " tells it.");
+                    to.say(system.name + " has a price of its own for " + id +
+                           ". The command price.show system=" + system.name + " tells it.");
         }
         say_resale(to, *game, after, *item);
     });
@@ -355,6 +364,7 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
         return refuse("Give sells (what the player is charged), buys (what the player is paid) or "
                       "both, for example buys=1, which adds 1 to what the people pay.");
     const auto& name = place->in(*game).name;
+    const auto& in_files = place->in(*game).key();
     const auto& id = game->data().items->at(*item).id;
     const bool outright = args.value("outright", false);
     data_edit edit(on);
@@ -363,10 +373,10 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
     if (!edit.text(prices_file))
         return refuse("The pack has no prices.json, so there are no prices to change.");
     // (The system as the file spells it, where it is there already.)
-    std::string row = "systems/" + place_part(name);
+    std::string row = "systems/" + place_part(in_files);
     if (const auto systems = edit.value(prices_file, "systems"); systems.is_object())
         for (const auto& [key, given] : systems.items())
-            if (trade::system_key(key) == trade::system_key(name))
+            if (trade::system_key(key) == trade::system_key(in_files))
                 row = "systems/" + place_part(key);
     for (const char* const side : side_names) {
         if (!args.contains(side))
@@ -391,7 +401,7 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
         const int holder = place->in(after).species;
         const auto people = after.species_name(holder);
         const auto called = people_words(after, holder);
-        const auto here = row_at(after, people, name);
+        const auto here = row_at(after, people, in_files);
         if (!here) {
             to.say("Nobody trades at " + name +
                    ", so the change does nothing until a people with "
@@ -410,7 +420,7 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
                             : " now " + verb + std::to_string(is) + " for " + id) +
                    (own == 0 ? std::string(". Elsewhere they do not trade it.")
                              : ". Elsewhere they " + verb + std::to_string(own) + "."));
-            const auto found = after.data().system_prices.find(trade::system_key(name));
+            const auto found = after.data().system_prices.find(trade::system_key(in_files));
             if (found == after.data().system_prices.end())
                 continue;
             const auto& given = sells ? found->second.sells : found->second.buys;
