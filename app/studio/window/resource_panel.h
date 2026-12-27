@@ -31,6 +31,9 @@ enum class workspace;
 /// What a resource dragged is to Dear ImGui: its payload is the resource's id.
 inline constexpr const char* resource_payload = "resource";
 
+/// Whether `name` has `find` in it, large and small letters alike.
+bool matches(const std::string& name, const std::string& find);
+
 /// The colour of a kind of resource.
 ImU32 resource_colour(const std::string& kind);
 
@@ -67,9 +70,11 @@ public:
     /// At the end of a frame: a click in another panel shows what that panel has again.
     void end_frame(float top);
 
-    /// Has a resource of the kinds `kinds` chosen for `what` (`now`: the one it has).
+    /// Has a resource of the kinds `kinds` chosen for `what` (`now`: the one it has), for as long
+    /// as `still` says that what it is for is there and shown.
     void pick(std::string what, std::vector<std::string> kinds, std::string now,
-              std::function<void(const resource&)> take);
+              std::function<void(const resource&)> take, std::function<bool()> still);
+    void drop_pick();
     bool picking() const { return static_cast<bool>(take_); }
 
     /// The resource being dragged (null: none).
@@ -86,6 +91,8 @@ public:
     std::optional<ImVec2> place_of(const std::string& id) const;
     /// How long the sound shown is, in seconds (0: none is ready).
     double sound_seconds() const;
+    /// Why the resource shown cannot be (empty: it can, or it is still made ready).
+    const std::string& trouble() const { return sound_of_ == chosen_ ? sound_trouble_ : trouble_; }
 
 private:
     struct held_picture {
@@ -95,6 +102,7 @@ private:
     struct small_picture {
         held_picture now;
         std::string key;    ///< what it was made from
+        std::string wanted; ///< what it is to be made from (empty: not looked up yet)
         bool tried = false; ///< it is of the pack as it is
     };
 
@@ -108,6 +116,11 @@ private:
     std::string key_of(const resource& one) const;
     void draw_waiting();
     void upload(held_picture& into, const content::image& from);
+    void retire(held_picture& one);
+    template <typename Do> bool guarded(Do&& what);
+    void make_again();
+    std::string stamp_of(const std::string& id) const;
+    void reap_sounds();
     void star(const std::string& id);
     void show_file(const resource& one);
     void preview(const resource& one);
@@ -142,12 +155,18 @@ private:
     std::string big_of_, trouble_;
     resource_look look_, drawn_;
     bool turning_ = true, running_ = false;
-    std::chrono::steady_clock::time_point last_, busy_;
+    std::chrono::steady_clock::time_point last_, busy_, stamped_;
+    std::string stamp_; ///< what its files were when it was last made
     nlohmann::ordered_json frames_;
     double ticks_ = 0;
     // its sound
-    std::future<core::result<audio::sample_clip>> sound_coming_;
-    std::string sound_of_, sound_coming_of_;
+    struct decoding {
+        std::string id;
+        std::future<core::result<audio::sample_clip>> made;
+    };
+    std::optional<decoding> coming_;
+    std::vector<std::future<core::result<audio::sample_clip>>> left_; ///< made for nothing now
+    std::string sound_of_, sound_trouble_;
     std::optional<audio::sample_clip> sound_;
     std::vector<float> loud_;
     bool play_when_ready_ = false;
@@ -156,12 +175,15 @@ private:
     // the small pictures
     std::map<std::string, small_picture> small_;
     std::vector<std::string> waiting_;
+    std::vector<SDL_Texture*> retired_; ///< taken away when the next frame begins
+    std::size_t kept_ = 0;              ///< how many were written
     bool at_once_ = false;
 
     // a choice for a field
     std::string pick_for_, pick_now_;
     std::vector<std::string> pick_kinds_;
     std::function<void(const resource&)> take_;
+    std::function<bool()> still_;
 
     bool over_ = false; ///< the pointer is over the browser or the Inspector
     std::string open_next_, choose_next_, use_next_; ///< what a click asked for

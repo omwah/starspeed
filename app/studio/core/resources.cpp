@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <random>
 #include <set>
 #include <system_error>
 #include <unordered_map>
@@ -286,8 +287,41 @@ bool is_read(const std::string& path) {
     return false;
 }
 
-fs::path marks_file(const project& pack) {
-    return pack.state_dir() / "resources.json";
+/// The files the marks are in, each a list of ids. (Two, so that looking at a resource never writes
+/// over a star given meanwhile by an agent or another window.)
+constexpr const char* starred_file = "starred.json";
+constexpr const char* recent_file = "recent.json";
+
+/// Writes one of them.
+core::result<void> write_ids(const project& pack, const char* name,
+                             const std::vector<std::string>& ids) {
+    const auto to = pack.state_dir() / name;
+    std::error_code error;
+    fs::create_directories(to.parent_path(), error);
+    // (Written beside it first, so that it is never half there, under a name no other program
+    // writes to.)
+    auto beside = to;
+    beside += "." + std::to_string(std::random_device{}()) + ".new";
+    {
+        std::ofstream out(beside, std::ios::binary);
+        out << json(ids).dump(2, ' ', false, json::error_handler_t::replace) << "\n";
+        out.close();
+        if (!out)
+            error = std::make_error_code(std::errc::io_error);
+    }
+    if (!error)
+        fs::rename(beside, to, error);
+    if (error) {
+        std::error_code ignored;
+        fs::remove(beside, ignored);
+        const auto told = to.u8string();
+        return core::fail(core::errc::io,
+                          "The studio could not write down what is starred and what was looked at, "
+                          "in " +
+                              std::string(told.begin(), told.end()) +
+                              ". Check that you may write to that folder.");
+    }
+    return {};
 }
 
 } // namespace
@@ -437,48 +471,45 @@ std::map<std::string, std::vector<std::string>> uses_of(const project& pack,
     return out;
 }
 
+bool can_be_marked(const std::string& id) {
+    try {
+        static_cast<void>(json(id).dump());
+        return true;
+    } catch (const json::exception&) {
+        return false;
+    }
+}
+
 core::result<resource_marks> read_marks(const project& pack) {
     resource_marks out;
-    const auto text = read_text(marks_file(pack));
-    if (!text)
-        return std::unexpected(text.error());
-    if (!*text)
-        return out;
-    const json doc = json::parse(**text, nullptr, false);
-    for (const auto& [key, list] :
-         {std::pair{"starred", &out.starred}, std::pair{"recent", &out.recent}})
-        if (const json held = doc.is_object() ? doc.value(key, json()) : json(); held.is_array())
-            for (const auto& one : held)
+    for (const auto& [name, list] :
+         {std::pair{starred_file, &out.starred}, std::pair{recent_file, &out.recent}}) {
+        const auto text = read_text(pack.state_dir() / name);
+        if (!text)
+            return std::unexpected(text.error());
+        const json doc = *text ? json::parse(**text, nullptr, false) : json();
+        if (doc.is_array())
+            for (const auto& one : doc)
                 if (one.is_string())
                     list->push_back(one.get<std::string>());
+    }
     return out;
 }
 
-core::result<void> write_marks(const project& pack, const resource_marks& marks) {
-    const auto to = marks_file(pack);
-    std::error_code error;
-    fs::create_directories(to.parent_path(), error);
-    auto recent = marks.recent;
-    recent.resize(std::min(recent.size(), most_recent));
-    // (Written beside it first, so that it is never half there.)
-    auto beside = to;
-    beside += ".new";
-    {
-        std::ofstream out(beside, std::ios::binary);
-        out << json{{"starred", marks.starred}, {"recent", recent}}.dump(2) << "\n";
-        out.close();
-        if (!out)
-            error = std::make_error_code(std::errc::io_error);
-    }
-    if (!error)
-        fs::rename(beside, to, error);
-    if (error) {
-        const auto name = to.u8string();
-        return core::fail(core::errc::io, "The studio could not write down what is starred, in " +
-                                              std::string(name.begin(), name.end()) +
-                                              ". Check that you may write to that folder.");
-    }
-    return {};
+core::result<void> write_starred(const project& pack, const std::vector<std::string>& ids) {
+    return write_ids(pack, starred_file, ids);
+}
+
+core::result<resource_marks> looked_at(const project& pack, const std::string& id) {
+    auto marks = read_marks(pack);
+    if (!marks || !can_be_marked(id))
+        return marks;
+    std::erase(marks->recent, id);
+    marks->recent.insert(marks->recent.begin(), id);
+    marks->recent.resize(std::min(marks->recent.size(), most_recent));
+    if (const auto ok = write_ids(pack, recent_file, marks->recent); !ok)
+        return std::unexpected(ok.error());
+    return marks;
 }
 
 } // namespace starspeed::studio

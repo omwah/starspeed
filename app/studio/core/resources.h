@@ -62,7 +62,12 @@ struct resource_marks {
     std::vector<std::string> recent; ///< the last looked at first
 };
 core::result<resource_marks> read_marks(const project& pack);
-core::result<void> write_marks(const project& pack, const resource_marks& marks);
+core::result<void> write_starred(const project& pack, const std::vector<std::string>& ids);
+/// Puts `id` first among those looked at, and gives the marks as they are now. The stars are not
+/// written.
+core::result<resource_marks> looked_at(const project& pack, const std::string& id);
+/// Whether `id` can be written down: a file name that is no UTF-8 text cannot.
+bool can_be_marked(const std::string& id);
 
 /// How a resource is looked at for a picture of it.
 struct resource_look {

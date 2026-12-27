@@ -172,6 +172,10 @@ result star(studio_session& on, const std::string&, const json& args) {
     const auto one = resource_called(resources_of(on), text_arg(args, "name"));
     if (!one)
         return std::unexpected(one.error());
+    if (!can_be_marked(one->id()))
+        return refuse("The studio cannot star " + one->id() +
+                      ", because its name is not UTF-8 text. Give the file another name, for "
+                      "example door.wav.");
     auto marks = read_marks(on.pack);
     if (!marks)
         return std::unexpected(marks.error());
@@ -179,7 +183,7 @@ result star(studio_session& on, const std::string&, const json& args) {
     std::erase(marks->starred, one->id());
     if (wanted)
         marks->starred.push_back(one->id());
-    if (auto ok = write_marks(on.pack, *marks); !ok)
+    if (auto ok = write_starred(on.pack, marks->starred); !ok)
         return std::unexpected(ok.error());
     return json{{"name", one->id()}, {"starred", wanted}};
 }

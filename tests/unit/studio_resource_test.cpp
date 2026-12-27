@@ -14,6 +14,7 @@
 #include <nlohmann/json.hpp>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -159,6 +160,40 @@ TEST(StudioResources, AStarIsKeptOutsideThePack) {
     EXPECT_TRUE(names(run(later, "resource.list", {{"starred", true}})).empty());
 }
 
+TEST(StudioResources, LookingAtOneKeepsAStarGivenMeanwhile) {
+    auto on = opened("resources_two_windows");
+    ASSERT_TRUE(studio::looked_at(on.pack, "scene:ashgate_hail"));
+    auto other = studio::project::open(on.pack.dir(), on.pack.dir().parent_path() / "state");
+    ASSERT_TRUE(other);
+    studio::studio_session agent{std::move(*other), STARSPEED_LAUNCHER, "agent"};
+    run(agent, "resource.star", {{"name", "scene:ashgate_hail"}});
+    const auto marks = studio::looked_at(on.pack, "model:ships:courier");
+    ASSERT_TRUE(marks);
+    EXPECT_EQ(marks->starred, std::vector<std::string>{"scene:ashgate_hail"});
+    EXPECT_EQ(marks->recent,
+              (std::vector<std::string>{"model:ships:courier", "scene:ashgate_hail"}));
+    const auto again = studio::read_marks(on.pack);
+    ASSERT_TRUE(again);
+    EXPECT_EQ(again->starred, marks->starred);
+    for (const auto& file : fs::directory_iterator(on.pack.state_dir()))
+        EXPECT_NE(file.path().extension(), ".new") << file.path();
+}
+
+TEST(StudioResources, AFileNameThatIsNoTextIsListedAndNotMarked) {
+    auto on = opened("resources_not_utf8");
+    std::error_code error;
+    fs::copy_file(on.pack.dir() / "pictures" / "title.png",
+                  on.pack.dir() / "pictures" / "caf\xe9.png", error);
+    if (error)
+        GTEST_SKIP() << "This system takes no such file name: " << error.message();
+    const std::string id = "picture:pictures/caf\xe9.png";
+    EXPECT_TRUE(names(run(on, "resource.list")).contains(id));
+    refused(on, "resource.star", {{"name", id}}, "not UTF-8 text");
+    const auto marks = studio::looked_at(on.pack, id);
+    ASSERT_TRUE(marks);
+    EXPECT_TRUE(marks->recent.empty());
+}
+
 TEST(StudioDrop, ASoundIsPutAtTheTimeAndUndoneToTheByte) {
     auto on = flying("drop_sound");
     const auto script = on.pack.dir() / "scripts/studio/fly_by.lua";
@@ -181,6 +216,32 @@ TEST(StudioDrop, ASoundIsPutAtTheTimeAndUndoneToTheByte) {
     run(on, "undo");
     EXPECT_EQ(slurp(script), before);
     EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioDrop, ATuneEndsTheOneThatPlaysThenInTheSameStep) {
+    auto on = flying("drop_tunes");
+    std::ofstream(on.pack.dir() / "cues.json") << R"({"cues": {
+        "music.one": {"class": "music", "sources": [{"recording": "audio/bay_doors.wav"}]},
+        "music.two": {"class": "music", "sources": [{"recording": "audio/bay_doors.wav"}]}}})";
+    const auto drop = [&](const char* name, int at) {
+        return run(on, "timeline.drop", {{"scene", "fly_by"}, {"name", name}, {"at", at}});
+    };
+    const auto first = drop("music:music.one", 0)["id"].get<std::int64_t>();
+    const json whole = clip_of(on, first);
+    run(on, "clip.set",
+        {{"scene", "fly_by"}, {"id", first}, {"values", {{"fade_in", 1}, {"fade_out", 6}}}});
+    const json done = drop("music:music.two", 4);
+    ASSERT_TRUE(done.contains("says")) << done;
+    EXPECT_EQ(done["shortened"], json::array({first}));
+    EXPECT_EQ(done["says"][0], "The tune music.one (clip " + std::to_string(first) +
+                                   ") now ends at beat 4, where music.two begins, and its fades "
+                                   "are shorter.");
+    EXPECT_EQ(clip_of(on, first)["beats"], 4);
+    EXPECT_EQ(clip_of(on, first)["fade_out"], 3);
+    EXPECT_EQ(clip_of(on, done["id"])["beats"], whole["beats"].get<double>() - 4);
+    run(on, "undo");
+    EXPECT_EQ(clip_of(on, first)["beats"], whole["beats"]);
+    EXPECT_EQ(clip_of(on, first)["fade_out"], 6);
 }
 
 TEST(StudioDrop, AMovementNeedsABodyAndFitsBeforeTheNext) {

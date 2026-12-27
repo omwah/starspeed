@@ -517,8 +517,18 @@ void app::scene_contents() {
         return shown;
     };
     if (set_.is_object()) {
-        const json bodies = set_.value("bodies", json::array());
-        const json cameras = set_.value("cameras", json::object());
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputTextWithHint("##find", tr("browser.find_here").c_str(), &find_here_);
+        json bodies = json::array(), cameras = json::object();
+        for (const auto& body : set_.value("bodies", json::array()))
+            if (matches(body.value("id", std::string()), find_here_) ||
+                matches(body.value("model", std::string()), find_here_))
+                bodies.push_back(body);
+        for (const auto& [id, camera] : set_.value("cameras", json::object()).items())
+            if (matches(id, find_here_))
+                cameras[id] = camera;
+        if (bodies.empty() && cameras.empty() && !find_here_.empty())
+            dim(tr("assets.none_found"));
         if (section("browser.bodies", bodies.size()))
             for (const auto& body : bodies) {
                 const auto id = body.value("id", std::string());
@@ -722,15 +732,27 @@ void app::inspector() {
                 }
                 ImGui::SameLine(0, px(4));
                 if (ImGui::Button("..."))
-                    resources_->pick(key, {"model"}, text, [this, file, at](const resource& r) {
-                        if (run("set.set", {{"file", file}, {"at", at}, {"value", r.name}})) {
-                            const auto command = last_command_;
-                            changed();
-                            last_command_ = command;
-                            can_undo_ = true;
-                            hint_ = tr("hint.changed");
-                        }
-                    });
+                    resources_->pick(
+                        key, {"model"}, text,
+                        [this, file, at](const resource& r) {
+                            if (run("set.set", {{"file", file}, {"at", at}, {"value", r.name}})) {
+                                const auto command = last_command_;
+                                changed();
+                                last_command_ = command;
+                                can_undo_ = true;
+                                hint_ = tr("hint.changed");
+                            }
+                        },
+                        [this, scene = scene_, body = chosen_.name, text] {
+                            if (space_ != workspace::scene || scene_ != scene ||
+                                chosen_.what != selection::kind::body || chosen_.name != body)
+                                return false;
+                            const json bodies = set_.value("bodies", json::array());
+                            return std::ranges::any_of(bodies, [&](const json& one) {
+                                return one.value("id", std::string()) == body &&
+                                       one.value("model", std::string()) == text;
+                            });
+                        });
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("%s", tr("assets.pick_model").c_str());
                 if (touched || entered) {

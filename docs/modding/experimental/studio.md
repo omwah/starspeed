@@ -98,10 +98,11 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
 - `resource.star` marks what you use often (`on=false` takes the star away). Stars are yours: they are kept beside the
   undo histories, not in the pack, and `resource.list starred=true` lists them.
 - `timeline.drop` puts a resource on a [timeline](#timeline-scenes) as one step to undo. A sound goes on the row `row`,
-  or on the first free one; music plays until the next tune; a movement needs the `body` it moves, unless it moves the
-  camera, and lasts 4 beats, or less where the next one starts sooner. A model becomes a new body beside the others:
-  at beat 0 it is there from the start, and at a later beat it is first seen then, by a `values` clip. Nothing else can
-  be put on a timeline yet, and the answer says so.
+  or on the first free one. Music plays until the next tune; a tune that would still be playing is made to end where the
+  new one begins, and the answer says so (`says`, and its clip in `shortened`). A movement needs the `body` it moves,
+  unless it moves the camera, and lasts 4 beats, or less where the next one starts sooner. A model becomes a new body
+  beside the others: at beat 0 it is there from the start, and at a later beat it is first seen then, by a `values`
+  clip. Nothing else can be put on a timeline yet, and the answer says so.
 
 ## What it writes and what it leaves alone
 
@@ -585,14 +586,14 @@ The **Browser**, at the left, is the same in every workspace: [everything the pa
 - Drag a sound, a tune, a movement or a model onto the Playlist of a timeline scene. The rows that can take it light up
   and a line shows the beat. A movement goes on the row of the ship it moves.
 - A body's **model** and a sound clip's **Cue** can be chosen in the Browser: the button beside the field shows only what
-  fits, with the present one marked. They also take what is dragged onto that button or field.
+  fits, with the present one marked. The choice is dropped when another scene, clip or body is shown. They also take what is dragged onto that button or field.
 - Right-click for the star, the folder and the rest.
 
 `show=ID` on the command line starts the window with a resource in the Inspector, as `show=model:ships:tug`.
 
 The scene's other panels:
 
-- **In this scene:** the bodies and cameras of the scene chosen.
+- **In this scene:** the bodies and cameras of the scene chosen, with a field to find one by its name or its model.
 - **Preview:** the scene's own cameras, drawn by the game itself at the moment chosen, with its sounds and music
   while it plays (the Sound box turns them off; music made only for the MT-32 is silent here). The fields
   above the picture hold what the scene's script is given (a scene set where its trigger was is given the first

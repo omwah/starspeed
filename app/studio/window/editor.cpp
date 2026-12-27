@@ -9,6 +9,7 @@
 #include "studio/window/strings.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <imgui_internal.h>
@@ -364,6 +365,8 @@ void app::drop_resource(const std::string& id, const std::string& row, double be
     }
     if (const auto done = edit("timeline.drop", args)) {
         resources_->forget();
+        for (const auto& words : done->value("says", json::array()))
+            say(words.get<std::string>());
         if (done->contains("id"))
             chosen_ = {selection::kind::clip, {}, 0, 0, done->value("id", std::int64_t{0})};
         else if (done->contains("body"))
@@ -1037,16 +1040,22 @@ void app::timeline_playlist() {
     ImGui::EndChild();
 }
 
-void app::clip_inspector() {
-    const json* found = nullptr;
-    std::string inside;
+/// The clip chosen and the pattern it is in (empty: the scene itself); null where none is.
+std::pair<const json*, std::string> app::chosen_clip() const {
+    if (chosen_.what != selection::kind::clip || model_.is_null())
+        return {};
     for (const auto& clip : model_["clips"])
         if (clip.value("id", std::int64_t{0}) == chosen_.clip)
-            found = &clip;
+            return {&clip, {}};
     for (const auto& [name, pattern] : model_["patterns"].items())
         for (const auto& clip : pattern["clips"])
             if (clip.value("id", std::int64_t{0}) == chosen_.clip)
-                found = &clip, inside = name;
+                return {&clip, name};
+    return {};
+}
+
+void app::clip_inspector() {
+    const auto [found, inside] = chosen_clip();
     if (!found)
         return;
     const json clip = *found;
@@ -1216,10 +1225,20 @@ void app::clip_inspector() {
         if (choice_field(tr("clip.cue").c_str(), cue, cues))
             values["cue"] = cue;
         if (ImGui::Button(tr("assets.pick_cue").c_str()))
-            resources_->pick(tr("clip.cue"), {kind}, cue,
-                             [this, id = clip["id"]](const resource& r) {
-                                 edit("clip.set", {{"id", id}, {"values", {{"cue", r.name}}}});
-                             });
+            resources_->pick(
+                tr("clip.cue"), {kind}, cue,
+                [this, id = clip["id"], scene = scene_](const resource& r) {
+                    if (scene_ == scene)
+                        edit("clip.set", {{"id", id}, {"values", {{"cue", r.name}}}});
+                },
+                [this, clip, scene = scene_] {
+                    const auto* const now = chosen_clip().first;
+                    return space_ == workspace::scene && scene_ == scene && now &&
+                           std::ranges::all_of(
+                               std::array{"id", "kind", "cue"}, [&](const char* key) {
+                                   return now->value(key, json()) == clip.value(key, json());
+                               });
+                });
         if (const auto let_go = resources_->dropped_here(kind))
             values["cue"] = let_go->name;
         for (const char* key : {"fade_in", "fade_out"}) {

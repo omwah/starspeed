@@ -290,6 +290,7 @@ private:
     // editor.cpp
     void read_model();
     void timeline_playlist();
+    std::pair<const json*, std::string> chosen_clip() const;
     void clip_inspector();
     void other_clip_fields(const json& clip, json& values) const;
     void movement_length_fields(const json& clip, json& values) const;
@@ -344,6 +345,7 @@ private:
     std::string scene_;
     json set_;                ///< its set file (null: none, or one the game does not read)
     std::string set_trouble_; ///< why the game does not read it
+    std::string find_here_;   ///< what is looked for among its bodies and cameras
     std::string given_;       ///< what its script is given, as JSON text
     std::string answers_;     ///< the answers taken at its choices, as `1,2` (empty: the defaults)
     scene_timeline timeline_;

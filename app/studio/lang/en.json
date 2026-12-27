@@ -56,6 +56,7 @@
   "panel.playlist": "Playlist",
 
   "browser.find": "Find in this pack",
+  "browser.find_here": "Find in this scene",
   "browser.new_timeline": "New timeline scene",
   "browser.bodies": "Bodies of this scene",
   "browser.cameras": "Cameras of this scene",
@@ -137,6 +138,8 @@
   "assets.error.no_sound": "The studio cannot read the sound {0}. The reason is: {1}",
   "assets.error.needs_device": "{0} has no recording, and no MIDI file with a SoundFont, so the studio cannot play it by itself.",
   "assets.error.not_shown": "The game cannot show {0}. The reason is: {1}",
+  "assets.error.failed": "The Browser could not do that. The system says: {0}",
+  "assets.error.no_copy": "The studio could not make the copy of the pack that it shows movements with. The system says: {0}",
   "assets.error.nothing_drawn": "The game drew nothing for it.",
   "assets.error.no_ship": "The pack has no model to show the movement with.",
 

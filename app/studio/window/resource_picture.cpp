@@ -2,6 +2,7 @@
 
 #include "audio/cue_map.h"
 #include "audio/midi_render.h"
+#include "core/sha256.h"
 #include "formats/modern/audio_read.h"
 #include "formats/modern/midi_read.h"
 #include "formats/modern/png.h"
@@ -28,6 +29,7 @@
 #include <map>
 #include <numbers>
 #include <random>
+#include <set>
 #include <system_error>
 #include <utility>
 
@@ -259,46 +261,127 @@ bool left_behind(const std::string& path) {
     return path.starts_with("tools/") || path.starts_with("tests/");
 }
 
-/// Writes the pack, as it is with its changes held, into the new folder `to`, with the files `more`
-/// besides. (The game runs the scripts a pack has on the disk: scenes of the studio's own need a
-/// copy, as they are not for the pack itself.)
-core::result<void> copy_with(const project& pack, const std::map<std::string, std::string>& more,
-                             const std::filesystem::path& to) {
-    std::error_code error;
-    const auto put = [&](const std::string& path, const std::string& text) {
-        const auto file = to / std::filesystem::path(std::u8string(path.begin(), path.end()));
+/// A copy of the pack as it is with its changes held, and files besides, in a temporary folder that
+/// goes with it. (The game runs the scripts a pack has on the disk: scenes of the studio's own need
+/// a copy, as they are not for the pack itself.)
+class pack_copy {
+public:
+    pack_copy() = default;
+    ~pack_copy() {
+        std::error_code ignored;
+        if (!dir_.empty())
+            std::filesystem::remove_all(dir_, ignored);
+    }
+    pack_copy(const pack_copy&) = delete;
+    pack_copy& operator=(const pack_copy&) = delete;
+
+    const std::filesystem::path& dir() const { return dir_; }
+
+    /// Makes the copy what `pack` and `more` are now, writing only what is another than it was;
+    /// gives whether anything was.
+    core::result<bool> bring(const project& pack, const std::map<std::string, std::string>& more) {
+        std::error_code error;
+        std::random_device random;
+        for (int tries = 0; tries < 64 && dir_.empty(); ++tries) {
+            const auto at = std::filesystem::temp_directory_path(error) /
+                            ("starspeed-studio-movements-" + std::to_string(random()));
+            if (!error && std::filesystem::create_directory(at, error))
+                dir_ = at;
+        }
+        if (dir_.empty())
+            return core::fail(core::errc::io, tr("error.no_temporary_folder"));
+        bool any = false;
+        std::set<std::string> now;
+        for (const auto& path : pack.files()) {
+            if (left_behind(path) || more.contains(path))
+                continue;
+            if (path.ends_with(".json") || path.ends_with(".lua")) {
+                const auto text = pack.read(path);
+                if (!text)
+                    return std::unexpected(text.error());
+                if (!*text)
+                    continue;
+                now.insert(path);
+                if (const auto ok = put(path, **text, any); !ok)
+                    return std::unexpected(ok.error());
+                continue;
+            }
+            now.insert(path);
+            const auto from = path_in(pack, path);
+            const auto size = std::filesystem::file_size(from, error);
+            const auto time = error ? std::filesystem::file_time_type()
+                                    : std::filesystem::last_write_time(from, error);
+            if (error)
+                return failed(error);
+            const auto stamp =
+                std::to_string(size) + " " + std::to_string(time.time_since_epoch().count());
+            if (const auto was = held_.find(path); was != held_.end() && was->second == stamp)
+                continue;
+            any = true;
+            const auto file = made_room(path, error);
+            if (!error)
+                std::filesystem::copy_file(from, file, error);
+            if (error)
+                return failed(error);
+            held_[path] = stamp;
+        }
+        for (const auto& [path, text] : more) {
+            now.insert(path);
+            if (const auto ok = put(path, text, any); !ok)
+                return std::unexpected(ok.error());
+        }
+        for (auto it = held_.begin(); it != held_.end();) {
+            if (now.contains(it->first)) {
+                ++it;
+                continue;
+            }
+            any = true;
+            std::filesystem::remove(at(it->first), error);
+            if (error)
+                return failed(error);
+            it = held_.erase(it);
+        }
+        return any;
+    }
+
+private:
+    std::filesystem::path at(const std::string& path) const {
+        return dir_ / "pack" / std::filesystem::path(std::u8string(path.begin(), path.end()));
+    }
+    static std::unexpected<core::error> failed(const std::error_code& error) {
+        return core::fail(core::errc::io, tr("assets.error.no_copy", {error.message()}));
+    }
+    /// Where the file `path` goes, with its folder there and what was in its place away.
+    std::filesystem::path made_room(const std::string& path, std::error_code& error) {
+        held_.erase(path);
+        auto file = at(path);
         std::filesystem::create_directories(file.parent_path(), error);
+        if (!error)
+            std::filesystem::remove(file, error);
+        return file;
+    }
+    core::result<void> put(const std::string& path, const std::string& text, bool& any) {
+        const auto stamp = core::sha256_hex(
+            core::byte_view(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+        if (const auto was = held_.find(path); was != held_.end() && was->second == stamp)
+            return {};
+        any = true;
+        std::error_code error;
+        const auto file = made_room(path, error);
+        if (error)
+            return failed(error);
         std::ofstream out(file, std::ios::binary);
         out << text;
         out.close();
         if (!out)
-            error = std::make_error_code(std::errc::io_error);
-    };
-    for (const auto& path : pack.files()) {
-        if (left_behind(path))
-            continue;
-        if (path.ends_with(".json") || path.ends_with(".lua")) {
-            const auto text = pack.read(path);
-            if (!text)
-                return std::unexpected(text.error());
-            if (*text)
-                put(path, **text);
-        } else {
-            const auto file = to / std::filesystem::path(std::u8string(path.begin(), path.end()));
-            std::filesystem::create_directories(file.parent_path(), error);
-            if (!error)
-                std::filesystem::copy_file(path_in(pack, path), file, error);
-        }
-        if (error)
-            break;
+            return failed(std::make_error_code(std::errc::io_error));
+        held_[path] = stamp;
+        return {};
     }
-    if (!error)
-        for (const auto& [path, text] : more)
-            put(path, text);
-    if (error)
-        return core::fail(core::errc::io, tr("error.no_temporary_folder"));
-    return {};
-}
+
+    std::filesystem::path dir_;
+    std::map<std::string, std::string> held_; ///< what each file of it was made from
+};
 
 } // namespace
 
@@ -313,42 +396,36 @@ struct resource_viewer::state {
     std::shared_ptr<shown_model> with;
     std::unique_ptr<layout_scene> system;
     std::string system_name;
-    std::filesystem::path copied; ///< the pack with `shown`'s scenes, taken away at the end
+    pack_copy copied;         ///< the pack with `shown`'s scenes, which `movements` plays
+    bool copy_is_new = false; ///< it is of the pack as it is
     bool ended = false;
 
     state(const project& of, std::shared_ptr<render::gpu_surface> with_gpu)
         : pack(of), gpu(std::move(with_gpu)) {}
-    ~state() {
-        movements.reset();
-        std::error_code ignored;
-        if (!copied.empty())
-            std::filesystem::remove_all(copied, ignored);
-    }
+    ~state() { movements.reset(); } // (before the copy it plays is taken away)
 
-    /// The stage the movements are shown on.
+    /// The stage the movements are shown on. (An error is found again the next time: nothing half
+    /// made is kept.)
     core::result<stage*> movement_stage() {
-        if (movements)
+        if (movements && copy_is_new)
             return movements.get();
         shown = scenes_of_movements(pack);
-        std::random_device random;
-        std::error_code error;
-        for (int tries = 0; tries < 64 && copied.empty(); ++tries) {
-            const auto at = std::filesystem::temp_directory_path(error) /
-                            ("starspeed-studio-movements-" + std::to_string(random()));
-            if (std::filesystem::create_directory(at, error))
-                copied = at;
+        const auto other = copied.bring(pack, shown.files);
+        if (!other || *other)
+            movements.reset();
+        if (!other)
+            return std::unexpected(other.error());
+        if (!movements) {
+            playing.clear();
+            const auto copy = project::open(copied.dir() / "pack", copied.dir() / "state");
+            if (!copy)
+                return std::unexpected(copy.error());
+            auto made = stage::open(*copy, gpu);
+            if (!made)
+                return std::unexpected(made.error());
+            movements = std::move(*made);
         }
-        if (copied.empty())
-            return core::fail(core::errc::io, tr("error.no_temporary_folder"));
-        if (const auto ok = copy_with(pack, shown.files, copied / "pack"); !ok)
-            return std::unexpected(ok.error());
-        const auto copy = project::open(copied / "pack", copied / "state");
-        if (!copy)
-            return std::unexpected(copy.error());
-        auto made = stage::open(*copy, gpu);
-        if (!made)
-            return std::unexpected(made.error());
-        movements = std::move(*made);
+        copy_is_new = true;
         return movements.get();
     }
 
@@ -536,6 +613,18 @@ core::result<content::image> resource_viewer::state::of_screen(const resource& w
 resource_viewer::resource_viewer(const project& pack, std::shared_ptr<render::gpu_surface> gpu)
     : state_(std::make_unique<state>(pack, std::move(gpu))) {}
 resource_viewer::~resource_viewer() = default;
+
+void resource_viewer::renew() {
+    state& s = *state_;
+    s.scenes.reset();
+    s.screens.reset();
+    s.system.reset();
+    s.system_name.clear();
+    s.with.reset();
+    s.model.clear();
+    s.playing.clear();
+    s.copy_is_new = false;
+}
 
 bool resource_viewer::ended() const {
     return state_->ended;
@@ -731,6 +820,24 @@ core::result<void> draw_resource(const project& pack, const resource& what,
     if (!picture)
         return std::unexpected(picture.error());
     return write_picture(*picture, out);
+}
+
+void keep_newest(const std::filesystem::path& folder, std::size_t most) {
+    namespace fs = std::filesystem;
+    std::vector<std::pair<fs::file_time_type, fs::path>> all;
+    std::error_code error;
+    for (auto it = fs::directory_iterator(folder, error); !error && it != fs::directory_iterator();
+         it.increment(error)) {
+        std::error_code unread;
+        const auto time = it->last_write_time(unread);
+        if (!unread && it->path().extension() == ".png")
+            all.emplace_back(time, it->path());
+    }
+    if (all.size() <= most)
+        return;
+    std::ranges::sort(all);
+    for (std::size_t i = 0; i < all.size() - most; ++i)
+        fs::remove(all[i].second, error);
 }
 
 } // namespace starspeed::studio

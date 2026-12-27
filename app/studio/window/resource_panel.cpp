@@ -45,6 +45,12 @@ constexpr int big_size = 640;
 constexpr const char* drawing_version = "1";
 /// How long the pointer and the keys rest before a picture that takes the game is drawn.
 constexpr auto idle = std::chrono::milliseconds(350);
+/// The most small pictures kept beside the undo history, and how often that is seen to.
+constexpr std::size_t most_kept = 2000, kept_between = 64;
+/// How often the files of the resource shown are looked at for a change made by something else.
+constexpr auto between_looks = std::chrono::milliseconds(700);
+/// The most sounds made ready at once: one no longer wanted cannot be stopped.
+constexpr std::size_t most_decoded = 4;
 
 void dim(const std::string& words) {
     ImGui::PushStyleColor(ImGuiCol_Text, colour::dim);
@@ -52,13 +58,6 @@ void dim(const std::string& words) {
     ImGui::TextUnformatted(words.c_str());
     ImGui::PopTextWrapPos();
     ImGui::PopStyleColor();
-}
-
-bool matches(const std::string& name, const std::string& find) {
-    return std::search(name.begin(), name.end(), find.begin(), find.end(), [](char a, char b) {
-               return std::tolower(static_cast<unsigned char>(a)) ==
-                      std::tolower(static_cast<unsigned char>(b));
-           }) != name.end();
 }
 
 bool has(const std::vector<std::string>& list, const std::string& one) {
@@ -92,7 +91,26 @@ std::string length_said(double seconds) {
     return out;
 }
 
+/// The strings of `value` that may be models, as `ships:tug`.
+void collect_models(const json& value, std::set<std::string>& into) {
+    if (value.is_string()) {
+        if (const auto& text = value.get_ref<const std::string&>();
+            text.find(':') != std::string::npos)
+            into.insert("model:" + text);
+    } else if (value.is_structured()) {
+        for (const auto& inner : value)
+            collect_models(inner, into);
+    }
+}
+
 } // namespace
+
+bool matches(const std::string& name, const std::string& find) {
+    return std::search(name.begin(), name.end(), find.begin(), find.end(), [](char a, char b) {
+               return std::tolower(static_cast<unsigned char>(a)) ==
+                      std::tolower(static_cast<unsigned char>(b));
+           }) != name.end();
+}
 
 ImU32 resource_colour(const std::string& kind) {
     return kind == "scene" || kind == "system"     ? colour::screen
@@ -117,28 +135,80 @@ resource_panel::~resource_panel() {
     for (auto& [id, one] : small_)
         SDL_DestroyTexture(one.now.held);
     SDL_DestroyTexture(big_.held);
+    for (auto* const old : retired_)
+        SDL_DestroyTexture(old);
+}
+
+/// Does what is no command of the studio's: what it throws, as the standard library does, is told
+/// and the window goes on.
+template <typename Do> bool resource_panel::guarded(Do&& what) {
+    try {
+        what();
+        return true;
+    } catch (const std::exception& thrown) {
+        app_.tell(tr("assets.error.failed", {thrown.what()}));
+        return false;
+    }
+}
+
+/// A texture done with, which what is drawn in this frame may still name.
+void resource_panel::retire(held_picture& one) {
+    if (one.held)
+        retired_.push_back(one.held);
+    one = {};
+}
+
+/// What the Inspector shows is made again from the files as they are, an error included.
+void resource_panel::make_again() {
+    if (viewer_)
+        viewer_->renew();
+    trouble_.clear();
+    frames_ = nullptr;
+    big_of_.clear();
+    sound_of_.clear();
+    sound_trouble_.clear();
+    if (coming_)
+        left_.push_back(std::move(std::exchange(coming_, std::nullopt)->made));
+    stamp_ = stamp_of(chosen_);
+    stamped_ = clock_type::now();
+}
+
+/// What says whether the files of a resource were changed.
+std::string resource_panel::stamp_of(const std::string& id) const {
+    std::string out;
+    if (const auto* const one = list_.find(id))
+        for (const auto& file : one->files) {
+            std::error_code error;
+            const auto path = on_.pack.dir() / path_of(file);
+            out += std::to_string(fs::file_size(path, error)) + " " +
+                   std::to_string(fs::last_write_time(path, error).time_since_epoch().count()) +
+                   "\n";
+        }
+    return out;
 }
 
 void resource_panel::read() {
-    list_ = resources_of(on_);
-    if (auto marks = read_marks(on_.pack))
-        marks_ = std::move(*marks);
-    else
-        app_.tell(marks.error().message);
+    guarded([&] {
+        list_ = resources_of(on_);
+        if (auto marks = read_marks(on_.pack))
+            marks_ = std::move(*marks);
+        else
+            app_.tell(marks.error().message);
+    });
     uses_.reset();
-    viewer_.reset(); // (the game is loaded anew with the pack as it is now)
-    big_of_.clear();
-    sound_of_.clear();
+    make_again(); // (the game is loaded anew with the pack as it is now)
     // (Each small picture is looked up again, and shown as it was until then.)
-    for (auto& [id, one] : small_)
+    for (auto& [id, one] : small_) {
         one.tried = false;
+        one.wanted.clear();
+    }
     if (!chosen_.empty() && !list_.find(chosen_))
         forget();
 }
 
 const std::map<std::string, std::vector<std::string>>& resource_panel::uses() {
-    if (!uses_)
-        uses_ = uses_of(on_.pack, list_);
+    if (!uses_ && !guarded([&] { uses_ = uses_of(on_.pack, list_); }))
+        uses_.emplace(); // (told once, and not tried again in each frame)
     return *uses_;
 }
 
@@ -197,7 +267,7 @@ void resource_panel::browser() {
         ImGui::PopStyleColor();
         if (ImGui::Button(tr("assets.pick_cancel").c_str()) ||
             ImGui::IsKeyPressed(ImGuiKey_Escape, false))
-            take_ = {};
+            drop_pick();
     }
     ImGui::SetNextItemWidth(-1);
     ImGui::InputTextWithHint("##find", tr("browser.find").c_str(), &find_);
@@ -288,12 +358,18 @@ void resource_panel::browser() {
 
 /// What a click asked for, before anything of the next frame is drawn.
 void resource_panel::act() {
+    for (auto* const old : std::exchange(retired_, {}))
+        SDL_DestroyTexture(old);
+    // (What a resource was to be chosen for may have gone, or another be shown.)
+    if (take_ && still_ && !still_())
+        drop_pick();
     if (const auto id = std::exchange(open_next_, {}); !id.empty())
         open(id);
     else if (const auto shown = std::exchange(choose_next_, {}); !shown.empty())
         choose(shown);
     if (const auto one = std::exchange(picked_, std::nullopt); one && take_) {
-        const auto take = std::exchange(take_, {});
+        const auto take = take_;
+        drop_pick();
         take(*one);
     }
     if (const auto id = std::exchange(use_next_, {}); !id.empty()) {
@@ -458,6 +534,18 @@ std::string resource_panel::key_of(const resource& one) const {
     if (takes_the_game(one.kind))
         for (const char* more : {"content/lighting.json", "content/model_looks.json"})
             files.emplace_back(more);
+    // (And of the models its files name, as those of a scene's bodies.)
+    if (takes_the_game(one.kind) && one.kind != "model") {
+        std::set<std::string> models;
+        for (const auto& file : one.files)
+            if (file.ends_with(".json"))
+                if (const auto text = on_.pack.read(file); text && *text)
+                    if (const auto doc = parse_json(**text))
+                        collect_models(*doc, models);
+        for (const auto& id : models)
+            if (const auto* const model = list_.find(id))
+                files.insert(files.end(), model->files.begin(), model->files.end());
+    }
     for (const auto& file : files) {
         of += file + "\n";
         if (file.ends_with(".json") || file.ends_with(".lua")) {
@@ -499,49 +587,61 @@ void resource_panel::draw_waiting() {
         const auto* const one = list_.find(id);
         if (!one || (quick >= 4 && !at_once_))
             continue;
-        const auto key = key_of(*one);
-        if (const auto was = small_.find(id); was != small_.end() && was->second.key == key) {
-            was->second.tried = true;
-            continue;
-        }
-        const auto kept = on_.pack.state_dir() / "pictures" / (key + ".png");
+        auto& into = small_[id];
+        const bool slow = takes_the_game(one->kind);
+        // (With no window to rest in, as in a test, only what is quick is drawn.)
+        const bool may_draw = !slow || at_once_ || (heard_ && now - busy_ >= idle);
+        const bool looked = !into.wanted.empty();
+        if (looked && !may_draw)
+            continue; // (none is kept: that was seen when it was first wanted)
         content::image image;
-        std::error_code error;
-        if (fs::exists(kept, error)) {
-            std::ifstream in(kept, std::ios::binary);
-            const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
-                                                  std::istreambuf_iterator<char>()};
-            if (auto read = formats::decode_png(bytes))
-                image = std::move(*read);
-        }
-        if (image.width == 0) {
-            const bool slow = takes_the_game(one->kind);
-            // (With no window to rest in, as in a test, only what is quick is drawn.)
-            if (slow && !at_once_ && (!heard_ || now - busy_ < idle))
-                continue;
+        const bool done = guarded([&] {
+            if (!looked)
+                into.wanted = key_of(*one);
+            if (into.key == into.wanted)
+                return;
+            const auto kept = on_.pack.state_dir() / "pictures" / (into.wanted + ".png");
+            std::error_code error;
+            if (!looked && fs::exists(kept, error)) {
+                std::ifstream in(kept, std::ios::binary);
+                const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
+                                                      std::istreambuf_iterator<char>()};
+                if (auto read = formats::decode_png(bytes))
+                    image = std::move(*read);
+                // (Those looked at last are kept longest.)
+                fs::last_write_time(kept, fs::file_time_type::clock::now(), error);
+            }
+            if (image.width > 0 || !may_draw)
+                return;
             if (!viewer_)
                 viewer_ = std::make_unique<resource_viewer>(on_.pack, gpu_);
             resource_look look;
             look.size = slow ? 480 : kept_size;
+            // (The Inspector's picture is drawn again: the viewer goes on to another.)
+            if (slow)
+                big_of_.clear();
             if (auto drawn = viewer_->picture(*one, look)) {
                 image = smaller(*drawn, kept_size, one->kind == "model" || one->kind == "system");
                 fs::create_directories(kept.parent_path(), error);
                 // (One not kept is drawn again another time: no more is lost.)
                 static_cast<void>(write_picture(image, kept));
+                if (kept_++ % kept_between == 0)
+                    keep_newest(kept.parent_path(), most_kept);
             }
-            // (The Inspector's picture is drawn again: the viewer has gone on to another.)
-            if (slow)
-                big_of_.clear();
+        });
+        if (done && into.key == into.wanted) {
+            into.tried = true;
+            continue;
         }
-        auto& into = small_[id];
+        if (done && image.width == 0 && !may_draw)
+            continue; // (it waits until nothing else goes on)
         into.tried = true;
-        into.key = key;
-        SDL_DestroyTexture(into.now.held);
-        into.now = {};
+        into.key = into.wanted;
+        retire(into.now);
         if (image.width > 0)
             upload(into.now, image);
         ++quick;
-        if (takes_the_game(one->kind) && !at_once_)
+        if (slow && !at_once_)
             break;
     }
 }
@@ -550,7 +650,7 @@ void resource_panel::upload(held_picture& into, const content::image& from) {
     if (from.format != content::pixel_format::rgba8 || from.width <= 0 || from.height <= 0)
         return;
     if (!into.held || into.width != from.width || into.height != from.height) {
-        SDL_DestroyTexture(into.held);
+        retire(into);
         into = {SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
                                   from.width, from.height),
                 from.width, from.height};
@@ -574,6 +674,9 @@ void resource_panel::choose(const std::string& id) {
     if (!one)
         return;
     const bool again = chosen_ == id;
+    // (One that could not be shown is tried again.)
+    if (again && !trouble_.empty())
+        make_again();
     app_.chosen_ = {}; // (nothing of the scene is chosen that is not seen: Delete takes out none)
     if (!again) {
         stop_sound();
@@ -586,10 +689,14 @@ void resource_panel::choose(const std::string& id) {
         trouble_.clear();
         frames_ = nullptr;
         big_of_.clear();
-        std::erase(marks_.recent, id);
-        marks_.recent.insert(marks_.recent.begin(), id);
-        if (const auto ok = write_marks(on_.pack, marks_); !ok)
-            app_.tell(ok.error().message);
+        stamp_ = stamp_of(id);
+        stamped_ = clock_type::now();
+        guarded([&] {
+            if (auto marks = looked_at(on_.pack, id))
+                marks_ = std::move(*marks);
+            else
+                app_.tell(marks.error().message);
+        });
     }
     if (one->kind == "sound" || one->kind == "music") {
         play_when_ready_ = true;
@@ -638,13 +745,21 @@ void resource_panel::end_frame(float top) {
 }
 
 void resource_panel::pick(std::string what, std::vector<std::string> kinds, std::string now,
-                          std::function<void(const resource&)> take) {
+                          std::function<void(const resource&)> take, std::function<bool()> still) {
     pick_for_ = std::move(what);
     pick_kinds_ = std::move(kinds);
     pick_now_ = std::move(now);
     take_ = std::move(take);
+    still_ = std::move(still);
+    picked_.reset();
     tab_ = tab::all;
     find_.clear();
+}
+
+void resource_panel::drop_pick() {
+    take_ = {};
+    still_ = {};
+    picked_.reset();
 }
 
 const resource* resource_panel::dragged() const {
@@ -704,6 +819,12 @@ void resource_panel::inspector() {
     if (!found)
         return;
     const resource one = *found;
+    // (A file repaired or changed by something else is shown as it is now.)
+    if (const auto now = clock_type::now(); now - stamped_ >= between_looks) {
+        stamped_ = now;
+        if (stamp_of(chosen_) != stamp_)
+            make_again();
+    }
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const float tall = ImGui::GetTextLineHeight() * 2 + px(6);
     ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + px(3)),
@@ -759,12 +880,17 @@ void resource_panel::inspector() {
 }
 
 core::result<void> resource_panel::draw_big(const resource& one, const resource_look& look) {
-    if (!viewer_)
-        viewer_ = std::make_unique<resource_viewer>(on_.pack, gpu_);
-    const auto drawn = viewer_->picture(one, look);
-    if (!drawn)
-        return std::unexpected(drawn.error());
-    upload(big_, *drawn);
+    // (What the game or the standard library throws is an error like another.)
+    try {
+        if (!viewer_)
+            viewer_ = std::make_unique<resource_viewer>(on_.pack, gpu_);
+        const auto drawn = viewer_->picture(one, look);
+        if (!drawn)
+            return std::unexpected(drawn.error());
+        upload(big_, *drawn);
+    } catch (const std::exception& thrown) {
+        return core::fail(core::errc::io, tr("assets.error.failed", {thrown.what()}));
+    }
     big_of_ = one.id();
     drawn_ = look;
     return {};
@@ -950,27 +1076,50 @@ void resource_panel::sprite_preview(const resource& one) {
 // ---- its sound
 // ----------------------------------------------------------------------------------------
 
-/// Has the sound made ready, beside the window: a long tune takes a while.
+/// Forgets the sounds no longer wanted that are ready by now.
+void resource_panel::reap_sounds() {
+    std::erase_if(left_, [](const auto& made) {
+        return made.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    });
+}
+
+/// Has the sound made ready, beside the window: a long tune takes a while. One that could not be is
+/// tried again.
 void resource_panel::sound_asked(const resource& one) {
-    if (sound_of_ == one.id()) {
-        if (sound_)
-            play_sound();
+    const auto id = one.id();
+    if (sound_of_ == id && sound_) {
+        play_sound();
         return;
     }
-    if (sound_coming_.valid() && sound_coming_of_ == one.id())
+    if (coming_ && coming_->id == id)
         return;
+    reap_sounds();
+    if (left_.size() >= most_decoded)
+        return; // (asked for again in the next frame)
+    // (The one not wanted now is left to end by itself: letting go of it here would wait for it.)
+    if (coming_)
+        left_.push_back(std::move(coming_->made));
     sound_.reset();
     loud_.clear();
     sound_of_.clear();
-    trouble_.clear();
-    sound_coming_of_ = one.id();
+    sound_trouble_.clear();
     // (A project of its own: this one goes on being changed.)
-    sound_coming_ = std::async(std::launch::async,
-                               [pack = on_.pack, one] { return resource_sound(pack, one); });
+    coming_ =
+        decoding{id, std::async(std::launch::async,
+                                [pack = on_.pack, one]() -> core::result<audio::sample_clip> {
+                                    try {
+                                        return resource_sound(pack, one);
+                                    } catch (const std::exception& thrown) {
+                                        return core::fail(core::errc::io, tr("assets.error.failed",
+                                                                             {thrown.what()}));
+                                    }
+                                })};
 }
 
 double resource_panel::sound_seconds() const {
-    return sound_ && sound_->rate > 0 ? static_cast<double>(sound_->frames()) / sound_->rate : 0;
+    return sound_ && sound_of_ == chosen_ && sound_->rate > 0
+               ? static_cast<double>(sound_->frames()) / sound_->rate
+               : 0;
 }
 
 void resource_panel::play_sound() {
@@ -997,14 +1146,13 @@ void resource_panel::stop_sound() {
 }
 
 void resource_panel::sound_preview(const resource& one) {
-    if (sound_of_ != one.id() && !(sound_coming_.valid() && sound_coming_of_ == one.id()) &&
-        trouble_.empty())
+    reap_sounds();
+    if (sound_of_ != one.id())
         sound_asked(one);
-    if (sound_coming_.valid() && (at_once_ || sound_coming_.wait_for(std::chrono::seconds(0)) ==
-                                                  std::future_status::ready)) {
-        auto made = sound_coming_.get();
-        if (sound_coming_of_ != one.id())
-            return; // (this one is asked for in the next frame)
+    if (coming_ && coming_->id == one.id() &&
+        (at_once_ ||
+         coming_->made.wait_for(std::chrono::seconds(0)) == std::future_status::ready)) {
+        auto made = std::exchange(coming_, std::nullopt)->made.get();
         sound_of_ = one.id();
         if (made) {
             sound_ = std::move(*made);
@@ -1012,14 +1160,15 @@ void resource_panel::sound_preview(const resource& one) {
             if (play_when_ready_)
                 play_sound();
         } else {
-            trouble_ = made.error().message;
+            sound_trouble_ = made.error().message;
+            play_when_ready_ = false;
         }
     }
-    if (!trouble_.empty()) {
-        dim(trouble_);
+    if (sound_of_ == one.id() && !sound_trouble_.empty()) {
+        dim(sound_trouble_);
         return;
     }
-    if (!sound_) {
+    if (sound_of_ != one.id() || !sound_) {
         dim(tr("assets.sound_coming"));
         return;
     }

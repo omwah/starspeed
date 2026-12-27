@@ -198,6 +198,8 @@ void app::open_stage() {
 }
 
 void app::open_scene(const std::string& name) {
+    resources_->drop_pick();
+    find_here_.clear();
     scene_ = name;
     pattern_.clear();
     drag_ = {};
@@ -318,11 +320,13 @@ void app::changed() {
 }
 
 void app::show_scene() {
+    resources_->drop_pick();
     resources_->forget();
     space_ = workspace::scene;
 }
 
 void app::leave_scene() {
+    resources_->drop_pick();
     resources_->forget();
     playing_ = false;
     // (The scene's preview is not heard elsewhere, and what of it still waits to be is dropped.)

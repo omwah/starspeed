@@ -18,8 +18,8 @@
 
 namespace starspeed::studio {
 
-/// Draws resources of one pack, as it was when the viewer was made. The game is loaded when a
-/// picture first needs it, and kept.
+/// Draws resources of one pack, as it was when the viewer was made or last renewed. The game is
+/// loaded when a picture first needs it, and kept.
 class resource_viewer {
 public:
     /// `gpu` draws the pictures (null: software).
@@ -30,6 +30,9 @@ public:
 
     /// The picture of `what`, at most `look.size` pixels wide and tall.
     core::result<content::image> picture(const resource& what, const resource_look& look);
+    /// The pack may be another: the game is loaded again when a picture next needs it. (What the
+    /// movements are shown with is a large copy of the pack: only what changed of it is made anew.)
+    void renew();
     /// Whether the scene or movement drawn last had ended by its tick.
     bool ended() const;
 
@@ -48,6 +51,9 @@ core::result<audio::sample_clip> resource_sound(const project& pack, const resou
 
 /// How loud each of `count` parts of `clip` is at its loudest, 0 to 1.
 std::vector<float> loudness(const audio::sample_clip& clip, std::size_t count);
+
+/// Takes the oldest .png files of `folder` away, so that no more than `most` are left.
+void keep_newest(const std::filesystem::path& folder, std::size_t most);
 
 /// Draws `what` into the .png file `out`, in software (`studio_session::draw_resource`).
 core::result<void> draw_resource(const project& pack, const resource& what,

@@ -1345,6 +1345,30 @@ result drop(studio_session& on, const std::string& command, const json& args) {
                     before(at, other.value("at", 0.0)))
                     end = std::min(end, other.value("at", 0.0));
             clip["beats"] = beats_value(end - at);
+            // (And one that still plays then ends where this one begins.)
+            for (auto& other : **clips) {
+                const double from = other.value("at", 0.0), lasts = other.value("beats", 0.0);
+                if (other.value("kind", std::string()) != "music" || exclusive(other, clip) ||
+                    !before(from, at) || !before(at, from + lasts))
+                    continue;
+                const double left = at - from;
+                other["beats"] = beats_value(left);
+                bool faded = false;
+                const double in = other.value("fade_in", 0.0), out = other.value("fade_out", 0.0);
+                if (before(left, in + out)) {
+                    faded = true;
+                    if (other.contains("fade_in"))
+                        other["fade_in"] = beats_value(std::min(in, left));
+                    if (other.contains("fade_out"))
+                        other["fade_out"] = beats_value(std::max(left - in, 0.0));
+                }
+                answer["shortened"].push_back(other["id"]);
+                answer["says"].push_back(
+                    "The tune " + other.value("cue", std::string()) + " (clip " +
+                    std::to_string(other.value("id", std::int64_t{0})) + ") now ends at beat " +
+                    beats_text(at) + ", where " + what->name + " begins" +
+                    (faded ? ", and its fades are shorter." : "."));
+            }
         } else if (args.contains("row")) {
             clip["row"] = args["row"];
             if (auto ok = judge_types("The sound", clip); !ok)

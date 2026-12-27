@@ -1522,6 +1522,317 @@ TEST(StudioBrowser, TheInspectorShowsEveryKindWithNothingCutOff) {
     EXPECT_FALSE(on.pack.unsaved());
 }
 
+/// Presses the button `label` of the window `name`, within what is told apart by `inside`.
+void press_button(panels_alone& window, const std::string& name, const char* label,
+                  const char* inside = nullptr) {
+    auto* const at = ImGui::FindWindowByName(name.c_str());
+    ASSERT_NE(at, nullptr);
+    const ImGuiID seed = inside ? at->GetID(inside) : at->ID;
+    ImGui::ActivateItemByID(ImHashStr(label, 0, seed));
+    window.frame();
+    window.frame();
+}
+
+/// Frames until `done`, for no longer than a minute.
+template <typename Done> bool wait_for(panels_alone& window, Done&& done) {
+    const auto until = std::chrono::steady_clock::now() + std::chrono::minutes(1);
+    while (!done() && std::chrono::steady_clock::now() < until)
+        window.frame();
+    return done();
+}
+
+/// A copy of the example pack, with a timeline scene `fly_by` and two more with sounds.
+studio::studio_session small_flying(const std::string& name) {
+    const auto work = fresh(name);
+    fs::copy(source / "packs/examples/small-flight", work / "pack", fs::copy_options::recursive);
+    fs::create_directories(work / "pack/audio");
+    fs::copy_file(source / "games/long_ebb/audio/bay_doors.wav", work / "pack/audio/door.wav");
+    std::ofstream(work / "pack/audio/broken.wav") << "no sound";
+    std::ofstream(work / "pack/cues.json") << R"({"cues": {
+        "effect.door": {"sources": [{"recording": "audio/door.wav"}]},
+        "effect.other": {"sources": [{"recording": "audio/door.wav"}]},
+        "effect.broken": {"sources": [{"recording": "audio/broken.wav"}]}}})";
+    auto pack = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(pack) << pack.error().message;
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    for (const char* scene : {"fly_by", "fly_on"}) {
+        for (const auto& [command, args] :
+             {std::pair<const char*, json>{"timeline.new",
+                                           {{"scene", scene}, {"from", "ashgate_hail"}}},
+              {"clip.add",
+               {{"scene", scene},
+                {"clip", {{"kind", "sound"}, {"at", 1}, {"cue", "effect.door"}}}}},
+              {"save", json::object()}}) {
+            const auto done = studio::run_command(on, command, args);
+            EXPECT_TRUE(done) << command << ": " << done.error().message;
+        }
+    }
+    return on;
+}
+
+std::int64_t sound_clip(const json& timeline) {
+    for (const auto& clip : timeline["clips"])
+        if (clip["kind"] == "sound")
+            return clip["id"].get<std::int64_t>();
+    ADD_FAILURE() << "no sound";
+    return 0;
+}
+
+TEST(StudioBrowser, AFileNameThatIsNoTextIsShownAndTheWindowGoesOn) {
+    auto on = small_flying("studio_browser_not_utf8");
+    std::error_code error;
+    fs::copy_file(on.pack.dir() / "pictures/title.png", on.pack.dir() / "pictures/caf\xe9.png",
+                  error);
+    if (error)
+        GTEST_SKIP() << "This system takes no such file name: " << error.message();
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    window.panels->resources().choose("picture:pictures/caf\xe9.png");
+    settle(window);
+    EXPECT_EQ(window.panels->resources().chosen(), "picture:pictures/caf\xe9.png");
+    EXPECT_EQ(window.panels->resources().trouble(), "");
+    window.panels->resources().choose("scene:fly_by");
+    settle(window);
+    EXPECT_EQ(window.panels->resources().chosen(), "scene:fly_by");
+}
+
+TEST(StudioBrowser, AChoiceForAFieldIsDroppedWhenWhatItIsForIsNotShown) {
+    auto on = small_flying("studio_browser_pick");
+    panels_alone window(on);
+    auto& panels = *window.panels;
+    auto& browser = panels.resources();
+    const std::string inspector = studio::panel("inspector");
+    const auto ask_for_a_cue = [&] {
+        panels.open_scene("fly_by");
+        panels.select_member("clip:" + std::to_string(sound_clip(panels.timeline_model())));
+        settle(window);
+        press_button(window, inspector, studio::tr("assets.pick_cue").c_str());
+        ASSERT_TRUE(browser.picking());
+    };
+    const auto cue_in = [&](const char* scene) {
+        const auto shown = studio::run_command(on, "timeline.show", {{"scene", scene}});
+        for (const auto& clip : (*shown)["timeline"]["clips"])
+            if (clip["kind"] == "sound")
+                return clip["cue"].get<std::string>();
+        return std::string();
+    };
+
+    // (Chosen, it is the clip's.)
+    ask_for_a_cue();
+    look_for(window, "effect.other");
+    ImVec2 at = row_of(window, "sound:effect.other");
+    window.rest();
+    window.click(at.x, at.y);
+    settle(window);
+    EXPECT_FALSE(browser.picking());
+    EXPECT_EQ(cue_in("fly_by"), "effect.other");
+    EXPECT_EQ(cue_in("fly_on"), "effect.door");
+    panels.undo();
+
+    ask_for_a_cue();
+    panels.open_scene("fly_on");
+    window.frame();
+    EXPECT_FALSE(browser.picking()) << "another scene";
+    ask_for_a_cue();
+    panels.show_talk();
+    window.frame();
+    EXPECT_FALSE(browser.picking()) << "another workspace";
+    panels.show_scene();
+    settle(window);
+    ask_for_a_cue();
+    panels.select_member("body:courier");
+    window.frame();
+    EXPECT_FALSE(browser.picking()) << "another thing chosen";
+    ask_for_a_cue();
+    ASSERT_TRUE(panels.edit("clip.set", {{"id", sound_clip(panels.timeline_model())},
+                                         {"values", {{"cue", "effect.other"}}}}));
+    window.frame();
+    EXPECT_FALSE(browser.picking()) << "another cue";
+    panels.undo();
+    ask_for_a_cue();
+    ASSERT_TRUE(panels.edit("clip.remove", {{"id", sound_clip(panels.timeline_model())}}));
+    window.frame();
+    EXPECT_FALSE(browser.picking()) << "the clip taken away";
+    panels.undo();
+
+    // (Likewise for the model of a body.)
+    panels.select_member("body:courier");
+    settle(window);
+    press_button(window, inspector, "...", "bodies/courier/model");
+    ASSERT_TRUE(browser.picking());
+    window.frame();
+    EXPECT_TRUE(browser.picking());
+    panels.select_member("body:warden");
+    window.frame();
+    EXPECT_FALSE(browser.picking()) << "another body";
+    EXPECT_EQ(cue_in("fly_on"), "effect.door");
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioBrowser, AStarGivenByAnAgentIsKeptWhenAnotherThingIsLookedAt) {
+    auto on = small_flying("studio_browser_stars");
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    settle(window);
+    auto other = studio::project::open(on.pack.dir(), on.pack.dir().parent_path() / "state");
+    ASSERT_TRUE(other);
+    studio::studio_session agent{std::move(*other), STARSPEED_LAUNCHER, "agent"};
+    ASSERT_TRUE(studio::run_command(agent, "resource.star", {{"name", "model:ships:courier"}}));
+    window.panels->resources().choose("scene:fly_by");
+    settle(window);
+    const auto marks = studio::read_marks(on.pack);
+    ASSERT_TRUE(marks);
+    EXPECT_EQ(marks->starred, std::vector<std::string>{"model:ships:courier"});
+    EXPECT_EQ(marks->recent, std::vector<std::string>{"scene:fly_by"});
+}
+
+TEST(StudioBrowser, ASoundThatCannotBeReadSaysSoEachTimeAndIsHeardOnceRepaired) {
+    auto on = small_flying("studio_browser_broken_sound");
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    auto& browser = window.panels->resources();
+    for (int time = 0; time < 2; ++time) {
+        browser.choose("sound:effect.broken");
+        EXPECT_TRUE(wait_for(window, [&] { return !browser.trouble().empty(); })) << time;
+        EXPECT_NE(browser.trouble().find("broken.wav"), std::string::npos) << browser.trouble();
+        browser.choose("scene:fly_by");
+        window.frame();
+        EXPECT_EQ(browser.trouble(), "");
+    }
+    fs::copy_file(on.pack.dir() / "audio/door.wav", on.pack.dir() / "audio/broken.wav",
+                  fs::copy_options::overwrite_existing);
+    browser.choose("sound:effect.broken");
+    EXPECT_TRUE(wait_for(window, [&] { return browser.sound_seconds() > 1; }));
+}
+
+TEST(StudioBrowser, AnErrorGoesWhenTheFileIsRepaired) {
+    auto on = small_flying("studio_browser_repaired");
+    const auto picture = on.pack.dir() / "pictures/title.png",
+               sheet = on.pack.dir() / "sprites/warden.json";
+    const std::string whole = bytes_of(sheet);
+    std::ofstream(on.pack.dir() / "pictures/broken.png") << "no picture";
+    std::ofstream(sheet, std::ios::trunc) << R"({"sheet": "warden.png", "frames": []})";
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    auto& browser = window.panels->resources();
+    browser.choose("picture:pictures/broken.png");
+    settle(window);
+    EXPECT_NE(browser.trouble().find("broken.png"), std::string::npos);
+    // (By another program, seen by itself.)
+    fs::copy_file(picture, on.pack.dir() / "pictures/broken.png",
+                  fs::copy_options::overwrite_existing);
+    EXPECT_TRUE(wait_for(window, [&] { return browser.trouble().empty(); }));
+    // (A sprite's frames are read again with the pack.)
+    browser.choose("sprite:warden");
+    settle(window);
+    EXPECT_NE(browser.trouble(), "");
+    std::ofstream(sheet, std::ios::trunc) << whole;
+    window.panels->reload();
+    settle(window);
+    EXPECT_EQ(browser.trouble(), "");
+}
+
+TEST(StudioBrowser, AnotherSoundIsChosenWithoutWaitingForTheLast) {
+    const auto work = fresh("studio_browser_sounds");
+    auto pack = studio::project::open(source / "games/long_ebb", work / "state");
+    ASSERT_TRUE(pack);
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    const auto list = studio::resources_of(on);
+    // (The tune that takes longest to make ready.)
+    using clock = std::chrono::steady_clock;
+    std::string slowest;
+    clock::duration takes{};
+    for (const auto& one : list.all)
+        if (one.kind == "music") {
+            const auto from = clock::now();
+            static_cast<void>(studio::resource_sound(on.pack, one));
+            if (const auto took = clock::now() - from; took > takes)
+                takes = took, slowest = one.id();
+        }
+    ASSERT_GT(takes, std::chrono::milliseconds(50)) << slowest;
+    panels_alone window(on);
+    window.panels->open_scene("first_sight");
+    auto& browser = window.panels->resources();
+    settle(window);
+    browser.choose(slowest);
+    const auto from = clock::now();
+    browser.choose("sound:effect.bay.doors");
+    EXPECT_LT(clock::now() - from, takes / 2) << slowest;
+    EXPECT_TRUE(wait_for(window, [&] { return browser.sound_seconds() > 0; }));
+    EXPECT_LT(browser.sound_seconds(), 10);
+}
+
+TEST(StudioBrowser, TheMovementsKeepTheirCopyOfThePackAndTellTheTrueError) {
+    auto on = small_flying("studio_browser_movements");
+    // (Where the copies are: a folder of this test's own.)
+    const auto list = studio::resources_of(on);
+    const auto* const movement = list.find("movement:starspeed.fly_to");
+    ASSERT_NE(movement, nullptr);
+    const auto copies = [] {
+        std::set<fs::path> out;
+        for (const auto& one : fs::directory_iterator(fs::temp_directory_path()))
+            if (one.path().filename().string().starts_with("starspeed-studio-movements-"))
+                out.insert(one.path());
+        return out;
+    };
+    const auto before = copies();
+    studio::resource_viewer viewer(on.pack, nullptr);
+    const auto script = on.pack.dir() / "scripts/ashgate.lua";
+    const std::string whole = bytes_of(script);
+    std::ofstream(script, std::ios::trunc) << "this is no script";
+    const auto first = viewer.picture(*movement, {}), second = viewer.picture(*movement, {});
+    ASSERT_FALSE(first);
+    ASSERT_FALSE(second);
+    EXPECT_EQ(first.error().message, second.error().message);
+    EXPECT_EQ(first.error().message.find("temporary"), std::string::npos) << first.error().message;
+    std::ofstream(script, std::ios::trunc) << whole;
+    viewer.renew();
+    const auto drawn = viewer.picture(*movement, {});
+    ASSERT_TRUE(drawn) << drawn.error().message;
+    std::vector<fs::path> made;
+    std::ranges::set_difference(copies(), before, std::back_inserter(made));
+    // (Another program's test may make one meanwhile: this one's has this pack's sound cues.)
+    std::erase_if(made, [&](const fs::path& at) {
+        return bytes_of(at / "pack/cues.json") != bytes_of(on.pack.dir() / "cues.json");
+    });
+    ASSERT_EQ(made.size(), 1u);
+    const auto model = made[0] / "pack/models/courier.glb",
+               changed = made[0] / "pack/models/ships.json";
+    const auto time = fs::last_write_time(model), was = fs::last_write_time(changed);
+    std::ofstream(on.pack.dir() / "models/ships.json", std::ios::app) << "\n";
+    viewer.renew();
+    ASSERT_TRUE(viewer.picture(*movement, {}));
+    EXPECT_EQ(fs::last_write_time(model), time) << "copied again";
+    EXPECT_NE(fs::last_write_time(changed), was);
+}
+
+TEST(StudioBrowser, ASmallPictureOfASceneIsMadeAgainWhenAModelInItChanges) {
+    auto on = small_flying("studio_browser_small");
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    settle(window);
+    window.panels->resources().draw_at_once();
+    look_for(window, "scene:fly_by");
+    const auto kept = [&] {
+        std::set<fs::path> out;
+        std::error_code error;
+        for (const auto& one : fs::directory_iterator(on.pack.state_dir() / "pictures", error))
+            out.insert(one.path());
+        return out;
+    };
+    const auto before = kept();
+    ASSERT_FALSE(before.empty());
+    window.panels->reload();
+    settle(window);
+    EXPECT_EQ(kept(), before);
+    std::ofstream(on.pack.dir() / "models/ships.json", std::ios::app) << "\n";
+    window.panels->reload();
+    settle(window);
+    EXPECT_EQ(kept().size(), before.size() + 1);
+    studio::keep_newest(on.pack.state_dir() / "pictures", 1);
+    EXPECT_EQ(kept().size(), 1u);
+}
+
 /// Pictures of the Browser, saved where STARSPEED_STUDIO_STILLS names a folder.
 TEST(StudioBrowser, IsPicturedForApproval) {
     const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
