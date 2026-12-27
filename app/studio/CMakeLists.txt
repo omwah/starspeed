@@ -24,7 +24,7 @@ set(STUDIO_SCHEMAS "")
 set(STUDIO_SCHEMA_LIST "")
 foreach(name species clusters encounters prices talk_prices game_data cluster rule_numbers items trade_refusals systems
              species_fields fight_numbers fight_shape fight_world fight_effects fleet_ships saving ports ship cockpit_content
-             lighting model_looks particles fight_words screen_words world_names hit_boxes viewer stand_ins
+             lighting model_looks particles star_map fight_words screen_words world_names hit_boxes viewer stand_ins
              starting_goods)
   set(schema ${PROJECT_SOURCE_DIR}/docs/modding/schemas/${name}.schema.json)
   file(READ ${schema} schema_hex HEX)

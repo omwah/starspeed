@@ -59,6 +59,7 @@
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/encounter_base.h"
 #include "games/wide/supply/lighting_json.h"
+#include "games/wide/supply/star_map_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/ports_json.h"
@@ -175,6 +176,7 @@ public:
             check_trade_refusals();
             check_trade_headings();
             check_chart_mode();
+            check_star_map_look();
             check_system_pictures();
             check_stand_ins();
             check_cinematic();
@@ -5733,6 +5735,149 @@ private:
             add_warning(file, "map.dim",
                         "The star map in three dimensions (\"mode\": \"space\") does not draw this "
                         "picture. Leave the key out, or use \"mode\": \"map\" for a flat map.");
+        for (const int n : cluster_numbers_) {
+            const std::string path = "clusters/" + std::to_string(n) + ".json";
+            if (lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            const auto cluster = lazy_->cluster(n);
+            if (!cluster || !*cluster || (*cluster)->systems.size() < 2)
+                continue;
+            const auto& systems = (*cluster)->systems;
+            if (std::ranges::all_of(systems,
+                                    [&](const auto& one) { return one.z == systems.front().z; }))
+                add_warning(path, "systems",
+                            "All the systems have the same height (the third number of "
+                            "'position'), so the star map in three dimensions is a flat disc. "
+                            "Give them different heights, for example [60, 120, 20] and "
+                            "[150, 50, 80].");
+        }
+    }
+
+    /// How the star map looks (`content/star_map.json`): the map it is for, the systems it
+    /// names, its pictures and its colours.
+    void check_star_map_look() {
+        const std::string file(games::supply::star_map_path);
+        if (!whole_ || !has(file) || lfs_.contains(file))
+            return;
+        const auto text = read_text(dir_ / file);
+        const auto look = text ? games::supply::read_star_map_json(*text, file)
+                               : core::result<games::supply::star_map_look>{};
+        if (!text || !look)
+            return; // (the game's own reader has told of it)
+        const auto& layout = content().chart_layout();
+        if (layout.mode != games::screens::chart_layout::mode_kind::space) {
+            add_warning(file, "(file)",
+                        "The file is not used: it says how the star map in three dimensions "
+                        "looks, and layouts/chart.json does not have \"mode\": \"space\". Set that "
+                        "mode, or take the file out of the pack.");
+            return;
+        }
+        if (layout.map && layout.map->dots && layout.map->dots->colour)
+            add_warning("layouts/chart.json", "map.dots.colour",
+                        "The colour is not used, because " + file +
+                            " says how the systems look. Leave the key out.");
+        std::set<std::string> systems;
+        for (const int n : cluster_numbers_)
+            if (!lfs_.contains(vfs::normalise_path("clusters/" + std::to_string(n) + ".json")))
+                if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
+                    for (const auto& one : (*cluster)->systems)
+                        systems.insert(small_letters(one.key()));
+        const auto known = [&](const std::string& name, const std::string& place) {
+            if (systems.contains(name))
+                return;
+            std::string all;
+            for (const auto& one : systems)
+                all += (all.empty() ? "" : ", ") + one;
+            add(file, place,
+                "The pack has no system called '" + name + "'. Its systems are: " + all +
+                    ". A system with an id is called by it.");
+        };
+        for (const auto& [name, system] : look->systems)
+            known(name, "systems." + name);
+        std::map<std::pair<std::string, std::string>, std::size_t> joined;
+        for (std::size_t i = 0; i < look->lines.list.size(); ++i) {
+            const auto& line = look->lines.list[i];
+            const std::string place = "lines.list[" + std::to_string(i) + "]";
+            known(line.from, place + ".from");
+            known(line.to, place + ".to");
+            const auto [first, fresh] = joined.emplace(std::minmax(line.from, line.to), i);
+            if (!fresh)
+                add(file, place,
+                    "The line between '" + line.from + "' and '" + line.to +
+                        "' is given already, by lines.list[" + std::to_string(first->second) +
+                        "]. Leave one of the two out: which way round a line is given does not "
+                        "matter.");
+        }
+        check_star_map_picture(file, "dots.picture", look->dots.picture);
+        for (const auto& [name, system] : look->systems)
+            check_star_map_picture(file, "systems." + name + ".picture", system.picture);
+        check_star_map_colours(file, *look, layout);
+    }
+
+    void check_star_map_picture(const std::string& file, const std::string& place,
+                                const std::string& name) {
+        const std::string path = "pictures/" + name + ".png";
+        if (name.empty() || lfs_.contains(vfs::normalise_path(path)))
+            return;
+        if (!has(path)) {
+            add(file, place,
+                "The pack has no picture " + path +
+                    ". Add it, or leave the key out for a shaded ball.");
+            return;
+        }
+        constexpr int most = 1024;
+        const auto facts = facts_of(path);
+        if (!facts)
+            add(file, place,
+                "The picture " + path +
+                    " cannot be read, so a shaded ball is drawn. Save it again as a PNG.");
+        else if (facts->width > most || facts->height > most)
+            add_warning(file, place,
+                        "The picture " + path + " is " + std::to_string(facts->width) + " by " +
+                            std::to_string(facts->height) +
+                            " pixels, much larger than it is drawn. A picture of 128 by 128 is "
+                            "enough.");
+    }
+
+    /// The colours that are drawn in palette entries (the names' always, the others in a pack that
+    /// is not in true colour): each has one near it.
+    void check_star_map_colours(const std::string& file, const games::supply::star_map_look& look,
+                                const games::screens::chart_layout& layout) {
+        const auto picture =
+            layout.map ? facts_of("pictures/" + layout.map->picture + ".png") : std::nullopt;
+        if (!picture || !picture->pal)
+            return;
+        const auto near = [&](const std::string& place, const std::optional<content::rgb>& wanted) {
+            if (!wanted)
+                return;
+            const auto& got = picture->pal->colors[render::nearest_entry(*picture->pal, *wanted)];
+            const auto told = [](const content::rgb& c) {
+                return "[" + std::to_string(c.r) + ", " + std::to_string(c.g) + ", " +
+                       std::to_string(c.b) + "]";
+            };
+            constexpr double far = 60;
+            if (std::hypot(got.r - wanted->r, got.g - wanted->g, got.b - wanted->b) > far)
+                add_warning(file, place,
+                            "The colour " + told(*wanted) + " is drawn as " + told(got) +
+                                ", the nearest of the 256 colours of the chart's picture, which "
+                                "looks different. Give a colour nearer to one of them.");
+        };
+        near("names.colour", look.names.colour);
+        near("names.chosen_colour", look.names.chosen_colour);
+        if (manifest_->display && manifest_->display->truecolour)
+            return;
+        near("course.colour", look.course.colour);
+        if (look.grid.show)
+            near("grid.colour", look.grid.colour);
+        if (look.lines.which != games::supply::star_map_look::which_lines::none)
+            near("lines.colour", look.lines.colour);
+        for (std::size_t i = 0; i < look.lines.list.size(); ++i)
+            near("lines.list[" + std::to_string(i) + "].colour", look.lines.list[i].colour);
+        for (const auto& [name, system] : look.systems) {
+            near("systems." + name + ".colour", system.colour);
+            near("systems." + name + ".frame_colour", system.frame_colour);
+        }
+        near("dots.frame_colour", look.dots.frame_colour);
     }
 
     /// Which chart draws: the layout's `mode`, or without one the first the game allows (a map whose

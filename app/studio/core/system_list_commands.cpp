@@ -260,6 +260,24 @@ core::result<bool> copy_look(data_edit& edit, const std::string& from, const std
     return any;
 }
 
+/// Gives the system `to` the look on the star map (`content/star_map.json`) that `from` has there.
+/// Whether it has one.
+core::result<bool> copy_map_look(data_edit& edit, const std::string& from, const std::string& to) {
+    constexpr const char* file = "content/star_map.json";
+    if (!edit.text(file))
+        return false;
+    const auto systems = edit.value(file, "systems");
+    if (systems.is_object())
+        for (const auto& [name, look] : systems.items())
+            if (in_small_letters(name) == from) {
+                const auto ok = edit.set(file, "systems/" + place_part(to), look);
+                if (!ok)
+                    return std::unexpected(ok.error());
+                return true;
+            }
+    return false;
+}
+
 /// Gives the system `to` docking places on the terms of those of `from`; their names.
 core::result<std::vector<std::string>> copy_ports(data_edit& edit, const std::string& from,
                                                   const std::string& to) {
@@ -362,6 +380,11 @@ result add(studio_session& on, const std::string& command, const json& args) {
                      ? name + " looks like " + from.name + " from a ship there."
                      : from.name + " has no look of its own in content/cockpit.json, so there was "
                                    "none to copy.");
+        const auto on_map = copy_map_look(edit, from_key, key);
+        if (!on_map)
+            return std::unexpected(on_map.error());
+        if (*on_map)
+            edit.say("On the star map it looks as " + from.name + " does.");
         if (!ports->empty())
             edit.say("Its docking places have the terms of those of " + from.name + ": " +
                      listed(*ports) + ".");

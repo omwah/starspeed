@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "content/star_map.json",
+  "description": "How the star map in three dimensions of a pack looks (\"mode\": \"space\" in layouts/chart.json). Every key may be left out; {} is the usual look: shaded balls in automatic colours. Without the file the systems are plain dots, as layouts/chart.json says.",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "colour": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 3, "maxItems": 3}
+  },
+  "properties": {
+    "dots": {
+      "description": "How the systems are drawn.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shape": {"description": "dot: flat and round. ball: a shaded ball, like a small sun. ring, square and star (four points): flat. picture: the picture that 'picture' names, which is also the shape where only 'picture' is given.", "enum": ["dot", "ball", "ring", "square", "star", "picture"]},
+        "size": {"description": "How wide it is, in the chart's units, for a system in the middle of the map (nearer ones are drawn larger). Without the key: twice map.dots.radius of layouts/chart.json.", "type": "number", "minimum": 1, "maximum": 512},
+        "colours": {"description": "Where a system's automatic colour is from. sun (without the key): its sun's colour (sun_radar_colour in content/cockpit.json), else that of whoever holds it. holder: the other way round. A system with neither has one of a fixed list, always the same.", "enum": ["sun", "holder"]},
+        "picture": {"description": "A small picture, as suns/harbour for pictures/suns/harbour.png. It may have full colour and clear parts, and always faces the player.", "type": "string", "minLength": 1, "maxLength": 200},
+        "frame": {"description": "round: the picture is cut to a circle. square (without the key): it is shown whole.", "enum": ["round", "square"]},
+        "frame_colour": {"description": "The colour of a line round the picture (none without the key).", "$ref": "#/$defs/colour"}
+      }
+    },
+    "lines": {
+      "description": "The lines between systems. Without the key there are none; the course to the chosen system is always drawn.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "which": {"description": "none: no lines. listed (without the key, where there is a list): those of 'list'. near: one between every two systems that are one leg of a journey apart, and those of 'list'.", "enum": ["none", "listed", "near"]},
+        "colour": {"description": "The lines' colour (default [70, 90, 120]).", "$ref": "#/$defs/colour"},
+        "width": {"description": "How wide the line is, in the chart's units.", "type": "number", "minimum": 0.25, "maximum": 32},
+        "dashed": {"description": "Whether the lines are dashed.", "type": "boolean"},
+        "list": {"description": "The lines of the map, each between two systems. A line is a drawing only: it does not say where a ship may go.", "type": "array", "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "to"],
+          "properties": {
+            "from": {"description": "The system it begins at, as the keys of 'systems' name one.", "type": "string", "minLength": 1},
+            "to": {"description": "The system it ends at.", "type": "string", "minLength": 1},
+            "colour": {"description": "Its colour, in place of that of 'lines'.", "$ref": "#/$defs/colour"},
+            "width": {"description": "How wide the line is, in the chart's units.", "type": "number", "minimum": 0.25, "maximum": 32},
+            "dashed": {"description": "Whether it is dashed.", "type": "boolean"}
+          }
+        }}
+      }
+    },
+    "course": {
+      "description": "The line from the ship to the chosen system. Without the key it is as marks.course of layouts/chart.json says.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "colour": {"description": "Its colour.", "$ref": "#/$defs/colour"},
+        "width": {"description": "How wide the line is, in the chart's units.", "type": "number", "minimum": 0.25, "maximum": 32}
+      }
+    },
+    "grid": {
+      "description": "A level grid under the systems, at the height of the lowest, which shows how high the others are. Without the key there is none.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "show": {"description": "Whether it is drawn (true without the key).", "type": "boolean"},
+        "colour": {"description": "Its colour (default [40, 50, 60]).", "$ref": "#/$defs/colour"},
+        "uprights": {"description": "Whether a thin line goes from each system down to the grid (true without the key).", "type": "boolean"}
+      }
+    },
+    "names": {
+      "description": "The colours of the systems' names, in place of those of map.names in layouts/chart.json, which says where they stand. Words are drawn in the nearest of the pack's 256 colours.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "colour": {"description": "The names' colour.", "$ref": "#/$defs/colour"},
+        "chosen_colour": {"description": "The chosen system's.", "$ref": "#/$defs/colour"}
+      }
+    },
+    "turn": {
+      "description": "How the map turns and how it is seen as it opens.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {"description": "How long it takes to turn once by itself (default 40).", "type": "number", "minimum": 5, "maximum": 3600},
+        "yaw": {"description": "How far it is turned as it opens, in degrees (default 25).", "type": "number", "minimum": -360, "maximum": 360},
+        "tilt": {"description": "How steeply it is looked down on as it opens, in degrees (default 30; 90 is from straight above).", "type": "number", "minimum": 4, "maximum": 90},
+        "height_drawn": {"description": "How large the systems' heights are drawn, in per cent (default 100). It changes the drawing alone, not how far a journey is.", "type": "number", "minimum": 0, "maximum": 1000}
+      }
+    },
+    "systems": {
+      "description": "The look of single systems, by what the game's files call each: its id, or its name where it has none, in small letters. What a system does not give is that of 'dots', and its colour is automatic.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "colour": {"description": "The system's colour, in place of the automatic one.", "$ref": "#/$defs/colour"},
+          "shape": {"description": "dot: flat and round. ball: a shaded ball, like a small sun. ring, square and star (four points): flat. picture: the picture that 'picture' names, which is also the shape where only 'picture' is given.", "enum": ["dot", "ball", "ring", "square", "star", "picture"]},
+          "size": {"description": "How wide it is, in the chart's units, for a system in the middle of the map (nearer ones are drawn larger). Without the key: twice map.dots.radius of layouts/chart.json.", "type": "number", "minimum": 1, "maximum": 512},
+          "picture": {"description": "A small picture, as suns/harbour for pictures/suns/harbour.png. It may have full colour and clear parts, and always faces the player.", "type": "string", "minLength": 1, "maxLength": 200},
+          "frame": {"description": "round: the picture is cut to a circle. square (without the key): it is shown whole.", "enum": ["round", "square"]},
+          "frame_colour": {"description": "The colour of a line round the picture (none without the key).", "$ref": "#/$defs/colour"}
+        }
+      }
+    }
+  }
+}

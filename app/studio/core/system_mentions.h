@@ -18,8 +18,8 @@ struct system_mention {
     /// Whether it only says the name to the player, as a sentence does. (What the game finds the
     /// system by is the whole of a text, as `Slag`, `systems/slag` or `slag.dock`.)
     bool prose = false;
-    /// Whether it is the system's own look, docking places, prices, bodies or page line, which
-    /// stay in the pack with it.
+    /// Whether it is the system's own look, docking places, prices, bodies, page line or lines
+    /// on the star map, which stay in the pack with it.
     bool own = false;
     /// How the pack's tool is run that writes this part of the file (empty: a person does). The
     /// mention goes when what the tool goes by has none and it is run again.
