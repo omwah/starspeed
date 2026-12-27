@@ -108,6 +108,7 @@ target_sources(starspeed_wide_tests PRIVATE unit/sprite_ase_test.cpp) # sprites 
 target_sources(starspeed_wide_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_wide_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place
 target_sources(starspeed_wide_tests PRIVATE unit/particles_test.cpp) # particles: worked out, their limits, drawn by the processor, their files
+target_sources(starspeed_wide_tests PRIVATE unit/room_particles_test.cpp) # the particles of rooms: the set file's emitters, the air, their limits, the depth line, the player's choice
 target_sources(starspeed_wide_tests PRIVATE unit/lighting_test.cpp) # a surface's colour and content/lighting.json
 target_sources(starspeed_wide_tests PRIVATE unit/ports_json_test.cpp) # the docking ports' record, a body's list of ports and several ports in the wide world
 target_sources(starspeed_wide_tests PRIVATE unit/ship_content_test.cpp) # the boxes, meshes and tables a pack gives

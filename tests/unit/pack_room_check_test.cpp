@@ -496,6 +496,52 @@ TEST(pack_room_check, a_rooms_windows_are_judged_by_their_mask_their_system_and_
         << all_of(found);
 }
 
+TEST(pack_room_check, a_rooms_emitters_give_off_kinds_the_pack_has_inside_the_room) {
+    const std::string set = "rooms/lamp_wheel.json";
+    const auto with = [&](const std::string& name, const std::string& emitter, bool lighting,
+                          const std::string& pack_format = "8") {
+        const auto pack = copy_of("emitter_" + name);
+        change(pack / "game.toml", "format = 7\n", "format = " + pack_format + "\n");
+        change(pack / "rooms/lamp_wheel.json", R"("format": 3,)",
+               R"("format": 5, "emitters": [{"id": "valve", )" + emitter + "}],");
+        fs::create_directories(pack / "content");
+        std::ofstream(pack / "content/particles.json", std::ios::binary)
+            << R"({"steam": {"shape": "puff", "colours": [[200, 200, 200]], "size": [2, 9],
+                             "life": 1, "rate": 8},
+                   "bang": {"shape": "dot", "colours": [[200, 200, 200]], "size": [2, 2],
+                            "life": 1, "burst": 8}})";
+        if (lighting)
+            std::ofstream(pack / "content/lighting.json", std::ios::binary) << "{}";
+        return check_pack(pack);
+    };
+    const std::string steam = R"("effect": "steam", "at": [40, 40])";
+    auto found = with("right", steam, true);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+    EXPECT_EQ(told(found, set, "emitters", ""), nullptr) << all_of(found);
+    found = with("unlit", steam, false);
+    const auto* p = told(found, set, "emitters", "The pack has no content/lighting.json");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_TRUE(p->warning);
+    found = with("unknown", R"("effect": "smoke", "at": [40, 40])", true);
+    p = told(found, set, "emitters[0] (valve).effect",
+             "content/particles.json has no kind of particles 'smoke'. The kinds an emitter can "
+             "give off are: steam.");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_FALSE(p->warning);
+    found = with("burst", R"("effect": "bang", "at": [40, 40])", true);
+    EXPECT_NE(told(found, set, "emitters[0] (valve).effect", "has no 'rate'"), nullptr)
+        << all_of(found);
+    found = with("off", R"("effect": "steam", "at": [4000, 40])", true);
+    p = told(found, set, "emitters[0] (valve)", "None of its particles come into the room");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_TRUE(p->warning);
+    found = with("format", steam, true, "7");
+    EXPECT_NE(told(found, "game.toml", "format",
+                   "has emitters (its format 5), which pack format 8 brought"),
+              nullptr)
+        << all_of(found);
+}
+
 TEST(pack_room_check, a_pack_of_the_flat_world_with_a_hoist_is_told_it_has_no_cockpit) {
     // (A pack's cockpit flies the wide world only, so no pilot of a flat one reaches a hoist.)
     const auto pack = temp_root() / "pack_room_check_flat_hoist" / "small-flight";

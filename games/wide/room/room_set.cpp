@@ -49,7 +49,7 @@ int depth_of(std::string_view text, int most) {
 }
 
 /// The latest format of a set file this program reads (a script's objects are read as of it).
-constexpr int latest_format = 4;
+constexpr int latest_format = 5;
 
 /// The keys of an object that came with the set file's format 2 (walking).
 constexpr std::string_view walking_keys[] = {"baseline", "walk_to", "facing"};
@@ -217,6 +217,55 @@ public:
         return true;
     }
 
+    /// An emitter of the set file's `emitters`.
+    bool emitter(const json& one, emitter_record& out, const std::string& where) {
+        if (!one.is_object())
+            return in_.fail(where, "an emitter is an object, for example {\"id\": \"valve\", "
+                                   "\"effect\": \"steam\", \"at\": [440, 570]}");
+        if (!in_.keys(one, {"id", "effect", "at", "area", "facing", "baseline"}, where))
+            return false;
+        const auto id = one.find("id");
+        if (id == one.end())
+            return in_.fail(where, "'id' is needed: the emitter's name, for example \"valve\"");
+        if (!name(*id, out.id, where, "'id'"))
+            return false;
+        const std::string inside = where + " (" + out.id + ")";
+        const auto effect = one.find("effect");
+        if (effect == one.end() || !effect->is_string() || effect->get<std::string>().empty())
+            return in_.fail(inside, "'effect' is needed: the name of a kind of particles of "
+                                    "content/particles.json, for example \"steam\"");
+        out.effect = effect->get<std::string>();
+        const auto at = one.find("at");
+        if (at == one.end())
+            return in_.fail(inside, "'at' is needed: where the particles leave, [x, y] in the "
+                                    "room's units, for example [440, 570]");
+        if (!pair(*at, out.x, out.y, inside, "'at'"))
+            return false;
+        if (const auto from = one.find("area"); from != one.end())
+            if (!area(*from, out.area.emplace(), inside, "the emitter's"))
+                return false;
+        if (const auto way = one.find("facing"); way != one.end()) {
+            if (!pair(*way, out.facing[0], out.facing[1], inside, "'facing'"))
+                return false;
+            if (out.facing[0] == 0 && out.facing[1] == 0)
+                return in_.fail(inside,
+                                "'facing' is [0, 0], which is no way to leave. Give the way "
+                                "across and down, for example [0, -1] for up or [1, 0] "
+                                "for to the right");
+        }
+        if (const auto b = one.find("baseline"); b != one.end()) {
+            if (!sequence::whole_between(*b, -ceilings::place, ceilings::place))
+                return in_.fail(inside, "'baseline' must be a whole number from " +
+                                            std::to_string(-ceilings::place) + " to " +
+                                            std::to_string(ceilings::place) +
+                                            ", the y its particles are drawn in the order of among "
+                                            "the objects. Leave it out to have them in front of "
+                                            "everything");
+            out.baseline = b->get<int>();
+        }
+        return true;
+    }
+
     bool name(const json& value, std::string& out, const std::string& where,
               std::string_view what) {
         if (!value.is_string() || !room_name(value.get<std::string>()))
@@ -252,10 +301,12 @@ public:
         return true;
     }
 
-    bool area(const json& value, area_record& out, const std::string& where) {
+    bool area(const json& value, area_record& out, const std::string& where,
+              const char* whose = "the object's") {
         const std::string forms =
-            "'area' must be {\"box\": [x, y, width, height]} or {\"poly\": [[x, y], ...]} (from "
-            "the object's 'at')";
+            std::string("'area' must be {\"box\": [x, y, width, height]} or {\"poly\": [[x, y], "
+                        "...]} (from ") +
+            whose + " 'at')";
         if (!value.is_object() || value.size() != 1)
             return in_.fail(where, forms);
         const std::string inside = where + ".area";
@@ -746,6 +797,32 @@ bool read_windows(const json& doc, sequence::json_reader& in, room_set& out) {
     return true;
 }
 
+/// The emitters (format 5).
+bool read_emitters(const json& doc, sequence::json_reader& in, room_set& out) {
+    const auto emitters = doc.find("emitters");
+    if (emitters == doc.end())
+        return true;
+    if (out.format < 5)
+        return in.fail("", "'emitters' came with the set file's format 5: say \"format\": 5");
+    if (!emitters->is_array() || emitters->size() > static_cast<std::size_t>(ceilings::emitters))
+        return in.fail("", "'emitters' must be a list of at most " +
+                               std::to_string(ceilings::emitters) +
+                               " emitters, each {\"id\": \"valve\", \"effect\": \"steam\", "
+                               "\"at\": [440, 570], ...} (a technical ceiling)");
+    object_reader r(in, out.format);
+    for (std::size_t i = 0; i < emitters->size(); ++i) {
+        emitter_record one;
+        const std::string where = "emitters[" + std::to_string(i) + "]";
+        if (!r.emitter((*emitters)[i], one, where))
+            return false;
+        if (std::ranges::find(out.emitters, one.id, &emitter_record::id) != out.emitters.end())
+            return in.fail(where,
+                           "there is an emitter with the id " + in_quotes(one.id) + " already");
+        out.emitters.push_back(std::move(one));
+    }
+    return true;
+}
+
 } // namespace
 
 core::result<object_record> read_actor(const json& in, const std::string& file,
@@ -780,8 +857,8 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
     if (!in.keys(doc,
                  {"format", "space", "shape", "backdrop", "colour", "outline", "seed", "objects",
-                  "walkable", "walk_behinds", "scale", "actors", "entries", "windows", "made_by",
-                  "made_print", "improved_from", "base_print"},
+                  "walkable", "walk_behinds", "scale", "actors", "entries", "windows", "emitters",
+                  "made_by", "made_print", "improved_from", "base_print"},
                  ""))
         return bad();
     room_set out;
@@ -791,7 +868,8 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     }
     if (!sequence::whole_between(doc["format"], 1, latest_format)) {
         in.fail("", "'format' must be 1, 2 for a room with walking, 3 for one with entries or "
-                    "exits, or 4 for one with windows (a later format is read by a later version)");
+                    "exits, 4 for one with windows, or 5 for one with emitters (a later format is "
+                    "read by a later version)");
         return bad();
     }
     out.format = doc["format"].get<int>();
@@ -873,7 +951,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             out.entries.push_back(std::move(one));
         }
     }
-    if (!read_windows(doc, in, out))
+    if (!read_windows(doc, in, out) || !read_emitters(doc, in, out))
         return bad();
     return out;
 }

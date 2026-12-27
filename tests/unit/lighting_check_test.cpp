@@ -53,11 +53,18 @@ TEST(lighting_check, an_emitter_is_on_a_model_and_gives_off_a_kind_the_pack_has)
     };
     EXPECT_FALSE(has(told("courier", "vapour"), "model_looks.json"));
     EXPECT_TRUE(has(told("frigate", "vapour"), "'frigate' is not the name of a model"));
-    EXPECT_TRUE(has(told("courier", "steam"),
+    EXPECT_TRUE(has(told("courier", "fog"),
                     "'courier': the emitter 'valve': content/particles.json has no kind of "
-                    "particles 'steam'. The kinds an emitter can give off are: vapour, wake."));
+                    "particles 'fog'. The kinds an emitter can give off are: drip, vapour, wake, "
+                    "wisp."));
     EXPECT_TRUE(has(told("courier", "sparks"), "the kind of particles 'sparks' has no 'rate' in "
                                                "content/particles.json"));
+    // (One made for the air of a room does as any other in space, and is warned of.)
+    const auto found = told("courier", "wisp");
+    EXPECT_FALSE(has(found, "model_looks.json"));
+    EXPECT_TRUE(std::ranges::any_of(found, [](const problem& p) {
+        return p.warning && format(p).find("Space has no air") != std::string::npos;
+    }));
 }
 
 TEST(lighting_check, a_part_that_shines_is_a_part_of_a_model_and_no_lamp) {

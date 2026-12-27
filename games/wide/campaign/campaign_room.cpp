@@ -11,9 +11,11 @@
 #include "games/wide/scene3d/scene3d_world.h"
 #include "games/wide/screens/outside_view.h"
 #include "games/wide/screens/wide_combat_screen.h"
+#include "games/wide/supply/lighting_json.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <map>
 #include <string>
 #include <utility>
@@ -428,7 +430,22 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     if (auto views = self->content_->cinematic_layout()) {
         a.views = std::make_shared<const screens::cinematic_layout>(std::move(*views));
         a.camera_choice = self->cinematic_choice_;
-        a.presentation = &self->presentation_service();
+    }
+    a.presentation = &self->presentation_service();
+    // What gives off particles in it, where the game asks for lighting.
+    if (auto lighting = self->content_->lighting(); lighting && !set.emitters.empty()) {
+        for (const auto& e : set.emitters)
+            if (const auto kind = lighting->effects.find(e.effect);
+                kind == lighting->effects.end() || kind->second.rate <= 0)
+                std::fprintf(stderr,
+                             "%s: the emitter '%s' gives nothing off, because %s has no kind of "
+                             "particles '%s' with a 'rate'.\n",
+                             room::set_path(a.script->options().set.value_or(room_name)).c_str(),
+                             e.id.c_str(), std::string(supply::particles_path).c_str(),
+                             e.effect.c_str());
+        a.emitters = set.emitters;
+        a.lighting = std::make_shared<const supply::pack_lighting>(std::move(*lighting));
+        a.lights = self->lights_;
     }
     a.deals = [self] { return self->deals_made_; };
     a.pause = [self](std::shared_ptr<screens::pause_request> asked) {

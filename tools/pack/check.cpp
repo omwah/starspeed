@@ -39,6 +39,7 @@
 #include "games/wide/pack/withheld_screens.h"
 #include "games/wide/room/room_base.h"
 #include "games/wide/room/room_director.h"
+#include "games/wide/room/room_particles.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/room_state.h"
@@ -1165,35 +1166,20 @@ private:
 
     /// Each emitter gives off a kind of particles that the pack has and that has a rate.
     void check_emitters(const std::string& file, const games::supply::model_looks& looks) {
-        const std::string kinds_file(games::supply::particles_path);
-        std::string text = "{}";
-        if (files_.exists(kinds_file)) {
-            const auto bytes = files_.read(kinds_file);
-            if (!bytes)
-                return;
-            text.assign(bytes->begin(), bytes->end());
-        }
-        // (Of a wrong form: told where the pack's content is read.)
-        const auto kinds = games::supply::read_particles_json(text, kinds_file);
+        const auto kinds = particle_kinds();
         if (!kinds)
             return;
-        std::string known;
-        for (const auto& [name, kind] : *kinds)
-            if (kind.rate > 0)
-                known += (known.empty() ? "" : ", ") + name;
         for (const auto& [name, emitters] : looks.emitters)
             for (const auto& emitter : emitters) {
-                const auto kind = kinds->find(emitter.effect);
-                if (kind != kinds->end() && kind->second.rate > 0)
-                    continue;
-                add(file, "emitters",
-                    "'" + name + "': the emitter '" + emitter.id + "': " +
-                        (kind == kinds->end()
-                             ? kinds_file + " has no kind of particles '" + emitter.effect + "'."
-                             : "the kind of particles '" + emitter.effect + "' has no 'rate' in " +
-                                   kinds_file + ", so an emitter gives none of it off.") +
-                        (known.empty() ? " Add one there with a 'rate', for example 16."
-                                       : " The kinds an emitter can give off are: " + known + "."));
+                const std::string whose = "'" + name + "': the emitter '" + emitter.id + "': ";
+                if (const auto wrong = effect_fault(*kinds, emitter.effect); !wrong.empty())
+                    add(file, "emitters", whose + wrong);
+                else if (kinds->at(emitter.effect).in_air())
+                    add_warning(file, "emitters",
+                                whose + "the kind of particles '" + emitter.effect +
+                                    "' has 'fall', 'drag' or 'sway', which are for the air of a "
+                                    "room. Space has no air, so they do nothing here. Use a kind "
+                                    "without them for a model.");
             }
     }
 
@@ -4478,6 +4464,17 @@ private:
                             " brought: say format = " + std::to_string(gp::room_windows_format) +
                             " (a starspeed from before windows refuses the set file as the room "
                             "is entered)");
+        // (And one from before emitters a set file of format 5.)
+        if (manifest_ && manifest_->format < gp::room_emitters_format)
+            for (const auto& [name, set] : read_sets)
+                if (set.format >= 5)
+                    add(std::string(gp::manifest_file), "format",
+                        "The room's set file " + rm::set_path(name) +
+                            " has emitters (its format 5), which pack format " +
+                            std::to_string(gp::room_emitters_format) +
+                            " brought. Set format = " + std::to_string(gp::room_emitters_format) +
+                            " in game.toml: an earlier starspeed refuses the set file as the room "
+                            "is entered.");
         // (A starspeed from before entries and exits refuses a set file of format 3 as its room is
         // entered, and a menu or a sequence that enters a room, or a room inside a checkpoint, as
         // the game starts.)
@@ -4742,7 +4739,69 @@ private:
                                 "): it is never seen, nor pointed at");
         }
         check_room_windows(file, set, space);
+        check_room_emitters(file, set, space);
         check_room_walking(file, set);
+    }
+
+    /// The kinds of particles the pack has; none where the file is of a wrong form (told where the
+    /// pack's content is read).
+    std::optional<games::supply::particle_effects> particle_kinds() {
+        const std::string file(games::supply::particles_path);
+        if (!files_.exists(file))
+            return games::supply::particle_effects{};
+        const auto bytes = files_.read(file);
+        if (!bytes)
+            return std::nullopt;
+        auto kinds =
+            games::supply::read_particles_json(std::string(bytes->begin(), bytes->end()), file);
+        if (!kinds)
+            return std::nullopt;
+        return std::move(*kinds);
+    }
+
+    /// What is wrong with an emitter giving off `effect` (empty: nothing).
+    static std::string effect_fault(const games::supply::particle_effects& kinds,
+                                    const std::string& effect) {
+        const std::string file(games::supply::particles_path);
+        const auto kind = kinds.find(effect);
+        if (kind != kinds.end() && kind->second.rate > 0)
+            return {};
+        std::string known;
+        for (const auto& [name, one] : kinds)
+            if (one.rate > 0)
+                known += (known.empty() ? "" : ", ") + name;
+        return (kind == kinds.end() ? file + " has no kind of particles '" + effect + "'."
+                                    : "the kind of particles '" + effect + "' has no 'rate' in " +
+                                          file + ", so an emitter gives none of it off.") +
+               (known.empty() ? " Add one there with a 'rate', for example 16."
+                              : " The kinds an emitter can give off are: " + known + ".");
+    }
+
+    /// A room's emitters: each gives off a kind of particles the pack has, from a place in the room
+    /// (a warning), in a pack that asks for lighting (a warning).
+    void check_room_emitters(const std::string& file, const games::room::room_set& set,
+                             const core::layout_space& space) {
+        if (set.emitters.empty())
+            return;
+        if (!files_.exists(std::string(games::supply::lighting_path)))
+            add_warning(file, "emitters",
+                        "The pack has no " + std::string(games::supply::lighting_path) +
+                            ", so no particles are drawn. Add the file: {} is enough.");
+        const auto kinds = particle_kinds();
+        if (!kinds)
+            return;
+        for (std::size_t i = 0; i < set.emitters.size(); ++i) {
+            const auto& e = set.emitters[i];
+            const std::string place = "emitters[" + std::to_string(i) + "] (" + e.id + ")";
+            if (const auto wrong = effect_fault(*kinds, e.effect); !wrong.empty())
+                add(file, place + ".effect", wrong);
+            else if (games::room::groups_of({&e, 1}, *kinds, space).empty())
+                add_warning(file, place,
+                            "None of its particles come into the room, whose space is " +
+                                std::to_string(space.width) + " by " +
+                                std::to_string(space.height) +
+                                " units. Give it an 'at' nearer to the room.");
+        }
     }
 
     /// A room's windows: the mask of a window's glass is a grey picture of the pack's of the size

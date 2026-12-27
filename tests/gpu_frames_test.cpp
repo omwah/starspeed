@@ -11,6 +11,7 @@
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/ui/ui.h"
 #include "games/wide/present/particles.h"
+#include "games/wide/room/room_particles.h"
 #include "gpu_frame_check.h"
 #include "platform/gpu.h"
 #include "platform/letterbox.h"
@@ -1106,6 +1107,56 @@ TEST_F(gpu_frame, a_layer_of_several_samples_is_drawn_and_averaged_on_the_gpu_as
                 test::compare_frame_pictures(made, software(plain.describe_frame()), loose, 3)
                     .ok());
         }
+}
+
+TEST_F(gpu_frame, a_rooms_particles_are_drawn_by_the_card_and_send_no_rows_of_the_picture) {
+    // Marks with no mesh under them (games/wide/room/room_particles.h), put in between what is
+    // behind them and what is in front: as in software, and as they move only they are sent.
+    const int w = 96, h = 60, k = 2;
+    const rect reach{10, 5, 60, 40};
+    const auto marks = [](int at) {
+        std::vector<gpu_particle> out;
+        for (int i = 0; i < 12; ++i) {
+            gpu_particle p;
+            p.from = p.to = {static_cast<float>(8 + 8 * i + at), static_cast<float>(12 + 5 * i)};
+            p.radius = 2.5f + static_cast<float>(i % 3) * 3;
+            p.shape = static_cast<particle_shape>(i % 3 == 1 ? 0 : i % 3);
+            p.rgba = {230, 220, 200, static_cast<std::uint8_t>(80 + 10 * i)};
+            out.push_back(p);
+        }
+        return out;
+    };
+    two_plane_renderer r(k, space_of(w, h));
+    r.set_layers_kept(true);
+    mesh_layer layer;
+    const auto draw = [&](int at) {
+        r.set_palette(0, ramp());
+        r.clear(0, 3);
+        r.draw_sprite({}, 0, 0, rgba_picture(w, h, {40, 50, 60, 255}));
+        // (Two depth lines: the farther is drawn at once, the nearer kept for the card.)
+        games::room::put_marks(layer, reach, k, marks(3));
+        r.place_layer({}, reach.x, reach.y, reach.w, reach.h, layer);
+        r.fill_rect({}, {9}, {30, 0, 6, h});
+        games::room::put_marks(layer, reach, k, marks(at));
+        r.place_layer({}, reach.x, reach.y, reach.w, reach.h, layer);
+        r.fill_rect({}, {17}, {50, 0, 6, h});
+    };
+    for (int at = 0; at < 3; ++at) {
+        SCOPED_TRACE(at);
+        draw(at);
+        const auto f = r.describe_frame();
+        const auto made = g->make(f), painted = software(f);
+        ASSERT_FALSE(made.pixels.empty()) << g->error;
+        ASSERT_EQ(made.pixels.size(), painted.pixels.size());
+        int most = 0;
+        for (std::size_t i = 0; i < made.pixels.size(); ++i)
+            most = std::max(most, std::abs(int{made.pixels[i]} - int{painted.pixels[i]}));
+        EXPECT_LE(most, 3);
+        EXPECT_TRUE(g->executor().sent().layer_drawn);
+        EXPECT_EQ(g->executor().sent().particles, 12u);
+        for (std::size_t p = 0; at > 0 && p < platform::frame_plane_count; ++p)
+            EXPECT_EQ(g->executor().sent().rows[p], 0) << "plane " << p;
+    }
 }
 
 TEST_F(gpu_frame, particles_are_drawn_once_over_the_meshes_and_half_clear_over_what_is_under) {

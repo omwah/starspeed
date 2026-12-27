@@ -97,6 +97,8 @@ A port is mostly data. From the ground up:
    `content/fight_words.json` gives its words.
 4. **The room.** `rooms/berth.json` is three hotspots on a backdrop (`pictures/berth.png`, drawn by
    `tools/berth.py`), and `scripts/depot.lua` runs it. A pack with rooms says `format = 4` or more in `game.toml`.
+   Two [emitters](../../../docs/modding/experimental/rooms.md#particles) give off particles there, a wisp of air at the
+   hatch's seal and a drip from the ceiling, on a graphics card or where the player turned lights and particles on.
 5. **The script** (`scripts/depot.lua`), for what data cannot say: `starspeed.dock_ship` berths the courier the first
    time it arrives at Haven, the events `dock_approach`, `docked` and `undocked` say what the pilot does (the dockings
    are counted in a variable), and `starspeed.docked_port` tells the room whether the courier is still held.

@@ -1,15 +1,15 @@
 # Rooms
 
-Experimental: a later version may change any of this. A mod that uses it says `experimental = true` in its
-`mod.toml` (a pack's own script always does). A pack with rooms says `format = 4` in its `game.toml`, one whose
-rooms walk (a set file of format 2: [walking](#walking)) says `format = 5`, and one with entries and exits (a set file
-of format 3), a menu line or a sequence step that enters a room, a talk's `room:<name>:<entry>` or `room_state:`, or
-saving in rooms says `format = 6`, and one with [windows](#windows) (a set file of format 4) `format = 7` ([pack formats](packs.md#which-starspeed-a-pack-needs)). The words, choices and
-talks of rooms came later under format 4 too: they are a script's calls, options and an event, and the names of two
-boxes. A starspeed from before them
-switches the script off as it loads where its main chunk uses them (a room's `talks` in `starspeed.room`'s options,
-`on("room_choice", ...)`), saying so in its log; otherwise it refuses the calls as they are made (an error that ends
-the room); it leaves the boxes alone.
+Experimental: a later version may change any of this. A mod that uses it says `experimental = true` in its `mod.toml`
+(a pack's own script always does). A pack with rooms says `format = 4` in its `game.toml`, one whose rooms walk (a set
+file of format 2: [walking](#walking)) says `format = 5`, and one with entries and exits (a set file of format 3), a
+menu line or a sequence step that enters a room, a talk's `room:<name>:<entry>` or `room_state:`, or saving in rooms
+says `format = 6`, one with [windows](#windows) (a set file of format 4) `format = 7`, and one with
+[particles](#particles) (a set file of format 5) `format = 8` ([pack formats](packs.md#which-starspeed-a-pack-needs)).
+The words, choices and talks of rooms came later under format 4 too: they are a script's calls, options and an event,
+and the names of two boxes. A starspeed from before them switches the script off as it loads where its main chunk uses
+them (a room's `talks` in `starspeed.room`'s options, `on("room_choice", ...)`), saying so in its log; otherwise it
+refuses the calls as they are made (an error that ends the room); it leaves the boxes alone.
 
 A room is a picture the player points into: a backdrop, and objects over it that a script runs. An object is a
 [sprite](sprites.md) at a place, played in named states (a lamp wheel idle, spinning, paying out), or a hotspot, an
@@ -211,7 +211,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, and one from before windows a set file of format 4 | needed |
+| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, and one from before emitters a set file of format 5 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner | none |
 | `colour` | the palette entry under everything | 0 |
@@ -224,6 +224,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 | `walkable`, `walk_behinds`, `scale`, `actors` | (format 2) where actors walk, the backdrop's parts drawn over them, how big they are drawn by where they stand, and the actors the room starts with: see [walking](#walking) | none |
 | `entries` | (format 3) where the room may be entered: see [entries and exits](#entries-and-exits) | none |
 | `windows` | (format 4) the panes of the backdrop through which what is truly outside is seen: see [windows](#windows) | none |
+| `emitters` | (format 5) where dust, steam or drips leave from: see [particles](#particles) | none |
 
 An object:
 
@@ -769,17 +770,71 @@ has none, or a game whose flights are not in the wide world. Paint there what ma
 A window lies over the backdrop and under everything else: the objects, the actors and the walk-behinds. What a
 walk-behind has of the glass is not drawn again.
 
+## Particles
+
+A little dust in a beam of light, a wisp of steam from a valve, a drip from a pipe. The kinds of particles are the
+pack's, in `content/particles.json` (see [lighting](lighting.md#particles)), and `emitters` of the set file (format 5)
+says where in the room they leave. No script is needed:
+
+```json
+"emitters": [
+  {"id": "valve", "effect": "steam", "at": [440, 570], "facing": [1, -3], "baseline": 760},
+  {"id": "beam", "effect": "dust", "at": [900, 380], "area": {"poly": [[0, 0], [240, 0], [500, 600], [150, 600]]}}
+]
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `id` | its name, as an object's `id` is; no two emitters share one | needed |
+| `effect` | the kind of particles, by its name in `content/particles.json`; the kind must have a `rate` | needed |
+| `at` | where the particles leave, in the room's units | needed |
+| `area` | a `box` or a `poly`, given from `at` as an object's is: the particles leave from anywhere in it | they leave from `at` |
+| `facing` | the way they leave, `[across, down]`, of any length | `[0, -1]`, up |
+| `baseline` | the depth line: the particles are drawn among the objects, actors and walk-behinds of layer 0 in the order of this `y`, over one of the same `y`. An actor who stands nearer hides them, and one who stands farther is behind them | in front of everything but words |
+
+In a room, a kind's `size`, `length` and `speed` are in the room's units, and a room has air. Three keys of a kind are
+for that, and do nothing in a 3D scene, which is in space:
+
+| Key | Meaning | Default |
+|---|---|---|
+| `fall` | how much faster a particle falls each second, in units a second; below 0 it rises | 0 |
+| `drag` | how quickly the air slows it, 0 (not at all) to 20 (at once) | 0 |
+| `sway` | how many units it wanders to each side | 0 |
+
+Dust that hangs in the air should come up as well as thin out: `"fade": [30, 40]`. A drip that ends at the floor does
+not thin out: `"fade": [0, 0]`, with a `life` as long as its fall. (One that falls `h` units with a `fall` of `g` takes
+the square root of `2 h / g` seconds.)
+
+```json
+{"dust": {"shape": "dot", "colours": [[190, 200, 215]], "size": [1.5, 1.5], "life": 8, "speed": [2, 8], "spread": 180,
+          "rate": 4, "sway": 14, "fade": [30, 40], "strength": 50},
+ "steam": {"shape": "puff", "colours": [[190, 200, 212]], "size": [3, 26], "life": 2.4, "speed": [50, 80], "spread": 10,
+           "rate": 9, "fall": -20, "drag": 0.8, "sway": 5, "fade": [10, 80], "strength": 12},
+ "drip": {"shape": "streak", "colours": [[150, 190, 220]], "size": [1, 1], "length": 9, "life": 0.7, "rate": 0.4,
+          "fall": 900, "fade": [0, 0], "strength": 70}}
+```
+
+Particles are drawn where the pack has `content/lighting.json` (`{}` is enough) and the player has
+[lights and particles](lighting.md#the-players-choice) at Medium or High: from the start with a graphics card, and
+without one where the player chose it. They stand still in photo mode. Nothing of the room reads them and nothing of
+them is saved, so a recording plays the same at every setting. An emitter runs as long as the room is shown, as if it
+always had. One picture has as many particles as [a 3D scene's](lighting.md#particles) at most; past that every emitter
+of the room gives off fewer. `particles` in `content/lighting.json` turns all of them up and down.
+
+A graphics card draws those in front by itself. Those at a depth line with others in front of them are drawn by the
+processor, which costs more: one depth line, or none, is best for slow machines.
+
 ## Drawing
 
 A room is drawn as every page is, through the renderer's calls: the colour under everything, the backdrop, what its
 [windows](#windows) show, the objects
-and actors in their order with the walk-behinds among them (their sprites' frames, with their layers; see
+and actors in their order with the walk-behinds and the [particles](#particles) that have a depth line among them (their sprites' frames, with their layers; see
 [sprites](sprites.md#drawing); an actor at its scale, stretched nearest-neighbour about its feet from where its frame's
 top left corner scales to where its bottom right one does, each rounded down, and its hit test and the place of its
-words scaled the same), the captions, the words
+words scaled the same), the particles in front of everything, the captions, the words
 said in their boxes (in the order said), the strip of a choice, and over the object pointed at its name in a panel of
 the toolkit's colours (and a frame about it where the keys chose it, unless the set file says `"outline": false`). The
-software and the GPU pictures are the same. The palette is the backdrop's (or, with none, that of the first object's
+software and the GPU pictures are the same (but for the edges of particles, which may differ by a little). The palette is the backdrop's (or, with none, that of the first object's
 sprite that has one), with the toolkit's colours in entries 240 to 255: draw a room's pictures in entries below 240.
 
 ## Checking rooms
@@ -820,6 +875,10 @@ that is not the size of the box about the corners (naming both sizes), a `system
 system it names has not, and a set file of format 4 in a pack that does not say `format = 7`. Warnings: a pane wholly
 off the room's space, windows in a room with no backdrop or in a game whose flights are not in the wide world, and a
 `system` for a window on the player's ship.
+
+[Emitters](#particles) are judged too. Faults: an `effect` that is no kind of particles of the pack's or has no `rate`,
+and a set file of format 5 in a pack that does not say `format = 8`. Warnings: an emitter none of whose particles come
+into the room, and emitters in a pack with no `content/lighting.json`, which draws none.
 
 What a room's script does is known only by playing it. `starspeed --data <game> --walk`
 ([testing](testing.md#walking-every-screen)) enters each room a script registers, in the walk's new game, as its set
@@ -868,7 +927,7 @@ room after N ticks`, the ticks it played). Without `--ticks`, a run with no wind
 technical ceiling.
 
 To see what a set file says without starting the game, `starspeed-pack room preview rooms/<name>.json` draws its
-walkable areas, holes, objects' areas, exits, entries, windows, walk-behinds and scale line over its backdrop
+walkable areas, holes, objects' areas, exits, entries, windows, emitters, walk-behinds and scale line over its backdrop
 ([the preview](tiled-rooms.md#the-preview)).
 
 For an editor, [`docs/modding/lua/starspeed.lua`](../lua/starspeed.lua) gives the room calls' arguments as annotations
@@ -907,6 +966,7 @@ its numbers' range; each is said as such where it is met:
 | the boxes about a room's walk-behinds (each cut from the backdrop once, as the room is entered) | 16777216 units all told |
 | windows of a room | 64 |
 | the box about a window's corners, and the view drawn for it (its height follows `high`) | 4096 units either way, and 16777216 units for all of a room's windows, each counted by the larger of the two |
+| emitters of a room | 64 |
 | a window's `eye` | 1048576 units either way |
 | an actor's speed | 65536 units a second |
 | entries of a room's set file | 256 |

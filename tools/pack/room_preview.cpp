@@ -1,8 +1,8 @@
 // `starspeed-pack room preview`: a picture of a room for its author, its backdrop with what the
 // set file says drawn over it (walkable areas and holes, objects' areas, hotspots, exits, entries,
-// walk-behinds, baselines and the scale line), each in a colour of its own with a small label.
-// It is a developer's picture, not the game's: full colour, in a tiny font of its own, and the same
-// bytes every time for the same files.
+// walk-behinds, emitters, baselines and the scale line), each in a colour of its own with a small
+// label. It is a developer's picture, not the game's: full colour, in a tiny font of its own, and
+// the same bytes every time for the same files.
 #include "formats/modern/png.h"
 #include "games/common/animation/sprite.h"
 #include "games/common/sequence/front_json.h"
@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -58,6 +59,7 @@ constexpr rgb entry_colour{255, 96, 208};
 constexpr rgb actor_colour{200, 110, 255};
 constexpr rgb scale_colour{255, 255, 255};
 constexpr rgb window_colour{120, 230, 230};
+constexpr rgb emitter_colour{190, 200, 215};
 constexpr rgb label_ground{16, 16, 24};
 constexpr rgb no_backdrop{40, 40, 48};
 
@@ -663,6 +665,23 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             c.polygon(pane, window_colour);
             c.label(pane.front().first + 2, pane.front().second + 2, "WINDOW " + one.id,
                     window_colour);
+        }
+        // What gives off particles: where they leave from, and the way.
+        for (const auto& one : set->emitters) {
+            if (one.area) {
+                rm::object_record at;
+                at.x = one.x, at.y = one.y, at.area = *one.area;
+                c.polygon(area_corners(at), emitter_colour, 2 * s);
+            }
+            const double reach = std::hypot(one.facing[0], one.facing[1]);
+            c.cross(one.x, one.y, 4, emitter_colour);
+            c.line(one.x, one.y, one.x + static_cast<int>(std::lround(24 * one.facing[0] / reach)),
+                   one.y + static_cast<int>(std::lround(24 * one.facing[1] / reach)),
+                   emitter_colour);
+            c.label(one.x + 6, one.y + 4,
+                    "EMITTER " + one.id +
+                        (one.baseline ? " BASE " + std::to_string(*one.baseline) : ""),
+                    emitter_colour);
         }
         // The scale line.
         if (set->scale) {

@@ -25,6 +25,17 @@ inline constexpr int software_particles = 300;
 /// and burst gives fewer. (Many of them may turn out to be beside the picture.)
 inline constexpr int most_worked_out = 8000;
 
+/// The number a name's scatter is made from.
+std::uint32_t scatter_number(std::string_view name);
+/// A number from 0 up to 1 that looks scattered and is the same every time: the `use`th of
+/// particle `k` of the emitter `number`.
+double scattered(std::uint32_t number, std::int64_t k, std::uint32_t use);
+/// How strongly a particle of the kind `e` is drawn when `through` of its life (0 to 1) is over, 0
+/// to 1: it comes up over the first part of its life and thins out over the last, as `e.fade` says.
+double strength_at(const supply::particle_effect& e, double through);
+/// Its colour then, opaque where it covers all that is behind it.
+std::array<std::uint8_t, 4> colour_at(const supply::particle_effect& e, double through);
+
 /// `view`'s particles as marks on the pixels of `target`, farthest first, at most `most` of them
 /// and no more than so much of the picture covered: the steady ones go first, then those of the
 /// bursts, and what is about to go fades. A particle smaller than a pixel is fainter in place of

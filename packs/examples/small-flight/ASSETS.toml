@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "328507e56ad16b620b822b309e7492866b24568c0783dc4ac54da8a4ac66334b"
+sha256 = "e1c312c5568b636ad48d21c0106309d51bbdc5e3395164141b45a725e04138ec"
 licence = "CC0-1.0"
 
 [[file]]
@@ -69,7 +69,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/particles.json"
 generator = "hand-written"
-sha256 = "2c3af0aec1a677b33f32aa412f06c91826ed537eaefe552d7029a0dadb731920"
+sha256 = "d29a49ee2ee778f380ad92e7c70cab4f1008e963e805e7dfc8162f1775ea1840"
 licence = "CC0-1.0"
 
 [[file]]
@@ -383,7 +383,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rooms/berth.json"
 generator = "hand-written"
-sha256 = "7d2720aa232b0b9a8c74dd0fc8ae9f5c60d14ba13c1c6c7f2bf6b05ca76d1d27"
+sha256 = "7cd8d37896b4c6ee9b863925ba03fd48bfb3317f5ef80faf89aa1302aa218f3f"
 licence = "CC0-1.0"
 
 [[file]]

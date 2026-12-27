@@ -108,16 +108,20 @@ there are, by name (its keys are in [the particles schema](../schemas/particles.
 ]}}
 ```
 
-Particles are drawn where the pack has `content/lighting.json` too, in its [3D scenes](scenes-3d.md).
+Particles are drawn where the pack has `content/lighting.json` too, in its [3D scenes](scenes-3d.md) and in its
+[rooms](rooms.md#particles), whose set files have emitters of their own.
 
 - A particle is a `dot`, a `streak` along its flight or a round `puff` in three steps. No picture files are used.
 - `size` and `length` are in the model's units, `life` in seconds, `speed` in units a second.
 - An emitter runs all the time, at 100 per cent. One with `drive` runs as strongly as the ship's drive burns
   (`b:glow`). One with `from_damage` waits for damage: a 3D scene turns it on with `b:emit(id, level)`, more as the hull
   gets worse. `b:emit` works on every emitter; on a timeline it is a clip of the kind `particles`.
+- `fade` is the first and the last part of a particle's life, in per cent, over which it comes up and thins out: `[0, 50]`
+  without the key.
 - `gusts` has them come in short gusts, as sparks from a cable do. `burst` is how many leave at once with `s.burst`.
-- Space has no air. A particle flies straight on with the speed of the ship it left and its own, and thins out: nothing
-  slows it. A ship that brakes hard runs into what it has just given off, so a wake is best short and fast.
+- Space has no air (a room has: a kind's `fall`, `drag` and `sway` are [for rooms](rooms.md#particles) alone). A
+  particle flies straight on with the speed of the ship it left and its own, and thins out: nothing slows it. A ship
+  that brakes hard runs into what it has just given off, so a wake is best short and fast.
 - A hull hides what is behind it, and a particle may be half clear over the stars.
 
 At most 1000 particles are drawn in a picture at Medium, 4000 at High (where each emitter gives off twice as many), and

@@ -1,11 +1,12 @@
 // The screen of a room (see the header).
 #include "games/wide/room/room_screen.h"
-#include "games/wide/screens/photo.h"
 
 #include "games/common/audio/cue_names.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/ui/ui.h"
+#include "games/wide/present/particles.h"
+#include "games/wide/screens/photo.h"
 #include "render/renderer.h"
 
 #include <algorithm>
@@ -130,6 +131,9 @@ screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script
         }
         behinds_.push_back(std::move(made));
     }
+    if (assets_.lighting)
+        emitters_ =
+            groups_of(assets_.emitters, assets_.lighting->effects, assets_.room->setup().space);
 }
 
 screen::~screen() {
@@ -799,9 +803,11 @@ ui::screen_action screen::photo_update(ui::screen_context& ctx) {
 
 content::image screen::room_picture(ui::screen_context& ctx, int per_unit) {
     picture_only_ = true;
+    picture_per_unit_ = per_unit;
     auto picture = screens::picture_at(ctx, assets_.room->setup().space, per_unit,
                                        [this](ui::screen_context& to_file) { draw(to_file); });
     picture_only_ = false;
+    picture_per_unit_ = 0;
     return picture;
 }
 
@@ -1048,6 +1054,38 @@ void screen::look_out() {
     }
 }
 
+std::optional<particle_amount> screen::particles_wanted() const {
+    // (A picture of the palette's colours alone has no place for what is half clear.)
+    if (emitters_.empty() || !assets_.presentation || !assets_.presentation->draws_meshes())
+        return std::nullopt;
+    const bool card = assets_.presentation->meshes_on_gpu();
+    const auto level = settings::lights_drawn(
+        assets_.lights ? *assets_.lights : settings::lights_choice::automatic, card);
+    if (level == settings::lights_choice::off || assets_.lighting->particles <= 0)
+        return std::nullopt;
+    // (High has twice as many as Medium, as in a 3D scene.)
+    const bool high = level == settings::lights_choice::high;
+    particle_amount out;
+    out.density = assets_.lighting->particles / 100.0 * (high ? 2 : 1);
+    out.most = !card ? present::software_particles : high ? 4000 : 1000;
+    out.per_unit = picture_per_unit_ > 0 ? picture_per_unit_ : shown_per_unit();
+    out.density =
+        density_held(emitters_, assets_.lighting->effects, assets_.room->setup().space, out);
+    return out;
+}
+
+void screen::draw_particles(render::renderer& r, const emitter_group& group,
+                            const particle_amount& amount) {
+    auto marks = marks_of(group, assets_.lighting->effects, assets_.room->tick(), ticks_per_second,
+                          amount.density, amount.per_unit);
+    particles_drawn_ += marks.size();
+    // (Put in though it is empty at this tick, so that a graphics card is not sent what lies over
+    // it anew each time a drip begins or ends. A renderer keeps the last layer put in for the card
+    // to draw, and draws those before it at once: only the group in front is the card's.)
+    put_marks(particle_layer_, group.reach, amount.per_unit, std::move(marks));
+    r.place_layer({}, group.reach.x, group.reach.y, group.reach.w, group.reach.h, particle_layer_);
+}
+
 void screen::draw(ui::screen_context& ctx) {
     if (photo_ && !picture_only_)
         return draw_photo(ctx);
@@ -1077,14 +1115,27 @@ void screen::draw(ui::screen_context& ctx) {
         look_out();
     for (const auto& one : *panes_)
         r.draw_sprite({}, one.x, one.y, one.picture);
+    // (The particles at a depth line go before the first thing drawn that is nearer than it; the
+    // others over everything but the words.)
+    const auto particles = particles_wanted();
+    particles_drawn_ = 0;
+    auto group = emitters_.begin();
+    const auto given_off = [&](int layer, int y) {
+        for (; particles && group != emitters_.end() && group->baseline &&
+               (layer > 0 || (layer == 0 && y > *group->baseline));
+             ++group)
+            draw_particles(r, *group, *particles);
+    };
     for (const auto& item : d.draw_list()) {
         if (item.behind >= 0) {
+            given_off(0, d.walk_behinds()[static_cast<std::size_t>(item.behind)].baseline);
             const auto& wb = behinds_[static_cast<std::size_t>(item.behind)];
             if (wb.picture.width > 0)
                 r.draw_sprite({}, wb.x, wb.y, wb.picture);
             continue;
         }
         const auto& o = d.at(item.object);
+        given_off(o.record.layer, o.record.baseline.value_or(o.record.y));
         if (!o.record.shown || !o.figure)
             continue;
         const auto dyed = d.setup().dyes.find(o.record.sprite);
@@ -1095,6 +1146,8 @@ void screen::draw(ui::screen_context& ctx) {
         else
             o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y - o.raised, {}, dye);
     }
+    for (; particles && group != emitters_.end(); ++group)
+        draw_particles(r, *group, *particles);
     // (Photo mode's picture is the room's painting and its people: no words or names.)
     if (picture_only_)
         return;

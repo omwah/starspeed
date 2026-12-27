@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "room",
-  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it, the objects it starts with, in format 2 where its actors walk and the actors, in format 3 its entries and its objects' exits, and in format 4 its windows. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4, 5 for a set file of format 2, 6 for one of format 3, and 7 for one of format 4.",
+  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it, the objects it starts with, in format 2 where its actors walk and the actors, in format 3 its entries and its objects' exits, in format 4 its windows, and in format 5 its emitters of particles. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4, 5 for a set file of format 2, 6 for one of format 3, 7 for one of format 4, and 8 for one of format 5.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format"],
   "properties": {
-    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit'); 4 for one with windows ('windows').", "type": "integer", "enum": [1, 2, 3, 4]},
+    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit'); 4 for one with windows ('windows'); 5 for one with emitters ('emitters').", "type": "integer", "enum": [1, 2, 3, 4, 5]},
     "space": {"description": "The space the room is laid out in, two whole numbers across and down (default: the backdrop's size, else 320 by 200).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 16, "maximum": 4096}},
     "made_by": {"description": "The script or tool that writes this file, such as \"tools/bridge_room.py\". The game does nothing with it; the studio then leaves the file alone.", "type": "string"},
     "made_print": {"description": "The generator's fingerprint of what it wrote: the SHA-256, as 64 hex digits, of the file with these digits as zeros and its line ends as LF. A file that no longer fits it was changed by hand: the generator leaves it as it is, and the studio may change it.", "type": "string"},
@@ -57,6 +57,30 @@
           "faces": {"description": "The way the window looks from the nose of what the room is on: whole degrees to the right (-180 to 180) and up (-90 to 90).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -180, "maximum": 180}, "default": [0, 0]},
           "wide": {"description": "How many degrees are seen across the pane.", "type": "integer", "minimum": 1, "maximum": 160},
           "high": {"description": "How many degrees are seen from its top to its bottom (default: as its corners' shape has it).", "type": "integer", "minimum": 1, "maximum": 160}
+        }
+      }
+    },
+    "emitters": {
+      "description": "(Format 5.) Where particles leave from: dust in a beam of light, steam from a valve, drips. They are drawn in a pack with content/lighting.json, where the player's choice of lights and particles has them. At most 64, no two of one id.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "effect", "at"],
+        "properties": {
+          "id": {"description": "Its name: 1 to 24 lower case letters, digits and '_', starting with a letter. The scatter of its particles is made from it.", "$ref": "#/$defs/name"},
+          "effect": {"description": "The kind of particles it gives off, by its name in content/particles.json. The kind must have a 'rate'.", "type": "string", "minLength": 1},
+          "at": {"description": "Where the particles leave, in the room's units.", "$ref": "#/$defs/place"},
+          "area": {
+            "description": "They leave from anywhere in this area, given from 'at' (default: from 'at' itself).",
+            "oneOf": [
+              {"type": "object", "additionalProperties": false, "required": ["box"], "properties": {"box": {"description": "x, y, width, height (the width and height from 1).", "type": "array", "minItems": 4, "maxItems": 4, "prefixItems": [{"type": "integer", "minimum": -65536, "maximum": 65536}, {"type": "integer", "minimum": -65536, "maximum": 65536}, {"type": "integer", "minimum": 1, "maximum": 65536}, {"type": "integer", "minimum": 1, "maximum": 65536}], "items": false}}},
+              {"type": "object", "additionalProperties": false, "required": ["poly"], "properties": {"poly": {"description": "3 to 256 corners, each [x, y].", "type": "array", "minItems": 3, "maxItems": 256, "items": {"$ref": "#/$defs/place"}}}}
+            ]
+          },
+          "facing": {"description": "The way they leave, across and down, of any length but 0 (default [0, -1], up).", "$ref": "#/$defs/place"},
+          "baseline": {"description": "The depth line: they are drawn in the order of this y among the objects, actors and walk-behinds of layer 0 (default: in front of everything but words).", "type": "integer", "minimum": -65536, "maximum": 65536}
         }
       }
     },

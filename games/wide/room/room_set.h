@@ -54,6 +54,7 @@ constexpr int windows = 64;  ///< windows of a room
 /// come to all told (each is drawn once, as the room is entered).
 constexpr int window_side = 4096;
 constexpr long long window_area = 16LL << 20;
+constexpr int emitters = 64;        ///< emitters of a room
 constexpr int window_eye = 1 << 20; ///< units an eye may be from the middle of what it is on
 /// The bytes of what a saved game keeps of a room (its name, arguments and state, as JSON).
 constexpr std::size_t saved_bytes = 1u << 20;
@@ -172,6 +173,21 @@ struct window_record {
     std::optional<int> high; ///< and from top to bottom (none: as the pane's shape has it)
 };
 
+/// Where particles leave from in a room (format 5): dust in a beam of light, steam from a valve,
+/// drips (see room_particles.h).
+struct emitter_record {
+    std::string id;
+    std::string effect; ///< its kind, by its name in `content/particles.json`
+    int x = 0, y = 0;   ///< in the room's units
+    /// The box or the polygon, from its place, that they leave from anywhere in (none: they leave
+    /// from its place itself).
+    std::optional<area_record> area;
+    std::array<int, 2> facing{0, -1}; ///< the way they leave, across and down, of any length
+    /// The depth line: they are drawn among the objects of layer 0 in the order of this `y`, over
+    /// one of the same (none: in front of everything but words).
+    std::optional<int> baseline;
+};
+
 /// The scale of the actors by where they stand: `near` percent at `y` of `near_y` and below,
 /// `far` at `far_y` and above, and in between in a straight line, rounded down.
 struct scale_line {
@@ -191,7 +207,7 @@ struct room_set {
     std::int64_t seed = 1; ///< the room's own random numbers'
     std::vector<object_record> objects;
     /// The set file's format: 2 where it has anything of walking, 3 where it has entries or
-    /// exits, 4 where it has windows.
+    /// exits, 4 where it has windows, 5 where it has emitters.
     int format = 1;
     /// Where its actors walk (none: nowhere), its walk-behinds, its scale line and its actors.
     std::shared_ptr<const walk_map> walks;
@@ -202,6 +218,8 @@ struct room_set {
     std::vector<entry_record> entries;
     /// Its windows (format 4), in the file's order.
     std::vector<window_record> windows;
+    /// What gives off particles in it (format 5), in the file's order.
+    std::vector<emitter_record> emitters;
     /// The entry of that id (null: none).
     const entry_record* entry(std::string_view id) const;
 };

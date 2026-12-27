@@ -122,6 +122,10 @@ inline constexpr int room_windows_format = 7;
 /// it, as a starspeed from before leaves the file unread.
 inline constexpr int lighting_format = 8;
 
+/// The pack format that brought the emitters of rooms (a set file of `rooms/` of format 5): a pack
+/// that has one needs it, as a starspeed from before refuses the set file as its room is entered.
+inline constexpr int room_emitters_format = 8;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 

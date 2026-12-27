@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "content/particles.json",
-  "description": "The kinds of particles of a pack, by name. The emitters of content/model_looks.json and a 3D scene's bursts name them. They are drawn in 3D scenes of a pack with content/lighting.json.",
+  "description": "The kinds of particles of a pack, by name. The emitters of content/model_looks.json and a 3D scene's bursts name them. The emitters of a room (rooms/NAME.json) name them too. They are drawn in 3D scenes and rooms of a pack with content/lighting.json.",
   "type": "object",
   "additionalProperties": {
     "type": "object",
@@ -13,13 +13,17 @@
       "colours": {"description": "Its colours over its life, the first as it leaves and the last as it ends, each for the same share of it: red, green, blue.", "type": "array", "minItems": 1, "maxItems": 6, "items": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 255}, "minItems": 3, "maxItems": 3}},
       "size": {"description": "Its radius as it leaves and as it ends, in units.", "type": "array", "items": {"type": "number", "minimum": 0.1, "maximum": 1000}, "minItems": 2, "maxItems": 2},
       "length": {"description": "How long a streak is, in units. For a streak only.", "type": "number", "minimum": 0, "maximum": 10000},
-      "life": {"description": "The seconds it lasts. It thins out over the second half.", "type": "number", "minimum": 0.05, "maximum": 8},
+      "life": {"description": "The seconds it lasts.", "type": "number", "minimum": 0.05, "maximum": 8},
       "speed": {"description": "The least and the most speed it leaves with, in units a second, beside its emitter's own.", "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 100000}, "minItems": 2, "maxItems": 2},
       "spread": {"description": "Degrees to each side of the emitter's way that particles leave.", "type": "number", "minimum": 0, "maximum": 180},
       "rate": {"description": "How many leave an emitter in a second. The rate times the life may come to 400 at most.", "type": "number", "minimum": 0.1, "maximum": 200},
       "gusts": {"description": "How many times a second they may start or stop leaving: they do for about a third of the time. Without the key they leave steadily.", "type": "number", "minimum": 0.1, "maximum": 20},
       "burst": {"description": "How many leave at once in a burst (s.burst in a 3D scene).", "type": "integer", "minimum": 1, "maximum": 400},
-      "strength": {"description": "How much a particle covers what is behind it, per cent (100 without the key).", "type": "integer", "minimum": 1, "maximum": 100}
+      "strength": {"description": "How much a particle covers what is behind it, per cent (100 without the key).", "type": "integer", "minimum": 1, "maximum": 100},
+      "fade": {"description": "The first and the last part of its life, in per cent, over which it comes up and thins out. They come to 100 at most (default [0, 50]).", "type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 100}, "minItems": 2, "maxItems": 2},
+      "fall": {"description": "In a room: how much faster it falls each second, in units a second. Below 0 it rises. A 3D scene is in space, which has no air, and leaves out 'fall', 'drag' and 'sway'.", "type": "number", "minimum": -10000, "maximum": 10000},
+      "drag": {"description": "In a room: how quickly the air slows it, 0 (not at all) to 20 (at once): the share of its speed it loses each second, as it begins.", "type": "number", "minimum": 0, "maximum": 20},
+      "sway": {"description": "In a room: how many units it wanders to each side.", "type": "number", "minimum": 0, "maximum": 1000}
     }
   }
 }

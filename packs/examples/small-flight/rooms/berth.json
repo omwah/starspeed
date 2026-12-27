@@ -1,10 +1,14 @@
 {
-  "format": 1,
+  "format": 5,
   "space": [640, 360],
   "backdrop": "berth",
   "objects": [
     {"id": "hatch", "name": "The hatch to the courier", "area": {"box": [44, 96, 112, 196]}},
     {"id": "log", "name": "The berth's log", "area": {"box": [262, 116, 116, 84]}},
     {"id": "window", "name": "The window", "area": {"box": [454, 84, 144, 112]}}
+  ],
+  "emitters": [
+    {"id": "seal", "effect": "wisp", "at": [148, 288], "facing": [1, -2]},
+    {"id": "pipe", "effect": "drip", "at": [420, 57], "facing": [0, 1]}
   ]
 }

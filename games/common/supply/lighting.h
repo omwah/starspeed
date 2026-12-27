@@ -53,6 +53,15 @@ struct particle_effect {
         0;         ///< the times a second it may start or stop leaving, on for a third (0: steady)
     int burst = 0; ///< how many leave at once in a burst
     int strength = 100; ///< how much it covers what is behind it, per cent
+    /// The first and the last part of its life, in per cent, over which it comes up and thins out.
+    std::array<int, 2> fade{0, 50};
+    /// What the air of a room does to it (space has none, and a 3D scene leaves these out): how
+    /// much faster it falls each second, in units a second (below 0: it rises); how quickly the air
+    /// stops it, the part of its speed lost each second as it begins; and how far it wanders to
+    /// each side, in units.
+    float fall = 0, drag = 0, sway = 0;
+    /// Whether it says anything of the air.
+    bool in_air() const { return fall != 0 || drag != 0 || sway != 0; }
     friend bool operator==(const particle_effect&, const particle_effect&) = default;
 };
 

@@ -37,23 +37,8 @@ std::uint32_t mixed(std::uint32_t h) {
     return h ^ (h >> 16);
 }
 
-/// A number from 0 up to 1 that looks scattered and is the same every time: the `use`th of
-/// particle `k` of the emitter `number`.
-double scatter(std::uint32_t number, std::int64_t k, std::uint32_t use) {
-    const auto h = mixed(number + 0x9E3779B9u * use) ^
-                   mixed(static_cast<std::uint32_t>(static_cast<std::uint64_t>(k)) + 0x632BE5ABu);
-    return mixed(h) / 4294967296.0;
-}
-
 /// What each scattered number of a particle is for.
 enum use : std::uint32_t { rank, moment_of, turn, lean, fast, large, gust };
-
-std::uint32_t number_of(std::string_view name) {
-    std::uint32_t h = 2166136261u;
-    for (const char c : name)
-        h = (h ^ static_cast<std::uint8_t>(c)) * 16777619u;
-    return mixed(h);
-}
 
 vec scaled(const vec& v, double by) {
     return {v[0] * by, v[1] * by, v[2] * by};
@@ -72,6 +57,41 @@ vec unit(const vec& v) {
     return length > 0 ? scaled(v, 1 / length) : vec{0, 0, 0};
 }
 
+} // namespace
+
+std::uint32_t scatter_number(std::string_view name) {
+    std::uint32_t h = 2166136261u;
+    for (const char c : name)
+        h = (h ^ static_cast<std::uint8_t>(c)) * 16777619u;
+    return mixed(h);
+}
+
+double scattered(std::uint32_t number, std::int64_t k, std::uint32_t use) {
+    const auto h = mixed(number + 0x9E3779B9u * use) ^
+                   mixed(static_cast<std::uint32_t>(static_cast<std::uint64_t>(k)) + 0x632BE5ABu);
+    return mixed(h) / 4294967296.0;
+}
+
+double strength_at(const particle_effect& e, double through) {
+    const double in = e.fade[0] / 100.0, out = e.fade[1] / 100.0;
+    double shown = 1;
+    if (in > 0)
+        shown = std::clamp(through / in, 0.0, 1.0);
+    if (out > 0)
+        shown = std::min(shown, std::clamp((1 - through) / out, 0.0, 1.0));
+    return shown;
+}
+
+std::array<std::uint8_t, 4> colour_at(const particle_effect& e, double through) {
+    const auto& c = e.colours[std::min(
+        e.colours.size() - 1,
+        static_cast<std::size_t>(through * static_cast<double>(e.colours.size())))];
+    return {c[0], c[1], c[2],
+            static_cast<std::uint8_t>(255 * strength_at(e, through) * e.strength / 100 + 0.5)};
+}
+
+namespace {
+
 /// A particle as it left: from where, with what velocity of its emitter's, and which way.
 struct birth {
     std::uint32_t number = 0;
@@ -88,12 +108,12 @@ view_particle flown(const particle_effect& e, const birth& b, const vec& eye) {
     const auto across = unit(cross(ahead, std::abs(ahead[2]) < 0.9 ? vec{0, 0, 1} : vec{1, 0, 0}));
     const auto up = cross(across, ahead);
     const double most = 1 - std::cos(e.spread * std::numbers::pi / 180);
-    const double cosine = 1 - most * scatter(b.number, b.k, lean);
+    const double cosine = 1 - most * scattered(b.number, b.k, lean);
     const double sine = std::sqrt(std::max(0.0, 1 - cosine * cosine));
-    const double about = 2 * std::numbers::pi * scatter(b.number, b.k, turn);
+    const double about = 2 * std::numbers::pi * scattered(b.number, b.k, turn);
     const auto way = sum(scaled(ahead, cosine), sum(scaled(across, sine * std::cos(about)),
                                                     scaled(up, sine * std::sin(about))));
-    const double speed = e.speed[0] + (e.speed[1] - e.speed[0]) * scatter(b.number, b.k, fast);
+    const double speed = e.speed[0] + (e.speed[1] - e.speed[0]) * scattered(b.number, b.k, fast);
     const auto at = sum(b.from, scaled(sum(b.going, scaled(way, speed)), b.age));
     // (A streak's tail lies where it came from, and never behind where it left.)
     const auto tail = sum(at, scaled(way, -std::min<double>(e.length, speed * b.age)));
@@ -106,16 +126,11 @@ view_particle flown(const particle_effect& e, const birth& b, const vec& eye) {
     out.at = seen(at);
     out.tail = e.form == particle_effect::shape::streak ? seen(tail) : out.at;
     out.radius = static_cast<float>((e.size[0] + (e.size[1] - e.size[0]) * through) *
-                                    (0.75 + 0.5 * scatter(b.number, b.k, large)));
+                                    (0.75 + 0.5 * scattered(b.number, b.k, large)));
     out.shape = e.form == particle_effect::shape::streak ? render::particle_shape::streak
                 : e.form == particle_effect::shape::puff ? render::particle_shape::puff
                                                          : render::particle_shape::dot;
-    const auto& c = e.colours[std::min(
-        e.colours.size() - 1,
-        static_cast<std::size_t>(through * static_cast<double>(e.colours.size())))];
-    // (It thins out over the second half of its life.)
-    const double left = std::clamp(2 * (1 - through), 0.0, 1.0);
-    out.rgba = {c[0], c[1], c[2], static_cast<std::uint8_t>(255 * left * e.strength / 100 + 0.5)};
+    out.rgba = colour_at(e, through);
     out.steady = b.steady;
     out.rank = static_cast<float>(b.rank);
     return out;
@@ -128,7 +143,7 @@ void particle_sources::note(std::string_view name, const std::string& effect, st
     const auto kind = effects_->find(effect);
     if (kind == effects_->end() || kind->second.rate <= 0 || kind->second.colours.empty())
         return;
-    const auto number = number_of(name);
+    const auto number = scatter_number(name);
     // (Its runs, the oldest first: the last is the one that goes on.)
     const auto its_own = [&](const track& t) {
         return t.number == number && t.effect == &kind->second;
@@ -215,17 +230,17 @@ void particle_sources::steady_at(const track& t, double now, const vec& eye, dou
     const auto first = static_cast<std::int64_t>(std::floor((now - lasts) / apart)) - 1;
     const auto last = static_cast<std::int64_t>(std::floor(now / apart));
     for (auto k = first; k <= last; ++k) {
-        const double left = (static_cast<double>(k) + scatter(t.number, k, moment_of)) * apart;
+        const double left = (static_cast<double>(k) + scattered(t.number, k, moment_of)) * apart;
         if (left > now || now - left >= lasts)
             continue;
         // (Told first, being quickly told: few of them are drawn.)
-        const double own = scatter(t.number, k, rank);
+        const double own = scattered(t.number, k, rank);
         if (own >= std::min(density, most_density) * t.strongest / 100 / most_density ||
             left < static_cast<double>(t.since))
             continue;
         if (e.gusts > 0 &&
-            scatter(t.number, static_cast<std::int64_t>(std::floor(left * e.gusts / ticks_)),
-                    gust) >= 1.0 / 3)
+            scattered(t.number, static_cast<std::int64_t>(std::floor(left * e.gusts / ticks_)),
+                      gust) >= 1.0 / 3)
             continue;
         const double since = left - static_cast<double>(t.first);
         // (It had ended, or has not been told of yet; or how it went before it began is not known,
@@ -285,9 +300,9 @@ std::vector<view_particle> particle_sources::at(double now, const vec& eye, doub
         const double share = burst_density * static_cast<double>(b.from.level) / 100 / most_density;
         const auto count = static_cast<std::int64_t>(e.burst * most_density);
         for (std::int64_t k = 0; k < count; ++k) {
-            const double own = scatter(b.number, k, rank);
+            const double own = scattered(b.number, k, rank);
             // (They leave over two ticks, so that they do not fly as one shell.)
-            const double left = static_cast<double>(b.tick) + 2 * scatter(b.number, k, moment_of);
+            const double left = static_cast<double>(b.tick) + 2 * scattered(b.number, k, moment_of);
             birth p{b.number,
                     k,
                     b.from.at,

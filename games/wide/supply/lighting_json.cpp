@@ -415,11 +415,34 @@ core::result<particle_effects> read_particles_json(std::string_view text, const 
                     return refused("how much a particle covers what is behind it, a whole number "
                                    "from 1 to 100 in per cent, for example 60");
                 made.strength = value.get<int>();
+            } else if (key == "fade") {
+                const auto part = [](const json& v) {
+                    return v.is_number_unsigned() && v.get<unsigned long long>() <= 100;
+                };
+                if (!value.is_array() || value.size() != 2 || !part(value[0]) || !part(value[1]) ||
+                    value[0].get<int>() + value[1].get<int>() > 100)
+                    return refused("two whole numbers of per cent that come to 100 at most, the "
+                                   "first part of a particle's life, over which it comes up, and "
+                                   "the last, over which it thins out, for example [20, 50]");
+                made.fade = {value[0].get<int>(), value[1].get<int>()};
+            } else if (key == "fall") {
+                if (!within(value, -10000, 10000, made.fall))
+                    return refused("how much faster a particle falls each second in a room, in "
+                                   "units a second, a number from -10000 to 10000 (below 0 it "
+                                   "rises), for example 900 for a drip or -40 for steam");
+            } else if (key == "drag") {
+                if (!within(value, 0, 20, made.drag))
+                    return refused("how quickly the air of a room slows a particle, a number from "
+                                   "0 (not at all) to 20 (at once), for example 1.5");
+            } else if (key == "sway") {
+                if (!within(value, 0, 1000, made.sway))
+                    return refused("how many units a particle wanders to each side in the air of "
+                                   "a room, a number from 0 to 1000, for example 12");
             } else {
                 return bad(of + "The key '" + key +
                            "' is not known here. A kind of particles may give 'shape', 'colours', "
-                           "'size', 'length', 'life', 'speed', 'spread', 'rate', 'gusts', 'burst' "
-                           "and 'strength'.");
+                           "'size', 'length', 'life', 'speed', 'spread', 'rate', 'gusts', 'burst', "
+                           "'strength' and 'fade', and for rooms 'fall', 'drag' and 'sway'.");
             }
         }
         for (const char* needed : {"shape", "colours", "size", "life"})

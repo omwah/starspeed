@@ -31,12 +31,15 @@
 #include "games/common/screens/cockpit_parts.h"
 #include "games/common/screens/talk_host.h"
 #include "games/common/screens/talk_presenter.h"
+#include "games/common/supply/lighting.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/room/room_director.h"
+#include "games/wide/room/room_particles.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/window_glass.h"
 #include "games/wide/screens/view_banner.h"
+#include "settings/settings.h"
 
 #include <cstdint>
 #include <functional>
@@ -141,7 +144,14 @@ public:
         /// where the views are and "Free camera" is on (none: no photo mode).
         std::shared_ptr<const screens::cinematic_layout> views;
         std::shared_ptr<screens::cinematic_choice> camera_choice;
-        /// What draws the screen, for the size a picture is saved at (not owned; none: 1).
+        /// What gives off particles in the room, the game's lighting (its kinds of particles and
+        /// how many there are; none: nothing is given off) and the player's choice of them, read
+        /// at every picture (none: as a player who never chose).
+        std::vector<emitter_record> emitters;
+        std::shared_ptr<const supply::pack_lighting> lighting;
+        std::shared_ptr<const settings::lights_choice> lights;
+        /// What draws the screen, for the size a picture is saved at and whether a graphics card
+        /// draws its particles (not owned; none: a pixel to a unit, and no card).
         present::presentation* presentation = nullptr;
     };
     explicit screen(assets a);
@@ -178,6 +188,8 @@ public:
     const room_options& options() const { return assets_.script->options(); }
     /// What the windows show, once the room has been drawn (for tests).
     const std::optional<std::vector<pane>>& panes() const { return panes_; }
+    /// How many particles the last picture had (for tests).
+    std::size_t particles_drawn() const { return particles_drawn_; }
     /// The voices the screen has playing for the room's sounds (for tests).
     std::size_t voices() const { return voices_.size(); }
     /// The talk shown in the room (null: none), and whether one is on its own page over it.
@@ -247,6 +259,16 @@ private:
     /// The room's picture alone, `per_unit` pixels to a unit.
     content::image room_picture(ui::screen_context& ctx, int per_unit);
     int shown_per_unit() const;
+    /// The emitters by their depth lines, and what their particles are drawn on.
+    std::vector<emitter_group> emitters_;
+    render::mesh_layer particle_layer_;
+    std::size_t particles_drawn_ = 0;
+    /// The pixels to a unit of the picture made for photo mode (0: none is being made).
+    int picture_per_unit_ = 0;
+    /// How many particles the picture being drawn has; none where they are off.
+    std::optional<particle_amount> particles_wanted() const;
+    void draw_particles(render::renderer& r, const emitter_group& group,
+                        const particle_amount& amount);
     ui::screen_action finish(ui::screen_context& ctx);
     void play_sounds(ui::screen_context& ctx);
     void stop_voices(audio::cue_player* sound);
