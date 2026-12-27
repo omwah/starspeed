@@ -16,6 +16,13 @@
   {"id": "bell_left", "at": [-86, -890, 0], "colour": [170, 235, 240], "reach": 170, "strength": 100, "halo": 18},
   {"id": "bell_right", "at": [86, -890, 0], "colour": [170, 235, 240], "reach": 170, "strength": 100, "halo": 18}
 ]}},
+ "emitters": {"tug": [
+  {"id": "specks", "effect": "drive_specks", "at": [0, -490, 26], "facing": [0, -1, 0], "drive": true},
+  {"id": "trail_port", "effect": "drive_trail", "at": [-151, -490, 26], "facing": [0, -1, 0], "drive": true},
+  {"id": "trail", "effect": "drive_trail", "at": [-50, -490, 26], "facing": [0, -1, 0], "drive": true},
+  {"id": "trail_starboard", "effect": "drive_trail", "at": [50, -490, 26], "facing": [0, -1, 0], "drive": true},
+  {"id": "airlock", "effect": "airlock_air", "at": [-212, 200, 24], "facing": [-1, 0, 0], "from_damage": 70}
+]},
  "parts": {
   "tug": {"tug_cabin": {"shine": 70}, "tug_tank": {"shine": 45}, "tug_steel": {"shine": 25}},
   "tug_beside_ark": {"tug_cabin": {"shine": 70}, "tug_tank": {"shine": 45}, "tug_steel": {"shine": 25}}

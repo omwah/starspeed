@@ -92,6 +92,11 @@ def sidelights(level):
     return [light(0, name, level) for name in ("port", "starboard")]
 
 
+def airlock_air(at, level, ticks=None):
+    """The air her airlock lets go of (an emitter of content/model_looks.json, shown where the lighting is on)."""
+    return clip("particles", at, ticks, body="tug", emitter="airlock", level=level)
+
+
 def sound(at, cue, ticks=None, fade_out=None, when=None):
     out = clip("sound", at, ticks, when=when, cue="effect." + cue)
     if fade_out:
@@ -194,6 +199,9 @@ def first_departure():
             *sidelights(40),
             light(420, "flood", 0, 105, "ark_lamps"),
             light(420, "airlock", 30, 140, "ark_lamps"),
+            # The last of the airlock's air, let go of as she parts from it.
+            airlock_air(30, 100),
+            airlock_air(50, 0, 50),
             # Off the airlock, then turned out, away from her.
             move(35, 210, "tug", "move_to", "Off the airlock", to={"dock": DOCK, "offset": [2400, 0, 500]},
                  ease="in_out"),

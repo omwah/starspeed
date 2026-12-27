@@ -1,0 +1,8 @@
+{
+  "drive_specks": {"shape": "dot", "colours": [[255, 240, 214], [255, 178, 92], [186, 84, 46]], "size": [3.5, 2], "life": 0.7,
+                   "speed": [1500, 2300], "spread": 5, "rate": 14},
+  "drive_trail": {"shape": "streak", "colours": [[206, 246, 246], [116, 196, 200], [56, 104, 112]], "size": [1.8, 1],
+                  "length": 130, "life": 0.75, "speed": [1900, 2400], "spread": 2, "rate": 26, "strength": 60},
+  "airlock_air": {"shape": "puff", "colours": [[206, 214, 224], [150, 160, 172]], "size": [8, 80], "life": 1.5,
+                  "speed": [160, 320], "spread": 24, "rate": 20, "strength": 13}
+}
