@@ -627,7 +627,8 @@ void renderer::smooth_picture(const view& v, const content::image& picture, doub
             if (c[3] < 128)
                 continue;
             const content::rgb wanted{c[0], c[1], c[2]};
-            auto known = std::ranges::find(found, wanted, &std::pair<content::rgb, color_index>::first);
+            auto known =
+                std::ranges::find(found, wanted, &std::pair<content::rgb, color_index>::first);
             if (known == found.end())
                 known = found.insert(found.end(), {wanted, nearest_entry(palette(), wanted)});
             plot(cut, {known->second, color_op::replace}, col, row);

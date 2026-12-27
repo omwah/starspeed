@@ -296,8 +296,8 @@ void draw_signs(render::renderer& r, const content::font& font, const view& v, c
         line(h, h, -h, h);
         line(-h, h, -h, -h);
     }
-    // The chosen system's name first, then those with a note, then the nearest's: one that would lie
-    // over another is left out.
+    // The chosen system's name first, then those with a note, then the nearest's: one that would
+    // lie over another is left out.
     std::ranges::stable_partition(nearest,
                                   [&](std::size_t i) { return !p.systems[i].note.empty(); });
     if (p.chosen)

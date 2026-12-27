@@ -892,11 +892,10 @@ TEST(StudioSystems, TheStarMapsLookIsASystemsOwn) {
     EXPECT_EQ(renamed["changed"], json({cluster}));
     EXPECT_EQ(own("Star"), "2 4 ") << "found by its id; the shape \"star\" is no system";
 
-    const json added = run(on, "system.add",
-                           {{"name", "Far Reach"}, {"position", {60, 90, 5}}, {"like", "Star"}});
+    const json added =
+        run(on, "system.add", {{"name", "Far Reach"}, {"position", {60, 90, 5}}, {"like", "Star"}});
     EXPECT_TRUE(says(added, "On the star map it looks as Star does.")) << added.dump(1);
-    EXPECT_EQ(json::parse(**on.pack.read(look))["systems"]["far_reach"],
-              json({{"shape", "star"}}));
+    EXPECT_EQ(json::parse(**on.pack.read(look))["systems"]["far_reach"], json({{"shape", "star"}}));
 
     const auto before = **on.pack.read(look);
     const json gone = run(on, "system.remove", {{"system", "Star"}});

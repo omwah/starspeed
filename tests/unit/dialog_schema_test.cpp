@@ -450,7 +450,8 @@ TEST(dialog_schema, the_example_packs_rooms_sprites_speakers_and_saving_are_as_t
          [](const fs::path& rel, const json& doc) {
              return rel.parent_path() == "scenes/2d" && doc.is_object() && doc.value("kind", "") == "sprite";
          }},
-        {"saving.schema.json", [](const fs::path& rel, const json&) { return rel == "rules/saving.json"; }},
+        {"saving.schema.json",
+         [](const fs::path& rel, const json&) { return rel == "rules/saving.json"; }},
         {"star_map.schema.json",
          [](const fs::path& rel, const json&) { return rel == "content/star_map.json"; }},
         {"window_pages.schema.json",

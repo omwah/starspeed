@@ -216,11 +216,12 @@ bool is_own(const std::string& file, const value_in& one, const std::string& key
                 return true;
         return false;
     }
-    // (Its look on the star map, and the lines to it: an old game that has the system draws them, and
-    // a new one that has not leaves them out.)
+    // (Its look on the star map, and the lines to it: an old game that has the system draws them,
+    // and a new one that has not leaves them out.)
     if (file == star_map_file)
         return (under(one, {"systems"}) && its(1)) ||
-               (under(one, {"lines", "list"}) && (one.path.back() == "from" || one.path.back() == "to"));
+               (under(one, {"lines", "list"}) &&
+                (one.path.back() == "from" || one.path.back() == "to"));
     if (file == "content/screen_words.json")
         return under(one, {"system_page", "descriptions", number});
     if (file == "words/screens.json")
@@ -440,8 +441,8 @@ core::result<system_mentions> mentions_of(const project& pack, const held_game& 
                                      tool_that_writes(*makers, file, {})});
         for (const auto& one : values) {
             const bool own = !script && is_own(file, one, key, place, own_layout);
-            // (The rest of the star map's look, as the shape "star" or the picture "suns/slag", names
-            // no system.)
+            // (The rest of the star map's look, as the shape "star" or the picture "suns/slag",
+            // names no system.)
             if (!own && (names_a_system(file, one) || file == star_map_file))
                 continue;
             const auto made_by = tool_that_writes(

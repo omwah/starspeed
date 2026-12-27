@@ -696,8 +696,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                 map.space.one_leg = [this](entt::entity a, entt::entity b) {
                     const auto& from = world_.get<star_system_info>(a);
                     const auto& to = world_.get<star_system_info>(b);
-                    const int far =
-                        system_distance(to.x - from.x, to.y - from.y, to.z - from.z);
+                    const int far = system_distance(to.x - from.x, to.y - from.y, to.z - from.z);
                     return legs_for(far).size() <= 1;
                 };
             }

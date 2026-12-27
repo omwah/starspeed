@@ -426,8 +426,8 @@ void two_plane_renderer::smooth_picture(const view& given, const content::image&
                     const int iu = static_cast<int>(fu), it = static_cast<int>(ft);
                     for (int n = 0; n < 4; ++n) {
                         const auto* c = texel(iu + (n & 1), it + (n >> 1));
-                        const double part = ((n & 1) != 0 ? pu : 1 - pu) *
-                                            ((n >> 1) != 0 ? pt : 1 - pt) * c[3];
+                        const double part =
+                            ((n & 1) != 0 ? pu : 1 - pu) * ((n >> 1) != 0 ? pt : 1 - pt) * c[3];
                         for (int k = 0; k < 3; ++k)
                             sum[k] += part * c[k];
                         sum[3] += part;

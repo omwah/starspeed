@@ -23,8 +23,6 @@
 #include "games/wide/supply/flipbook_scene.h"
 #include "games/wide/supply/hit_boxes_json.h"
 #include "games/wide/supply/lighting_json.h"
-#include "games/wide/supply/star_map_json.h"
-#include "games/wide/supply/textures_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/pack_palette.h"
 #include "games/wide/supply/place_encounter_json.h"
@@ -32,9 +30,11 @@
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
 #include "games/wide/supply/stand_ins_json.h"
+#include "games/wide/supply/star_map_json.h"
 #include "games/wide/supply/starting_goods_json.h"
 #include "games/wide/supply/system_view_layout_json.h"
 #include "games/wide/supply/talk_layout_json.h"
+#include "games/wide/supply/textures_json.h"
 #include "games/wide/supply/trade_refusals_json.h"
 #include "games/wide/supply/viewer_json.h"
 #include "wide/formats/gltf_read.h"
@@ -1225,18 +1225,28 @@ private:
 /// Reads what `content` is made of: the words, then each screen's layout record by its file's name.
 core::result<std::unique_ptr<supply::content_source>>
 read_all(std::unique_ptr<pack_content> content) {
-    for (const auto read :
-         {&pack_content::read_words, &pack_content::read_ship_tables,
-          &pack_content::read_chart_layout, &pack_content::read_cockpit_layout,
-          &pack_content::read_engine_room_layout, &pack_content::read_ending_layout,
-          &pack_content::read_system_view_layout, &pack_content::read_cinematic_layout,
-          &pack_content::read_ports, &pack_content::read_lighting, &pack_content::read_model_looks,
-          &pack_content::read_textures, &pack_content::read_particles, &pack_content::read_star_map,
-          &pack_content::read_talk_layout,
-          &pack_content::read_trade_layout, &pack_content::read_trade_buttons,
-          &pack_content::read_window_pages_layout, &pack_content::read_boxes_layout,
-          &pack_content::read_pilot, &pack_content::read_place_encounters,
-          &pack_content::read_body_layouts})
+    for (const auto read : {&pack_content::read_words,
+                            &pack_content::read_ship_tables,
+                            &pack_content::read_chart_layout,
+                            &pack_content::read_cockpit_layout,
+                            &pack_content::read_engine_room_layout,
+                            &pack_content::read_ending_layout,
+                            &pack_content::read_system_view_layout,
+                            &pack_content::read_cinematic_layout,
+                            &pack_content::read_ports,
+                            &pack_content::read_lighting,
+                            &pack_content::read_model_looks,
+                            &pack_content::read_textures,
+                            &pack_content::read_particles,
+                            &pack_content::read_star_map,
+                            &pack_content::read_talk_layout,
+                            &pack_content::read_trade_layout,
+                            &pack_content::read_trade_buttons,
+                            &pack_content::read_window_pages_layout,
+                            &pack_content::read_boxes_layout,
+                            &pack_content::read_pilot,
+                            &pack_content::read_place_encounters,
+                            &pack_content::read_body_layouts})
         if (auto ok = ((*content).*read)(); !ok)
             return std::unexpected(ok.error());
     return content;

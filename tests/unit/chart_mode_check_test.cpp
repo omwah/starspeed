@@ -32,8 +32,7 @@ namespace {
 /// layout has been changed by `edit` (its `mode` left out first) and whose chart labels are cut to
 /// `labels` (0: as they are), as the lines it prints.
 std::vector<std::string> chart_problems(const std::function<void(nlohmann::json&)>& edit,
-                                        std::size_t labels = 0,
-                                        const std::string& star_map = {}) {
+                                        std::size_t labels = 0, const std::string& star_map = {}) {
     namespace fs = std::filesystem;
     const fs::path to = starspeed::test_files::temp_root() / "starspeed_chart_mode_check";
     fs::remove_all(to);

@@ -27,8 +27,8 @@ struct pen {
     color_op op = color_op::replace;
 };
 
-/// What a smoothed shape is drawn in: a palette entry, or a colour of its own. A renderer that draws
-/// in palette entries alone takes the entry nearest that colour.
+/// What a smoothed shape is drawn in: a palette entry, or a colour of its own. A renderer that
+/// draws in palette entries alone takes the entry nearest that colour.
 struct ink {
     color_index entry = 0;
     std::optional<content::rgb> own;

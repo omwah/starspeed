@@ -58,11 +58,11 @@ void starmap_screen::open_space() {
     star_map::motion::start start;
     if (space.look)
         start = {space.look->turn.seconds, space.look->turn.yaw, space.look->turn.tilt};
-    space_.emplace(space_state{
-        star_map::motion(space_window(), std::move(places), turns_by_itself_, start),
-        std::nullopt,
-        {},
-        {}});
+    space_.emplace(
+        space_state{star_map::motion(space_window(), std::move(places), turns_by_itself_, start),
+                    std::nullopt,
+                    {},
+                    {}});
     using which_lines = supply::star_map_look::which_lines;
     if (!space.look || space.look->lines.which == which_lines::none)
         return;
@@ -114,14 +114,12 @@ starmap_screen::space_dot starmap_screen::make_dot(const star_system_info& s) co
         }
         const auto& first = common.holder_first ? holder : sun;
         const auto& second = common.holder_first ? sun : holder;
-        return first    ? *first
-               : second ? *second
-                        : star_map::colour_picked_for(made.key);
+        return first ? *first : second ? *second : star_map::colour_picked_for(made.key);
     };
     const auto colour = own && own->colour ? *own->colour : automatic();
     made.colour = colour;
-    const auto usual = layout_.map->dots ? layout_.map->dots->radius * 2.0
-                                         : 8 * layout_.view.width / 640.0;
+    const auto usual =
+        layout_.map->dots ? layout_.map->dots->radius * 2.0 : 8 * layout_.view.width / 640.0;
     made.radius = (own && own->size ? *own->size : common.size.value_or(usual)) / 2;
     auto form = own && own->form               ? *own->form
                 : own && !own->picture.empty() ? shape::picture
@@ -134,8 +132,8 @@ starmap_screen::space_dot starmap_screen::make_dot(const star_system_info& s) co
         const auto framed = own && own->framed ? own->framed : common.framed;
         const auto edge = own && own->frame_colour ? own->frame_colour : common.frame_colour;
         if (const auto picture = space.picture_of ? space.picture_of(name) : nullptr)
-            shown = star_map::framed_picture(
-                *picture, palette, framed == supply::star_map_look::frame::round, edge);
+            shown = star_map::framed_picture(*picture, palette,
+                                             framed == supply::star_map_look::frame::round, edge);
         if (shown.pixels.empty())
             form = shape::ball; // (a picture that is not there: the usual ball stands for it)
     }
@@ -354,8 +352,8 @@ void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overla
     if (look && look->grid.show)
         p.level = star_map::grid{look->grid.colour, look->grid.uprights};
     for (const auto& line : space_->lines)
-        p.links.push_back({p.systems[line.from].at, p.systems[line.to].at, line.colour, line.width,
-                           line.dashed});
+        p.links.push_back(
+            {p.systems[line.from].at, p.systems[line.to].at, line.colour, line.width, line.dashed});
     if (!systems_.empty()) {
         p.chosen = selected_;
         const auto st = current_state();
