@@ -161,6 +161,11 @@ void data_edit::say(const std::string& sentence) {
 }
 
 void data_edit::say_who_gets_it(const held_game& before) {
+    // (Where a system is added, a line for its page is of no use to a game that has not got it.)
+    const bool adds = std::ranges::any_of(changes_, [](const change& one) {
+        return one.file.starts_with("clusters/") && one.was.is_null() &&
+               one.at.starts_with("systems/") && place_parts(one.at).size() == 2;
+    });
     for (const auto& one : changes_) {
         const auto parts = place_parts(one.at);
         const auto starts = [&](std::string_view with) { return one.at.starts_with(with); };
@@ -193,7 +198,8 @@ void data_edit::say_who_gets_it(const held_game& before) {
                 ". That game keeps its own prices for them.");
         } else if (one.file == "prices.json" || one.file == "talk_prices.json" ||
                    one.file == "encounters.json" || one.file == "species.json" ||
-                   one.file.starts_with("rules/fight") || one.file == "content/screen_words.json") {
+                   one.file.starts_with("rules/fight") ||
+                   (one.file == "content/screen_words.json" && !adds)) {
             say("Games already begun take the change too.");
         }
     }
@@ -262,8 +268,8 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     }
     if (!run.empty()) {
         out["run_again"] = run;
-        say("Files made from what changed are now out of date. Run the tools listed under "
-            "run_again in the pack's folder.");
+        say("Files made from what changed are now out of date. Run the tools listed "
+            "with this answer again, in the pack's folder.");
     }
     // (A pack may keep a list of its files with a checksum of each.)
     if (const auto ledger = on_.pack.read("ASSETS.toml"); ledger && *ledger)

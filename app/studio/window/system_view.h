@@ -67,6 +67,8 @@ public:
     void ask_removal();
     /// The next click on the chart puts a new system `name` there, looking like `like`.
     void place_new(const std::string& name, const std::string& like = {});
+    /// What files call the system that the next new one looks like (empty: none).
+    const std::string& new_like() const { return new_like_; }
     layout_view& layout() { return *layout_; }
 
 private:
@@ -93,6 +95,8 @@ private:
     void mentions_panel();
     void bodies_panel();
     void choose(std::size_t at);
+    /// Drops what was found of the system shown before another is.
+    void shown_anew();
     /// Runs a command that changes the pack and reads the pack again. Its answer is kept, to be
     /// told in the panel What changed.
     std::optional<json> change(const std::string& command, const json& args);
@@ -162,8 +166,13 @@ private:
     std::size_t held_ = 0;
     ImVec2 pressed_at_{};
     std::array<int, 3> held_from_{};
-    std::optional<std::array<int, 3>> moved_; ///< where the system `held_` is dragged to
-    bool by_keys_ = false;                    ///< it is moved by the arrow keys
+    /// A system on its way to another place, by the pointer or by the keys.
+    struct moving {
+        std::size_t system = 0;
+        std::array<int, 3> to{};
+    };
+    std::optional<moving> moved_;
+    bool by_keys_ = false; ///< it is moved by the arrow keys
     std::map<std::pair<std::size_t, bool>, ImVec2> chart_places_;
 
     // the goods

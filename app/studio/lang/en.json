@@ -886,6 +886,7 @@
   "goods.nobody_here": "Nobody holds {0}, so nothing is traded there.",
   "goods.no_prices_here": "{0} is held by the {1}, who have no price list.",
   "goods.usual": "The {0} ask {1} elsewhere.",
+  "goods.usual_buys": "The {0} pay {1} elsewhere.",
   "goods.usual_none": "The {0} do not trade this elsewhere.",
   "goods.as_elsewhere": "As elsewhere",
   "goods.changed_by": "More or less than elsewhere",

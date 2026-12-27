@@ -188,10 +188,16 @@ void system_view::goods_keys() {
     } else if (by != 0 && price != 0) {
         const auto usual =
             price_of({game_->species_name(shown()->species), cell_.item, cell_.sells});
+        const auto& all = game_->data().system_prices;
+        const auto own = all.find(games::trade::system_key(shown()->key()));
+        const bool outright =
+            usual == 0 ||
+            (own != all.end() &&
+             (cell_.sells ? own->second.sells : own->second.buys).price.contains(cell_.item));
         if (price + by >= 1 && price + by <= games::trade::largest_price)
-            // (By how much it then differs, so that it follows the people's price; one the people
-            // do not trade has a price of its own.)
-            adjust(cell_, usual == 0 ? price + by : price + by - usual, usual == 0);
+            // (By how much it then differs, so that it follows the people's price; one that is
+            // the system's own stays so, and one the people do not trade becomes so.)
+            adjust(cell_, outright ? price + by : price + by - usual, outright);
     }
 }
 
@@ -259,7 +265,8 @@ void system_view::price_editor() {
         const bool changed = !outright && side && side->change.contains(cell_.item);
         const cell what = cell_;
         dim(usual == 0 ? tr("goods.usual_none", {people})
-                       : tr("goods.usual", {people, std::to_string(usual)}));
+                       : tr(cell_.sells ? "goods.usual" : "goods.usual_buys",
+                            {people, std::to_string(usual)}));
         if (ImGui::RadioButton(tr("goods.as_elsewhere").c_str(), !outright && !changed) &&
             (outright || changed)) {
             adjust(what, nullptr, false);

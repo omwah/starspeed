@@ -284,32 +284,17 @@ core::result<std::vector<std::string>> copy_ports(data_edit& edit, const std::st
 /// where the pack's own page has a place for one (what `starspeed-pack check` says too).
 void say_picture(data_edit& edit, const studio_session& on, const held_game& game,
                  const std::string& name, const std::string& key) {
-    const auto& content = *game.content;
-    std::vector<std::string_view> modules;
-    for (const auto& module : games::builtin_modules())
-        modules.emplace_back(module.id);
-    const auto manifest = games::pack::read_manifest(*game.files, modules);
-    const auto page = std::string(games::common::owner_of_screen("system_view"));
-    const bool has_page =
-        manifest && (!manifest->subsystems ||
-                     std::ranges::find(*manifest->subsystems, page) != manifest->subsystems->end());
-    const bool needed = has_page && content.gives_system_view() && content.system_view().picture;
-    const std::string folder = needed ? content.system_view().picture->folder : "systems";
-    for (const auto& one : games::screens::system_picture_names(key))
-        if (const auto held = on.pack.read("pictures/" + folder + "/" + one + ".png");
-            held && *held)
-            return;
-    const auto path = "pictures/" + folder + "/" + key + ".png";
-    if (needed)
+    const auto picture = page_picture_of(on.pack, game, key);
+    if (picture.there)
+        return;
+    if (picture.needed)
         edit.say("The page of " + name +
-                 " has a place for a picture and the pack has none for it. "
-                 "Until it is saved as " +
-                 path +
-                 ", the command starspeed-pack check says that the pack is at fault. The studio "
-                 "makes no picture.");
+                 " has a place for a picture and the pack has none for it. Until it is saved as " +
+                 picture.path +
+                 ", the pack check says that the pack is at fault. The studio makes no picture.");
     else
-        edit.say("The studio makes no picture for its page. To give it one, save it as " + path +
-                 ".");
+        edit.say("The studio makes no picture for its page. To give it one, save it as " +
+                 picture.path + ".");
 }
 
 result add(studio_session& on, const std::string& command, const json& args) {
@@ -362,8 +347,8 @@ result add(studio_session& on, const std::string& command, const json& args) {
     if (const auto ok = edit.append(made.file, "systems", entry); !ok)
         return std::unexpected(ok.error());
     edit.say(name + " is system " + std::to_string(made.index) +
-             " of the cluster. Nobody holds it and nothing can be mined there. Change that with "
-             "system.set and system.set_deposits.");
+             " of the cluster. Nobody holds it and nothing can be mined there until you change "
+             "that.");
     if (like) {
         const auto& from = like->in(*game);
         const auto from_key = in_small_letters(from.key());
@@ -390,13 +375,14 @@ result add(studio_session& on, const std::string& command, const json& args) {
                 return std::unexpected(ok.error());
             else
                 edit.say("Its page has the line of " + from.name +
-                         ". Change it with system.set_words.");
+                         " until you give it one of its own.");
         }
         for (const auto& path : on.pack.files())
             if (path.starts_with("bodies/") && path.ends_with(".json") &&
                 has_layout_of(on.pack, path, from_key))
                 edit.say("Where the bodies of " + from.name + " stand is changed by " + path +
-                         ", which was not copied. Place those of " + name + " with body.move.");
+                         ", which was not copied. Those of " + name +
+                         " stand where its look puts them until you move them.");
     }
     if (entry.contains("id"))
         edit.say("The pack's files and scripts find it as " + key +
@@ -456,7 +442,8 @@ result rename(studio_session& on, const std::string& command, const json& args) 
                    ", so nothing else in them has to change.");
         if (!prose.empty())
             to.say(
-                "The words listed under still_say still have the old name. They were not changed.");
+                "Some words still have the old name. They are listed with this answer and were not "
+                "changed.");
     });
     if (out && name != system.name)
         (*out)["still_say"] = told(prose);
@@ -507,9 +494,8 @@ result remove(studio_session& on, const std::string& command, const json& args) 
     edit.say(not_looked_for());
     return edit.finish(command, args, game, [&](data_edit& to, const held_game& after) {
         to.say("New games leave out " + system.name +
-               ". It stays in the file, so the other systems keep their numbers. The command "
-               "system.restore system=" +
-               system.name + " brings it back.");
+               ". It stays in the file, so the other systems keep their numbers, and it can be "
+               "brought back.");
         for (const auto& line : journeys_changed(game, after))
             to.say(line);
     });
@@ -534,6 +520,30 @@ result restore(studio_session& on, const std::string& command, const json& args)
 }
 
 } // namespace
+
+page_picture page_picture_of(const project& pack, const held_game& game, const std::string& key) {
+    const auto& content = *game.content;
+    std::vector<std::string_view> modules;
+    for (const auto& module : games::builtin_modules())
+        modules.emplace_back(module.id);
+    const auto manifest = games::pack::read_manifest(*game.files, modules);
+    const auto page = std::string(games::common::owner_of_screen("system_view"));
+    const bool has_page =
+        manifest && (!manifest->subsystems ||
+                     std::ranges::find(*manifest->subsystems, page) != manifest->subsystems->end());
+    page_picture out;
+    out.needed = has_page && content.gives_system_view() && content.system_view().picture;
+    const std::string folder =
+        "pictures/" + (out.needed ? content.system_view().picture->folder : "systems") + "/";
+    out.path = folder + in_small_letters(key) + ".png";
+    for (const auto& one : games::screens::system_picture_names(key))
+        if (const auto held = pack.read(folder + one + ".png"); held && *held) {
+            out.path = folder + one + ".png";
+            out.there = true;
+            break;
+        }
+    return out;
+}
 
 void add_system_list_commands(std::vector<command>& all) {
     static const argument system{"system", type::text, true, "the system's name"};

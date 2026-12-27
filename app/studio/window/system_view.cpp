@@ -146,6 +146,10 @@ void system_view::choose(std::size_t at) {
     if (places_[at].cluster != places_[at_].cluster)
         fit_ = true;
     at_ = at;
+    shown_anew();
+}
+
+void system_view::shown_anew() {
     files_ = json();
     mentions_ = json();
     numbers_checked_ = false;
@@ -192,10 +196,21 @@ void system_view::read() {
         trouble_ = game.error().message;
     }
     at_ = 0;
-    if (was)
-        for (std::size_t i = 0; i < places_.size(); ++i)
-            if (places_[i].cluster == was->cluster && places_[i].index == was->index)
-                at_ = i;
+    const auto again = std::ranges::find_if(places_, [&](const system_place& one) {
+        return was && one.cluster == was->cluster && one.index == was->index;
+    });
+    if (again != places_.end()) {
+        at_ = static_cast<std::size_t>(again - places_.begin());
+    } else {
+        // (It is gone, as after an undo of adding it: another is shown.)
+        fit_ = true;
+        shown_anew();
+    }
+    // (A new system cannot look like one that is gone or taken out.)
+    if (game_ && std::ranges::none_of(places_, [&](const system_place& one) {
+            return !one.in(*game_).retired && one.in(*game_).key() == new_like_;
+        }))
+        new_like_.clear();
     if (game_ && (cell_.item < 0 || cell_.item >= static_cast<int>(game_->data().items->size())))
         cell_ = {};
 }
@@ -372,7 +387,7 @@ void system_view::new_system() {
                 new_like_ = key.get<std::string>();
         ImGui::EndCombo();
     }
-    ImGui::BeginDisabled(new_name_.empty());
+    ImGui::BeginDisabled(new_name_.empty() && !adding_);
     if (ImGui::Button(tr(adding_ ? "systems.stop_placing" : "systems.place").c_str(),
                       ImVec2(-1, 0))) {
         if (adding_)
@@ -653,9 +668,10 @@ void system_view::elsewhere(const content::star_system& system) {
                 for (const auto& [name, terms] : doc->items())
                     if (in_small_letters(name).starts_with(key + "."))
                         files_["ports"].push_back(name);
-        const std::string picture = "picture:pictures/systems/" + key + ".png";
-        if (owner_.resources().find(picture))
-            files_["picture"] = picture;
+        const auto picture = page_picture_of(on_.pack, *game_, system.key());
+        files_["picture_path"] = picture.path;
+        if (picture.there && owner_.resources().find("picture:" + picture.path))
+            files_["picture"] = "picture:" + picture.path;
     }
     const auto row = [](const std::string& words, ImU32 ink) {
         const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -682,7 +698,7 @@ void system_view::elsewhere(const content::star_system& system) {
         ImGui::TextUnformatted(one.get<std::string>().c_str());
     heading(tr("systems.picture"));
     if (files_["picture"].is_null())
-        dim(tr("systems.no_picture", {"pictures/systems/" + key + ".png"}));
+        dim(tr("systems.no_picture", {files_["picture_path"].get<std::string>()}));
     else if (row(files_["picture"].get<std::string>().substr(8), resource_colour("picture")))
         owner_.resources().ask_for(files_["picture"].get<std::string>());
 

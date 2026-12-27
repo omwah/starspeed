@@ -233,8 +233,8 @@ result show(studio_session& on, const std::string&, const json& args) {
         ports && *ports && in_small_letters(**ports).find('"' + key + '.') != std::string::npos)
         there("Its docking places", std::string(games::supply::ports_path),
               "Change single numbers with data.set.");
-    if (const auto picture = "pictures/systems/" + key + ".png"; game.files->exists(picture))
-        there("Its picture", picture, "The picture is made in another program.");
+    if (const auto picture = page_picture_of(on.pack, game, key); picture.there)
+        there("Its picture", picture.path, "The picture is made in another program.");
     out["elsewhere"] = std::move(elsewhere);
     return out;
 }
@@ -246,7 +246,7 @@ void say_old_numbers(data_edit& edit, const std::string& system, const std::stri
         has_number(line, was.get<int>()))
         edit.say("The line on " + system + "'s page still has the number " +
                  std::to_string(was.get<int>()) + ", which " + field + " was: \"" + line +
-                 "\" Change the line with system.set_words.");
+                 "\" The line was not changed.");
 }
 
 result set(studio_session& on, const std::string& command, const json& args) {
@@ -327,10 +327,8 @@ result set(studio_session& on, const std::string& command, const json& args) {
         if (holder != system.species && holder > 1 &&
             !after.data().prices.contains(after.species_name(holder)))
             to.say("The " + people_words(after, holder) +
-                   " have no prices in prices.json. Give them some with price.set, for example "
-                   "price.set people=" +
-                   after.species_name(holder) + " item=" + after.data().items->at(0).id +
-                   " sells=2.");
+                   " have no prices in prices.json, so nothing is traded there until you give them "
+                   "some.");
     });
 }
 

@@ -64,10 +64,10 @@ std::vector<std::size_t> system_view::on_chart() const {
 
 content::star_system system_view::as_moved(std::size_t at) const {
     auto out = places_[at].in(*game_);
-    if (moved_ && held_ == at) {
-        out.x = static_cast<std::int16_t>((*moved_)[0]);
-        out.y = static_cast<std::int16_t>((*moved_)[1]);
-        out.z = static_cast<std::int16_t>((*moved_)[2]);
+    if (moved_ && moved_->system == at) {
+        out.x = static_cast<std::int16_t>(moved_->to[0]);
+        out.y = static_cast<std::int16_t>(moved_->to[1]);
+        out.z = static_cast<std::int16_t>(moved_->to[2]);
     }
     return out;
 }
@@ -76,14 +76,14 @@ void system_view::put_moved() {
     by_keys_ = false;
     if (!moved_)
         return;
-    const auto to = *moved_;
-    const auto& was = places_[held_].in(*game_);
+    const auto [system, to] = *moved_;
+    const auto& was = places_[system].in(*game_);
     if (to == std::array<int, 3>{was.x, was.y, was.z}) {
         moved_.reset();
         return;
     }
     fit_ = false; // (the chart stays as it is while things are put in their places)
-    set(naming(places_[held_]), "position", json{to[0], to[1], to[2]});
+    set(naming(places_[system]), "position", json{to[0], to[1], to[2]});
 }
 
 void system_view::put_new(int x, int y) {
@@ -196,9 +196,9 @@ void system_view::chart_keys() {
         return;
     if (io.KeyShift) {
         const auto from = as_moved(at_);
-        held_ = at_;
         by_keys_ = true;
-        moved_ = {held_to(from.x + across), held_to(from.y + down), held_to(from.z + up)};
+        moved_ =
+            moving{at_, {held_to(from.x + across), held_to(from.y + down), held_to(from.z + up)}};
         return;
     }
     const auto& from = places_[at_].in(*game_);
@@ -302,7 +302,7 @@ void system_view::chart_above(ImVec2 size) {
         if (i == at_)
             d->AddCircle(c, r + px(5), colour::cream, 0, px(1.5f));
         std::string name = one.name;
-        if (moved_ && held_ == i)
+        if (moved_ && moved_->system == i)
             name += "   " + std::to_string(one.x) + ", " + std::to_string(one.y) + ", " +
                     std::to_string(one.z);
         words(d,
@@ -336,6 +336,12 @@ void system_view::chart_above(ImVec2 size) {
         middle_[1] += (mouse.y - centre.y) * (1 / was - 1 / scale_);
         fit_ = false;
     }
+    if (pressed && by_keys_) {
+        // (What the keys move is put there first: the pointer takes hold of something else.)
+        put_moved();
+        if (!game_)
+            return;
+    }
     if (pressed && grip_ == grip::none) {
         pressed_at_ = mouse;
         if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
@@ -358,8 +364,10 @@ void system_view::chart_above(ImVec2 size) {
         middle_[0] -= io.MouseDelta.x / scale_;
         middle_[1] -= io.MouseDelta.y / scale_;
     } else if (grip_ == grip::move) {
-        moved_ = {held_to(held_from_[0] + (mouse.x - pressed_at_.x) / scale_),
-                  held_to(held_from_[1] + (mouse.y - pressed_at_.y) / scale_), held_from_[2]};
+        moved_ =
+            moving{held_,
+                   {held_to(held_from_[0] + (mouse.x - pressed_at_.x) / scale_),
+                    held_to(held_from_[1] + (mouse.y - pressed_at_.y) / scale_), held_from_[2]}};
         choose(held_);
         if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             moved_.reset();
@@ -418,6 +426,11 @@ void system_view::chart_side(ImVec2 size) {
     if (hovered && grip_ == grip::none)
         ImGui::SetTooltip("%s", under ? places_[*under].in(*game_).name.c_str()
                                       : tr("systems.side_tip").c_str());
+    if (pressed && by_keys_) {
+        put_moved();
+        if (!game_)
+            return;
+    }
     if (pressed && under && grip_ == grip::none && !adding_) {
         grip_ = grip::height;
         pressed_at_ = mouse;
@@ -428,8 +441,9 @@ void system_view::chart_side(ImVec2 size) {
     if (grip_ != grip::height)
         return;
     if (moved_ || std::abs(mouse.y - pressed_at_.y) > px(4)) {
-        moved_ = {held_from_[0], held_from_[1],
-                  held_to(held_from_[2] - (mouse.y - pressed_at_.y) / side_scale_)};
+        moved_ = moving{held_,
+                        {held_from_[0], held_from_[1],
+                         held_to(held_from_[2] - (mouse.y - pressed_at_.y) / side_scale_)}};
         choose(held_);
     }
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {

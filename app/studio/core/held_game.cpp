@@ -257,7 +257,7 @@ std::string copy_it_first(const held_game& game, const std::string& file) {
            ", so the game uses the program's own copy of that file, and the studio changes only "
            "the pack's files. Copy " +
            file + " from the game whose module the pack runs on (" + game.host->game_module() +
-           ") into the pack's folder, and run the command again.";
+           ") into the pack's folder first.";
 }
 
 std::vector<std::string> what_saves_lack(const held_game& before, const held_game& after) {

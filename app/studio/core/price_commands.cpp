@@ -344,7 +344,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
             for (const auto* const side : {&found->second.sells, &found->second.buys})
                 if (side->change.contains(*item) || side->price.contains(*item))
                     to.say(system.name + " has a price of its own for " + id +
-                           ". The command price.show system=" + system.name + " tells it.");
+                           ", which may be another than this one.");
         }
         say_resale(to, *game, after, *item);
     });
@@ -435,8 +435,7 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
                 to.say(std::string("The change does nothing, because the ") + called +
                        (sells ? " do not sell " : " do not buy ") + id + ". To have it traded at " +
                        name +
-                       ", give the price itself with "
-                       "outright=true.");
+                       ", give it a price of its own there.");
             else if (is != own + by->second)
                 to.say("The price is held to " + std::to_string(is) +
                        ", because a price is from 1 to " + std::to_string(trade::largest_price) +

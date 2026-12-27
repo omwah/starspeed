@@ -42,6 +42,15 @@ std::vector<int> clusters_with_another(const held_game& game, const system_place
 /// The line on the page of the systems with the number `index` (empty: none).
 std::string page_line(const held_game& game, std::size_t index);
 
+/// The picture on a system's page.
+struct page_picture {
+    std::string path;    ///< the one the pack has, else what it would be saved as
+    bool there = false;  ///< whether the pack has it
+    bool needed = false; ///< whether the pack's own page has a place for one
+};
+/// The picture of the system that files call `key`, in the folder the page's layout names.
+page_picture page_picture_of(const project& pack, const held_game& game, const std::string& key);
+
 /// Writes that line, in the second list of them too where the pack has one.
 core::result<void> write_page_line(studio_session& on, data_edit& edit, std::size_t index,
                                    const std::string& line);

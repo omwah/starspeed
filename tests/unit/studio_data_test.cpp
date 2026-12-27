@@ -743,6 +743,8 @@ TEST(StudioSystems, OneIsAddedAtTheEndWithTheLookOfAnother) {
 
     const json answer = run(on, "system.add", args);
     EXPECT_TRUE(says(answer, "far_reach.dock"));
+    EXPECT_TRUE(says(answer, "Games already begun do not get Far Reach."));
+    EXPECT_FALSE(says(answer, "Games already begun take the change too."));
     const json now = run(on, "system.list")["systems"];
     ASSERT_EQ(now.size(), list.size() + 1);
     for (std::size_t i = 0; i < list.size(); ++i)
@@ -1026,12 +1028,31 @@ TEST(StudioSystems, TwoClustersMayHaveOneOfTheSameName) {
     EXPECT_EQ(list[5]["retired"], true);
 }
 
+TEST(StudioSystems, ThePictureIsLookedForInTheFolderThePageNames) {
+    auto on = opened("starspeed_studio_systems_picture_folder");
+    const auto layout = on.pack.dir() / "layouts/system_view.json";
+    auto page = json::parse(slurp(layout));
+    page["picture"]["folder"] = "places";
+    spill(layout, page.dump(2));
+    const auto picture_of = [&](const char* system) {
+        for (const auto& one : run(on, "system.show", {{"system", system}})["elsewhere"])
+            if (one["what"] == "Its picture")
+                return one["file"].get<std::string>();
+        return std::string();
+    };
+    EXPECT_EQ(picture_of("Margin"), "");
+    fs::create_directories(on.pack.dir() / "pictures/places");
+    fs::copy_file(on.pack.dir() / "pictures/systems/margin.png",
+                  on.pack.dir() / "pictures/places/margin.png");
+    EXPECT_EQ(picture_of("Margin"), "pictures/places/margin.png");
+}
+
 TEST(StudioSystems, AddingOneSaysWhereThePackIsAtFaultWithoutItsPicture) {
     const json args{{"name", "Far Reach"}, {"position", {60, 90, 5}}, {"preview", true}};
     auto plain = opened("starspeed_studio_systems_no_picture", small_flight);
-    EXPECT_FALSE(says(run(plain, "system.add", args), "starspeed-pack check"));
+    EXPECT_FALSE(says(run(plain, "system.add", args), "the pack check"));
     auto on = opened("starspeed_studio_systems_picture");
     EXPECT_TRUE(says(run(on, "system.add", args),
-                     "Until it is saved as pictures/systems/far_reach.png, the command "
-                     "starspeed-pack check says that the pack is at fault."));
+                     "Until it is saved as pictures/systems/far_reach.png, the pack "
+                     "check says that the pack is at fault."));
 }

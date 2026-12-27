@@ -2962,6 +2962,109 @@ TEST(StudioSystemsWindow, TheGameIsNotStartedFromASystemAndTheButtonSaysWhy) {
     EXPECT_NE(window.panels->why_not_played(), studio::tr("play.a_system"));
 }
 
+TEST(StudioSystemsWindow, AMoveByTheKeysIsPutBeforeThePointerTakesHoldOfAnother) {
+    for (const bool side : {false, true}) {
+        SCOPED_TRACE(side ? "from the side" : "from above");
+        auto on = laid_out("studio_systems_keys_and_pointer");
+        panels_alone window(on);
+        window.panels->open_system("Margin");
+        auto& shown = *window.panels->systems();
+        const auto at = on_the_chart(window, "Margin");
+        window.rest();
+        window.click(at.x, at.y);
+        const json margin = position_of(on, "Margin"), anvil = position_of(on, "Anvil");
+        window.rest();
+        ImGuiIO& io = ImGui::GetIO();
+        io.AddKeyEvent(ImGuiMod_Shift, true);
+        type_key(window, ImGuiKey_RightArrow);
+        type_key(window, ImGuiKey_RightArrow);
+        const auto other = shown.chart_place("Anvil", side);
+        ASSERT_TRUE(other);
+        window.click(other->x, other->y);
+        io.AddKeyEvent(ImGuiMod_Shift, false);
+        settle(window);
+        EXPECT_EQ(shown.system(), "Anvil");
+        EXPECT_EQ(position_of(on, "Anvil"), anvil);
+        EXPECT_EQ(position_of(on, "Margin"),
+                  (json{margin[0].get<int>() + 2, margin[1], margin[2]}));
+        // (One change, and no other.)
+        window.panels->undo();
+        settle(window);
+        EXPECT_EQ(position_of(on, "Margin"), margin);
+        EXPECT_EQ(position_of(on, "Anvil"), anvil);
+    }
+}
+
+TEST(StudioSystemsWindow, AfterAnAddIsUndoneAnotherIsShownAsIfChosenAndNothingLooksLikeWhatIsGone) {
+    auto on = laid_out("studio_systems_undone");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_system("Harbour");
+    auto& shown = *window.panels->systems();
+    const auto margin = on_the_chart(window, "Margin");
+    const auto listed = answer(on, "system.list")["systems"].size();
+    const auto add = [&](const std::string& name, const std::string& like, float down) {
+        window.rest();
+        shown.place_new(name, like);
+        settle(window);
+        window.click(margin.x + 60, margin.y + down);
+        settle(window);
+        EXPECT_EQ(shown.system(), name) << window.panels->hint();
+    };
+    add("Ebbgate", "Lectern", 40);
+    shown.show(system_tab::bodies);
+    settle(window);
+    shown.bodies().choose("sys.world");
+    shown.layout().lock(false);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(shown.system(), "Harbour");
+    EXPECT_EQ(shown.bodies().chosen(), "");
+    EXPECT_TRUE(shown.layout().locked());
+
+    // What a new one was to look like is gone: the next looks like no other.
+    add("Ebbgate", "Lectern", 40);
+    shown.place_new("Sluice", "Ebbgate");
+    settle(window);
+    EXPECT_EQ(shown.new_like(), "Ebbgate");
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(shown.new_like(), "");
+    window.click(margin.x + 60, margin.y + 40);
+    settle(window);
+    EXPECT_EQ(shown.system(), "Sluice") << window.panels->hint();
+    EXPECT_EQ(answer(on, "system.list")["systems"].size(), listed + 1);
+
+    // The same for one that is taken out.
+    shown.place_new("Weir", "Sluice");
+    settle(window);
+    answer(on, "system.remove", {{"system", "Sluice"}, {"numbers_checked", true}});
+    shown.read();
+    EXPECT_EQ(shown.new_like(), "");
+}
+
+TEST(StudioSystemsWindow, PlusAndMinusLeaveAPriceOfASystemsOwnItsOwn) {
+    auto on = laid_out("studio_systems_outright");
+    answer(on, "price.adjust",
+           {{"system", "Margin"}, {"item", "fore_screen"}, {"sells", 9}, {"outright", true}});
+    panels_alone window(on, 1600, 900);
+    window.panels->open_system("Margin");
+    auto& shown = *window.panels->systems();
+    shown.show(system_tab::goods);
+    settle(window);
+    const auto at = shown.price_place("", "fore_screen", true);
+    ASSERT_TRUE(at);
+    window.rest();
+    window.click(at->x, at->y);
+    type_key(window, ImGuiKey_KeypadAdd);
+    type_key(window, ImGuiKey_KeypadAdd);
+    type_key(window, ImGuiKey_KeypadSubtract);
+    settle(window);
+    EXPECT_EQ(charged(on, "Margin", "fore_screen"), std::pair(json(10), json(6)));
+    // (It does not follow what the people charge.)
+    answer(on, "price.set", {{"people", "vellid"}, {"item", "fore_screen"}, {"sells", 8}});
+    EXPECT_EQ(charged(on, "Margin", "fore_screen"), std::pair(json(10), json(8)));
+}
+
 /// Pictures of the Systems workspace, saved where STARSPEED_STUDIO_STILLS names a folder.
 TEST(StudioSystemsWindow, IsPicturedForApproval) {
     const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
