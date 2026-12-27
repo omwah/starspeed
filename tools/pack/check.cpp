@@ -3860,6 +3860,12 @@ private:
                     "rules/fight_world.json \"world\": \"wide\" (a game without 'fights' may give "
                     "it too)");
             }
+            if (set->light && !files_.exists(games::supply::lighting_path))
+                add(path, "light",
+                    "the scene's strengths do nothing, because the pack does not ask for lighting: "
+                    "give it " +
+                        std::string(games::supply::lighting_path) +
+                        " ({} is the usual look), or take \"light\" out");
             check_set3d(path, *set, data);
         }
         // (Without the game's scripts loaded, what they register is not known.)

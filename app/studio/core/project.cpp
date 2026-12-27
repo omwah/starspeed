@@ -8,6 +8,7 @@
 #include "games/wide/supply/place_encounter_json.h"
 #include "studio/core/held_game.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/looks.h"
 #include "studio/core/made_files.h"
 #include "studio/core/ownership.h"
 #include "studio/core/room_model.h"
@@ -169,9 +170,10 @@ core::result<void> judge(const file_change& change) {
     }
     if (is_data_file(path)) {
         // (Whether the game reads it is judged with the rest of the change.)
-        if (!change.before)
+        // (What asks for lighting and what gives models their lamps are the two it makes.)
+        if (!change.before && path != lighting_file && path != looks_file)
             return refuse("the studio makes no new data file");
-        for (const auto& text : {*change.before, *change.after})
+        for (const auto& text : {change.before.value_or("{}"), *change.after})
             if (const auto read = parse_json(text); !read)
                 return refuse("it cannot be read (" + read.error().message + ")");
         return {};

@@ -38,6 +38,20 @@
       "propertyNames": {"$ref": "#/$defs/name"},
       "additionalProperties": {"$ref": "#/$defs/cockpit"}
     },
+    "light": {
+      "description": "The scene's own lighting, over the pack's content/lighting.json: each key left out is as the pack has it. Per cent, where 100 is the usual look. Nothing without that file.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sun": {"description": "The light of the sun.", "type": "integer", "minimum": 0, "maximum": 200},
+        "shade": {"description": "How dark it is where the sun does not reach.", "type": "integer", "minimum": 0, "maximum": 200},
+        "lamps": {"description": "The light of lamps.", "type": "integer", "minimum": 0, "maximum": 200},
+        "shine": {"description": "How much smooth surfaces catch the light.", "type": "integer", "minimum": 0, "maximum": 200},
+        "particles": {"description": "How many particles there are.", "type": "integer", "minimum": 0, "maximum": 200},
+        "shadow_edge": {"description": "How soft the edges of shadows are at High.", "type": "integer", "minimum": 0, "maximum": 200},
+        "sun_from": {"description": "The way to the sun where the scene shows none (x right, y ahead, z up), not all zero.", "type": "array", "items": {"type": "integer", "minimum": -1000000, "maximum": 1000000}, "minItems": 3, "maxItems": 3}
+      }
+    },
     "boxes": {
       "description": "The scene's words and choice boxes, as layouts/boxes.json gives them (boxes.schema.json), laid over the pack's box by box.",
       "type": "object",

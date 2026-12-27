@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -76,4 +77,28 @@ TEST(lighting_check, a_part_that_shines_is_a_part_of_a_model_and_no_lamp) {
     EXPECT_TRUE(has(found, "'courier': the model has no part 'hull'. The parts of others:courier "
                            "that can shine are: trim."));
     EXPECT_FALSE(has(found, "The parts of ships:courier"));
+}
+
+TEST(lighting_check, a_scenes_own_strengths_need_the_packs_lighting) {
+    const fs::path pack = starspeed::test_files::temp_root() / "lighting_check" / "scene";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", pack,
+             fs::copy_options::recursive);
+    const fs::path set = pack / "scenes/3d/ashgate_hail.json";
+    std::ifstream in(set, std::ios::binary);
+    std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    in.close();
+    const auto told = [&](const std::string& light) {
+        std::string now = text;
+        now.insert(now.find('{') + 1, "\"light\": " + light + ",");
+        std::ofstream(set, std::ios::binary) << now;
+        return check_pack(pack);
+    };
+    EXPECT_FALSE(has(told(R"({"shade": 140, "sun_from": [0, -5, 9]})"), "ashgate_hail.json"));
+    EXPECT_TRUE(has(told(R"({"shade": 201})"), "ashgate_hail.json"));
+    EXPECT_TRUE(has(told(R"({"gloom": 1})"), "gloom"));
+    EXPECT_TRUE(has(told(R"({"sun_from": [0, 0, 0]})"), "not all zero"));
+    fs::remove(pack / "content/lighting.json");
+    EXPECT_TRUE(has(told(R"({"shade": 140})"), "the pack does not ask for lighting"));
 }

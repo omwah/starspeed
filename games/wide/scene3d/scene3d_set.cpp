@@ -208,6 +208,40 @@ public:
         return in_.flag(one, "frozen", out.frozen, where);
     }
 
+    /// The scene's own lighting.
+    bool light(const json& one, supply::scene_light& out, const std::string& where) {
+        if (!one.is_object())
+            return in_.fail(where, "must be an object of strengths in per cent, for example "
+                                   "{\"shade\": 140}");
+        if (!in_.keys(one,
+                      {"sun", "shade", "lamps", "shine", "particles", "shadow_edge", "sun_from"},
+                      where))
+            return false;
+        const std::array<std::pair<const char*, std::optional<int>*>, 6> strengths{
+            {{"sun", &out.sun},
+             {"shade", &out.shade},
+             {"lamps", &out.lamps},
+             {"shine", &out.shine},
+             {"particles", &out.particles},
+             {"shadow_edge", &out.shadow_edge}}};
+        for (const auto& [key, to] : strengths)
+            if (one.contains(key) && !in_.number(one, key, 0, 200, to->emplace(), where))
+                return false;
+        const auto from = one.find("sun_from");
+        if (from == one.end())
+            return true;
+        auto& way = out.sun_from.emplace();
+        bool whole = from->is_array() && from->size() == 3;
+        for (std::size_t k = 0; whole && k < 3; ++k)
+            if ((whole = sequence::whole_between((*from)[k], -1000000, 1000000)))
+                way[k] = (*from)[k].get<int>();
+        if (!whole || way == std::array<int, 3>{})
+            return in_.fail(where, "'sun_from' must be the way to the sun as three whole numbers "
+                                   "from -1000000 to 1000000, not all zero, for example "
+                                   "[-600, -500, 600]");
+        return true;
+    }
+
     bool body(const json& one, body_record& b, const std::string& where) {
         if (!one.is_object())
             return in_.fail(where, "a body is an object");
@@ -531,8 +565,8 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
             return bad();
         }
     if (!in.keys(doc,
-                 {"format", "seed", "sky", "space", "shape", "palette_species", "bodies",
-                  "cameras", "paths", "system", "cockpits", "boxes"},
+                 {"format", "seed", "sky", "space", "shape", "palette_species", "bodies", "cameras",
+                  "paths", "system", "cockpits", "boxes", "light"},
                  ""))
         return bad();
     if (!doc.contains("format")) {
@@ -566,6 +600,12 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
         if (!r.system(*system, read, "system"))
             return bad();
         out.system = std::move(read);
+    }
+    if (const auto light = doc.find("light"); light != doc.end()) {
+        supply::scene_light read;
+        if (!r.light(*light, read, "light"))
+            return bad();
+        out.light = read;
     }
     // (The words and choice boxes: the records of layouts/boxes.json.)
     if (const auto boxes = doc.find("boxes"); boxes != doc.end()) {

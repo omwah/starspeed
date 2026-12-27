@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -68,6 +69,24 @@ struct pack_lighting {
     std::array<int, 3> sun_from{};
     /// The lamps of the models (from `content/model_looks.json`).
     model_lights looks;
+};
+
+/// What one 3D scene has otherwise than its pack's lighting (its set file's `light`): each where
+/// it is given.
+struct scene_light {
+    std::optional<int> sun, shade, lamps, shine, particles, shadow_edge;
+    std::optional<std::array<int, 3>> sun_from;
+    /// Lays it over the pack's.
+    void over(pack_lighting& of) const {
+        of.sun = sun.value_or(of.sun);
+        of.shade = shade.value_or(of.shade);
+        of.lamps = lamps.value_or(of.lamps);
+        of.shine = shine.value_or(of.shine);
+        of.particles = particles.value_or(of.particles);
+        of.shadow_edge = shadow_edge.value_or(of.shadow_edge);
+        of.sun_from = sun_from.value_or(of.sun_from);
+    }
+    friend bool operator==(const scene_light&, const scene_light&) = default;
 };
 
 } // namespace starspeed::games::supply

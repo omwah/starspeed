@@ -295,6 +295,7 @@ and shows its arrival at home as any other arrival.
 | `cockpits` | the cockpits by name, below | none |
 | `paths` | long lists of places by name (2 or more each), for `b:move{path = name}` | none |
 | `system` | the star system the scene is set in, below | none: empty space |
+| `light` | the scene's own [lighting](lighting.md#one-scenes-own) strengths, over the pack's | the pack's |
 | `boxes` | the scene's words and choice boxes by name, as [`layouts/boxes.json`](layouts-boxes.md) has them, over the pack's | the pack's |
 
 A body:

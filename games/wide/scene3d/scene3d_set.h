@@ -8,6 +8,7 @@
 #include "core/layout.h"
 #include "games/common/screens/cinematic_layout.h"
 #include "games/common/supply/body_layout.h"
+#include "games/common/supply/lighting.h"
 #include "games/common/ui/talk_boxes.h"
 
 #include <array>
@@ -236,6 +237,8 @@ struct set_record {
     std::optional<system_record> system; ///< (none: empty space)
     /// The words and choice boxes, over the pack's `layouts/boxes.json` (none: the pack's).
     ui::boxes_layout boxes;
+    /// The scene's own lighting, over the pack's `content/lighting.json` (none: the pack's).
+    std::optional<supply::scene_light> light;
     friend bool operator==(const set_record&, const set_record&) = default;
 };
 

@@ -8,6 +8,7 @@
 #include "studio/core/command_table.h"
 #include "studio/core/held_game.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/looks.h"
 #include "studio/core/ownership.h"
 #include "studio/core/preview.h"
 #include "studio/core/talk.h"
@@ -594,8 +595,28 @@ core::result<void> video_size_is_known(const std::string& size) {
                           "size=1080p.");
 }
 
+/// Takes `lights` of the arguments, which is for a 3D scene.
+core::result<void> take_lights(const json& args, preview_of& what) {
+    if (!args.contains("lights"))
+        return {};
+    what.lights = args["lights"].get<std::string>();
+    if (what.lights != "off" && what.lights != "medium" && what.lights != "high" &&
+        what.lights != "no-card")
+        return refuse("'" + what.lights +
+                      "' is not a way to draw the lighting. The ways are off, medium, high and "
+                      "no-card, which is what a computer without a graphics card draws, for "
+                      "example lights=high.");
+    if (what.room || what.encounter)
+        return refuse("Lighting is for the pictures of a 3D scene only: leave lights out for a "
+                      "room or an encounter.");
+    return {};
+}
+
 result draw(studio_session& on, const json& args) {
-    const auto what = what_to_play(args);
+    auto what = what_to_play(args);
+    if (what)
+        if (auto ok = take_lights(args, *what); !ok)
+            return std::unexpected(ok.error());
     if (!what)
         return std::unexpected(what.error());
     std::vector<std::int64_t> ticks;
@@ -607,7 +628,10 @@ result draw(studio_session& on, const json& args) {
                           ", for example 70 for one second.");
         ticks.push_back(one.get<std::int64_t>());
     }
-    const std::string size = args.contains("size") ? args["size"].get<std::string>() : "";
+    // (Lighting is drawn at a size only.)
+    const std::string size = args.contains("size")  ? args["size"].get<std::string>()
+                             : what->lights.empty() ? ""
+                                                    : "1080p";
     if (!size.empty() && (what->room || what->encounter))
         return refuse("A size is for the pictures of a 3D scene only: leave size out for a room "
                       "or an encounter.");
@@ -628,16 +652,34 @@ result draw(studio_session& on, const json& args) {
         written.push_back(utf8(file));
         pictures.emplace_back(tick, std::move(file));
     }
-    if (auto ok = render(on.pack, on.game, *what, pictures, size); !ok)
-        return std::unexpected(ok.error());
-    return json{{"pictures", written}};
+    const auto by = render(on.pack, on.game, *what, pictures, size);
+    if (!by)
+        return std::unexpected(by.error());
+    json done{{"pictures", written}};
+    if (!by->empty())
+        done["drawn_by"] = *by;
+    if (what->lights.empty())
+        return done;
+    const auto asks = on.pack.read(lighting_file);
+    if (asks && !*asks)
+        done["says"].push_back("The pack does not ask for lighting, so the picture is the same "
+                               "whatever lights is. The command lighting.set values={} asks for "
+                               "it.");
+    else if ((what->lights == "medium" || what->lights == "high") &&
+             !by->starts_with("the graphics card"))
+        done["says"].push_back("The picture was drawn without a graphics card, so it has no "
+                               "lighting, though lights is " +
+                               what->lights + ".");
+    return done;
 }
 
 /// The video `args` ask for, made ready.
 core::result<std::unique_ptr<video_job>> video_asked(studio_session& on, const json& args) {
-    const auto what = what_to_play(args);
+    auto what = what_to_play(args);
     if (!what)
         return std::unexpected(what.error());
+    if (auto ok = take_lights(args, *what); !ok)
+        return std::unexpected(ok.error());
     const std::string size = args.contains("size") ? args["size"].get<std::string>() : "1080p";
     if (auto ok = video_size_is_known(size); !ok)
         return std::unexpected(ok.error());
@@ -770,13 +812,18 @@ const std::vector<command>& commands() {
         drawn.push_back({"size", type::text, false,
                          "a 3D scene only: 720p, 1080p, 1440p or 4k, drawn by the graphics card "
                          "where there is one, with the bodies' edges smoothed"});
+        const argument lights{"lights", type::text, false,
+                              "a 3D scene only: how its lighting is drawn, off, medium, high or "
+                              "no-card (as a computer without a graphics card draws it)"};
+        drawn.push_back(lights);
         std::vector<argument> filmed{{"scene", type::text, true, "the 3D scene's name"}};
         filmed.insert(filmed.end(),
                       {{"out", type::text, true, "the .mp4, .mkv or .mov file"},
                        {"size", type::text, false, "720p, 1080p (the usual), 1440p or 4k"},
                        {"fps", type::whole, false, "frames a second: 30 or 60 (the usual)"},
                        {"args", type::object, false, "what the script is given"},
-                       {"answers", type::list, false, "the answers taken at its choices"}});
+                       {"answers", type::list, false, "the answers taken at its choices"},
+                       lights});
         std::vector<command> made{
             {"describe",
              false,
@@ -987,6 +1034,7 @@ const std::vector<command>& commands() {
         add_price_commands(made);
         add_people_commands(made);
         add_data_commands(made);
+        add_light_commands(made);
         return made;
     }();
     return all;

@@ -1,0 +1,95 @@
+#include "studio/core/looks.h"
+
+#include "games/wide/scene3d/scene3d_set.h"
+#include "games/wide/supply/lighting_json.h"
+#include "games/wide/supply/mesh_content.h"
+
+#include <algorithm>
+
+namespace starspeed::studio {
+
+core::result<games::supply::model_looks> looks_of(const project& pack) {
+    const auto text = pack.read(looks_file);
+    if (!text)
+        return std::unexpected(text.error());
+    if (!*text)
+        return games::supply::model_looks{};
+    return games::supply::read_model_looks_json(**text, looks_file);
+}
+
+std::vector<std::string> models_called(const project& pack, const held_game& game,
+                                       const std::string& name) {
+    const auto colon = name.find(':');
+    const auto mesh = colon == std::string::npos ? name : name.substr(colon + 1);
+    constexpr std::string_view folder = "models/", ending = ".json";
+    std::vector<std::string> out;
+    for (const auto& path : pack.files()) {
+        if (!path.starts_with(folder) || !path.ends_with(ending) ||
+            path.find('/', folder.size()) != std::string::npos)
+            continue;
+        const auto set = path.substr(folder.size(), path.size() - folder.size() - ending.size());
+        if (colon != std::string::npos && set != name.substr(0, colon))
+            continue;
+        for (const auto& [entry, radius] : game.content->mesh_names(set))
+            if (entry == mesh || name.empty())
+                out.push_back(set + ":" + entry);
+    }
+    return out;
+}
+
+core::result<model_shape> shape_of(const held_game& game, const std::string& model) {
+    const auto colon = model.find(':');
+    const auto set = model.substr(0, colon);
+    const auto meshes = game.content->meshes(set);
+    if (!meshes)
+        return std::unexpected(meshes.error());
+    if (*meshes && colon != std::string::npos)
+        for (const auto& one : (*meshes)->models) {
+            if (one.name != model.substr(colon + 1))
+                continue;
+            model_shape out;
+            out.radius = one.radius;
+            for (const auto& mesh : one.model.meshes) {
+                const bool lamp = std::ranges::any_of(mesh.emissive, [](float c) { return c > 0; });
+                if (!mesh.material.empty() &&
+                    std::ranges::none_of(out.parts, [&](const model_part& part) {
+                        return part.name == mesh.material;
+                    }))
+                    out.parts.push_back({mesh.material, lamp});
+                // (The file has x to the right, y up and z astern.)
+                const auto at = [&](std::uint32_t index) {
+                    const auto& p = mesh.positions[index];
+                    return std::array<float, 3>{p[0] * one.scale, -p[2] * one.scale,
+                                                p[1] * one.scale};
+                };
+                for (std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3)
+                    out.faces.push_back(
+                        {at(mesh.indices[i]), at(mesh.indices[i + 1]), at(mesh.indices[i + 2])});
+            }
+            return out;
+        }
+    return core::fail(core::errc::not_found, "The pack has no model named " + model + ".");
+}
+
+std::vector<std::pair<std::string, std::string>> bodies_of_scene(const project& pack,
+                                                                 const std::string& scene) {
+    std::vector<std::pair<std::string, std::string>> out;
+    const auto path = games::scene3d::set_path(scene);
+    if (const auto text = pack.read(path); text && *text)
+        if (const auto set = games::scene3d::read_set(**text, path))
+            for (const auto& body : set->bodies)
+                out.emplace_back(body.id, body.set + ":" + body.entry);
+    return out;
+}
+
+std::vector<std::string> scenes_with_sets(const project& pack) {
+    constexpr std::string_view folder = "scenes/3d/", ending = ".json";
+    std::vector<std::string> out;
+    for (const auto& path : pack.files())
+        if (path.starts_with(folder) && path.ends_with(ending) &&
+            path.find('/', folder.size()) == std::string::npos)
+            out.push_back(path.substr(folder.size(), path.size() - folder.size() - ending.size()));
+    return out;
+}
+
+} // namespace starspeed::studio

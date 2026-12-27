@@ -60,6 +60,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `system.list`, `system.show` and the others | the [star systems](#star-systems) |
 | `price.show`, `price.set`, `price.adjust` | the [prices](#prices) |
 | `people.show`, `people.set`, `journey.show`, `journey.set` | the [peoples and whom a journey meets](#peoples-and-journeys) |
+| `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
 | `data.fields`, `data.get`, `data.set` | [any value](#any-value-of-a-data-file) of a data file |
 | `scene.video` | a [video](scenes-3d.md#making-a-video-of-a-scene) of a 3D scene with its sound: `scene=`, `out=`, `size=`, `fps=`, `args=`, `answers=` (needs FFmpeg) |
 | `scene.video_start`, `scene.video_status`, `scene.video_stop` | the same video started and left to be made, in a studio that stays open (`agent`, `session`): `start` takes what `scene.video` takes and answers with a `job` number; `status job=` says `making`, `done`, `failed` or `stopped`; `stop job=` gives it up. The videos end with the studio |
@@ -67,7 +68,8 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 
 The pictures and the log are made by `starspeed` itself (the one beside `starspeed-studio`, or `--game`), with no
 window, the random seed 1 and settings of its own, so the same scene gives the same picture. `render` of a 3D scene
-takes `size=720p`, `1080p`, `1440p` or `4k` for a larger picture, drawn by the graphics card where there is one. A
+takes `size=720p`, `1080p`, `1440p` or `4k` for a larger picture, drawn by the graphics card where there is one, and
+`lights=` for [how its lighting is drawn](#lighting); the answer's `drawn_by` says what drew it. A
 video is made with the player's own settings, so that it sounds as the game does for them.
 
 ## What it writes and what it leaves alone
@@ -287,6 +289,38 @@ A pack whose own tools write some of its files says so in `tools/made_files.json
 `#lights` is only that key of the file). `reads` are the files it makes them from: after a change to one of them the
 answer names the tool to run again. The file is not needed, and the game does not read it.
 
+## Lighting
+
+The [lighting](lighting.md) of a pack: `content/lighting.json`, `content/model_looks.json`, and the `light` of a
+scene's set file.
+
+| Command | What it does |
+|---|---|
+| `lighting.show` | how strong the pack's lighting is; with `scene=S`, the scene's: each strength, whether it is the scene's own, and which lights its bodies have |
+| `lighting.set values={...}` | sets `sun`, `shade`, `lamps`, `shine`, `particles`, `shadow_edge` (per cent), `sun_from` and `own_light` of the pack; with `scene=S`, the scene's own (all but `own_light`). `null` takes one away: the scene then has the pack's |
+| `light.list` | the models with lights; with `model=M`, its lights and the scenes that have a body of it |
+| `light.add model=M light={...}` | puts a light on the model. Only `at` is needed; the light is then warm white, reaches as far as the model is large and is named by its number |
+| `light.set model=M id=I values={...}` | changes one; `null` takes a key away |
+| `light.remove model=M id=I` | takes one off; refused while a scene's script names it |
+| `shine.list model=M` | the model's parts and how much each shines |
+| `shine.set model=M part=P shine=N` | sets it, 0 (dull) to 100 |
+
+```
+starspeed-studio my-pack lighting.set values={}
+starspeed-studio my-pack light.add model=tug light='{"id": "work", "at": [0, 548, 60], "reach": 900, "cone": 40, "facing": [0, 1, 0]}'
+starspeed-studio my-pack lighting.set scene=fly_by values='{"shade": 140}'
+starspeed-studio my-pack render scene=fly_by tick=60 lights=high out=lit.png
+```
+
+A light belongs to the model, so it shows in every scene with a body of it, and the answer names those scenes. A model
+is named as `tug`, or as `ships:tug` where sets have different models of the name. The two files under `content/` are
+made by the first change that needs them, if the pack's `game.toml` says `format = 8`. Every change takes
+`preview=true`.
+
+`lights=` of `render` and `scene.video` is `off`, `medium`, `high` or `no-card`, which is what a computer without a
+graphics card draws. The picture is 1080p unless `size` says otherwise. Without a graphics card there is no lighting to
+draw, and the answer says so.
+
 ## A scene of the studio's own
 
 `scene.copy scene=ashgate_hail to=quiet_hail` copies the set file and writes `scripts/studio/quiet_hail.lua`,
@@ -327,6 +361,7 @@ The kinds of clip, each with `at` (its beat) and what follows:
 | `fade` | `fade` (`"out"` or `"in"`), `to` (`"black"` or `"white"`), `beats` |
 | `values` | `cockpit` and `values` (the readings of `s.readings`), or `body` and `values` (`lights`, and `shown`: false hides the body, true shows it); with `beats` the numbers go to their new values over that time |
 | `glow` | `body`, `level`, `beats` (to go to it over a time) |
+| `light` | `body`, `light` (one of its model's lights), `level` (0 to 100), `fade_in`, `beats`, `fade_out`: goes to the level over `fade_in`; with `beats` it goes back to what it was, over `fade_out`, by the clip's end, and without it stays |
 | `drive` | `level`, `beats`, `ease`, `along` |
 | `blow` | `body`, `weapon`, `result`, `from`, `damage` |
 | `blast` | `body` |
@@ -367,7 +402,7 @@ inspector: **Cut off at beat** says where the clip ends and **Movement takes** h
 a clip has a torn amber end on the playlist. A glow or a drive set at once (no
 `beats`) may start at the same beat as one that changes it over a time: it is what that one changes from.
 
-A body cannot make two movements at once, nor the camera, nor two tunes play, two lines of words be up or two fades run. At a choice
+A body cannot make two movements at once, nor the camera, nor one light, nor two tunes play, two lines of words be up or two fades run. At a choice
 the timeline holds until it is answered, and every later clip comes that much later; what was chosen is told to the
 pack's script by `scene3d_choice`. In the window the default answer is taken unless answers are given; `render` and
 `scene.log` wait at a choice with no `timeout` unless they are given `answers=[1]`. A compass may name a system given to the scene:

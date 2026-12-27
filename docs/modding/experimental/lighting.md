@@ -24,6 +24,17 @@ that the sun does not light it:
 {"shade": 80, "own_light": ["ships:far_world"]}
 ```
 
+## One scene's own
+
+A 3D scene's set file may have other strengths than the pack, in its `light`. What it leaves out is as the pack has it:
+
+```json
+{"format": 1, "light": {"shade": 140, "lamps": 120, "sun_from": [-600, -500, 600]}, "bodies": []}
+```
+
+It takes `sun`, `shade`, `lamps`, `shine`, `particles`, `shadow_edge` (0 to 200 per cent) and `sun_from`, and does
+nothing in a pack without `content/lighting.json`.
+
 ## Shade
 
 `shade` in `content/lighting.json` says how dark it is where the sun does not reach, 0 to 200. At 100, the usual look,
@@ -51,7 +62,7 @@ What is nearer to a lamp than one and a half times its `halo`, or than a 200th o
 units for a `reach` of 2400), throws no shadow in its light, so a lamp may sit in a housing: keep the `halo` as large as
 the housing, or put the lamp just in front of it. On a colour run the sun takes the run's steps and a lamp's light
 blends between them, with no edge. `halo` draws a glowing bead of that radius at the lamp. A script turns a lamp down or
-up with `b:light(id, level)` (see [3D scenes](scenes-3d.md)).
+up with `b:light(id, level)`, and a timeline with a `light` clip (see [3D scenes](scenes-3d.md)).
 
 In a lit 3D scene these also shine by themselves: a drive's flame, shots in flight, the flash of a blow and a blast.
 One body is lit by 6 lamps at most at Medium and 8 at High, the strongest first, out of 32 in a picture. Worlds and
@@ -91,6 +102,8 @@ without a window by `--shot` is drawn by the processor and shows no lighting; `-
 the graphics card.
 
 ## Trying it
+
+[The studio](studio.md#lighting) sets all of this by commands or with the mouse, and draws a scene at each setting.
 
 `packs/examples/small-flight` asks for lighting. Its courier has a deck light and a hull that shines:
 

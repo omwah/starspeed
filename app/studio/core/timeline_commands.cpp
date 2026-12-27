@@ -5,6 +5,7 @@
 #include "core/sha256.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/command_table.h"
+#include "studio/core/looks.h"
 #include "studio/core/movements.h"
 #include "studio/core/ownership.h"
 #include "studio/core/timeline_script.h"
@@ -122,6 +123,7 @@ struct world {
     s3::set_record set;
     json movements;
     std::vector<std::pair<std::string, bool>> cues;
+    games::supply::model_looks looks;
     double length = 0;
 };
 
@@ -276,6 +278,11 @@ void settle_times(json& timeline) {
     }
 }
 
+/// Whether `a` is an earlier time than `b`, and not the same one.
+bool before(double a, double b) {
+    return a < b && !same_beat(a, b);
+}
+
 /// The end of the words that refuse a time.
 constexpr const char* how_timed = "to a quarter of a beat or to a whole tick of the game's clock "
                                   "(70 a second) at the scene's tempo";
@@ -294,6 +301,7 @@ const std::vector<std::string>* keys_of_kind(const std::string& kind) {
         {"fade", {"beats", "fade", "to"}},
         {"values", {"beats", "cockpit", "body", "values"}},
         {"glow", {"beats", "body", "level"}},
+        {"light", {"beats", "body", "light", "level", "fade_in", "fade_out"}},
         {"end", {}},
         {"drive", {"beats", "level", "ease", "along"}},
         {"blow", {"body", "weapon", "result", "from", "damage"}},
@@ -362,10 +370,11 @@ core::result<void> judge_text(const std::string& who, const json& clip, const ch
 /// anything reads them.
 core::result<void> judge_types(const std::string& who, const json& clip) {
     constexpr std::pair<const char*, const char*> texts[] = {
-        {"kind", "move"},      {"pattern", "leave"}, {"body", "tug"},
-        {"movement", "starspeed.fly_to"},           {"camera", "wide"},
-        {"cockpit", "seat"},   {"cue", "music.title"}, {"from", "tug"},
-        {"along", "tug"}};
+        {"kind", "move"},       {"pattern", "leave"},
+        {"body", "tug"},        {"movement", "starspeed.fly_to"},
+        {"camera", "wide"},     {"cockpit", "seat"},
+        {"cue", "music.title"}, {"from", "tug"},
+        {"along", "tug"},       {"light", "work"}};
     for (const auto& [key, example] : texts)
         if (clip.contains(key) && !clip[key].is_string())
             return refuse(who + ": '" + key + "' must be text, for example \"" + key + "\": \"" +
@@ -477,6 +486,36 @@ core::result<void> judge_values(const world& w, const std::string& who, const js
     return {};
 }
 
+/// The lamp a "light" clip is for, how bright it is to be, and its fades.
+core::result<void> judge_lamp(const world& w, const std::string& who, const json& clip,
+                              double beats) {
+    const std::string body = clip.value("body", std::string());
+    const auto found =
+        std::ranges::find_if(w.set.bodies, [&](const auto& b) { return b.id == body; });
+    if (found == w.set.bodies.end())
+        return refuse(who + ": the scene has no body named '" + body + "' with lights. It has " +
+                      ids_of_bodies(w) + ".");
+    const std::string model = found->set + ":" + found->entry;
+    const auto* const lamps = games::supply::look_of(w.looks.lamps, model);
+    if (!lamps || lamps->empty())
+        return refuse(who + ": the body '" + body + "' has no lights, because its model " + model +
+                      " has none. The command light.add puts one on the model.");
+    const std::string light = clip.value("light", std::string());
+    std::string have;
+    for (const auto& lamp : *lamps)
+        have += (have.empty() ? "" : ", ") + lamp.id;
+    if (std::ranges::none_of(*lamps, [&](const auto& lamp) { return lamp.id == light; }))
+        return refuse(who + ": the body '" + body + "' has no light named '" + light +
+                      "'. Its lights are " + have + ".");
+    if (auto ok = judge_whole(who, clip.value("level", json()), "level", 0, 100); !ok)
+        return ok;
+    const double fades = clip.value("fade_in", 0.0) + clip.value("fade_out", 0.0);
+    if (clip.contains("beats") ? before(beats, fades) : clip.contains("fade_out"))
+        return refuse(who + ": its fades must fit in 'beats', and a fade out needs 'beats', "
+                            "which says when the light is again as it was before.");
+    return {};
+}
+
 /// The longest name and note of a clip, in letters.
 constexpr std::size_t most_title = 60, most_note = 500;
 
@@ -542,8 +581,8 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
     if (!keys || (inside && kind == "pattern"))
         return refuse(who + ": '" + kind +
                       "' is not a kind of clip here. The kinds are move, camera, camera_move, "
-                      "cockpit, sound, music, words, choice, fade, values, glow, drive, blow, "
-                      "blast, shake, end and, "
+                      "cockpit, sound, music, words, choice, fade, values, glow, light, drive, "
+                      "blow, blast, shake, end and, "
                       "outside a pattern, pattern.");
     for (const auto& [key, value] : clip.items())
         if (key != "id" && key != "at" && key != "kind" && key != "title" && key != "note" &&
@@ -674,6 +713,8 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
             return ok;
         return judge_whole(who, clip.value("level", json()), "level", 0, 100);
     }
+    if (kind == "light")
+        return judge_lamp(w, who, clip, beats);
     if (kind == "drive") {
         if (auto ok = judge_word(who, clip, "ease", {"linear", "in", "out", "in_out"}); !ok)
             return ok;
@@ -742,11 +783,6 @@ std::vector<json> expanded(const json& timeline) {
     return out;
 }
 
-/// Whether `a` is an earlier time than `b`, and not the same one.
-bool before(double a, double b) {
-    return a < b && !same_beat(a, b);
-}
-
 /// Nothing does two things at once: a body two movements, the music two tunes, two cuts at once.
 core::result<void> judge_overlaps(const json& timeline) {
     const auto clips = expanded(timeline);
@@ -779,7 +815,12 @@ core::result<void> judge_overlaps(const json& timeline) {
             if (kind_of(b) != kind || exclusive(a, b))
                 continue;
             const double from = a["at"].get<double>(), other = b["at"].get<double>();
-            const double to = from + a.value("beats", 0.0), end = other + b.value("beats", 0.0);
+            // (A light that stays as the clip sets it changes for its fade alone.)
+            const auto lasts = [&](const json& c) {
+                return kind == "light" && !c.contains("beats") ? c.value("fade_in", 0.0)
+                                                               : c.value("beats", 0.0);
+            };
+            const double to = from + lasts(a), end = other + lasts(b);
             const bool across = before(from, end) && before(other, to),
                        together = same_beat(from, other);
             // (A glow or a drive set at once is what one that starts with it changes from.)
@@ -799,6 +840,10 @@ core::result<void> judge_overlaps(const json& timeline) {
                 why = "the picture would make two fades";
             else if (kind == "glow" && a["body"] == b["body"] && !begins && (across || together))
                 why = "the body '" + a["body"].get<std::string>() + "' would have two glows";
+            else if (kind == "light" && a["body"] == b["body"] && a["light"] == b["light"] &&
+                     (across || together))
+                why = "the light '" + a["light"].get<std::string>() + "' of the body '" +
+                      a["body"].get<std::string>() + "' would do two things";
             else if (kind == "drive" && !begins && (across || together))
                 why = "the drive would do two things";
             if (!why.empty())
@@ -835,6 +880,10 @@ core::result<world> world_of(const project& pack, const std::string& scene) {
     if (!cues)
         return std::unexpected(cues.error());
     w.cues = std::move(*cues);
+    auto looks = looks_of(pack);
+    if (!looks)
+        return std::unexpected(looks.error());
+    w.looks = std::move(*looks);
     return w;
 }
 
@@ -952,11 +1001,11 @@ core::result<std::pair<json*, std::size_t>> find_clip(json& timeline, std::int64
 json tidy(const json& clip) {
     json out = json::object();
     for (const char* key :
-         {"id",      "at",       "beats",    "over",   "kind",   "title",   "note",    "when",
-          "body",    "movement", "version",  "params", "camera", "blend",   "cockpit", "hud",
-          "cue",     "fade_in",  "fade_out", "row",    "text",   "speaker", "words",   "answers",
-          "default", "name",     "timeout",  "fade",   "to",     "values",  "level",   "ease",
-          "along",   "weapon",   "result",   "from",   "damage", "amount",  "pattern"})
+         {"id",      "at",       "beats",   "over",     "kind",   "title",  "note",    "when",
+          "body",    "movement", "version", "params",   "camera", "blend",  "cockpit", "hud",
+          "cue",     "light",    "fade_in", "fade_out", "row",    "text",   "speaker", "words",
+          "answers", "default",  "name",    "timeout",  "fade",   "to",     "values",  "level",
+          "ease",    "along",    "weapon",  "result",   "from",   "damage", "amount",  "pattern"})
         if (clip.contains(key) && !clip[key].is_null()) {
             const json& v = clip[key];
             const std::string_view name = key;

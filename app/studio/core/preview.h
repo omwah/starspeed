@@ -23,16 +23,19 @@ struct preview_of {
     std::string entry{};      ///< a room: the entry it is entered by (empty: none)
     std::string clicks{};     ///< a room: the places clicked, as `x,y;x,y` (empty: none)
     bool encounter = false;   ///< an encounter of the pack, tried: `name` is its file's
+    /// How the lighting is drawn: off, medium or high, or no-card, what a computer without a
+    /// graphics card draws (empty: as the game chooses). For what is drawn at a size.
+    std::string lights{};
 };
 
 /// Writes the pictures of `what` after each of `ticks` to the files of `ticks`. Changes held are
 /// in a copy of the pack that the game is run on (none held: the pack itself). With `size` (720p,
 /// 1080p, 1440p or 4k; a 3D scene only) they are of that size and drawn by the graphics card
-/// where there is one.
-core::result<void> render(const project& pack, const std::filesystem::path& game,
-                          const preview_of& what,
-                          const std::vector<std::pair<std::int64_t, std::filesystem::path>>& ticks,
-                          const std::string& size = {});
+/// where there is one. The answer is what the game says drew them (empty without `size`).
+core::result<std::string>
+render(const project& pack, const std::filesystem::path& game, const preview_of& what,
+       const std::vector<std::pair<std::int64_t, std::filesystem::path>>& ticks,
+       const std::string& size = {});
 
 /// A video of a 3D scene being made by the game (`starspeed --video`), with its sound. The
 /// sound device is the player's own, as their settings have it.

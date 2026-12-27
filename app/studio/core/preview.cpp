@@ -94,6 +94,10 @@ core::result<std::vector<std::string>> arguments(const project& pack, const scra
             list += (list.empty() ? "" : ",") + std::to_string(answer);
         out.insert(out.end(), {"--answers", list});
     }
+    if (what.lights == "no-card")
+        out.push_back("--renderer=software");
+    else if (!what.lights.empty())
+        out.insert(out.end(), {"--lights", what.lights});
     return out;
 }
 
@@ -105,13 +109,14 @@ std::string last_words(const std::string& printed) {
 
 } // namespace
 
-core::result<void> render(const project& pack, const fs::path& game, const preview_of& what,
-                          const std::vector<std::pair<std::int64_t, fs::path>>& ticks,
-                          const std::string& size) {
+core::result<std::string> render(const project& pack, const fs::path& game, const preview_of& what,
+                                 const std::vector<std::pair<std::int64_t, fs::path>>& ticks,
+                                 const std::string& size) {
     const scratch room;
     const auto given = arguments(pack, room, what);
     if (!given)
         return std::unexpected(given.error());
+    std::string drawn_by;
     for (const auto& [tick, file] : ticks) {
         auto args = *given;
         const fs::path picture = room.dir() / "picture.png";
@@ -137,8 +142,15 @@ core::result<void> render(const project& pack, const fs::path& game, const previ
             return core::fail(core::errc::io,
                               "The studio cannot write " + utf8(file) +
                                   ". Check that its folder exists and can be written to.");
+        constexpr std::string_view by = "drawn by ";
+        if (const auto at = ran->printed.rfind(by); at != std::string::npos) {
+            const auto from = at + by.size(), to = ran->printed.find('\n', from);
+            drawn_by = ran->printed.substr(from, to - from);
+            if (drawn_by.ends_with(')')) // (the bracket the sentence stands in)
+                drawn_by.pop_back();
+        }
     }
-    return {};
+    return drawn_by;
 }
 
 struct video_job::state {

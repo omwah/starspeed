@@ -6,6 +6,7 @@
 //   - only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`,
 //     `words/*.json`), encounters (`encounters/*.json`), systems' layouts (`bodies/*.json`), data
 //     files (`is_data_file` of held_game.h) and scripts are ever written;
+//   - no data file is made but the two of lighting (looks.h);
 //   - a data file is changed only if the game, read whole with the change, takes it;
 //   - a file, or a part of one, that a tool of the pack's writes (made_files.h) is only read;
 //   - an encounter or a layout is written only if the studio wrote it and it is unchanged since;

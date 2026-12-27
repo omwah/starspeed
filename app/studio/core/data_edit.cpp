@@ -69,6 +69,11 @@ core::result<std::string> data_edit::text(const std::string& file) const {
     return now;
 }
 
+void data_edit::make(const std::string& file, std::string text) {
+    note(file, "", nullptr, json::parse(text, nullptr, false));
+    texts_[file] = std::move(text);
+}
+
 json data_edit::value(const std::string& file, const std::string& at) const {
     const auto now = text(file);
     if (!now)
@@ -186,7 +191,9 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     if (!makers)
         return std::unexpected(makers.error());
     for (const auto& [file, now] : texts_) {
-        const auto& was = read_.at(file);
+        // (A file the change makes held nothing.)
+        const auto read = read_.find(file);
+        const std::string was = read == read_.end() ? std::string() : read->second;
         // (The values the command went by are those the game had as it was read.)
         if (const auto seen = before.texts->find(file);
             seen != before.texts->end() && seen->second != was)

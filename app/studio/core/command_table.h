@@ -61,6 +61,9 @@ void add_people_commands(std::vector<command>& all);
 /// Adds the commands of the values of any data file (data_commands.cpp).
 void add_data_commands(std::vector<command>& all);
 
+/// Adds the commands of lighting, lamps and shine (light_commands.cpp).
+void add_light_commands(std::vector<command>& all);
+
 /// Adds the commands of rooms (room_commands.cpp).
 void add_room_commands(std::vector<command>& all);
 

@@ -25,6 +25,8 @@
 --   { at = 8, kind = "values", cockpit = "seat", values = { speed = 40 }, beats = 2 }
 --   { at = 8, kind = "values", body = "tug", values = { lights = 3 } }
 --   { at = 0, beats = 1, kind = "glow", body = "tug", level = 100 }    the drive's burn on a body
+--   { at = 4, beats = 8, kind = "light", body = "tug", light = "work", level = 100, fade_in = 1, fade_out = 1 }
+--                            a lamp of the body's model: at `level` for 8 beats, then as it was before
 --   { at = 0, beats = 4, kind = "drive", level = 100, ease = "out", along = "tug" }   the drive's rush
 --   { at = 2, kind = "blow", body = "tug", weapon = "bolt", result = "hull", from = "foe", damage = 5 }
 --   { at = 3, kind = "blast", body = "foe" }
@@ -44,6 +46,8 @@
 -- elevation = 0, in_sight = true }` (no compass where the scene was given none). At a choice the timeline
 -- holds until it is answered: every later clip comes that much later. A movement may run past the
 -- scene's end, which cuts it off.
+--
+-- A lamp with no `beats` stays at its level from then on. Every lamp shines at 100 until a clip says otherwise.
 --
 -- A sound with no `beats` plays to its end; a tune with none plays on. A pattern is
 -- `patterns.name = { beats = 4, clips = { ... } }`, its clips timed from its own start, and is
@@ -182,7 +186,7 @@ function M.play(s, t, args)
     if changes(a) ~= changes(b) then return changes(a) < changes(b) end
     return (a.id or 0) < (b.id or 0)
   end)
-  local glows, shown, cameras = {}, {}, 0
+  local glows, lamps, shown, cameras = {}, {}, {}, 0
 
   -- Calls `set` with `from`..`to` at each tick from `start` for `ticks` (once, with `to`, for none).
   local function ramp(start, ticks, from, to, set)
@@ -289,6 +293,17 @@ function M.play(s, t, args)
         s.body(clip.body):glow(level)
       end)
       glows[clip.body] = clip.level
+    elseif clip.kind == "light" then
+      local lamp = clip.body .. " " .. clip.light
+      local before = lamps[lamp] or 100
+      local function set(level) s.body(clip.body):light(clip.light, level) end
+      ramp(from, clip.fade_in and tick(clip.at + clip.fade_in) - from or 0, before, clip.level, set)
+      if to then
+        local fade = clip.fade_out and to - tick(clip.at + clip.beats - clip.fade_out) or 0
+        ramp(to - fade, fade, clip.level, before, set)
+      else
+        lamps[lamp] = clip.level
+      end
     elseif clip.kind == "drive" then
       add(from, "move", function()
         s.drive(clip.level, { ticks = to and to - from or 0, ease = clip.ease, along = clip.along })
