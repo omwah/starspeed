@@ -10,7 +10,8 @@ option(STARSPEED_BUILD_TOOLS "Build the inspect and pack tools with the default 
 
 if(MSVC)
   # (/MP: the files of one project are compiled at once, not one after another.)
-  add_compile_options(/W4 /permissive- /MP)
+  # (/bigobj: a large test file has more sections than a plain object file holds.)
+  add_compile_options(/W4 /permissive- /MP /bigobj)
 else()
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
