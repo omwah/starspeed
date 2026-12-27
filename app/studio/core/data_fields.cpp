@@ -69,7 +69,8 @@ json plain(const json& root, const json& part, const json* value) {
                 !root["$defs"].contains(name.substr(slash + 1)))
                 return out;
             next = root["$defs"][name.substr(slash + 1)];
-        } else if (out.contains("oneOf") || out.contains("anyOf") ||
+        } else if (((out.contains("oneOf") || out.contains("anyOf")) &&
+                    !out.contains("properties")) || // (Beside keys, it says which must be given.)
                    (out.contains("type") && out["type"].is_array())) {
             std::vector<json> forms, seen;
             if (out.contains("type") && out["type"].is_array()) {

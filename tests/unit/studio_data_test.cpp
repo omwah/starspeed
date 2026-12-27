@@ -669,6 +669,17 @@ TEST(StudioData, EveryDataFileOfTheGameAndTheExampleHasItsValuesTold) {
     }
 }
 
+TEST(StudioData, AKindOfParticlesHasAllItsValuesTold) {
+    // (Its schema says beside its keys that one of two of them must be given.)
+    const auto fields = studio::data_fields(
+        "content/particles.json",
+        json::parse(slurp(fs::path(STARSPEED_SOURCE_DIR) / small_flight / "content/particles.json")),
+        "wake");
+    for (const char* const key : {"wake/shape", "wake/size", "wake/life", "wake/rate", "wake/burst"})
+        EXPECT_TRUE(std::ranges::any_of(fields, [&](const auto& one) { return one.at == key; }))
+            << key;
+}
+
 TEST(StudioData, AFileTheGameCannotReadIsLeftAlone) {
     auto on = opened("starspeed_studio_data_bad");
     spill(on.pack.dir() / "encounters.json", R"({"clusters": {"1": {"meet": 1}}})");
