@@ -8,7 +8,7 @@ add_library(starspeed_studio_core STATIC
     core/encounter_commands.cpp core/body_commands.cpp
     core/held_game.cpp core/made_files.cpp core/data_edit.cpp core/data_fields.cpp
     core/data_commands.cpp core/system_commands.cpp core/price_commands.cpp core/people_commands.cpp
-    core/looks.cpp core/light_commands.cpp
+    core/looks.cpp core/looks_edit.cpp core/light_commands.cpp core/particles.cpp core/particle_commands.cpp
     core/resources.cpp core/resource_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})

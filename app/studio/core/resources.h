@@ -1,14 +1,15 @@
 #pragma once
-// Everything a pack is made of, as one list: its scenes, models, pictures, sprites, sounds, music,
-// movements, rooms, conversations, encounters, star systems and scripts; what names what; and which
-// of them the person has starred or looked at last (kept beside the undo history, never in the
-// pack).
+// Everything a pack is made of, as one list: its scenes, models, kinds of particles, pictures,
+// sprites, sounds, music, movements, rooms, conversations, encounters, star systems and scripts;
+// what names what; and which of them the person has starred or looked at last (kept beside the undo
+// history, never in the pack).
 
 #include "core/error.h"
 #include "studio/core/project.h"
 
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,7 +20,7 @@ struct studio_session;
 
 /// The kinds of resource, in the order they are listed.
 inline constexpr std::string_view resource_kinds[] = {
-    "scene",    "model", "picture",      "sprite",    "sound",  "music",
+    "scene",    "model", "particle",     "picture",   "sprite", "sound", "music",
     "movement", "room",  "conversation", "encounter", "system", "script"};
 
 struct resource {
@@ -56,6 +57,9 @@ core::result<resource> resource_called(const resource_list& list, const std::str
 std::map<std::string, std::vector<std::string>> uses_of(const project& pack,
                                                         const resource_list& list);
 
+/// The texts a Lua script gives as `key = "TEXT"`, those in comments left out.
+std::set<std::string> lua_values(std::string_view script, const std::string& key);
+
 /// What one person marked of a pack's resources, by their ids.
 struct resource_marks {
     std::vector<std::string> starred;
@@ -74,8 +78,9 @@ struct resource_look {
     int size = 256; ///< the picture's longer side at most, in pixels
     /// Where a model or a star system is seen from: degrees round it (0: from behind) and above it.
     double yaw = 215, down = 22;
-    double away = 1;        ///< how far off, 1 being where all of it is seen
-    std::int64_t tick = -1; ///< a scene's or a movement's moment (-1: one that shows it)
+    double away = 1; ///< how far off, 1 being where all of it is seen
+    std::int64_t tick =
+        -1; ///< a scene's, a movement's or particles' moment (-1: one that shows it)
 };
 
 } // namespace starspeed::studio

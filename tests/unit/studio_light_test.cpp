@@ -335,25 +335,21 @@ TEST(StudioLight, ParticleClipsStandBesideThoseOfLights) {
     const auto add = [&](const json& clip) {
         return run(on, "clip.add", {{"scene", "lamps"}, {"clip", clip}})["id"];
     };
-    const json light = add(
-        {{"at", 0}, {"kind", "light"}, {"body", "courier"}, {"light", "deck"}, {"level", 40}});
-    add({{"at", 0},
-         {"beats", 2},
-         {"kind", "particles"},
-         {"body", "courier"},
-         {"emitter", "valve"},
-         {"level", 80}});
-    const json second{{"at", 1},
-                      {"beats", 2},
-                      {"kind", "particles"},
-                      {"body", "courier"},
-                      {"emitter", "valve"},
-                      {"level", 10}};
+    const json light =
+        add({{"at", 0}, {"kind", "light"}, {"body", "courier"}, {"light", "deck"}, {"level", 40}});
+    const json valve = add({{"at", 0},
+                            {"beats", 2},
+                            {"kind", "particles"},
+                            {"body", "courier"},
+                            {"emitter", "valve"},
+                            {"level", 80}});
+    const json second{{"at", 1},           {"beats", 2},         {"kind", "particles"},
+                      {"body", "courier"}, {"emitter", "valve"}, {"level", 10}};
     refused(on, "clip.add", {{"scene", "lamps"}, {"clip", second}}, "would have two levels");
     const json log = run(on, "scene.log", {{"scene", "lamps"}, {"args", {{"system", 2}}}});
     for (const char* call : {"light courier deck 40", "emit courier valve 80"})
         EXPECT_NE(log["lines"].dump(1).find(call), std::string::npos) << call << log["lines"];
-    // The lamp a scene names is what keeps a body's model; emitters are left as they were written.
+    // A lamp and an emitter a scene names each keep the body's model.
     const json to_buoy{
         {"scene", "lamps"}, {"id", "courier"}, {"values", {{"model", "ships:buoy"}}}};
     refused(on, "scene.set_body", to_buoy, "a clip of the light 'deck'");
@@ -363,6 +359,8 @@ TEST(StudioLight, ParticleClipsStandBesideThoseOfLights) {
     run(on, "shine.set", {{"model", "courier"}, {"part", "hull"}, {"shine", 80}});
     EXPECT_EQ(json::parse(on.pack.read(looks).value().value())["emitters"], emitters);
     EXPECT_FALSE(emitters.empty());
+    refused(on, "scene.set_body", to_buoy, "a clip of the emitter 'valve'");
+    run(on, "clip.remove", {{"scene", "lamps"}, {"id", valve}});
     run(on, "scene.set_body", to_buoy);
     EXPECT_TRUE(run(on, "check")["problems"].empty());
 }

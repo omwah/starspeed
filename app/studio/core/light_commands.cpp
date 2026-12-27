@@ -2,15 +2,11 @@
 // of its models (`light.`) and which of their parts shine (`shine.`): see commands.h. What they
 // write is said in docs/modding/experimental/lighting.md.
 
-#include "games/builtin_modules.h"
-#include "games/wide/pack/pack_game.h"
-#include "games/wide/pack/pack_manifest.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/supply/lighting_json.h"
 #include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
-#include "studio/core/looks.h"
-#include "studio/core/timeline_script.h"
+#include "studio/core/looks_edit.h"
 
 #include <algorithm>
 #include <cctype>
@@ -38,43 +34,6 @@ std::string text_arg(const json& args, const char* key) {
     return args.contains(key) ? args[key].get<std::string>() : std::string();
 }
 
-/// Has `edit` make the file `file` with `text` where the pack has none, which only a pack whose
-/// format has lighting may have.
-core::result<void> made_ready(studio_session& on, const held_game& game, data_edit& edit,
-                              const std::string& file, const char* text) {
-    if (auto ok = on.pack.spelled_so(file); !ok)
-        return ok;
-    const auto there = on.pack.read(file);
-    if (!there)
-        return std::unexpected(there.error());
-    if (*there) {
-        // (What the command goes by was read before.)
-        if (!game.texts->contains(file))
-            return refuse("The studio did not change " + file +
-                          ", because it was made by something else while the command ran. Nothing "
-                          "was written. Run the command again.");
-        edit.made_from(file, **there);
-        return {};
-    }
-    std::vector<std::string_view> modules;
-    for (const auto& module : games::builtin_modules())
-        modules.emplace_back(module.id);
-    const auto manifest = games::pack::read_manifest(*game.files, modules);
-    if (!manifest)
-        return std::unexpected(manifest.error());
-    if (manifest->format < games::pack::lighting_format) {
-        const auto needed = std::to_string(games::pack::lighting_format);
-        return refuse("The pack has no " + file +
-                      ", and the studio did not make one, because the "
-                      "pack's game.toml does not ask for format " +
-                      needed + ", which brought lighting. Write format = " + needed +
-                      " in game.toml, and run the command again. Nothing was written.");
-    }
-    edit.make(file, text);
-    edit.say("The studio makes the new file " + file + ".");
-    return {};
-}
-
 // ---- how strong it is ----------------------------------------------------------------------
 
 /// The set file of the scene `scene`, read by the game's reader.
@@ -93,21 +52,30 @@ core::result<std::pair<std::string, s3::set_record>> scene_set(const project& pa
     return std::pair{*text, std::move(*set)};
 }
 
-/// The lamps of a scene's bodies, each body that has any, and what the game leaves out of them.
+/// The lamps and the emitters of a scene's bodies, each body that has any, and what the game leaves
+/// out of them.
 void tell_lamps(const project& pack, const supply::model_looks& looks, const std::string& scene,
                 json& out) {
-    std::size_t all = 0;
+    std::size_t all = 0, giving = 0;
     json bodies = json::array();
     for (const auto& [id, model] : bodies_of_scene(pack, scene)) {
         const auto* const lamps = supply::look_of(looks.lamps, model);
-        if (!lamps || lamps->empty())
-            continue;
-        all += lamps->size();
-        bodies.push_back({{"body", id}, {"model", model}, {"lights", json::array()}});
-        for (const auto& lamp : *lamps)
-            bodies.back()["lights"].push_back(lamp.id);
-        if (lamps->size() > lamps_a_body_medium)
-            out["says"].push_back("The body '" + id + "' has " + std::to_string(lamps->size()) +
+        const auto* const emitters = supply::look_of(looks.emitters, model);
+        json one{{"body", id}, {"model", model}, {"lights", json::array()}};
+        if (lamps)
+            for (const auto& lamp : *lamps)
+                one["lights"].push_back(lamp.id);
+        one["emitters"] = json::array();
+        if (emitters)
+            for (const auto& emitter : *emitters)
+                one["emitters"].push_back(emitter.id);
+        const std::size_t count = one["lights"].size();
+        all += count;
+        giving += one["emitters"].size();
+        if (count > 0 || !one["emitters"].empty())
+            bodies.push_back(std::move(one));
+        if (count > lamps_a_body_medium)
+            out["says"].push_back("The body '" + id + "' has " + std::to_string(count) +
                                   " lamps. One body is lit by the " +
                                   std::to_string(lamps_a_body_medium) +
                                   " strongest lamps near it at Medium and by the " +
@@ -118,11 +86,12 @@ void tell_lamps(const project& pack, const supply::model_looks& looks, const std
         out["says"].push_back("The bodies of the scene have " + std::to_string(all) +
                               " lamps together. A picture is lit by the " +
                               std::to_string(lamps_a_picture) + " strongest of them.");
+    if (giving > emitters_a_scene)
+        out["says"].push_back("The bodies of the scene have " + std::to_string(giving) +
+                              " emitters together. A scene has " +
+                              std::to_string(emitters_a_scene) +
+                              " at most, so those of the last bodies give nothing off.");
 }
-
-constexpr const char* not_asked =
-    "The pack does not ask for lighting, so its scenes are drawn without it. The command "
-    "lighting.set values={} asks for the usual look.";
 
 result show_lighting(studio_session& on, const std::string&, const json& args) {
     if (const auto ok = on.pack.spelled_so(lighting_file); !ok)
@@ -233,60 +202,6 @@ result set_lighting(studio_session& on, const std::string& command, const json& 
 
 // ---- the lamps of a model ------------------------------------------------------------------
 
-/// A model as a command names it.
-struct chosen_model {
-    std::string entry;               ///< the name the file has its looks under, or is to have
-    std::vector<std::string> models; ///< the models that take them, as <set>:<mesh>
-};
-
-template <class Look>
-core::result<chosen_model> model_named(const project& pack, const held_game& game,
-                                       const std::map<std::string, Look>& looks,
-                                       const std::string& name) {
-    if (models_called(pack, game, name).empty()) {
-        std::string have;
-        const auto all = models_called(pack, game, "");
-        for (std::size_t i = 0; i < all.size() && i < 12; ++i)
-            have += (have.empty() ? "" : ", ") + all[i];
-        return core::fail(core::errc::not_found, "The pack has no model named '" + name +
-                                                     "'. Name a mesh of one of its "
-                                                     "sets, for example model=" +
-                                                     (all.empty() ? "ships:tug" : all.front()) +
-                                                     ". It has " + (have.empty() ? "none" : have) +
-                                                     (all.size() > 12 ? " and more." : "."));
-    }
-    chosen_model out;
-    out.entry = entry_of(looks, name);
-    if (out.entry.empty())
-        out.entry = name;
-    // (A model with an entry of its own takes nothing from the one by the mesh's name alone.)
-    for (const auto& model : models_called(pack, game, out.entry))
-        if (model == out.entry || !looks.contains(model))
-            out.models.push_back(model);
-    return out;
-}
-
-/// The scenes whose set files have a body of one of the models.
-std::vector<std::string> scenes_with(const project& pack, const std::vector<std::string>& models) {
-    std::vector<std::string> out;
-    for (const auto& scene : scenes_with_sets(pack))
-        if (std::ranges::any_of(bodies_of_scene(pack, scene), [&](const auto& body) {
-                return std::ranges::find(models, body.second) != models.end();
-            }))
-            out.push_back(scene);
-    return out;
-}
-
-/// Says what else a change to the model's looks changes.
-void say_who_has_it(data_edit& edit, const project& pack, const chosen_model& model,
-                    const char* what) {
-    const auto scenes = scenes_with(pack, model.models);
-    edit.say(std::string(what) + " belongs to the model " + model.entry +
-             ", so the change shows wherever that model is drawn. " +
-             (scenes.empty() ? "No scene's set file has a body of it."
-                             : "These scenes have a body of it: " + listed(scenes) + "."));
-}
-
 result list_lights(studio_session& on, const std::string&, const json& args) {
     const auto game = read_game(on.pack);
     if (!game)
@@ -353,58 +268,6 @@ core::result<void> known_keys(const json& of) {
     return {};
 }
 
-/// A light a script names, on a body of the model or on one that may be of it.
-struct named_light {
-    std::string path, id;
-    bool of_model; ///< a clip's body is known; a hand-written call is on any body
-};
-
-/// The lights the pack's scripts name on bodies of the models, and in hand-written calls.
-std::vector<named_light> lights_named(const project& pack, const std::vector<std::string>& models) {
-    std::vector<named_light> out;
-    for (const auto& path : pack.files()) {
-        if (!path.ends_with(".lua"))
-            continue;
-        const auto text = pack.read(path);
-        if (!text || !*text)
-            continue;
-        if (const auto timeline = read_timeline_script(**text)) {
-            constexpr std::string_view folder = "scripts/studio/";
-            if (!path.starts_with(folder))
-                continue;
-            const auto bodies =
-                bodies_of_scene(pack, path.substr(folder.size(), path.size() - folder.size() - 4));
-            for (const auto& [body, light] : light_clips(*timeline))
-                if (std::ranges::any_of(bodies, [&](const auto& one) {
-                        return one.first == body &&
-                               std::ranges::find(models, one.second) != models.end();
-                    }))
-                    out.push_back({path, light, true});
-            continue;
-        }
-        constexpr std::string_view call = ":light(";
-        for (auto at = (*text)->find(call); at != std::string::npos;
-             at = (*text)->find(call, at + 1)) {
-            const auto open = (*text)->find_first_not_of(" \t\r\n", at + call.size());
-            if (open == std::string::npos || ((**text)[open] != '"' && (**text)[open] != '\''))
-                continue;
-            if (const auto close = (*text)->find((**text)[open], open + 1);
-                close != std::string::npos)
-                out.push_back({path, (*text)->substr(open + 1, close - open - 1), false});
-        }
-    }
-    return out;
-}
-
-/// The scripts of `named`, each once.
-std::string scripts_of(const std::vector<named_light>& named) {
-    std::vector<std::string> out;
-    for (const auto& one : named)
-        if (std::ranges::find(out, one.path) == out.end())
-            out.push_back(one.path);
-    return listed(out);
-}
-
 result change_light(studio_session& on, const std::string& command, const json& args) {
     const auto game = read_game(on.pack);
     if (!game)
@@ -462,24 +325,8 @@ result change_light(studio_session& on, const std::string& command, const json& 
         done = found == looks->lamps.end() ? edit.set(looks_file, "lamps/" + place_part(entry),
                                                       json{{"lights", json::array({light})}})
                                            : edit.set(looks_file, list + "/-", light);
-        if (count == 0) {
-            // (A body of a model with no lights takes a call for any light as nothing.)
-            auto named = lights_named(on.pack, model->models);
-            std::erase_if(named, [&](const named_light& one) { return one.id == id; });
-            if (!named.empty()) {
-                std::vector<std::string> names;
-                for (const auto& one : named)
-                    if (const auto name = "'" + one.id + "'";
-                        std::ranges::find(names, name) == names.end())
-                        names.push_back(name);
-                edit.say("The model " + entry +
-                         " had no lights, so a script could ask it for any. From now on a script "
-                         "that asks it for a light it has not stops there. These scripts name "
-                         "other lights than '" +
-                         id + "' (" + listed(names) + "): " + scripts_of(named) +
-                         ". Check whether they mean this model.");
-            }
-        }
+        if (count == 0)
+            say_first(edit, on.pack, *model, id, light_words);
         if (count + 1 > lamps_a_body_medium)
             edit.say("The model now has " + std::to_string(count + 1) +
                      " lamps. One body is lit by the " + std::to_string(lamps_a_body_medium) +
@@ -504,31 +351,15 @@ result change_light(studio_session& on, const std::string& command, const json& 
                                            : edit.set(looks_file, *at + "/" + key, value);
             }
         } else {
-            // (A hand-written script is searched for the call, whatever body it is made on: where
-            // another model has a light of the name, that may be the one meant.)
             const bool elsewhere = std::ranges::any_of(looks->lamps, [&](const auto& one) {
                 return one.first != entry && std::ranges::any_of(one.second, [&](const auto& lamp) {
                            return lamp.id == id;
                        });
             });
-            auto sure = lights_named(on.pack, model->models);
-            std::erase_if(sure, [&](const named_light& one) { return one.id != id; });
-            std::vector<named_light> perhaps;
-            if (elsewhere) {
-                std::ranges::copy_if(sure, std::back_inserter(perhaps),
-                                     [](const named_light& one) { return !one.of_model; });
-                std::erase_if(sure, [](const named_light& one) { return !one.of_model; });
-            }
-            if (!sure.empty())
-                return refuse("The light '" + id + "' was not removed, because " +
-                              scripts_of(sure) +
-                              " names it and would then not run. Take the clip or the call out "
-                              "first.");
-            if (!perhaps.empty())
-                edit.say("These scripts name a light '" + id + "': " + scripts_of(perhaps) +
-                         ". Another model has a light of that name too, so the studio cannot tell "
-                         "which model they mean. Check whether they mean " +
-                         entry + ", which no longer has it.");
+            if (const auto ok =
+                    not_named_by_scripts(edit, on.pack, *model, id, elsewhere, light_words);
+                !ok)
+                return std::unexpected(ok.error());
             // (With its last light the model's entry goes too.)
             done = edit.remove(looks_file, looks->lamps.at(entry).size() == 1
                                                ? "lamps/" + place_part(entry)
@@ -659,13 +490,6 @@ result set_shine(studio_session& on, const std::string& command, const json& arg
     return out;
 }
 
-/// The arguments of a change to looks or strengths: no saved game depends on one.
-std::vector<argument> with_preview(std::vector<argument> takes) {
-    takes.push_back(
-        {"preview", type::flag, false, "true: only tell what would change, and change nothing"});
-    return takes;
-}
-
 } // namespace
 
 void add_light_commands(std::vector<command>& all) {
@@ -675,7 +499,7 @@ void add_light_commands(std::vector<command>& all) {
     all.push_back({"lighting.show",
                    false,
                    "how strong the pack's lighting is; with scene, the scene's, which values are "
-                   "its own, and the lights its bodies have",
+                   "its own, and the lights and emitters its bodies have",
                    {{"scene", type::text, false, "a 3D scene's name"}},
                    show_lighting});
     all.push_back(

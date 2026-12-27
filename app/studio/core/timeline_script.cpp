@@ -22,9 +22,9 @@ constexpr int deepest = 32;
 
 bool plain_key(std::string_view key) {
     constexpr std::array<std::string_view, 22> reserved{
-        "and",   "break",  "do",  "else", "elseif", "end",    "false", "for",
-        "function", "goto", "if", "in",   "local",  "nil",    "not",   "or",
-        "repeat", "return", "then", "true", "until", "while"};
+        "and",      "break",  "do",   "else", "elseif", "end",  "false", "for",
+        "function", "goto",   "if",   "in",   "local",  "nil",  "not",   "or",
+        "repeat",   "return", "then", "true", "until",  "while"};
     if (key.empty() || std::isdigit(static_cast<unsigned char>(key[0])) ||
         std::ranges::find(reserved, key) != reserved.end())
         return false;
@@ -259,7 +259,8 @@ std::optional<json> read_timeline_script(std::string_view script) {
     std::string plain(script);
     std::erase(plain, '\r');
     const auto at = plain.find(table_start);
-    if (at == std::string::npos || plain.find("require(\"starspeed.timeline\")") == std::string::npos)
+    if (at == std::string::npos ||
+        plain.find("require(\"starspeed.timeline\")") == std::string::npos)
         return std::nullopt;
     auto read = parse_lua_value(std::string_view(plain).substr(at + table_start.size()));
     if (!read || !read->is_object() || !read->contains("tempo") || !read->contains("beats"))
@@ -285,18 +286,35 @@ std::optional<json> read_timeline_script(std::string_view script) {
     return std::move(out);
 }
 
-std::vector<std::pair<std::string, std::string>> light_clips(const json& timeline) {
+namespace {
+
+/// The body and the text at `key` of every clip of the kind `kind`.
+std::vector<std::pair<std::string, std::string>> clips_naming(const json& timeline,
+                                                              const char* kind, const char* key) {
     std::vector<std::pair<std::string, std::string>> out;
+    const auto text = [](const json& clip, const char* of) {
+        return clip.contains(of) && clip[of].is_string() ? clip[of].get<std::string>()
+                                                         : std::string();
+    };
     const auto look = [&](const json& clips) {
         for (const auto& clip : clips)
-            if (clip.value("kind", std::string()) == "light")
-                out.emplace_back(clip.value("body", std::string()),
-                                 clip.value("light", std::string()));
+            if (clip.is_object() && text(clip, "kind") == kind)
+                out.emplace_back(text(clip, "body"), text(clip, key));
     };
     look(timeline["clips"]);
     for (const auto& [name, pattern] : timeline["patterns"].items())
         look(pattern["clips"]);
     return out;
+}
+
+} // namespace
+
+std::vector<std::pair<std::string, std::string>> light_clips(const json& timeline) {
+    return clips_naming(timeline, "light", "light");
+}
+
+std::vector<std::pair<std::string, std::string>> emitter_clips(const json& timeline) {
+    return clips_naming(timeline, "particles", "emitter");
 }
 
 std::int64_t tick_of_beat(double beats, double tempo) {

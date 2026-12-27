@@ -152,9 +152,10 @@ result preview(studio_session& on, const std::string&, const json& args) {
         return std::unexpected(ok.error());
     if (args.contains("tick")) {
         look.tick = args["tick"].get<std::int64_t>();
-        if (one->kind != "scene" && one->kind != "movement")
-            return refuse("Only a scene and a movement have a tick: leave tick out for " +
-                          one->id() + ".");
+        if (one->kind != "scene" && one->kind != "movement" && one->kind != "particle")
+            return refuse(
+                "Only a scene, a movement and particles have a tick: leave tick out for " +
+                one->id() + ".");
         if (look.tick < 0 || look.tick > 360000)
             return refuse("A tick must be a whole number from 0 to 360000, for example 70 for one "
                           "second.");
@@ -197,8 +198,8 @@ void add_resource_commands(std::vector<command>& all) {
     all.push_back(
         {"resource.list",
          false,
-         "everything the pack has: scenes, models, pictures, sprites, sounds, music, movements, "
-         "rooms, conversations, encounters, star systems and scripts",
+         "everything the pack has: scenes, models, kinds of particles, pictures, sprites, sounds, "
+         "music, movements, rooms, conversations, encounters, star systems and scripts",
          {{"kind", type::text, false, "one kind only, as model or sound"},
           {"find", type::text, false, "only those with this in their name"},
           {"used_by", type::text, false, "only what this one names, as scene:fly_by"},
@@ -213,14 +214,15 @@ void add_resource_commands(std::vector<command>& all) {
         {"resource.preview",
          false,
          "a picture of a resource: a picture or a sprite, a model, a star system, a moment of a "
-         "scene or a movement, a room, a conversation or an encounter as the game draws it, or "
+         "scene or a movement, particles as they fly, a room, a conversation or an encounter as "
+         "the game draws it, or "
          "the shape of a sound",
          {name,
           {"out", type::text, true, "the .png file"},
           {"size", type::whole, false, "the picture's longer side at most, 16 to 2048 (256)"},
           {"yaw", type::any, false, "a model or a star system: degrees round it (215)"},
           {"down", type::any, false, "a model or a star system: degrees above it (22)"},
-          {"tick", type::whole, false, "a scene or a movement: the tick (70 a second)"}},
+          {"tick", type::whole, false, "a scene, a movement or particles: the tick (70 a second)"}},
          preview});
     all.push_back({"resource.star",
                    false,

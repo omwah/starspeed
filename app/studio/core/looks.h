@@ -23,6 +23,8 @@ inline constexpr const char* lighting_file = "content/lighting.json";
 /// strongest are kept.
 inline constexpr std::size_t lamps_a_picture = render::most_lamps, lamps_a_body_medium = 6,
                              lamps_a_body_high = 8;
+/// The emitters a scene has at most: those of the bodies after that give nothing off.
+inline constexpr std::size_t emitters_a_scene = 128;
 
 /// What the pack's looks give, with the changes held (nothing where it has no such file).
 core::result<games::supply::model_looks> looks_of(const project& pack);

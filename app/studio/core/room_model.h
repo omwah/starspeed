@@ -27,6 +27,9 @@ std::string room_script_path(const std::string& name);
 std::optional<std::string> room_made_by(const project& pack, const std::string& path,
                                         std::string_view text);
 
+/// Why the studio does not change the set file at `path`, which `made_by` makes, and what to do.
+std::string why_not_the_studios(const std::string& path, const std::string& made_by);
+
 /// Who registers a room, and what the studio keeps for it.
 struct room_scripts_of {
     /// A script a person wrote that registers the room (empty: none).

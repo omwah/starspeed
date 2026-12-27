@@ -127,6 +127,7 @@ struct world {
     json movements;
     std::vector<std::pair<std::string, bool>> cues;
     games::supply::model_looks looks;
+    std::vector<json> particles_before; ///< the clips of particles the scene's script has now
     double length = 0;
 };
 
@@ -214,8 +215,9 @@ core::result<void> judge_params(const world& w, const std::string& who, const js
         } else if (kind == "body") {
             if (!value.is_string() ||
                 (!has_body(w, value) && !value.get<std::string>().starts_with("sys.")))
-                return refuse(who + ": '" + key + "' must name a body of the scene. The scene has " +
-                              ids_of_bodies(w) + ".");
+                return refuse(who + ": '" + key +
+                              "' must name a body of the scene. The scene has " + ids_of_bodies(w) +
+                              ".");
         } else if (kind == "point") {
             if (!three_whole(value) || !std::ranges::all_of(value, [](const json& n) {
                     const auto at = n.get<std::int64_t>();
@@ -353,8 +355,7 @@ core::result<void> judge_word(const std::string& who, const json& clip, const ch
 
 core::result<void> judge_whole(const std::string& who, const json& value, const std::string& key,
                                std::int64_t least, std::int64_t most) {
-    if (whole(value) && value.get<std::int64_t>() >= least &&
-        value.get<std::int64_t>() <= most)
+    if (whole(value) && value.get<std::int64_t>() >= least && value.get<std::int64_t>() <= most)
         return {};
     return refuse(who + ": '" + key + "' must be a whole number from " + std::to_string(least) +
                   " to " + std::to_string(most) + ".");
@@ -409,8 +410,7 @@ core::result<void> judge_compass(const std::string& who, const json& value) {
                 return wrong("the compass's '" + key + "' must be text of 1 to 200 letters.");
         } else if (key == "bearing" || key == "elevation") {
             const std::int64_t most = key == "bearing" ? 360 : 90;
-            if (!whole(held) || held.get<std::int64_t>() < -most ||
-                held.get<std::int64_t>() > most)
+            if (!whole(held) || held.get<std::int64_t>() < -most || held.get<std::int64_t>() > most)
                 return wrong("the compass's '" + key + "' must be a whole number from " +
                              std::to_string(-most) + " to " + std::to_string(most) + ".");
         } else if (key == "in_sight") {
@@ -520,6 +520,37 @@ core::result<void> judge_lamp(const world& w, const std::string& who, const json
     return {};
 }
 
+/// The emitter a "particles" clip is for, and how strongly it is to run.
+core::result<void> judge_emitter(const world& w, const std::string& who, const json& clip) {
+    // (One that was there before is left: a scene written by hand, or before the studio looked at
+    // these, can then be put right a clip at a time.)
+    if (std::ranges::find(w.particles_before, clip) != w.particles_before.end())
+        return {};
+    const std::string body = clip.value("body", std::string());
+    const auto found =
+        std::ranges::find_if(w.set.bodies, [&](const auto& b) { return b.id == body; });
+    if (found == w.set.bodies.end())
+        return refuse(who + ": the scene has no body named '" + body +
+                      "' that gives particles off. It has " + ids_of_bodies(w) + ".");
+    const std::string model = found->set + ":" + found->entry;
+    const auto* const emitters = games::supply::look_of(w.looks.emitters, model);
+    if (!emitters || emitters->empty())
+        return refuse(who + ": the body '" + body + "' gives no particles off, because its model " +
+                      model + " has no emitters. The command emitter.add puts one on the model.");
+    std::string have;
+    for (const auto& one : *emitters)
+        have += (have.empty() ? "" : ", ") + one.id;
+    if (!clip.contains("emitter") || !clip["emitter"].is_string())
+        return refuse(who + ": 'emitter' must name an emitter of the body's model, for example \"" +
+                      emitters->front().id + "\". The emitters of '" + body + "' are " + have +
+                      ".");
+    const std::string emitter = clip["emitter"].get<std::string>();
+    if (std::ranges::none_of(*emitters, [&](const auto& one) { return one.id == emitter; }))
+        return refuse(who + ": the body '" + body + "' has no emitter named '" + emitter +
+                      "'. Its emitters are " + have + ".");
+    return judge_whole(who, clip.value("level", json()), "level", 0, 100);
+}
+
 /// The longest name and note of a clip, in letters.
 constexpr std::size_t most_title = 60, most_note = 500;
 
@@ -573,11 +604,10 @@ bool exclusive(const json& a, const json& b) {
 }
 
 /// One clip, within `length` beats (`inside`: a pattern's, which holds no pattern).
-core::result<void> judge_clip(const world& w, const json& timeline, const json& clip,
-                              double length, bool inside) {
+core::result<void> judge_clip(const world& w, const json& timeline, const json& clip, double length,
+                              bool inside) {
     const double tempo = timeline["tempo"].get<double>();
-    const std::string who =
-        "Clip " + std::to_string(clip.value("id", std::int64_t{0}));
+    const std::string who = "Clip " + std::to_string(clip.value("id", std::int64_t{0}));
     if (auto ok = judge_types(who, clip); !ok)
         return ok;
     const std::string kind = clip.value("kind", std::string());
@@ -585,9 +615,8 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
     if (!keys || (inside && kind == "pattern"))
         return refuse(who + ": '" + kind +
                       "' is not a kind of clip here. The kinds are move, camera, camera_move, "
-                      "cockpit, sound, music, words, choice, fade, values, glow, light, drive, "
-                      "blow, blast, shake, end and, "
-                      "outside a pattern, pattern.");
+                      "cockpit, sound, music, words, choice, fade, values, glow, light, particles, "
+                      "drive, blow, blast, shake, end and, outside a pattern, pattern.");
     for (const auto& [key, value] : clip.items())
         if (key != "id" && key != "at" && key != "kind" && key != "title" && key != "note" &&
             (key != "when" || kind == "pattern") && std::ranges::find(*keys, key) == keys->end()) {
@@ -719,15 +748,8 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
     }
     if (kind == "light")
         return judge_lamp(w, who, clip, beats);
-    if (kind == "particles") {
-        if (auto ok = judge_body(w, who, clip, "body"); !ok)
-            return ok;
-        if (!clip.contains("emitter") || !clip["emitter"].is_string() ||
-            clip["emitter"].get<std::string>().empty())
-            return refuse(who + ": 'emitter' must name an emitter of the body's model, as its 'id' "
-                                "is in content/model_looks.json, for example \"valve\".");
-        return judge_whole(who, clip.value("level", json()), "level", 0, 100);
-    }
+    if (kind == "particles")
+        return judge_emitter(w, who, clip);
     if (kind == "drive") {
         if (auto ok = judge_word(who, clip, "ease", {"linear", "in", "out", "in_out"}); !ok)
             return ok;
@@ -901,6 +923,17 @@ core::result<world> world_of(const project& pack, const std::string& scene) {
     if (!looks)
         return std::unexpected(looks.error());
     w.looks = std::move(*looks);
+    if (const auto script = pack.read(script_path(scene)); script && *script)
+        if (const auto now = read_timeline_script(**script)) {
+            const auto look = [&](const json& clips) {
+                for (const auto& clip : clips)
+                    if (clip.is_object() && clip.value("kind", json()) == "particles")
+                        w.particles_before.push_back(clip);
+            };
+            look((*now)["clips"]);
+            for (const auto& [name, pattern] : (*now)["patterns"].items())
+                look(pattern["clips"]);
+        }
     return w;
 }
 
@@ -1018,12 +1051,12 @@ core::result<std::pair<json*, std::size_t>> find_clip(json& timeline, std::int64
 json tidy(const json& clip) {
     json out = json::object();
     for (const char* key :
-         {"id",      "at",       "beats",   "over",     "kind",   "title",  "note",    "when",
-          "body",    "movement", "version", "params",   "camera", "blend",  "cockpit", "hud",
-          "cue",     "light",    "fade_in", "fade_out", "row",    "text",   "speaker", "words",
-          "answers", "default",  "name",    "timeout",  "fade",   "to",     "values",  "level",
-          "ease",    "along",    "weapon",  "result",   "from",   "damage", "amount",  "pattern",
-          "emitter"})
+         {"id",      "at",      "beats",    "over",    "kind",    "title",    "note",
+          "when",    "body",    "movement", "version", "params",  "camera",   "blend",
+          "cockpit", "hud",     "cue",      "light",   "fade_in", "fade_out", "row",
+          "text",    "speaker", "words",    "answers", "default", "name",     "timeout",
+          "fade",    "to",      "values",   "level",   "ease",    "along",    "weapon",
+          "result",  "from",    "damage",   "amount",  "pattern", "emitter"})
         if (clip.contains(key) && !clip[key].is_null()) {
             const json& v = clip[key];
             const std::string_view name = key;
@@ -1320,8 +1353,9 @@ result drop(studio_session& on, const std::string& command, const json& args) {
         return std::unexpected(w.error());
     const auto id = next_id(*timeline);
     const std::string body = text_arg(args, "body"), kind = what->kind;
-    if (!body.empty() && (kind != "movement" || what->moves == "camera"))
-        return refuse("Only a movement of a body goes on a body's row: leave 'body' out for " +
+    if (!body.empty() && kind != "particle" && (kind != "movement" || what->moves == "camera"))
+        return refuse("Only a movement of a body and particles go on a body's row: leave 'body' "
+                      "out for " +
                       what->id() + ".");
     if (args.contains("row") && kind != "sound")
         return refuse("Only a sound goes on a row of sounds: leave 'row' out for " + what->id() +
@@ -1419,6 +1453,31 @@ result drop(studio_session& on, const std::string& command, const json& args) {
         clip["version"] = (*movement)["version"];
         clip["params"] =
             first_values(*movement, json::parse(*set_text, nullptr, false, true), body);
+    } else if (kind == "particle") {
+        if (body.empty() || !has_body(*w, body))
+            return refuse((body.empty() ? "Say which body is to give the particles " + what->name +
+                                              " off as 'body', for example body=tug."
+                                        : "The scene has no body named '" + body + "'.") +
+                          " It has " + ids_of_bodies(*w) + ".");
+        const auto found =
+            std::ranges::find_if(w->set.bodies, [&](const auto& b) { return b.id == body; });
+        const std::string model = found->set + ":" + found->entry;
+        const auto* const emitters = games::supply::look_of(w->looks.emitters, model);
+        std::string emitter;
+        if (emitters)
+            for (const auto& one : *emitters)
+                if (emitter.empty() && one.effect == what->name)
+                    emitter = one.id;
+        if (emitter.empty())
+            return refuse("The body '" + body + "' cannot give the particles " + what->name +
+                          " off, because no emitter of its model " + model +
+                          " does. Put one on the model first with emitter.add, or by letting the "
+                          "particles go on its hull in the preview.");
+        // (At once, and until a later clip says otherwise.)
+        clip["kind"] = "particles";
+        clip["body"] = body;
+        clip["emitter"] = emitter;
+        clip["level"] = 100;
     } else if (kind == "model") {
         const auto path = s3::set_path(scene);
         const auto set_text = text_of(on.pack, path);
@@ -1479,8 +1538,8 @@ result drop(studio_session& on, const std::string& command, const json& args) {
         else if (kind == "picture" || kind == "sprite")
             why = " A 3D scene has no clip that shows a picture yet.";
         return refuse("A timeline cannot play " + kind_words(kind) +
-                      ". What can be put on it is a sound, music, a movement or a model, for "
-                      "example name=sound:" +
+                      ". What can be put on it is a sound, music, a movement, a model or "
+                      "particles, for example name=sound:" +
                       example + "." + why);
     }
 
@@ -1734,12 +1793,13 @@ void add_timeline_commands(std::vector<command>& all) {
     all.push_back(
         {"timeline.drop",
          true,
-         "puts a sound, music, a movement or a model of the pack on the timeline at a time; a "
-         "model becomes a new body, first seen then",
+         "puts a sound, music, a movement, a model or particles of the pack on the timeline at a "
+         "time; a model becomes a new body, first seen then, and particles leave an emitter the "
+         "body has",
          {scene,
           {"name", type::text, true, "the resource, as sound:effect.door or model:ships:tug"},
           {"at", type::any, true, "the time, in beats"},
-          {"body", type::text, false, "the body a movement moves"},
+          {"body", type::text, false, "the body a movement moves, or that gives particles off"},
           {"row", type::whole, false, "the row of a sound, 1 to 32 (the first free one)"},
           {"pattern", type::text, false, "the pattern to put it in (the scene itself)"}},
          drop});

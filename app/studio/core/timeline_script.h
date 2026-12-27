@@ -27,6 +27,9 @@ std::optional<nlohmann::ordered_json> read_timeline_script(std::string_view scri
 /// The body and the light each `light` clip of the timeline names, those of its patterns too.
 std::vector<std::pair<std::string, std::string>>
 light_clips(const nlohmann::ordered_json& timeline);
+/// The body and the emitter each `particles` clip names, likewise.
+std::vector<std::pair<std::string, std::string>>
+emitter_clips(const nlohmann::ordered_json& timeline);
 
 /// The tick of the game's clock (70 a second) the beat `beats` falls on at `tempo` beats a minute:
 /// the nearest, as `starspeed.timeline` counts it.

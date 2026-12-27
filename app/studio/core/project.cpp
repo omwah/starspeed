@@ -11,6 +11,7 @@
 #include "studio/core/looks.h"
 #include "studio/core/made_files.h"
 #include "studio/core/ownership.h"
+#include "studio/core/particles.h"
 #include "studio/core/room_model.h"
 #include "studio/core/talk.h"
 #include "vfs/vfs.h"
@@ -171,8 +172,9 @@ core::result<void> judge(const file_change& change) {
     }
     if (is_data_file(path)) {
         // (Whether the game reads it is judged with the rest of the change.)
-        // (What asks for lighting and what gives models their lamps are the two it makes.)
-        if (!change.before && path != lighting_file && path != looks_file)
+        // (What asks for lighting, what gives models their lamps and what particles there are, are
+        // the three it makes.)
+        if (!change.before && path != lighting_file && path != looks_file && path != particles_file)
             return refuse("the studio makes no new data file");
         for (const auto& text : {change.before.value_or("{}"), *change.after})
             if (const auto read = parse_json(text); !read)

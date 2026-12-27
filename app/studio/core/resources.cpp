@@ -2,14 +2,15 @@
 
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/looks.h"
 #include "studio/core/movements.h"
+#include "studio/core/particles.h"
 #include "studio/core/talk.h"
 
 #include <algorithm>
 #include <cctype>
 #include <fstream>
 #include <random>
-#include <set>
 #include <system_error>
 #include <unordered_map>
 #include <unordered_set>
@@ -144,6 +145,13 @@ void add_movements(const project& pack, const std::set<std::string>& files, reso
     }
 }
 
+void add_particles(const project& pack, resource_list& out) {
+    const json doc = doc_of(pack, particles_file);
+    if (doc.is_object())
+        for (const auto& [name, kind] : doc.items())
+            out.all.push_back({"particle", name, name, {particles_file}, 0, {}, {}});
+}
+
 void add_systems(const project& pack, const std::set<std::string>& files, resource_list& out) {
     std::set<std::string> known;
     for (const auto& path : files) {
@@ -161,7 +169,7 @@ void add_systems(const project& pack, const std::set<std::string>& files, resour
 
 // ---- what names what -------------------------------------------------------------------------
 
-/// The texts of one file: each value with the key it is under (Lua's have none).
+/// The texts of one file: each value with the key it is under (Lua's: what is before its `=`).
 struct named_in {
     std::unordered_map<std::string, std::set<std::string>> values;
     bool lua = false;
@@ -180,6 +188,25 @@ void collect(const json& of, const std::string& key, named_in& out) {
         out.values[of.get<std::string>()].insert(key);
 }
 
+/// The name in `NAME = ` right before `at` of a Lua script (empty: something else is there).
+std::string key_before(std::string_view text, std::size_t at) {
+    const auto blank = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
+    const auto back = [&] {
+        while (at > 0 && blank(text[at - 1]))
+            --at;
+    };
+    back();
+    if (at == 0 || text[at - 1] != '=')
+        return {};
+    --at;
+    back();
+    const auto end = at;
+    while (at > 0 &&
+           (std::isalnum(static_cast<unsigned char>(text[at - 1])) || text[at - 1] == '_'))
+        --at;
+    return std::string(text.substr(at, end - at));
+}
+
 /// The texts between quotes of a Lua script, what is said in comments left out.
 void collect_lua(std::string_view text, named_in& out) {
     out.lua = true;
@@ -190,13 +217,14 @@ void collect_lua(std::string_view text, named_in& out) {
         } else if (c == '-' && text.substr(i, 2) == "--") {
             i = std::min(text.find('\n', i), text.size() - 1);
         } else if (c == '"' || c == '\'') {
+            const std::string key = key_before(text, i);
             std::string held;
             for (++i; i < text.size() && text[i] != c && text[i] != '\n'; ++i) {
                 if (text[i] == '\\' && i + 1 < text.size())
                     ++i;
                 held += text[i];
             }
-            out.values[held].insert("");
+            out.values[held].insert(key);
         }
     }
 }
@@ -244,6 +272,10 @@ bool names(const named_in& in, const std::string& path, const resource& what) {
         return !path.starts_with("scenes/2d/") && !path.starts_with("sprites/") &&
                !path.starts_with("dialog/") &&
                (under(inside, a_file) || under(inside + ".png", a_file));
+    }
+    if (what.kind == "particle") {
+        const auto found = in.values.find(what.name);
+        return found != in.values.end() && found->second.contains("effect");
     }
     if (what.kind == "sprite")
         return under(what.name, [&](const std::string& key) {
@@ -350,6 +382,7 @@ resource_list resources_of(studio_session& on) {
         }
     }
     add_models(pack, files, out);
+    add_particles(pack, out);
     for (const auto& path : files)
         if (in_folder(path, "pictures/", ".png") || in_folder(path, "scenes/2d/", ".png"))
             out.all.push_back({"picture", path, leaf(path), {path}, 0, {}, {}});
@@ -466,8 +499,32 @@ std::map<std::string, std::vector<std::string>> uses_of(const project& pack,
                     users.push_back(user);
         }
     }
+    // (The models' looks say which of them gives which particles off.)
+    if (const auto looks = looks_of(pack))
+        for (const auto& [entry, emitters] : looks->emitters)
+            for (const auto& emitter : emitters) {
+                const auto kind = out.find("particle:" + emitter.effect);
+                if (kind == out.end())
+                    continue;
+                auto& users = kind->second;
+                std::erase(users, looks_file);
+                for (const auto& one : list.all)
+                    if (one.kind == "model" && entry_of(looks->emitters, one.name) == entry &&
+                        std::ranges::find(users, one.id()) == users.end())
+                        users.push_back(one.id());
+            }
     for (auto& [id, users] : out)
         std::ranges::sort(users);
+    return out;
+}
+
+std::set<std::string> lua_values(std::string_view script, const std::string& key) {
+    named_in in;
+    collect_lua(script, in);
+    std::set<std::string> out;
+    for (const auto& [value, keys] : in.values)
+        if (keys.contains(key))
+            out.insert(value);
     return out;
 }
 

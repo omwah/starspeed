@@ -168,13 +168,7 @@ core::result<std::string> with_format(std::string text) {
 }
 
 std::string not_the_studios(const room_view& room) {
-    const bool tiled = room.made_by && room.made_by->ends_with(".tmj");
-    return "The studio did not change " + room.path + ", because it is made " +
-           (tiled ? "from the Tiled map " : "by ") + *room.made_by + ". " +
-           (tiled ? "Change it in Tiled and import it again"
-                  : "Change the generator and run it again") +
-           ". Or take this file over with the command room.take_over, which marks it as improved "
-           "so that it is not made again over your changes, or make a copy with room.copy.";
+    return why_not_the_studios(room.path, *room.made_by);
 }
 
 /// `values` laid over the record `one`; a value of null takes its key away.

@@ -174,33 +174,42 @@ std::vector<std::string> names_of_set(const s3::set_record& set) {
     return out;
 }
 
-/// Refuses a change of a set that gives a body a model without a light the scene's timeline names:
-/// the scene would stop at that clip, or play it as nothing where the model has no lights.
-core::result<void> keeps_lights(const project& pack, const s3::set_record& was,
+/// Refuses a change of a set that gives a body a model without a light or an emitter the scene's
+/// timeline names: the scene would stop at that clip, or play it as nothing where the model has
+/// none at all.
+core::result<void> keeps_pieces(const project& pack, const s3::set_record& was,
                                 const s3::set_record& is, const std::string& path,
                                 const std::string& script) {
     const auto timeline = read_timeline_script(script);
     const auto looks = looks_of(pack);
     if (!timeline || !looks)
         return {};
-    const auto has = [&](const std::string& model, const std::string& light) {
-        const auto* const lamps = games::supply::look_of(looks->lamps, model);
-        return lamps && std::ranges::any_of(*lamps, [&](const auto& l) { return l.id == light; });
-    };
     const auto model_in = [](const s3::set_record& set, const std::string& id) {
         const auto found =
             std::ranges::find_if(set.bodies, [&](const auto& b) { return b.id == id; });
         return found == set.bodies.end() ? std::string() : found->set + ":" + found->entry;
     };
-    for (const auto& [body, light] : light_clips(*timeline)) {
-        const auto before = model_in(was, body), after = model_in(is, body);
-        if (before != after && !after.empty() && has(before, light) && !has(after, light))
-            return refuse("The body '" + body + "' was not given the model " + after +
-                          ", because " + path + " has a clip of the light '" + light +
-                          "', which that model has not. Take the clip out first with clip.remove, "
-                          "or put a light of that name on the model with light.add.");
-    }
-    return {};
+    const auto kept = [&](const auto& pieces, const auto& clips, const std::string& one,
+                          const std::string& command) -> core::result<void> {
+        const auto has = [&](const std::string& model, const std::string& id) {
+            const auto* const all = games::supply::look_of(pieces, model);
+            return all && std::ranges::any_of(*all, [&](const auto& p) { return p.id == id; });
+        };
+        for (const auto& [body, id] : clips) {
+            const auto before = model_in(was, body), after = model_in(is, body);
+            if (before != after && !after.empty() && has(before, id) && !has(after, id))
+                return refuse("The body '" + body + "' was not given the model " + after +
+                              ", because " + path + " has a clip of the " + one + " '" + id +
+                              "', which that model has not. Take the clip out first with "
+                              "clip.remove, or put " +
+                              (one == "light" ? "a light" : "an emitter") +
+                              " of that name on the model with " + command + ".");
+        }
+        return {};
+    };
+    if (auto ok = kept(looks->lamps, light_clips(*timeline), "light", "light.add"); !ok)
+        return ok;
+    return kept(looks->emitters, emitter_clips(*timeline), "emitter", "emitter.add");
 }
 
 /// Refused where the set file `file` loses a name that the script of its scene gives, as `change`
@@ -241,7 +250,7 @@ core::result<void> keeps_names(const project& pack, const file_change& file, con
             return refuse("'" + name + "' was not removed, because " + found->second.script +
                           " names it and would then not run. Take the name out of the script "
                           "first.");
-    return keeps_lights(pack, *was, *is, found->second.script, *script);
+    return keeps_pieces(pack, *was, *is, found->second.script, *script);
 }
 
 } // namespace
@@ -1065,6 +1074,7 @@ const std::vector<command>& commands() {
         add_people_commands(made);
         add_data_commands(made);
         add_light_commands(made);
+        add_particle_commands(made);
         add_resource_commands(made);
         return made;
     }();

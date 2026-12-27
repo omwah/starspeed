@@ -193,6 +193,16 @@ std::optional<std::string> room_made_by(const project& pack, const std::string& 
     return std::nullopt;
 }
 
+std::string why_not_the_studios(const std::string& path, const std::string& made_by) {
+    const bool tiled = made_by.ends_with(".tmj");
+    return "The studio did not change " + path + ", because it is made " +
+           (tiled ? "from the Tiled map " : "by ") + made_by + ". " +
+           (tiled ? "Change it in Tiled and import it again"
+                  : "Change the generator and run it again") +
+           ". Or take this file over with the command room.take_over, which marks it as improved "
+           "so that it is not made again over your changes, or make a copy with room.copy.";
+}
+
 core::result<room_scripts_of> scripts_of_room(const project& pack, const std::string& name) {
     room_scripts_of out;
     out.data = json::object();
@@ -217,7 +227,8 @@ core::result<room_scripts_of> scripts_of_room(const project& pack, const std::st
                     "The studio cannot read the room's script " + own +
                         ", because its second line is not '-- data: {...}', so it is no script "
                         "of a room (a scene named room_" +
-                        name + " writes a file of the same name). Move the file away or give it "
+                        name +
+                        " writes a file of the same name). Move the file away or give it "
                         "another name, and the studio writes the room's script again.");
             };
             if (first == std::string::npos ||
