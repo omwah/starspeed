@@ -125,6 +125,14 @@ At most 1000 particles are drawn in a picture at Medium, 4000 at High (where eac
 thin out before those of a burst. One emitter may have 400 alive at once (its `rate` times its `life`). `particles` in
 `content/lighting.json` turns all of them up or down, 0 to 200 per cent. Few and small look best.
 
+A scene has 128 emitters at most: those of the bodies after that give nothing off. A body that a script puts a little
+farther on every tick (`b:place`) leaves a trail as one that moves does; one put more than 256 units away in a tick, or
+now and then, begins a new trail where it is.
+
+A graphics card draws particles over a finished picture of the ships. Where it has to draw the picture a piece at a
+time, with some of it drawn by the processor or with smoothed edges that it cannot add up, the particles are left out:
+the ships could not hide them.
+
 ## The player's choice
 
 Settings, Display, **Lights and particles**: Off, Medium or High (`[video] lights`, or `--lights`). A player who never

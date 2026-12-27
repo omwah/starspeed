@@ -1470,6 +1470,15 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
     return out;
 }
 
+namespace {
+
+/// The most particles in a picture at `level`.
+int most_particles(settings::lights_choice level) {
+    return level == settings::lights_choice::high ? 4000 : 1000;
+}
+
+} // namespace
+
 std::vector<present::view_particle> screen::particles_of_scene(int eye, std::int32_t part) const {
     const auto level = lighting_level();
     if (!emitters_ || level == settings::lights_choice::off)
@@ -1481,7 +1490,8 @@ std::vector<present::view_particle> screen::particles_of_scene(int eye, std::int
     double now = static_cast<double>(scene.shown_tick() + (photo_ ? photo_->stepped : 0));
     if (between_on_ && !photo_ && part >= 0 && part < 65536)
         now += part / 65536.0 - 1;
-    return emitters_->at(now, scene.bodies().fight().world_ref().view_eye_at(eye), density);
+    return emitters_->at(now, scene.bodies().fight().world_ref().view_eye_at(eye), density,
+                         2 * most_particles(level));
 }
 
 std::vector<const present::mesh_model*> screen::beads_of(int slot) {
@@ -1838,7 +1848,7 @@ void screen::draw(ui::screen_context& ctx) {
             view3d.lamp_soft = shadow_softness(*assets_.lighting, high);
             view3d.shine = static_cast<float>(assets_.lighting->shine) / 100.0f;
             view3d.particles = particles_of_scene(from, ctx.sub_tick);
-            view3d.most_particles = high ? 4000 : 1000;
+            view3d.most_particles = most_particles(lit_at);
         }
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {

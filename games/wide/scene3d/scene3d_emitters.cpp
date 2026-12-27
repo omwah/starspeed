@@ -2,7 +2,10 @@
 
 #include "games/wide/scene3d/scene3d_director.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstdlib>
 
 namespace starspeed::games::scene3d {
 
@@ -16,6 +19,11 @@ using vec = present::particle_sources::vec;
 vec units(const wide::vec& v) {
     return {v.x / 256.0, v.y / 256.0, v.z / 256.0};
 }
+
+/// The emitters followed in a scene: those past it, in the order of the bodies, give nothing off.
+constexpr int most_emitters = 128;
+/// The farthest a body put somewhere each tick goes in one (units) and is still moving.
+constexpr double far_step = 256;
 
 /// Fine units in whole ones.
 std::array<float, 3> units(const vec64& v) {
@@ -35,9 +43,11 @@ moment on_body(const wide::vec& body, const wide::mat& turned, const std::array<
     };
     const auto place = turn(at);
     const auto here = units(body);
-    // (The way is made a thousand long first: it may be given as short as [0, 0, 1].)
+    // (The way is made a thousand long first: it may be given as short as may be.)
+    const float length = std::hypot(facing[0], facing[1], facing[2]);
+    const float by = length > 0 ? 1000 / length : 0;
     return {{here[0] + place[0], here[1] + place[1], here[2] + place[2]},
-            turn({facing[0] * 1000, facing[1] * 1000, facing[2] * 1000}),
+            turn({facing[0] * by, facing[1] * by, facing[2] * by}),
             level};
 }
 
@@ -50,25 +60,37 @@ void emitters::note(const director& scene, std::int64_t tick) {
     const auto& bodies = scene.bodies();
     const auto& world = bodies.fight().world_ref();
     decltype(were_) are;
+    int followed = 0;
     for (int slot = 0; slot < bodies.slots(); ++slot) {
         const auto* const on_model = scene.emitters_of(slot);
         if (!on_model || !bodies.shown(slot) || bodies.blast(slot) || bodies.shot(slot))
             continue;
         const auto& b = world.bodies[static_cast<std::size_t>(slot)];
         const auto serial = bodies.serial(slot);
-        are[slot] = {serial, b.at};
-        // (Put somewhere, not moved there.)
         const auto was = were_.find(slot);
         const auto went = bodies.went(slot);
-        const bool elsewhere = was != were_.end() && was->second.first == serial &&
-                               (was->second.second.x != b.at.x || was->second.second.y != b.at.y ||
-                                was->second.second.z != b.at.z);
-        const bool jumped = elsewhere && went.x == 0 && went.y == 0 && went.z == 0;
-        for (const auto& e : *on_model)
+        auto& is = are[slot] = {serial, b.at,
+                                {static_cast<double>(went.x), static_cast<double>(went.y),
+                                 static_cast<double>(went.z)},
+                                false};
+        // (Put somewhere, not moved there: one put a little farther on every tick is moving.)
+        bool jumped = false;
+        if (was != were_.end() && was->second.serial == serial && is.step == vec{}) {
+            const auto from = units(was->second.at), to = units(b.at);
+            is.step = {(to[0] - from[0]) * 256, (to[1] - from[1]) * 256, (to[2] - from[2]) * 256};
+            is.put = is.step != vec{};
+            jumped = is.put &&
+                     (!was->second.put ||
+                      std::hypot(is.step[0], is.step[1], is.step[2]) > far_step * 256);
+        }
+        for (const auto& e : *on_model) {
+            if (followed++ >= most_emitters)
+                break;
             sources_.note(bodies.id_of(slot) + "/" + e.id, e.effect, tick,
                           on_body(b.at, b.facing, e.at, e.facing,
                                   static_cast<float>(scene.emitting(slot, e))),
                           jumped);
+        }
     }
     were_ = std::move(are);
     for (const auto& burst : scene.bursts()) {
@@ -87,21 +109,25 @@ void emitters::note(const director& scene, std::int64_t tick) {
         if (bodies.serial(burst.body) != burst.serial)
             continue;
         const auto& b = world.bodies[static_cast<std::size_t>(burst.body)];
+        // (A body put a little farther on every tick goes as fast as that.)
         const auto went = bodies.went(burst.body);
+        const auto is = were_.find(burst.body);
+        const auto step = is != were_.end()
+                              ? is->second.step
+                              : vec{static_cast<double>(went.x), static_cast<double>(went.y),
+                                    static_cast<double>(went.z)};
         const double a_second = bodies.ticks_per_second() / 256.0;
         sources_.burst(burst.effect, tick,
                        on_body(b.at, b.facing, units(burst.offset), units(burst.facing),
                                static_cast<float>(burst.level)),
-                       {static_cast<double>(went.x) * a_second,
-                        static_cast<double>(went.y) * a_second,
-                        static_cast<double>(went.z) * a_second});
+                       {step[0] * a_second, step[1] * a_second, step[2] * a_second});
     }
     sources_.forget_before(tick);
 }
 
 std::vector<present::view_particle> emitters::at(double now, const wide::vec& eye,
-                                                 double density) const {
-    return sources_.at(now, units(eye), density);
+                                                 double density, int most) const {
+    return sources_.at(now, units(eye), density, most);
 }
 
 } // namespace starspeed::games::scene3d

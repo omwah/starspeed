@@ -604,6 +604,52 @@ TEST(scene3d_between, draws_part_of_the_way_only_what_moved_there_and_puts_it_ba
     EXPECT_EQ(bodies[static_cast<std::size_t>(flies)].at, now);
 }
 
+TEST(scene3d_emitters, a_body_put_a_little_farther_every_tick_leaves_a_trail_and_a_burst_stays_in) {
+    toys::rig rig;
+    director_setup s;
+    s.env = rig.env();
+    s.models = any_model();
+    s.seed = 3;
+    starspeed::games::supply::particle_effect puff;
+    puff.colours = {{200, 200, 200}};
+    puff.life = 1, puff.rate = 50, puff.burst = 30, puff.speed = {100, 100};
+    s.particles["puff"] = puff;
+    starspeed::games::supply::model_emitter leak;
+    leak.id = "leak", leak.effect = "puff", leak.facing = {0, 0, 0.0001f};
+    s.emitters["ships:1"] = {leak};
+    director d(std::move(s));
+    const int slot = *d.bodies().add(body("ship"), any_model(), 0);
+    emitters trails(d);
+    for (int t = 0; t < 200; ++t) {
+        d.bodies().place(slot, fine_place({t * 10, 0, 0}), std::nullopt, d.tick());
+        d.settle();
+        trails.note(d, d.tick());
+        EXPECT_LE(trails.kept(), 3u);
+        d.advance();
+    }
+    // As many as fly at once, each still going as the ship did when it left, and up a little.
+    const auto now = static_cast<double>(d.shown_tick());
+    const auto seen = trails.at(now, {}, 1);
+    EXPECT_NEAR(static_cast<double>(seen.size()), 50, 20);
+    double highest = 0;
+    for (const auto& p : seen) {
+        EXPECT_NEAR(p.at[0], 1990, 30);
+        highest = std::max(highest, p.at[1]);
+    }
+    EXPECT_GT(highest, 60) << "the shortest way it faces is still a way";
+    // A burst past the world's edge is let off at the edge, not round on the other side.
+    particle_burst burst;
+    burst.effect = "puff";
+    burst.at = {std::int64_t{1} << 40, 0, 0};
+    d.burst(burst);
+    d.settle();
+    trails.note(d, d.tick());
+    d.advance();
+    const auto with = trails.at(static_cast<double>(d.shown_tick()) + 1, {}, 1);
+    EXPECT_GT(std::ranges::count_if(with, [](const auto& p) { return p.at[0] > 100000; }), 5);
+    EXPECT_EQ(std::ranges::count_if(with, [](const auto& p) { return p.at[0] < -100000; }), 0);
+}
+
 TEST(scene3d_emitters, follow_their_bodies_and_the_scene_is_the_same_with_them_or_without) {
     // Two scenes alike, the particles of one of them worked out at every tick.
     toys::rig rig;

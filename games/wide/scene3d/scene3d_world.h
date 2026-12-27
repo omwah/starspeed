@@ -261,4 +261,8 @@ private:
 /// A body's place given in whole units, in fine ones.
 vec64 fine_place(const std::array<std::int64_t, 3>& whole);
 
+/// A place held within the world's range on each axis (a curve may go past its points, and a
+/// follower's offset past its leader).
+vec64 held_place(const vec64& v);
+
 } // namespace starspeed::games::scene3d

@@ -83,23 +83,45 @@ void paint_particles(std::span<const gpu_particle> particles, const rect& scisso
     });
 }
 
-void lay_particles(const std::uint8_t* particles, std::uint8_t* rgba, int width, int height) {
-    core::share_work((height + band - 1) / band, [&](int which) {
-        const auto across = static_cast<std::size_t>(width) * 4;
-        const auto to = static_cast<std::size_t>(std::min(height, (which + 1) * band)) * across;
-        for (auto i = static_cast<std::size_t>(which) * band * across; i < to; i += 4) {
-            const auto* over = particles + i;
-            if (over[3] == 0)
-                continue;
-            auto* at = rgba + i;
-            // (What is left of the layer's own share of the pixel under them.)
-            const float under =
-                static_cast<float>(at[3]) * (1 - static_cast<float>(over[3]) / 255) / 255;
-            const float all = static_cast<float>(over[3]) / 255 + under;
-            for (std::size_t c = 0; c < 3; ++c)
-                at[c] = byte_of((static_cast<float>(over[c]) + static_cast<float>(at[c]) * under) /
-                                all);
-            at[3] = byte_of(all * 255);
+rect particles_box(std::span<const gpu_particle> particles, const rect& within) {
+    int left = 0, top = 0, right = 0, bottom = 0;
+    for (const auto& p : particles) {
+        const auto r = reach_of(p, within);
+        if (r.w <= 0 || r.h <= 0)
+            continue;
+        const bool first = right == left;
+        left = first ? r.x : std::min(left, r.x);
+        top = first ? r.y : std::min(top, r.y);
+        right = first ? r.x + r.w : std::max(right, r.x + r.w);
+        bottom = first ? r.y + r.h : std::max(bottom, r.y + r.h);
+    }
+    return {left, top, right - left, bottom - top};
+}
+
+void lay_particles(std::uint8_t* particles, std::uint8_t* rgba, int width, int height,
+                   const rect& box) {
+    const int left = std::clamp(box.x, 0, width), right = std::clamp(box.x + box.w, left, width);
+    const int top = std::clamp(box.y, 0, height),
+              bottom = std::clamp(box.y + box.h, top, height);
+    core::share_work((bottom - top + band - 1) / band, [&](int which) {
+        const int from = top + which * band;
+        for (int y = from; y < std::min(bottom, from + band); ++y) {
+            const auto row = static_cast<std::size_t>(y) * static_cast<std::size_t>(width);
+            auto* over = particles + (row + static_cast<std::size_t>(left)) * 4;
+            auto* at = rgba + (row + static_cast<std::size_t>(left)) * 4;
+            for (int x = left; x < right; ++x, over += 4, at += 4) {
+                if (over[3] == 0)
+                    continue;
+                // (What is left of the layer's own share of the pixel under them.)
+                const float under =
+                    static_cast<float>(at[3]) * (1 - static_cast<float>(over[3]) / 255) / 255;
+                const float all = static_cast<float>(over[3]) / 255 + under;
+                for (std::size_t c = 0; c < 3; ++c)
+                    at[c] = byte_of(
+                        (static_cast<float>(over[c]) + static_cast<float>(at[c]) * under) / all);
+                at[3] = byte_of(all * 255);
+                over[0] = over[1] = over[2] = over[3] = 0;
+            }
         }
     });
 }

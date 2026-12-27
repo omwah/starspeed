@@ -21,6 +21,9 @@ namespace starspeed::games::present {
 
 /// The most particles the processor draws in a picture.
 inline constexpr int software_particles = 300;
+/// The most particles worked out for a picture, unless fewer are asked for: past it each emitter
+/// and burst gives fewer. (Many of them may turn out to be beside the picture.)
+inline constexpr int most_worked_out = 8000;
 
 /// `view`'s particles as marks on the pixels of `target`, farthest first, at most `most` of them
 /// and no more than so much of the picture covered: the steady ones go first, then those of the
@@ -47,9 +50,10 @@ public:
         : effects_(&effects), ticks_(ticks_per_second) {}
 
     /// The emitter `name` (its own in the scene) of the kind `effect`, as it is at `tick`: told
-    /// each tick, one after the other. An emitter not told of at the tick before, or one that has
-    /// `jumped` (its body was put somewhere else at once), begins anew: as if it had been running
-    /// all along where it is now, and what it gave off before flies on.
+    /// each tick, one after the other. One that has `jumped` (its body was put somewhere else at
+    /// once), or was not told of for long, begins anew, and what it gave off before flies on: as if it had been running all along where it is now, or, near where it was last
+    /// told of, as if since then alone. One not told of for a while that is still near (its body
+    /// was hidden) goes on, having given nothing off meanwhile.
     void note(std::string_view name, const std::string& effect, std::int64_t tick,
               const moment& now, bool jumped = false);
     /// A burst of the kind `effect` at `tick`, from `from` and with the velocity `going` (units a
@@ -59,8 +63,13 @@ public:
     void forget_before(std::int64_t tick);
 
     /// The particles in flight at the moment `now` (in ticks, which may be between two), as seen
-    /// from `eye`: `density` times as many as the effects say (at most 4).
-    std::vector<view_particle> at(double now, const vec& eye, double density) const;
+    /// from `eye`: `density` times as many as the effects say (at most 4), and about `most` of
+    /// them at the most.
+    std::vector<view_particle> at(double now, const vec& eye, double density,
+                                  int most = most_worked_out) const;
+
+    /// The runs of emitters kept (each from where one began anew).
+    std::size_t kept() const { return tracks_.size(); }
 
     bool empty() const { return tracks_.empty() && bursts_.empty(); }
 
@@ -69,6 +78,9 @@ private:
         std::uint32_t number = 0; ///< from the emitter's name: what its scatter is made from
         const supply::particle_effect* effect = nullptr;
         std::int64_t first = 0; ///< the tick of the first moment
+        /// It gives nothing off before this tick: another run of the emitter did.
+        std::int64_t since = 0;
+        float strongest = 0; ///< the highest level it has had
         std::deque<moment> moments;
         std::int64_t last() const { return first + static_cast<std::int64_t>(moments.size()) - 1; }
     };

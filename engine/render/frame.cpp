@@ -95,26 +95,37 @@ void paint_pass(const mesh_layer::pass& p, std::uint8_t* rgba, int width, int he
 
 } // namespace
 
-bool mesh_layer::has_particles() const {
-    return std::ranges::any_of(passes_, [](const pass& p) { return !p.particles.empty(); });
-}
-
 void mesh_layer::paint_particles_of(const pass& p, const std::vector<float>& depth,
-                                    std::vector<std::uint8_t>& particles) const {
+                                    particle_picture& particles) const {
     // (A pass that left no depths, one a GPU drew and gave back alone, has its particles left out:
     // nothing would hide them.)
     if (p.particles.empty() || depth.size() < picture_.pixels.size() / 4)
         return;
-    if (particles.empty())
-        particles.assign(static_cast<std::size_t>(picture_.width) *
-                             static_cast<std::size_t>(picture_.height) * 4,
-                         0);
-    paint_particles(p.particles, p.scissor, depth, particles.data(), picture_.width,
+    const auto box = particles_box(p.particles, p.scissor);
+    if (box.w <= 0)
+        return;
+    if (particles.rgba.size() != picture_.pixels.size())
+        particles.rgba.assign(picture_.pixels.size(), 0);
+    paint_particles(p.particles, p.scissor, depth, particles.rgba.data(), picture_.width,
                     picture_.height);
+    auto& all = particles.box;
+    if (all.w <= 0) {
+        all = box;
+        return;
+    }
+    const int right = std::max(all.x + all.w, box.x + box.w),
+              bottom = std::max(all.y + all.h, box.y + box.h);
+    all.x = std::min(all.x, box.x), all.y = std::min(all.y, box.y);
+    all.w = right - all.x, all.h = bottom - all.y;
 }
 
-void mesh_layer::paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& drawn,
-                               std::vector<std::uint8_t>& particles) const {
+void mesh_layer::lay_particles_of(particle_picture& particles, std::uint8_t* rgba) const {
+    const auto box = std::exchange(particles.box, {});
+    if (box.w > 0)
+        lay_particles(particles.rgba.data(), rgba, picture_.width, picture_.height, box);
+}
+
+void mesh_layer::paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& drawn) const {
     if (whole_ && all_on_gpu() && whole_(*this, rgba))
         return;
     const auto width = static_cast<std::size_t>(picture_.width);
@@ -127,9 +138,12 @@ void mesh_layer::paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& 
         auto& own = drawn[static_cast<std::size_t>(s)];
         own.rgba.assign(bytes, 0);
         for (const auto& p : passes_)
-            if (p.paint && p.in_sample(s))
+            if (p.paint && p.in_sample(s)) {
                 paint_pass(p, own.rgba.data(), picture_.width, picture_.height, own.depth,
                            own.scratch, palette_);
+                if (s == std::max(0, p.sample))
+                    paint_particles_of(p, own.depth, own.particles);
+            }
     };
     if (here)
         for (int s = 0; s < samples_; ++s)
@@ -159,15 +173,9 @@ void mesh_layer::paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& 
             rgba[i + 3] = static_cast<std::uint8_t>((drew * 255 + n / 2) / n);
         }
     });
-    if (!has_particles())
-        return;
-    // (Once, over the mean: each pass's hidden by the depths its own sample was left with.)
-    particles.clear();
-    for (const auto& p : passes_)
-        paint_particles_of(p, drawn[static_cast<std::size_t>(std::max(0, p.sample))].depth,
-                           particles);
-    if (!particles.empty())
-        lay_particles(particles.data(), rgba, picture_.width, picture_.height);
+    // (Once, over the mean.)
+    for (int s = 0; s < samples_; ++s)
+        lay_particles_of(drawn[static_cast<std::size_t>(s)].particles, rgba);
 }
 
 namespace {
@@ -222,7 +230,7 @@ const content::image& mesh_layer::picture() {
     if (std::exchange(holds_indices_, false))
         show_indices(picture_.pixels, palette_);
     if (samples_ > 1 && !passes_.empty() && !picture_.pixels.empty()) {
-        paint_samples(picture_.pixels.data(), drawn_, particles_);
+        paint_samples(picture_.pixels.data(), drawn_);
         painted_ = true;
         passes_.clear();
         return picture_;
@@ -234,7 +242,6 @@ const content::image& mesh_layer::picture() {
         return picture_;
     }
     if (!picture_.pixels.empty()) {
-        particles_.clear();
         for (const auto& p : passes_)
             if (p.paint) {
                 paint_pass(p, picture_.pixels.data(), picture_.width, picture_.height, depth_,
@@ -242,9 +249,7 @@ const content::image& mesh_layer::picture() {
                 paint_particles_of(p, depth_, particles_);
                 painted_ = true;
             }
-        if (!particles_.empty())
-            lay_particles(particles_.data(), picture_.pixels.data(), picture_.width,
-                          picture_.height);
+        lay_particles_of(particles_, picture_.pixels.data());
     }
     passes_.clear();
     return picture_;
@@ -270,22 +275,21 @@ void mesh_layer::paint_into(content::image& out) const {
         show_indices(out.pixels, palette_);
     if (samples_ > 1) {
         std::vector<sample_picture> drawn;
-        std::vector<std::uint8_t> particles;
         if (!passes_.empty())
-            paint_samples(out.pixels.data(), drawn, particles);
+            paint_samples(out.pixels.data(), drawn);
         return;
     }
     if (!passes_.empty() && whole_ && all_on_gpu() && whole_(*this, out.pixels.data()))
         return;
     std::vector<float> depth;
-    std::vector<std::uint8_t> scratch, particles;
+    std::vector<std::uint8_t> scratch;
+    particle_picture particles;
     for (const auto& p : passes_)
         if (p.paint) {
             paint_pass(p, out.pixels.data(), out.width, out.height, depth, scratch, palette_);
             paint_particles_of(p, depth, particles);
         }
-    if (!particles.empty())
-        lay_particles(particles.data(), out.pixels.data(), out.width, out.height);
+    lay_particles_of(particles, out.pixels.data());
 }
 
 void blend_into(std::uint8_t& index, std::uint8_t& mark, std::uint8_t* d, const std::uint8_t* c,

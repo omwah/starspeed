@@ -770,6 +770,12 @@ TEST_F(gpu, draws_particles_once_over_the_layer_as_the_software_painter_does) {
         painter->begin(view, target);
         painter->draw(test::object_at(0, 100, 0, test::identity_q15()));
         painter->end();
+        // (A second pass, in a corner, whose depths are its own.)
+        auto corner = test::straight_view(64, 40);
+        corner.window = {0, 30, 9, 39, 5, 35};
+        painter->begin(corner, target);
+        painter->draw(test::object_at(0, 100, 0, test::identity_q15()));
+        painter->end();
         return layer.picture().pixels;
     };
     for (const int samples : {1, 4}) {

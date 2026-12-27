@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
+#include <limits>
 #include <numbers>
 #include <utility>
 
@@ -19,6 +21,11 @@ using supply::particle_effect;
 constexpr double most_density = 4;
 /// The bursts kept at once: past it the oldest go.
 constexpr std::size_t most_bursts = 64;
+/// The runs kept of one emitter (from each place it began anew): past it the oldest goes.
+constexpr int most_runs = 3;
+/// How far (units a tick) from where it was last told of an emitter begins anew as one that has
+/// always run there.
+constexpr double far_away = 256;
 /// The share of the particles kept, where some are left out, over which the last ones fade.
 constexpr double fading_share = 0.2;
 
@@ -122,15 +129,41 @@ void particle_sources::note(std::string_view name, const std::string& effect, st
     if (kind == effects_->end() || kind->second.rate <= 0 || kind->second.colours.empty())
         return;
     const auto number = number_of(name);
-    // (An emitter has several where it began anew: the last is the one that goes on.)
-    if (!jumped)
-        for (auto& t : tracks_)
-            if (t.number == number && t.effect == &kind->second && t.last() == tick - 1) {
-                t.moments.push_back(now);
-                return;
-            }
-    track made{number, &kind->second, tick, {}};
+    // (Its runs, the oldest first: the last is the one that goes on.)
+    const auto its_own = [&](const track& t) {
+        return t.number == number && t.effect == &kind->second;
+    };
+    const auto last = std::find_if(tracks_.rbegin(), tracks_.rend(), its_own);
+    const bool begun = last != tracks_.rend();
+    const std::int64_t gone = begun ? std::max<std::int64_t>(1, tick - last->last()) : 0;
+    const vec was = begun ? last->moments.back().at : vec{};
+    const bool close_by =
+        begun && std::hypot(now.at[0] - was[0], now.at[1] - was[1], now.at[2] - was[2]) <=
+                     far_away * static_cast<double>(gone);
+    // (The next tick, or after a while hidden, in which it went on and gave nothing off.)
+    if (!jumped && begun && last->last() < tick &&
+        (gone == 1 || (close_by && static_cast<double>(gone) <
+                                   static_cast<double>(kind->second.life) * ticks_))) {
+        for (std::int64_t k = 1; k < gone; ++k) {
+            const double part = static_cast<double>(k) / static_cast<double>(gone);
+            last->moments.push_back(
+                {sum(scaled(was, 1 - part), scaled(now.at, part)), now.facing, 0});
+        }
+        last->moments.push_back(now);
+        last->strongest = std::max(last->strongest, now.level);
+        return;
+    }
+    track made{number, &kind->second, tick, std::numeric_limits<std::int64_t>::min(), now.level, {}};
     made.moments.push_back(now);
+    if (begun) {
+        if (close_by)
+            made.since = last->moments.size() < 2 ? last->since : last->last();
+        // (One told of at one tick alone gave nothing off: how it went is not known.)
+        if (last->moments.size() < 2)
+            tracks_.erase(std::next(last).base());
+        else if (std::ranges::count_if(tracks_, its_own) >= most_runs)
+            tracks_.erase(std::ranges::find_if(tracks_, its_own));
+    }
     tracks_.push_back(std::move(made));
 }
 
@@ -185,6 +218,11 @@ void particle_sources::steady_at(const track& t, double now, const vec& eye, dou
         const double left = (static_cast<double>(k) + scatter(t.number, k, moment_of)) * apart;
         if (left > now || now - left >= lasts)
             continue;
+        // (Told first, being quickly told: few of them are drawn.)
+        const double own = scatter(t.number, k, rank);
+        if (own >= std::min(density, most_density) * t.strongest / 100 / most_density ||
+            left < static_cast<double>(t.since))
+            continue;
         if (e.gusts > 0 &&
             scatter(t.number, static_cast<std::int64_t>(std::floor(left * e.gusts / ticks_)),
                     gust) >= 1.0 / 3)
@@ -202,7 +240,6 @@ void particle_sources::steady_at(const track& t, double now, const vec& eye, dou
         const double level =
             std::lerp(static_cast<double>(a.level), static_cast<double>(b.level), part);
         const double share = std::min(density, most_density) * level / 100 / most_density;
-        const double own = scatter(t.number, k, rank);
         if (own >= share)
             continue;
         birth p;
@@ -218,16 +255,34 @@ void particle_sources::steady_at(const track& t, double now, const vec& eye, dou
     }
 }
 
-std::vector<view_particle> particle_sources::at(double now, const vec& eye, double density) const {
+std::vector<view_particle> particle_sources::at(double now, const vec& eye, double density,
+                                                int most) const {
     std::vector<view_particle> out;
-    if (density <= 0)
+    if (density <= 0 || most <= 0)
         return out;
+    // How many there may be, if each gives all it can: past `most` each gives fewer, the bursts
+    // up to three quarters of them.
+    density = std::min(density, most_density);
+    double steady = 0, in_bursts = 0;
+    for (const auto& t : tracks_) {
+        const double lasts = static_cast<double>(t.effect->life) * ticks_;
+        const double over = std::min(now, static_cast<double>(t.last())) -
+                            std::max(now - lasts, static_cast<double>(t.since));
+        if (over > 0)
+            steady += t.effect->rate * density * t.strongest / 100 * over / ticks_;
+    }
+    for (const auto& b : bursts_)
+        if (now - static_cast<double>(b.tick) < static_cast<double>(b.effect->life) * ticks_ + 2)
+            in_bursts += b.effect->burst * density * b.from.level / 100;
+    const double of_bursts = std::min(in_bursts, std::max(0.75 * most, most - steady));
+    const double burst_density = in_bursts > 0 ? density * of_bursts / in_bursts : 0;
+    if (steady > most - of_bursts)
+        density *= (most - of_bursts) / steady;
     for (const auto& t : tracks_)
         steady_at(t, now, eye, density, out);
     for (const auto& b : bursts_) {
         const auto& e = *b.effect;
-        const double share = std::min(density, most_density) * static_cast<double>(b.from.level) /
-                             100 / most_density;
+        const double share = burst_density * static_cast<double>(b.from.level) / 100 / most_density;
         const auto count = static_cast<std::int64_t>(e.burst * most_density);
         for (std::int64_t k = 0; k < count; ++k) {
             const double own = scatter(b.number, k, rank);

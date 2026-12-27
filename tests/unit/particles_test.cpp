@@ -136,6 +136,42 @@ TEST(particles, a_steady_emitter_begins_as_if_it_had_been_running_and_one_put_el
     EXPECT_GT(still.at(99, {}, 2).size(), still.at(99, {}, 1).size() * 3 / 2);
 }
 
+TEST(particles, one_that_stops_and_starts_never_has_more_than_one_that_runs) {
+    const auto effects = kinds();
+    particle_sources runs(effects, 70), blinks(effects, 70), jumps(effects, 70);
+    for (std::int64_t t = 0; t < 400; ++t) {
+        runs.note("ship/a", "puffs", t, moving(t));
+        if (t % 4 != 3)
+            blinks.note("ship/a", "puffs", t, moving(t));
+        auto far = moving(t);
+        far.at[0] += static_cast<double>(t % 2) * 100000;
+        jumps.note("ship/a", "puffs", t, far, true);
+        for (auto* s : {&runs, &blinks, &jumps})
+            s->forget_before(t);
+        EXPECT_LE(blinks.kept(), 1u);
+        EXPECT_LE(jumps.kept(), 1u);
+    }
+    const auto always = runs.at(399, {}, 1).size(), mostly = blinks.at(399, {}, 1).size();
+    EXPECT_LT(mostly, always);
+    EXPECT_GT(mostly, always / 3) << "told of three ticks in four";
+    EXPECT_TRUE(jumps.at(399, {}, 1).empty()) << "nowhere for as long as a tick";
+}
+
+TEST(particles, no_more_are_worked_out_than_are_asked_for) {
+    const auto effects = kinds();
+    particle_sources s(effects, 70);
+    for (std::int64_t t = 0; t < 80; ++t)
+        for (int i = 0; i < 60; ++i)
+            s.note("ship/" + std::to_string(i), "puffs", t, moving(t));
+    for (int i = 0; i < 64; ++i)
+        s.burst("sparks", 78, moving(78), {});
+    EXPECT_GT(s.at(81, {}, 1, 100000).size(), 5000u);
+    const auto held = s.at(81, {}, 1, 2000);
+    EXPECT_LT(held.size(), 2200u);
+    EXPECT_GT(std::ranges::count_if(held, [](const auto& p) { return p.steady; }), 300);
+    EXPECT_GT(std::ranges::count_if(held, [](const auto& p) { return !p.steady; }), 1000);
+}
+
 TEST(particles, marks_keep_to_their_limits_and_the_steady_ones_go_first) {
     auto view = test::straight_view(320, 200);
     test::rgba_canvas canvas(320, 200, 4);
@@ -183,7 +219,9 @@ TEST(particles, the_processors_bytes_are_the_same_with_any_number_of_threads) {
         core::set_work_threads(threads);
         std::vector<std::uint8_t> on(300 * 220 * 4, 0), layer(300 * 220 * 4, 90);
         render::paint_particles(marks, {5, 5, 280, 200}, {}, on.data(), 300, 220);
-        render::lay_particles(on.data(), layer.data(), 300, 220);
+        render::lay_particles(on.data(), layer.data(), 300, 220,
+                              render::particles_box(marks, {5, 5, 280, 200}));
+        EXPECT_EQ(on, std::vector<std::uint8_t>(on.size(), 0)) << "left clear for the next";
         core::set_work_threads(0);
         EXPECT_EQ(on[0], 0) << "outside the scissor";
         return layer;
@@ -198,7 +236,9 @@ TEST(particles, a_hull_hides_what_is_behind_it_and_one_may_be_half_clear_over_no
     auto view = test::straight_view(64, 40);
     const auto wall = test::square(6, {0, 0, 1, 1});
     const present::mesh_source source = [&wall](const present::model_ref&) { return &wall; };
-    const auto picture = [&](std::vector<present::view_particle> shown, int samples) {
+    // (`second`: a second pass, of a small window in the corner with nothing in it but the wall.)
+    const auto picture = [&](std::vector<present::view_particle> shown, int samples,
+                             bool second = false) {
         view.particles = std::move(shown);
         render::mesh_layer layer;
         layer.start(64 * 4, 40 * 4, samples);
@@ -210,6 +250,13 @@ TEST(particles, a_hull_hides_what_is_behind_it_and_one_may_be_half_clear_over_no
         painter->begin(view, target);
         painter->draw(test::object_at(0, 100, 0, test::identity_q15()));
         painter->end();
+        if (second) {
+            auto corner = test::straight_view(64, 40);
+            corner.window = {0, 30, 9, 39, 5, 35};
+            painter->begin(corner, target);
+            painter->draw(test::object_at(0, 100, 0, test::identity_q15()));
+            painter->end();
+        }
         return layer.picture();
     };
     const auto pixel = [](const content::image& i, int x, int y) {
@@ -223,6 +270,9 @@ TEST(particles, a_hull_hides_what_is_behind_it_and_one_may_be_half_clear_over_no
         ASSERT_EQ(pixel(bare, 20, 20)[3], 0);
         const auto behind = picture({at(0, 0, 150, 3, {255, 0, 0, 255})}, samples);
         EXPECT_EQ(behind.pixels, bare.pixels) << "behind the wall";
+        EXPECT_EQ(picture({at(0, 0, 150, 3, {255, 0, 0, 255})}, samples, true).pixels,
+                  picture({}, samples, true).pixels)
+            << "a later pass has depths of its own";
         const auto before = picture({at(0, 0, 80, 1, {255, 0, 0, 128})}, samples);
         const auto over = pixel(before, 128, 80);
         EXPECT_NEAR(over[0], 128, 1);
@@ -273,6 +323,12 @@ TEST(particles, a_models_emitters_are_read_and_what_is_wrong_is_refused) {
     ASSERT_TRUE(read) << read.error().message;
     const auto& valve = read->emitters.at("tug").at(0);
     EXPECT_EQ(valve.effect, "vapour");
+    const auto shorter = supply::read_model_looks_json(
+        R"({"emitters": {"tug": [{"id": "a", "effect": "e", "at": [0, 0, 0],
+            "facing": [0, 0.0000004, 0]}]}})",
+        "content/model_looks.json");
+    ASSERT_TRUE(shorter) << shorter.error().message;
+    EXPECT_EQ(shorter->emitters.at("tug").at(0).facing, (std::array<float, 3>{0, 1, 0}));
     EXPECT_EQ(valve.from_damage, 40);
     EXPECT_FALSE(valve.drive);
     const auto failure = [](const std::string& emitter) {

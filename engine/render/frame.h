@@ -127,26 +127,31 @@ public:
     void paint_into(content::image& out) const;
 
 private:
+    /// The picture particles are drawn on before they are laid over the layer: of its size, and
+    /// clear but in `box`, what of it is drawn on.
+    struct particle_picture {
+        std::vector<std::uint8_t> rgba;
+        rect box{};
+    };
     /// A sample drawn on its own, and the room its passes are drawn with.
     struct sample_picture {
         std::vector<std::uint8_t> rgba;
         std::vector<float> depth;
         std::vector<std::uint8_t> scratch;
+        particle_picture particles;
     };
-    /// The mean of the passes' samples, into `rgba`; `drawn` is the room the samples are drawn in,
-    /// and `particles` the picture their particles are.
-    void paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& drawn,
-                       std::vector<std::uint8_t>& particles) const;
+    /// The mean of the passes' samples, into `rgba`; `drawn` is the room the samples are drawn in.
+    void paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& drawn) const;
 
-    /// Draws the particles of `p`, whose own depths are in `depth`, on `particles`, a picture of
-    /// the layer's size, which is made clear for the first of them.
+    /// Draws the particles of `p` on `particles`, just after `p` itself, which left its own depths
+    /// in `depth`: a later pass leaves others there.
     void paint_particles_of(const pass& p, const std::vector<float>& depth,
-                            std::vector<std::uint8_t>& particles) const;
-    /// Whether a pass has particles to be drawn.
-    bool has_particles() const;
+                            particle_picture& particles) const;
+    /// Lays them over `rgba`, a picture of the layer's size.
+    void lay_particles_of(particle_picture& particles, std::uint8_t* rgba) const;
 
     content::image picture_;
-    std::vector<std::uint8_t> particles_; ///< the picture the particles are drawn on
+    particle_picture particles_;
     int samples_ = 1;
     whole_drawing whole_;
     std::vector<pass> passes_;

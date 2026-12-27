@@ -936,7 +936,7 @@ core::result<void> sdl_gpu_surface::draw_samples(const render::mesh_layer& layer
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
     if (!cmd)
         return std::unexpected(device_failed("a command buffer"));
-    if (auto recorded = samples_->record(cmd, layer); !recorded) {
+    if (auto recorded = samples_->record(cmd, layer, true); !recorded) {
         SDL_CancelGPUCommandBuffer(cmd);
         shadows_dropped();
         return recorded;

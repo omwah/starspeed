@@ -14,8 +14,9 @@
 // one the GPU drew in the same command buffer (`drawn`, R8G8B8A8_UNORM, of the layer's own size:
 // read by texelFetch, each 8-bit value comes back whole). A pixel the GPU drew is laid on opaque,
 // whatever its alpha, as a layer drawn by the GPU and read back is laid over the screen's layer;
-// but the mean of a layer's several samples (average.frag) and a layer with particles laid over it
-// (lay.frag) by its alpha, as the plane sent is.
+// but the mean of a layer's several samples (average.frag) by its alpha, as the plane sent is. The
+// particles of a layer drawn (`particles`, of its size, as particle.frag left them) are laid over it
+// first, as lay.frag lays them: the pixel then covers what is under it by its share.
 //
 // The brushes (render::world_brushes, render::effect_brushes) are strokes the GPU drew in the same
 // command buffer on targets of the picture's size (`world`, `effects`: R8G8B8A8_UNORM, the colour
@@ -38,6 +39,7 @@ layout(set = 2, binding = 8) uniform usampler2D palettes; // 256 x 2: the frame'
 layout(set = 2, binding = 9) uniform sampler2D drawn;     // the layer the GPU drew
 layout(set = 2, binding = 10) uniform sampler2D world;    // the world's strokes the GPU drew
 layout(set = 2, binding = 11) uniform sampler2D effects;  // the effects' strokes the GPU drew
+layout(set = 2, binding = 12) uniform sampler2D particles; // the particles of the layer drawn
 
 layout(set = 3, binding = 0) uniform compose {
     ivec4 meshes_at; // where the layer is drawn on the page: x, y, w, h (w 0: no meshes)
@@ -50,6 +52,7 @@ layout(set = 3, binding = 0) uniform compose {
     ivec4 brushes;   // x: 1 where the under planes have pixels open for the world's brushes;
                      // y: 1 where the world's strokes are drawn in `world`; z: 1 where the
                      // effects' strokes are drawn in `effects`
+    ivec4 particles_in; // the pixels of the layer drawn with particles: from x, y to before z, w
 };
 
 layout(location = 0) out vec4 colour_out;
@@ -94,9 +97,19 @@ void main() {
         all(lessThan(p, meshes_at.xy + meshes_at.zw))) {
         uvec4 m;
         if (drawn_at.z != 0) {
-            m = uvec4(round(texelFetch(drawn, p + drawn_at.xy, 0) * 255.0));
-            if (m.a != 0u && drawn_at.z == 1)
-                m.a = 255u;
+            const ivec2 at = p + drawn_at.xy;
+            vec4 d = texelFetch(drawn, at, 0);
+            if (d.a > 0.0 && drawn_at.z == 1)
+                d.a = 1.0;
+            if (all(greaterThanEqual(at, particles_in.xy)) && all(lessThan(at, particles_in.zw))) {
+                const vec4 over = texelFetch(particles, at, 0);
+                if (over.a > 0.0) {
+                    const float left = d.a * (1.0 - over.a);
+                    const float whole = over.a + left;
+                    d = vec4((over.rgb + d.rgb * left) / whole, whole);
+                }
+            }
+            m = uvec4(round(d * 255.0));
         } else {
             m = texelFetch(meshes, p, 0);
         }

@@ -34,16 +34,14 @@ std::int32_t held(std::int64_t v) {
     return static_cast<std::int32_t>(std::clamp(v, -edge, edge));
 }
 
-/// A place held within the world's range on each axis (a curve may go past its points, and a
-/// follower's offset past its leader).
+const std::string no_id;
+
+} // namespace
+
 vec64 held_place(const vec64& v) {
     return {std::clamp(v.x, -edge, edge), std::clamp(v.y, -edge, edge),
             std::clamp(v.z, -edge, edge)};
 }
-
-const std::string no_id;
-
-} // namespace
 
 vec64 fine_place(const std::array<std::int64_t, 3>& whole) {
     return {whole[0] * 256, whole[1] * 256, whole[2] * 256};

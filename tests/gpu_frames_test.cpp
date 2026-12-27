@@ -1148,6 +1148,11 @@ TEST_F(gpu_frame, particles_are_drawn_once_over_the_meshes_and_half_clear_over_w
         with.begin(view, t);
         with.draw(placed(0, 0, 400, 0));
         with.end();
+        auto corner = test::straight_view(w, h);
+        corner.window = {44, 2, 61, 15, 52, 8};
+        with.begin(corner, t);
+        with.draw(placed(0, 0, 400, 0));
+        with.end();
         r.place_layer({}, 0, 0, w, h, layer);
     };
     for (const int samples : {1, 4}) {

@@ -277,6 +277,12 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                         made.facing == std::array<float, 3>{})
                         return refused("the way the particles leave as three numbers (right, "
                                        "ahead, up), not all zero, for example [-1, 0, 0]");
+                    // (Kept one long, however short or long it was given.)
+                    const double length =
+                        std::hypot(static_cast<double>(made.facing[0]), made.facing[1],
+                                   made.facing[2]);
+                    for (auto& part : made.facing)
+                        part = static_cast<float>(part / length);
                 } else if (key == "drive") {
                     if (!value.is_boolean())
                         return refused("true for an emitter as strong as the ship's drive burns, "

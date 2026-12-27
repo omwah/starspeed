@@ -23,8 +23,13 @@ float particle_cover(const gpu_particle& p, float x, float y);
 void paint_particles(std::span<const gpu_particle> particles, const rect& scissor,
                      std::span<const float> depth, std::uint8_t* rgba, int width, int height);
 
-/// Lays `particles` (as `paint_particles` left them) over `rgba`, a layer of the same size whose
-/// alpha is the share of the pixel that is drawn.
-void lay_particles(const std::uint8_t* particles, std::uint8_t* rgba, int width, int height);
+/// The box round every pixel inside `within` that `particles` may reach (0 wide: none).
+rect particles_box(std::span<const gpu_particle> particles, const rect& within);
+
+/// Lays the pixels in `box` of `particles` (as `paint_particles` left them) over `rgba`, a layer of
+/// the same size (`width` x `height`) whose alpha is the share of the pixel that is drawn, and
+/// leaves them clear in `particles`, for the next that are drawn there.
+void lay_particles(std::uint8_t* particles, std::uint8_t* rgba, int width, int height,
+                   const rect& box);
 
 } // namespace starspeed::render

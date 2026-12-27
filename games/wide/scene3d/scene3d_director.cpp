@@ -710,6 +710,8 @@ void director::burst(particle_burst order) {
     if (bursts_.size() >= 64)
         return;
     order.tick = tick_;
+    order.at = held_place(order.at);
+    order.offset = held_place(order.offset);
     order.serial = order.body >= 0 ? world_.serial(order.body) : 0;
     bursts_.push_back(std::move(order));
 }

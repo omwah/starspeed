@@ -28,11 +28,12 @@ core::error failed(const char* what) {
 struct compose_block {
     std::int32_t meshes_at[4]; ///< x, y, w, h (w 0: no meshes)
     std::int32_t rows[4];      ///< the over planes' rows from, to; the kind of frame; unused
-    std::int32_t drawn_at[4]; ///< the drawn layer's pixel of the page's (0, 0); 1: drawn, 2: with
-                              ///< the share of each pixel it covers; 1: a layer of indices
+    std::int32_t drawn_at[4]; ///< the drawn layer's pixel of the page's (0, 0); 1: drawn, 2: a mean
+                              ///< of samples; 1: a layer of indices
     std::int32_t brushes[4];   ///< open pixels for the world's brushes; world drawn; effects drawn
+    std::int32_t particles[4]; ///< the drawn layer's pixels its particles are in: from x, y to x, y
 };
-static_assert(sizeof(compose_block) == 64);
+static_assert(sizeof(compose_block) == 80);
 
 /// What brush.vert is given with a target's strokes.
 struct brush_block {
@@ -224,7 +225,7 @@ gpu_frame_executor::create(SDL_GPUDevice* device, SDL_GPUTextureFormat target,
     auto& s = shaders_made;
     s.frame = make_shader(device, shaders::frame_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
     s.compose = make_shader(device, shaders::compose_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT,
-                            static_cast<std::uint32_t>(frame_plane_count) + 4, 1);
+                            static_cast<std::uint32_t>(frame_plane_count) + 5, 1);
     s.blend_v = make_shader(device, shaders::blend_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
     s.blend_f = make_shader(device, shaders::blend_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
     s.quad_v = make_shader(device, shaders::quad_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
@@ -796,7 +797,7 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
 
     if (drawn_here) {
         const core::stage_scope drawing(core::stage::frame_meshes);
-        if (auto drawn = layer_->record(cmd, *f.meshes); !drawn) {
+        if (auto drawn = layer_->record(cmd, *f.meshes, false); !drawn) {
             forget();
             return drawn;
         }
@@ -823,13 +824,14 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
     if (!pass)
         return std::unexpected(failed("a render pass"));
     SDL_BindGPUGraphicsPipeline(pass, compose_);
-    std::array<SDL_GPUTextureSamplerBinding, frame_plane_count + 4> bound{};
+    std::array<SDL_GPUTextureSamplerBinding, frame_plane_count + 5> bound{};
     for (std::size_t p = 0; p < frame_plane_count; ++p)
         bound[p] = {planes_[p]->texture, nearest_};
     bound[frame_plane_count] = {palettes_, nearest_};
     bound[frame_plane_count + 1] = {layer_->texture(), nearest_};
     bound[frame_plane_count + 2] = {world_, nearest_};
     bound[frame_plane_count + 3] = {effects_, nearest_};
+    bound[frame_plane_count + 4] = {layer_->particles(), nearest_};
     SDL_BindGPUFragmentSamplers(pass, 0, bound.data(), static_cast<std::uint32_t>(bound.size()));
     compose_block block{};
     if (meshes) {
@@ -845,6 +847,11 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
         block.drawn_at[0] = at.from_x - at.x;
         block.drawn_at[1] = at.from_y - at.y;
         block.drawn_at[2] = layer_->shares() ? 2 : 1;
+        const auto& box = layer_->particles_box();
+        block.particles[0] = box.x;
+        block.particles[1] = box.y;
+        block.particles[2] = box.x + box.w;
+        block.particles[3] = box.y + box.h;
     }
     block.drawn_at[3] = indices ? 1 : 0;
     block.brushes[0] = world ? 1 : 0;
