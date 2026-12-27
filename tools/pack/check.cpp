@@ -151,6 +151,7 @@ public:
             check_body_layouts();
             check_lighting_format();
             check_own_light();
+            check_model_looks();
             check_cues();
             check_front_end();
             check_save_dialog();
@@ -1053,9 +1054,47 @@ private:
         }
     }
 
+    /// The models `content/model_looks.json` puts lamps on are models of the game's.
+    void check_model_looks() {
+        const std::string file(games::supply::looks_path);
+        if (!files_.exists(file))
+            return;
+        const auto bytes = files_.read(file);
+        if (!bytes)
+            return;
+        // (Of a wrong form: told where the pack's content is read.)
+        const auto looks = games::supply::read_model_looks_json(
+            std::string(bytes->begin(), bytes->end()), file);
+        if (!looks)
+            return;
+        const auto& c = game_content();
+        std::vector<std::string> sets;
+        std::error_code missing;
+        for (const auto& entry : fs::directory_iterator(dir_ / "models", missing))
+            if (entry.path().extension() == ".json")
+                sets.push_back(entry.path().stem().string());
+        for (const auto& [name, lights] : *looks) {
+            const auto colon = name.find(':');
+            bool found = false;
+            for (const auto& set : sets) {
+                if (colon != std::string::npos && set != name.substr(0, colon))
+                    continue;
+                for (const auto& [mesh, radius] : c.mesh_names(set))
+                    found = found || mesh == name.substr(colon == std::string::npos ? 0 : colon + 1);
+            }
+            if (!found)
+                add(file, "lamps",
+                    "'" + name +
+                        "' is not the name of a model the game has. Name a mesh of one of its "
+                        "sets, for example tug or ships:tug.");
+        }
+    }
+
     /// A pack that asks for lighting says the format that brought it.
     void check_lighting_format() {
-        const std::string own(games::supply::lighting_path);
+        std::string own(games::supply::lighting_path);
+        if (!files_.exists(own))
+            own = games::supply::looks_path;
         if (!files_.exists(own) || !manifest_ || manifest_->format >= gp::lighting_format)
             return;
         add(std::string(gp::manifest_file), "format",

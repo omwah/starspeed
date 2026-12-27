@@ -307,6 +307,44 @@ TEST_F(gpu, the_sun_throws_a_near_plates_shadow_on_a_far_one) {
     EXPECT_GT(lit.at(188, 100)[0], 150) << "facing the sun";
 }
 
+TEST_F(gpu, a_lamp_lights_the_side_turned_to_it_up_to_its_reach_without_a_sun) {
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    auto plate = test::square(90, {0.4f, 0.4f, 0.4f, 1});
+    plate.box = {{-90, -90, -1}, {90, 90, 1}};
+    for (auto& point : plate.parts[0].points)
+        point.nz = 1;
+    const present::mesh_model* shown = &plate;
+    const auto draw = [&](rgba_canvas& canvas) {
+        auto painter = present::make_gpu_painter(always(shown), device);
+        painter->begin(view, canvas.target());
+        auto object = test::object_at(0, 260, 0, test::identity_q15());
+        object.sunlit = true;
+        painter->draw(object);
+        painter->end();
+    };
+    rgba_canvas unlit(320, 200, 1);
+    draw(unlit);
+    // A red lamp 30 in front of the plate, left of its middle (the objects' axes: the eye looks
+    // along -z).
+    render::lamp red;
+    red.at = {-60, 0, -230};
+    red.colour = {1, 0, 0};
+    red.reach = 80;
+    view.lamps = {red};
+    rgba_canvas lit(320, 200, 1);
+    draw(lit);
+    EXPECT_FALSE(device->lost());
+    EXPECT_GT(lit.at(132, 100)[0], unlit.at(132, 100)[0] + 20) << "near the lamp";
+    EXPECT_EQ(lit.at(188, 100), unlit.at(188, 100)) << "out of its reach";
+    // Behind the plate it lights nothing that is seen.
+    view.lamps[0].at = {-60, 0, -290};
+    rgba_canvas behind(320, 200, 1);
+    draw(behind);
+    EXPECT_EQ(behind.at(132, 100), unlit.at(132, 100));
+}
+
 namespace {
 
 /// The device, passed through, keeping the draws of the last layer laid over a target.

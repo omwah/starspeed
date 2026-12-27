@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "content/model_looks.json",
+  "description": "What a pack adds to its models without changing them: lamps. They are drawn in 3D scenes of a pack with content/lighting.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lamps"],
+  "properties": {
+    "lamps": {
+      "description": "By a model's name: a mesh's name (tug), or <set>:<mesh> (ships:tug).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lights"],
+        "properties": {
+          "lights": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "at", "colour", "reach"],
+              "dependentRequired": {"cone": ["facing"], "facing": ["cone"]},
+              "properties": {
+                "id": {"description": "The light's name, its own among the model's.", "type": "string", "minLength": 1},
+                "at": {"description": "Where on the model, in its units: right, ahead, up.", "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                "colour": {"description": "Red, green, blue.", "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 255}, "minItems": 3, "maxItems": 3},
+                "reach": {"description": "Nothing farther than this from the light is lit.", "type": "number", "minimum": 1, "maximum": 1000000},
+                "strength": {"description": "Per cent of the usual strength (100).", "type": "number", "minimum": 0, "maximum": 200},
+                "cone": {"description": "Degrees to each side of 'facing' that it shines. Without it the light shines all round.", "type": "number", "minimum": 1, "maximum": 90},
+                "facing": {"description": "The way the cone points: right, ahead, up.", "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                "halo": {"description": "The radius of the glowing bead drawn at the light (0: none).", "type": "number", "minimum": 0, "maximum": 1000}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -565,6 +565,20 @@ public:
         lighting_ = *read;
         return {};
     }
+    /// Reads the lamps of the models, `content/model_looks.json`, if the pack gives any (read and
+    /// judged also where the pack asks for no lighting, which alone draws by them).
+    core::result<void> read_model_looks() {
+        const std::string path(supply::looks_path);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto read = supply::read_model_looks_json(**text, path);
+        if (!read)
+            return std::unexpected(read.error());
+        if (lighting_)
+            lighting_->looks = std::move(*read);
+        return {};
+    }
     /// Reads the docking ports' rules, `rules/ports.json`, if the pack gives them, and matches
     /// them against the bodies and the cinematic views (read before this).
     core::result<void> read_ports() {
@@ -1119,7 +1133,8 @@ read_all(std::unique_ptr<pack_content> content) {
           &pack_content::read_chart_layout, &pack_content::read_cockpit_layout,
           &pack_content::read_engine_room_layout, &pack_content::read_ending_layout,
           &pack_content::read_system_view_layout, &pack_content::read_cinematic_layout,
-          &pack_content::read_ports, &pack_content::read_lighting, &pack_content::read_talk_layout,
+          &pack_content::read_ports, &pack_content::read_lighting, &pack_content::read_model_looks,
+          &pack_content::read_talk_layout,
           &pack_content::read_trade_layout, &pack_content::read_trade_buttons,
           &pack_content::read_window_pages_layout, &pack_content::read_boxes_layout,
           &pack_content::read_pilot, &pack_content::read_place_encounters,

@@ -57,6 +57,10 @@ struct view3d {
     /// each other (none: every object is lit by `light`, as ever). Only a painter on a GPU draws
     /// by it.
     std::optional<render::sun_light> sun;
+    /// Lamps that light the objects marked `draw_object::sunlit`, with or without a sun, and how
+    /// many of them light one body at most. Only a painter on a GPU draws by them.
+    std::vector<render::lamp> lamps;
+    int lamps_a_body = 6;
 };
 
 /// Where a painter draws. The original models go on the indexed picture (`pixels`, `pitch` bytes
@@ -176,6 +180,8 @@ public:
     /// Whether its painters draw meshes onto an RGBA layer (`paint_target::rgba`) that a screen
     /// puts over its picture. (The original games' presentation does not.)
     virtual bool draws_meshes() const { return false; }
+    /// Whether a graphics card draws its meshes.
+    virtual bool meshes_on_gpu() const { return false; }
     /// The GPU had for it (null: none). It may be held past the platform, which leaves it lost.
     virtual void use_gpu(std::shared_ptr<render::gpu_surface> gpu) { (void)gpu; }
 };

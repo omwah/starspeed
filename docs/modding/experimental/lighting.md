@@ -12,9 +12,10 @@ In a [3D scene](scenes-3d.md), drawn by a graphics card:
   sun the system shows, and throw shadows on each other and on themselves. Where the system shows no sun, `sun_from`
   gives the way to it; without that, everything keeps the light it has.
 - **Worlds and suns keep their own light** and throw no shadow. A ship behind a world is in its shade.
-- **Lamps are never shaded.** A face of a [colour run](ship-content.md) in shadow takes its first colour.
+- **Lamps are never shaded.** A face of a [colour run](ship-content.md) in shadow takes one of its darkest colours (see Shade).
 
-Without a graphics card the scene is drawn as without the file. The flying views are not lit by it.
+Without a graphics card the sun lights nothing and no shadows are thrown (see Lamps for their beads). The flying
+views are not lit by it.
 
 A model that stands for a world or a sun in a scene (a far-off world drawn as a body) is named in `own_light`, so
 that the sun does not light it:
@@ -22,6 +23,35 @@ that the sun does not light it:
 ```json
 {"shade": 80, "own_light": ["ships:far_world"]}
 ```
+
+## Shade
+
+`shade` in `content/lighting.json` says how dark it is where the sun does not reach, 0 to 200. At 100, the usual look,
+a face in shade has about a quarter of the full light and a face of a colour run is a step or so off its darkest. 200
+is darker: the darkest colour of a run, and about an eighth of the light. 0 is lighter: as light as a face turned from
+the light is without lighting, and a run further up.
+
+## Lamps
+
+`content/model_looks.json` puts lamps on models without changing them (its keys are in
+[the model looks schema](../schemas/model_looks.schema.json); the file needs `format = 8`). The models are named by
+their mesh's name (`tug`), or `<set>:<mesh>` (`ships:tug`):
+
+```json
+{"lamps": {"tug": {"lights": [
+  {"id": "work", "at": [0, 548, 60], "colour": [255, 236, 200], "reach": 2400, "cone": 40, "facing": [0, 1, -0.25], "halo": 9},
+  {"id": "port", "at": [-240, 120, 30], "colour": [255, 50, 40], "reach": 460, "halo": 7}
+]}}}
+```
+
+`at` and `facing` are in the model's own axes: right, ahead, up, in its units. A lamp lights the sides of hulls turned
+to it, up to `reach`, and throws no shadow. `halo` draws a glowing bead of that radius at the lamp. A script turns a
+lamp down or up with `b:light(id, level)` (see [3D scenes](scenes-3d.md)).
+
+In a lit 3D scene these also shine by themselves: a drive's flame, shots in flight, the flash of a blow and a blast.
+One body is lit by 6 lamps at most at Medium and 8 at High, the strongest first, out of 32 in a picture. Worlds and
+suns are lit by none. Without a graphics card no lamp lights a surface; the beads and their glow are drawn where the
+player chose Medium or High.
 
 ## The player's choice
 

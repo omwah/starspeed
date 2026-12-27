@@ -114,6 +114,11 @@ function body:remove() end
 ---@param level integer
 function body:glow(level) end
 
+---How brightly the lamp `id` of its model (content/model_looks.json) shines, per cent.
+---@param id string
+---@param level integer
+function body:light(id, level) end
+
 ---Which of its eight optional surfaces show (0 to 255).
 ---@param bits integer
 function body:lights(bits) end

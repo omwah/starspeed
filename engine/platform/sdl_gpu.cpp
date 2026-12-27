@@ -65,8 +65,14 @@ struct sunlit_paint_block {
     float share, soft;
     std::int32_t unused[2];
     float bias[4];
+    float fill;
+    std::int32_t lamps;
+    std::int32_t unused2[2];
+    float lamp_at[render::lamps_a_body][4];
+    float lamp_colour[render::lamps_a_body][4];
+    float lamp_facing[render::lamps_a_body][4];
 };
-static_assert(sizeof(sunlit_paint_block) == 192);
+static_assert(sizeof(sunlit_paint_block) == 592);
 
 } // namespace
 
@@ -658,6 +664,15 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             paint.share = d.sun_share;
             std::memcpy(paint.bias, d.sun->bias.data(), sizeof d.sun->bias);
             paint.soft = d.sun->soft;
+            paint.fill = d.sun->fill;
+            if (d.lamps) {
+                paint.lamps = std::clamp(d.lamps->count, 0, render::lamps_a_body);
+                std::memcpy(paint.lamp_at, d.lamps->at_reach.data(), sizeof paint.lamp_at);
+                std::memcpy(paint.lamp_colour, d.lamps->colour_strength.data(),
+                            sizeof paint.lamp_colour);
+                std::memcpy(paint.lamp_facing, d.lamps->facing_cone.data(),
+                            sizeof paint.lamp_facing);
+            }
             SDL_PushGPUFragmentUniformData(cmd, 0, &paint, sizeof paint);
             SDL_DrawGPUIndexedPrimitives(pass, mesh->second.index_count, 1, 0, 0, 0);
             continue;

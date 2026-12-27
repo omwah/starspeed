@@ -357,6 +357,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
             setup.burn_glow = views->burn_glow;
         }
     }
+    if (auto lighting = self->content_->lighting())
+        setup.looks = std::move(lighting->looks);
     setup.log = static_cast<bool>(self->scene3d_log_);
     // The words and choice boxes: the pack's, each font they and the set's name one of the game's.
     if (const auto* boxes = self->content_->boxes())

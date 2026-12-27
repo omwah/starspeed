@@ -760,6 +760,29 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         log(*d, "body:glow " + d->bodies().id_of(slot) + " " + std::to_string(level));
         return 0;
     });
+    method("light", [body_slot, log](lua_State* l) {
+        const auto [d, slot] = body_slot(l, 1, "body:light");
+        const std::string id = luaL_checkstring(l, 2);
+        const lua_Integer level = luaL_checkinteger(l, 3);
+        luaL_argcheck(l, level >= 0 && level <= 100, 3, "a whole number from 0 to 100");
+        // (A pack without lighting, or one whose model has no lamps, plays the line as nothing.)
+        if (const auto* lamps = d->lamps_of(slot)) {
+            std::string known;
+            bool found = false;
+            for (const auto& lamp : *lamps) {
+                found = found || lamp.id == id;
+                known += (known.empty() ? "'" : ", '") + lamp.id + "'";
+            }
+            if (!found)
+                return luaL_error(l,
+                                  "body:light: the model of the body '%s' has no light '%s'. Its "
+                                  "lights are %s.",
+                                  d->bodies().id_of(slot).c_str(), id.c_str(), known.c_str());
+        }
+        d->light(slot, id, static_cast<int>(level));
+        log(*d, "body:light " + d->bodies().id_of(slot) + " " + id + " " + std::to_string(level));
+        return 0;
+    });
     method("lights", [body_slot, log](lua_State* l) {
         const auto [d, slot] = body_slot(l, 1, "body:lights");
         const lua_Integer bits = luaL_checkinteger(l, 2);

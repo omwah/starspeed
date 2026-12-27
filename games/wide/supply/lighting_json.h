@@ -1,5 +1,6 @@
 #pragma once
-// Reads a pack's `content/lighting.json`, by which it asks for lighting.
+// Reads a pack's `content/lighting.json`, by which it asks for lighting, and its
+// `content/model_looks.json`, which puts lamps on its models.
 
 #include "core/error.h"
 #include "games/common/supply/lighting.h"
@@ -14,8 +15,18 @@ inline constexpr std::string_view lighting_path = "content/lighting.json";
 
 /// Reads the lighting from `text` (the JSON of `file`, which errors name). `{}` is the usual look.
 /// Refused: text that is not a JSON object, keys the file does not know, strengths that are not
-/// whole numbers from 0 to 200, and an `own_light` that is not a list of `<set>:<mesh>` names, and a `sun_from` that is not three whole numbers, not all
-/// zero.
+/// whole numbers from 0 to 200, an `own_light` that is not a list of `<set>:<mesh>` names, and a
+/// `sun_from` that is not three whole numbers, not all zero.
 core::result<pack_lighting> read_lighting_json(std::string_view text, const std::string& file);
+
+/// The path of the models' looks in a pack.
+inline constexpr std::string_view looks_path = "content/model_looks.json";
+
+/// The most lamps one model may carry.
+inline constexpr std::size_t most_model_lights = 32;
+
+/// Reads the lamps of models from `text` (the JSON of `file`, which errors name). Refused: what is
+/// not of the file's form, with what is accepted.
+core::result<model_lights> read_model_looks_json(std::string_view text, const std::string& file);
 
 } // namespace starspeed::games::supply

@@ -63,6 +63,8 @@ struct gpu_draw {
     /// How far along its normal (model units) a point is moved before it is looked up in each map,
     /// so that a face does not shade itself.
     std::array<float, sun_maps> sun_offset{};
+    /// The lamps that light the face (null: none; only a draw with `sun` is lit by them).
+    std::shared_ptr<const lamp_set> lamps;
     float sun_share = 1; ///< how much of the sun reaches the whole body (a world may hide it)
 };
 

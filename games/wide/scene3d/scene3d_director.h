@@ -9,6 +9,7 @@
 
 #include "core/rng.h"
 #include "games/common/combat/fight_effects.h"
+#include "games/common/supply/lighting.h"
 #include "games/common/combat/fight_sim.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/scene3d/scene3d_set.h"
@@ -212,6 +213,8 @@ struct director_setup {
     std::vector<screens::cinematic_glow> glows;
     /// How the lamps of their burn glow (`layouts/cinematic.json`'s `burn_glow`).
     screens::cinematic_burn_glow burn_glow;
+    /// The lamps of the models (`content/model_looks.json`), where the pack asks for lighting.
+    supply::model_lights looks;
     /// The space the scene's words and pictures are placed in (the set's, or the cockpit
     /// layout's), for a script to measure them by (`s.space`).
     core::layout_space space{};
@@ -319,6 +322,11 @@ public:
     /// How brightly a body's glows show, 0 (none) to 100.
     void glow(int slot, int level);
     int glow_of(int slot) const;
+    /// The lamps the model of the body in `slot` carries (null: none).
+    const std::vector<supply::model_light>* lamps_of(int slot) const;
+    /// How brightly a body's lamp `id` shines, 0 to 100: 100 until it is set.
+    void light(int slot, const std::string& id, int level);
+    int light_of(int slot, const std::string& id) const;
     /// The blows struck since the last time, taken.
     std::vector<blow_shown> take_blows() { return std::exchange(blows_, {}); }
 
@@ -535,6 +543,8 @@ private:
     void effect_sound(const std::string& cue, const char* what);
     /// The glows: a body's slot, its id (the glow is its while the slot holds it) and its level.
     std::map<int, std::pair<std::string, int>> glows_;
+    /// The lamps set to other than 100: by a body's slot and the lamp's id, with the body's id.
+    std::map<std::pair<int, std::string>, std::pair<std::string, int>> lamp_levels_;
     std::vector<screens::camera_hull> hulls_;
     combat::wide::free_eye eye_;
     std::optional<combat::wide::free_eye> outside_; ///< (see `look_from`)

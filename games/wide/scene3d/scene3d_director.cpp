@@ -667,6 +667,29 @@ int director::glow_of(int slot) const {
     return at != glows_.end() && at->second.first == world_.id_of(slot) ? at->second.second : 0;
 }
 
+const std::vector<supply::model_light>* director::lamps_of(int slot) const {
+    if (setup_.looks.empty() || world_.id_of(slot).empty())
+        return nullptr;
+    // (By `<set>:<mesh>`, else by the mesh's name alone.)
+    const auto& model = world_.model_of(slot);
+    auto at = setup_.looks.find(model);
+    if (at == setup_.looks.end())
+        if (const auto colon = model.find(':'); colon != std::string::npos)
+            at = setup_.looks.find(model.substr(colon + 1));
+    return at == setup_.looks.end() ? nullptr : &at->second;
+}
+
+void director::light(int slot, const std::string& id, int level) {
+    if (!world_.id_of(slot).empty())
+        lamp_levels_[{slot, id}] = {world_.id_of(slot), std::clamp(level, 0, 100)};
+}
+
+int director::light_of(int slot, const std::string& id) const {
+    const auto at = lamp_levels_.find({slot, id});
+    return at != lamp_levels_.end() && at->second.first == world_.id_of(slot) ? at->second.second
+                                                                              : 100;
+}
+
 void director::drop_expired() {
     std::erase_if(overlays_, [this](const overlay& o) { return o.until >= 0 && o.until <= tick_; });
     std::erase_if(sayings_, [this](const saying& s) { return s.until >= 0 && s.until <= tick_; });

@@ -357,6 +357,13 @@ private:
         std::unique_ptr<present::mesh_model> mesh;
     };
     std::map<std::pair<int, int>, burn_made> burns_;
+    /// The beads of each body's lamps, made again where the lamps or their levels change.
+    struct beads_made {
+        const std::vector<supply::model_light>* lamps = nullptr;
+        std::vector<int> levels;
+        std::unique_ptr<present::mesh_model> mesh;
+    };
+    std::map<int, beads_made> beads_;
     std::unique_ptr<present::model_painter> painter_;
     screens::cockpit_compositor compositor_;
     screens::wide_view_painter view_;
@@ -408,6 +415,14 @@ private:
     /// picture: for a presentation that draws no meshes (with meshes the glows are the drive's
     /// burns, drawn with the bodies: see `burn_of`).
     void draw_glows(render::renderer& r, int eye, const space3d::view_window& window);
+    /// The level the lighting is drawn at (off: none; also where the pack asks for none).
+    settings::lights_choice lighting_level() const;
+    /// The lamps that shine in this picture, seen from `eye`: the models' own, a drive's flame,
+    /// shots, blows and blasts.
+    std::vector<render::lamp> lamps_of_scene(int eye, const content::palette& palette) const;
+    /// The glowing beads of the lamps of the body in `slot`, as a mesh in the model's space (null:
+    /// its model has none that shines).
+    const present::mesh_model* beads_of(int slot);
     /// Works out the sun this picture, seen from `eye`, is lit by (none where the lighting is off
     /// or the system shows no sun), and takes the worlds among `seen` that may hide it.
     std::optional<render::sun_light> sun_of(int eye,

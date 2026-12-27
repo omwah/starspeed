@@ -2,13 +2,16 @@
 // The mesh painter's fragment shader for a face lit by a sun: as mesh.frag, with the light amount
 // taking the sun only where no shadow map holds something nearer it. A face of a colour run takes
 // its first entry, its night colour, in shadow. The first (sharpest) map the point lies in is
-// read.
+// read. Lamps add their light to the sun's, on the side of a face turned to them and up to their
+// reach, with a faint tint of their colour.
 
 layout(location = 0) in vec2 uv;
 layout(location = 1) in float towards;
 layout(location = 2) in vec3 in_map0;
 layout(location = 3) in vec3 in_map1;
 layout(location = 4) in vec3 in_map2;
+layout(location = 5) in vec3 at_point;
+layout(location = 6) in vec3 at_normal;
 
 layout(location = 0) out vec4 colour_out;
 
@@ -26,6 +29,11 @@ layout(set = 3, binding = 0) uniform paint {
     float share;  // how much of the sun reaches the body at all
     float soft;  // texels the edges are spread over (0: sharp)
     vec4 bias;   // x, y, z: of each map
+    float fill;  // how far along a run a face in shade still is
+    int lamps;   // how many lamps light the body
+    vec4 lamp_at[8];     // xyz: in model space; w: the reach
+    vec4 lamp_colour[8]; // rgb; w: the strength
+    vec4 lamp_facing[8]; // xyz: the way a cone points; w: the cosine of its half angle, -2: none
 };
 
 // Whether the sun reaches `depth` at `at` (in texels), taken between the four texels about it.
@@ -53,6 +61,28 @@ float sunshine(sampler2D map, vec3 p, float bias) {
     return sum / 9.0;
 }
 
+// What the lamps add here: the colour of their light in `glow`, and its amount.
+float lamplight(out vec3 glow) {
+    glow = vec3(0.0);
+    float amount = 0.0;
+    vec3 n = normalize(at_normal);
+    for (int i = 0; i < lamps; ++i) {
+        vec3 way = lamp_at[i].xyz - at_point;
+        float away = length(way);
+        float near = 1.0 - (away * away) / (lamp_at[i].w * lamp_at[i].w);
+        if (near <= 0.0 || away <= 0.0)
+            continue;
+        way /= away;
+        float a = near * near * max(dot(n, way), 0.0) * lamp_colour[i].w;
+        if (lamp_facing[i].w > -1.0)
+            a *= smoothstep(lamp_facing[i].w, lamp_facing[i].w + 0.1,
+                            dot(-way, lamp_facing[i].xyz));
+        glow += lamp_colour[i].rgb * a;
+        amount += a;
+    }
+    return amount;
+}
+
 void main() {
     float lit = 1.0;
     if (towards > 0.0) {
@@ -64,14 +94,22 @@ void main() {
             lit = sunshine(map2, in_map2, bias.z);
     }
     float sun = max(towards, 0.0) * lit * share;
+    vec3 glow;
+    float lamp = lamplight(glow);
     if (steps > 0) {
         int at = 0;
-        float t = min(sun * turned, 1.0);
+        float t = min(max(sun * turned, fill) + lamp, 1.0);
         if (steps > 1 && t > 0.0)
             at = 1 + min(steps - 2, int(floor(t * float(steps - 1))));
-        colour_out = vec4(run[at].rgb, 1.0);
+        // (The run's own colour, tinted a little by a lamp near by.)
+        vec3 c = run[at].rgb;
+        if (lamp > 0.0)
+            c = mix(c, glow / lamp, min(lamp * 0.2, 0.2));
+        colour_out = vec4(c, 1.0);
         return;
     }
     vec4 c = texture(picture, uv) * colour;
-    colour_out = vec4(c.rgb * min(ambient + diffuse * sun, 1.0), c.a);
+    colour_out = vec4(min(c.rgb * (vec3(min(ambient + diffuse * sun, 1.0)) + glow) + glow * 0.06,
+                          vec3(1.0)),
+                      c.a);
 }

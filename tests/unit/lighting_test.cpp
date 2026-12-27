@@ -85,3 +85,32 @@ TEST(lighting, own_light_and_sun_from_are_read_and_what_is_wrong_with_them_is_re
                   std::string::npos)
             << refused;
 }
+
+TEST(lighting, a_models_lamps_are_read_and_what_is_wrong_is_refused) {
+    const auto read = supply::read_model_looks_json(
+        R"({"lamps": {"tug": {"lights": [{"id": "work", "at": [0, 548, 60],
+            "colour": [255, 236, 200], "reach": 2400, "cone": 40, "facing": [0, 1, -0.25],
+            "halo": 9}]}}})",
+        "content/model_looks.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_EQ(read->at("tug").size(), 1u);
+    const auto& work = read->at("tug").front();
+    EXPECT_EQ(work.id, "work");
+    EXPECT_EQ(work.at, (std::array<float, 3>{0, 548, 60}));
+    EXPECT_EQ(work.strength, 100);
+    EXPECT_EQ(work.cone, 40);
+    const auto failure = [](const std::string& light) {
+        const auto result = supply::read_model_looks_json(
+            R"({"lamps": {"tug": {"lights": [)" + light + "]}}}", "content/model_looks.json");
+        return result ? std::string() : result.error().message;
+    };
+    const std::string whole = R"("id": "a", "at": [0, 0, 0], "colour": [1, 2, 3], "reach": 5)";
+    EXPECT_EQ(failure("{" + whole + "}"), "");
+    EXPECT_NE(failure(R"({"id": "a"})").find("must give 'at'"), std::string::npos);
+    EXPECT_NE(failure("{" + whole + R"(, "cone": 40})").find("go together"), std::string::npos);
+    EXPECT_NE(failure("{" + whole + R"(, "size": 4})").find("'size' is not known"),
+              std::string::npos);
+    EXPECT_NE(failure("{" + whole + R"(, "strength": 300})").find("from 0 to 200"),
+              std::string::npos);
+    EXPECT_NE(failure("{" + whole + "}, {" + whole + "}").find("this 'id'"), std::string::npos);
+}

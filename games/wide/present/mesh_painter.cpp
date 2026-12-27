@@ -1426,12 +1426,14 @@ public:
         core::count_body(parts, triangles);
         std::optional<std::size_t> body;
         // (A lit view only: an object given no light of its own to be drawn by stays so.)
-        if (view_.sun && view_.shaded && object.sunlit && !model->ball && model->box &&
+        if ((view_.sun || !view_.lamps.empty()) && view_.shaded && object.sunlit &&
+            !model->ball && model->box &&
             !samples_.empty() &&
             samples_.front().placed.back().second.light != std::array<float, 3>{}) {
             body = sunlit_.size();
             sunlit_.push_back(sunlit_of(*model, *kept, object,
                                         samples_.front().placed.back().second));
+            sunlit_.back().own_light = samples_.front().placed.back().second.light;
         }
         for (auto& sample : samples_)
             add_draws(*model, *kept, sample.placed.back().second, sample, body);
@@ -1518,6 +1520,8 @@ private:
         std::vector<int> meshes;
         float share = 1;
         bool on_screen = false;
+        std::array<float, 3> own_light{}; ///< towards the light it has without a sun (model axes)
+        std::shared_ptr<const render::lamp_set> lamps;
     };
 
     sunlit_body sunlit_of(const mesh_model& model, const kept_model& kept,
@@ -1542,10 +1546,94 @@ private:
         return out;
     }
 
-    /// Fits the shadow maps to the bodies gathered and gives their draws the sun.
+    /// The view's lamps that light it, the strongest `render::most_lamps` of them: each with how
+    /// much of it is left (the weakest kept fades out before it is dropped).
+    std::vector<render::lamp> strongest_lamps() const {
+        std::vector<std::pair<double, std::size_t>> ranked;
+        for (std::size_t i = 0; i < view_.lamps.size(); ++i) {
+            const auto& l = view_.lamps[i];
+            const double away = std::hypot(l.at[0], l.at[1], l.at[2]);
+            if (l.reach > 0 && l.strength > 0)
+                ranked.emplace_back(l.strength * l.reach / (away + l.reach), i);
+        }
+        std::ranges::stable_sort(ranked, std::greater<>{}, [](const auto& r) { return r.first; });
+        std::vector<render::lamp> out;
+        const double next = ranked.size() > render::most_lamps ? ranked[render::most_lamps].first : 0;
+        for (std::size_t k = 0; k < ranked.size() && k < render::most_lamps; ++k) {
+            auto l = view_.lamps[ranked[k].second];
+            l.strength *= left_of(ranked[k].first, next);
+            out.push_back(l);
+        }
+        return out;
+    }
+
+    /// How much is left of one whose score is `score` where the first left out has `next`.
+    static float left_of(double score, double next) {
+        return next > 0 ? static_cast<float>(std::clamp((score - next) / (0.25 * score), 0.0, 1.0))
+                        : 1.0f;
+    }
+
+    /// The lamps of `lamps` that reach `body`, the strongest of them, in its own axes.
+    std::shared_ptr<const render::lamp_set>
+    lamps_of(const sunlit_body& body, const std::vector<render::lamp>& lamps) const {
+        const double size = body.size > 0 ? body.size : 1;
+        const std::size_t most = static_cast<std::size_t>(
+            std::clamp(view_.lamps_a_body, 0, render::lamps_a_body));
+        struct reaching {
+            double score;
+            std::array<double, 3> at;
+            const render::lamp* lamp;
+        };
+        std::vector<reaching> found;
+        for (const auto& l : lamps) {
+            std::array<double, 3> at{};
+            double outside = 0;
+            for (std::size_t r = 0; r < 3; ++r) {
+                for (std::size_t c = 0; c < 3; ++c)
+                    at[r] += body.turn[r][c] * (l.at[c] - body.from[c]) / (size * size);
+                const double past = std::max({body.lo[r] - at[r], at[r] - body.hi[r], 0.0});
+                outside += past * past;
+            }
+            const double near = 1 - std::sqrt(outside) * size / l.reach;
+            if (near > 0)
+                found.push_back({l.strength * near * near, at, &l});
+        }
+        if (found.empty() || most == 0)
+            return nullptr;
+        std::ranges::stable_sort(found, std::greater<>{}, [](const auto& r) { return r.score; });
+        const double next = found.size() > most ? found[most].score : 0;
+        auto out = std::make_shared<render::lamp_set>();
+        for (std::size_t k = 0; k < found.size() && k < most; ++k) {
+            const auto& l = *found[k].lamp;
+            const auto n = static_cast<std::size_t>(out->count++);
+            for (std::size_t r = 0; r < 3; ++r) {
+                out->at_reach[n][r] = static_cast<float>(found[k].at[r]);
+                out->colour_strength[n][r] = l.colour[r];
+                double facing = 0;
+                for (std::size_t c = 0; c < 3; ++c)
+                    facing += body.turn[r][c] * l.facing[c] / size;
+                out->facing_cone[n][r] = static_cast<float>(facing);
+            }
+            out->at_reach[n][3] = static_cast<float>(l.reach / size);
+            out->colour_strength[n][3] = l.strength * left_of(found[k].score, next);
+            out->facing_cone[n][3] = l.cone_cos;
+        }
+        return out;
+    }
+
+    /// Fits the shadow maps to the bodies gathered and gives their draws the sun and the lamps.
     void light_by_sun() {
-        if (!view_.sun || sunlit_.empty())
+        if (sunlit_.empty())
             return;
+        if (!view_.lamps.empty()) {
+            const auto lamps = strongest_lamps();
+            for (auto& body : sunlit_)
+                body.lamps = lamps_of(body, lamps);
+        }
+        if (!view_.sun) {
+            light_by_lamps();
+            return;
+        }
         const auto& sun = *view_.sun;
         using v3 = std::array<double, 3>;
         const auto dot = [](const v3& a, const v3& b) {
@@ -1642,12 +1730,12 @@ private:
         const double lowest = lo[2] - margin, range = hi[2] + margin - lowest;
 
         auto pass = std::make_shared<render::sun_pass>();
-        static std::atomic<std::uint64_t> passes{0};
-        pass->number = ++passes;
+        pass->number = next_pass();
         pass->map_size = size;
         pass->diffuse = sun.diffuse;
         pass->turned = sun.turned;
         pass->soft = sun.soft;
+        pass->fill = sun.fill;
         std::array<double, render::sun_maps> texel{};
         for (std::size_t m = 0; m < maps.size(); ++m) {
             texel[m] = 2 * maps[m].half / size;
@@ -1684,12 +1772,40 @@ private:
                 for (std::size_t m = 0; m < maps.size(); ++m)
                     d.sun_offset[m] = static_cast<float>(1.5 * texel[m] / grown);
                 d.sun_share = body.share;
+                d.lamps = body.lamps;
                 // (The way to the sun in the model's own axes.)
                 std::array<float, 4> light{0, 0, 0, sun.ambient};
                 for (std::size_t r = 0; r < 3; ++r)
                     light[r] = static_cast<float>(dot(body.turn[r], to) / grown);
                 d.light = light;
             }
+    }
+
+    /// Without a sun: the bodies a lamp reaches are lit as they are without lighting (the same way
+    /// and strengths, no shadows), and by the lamps.
+    void light_by_lamps() {
+        auto pass = std::make_shared<render::sun_pass>();
+        pass->number = next_pass();
+        pass->map_size = 16;
+        pass->diffuse = diffuse;
+        // (A depth nothing in an empty map is nearer than: nothing is shaded.)
+        pass->bias.fill(10);
+        for (auto& sample : samples_)
+            for (const auto& [draw, b] : sample.in_sun) {
+                const auto& body = sunlit_[b];
+                if (!body.lamps)
+                    continue;
+                auto& d = sample.draws[draw];
+                d.sun = pass;
+                d.in_map = {};
+                d.lamps = body.lamps;
+                d.light = {body.own_light[0], body.own_light[1], body.own_light[2], ambient};
+            }
+    }
+
+    static std::uint64_t next_pass() {
+        static std::atomic<std::uint64_t> passes{0};
+        return ++passes;
     }
 
     /// Adds the draws and the glows of `model`, on the device as `kept`, placed so, to `sample`.
@@ -1886,6 +2002,8 @@ private:
 /// The two-plane renderer and the mesh painters.
 class truecolour_presentation final : public presentation {
 public:
+    bool meshes_on_gpu() const override { return *gpu_ && !(*gpu_)->lost(); }
+
     truecolour_presentation(int per_unit, mesh_source meshes,
                             std::shared_ptr<render::gpu_surface> gpu)
         : per_unit_(std::clamp(per_unit, 1, render::two_plane_renderer::max_pixels_per_unit)),

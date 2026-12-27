@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <charconv>
 #include <span>
+#include <numbers>
 #include <utility>
 
 namespace starspeed::games::scene3d {
@@ -1355,14 +1356,167 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
                     screens::view_label_y(layout));
 }
 
+settings::lights_choice screen::lighting_level() const {
+    if (!assets_.lighting)
+        return settings::lights_choice::off;
+    const auto choice = assets_.lights ? *assets_.lights : settings::lights_choice::automatic;
+    return settings::lights_drawn(choice, assets_.presentation &&
+                                              assets_.presentation->meshes_on_gpu());
+}
+
+std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette& palette) const {
+    std::vector<render::lamp> out;
+    auto& scene = *assets_.scene;
+    auto& bodies = scene.bodies();
+    const auto& world = bodies.fight().world_ref();
+    const auto from = world.view_eye_at(eye);
+    const float of_pack = assets_.lighting->lamps / 100.0f;
+    // A lamp at `at` (fine units, the world's axes), in the painter's: the world's z up is its y,
+    // and the world's y its -z.
+    const auto add = [&](const std::array<std::int64_t, 3>& at, std::array<std::uint8_t, 3> colour,
+                         float reach, float strength) -> render::lamp* {
+        if (!(strength * of_pack > 0) || !(reach > 0))
+            return nullptr;
+        render::lamp lamp;
+        lamp.at = {static_cast<double>(at[0] - from.x) / 256.0,
+                   static_cast<double>(at[2] - from.z) / 256.0,
+                   -static_cast<double>(at[1] - from.y) / 256.0};
+        for (std::size_t k = 0; k < 3; ++k)
+            lamp.colour[k] = colour[k] / 255.0f;
+        lamp.reach = reach;
+        lamp.strength = strength * of_pack;
+        out.push_back(lamp);
+        return &out.back();
+    };
+    const auto& glows = scene.setup().glows;
+    for (int slot = 0; slot < world.count; ++slot) {
+        if (!bodies.shown(slot))
+            continue;
+        const auto& b = world.bodies[static_cast<std::size_t>(slot)];
+        // A point of the body (x to its right, y ahead, z up, in its units) in the world.
+        const auto place = [&b](double x, double y, double z) {
+            const auto turned = combat::wide::rotate(
+                b.facing, {static_cast<std::int64_t>(x * 256), static_cast<std::int64_t>(y * 256),
+                           static_cast<std::int64_t>(z * 256)});
+            return std::array<std::int64_t, 3>{b.at.x + turned.x, b.at.y + turned.y,
+                                               b.at.z + turned.z};
+        };
+        const std::array<std::int64_t, 3> here{b.at.x, b.at.y, b.at.z};
+        if (bodies.blast(slot)) {
+            // (Fading over its last eight frames.)
+            add(here, {255, 170, 80}, std::max(600.0f, b.radius * 6.0f),
+                1.5f * std::clamp(static_cast<float>(b.timer) / 8.0f, 0.0f, 1.0f));
+            continue;
+        }
+        if (bodies.shot(slot)) {
+            const bool ours = (b.state() >> 8) == 1;
+            add(here,
+                ours ? std::array<std::uint8_t, 3>{255, 220, 150}
+                     : std::array<std::uint8_t, 3>{255, 110, 80},
+                500.0f, 1.0f);
+            continue;
+        }
+        if (const auto* lamps = scene.lamps_of(slot))
+            for (const auto& l : *lamps) {
+                auto* const made =
+                    add(place(l.at[0], l.at[1], l.at[2]), l.colour, l.reach,
+                        l.strength / 100.0f * scene.light_of(slot, l.id) / 100.0f);
+                if (!made || l.cone <= 0)
+                    continue;
+                const auto way = place(l.facing[0] * 1000.0, l.facing[1] * 1000.0,
+                                       l.facing[2] * 1000.0);
+                const std::array<double, 3> turned{static_cast<double>(way[0] - here[0]),
+                                                   static_cast<double>(way[2] - here[2]),
+                                                   -static_cast<double>(way[1] - here[1])};
+                const double length = std::hypot(turned[0], turned[1], turned[2]);
+                for (std::size_t k = 0; length > 0 && k < 3; ++k)
+                    made->facing[k] = static_cast<float>(turned[k] / length);
+                made->cone_cos = static_cast<float>(std::cos(l.cone * std::numbers::pi / 180.0));
+            }
+        // The drive's flame: one lamp behind the glows, as bright as they burn, in the colour of
+        // the first.
+        const int burn = scene.glow_of(slot);
+        if (burn <= 0 || glows.empty())
+            continue;
+        std::array<double, 3> middle{};
+        double radius = 0;
+        for (const auto& g : glows) {
+            middle[0] += g.at.x, middle[1] += g.at.y, middle[2] += g.at.z;
+            radius = std::max(radius, static_cast<double>(g.radius));
+        }
+        for (auto& part : middle)
+            part /= static_cast<double>(glows.size());
+        const auto& c = palette.colors[static_cast<std::size_t>(glows.front().colour & 0xFF)];
+        const float share = static_cast<float>(burn) / 100.0f;
+        add(place(middle[0], middle[1] - 3 * radius, middle[2]), {c.r, c.g, c.b},
+            static_cast<float>(radius * std::sqrt(static_cast<double>(glows.size())) * 14),
+            1.5f * share);
+    }
+    // The blows just struck: a flash where each struck, gone in a few frames.
+    if (blows_shown())
+        for (const auto& item : blows_.items())
+            add({item.where[0], item.where[1], item.where[2]}, {255, 200, 120}, 500.0f,
+                1.5f * std::clamp(1.0f - static_cast<float>(item.age) / 4.0f, 0.0f, 1.0f));
+    return out;
+}
+
+const present::mesh_model* screen::beads_of(int slot) {
+    auto& scene = *assets_.scene;
+    const auto* const lamps = scene.lamps_of(slot);
+    if (!lamps)
+        return nullptr;
+    std::vector<int> levels;
+    bool any = false;
+    for (const auto& l : *lamps) {
+        levels.push_back(l.halo > 0 && l.strength > 0 ? scene.light_of(slot, l.id) : 0);
+        any = any || levels.back() > 0;
+    }
+    if (!any)
+        return nullptr;
+    auto& made = beads_[slot];
+    if (made.mesh && made.lamps == lamps && made.levels == levels)
+        return made.mesh.get();
+    if (!made.mesh)
+        made.mesh = std::make_unique<present::mesh_model>();
+    // (Made again in its place: a painter that drew it before sees that it changed.)
+    *made.mesh = {};
+    made.lamps = lamps;
+    made.levels = levels;
+    for (std::size_t n = 0; n < lamps->size(); ++n) {
+        const auto& l = (*lamps)[n];
+        if (levels[n] <= 0)
+            continue;
+        present::mesh_model::part part;
+        // An eight-sided bead about the lamp, in the model's space (x right, y up, z astern).
+        const std::array<float, 3> at{l.at[0], l.at[2], -l.at[1]};
+        for (int side = 0; side < 6; ++side) {
+            render::gpu_vertex v;
+            std::array<float, 3> out{};
+            out[static_cast<std::size_t>(side / 2)] = side % 2 ? -1.0f : 1.0f;
+            v.x = at[0] + out[0] * l.halo, v.y = at[1] + out[1] * l.halo;
+            v.z = at[2] + out[2] * l.halo;
+            v.nx = out[0], v.ny = out[1], v.nz = out[2];
+            part.points.push_back(v);
+        }
+        part.indices = {0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5};
+        // (Dimmer as the lamp is turned down.)
+        const float share = 0.35f + 0.65f * static_cast<float>(levels[n]) / 100.0f;
+        for (std::size_t k = 0; k < 3; ++k)
+            part.colour[k] = l.colour[k] / 255.0f * share;
+        part.colour[3] = 1;
+        part.lamp = true;
+        made.mesh->parts.push_back(std::move(part));
+    }
+    present::glow_each_lamp(*made.mesh);
+    return made.mesh.get();
+}
+
 std::optional<render::sun_light> screen::sun_of(int eye,
                                                 std::span<const screens::seen_wide> seen) {
     worlds_.clear();
-    const auto choice = assets_.lights ? *assets_.lights : settings::lights_choice::automatic;
-    // (Where there is no card the painter draws by no sun, whatever is asked.)
-    const auto level = settings::lights_drawn(choice, true);
+    const auto level = lighting_level();
     const auto* const system = assets_.scene->system_look();
-    if (!assets_.lighting || level == settings::lights_choice::off)
+    if (level == settings::lights_choice::off)
         return std::nullopt;
     const auto& bodies = assets_.scene->bodies();
     // The sun where the system's map has it, seen from the map's middle: one way for everything.
@@ -1413,8 +1567,11 @@ std::optional<render::sun_light> screen::sun_of(int eye,
     sun.toward = {sun_way_[0], sun_way_[2], -sun_way_[1]};
     const auto from = assets_.scene->bodies().fight().world_ref().view_eye_at(eye);
     sun.eye = {from.x / 256.0, from.z / 256.0, -from.y / 256.0};
-    // (At 100: shade at 12% where the usual light has 35, and a face turned to the sun full.)
-    sun.ambient = std::clamp(render::ambient_light - 0.23f * lighting.shade / 100.0f, 0.0f, 1.0f);
+    // (At 100, shade: halfway between the 35% of the usual light and 12%, and a face of a colour
+    // run one step or so off its darkest; at 200, 12% and the darkest. A face turned to the sun
+    // is full.)
+    sun.ambient = std::clamp(render::ambient_light - 0.115f * lighting.shade / 100.0f, 0.0f, 1.0f);
+    sun.fill = std::clamp(0.2f * (2.0f - lighting.shade / 100.0f), 0.0f, 0.4f);
     sun.diffuse = 0.88f * lighting.sun / 100.0f;
     sun.turned = lighting.sun / 100.0f;
     const bool high = level == settings::lights_choice::high;
@@ -1642,8 +1799,13 @@ void screen::draw(ui::screen_context& ctx) {
                     (item.model & 0xFF));
         view3d.camera = fight.view_camera(from);
         view3d.real_camera = screens::real_view_camera(fight, from);
+        const auto lit_at = layered ? lighting_level() : settings::lights_choice::off;
         if (layered)
             view3d.sun = sun_of(from, seen.seen);
+        if (lit_at != settings::lights_choice::off) {
+            view3d.lamps = lamps_of_scene(from, r.palette());
+            view3d.lamps_a_body = lit_at == settings::lights_choice::high ? 8 : 6;
+        }
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {
             const int per_unit = mesh_per_unit();
@@ -1664,31 +1826,38 @@ void screen::draw(ui::screen_context& ctx) {
         // mesh in the same pass: the bodies nearer than a burn hide it, the body's own hull among
         // them. (Not the body looked out of: its burn is behind the eye.)
         screens::wide_view_painter::body_drawn burns;
-        if (layered && !scene.setup().glows.empty()) {
+        const bool beads = lit_at != settings::lights_choice::off && !scene.setup().looks.empty();
+        if (layered && (!scene.setup().glows.empty() || beads)) {
             const bool inside = scene.cockpit_body() >= 0;
             const int phase = screens::drive_burn_phase(scene.shown_tick());
             const auto& palette = r.palette();
-            burns = [this, &scene, &palette, phase, inside, from](const screens::seen_wide& item,
-                                                                  const present::draw_object& drawn,
-                                                                  present::model_painter& painter) {
+            burns = [this, &scene, &palette, phase, inside, from,
+                     beads](const screens::seen_wide& item, const present::draw_object& drawn,
+                            present::model_painter& painter) {
                 const int slot = item.index;
-                const int level = scene.glow_of(slot);
-                // (A body blown up burns no more.)
-                if (level <= 0 || item.how == screens::seen_object::as::explosion ||
+                // (A body blown up burns no more, and its lamps are out.)
+                if (item.how == screens::seen_object::as::explosion ||
                     !scene.bodies().shown(slot) || (inside && slot == from))
                     return;
-                const auto* mesh = burn_of(level, phase, palette);
-                if (!mesh)
-                    return;
-                auto burn = drawn;
-                burn.mesh = mesh;
-                burn.original = nullptr;
-                burn.animation = {};
-                burn.lit = false;
-                burn.plain = false;
-                burn.light = space3d::vec3{0, 0, 0}; // (unlit: the flame's own colours)
-                burn.sunlit = false;
-                painter.draw(burn);
+                // A mesh of the body's own, drawn in its place in its own colours.
+                const auto with = [&](const present::mesh_model* mesh) {
+                    if (!mesh)
+                        return;
+                    auto part = drawn;
+                    part.mesh = mesh;
+                    part.original = nullptr;
+                    part.animation = {};
+                    part.lit = false;
+                    part.plain = false;
+                    part.light = space3d::vec3{0, 0, 0}; // (unlit)
+                    part.sunlit = false;
+                    painter.draw(part);
+                };
+                if (const int level = scene.glow_of(slot);
+                    level > 0 && !scene.setup().glows.empty())
+                    with(burn_of(level, phase, palette));
+                if (beads)
+                    with(beads_of(slot));
             };
         }
         view_.draw_objects(fight, from, view3d, target,

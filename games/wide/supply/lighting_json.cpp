@@ -4,7 +4,9 @@
 #include "core/json_fault.h"
 
 #include <array>
+#include <cmath>
 #include <nlohmann/json.hpp>
+#include <set>
 #include <utility>
 
 namespace starspeed::games::supply {
@@ -75,6 +77,117 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
                        "usual strength, " +
                        form + ".");
         *to = value.get<int>();
+    }
+    return out;
+}
+
+core::result<model_lights> read_model_looks_json(std::string_view text, const std::string& file) {
+    using nlohmann::json;
+    const auto bad = [&](const std::string& why) {
+        return std::unexpected(core::error{core::errc::invalid, file + ": " + why});
+    };
+    const std::string form = "for example {\"lamps\": {\"tug\": {\"lights\": [{\"id\": \"stern\", "
+                             "\"at\": [0, -520, 100], \"colour\": [255, 255, 255], \"reach\": 400}]}}}";
+    const auto in = json::parse(text, nullptr, false);
+    if (in.is_discarded())
+        return bad("The file is not JSON" + core::json_fault_note(text));
+    if (!in.is_object() || in.size() != 1 || !in.contains("lamps") || !in["lamps"].is_object())
+        return bad("The file must hold an object with one key, 'lamps', " + form + ".");
+    // Three numbers, each from `low` to `high`.
+    const auto three = [](const json& v, double low, double high, std::array<float, 3>& out) {
+        if (!v.is_array() || v.size() != 3)
+            return false;
+        for (std::size_t k = 0; k < 3; ++k) {
+            if (!v[k].is_number() || v[k].get<double>() < low || v[k].get<double>() > high)
+                return false;
+            out[k] = v[k].get<float>();
+        }
+        return true;
+    };
+    model_lights out;
+    for (const auto& [model, look] : in["lamps"].items()) {
+        const auto where = "lamps: '" + model + "': ";
+        if (!look.is_object() || look.size() != 1 || !look.contains("lights") ||
+            !look["lights"].is_array())
+            return bad(where + "A model is given an object with one key, 'lights', a list, " + form +
+                       ".");
+        if (look["lights"].size() > most_model_lights)
+            return bad(where + "The model has " + std::to_string(look["lights"].size()) +
+                       " lights. A model may have " + std::to_string(most_model_lights) +
+                       " at most.");
+        std::set<std::string> ids;
+        auto& lights = out[model];
+        for (const auto& entry : look["lights"]) {
+            if (!entry.is_object() || !entry.contains("id") || !entry["id"].is_string() ||
+                entry["id"].get<std::string>().empty())
+                return bad(where + "Every light is an object with a name of its own as 'id', " +
+                           form + ".");
+            model_light light;
+            light.id = entry["id"].get<std::string>();
+            const auto of = where + "the light '" + light.id + "': ";
+            if (!ids.insert(light.id).second)
+                return bad(of + "Two lights of the model have this 'id'. Give each its own.");
+            for (const auto& [key, value] : entry.items()) {
+                const auto refused = [&](const std::string& accepted) {
+                    return bad(of + "'" + key + "': The value " + value.dump() +
+                               " is not accepted. Give " + accepted + ".");
+                };
+                const auto number = [&](double low, double high, float& to) {
+                    if (!value.is_number() || value.get<double>() < low ||
+                        value.get<double>() > high)
+                        return false;
+                    to = value.get<float>();
+                    return true;
+                };
+                std::array<float, 3> read{};
+                if (key == "id") {
+                    continue;
+                } else if (key == "at") {
+                    if (!three(value, -1e6, 1e6, light.at))
+                        return refused("the light's place on the model as three numbers (right, "
+                                       "ahead, up), for example [0, 530, 100]");
+                } else if (key == "colour") {
+                    if (!three(value, 0, 255, read))
+                        return refused("red, green and blue from 0 to 255, for example "
+                                       "[255, 236, 200]");
+                    for (std::size_t k = 0; k < 3; ++k)
+                        light.colour[k] = static_cast<std::uint8_t>(std::lround(read[k]));
+                } else if (key == "reach") {
+                    if (!number(1, 1e6, light.reach))
+                        return refused("how far the light reaches, a number from 1 to 1000000, "
+                                       "for example 400");
+                } else if (key == "strength") {
+                    float strength = 0;
+                    if (!number(0, 200, strength))
+                        return refused("a number from 0 to 200, in per cent of the usual "
+                                       "strength, for example 100");
+                    light.strength = static_cast<int>(std::lround(strength));
+                } else if (key == "cone") {
+                    if (!number(1, 90, light.cone))
+                        return refused("the degrees to each side of 'facing' that the light "
+                                       "shines, a number from 1 to 90, for example 40");
+                } else if (key == "facing") {
+                    if (!three(value, -1e6, 1e6, light.facing) ||
+                        light.facing == std::array<float, 3>{})
+                        return refused("the way the cone points as three numbers (right, ahead, "
+                                       "up), not all zero, for example [0, 1, -0.2]");
+                } else if (key == "halo") {
+                    if (!number(0, 1000, light.halo))
+                        return refused("the radius of the glowing bead at the light, a number "
+                                       "from 0 to 1000 (0: none), for example 8");
+                } else {
+                    return bad(of + "The key '" + key +
+                               "' is not known here. A light may give 'id', 'at', 'colour', "
+                               "'reach', 'strength', 'cone', 'facing' and 'halo'.");
+                }
+            }
+            if (!entry.contains("at") || !entry.contains("colour") || !entry.contains("reach"))
+                return bad(of + "A light must give 'at', 'colour' and 'reach', " + form + ".");
+            if (entry.contains("cone") != entry.contains("facing"))
+                return bad(of + "'cone' and 'facing' go together: give both for a light that "
+                                "shines one way, or neither for one that shines all round.");
+            lights.push_back(std::move(light));
+        }
     }
     return out;
 }

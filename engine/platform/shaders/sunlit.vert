@@ -12,6 +12,8 @@ layout(location = 1) out float out_towards;
 layout(location = 2) out vec3 out_map0;
 layout(location = 3) out vec3 out_map1;
 layout(location = 4) out vec3 out_map2;
+layout(location = 5) out vec3 out_at;     // the point in model space
+layout(location = 6) out vec3 out_normal; // and its normal
 
 layout(set = 1, binding = 0) uniform draw {
     mat4 clip;    // model to clip space
@@ -26,6 +28,8 @@ void main() {
     if (raised.w > 0.0 && dot(normal, raised.xyz - position) >= 0.0)
         gl_Position.z += raised.w * gl_Position.w;
     out_uv = uv;
+    out_at = position;
+    out_normal = normal;
     out_towards = dot(normal, light.xyz);
     float length_of = length(normal);
     vec3 out_of = length_of > 0.0 ? normal / length_of : vec3(0.0);
