@@ -2,6 +2,7 @@
 #include "games/wide/supply/lighting_json.h"
 
 #include "core/json_fault.h"
+#include "games/wide/supply/textures_json.h"
 
 #include <array>
 #include <cmath>
@@ -97,19 +98,21 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
         "for example {\"emitters\": {\"tug\": [{\"id\": \"valve\", \"effect\": \"vapour\", "
         "\"at\": [-90, -200, 80], \"facing\": [-1, 0, 0]}]}}";
     if (!in.is_object() || in.empty())
-        return bad("The file must hold an object with 'lamps', 'parts' or 'emitters', or several "
-                   "of them, " +
+        return bad("The file must hold an object with 'lamps', 'parts', 'emitters', 'marks' or "
+                   "'areas', or several of them, " +
                    form + ", or " + shine_form + ".");
     for (const auto& [key, value] : in.items()) {
-        if (key != "lamps" && key != "parts" && key != "emitters")
+        if (key != "lamps" && key != "parts" && key != "emitters" && key != "marks" &&
+            key != "areas" && key != "same_as")
             return bad("The key '" + key +
-                       "' is not known here. The file may give 'lamps', 'parts' and 'emitters', " +
+                       "' is not known here. The file may give 'lamps', 'parts', 'emitters', "
+                       "'marks', 'areas' and 'same_as', " +
                        form + ", or " + shine_form + ".");
         if (!value.is_object())
             return bad("'" + key + "' must hold an object with a key for each model, " +
-                       (key == "lamps"   ? form
-                        : key == "parts" ? shine_form
-                                         : emitter_form) +
+                       (key == "lamps"      ? form
+                        : key == "emitters" ? emitter_form
+                                            : shine_form) +
                        ".");
     }
     // Three numbers, each from `low` to `high`.
@@ -137,15 +140,8 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                        shine_form + ".");
         for (const auto& [part, look] : parts.items()) {
             const auto of = where + "the part '" + part + "': ";
-            if (!look.is_object() || look.size() != 1 || !look.contains("shine"))
-                return bad(of + "A part is given an object with one key, 'shine', " + shine_form +
-                           ".");
-            const auto& shine = look["shine"];
-            if (!shine.is_number_unsigned() || shine.get<unsigned long long>() > 100)
-                return bad(of + "'shine': The value " + shine.dump() +
-                           " is not accepted. Give a whole number from 0 (dull) to 100, for "
-                           "example 40.");
-            out.parts[model][part].shine = shine.get<int>();
+            if (auto read = read_part_look(look, part, file, of, out.parts[model][part]); !read)
+                return std::unexpected(read.error());
         }
     }
     for (const auto& [model, look] : lamps_in.items()) {
@@ -308,6 +304,8 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
             out.emitters[model].push_back(std::move(made));
         }
     }
+    if (auto read = read_worn(in, file, out); !read)
+        return std::unexpected(read.error());
     return out;
 }
 

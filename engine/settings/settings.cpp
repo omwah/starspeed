@@ -112,6 +112,28 @@ std::optional<lights_choice> lights_of(std::string_view word) {
     return std::nullopt;
 }
 
+std::string surface_detail_word(detail_choice choice) {
+    switch (choice) {
+    case detail_choice::on:
+        return "on";
+    case detail_choice::off:
+        return "off";
+    case detail_choice::automatic:
+        break;
+    }
+    return "auto";
+}
+
+std::optional<detail_choice> surface_detail_of(std::string_view word) {
+    std::string lower(word);
+    for (auto& ch : lower)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    for (const auto choice : {detail_choice::automatic, detail_choice::on, detail_choice::off})
+        if (lower == surface_detail_word(choice))
+            return choice;
+    return std::nullopt;
+}
+
 std::string scaling_word(scaling_choice choice) {
     switch (choice) {
     case scaling_choice::nearest:
@@ -172,6 +194,18 @@ core::result<settings> parse_settings(std::string_view toml_text) {
                             "\", which is not accepted. Give \"auto\", \"off\", \"medium\" or "
                             "\"high\", for example lights = \"medium\".");
         s.video.lights = *lights;
+    }
+    {
+        std::string way = "auto";
+        if (!(r = read(t, "video", "surface_detail", way)))
+            return std::unexpected(r.error());
+        const auto detail = surface_detail_of(way);
+        if (!detail)
+            return fail(errc::invalid,
+                        "settings: [video] surface_detail is \"" + way +
+                            "\", which is not accepted. Give \"auto\", \"on\" or \"off\", for "
+                            "example surface_detail = \"on\".");
+        s.video.surface_detail = *detail;
     }
     if (!(r = read(t, "video", "detail", s.video.detail)))
         return std::unexpected(r.error());
@@ -374,6 +408,8 @@ std::string to_toml(const settings& s) {
     // (And the lighting, likewise only where the player chose.)
     if (s.video.lights != lights_choice::automatic)
         video.insert("lights", lights_word(s.video.lights));
+    if (s.video.surface_detail != detail_choice::automatic)
+        video.insert("surface_detail", surface_detail_word(s.video.surface_detail));
     t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},

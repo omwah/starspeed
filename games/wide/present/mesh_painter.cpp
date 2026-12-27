@@ -13,11 +13,13 @@
 #include <algorithm>
 #include <atomic>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
@@ -127,11 +129,14 @@ render::rect window_pixels(const view3d& view, const paint_target& target) {
     return {left, top, std::max(0, right - left), std::max(0, bottom - top)};
 }
 
-} // namespace
-
-void fill_triangle(screen_point a, screen_point b, screen_point c,
-                   const std::array<std::uint8_t, 3>& colour, const paint_target& target,
-                   const render::rect& cut, std::vector<float>& depth, triangle_scan scan) {
+/// Calls `put(pixel, wa, wb, wc)` for each pixel of the triangle (see `fill_triangle`) nearer than
+/// what `depth` has there, which then has it: the pixel's four bytes and the weights of the
+/// corners, whose sum is `area` (for a triangle of a positive area; one of a negative one has `b`
+/// and `c` the other way about).
+template <class Put>
+void scan_triangle(screen_point a, screen_point b, screen_point c, const paint_target& target,
+                   const render::rect& cut, std::vector<float>& depth, triangle_scan scan,
+                   Put&& put) {
     auto edge = [](const screen_point& p, const screen_point& q, double x, double y) {
         return (q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x);
     };
@@ -210,10 +215,128 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
             if (d <= depth[i])
                 continue;
             depth[i] = d;
-            auto* p = target.rgba + i * 4;
-            p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
+            put(target.rgba + i * 4, wa, wb, wc);
         }
     }
+}
+
+/// About the binary logarithm of `v` (above 0, to a tenth), from the parts of the float.
+float about_log2(float v) {
+    const auto bits = std::bit_cast<std::uint32_t>(v);
+    return static_cast<float>(static_cast<int>(bits >> 23) - 127) +
+           static_cast<float>(bits & 0x7FFFFFu) / 8388608.0f;
+}
+
+} // namespace
+
+void fill_triangle(screen_point a, screen_point b, screen_point c,
+                   const std::array<std::uint8_t, 3>& colour, const paint_target& target,
+                   const render::rect& cut, std::vector<float>& depth, triangle_scan scan) {
+    scan_triangle(a, b, c, target, cut, depth, scan,
+                  [&](std::uint8_t* p, double, double, double) {
+                      p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
+                  });
+}
+
+void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
+                        const std::array<laid_corner, 3>& corners, const laid_paint& paint,
+                        const paint_target& target, const render::rect& cut,
+                        std::vector<float>& depth) {
+    auto laid = corners;
+    if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0) {
+        std::swap(b, c);
+        std::swap(laid[1], laid[2]);
+    }
+    // What is in proportion on the picture: one over the depth, and each place times that. The
+    // weights grow evenly across and down, so these do too.
+    constexpr std::size_t values = 6; // (one over the depth, three places, two of the marking)
+    std::array<std::array<double, values>, 3> at{};
+    for (std::size_t n = 0; n < 3; ++n) {
+        const auto& k = laid[n];
+        at[n] = {k.nearness,
+                 k.on[0] * k.nearness,
+                 k.on[1] * k.nearness,
+                 k.on[2] * k.nearness,
+                 k.mark[0] * k.nearness,
+                 k.mark[1] * k.nearness};
+    }
+    const std::array<double, 3> across{b.y - c.y, c.y - a.y, a.y - b.y};
+    const std::array<double, 3> down{c.x - b.x, a.x - c.x, b.x - a.x};
+    std::array<double, values> by_x{}, by_y{};
+    for (std::size_t n = 0; n < 3; ++n)
+        for (std::size_t v = 0; v < values; ++v)
+            by_x[v] += across[n] * at[n][v], by_y[v] += down[n] * at[n][v];
+    const bool round = paint.lay != render::pattern_lay::faces;
+    using what = render::pattern::kind;
+    scan_triangle(
+        a, b, c, target, cut, depth, triangle_scan::by_rows,
+        [&](std::uint8_t* p, double wa, double wb, double wc) {
+            const auto sum = [&](std::size_t v) {
+                return wa * at[0][v] + wb * at[1][v] + wc * at[2][v];
+            };
+            const double whole = 1 / sum(0);
+            const auto place = [&](std::size_t v) { return sum(v) * whole; };
+            // (How far the place moves from a pixel to the next, across and down.)
+            const auto moves = [&](std::size_t v, double here) {
+                return std::array<double, 2>{(by_x[v] - here * by_x[0]) * whole,
+                                             (by_y[v] - here * by_y[0]) * whole};
+            };
+            // The smaller copy that has about a pixel of its own to one of the picture.
+            const auto level = [](double x2, double y2) {
+                const auto most = static_cast<float>(std::max(x2, y2));
+                return most > 1.0f ? about_log2(most) / 2 : 0.0f;
+            };
+            float detail = 0;
+            render::pattern_value over{};
+            if (paint.pattern) {
+                const auto& pattern = *paint.pattern;
+                const double wide = pattern.width(), high = pattern.height();
+                render::pattern_value found{};
+                const std::array<double, 3> on{place(1), place(2), round ? place(3) : 0};
+                const auto mu = moves(1, on[0]), mv = moves(2, on[1]);
+                if (round) {
+                    const auto mw = moves(3, on[2]);
+                    const double along =
+                        std::max({std::abs(on[0]), std::abs(on[1]), std::abs(on[2]), 1e-9});
+                    const double scale = wide / (2 * along);
+                    const auto moved = [&](std::size_t k) {
+                        return (mu[k] * mu[k] + mv[k] * mv[k] + mw[k] * mw[k]) * scale * scale;
+                    };
+                    found = render::sample_round(
+                        pattern, static_cast<float>(on[0]), static_cast<float>(on[1]),
+                        static_cast<float>(on[2]), level(moved(0), moved(1)));
+                } else {
+                    const auto moved = [&](std::size_t k) {
+                        return mu[k] * mu[k] * wide * wide + mv[k] * mv[k] * high * high;
+                    };
+                    found = render::sample(pattern,
+                                           static_cast<float>(on[0] - std::floor(on[0])),
+                                           static_cast<float>(on[1] - std::floor(on[1])),
+                                           level(moved(0), moved(1)));
+                }
+                if (pattern.what == what::detail)
+                    detail = found[0] * paint.strength;
+                else
+                    over = found;
+            }
+            if (paint.mark) {
+                const std::array<double, 2> on{place(4), place(5)};
+                const auto mu = moves(4, on[0]), mv = moves(5, on[1]);
+                const double wide = paint.mark->width(), high = paint.mark->height();
+                const auto moved = [&](std::size_t k) {
+                    return mu[k] * mu[k] * wide * wide + mv[k] * mv[k] * high * high;
+                };
+                const auto mark =
+                    render::sample(*paint.mark, static_cast<float>(on[0]),
+                                   static_cast<float>(on[1]), level(moved(0), moved(1)));
+                for (std::size_t ch = 0; ch < 4; ++ch)
+                    over[ch] = mark[ch] * paint.mark_share +
+                               over[ch] * (1 - mark[3] * paint.mark_share);
+            }
+            const auto colour =
+                render::patterned_colour(*paint.of, paint.lit, paint.towards, detail, over);
+            p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
+        });
 }
 
 namespace {
@@ -246,6 +369,7 @@ std::uint64_t shape_of(const mesh_model& model) {
     };
     mix(model.parts.size());
     mix(model.textures.size());
+    mix(model.patterns.size());
     if (model.ball) {
         mix_float(*model.ball);
         // (A ball's picture may be all that another has changed.)
@@ -261,6 +385,8 @@ std::uint64_t shape_of(const mesh_model& model) {
         mix(part.points.size());
         mix(part.indices.size());
         mix(static_cast<std::uint64_t>(part.texture + 1));
+        mix(static_cast<std::uint64_t>(part.pattern + 1) << 32 |
+            static_cast<std::uint64_t>(part.mark + 1));
         for (const float c : part.colour)
             mix_float(c);
         mix(part.run.size());
@@ -357,6 +483,25 @@ bool turned_away(const std::array<double, 3>& eye, const std::array<std::array<d
              0);
 }
 
+/// The pattern of a part of `model` (null: none that can be drawn).
+const render::pattern* pattern_of(const mesh_model& model, const mesh_model::part& part) {
+    return part.pattern >= 0 && static_cast<std::size_t>(part.pattern) < model.patterns.size()
+               ? model.patterns[static_cast<std::size_t>(part.pattern)].get()
+               : nullptr;
+}
+/// And its marking.
+const render::pattern* mark_of(const mesh_model& model, const mesh_model::part& part) {
+    return part.mark >= 0 && static_cast<std::size_t>(part.mark) < model.patterns.size()
+               ? model.patterns[static_cast<std::size_t>(part.mark)].get()
+               : nullptr;
+}
+
+/// How much of a world's pattern shows where it is turned `towards` its light: less and less
+/// towards the night, as pattern.glsl has it.
+float lit_share(double towards) {
+    return static_cast<float>(std::clamp(towards * 4, 0.0, 1.0));
+}
+
 /// The level of a ball's picture to draw it from, placed so: the smallest with two pixels of a
 /// side to each pixel of the ball's radius on the picture (about one of the picture's to one of its
 /// own at its middle), else the largest.
@@ -405,6 +550,9 @@ void paint_ball(const mesh_model& model, const mesh_placement& place, const pain
     vec across{};
     for (std::size_t k = 0; k < 3; ++k)
         across[k] = of[0][k] * step;
+    const auto* const pattern = pattern_of(model, model.parts.front());
+    const float strength =
+        pattern ? model.parts.front().strength * static_cast<float>(place.patterned) : 0;
     for (int y = cut.y; y < cut.y + cut.h; ++y) {
         const double dy = ((y + 0.5) / place.per_unit - place.centre_y) / place.focal;
         const double dx = ((0.5) / place.per_unit - place.centre_x) / place.focal;
@@ -446,22 +594,91 @@ void paint_ball(const mesh_model& model, const mesh_placement& place, const pain
                 continue;
             depth[i] = d;
             const vec at{eye[0] + t * ray[0], eye[1] + t * ray[1], eye[2] + t * ray[2]};
-            const std::size_t tone =
-                lit ? run_entry(ball_tones, dot(at, light) / radius) : ball_tones - 1;
+            const double facing = lit ? dot(at, light) / radius : 1;
+            const std::size_t tone = lit ? run_entry(ball_tones, facing) : ball_tones - 1;
             // (The picture's axes are the file's: half a turn about the up axis from the game's.)
-            const auto colour = ball_colour(level, -at[0], at[1], -at[2], tone);
+            auto colour = ball_colour(level, -at[0], at[1], -at[2], tone);
+            if (strength > 0 && tone > 0) {
+                // (A pixel's way along the ball, in pixels of the pattern: longer where the ball
+                // turns away.)
+                const double leans =
+                    std::max(0.05, -dot(at, ray) / (radius * std::sqrt(length)));
+                const double texels = t * std::sqrt(dot(across, across)) / radius / leans *
+                                      pattern->width() * 0.5;
+                const float detail =
+                    render::sample_round(*pattern, static_cast<float>(at[0]),
+                                         static_cast<float>(at[1]), static_cast<float>(at[2]),
+                                         texels > 1 ? about_log2(static_cast<float>(texels)) : 0)
+                        [0] *
+                    strength * lit_share(facing);
+                const float along = std::clamp(static_cast<float>(tone) + detail, 1.0f,
+                                               static_cast<float>(ball_tones - 1));
+                const auto low = static_cast<std::size_t>(along);
+                const auto a = ball_colour(level, -at[0], at[1], -at[2], low);
+                const auto b = ball_colour(level, -at[0], at[1], -at[2],
+                                           std::min(low + 1, ball_tones - 1));
+                for (std::size_t ch = 0; ch < 3; ++ch)
+                    colour[ch] = static_cast<std::uint8_t>(std::lround(
+                        a[ch] + (static_cast<float>(b[ch]) - static_cast<float>(a[ch])) *
+                                    (along - static_cast<float>(low))));
+            }
             auto* p = target.rgba + i * 4;
             p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
         }
     }
 }
 
-/// Calls `fill(a, b, c, colour)` for each triangle to be filled of the triangles `first` to
+/// What a triangle with a pattern or a marking is painted with, and its corners.
+struct laid_piece {
+    laid_paint paint;
+    std::array<laid_corner, 3> corners{};
+};
+
+/// The corner `k` of the way from `a` to `b`.
+laid_corner between(const laid_corner& a, const laid_corner& b, double k) {
+    laid_corner out;
+    for (std::size_t n = 0; n < out.on.size(); ++n)
+        out.on[n] = a.on[n] + (b.on[n] - a.on[n]) * k;
+    for (std::size_t n = 0; n < out.mark.size(); ++n)
+        out.mark[n] = a.mark[n] + (b.mark[n] - a.mark[n]) * k;
+    return out;
+}
+
+/// How much of a sun's pattern shows on the face with the corners `at`, seen from `eye` (all in
+/// model space): less and less towards the edge of the sun, as pattern.glsl has it.
+float edge_share(const std::array<double, 3>& eye,
+                 const std::array<std::array<double, 3>, 3>& at) {
+    double turned = 0, out2 = 0, away2 = 0;
+    for (std::size_t k = 0; k < 3; ++k) {
+        const double middle = (at[0][k] + at[1][k] + at[2][k]) / 3, way = eye[k] - middle;
+        turned += middle * way, out2 += middle * middle, away2 += way * way;
+    }
+    const double lengths = std::sqrt(out2 * away2);
+    return lengths > 0 ? static_cast<float>(std::clamp(turned / lengths * 2 - 0.2, 0.0, 1.0)) : 0;
+}
+
+/// Calls `fill(a, b, c, colour, laid)` for each triangle to be filled of the triangles `first` to
 /// `last - 1` of `part` (a well formed one) of a model placed so, in their order: those turned
 /// away left out where `cull` says, those reaching nearer than the original draws cut there.
+/// `laid` is what one with a pattern or a marking is painted with (null: in its colour).
 template <class Fill>
-void part_triangles(const mesh_model::part& part, const mesh_placement& place, bool lit, bool cull,
-                    std::size_t first, std::size_t last, Fill&& fill) {
+void part_triangles(const mesh_model& model, const mesh_model::part& part,
+                    const mesh_placement& place, bool lit, bool cull, std::size_t first,
+                    std::size_t last, Fill&& fill) {
+    laid_piece laid;
+    laid.paint.of = &part;
+    laid.paint.lay = part.lay;
+    laid.paint.lit = lit;
+    if (place.details) {
+        laid.paint.pattern = pattern_of(model, part);
+        if (laid.paint.pattern && laid.paint.pattern->what == render::pattern::kind::detail &&
+            !(place.patterned > 0))
+            laid.paint.pattern = nullptr;
+        if (place.patterned > 0)
+            laid.paint.mark = mark_of(model, part);
+        laid.paint.mark_share = static_cast<float>(place.patterned);
+    }
+    const bool wears = laid.paint.pattern || laid.paint.mark;
     for (std::size_t t = first * 3; t < last * 3 && t + 2 < part.indices.size(); t += 3) {
         std::array<std::array<double, 3>, 3> cam{};
         std::array<std::array<double, 3>, 3> at{};
@@ -500,26 +717,47 @@ void part_triangles(const mesh_model::part& part, const mesh_placement& place, b
             }
         }
         const std::array<std::uint8_t, 3> colour = render::face_colour(part, lit, towards);
+        std::array<laid_corner, 3> worn{};
+        if (wears) {
+            laid.paint.towards = towards;
+            laid.paint.strength = part.strength * static_cast<float>(place.patterned);
+            if (part.lay == render::pattern_lay::round && towards)
+                laid.paint.strength *= lit_share(*towards);
+            if (part.lay == render::pattern_lay::sun)
+                laid.paint.strength *= edge_share(place.eye, at);
+            for (std::size_t n = 0; n < 3; ++n) {
+                const auto& p = part.points[part.indices[t + n]];
+                worn[n].on = part.lay == render::pattern_lay::faces
+                                 ? std::array<double, 3>{p.s, p.t, 0}
+                                 : at[n];
+                worn[n].mark = {p.u, p.v};
+            }
+        }
         // (A triangle reaching nearer than the original draws is cut at that depth, so that
         // what is in front of it is still drawn.)
         std::array<std::array<double, 3>, 4> poly{cam[0], cam[1], cam[2]};
+        std::array<laid_corner, 4> poly_worn{worn[0], worn[1], worn[2]};
         std::size_t sides = 3;
         if (behind) {
             std::array<std::array<double, 3>, 4> kept{};
+            std::array<laid_corner, 4> kept_worn{};
             sides = 0;
             for (std::size_t n = 0; n < 3; ++n) {
                 const auto& from = cam[n];
                 const auto& to = cam[(n + 1) % 3];
                 const bool from_in = from[2] >= near_depth, to_in = to[2] >= near_depth;
                 if (from_in)
-                    kept[sides++] = from;
+                    kept_worn[sides] = worn[n], kept[sides++] = from;
                 if (from_in != to_in) {
                     const double k = (near_depth - from[2]) / (to[2] - from[2]);
+                    if (wears)
+                        kept_worn[sides] = between(worn[n], worn[(n + 1) % 3], k);
                     kept[sides++] = {from[0] + k * (to[0] - from[0]),
                                      from[1] + k * (to[1] - from[1]), near_depth};
                 }
             }
             poly = kept;
+            poly_worn = kept_worn;
         }
         std::array<screen_point, 4> corners{};
         // (A raised part is tested nearer by its layers: see `raised_depth`. The depth is 1 at
@@ -532,9 +770,14 @@ void part_triangles(const mesh_model::part& part, const mesh_placement& place, b
             const auto where = place.on_picture(poly[n]);
             const double z = where[2];
             corners[n] = {where[0], where[1], (near_depth / z + raise) * place.nearer};
+            // (The true depth, not the raised one.)
+            poly_worn[n].nearness = near_depth / z;
         }
-        for (std::size_t n = 2; n < sides; ++n)
-            fill(corners[0], corners[n - 1], corners[n], colour);
+        for (std::size_t n = 2; n < sides; ++n) {
+            if (wears)
+                laid.corners = {poly_worn[0], poly_worn[n - 1], poly_worn[n]};
+            fill(corners[0], corners[n - 1], corners[n], colour, wears ? &laid : nullptr);
+        }
     }
 }
 
@@ -555,10 +798,14 @@ void paint_flat(const mesh_model& model, const mesh_placement& place, const pain
     const auto [lit, cull] = lit_and_culled(model, place);
     for (const auto& part : model.parts)
         if (well_formed(part))
-            part_triangles(part, place, lit, cull, 0, part.indices.size() / 3,
+            part_triangles(model, part, place, lit, cull, 0, part.indices.size() / 3,
                            [&](const screen_point& a, const screen_point& b, const screen_point& c,
-                               const std::array<std::uint8_t, 3>& colour) {
-                               fill_triangle(a, b, c, colour, target, cut, depth);
+                               const std::array<std::uint8_t, 3>& colour, const laid_piece* laid) {
+                               if (laid)
+                                   fill_laid_triangle(a, b, c, laid->corners, laid->paint, target,
+                                                      cut, depth);
+                               else
+                                   fill_triangle(a, b, c, colour, target, cut, depth);
                            });
 }
 
@@ -917,6 +1164,7 @@ struct piece {
     std::array<std::uint8_t, 3> colour;
     const mesh_model* ball = nullptr;
     const mesh_placement* ball_place = nullptr;
+    std::unique_ptr<const laid_piece> laid{}; ///< its pattern and marking, if it has any
 };
 
 /// A box of pixels, its last column and row among them (none where it is turned about).
@@ -1011,6 +1259,9 @@ void fill_kept(band_scratch& s, const paint_target& target, const render::rect& 
     const auto fill = [&](const piece& p, const render::rect& within) {
         if (p.ball)
             paint_ball(*p.ball, *p.ball_place, target, within, depth);
+        else if (p.laid)
+            fill_laid_triangle(p.a, p.b, p.c, p.laid->corners, p.laid->paint, target, within,
+                               depth);
         else
             fill_triangle(p.a, p.b, p.c, p.colour, target, within, depth);
     };
@@ -1140,10 +1391,12 @@ void paint_meshes(std::span<const std::pair<const mesh_model*, mesh_placement>> 
             out.push_back({{}, {}, {}, {}, model, &place});
             return;
         }
-        part_triangles(*run.part, place, run.lit, run.cull, run.first, run.last,
+        part_triangles(*model, *run.part, place, run.lit, run.cull, run.first, run.last,
                        [&](const screen_point& a, const screen_point& b, const screen_point& c,
-                           const std::array<std::uint8_t, 3>& colour) {
+                           const std::array<std::uint8_t, 3>& colour, const laid_piece* laid) {
                            out.push_back({a, b, c, colour});
+                           if (laid)
+                               out.back().laid = std::make_unique<const laid_piece>(*laid);
                        });
     };
 
@@ -1182,7 +1435,7 @@ void paint_meshes(std::span<const std::pair<const mesh_model*, mesh_placement>> 
                 else
                     core::share_work(tasks, task);
             }
-            const auto& out = s.made[run - made_from];
+            auto& out = s.made[run - made_from];
             if (out.empty())
                 continue;
             if (!s.waiting_on.empty()) {
@@ -1194,7 +1447,8 @@ void paint_meshes(std::span<const std::pair<const mesh_model*, mesh_placement>> 
                                         [&](const pixel_box& w) { return w.meets(box); }))
                     settle(s, target, cut, depth);
             }
-            s.kept.insert(s.kept.end(), out.begin(), out.end());
+            s.kept.insert(s.kept.end(), std::move_iterator(out.begin()),
+                          std::move_iterator(out.end()));
             if (s.kept.size() >= most_kept) {
                 const core::stage_scope filling(core::stage::mesh_paint);
                 fill_kept(s, target, cut, depth);
@@ -1248,6 +1502,25 @@ std::size_t samples_of(const paint_target& target) {
     return target.layer ? static_cast<std::size_t>(std::max(1, target.layer->samples())) : 1;
 }
 
+/// Whether patterns and markings are drawn, by a painter `on_card` or on the processor.
+bool details_shown(const detail_choice& choice, bool on_card) {
+    const auto asked = choice ? *choice : surface_detail::automatic;
+    return asked == surface_detail::automatic ? on_card : asked == surface_detail::on;
+}
+
+/// Has `model`, placed so, drawn with its patterns and markings where they are `shown`.
+void show_details(const mesh_model& model, mesh_placement& place, bool shown) {
+    place.details = shown && !model.patterns.empty();
+    place.patterned = 0;
+    if (!place.details)
+        return;
+    const bool round = model.ball || std::ranges::any_of(model.parts, [](const auto& part) {
+        return part.pattern >= 0 && part.lay != render::pattern_lay::faces;
+    });
+    // (A ball's own radius: its box has corners.)
+    place.patterned = pattern_share(radius_on_picture(model, place), round);
+}
+
 /// The sample of its layer a pass is drawn in: `s` of `samples`, or each where there is one.
 int sample_named(std::size_t s, std::size_t samples) {
     return samples > 1 ? static_cast<int>(s) : -1;
@@ -1273,7 +1546,8 @@ paint_target layer_target(std::uint8_t* rgba, int width, int height, int per_uni
 /// Flat-shaded triangles in software.
 class software_painter final : public model_painter {
 public:
-    explicit software_painter(mesh_source meshes) : meshes_(std::move(meshes)) {}
+    software_painter(mesh_source meshes, detail_choice detail)
+        : meshes_(std::move(meshes)), choice_(std::move(detail)) {}
 
     void begin(const view3d& view, paint_target target) override {
         view_ = view;
@@ -1297,9 +1571,11 @@ public:
         core::count_body(drawn.parts, drawn.triangles);
         if (target_.layer) {
             // (Drawn on the layer with the pass, at `end`.)
-            for (std::size_t s = 0; s < placed_.size(); ++s)
+            for (std::size_t s = 0; s < placed_.size(); ++s) {
                 placed_[s].emplace_back(model,
                                         place_in_sample(view_, object, target_, s, placed_.size()));
+                show_details(*model, placed_[s].back().second, details_shown(choice_, false));
+            }
             return;
         }
         if (!depth_ready_) {
@@ -1308,8 +1584,8 @@ public:
                           -std::numeric_limits<float>::infinity());
             depth_ready_ = true;
         }
-        const auto place =
-            place_mesh(view_, object, target_.width, target_.height, target_.per_unit);
+        auto place = place_mesh(view_, object, target_.width, target_.height, target_.per_unit);
+        show_details(*model, place, details_shown(choice_, false));
         const auto cut = window_pixels(view_, target_);
         placing.end();
         const std::pair<const mesh_model*, mesh_placement> alone{model, place};
@@ -1363,6 +1639,7 @@ public:
 
 private:
     mesh_source meshes_;
+    detail_choice choice_;
     view3d view_{};
     detail_memory detail_;
     /// The parts of a model that are drawn and their triangles, counted once for the model (and
@@ -1396,12 +1673,15 @@ private:
 /// Meshes on the GPU.
 class gpu_painter final : public model_painter {
 public:
-    gpu_painter(mesh_source meshes, std::shared_ptr<render::gpu_surface> gpu)
-        : meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
+    gpu_painter(mesh_source meshes, std::shared_ptr<render::gpu_surface> gpu, detail_choice detail)
+        : meshes_(std::move(meshes)), gpu_(std::move(gpu)), choice_(std::move(detail)) {}
 
     ~gpu_painter() override {
         for (auto& [model, kept] : uploaded_)
             release(kept);
+        for (const auto& [pattern, id] : patterns_)
+            if (id >= 0 && !gpu_->lost())
+                gpu_->release_pattern(id);
     }
 
     void begin(const view3d& view, paint_target target) override {
@@ -1420,9 +1700,11 @@ public:
         if (!model->levels.empty())
             model = &detail_.choose(
                 *model, place_mesh(view_, object, target_.width, target_.height, target_.per_unit));
-        for (std::size_t s = 0; s < samples_.size(); ++s)
+        for (std::size_t s = 0; s < samples_.size(); ++s) {
             samples_[s].placed.emplace_back(
                 model, place_in_sample(view_, object, target_, s, samples_.size()));
+            show_details(*model, samples_[s].placed.back().second, details_shown(choice_, true));
+        }
         const auto* kept = upload(*model);
         if (!kept)
             return;
@@ -1975,7 +2257,7 @@ private:
 
     /// Adds the draws and the glows of `model`, on the device as `kept`, placed so, to `sample`.
     void add_draws(const mesh_model& model, const kept_model& kept, const mesh_placement& place,
-                   sample_draws& sample, const std::optional<std::size_t>& sun_body) const {
+                   sample_draws& sample, const std::optional<std::size_t>& sun_body) {
         if (wholly_outside(model, place, window_pixels(view_, target_)))
             return;
         std::array<float, 4> light{0, 0, 0, 1};
@@ -2002,6 +2284,7 @@ private:
                 d.light =
                     lit ? std::array<float, 4>{place.light[0], place.light[1], place.light[2], 0}
                         : std::array<float, 4>{0, 0, 0, 1};
+                give_details(model, part, place, d);
                 sample.draws.push_back(d);
                 continue;
             }
@@ -2037,8 +2320,9 @@ private:
                     d.run[k] = {part.run[k][0] / 255.0f, part.run[k][1] / 255.0f,
                                 part.run[k][2] / 255.0f, 1.0f};
             }
-            // (A lamp is never shaded.)
-            if (sun_body && !part.lamp) {
+            give_details(model, part, place, d);
+            // (A lamp is never shaded, nor a sun.)
+            if (sun_body && !part.lamp && !(part.gives_light && d.laid.any())) {
                 sample.in_sun.emplace_back(sample.draws.size(), *sun_body);
                 if (part.shine > 0 && view_.shine > 0) {
                     d.shine = std::min(part.shine, 1.0f);
@@ -2058,6 +2342,42 @@ private:
                 for (std::size_t g = had; g < sample.glows.size(); ++g)
                     sample.glows[g].depth = 1;
         }
+    }
+
+    /// Gives `d`, which draws `part` of `model` placed so, the part's pattern and marking.
+    void give_details(const mesh_model& model, const mesh_model::part& part,
+                      const mesh_placement& place, render::gpu_draw& d) {
+        if (!place.details)
+            return;
+        const auto* const pattern = pattern_of(model, part);
+        const bool detail = pattern && pattern->what == render::pattern::kind::detail;
+        if (pattern && (!detail || place.patterned > 0))
+            d.laid.pattern = device_pattern(model.patterns[static_cast<std::size_t>(part.pattern)]);
+        if (mark_of(model, part) && place.patterned > 0 && !model.ball)
+            d.laid.mark = device_pattern(model.patterns[static_cast<std::size_t>(part.mark)]);
+        d.laid.lay = part.lay;
+        d.laid.strength = detail ? part.strength * static_cast<float>(place.patterned) : 0;
+        d.laid.mark_share = static_cast<float>(place.patterned);
+        d.laid.lowest = render::lowest_on_run(part);
+        if (part.lay == render::pattern_lay::sun)
+            for (std::size_t c = 0; c < 3; ++c)
+                d.eye[c] = static_cast<float>(place.eye[c]);
+    }
+
+    /// A pattern on the device, uploaded the first time it is drawn (-1: the device refused it).
+    int device_pattern(const std::shared_ptr<const render::pattern>& pattern) {
+        const auto [at, added] = patterns_.try_emplace(pattern, -1);
+        if (added && !gpu_->lost()) {
+            const auto id = gpu_->upload_pattern(*pattern);
+            at->second = id ? *id : -1;
+            if (!id) {
+                static bool told = false;
+                if (!std::exchange(told, true))
+                    std::fprintf(stderr, "warning: %s; models are drawn without what was refused\n",
+                                 id.error().message.c_str());
+            }
+        }
+        return at->second;
     }
 
     /// Lets go of a model's copy on the device.
@@ -2116,6 +2436,8 @@ private:
 
     mesh_source meshes_;
     std::shared_ptr<render::gpu_surface> gpu_;
+    detail_choice choice_;
+    std::map<std::shared_ptr<const render::pattern>, int> patterns_;
     view3d view_{};
     paint_target target_{};
     std::vector<sample_draws> samples_; ///< one, or one for each sample of the target's layer
@@ -2137,12 +2459,12 @@ using gpu_slot = std::shared_ptr<std::shared_ptr<render::gpu_surface>>;
 /// itself). Without a GPU it is the software painter all along.
 class chosen_painter final : public model_painter {
 public:
-    chosen_painter(mesh_source meshes, gpu_slot gpu)
-        : meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
+    chosen_painter(mesh_source meshes, gpu_slot gpu, detail_choice detail)
+        : meshes_(std::move(meshes)), gpu_(std::move(gpu)), choice_(std::move(detail)) {}
 
     void begin(const view3d& view, paint_target target) override {
         if (!on_gpu_ && *gpu_ && !(*gpu_)->lost()) {
-            painter_ = make_gpu_painter(meshes_, *gpu_);
+            painter_ = make_gpu_painter(meshes_, *gpu_, choice_);
             on_gpu_ = true;
         }
         chosen().begin(view, target);
@@ -2160,12 +2482,13 @@ public:
 private:
     model_painter& chosen() {
         if (!painter_)
-            painter_ = make_software_painter(meshes_);
+            painter_ = make_software_painter(meshes_, choice_);
         return *painter_;
     }
 
     mesh_source meshes_;
     gpu_slot gpu_;
+    detail_choice choice_;
     std::unique_ptr<model_painter> painter_;
     bool on_gpu_ = false;
 };
@@ -2209,13 +2532,17 @@ public:
     // models used them.)
     std::unique_ptr<model_painter> make_painter(const space3d::trig& /*trig*/) override {
         if (*gpu_ && !(*gpu_)->lost())
-            return make_gpu_painter(meshes_, *gpu_);
+            return make_gpu_painter(meshes_, *gpu_, detail_);
         // (Software until a GPU is given: see `chosen_painter`.)
-        return std::make_unique<chosen_painter>(meshes_, gpu_);
+        return std::make_unique<chosen_painter>(meshes_, gpu_, detail_);
     }
     bool wants_gpu() const override { return true; }
     bool draws_meshes() const override { return static_cast<bool>(meshes_); }
     void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override { *gpu_ = std::move(gpu); }
+    void show_surface_detail(std::optional<bool> shown) override {
+        *detail_ = !shown ? surface_detail::automatic
+                          : (*shown ? surface_detail::on : surface_detail::off);
+    }
 
 private:
     int per_unit_;
@@ -2224,6 +2551,8 @@ private:
     bool soft_text_ = true;
     mesh_source meshes_;
     gpu_slot gpu_;
+    std::shared_ptr<surface_detail> detail_ =
+        std::make_shared<surface_detail>(surface_detail::automatic);
 };
 
 } // namespace
@@ -2556,6 +2885,11 @@ core::result<mesh_model> make_ball_model(const content::image& picture, float ra
     out.closed = true;
     out.box = mesh_model::mesh_box{{-radius, -radius, -radius}, {radius, radius, radius}, radius};
     return out;
+}
+
+double pattern_share(double radius, bool round) {
+    const double least = round ? least_patterned_round : least_patterned;
+    return std::clamp((radius - least) / (least / 2), 0.0, 1.0);
 }
 
 double radius_on_picture(const mesh_model& model, const mesh_placement& place) {
@@ -2895,6 +3229,8 @@ std::size_t raise_decals(mesh_model& model, double gap) {
             made.texture = part.texture;
             made.glow = part.glow;
             made.raised = raised;
+            made.pattern = part.pattern, made.mark = part.mark;
+            made.lay = part.lay, made.strength = part.strength;
             std::map<std::uint32_t, std::uint32_t> kept;
             std::map<std::size_t, std::uint32_t> first_now; // a triangle's first index, then now
             for (const std::size_t t : firsts) {
@@ -3018,15 +3354,16 @@ void glow_each_lamp(mesh_model& model) {
     }
 }
 
-std::unique_ptr<model_painter> make_software_painter(mesh_source meshes) {
-    return std::make_unique<software_painter>(std::move(meshes));
+std::unique_ptr<model_painter> make_software_painter(mesh_source meshes, detail_choice detail) {
+    return std::make_unique<software_painter>(std::move(meshes), std::move(detail));
 }
 
 std::unique_ptr<model_painter> make_gpu_painter(mesh_source meshes,
-                                                std::shared_ptr<render::gpu_surface> gpu) {
+                                                std::shared_ptr<render::gpu_surface> gpu,
+                                                detail_choice detail) {
     if (!gpu)
-        return make_software_painter(std::move(meshes));
-    return std::make_unique<gpu_painter>(std::move(meshes), std::move(gpu));
+        return make_software_painter(std::move(meshes), std::move(detail));
+    return std::make_unique<gpu_painter>(std::move(meshes), std::move(gpu), std::move(detail));
 }
 
 std::unique_ptr<presentation>

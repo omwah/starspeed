@@ -191,6 +191,8 @@ public:
     }
     /// The lighting the game asks for (`content/lighting.json`); none if it asks for none.
     virtual std::optional<supply::pack_lighting> lighting() const { return std::nullopt; }
+    /// Whether the game has textures for its models (`textures/textures.json`).
+    virtual bool textured() const { return false; }
     /// The docking ports' rules (`rules/ports.json`); null where the game gives no file (the
     /// original games', and every pack's without it).
     virtual const port_rules* ports() const { return nullptr; }

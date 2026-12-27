@@ -151,6 +151,8 @@ struct options {
     std::optional<int> antialias;
     // --lights auto|off|medium|high: the lighting and particles, over the settings
     std::optional<settings::lights_choice> lights;
+    // --surface-detail auto|on|off: the patterns and markings on models, over the settings
+    std::optional<settings::detail_choice> surface_detail;
     std::string scene3d;                 // --scene3d NAME: play the 3D scene a script registered as NAME
     std::string scene3d_args;            // --args JSON: what the scene's script is given
     std::optional<long long> scene3d_ticks; // --ticks N: stop a headless scene after N ticks
@@ -224,6 +226,8 @@ int usage() {
         "settings)\n"
         "                 [--lights auto|off|medium|high] (the lighting of a pack game that asks for it, over the "
         "settings)\n"
+        "                 [--surface-detail auto|on|off] (the patterns and markings on the models of a "
+        "pack game that has them, over the settings)\n"
         "                 [--antialias off|4|8]    (a pack game's 3D scenes with their edges "
         "smoothed, by so many samples a pixel; also STARSPEED_ANTIALIAS; over the settings)\n"
         "                 [--seed N]               (start the random stream here)\n"
@@ -479,6 +483,15 @@ bool parse_args(int argc, char** argv, options& o) {
                 std::fprintf(stderr,
                              "starspeed: --lights %s is not accepted. Give auto, off, medium or "
                              "high, for example --lights medium.\n",
+                             v);
+                return false;
+            }
+        } else if (a == "--surface-detail" && (v = value())) {
+            o.surface_detail = settings::surface_detail_of(v);
+            if (!o.surface_detail) {
+                std::fprintf(stderr,
+                             "starspeed: --surface-detail %s is not accepted. Give auto, on or "
+                             "off, for example --surface-detail on.\n",
                              v);
                 return false;
             }
@@ -1059,6 +1072,10 @@ int launch(int argc, char** argv) {
         prefs.video.antialias = *asked;
     if (o.lights)
         prefs.video.lights = *o.lights;
+    // (A picture made without a window shows what the pack gives its models, whatever the player's
+    // settings and whatever draws it, unless the run asks otherwise.)
+    if (o.surface_detail || headless)
+        prefs.video.surface_detail = o.surface_detail.value_or(settings::detail_choice::on);
     // (And the original games' models drawn by the GPU: the environment's word.)
     const auto models_asked =
         games::present::original_models_asked(std::getenv("STARSPEED_GPU_MODELS"));
@@ -1364,6 +1381,14 @@ int launch(int argc, char** argv) {
     for (const auto& clash : games::ui::binding_conflicts(bindings, actions->table()))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     const ext::service_ref<games::present::presentation> drawing((*host)->services());
+    // The patterns and markings of the models, as the settings have them.
+    const auto show_surface_detail = [&drawing](const settings::settings& s) {
+        const auto choice = s.video.surface_detail;
+        drawing->show_surface_detail(choice == settings::detail_choice::automatic
+                                         ? std::nullopt
+                                         : std::optional(choice == settings::detail_choice::on));
+    };
+    show_surface_detail(prefs);
     // (With the executor the window is the GPU's, and the GPU makes the frames: a pack game's way
     // on any path but software. A game that does not draw on the GPU, as the original games, opens
     // it only when the executor is asked for.)
@@ -1823,6 +1848,7 @@ int launch(int argc, char** argv) {
             (*plat)->set_window(std::get<0>(wanted), std::get<1>(wanted), std::get<2>(wanted));
         }
         (*plat)->set_scaling(scaling_of(s));
+        show_surface_detail(s);
         if (const std::pair wanted{s.audio.device, s.audio.mt32_roms}; wanted != device) {
             device = wanted;
             choose_device(s);

@@ -886,6 +886,31 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  choice_of("Lights and particles", names_of({"Off", "Medium", "High"}), shown),
                  take});
         }
+        // (The patterns and markings on the models, in a run with a window of a game that has any.
+        // Taken at the next picture.)
+        if (preferences_->renderer_started() && content_->textured()) {
+            const bool card = preferences_->card();
+            const auto shown = [card](const settings::settings& s) {
+                return settings::detail_drawn(s.video.surface_detail, card);
+            };
+            const auto take = [](settings::settings& s, bool on) {
+                s.video.surface_detail =
+                    on ? settings::detail_choice::on : settings::detail_choice::off;
+            };
+            lines.push_back({[shown](const settings::settings& s) {
+                                 return "Surface detail: " + on_off(shown(s));
+                             },
+                             [shown, take](settings::settings& s, int) { take(s, !shown(s)); },
+                             {},
+                             1,
+                             [shown](ui::control_page& page, const settings::settings& s,
+                                     const std::string& id, const render::renderer&,
+                                     const content::font&) {
+                                 page.toggle("Surface detail", shown(s), {.id = id});
+                                 return true;
+                             },
+                             [take](settings::settings& s, int value) { take(s, value != 0); }});
+        }
         return lines;
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)

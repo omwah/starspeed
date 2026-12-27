@@ -7,7 +7,8 @@ target_include_directories(starspeed_game_combat_wide PUBLIC ${PROJECT_SOURCE_DI
 target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)
 
 # The mesh painters (software and GPU) and the truecolour presentation of the packs' games.
-add_library(starspeed_game_wide_present STATIC present/mesh_painter.cpp present/ball_picture.cpp present/particles.cpp)
+add_library(starspeed_game_wide_present STATIC present/mesh_painter.cpp present/ball_picture.cpp present/particles.cpp
+    present/surface_looks.cpp)
 add_library(starspeed::game_wide_present ALIAS starspeed_game_wide_present)
 target_include_directories(starspeed_game_wide_present PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_present PUBLIC starspeed::game_present starspeed::wide_formats)
@@ -29,6 +30,7 @@ add_library(starspeed_game_wide_layouts STATIC
     supply/boxes_layout_json.cpp supply/body_layout_json.cpp supply/place_encounter_json.cpp supply/encounter_base.cpp supply/encounter_numbers_json.cpp supply/cinematic_layout_json.cpp supply/talk_layout_json.cpp
     supply/ports_json.cpp
     supply/lighting_json.cpp
+    supply/textures_json.cpp
     supply/chart_layout_json.cpp screens/cockpit_layout_json.cpp
     pack/pack_manifest.cpp pack/json_kinds.cpp pack/window_layout_json.cpp pack/font_atlas.cpp
     pack/pilot_json.cpp)

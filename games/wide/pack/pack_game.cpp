@@ -1,5 +1,6 @@
 #include "games/wide/pack/pack_game.h"
 
+#include "content/convert.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/module/builtin_module.h"
 #include "games/common/present/presentation.h"
@@ -9,10 +10,12 @@
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/pack_module.h"
 #include "games/wide/present/mesh_painter.h"
+#include "games/wide/present/surface_looks.h"
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/ports_json.h"
+#include "games/wide/supply/textures_json.h"
 #include "wide/formats/gltf_read.h"
 #include "wide/formats/png_read.h"
 
@@ -197,11 +200,88 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
 
 namespace {
 
+/// The textures of a pack (`textures/textures.json`), each read the first time a model wears it.
+/// One that cannot be had is told of once, and the models are drawn in their colours without it.
+class pack_textures {
+public:
+    explicit pack_textures(const vfs::vfs* files) : files_(files) {}
+
+    present::found_texture find(const std::string& name) {
+        const auto at = found_.find(name);
+        return at != found_.end() ? at->second : found_.emplace(name, load(name)).first->second;
+    }
+
+private:
+    present::found_texture load(const std::string& name) {
+        const std::string path = supply::texture_picture(name);
+        const auto refused = [&](const std::string& why) {
+            std::fprintf(stderr,
+                         "warning: the texture %s cannot be used: %s. The models that wear it are "
+                         "drawn without it.\n",
+                         path.c_str(), why.c_str());
+            return present::found_texture{};
+        };
+        const auto& all = list();
+        const auto entry = all.find(name);
+        if (entry == all.end())
+            return refused("it is not in " + std::string(supply::textures_path));
+        const auto bytes = files_->read(path);
+        if (!bytes)
+            return refused(bytes.error().message);
+        const auto picture = formats::decode_png(*bytes);
+        if (!picture)
+            return refused(picture.error().message);
+        const auto rgba = supply::texture_pixels(*picture);
+        if (!rgba)
+            return refused(rgba.error().message);
+        auto made = render::make_pattern(*rgba, entry->second.kind);
+        if (!made)
+            return refused(made.error().message);
+        for (const auto& level : made->levels)
+            bytes_ += level.pixels.size();
+        if (bytes_ > supply::most_texture_bytes)
+            return refused("the pack's textures take more than 64 MiB together");
+        return {std::make_shared<const render::pattern>(std::move(*made)), entry->second.size};
+    }
+    /// (A bad list is refused as the pack is opened.)
+    const supply::texture_list& list() {
+        if (!list_) {
+            list_.emplace();
+            const std::string path(supply::textures_path);
+            if (files_->exists(path))
+                if (const auto text = files_->read(path))
+                    if (auto read = supply::read_textures_json(
+                            std::string(text->begin(), text->end()), path))
+                        list_ = std::move(*read);
+        }
+        return *list_;
+    }
+
+    const vfs::vfs* files_;
+    std::optional<supply::texture_list> list_;
+    std::map<std::string, present::found_texture> found_;
+    std::size_t bytes_ = 0;
+};
+
+/// What the model `<set>:<mesh>` wears of `looks`.
+present::model_dress dress_of(const supply::model_looks& looks, const std::string& model) {
+    present::model_dress out;
+    if (const auto* const parts = supply::look_of(looks.parts, model))
+        for (const auto& [part, look] : *parts)
+            if (look.texture)
+                out.parts.emplace(part, *look.texture);
+    if (const auto* const areas = supply::look_of(looks.areas, model))
+        out.areas = *areas;
+    if (const auto* const marks = supply::look_of(looks.marks, model))
+        out.marks = *marks;
+    return out;
+}
+
 /// The meshes of a pack's model sets, read the first time a screen draws one: a set is
 /// `models/<set>.json` and the glTF files it lists. A set that is missing or bad draws nothing.
 class pack_meshes {
 public:
-    explicit pack_meshes(const vfs::vfs* files) : files_(files) {}
+    explicit pack_meshes(const vfs::vfs* files) : files_(files), textures_(files) {}
 
     /// The mesh a model reference names, or null.
     const present::mesh_model* find(const present::model_ref& ref) {
@@ -255,11 +335,19 @@ private:
                 made.levels.push_back(
                     {finished(*read, entry, list->lamp_glow), static_cast<float>(level.under)});
             }
-            if (const auto* const parts =
-                    supply::look_of(looks(), std::string(name) + ":" + entry.name)) {
+            const auto whole = std::string(name) + ":" + entry.name;
+            if (const auto* const parts = supply::look_of(looks().parts, whole)) {
                 shine(made, *parts);
                 for (auto& level : made.levels)
                     shine(level.model, *parts);
+            }
+            if (const auto dress = dress_of(looks(), whole); !dress.empty()) {
+                const auto find = [this](const std::string& texture) {
+                    return textures_.find(texture);
+                };
+                present::dress_model(made, dress, entry.scale, find);
+                for (auto& level : made.levels)
+                    present::dress_model(level.model, dress, entry.scale, find);
             }
             models.push_back(std::move(made));
         }
@@ -277,7 +365,7 @@ private:
 
     /// The looks of the models' parts (`content/model_looks.json`), read the first time they are
     /// asked for: none where the pack gives none. (A bad file is refused as the pack is opened.)
-    const supply::model_parts& looks() const {
+    const supply::model_looks& looks() const {
         if (!looks_) {
             looks_.emplace();
             const std::string path(supply::looks_path);
@@ -285,7 +373,7 @@ private:
                 if (const auto text = files_->read(path))
                     if (auto read = supply::read_model_looks_json(
                             std::string(text->begin(), text->end()), path))
-                        looks_ = std::move(read->parts);
+                        looks_ = std::move(*read);
         }
         return *looks_;
     }
@@ -334,7 +422,8 @@ private:
 
     const vfs::vfs* files_;
     std::map<std::string, std::vector<present::mesh_model>, std::less<>> sets_;
-    mutable std::optional<supply::model_parts> looks_;
+    mutable std::optional<supply::model_looks> looks_;
+    mutable pack_textures textures_;
 };
 
 } // namespace

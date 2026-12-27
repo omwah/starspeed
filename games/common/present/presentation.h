@@ -209,6 +209,9 @@ public:
     virtual bool draws_meshes() const { return false; }
     /// Whether a graphics card draws its meshes.
     virtual bool meshes_on_gpu() const { return false; }
+    /// Whether its models are drawn with the patterns and markings a pack gives them (none: with a
+    /// graphics card alone, the usual way). Taken at the next picture.
+    virtual void show_surface_detail(std::optional<bool> shown) { (void)shown; }
     /// The GPU had for it (null: none). It may be held past the platform, which leaves it lost.
     virtual void use_gpu(std::shared_ptr<render::gpu_surface> gpu) { (void)gpu; }
 };

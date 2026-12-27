@@ -6,6 +6,7 @@
 
 #include "games/common/present/presentation.h"
 #include "render/gpu_surface.h"
+#include "render/pattern.h"
 #include "render/surface.h"
 #include "wide/formats/gltf_read.h"
 
@@ -43,6 +44,12 @@ struct mesh_model {
         /// keep, so that a face lying a little over another (a window on a hull) is not lost in
         /// the depth's rounding far away (see `raise_decals`).
         int raised = 0;
+        /// The pattern laid on it and the marking its faces have (`surface_looks.h`), in `patterns`,
+        /// or -1; how the pattern is laid, and how far it goes at the most (0 to 1). `points` hold
+        /// the places on the pattern (`s`, `t`) and on the marking (`u`, `v`).
+        int pattern = -1, mark = -1;
+        render::pattern_lay lay = render::pattern_lay::faces;
+        float strength = 0;
         /// Where its glows are drawn one to a lamp, its lamps (empty: a glow to each triangle).
         std::vector<mesh_lamp> lamps;
     };
@@ -68,6 +75,8 @@ struct mesh_model {
     /// (`ball_levels`), the largest first.
     std::optional<float> ball;
     std::vector<content::image> textures; ///< RGBA pictures
+    /// The patterns and markings its parts have (shared by the models that have the same).
+    std::vector<std::shared_ptr<const render::pattern>> patterns;
     /// How the glows of its lamps are drawn.
     render::glow_look glows{};
     /// Coarser forms of it, each shown under fewer pixels than the one before it (`detail_of`).
@@ -177,6 +186,10 @@ struct mesh_placement {
     /// The eye in model space: a raised face turned away from it is not raised (see
     /// `raised_depth`).
     std::array<double, 3> eye{};
+    /// Whether the model is drawn with its patterns and markings, and how much of them shows (0 to
+    /// 1: less as the model is smaller on the picture, see `pattern_share`).
+    bool details = false;
+    double patterned = 0;
 
     /// Where `point` (model space) lands on the picture, in its pixels (continuous: pixel n spans
     /// n to n + 1), and its depth; nothing if it is nearer than the original draws.
@@ -200,6 +213,19 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
 /// original draws is cut at that depth, as it is when drawn. None where all of it is nearer.
 std::optional<seen_extent> mesh_extent(const mesh_model& model, const mesh_placement& place);
 
+/// Whether the patterns and markings of the models are drawn: by a graphics card alone
+/// (`automatic`), always, or never.
+enum class surface_detail { automatic, on, off };
+
+/// That choice, which a presentation's painters read at each picture (null: automatic).
+using detail_choice = std::shared_ptr<const surface_detail>;
+
+/// How much of the strength of its patterns a model of `radius` pixels on the picture shows, 0 to
+/// 1: none under `least`, all of it from half as much again.
+double pattern_share(double radius, bool round);
+/// The least radius in pixels: of a ship or a station, and of a world or a sun.
+inline constexpr double least_patterned = 40, least_patterned_round = 25;
+
 /// The software painter: flat-shaded triangles in their base colours, with a depth test, on the
 /// target's RGBA picture. A part that is not whole triangles of its own points is left out (by
 /// both painters), and so is a model it has no mesh for (a game of files' catalogues are stand-ins
@@ -208,7 +234,7 @@ std::optional<seen_extent> mesh_extent(const mesh_model& model, const mesh_place
 /// drawn on the layer as they would have been at once (each mesh, then its lamps' glows); with a
 /// layer of several samples (`render::mesh_layer::samples`), a pass for each sample, the meshes
 /// placed as it looks at them.
-std::unique_ptr<model_painter> make_software_painter(mesh_source meshes);
+std::unique_ptr<model_painter> make_software_painter(mesh_source meshes, detail_choice detail = nullptr);
 
 /// The GPU painter: meshes drawn on `gpu` (null: the software painter instead) into a layer laid
 /// over the target's RGBA picture, with their pictures and the game's light. If the device is
@@ -218,7 +244,8 @@ std::unique_ptr<model_painter> make_software_painter(mesh_source meshes);
 /// draws, and the same drawing on the layer when the pass is drawn), or with a layer of several
 /// samples a pass for each; the meshes and pictures are uploaded as they are drawn.
 std::unique_ptr<model_painter> make_gpu_painter(mesh_source meshes,
-                                                std::shared_ptr<render::gpu_surface> gpu);
+                                                std::shared_ptr<render::gpu_surface> gpu,
+                                                detail_choice detail = nullptr);
 
 /// A point on the picture, with its depth as both painters keep it: 1 at the nearest the original
 /// draws toward 0 far off (`near / z` of a camera depth z), the greater kept. There is no far
@@ -241,6 +268,33 @@ enum class triangle_scan {
     whole_box ///< every pixel of the box, as the plain loop does (for a test to compare with)
 };
 
+/// A corner of a triangle with a pattern or a marking: one over its true depth, and its place on
+/// the pattern, or in the model for one laid by direction (`on`), and on the marking (`mark`).
+struct laid_corner {
+    double nearness = 0;
+    std::array<double, 3> on{};
+    std::array<double, 2> mark{};
+};
+
+/// What a triangle with a pattern or a marking is painted with.
+struct laid_paint {
+    const render::surface* of = nullptr;
+    const render::pattern* pattern = nullptr; ///< (null: none)
+    const render::pattern* mark = nullptr;
+    render::pattern_lay lay = render::pattern_lay::faces;
+    float strength = 0; ///< with everything taken into it that is the same all over the face
+    float mark_share = 1; ///< how much of the marking shows
+    bool lit = false;
+    std::optional<double> towards; ///< how far the face is turned to the light
+};
+
+/// `fill_triangle` for a triangle with a pattern or a marking: the same pixels and depths, each
+/// pixel in the colour `render::patterned_colour` gives there.
+void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
+                        const std::array<laid_corner, 3>& corners, const laid_paint& paint,
+                        const paint_target& target, const render::rect& cut,
+                        std::vector<float>& depth);
+
 /// The software painter's flat triangle (it is public to be tested): draws one triangle in
 /// `colour` (RGB) on `target`'s RGBA picture, inside `cut`, where it is nearer than `depth` has
 /// (a float a pixel of the picture). A pixel is covered when its centre is inside, or on a top or
@@ -252,7 +306,8 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
 
 /// A presentation in true colour: the two-plane renderer at `per_unit` pixels to a unit, and the
 /// GPU painter where `gpu` (if given, or later through `use_gpu`) has not been lost, else the
-/// software painter. It wants a GPU. `per_unit` is kept to 1 to
+/// software painter. It wants a GPU. What `presentation::show_surface_detail` was told last is what
+/// its painters draw of patterns and markings. `per_unit` is kept to 1 to
 /// `two_plane_renderer::max_pixels_per_unit`. A model with no mesh is not drawn.
 std::unique_ptr<presentation>
 make_truecolour_presentation(int per_unit, mesh_source meshes,

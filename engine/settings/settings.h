@@ -150,6 +150,22 @@ constexpr lights_choice lights_drawn(lights_choice choice, bool card) {
     return card ? lights_choice::medium : lights_choice::off;
 }
 
+/// Whether the patterns and markings a pack gives its models are drawn (`[video]
+/// surface_detail`): as the player who never chose (`automatic`, see `detail_drawn`), or on or off.
+enum class detail_choice { automatic, on, off };
+
+/// The word of a choice in the settings file and on the command line: "auto", "on" or "off".
+std::string surface_detail_word(detail_choice choice);
+
+/// The choice a word names (one of those three, in any case); none for any other word.
+std::optional<detail_choice> surface_detail_of(std::string_view word);
+
+/// Whether they are drawn for `choice` where there is a graphics `card` or there is none. Automatic
+/// is on with a card and off without one.
+constexpr bool detail_drawn(detail_choice choice, bool card) {
+    return choice == detail_choice::automatic ? card : choice == detail_choice::on;
+}
+
 /// What `[video] antialias` may be: off, and the samples a pixel.
 inline constexpr std::array<int, 3> antialias_choices{0, 4, 8};
 
@@ -191,6 +207,8 @@ struct settings {
         int antialias = 0;
         /// The lighting and particles of a pack that asks for them. (Nothing is drawn by it yet.)
         lights_choice lights = lights_choice::automatic;
+        /// The patterns and markings on the models of a pack that has them.
+        detail_choice surface_detail = detail_choice::automatic;
     } video;
     struct {
         double volume = 0.8;

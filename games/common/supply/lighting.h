@@ -2,6 +2,8 @@
 // What a game's `content/lighting.json` says: that its 3D pictures are to be lit, and how strongly
 // (see `games/wide/supply/lighting_json.h`). The packs' 3D scenes are drawn by it on a graphics card.
 
+#include "games/common/supply/textures.h"
+
 #include <array>
 #include <cstdint>
 #include <map>
@@ -31,6 +33,7 @@ using model_lights = std::map<std::string, std::vector<model_light>>;
 /// How a part of a model looks: the part of it that has one material.
 struct part_look {
     int shine = 0; ///< how much it catches the light, 0 (dull) to 100
+    std::optional<texture_look> texture; ///< what it wears (none: nothing is said of it)
     friend bool operator==(const part_look&, const part_look&) = default;
 };
 
@@ -89,6 +92,8 @@ struct model_looks {
     model_lights lamps;
     model_parts parts;
     model_emitters emitters;
+    model_marks marks;
+    model_areas areas;
 };
 
 /// What `looks` holds for the model `<set>:<mesh>`: under that name, else under the mesh's name
