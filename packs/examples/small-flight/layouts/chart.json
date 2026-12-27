@@ -14,7 +14,6 @@
     "names": {"dy": -28, "colour": 229, "chosen_colour": 232},
     "title_colour": 232,
     "help_colour": 228,
-    "dots": {"colour": 224, "radius": 4},
     "pointer": {"colour": 224, "reach": 60, "size": 8}
   },
   "plain": {

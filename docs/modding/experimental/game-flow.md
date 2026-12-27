@@ -103,7 +103,8 @@ Three more steps of `world_events` are optional: the original games' answer to e
 - `chart_marks(view)` is asked each time a star chart drawn as a [map](layouts-chart.md) is drawn. It answers a
   `chart_overlay` (`screens/chart_overlay.h`): a `chart_mark` for any of the systems, each with words set under the
   system's name, a palette entry for the words and a ring round its place, a ring's half width, and a colour for the
-  system's name (`dim`: the whole system is dimmed, see `map.dim` of the chart's layout, and its name
+  system's name (on the star map in three dimensions the words count as part of the name, and the ring is a box about
+  the system; `dim`: the whole system is dimmed, see `map.dim` of the chart's layout, and its name
   keeps that colour even when chosen); and `tide`, 0 to 100, how high the tide stands over the view (drawn as the layout's `map.tide` says).
   system's name; and `tide`, 0 to 100, how high the tide stands over the view (drawn as the layout's `map.tide` says); and `day`, the day of the run (0 without a clock), which the layout's `map.dial` reads.
 - `cockpit_clock(view)` is asked every frame the cockpit is drawn, for a [dial](layouts-cockpit.md#dials) or a bar whose

@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "97dc882caac888cfcab74bd7bcc93885bf8f87043ec71dd2beb0bcf4ef6533ef"
+sha256 = "e7e245b94c2bfe940994c1bfb31db7cf6627afec3ec8a243388fccd88dae1362"
 licence = "CC0-1.0"
 
 [[file]]
@@ -76,6 +76,12 @@ licence = "CC0-1.0"
 path = "content/screen_words.json"
 generator = "hand-written"
 sha256 = "c9ad216fd3787e5d771ec01d7f07bf4ab9eea9e2ca685a916f46ad5e4e3dc274"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/star_map.json"
+generator = "hand-written"
+sha256 = "383b9dd643235dc6b0344599e2fa1b60a6a85f923bdcb002bdbbe331c6a412a4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -144,7 +150,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/chart.json"
 generator = "hand-written"
-sha256 = "636d168fc6e2728fa73586bf8e1d948263992e2052dd58e6780ad956b2a78a86"
+sha256 = "74c285d5a66f73d81f83c5d2c08810d9971225972d856c57ef13d6fb1daec63c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -318,6 +324,13 @@ generator = "tools/room.py"
 command = "python3 tools/pictures.py <folder of the four generated pictures>"
 inputs = ["tools/palette.json"]
 sha256 = "d2db531cfc07fc1361c37db8d26df724ab8fef487490ee138bca09c9983b241a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/suns/ashgate.png"
+generator = "tools/suns.py"
+command = "blender --background --factory-startup --python tools/suns.py"
+sha256 = "c34a7cfbd6a9fc258f67328b62d928b8da171af74ec3ead6a2490844faea74be"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a lonely fuel depot in orbit, a cluster of round tanks and gantries with a few warm lit windows, hanging above a pale cratered moon, a small docking arm reaching out, teal and orange palette, flat painted style
@@ -555,7 +568,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "01d3e41dd9f10526189babff2dfdcade84380a3718a8c8716ac99117d2368d93"
+sha256 = "8976ab92771063b34b2e925a8d60af6a41859bfbc8deae25d5d7f6665068be14"
 licence = "CC0-1.0"
 
 [[file]]
@@ -606,6 +619,12 @@ licence = "CC0-1.0"
 path = "tools/sprites.py"
 generator = "hand-written"
 sha256 = "7625ac5ffa1cad3e2bdf9db6589432bd18952e3a8a65d6ae438c99461c44d017"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/suns.py"
+generator = "hand-written"
+sha256 = "d597fb9ecedc580465ad7722cd12e287fbf9c7b0b06d1df36260feddd8078d3e"
 licence = "CC0-1.0"
 
 [[file]]

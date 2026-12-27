@@ -246,7 +246,7 @@ starspeed-studio my-pack system.set_deposits system=Harbour deposits='["ice", "i
 | `system.set system=S values={...}` | `position`, `kind`, `holder` and the pack's own fields |
 | `system.set_deposits system=S deposits=[...]` | what the scoop finds there, five places at most |
 | `system.set_words system=S text=T` | what the system's page says of it |
-| `system.add name=N position=[x,y,z]` | a new system at the end of the list, so that no number changes. With `like=S` it gets the look, the docking terms and the page line of that system; without, it has none. A name with blanks or other signs in it gets a plain `id` for the files (`Far Reach`: `far_reach`). `cluster=C` where the pack has several. The answer says so where `starspeed-pack check` fails until the system has a picture |
+| `system.add name=N position=[x,y,z]` | a new system at the end of the list, so that no number changes. With `like=S` it gets the look (that on the star map too), the docking terms and the page line of that system; without, it has none. A name with blanks or other signs in it gets a plain `id` for the files (`Far Reach`: `far_reach`). `cluster=C` where the pack has several. The answer says so where `starspeed-pack check` fails until the system has a picture |
 | `system.rename system=S name=N` | changes the name that is shown. The old one is kept as the system's [`id`](packs.md#a-systems-id-and-systems-taken-out), so every file and script still finds it. Where the system had another `id` already, the old name is kept under `formerly`, for games saved before it had one. Under `still_say` are the words that still have the old name |
 | `system.mentions system=S` | where the pack mentions the system, by file and line |
 | `system.remove system=S` | takes it out of new games ([`retired`](packs.md#a-systems-id-and-systems-taken-out)). Refused while anything mentions it, and for the system a game begins at |
@@ -263,7 +263,7 @@ has five lists:
 |---|---|
 | `found_by` | what finds the system by its name (also `system.is_named:SLAG`), and what gives exactly its number: a scene's `{"cluster": 1, "index": 4}`, and in a pack of one cluster `rename_system:4:...` and `system.4.kind` |
 | `said_in_words` | words that say the name |
-| `its_own` | its look, prices, docking places, page line and place in the list of names. They stay in the pack and do not hinder a removal |
+| `its_own` | its look, its look and its lines on the [star map](layouts-chart.md#how-the-star-map-looks), prices, docking places, page line and place in the list of names. They stay in the pack and do not hinder a removal |
 | `numbers` | lines that give a system by a bare number or compare one with it, such as `e.system == 4`, also by a name the same script gives the number (`local SLAG = 4`), and tables looked up by a system's number (`tolls[e.system]`) |
 | `written_by_tools` | mentions in what [the pack's own tools write](#files-that-a-tool-writes). They do not hinder a removal: run the tools named there again after it |
 

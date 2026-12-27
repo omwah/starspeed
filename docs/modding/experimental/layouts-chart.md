@@ -85,16 +85,74 @@ high as its `z`; the nearer a system is to the eye, the larger and brighter it i
 - It is drawn in `view`, its middle at `centre`, and finds its own distance, so that every system is in the view
   however the map is turned. `eye`, `steps` and the map's `dim` are not read, and `starspeed-pack check` says so.
 - `map.dots`, `map.names` and `map.pointer` are as on the flat map. The systems are always drawn as dots and the
-  pointer always roams; the keys give their colours and sizes. A name that would lie over another is left out until
-  there is room; the chosen system's is always there. The course, the way come and the boxes have the colours of `marks`.
+  pointer always roams; the keys give their colours and sizes. [`content/star_map.json`](#how-the-star-map-looks)
+  gives the systems shapes, pictures and colours of their own. A name that would lie over another is left out until
+  there is room; the chosen system's is always there, and then those with a warning come first. The course, the way come and the boxes have the colours of `marks`.
 - The page round it is the flat map's: the title and help words, the fuel lines, the chosen system's name and
-  distance in `bar`, and the rules' marks, tide and dial.
+  distance in `bar`, and the dial.
+- What the rules put on it wins over how it looks: a mark's words stand under the system's name, its ring is a box about
+  the system however large that is drawn, a `dim` system is drawn dark and dull in place of its colour, and the tide
+  covers the lower part of the view, systems and lines included, with the boxes and the names over it.
 - In the view's top right corner is a sign that stops and starts the turning: two bars while the map turns, an
   arrowhead while it stands. Keep the corner free (26 units of a view 640 wide).
 - Its keys are its own, [listed with the others](../../controls.md#the-star-map-in-three-dimensions): the arrows
   choose and the letters turn the map, so S does not set out here.
 - A cluster whose systems all have nearly the same `z` looks like a plate. Give them heights over a range about as
   large as half the cluster's width for a map with some depth. A journey's length, and so its fuel, counts the height.
+
+### How the star map looks
+
+`content/star_map.json` says how the star map in three dimensions looks. Every key may be left out, and `{}` is the
+usual look: shaded balls in automatic colours. A pack without the file has plain dots, in the colour `map.dots` gives.
+The file changes the drawing only: not where a ship may go, nor how far it is. The schema is
+[star_map.schema.json](../schemas/star_map.schema.json).
+
+    {"dots": {"shape": "ball", "size": 10, "colours": "sun"},
+     "lines": {"colour": [70, 90, 120], "width": 1,
+               "list": [{"from": "harbour", "to": "margin"},
+                        {"from": "anvil", "to": "slag", "colour": [160, 90, 60], "dashed": true}]},
+     "course": {"colour": [250, 210, 90], "width": 2},
+     "grid": {"colour": [40, 50, 60], "uprights": true},
+     "names": {"colour": [180, 190, 200], "chosen_colour": [250, 210, 90]},
+     "turn": {"seconds": 40, "yaw": 25, "tilt": 30, "height_drawn": 100},
+     "systems": {"harbour": {"colour": [255, 214, 150], "size": 14},
+                 "slag": {"picture": "suns/slag", "frame": "round"}}}
+
+| Key | What it says |
+|---|---|
+| `dots` | how all the systems are drawn: `shape`, `size`, `colours`, and `picture`, `frame` and `frame_colour` for one picture for all |
+| `systems` | the same for single systems, and a `colour`. What a system does not give is that of `dots` |
+| `lines` | lines between systems (see below); without the key there are none |
+| `course` | the `colour` and `width` of the line to the chosen system, in place of `marks.course` |
+| `grid` | a level grid at the height of the lowest system, in `colour`; with `uprights` (true unless given) a thin line goes from each system down to it. Without the key, or with `"show": false`, there is none |
+| `names` | the `colour` of the names and the `chosen_colour`, in place of those of `map.names` |
+| `turn` | the `seconds` of a full turn (5 to 3600), how the map is seen as it opens (`yaw` and `tilt`, in degrees), and how large the heights are drawn (`height_drawn`, in per cent). With other than 100 the lengths seen are not those a ship travels |
+
+- **Names.** A system is named as other files find it: by its [`id`](packs.md#a-systems-id-and-systems-taken-out), or by
+  its name where it has none. Large and small letters count the same.
+- **Sizes.** `size` is how wide a dot is and `width` how wide a line is, in the chart's units (`space` of
+  `layouts/chart.json`), for what is in the middle of the map. Nearer systems are drawn larger. Without `size` a dot is
+  twice `map.dots.radius` wide.
+- **Shapes** are `dot` (flat and round), `ball` (shaded, like a small sun), `ring`, `square`, `star` (four points) and
+  `picture`.
+- **Pictures.** `"picture": "suns/slag"` shows `pictures/suns/slag.png`, which always faces the player. It may have full
+  colour and clear parts; 128 by 128 is large enough. `"frame": "round"` cuts it to a circle, `"square"` shows it whole,
+  and `frame_colour` draws a line round it. A picture that is not there is told of on the error output, and a ball is
+  drawn.
+- **Automatic colours.** A system without a `colour` has the first of these: its sun's colour (`sun_radar_colour` of
+  its place in [`content/cockpit.json`](ship-content.md)); the colour of whoever holds it (`symbols` of
+  `content/world_names.json`, or one picked for that species); one picked by its name, always the same. With
+  `"colours": "holder"` the holder comes before the sun.
+- **Lines.** `list` gives them one by one, each with its own `colour`, `width` and `dashed` if it wants them.
+  `"which": "near"` draws one between every two systems that are one leg of a journey apart, and those of `list` too;
+  `"which": "none"` draws none. In a cluster of many systems `near` can be hundreds of lines. A line to a system that the
+  game being played does not have is left out.
+- **Colours** are red, green and blue, 0 to 255. A game shown in [true colour](packs.md) draws them as they are; another
+  draws the nearest of the 256 colours of the chart's picture. Words are always drawn in the nearest one.
+  `starspeed-pack check` names a colour that has none near it.
+
+`starspeed-pack check` also reports a system the pack does not have, a line given twice, a picture that is missing, a
+file that no chart uses, and a cluster whose systems all have the same height.
 
 **The plain chart** (the list: drawn by `"mode": "plain"`, or, with no mode, when the game has no map that can be drawn and either no cockpit or fewer than four `chart.labels`) has a `title` and a `help`
 line (`x`, `y` and `words`; a refusal takes the help line's place), and the systems listed from `list` (`x`, `y`) down to

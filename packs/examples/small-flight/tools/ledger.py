@@ -42,6 +42,8 @@ RULES = [
     # (The warden is brought in from her Aseprite file; the JSON keeps the mouth layer and "hit" written by hand.)
     ("sprites/warden.json", IMPORT, IMPORT_COMMAND, ["sprites/warden.ase"], "CC0-1.0"),
     ("sprites/warden.png", IMPORT, IMPORT_COMMAND, ["sprites/warden.ase"], "CC0-1.0"),
+    ("pictures/suns/ashgate.png", "tools/suns.py", "blender --background --factory-startup --python tools/suns.py", [],
+     "CC0-1.0"),
     ("models/*", "tools/models.py", "python3 tools/models.py", [], "CC0-1.0"),
     ("textures/*.png", "tools/textures.py", "python3 tools/textures.py", [], "CC0-1.0"),
     ("content/hit_boxes.json", "tools/models.py", "python3 tools/models.py", [], "CC0-1.0"),

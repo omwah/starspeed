@@ -862,6 +862,48 @@ TEST(StudioSystems, OneIsRemovedOnlyWhenNothingMentionsIt) {
     EXPECT_EQ(**on.pack.read(cluster), original) << "the file is as it was, byte for byte";
 }
 
+// The star map's look and its lines go by what files call a system, so a rename leaves them; they
+// stay for the games already begun, so they do not hinder a removal; and no other word of the file
+// names a system.
+TEST(StudioSystems, TheStarMapsLookIsASystemsOwn) {
+    const fs::path pack =
+        starspeed::test_files::temp_root() / "starspeed_studio_systems_star_map" / "pack";
+    auto on = opened("starspeed_studio_systems_star_map", small_flight);
+    const std::string cluster = "clusters/1.json", look = "content/star_map.json";
+    spill(pack / look, "{\"lines\": {\"list\": [\n"
+                       "{\"from\": \"haven\", \"to\": \"Skerry\"}]},\n"
+                       "\"systems\": {\n"
+                       "\"skerry\": {\"shape\": \"star\"},\n"
+                       "\"gaunt\": {\"picture\": \"suns/skerry\"}}}\n");
+    const auto own = [&](const std::string& system) {
+        std::string out;
+        for (const auto& one : run(on, "system.mentions", {{"system", system}})["its_own"])
+            if (one["file"] == look)
+                out += std::to_string(one["line"].get<int>()) + " ";
+        return out;
+    };
+    const json told = run(on, "system.mentions", {{"system", "Skerry"}});
+    EXPECT_TRUE(told["found_by"].empty()) << told.dump(1);
+    EXPECT_TRUE(told["said_in_words"].empty()) << told.dump(1);
+    EXPECT_EQ(told["can_be_removed"], true);
+    EXPECT_EQ(own("Skerry"), "2 4 ");
+
+    const json renamed = run(on, "system.rename", {{"system", "Skerry"}, {"name", "Star"}});
+    EXPECT_EQ(renamed["changed"], json({cluster}));
+    EXPECT_EQ(own("Star"), "2 4 ") << "found by its id; the shape \"star\" is no system";
+
+    const json added = run(on, "system.add",
+                           {{"name", "Far Reach"}, {"position", {60, 90, 5}}, {"like", "Star"}});
+    EXPECT_TRUE(says(added, "On the star map it looks as Star does.")) << added.dump(1);
+    EXPECT_EQ(json::parse(**on.pack.read(look))["systems"]["far_reach"],
+              json({{"shape", "star"}}));
+
+    const auto before = **on.pack.read(look);
+    const json gone = run(on, "system.remove", {{"system", "Star"}});
+    EXPECT_EQ(gone["changed"], json({cluster}));
+    EXPECT_EQ(**on.pack.read(look), before);
+}
+
 TEST(StudioSystems, EachWayAPackMentionsOneIsFoundWithItsLine) {
     const fs::path pack =
         starspeed::test_files::temp_root() / "starspeed_studio_systems_mentions" / "pack";

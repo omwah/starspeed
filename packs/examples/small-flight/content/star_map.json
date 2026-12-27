@@ -1,0 +1,20 @@
+{
+  "dots": {"shape": "ball", "size": 12, "colours": "sun"},
+  "lines": {
+    "colour": [96, 122, 160],
+    "list": [
+      {"from": "haven", "to": "gaunt"},
+      {"from": "gaunt", "to": "skerry"},
+      {"from": "skerry", "to": "ashgate", "colour": [200, 96, 64], "dashed": true}
+    ]
+  },
+  "course": {"colour": [244, 176, 66], "width": 1.75},
+  "grid": {"colour": [66, 78, 104], "uprights": true},
+  "names": {"colour": [188, 190, 200], "chosen_colour": [255, 214, 130]},
+  "turn": {"seconds": 40, "yaw": 25, "tilt": 28, "height_drawn": 300},
+  "systems": {
+    "haven": {"colour": [255, 206, 120], "size": 15},
+    "gaunt": {"shape": "star", "colour": [150, 196, 255], "size": 18},
+    "ashgate": {"picture": "suns/ashgate", "frame": "round", "size": 17}
+  }
+}

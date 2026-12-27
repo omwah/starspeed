@@ -92,6 +92,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/default_pages_test.cpp) # the p
 target_sources(starspeed_wide_tests PRIVATE unit/talk_boxes_test.cpp) # the talk page's boxes on their own, and the boxes of a pack's 3D scenes (layouts/boxes.json)
 target_sources(starspeed_core_tests PRIVATE unit/pack_quickstart_test.cpp) # the pack quickstart page: its size, links, paths and key codes
 target_sources(starspeed_wide_tests PRIVATE unit/chart_layout_test.cpp) # the chart's layout record
+target_sources(starspeed_wide_tests PRIVATE unit/star_map_look_test.cpp) # how it looks: content/star_map.json, its schema, the shapes, pictures and automatic colours, and the rules' warnings, dimming and tide on it
 target_sources(starspeed_wide_tests PRIVATE unit/star_map_test.cpp) # the star map in three dimensions: its sums, how it moves, smoothed lines, and what the keys, the pointer and a gamepad do on the chart
 target_sources(starspeed_wide_tests PRIVATE unit/dialogue_json_test.cpp) # a conversation's words in JSON
 target_sources(starspeed_core_tests PRIVATE unit/dialog_schema_test.cpp) # the schemas of a conversation's graph and index, against the shipped files

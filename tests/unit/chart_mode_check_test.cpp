@@ -32,7 +32,8 @@ namespace {
 /// layout has been changed by `edit` (its `mode` left out first) and whose chart labels are cut to
 /// `labels` (0: as they are), as the lines it prints.
 std::vector<std::string> chart_problems(const std::function<void(nlohmann::json&)>& edit,
-                                        std::size_t labels = 0) {
+                                        std::size_t labels = 0,
+                                        const std::string& star_map = {}) {
     namespace fs = std::filesystem;
     const fs::path to = starspeed::test_files::temp_root() / "starspeed_chart_mode_check";
     fs::remove_all(to);
@@ -41,6 +42,11 @@ std::vector<std::string> chart_problems(const std::function<void(nlohmann::json&
     layout.erase("mode");
     edit(layout);
     std::ofstream(to / "layouts/chart.json") << layout.dump(1);
+    // (How the star map looks is said for that map only; `star_map` stands in its file's place.)
+    if (layout.value("mode", "") != "space")
+        fs::remove(to / "content/star_map.json");
+    else if (!star_map.empty())
+        std::ofstream(to / "content/star_map.json") << star_map;
     if (labels != 0) {
         auto words = nlohmann::json::parse(read_text((to / "content/screen_words.json").string()));
         auto& list = words["chart"]["labels"];
@@ -151,4 +157,43 @@ TEST(chart_mode_check, without_a_mode_a_cockpit_place_the_list_ignores_is_said) 
         3);
     EXPECT_TRUE(says(lines, "cockpit: places the cockpit's picture, and the cockpit's chart cannot draw"))
         << joined(lines);
+}
+
+TEST(chart_mode_check, what_the_star_maps_look_names_is_the_packs) {
+    const auto lines = chart_problems([](nlohmann::json& layout) { layout["mode"] = "space"; }, 0,
+                                      R"({"lines": {"list": [{"from": "Haven", "to": "gaunt"},
+        {"from": "gaunt", "to": "haven"}, {"from": "haven", "to": "slag"}]},
+        "names": {"colour": [255, 0, 255]}, "course": {"colour": [255, 0, 255]},
+        "systems": {"margin": {"size": 9}, "Skerry": {"picture": "suns/none"}}})");
+    const auto told = [&](const std::string& part) {
+        return std::ranges::any_of(lines, [&](const std::string& l) {
+            return l.find("content/star_map.json") != std::string::npos &&
+                   l.find(part) != std::string::npos;
+        });
+    };
+    EXPECT_TRUE(told("systems.margin: The pack has no system called 'margin'. Its systems are: "
+                     "ashgate, gaunt, haven, skerry."))
+        << joined(lines);
+    EXPECT_TRUE(told("lines.list[2].to: The pack has no system called 'slag'."));
+    EXPECT_TRUE(told("lines.list[1]: The line between 'gaunt' and 'haven' is given already, by "
+                     "lines.list[0]."));
+    EXPECT_TRUE(told("systems.skerry.picture: The pack has no picture pictures/suns/none.png."));
+    EXPECT_TRUE(told("names.colour: The colour [255, 0, 255] is drawn as ["));
+    EXPECT_FALSE(told("course.colour")) << "a pack in true colour draws it as it is";
+    EXPECT_EQ(lines.size(), 5u) << joined(lines);
+}
+
+TEST(chart_mode_check, a_look_without_the_map_it_is_for_is_said) {
+    namespace fs = std::filesystem;
+    const fs::path to = starspeed::test_files::temp_root() / "starspeed_star_map_look_check";
+    fs::remove_all(to);
+    fs::copy(source_dir + "/packs/examples/small-flight", to, fs::copy_options::recursive);
+    auto layout = nlohmann::json::parse(read_text((to / "layouts/chart.json").string()));
+    layout["mode"] = "map";
+    std::ofstream(to / "layouts/chart.json") << layout.dump(1);
+    std::vector<std::string> lines;
+    for (const auto& p : tools::pack::check_pack(to))
+        lines.push_back(tools::pack::format(p));
+    EXPECT_EQ(lines.size(), 1u) << joined(lines);
+    EXPECT_NE(joined(lines).find("The file is not used"), std::string::npos) << joined(lines);
 }
