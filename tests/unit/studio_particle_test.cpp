@@ -239,6 +239,63 @@ TEST(StudioParticles, ABurstInAScriptKeepsItsKind) {
     EXPECT_TRUE(users->at("wisp").scripts.empty()) << "a comment lets nothing off";
 }
 
+TEST(StudioParticles, TheEffectOfAShotIsNoKindOfParticles) {
+    auto on = opened("starspeed_studio_particle_shot");
+    run(on, "particle.set", {{"name", "blast"}, {"like", "sparks"}, {"values", json::object()}});
+    run(on, "save");
+    const std::string shot = "local function fire(s) s.shoot{ from = 'a', to = 'b', effect = "
+                             "'blast' }\n s.burst{ body = 'a', offset = {0, 0, 1} } end\n";
+    spill(on, "scripts/by_hand.lua", shot);
+    EXPECT_TRUE(run(on, "resource.show", {{"name", "particle:blast"}})["used_by"].empty());
+    run(on, "particle.remove", {{"name", "blast"}});
+    run(on, "undo");
+    for (const char* call : {"s.burst{ effect = 'blast', body = 'a' }",
+                             "s.burst({ offset = {0, 0, 1}, effect = 'blast' })"}) {
+        spill(on, "scripts/by_hand.lua", "local function fire(s) " + std::string(call) + " end\n");
+        refused(on, "particle.remove", {{"name", "blast"}}, "because scripts/by_hand.lua");
+    }
+}
+
+TEST(StudioParticles, TheMostTheRateSliderOffersIsTaken) {
+    for (int hundredths = 5; hundredths <= 800; ++hundredths) {
+        const float life = static_cast<float>(hundredths) / 100;
+        const double rate = studio::most_rate(life);
+        EXPECT_LE(static_cast<float>(rate) * life, 400.f) << life;
+        EXPECT_GT(rate, std::min(200.0, 400.0 / static_cast<double>(life)) - 1.01) << life;
+    }
+    EXPECT_EQ(studio::most_rate(6), 66.6);
+}
+
+TEST(StudioParticles, ACopyHasAPlainName) {
+    EXPECT_EQ(studio::plain_particles("wake"), "wake");
+    EXPECT_EQ(studio::plain_particles("Engine-Room steam 2"), "engine_room_steam_2");
+    EXPECT_EQ(studio::plain_particles("2 \xc3\xa9tincelles"), "tincelles");
+    EXPECT_EQ(studio::plain_particles("\xe7\x81\xab"), "particles");
+    EXPECT_EQ(studio::plain_particles(std::string(30, 'a')).size(), 24u);
+}
+
+TEST(StudioParticles, AGeneratedRoomIsDrawnWithoutThemToo) {
+    auto on = opened("starspeed_studio_particle_still");
+    const fs::path out = on.pack.dir().parent_path();
+    const auto drawn = [&](const char* name, const json& more) {
+        json args{{"room", "berth"}, {"out", (out / name).string()}};
+        args.update(more);
+        run(on, "room.try", args);
+        return slurp(out / name);
+    };
+    auto room = json::parse(slurp(on.pack.dir() / berth));
+    room["made_by"] = "tools/rooms.py";
+    spill(on, berth, room.dump(2));
+    const auto with = drawn("with.png", json::object());
+    const auto without = drawn("without.png", {{"particles", false}});
+    EXPECT_EQ(slurp(on.pack.dir() / berth), room.dump(2));
+    EXPECT_FALSE(on.pack.unsaved());
+    EXPECT_NE(with, without);
+    room.erase("emitters");
+    spill(on, berth, room.dump(2));
+    EXPECT_EQ(drawn("none.png", json::object()), without);
+}
+
 TEST(StudioParticles, TheFirstOfAPackMakesItsFiles) {
     {
         auto on = opened("starspeed_studio_particle_new");

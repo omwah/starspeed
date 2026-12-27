@@ -57,8 +57,9 @@ core::result<resource> resource_called(const resource_list& list, const std::str
 std::map<std::string, std::vector<std::string>> uses_of(const project& pack,
                                                         const resource_list& list);
 
-/// The texts a Lua script gives as `key = "TEXT"`, those in comments left out.
-std::set<std::string> lua_values(std::string_view script, const std::string& key);
+/// The kinds of particles a Lua script lets off in bursts: what it gives as `effect` to a call of
+/// `burst`, those in comments left out. (The `effect` of a shot is another thing.)
+std::set<std::string> bursts_in(std::string_view script);
 
 /// What one person marked of a pack's resources, by their ids.
 struct resource_marks {

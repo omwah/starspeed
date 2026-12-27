@@ -548,7 +548,7 @@ The Long Ebb's 3D scenes are made so, by [a script of its own](../../../games/lo
 | `room.triggers` | what happens by itself: as the room is entered, or again and again |
 | `room.take_over`, `room.merge`, `room.seen_new` | makes a generated room yours; merges what the generator changed; says you have looked |
 | `room.copy`, `room.new` | a room of the studio's own, from another room or on a picture of `pictures/` |
-| `room.try` | a picture of the room after a click on a thing, as the game plays it |
+| `room.try` | a picture of the room after a click on a thing, as the game plays it; `particles=false` leaves out what its emitters give off |
 
 ```
 starspeed-studio my-pack room.set_thing room=bridge id=brass_lamp values='{"name": "A brass lamp", "area": {"box": [1050, 800, 90, 90]}, "walk_to": [1010, 900]}'

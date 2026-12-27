@@ -216,27 +216,11 @@ void room_view::refresh_picture() {
     if (clicked_picture_)
         args["id"] = chosen_;
     // (The particles that move over the picture are left out of it, or they would be there twice.)
-    std::optional<studio_session> without;
-    if (show_particles_ && gives_off()) {
-        const auto path = info_["file"].get<std::string>();
-        json set = info_["set"];
-        set.erase("emitters");
-        without = on_;
-        step change{"room.try", on_.author, {{path, std::nullopt, set.dump(2)}}};
-        if (!without->pack.stage(std::move(change)))
-            without.reset();
-    }
-    bool made = false;
-    if (without) {
-        const auto done = run_command(*without, "room.try", args);
-        made = done.has_value();
-        if (!done)
-            trouble_ = done.error().message;
-    } else {
-        made = owner_.run("room.try", args, false).has_value();
-        if (!made)
-            trouble_ = owner_.hint();
-    }
+    if (show_particles_ && gives_off())
+        args["particles"] = false;
+    const bool made = owner_.run("room.try", args, false).has_value();
+    if (!made)
+        trouble_ = owner_.hint();
     if (made)
         load_picture(utf8(out));
     fs::remove(out, error);

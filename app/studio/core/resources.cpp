@@ -188,6 +188,21 @@ void collect(const json& of, const std::string& key, named_in& out) {
         out.values[of.get<std::string>()].insert(key);
 }
 
+/// The key of the `effect` a Lua script gives to a call of `burst`.
+constexpr const char* burst_key = "/burst";
+
+/// What is called with the bracket at `at` of a Lua script, as `burst` in `s.burst{` (empty:
+/// nothing is).
+std::string called_at(std::string_view text, std::size_t at) {
+    while (at > 0 && std::isspace(static_cast<unsigned char>(text[at - 1])))
+        --at;
+    const auto end = at;
+    while (at > 0 &&
+           (std::isalnum(static_cast<unsigned char>(text[at - 1])) || text[at - 1] == '_'))
+        --at;
+    return std::string(text.substr(at, end - at));
+}
+
 /// The name in `NAME = ` right before `at` of a Lua script (empty: something else is there).
 std::string key_before(std::string_view text, std::size_t at) {
     const auto blank = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
@@ -210,12 +225,24 @@ std::string key_before(std::string_view text, std::size_t at) {
 /// The texts between quotes of a Lua script, what is said in comments left out.
 void collect_lua(std::string_view text, named_in& out) {
     out.lua = true;
+    // (What each bracket not yet closed belongs to; a table alone in brackets is the call's too.)
+    std::vector<std::string> calls;
     for (std::size_t i = 0; i < text.size(); ++i) {
         const char c = text[i];
         if (c == '-' && text.substr(i, 4) == "--[[") {
             i = std::min(text.find("]]", i), text.size() - 1);
         } else if (c == '-' && text.substr(i, 2) == "--") {
             i = std::min(text.find('\n', i), text.size() - 1);
+        } else if (c == '(' || c == '{') {
+            auto called = called_at(text, i);
+            if (c == '{' && called.empty() && !calls.empty() &&
+                text.substr(0, i).find_last_not_of(" \t\r\n") != std::string_view::npos &&
+                text[text.substr(0, i).find_last_not_of(" \t\r\n")] == '(')
+                called = calls.back();
+            calls.push_back(std::move(called));
+        } else if (c == ')' || c == '}') {
+            if (!calls.empty())
+                calls.pop_back();
         } else if (c == '"' || c == '\'') {
             const std::string key = key_before(text, i);
             std::string held;
@@ -225,6 +252,8 @@ void collect_lua(std::string_view text, named_in& out) {
                 held += text[i];
             }
             out.values[held].insert(key);
+            if (key == "effect" && !calls.empty() && calls.back() == "burst")
+                out.values[held].insert(burst_key);
         }
     }
 }
@@ -275,7 +304,7 @@ bool names(const named_in& in, const std::string& path, const resource& what) {
     }
     if (what.kind == "particle") {
         const auto found = in.values.find(what.name);
-        return found != in.values.end() && found->second.contains("effect");
+        return found != in.values.end() && found->second.contains(in.lua ? burst_key : "effect");
     }
     if (what.kind == "sprite")
         return under(what.name, [&](const std::string& key) {
@@ -518,12 +547,12 @@ std::map<std::string, std::vector<std::string>> uses_of(const project& pack,
     return out;
 }
 
-std::set<std::string> lua_values(std::string_view script, const std::string& key) {
+std::set<std::string> bursts_in(std::string_view script) {
     named_in in;
     collect_lua(script, in);
     std::set<std::string> out;
     for (const auto& [value, keys] : in.values)
-        if (keys.contains(key))
+        if (keys.contains(burst_key))
             out.insert(value);
     return out;
 }

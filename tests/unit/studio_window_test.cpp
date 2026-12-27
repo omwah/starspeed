@@ -439,6 +439,32 @@ TEST(StudioStage, AClipNotYetSavedIsPlayed) {
     EXPECT_EQ(drawn(), both);
 }
 
+#ifndef _WIN32
+TEST(StudioStage, ScriptsThatAreLinksInsideThePackAreRun) {
+    auto on = opened(fresh("studio_stage_linked"));
+    const auto scripts = on.pack.dir() / "scripts";
+    fs::create_directories(on.pack.dir() / "shared");
+    fs::rename(scripts / "raiders.lua", on.pack.dir() / "shared/raiders.lua");
+    fs::create_symlink("../shared/raiders.lua", scripts / "raiders.lua");
+    fs::rename(scripts / "ashgate.lua", on.pack.dir() / "shared/ashgate.lua");
+    fs::create_symlink("../shared/ashgate.lua", scripts / "ashgate.lua");
+    fs::create_symlink("..", scripts / "round"); // (a way round and round)
+    const auto plays = [&](const char* scene) {
+        auto stage = studio::stage::open(on.pack, nullptr);
+        ASSERT_TRUE(stage) << stage.error().message;
+        const auto played = (*stage)->play(scene, R"({"system": 0})");
+        EXPECT_TRUE(played) << played.error().message;
+    };
+    plays("ashgate_hail");
+    const auto made =
+        studio::run_command(on, "timeline.new", {{"scene", "fly_by"}, {"from", "ashgate_hail"}});
+    ASSERT_TRUE(made) << made.error().message;
+    ASSERT_TRUE(on.pack.unsaved());
+    plays("ashgate_hail");
+    plays("fly_by");
+}
+#endif
+
 TEST(StudioPanels, AClipIsShownChosenAndDeletedByItsKey) {
     auto on = flying(fresh("studio_panels_clip"));
     panels_alone window(on);
@@ -1602,6 +1628,36 @@ TEST(StudioParticleWindow, AnEmitterIsPutOnTheHullMovedTurnedAndBroughtFromTheBr
     ASSERT_EQ(brought.size(), 4u) << window.panels->hint();
     EXPECT_EQ(brought[3]["effect"], "vapour");
     EXPECT_EQ(looks_now(on)["lamps"], light);
+}
+
+TEST(StudioParticleWindow, WhatWasToBePutIsForgottenWithItsScene) {
+    auto on = small_flying("studio_particles_scenes");
+    panels_alone window(on, 1280, 1000);
+    const auto before = looks_now(on);
+    for (const bool lamp : {false, true}) {
+        window.panels->open_scene("fly_by");
+        window.panels->look_around(true);
+        window.panels->select_member("body:courier");
+        settle(window);
+        window.panels->choose_emitter("valve");
+        if (lamp)
+            window.panels->add_light();
+        else
+            window.panels->add_emitter();
+        window.panels->open_scene("fly_on");
+        window.panels->select_member("body:courier");
+        settle(window);
+        EXPECT_EQ(window.panels->emitter_chosen(), "");
+        const auto valve = window.panels->preview_handle("emitter:valve");
+        const auto deck = window.panels->preview_handle("light:deck");
+        ASSERT_TRUE(valve && deck);
+        for (float far = .3f; far < 1.4f; far += .1f) {
+            window.click(valve->x + (deck->x - valve->x) * far,
+                         valve->y + (deck->y - valve->y) * far);
+            window.rest();
+        }
+        EXPECT_EQ(looks_now(on), before) << (lamp ? "a lamp" : "an emitter");
+    }
 }
 
 TEST(StudioParticleWindow, ParticlesLetGoOnABodysRowMakeAClipAndOthersSayWhereTheyGo) {

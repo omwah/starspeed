@@ -25,10 +25,12 @@
 #include "studio/window/strings.h"
 #include "vfs/vfs.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <random>
 #include <system_error>
@@ -42,28 +44,56 @@ namespace {
 /// The seed `render` draws with (core/preview.cpp).
 constexpr std::uint32_t seed = 1;
 
-/// Puts the pack's scripts, as the project has them, in the folder `into`, and has the game run
-/// them from there: it reads its own scripts from a folder, not through the mounted files, so a
-/// timeline not yet saved would not be seen.
+/// The scripts under the folder `real` of a pack at `root`, into `out`: where each is (from `at`)
+/// and the pack's own file it is. A link is followed where it stays inside the pack, as the game
+/// follows it; `above` are the folders gone through, so that none is gone round for ever.
+void find_scripts(const fs::path& root, const fs::path& real, const fs::path& at,
+                  std::vector<fs::path>& above, const std::string& entry,
+                  std::map<fs::path, std::string>& out) {
+    const auto name_of = [](const fs::path& path) {
+        const auto text = path.generic_u8string();
+        return std::string(text.begin(), text.end());
+    };
+    above.push_back(real);
+    std::error_code error;
+    for (fs::directory_iterator it(real, error), end; !error && it != end; it.increment(error)) {
+        std::error_code unread;
+        const auto to = fs::canonical(it->path(), unread);
+        const auto inside = to.lexically_relative(root);
+        if (unread || inside.empty() || *inside.begin() == "..")
+            continue;
+        const auto here = at / it->path().filename();
+        if (fs::is_directory(to, unread)) {
+            if (!name_of(it->path().filename()).starts_with(".") &&
+                std::ranges::find(above, to) == above.end())
+                find_scripts(root, to, here, above, entry, out);
+        } else if (fs::is_regular_file(to, unread) &&
+                   (name_of(here).ends_with(".lua") || name_of(here) == entry)) {
+            out[here] = name_of(inside);
+        }
+    }
+    above.pop_back();
+}
+
+/// Where a script is changed and not yet saved, puts the pack's scripts as the project has them in
+/// the folder `into`, and has the game run them from there: it reads its own scripts from a folder,
+/// not through the mounted files, so a timeline not yet saved would not be seen.
 core::result<void> run_held_scripts(const project& pack, const vfs::vfs& files,
                                     const fs::path& into, ext::player_mods& mods) {
-    std::error_code error;
-    fs::create_directories(into, error);
-    for (const auto& path : pack.files()) {
+    bool changed = false;
+    std::map<fs::path, std::string> scripts;
+    for (const auto& path : pack.unsaved() ? pack.files() : std::vector<std::string>{}) {
         if (!path.ends_with(".lua"))
             continue;
-        const auto text = pack.read(path);
-        if (!text)
-            return std::unexpected(text.error());
-        if (!*text)
-            continue;
-        const fs::path file = into / fs::path(std::u8string(path.begin(), path.end()));
-        fs::create_directories(file.parent_path(), error);
-        std::ofstream out(file, std::ios::binary);
-        out << **text;
-        if (!out.flush())
-            return core::fail(core::errc::io, tr("error.no_temporary_folder"));
+        const fs::path at(std::u8string(path.begin(), path.end()));
+        const auto held = pack.read(path), saved = read_text(pack.dir() / at);
+        if (!held || !saved)
+            return std::unexpected(!held ? held.error() : saved.error());
+        changed = changed || *held != *saved;
+        scripts[at] = path;
     }
+    if (!changed)
+        return {};
     std::vector<std::string_view> modules;
     for (const auto& module : games::builtin_modules())
         if (module.for_packs)
@@ -71,6 +101,24 @@ core::result<void> run_held_scripts(const project& pack, const vfs::vfs& files,
     const auto manifest = games::pack::read_manifest(files, modules);
     if (!manifest)
         return std::unexpected(manifest.error());
+    std::error_code error;
+    std::vector<fs::path> above;
+    if (const auto root = fs::canonical(pack.dir(), error); !error)
+        find_scripts(root, root, {}, above, manifest->script, scripts);
+    fs::create_directories(into, error);
+    for (const auto& [at, path] : scripts) {
+        const auto text = pack.read(path);
+        if (!text)
+            return std::unexpected(text.error());
+        if (!*text)
+            continue;
+        const fs::path file = into / at;
+        fs::create_directories(file.parent_path(), error);
+        std::ofstream out(file, std::ios::binary);
+        out << **text;
+        if (!out.flush())
+            return core::fail(core::errc::io, tr("error.no_temporary_folder"));
+    }
     auto script = games::pack::own_script_mod(into, *manifest);
     if (!script)
         return std::unexpected(script.error());

@@ -1052,6 +1052,10 @@ result try_room(studio_session& on, const room_view& room, const json& args) {
     what.room = true;
     what.name = room.name;
     what.entry = text_arg(args, "entry");
+    what.no_particles = !args.value("particles", true);
+    // (Drawn without a graphics card, the game leaves particles out unless it is asked for them.)
+    if (!what.no_particles && !room.set.value("emitters", json::array()).empty())
+        what.lights = "medium";
     if (!what.entry.empty() && !rooms::room_name(what.entry))
         return refuse("An entry's name has lower case letters, digits and '_'.");
     const std::string id = text_arg(args, "id");
@@ -1184,7 +1188,8 @@ void add_room_commands(std::vector<command>& all) {
            {"out", type::text, true, "the .png file"},
            {"id", type::text, false, "the thing clicked (none: the room as entered)"},
            {"entry", type::text, false, "the entry it is entered by"},
-           {"tick", type::whole, false, "the tick of the picture"}},
+           {"tick", type::whole, false, "the tick of the picture"},
+           {"particles", type::flag, false, "false: the room without what its emitters give off"}},
           run_room}});
 }
 

@@ -6,6 +6,7 @@
 #include "studio/core/resources.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string_view>
 
 namespace starspeed::studio {
@@ -47,7 +48,7 @@ core::result<std::map<std::string, particle_users>> users_of_particles(const pro
         if (!text || !*text)
             continue;
         if (!room) {
-            for (const auto& name : lua_values(**text, "effect"))
+            for (const auto& name : bursts_in(**text))
                 once(out[name].scripts, path);
         } else if (const auto set = games::room::read_set(**text, path)) {
             for (const auto& one : set->emitters)
@@ -69,6 +70,31 @@ std::string first_steady(const games::supply::particle_effects& kinds, bool in_a
             any = name;
     }
     return any;
+}
+
+double most_rate(float life) {
+    constexpr auto most = games::supply::most_of_an_emitter;
+    const double end = std::min(200.0, most / static_cast<double>(life));
+    // (In whole steps to the unit, so that 66.6 is written as 66.6.)
+    const double a_unit = end >= 100 ? 1 : 10;
+    double steps = std::floor(end * a_unit);
+    // (The game multiplies them as it holds them, which may come to a little more.)
+    while (static_cast<float>(steps / a_unit) * life > static_cast<float>(most))
+        --steps;
+    return steps / a_unit;
+}
+
+std::string plain_particles(const std::string& name) {
+    std::string out;
+    for (const char c : name) {
+        const char small = c >= 'A' && c <= 'Z'   ? static_cast<char>(c - 'A' + 'a')
+                           : c == ' ' || c == '-' ? '_'
+                                                  : c;
+        const bool letter = small >= 'a' && small <= 'z';
+        if (letter || (!out.empty() && ((small >= '0' && small <= '9') || small == '_')))
+            out += small;
+    }
+    return out.empty() ? "particles" : out.substr(0, 24);
 }
 
 std::string why_not_steady(const games::supply::particle_effects& kinds, const std::string& name) {

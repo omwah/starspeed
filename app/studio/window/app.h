@@ -128,6 +128,13 @@ struct ship_path {
 
 /// The lighting of the scene shown, and the lamps and emitters of the body chosen (light_view.cpp).
 struct light_view {
+    /// Forgets what was chosen, held or about to be put, as another scene is opened.
+    void let_go() {
+        last.clear(), light.clear(), emitter.clear(), held.clear();
+        adding = adding_emitter = turning = false;
+        moved = json::object();
+    }
+
     std::string way;            ///< how the preview draws it (empty: as the machine can)
     bool read = false;          ///< what follows is of the pack as it is
     json told = json::object(); ///< what `lighting.show` says of the scene

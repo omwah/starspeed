@@ -1,5 +1,6 @@
 #include "studio/core/preview.h"
 
+#include "studio/core/json_edit.h"
 #include "studio/core/run_program.h"
 
 #include <charconv>
@@ -62,10 +63,29 @@ core::result<std::vector<std::string>> arguments(const project& pack, const scra
                           "for a preview. Check that the system's temporary folder can be "
                           "written to.");
     fs::path data = pack.dir();
-    if (pack.unsaved()) {
+    if (pack.unsaved() || what.no_particles) {
         data = room.dir() / "pack";
         if (auto ok = pack.copy_to(data); !ok)
             return std::unexpected(ok.error());
+    }
+    if (what.no_particles) {
+        // (In the copy alone, so that it is done for a room another tool makes too.)
+        const std::string file = "rooms/" + what.name + ".json";
+        const auto text = pack.read(file);
+        if (!text)
+            return std::unexpected(text.error());
+        auto set = parse_json(text->value_or("{}"));
+        if (!set)
+            return std::unexpected(set.error());
+        set->erase("emitters");
+        std::ofstream out(data / fs::path(std::u8string(file.begin(), file.end())),
+                          std::ios::binary);
+        out << set->dump(2);
+        if (!out.flush())
+            return core::fail(core::errc::io,
+                              "The studio could not write a copy of the room to draw it without "
+                              "its particles. Check that the system's temporary folder can be "
+                              "written to and has room.");
     }
     std::ofstream(room.dir() / "settings.toml").close();
     std::vector<std::string> out{"--data",

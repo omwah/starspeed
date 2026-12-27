@@ -8,6 +8,7 @@
 #include "studio/window/strings.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace starspeed::studio {
@@ -130,10 +131,11 @@ bool particle_view::choice(const char* label, std::string& effect) {
 
 std::optional<std::string> particle_view::make(const std::string& name, const std::string& like) {
     // (Another number after it, where the name is taken.)
-    std::string made = name;
+    const std::string plain = plain_particles(name);
+    std::string made = plain;
     for (int n = 2; kinds().contains(made); ++n) {
         const auto number = "_" + std::to_string(n);
-        made = name.substr(0, 24 - number.size()) + number;
+        made = plain.substr(0, 24 - number.size()) + number;
     }
     json args{{"name", made}, {"values", json::object()}};
     if (!like.empty())
@@ -183,11 +185,13 @@ std::optional<std::string> particle_view::editor(const std::string& name) {
 
     json values = json::object(), live = json::object();
     const auto label = [](const char* key) { return tr(std::string("particles.") + key); };
-    // One number (0 takes it away where `gone` says so), or two.
+    // One number (where `gone` says so, less than `least` takes it away), or two.
     const auto number = [&](const char* key, json value, int count, float low, float high,
-                            bool finer, bool gone = false) {
+                            bool finer, bool gone = false, double least = 1e-9) {
         json now;
-        const auto held = [&](const json& v) { return gone && v == 0 ? json() : v; };
+        const auto held = [&](const json& v) {
+            return gone && std::abs(v.get<double>()) < least ? json() : v;
+        };
         if (number_slider(label(key).c_str(), value, count, low, high, finer, &now))
             values[key] = held(value);
         if (!now.is_null())
@@ -291,10 +295,8 @@ std::optional<std::string> particle_view::editor(const std::string& name) {
     ImGui::EndDisabled();
     if (kind.rate > 0) {
         // (No more at once than an emitter may have.)
-        number("rate", rounded(kind.rate), 1, .1f,
-               std::min(200.f, static_cast<float>(games::supply::most_of_an_emitter) / kind.life),
-               true);
-        number("gusts", rounded(kind.gusts), 1, 0, 20, false, true);
+        number("rate", rounded(kind.rate), 1, .1f, static_cast<float>(most_rate(kind.life)), true);
+        number("gusts", rounded(kind.gusts), 1, 0, 20, false, true, .1);
     }
     bool bursts = kind.burst > 0;
     ImGui::BeginDisabled(bursts && kind.rate <= 0);

@@ -214,6 +214,7 @@ void app::open_scene(const std::string& name) {
     scene_ = name;
     pattern_.clear();
     drag_ = {};
+    lights_.let_go();
     given_.clear();
     answers_.clear();
     tick_ = 0;

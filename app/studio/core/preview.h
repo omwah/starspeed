@@ -18,11 +18,12 @@ namespace starspeed::studio {
 struct preview_of {
     bool room = false;
     std::string name;
-    std::string args;         ///< what the script is given, as JSON (empty: nothing)
-    std::vector<int> answers; ///< the answers taken at its choices
-    std::string entry{};      ///< a room: the entry it is entered by (empty: none)
-    std::string clicks{};     ///< a room: the places clicked, as `x,y;x,y` (empty: none)
-    bool encounter = false;   ///< an encounter of the pack, tried: `name` is its file's
+    std::string args;          ///< what the script is given, as JSON (empty: nothing)
+    std::vector<int> answers;  ///< the answers taken at its choices
+    std::string entry{};       ///< a room: the entry it is entered by (empty: none)
+    std::string clicks{};      ///< a room: the places clicked, as `x,y;x,y` (empty: none)
+    bool no_particles = false; ///< a room: its emitters left out
+    bool encounter = false;    ///< an encounter of the pack, tried: `name` is its file's
     /// How the lighting is drawn: off, medium or high, or no-card, what a computer without a
     /// graphics card draws (empty: as the game chooses). For what is drawn at a size.
     std::string lights{};

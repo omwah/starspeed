@@ -36,6 +36,14 @@ core::result<std::map<std::string, particle_users>> users_of_particles(const pro
 /// that says nothing of the air where there is any such (empty: there is none).
 std::string first_steady(const games::supply::particle_effects& kinds, bool in_air);
 
+/// The most particles a second the slider offers for a kind that lasts `life` seconds: to three
+/// places that count, and never more than the game takes.
+double most_rate(float life);
+
+/// `name` as the studio may name new particles after it: small letters, digits and '_', at most
+/// 24, beginning with a letter ("particles" where nothing of it is left).
+std::string plain_particles(const std::string& name);
+
 /// Why an emitter cannot give off the kind `name` (empty: it can).
 std::string why_not_steady(const games::supply::particle_effects& kinds, const std::string& name);
 
