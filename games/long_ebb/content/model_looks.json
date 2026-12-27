@@ -2,7 +2,7 @@
   {"id": "work", "at": [0, 526, 9], "colour": [255, 236, 200], "reach": 2400, "strength": 35, "cone": 55, "facing": [0, 1, -0.25], "halo": 14},
   {"id": "port", "at": [-197, 370, 67], "colour": [255, 50, 40], "reach": 460, "strength": 60, "halo": 12},
   {"id": "starboard", "at": [197, 370, 67], "colour": [40, 255, 110], "reach": 460, "strength": 60, "halo": 12},
-  {"id": "stern", "at": [0, -462, 88], "colour": [255, 244, 225], "reach": 460, "strength": 80, "halo": 12}
+  {"id": "stern", "at": [0, -450, 69], "colour": [255, 244, 225], "reach": 460, "strength": 80, "halo": 12}
 ]}, "ships:ark": {"lights": [
   {"id": "airlock", "at": [2480, 815, 0], "colour": [255, 238, 190], "reach": 2600, "strength": 100},
   {"id": "flood", "at": [2400, 2420, 800], "colour": [255, 244, 225], "reach": 4600, "strength": 170, "cone": 60, "facing": [1100, -1900, -800]},
