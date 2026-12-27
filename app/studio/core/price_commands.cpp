@@ -181,7 +181,7 @@ result show(studio_session& on, const std::string&, const json& args) {
         return out;
     }
     if (args.contains("system")) {
-        const auto place = system_called(*game, args["system"].get<std::string>());
+        const auto place = system_asked(*game, args);
         if (!place)
             return std::unexpected(place.error());
         return show_system(*game, *place, people.value_or(place->in(*game).species));
@@ -354,7 +354,7 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
     const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
-    const auto place = system_called(*game, args["system"].get<std::string>());
+    const auto place = system_asked(*game, args);
     if (!place)
         return std::unexpected(place.error());
     const auto item = item_called(*game, args["item"].get<std::string>());
@@ -402,6 +402,10 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
         const auto people = after.species_name(holder);
         const auto called = people_words(after, holder);
         const auto here = row_at(after, people, in_files);
+        // (The file gives a system's prices by what files call it, whichever cluster has it.)
+        for (const int other : clusters_with_another(after, *place))
+            to.say("Cluster " + std::to_string(other) + " has a system called " + in_files +
+                   " too, and the change holds there as well.");
         if (!here) {
             to.say("Nobody trades at " + name +
                    ", so the change does nothing until a people with "
@@ -446,6 +450,9 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
 
 void add_price_commands(std::vector<command>& all) {
     static const argument item{"item", type::text, true, "the item's id, as fuel"};
+    static const argument cluster{"cluster", type::whole, false,
+                                  "the cluster the system is in, needed only where two clusters "
+                                  "have a system of that name"};
     all.push_back({"price.show",
                    false,
                    "prices: a people's, those at a system (the people's price, what the system "
@@ -454,6 +461,7 @@ void add_price_commands(std::vector<command>& all) {
                    "player is paid, and null is not traded",
                    {{"people", type::text, false, "whose prices"},
                     {"system", type::text, false, "the prices at this system"},
+                    cluster,
                     {"table", type::text, false, "a table of talk_prices.json"}},
                    show});
     all.push_back(
@@ -471,6 +479,7 @@ void add_price_commands(std::vector<command>& all) {
          "sets how the prices of an item at one system differ from the people's",
          with_data_arguments(
              {{"system", type::text, true, "the system's name"},
+              cluster,
               item,
               {"sells", type::any, false,
                "what is added to what the player is charged there, as 1 or -1, in place of what "

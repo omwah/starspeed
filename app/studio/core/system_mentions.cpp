@@ -2,10 +2,12 @@
 
 #include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/made_files.h"
 #include "studio/core/resources.h"
 
 #include <algorithm>
 #include <cctype>
+#include <map>
 #include <optional>
 #include <regex>
 #include <set>
@@ -150,13 +152,17 @@ bool has_word(std::string_view text, std::string_view word) {
 }
 
 /// Whether the whole of `text` is a way the game finds the system `key` (in small letters) by: its
-/// name, a file of its own (`systems/slag`), or one of its docking places (`slag.dock`).
+/// name, a file of its own (`systems/slag`), one of its docking places (`slag.dock`), or a
+/// conversation's question whether it is the one talked at (`system.is_named:SLAG`).
 bool finds(const std::string& text, const std::string& key) {
     if (text.size() < key.size() || text.find('\n') != std::string::npos)
         return false;
     const auto low = in_small_letters(text);
     if (low == key)
         return true;
+    // (What a conversation asks: whether the system talked at is the one named.)
+    if (constexpr std::string_view asks = "system.is_named:"; low.starts_with(asks))
+        return low.substr(asks.size()) == key;
     if (low.starts_with(key + ".") && low.find(' ', key.size()) == std::string::npos)
         return true;
     const auto slash = low.rfind('/');
@@ -211,7 +217,7 @@ bool is_own(const std::string& file, const value_in& one, const std::string& key
     if (file == "content/screen_words.json")
         return under(one, {"system_page", "descriptions", number});
     if (file == "words/screens.json")
-        return under(one, {"systems", number});
+        return under(one, {"systems", number}) || under(one, {"names", "systems", number});
     return own_layout;
 }
 
@@ -251,39 +257,118 @@ std::string bare_line(const std::vector<std::string>& lines, int number) {
     return from == std::string::npos ? std::string() : lines[at].substr(from, to + 1 - from);
 }
 
-/// The lines of a script (without its comments) that compare a system with a bare number or give
-/// one: `e.system == 4`, `system = 4`, `system_visited(4)`, and the same with a name the script
-/// gives a bare number (`local HAVEN = 0`). `e.system < 0` asks whether there is a system at all.
+/// The number, from 0, of the system that a text of the game's own says: a conversation's action
+/// `rename_system:4:rescued` or a variable `system.4.kind`.
+std::optional<std::size_t> number_said(const std::string& text) {
+    static const std::regex form(
+        R"(^(?:rename_system:([0-9]{1,6}):|(?:hs_)?system\.([0-9]{1,6})\.))");
+    std::smatch found;
+    if (!std::regex_search(text, found, form))
+        return std::nullopt;
+    return std::stoul(found[1].matched ? found[1].str() : found[2].str());
+}
+
+/// Whether a script puts such a text together with a number it has elsewhere: `"system." .. n`,
+/// `("system.%d.kind"):format(n)`.
+bool lacks_its_number(const std::string& text) {
+    static const std::regex form(R"((^|[^A-Za-z_])(rename_system:|(hs_)?system\.)(%|$))");
+    return std::regex_search(text, form);
+}
+
+/// The lines of a script (without its comments) that hold a system against a bare number or give
+/// one: `e.system == 4`, `system = 4`, `system_visited(4)`; the same with a name that the script
+/// gives a bare number (`local HAVEN = 0`, `places = { haven = 0 }`) or the system
+/// (`local here = e.system`); and those that look something up by a system's number
+/// (`tolls[e.system]`). `e.system < 0` asks whether there is a system at all.
 void number_lines(const std::string& file, const std::string& script,
                   std::vector<system_mention>& out) {
-    std::string value = "[0-9]+";
-    static const std::regex given(R"(\blocal\s+([A-Za-z_]\w*)\s*=\s*[0-9]+\s*(;|$))");
+    constexpr std::size_t longest = 2000; // (a longer line is a program's, and long to search)
     const auto lines = lines_of(script);
-    std::set<std::string> names;
-    for (const auto& line : lines)
-        if (std::smatch found; std::regex_search(line, found, given))
-            names.insert(found[1]);
-    for (const auto& name : names)
-        value += "|" + name;
-    // (`system`, `e.system`, `ship_system()` and `.place`, then what it is held against.)
-    const std::string system = R"((\w*system\w*|\bplace)(\s*\([^()]*\))?\s*)";
-    const std::regex after(system + R"((==|~=|<=|>=|<|>|=)\s*()" + value + R"()(?![\w.(]))");
-    const std::regex before(R"((^|[^\w.])()" + value + R"()\s*(==|~=|<=|>=|<|>)\s*[\w.:]*)" +
-                            system);
-    const std::regex asked(R"(\bsystem_\w+\s*\(\s*()" + value + R"()\s*[,)])");
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        static const std::regex whether_any(R"((<|>=)\s*0(?![\w.]))");
-        if (lines[i].size() > 2000)
-            continue; // (written by a program, and long to search)
-        const auto line = std::regex_replace(lines[i], whether_any, "$1 none");
-        if (line.find("system") == std::string::npos && line.find("place") == std::string::npos)
+    const auto each = [](const std::string& line, const std::regex& form, const auto& take) {
+        for (auto at = std::sregex_iterator(line.begin(), line.end(), form);
+             at != std::sregex_iterator(); ++at)
+            take(*at);
+    };
+    const auto last_part = [](const std::string& name) {
+        const auto dot = name.find_last_of(".:");
+        return dot == std::string::npos ? name : name.substr(dot + 1);
+    };
+    std::set<std::string> numbers, systems{"place"};
+    const auto is_system = [&](const std::string& name) {
+        const auto last = last_part(name);
+        return last.find("system") != std::string::npos || systems.contains(last);
+    };
+    const auto is_number = [&](const std::string& value) {
+        return std::ranges::all_of(value, [](char c) { return c >= '0' && c <= '9'; }) ||
+               numbers.contains(last_part(value));
+    };
+    static const std::regex given(R"(([A-Za-z_]\w*)\s*=\s*[0-9]+(?=\s|[;,}]|$))");
+    static const std::regex several(R"(\blocal\s+(\w+(?:\s*,\s*\w+)+)\s*=\s*[0-9]+\s*,)");
+    static const std::regex name(R"(\w+)");
+    static const std::regex kept(
+        R"(([A-Za-z_]\w*)\s*=\s*([\w.:]+)\s*(?:\(\s*\))?\s*(?=;|,|$|\bend\b))");
+    for (const auto& line : lines) {
+        if (line.size() > longest || line.find('=') == std::string::npos)
             continue;
-        if (!std::regex_search(line, after) && !std::regex_search(line, before) &&
-            !std::regex_search(line, asked))
-            continue;
-        const int number = static_cast<int>(i) + 1;
-        out.push_back({file, number, bare_line(lines, number)});
+        each(line, given, [&](const std::smatch& one) { numbers.insert(one[1]); });
+        each(line, several, [&](const std::smatch& one) {
+            each(one[1], name, [&](const std::smatch& word) { numbers.insert(word[0]); });
+        });
+        each(line, kept, [&](const std::smatch& one) {
+            if (is_system(one[2]))
+                systems.insert(one[1]);
+        });
     }
+    // (`system`, `e.system`, `ship_system()`, `v["story.place"]`, then what it is held against.)
+    static const std::regex held(
+        R"(([\w.:]+)(?:\s*\([^()]*\))?["'\]]*\s*(?:==|~=|<=|>=|<|>|=)\s*([\w.:]+)(?![\w.:]))");
+    static const std::regex asked(R"(\bsystem_\w+\s*\(\s*([\w.]+)\s*[,)])");
+    static const std::regex looked_up(R"(\[\s*([\w.:]+)\s*(?:\(\s*\))?\s*\])");
+    static const std::regex whether_any(R"((<|>=)\s*0(?![\w.]))");
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].size() > longest)
+            continue;
+        const auto line = std::regex_replace(lines[i], whether_any, "$1 none");
+        bool any = false;
+        each(line, held, [&](const std::smatch& one) {
+            any = any || (is_system(one[1]) && is_number(one[2])) ||
+                  (is_number(one[1]) && is_system(one[2]));
+        });
+        each(line, asked, [&](const std::smatch& one) { any = any || is_number(one[1]); });
+        each(line, looked_up, [&](const std::smatch& one) { any = any || is_system(one[1]); });
+        const int number = static_cast<int>(i) + 1;
+        if (any)
+            out.push_back({file, number, bare_line(lines, number), false, false, {}});
+    }
+}
+
+/// The places of a file that say a system by its cluster and its number there, as a scene does
+/// (`"at": {"cluster": 1, "index": 3}`): the lines of those that are `place`.
+std::vector<int> lines_that_place(const std::vector<value_in>& values, const system_place& place) {
+    std::map<std::vector<std::string>, std::pair<bool, int>> held; // (its cluster, its line)
+    const auto inside = [](const value_in& one) {
+        return std::vector<std::string>(one.path.begin(), one.path.end() - 1);
+    };
+    for (const auto& one : values)
+        if (one.number && one.path.size() > 1 && one.path[one.path.size() - 2] == "at") {
+            if (one.path.back() == "cluster" && one.text == std::to_string(place.cluster))
+                held[inside(one)].first = true;
+            if (one.path.back() == "index" && one.text == std::to_string(place.index))
+                held[inside(one)].second = one.line;
+        }
+    std::vector<int> out;
+    for (const auto& [at, said] : held)
+        if (said.first && said.second > 0)
+            out.push_back(said.second);
+    std::ranges::sort(out);
+    return out;
+}
+
+/// Whether `one` is what a cluster's file calls one of its systems. (That of another system does
+/// not mention this one, though it may be spelled alike.)
+bool names_a_system(const std::string& file, const value_in& one) {
+    return file.starts_with("clusters/") && one.path.size() > 2 && one.path[0] == "systems" &&
+           (one.path[2] == "name" || one.path[2] == "id" || one.path[2] == "formerly");
 }
 
 /// The start of a long text, on one line.
@@ -307,6 +392,9 @@ core::result<system_mentions> mentions_of(const project& pack, const held_game& 
                                           const system_place& place) {
     const auto& system = place.in(game);
     const auto key = in_small_letters(system.key()), called = in_small_letters(system.name);
+    const auto makers = makers_of(pack);
+    if (!makers)
+        return std::unexpected(makers.error());
     system_mentions out;
     for (const auto& file : pack.files()) {
         if (!is_read(file))
@@ -322,6 +410,9 @@ core::result<system_mentions> mentions_of(const project& pack, const held_game& 
         if (script) {
             const auto bare = without_comments(**text, values);
             number_lines(file, bare, out.numbers);
+            for (auto& one : out.numbers)
+                if (one.file == file)
+                    one.made_by = tool_that_writes(*makers, file, {});
         } else {
             const auto doc = parse_json(**text);
             if (!doc)
@@ -334,12 +425,31 @@ core::result<system_mentions> mentions_of(const project& pack, const held_game& 
                          doc->contains("system") && doc->at("system").is_string() &&
                          in_small_letters(doc->at("system").get<std::string>()) == key;
         }
-        const auto lines = script ? std::vector<std::string>() : lines_of(**text);
+        const auto lines = lines_of(**text);
         const bool shown = file.starts_with("words/") || file.starts_with("dialog/");
+        if (!script)
+            for (const int line : lines_that_place(values, place))
+                out.named.push_back({file, line, shortened(bare_line(lines, line)), false, false,
+                                     tool_that_writes(*makers, file, {})});
         for (const auto& one : values) {
             const bool own = !script && is_own(file, one, key, place, own_layout);
-            if (!own && !script && says_a_number(one) && !file.starts_with("clusters/"))
-                out.numbers.push_back({file, one.line, shortened(bare_line(lines, one.line))});
+            if (!own && names_a_system(file, one))
+                continue;
+            const auto made_by = tool_that_writes(
+                *makers, file, one.path.empty() ? std::string_view() : one.path.front());
+            const system_mention by_number{file,  one.line, shortened(bare_line(lines, one.line)),
+                                           false, false,    made_by};
+            if (const auto number = one.number ? std::nullopt : number_said(one.text)) {
+                // (Which cluster's it is, is known only where there is one.)
+                if (*number == place.index)
+                    (game.clusters.size() == 1 ? out.named : out.numbers).push_back(by_number);
+            } else if (script ? lacks_its_number(one.text)
+                              : !own && says_a_number(one) && !file.starts_with("clusters/")) {
+                if (std::ranges::none_of(out.numbers, [&](const system_mention& told) {
+                        return told.file == file && told.line == one.line;
+                    }))
+                    out.numbers.push_back(by_number);
+            }
             if (one.number)
                 continue;
             // (By the name shown nothing finds it once it has an id, unless the two are alike.
@@ -355,10 +465,18 @@ core::result<system_mentions> mentions_of(const project& pack, const held_game& 
             if (!found && !said)
                 continue;
             out.named.push_back({file, one.line, shortened(one.text),
-                                 !found || (shown && one.text == system.name), own});
+                                 !found || (shown && one.text == system.name), own, made_by});
         }
     }
     return out;
+}
+
+std::string not_looked_for() {
+    return "The studio cannot find every mention. It does not find a number that a script gets "
+           "from "
+           "a list, a function, another script or a calculation, a number that the pack's own data "
+           "holds under a key other than system, or a name that a script puts together as it runs. "
+           "Comments are not looked at.";
 }
 
 } // namespace starspeed::studio

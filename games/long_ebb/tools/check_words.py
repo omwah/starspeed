@@ -569,8 +569,14 @@ def check_screens(screens, small, faces):
         fits("log.grievance", screens["log"]["grievance"] % ("Vellid", band["words"]), PAGE_WIDTH)
     for path, text in strings(screens["trade"], "trade"):
         fits(path, text, PAGE_WIDTH)
-    if len(screens["names"]["items"]) != 23 or len(screens["names"]["systems"]) != 7 or len(screens["systems"]) != 7:
-        bad(where, "the game has 23 items and 7 systems")
+    if len(screens["names"]["items"]) != 23:
+        bad(where, "the game has 23 items")
+    # (Both lists go by the systems' numbers. A system added since may have no words of its own yet;
+    # one taken out of new games keeps its number and its words.)
+    systems = len(read("clusters/1.json")["systems"])
+    for path, words in (("names.systems", screens["names"]["systems"]), ("systems", screens["systems"])):
+        if len(words) > systems:
+            bad("%s %s" % (where, path), "has words for %d systems, and clusters/1.json has %d" % (len(words), systems))
 
     endings = screens["endings"]
     fair, cast, winter = endings["fair_wind"], endings["cast_off"], endings["wintering"]

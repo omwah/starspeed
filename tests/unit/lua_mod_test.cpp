@@ -1261,6 +1261,25 @@ protected:
     int forced_ = 2;
 };
 
+TEST_F(lua_travel, a_roll_is_told_each_systems_number_and_a_list_without_numbers_still_passes) {
+    world_.systems = {{10, 20, 30, 2, 0}, {11, 20, 30, 2, 4}};
+    const auto loaded = load_one(R"(
+        starspeed.override("travel.roll_encounter", function(base, a)
+            local last = a.systems[2]
+            base({cluster = a.cluster, position = a.position, treaties = a.treaties,
+                  forced = 0, met = a.met,
+                  systems = {{x = 1, y = 2, z = 3, species = 2, lives = true}}})
+            return {species = last.species, level = last.number - 2,
+                    forced = a.systems[1].number}
+        end)
+    )");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    const auto met = meet();
+    EXPECT_FALSE(switched_off()) << (log_.empty() ? std::string() : log_.back());
+    EXPECT_EQ(met.species, 2);
+    EXPECT_EQ(met.level, 2);
+}
+
 TEST_F(lua_travel, is_overridden_rule_by_rule_with_the_rules_underneath_at_hand) {
     const auto loaded = load_one(R"(
         local ss = starspeed

@@ -350,7 +350,7 @@ no such file.
 ### A system's id, and systems taken out
 
 *Experimental.* Other files find a system by its name: its look in `content/cockpit.json`, its docking ports, its own
-prices, its encounters, its picture. A system of `clusters/<n>.json` may have two more keys:
+prices, its encounters, its picture. A system of `clusters/<n>.json` may have three more keys:
 
     {"name": "Far Reach", "id": "Harbour", "position": [10, 20, 0]}
     {"name": "Margin", "position": [95, 70, 10], "retired": true}
@@ -358,6 +358,7 @@ prices, its encounters, its picture. A system of `clusters/<n>.json` may have tw
 | Key | What it does |
 |---|---|
 | `id` | what other files and `starspeed.system` find the system by, in place of its name. The `name` is then only what is shown, and can be changed freely. Large and small letters count the same, except in an encounter's `at`, which is spelled as here. No other system of the cluster may be found by the same name. A saved game keeps it |
+| `formerly` | a list of names the system was shown by before, as `["Harbour"]`. A game saved while the system had such a name and no `id` still finds its look, its prices and its docking places. The studio's `system.rename` adds the old name where it is needed; add it yourself when you change by hand the name of a system that had no `id` from the beginning |
 | `retired` | `true`: new games do not have the system. Games already begun keep it, so what other files say of it stays in the pack |
 
 A system's number is its place in the list, from 0, and saved games, events and scripts go by it. So a system is not
@@ -365,7 +366,7 @@ deleted from the list, which would change the number of each one after it: it is
 A new one goes to the end. The first system, where a game begins, cannot be retired.
 
 A system that a game renames as it goes on (a colony founded, a world taken) is found by its new name from then on.
-A starspeed from before these two keys refuses a cluster file that has them.
+A starspeed from before these three keys refuses a cluster file that has them.
 
 ## Fight numbers
 
@@ -508,7 +509,7 @@ itself (a gauntlet, a people sent after the ship, `forced`) meets it whatever th
 chance, a treaty or a system left say, and the program does not check the answer against them.
 
 Hook `travel.roll_encounter`. Input: `cluster`, `position`, `systems` (each `x`, `y`, `z`,
-`species`, `lives`), `treaties`, `forced`, and `met`: whether the leg's chance passed (the
+`species`, `lives`, `number`), `treaties`, `forced`, and `met`: whether the leg's chance passed (the
 program rolls it from `meet_one_in` or `meet_percent` before the hook is asked, so the chance is
 plain data and a hook does not have to own it; the hook is asked even when it failed). Output:
 `species` (-1 for nobody), `level` (0 to 3) and `forced`. `base(args)` is the table roll above,

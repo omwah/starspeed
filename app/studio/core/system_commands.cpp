@@ -83,7 +83,7 @@ core::result<about> read_system(studio_session& on, const json& args) {
     auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
-    auto place = system_called(*game, args["system"].get<std::string>());
+    auto place = system_asked(*game, args);
     if (!place)
         return std::unexpected(place.error());
     return about{std::move(*game), std::move(*place)};
@@ -471,20 +471,55 @@ std::vector<system_place> systems_of(const held_game& game) {
     return out;
 }
 
-core::result<system_place> system_called(const held_game& game, const std::string& name) {
-    const auto all = systems_of(game);
-    for (const auto& one : all)
-        if (in_small_letters(one.in(game).key()) == in_small_letters(name))
-            return one;
+core::result<system_place> system_called(const held_game& game, const std::string& name,
+                                         std::optional<long long> cluster) {
+    const auto wanted = in_small_letters(name);
+    std::vector<system_place> by_key, by_name;
     std::vector<std::string> known;
-    for (const auto& one : all) {
-        const auto& called = one.in(game).name;
-        if (in_small_letters(called) == in_small_letters(name))
-            return one;
-        known.push_back(called);
+    for (const auto& one : systems_of(game)) {
+        if (cluster && one.cluster != *cluster)
+            continue;
+        const auto& system = one.in(game);
+        known.push_back(system.name);
+        if (in_small_letters(system.key()) == wanted)
+            by_key.push_back(one);
+        else if (in_small_letters(system.name) == wanted)
+            by_name.push_back(one);
     }
-    return core::fail(core::errc::not_found, "The pack has no system named " + name +
-                                                 ". Its systems are: " + listed(known) + ".");
+    const auto& found = by_key.empty() ? by_name : by_key;
+    if (found.empty()) {
+        if (cluster && known.empty())
+            return refuse("The pack has no cluster " + std::to_string(*cluster) + " with systems.");
+        return core::fail(core::errc::not_found,
+                          (cluster ? "Cluster " + std::to_string(*cluster) : "The pack") +
+                              " has no system named " + name +
+                              ". Its systems are: " + listed(known) + ".");
+    }
+    if (found.back().cluster != found.front().cluster) {
+        std::vector<std::string> in;
+        for (const auto& one : found)
+            if (const auto number = std::to_string(one.cluster);
+                std::ranges::find(in, number) == in.end())
+                in.push_back(number);
+        return refuse("More than one cluster has a system called " + name + ": " + listed(in) +
+                      ". Say which is meant with cluster, for example cluster=" + in.back() + ".");
+    }
+    return found.front();
+}
+
+core::result<system_place> system_asked(const held_game& game, const json& args) {
+    return system_called(game, args["system"].get<std::string>(),
+                         args.contains("cluster") ? std::optional(args["cluster"].get<long long>())
+                                                  : std::nullopt);
+}
+
+std::vector<int> clusters_with_another(const held_game& game, const system_place& place) {
+    std::vector<int> out;
+    for (const auto& one : systems_of(game))
+        if (one.cluster != place.cluster && (out.empty() || out.back() != one.cluster) &&
+            in_small_letters(one.in(game).key()) == in_small_letters(place.in(game).key()))
+            out.push_back(one.cluster);
+    return out;
 }
 
 core::result<int> people_called(const held_game& game, const json& name) {
@@ -556,6 +591,9 @@ std::vector<std::string> journeys_changed(const held_game& before, const held_ga
 
 void add_system_commands(std::vector<command>& all) {
     static const argument system{"system", type::text, true, "the system's name"};
+    static const argument cluster{"cluster", type::whole, false,
+                                  "the cluster the system is in, needed only where two clusters "
+                                  "have a system of that name"};
     all.push_back({"system.list",
                    false,
                    "the star systems: where each is, who holds it, its deposits and fields",
@@ -565,13 +603,14 @@ void add_system_commands(std::vector<command>& all) {
                    false,
                    "everything there is of a star system: each value with its file and the command "
                    "that changes it, the journeys from it, and what lies in other files",
-                   {system},
+                   {system, cluster},
                    show});
     all.push_back({"system.set", true,
                    "changes values of a star system, and says how the journeys change. It reaches "
                    "new games only",
                    with_data_arguments(
                        {system,
+                        cluster,
                         {"values", type::object, true,
                          "the values to change: position [across, down, up], holder (a people's "
                          "name, nobody or player), kind (home, colony, empty), surveyed, visited, "
@@ -580,12 +619,13 @@ void add_system_commands(std::vector<command>& all) {
     all.push_back({"system.set_deposits", true,
                    "sets what can be mined at a star system. It reaches new games only",
                    with_data_arguments({system,
+                                        cluster,
                                         {"deposits", type::list, true,
                                          "the kinds of the deposits, one for each, as [\"ice\", "
                                          "\"ice\"]; system.show lists the kinds"}}),
                    set_deposits});
     all.push_back({"system.set_words", true, "sets the line on a star system's page",
-                   with_data_arguments({system, {"text", type::text, true, "the line"}}),
+                   with_data_arguments({system, cluster, {"text", type::text, true, "the line"}}),
                    set_words});
 }
 

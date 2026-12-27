@@ -273,7 +273,7 @@ override, with the same tables.
 |---|---|---|
 | `travel.fuel_for` | `length`, `working_pairs` | `fuel`, 0 to 65535 |
 | `travel.legs` | `distance` | `legs`: the stretches' lengths, at least one, each 0 to 32767 |
-| `travel.roll_encounter` | `cluster`, `position` (three numbers), `systems` (each `x`, `y`, `z`, `species`, `lives`), `treaties` (species), `forced`, `met` (in a game with `journey_meetings`: whether the leg's chance passed, rolled by the program first; else true) | `species` (-1 for no one), `level` (0 to 3; 2 near a base), `forced` |
+| `travel.roll_encounter` | `cluster`, `position` (three numbers), `systems` (each `x`, `y`, `z`, `species`, `lives`, and `number`, its place in the cluster's file from 0, as `starspeed.system` gives it), `treaties` (species), `forced`, `met` (in a game with `journey_meetings`: whether the leg's chance passed, rolled by the program first; else true) | `species` (-1 for no one), `level` (0 to 3; 2 near a base), `forced` |
 | `travel.attacks` | `cluster`, `species` | `attacks`: true or false |
 | `travel.answers_hail` | `cluster`, `species`, `attacks` (what the fleet decided) | `answers`: whether the fleet answers a hail (a game with `journey_meetings`) |
 | `travel.meeting_seconds` | `cluster`, `species`, `seconds` (the cluster's) | `seconds`, 1 to 600: how long a meeting lasts unhailed (a game with `journey_meetings`) |

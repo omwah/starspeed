@@ -250,7 +250,8 @@ TEST(conversation_system_changes, what_a_talk_writes_of_a_system_changes_the_clu
         // What was carried out is gone, and what was written of a system the cluster lacks; other
         // names are left.
         EXPECT_EQ(vars, (variables{{pre + "system.31.f17", 4}, {pre + "species_color.0", 14}}));
-        world.get<starspeed::games::star_system_info>(second) = {.name = "system 1", .index = 1};
+        world.get<starspeed::games::star_system_info>(second) = {
+            .name = "system 1", .id = {}, .index = 1};
     }
 }
 

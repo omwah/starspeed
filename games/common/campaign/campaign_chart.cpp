@@ -2176,7 +2176,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         const auto in_file_order = systems_in_file_order(world_);
         for (const auto e : in_file_order) {
             const auto& s = world_.get<star_system_info>(e);
-            w.systems.push_back({s.x, s.y, s.z, s.species});
+            w.systems.push_back({s.x, s.y, s.z, s.species, number_of_system(world_, e)});
         }
         w.position = travelling().space_position();
         w.lives = [this](int species) {

@@ -133,20 +133,28 @@ std::string campaign::docked_port_name() {
     return port_system_name(world_.get<star_system_info>(here).key()) + "." + port;
 }
 
-// A game saved before a system had an `id` in its cluster's file has none for it: while the system
-// goes by the name the file gives it, it is found by the file's id from here on.
+// A game saved before a system had an `id` in its cluster's file has none for it. While it calls
+// the system what the file calls it or did before (`formerly`), the system is found by the file's
+// id from here on. Any other name is one the game gave it (a colony founded, a world taken), which
+// is what files find it by.
 void campaign::take_system_ids() {
     const auto cluster = content_->cluster(current_cluster_);
     if (!cluster || !*cluster)
         return;
     const auto& systems = (*cluster)->systems;
-    if (std::ranges::all_of(systems, [](const auto& one) { return one.id.empty(); }))
+    if (std::ranges::all_of(systems,
+                            [](const auto& one) { return one.id.empty() && one.formerly.empty(); }))
         return;
     for (const auto e : systems_in_file_order(world_)) {
         auto& info = world_.get<star_system_info>(e);
         const auto number = static_cast<std::size_t>(number_of_system(world_, e));
-        if (info.id.empty() && number < systems.size() && systems[number].name == info.name)
-            info.id = systems[number].id;
+        if (!info.id.empty() || number >= systems.size())
+            continue;
+        const auto& in_file = systems[number];
+        if (in_file.name == info.name)
+            info.id = in_file.id;
+        else if (std::ranges::find(in_file.formerly, info.name) != in_file.formerly.end())
+            info.id = in_file.key();
     }
 }
 

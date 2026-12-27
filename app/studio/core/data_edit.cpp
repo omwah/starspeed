@@ -172,7 +172,7 @@ void data_edit::say_who_gets_it(const held_game& before) {
                     ". The change reaches new games only.");
                 continue;
             }
-            if (one.at.ends_with("/id"))
+            if (one.at.ends_with("/id") || (parts.size() > 2 && parts[2] == "formerly"))
                 continue; // (told with the name)
             if (one.at.ends_with("/name") && one.was.is_string()) {
                 say("Games already begun keep the name " + one.was.get<std::string>() +

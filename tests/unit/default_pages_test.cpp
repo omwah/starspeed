@@ -1235,6 +1235,33 @@ fs::path pack_with_picture(const std::string& name, const std::string& folder, c
     return dir;
 }
 
+/// A copy of small-flight with its talks and words, as a game of files alone.
+fs::path flight_of_files(const std::string& name) {
+    const auto dir = test_files::temp_root() / ("default_pages_" + name);
+    fs::remove_all(dir);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", dir,
+             fs::copy_options::recursive);
+    // (Its talks and words, as a game of files alone: no script, so no fights.)
+    std::ofstream(dir / "game.toml")
+        << "id = \"small-flight\"\nname = \"Small Flight\"\napi = 1\nformat = 3\n"
+           "subsystems = [\"chart\", \"travel\", \"trade\", \"talks\"]\n"
+           "[program]\nconversations = \"conversations\"\n" +
+               hd_display;
+    {
+        // (and no species that names a maker of fights, which only the script registers)
+        const auto species = dir / "species.json";
+        std::ifstream in(species);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
+        const std::string fight = "\"fight\": \"raider_wing\", ";
+        const auto at = text.find(fight);
+        EXPECT_NE(at, std::string::npos);
+        text.erase(at, fight.size());
+        std::ofstream(species) << text;
+    }
+    return dir;
+}
+
 } // namespace
 
 TEST(default_pages_arrangement, the_system_page_shows_the_packs_picture_of_the_system_in_its_area) {
@@ -1323,28 +1350,7 @@ TEST(default_pages_arrangement,
      a_speaker_named_with_spaces_or_an_apostrophe_has_its_talk_picture_at_its_plain_file_name) {
     // small-flight's Wardens renamed "Old Ward's Folk": the plain talk page looks for
     // pictures/talk/old ward's folk.png (not a plain path: never read), then old-wards-folk.png.
-    const auto dir = test_files::temp_root() / "default_pages_talk_plain";
-    fs::remove_all(dir);
-    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", dir,
-             fs::copy_options::recursive);
-    // (Its talks and words, as a game of files alone: no script, so no fights.)
-    std::ofstream(dir / "game.toml")
-        << "id = \"small-flight\"\nname = \"Small Flight\"\napi = 1\nformat = 3\n"
-           "subsystems = [\"chart\", \"travel\", \"trade\", \"talks\"]\n"
-           "[program]\nconversations = \"conversations\"\n" +
-               hd_display;
-    {
-        // (and no species that names a maker of fights, which only the script registers)
-        const auto species = dir / "species.json";
-        std::ifstream in(species);
-        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        in.close();
-        const std::string fight = "\"fight\": \"raider_wing\", ";
-        const auto at = text.find(fight);
-        ASSERT_NE(at, std::string::npos);
-        text.erase(at, fight.size());
-        std::ofstream(species) << text;
-    }
+    const auto dir = flight_of_files("talk_plain");
     {
         const auto words = dir / "content/screen_words.json";
         std::ifstream in(words);
@@ -1457,6 +1463,74 @@ TEST(default_pages_arrangement, the_talk_page_shows_the_packs_picture_in_its_sce
     EXPECT_EQ(sprite->x1, 2 * sprite->y1);
     // The name is then only the words' heading.
     EXPECT_EQ(std::ranges::count_if(words, [](const call& c) { return c.text == "TESTER"; }), 1);
+}
+
+TEST(default_pages_arrangement, a_talk_at_a_renamed_system_shows_the_picture_files_have_for_it) {
+    const auto dir = flight_of_files("talk_renamed");
+    const auto picture_at = [&](const std::string& name) {
+        loaded run(dir);
+        EXPECT_NE(run.game, nullptr);
+        if (!run.game)
+            return false;
+        run.go_to(name);
+        const auto page = run.game->meet(3, 2);
+        const auto* talk = dynamic_cast<const screens::conversation_screen*>(page.get());
+        EXPECT_NE(talk, nullptr);
+        return talk && talk->scene_picture() != nullptr;
+    };
+    EXPECT_TRUE(picture_at("Haven"));
+    const auto rename = [&](const std::string& now) {
+        const auto file = dir / "clusters/1.json";
+        std::ifstream in(file);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
+        const auto at = text.find("\"Haven\"");
+        ASSERT_NE(at, std::string::npos);
+        text.replace(at, 7, now);
+        std::ofstream(file) << text;
+    };
+    rename("\"Far Reach\", \"id\": \"Haven\"");
+    EXPECT_TRUE(picture_at("Far Reach"));
+}
+
+TEST(default_pages_arrangement, a_game_saved_before_a_system_had_an_id_finds_it_by_a_former_name) {
+    const auto dir = pack_with_picture("former_name", "systems", "home.png");
+    const auto file = dir / "clusters/1.json";
+    std::ifstream in(file);
+    const std::string first((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    const auto save = dir.string() + "_old.json";
+    {
+        loaded run(dir);
+        ASSERT_NE(run.game, nullptr);
+        run.go_to("Brine");
+        ASSERT_TRUE(run.game->save_to(save));
+    }
+    // The file then got an id of a person's choosing, and later another name.
+    const auto key_with = [&](const std::string& now) {
+        auto text = first;
+        const auto at = text.find("\"Brine\"");
+        EXPECT_NE(at, std::string::npos);
+        text.replace(at, 7, now);
+        std::ofstream(file) << text;
+        loaded run(dir);
+        EXPECT_NE(run.game, nullptr);
+        if (!run.game)
+            return std::string();
+        const auto read = run.game->load_from(save);
+        EXPECT_TRUE(read) << (read ? "" : read.error().message);
+        // (A game begun keeps the name.)
+        for (const auto [system, info] : run.game->world().view<star_system_info>().each())
+            if (info.name == "Brine")
+                return info.key();
+        return std::string("no Brine");
+    };
+    EXPECT_EQ(key_with("\"Brine\", \"id\": \"home\""), "home");
+    EXPECT_EQ(key_with("\"Far Reach\", \"id\": \"home\", \"formerly\": [\"Brine\"]"), "home");
+    EXPECT_EQ(key_with("\"home\", \"formerly\": [\"Old\", \"Brine\"]"), "home");
+    // (A name the file never had is one the game gave it, and stays what it is found by.)
+    EXPECT_EQ(key_with("\"Far Reach\", \"id\": \"home\", \"formerly\": [\"Old\"]"), "Brine");
+    std::filesystem::remove(save);
 }
 
 TEST(default_pages_arrangement, the_talk_page_draws_scroll_arrows_only_for_replies_that_do_not_fit) {

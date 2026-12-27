@@ -32,6 +32,11 @@ std::optional<std::string> written_by_a_tool(const std::vector<maker>& makers,
                                              const std::string& path, std::string_view before,
                                              std::string_view after);
 
+/// How the tool is run that writes the file `path`, or what the file has under its key `key`;
+/// empty where none does.
+std::string tool_that_writes(const std::vector<maker>& makers, std::string_view path,
+                             std::string_view key);
+
 /// How the tools that read the file `path` are run.
 std::vector<std::string> tools_to_run(const std::vector<maker>& makers, const std::string& path);
 

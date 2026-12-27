@@ -5,6 +5,7 @@
 #include "studio/core/held_game.h"
 
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -27,8 +28,16 @@ struct system_place {
 std::vector<system_place> systems_of(const held_game& game);
 
 /// The system called `name`, by what files call it or else by the name shown (capital letters do
-/// not count); an error that names those there are.
-core::result<system_place> system_called(const held_game& game, const std::string& name);
+/// not count), in the cluster `cluster` where one is given; an error that names those there are,
+/// or the clusters where more than one has such a system.
+core::result<system_place> system_called(const held_game& game, const std::string& name,
+                                         std::optional<long long> cluster = std::nullopt);
+
+/// The system that a command's `system` and `cluster` name.
+core::result<system_place> system_asked(const held_game& game, const nlohmann::ordered_json& args);
+
+/// The other clusters that have a system which files call as they call `place`.
+std::vector<int> clusters_with_another(const held_game& game, const system_place& place);
 
 /// The line on the page of the systems with the number `index` (empty: none).
 std::string page_line(const held_game& game, std::size_t index);

@@ -29,6 +29,14 @@
             "type": "string",
             "minLength": 1
           },
+          "formerly": {
+            "description": "Names the system was shown by before. A game saved while it had one of them and no id still finds its look, its prices and its docking places.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
           "retired": {
             "description": "Whether the system is left out of new games. The other systems keep their numbers, and games already begun keep the system. The first system, where a game begins, cannot be retired.",
             "type": "boolean",

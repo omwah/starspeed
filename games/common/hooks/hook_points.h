@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace starspeed::games::hooks::points {
@@ -42,12 +43,16 @@ struct encounter_system {
     std::int16_t x = 0, y = 0, z = 0;
     species_number species = no_species; ///< whose it is
     bool lives = false;                  ///< that species has a system left
+    int number = -1;                     ///< its place in the cluster's file, from 0
+    /// A script that hands `base` a list of its own from before there was a number still may.
+    static bool may_lack(std::string_view field) { return field == "number"; }
     template <class Self, class Field> static void fields(Self& s, Field&& f) {
         f("x", s.x);
         f("y", s.y);
         f("z", s.z);
         f("species", s.species);
         f("lives", s.lives);
+        f("number", s.number);
     }
 };
 /// `travel.roll_encounter`: what the ship meets at the end of a leg.

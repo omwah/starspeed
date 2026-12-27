@@ -192,7 +192,7 @@ public:
         args.position = world.position;
         for (const auto& s : world.systems)
             args.systems.push_back(
-                {s.x, s.y, s.z, s.species, world.lives && world.lives(s.species)});
+                {s.x, s.y, s.z, s.species, world.lives && world.lives(s.species), s.number});
         if (data_)
             for (const auto& species : data_->species_list)
                 if (hooks::is_alien(species.number) && world.signed_treaty &&
@@ -210,7 +210,7 @@ public:
                     below.position = a.position;
                     below.systems.clear();
                     for (const auto& s : a.systems)
-                        below.systems.push_back({s.x, s.y, s.z, s.species});
+                        below.systems.push_back({s.x, s.y, s.z, s.species, s.number});
                     below.lives = [&a, &world](int species) {
                         for (const auto& s : a.systems)
                             if (s.species == species)

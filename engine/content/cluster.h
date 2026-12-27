@@ -36,6 +36,9 @@ struct star_system {
     /// What a game that declares fields on its systems keeps there, by name (the original games:
     /// none).
     std::map<std::string, int> fields;
+    /// Names it was shown by before (a pack's `formerly`): a game saved under one of them, before
+    /// the system had an `id`, still finds what files say of it.
+    std::vector<std::string> formerly;
 
     /// The last byte of the trailer classifies the system: 2 a home, 1 a colony, 0xFF empty.
     std::uint8_t kind() const { return trailer[5]; }

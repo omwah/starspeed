@@ -238,8 +238,8 @@ starspeed-studio my-pack system.set_deposits system=Harbour deposits='["ice", "i
 | `system.set system=S values={...}` | `position`, `kind`, `holder` and the pack's own fields |
 | `system.set_deposits system=S deposits=[...]` | what the scoop finds there, five places at most |
 | `system.set_words system=S text=T` | what the system's page says of it |
-| `system.add name=N position=[x,y,z]` | a new system at the end of the list, so that no number changes. With `like=S` it gets the look, the docking terms and the page line of that system; without, it has none. A name with blanks or other signs in it gets a plain `id` for the files (`Far Reach`: `far_reach`). `cluster=C` where the pack has several |
-| `system.rename system=S name=N` | changes the name that is shown. The old one is kept as the system's [`id`](packs.md#a-systems-id-and-systems-taken-out), so every file and script still finds it. Under `still_say` are the words that still have the old name |
+| `system.add name=N position=[x,y,z]` | a new system at the end of the list, so that no number changes. With `like=S` it gets the look, the docking terms and the page line of that system; without, it has none. A name with blanks or other signs in it gets a plain `id` for the files (`Far Reach`: `far_reach`). `cluster=C` where the pack has several. The answer says so where `starspeed-pack check` fails until the system has a picture |
+| `system.rename system=S name=N` | changes the name that is shown. The old one is kept as the system's [`id`](packs.md#a-systems-id-and-systems-taken-out), so every file and script still finds it. Where the system had another `id` already, the old name is kept under `formerly`, for games saved before it had one. Under `still_say` are the words that still have the old name |
 | `system.mentions system=S` | where the pack mentions the system, by file and line |
 | `system.remove system=S` | takes it out of new games ([`retired`](packs.md#a-systems-id-and-systems-taken-out)). Refused while anything mentions it, and for the system a game begins at |
 | `system.restore system=S` | brings it back |
@@ -249,12 +249,27 @@ copies from a system (its place, kind, holder, deposits and fields) reaches new 
 the system as it was: it has no system added since, and keeps one removed since, with its look.
 
 `system.mentions` reads the encounters, scenes, rooms, conversations, stand-ins, menus, words and scripts. Its answer
-has four lists: `found_by` (what finds the system by its name), `said_in_words`, `its_own` (its look, prices, docking
-places and page line, which stay in the pack and do not hinder a removal) and `numbers`. The last has the lines that
-give a system by a bare number, such as `e.system == 4`, or compare one with it. A program cannot tell which system
-those mean, so `system.remove` shows them and is refused until `numbers_checked=true` says that a person has looked. A
-script that says `starspeed.system("slag")` in place of the number has no such lines. Comments are not looked at, and a name
-that a script puts together as it runs is not found.
+has five lists:
+
+| List | What is in it |
+|---|---|
+| `found_by` | what finds the system by its name (also `system.is_named:SLAG`), and what gives exactly its number: a scene's `{"cluster": 1, "index": 4}`, and in a pack of one cluster `rename_system:4:...` and `system.4.kind` |
+| `said_in_words` | words that say the name |
+| `its_own` | its look, prices, docking places, page line and place in the list of names. They stay in the pack and do not hinder a removal |
+| `numbers` | lines that give a system by a bare number or compare one with it, such as `e.system == 4`, also by a name the same script gives the number (`local SLAG = 4`), and tables looked up by a system's number (`tolls[e.system]`) |
+| `written_by_tools` | mentions in what [the pack's own tools write](#files-that-a-tool-writes). They do not hinder a removal: run the tools named there again after it |
+
+A program cannot tell which system the lines under `numbers` mean, so `system.remove` shows them and is refused until
+`numbers_checked=true` says that a person has looked; `needs_numbers_checked` is then `true`, and `can_be_removed` is
+`true` only where a removal needs nothing more. A script that says `starspeed.system("slag")` in place of the number has
+no such lines.
+
+Not everything can be found. Not found are: a number that a script gets from a list, a function, another script or a
+calculation; a number that the pack's own data holds under a key other than `system`; and a name that a script puts
+together as it runs. Comments are not looked at. After a removal, play the parts of the pack where the system mattered.
+
+Two clusters may each have a system of one name. The commands then ask for `cluster=C`. Files call both by the one name,
+so give one of them an `id` of its own where they are to be told apart.
 
 With `preview=true` each of the commands of this section and the next three says all of this and writes nothing.
 

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <lua.h>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -116,6 +117,11 @@ template <class T> bool read_value(lua_State* l, T& out, std::string& why) {
                     return;
                 lua_pushstring(l, name);
                 lua_rawget(l, -2);
+                if constexpr (requires { T::may_lack(std::string_view()); })
+                    if (lua_isnil(l, -1) && T::may_lack(name)) {
+                        lua_pop(l, 1);
+                        return;
+                    }
                 good = read_value(l, field, why);
                 lua_pop(l, 1);
                 if (!good)

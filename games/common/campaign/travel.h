@@ -31,6 +31,7 @@ std::vector<int> even_journey_legs(int distance, int leg_length);
 struct encounter_site {
     std::int16_t x = 0, y = 0, z = 0;
     int species = 0;
+    int number = -1; ///< its place in the cluster's file, from 0 (-1: not told)
 };
 
 /// The species of an encounter in which nobody is met.

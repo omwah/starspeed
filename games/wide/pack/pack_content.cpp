@@ -105,7 +105,7 @@ core::result<content::star_system> read_system(const json& in, const std::string
                                                const system_layout& layout) {
     static const char* const known[] = {"name",     "position", "species", "kind",
                                         "surveyed", "visited",  "taken",   "deposits",
-                                        "fields",   "id",       "retired"};
+                                        "fields",   "id",       "retired", "formerly"};
     if (!in.is_object())
         return std::unexpected(bad(where, "a system must be an object"));
     for (const auto& [key, value] : in.items()) {
@@ -125,6 +125,16 @@ core::result<content::star_system> read_system(const json& in, const std::string
                 bad(where, "'id' must be the name other files find the system by, for example "
                            "\"harbour\", or be left out"));
         system.id = in.at("id").get<std::string>();
+    }
+    if (in.contains("formerly")) {
+        const auto& names = in.at("formerly");
+        if (!names.is_array() || std::ranges::any_of(names, [](const json& one) {
+                return !one.is_string() || one.get<std::string>().empty();
+            }))
+            return std::unexpected(
+                bad(where, "'formerly' must be a list of the names the system was shown by "
+                           "before, for example [\"Harbour\"], or be left out"));
+        system.formerly = names.get<std::vector<std::string>>();
     }
     if (in.contains("retired")) {
         if (!in.at("retired").is_boolean())

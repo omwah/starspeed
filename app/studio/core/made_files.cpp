@@ -95,6 +95,16 @@ std::optional<std::string> written_by_a_tool(const std::vector<maker>& makers,
     return std::nullopt;
 }
 
+std::string tool_that_writes(const std::vector<maker>& makers, std::string_view path,
+                             std::string_view key) {
+    for (const auto& tool : makers)
+        for (const auto& write : tool.writes)
+            if (const auto [file, only] = parts_of(write);
+                names(file, path) && (only.empty() || only == key))
+                return tool.run;
+    return {};
+}
+
 std::vector<std::string> tools_to_run(const std::vector<maker>& makers, const std::string& path) {
     std::vector<std::string> out;
     for (const auto& one : makers)

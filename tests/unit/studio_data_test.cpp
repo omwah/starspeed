@@ -775,7 +775,6 @@ TEST(StudioSystems, OneIsAddedAtTheEndWithTheLookOfAnother) {
 TEST(StudioSystems, ARenamedOneIsStillFoundByWhatItWasCalled) {
     auto on = opened("starspeed_studio_systems_rename");
     const std::string cluster = "clusters/1.json";
-    const auto original = slurp(on.pack.dir() / cluster);
     EXPECT_EQ(
         there_and_back(on, "system.rename", {{"system", "Harbour"}, {"name", "Haven"}}, {cluster}),
         1);
@@ -802,12 +801,14 @@ TEST(StudioSystems, ARenamedOneIsStillFoundByWhatItWasCalled) {
     run(on, "save");
     EXPECT_TRUE(json::parse(slurp(on.pack.dir() / "prices.json"))["systems"].contains("Harbour"));
     run(on, "undo");
-    // A second name keeps the first id, and the first name again needs none.
+    // A second name keeps the first id, and the first name again needs none. The names between are
+    // kept for a game that knows the system by one of them alone.
     run(on, "system.rename", {{"system", "Haven"}, {"name", "Mooring"}});
     EXPECT_EQ(run(on, "system.list")["systems"][0]["id"], "Harbour");
     run(on, "system.rename", {{"system", "Mooring"}, {"name", "Harbour"}});
-    run(on, "save");
-    EXPECT_EQ(slurp(on.pack.dir() / cluster), original);
+    const json now = json::parse(**on.pack.read(cluster))["systems"][0];
+    EXPECT_FALSE(now.contains("id"));
+    EXPECT_EQ(now["formerly"], json({"Haven", "Mooring"}));
 
     EXPECT_TRUE(has(refused(on, "system.rename", {{"system", "Harbour"}, {"name", "slag"}}),
                     "The pack has a system called Slag"));
@@ -832,6 +833,8 @@ TEST(StudioSystems, OneIsRemovedOnlyWhenNothingMentionsIt) {
 
     const json skerry = run(on, "system.mentions", {{"system", "Skerry"}});
     EXPECT_EQ(skerry["can_be_removed"], true) << skerry.dump(1);
+    EXPECT_EQ(skerry["needs_numbers_checked"], false);
+    EXPECT_TRUE(says(skerry, "The studio cannot find every mention."));
     EXPECT_TRUE(skerry["numbers"].empty()) << skerry.dump(1);
     EXPECT_EQ(there_and_back(on, "system.remove", {{"system", "Skerry"}}, {cluster}), 1);
     const json answer = run(on, "system.remove", {{"system", "Skerry"}});
@@ -904,4 +907,131 @@ TEST(StudioSystems, EachWayAPackMentionsOneIsFoundWithItsLine) {
     EXPECT_TRUE(has(why, "scripts/more.lua line 3 (if e.system == 3 then x() end)")) << why;
     EXPECT_TRUE(has(why, "numbers_checked=true")) << why;
     run(on, "system.remove", {{"system", "Skerry"}, {"numbers_checked", true}});
+}
+
+TEST(StudioSystems, WhatSaysOneAsTheGameItselfDoesIsFound) {
+    const fs::path pack =
+        starspeed::test_files::temp_root() / "starspeed_studio_systems_forms" / "pack";
+    auto on = opened("starspeed_studio_systems_forms", small_flight);
+    const auto of = [&](const std::string& list) {
+        std::string out;
+        for (const auto& one : run(on, "system.mentions", {{"system", "Skerry"}})[list])
+            out +=
+                one["file"].get<std::string>() + ":" + std::to_string(one["line"].get<int>()) + " ";
+        return out;
+    };
+    // Skerry is system 3 of cluster 1.
+    spill(pack / "dialog/more.json", "{\"states\": [\n"
+                                     "{\"var\": \"system.is_named:SKERRY\"},\n"
+                                     "{\"var\": \"system.is_named:HAVEN\"},\n"
+                                     "{\"actions\": [\"rename_system:3:rescued\"]},\n"
+                                     "{\"actions\": [\"rename_system:2:rescued\"]},\n"
+                                     "{\"var\": \"system.3.kind\"},\n"
+                                     "{\"var\": \"system.13.kind\"}]}\n");
+    spill(pack / "layouts/more.json", "{\"system\": {\"at\": {\"cluster\": 1,\n\"index\": 3}},\n"
+                                      "\"other\": {\"at\": {\"cluster\": 2, \"index\": 3}},\n"
+                                      "\"third\": {\"at\": {\"cluster\": 1, \"index\": 2}}}\n");
+    spill(pack / "scripts/more.lua", "vars['system.3.taken'] = 1\n"
+                                     "vars['system.2.taken'] = 1\n"
+                                     "talk.act('rename_system:3:rescued')\n"
+                                     "ask('system.is_named:Skerry')\n");
+    EXPECT_EQ(of("found_by"), "dialog/more.json:2 dialog/more.json:4 dialog/more.json:6 "
+                              "layouts/more.json:2 scripts/more.lua:1 scripts/more.lua:3 "
+                              "scripts/more.lua:4 ");
+    EXPECT_EQ(of("numbers"), "");
+    EXPECT_TRUE(has(refused(on, "system.remove", {{"system", "Skerry"}, {"numbers_checked", true}}),
+                    "layouts/more.json line 2"));
+    fs::remove(pack / "dialog/more.json");
+    fs::remove(pack / "layouts/more.json");
+    // Numbers held under other names, or put into a text as the script runs.
+    spill(pack / "scripts/more.lua", "local places = { rock = 3 }\n"
+                                     "local A, B = 2, 3\n"
+                                     "local here = e.system\n"
+                                     "if e.system == places.rock then x() end\n"
+                                     "if ss.ship_system() == B then x() end\n"
+                                     "if here == 3 then x() end\n"
+                                     "pay(tolls[e.system])\n"
+                                     "vars['story.place'] = 4\n"
+                                     "vars['system.' .. n .. '.taken'] = 1\n"
+                                     "if ss.system_visited(B) then x() end\n"
+                                     "if here == there or count == 3 then x() end\n");
+    EXPECT_EQ(of("found_by"), "");
+    EXPECT_EQ(of("numbers"), "scripts/more.lua:4 scripts/more.lua:5 scripts/more.lua:6 "
+                             "scripts/more.lua:7 scripts/more.lua:8 scripts/more.lua:10 "
+                             "scripts/more.lua:9 ");
+    const json told = run(on, "system.mentions", {{"system", "Skerry"}});
+    EXPECT_EQ(told["can_be_removed"], false);
+    EXPECT_EQ(told["needs_numbers_checked"], true);
+    EXPECT_TRUE(has(refused(on, "system.remove", {{"system", "Skerry"}}), "numbers_checked=true"));
+    run(on, "system.remove", {{"system", "Skerry"}, {"numbers_checked", true}});
+}
+
+// What a pack's tools write follows when they are run again, so it does not keep a system in.
+TEST(StudioSystems, AMentionThatAToolWritesDoesNotHinderARemoval) {
+    auto on = opened("starspeed_studio_systems_tools");
+    const auto dir = on.pack.dir();
+    const auto replace_all = [&](const std::string& file, const std::string& was,
+                                 const std::string& now) {
+        auto text = slurp(dir / file);
+        for (auto at = text.find(was); at != std::string::npos; at = text.find(was, at))
+            text.replace(at, was.size(), now);
+        spill(dir / file, text);
+    };
+    const json before = run(on, "system.mentions", {{"system", "Margin"}});
+    EXPECT_FALSE(before["found_by"].empty());
+    ASSERT_FALSE(before["written_by_tools"].empty());
+    for (const auto& one : before["written_by_tools"])
+        EXPECT_EQ(one["written_by"], "python3 tools/log_words.py") << one.dump();
+    EXPECT_TRUE(has(refused(on, "system.remove", {{"system", "Margin"}, {"numbers_checked", true}}),
+                    "encounters/last_copies.json line 2"));
+    // A person takes it out of what people write, and leaves the list of all systems' names.
+    replace_all("encounters/last_copies.json", "\"Margin\"", "\"Lectern\"");
+    replace_all("words/vellid.json", "Margin", "the colony");
+    replace_all("words/screens.json", "Margin's", "the colony's");
+    const json after = run(on, "system.mentions", {{"system", "Margin"}});
+    EXPECT_TRUE(after["found_by"].empty()) << after["found_by"].dump(1);
+    EXPECT_TRUE(after["said_in_words"].empty()) << after["said_in_words"].dump(1);
+    EXPECT_TRUE(std::ranges::any_of(after["its_own"], [](const json& one) {
+        return one["file"] == "words/screens.json" && one["text"] == "Margin";
+    })) << after["its_own"].dump(1);
+    EXPECT_EQ(after["needs_numbers_checked"], true);
+    const json gone = run(on, "system.remove", {{"system", "Margin"}, {"numbers_checked", true}});
+    EXPECT_TRUE(says(gone, "Run the tools again: python3 tools/log_words.py."));
+    EXPECT_TRUE(says(gone, "New games leave out Margin."));
+}
+
+TEST(StudioSystems, TwoClustersMayHaveOneOfTheSameName) {
+    const fs::path pack =
+        starspeed::test_files::temp_root() / "starspeed_studio_systems_twins" / "pack";
+    auto on = opened("starspeed_studio_systems_twins", small_flight);
+    spill(pack / "clusters/2.json",
+          "{\"systems\": [\n{\"name\": \"Port\", \"position\": [1, 2, 3]},\n"
+          "{\"name\": \"Skerry\", \"position\": [9, 2, 3]}]}\n");
+    const auto why = refused(on, "system.show", {{"system", "Skerry"}});
+    EXPECT_TRUE(has(why, "Say which is meant with cluster, for example cluster=2.")) << why;
+    EXPECT_TRUE(has(refused(on, "system.remove", {{"system", "Skerry"}}), "cluster=2"));
+    for (const int cluster : {1, 2})
+        EXPECT_EQ(run(on, "system.show", {{"system", "Skerry"}, {"cluster", cluster}})["cluster"],
+                  cluster);
+    const json second = run(on, "system.mentions", {{"system", "Skerry"}, {"cluster", 2}});
+    EXPECT_TRUE(second["found_by"].empty()) << second.dump(1);
+    EXPECT_TRUE(says(second, "Cluster 1 has a system called Skerry too"));
+    EXPECT_TRUE(has(refused(on, "system.show", {{"system", "Haven"}, {"cluster", 2}}),
+                    "Its systems are: Port and Skerry.") ||
+                has(refused(on, "system.show", {{"system", "Haven"}, {"cluster", 2}}),
+                    "Its systems are: Port, Skerry."));
+    run(on, "system.remove", {{"system", "Skerry"}, {"cluster", 2}, {"numbers_checked", true}});
+    const json list = run(on, "system.list")["systems"];
+    EXPECT_FALSE(list[3].contains("retired"));
+    EXPECT_EQ(list[5]["retired"], true);
+}
+
+TEST(StudioSystems, AddingOneSaysWhereThePackIsAtFaultWithoutItsPicture) {
+    const json args{{"name", "Far Reach"}, {"position", {60, 90, 5}}, {"preview", true}};
+    auto plain = opened("starspeed_studio_systems_no_picture", small_flight);
+    EXPECT_FALSE(says(run(plain, "system.add", args), "starspeed-pack check"));
+    auto on = opened("starspeed_studio_systems_picture");
+    EXPECT_TRUE(says(run(on, "system.add", args),
+                     "Until it is saved as pictures/systems/far_reach.png, the command "
+                     "starspeed-pack check says that the pack is at fault."));
 }

@@ -629,6 +629,8 @@ TEST(system_layout, a_system_may_have_an_id_and_be_taken_out_of_new_games) {
     for (const auto& [text, why] : std::vector<std::pair<std::string, std::string>>{
              {R"({"name": "A", "id": "", )" + at + "}", "'id' must be the name"},
              {R"({"name": "A", "id": 3, )" + at + "}", "'id' must be the name"},
+             {R"({"name": "A", "formerly": "B", )" + at + "}", "'formerly' must be a list"},
+             {R"({"name": "A", "formerly": [""], )" + at + "}", "'formerly' must be a list"},
              {R"({"name": "A", )" + at + R"(}, {"name": "B", "retired": 1, )" + at + "}",
               "'retired' must be true or false"},
              {R"({"name": "A", "retired": true, )" + at + "}",

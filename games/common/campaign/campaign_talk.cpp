@@ -362,7 +362,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         // talk is at, pictures/systems/<name>.png, as the system's page finds it.)
         auto picture = screens::find_named_picture(*content_, "talk", name);
         if (!picture && here && !between_ships)
-            picture = system_picture("systems", here->name);
+            picture = system_picture("systems", here->key());
         talk->set_scene_picture(std::move(picture));
         // (A conversation whose scene is a sprite speaker has the speaker in the frame.)
         if (const auto scene = talks_part().talk_scenes.find(key);
