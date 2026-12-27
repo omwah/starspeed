@@ -973,6 +973,13 @@ int launch(int argc, char** argv) {
     std::optional<input::recording> replaying;
     if (!o.replay.empty()) {
         std::error_code size_error;
+        if (fs::is_directory(o.replay, size_error)) {
+            std::fprintf(stderr,
+                         "%s is a folder, not a recording. Name the file --record wrote, for "
+                         "example run.txt.\n",
+                         o.replay.string().c_str());
+            return 1;
+        }
         const auto bytes = fs::file_size(o.replay, size_error);
         if (!size_error && bytes > input::max_recording_bytes) {
             std::fprintf(stderr, "%s is larger than the %zu bytes of a recording\n",
@@ -1005,14 +1012,16 @@ int launch(int argc, char** argv) {
     std::error_code start_error;
     const bool kept_start =
         replaying && fs::is_directory(launcher::start_folder(o.replay), start_error);
-    if (kept_start && o.settings_file.empty())
+    const bool settings_kept = kept_start && o.settings_file.empty();
+    if (settings_kept)
         o.settings_file = launcher::start_folder(o.replay) / "settings.toml";
     const bool no_settings_kept =
-        kept_start && !fs::exists(o.settings_file, start_error) &&
-        o.settings_file == launcher::start_folder(o.replay) / "settings.toml";
+        settings_kept && !fs::is_regular_file(o.settings_file, start_error);
 
-    // The settings: the file named, else the user's own if there is one. A named file that does not parse ends the
-    // program; the user's own is passed over (and left alone), so that a slip in it does not lock the game up.
+    // The settings: the file named, else the user's own if there is one. A named file that does not
+    // parse ends the program; the user's own is passed over (and left alone), so that a slip in it
+    // does not lock the game up. So is the one a recording kept: the game it records passed over
+    // it.
     settings::settings prefs;
     const fs::path settings_path = o.settings_file.empty() ? settings::default_settings_file() : o.settings_file;
     if (std::error_code ec;
@@ -1025,7 +1034,7 @@ int launch(int argc, char** argv) {
             prefs = std::move(*parsed);
         else {
             std::fprintf(stderr, "%s: %s\n", settings_path.string().c_str(), parsed.error().message.c_str());
-            if (!o.settings_file.empty())
+            if (!o.settings_file.empty() && !settings_kept)
                 return 1;
             std::fprintf(stderr, "warning: the settings file is not used\n");
         }
@@ -1194,6 +1203,13 @@ int launch(int argc, char** argv) {
                    stderr);
         return 1;
     }
+    if (std::error_code folder_error; o.film) {
+        const auto file = o.camera.empty() ? launcher::camera_file(o.replay) : o.camera;
+        if (fs::is_directory(file, folder_error)) {
+            std::fprintf(stderr, "%s\n", launcher::camera_folder_words(file).c_str());
+            return 1;
+        }
+    }
     if (!o.video.empty()) {
         // (Drawn large enough for the video's size.)
         if (const auto own = policy->picture()) {
@@ -1208,9 +1224,12 @@ int launch(int argc, char** argv) {
     };
     if (!save_dir_given)
         o.save_dir = policy->save_dir_of(o.save_dir);
+    // (A replay never writes into the player's saved games: it has a copy of those the recording
+    // started from, or of those there are now.)
     launcher::start_copy start;
-    if (kept_start && !save_dir_given) {
-        auto copied = start.make(launcher::start_folder(o.replay));
+    if (replaying && !save_dir_given) {
+        auto copied =
+            start.make(kept_start ? launcher::start_folder(o.replay) / "save" : o.save_dir);
         if (!copied) {
             std::fprintf(stderr, "%s\n", copied.error().message.c_str());
             return 1;
@@ -1218,8 +1237,9 @@ int launch(int argc, char** argv) {
         o.save_dir = *copied;
     }
     // (A recording keeps where it started, before anything of it is changed.)
+    launcher::new_recording record_files;
     if (!o.record.empty()) {
-        if (const auto kept = launcher::keep_start(o.record, o.save_dir, settings_path); !kept) {
+        if (const auto kept = record_files.prepare(o.record, o.save_dir, settings_path); !kept) {
             std::fprintf(stderr, "%s\n", kept.error().message.c_str());
             return 1;
         }
@@ -1830,6 +1850,9 @@ int launch(int argc, char** argv) {
                        }));
     };
     schedule.add("screens", [&](sim::world&) {
+        // (A pass runs more ticks than one: none follows the one the game ended at.)
+        if (!running)
+            return;
         running = session.tick();
         player.tick(); // (the device's driver steps here)
         ++ticks_done;
@@ -2187,12 +2210,15 @@ int launch(int argc, char** argv) {
     if (!o.record.empty()) {
         if (checked_at != ticks_done || ticks_done == 0)
             check_recorded();
-        std::ofstream out(o.record, std::ios::binary);
-        out << input::recording_text(recorder.finish(ticks_done));
-        if (!out) {
-            std::fprintf(stderr, "cannot write %s\n", o.record.string().c_str());
+        const auto written =
+            record_files.finish(input::recording_text(recorder.finish(ticks_done)));
+        if (!written) {
+            std::fprintf(stderr, "%s\n", written.error().message.c_str());
             return 1;
         }
+        if (*written)
+            std::printf("The camera file of the recording before this one is now %s.\n",
+                        (*written)->string().c_str());
     }
     return 0;
 #else

@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cerrno>
 #include <memory>
 
 namespace starspeed::platform {
@@ -50,6 +51,19 @@ long long process_id() {
     return static_cast<long long>(GetCurrentProcessId());
 #else
     return static_cast<long long>(getpid());
+#endif
+}
+
+bool process_runs(long long id) {
+#ifdef _WIN32
+    const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(id));
+    if (!process)
+        return GetLastError() != ERROR_INVALID_PARAMETER;
+    const bool running = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+    CloseHandle(process);
+    return running;
+#else
+    return kill(static_cast<pid_t>(id), 0) == 0 || errno != ESRCH;
 #endif
 }
 

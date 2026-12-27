@@ -29,6 +29,9 @@ std::string own_program();
 /// The number the system knows this process by.
 long long process_id();
 
+/// Whether a process of the number `id` is running (yes where that cannot be told).
+bool process_runs(long long id);
+
 /// Whether the process `parent`, which started this one, is still running.
 bool parent_still_runs(long long parent);
 

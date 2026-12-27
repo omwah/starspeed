@@ -55,7 +55,7 @@ public:
     bool tick();
     /// `n` ticks with no input. @return false if the game ended before they were done.
     bool run_ticks(std::uint64_t n);
-    /// Plays a recording from the first tick: each step is given at its tick, the marks are taken,
+    /// Plays a recording from its first step: each step is given at its tick, the marks are taken,
     /// and the run lasts until the recording's end. @return false if the game ended first.
     bool play(const input::recording& recording);
     /// The same as far as `until` ticks done (or the recording's end, if that is first), going on

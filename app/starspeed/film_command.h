@@ -8,6 +8,7 @@
 #include "games/wide/screens/film_camera.h"
 #include "input/input.h"
 #include "input/recording.h"
+#include "recording_files.h"
 #include "video_command.h"
 
 #include <filesystem>
@@ -20,31 +21,8 @@
 
 namespace starspeed::launcher {
 
-/// The folder beside a recording that holds where it started: the saved games (`save`) and the
-/// settings (`settings.toml`) there were.
-std::filesystem::path start_folder(const std::filesystem::path& recording);
-/// The camera file beside a recording (`run.txt.camera`).
-std::filesystem::path camera_file(const std::filesystem::path& recording);
-
-/// Writes the start folder of `recording`, in place of an earlier one.
-core::result<void> keep_start(const std::filesystem::path& recording,
-                              const std::filesystem::path& save_dir,
-                              const std::filesystem::path& settings_file);
-
-/// A copy of the saved games a recording started from, for its replay to read and write: taken
-/// away again with this.
-class start_copy {
-public:
-    start_copy() = default;
-    ~start_copy();
-    start_copy(const start_copy&) = delete;
-    start_copy& operator=(const start_copy&) = delete;
-    /// Copies the saved games of the start folder `start`. @return where they are now.
-    core::result<std::filesystem::path> make(const std::filesystem::path& start);
-
-private:
-    std::filesystem::path made_;
-};
+/// That `file`, named as a camera file, is a folder.
+std::string camera_folder_words(const std::filesystem::path& file);
 
 /// Reads a camera file (a whole sentence where it cannot be).
 core::result<games::screens::camera_path> read_camera(const std::filesystem::path& file);

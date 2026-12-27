@@ -82,11 +82,19 @@ fixed seed, a mark at every tick, and writes the hash of every picture; `tools/p
 files against an earlier run's.
 
 A replay is made with the same options as the recording (`--data`, `--mods`, `--fight`, `--import-sav` and the like);
-they are not kept in the file. The settings and the saved games there were as the recording began are kept beside it,
-in the folder `FILE.start`: a replay of a recording with such a folder uses its settings (unless `--settings` names
-others) and a copy of its saved games (unless `--save-dir` names a folder), and leaves the player's own alone. The
-recording also holds a check of the game's state once a second (`70 check <hash>`); a replay that does not come to the
-same stops and says at which tick. The pointer is put where
+they are not kept in the file. A replay never writes into your saved games unless `--save-dir` names their folder: it
+works on a copy, which is taken away when it ends.
+
+The settings and the saved games there were as a recording began are kept beside it, in the folder `FILE.start`: a
+replay of a recording with such a folder starts from a copy of its saved games, and uses its settings (unless
+`--settings` names others; a kept file that cannot be read is passed over with a warning, as your own is). One without
+the folder starts from a copy of your saved games as they are now. The recording, its folder and nothing else are put in
+place when the run ends as it should, so a run that crashes leaves an earlier recording of that name as it was. A camera
+file of the earlier recording is renamed to `FILE.camera.old`. `--record` refuses a `--save-dir` or a `--settings` that
+is inside `FILE.start`, which it would write over.
+
+The recording also holds a check of the game's state once a second (`70 check <hash>`); a replay that does not come to
+the same stops and says at which tick. The pointer is put where
 a screen asks for it before each tick, which a window does once a frame; a recording of a game that is played in the
 window can therefore differ at a pointer-placing screen from its replay, if the window runs several ticks a frame.
 

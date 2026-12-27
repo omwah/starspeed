@@ -35,6 +35,10 @@ bool headless_run::run_ticks(std::uint64_t n) {
 }
 
 bool headless_run::play(const input::recording& recording) {
+    // (From the first step of what is given, whatever was played before.)
+    next_step_ = 0;
+    ended_ = false;
+    diverged_.reset();
     return play_to(recording, recording.end);
 }
 

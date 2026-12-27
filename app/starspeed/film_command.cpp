@@ -4,7 +4,6 @@
 #include "games/common/present/presentation.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
-#include "platform/child_process.h"
 
 #include <algorithm>
 #include <chrono>
@@ -50,94 +49,17 @@ filmable* film_top(games::session& session) {
     return film && film->film_possible() ? film : nullptr;
 }
 
-/// The largest saved game copied.
-constexpr std::uintmax_t most_save_bytes = 64u * 1024 * 1024;
-
-/// The files directly in `from` (not its folders, which hold pictures and other things no game
-/// reads), copied into `to`.
-core::result<void> copy_saves(const fs::path& from, const fs::path& to) {
-    std::error_code error;
-    fs::create_directories(to, error);
-    if (error)
-        return fail(errc::io,
-                    "The folder " + utf8(to) + " could not be made: " + error.message() + ".");
-    if (!fs::is_directory(from, error))
-        return {};
-    for (fs::directory_iterator at(from, error), end; !error && at != end; at.increment(error)) {
-        std::error_code one;
-        if (!at->is_regular_file(one) || at->file_size(one) > most_save_bytes)
-            continue;
-        fs::copy_file(at->path(), to / at->path().filename(), fs::copy_options::overwrite_existing,
-                      one);
-        if (one)
-            return fail(errc::io, "The saved game " + utf8(at->path()) +
-                                      " could not be copied to " + utf8(to) + ": " + one.message() +
-                                      ".");
-    }
-    if (error)
-        return fail(errc::io,
-                    "The folder " + utf8(from) + " could not be read: " + error.message() + ".");
-    return {};
-}
-
 } // namespace
 
-fs::path start_folder(const fs::path& recording) {
-    return with_ending(recording, ".start");
-}
-
-fs::path camera_file(const fs::path& recording) {
-    return with_ending(recording, ".camera");
-}
-
-core::result<void> keep_start(const fs::path& recording, const fs::path& save_dir,
-                              const fs::path& settings_file) {
-    const auto start = start_folder(recording);
-    std::error_code error;
-    // (Only what a start folder holds is taken away.)
-    if (fs::exists(start, error)) {
-        for (fs::directory_iterator at(start, error), end; !error && at != end; at.increment(error))
-            if (const auto name = at->path().filename(); name != "save" && name != "settings.toml")
-                return fail(errc::invalid,
-                            "The folder " + utf8(start) + " holds " + utf8(name) +
-                                ", which no recording put there. Record under another name, or "
-                                "move that folder away.");
-        fs::remove_all(start / "save", error);
-        fs::remove(start / "settings.toml", error);
-    }
-    if (auto copied = copy_saves(save_dir, start / "save"); !copied)
-        return copied;
-    if (fs::is_regular_file(settings_file, error)) {
-        fs::copy_file(settings_file, start / "settings.toml", fs::copy_options::overwrite_existing,
-                      error);
-        if (error)
-            return fail(errc::io, "The settings " + utf8(settings_file) +
-                                      " could not be copied: " + error.message() + ".");
-    }
-    return {};
-}
-
-start_copy::~start_copy() {
-    std::error_code ignored;
-    if (!made_.empty())
-        fs::remove_all(made_, ignored);
-}
-
-core::result<fs::path> start_copy::make(const fs::path& start) {
-    std::error_code error;
-    const auto base = fs::temp_directory_path(error);
-    if (error)
-        return fail(errc::io, "No folder for working files was found: " + error.message() + ".");
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-    made_ = base / ("starspeed-replay-" + std::to_string(platform::process_id()) + "-" +
-                    std::to_string(stamp));
-    if (auto copied = copy_saves(start / "save", made_); !copied)
-        return core::result<fs::path>(fail(errc::io, copied.error().message));
-    return made_;
+std::string camera_folder_words(const fs::path& file) {
+    return utf8(file) +
+           " is a folder, not a camera file. Name the file itself, for example run.txt.camera.";
 }
 
 core::result<camera_path> read_camera(const fs::path& file) {
     std::error_code error;
+    if (fs::is_directory(file, error))
+        return fail(errc::invalid, camera_folder_words(file));
     const auto bytes = fs::file_size(file, error);
     if (!error && bytes > camera_path::most_bytes)
         return fail(errc::invalid, utf8(file) + " is larger than a camera file can be (16 MB).");
