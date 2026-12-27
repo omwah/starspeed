@@ -59,7 +59,9 @@ starspeed.species_maker("raider_wing", {
     if s.cooldown > 0 then s.cooldown = s.cooldown - 1 end
     if fight.phase == PHASE_FIGHT and s.cooldown == 0 and look.gap < RANGE
         and math.abs(look.yaw_error) < 0x0500 and math.abs(look.pitch_error) < 0x0500 then
-      local n = fight.fire_bolt(i, 0, look.gap, 20, 40)
+      -- The bolt is aimed to cross the nose line this far ahead. A raider touching the courier has a gap below nothing,
+      -- which is no distance to aim at: its own size is taken then.
+      local n = fight.fire_bolt(i, 0, look.gap >= 0 and look.gap or RAIDER.radius, 20, 40)
       if n >= 0 then
         local bolt = fight.object(n)
         bolt.category, bolt.owner, bolt.model = 1, WING, BOLT_MODEL
