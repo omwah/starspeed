@@ -1142,6 +1142,12 @@ TEST(StudioTimeline, EveryKindOfClipPlaysAndAChoiceHoldsTheTimeline) {
                {"values", {{"speed", 70}, {"message", "Cast off"}}}},
           json{{"at", 4}, {"kind", "values"}, {"body", "warden"}, {"values", {{"lights", 3}}}},
           json{{"at", 4}, {"beats", 1}, {"kind", "glow"}, {"body", "warden"}, {"level", 100}},
+          json{{"at", 4},
+               {"beats", 1},
+               {"kind", "particles"},
+               {"body", "warden"},
+               {"emitter", "valve"},
+               {"level", 80}},
           json{{"at", 5}, {"beats", 2}, {"kind", "drive"}, {"level", 80}, {"along", "courier"}},
           json{{"at", 8}, {"kind", "blow"}, {"body", "warden"}, {"from", "courier"}},
           json{{"at", 9}, {"beats", 1}, {"kind", "shake"}, {"amount", 50}},
@@ -1160,6 +1166,8 @@ TEST(StudioTimeline, EveryKindOfClipPlaysAndAChoiceHoldsTheTimeline) {
     says({{"at", 12}, {"kind", "values"}, {"cockpit", "seat"}, {"values", {{"spd", 1}}}},
          "no value named 'spd'");
     says({{"at", 12}, {"kind", "glow"}, {"body", "tug"}, {"level", 5}}, "no body named");
+    says({{"at", 12}, {"kind", "particles"}, {"body", "warden"}, {"level", 5}},
+         "'emitter' must name an emitter");
     says({{"at", 12}, {"kind", "blow"}, {"body", "warden"}, {"weapon", "axe"}}, "\"bolt\"");
     run(on, "save");
     EXPECT_EQ(run(on, "timeline.show", {{"scene", "fly_by"}})["timeline"]["clips"][2]["text"],
@@ -1168,9 +1176,9 @@ TEST(StudioTimeline, EveryKindOfClipPlaysAndAChoiceHoldsTheTimeline) {
     const json args{{"system", 2}};
     const std::string log =
         run(on, "scene.log", {{"scene", "fly_by"}, {"args", args}})["lines"].dump(1);
-    for (const char* call :
-         {"fade in in 70", "say words (Warden)", "choice", "glow warden 100", "drive 80",
-          "hit warden", "shake 50", "blast warden", "ended at tick 630"})
+    for (const char* call : {"fade in in 70", "say words (Warden)", "choice", "glow warden 100",
+                             "emit warden valve 80", "drive 80", "hit warden", "shake 50",
+                             "blast warden", "ended at tick 630"})
         EXPECT_NE(log.find(call), std::string::npos) << call << "\n" << log;
     EXPECT_EQ(log.find("a thread ended"), std::string::npos) << log;
 }

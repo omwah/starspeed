@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "content/particles.json",
+  "description": "The kinds of particles of a pack, by name. The emitters of content/model_looks.json and a 3D scene's bursts name them. They are drawn in 3D scenes of a pack with content/lighting.json.",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["shape", "colours", "size", "life"],
+    "anyOf": [{"required": ["rate"]}, {"required": ["burst"]}],
+    "properties": {
+      "shape": {"description": "dot: a hard speck. streak: a line along its flight, fainter by thirds towards its tail. puff: a round cloud in three steps.", "enum": ["dot", "streak", "puff"]},
+      "colours": {"description": "Its colours over its life, the first as it leaves and the last as it ends, each for the same share of it: red, green, blue.", "type": "array", "minItems": 1, "maxItems": 6, "items": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 255}, "minItems": 3, "maxItems": 3}},
+      "size": {"description": "Its radius as it leaves and as it ends, in units.", "type": "array", "items": {"type": "number", "minimum": 0.1, "maximum": 1000}, "minItems": 2, "maxItems": 2},
+      "length": {"description": "How long a streak is, in units. For a streak only.", "type": "number", "minimum": 0, "maximum": 10000},
+      "life": {"description": "The seconds it lasts. It thins out over the second half.", "type": "number", "minimum": 0.05, "maximum": 8},
+      "speed": {"description": "The least and the most speed it leaves with, in units a second, beside its emitter's own.", "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 100000}, "minItems": 2, "maxItems": 2},
+      "spread": {"description": "Degrees to each side of the emitter's way that particles leave.", "type": "number", "minimum": 0, "maximum": 180},
+      "rate": {"description": "How many leave an emitter in a second. The rate times the life may come to 400 at most.", "type": "number", "minimum": 0.1, "maximum": 200},
+      "gusts": {"description": "How many times a second they may start or stop leaving: they do for about a third of the time. Without the key they leave steadily.", "type": "number", "minimum": 0.1, "maximum": 20},
+      "burst": {"description": "How many leave at once in a burst (s.burst in a 3D scene).", "type": "integer", "minimum": 1, "maximum": 400},
+      "strength": {"description": "How much a particle covers what is behind it, per cent (100 without the key).", "type": "integer", "minimum": 1, "maximum": 100}
+    }
+  }
+}

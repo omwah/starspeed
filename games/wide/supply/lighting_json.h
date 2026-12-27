@@ -1,6 +1,7 @@
 #pragma once
 // Reads a pack's `content/lighting.json`, by which it asks for lighting, and its
-// `content/model_looks.json`, which puts lamps on its models and has parts of them shine.
+// `content/model_looks.json`, which puts lamps and emitters of particles on its models and has
+// parts of them shine, and its `content/particles.json`, the kinds of particles.
 
 #include "core/error.h"
 #include "games/common/supply/lighting.h"
@@ -25,8 +26,20 @@ inline constexpr std::string_view looks_path = "content/model_looks.json";
 /// The most lamps one model may carry.
 inline constexpr std::size_t most_model_lights = 32;
 
-/// Reads the lamps of models and how their parts look from `text` (the JSON of `file`, which errors
-/// name). Refused: what is not of the file's form, with what is accepted.
+/// Reads the lamps and emitters of models and how their parts look from `text` (the JSON of `file`,
+/// which errors name). Refused: what is not of the file's form, with what is accepted.
 core::result<model_looks> read_model_looks_json(std::string_view text, const std::string& file);
+
+/// The path of the kinds of particles in a pack.
+inline constexpr std::string_view particles_path = "content/particles.json";
+
+/// The most emitters one model may carry, and the most particles one emitter may have alive at once
+/// (its rate times its life) or one burst may have.
+inline constexpr std::size_t most_model_emitters = 32;
+inline constexpr int most_of_an_emitter = 400;
+
+/// Reads the kinds of particles from `text` (the JSON of `file`, which errors name). Refused: what
+/// is not of the file's form, with what is accepted.
+core::result<particle_effects> read_particles_json(std::string_view text, const std::string& file);
 
 } // namespace starspeed::games::supply

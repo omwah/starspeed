@@ -119,6 +119,21 @@ struct gpu_glow {
     std::array<std::array<int, 2>, 4> sights{}; ///< pixels, each inside the pass's scissor
 };
 
+/// What a particle looks like (the numbers particle.frag knows them by).
+enum class particle_shape : std::uint32_t { dot = 0, streak = 1, puff = 2 };
+
+/// A particle drawn over the meshes of a pass (`mesh_layer::pass::particles`), as particle.vert
+/// takes it (an instance): in the layer's pixels, its head at `from` and its tail at `to` (the
+/// same place for one that is round).
+struct gpu_particle {
+    std::array<float, 2> from{}, to{};
+    float radius = 1;
+    float depth = 1; ///< as the depth kept (1 near to 0 far): what is nearer hides it
+    std::array<std::uint8_t, 4> rgba{};
+    particle_shape shape = particle_shape::dot;
+};
+static_assert(sizeof(gpu_particle) == 32);
+
 class mesh_layer;
 
 /// The work a device has done on shadow maps since it was opened.

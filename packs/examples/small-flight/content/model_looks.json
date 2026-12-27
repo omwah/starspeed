@@ -1,6 +1,10 @@
 {"lamps": {"courier": {"lights": [
   {"id": "deck", "at": [0, -60, 84], "colour": [255, 214, 160], "reach": 420, "strength": 70, "cone": 58, "facing": [0, -0.3, -1], "halo": 3}
 ]}},
+ "emitters": {"courier": [
+  {"id": "wake", "effect": "wake", "at": [0, -154, 0], "facing": [0, -1, 0], "drive": true},
+  {"id": "valve", "effect": "vapour", "at": [40, -60, 0], "facing": [1, -0.2, 0.3], "from_damage": 40}
+]},
  "parts": {
   "courier": {"hull": {"shine": 50}, "dark": {"shine": 25}},
   "buoy": {"trim": {"shine": 60}}

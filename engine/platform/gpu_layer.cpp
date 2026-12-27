@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
 #include <string>
 #include <utility>
 
@@ -86,6 +87,55 @@ SDL_GPUGraphicsPipeline* make_glow_pipeline(SDL_GPUDevice* device, SDL_GPUShader
     return SDL_CreateGPUGraphicsPipeline(device, &pipe);
 }
 
+/// A pipeline drawing particles (particle.vert's boxes, as instances) on a target of
+/// R8G8B8A8_UNORM, each colour, already times its coverage, over what is there; only where the
+/// depths of their pass are no nearer.
+SDL_GPUGraphicsPipeline* make_particle_pipeline(SDL_GPUDevice* device, SDL_GPUShader* vertex,
+                                                SDL_GPUShader* fragment,
+                                                SDL_GPUTextureFormat depth) {
+    SDL_GPUColorTargetDescription target{};
+    target.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    target.blend_state.enable_blend = true;
+    target.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    target.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    target.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+    target.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    target.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    target.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+    using instance = render::gpu_particle;
+    SDL_GPUVertexBufferDescription buffer{};
+    buffer.slot = 0;
+    buffer.pitch = sizeof(instance);
+    buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE;
+    SDL_GPUVertexAttribute attributes[5]{};
+    static_assert(offsetof(instance, to) == offsetof(instance, from) + 2 * sizeof(float));
+    attributes[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(instance, from)};
+    attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, offsetof(instance, radius)};
+    attributes[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, offsetof(instance, depth)};
+    attributes[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, offsetof(instance, rgba)};
+    attributes[4] = {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, offsetof(instance, shape)};
+    SDL_GPUGraphicsPipelineCreateInfo pipe{};
+    pipe.vertex_shader = vertex;
+    pipe.fragment_shader = fragment;
+    pipe.vertex_input_state.vertex_buffer_descriptions = &buffer;
+    pipe.vertex_input_state.num_vertex_buffers = 1;
+    pipe.vertex_input_state.vertex_attributes = attributes;
+    pipe.vertex_input_state.num_vertex_attributes = 5;
+    pipe.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pipe.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pipe.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+    pipe.target_info.color_target_descriptions = &target;
+    pipe.target_info.num_color_targets = 1;
+    if (depth != SDL_GPU_TEXTUREFORMAT_INVALID) {
+        pipe.depth_stencil_state.enable_depth_test = true;
+        pipe.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
+        pipe.target_info.has_depth_stencil_target = true;
+        pipe.target_info.depth_stencil_format = depth;
+    }
+    return SDL_CreateGPUGraphicsPipeline(device, &pipe);
+}
+
 /// A pipeline drawing every pixel of a target of `format` with `fragment`, added to what is there
 /// where `adding`.
 SDL_GPUGraphicsPipeline* make_filling_pipeline(SDL_GPUDevice* device, SDL_GPUShader* vertex,
@@ -135,6 +185,23 @@ std::vector<glow_ring> rings_of(const render::mesh_layer& layer) {
     return rings;
 }
 
+std::vector<render::gpu_particle> particles_of(const render::mesh_layer& layer) {
+    std::vector<render::gpu_particle> out;
+    for (const auto& pass : layer.passes())
+        out.insert(out.end(), pass.particles.begin(), pass.particles.end());
+    return out;
+}
+
+std::vector<std::byte> instances_of(std::span<const glow_ring> rings,
+                                    std::span<const render::gpu_particle> particles) {
+    std::vector<std::byte> out(rings.size_bytes() + particles.size_bytes());
+    if (!rings.empty())
+        std::memcpy(out.data(), rings.data(), rings.size_bytes());
+    if (!particles.empty())
+        std::memcpy(out.data() + rings.size_bytes(), particles.data(), particles.size_bytes());
+    return out;
+}
+
 core::result<std::unique_ptr<gpu_layer_drawer>>
 gpu_layer_drawer::create(SDL_GPUDevice* device, const sdl_gpu_surface* meshes) {
     std::unique_ptr<gpu_layer_drawer> d(new gpu_layer_drawer);
@@ -147,31 +214,42 @@ gpu_layer_drawer::create(SDL_GPUDevice* device, const sdl_gpu_surface* meshes) {
         SDL_GPUShader* frame_v = nullptr;
         SDL_GPUShader* add_f = nullptr;
         SDL_GPUShader* average_f = nullptr;
+        SDL_GPUShader* particle_v = nullptr;
+        SDL_GPUShader* particle_f = nullptr;
+        SDL_GPUShader* lay_f = nullptr;
         ~shader_set() {
-            for (auto* s : {glow_v, glow_f, frame_v, add_f, average_f})
+            for (auto* s :
+                 {glow_v, glow_f, frame_v, add_f, average_f, particle_v, particle_f, lay_f})
                 if (s)
                     SDL_ReleaseGPUShader(device, s);
         }
     } s{device};
     s.glow_v = make_shader(device, shaders::glow_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 1, 1);
     s.glow_f = make_shader(device, shaders::glow_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
-    if (!s.glow_v || !s.glow_f)
+    s.particle_v = make_shader(device, shaders::particle_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+    s.particle_f =
+        make_shader(device, shaders::particle_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
+    s.frame_v = make_shader(device, shaders::frame_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+    s.lay_f = make_shader(device, shaders::lay_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1);
+    if (!s.glow_v || !s.glow_f || !s.particle_v || !s.particle_f || !s.frame_v || !s.lay_f)
         return std::unexpected(failed("the frame shaders"));
     const auto depth = meshes ? meshes->depth_format() : SDL_GPU_TEXTUREFORMAT_INVALID;
     d->glow_colour_ = make_glow_pipeline(device, s.glow_v, s.glow_f, true, depth);
     d->glow_alpha_ = make_glow_pipeline(device, s.glow_v, s.glow_f, false, depth);
-    if (!d->glow_colour_ || !d->glow_alpha_)
+    d->particle_ = make_particle_pipeline(device, s.particle_v, s.particle_f, depth);
+    d->lay_ = make_filling_pipeline(device, s.frame_v, s.lay_f,
+                                    SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, false);
+    if (!d->glow_colour_ || !d->glow_alpha_ || !d->particle_ || !d->lay_)
         return std::unexpected(failed("the frame pipelines"));
     // (What adds the samples of a layer up: a device that cannot has no layer of several drawn
     // here, and is not refused for it.)
     if (SDL_GPUTextureSupportsFormat(device, sums_format, SDL_GPU_TEXTURETYPE_2D,
                                      SDL_GPU_TEXTUREUSAGE_COLOR_TARGET |
                                          SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
-        s.frame_v = make_shader(device, shaders::frame_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
         s.add_f = make_shader(device, shaders::add_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
         s.average_f =
             make_shader(device, shaders::average_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
-        if (s.frame_v && s.add_f && s.average_f) {
+        if (s.add_f && s.average_f) {
             d->add_ = make_filling_pipeline(device, s.frame_v, s.add_f, sums_format, true);
             d->mean_ = make_filling_pipeline(device, s.frame_v, s.average_f,
                                              SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, false);
@@ -186,32 +264,32 @@ gpu_layer_drawer::create(SDL_GPUDevice* device, const sdl_gpu_surface* meshes) {
 }
 
 gpu_layer_drawer::~gpu_layer_drawer() {
-    for (auto* p : {glow_colour_, glow_alpha_, add_, mean_})
+    for (auto* p : {glow_colour_, glow_alpha_, add_, mean_, particle_, lay_})
         if (p)
             SDL_ReleaseGPUGraphicsPipeline(device_, p);
     if (nearest_)
         SDL_ReleaseGPUSampler(device_, nearest_);
-    for (auto* t : {layer_, depth_, colours_, sums_, average_})
+    for (auto* t : {layer_, depth_, colours_, sums_, average_, particles_, laid_})
         if (t)
             SDL_ReleaseGPUTexture(device_, t);
-    if (glow_buffer_)
-        SDL_ReleaseGPUBuffer(device_, glow_buffer_);
+    if (instances_)
+        SDL_ReleaseGPUBuffer(device_, instances_);
 }
 
-core::result<void> gpu_layer_drawer::size_glows(std::uint32_t bytes) {
-    if (glow_buffer_ && glow_size_ >= bytes)
+core::result<void> gpu_layer_drawer::size_instances(std::uint32_t bytes) {
+    if (instances_ && instances_size_ >= bytes)
         return {};
-    if (glow_buffer_)
-        SDL_ReleaseGPUBuffer(device_, glow_buffer_);
-    glow_buffer_ = nullptr;
-    glow_size_ = 0;
+    if (instances_)
+        SDL_ReleaseGPUBuffer(device_, instances_);
+    instances_ = nullptr;
+    instances_size_ = 0;
     SDL_GPUBufferCreateInfo info{};
     info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
     info.size = std::max<std::uint32_t>(bytes + bytes / 4, 16u << 10);
-    glow_buffer_ = SDL_CreateGPUBuffer(device_, &info);
-    if (!glow_buffer_)
-        return std::unexpected(failed("the glows' buffer"));
-    glow_size_ = info.size;
+    instances_ = SDL_CreateGPUBuffer(device_, &info);
+    if (!instances_)
+        return std::unexpected(failed("the buffer of the glows and particles"));
+    instances_size_ = info.size;
     return {};
 }
 
@@ -261,6 +339,55 @@ core::result<void> gpu_layer_drawer::size_sums(int width, int height) {
     return {};
 }
 
+core::result<void> gpu_layer_drawer::size_particles(int width, int height) {
+    if (width == particles_w_ && height == particles_h_ && particles_ && laid_)
+        return {};
+    for (auto** t : {&particles_, &laid_}) {
+        if (*t)
+            SDL_ReleaseGPUTexture(device_, *t);
+        *t = make_texture(device_, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                          SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width,
+                          height);
+    }
+    particles_w_ = particles_h_ = 0;
+    if (!particles_ || !laid_)
+        return std::unexpected(failed("the particles' targets"));
+    particles_w_ = width;
+    particles_h_ = height;
+    return {};
+}
+
+core::result<void> gpu_layer_drawer::record_particles(SDL_GPUCommandBuffer* cmd,
+                                                      const SDL_Rect& cut, std::uint32_t at,
+                                                      std::uint32_t count) {
+    SDL_GPUColorTargetInfo colour{};
+    colour.texture = particles_;
+    colour.clear_color = {0, 0, 0, 0};
+    colour.load_op =
+        std::exchange(particles_clear_, false) ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+    colour.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPUDepthStencilTargetInfo depth{};
+    depth.texture = depth_;
+    depth.load_op = SDL_GPU_LOADOP_LOAD;
+    depth.store_op = SDL_GPU_STOREOP_STORE;
+    depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+    depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &colour, 1, &depth);
+    if (!pass)
+        return std::unexpected(failed("the particles' render pass"));
+    if (cut.w > 0 && cut.h > 0) {
+        SDL_SetGPUScissor(pass, &cut);
+        SDL_BindGPUGraphicsPipeline(pass, particle_);
+        const SDL_GPUBufferBinding buffer{instances_, at};
+        SDL_BindGPUVertexBuffers(pass, 0, &buffer, 1);
+        const glow_block block{{layer_w_, layer_h_, 0, 0}};
+        SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
+        SDL_DrawGPUPrimitives(pass, 6, count, 0, 0);
+    }
+    SDL_EndGPURenderPass(pass);
+    return {};
+}
+
 bool gpu_layer_drawer::draws(const render::mesh_layer& layer) const {
     if (!meshes_ || meshes_->lost() || !layer.all_on_gpu() || layer.width() <= 0 ||
         layer.height() <= 0 || layer.width() > 16384 || layer.height() > 16384)
@@ -283,6 +410,10 @@ core::result<void> gpu_layer_drawer::record_sample(SDL_GPUCommandBuffer* cmd,
     std::uint32_t rings_from = 0;
     bool first = true;
     const auto passes = layer.passes();
+    // (The particles lie behind all the glows' discs in the buffer.)
+    std::size_t particles_at = 0;
+    for (const auto& p : passes)
+        particles_at += p.glows.size() * render::glow_weight.size() * sizeof(glow_ring);
     // (A layer of no passes in this sample is cleared all the same.)
     const bool none = std::ranges::none_of(
         passes, [&](const render::mesh_layer::pass& p) { return p.in_sample(sample); });
@@ -291,6 +422,10 @@ core::result<void> gpu_layer_drawer::record_sample(SDL_GPUCommandBuffer* cmd,
             passes.empty()
                 ? 0u
                 : static_cast<std::uint32_t>(passes[n].glows.size() * render::glow_weight.size());
+        const auto specks =
+            passes.empty() ? 0u : static_cast<std::uint32_t>(passes[n].particles.size());
+        const auto specks_at = static_cast<std::uint32_t>(particles_at);
+        particles_at += specks * sizeof(render::gpu_particle);
         if (!none && !passes[n].in_sample(sample)) {
             rings_from += rings;
             continue;
@@ -320,9 +455,12 @@ core::result<void> gpu_layer_drawer::record_sample(SDL_GPUCommandBuffer* cmd,
         const auto& p = passes[n];
         meshes_->record_draws(cmd, pass, width, height, p.scissor, p.draws);
         SDL_EndGPURenderPass(pass);
+        const SDL_Rect cut = held_to(p.scissor, width, height);
+        if (specks > 0)
+            if (auto drawn = record_particles(cmd, cut, specks_at, specks); !drawn)
+                return drawn;
         if (rings == 0)
             continue;
-        const SDL_Rect cut = held_to(p.scissor, width, height);
         if (cut.w > 0 && cut.h > 0) {
             // The colours the pass left, inside its scissor, where the glows read them: a lamp is
             // in sight where the pixel at its middle shows its own colour, as the painters take it.
@@ -348,7 +486,7 @@ core::result<void> gpu_layer_drawer::record_sample(SDL_GPUCommandBuffer* cmd,
                 return std::unexpected(failed("the glows' render pass"));
             SDL_SetGPUScissor(glowing, &cut);
             const SDL_GPUBufferBinding buffer{
-                glow_buffer_, rings_from * static_cast<std::uint32_t>(sizeof(glow_ring))};
+                instances_, rings_from * static_cast<std::uint32_t>(sizeof(glow_ring))};
             const SDL_GPUTextureSamplerBinding colours{colours_, nearest_};
             const glow_block block{{width, height, 0, 0}};
             for (const bool alpha : {false, true}) {
@@ -369,13 +507,14 @@ core::result<void> gpu_layer_drawer::record_sample(SDL_GPUCommandBuffer* cmd,
 
 core::result<void> gpu_layer_drawer::fill(SDL_GPUCommandBuffer* cmd,
                                           SDL_GPUGraphicsPipeline* pipeline, SDL_GPUTexture* from,
-                                          const SDL_GPUColorTargetInfo& target) {
+                                          const SDL_GPUColorTargetInfo& target,
+                                          SDL_GPUTexture* also) {
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &target, 1, nullptr);
     if (!pass)
         return std::unexpected(failed("the samples' render pass"));
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
-    const SDL_GPUTextureSamplerBinding bound{from, nearest_};
-    SDL_BindGPUFragmentSamplers(pass, 0, &bound, 1);
+    const SDL_GPUTextureSamplerBinding bound[2]{{from, nearest_}, {also, nearest_}};
+    SDL_BindGPUFragmentSamplers(pass, 0, bound, also ? 2 : 1);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(pass);
     return {};
@@ -386,9 +525,32 @@ core::result<void> gpu_layer_drawer::record(SDL_GPUCommandBuffer* cmd,
     const int width = layer.width(), height = layer.height();
     if (auto sized = size_layer(width, height); !sized)
         return sized;
-    averaged_ = false;
-    if (layer.samples() <= 1)
-        return record_sample(cmd, layer, 0);
+    averaged_ = laid_on_ = false;
+    particles_clear_ = true;
+    const bool particles = std::ranges::any_of(
+        layer.passes(), [](const render::mesh_layer::pass& p) { return !p.particles.empty(); });
+    if (particles)
+        if (auto sized = size_particles(width, height); !sized)
+            return sized;
+    if (auto drawn = layer.samples() <= 1 ? record_sample(cmd, layer, 0) : record_mean(cmd, layer);
+        !drawn || !particles)
+        return drawn;
+    // The particles, laid over the finished layer.
+    SDL_GPUColorTargetInfo laid{};
+    laid.texture = laid_;
+    laid.load_op = SDL_GPU_LOADOP_DONT_CARE; // (every pixel is drawn)
+    laid.store_op = SDL_GPU_STOREOP_STORE;
+    const std::int32_t shares[4] = {averaged_ ? 1 : 0, 0, 0, 0};
+    SDL_PushGPUFragmentUniformData(cmd, 0, shares, sizeof shares);
+    if (auto drawn = fill(cmd, lay_, texture(), laid, particles_); !drawn)
+        return drawn;
+    laid_on_ = true;
+    return {};
+}
+
+core::result<void> gpu_layer_drawer::record_mean(SDL_GPUCommandBuffer* cmd,
+                                                 const render::mesh_layer& layer) {
+    const int width = layer.width(), height = layer.height();
     if (auto sized = size_sums(width, height); !sized)
         return sized;
     for (int s = 0; s < layer.samples(); ++s) {

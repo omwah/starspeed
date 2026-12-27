@@ -302,6 +302,7 @@ const std::vector<std::string>* keys_of_kind(const std::string& kind) {
         {"values", {"beats", "cockpit", "body", "values"}},
         {"glow", {"beats", "body", "level"}},
         {"light", {"beats", "body", "light", "level", "fade_in", "fade_out"}},
+        {"particles", {"beats", "body", "emitter", "level"}},
         {"end", {}},
         {"drive", {"beats", "level", "ease", "along"}},
         {"blow", {"body", "weapon", "result", "from", "damage"}},
@@ -715,6 +716,15 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
     }
     if (kind == "light")
         return judge_lamp(w, who, clip, beats);
+    if (kind == "particles") {
+        if (auto ok = judge_body(w, who, clip, "body"); !ok)
+            return ok;
+        if (!clip.contains("emitter") || !clip["emitter"].is_string() ||
+            clip["emitter"].get<std::string>().empty())
+            return refuse(who + ": 'emitter' must name an emitter of the body's model, as its 'id' "
+                                "is in content/model_looks.json, for example \"valve\".");
+        return judge_whole(who, clip.value("level", json()), "level", 0, 100);
+    }
     if (kind == "drive") {
         if (auto ok = judge_word(who, clip, "ease", {"linear", "in", "out", "in_out"}); !ok)
             return ok;
@@ -844,6 +854,10 @@ core::result<void> judge_overlaps(const json& timeline) {
                      (across || together))
                 why = "the light '" + a["light"].get<std::string>() + "' of the body '" +
                       a["body"].get<std::string>() + "' would do two things";
+            else if (kind == "particles" && a["body"] == b["body"] &&
+                     a["emitter"] == b["emitter"] && !begins && (across || together))
+                why = "the emitter '" + a["emitter"].get<std::string>() + "' of the body '" +
+                      a["body"].get<std::string>() + "' would have two levels";
             else if (kind == "drive" && !begins && (across || together))
                 why = "the drive would do two things";
             if (!why.empty())
@@ -1005,7 +1019,8 @@ json tidy(const json& clip) {
           "body",    "movement", "version", "params",   "camera", "blend",  "cockpit", "hud",
           "cue",     "light",    "fade_in", "fade_out", "row",    "text",   "speaker", "words",
           "answers", "default",  "name",    "timeout",  "fade",   "to",     "values",  "level",
-          "ease",    "along",    "weapon",  "result",   "from",   "damage", "amount",  "pattern"})
+          "ease",    "along",    "weapon",  "result",   "from",   "damage", "amount",  "pattern",
+          "emitter"})
         if (clip.contains(key) && !clip[key].is_null()) {
             const json& v = clip[key];
             const std::string_view name = key;

@@ -53,8 +53,8 @@ std::string row_of(const json& clip) {
     const std::string kind = clip.value("kind", std::string());
     if (kind == "move")
         return "body:" + clip.value("body", std::string());
-    if (kind == "glow" || kind == "light" || kind == "blow" || kind == "blast" ||
-        (kind == "values" && clip.contains("body")))
+    if (kind == "glow" || kind == "light" || kind == "particles" || kind == "blow" ||
+        kind == "blast" || (kind == "values" && clip.contains("body")))
         return "fx:" + clip.value("body", std::string());
     if (kind == "values")
         return "values:" + clip.value("cockpit", std::string());
@@ -768,7 +768,9 @@ void app::timeline_playlist() {
             label = tr(clip.value("fade", std::string("out")) == "in" ? "label.fade_in"
                                                                       : "label.fade_out");
         } else {
-            label = kind == "light" ? clip.value("light", std::string()) : tr("label." + kind);
+            label = kind == "light"       ? clip.value("light", std::string())
+                    : kind == "particles" ? clip.value("emitter", std::string())
+                                          : tr("label." + kind);
             if (clip.contains("level"))
                 label += " " + clip["level"].dump();
         }

@@ -18,6 +18,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::games::present {
 
@@ -36,6 +37,20 @@ inline constexpr std::array<std::uint8_t, 256> own_colours = [] {
         table[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
     return table;
 }();
+
+/// A particle of a view, where it is at the moment of the picture (see
+/// `games/wide/present/particles.h`, which works them out). Its places are from the eye, in the
+/// axes `draw_object`'s are given in.
+struct view_particle {
+    std::array<double, 3> at{}, tail{}; ///< its head, and its tail (the same place: it is round)
+    float radius = 1;                   ///< in units
+    std::array<std::uint8_t, 4> rgba{};
+    render::particle_shape shape = render::particle_shape::dot;
+    /// Which go first where there are too many: the steady ones before those of a burst, and among
+    /// them the ones with the highest `rank` (0 to 1).
+    bool steady = true;
+    float rank = 0;
+};
 
 /// One 3D view: what holds for every model drawn between a painter's `begin` and `end`.
 struct view3d {
@@ -68,6 +83,11 @@ struct view3d {
     /// The texels the edges of the lamps' shadows are spread over where the view has no sun (0:
     /// sharp); with one they are as soft as the sun's (`render::sun_light::soft`).
     float lamp_soft = 0;
+    /// The particles drawn once over the meshes, each hidden by what is nearer, and how many of
+    /// them at most (the processor draws fewer: `software_particles`). Only a painter given a
+    /// layer draws them.
+    std::vector<view_particle> particles;
+    int most_particles = 1000;
 };
 
 /// Where a painter draws. The original models go on the indexed picture (`pixels`, `pitch` bytes

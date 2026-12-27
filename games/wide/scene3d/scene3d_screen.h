@@ -27,6 +27,7 @@
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/scene3d/scene3d_between.h"
 #include "games/wide/scene3d/scene3d_director.h"
+#include "games/wide/scene3d/scene3d_emitters.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/screens/burst_effects.h"
 #include "games/wide/screens/drive_burn.h"
@@ -293,6 +294,8 @@ private:
         std::optional<combat::wide::free_eye> eye_before; ///< the fight's, as it was entered
         std::optional<world> held; ///< the bodies as paused at, once the moment has been stepped
         int step_held = 0;
+        std::int64_t stepped = 0;       ///< the ticks the moment has been stepped on by
+        std::optional<emitters> trails; ///< the particles as paused at, kept with `held`
     };
     std::unique_ptr<photo_state> photo_;
     screens::view_banner photo_banner_;
@@ -343,6 +346,8 @@ private:
 
     assets assets_;
     between between_;
+    std::optional<emitters>
+        emitters_; ///< what gives off the scene's particles (none: nothing does)
     bool between_on_ = false;
     std::string name_;
     bool begun_ = false, over_ = false, skipped_ = false;
@@ -417,6 +422,9 @@ private:
     /// The lamps that shine in this picture, seen from `eye`: the models' own, a drive's flame,
     /// shots, blows and blasts.
     std::vector<render::lamp> lamps_of_scene(int eye, const content::palette& palette) const;
+    /// The scene's particles, `part` 65536ths of the way from the tick before to the last where
+    /// the picture is between them, for a view from the body `eye`.
+    std::vector<present::view_particle> particles_of_scene(int eye, std::int32_t part) const;
     /// The glowing beads of the lamps that are on of the body in `slot`, as meshes in the model's
     /// space.
     std::vector<const present::mesh_model*> beads_of(int slot);

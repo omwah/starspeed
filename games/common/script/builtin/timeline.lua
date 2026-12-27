@@ -27,6 +27,8 @@
 --   { at = 0, beats = 1, kind = "glow", body = "tug", level = 100 }    the drive's burn on a body
 --   { at = 4, beats = 8, kind = "light", body = "tug", light = "work", level = 100, fade_in = 1, fade_out = 1 }
 --                            a lamp of the body's model: at `level` for 8 beats, then as it was before
+--   { at = 0, beats = 1, kind = "particles", body = "tug", emitter = "valve", level = 100 }   what an emitter of the
+--     body's model gives off
 --   { at = 0, beats = 4, kind = "drive", level = 100, ease = "out", along = "tug" }   the drive's rush
 --   { at = 2, kind = "blow", body = "tug", weapon = "bolt", result = "hull", from = "foe", damage = 5 }
 --   { at = 3, kind = "blast", body = "foe" }
@@ -41,7 +43,8 @@
 -- none there, the body goes on with what it was doing last).
 -- `walk_args = { { replaced = false }, { replaced = true } }` in the timeline says what the pack's
 -- check plays the scene with.
--- A glow or a cockpit's numbers with `beats` go from what they were to the new value over that time. The
+-- A glow, an emitter's level or a cockpit's numbers with `beats` go from what they were (a glow and an emitter from 0
+-- where the timeline has not set them) to the new value over that time. The
 -- words of a compass may name a system given to the scene: `compass = { from_arg = "to", bearing = 0,
 -- elevation = 0, in_sight = true }` (no compass where the scene was given none). At a choice the timeline
 -- holds until it is answered: every later clip comes that much later. A movement may run past the
@@ -177,8 +180,9 @@ function M.play(s, t, args)
       if clip.kind == "end" then finish = math.min(finish, tick(clip.at)) end
     end
   end
-  -- (A glow or a drive set at once comes before one that starts to change it at the same beat.)
-  local function changes(c) return (c.kind == "glow" or c.kind == "drive") and c.beats and 1 or 0 end
+  -- (A glow, an emitter or a drive set at once comes before one that starts to change it at the same beat.)
+  local ramped = { glow = true, particles = true, drive = true }
+  local function changes(c) return ramped[c.kind] and c.beats and 1 or 0 end
   -- (By ticks: a time in a pattern is a sum, which may be a hair off the same time written out.)
   table.sort(clips, function(a, b)
     local first, second = tick(a.at), tick(b.at)
@@ -186,7 +190,7 @@ function M.play(s, t, args)
     if changes(a) ~= changes(b) then return changes(a) < changes(b) end
     return (a.id or 0) < (b.id or 0)
   end)
-  local glows, lamps, shown, cameras = {}, {}, {}, 0
+  local glows, lamps, emitters, shown, cameras = {}, {}, {}, {}, 0
 
   -- Calls `set` with `from`..`to` at each tick from `start` for `ticks` (once, with `to`, for none).
   local function ramp(start, ticks, from, to, set)
@@ -304,6 +308,12 @@ function M.play(s, t, args)
       else
         lamps[lamp] = clip.level
       end
+    elseif clip.kind == "particles" then
+      local name = clip.body .. "/" .. clip.emitter
+      ramp(from, to and to - from or 0, emitters[name] or 0, clip.level, function(level)
+        s.body(clip.body):emit(clip.emitter, level)
+      end)
+      emitters[name] = clip.level
     elseif clip.kind == "drive" then
       add(from, "move", function()
         s.drive(clip.level, { ticks = to and to - from or 0, ease = clip.ease, along = clip.along })

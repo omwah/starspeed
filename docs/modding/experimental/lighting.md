@@ -90,12 +90,49 @@ materials have the same names.
 
 `shine` in `content/lighting.json` turns all of it up or down, 0 to 200 per cent.
 
+## Particles
+
+Engines leave sparks behind them, a valve blows off, a torn cable throws sparks. `content/particles.json` says what kinds
+there are, by name (its keys are in [the particles schema](../schemas/particles.schema.json)), and `emitters` in
+`content/model_looks.json` where on a model they leave:
+
+```json
+{"vapour": {"shape": "puff", "colours": [[205, 214, 224], [150, 160, 172]], "size": [2, 17], "life": 1.2,
+            "speed": [170, 230], "spread": 8, "rate": 60, "strength": 22}}
+```
+
+```json
+{"emitters": {"tug": [
+  {"id": "wake", "effect": "wake", "at": [0, -490, 26], "facing": [0, -1, 0], "drive": true},
+  {"id": "valve", "effect": "vapour", "at": [-90, -200, 80], "facing": [-1, 0, 0], "from_damage": 40}
+]}}
+```
+
+Particles are drawn where the pack has `content/lighting.json` too, in its [3D scenes](scenes-3d.md).
+
+- A particle is a `dot`, a `streak` along its flight or a round `puff` in three steps. No picture files are used.
+- `size` and `length` are in the model's units, `life` in seconds, `speed` in units a second.
+- An emitter runs all the time, at 100 per cent. One with `drive` runs as strongly as the ship's drive burns
+  (`b:glow`). One with `from_damage` waits for damage: a 3D scene turns it on with `b:emit(id, level)`, more as the hull
+  gets worse. `b:emit` works on every emitter; on a timeline it is a clip of the kind `particles`.
+- `gusts` has them come in short gusts, as sparks from a cable do. `burst` is how many leave at once with `s.burst`.
+- Space has no air. A particle flies straight on with the speed of the ship it left and its own, and thins out: nothing
+  slows it. A ship that brakes hard runs into what it has just given off, so a wake is best short and fast.
+- A hull hides what is behind it, and a particle may be half clear over the stars.
+
+At most 1000 particles are drawn in a picture at Medium, 4000 at High (where each emitter gives off twice as many), and
+300 without a graphics card. Where there are more, or where they would cover too much of the picture, the steady ones
+thin out before those of a burst. One emitter may have 400 alive at once (its `rate` times its `life`). `particles` in
+`content/lighting.json` turns all of them up or down, 0 to 200 per cent. Few and small look best.
+
 ## The player's choice
 
 Settings, Display, **Lights and particles**: Off, Medium or High (`[video] lights`, or `--lights`). A player who never
 chose has Medium with a graphics card. Off is the picture without lighting. Shadows have sharp edges at Medium; High has
 finer shadow maps with slightly soft edges (`shadow_edge` says how soft), and the shadows of two lamps. Shots and blasts are light themselves: they
 throw no shadow and none falls on them.
+
+Off shows no particles. Without a graphics card they are drawn, by the processor, where the player chose Medium or High.
 
 Nothing of the lighting is read back into the game, so a recording plays the same at every setting. A picture made
 without a window by `--shot` is drawn by the processor and shows no lighting; `--video name.png` draws one picture with
@@ -105,7 +142,8 @@ the graphics card.
 
 [The studio](studio.md#lighting) sets all of this by commands or with the mouse, and draws a scene at each setting.
 
-`packs/examples/small-flight` asks for lighting. Its courier has a deck light and a hull that shines:
+`packs/examples/small-flight` asks for lighting. Its courier has a deck light, a hull that shines and a wake of
+sparks, and a valve of the warden's ship blows off (at tick 190):
 
 ```
 starspeed --data packs/examples/small-flight --scene3d ashgate_hail --args '{"system": 2}' --video lit.png --shot-tick 100

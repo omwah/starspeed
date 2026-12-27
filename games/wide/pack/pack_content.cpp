@@ -577,7 +577,22 @@ public:
         if (!read)
             return std::unexpected(read.error());
         if (lighting_)
-            lighting_->looks = std::move(read->lamps);
+            lighting_->looks = std::move(read->lamps),
+            lighting_->emitters = std::move(read->emitters);
+        return {};
+    }
+    /// Reads the kinds of particles, `content/particles.json`, if the pack gives any (judged also
+    /// where the pack asks for no lighting, as the looks are).
+    core::result<void> read_particles() {
+        const std::string path(supply::particles_path);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto read = supply::read_particles_json(**text, path);
+        if (!read)
+            return std::unexpected(read.error());
+        if (lighting_)
+            lighting_->effects = std::move(*read);
         return {};
     }
     /// Reads the docking ports' rules, `rules/ports.json`, if the pack gives them, and matches
@@ -1135,7 +1150,7 @@ read_all(std::unique_ptr<pack_content> content) {
           &pack_content::read_engine_room_layout, &pack_content::read_ending_layout,
           &pack_content::read_system_view_layout, &pack_content::read_cinematic_layout,
           &pack_content::read_ports, &pack_content::read_lighting, &pack_content::read_model_looks,
-          &pack_content::read_talk_layout,
+          &pack_content::read_particles, &pack_content::read_talk_layout,
           &pack_content::read_trade_layout, &pack_content::read_trade_buttons,
           &pack_content::read_window_pages_layout, &pack_content::read_boxes_layout,
           &pack_content::read_pilot, &pack_content::read_place_encounters,

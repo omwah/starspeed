@@ -137,6 +137,19 @@ struct hit_order {
     std::string sound;                 ///< a cue (empty: none)
 };
 
+/// A burst of particles, for the screen to draw.
+struct particle_burst {
+    std::string effect; ///< its name among the kinds of particles
+    int body = -1;      ///< the body it leaves (-1: the place `at`)
+    vec64 at;           ///< fine units
+    /// Where on the body, and the way it goes (fine units): in the body's axes (right, ahead, up),
+    /// or the world's.
+    vec64 offset, facing{0, 0, 256};
+    int level = 100; ///< per cent of what the kind gives
+    std::int64_t tick = 0;
+    std::uint64_t serial = 0; ///< the body's
+};
+
 /// A blow struck, for the screen to show: its flash and sparks where it struck, and marks on the
 /// window of a cockpit of the body struck.
 struct blow_shown {
@@ -215,6 +228,10 @@ struct director_setup {
     screens::cinematic_burn_glow burn_glow;
     /// The lamps of the models (`content/model_looks.json`), where the pack asks for lighting.
     supply::model_lights looks;
+    /// The kinds of particles (`content/particles.json`) and where on the models they leave from,
+    /// where the pack asks for lighting.
+    supply::particle_effects particles;
+    supply::model_emitters emitters;
     /// The space the scene's words and pictures are placed in (the set's, or the cockpit
     /// layout's), for a script to measure them by (`s.space`).
     core::layout_space space{};
@@ -327,6 +344,18 @@ public:
     /// How brightly a body's lamp `id` shines, 0 to 100: 100 until it is set.
     void light(int slot, const std::string& id, int level);
     int light_of(int slot, const std::string& id) const;
+    /// The emitters the model of the body in `slot` carries (null: none).
+    const std::vector<supply::model_emitter>* emitters_of(int slot) const;
+    /// How strongly a body's emitter `id` runs, 0 to 100: until it is set, 100, or 0 for one that
+    /// waits for damage.
+    void emit(int slot, const std::string& id, int level);
+    /// How strongly `emitter` of the body runs now: as set, and one of the drive's by its burn.
+    int emitting(int slot, const supply::model_emitter& emitter) const;
+    /// Lets off a burst of particles at this tick (`tick` and `serial` are filled in here). For the
+    /// picture alone.
+    void burst(particle_burst order);
+    /// The bursts let off at this tick, and maybe some before it.
+    const std::vector<particle_burst>& bursts() const { return bursts_; }
     /// The blows struck since the last time, taken.
     std::vector<blow_shown> take_blows() { return std::exchange(blows_, {}); }
 
@@ -545,6 +574,9 @@ private:
     std::map<int, std::pair<std::string, int>> glows_;
     /// The lamps set to other than 100: by a body's slot and the lamp's id, with the body's id.
     std::map<std::pair<int, std::string>, std::pair<std::string, int>> lamp_levels_;
+    /// The emitters set, kept as the lamps are.
+    std::map<std::pair<int, std::string>, std::pair<std::string, int>> emitter_levels_;
+    std::vector<particle_burst> bursts_;
     std::vector<screens::camera_hull> hulls_;
     combat::wide::free_eye eye_;
     std::optional<combat::wide::free_eye> outside_; ///< (see `look_from`)

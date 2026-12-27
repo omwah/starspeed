@@ -67,6 +67,10 @@ public:
         bool indices = false;
         /// Of a layer of several samples: the sample it is drawn in (from 0), or -1: in each.
         int sample = -1;
+        /// Drawn once over the finished layer (of several samples, over their mean), in their
+        /// order, each hidden where this pass drew something nearer: of a layer of several
+        /// samples, given with the pass of one of them.
+        std::vector<gpu_particle> particles{};
         bool in_sample(int s) const { return sample < 0 || sample == s; }
     };
     /// Draws the whole of a layer at once, its picture (of several samples, their mean) written to
@@ -129,10 +133,20 @@ private:
         std::vector<float> depth;
         std::vector<std::uint8_t> scratch;
     };
-    /// The mean of the passes' samples, into `rgba`; `drawn` is the room the samples are drawn in.
-    void paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& drawn) const;
+    /// The mean of the passes' samples, into `rgba`; `drawn` is the room the samples are drawn in,
+    /// and `particles` the picture their particles are.
+    void paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& drawn,
+                       std::vector<std::uint8_t>& particles) const;
+
+    /// Draws the particles of `p`, whose own depths are in `depth`, on `particles`, a picture of
+    /// the layer's size, which is made clear for the first of them.
+    void paint_particles_of(const pass& p, const std::vector<float>& depth,
+                            std::vector<std::uint8_t>& particles) const;
+    /// Whether a pass has particles to be drawn.
+    bool has_particles() const;
 
     content::image picture_;
+    std::vector<std::uint8_t> particles_; ///< the picture the particles are drawn on
     int samples_ = 1;
     whole_drawing whole_;
     std::vector<pass> passes_;

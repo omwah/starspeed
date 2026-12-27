@@ -28,8 +28,8 @@ core::error failed(const char* what) {
 struct compose_block {
     std::int32_t meshes_at[4]; ///< x, y, w, h (w 0: no meshes)
     std::int32_t rows[4];      ///< the over planes' rows from, to; the kind of frame; unused
-    std::int32_t drawn_at[4]; ///< the drawn layer's pixel of the page's (0, 0); 1: drawn, 2: a mean
-                              ///< of samples; 1: a layer of indices
+    std::int32_t drawn_at[4]; ///< the drawn layer's pixel of the page's (0, 0); 1: drawn, 2: with
+                              ///< the share of each pixel it covers; 1: a layer of indices
     std::int32_t brushes[4];   ///< open pixels for the world's brushes; world drawn; effects drawn
 };
 static_assert(sizeof(compose_block) == 64);
@@ -629,22 +629,26 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
         }
     }
 
-    // The glows of a layer drawn here: each lamp's discs, outermost first, in the passes' order.
-    std::vector<glow_ring> rings;
+    // The glows of a layer drawn here (each lamp's discs, outermost first, in the passes' order),
+    // then its particles.
+    std::vector<std::byte> instances;
     if (drawn_here) {
         for (const auto& pass : f.meshes->passes())
             sent_.draws += pass.draws.size();
-        rings = rings_of(*f.meshes);
+        const auto rings = rings_of(*f.meshes);
+        const auto particles = particles_of(*f.meshes);
+        instances = instances_of(rings, particles);
         sent_.layer_drawn = true;
         sent_.glow_rings = rings.size();
+        sent_.particles = particles.size();
     }
     // (Counted in 64 bits, and refused below where they do not fit in 32.)
-    const auto ring_bytes = static_cast<std::uint64_t>(rings.size()) * sizeof(glow_ring);
-    std::uint32_t rings_at = 0;
-    if (!rings.empty()) {
-        rings_at = static_cast<std::uint32_t>(total);
-        total += aligned(static_cast<std::size_t>(ring_bytes));
-        raw += ring_bytes;
+    const auto instance_bytes = static_cast<std::uint64_t>(instances.size());
+    std::uint32_t instances_at = 0;
+    if (!instances.empty()) {
+        instances_at = static_cast<std::uint32_t>(total);
+        total += aligned(static_cast<std::size_t>(instance_bytes));
+        raw += instance_bytes;
     }
 
     // The brushes: the world's strokes (a frame of planes) then the effects' (a frame with meshes),
@@ -679,8 +683,8 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
     if (total > std::numeric_limits<std::uint32_t>::max())
         return core::fail(errc::invalid, "gpu frames: the frame's rows are more than a transfer "
                                          "buffer holds");
-    if (!rings.empty())
-        if (auto made = layer_->size_glows(static_cast<std::uint32_t>(ring_bytes)); !made) {
+    if (!instances.empty())
+        if (auto made = layer_->size_instances(static_cast<std::uint32_t>(instance_bytes)); !made) {
             forget();
             return made;
         }
@@ -716,8 +720,9 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
             std::memcpy(to + palettes_at, palettes.data(), palettes.size());
         if (!points.empty())
             std::memcpy(to + points_at, points.data(), point_bytes);
-        if (!rings.empty())
-            std::memcpy(to + rings_at, rings.data(), static_cast<std::size_t>(ring_bytes));
+        if (!instances.empty())
+            std::memcpy(to + instances_at, instances.data(),
+                        static_cast<std::size_t>(instance_bytes));
         if (stroke_bytes > 0) {
             strokes_sent_.resize(static_cast<std::size_t>(stroke_bytes));
             if (world_count > 0)
@@ -772,9 +777,10 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
             SDL_GPUBufferRegion region{blend_buffer_, 0, point_bytes};
             SDL_UploadToGPUBuffer(copy, &from, &region, true);
         }
-        if (!rings.empty()) {
-            SDL_GPUTransferBufferLocation from{transfer_, rings_at};
-            SDL_GPUBufferRegion region{layer_->glows(), 0, static_cast<std::uint32_t>(ring_bytes)};
+        if (!instances.empty()) {
+            SDL_GPUTransferBufferLocation from{transfer_, instances_at};
+            SDL_GPUBufferRegion region{layer_->instances(), 0,
+                                       static_cast<std::uint32_t>(instance_bytes)};
             SDL_UploadToGPUBuffer(copy, &from, &region, true);
         }
         if (stroke_bytes > 0) {
@@ -838,7 +844,7 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
     if (drawn_here) {
         block.drawn_at[0] = at.from_x - at.x;
         block.drawn_at[1] = at.from_y - at.y;
-        block.drawn_at[2] = f.meshes->samples() > 1 ? 2 : 1;
+        block.drawn_at[2] = layer_->shares() ? 2 : 1;
     }
     block.drawn_at[3] = indices ? 1 : 0;
     block.brushes[0] = world ? 1 : 0;

@@ -3126,6 +3126,61 @@ TEST_F(lua_mods, a_scene_strikes_blows_fires_shots_and_beams_and_blows_bodies_up
     EXPECT_EQ(stream_.state(), 5u) << "no number of the game's was drawn";
 }
 
+TEST_F(lua_mods, a_scene_turns_an_emitter_up_and_throws_a_burst_of_particles) {
+    const std::string script = R"(
+        local ss = starspeed
+        ss.scene3d("leaks", { set = false }, function(s)
+            local tug = s.spawn({ id = "tug", model = "ships:tug", owner = "player" })
+            print("emit", pcall(tug.emit, tug, "valve", 60))
+            print("none", pcall(tug.emit, tug, "hatch", 60))
+            print("level", pcall(tug.emit, tug, "valve", 101))
+            print("burst", pcall(s.burst, { effect = "sparks", body = tug, offset = { 0, 5, 0 } }))
+            print("placed", pcall(s.burst, { effect = "sparks", at = { 0, 5, 0 }, level = 50 }))
+            print("kind", pcall(s.burst, { effect = "steam", body = tug }))
+            print("steady", pcall(s.burst, { effect = "vapour", body = tug }))
+            print("where", pcall(s.burst, { effect = "sparks" }))
+            print("what", pcall(s.burst, { body = tug }))
+            print("facing", pcall(s.burst, { effect = "sparks", body = tug, facing = { 0, 0, 0 } }))
+            print("offset", pcall(s.burst, { effect = "sparks", at = { 0, 0, 0 }, offset = { 1, 0, 0 } }))
+            s.wait(1)
+        end))";
+    const auto said = [&](const std::string& head, const std::string& words) {
+        return std::ranges::any_of(log_, [&](const std::string& line) {
+            return line.starts_with("m: " + head) && line.find(words) != std::string::npos;
+        });
+    };
+    ASSERT_TRUE(load_experimental(script));
+    scene_run run(*loader_, "leaks", {}, [](starspeed::games::scene3d::director_setup& s) {
+        s.particles["vapour"].rate = 20;
+        s.particles["sparks"].burst = 12;
+        starspeed::games::supply::model_emitter valve;
+        valve.id = "valve", valve.effect = "vapour", valve.from_damage = 40;
+        s.emitters["ships:tug"] = {valve};
+    });
+    ASSERT_TRUE(run.script);
+    ASSERT_TRUE(run.run(10));
+    EXPECT_EQ(run.last, starspeed::games::scene3d::scene_script::state::finished);
+    EXPECT_TRUE(said("emit\ttrue", ""));
+    EXPECT_TRUE(said("none\tfalse", "has no emitter 'hatch'. Its emitters are 'valve'."));
+    EXPECT_TRUE(said("level\tfalse", "a whole number from 0 to 100"));
+    EXPECT_TRUE(said("burst\ttrue", ""));
+    EXPECT_TRUE(said("placed\ttrue", ""));
+    EXPECT_TRUE(said("kind\tfalse", "has no kind of particles 'steam'"));
+    EXPECT_TRUE(said("steady\tfalse", "has no 'burst' in"));
+    EXPECT_TRUE(said("where\tfalse", "give 'body'"));
+    EXPECT_TRUE(said("what\tfalse", "'effect' is needed"));
+    EXPECT_TRUE(said("facing\tfalse", "must not be all zero"));
+    EXPECT_TRUE(said("offset\tfalse", "'offset' goes with 'body'"));
+    EXPECT_EQ(stream_.state(), 5u) << "no number of the game's was drawn";
+    // A game that has no particles plays the same lines as nothing.
+    log_.clear();
+    scene_run bare(*loader_, "leaks", {});
+    ASSERT_TRUE(bare.script);
+    ASSERT_TRUE(bare.run(10));
+    EXPECT_TRUE(said("none\ttrue", ""));
+    EXPECT_TRUE(said("kind\ttrue", ""));
+}
+
 TEST_F(lua_mods, a_scene_sets_the_drives_rush_at_once_or_over_ticks_along_a_body) {
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed

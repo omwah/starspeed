@@ -1157,6 +1157,44 @@ private:
                     taking.emplace_back(set, mesh);
             check_shine(file, name, parts, taking);
         }
+        for (const auto& [name, emitters] : looks->emitters)
+            if (having(name).empty())
+                unknown("emitters", name);
+        check_emitters(file, *looks);
+    }
+
+    /// Each emitter gives off a kind of particles that the pack has and that has a rate.
+    void check_emitters(const std::string& file, const games::supply::model_looks& looks) {
+        const std::string kinds_file(games::supply::particles_path);
+        std::string text = "{}";
+        if (files_.exists(kinds_file)) {
+            const auto bytes = files_.read(kinds_file);
+            if (!bytes)
+                return;
+            text.assign(bytes->begin(), bytes->end());
+        }
+        // (Of a wrong form: told where the pack's content is read.)
+        const auto kinds = games::supply::read_particles_json(text, kinds_file);
+        if (!kinds)
+            return;
+        std::string known;
+        for (const auto& [name, kind] : *kinds)
+            if (kind.rate > 0)
+                known += (known.empty() ? "" : ", ") + name;
+        for (const auto& [name, emitters] : looks.emitters)
+            for (const auto& emitter : emitters) {
+                const auto kind = kinds->find(emitter.effect);
+                if (kind != kinds->end() && kind->second.rate > 0)
+                    continue;
+                add(file, "emitters",
+                    "'" + name + "': the emitter '" + emitter.id + "': " +
+                        (kind == kinds->end()
+                             ? kinds_file + " has no kind of particles '" + emitter.effect + "'."
+                             : "the kind of particles '" + emitter.effect + "' has no 'rate' in " +
+                                   kinds_file + ", so an emitter gives none of it off.") +
+                        (known.empty() ? " Add one there with a 'rate', for example 16."
+                                       : " The kinds an emitter can give off are: " + known + "."));
+            }
     }
 
     /// Each part of `parts` is a material of the model `name` in one of the sets `found` (each with
@@ -1207,6 +1245,8 @@ private:
         std::string own(games::supply::lighting_path);
         if (!files_.exists(own))
             own = games::supply::looks_path;
+        if (!files_.exists(own))
+            own = games::supply::particles_path;
         if (!files_.exists(own) || !manifest_ || manifest_->format >= gp::lighting_format)
             return;
         add(std::string(gp::manifest_file), "format",

@@ -14,7 +14,8 @@
 // one the GPU drew in the same command buffer (`drawn`, R8G8B8A8_UNORM, of the layer's own size:
 // read by texelFetch, each 8-bit value comes back whole). A pixel the GPU drew is laid on opaque,
 // whatever its alpha, as a layer drawn by the GPU and read back is laid over the screen's layer;
-// but the mean of a layer's several samples (average.frag) by its alpha, as the plane sent is.
+// but the mean of a layer's several samples (average.frag) and a layer with particles laid over it
+// (lay.frag) by its alpha, as the plane sent is.
 //
 // The brushes (render::world_brushes, render::effect_brushes) are strokes the GPU drew in the same
 // command buffer on targets of the picture's size (`world`, `effects`: R8G8B8A8_UNORM, the colour
@@ -43,7 +44,7 @@ layout(set = 3, binding = 0) uniform compose {
     ivec4 rows;      // the over planes' rows from x to y - 1; z: 0 planes, 1 a colour picture,
                      // 2 an index picture (both in under_colour / under_index alone)
     ivec4 drawn_at;  // x, y: the layer's pixel of the page's (0, 0) (from_x - x, from_y - y);
-                     // z: 1 where the layer is `drawn`, 2 where that is a mean of samples, 0
+                     // z: 1 where the layer is `drawn`, 2 where the alpha of that is a share, 0
                      // where it is `meshes`;
                      // w: 1 where the layer holds palette indices (in red)
     ivec4 brushes;   // x: 1 where the under planes have pixels open for the world's brushes;

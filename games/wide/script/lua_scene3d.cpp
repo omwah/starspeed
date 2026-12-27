@@ -783,6 +783,29 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         log(*d, "body:light " + d->bodies().id_of(slot) + " " + id + " " + std::to_string(level));
         return 0;
     });
+    method("emit", [body_slot, log](lua_State* l) {
+        const auto [d, slot] = body_slot(l, 1, "body:emit");
+        const std::string id = luaL_checkstring(l, 2);
+        const lua_Integer level = luaL_checkinteger(l, 3);
+        luaL_argcheck(l, level >= 0 && level <= 100, 3, "a whole number from 0 to 100");
+        // (A pack without lighting, or one whose model has no emitters, plays the line as nothing.)
+        if (const auto* emitters = d->emitters_of(slot)) {
+            std::string known;
+            bool found = false;
+            for (const auto& emitter : *emitters) {
+                found = found || emitter.id == id;
+                known += (known.empty() ? "'" : ", '") + emitter.id + "'";
+            }
+            if (!found)
+                return luaL_error(l,
+                                  "body:emit: the model of the body '%s' has no emitter '%s'. Its "
+                                  "emitters are %s.",
+                                  d->bodies().id_of(slot).c_str(), id.c_str(), known.c_str());
+        }
+        d->emit(slot, id, static_cast<int>(level));
+        log(*d, "body:emit " + d->bodies().id_of(slot) + " " + id + " " + std::to_string(level));
+        return 0;
+    });
     method("lights", [body_slot, log](lua_State* l) {
         const auto [d, slot] = body_slot(l, 1, "body:lights");
         const lua_Integer bits = luaL_checkinteger(l, 2);
@@ -1471,6 +1494,67 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         order.sound = sound_at(l, 1, call);
         if (auto made = now.scene->blast(order); !made)
             return luaL_error(l, "%s: %s", call, made.error().message.c_str());
+        return 0;
+    });
+    fn("burst", [scene, body_at_key, find_place, log](lua_State* l) {
+        constexpr const char* call = "s.burst";
+        auto& now = scene(l, "burst");
+        luaL_checktype(l, 1, LUA_TTABLE);
+        only_keys(l, 1, {"effect", "body", "at", "offset", "facing", "level"}, call);
+        scene3d::particle_burst order;
+        const auto effect = string_field(l, 1, "effect", call);
+        if (!effect)
+            return luaL_error(l,
+                              "%s: 'effect' is needed: the name of a kind of particles in "
+                              "content/particles.json, for example effect = \"sparks\"",
+                              call);
+        order.effect = *effect;
+        // (A pack without lighting plays the line as nothing.)
+        if (const auto& kinds = now.scene->setup().particles; !kinds.empty()) {
+            const auto kind = kinds.find(order.effect);
+            if (kind == kinds.end())
+                return luaL_error(l, "%s: content/particles.json has no kind of particles '%s'",
+                                  call, order.effect.c_str());
+            if (kind->second.burst <= 0)
+                return luaL_error(l,
+                                  "%s: the kind of particles '%s' has no 'burst' in "
+                                  "content/particles.json, the number that leave at once: give it "
+                                  "one, for example \"burst\": 24",
+                                  call, order.effect.c_str());
+        }
+        order.body = body_at_key(l, 1, "body", call);
+        const bool at = field(l, 1, "at") != LUA_TNIL;
+        if ((order.body >= 0) == at)
+            return luaL_error(l, "%s: give 'body' (a body it leaves) or 'at' (a place)", call);
+        if (at) {
+            const auto found = find_place(l, -1, *now.scene, call, "at");
+            lua_pop(l, 1);
+            if (!found) {
+                log(*now.scene, "burst: not made (a place of a body the scene has not)");
+                return 0;
+            }
+            order.at = found->at;
+        } else {
+            lua_pop(l, 1);
+        }
+        const auto whole_units = [&](const char* key, const char* named, scene3d::vec64& to) {
+            if (field(l, 1, key) != LUA_TNIL)
+                to = place_at(l, -1, call, named);
+            lua_pop(l, 1);
+        };
+        whole_units("offset", "'offset'", order.offset);
+        whole_units("facing", "'facing'", order.facing);
+        if (at && order.offset != scene3d::vec64{})
+            return luaL_error(l, "%s: 'offset' goes with 'body': leave it out beside 'at'", call);
+        if (order.facing == scene3d::vec64{})
+            return luaL_error(l,
+                              "%s: 'facing' is the way it goes and must not be all zero, for "
+                              "example facing = { 0, 0, 1 }",
+                              call);
+        if (const auto v = whole_field(l, 1, "level", 1, 100, call))
+            order.level = static_cast<int>(*v);
+        log(*now.scene, "burst " + order.effect);
+        now.scene->burst(std::move(order));
         return 0;
     });
     fn("hit", [scene, body_at_key, body_or_place_at, blow_keys](lua_State* l) {

@@ -714,7 +714,7 @@ void screen::enter_photo() {
 void screen::leave_photo() {
     auto& scene = *assets_.scene;
     if (photo_->held)
-        scene.bodies() = std::move(*photo_->held);
+        scene.bodies() = std::move(*photo_->held), emitters_ = std::move(photo_->trails);
     auto& fight = scene.bodies().fight();
     if (photo_->eye_before)
         fight.set_free_eye(*photo_->eye_before);
@@ -736,8 +736,11 @@ ui::screen_action screen::photo_update(ui::screen_context& ctx) {
     if (in.pressed("camera.step") || (photo_->step_held > screens::photo_step_wait &&
                                       photo_->step_held % screens::photo_step_every == 0)) {
         if (!photo_->held)
-            photo_->held.emplace(bodies);
+            photo_->held.emplace(bodies), photo_->trails = emitters_;
         bodies.step(bodies.stepped() + 1);
+        ++photo_->stepped;
+        if (emitters_)
+            emitters_->note(*assets_.scene, assets_.scene->shown_tick() + photo_->stepped);
     }
     const auto& chosen = *assets_.camera_choice;
     photo_->camera.step(screens::read_free_camera(in, photo_->camera.fov(),
@@ -819,6 +822,11 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     }
     scene.settle();
     move_dust();
+    if (!scene.setup().particles.empty()) {
+        if (!emitters_)
+            emitters_.emplace(scene);
+        emitters_->note(scene, scene.tick());
+    }
     // The cockpits' blinking colours move on each tick, their glow and the sight each frame; the
     // blows' and the blasts' effects each frame too.
     const bool frame = scene.tick() % 4 == 0;
@@ -1462,6 +1470,20 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
     return out;
 }
 
+std::vector<present::view_particle> screen::particles_of_scene(int eye, std::int32_t part) const {
+    const auto level = lighting_level();
+    if (!emitters_ || level == settings::lights_choice::off)
+        return {};
+    const auto& scene = *assets_.scene;
+    // (High has twice as many as Medium.)
+    const double density =
+        assets_.lighting->particles / 100.0 * (level == settings::lights_choice::high ? 2 : 1);
+    double now = static_cast<double>(scene.shown_tick() + (photo_ ? photo_->stepped : 0));
+    if (between_on_ && !photo_ && part >= 0 && part < 65536)
+        now += part / 65536.0 - 1;
+    return emitters_->at(now, scene.bodies().fight().world_ref().view_eye_at(eye), density);
+}
+
 std::vector<const present::mesh_model*> screen::beads_of(int slot) {
     std::vector<const present::mesh_model*> out;
     auto& scene = *assets_.scene;
@@ -1815,6 +1837,8 @@ void screen::draw(ui::screen_context& ctx) {
             view3d.lamp_shadows = high ? render::lamp_maps : 0;
             view3d.lamp_soft = shadow_softness(*assets_.lighting, high);
             view3d.shine = static_cast<float>(assets_.lighting->shine) / 100.0f;
+            view3d.particles = particles_of_scene(from, ctx.sub_tick);
+            view3d.most_particles = high ? 4000 : 1000;
         }
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {

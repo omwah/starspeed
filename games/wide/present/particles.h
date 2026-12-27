@@ -1,0 +1,92 @@
+#pragma once
+/// The particles of a scene. They are worked out, not simulated: where one is follows from when and
+/// where it left, how fast, and its age, and the scatter from the emitter's own number and the
+/// particle's. So a picture is the same however its moment is reached, between two ticks too, and
+/// nothing of a game or of its random numbers is read but the places of the emitters.
+///
+/// Space has no air: a particle flies straight at the speed it left with, which is its emitter's
+/// own and what the effect gives it.
+
+#include "games/common/present/presentation.h"
+#include "games/common/supply/lighting.h"
+
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::present {
+
+/// The most particles the processor draws in a picture.
+inline constexpr int software_particles = 300;
+
+/// `view`'s particles as marks on the pixels of `target`, farthest first, at most `most` of them
+/// and no more than so much of the picture covered: the steady ones go first, then those of the
+/// bursts, and what is about to go fades. A particle smaller than a pixel is fainter in place of
+/// smaller, and one right at the eye is left out.
+std::vector<render::gpu_particle> particle_marks(const view3d& view, const paint_target& target,
+                                                 int most);
+
+/// Where the emitters of a scene were over the last seconds, and the bursts let off.
+class particle_sources {
+public:
+    using vec = std::array<double, 3>; ///< in the world's units and axes
+
+    /// Where an emitter is at a tick, which way it faces (of any length) and how strongly it runs,
+    /// in per cent.
+    struct moment {
+        vec at{}, facing{};
+        float level = 0;
+    };
+
+    /// `ticks_per_second` of the ticks below; `effects` are those the names stand for, and are to
+    /// outlive this.
+    particle_sources(const supply::particle_effects& effects, int ticks_per_second)
+        : effects_(&effects), ticks_(ticks_per_second) {}
+
+    /// The emitter `name` (its own in the scene) of the kind `effect`, as it is at `tick`: told
+    /// each tick, one after the other. An emitter not told of at the tick before, or one that has
+    /// `jumped` (its body was put somewhere else at once), begins anew: as if it had been running
+    /// all along where it is now, and what it gave off before flies on.
+    void note(std::string_view name, const std::string& effect, std::int64_t tick,
+              const moment& now, bool jumped = false);
+    /// A burst of the kind `effect` at `tick`, from `from` and with the velocity `going` (units a
+    /// second), `from.level` per cent of what the effect gives.
+    void burst(const std::string& effect, std::int64_t tick, const moment& from, const vec& going);
+    /// Lets go of what has been over for longer than the longest particle lasts.
+    void forget_before(std::int64_t tick);
+
+    /// The particles in flight at the moment `now` (in ticks, which may be between two), as seen
+    /// from `eye`: `density` times as many as the effects say (at most 4).
+    std::vector<view_particle> at(double now, const vec& eye, double density) const;
+
+    bool empty() const { return tracks_.empty() && bursts_.empty(); }
+
+private:
+    struct track {
+        std::uint32_t number = 0; ///< from the emitter's name: what its scatter is made from
+        const supply::particle_effect* effect = nullptr;
+        std::int64_t first = 0; ///< the tick of the first moment
+        std::deque<moment> moments;
+        std::int64_t last() const { return first + static_cast<std::int64_t>(moments.size()) - 1; }
+    };
+    struct burst_let_off {
+        std::uint32_t number = 0;
+        const supply::particle_effect* effect = nullptr;
+        std::int64_t tick = 0;
+        moment from;
+        vec going{};
+    };
+    void steady_at(const track& t, double now, const vec& eye, double density,
+                   std::vector<view_particle>& out) const;
+
+    const supply::particle_effects* effects_;
+    int ticks_;
+    std::vector<track> tracks_;
+    std::vector<burst_let_off> bursts_;
+    std::uint32_t bursts_made_ = 0;
+};
+
+} // namespace starspeed::games::present

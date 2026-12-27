@@ -925,12 +925,12 @@ core::result<void> sdl_gpu_surface::draw_samples(const render::mesh_layer& layer
         if (!samples_back_)
             return std::unexpected(refused("a layer"));
     }
-    const auto rings = rings_of(layer);
-    if (!rings.empty()) {
-        const auto size = static_cast<std::uint32_t>(rings.size() * sizeof(glow_ring));
-        if (auto sized = samples_->size_glows(size); !sized)
+    const auto instances = instances_of(rings_of(layer), particles_of(layer));
+    if (!instances.empty()) {
+        const auto size = static_cast<std::uint32_t>(instances.size());
+        if (auto sized = samples_->size_instances(size); !sized)
             return sized;
-        if (auto sent = upload(rings.data(), size, samples_->glows()); !sent)
+        if (auto sent = upload(instances.data(), size, samples_->instances()); !sent)
             return sent;
     }
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);

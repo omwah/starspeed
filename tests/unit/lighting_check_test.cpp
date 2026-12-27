@@ -39,6 +39,27 @@ TEST(lighting_check, a_pack_with_lighting_says_the_format_that_brought_it) {
     EXPECT_FALSE(has(check_pack(pack), "needs pack format 8"));
 }
 
+TEST(lighting_check, an_emitter_is_on_a_model_and_gives_off_a_kind_the_pack_has) {
+    const fs::path pack = starspeed::test_files::temp_root() / "lighting_check" / "emitters";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", pack,
+             fs::copy_options::recursive);
+    const auto told = [&](const std::string& model, const std::string& effect) {
+        std::ofstream(pack / "content/model_looks.json", std::ios::binary)
+            << R"({"emitters": {")" + model + R"(": [{"id": "valve", "effect": ")" + effect +
+                   R"(", "at": [0, 0, 0], "facing": [1, 0, 0]}]}})";
+        return check_pack(pack);
+    };
+    EXPECT_FALSE(has(told("courier", "vapour"), "model_looks.json"));
+    EXPECT_TRUE(has(told("frigate", "vapour"), "'frigate' is not the name of a model"));
+    EXPECT_TRUE(has(told("courier", "steam"),
+                    "'courier': the emitter 'valve': content/particles.json has no kind of "
+                    "particles 'steam'. The kinds an emitter can give off are: vapour, wake."));
+    EXPECT_TRUE(has(told("courier", "sparks"), "the kind of particles 'sparks' has no 'rate' in "
+                                               "content/particles.json"));
+}
+
 TEST(lighting_check, a_part_that_shines_is_a_part_of_a_model_and_no_lamp) {
     const fs::path pack = starspeed::test_files::temp_root() / "lighting_check" / "shine";
     fs::remove_all(pack);

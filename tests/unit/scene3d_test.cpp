@@ -13,6 +13,7 @@
 #include "games/wide/scene3d/scene3d_between.h"
 #include "games/wide/scene3d/scene3d_camera.h"
 #include "games/wide/scene3d/scene3d_director.h"
+#include "games/wide/scene3d/scene3d_emitters.h"
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/scene3d/scene3d_track.h"
@@ -601,6 +602,68 @@ TEST(scene3d_between, draws_part_of_the_way_only_what_moved_there_and_puts_it_ba
     const between::picture none(nullptr, f.d, 32768);
     const between::picture whole_tick(&kept, f.d, 65536);
     EXPECT_EQ(bodies[static_cast<std::size_t>(flies)].at, now);
+}
+
+TEST(scene3d_emitters, follow_their_bodies_and_the_scene_is_the_same_with_them_or_without) {
+    // Two scenes alike, the particles of one of them worked out at every tick.
+    toys::rig rig;
+    const auto made = [&rig] {
+        director_setup s;
+        s.env = rig.env();
+        s.models = any_model();
+        s.seed = 3;
+        starspeed::games::supply::particle_effect puff;
+        puff.colours = {{200, 200, 200}};
+        puff.life = 1, puff.rate = 50, puff.burst = 30, puff.speed = {100, 100};
+        s.particles["puff"] = puff;
+        starspeed::games::supply::model_emitter leak, wake;
+        leak.id = "leak", leak.effect = "puff", leak.facing = {1, 0, 0}, leak.from_damage = 40;
+        wake.id = "wake", wake.effect = "puff", wake.facing = {0, -1, 0}, wake.drive = true;
+        s.emitters["ships:1"] = {leak, wake};
+        return s;
+    };
+    director with(made()), without(made());
+    int slot = -1;
+    for (auto* d : {&with, &without}) {
+        slot = *d->bodies().add(body("ship"), any_model(), 0);
+        d->bodies().velocity(slot, fine_place({700, 0, 0}), 0);
+    }
+    ASSERT_NE(with.emitters_of(slot), nullptr) << with.bodies().model_of(slot);
+    emitters trails(with);
+    const auto run = [&](int ticks) {
+        for (int t = 0; t < ticks; ++t) {
+            for (auto* d : {&with, &without})
+                d->settle();
+            trails.note(with, with.tick());
+            trails.at(static_cast<double>(with.tick()) - 0.5, {}, 1);
+            for (auto* d : {&with, &without})
+                d->advance();
+        }
+    };
+    const auto count = [&] {
+        return trails.at(static_cast<double>(with.shown_tick()), {}, 1).size();
+    };
+    run(80);
+    EXPECT_EQ(count(), 0u) << "the drive does not burn, and the leak waits for damage";
+    with.glow(slot, 100), without.glow(slot, 100);
+    run(80);
+    const auto wake = count();
+    EXPECT_GT(wake, 30u);
+    with.emit(slot, "leak", 100), without.emit(slot, "leak", 100);
+    run(80);
+    EXPECT_GT(count(), wake + 20);
+    particle_burst burst;
+    burst.effect = "puff", burst.body = slot;
+    const auto before = count();
+    with.burst(burst), without.burst(burst);
+    run(4);
+    EXPECT_GT(count(), before + 15);
+    with.glow(slot, 0), without.glow(slot, 0);
+    with.emit(slot, "leak", 0), without.emit(slot, "leak", 0);
+    run(80);
+    EXPECT_EQ(count(), 0u) << "each has had its second";
+    EXPECT_EQ(with.bodies().at(slot).x, without.bodies().at(slot).x);
+    EXPECT_EQ(with.random(30000), without.random(30000));
 }
 
 TEST(scene3d_director, a_wait_is_due_at_exactly_its_tick_and_a_body_wait_as_its_motions_end) {

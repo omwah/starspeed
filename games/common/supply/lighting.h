@@ -37,10 +37,49 @@ struct part_look {
 /// The looks of models' parts: by a model's name, as above, and a material's name in the model.
 using model_parts = std::map<std::string, std::map<std::string, part_look>>;
 
+/// A kind of particles (`content/particles.json`).
+struct particle_effect {
+    enum class shape { dot, streak, puff };
+    shape form = shape::dot;
+    /// Its colours over its life, each for the same share of it.
+    std::vector<std::array<std::uint8_t, 3>> colours;
+    std::array<float, 2> size{1, 1}; ///< its radius as it leaves and as it ends, in units
+    float length = 0;                ///< how far a streak's tail lies behind its head, in units
+    float life = 1;                  ///< seconds
+    std::array<float, 2> speed{};    ///< the least and the most it leaves with, units a second
+    float spread = 0;                ///< degrees to each side of the way it leaves
+    float rate = 0;                  ///< how many leave a second, steadily
+    float gusts =
+        0;         ///< the times a second it may start or stop leaving, on for a third (0: steady)
+    int burst = 0; ///< how many leave at once in a burst
+    int strength = 100; ///< how much it covers what is behind it, per cent
+    friend bool operator==(const particle_effect&, const particle_effect&) = default;
+};
+
+/// The kinds of particles of a game, by name.
+using particle_effects = std::map<std::string, particle_effect>;
+
+/// A place on a model particles leave from (`content/model_looks.json`), in the model's units, x to
+/// its right, y ahead and z up.
+struct model_emitter {
+    std::string id;
+    std::string effect; ///< its name among the `particle_effects`
+    std::array<float, 3> at{}, facing{};
+    bool drive = false; ///< as strong as the drive burns
+    /// The hull's damage, in per cent, it begins at (none: it runs from the start). In a 3D scene
+    /// one with this is off until the script turns it on.
+    std::optional<int> from_damage;
+    friend bool operator==(const model_emitter&, const model_emitter&) = default;
+};
+
+/// The emitters of models, by a model's name as the lamps are.
+using model_emitters = std::map<std::string, std::vector<model_emitter>>;
+
 /// What `content/model_looks.json` gives.
 struct model_looks {
     model_lights lamps;
     model_parts parts;
+    model_emitters emitters;
 };
 
 /// What `looks` holds for the model `<set>:<mesh>`: under that name, else under the mesh's name
@@ -69,6 +108,10 @@ struct pack_lighting {
     std::array<int, 3> sun_from{};
     /// The lamps of the models (from `content/model_looks.json`).
     model_lights looks;
+    /// The kinds of particles (`content/particles.json`), and where on the models they leave from
+    /// (`content/model_looks.json`).
+    particle_effects effects;
+    model_emitters emitters;
 };
 
 /// What one 3D scene has otherwise than its pack's lighting (its set file's `light`): each where

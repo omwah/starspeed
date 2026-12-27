@@ -8,8 +8,10 @@
 #include "render/frame.h"
 
 #include <SDL3/SDL.h>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace starspeed::platform {
@@ -27,6 +29,12 @@ static_assert(sizeof(glow_ring) == 56);
 
 /// The glows of a layer the GPU draws: each lamp's discs, outermost first, in the passes' order.
 std::vector<glow_ring> rings_of(const render::mesh_layer& layer);
+/// The layer's particles, in the passes' order.
+std::vector<render::gpu_particle> particles_of(const render::mesh_layer& layer);
+/// What the buffer `gpu_layer_drawer::instances` is to hold for a layer: its glows' discs, then its
+/// particles.
+std::vector<std::byte> instances_of(std::span<const glow_ring> rings,
+                                    std::span<const render::gpu_particle> particles);
 
 class gpu_layer_drawer {
 public:
@@ -43,30 +51,44 @@ public:
     /// device that can add them up (blend on a target of half floats).
     bool draws(const render::mesh_layer& layer) const;
 
-    /// The buffer the layer's glows are read from, which the caller fills with `rings_of` the layer
-    /// before `record`; made to hold at least `bytes`.
-    core::result<void> size_glows(std::uint32_t bytes);
-    SDL_GPUBuffer* glows() const { return glow_buffer_; }
+    /// The buffer the layer's glows and particles are read from, which the caller fills with
+    /// `instances_of` the layer before `record`; made to hold at least `bytes`.
+    core::result<void> size_instances(std::uint32_t bytes);
+    SDL_GPUBuffer* instances() const { return instances_; }
 
     /// Records `layer` (one it `draws`) drawn on `texture()`: each pass's draws with a depth of the
     /// pass's own, then its glows. Of a layer of several samples, that for each of them, each then
-    /// added to the sums of them, and the mean of the sums at the end.
+    /// added to the sums of them, and the mean of the sums at the end. Particles are drawn on a
+    /// picture of their own, against the depths of their pass, and that is laid over the layer
+    /// last of all.
     core::result<void> record(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer);
 
     /// What the last layer recorded is on (at least 1 x 1): R8G8B8A8_UNORM, of the layer's size; of
-    /// a layer of several samples, the mean, its alpha the share of the samples that drew.
-    SDL_GPUTexture* texture() const { return averaged_ ? average_ : layer_; }
+    /// a layer of several samples, the mean, its alpha the share of the samples that drew; of one
+    /// with particles, those laid over it.
+    SDL_GPUTexture* texture() const { return laid_on_ ? laid_ : averaged_ ? average_ : layer_; }
+    /// Whether the alpha of `texture()` is the share of the pixel that is covered (a mean, or a
+    /// layer with particles); otherwise a pixel with any alpha is wholly drawn.
+    bool shares() const { return averaged_ || laid_on_; }
 
 private:
     gpu_layer_drawer() = default;
     core::result<void> size_layer(int width, int height);
     core::result<void> size_sums(int width, int height);
+    core::result<void> size_particles(int width, int height);
+    /// Records the `count` particles that begin `at` bytes into the instances, drawn inside `cut`
+    /// against the depths the last pass left.
+    core::result<void> record_particles(SDL_GPUCommandBuffer* cmd, const SDL_Rect& cut,
+                                        std::uint32_t at, std::uint32_t count);
     /// Records the passes of sample `sample`, on a clear layer.
     core::result<void> record_sample(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer,
                                      int sample);
-    /// Records every pixel of `target` drawn by `pipeline` from `from`.
+    /// Records every sample of `layer`, and the mean of them.
+    core::result<void> record_mean(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer);
+    /// Records every pixel of `target` drawn by `pipeline` from `from` (and `also`, if given).
     core::result<void> fill(SDL_GPUCommandBuffer* cmd, SDL_GPUGraphicsPipeline* pipeline,
-                            SDL_GPUTexture* from, const SDL_GPUColorTargetInfo& target);
+                            SDL_GPUTexture* from, const SDL_GPUColorTargetInfo& target,
+                            SDL_GPUTexture* also = nullptr);
 
     SDL_GPUDevice* device_ = nullptr;
     const sdl_gpu_surface* meshes_ = nullptr;
@@ -74,6 +96,8 @@ private:
     SDL_GPUGraphicsPipeline* glow_alpha_ = nullptr;
     SDL_GPUGraphicsPipeline* add_ = nullptr;  ///< a sample added to the sums (null: it cannot)
     SDL_GPUGraphicsPipeline* mean_ = nullptr; ///< the mean of the sums (null: it cannot)
+    SDL_GPUGraphicsPipeline* particle_ = nullptr;
+    SDL_GPUGraphicsPipeline* lay_ = nullptr; ///< the particles laid over the layer
     SDL_GPUSampler* nearest_ = nullptr;
     SDL_GPUTexture* layer_ = nullptr;
     SDL_GPUTexture* depth_ = nullptr;
@@ -85,8 +109,15 @@ private:
     SDL_GPUTexture* average_ = nullptr;
     int sums_w_ = 0, sums_h_ = 0;
     bool averaged_ = false; ///< the last layer recorded was of several samples
-    SDL_GPUBuffer* glow_buffer_ = nullptr;
-    std::uint32_t glow_size_ = 0;
+    /// The particles' own picture (colour times coverage) and the layer with them laid over it,
+    /// made when a layer with particles is first drawn.
+    SDL_GPUTexture* particles_ = nullptr;
+    SDL_GPUTexture* laid_ = nullptr;
+    int particles_w_ = 0, particles_h_ = 0;
+    bool particles_clear_ = true; ///< no particle of this layer is recorded yet
+    bool laid_on_ = false;        ///< the last layer recorded had particles
+    SDL_GPUBuffer* instances_ = nullptr;
+    std::uint32_t instances_size_ = 0;
 };
 
 } // namespace starspeed::platform

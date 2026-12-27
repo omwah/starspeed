@@ -39,15 +39,22 @@ ss.scene3d("ashgate_hail", {
   s.drive(0, { ticks = 105, ease = "out" })
   if ss.has_sound("effect.cockpit.drive_slowing") then s.sound("effect.cockpit.drive_slowing") end
   courier:move({ to = { 0, -4700, 0 }, ticks = 210, ease = "out" })
+  -- (Its drive leaves a wake of sparks, as content/model_looks.json has it.)
+  courier:glow(100)
   buoy:spin({ dps = { 20, 0, 0 } })
   s.caption({ text = (ss.system_name(args.system or ASHGATE) or "Ashgate"):upper(), x = width // 2, y = 24,
               align = "centre", ticks = 175 })
   s.wait(140)
+  courier:glow(20)
 
   -- The warden turns to the courier, the two of them in the picture.
   s.view(s.camera("both"), { blend = 35 })
   warden:face({ toward = courier, ticks = 105 })
+  -- A valve of the warden's blows off as it turns.
+  warden:emit("valve", 100)
   s.wait_for(courier)
+  courier:glow(0)
+  warden:emit("valve", 0)
 
   -- Out of the courier's cockpit, the warden marked as the target, the hail.
   local seat = s.cockpit("seat")

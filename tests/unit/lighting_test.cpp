@@ -142,5 +142,5 @@ TEST(lighting, the_shine_of_a_models_parts_is_read_and_what_is_wrong_is_refused)
     EXPECT_NE(failure(R"({"parts": {"tug": {}}})").find("a key for each part"), std::string::npos);
     EXPECT_NE(failure(R"({"parts": []})").find("'parts' must hold"), std::string::npos);
     EXPECT_NE(failure(R"({"looks": {}})").find("'looks' is not known"), std::string::npos);
-    EXPECT_NE(failure("{}").find("'lamps', 'parts' or both"), std::string::npos);
+    EXPECT_NE(failure("{}").find("'lamps', 'parts' or 'emitters'"), std::string::npos);
 }

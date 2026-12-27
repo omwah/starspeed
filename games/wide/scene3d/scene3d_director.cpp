@@ -684,6 +684,36 @@ int director::light_of(int slot, const std::string& id) const {
                                                                               : 100;
 }
 
+const std::vector<supply::model_emitter>* director::emitters_of(int slot) const {
+    if (setup_.emitters.empty() || world_.id_of(slot).empty())
+        return nullptr;
+    return supply::look_of(setup_.emitters, world_.model_of(slot));
+}
+
+void director::emit(int slot, const std::string& id, int level) {
+    if (!world_.id_of(slot).empty())
+        emitter_levels_[{slot, id}] = {world_.id_of(slot), std::clamp(level, 0, 100)};
+}
+
+int director::emitting(int slot, const supply::model_emitter& emitter) const {
+    const auto at = emitter_levels_.find({slot, emitter.id});
+    const int level = at != emitter_levels_.end() && at->second.first == world_.id_of(slot)
+                          ? at->second.second
+                      : emitter.from_damage ? 0
+                                            : 100;
+    return emitter.drive ? level * glow_of(slot) / 100 : level;
+}
+
+void director::burst(particle_burst order) {
+    std::erase_if(bursts_, [this](const particle_burst& b) { return b.tick < tick_; });
+    // (More at one tick than are ever drawn: the rest are let go.)
+    if (bursts_.size() >= 64)
+        return;
+    order.tick = tick_;
+    order.serial = order.body >= 0 ? world_.serial(order.body) : 0;
+    bursts_.push_back(std::move(order));
+}
+
 void director::drop_expired() {
     std::erase_if(overlays_, [this](const overlay& o) { return o.until >= 0 && o.until <= tick_; });
     std::erase_if(sayings_, [this](const saying& s) { return s.until >= 0 && s.until <= tick_; });

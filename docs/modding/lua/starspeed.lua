@@ -119,6 +119,11 @@ function body:glow(level) end
 ---@param level integer
 function body:light(id, level) end
 
+---How strongly the emitter `id` of its model (content/model_looks.json) gives off particles, per cent.
+---@param id string
+---@param level integer
+function body:emit(id, level) end
+
 ---Which of its eight optional surfaces show (0 to 255).
 ---@param bits integer
 function body:lights(bits) end
@@ -257,6 +262,10 @@ function s.blast(keys) end
 ---A blow on a body.
 ---@param keys {body: starspeed.body|string, weapon?: "bolt"|"missile"|"ram"|"beam"|"ray", result?: "hull"|"shield"|"turned", from?: starspeed.body|string|starspeed.place, offset?: integer[], damage?: integer, flash?: integer, sound?: string}
 function s.hit(keys) end
+
+---A burst of particles of a kind of content/particles.json, off a body or at a place.
+---@param keys {effect: string, body?: starspeed.body|string, at?: starspeed.place, offset?: integer[], facing?: integer[], level?: integer}
+function s.burst(keys) end
 
 ---Lights a body up, or shows its shield, for `ticks`.
 ---@param keys {body: starspeed.body|string, ticks?: integer, shield?: boolean}

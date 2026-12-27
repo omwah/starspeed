@@ -10,6 +10,7 @@
 #include "games/common/screens/controls_test.h"
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/ui/ui.h"
+#include "games/wide/present/particles.h"
 #include "gpu_frame_check.h"
 #include "platform/gpu.h"
 #include "platform/letterbox.h"
@@ -1105,6 +1106,100 @@ TEST_F(gpu_frame, a_layer_of_several_samples_is_drawn_and_averaged_on_the_gpu_as
                 test::compare_frame_pictures(made, software(plain.describe_frame()), loose, 3)
                     .ok());
         }
+}
+
+TEST_F(gpu_frame, particles_are_drawn_once_over_the_meshes_and_half_clear_over_what_is_under) {
+    // Particles over a square and over the frame under it, one half hidden behind the square: made
+    // by the executor in its own command buffer, by the painters' read back, and by the software
+    // painter, with one sample a pixel and four.
+    mesh_scene scene;
+    scene.models.resize(1);
+    auto painter = games::present::make_gpu_painter(scene.source(), g->painters_gpu());
+    auto in_software = games::present::make_software_painter(scene.source());
+    const int w = 64, h = 40, k = 4;
+    const auto pixel = [](const content::image& picture, int x, int y) {
+        const auto* p = &picture.pixels[static_cast<std::size_t>(y * picture.width + x) * 4];
+        return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    auto view = test::straight_view(w, h);
+    const auto speck = [&view](double x, double ahead, std::uint8_t clear) {
+        games::present::view_particle p;
+        p.at = p.tail = {x, 0, -ahead};
+        p.radius = 3;
+        p.rgba = {250, 240, 10, clear};
+        view.particles.push_back(p);
+    };
+    const auto draw = [&](two_plane_renderer& r, mesh_layer& layer,
+                          games::present::model_painter& with, int samples) {
+        r.set_layers_kept(true);
+        r.set_palette(0, ramp());
+        r.clear(0, 3);
+        r.draw_sprite({}, 0, 0, rgba_picture(w, h, {40, 50, 60, 255}));
+        std::vector<std::uint8_t> indexed(static_cast<std::size_t>(w) * h, 0);
+        layer.start(w * k, h * k, samples);
+        games::present::paint_target t;
+        t.pixels = indexed.data();
+        t.pitch = w;
+        t.rgba = layer.pixels();
+        t.width = w * k;
+        t.height = h * k;
+        t.per_unit = k;
+        t.layer = &layer;
+        with.begin(view, t);
+        with.draw(placed(0, 0, 400, 0));
+        with.end();
+        r.place_layer({}, 0, 0, w, h, layer);
+    };
+    for (const int samples : {1, 4}) {
+        SCOPED_TRACE(samples);
+        view.particles.clear();
+        const auto frame_of = [&](games::present::model_painter& with, bool executor) {
+            two_plane_renderer r(k, space_of(w, h));
+            mesh_layer layer;
+            draw(r, layer, with, samples);
+            const auto f = r.describe_frame();
+            return executor ? g->make(f) : software(f);
+        };
+        const auto bare = frame_of(*painter, true);
+        ASSERT_FALSE(bare.pixels.empty()) << g->error;
+        EXPECT_EQ(g->executor().sent().particles, 0u);
+        speck(0, 200, 128);   // (over the square)
+        speck(-42, 200, 128); // (over the frame alone)
+        speck(20, 600, 255);  // (behind the square's edge)
+        const auto made = frame_of(*painter, true);
+        EXPECT_TRUE(g->executor().sent().layer_drawn);
+        EXPECT_EQ(g->executor().sent().particles, 3u);
+        const auto read = frame_of(*painter, false), painted = frame_of(*in_software, false);
+        ASSERT_EQ(made.pixels.size(), painted.pixels.size());
+        std::size_t changed = 0, off = 0, off_read = 0;
+        for (std::size_t i = 0; i < made.pixels.size(); ++i) {
+            changed += made.pixels[i] != bare.pixels[i];
+            off += std::abs(int{made.pixels[i]} - int{painted.pixels[i]}) > 4;
+            off_read += std::abs(int{made.pixels[i]} - int{read.pixels[i]}) > 3;
+        }
+        EXPECT_GT(changed, 300u);
+        EXPECT_LT(off, 20u);
+        EXPECT_EQ(off_read, 0u);
+        const auto over_square = pixel(made, w * k / 2, h * k / 2);
+        EXPECT_NEAR(over_square[0], 252, 4);
+        EXPECT_NEAR(over_square[1], 120, 4);
+        // (The frame's own colour, half through it.)
+        const auto marks = [&] {
+            games::present::paint_target t;
+            t.width = w * k, t.height = h * k, t.per_unit = k;
+            return games::present::particle_marks(view, t, 1000);
+        }();
+        bool seen = false;
+        for (const auto& m : marks)
+            if (m.from[0] < 60) {
+                const auto half =
+                    pixel(made, static_cast<int>(m.from[0]), static_cast<int>(m.from[1]));
+                EXPECT_NEAR(half[0], (250 + 40) / 2, 3);
+                EXPECT_NEAR(half[1], (240 + 50) / 2, 3);
+                seen = true;
+            }
+        EXPECT_TRUE(seen);
+    }
 }
 
 TEST_F(gpu_frame, a_lamps_glow_is_not_laid_on_what_stands_in_front_of_it) {

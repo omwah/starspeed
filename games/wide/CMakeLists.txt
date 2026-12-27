@@ -7,7 +7,7 @@ target_include_directories(starspeed_game_combat_wide PUBLIC ${PROJECT_SOURCE_DI
 target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)
 
 # The mesh painters (software and GPU) and the truecolour presentation of the packs' games.
-add_library(starspeed_game_wide_present STATIC present/mesh_painter.cpp present/ball_picture.cpp)
+add_library(starspeed_game_wide_present STATIC present/mesh_painter.cpp present/ball_picture.cpp present/particles.cpp)
 add_library(starspeed::game_wide_present ALIAS starspeed_game_wide_present)
 target_include_directories(starspeed_game_wide_present PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_present PUBLIC starspeed::game_present starspeed::wide_formats)
@@ -41,7 +41,7 @@ target_link_libraries(starspeed_game_wide_layouts PRIVATE nlohmann_json::nlohman
 add_library(starspeed_game_wide_scenes STATIC
     scene3d/scene3d_set.cpp scene3d/scene3d_track.cpp scene3d/scene3d_world.cpp
     scene3d/scene3d_camera.cpp scene3d/scene3d_director.cpp scene3d/scene3d_screen.cpp
-    scene3d/scene3d_between.cpp
+    scene3d/scene3d_between.cpp scene3d/scene3d_emitters.cpp
     room/room_base.cpp room/room_set.cpp room/room_director.cpp room/room_state.cpp room/walkable.cpp room/room_screen.cpp room/window_glass.cpp)
 add_library(starspeed::game_wide_scenes ALIAS starspeed_game_wide_scenes)
 target_include_directories(starspeed_game_wide_scenes PUBLIC ${PROJECT_SOURCE_DIR})

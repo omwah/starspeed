@@ -93,17 +93,24 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
         return bad("The file is not JSON" + core::json_fault_note(text));
     const std::string shine_form =
         "for example {\"parts\": {\"tug\": {\"tug_tank\": {\"shine\": 40}}}}";
+    const std::string emitter_form =
+        "for example {\"emitters\": {\"tug\": [{\"id\": \"valve\", \"effect\": \"vapour\", "
+        "\"at\": [-90, -200, 80], \"facing\": [-1, 0, 0]}]}}";
     if (!in.is_object() || in.empty())
-        return bad("The file must hold an object with 'lamps', 'parts' or both, " + form +
-                   ", or " + shine_form + ".");
+        return bad("The file must hold an object with 'lamps', 'parts' or 'emitters', or several "
+                   "of them, " +
+                   form + ", or " + shine_form + ".");
     for (const auto& [key, value] : in.items()) {
-        if (key != "lamps" && key != "parts")
+        if (key != "lamps" && key != "parts" && key != "emitters")
             return bad("The key '" + key +
-                       "' is not known here. The file may give 'lamps' and 'parts', " + form +
-                       ", or " + shine_form + ".");
+                       "' is not known here. The file may give 'lamps', 'parts' and 'emitters', " +
+                       form + ", or " + shine_form + ".");
         if (!value.is_object())
             return bad("'" + key + "' must hold an object with a key for each model, " +
-                       (key == "lamps" ? form : shine_form) + ".");
+                       (key == "lamps"   ? form
+                        : key == "parts" ? shine_form
+                                         : emitter_form) +
+                       ".");
     }
     // Three numbers, each from `low` to `high`.
     const auto three = [](const json& v, double low, double high, std::array<float, 3>& out) {
@@ -224,6 +231,211 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                                 "shines one way, or neither for one that shines all round.");
             lights.push_back(std::move(light));
         }
+    }
+    const auto emitters_in = models_in("emitters");
+    for (const auto& [model, list] : emitters_in.items()) {
+        const auto where = "emitters: '" + model + "': ";
+        if (!list.is_array())
+            return bad(where + "A model is given a list of emitters, " + emitter_form + ".");
+        if (list.size() > most_model_emitters)
+            return bad(where + "The model has " + std::to_string(list.size()) +
+                       " emitters. A model may have " + std::to_string(most_model_emitters) +
+                       " at most.");
+        std::set<std::string> ids;
+        for (const auto& entry : list) {
+            const auto name_of = [&entry](const char* key) {
+                return entry.is_object() && entry.contains(key) && entry[key].is_string()
+                           ? entry[key].get<std::string>()
+                           : std::string();
+            };
+            model_emitter made;
+            made.id = name_of("id");
+            if (made.id.empty())
+                return bad(where + "Every emitter is an object with a name of its own as 'id', " +
+                           emitter_form + ".");
+            const auto of = where + "the emitter '" + made.id + "': ";
+            if (!ids.insert(made.id).second)
+                return bad(of + "Two emitters of the model have this 'id'. Give each its own.");
+            for (const auto& [key, value] : entry.items()) {
+                const auto refused = [&](const std::string& accepted) {
+                    return bad(of + "'" + key + "': The value " + value.dump() +
+                               " is not accepted. Give " + accepted + ".");
+                };
+                if (key == "id") {
+                    continue;
+                } else if (key == "effect") {
+                    made.effect = name_of("effect");
+                    if (made.effect.empty())
+                        return refused("the name of a kind of particles in " +
+                                       std::string(particles_path) + ", for example \"vapour\"");
+                } else if (key == "at") {
+                    if (!three(value, -1e6, 1e6, made.at))
+                        return refused("the emitter's place on the model as three numbers (right, "
+                                       "ahead, up), for example [-90, -200, 80]");
+                } else if (key == "facing") {
+                    if (!three(value, -1e6, 1e6, made.facing) ||
+                        made.facing == std::array<float, 3>{})
+                        return refused("the way the particles leave as three numbers (right, "
+                                       "ahead, up), not all zero, for example [-1, 0, 0]");
+                } else if (key == "drive") {
+                    if (!value.is_boolean())
+                        return refused("true for an emitter as strong as the ship's drive burns, "
+                                       "or false");
+                    made.drive = value.get<bool>();
+                } else if (key == "from_damage") {
+                    if (!value.is_number_unsigned() || value.get<unsigned long long>() > 100)
+                        return refused("the hull's damage the emitter begins at, a whole number "
+                                       "from 0 to 100 in per cent, for example 40");
+                    made.from_damage = value.get<int>();
+                } else {
+                    return bad(of + "The key '" + key +
+                               "' is not known here. An emitter may give 'id', 'effect', 'at', "
+                               "'facing', 'drive' and 'from_damage'.");
+                }
+            }
+            if (made.effect.empty() || !entry.contains("at") || !entry.contains("facing"))
+                return bad(of + "An emitter must give 'effect', 'at' and 'facing', " +
+                           emitter_form + ".");
+            if (made.drive && made.from_damage)
+                return bad(of + "'drive' and 'from_damage' cannot both be given: an emitter "
+                                "follows the drive or the hull's damage. Leave one of them out.");
+            out.emitters[model].push_back(std::move(made));
+        }
+    }
+    return out;
+}
+
+core::result<particle_effects> read_particles_json(std::string_view text, const std::string& file) {
+    using nlohmann::json;
+    const auto bad = [&](const std::string& why) {
+        return std::unexpected(core::error{core::errc::invalid, file + ": " + why});
+    };
+    const std::string form =
+        "for example {\"vapour\": {\"shape\": \"puff\", \"colours\": [[200, 210, 220]], "
+        "\"size\": [4, 20], \"life\": 1.5, \"speed\": [200, 300], \"spread\": 12, "
+        "\"rate\": 16}}";
+    const auto in = json::parse(text, nullptr, false);
+    if (in.is_discarded())
+        return bad("The file is not JSON" + core::json_fault_note(text));
+    if (!in.is_object())
+        return bad("The file must hold an object with a key for each kind of particles, " + form +
+                   ".");
+    particle_effects out;
+    for (const auto& [name, entry] : in.items()) {
+        const auto of = "'" + name + "': ";
+        if (!entry.is_object())
+            return bad(of + "A kind of particles is an object, " + form + ".");
+        particle_effect made;
+        for (const auto& [key, value] : entry.items()) {
+            const auto refused = [&](const std::string& accepted) {
+                return bad(of + "'" + key + "': The value " + value.dump() +
+                           " is not accepted. Give " + accepted + ".");
+            };
+            const auto within = [](const json& v, double low, double high, float& to) {
+                if (!v.is_number() || v.get<double>() < low || v.get<double>() > high)
+                    return false;
+                to = v.get<float>();
+                return true;
+            };
+            const auto two = [&](double low, double high, std::array<float, 2>& to) {
+                return value.is_array() && value.size() == 2 &&
+                       within(value[0], low, high, to[0]) && within(value[1], low, high, to[1]);
+            };
+            if (key == "shape") {
+                using shape = particle_effect::shape;
+                if (value == "dot")
+                    made.form = shape::dot;
+                else if (value == "streak")
+                    made.form = shape::streak;
+                else if (value == "puff")
+                    made.form = shape::puff;
+                else
+                    return refused("\"dot\" (a hard speck), \"streak\" (a line along its flight) "
+                                   "or \"puff\" (a round cloud in three steps)");
+            } else if (key == "colours") {
+                bool good = value.is_array() && !value.empty() && value.size() <= 6;
+                for (std::size_t i = 0; good && i < value.size(); ++i) {
+                    std::array<std::uint8_t, 3> colour{};
+                    good = value[i].is_array() && value[i].size() == 3;
+                    for (std::size_t k = 0; good && k < 3; ++k) {
+                        float part = 0;
+                        good = within(value[i][k], 0, 255, part);
+                        colour[k] = static_cast<std::uint8_t>(std::lround(part));
+                    }
+                    made.colours.push_back(colour);
+                }
+                if (!good)
+                    return refused("a list of 1 to 6 colours, the first as the particle leaves and "
+                                   "the last as it ends, each as red, green and blue from 0 to "
+                                   "255, for example [[255, 220, 150], [255, 120, 50]]");
+            } else if (key == "size") {
+                if (!two(0.1, 1000, made.size))
+                    return refused("two numbers from 0.1 to 1000, the particle's radius as it "
+                                   "leaves and as it ends, for example [4, 20]");
+            } else if (key == "length") {
+                if (!within(value, 0, 10000, made.length))
+                    return refused("how long a streak is, a number from 0 to 10000, for example "
+                                   "40");
+            } else if (key == "life") {
+                if (!within(value, 0.05, 8, made.life))
+                    return refused("the seconds a particle lasts, a number from 0.05 to 8, for "
+                                   "example 1.5");
+            } else if (key == "speed") {
+                if (!two(0, 100000, made.speed) || made.speed[0] > made.speed[1])
+                    return refused("two numbers from 0 to 100000, the least and the most units a "
+                                   "second a particle leaves with, for example [200, 300]");
+            } else if (key == "spread") {
+                if (!within(value, 0, 180, made.spread))
+                    return refused("the degrees to each side of the emitter's way that particles "
+                                   "leave, a number from 0 to 180, for example 12");
+            } else if (key == "rate") {
+                if (!within(value, 0.1, 200, made.rate))
+                    return refused("how many particles leave in a second, a number from 0.1 to "
+                                   "200, for example 16");
+            } else if (key == "gusts") {
+                if (!within(value, 0.1, 20, made.gusts))
+                    return refused("how many times a second the particles may start or stop, a "
+                                   "number from 0.1 to 20, for example 4");
+            } else if (key == "burst") {
+                if (!value.is_number_unsigned() || value.get<unsigned long long>() < 1 ||
+                    value.get<unsigned long long>() > most_of_an_emitter)
+                    return refused("how many particles leave at once in a burst, a whole number "
+                                   "from 1 to " +
+                                   std::to_string(most_of_an_emitter) + ", for example 24");
+                made.burst = value.get<int>();
+            } else if (key == "strength") {
+                if (!value.is_number_unsigned() || value.get<unsigned long long>() < 1 ||
+                    value.get<unsigned long long>() > 100)
+                    return refused("how much a particle covers what is behind it, a whole number "
+                                   "from 1 to 100 in per cent, for example 60");
+                made.strength = value.get<int>();
+            } else {
+                return bad(of + "The key '" + key +
+                           "' is not known here. A kind of particles may give 'shape', 'colours', "
+                           "'size', 'length', 'life', 'speed', 'spread', 'rate', 'gusts', 'burst' "
+                           "and 'strength'.");
+            }
+        }
+        for (const char* needed : {"shape", "colours", "size", "life"})
+            if (!entry.contains(needed))
+                return bad(of +
+                           "A kind of particles must give 'shape', 'colours', 'size' and "
+                           "'life', " +
+                           form + ".");
+        if (made.rate <= 0 && made.burst == 0)
+            return bad(of + "A kind of particles must say how many there are: give 'rate' for an "
+                            "emitter that runs steadily, for example 16, 'burst' for a burst, for "
+                            "example 24, or both.");
+        if (entry.contains("length") && made.form != particle_effect::shape::streak)
+            return bad(of + "'length' is for a \"streak\" alone. Leave it out, or give \"shape\": "
+                            "\"streak\".");
+        if (made.rate * made.life > static_cast<float>(most_of_an_emitter))
+            return bad(of + "The 'rate' times the 'life' comes to " +
+                       std::to_string(std::lround(made.rate * made.life)) +
+                       " particles at once. An emitter may have " +
+                       std::to_string(most_of_an_emitter) +
+                       " at most. Give a smaller 'rate' or a shorter 'life'.");
+        out.emplace(name, std::move(made));
     }
     return out;
 }

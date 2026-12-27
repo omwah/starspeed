@@ -742,6 +742,57 @@ TEST_F(gpu, the_lamps_shadows_are_as_soft_without_a_sun_as_with_one) {
     EXPECT_NEAR(edge(), soft, 1);
 }
 
+TEST_F(gpu, draws_particles_once_over_the_layer_as_the_software_painter_does) {
+    // A wall, and particles of each shape before it, behind it and beside it over nothing: on the
+    // GPU and in software alike, with one sample a pixel and with four.
+    auto view = test::straight_view(64, 40);
+    const auto wall = test::square(6, {0, 0, 1, 1});
+    for (int i = 0; i < 24; ++i) {
+        present::view_particle p;
+        p.at = p.tail = {-20.0 + i * 1.7, -9.0 + (i * 7) % 18, i % 3 == 0 ? -150.0 : -80.0};
+        p.shape = static_cast<render::particle_shape>(i % 3);
+        if (p.shape == render::particle_shape::streak)
+            p.tail[0] -= 4, p.tail[1] += 2;
+        p.radius = 0.5f + 0.2f * static_cast<float>(i % 7);
+        p.rgba = {255, static_cast<std::uint8_t>(i * 10), 0, static_cast<std::uint8_t>(80 + i * 7)};
+        view.particles.push_back(p);
+    }
+    const auto draw = [&](bool software, int samples) {
+        render::mesh_layer layer;
+        layer.start(64 * 4, 40 * 4, samples);
+        rgba_canvas canvas(64, 40, 4);
+        auto target = canvas.target();
+        target.rgba = layer.pixels();
+        target.layer = &layer;
+        const present::mesh_model* shown = &wall;
+        auto painter = software ? present::make_software_painter(always(shown))
+                                : present::make_gpu_painter(always(shown), device);
+        painter->begin(view, target);
+        painter->draw(test::object_at(0, 100, 0, test::identity_q15()));
+        painter->end();
+        return layer.picture().pixels;
+    };
+    for (const int samples : {1, 4}) {
+        SCOPED_TRACE(samples);
+        const auto drawn = draw(false, samples), truth = draw(true, samples);
+        EXPECT_FALSE(device->lost());
+        ASSERT_EQ(drawn.size(), truth.size());
+        std::size_t covered = 0, partly = 0, off = 0;
+        for (std::size_t i = 0; i < truth.size(); i += 4) {
+            covered += truth[i] > 0;
+            partly += truth[i + 3] > 0 && truth[i + 3] < 255;
+            // (Colours are told by what they come to over black: a nearly clear one's own rounds.)
+            for (std::size_t c = 0; c < 3; ++c)
+                off +=
+                    std::abs(drawn[i + c] * drawn[i + 3] - truth[i + c] * truth[i + 3]) > 5 * 255;
+            off += std::abs(drawn[i + 3] - truth[i + 3]) > 4;
+        }
+        EXPECT_GT(covered, 1000u);
+        EXPECT_GT(partly, 500u);
+        EXPECT_LT(off, 30u) << "(an edge pixel may round to the other side)";
+    }
+}
+
 TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_copied) {
     // A textured, lit square over a canvas that holds pixels already, odd sizes, two pixels a unit
     // too: the painter's layer laid over from where the device read it back, against the layer

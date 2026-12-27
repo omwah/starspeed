@@ -61,6 +61,7 @@ struct frame_sent {
     bool layer_drawn = false;
     std::size_t draws = 0;
     std::size_t glow_rings = 0;
+    std::size_t particles = 0; ///< of the layer drawn here
     /// The world's brushes were kept with the frame (their open pixels shown by the GPU), and so
     /// many strokes of them, and of the effects, were drawn by the GPU.
     bool world = false;

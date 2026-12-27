@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "03fff47fcdeeb698d99cf02d4de82e5dcb05f377d9bcd8ea1b04b6a94083897b"
+sha256 = "328507e56ad16b620b822b309e7492866b24568c0783dc4ac54da8a4ac66334b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -63,7 +63,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/model_looks.json"
 generator = "hand-written"
-sha256 = "137e7d5f2f2eb4ee1bc4332ae090641ea90b5e3d9557cbcc675dd8094290c22d"
+sha256 = "587991f3aee4a9689c699d74796aa330987f5e3865ffcd35916bafd0fc464057"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/particles.json"
+generator = "hand-written"
+sha256 = "2c3af0aec1a677b33f32aa412f06c91826ed537eaefe552d7029a0dadb731920"
 licence = "CC0-1.0"
 
 [[file]]
@@ -437,7 +443,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/ashgate.lua"
 generator = "hand-written"
-sha256 = "c6627fe53595ebf0923a74a9484222e8a841529d27c17f99bd85f404a59ccf83"
+sha256 = "ffb5f36e76d45f7717ae8c9cdbc3b8c6ca167a4da72a45fc738e5885e551e808"
 licence = "CC0-1.0"
 
 [[file]]

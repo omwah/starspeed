@@ -6,6 +6,7 @@
 #include "games/common/space3d/matrix.h"
 #include "games/common/space3d/real_matrix.h"
 #include "games/wide/present/ball_picture.h"
+#include "games/wide/present/particles.h"
 #include "render/two_plane_renderer.h"
 #include "wide/formats/png_read.h"
 
@@ -869,6 +870,8 @@ void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> dr
                   const paint_target& target, const render::rect& cut, std::vector<float>& depth) {
     const bool laid =
         !gpu.lost() && gpu.draw_layer_over(target.width, target.height, cut, draws, target.rgba);
+    if (laid)
+        depth.clear(); // (the device kept its depths)
     if (!laid) {
         gpu.note_fault();
         // (The GPU could not draw the layer, lost or refusing: the frame's meshes are drawn in
@@ -1316,7 +1319,13 @@ public:
     void end() override {
         const auto cut = window_pixels(view_, target_);
         for (std::size_t s = 0; target_.layer && s < placed_.size(); ++s) {
-            if (placed_[s].empty())
+            // (The view's particles go with the last sample: once, over the finished layer.)
+            auto particles =
+                s + 1 == placed_.size()
+                    ? particle_marks(view_, target_,
+                                     std::min(view_.most_particles, software_particles))
+                    : std::vector<render::gpu_particle>{};
+            if (placed_[s].empty() && particles.empty())
                 continue;
             // The pass: each mesh painted and its lamps' glows added, in the order drawn, as they
             // are drawn at once.
@@ -1335,7 +1344,8 @@ public:
                  false,
                  {},
                  false,
-                 sample_named(s, placed_.size())});
+                 sample_named(s, placed_.size()),
+                 std::move(particles)});
         }
         placed_.clear();
         target_ = {};
@@ -1444,7 +1454,11 @@ public:
         light_by_sun();
         for (std::size_t s = 0; target_.rgba && s < samples_.size(); ++s) {
             auto& sample = samples_[s];
-            if (sample.placed.empty())
+            // (The view's particles go with the last sample: once, over the finished layer.)
+            auto particles = target_.layer && s + 1 == samples_.size()
+                                 ? particle_marks(view_, target_, view_.most_particles)
+                                 : std::vector<render::gpu_particle>{};
+            if (sample.placed.empty() && particles.empty())
                 continue;
             if (target_.layer) {
                 // The pass: its draws, laid over the layer as below when it is drawn.
@@ -1457,7 +1471,8 @@ public:
                                       layer_target(rgba, width, height, per_unit), self.scissor,
                                       depth);
                      },
-                     true, std::move(sample.glows), false, sample_named(s, samples_.size())});
+                     true, std::move(sample.glows), false, sample_named(s, samples_.size()),
+                     std::move(particles)});
             } else {
                 // (The layer is laid over the target straight from what the GPU read back.)
                 std::vector<float> depth;
