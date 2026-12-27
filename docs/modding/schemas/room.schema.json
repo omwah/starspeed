@@ -61,7 +61,7 @@
       }
     },
     "emitters": {
-      "description": "(Format 5.) Where particles leave from: dust in a beam of light, steam from a valve, drips. They are drawn in a pack with content/lighting.json, where the player's choice of lights and particles has them. At most 64, no two of one id.",
+      "description": "(Format 5.) Where particles leave from: dust in a beam of light, steam from a valve, drips. They are drawn in a pack with content/lighting.json, where the player's choice of lights and particles has them. At most 64, no two of one id, with 4 different depth lines ('baseline') at most.",
       "type": "array",
       "maxItems": 64,
       "items": {

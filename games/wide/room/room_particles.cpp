@@ -2,6 +2,7 @@
 #include "games/wide/room/room_particles.h"
 
 #include "games/wide/present/particles.h"
+#include "render/particles.h"
 
 #include <algorithm>
 #include <array>
@@ -19,12 +20,13 @@ using point = std::array<double, 2>;
 
 /// The most times as many particles as a kind gives that are ever drawn.
 constexpr double most_density = 4;
-/// The places tried for a particle inside a polygon before it is let go.
-constexpr std::uint32_t most_tries = 12;
+/// The most rows a polygon is cut into, and the most of its corners times its rows.
+constexpr int most_rows = 2048, most_crossings = 65536;
+/// After how many ticks the particles come round again (a year or so of play).
+constexpr std::int64_t round_again = std::int64_t{1} << 31;
 
-/// What each scattered number of a particle is for (`place` and the numbers after it: its places
-/// tried).
-enum use : std::uint32_t { rank, moment_of, turn, fast, large, gust, wander, pace, place };
+/// What each scattered number of a particle is for.
+enum use : std::uint32_t { rank, moment_of, turn, fast, large, gust, wander, pace, across, down };
 
 /// How far a speed of 1 takes a particle in `age` seconds, and how far a fall of 1 does.
 std::pair<double, double> travelled(double drag, double age) {
@@ -33,17 +35,6 @@ std::pair<double, double> travelled(double drag, double age) {
         return {age, age * age / 2};
     const double way = (1 - std::exp(-drag * age)) / drag;
     return {way, (age - way) / drag};
-}
-
-bool inside(const std::vector<std::pair<int, int>>& corners, const point& p) {
-    bool in = false;
-    for (std::size_t i = 0, j = corners.size() - 1; i < corners.size(); j = i++) {
-        const double ax = corners[i].first, ay = corners[i].second;
-        const double bx = corners[j].first, by = corners[j].second;
-        if ((ay > p[1]) != (by > p[1]) && p[0] < (bx - ax) * (p[1] - ay) / (by - ay) + ax)
-            in = !in;
-    }
-    return in;
 }
 
 /// The box an emitter's particles leave from: x, y, width and height.
@@ -64,17 +55,48 @@ std::array<double, 4> box_of(const emitter_record& e) {
             static_cast<double>(right - left), static_cast<double>(bottom - top)};
 }
 
-/// Where particle `k` leaves from (none: no place tried was inside the polygon).
-std::optional<point> left_from(const emitter_record& e, std::uint32_t number, std::int64_t k) {
-    const auto box = box_of(e);
-    const bool poly = e.area && e.area->what == area_record::kind::poly;
-    for (std::uint32_t n = 0; n < (poly ? most_tries : 1); ++n) {
-        const point p{box[0] + box[2] * present::scattered(number, k, place + 2 * n),
-                      box[1] + box[3] * present::scattered(number, k, place + 2 * n + 1)};
-        if (!poly || inside(e.area->points, {p[0] - e.x, p[1] - e.y}))
-            return p;
+/// The rows of the polygon `corners`, which lies from `box[1]` down over `box[3]` units (none: the
+/// polygon has no inside).
+std::vector<area_row> rows_of(const emitter_record& e, const std::array<double, 4>& box) {
+    std::vector<area_row> out;
+    const auto& corners = e.area->points;
+    const int rows =
+        std::clamp(static_cast<int>(box[3]), 1,
+                   std::clamp(most_crossings / static_cast<int>(corners.size()), 1, most_rows));
+    std::vector<double> crossed;
+    double upto = 0;
+    for (int row = 0; row < rows; ++row) {
+        const double y = box[1] - e.y + box[3] * (row + 0.5) / rows;
+        crossed.clear();
+        for (std::size_t i = 0, j = corners.size() - 1; i < corners.size(); j = i++) {
+            const double ax = corners[i].first, ay = corners[i].second;
+            const double bx = corners[j].first, by = corners[j].second;
+            if ((ay > y) != (by > y))
+                crossed.push_back((bx - ax) * (y - ay) / (by - ay) + ax);
+        }
+        std::ranges::sort(crossed);
+        for (std::size_t i = 0; i + 1 < crossed.size(); i += 2) {
+            if (crossed[i] >= crossed[i + 1])
+                continue;
+            upto += crossed[i + 1] - crossed[i];
+            out.push_back({static_cast<float>(e.y + y), static_cast<float>(e.x + crossed[i]),
+                           static_cast<float>(e.x + crossed[i + 1]), upto});
+        }
     }
-    return std::nullopt;
+    return out;
+}
+
+/// Where particle `k` leaves from.
+point left_from(const placed_emitter& e, const std::array<double, 4>& box, std::uint32_t number,
+                std::int64_t k) {
+    const double along = present::scattered(number, k, across);
+    if (e.rows.empty())
+        return {box[0] + box[2] * along, box[1] + box[3] * present::scattered(number, k, down)};
+    // (As likely from any part of the polygon: a long row has more of it than a short one.)
+    const double at = e.rows.back().upto * present::scattered(number, k, down);
+    const auto row = std::ranges::upper_bound(e.rows, at, {}, &area_row::upto);
+    const auto& one = row == e.rows.end() ? e.rows.back() : *row;
+    return {one.left + (one.right - one.left) * along, one.y};
 }
 
 /// The units a particle of the kind may be from where it left, at the most: to any side, and down
@@ -107,12 +129,19 @@ std::vector<emitter_group> groups_of(std::span<const emitter_record> emitters,
                          std::min<double>(space.height, box[1] + box[3] + about + down)};
         if (own.left >= own.right || own.top >= own.bottom)
             continue;
+        placed_emitter placed{e, {}};
+        if (e.area && e.area->what == area_record::kind::poly) {
+            placed.rows = rows_of(e, box);
+            if (placed.rows.empty()) // (a line, which nothing leaves from inside)
+                continue;
+        }
         const auto same = std::ranges::find(out, e.baseline, &emitter_group::baseline);
         if (same == out.end()) {
-            out.push_back({e.baseline, {e}, {}});
+            out.push_back({e.baseline, {}, {}});
+            out.back().emitters.push_back(std::move(placed));
             extents.push_back(own);
         } else {
-            same->emitters.push_back(e);
+            same->emitters.push_back(std::move(placed));
             auto& all = extents[static_cast<std::size_t>(same - out.begin())];
             all = {std::min(all.left, own.left), std::min(all.top, own.top),
                    std::max(all.right, own.right), std::max(all.bottom, own.bottom)};
@@ -138,7 +167,7 @@ double density_held(std::span<const emitter_group> groups, const supply::particl
     double count = 0, covered = 0;
     for (const auto& group : groups)
         for (const auto& e : group.emitters) {
-            const auto& kind = effects.at(e.effect);
+            const auto& kind = effects.at(e.of.effect);
             const double alive = density * kind.rate * kind.life;
             const double wide = kind.size[0] + kind.size[1]; // (its width, halfway)
             count += alive;
@@ -160,9 +189,11 @@ std::vector<render::gpu_particle> marks_of(const emitter_group& group,
                                            std::int64_t tick, int ticks_per_second, double density,
                                            int per_unit) {
     std::vector<render::gpu_particle> out;
-    const double now = static_cast<double>(tick);
+    const double now = static_cast<double>((tick % round_again + round_again) % round_again);
     const double share = std::clamp(density, 0.0, most_density) / most_density;
-    for (const auto& e : group.emitters) {
+    for (const auto& placed : group.emitters) {
+        const auto& e = placed.of;
+        const auto box = box_of(e);
         const auto& kind = effects.at(e.effect);
         const auto number = present::scatter_number(e.id);
         // Particles might leave every `apart` ticks: each does whose own number is under `share`.
@@ -185,16 +216,14 @@ std::vector<render::gpu_particle> marks_of(const emitter_group& group,
                                                          left * kind.gusts / ticks_per_second)),
                                                      gust) >= 1.0 / 3)
                 continue;
-            const auto from = left_from(e, number, k);
-            if (!from)
-                continue;
+            const auto from = left_from(placed, box, number, k);
             const double age = (now - left) / ticks_per_second;
             const double way =
                 ahead + (2 * number_for(turn) - 1) * kind.spread * std::numbers::pi / 180;
             const double speed = kind.speed[0] + (kind.speed[1] - kind.speed[0]) * number_for(fast);
             const auto [gone, fallen] = travelled(kind.drag, age);
-            point at{(*from)[0] + std::cos(way) * speed * gone,
-                     (*from)[1] + std::sin(way) * speed * gone + kind.fall * fallen};
+            point at{from[0] + std::cos(way) * speed * gone,
+                     from[1] + std::sin(way) * speed * gone + kind.fall * fallen};
             if (kind.sway > 0) {
                 // (Across, and half as far up and down: a turn or so in its life, from where it
                 // left.)
@@ -212,7 +241,7 @@ std::vector<render::gpu_particle> marks_of(const emitter_group& group,
                 const point going{std::cos(way) * speed * slowed,
                                   std::sin(way) * speed * slowed + kind.fall * gone};
                 const double fastness = std::hypot(going[0], going[1]);
-                const double come = std::hypot(at[0] - (*from)[0], at[1] - (*from)[1]);
+                const double come = std::hypot(at[0] - from[0], at[1] - from[1]);
                 if (fastness > 0)
                     for (std::size_t c = 0; c < 2; ++c)
                         tail[c] -= going[c] / fastness * std::min<double>(kind.length, come);
@@ -244,6 +273,21 @@ std::vector<render::gpu_particle> marks_of(const emitter_group& group,
     return out;
 }
 
+render::rect trimmed(const render::rect& reach, int per_unit,
+                     std::vector<render::gpu_particle>& marks) {
+    const auto on = render::particles_box(marks, {0, 0, reach.w * per_unit, reach.h * per_unit});
+    if (on.w <= 0 || on.h <= 0)
+        return {reach.x, reach.y, 0, 0};
+    const int left = on.x / per_unit, top = on.y / per_unit;
+    const int right = (on.x + on.w + per_unit - 1) / per_unit,
+              bottom = (on.y + on.h + per_unit - 1) / per_unit;
+    for (auto& mark : marks)
+        for (auto* end : {&mark.from, &mark.to})
+            (*end)[0] -= static_cast<float>(left * per_unit),
+                (*end)[1] -= static_cast<float>(top * per_unit);
+    return {reach.x + left, reach.y + top, right - left, bottom - top};
+}
+
 void put_marks(render::mesh_layer& layer, const render::rect& reach, int per_unit,
                std::vector<render::gpu_particle> marks) {
     layer.start(reach.w * per_unit, reach.h * per_unit);
@@ -251,10 +295,8 @@ void put_marks(render::mesh_layer& layer, const render::rect& reach, int per_uni
     pass.scissor = {0, 0, layer.width(), layer.height()};
     pass.on_gpu = true;
     pass.particles = std::move(marks);
-    // (No mesh is drawn, so the depths left are those of nothing: none of the particles is hidden.)
-    pass.paint = [](const render::mesh_layer::pass&, std::uint8_t*, int width, int height,
-                    std::vector<float>& depth) {
-        depth.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0.0f);
+    pass.particles_alone = true;
+    pass.paint = [](const render::mesh_layer::pass&, std::uint8_t*, int, int, std::vector<float>&) {
     };
     layer.add(std::move(pass));
 }

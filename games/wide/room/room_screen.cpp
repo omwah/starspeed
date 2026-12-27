@@ -1079,11 +1079,17 @@ void screen::draw_particles(render::renderer& r, const emitter_group& group,
     auto marks = marks_of(group, assets_.lighting->effects, assets_.room->tick(), ticks_per_second,
                           amount.density, amount.per_unit);
     particles_drawn_ += marks.size();
-    // (Put in though it is empty at this tick, so that a graphics card is not sent what lies over
-    // it anew each time a drip begins or ends. A renderer keeps the last layer put in for the card
-    // to draw, and draws those before it at once: only the group in front is the card's.)
-    put_marks(particle_layer_, group.reach, amount.per_unit, std::move(marks));
-    r.place_layer({}, group.reach.x, group.reach.y, group.reach.w, group.reach.h, particle_layer_);
+    // (A renderer keeps the last layer put in for the card to draw, and draws those before it at
+    // once: only the group in front is the card's. That one is put in whole, and though it is empty
+    // at this tick, so that the card is not sent what lies over it anew each time a drip begins or
+    // ends. The processor draws no more of a picture than the particles are on.)
+    const bool the_cards =
+        !picture_only_ && &group == &emitters_.back() && assets_.presentation->meshes_on_gpu();
+    const auto on = the_cards ? group.reach : trimmed(group.reach, amount.per_unit, marks);
+    if (on.w <= 0 || on.h <= 0)
+        return;
+    put_marks(particle_layer_, on, amount.per_unit, std::move(marks));
+    r.place_layer({}, on.x, on.y, on.w, on.h, particle_layer_);
 }
 
 void screen::draw(ui::screen_context& ctx) {

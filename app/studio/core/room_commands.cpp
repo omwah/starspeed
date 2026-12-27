@@ -152,6 +152,8 @@ int format_needed(const json& set) {
         need = 3;
     if (set.contains("windows"))
         need = 4;
+    if (set.contains("emitters"))
+        need = 5;
     return need;
 }
 

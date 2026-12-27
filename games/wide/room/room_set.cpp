@@ -819,6 +819,20 @@ bool read_emitters(const json& doc, sequence::json_reader& in, room_set& out) {
             return in.fail(where,
                            "there is an emitter with the id " + in_quotes(one.id) + " already");
         out.emitters.push_back(std::move(one));
+        std::set<int> lines;
+        for (const auto& e : out.emitters)
+            if (e.baseline)
+                lines.insert(*e.baseline);
+        if (lines.size() > static_cast<std::size_t>(ceilings::emitter_lines))
+            return in.fail(where, "this 'baseline' is one depth line too many: the emitters of a "
+                                  "room may have " +
+                                      std::to_string(ceilings::emitter_lines) +
+                                      " different ones, because each is a picture of its own to "
+                                      "draw. Give it the 'baseline' of another emitter, for "
+                                      "example " +
+                                      std::to_string(*lines.begin()) +
+                                      ", or leave it out to have its particles in front of "
+                                      "everything");
     }
     return true;
 }

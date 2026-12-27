@@ -55,6 +55,7 @@ constexpr int windows = 64;  ///< windows of a room
 constexpr int window_side = 4096;
 constexpr long long window_area = 16LL << 20;
 constexpr int emitters = 64;        ///< emitters of a room
+constexpr int emitter_lines = 4;    ///< depth lines its emitters may have between them
 constexpr int window_eye = 1 << 20; ///< units an eye may be from the middle of what it is on
 /// The bytes of what a saved game keeps of a room (its name, arguments and state, as JSON).
 constexpr std::size_t saved_bytes = 1u << 20;

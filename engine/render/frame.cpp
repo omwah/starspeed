@@ -99,15 +99,16 @@ void mesh_layer::paint_particles_of(const pass& p, const std::vector<float>& dep
                                     particle_picture& particles) const {
     // (A pass that left no depths, one a GPU drew and gave back alone, has its particles left out:
     // nothing would hide them.)
-    if (p.particles.empty() || depth.size() < picture_.pixels.size() / 4)
+    if (p.particles.empty() || (!p.particles_alone && depth.size() < picture_.pixels.size() / 4))
         return;
     const auto box = particles_box(p.particles, p.scissor);
     if (box.w <= 0)
         return;
     if (particles.rgba.size() != picture_.pixels.size())
         particles.rgba.assign(picture_.pixels.size(), 0);
-    paint_particles(p.particles, p.scissor, depth, particles.rgba.data(), picture_.width,
-                    picture_.height);
+    paint_particles(p.particles, p.scissor,
+                    p.particles_alone ? std::span<const float>() : std::span<const float>(depth),
+                    particles.rgba.data(), picture_.width, picture_.height);
     auto& all = particles.box;
     if (all.w <= 0) {
         all = box;

@@ -822,7 +822,8 @@ always had. One picture has as many particles as [a 3D scene's](lighting.md#part
 of the room gives off fewer. `particles` in `content/lighting.json` turns all of them up and down.
 
 A graphics card draws those in front by itself. Those at a depth line with others in front of them are drawn by the
-processor, which costs more: one depth line, or none, is best for slow machines.
+processor, which costs more: one depth line, or none, is best for slow machines. The emitters of a room may have 4
+different depth lines at most, besides those in front of everything.
 
 ## Drawing
 
@@ -966,7 +967,7 @@ its numbers' range; each is said as such where it is met:
 | the boxes about a room's walk-behinds (each cut from the backdrop once, as the room is entered) | 16777216 units all told |
 | windows of a room | 64 |
 | the box about a window's corners, and the view drawn for it (its height follows `high`) | 4096 units either way, and 16777216 units for all of a room's windows, each counted by the larger of the two |
-| emitters of a room | 64 |
+| emitters of a room, and the depth lines (`baseline`) they have between them | 64, 4 |
 | a window's `eye` | 1048576 units either way |
 | an actor's speed | 65536 units a second |
 | entries of a room's set file | 256 |

@@ -71,6 +71,9 @@ public:
         /// order, each hidden where this pass drew something nearer: of a layer of several
         /// samples, given with the pass of one of them.
         std::vector<gpu_particle> particles{};
+        /// Whether it draws no mesh, only its particles: nothing hides them, and `paint` (which
+        /// does nothing) need not leave any depths.
+        bool particles_alone = false;
         bool in_sample(int s) const { return sample < 0 || sample == s; }
     };
     /// Draws the whole of a layer at once, its picture (of several samples, their mean) written to

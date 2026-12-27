@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <gtest/gtest.h>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -109,9 +110,13 @@ private:
 
 /// A sprite of one frame, 40 by 40 in the palette's entry 7, its origin in its middle.
 std::shared_ptr<const animation::sprite_sheet> block() {
+    std::string tags = R"("idle": {"from": 0, "to": 0})";
+    for (const auto tag : room::costume_needs)
+        tags += ", \"" + std::string(tag) + R"(": {"from": 0, "to": 0})";
     auto read = supply::read_sprite(
         R"({"format": 1, "sheet": "a.png", "frames": [{"cut": [0, 0, 40, 40], "origin": [20, 20],
-            "ticks": 1}], "tags": {"idle": {"from": 0, "to": 0}}})",
+            "ticks": 1}], "tags": {)" +
+            tags + "}}",
         "sprites/a.json",
         [](const std::string&) -> core::result<content::image> {
             content::image i;
@@ -126,7 +131,11 @@ std::shared_ptr<const animation::sprite_sheet> block() {
     return std::make_shared<const animation::sprite_sheet>(std::move(*read));
 }
 
-/// A room with a block standing at (160, 100), drawn in the order of 120, and one emitter.
+const std::string standing_block =
+    R"("objects": [{"id": "block", "sprite": "a", "at": [160, 100], "baseline": 120}])";
+
+/// A room with a block standing at (160, 100), drawn in the order of 120 (or with `things` in its
+/// place), and one emitter. Its backdrop is green.
 struct shown_room {
     card_or_none presentation;
     std::unique_ptr<render::renderer> renderer;
@@ -137,19 +146,22 @@ struct shown_room {
     ui::theme colours;
 
     shown_room(const std::string& emitter, settings::lights_choice choice, bool card,
-               int strength = 100)
+               int strength = 100, const std::string& things = standing_block)
         : presentation(card), renderer(presentation.make_renderer()) {
         const auto set = room::read_set(
-            R"({"format": 5, "space": [320, 200], "shape": "square", "objects": [
-                  {"id": "block", "sprite": "a", "at": [160, 100], "baseline": 120}],
-                "emitters": [)" +
-                emitter + "]}",
+            R"({"format": 5, "space": [320, 200], "shape": "square", "emitters": [)" + emitter +
+                "], " + things + "}",
             "rooms/test.json");
         EXPECT_TRUE(set) << (set ? "" : set.error().message);
         room::room_setup s;
         s.space = space;
         s.sprite = [sheet = block()](const std::string&)
             -> core::result<std::shared_ptr<const animation::sprite_sheet>> { return sheet; };
+        const auto backdrop = std::make_shared<content::image>();
+        backdrop->width = 320, backdrop->height = 200;
+        backdrop->pixels.assign(320 * 200, 7);
+        backdrop->pal.emplace();
+        backdrop->pal->colors[7] = {10, 200, 10};
         room::screen::assets a;
         a.room = std::make_unique<room::director>(std::move(s));
         EXPECT_TRUE(a.room->take_set(*set));
@@ -161,6 +173,7 @@ struct shown_room {
         a.lighting = std::make_shared<const supply::pack_lighting>(std::move(lighting));
         a.lights = std::make_shared<const settings::lights_choice>(choice);
         a.presentation = &presentation;
+        a.backdrop = backdrop;
         screen = std::make_unique<room::screen>(std::move(a));
     }
     content::image after(int ticks) {
@@ -414,4 +427,139 @@ TEST(room_particles, are_as_the_player_chose_and_change_nothing_of_the_room) {
     // And the pack's strength turns them down to nothing.
     shown_room still(dust, choice::medium, true, 0);
     EXPECT_EQ(still.after(100).pixels, bare.pixels);
+}
+
+TEST(room_particles, are_drawn_among_the_actors_and_walk_behinds_by_their_depth_line) {
+    using choice = settings::lights_choice;
+    const auto red = [](const std::array<int, 3>& c) { return c[0] > 200 && c[1] < 60; };
+    // An actor who stands at 110, and a cut of the backdrop whose line is 110, each about
+    // (160, 100); the wall of particles is wider than either.
+    for (const std::string things :
+         {R"("walkable": [{"outline": [[10, 90], [310, 90], [310, 190], [10, 190]]}],
+             "actors": [{"id": "captain", "costume": "a", "at": [160, 110], "player": true}])",
+          R"("walk_behinds": [{"poly": [[140, 80], [180, 80], [180, 120], [140, 120]],
+                               "baseline": 110}])"})
+        for (const bool card : {false, true})
+            for (const auto& [line, over] : {std::pair<std::string, bool>{"", true},
+                                             {R"(, "baseline": 111)", true},
+                                             {R"(, "baseline": 110)", true},
+                                             {R"(, "baseline": 109)", false}}) {
+                SCOPED_TRACE(things + line + (card ? " with a card" : ""));
+                shown_room r(R"({"id": "a", "effect": "wall", "at": [165, 100])" + line + "}",
+                             choice::medium, card, 100, things);
+                const auto picture = r.after(30);
+                EXPECT_EQ(red(pixel(picture, 170, 100)), over);
+                EXPECT_TRUE(red(pixel(picture, 188, 100))) << "beside it";
+            }
+}
+
+TEST(room_particles, words_are_over_the_particles) {
+    using choice = settings::lights_choice;
+    const std::string wall = R"({"id": "a", "effect": "wall", "at": [160, 60]})";
+    for (const bool card : {false, true}) {
+        SCOPED_TRACE(card ? "with a card" : "without one");
+        const auto spoken = [&](choice level) {
+            shown_room r(wall, level, card);
+            static_cast<void>(r.after(20));
+            room::line said;
+            said.at = std::pair{160, 70};
+            said.text = "Mind the steam.";
+            EXPECT_TRUE(r.screen->room().say(said));
+            return r.after(1);
+        };
+        const auto with = spoken(choice::medium), without = spoken(choice::off);
+        shown_room silent(wall, choice::medium, card);
+        const auto bare = silent.after(21);
+        // (Where the words' box is over the particles, it shows the same as over none.)
+        std::size_t of_the_box = 0, other = 0;
+        for (int y = 45; y < 70; ++y)
+            for (int x = 140; x < 180; ++x) {
+                const auto c = pixel(with, x, y), under = pixel(bare, x, y);
+                if (under[0] < 200 || c == under)
+                    continue;
+                ++of_the_box;
+                other += c != pixel(without, x, y);
+            }
+        EXPECT_GT(of_the_box, 50u);
+        EXPECT_EQ(other, 0u);
+    }
+}
+
+TEST(room_particles, a_fifth_depth_line_is_refused) {
+    const auto lines = [](int count) {
+        std::string out = "[";
+        for (int i = 0; i < 2 * count; ++i) // (two emitters to a line)
+            out += std::string(i ? ", " : "") + R"({"id": "e)" + std::to_string(i) +
+                   R"(", "effect": "dust", "at": [1, 2], "baseline": )" +
+                   std::to_string(50 + i / 2) + "}";
+        return room::read_set(set_with(out + "]"), "rooms/test.json");
+    };
+    EXPECT_TRUE(lines(4));
+    const auto read = lines(5);
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().message.find(
+                  "this 'baseline' is one depth line too many: the emitters of a room may have 4 "
+                  "different ones"),
+              std::string::npos)
+        << read.error().message;
+}
+
+TEST(room_particles, any_tick_a_saved_room_may_have_is_drawn) {
+    const std::string dust = R"({"id": "a", "effect": "dust", "at": [60, 40],
+                                 "area": {"box": [0, 0, 100, 80]}})";
+    for (const auto tick : {std::numeric_limits<std::int64_t>::max(),
+                            std::numeric_limits<std::int64_t>::min(), std::int64_t{-1}}) {
+        const auto there = marks(dust, tick);
+        EXPECT_NEAR(static_cast<double>(there.size()), 40, 20) << tick;
+        for (const auto& m : there)
+            EXPECT_LT(m.from[0], 160 + 35);
+    }
+}
+
+TEST(room_particles, a_thin_polygon_gives_as_many_as_a_wide_one) {
+    // A sliver across the room: hardly any place of the box about it is inside.
+    std::size_t seen = 0, wide = 0;
+    for (std::int64_t tick = 0; tick < 5600; tick += 280) {
+        for (const auto& m : marks(R"({"id": "a", "effect": "wall", "at": [0, 0],
+                                       "area": {"poly": [[0, 0], [300, 199], [299, 199]]}})",
+                                   tick)) {
+            EXPECT_NEAR(m.from[1], m.from[0] * 199 / 300, 1.5);
+            ++seen;
+        }
+        wide += marks(R"({"id": "a", "effect": "wall", "at": [0, 0],
+                          "area": {"box": [0, 0, 300, 199]}})",
+                      tick)
+                    .size();
+    }
+    EXPECT_EQ(seen, wide);
+    // One with no inside gives none.
+    EXPECT_TRUE(room::groups_of(emitters_of(R"([{"id": "a", "effect": "dust", "at": [9, 9],
+                                                "area": {"poly": [[0, 0], [9, 0], [4, 0]]}}])"),
+                                kinds(), space)
+                    .empty());
+}
+
+TEST(room_particles, the_processor_draws_no_more_than_they_are_on) {
+    const auto effects = kinds();
+    const auto groups = room::groups_of(
+        emitters_of(R"([{"id": "a", "effect": "drip", "at": [100, 10], "facing": [0, 1]},
+                        {"id": "b", "effect": "dust", "at": [300, 180]}])"),
+        effects, space);
+    ASSERT_EQ(groups.size(), 1u);
+    const auto whole = room::marks_of(groups[0], effects, 900, 70, 1, 2);
+    auto cut = whole;
+    const auto on = room::trimmed(groups[0].reach, 2, cut);
+    ASSERT_EQ(cut.size(), whole.size());
+    EXPECT_LT(on.w * on.h, groups[0].reach.w * groups[0].reach.h);
+    const auto drawn = [&](const render::rect& at, std::vector<render::gpu_particle> marks) {
+        render::two_plane_renderer r(2, space);
+        r.begin_frame(space);
+        render::mesh_layer layer;
+        room::put_marks(layer, at, 2, std::move(marks));
+        r.place_layer({}, at.x, at.y, at.w, at.h, layer);
+        return r.screen_image();
+    };
+    EXPECT_EQ(drawn(on, cut).pixels, drawn(groups[0].reach, whole).pixels);
+    std::vector<render::gpu_particle> none;
+    EXPECT_EQ(room::trimmed(groups[0].reach, 2, none).w, 0);
 }

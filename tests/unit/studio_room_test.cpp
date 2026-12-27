@@ -327,6 +327,41 @@ TEST(StudioRooms, MergingTakesWhatWasNotTouchedAndKeepsWhatWas) {
               before.at("rooms/bridge.json.base"));
 }
 
+TEST(StudioRooms, EmittersTheGeneratorAddsAreMergedAndRaiseTheFormat) {
+#ifdef _WIN32
+    GTEST_SKIP() << "the generator is run with python3";
+#endif
+    auto on = copy_of("merge_emitters", "games/long_ebb");
+    const fs::path set = on.pack.dir() / "rooms/bridge.json";
+    run(on, "room.take_over", {{"room", "bridge"}});
+    run(on, "save", json::object());
+    // (As though it had been taken over before its generator gave it emitters.)
+    auto before = json::parse(slurp(set));
+    ASSERT_EQ(before["format"], 5);
+    const auto emitters = before["emitters"];
+    for (const char* const name : {"rooms/bridge.json", "rooms/bridge.json.base"}) {
+        auto one = json::parse(slurp(on.pack.dir() / name));
+        one["format"] = 4;
+        one.erase("emitters");
+        write(on.pack.dir() / name, one.dump(2) + "\n");
+    }
+    generate(on.pack.dir());
+    const fs::path fresh = on.pack.dir() / "rooms/bridge.json.new";
+    auto now = json::parse(slurp(fresh));
+    now["made_print"] = std::string(64, 'a');
+    write(fresh, now.dump(2) + "\n");
+    run(on, "room.merge", {{"room", "bridge"}});
+    run(on, "save", json::object());
+    auto merged = json::parse(slurp(set));
+    EXPECT_EQ(merged["format"], 5);
+    EXPECT_EQ(merged["emitters"], emitters);
+    // And given by hand to a room that has none.
+    run(on, "room.take_over", {{"room", "tug_lock"}});
+    run(on, "room.set",
+        {{"room", "tug_lock"}, {"values", {{"emitters", json::parse(R"([{"id": "valve",
+                             "effect": "valve_steam", "at": [441, 572]}])")}}}});
+}
+
 TEST(StudioRooms, AGeneratedRoomChangedByHandIsKeptToo) {
 #ifdef _WIN32
     GTEST_SKIP() << "the generator is run with python3";
