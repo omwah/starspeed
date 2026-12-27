@@ -2,9 +2,11 @@
 
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/timeline_script.h"
+#include "studio/core/trial.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
+#include "studio/window/ship_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
@@ -171,6 +173,14 @@ void app::open_system(const std::string& name) {
     systems_->open(name);
 }
 
+void app::open_ships(const std::string& name) {
+    leave_scene();
+    space_ = workspace::ship;
+    if (!ships_)
+        ships_ = std::make_unique<ship_view>(*this, on_, renderer_);
+    ships_->open(name);
+}
+
 void app::room_changed() {
     can_undo_ = true;
     scene_stale_ = true;
@@ -328,6 +338,8 @@ void app::changed() {
             encounters_->open({});
         else if (space_ == workspace::system)
             systems_->open({});
+        else if (space_ == workspace::ship)
+            ships_->open({});
         else
             room_->open({});
         return;
@@ -374,6 +386,8 @@ void app::reload() {
         encounters_->forget_layout();
     if (systems_)
         systems_->forget_layout();
+    if (ships_)
+        ships_->forget_layout();
     changed();
 }
 
@@ -649,6 +663,8 @@ void app::frame() {
         encounters_->frame();
     } else if (space_ == workspace::system) {
         systems_->frame();
+    } else if (space_ == workspace::ship) {
+        ships_->frame();
     } else {
         if (scene_stale_)
             changed();
@@ -660,6 +676,9 @@ void app::frame() {
     }
     resources_->end_frame(ImGui::GetMainViewport()->WorkPos.y + top_height_);
     close_question();
+    if (on_.trials)
+        if (auto trouble = on_.trials->take_trouble())
+            tell(std::move(*trouble));
     video_.draw(on_.pack, on_.game, hint_, hint_bad_);
     first_frame_ = false;
     apply_size();

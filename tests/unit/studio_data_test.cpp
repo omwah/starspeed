@@ -1139,6 +1139,84 @@ TEST(StudioShips, TheShipIsShownWithWhatItsPartsComeTo) {
     EXPECT_EQ(courier["values"]["body"]["player_mass"]["value"], 512);
 }
 
+TEST(StudioShips, AllShipsAreComparedAsTheyFly) {
+    auto on = opened("starspeed_studio_ships_compare");
+    const json before = run(on, "ship.compare");
+    const json player = entry_of(before["ships"], "ship", "player");
+    // (24 units a metre, 8 speed units a unit a frame, 17.5 frames a second.)
+    EXPECT_EQ(player["top_speed"], 180);
+    EXPECT_EQ(player["metres_a_second"], 16.4);
+    EXPECT_EQ(player["seconds_to_top_speed"], 2.6);
+    const json hammer = entry_of(before["ships"], "ship", "hammer");
+    EXPECT_EQ(hammer["of"], "people");
+    EXPECT_EQ(hammer["people"], "orrow");
+    EXPECT_EQ(hammer["top_speed"], 240);
+    EXPECT_EQ(hammer["metres_a_second"], 21.9);
+    EXPECT_EQ(hammer["degrees_a_second"], 13.1);
+    EXPECT_EQ(entry_of(before["ships"], "ship", "gnat")["of"], "craft");
+    // A change held is in it, and the comparison changes nothing.
+    run(on, "fleet.set",
+        {{"people", "orrow"}, {"kind", "hammer"}, {"values", {{"top_speed", 60}}}});
+    EXPECT_EQ(entry_of(run(on, "ship.compare")["ships"], "ship", "hammer")["metres_a_second"],
+              10.9);
+    run(on, "undo");
+    EXPECT_EQ(run(on, "ship.compare"), before);
+}
+
+TEST(StudioShips, AFightThatCannotBeTriedIsRefusedInWords) {
+    auto on = opened("starspeed_studio_ships_try");
+    EXPECT_TRUE(has(refused(on, "ship.try", json::object()), "against=orrow size=full"));
+    EXPECT_TRUE(has(refused(on, "ship.try", {{"against", "nobody"}}), "nobody"));
+    EXPECT_TRUE(has(refused(on, "ship.try", {{"against", "warden"}}), "no ships that fight"));
+    EXPECT_TRUE(has(refused(on, "ship.try", {{"against", "orrow"}, {"size", 5}}), "from 1 to 4"));
+    EXPECT_TRUE(has(refused(on, "ship.try", {{"encounter", "nowhere"}}), "nowhere"));
+    EXPECT_FALSE(refused(on, "ship.try", {{"against", "orrow"}, {"encounter", "nowhere"}}).empty());
+}
+
+#ifndef _WIN32
+TEST(StudioShips, AFightIsTriedOnACopyThatGoesWhenTheGameEnds) {
+    auto on = opened("starspeed_studio_ships_tried");
+    const fs::path work = on.pack.dir().parent_path();
+    const auto game = [&](const std::string& ending) {
+        spill(work / "game", "#!/bin/sh\ncp \"$2/rules/fleet_ships.json\" '" + work.string() +
+                                 "/seen.json'\nprintf '%s\\n' \"$@\" > '" + work.string() +
+                                 "/told'\n" + ending + "\n");
+        fs::permissions(work / "game", fs::perms::owner_all);
+    };
+    on.game = work / "game";
+    const auto told = [&] {
+        std::vector<std::string> out;
+        std::ifstream in(work / "told");
+        for (std::string line; std::getline(in, line);)
+            out.push_back(line);
+        return out;
+    };
+    game("exit 0");
+    run(on, "fleet.set", {{"people", "orrow"}, {"kind", "hammer"}, {"values", {{"hull", 1234}}}});
+    run(on, "ship.try", {{"against", "orrow"}, {"size", "full"}});
+    auto args = told();
+    ASSERT_GE(args.size(), 4u);
+    EXPECT_EQ(args[2], "--fight");
+    EXPECT_TRUE(args[3].ends_with(":1")) << args[3];
+    EXPECT_FALSE(fs::exists(args[1])) << "the copy is left behind";
+    EXPECT_EQ(json::parse(slurp(work / "seen.json"))["peoples"]["orrow"]["ships"]["hammer"]["hull"],
+              1234);
+    EXPECT_NE(slurp(on.pack.dir() / "rules/fleet_ships.json"), slurp(work / "seen.json"));
+
+    run(on, "ship.try", {{"encounter", "last_copies"}});
+    args = told();
+    ASSERT_GE(args.size(), 4u);
+    EXPECT_EQ(args[2], "--encounter");
+    EXPECT_EQ(args[3], "last_copies");
+
+    // What a game that fails says is told.
+    game("echo 'no such thing'; exit 3");
+    const auto why = refused(on, "ship.try", {{"against", "orrow"}});
+    EXPECT_TRUE(has(why, "stopped because of an error")) << why;
+    EXPECT_TRUE(has(why, "no such thing")) << why;
+}
+#endif
+
 TEST(StudioShips, FleetsAreShownAsWrittenAndAsFlown) {
     auto on = opened("starspeed_studio_ships_fleets");
     const json list = run(on, "fleet.list")["peoples"];

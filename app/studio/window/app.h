@@ -36,12 +36,13 @@ inline constexpr double ticks_a_second = 70.0;
 
 class talk_view;
 class encounter_view;
+class ship_view;
 class system_view;
 class resource_panel;
 class particle_view;
 
 /// The kind of work the window shows.
-enum class workspace { scene, talk, room, encounter, system };
+enum class workspace { scene, talk, room, encounter, system, ship };
 
 /// A panel's name to Dear ImGui: its words, and an id that stays the same in every language.
 std::string panel(const char* which);
@@ -174,6 +175,8 @@ public:
     encounter_view* encounters() { return encounters_.get(); }
     /// The Systems view (null: not opened yet).
     system_view* systems() { return systems_.get(); }
+    /// The Ships view (null: not opened yet).
+    ship_view* ships() { return ships_.get(); }
     /// The Room view (null: not opened yet).
     room_view* rooms() { return room_.get(); }
     /// The browser of everything the pack has.
@@ -210,6 +213,10 @@ public:
     /// Turns to the Systems workspace, with the star system that files call `name` (empty: the one
     /// it showed, else the pack's first).
     void open_system(const std::string& name);
+
+    /// Turns to the Ships workspace, with the ship `name`: `player`, a craft's name, or a people's
+    /// kind of ship as `orrow/hammer` or alone (empty: the one it showed, else the player's).
+    void open_ships(const std::string& name);
 
     // ---- the interface's size ---------------------------------------------------------------
     /// The size the window starts at: the style is at `percent` already, `display` is the size of
@@ -402,6 +409,7 @@ private:
     std::unique_ptr<room_view> room_;
     std::unique_ptr<encounter_view> encounters_;
     std::unique_ptr<system_view> systems_;
+    std::unique_ptr<ship_view> ships_;
     texture picture_;
     std::unique_ptr<resource_panel> resources_;
     std::unique_ptr<particle_view> particles_;
@@ -442,7 +450,7 @@ private:
     std::filesystem::path size_kept_in_;
     std::array<ImVec2, 2> play_button_{};    ///< the corners of Play in the game, once drawn
     float top_height_ = 0, hint_height_ = 0; ///< as they were last drawn (0: not drawn yet)
-    std::array<ImGuiID, 5> dock_spaces_{};   ///< the workspaces' dockspaces, once drawn
+    std::array<ImGuiID, 6> dock_spaces_{};   ///< the workspaces' dockspaces, once drawn
 };
 
 } // namespace starspeed::studio

@@ -1,0 +1,209 @@
+#pragma once
+// The window's Ships workspace: the player's ship, the craft it launches and the ships of the
+// peoples it fights, each with its model and a form, all of them compared, the peoples' fleets
+// placed by the pointer, and a fight tried in the game. Every change is one of the `ship.`,
+// `craft.` and `fleet.` commands, and so one step of the history. What is shown is worked out from
+// one reading of the game after each change (studio/core/ship_facts.h).
+
+#include "studio/core/data_fields.h"
+#include "studio/core/held_game.h"
+#include "studio/core/ship_facts.h"
+
+#include <SDL3/SDL.h>
+#include <array>
+#include <imgui.h>
+#include <map>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::studio {
+
+class app;
+class layout_view;
+class resource_viewer;
+struct studio_session;
+
+class ship_view {
+public:
+    /// The panels in the middle, one over the other.
+    enum class tab { model, compare, fleets };
+
+    ship_view(app& owner, studio_session& on, SDL_Renderer* renderer);
+    ~ship_view();
+    ship_view(const ship_view&) = delete;
+    ship_view& operator=(const ship_view&) = delete;
+
+    /// Reads the pack again and shows the ship `name` (see `app::open_ships`). What was being
+    /// typed, dragged or chosen is dropped.
+    void open(const std::string& name);
+    /// Brings a panel of the middle to the front.
+    void show(tab which) { show_next_ = which; }
+    void frame();
+    /// Puts the panels in the space `space` of size `size`, where no arrangement is kept.
+    static void arrange(ImGuiID space, ImVec2 size);
+    /// Has the models loaded again (the pack's files have changed).
+    void forget_layout();
+
+    /// The ship shown, as `open` takes it.
+    std::string ship() const;
+    /// What it is called.
+    std::string shown_name() const;
+    /// Whether the fleets are what the middle shows.
+    bool showing_fleet() const { return fleet_seen_; }
+    /// Whether the ship shown or one of its weapons is drawn as the resource `id`.
+    bool has_model(const std::string& id) const;
+
+    /// Starts the fight chosen in the panel Try a fight, on a copy of the pack.
+    void try_it();
+    /// Why it cannot be started now, in a sentence (empty: it can).
+    std::string why_not_tried() const;
+    /// Chooses what `try_it` fights: a practice fight, or the encounter `encounter`.
+    void choose_fight(const std::string& people, int size);
+    void choose_fight(const std::string& encounter);
+
+    // ---- for tests -----------------------------------------------------------------------------
+    /// Where the row of a ship was last drawn in the list, or in the table that compares them.
+    std::optional<ImVec2> row_place(const std::string& ship, bool compared = false) const;
+    /// Where the field of a value was last drawn (none: it is not in sight).
+    std::optional<ImVec2> field_place(const std::string& value) const;
+    layout_view& layout() { return *layout_; }
+    /// The fleet shown, from 0, and the ship chosen in it, from 1 (-1: none).
+    std::size_t fleet() const { return fleet_; }
+    int in_fleet() const { return in_fleet_; }
+    void choose_in_fleet(int who) { in_fleet_ = who; }
+    void show_fleet(std::size_t fleet);
+    /// Sets one value of the ship shown, as its field does.
+    bool set(const std::string& value, nlohmann::ordered_json now);
+    /// Runs a command that changes the pack and reads the pack again. Its answer is kept, to be
+    /// told in the panel What changed; a refusal for the sake of saved games is asked about.
+    bool change(const std::string& command, const nlohmann::ordered_json& args);
+    /// Whether it is asked if a change that breaks saved games is to be made, and the answer.
+    bool asking() const { return question_.has_value(); }
+    void answer(bool make_it);
+
+private:
+    using json = nlohmann::ordered_json;
+    enum class of { player, craft, people };
+    /// A row of the list.
+    struct entry {
+        of what = of::player;
+        std::string people, name; ///< a people that has no ships to change has no name
+        std::string words, why;   ///< why it cannot be changed (empty: it can)
+        std::string key() const;
+        friend bool operator==(const entry& a, const entry& b) { return a.key() == b.key(); }
+    };
+    struct form_field {
+        std::string group;
+        named_value value;
+        std::optional<data_field> field;
+        std::string why; ///< why it cannot be changed (empty: it can)
+    };
+
+    // ship_view.cpp
+    void read();
+    void read_fields();
+    const entry* shown() const { return at_ < all_.size() ? &all_[at_] : nullptr; }
+    void choose(std::size_t at);
+    /// Drops what was being typed, dragged or chosen for the ship shown.
+    void let_go();
+    void list_panel();
+    void compare_panel();
+    void model_panel();
+    void changes_panel();
+    void try_panel();
+    void saves_question();
+    ImU32 ink_of(const entry& one) const;
+    /// Under which heading of the list it is: the player, the craft, or its people.
+    std::string whose(const entry& one) const;
+    /// The row of `ships_compared` that tells of the ship (null: none does).
+    const json* compared(const entry& one) const;
+    /// The model `number` of the list `set`, as the Browser calls it (empty: there is none).
+    std::string model_id(const std::string& set, int number) const;
+    std::string model_of(const entry& one) const;
+
+    // ship_form.cpp
+    void form_panel();
+    void in_a_fight();
+    void sockets();
+    void fields();
+    /// One value: what it is, what it may be and what it means. True where the pack was changed.
+    bool field(const form_field& one);
+    bool model_field(const form_field& one);
+
+    // ship_fleet.cpp
+    void fleet_panel();
+    void fleet_bar();
+    void fleet_keys();
+    void fleet_form();
+    void put_moved();
+    /// The ships of the fleet shown, as `fleet.show` tells them (none: an empty list).
+    json fleet_ships() const;
+    const json* people_shown() const;
+    int pace() const;
+    /// A place as the file has it, from one as it is flown.
+    std::array<int, 3> written(const std::array<long long, 3>& flown) const;
+    bool put_fleet(json ships, std::size_t fleet);
+    void add_ship(int across, int ahead);
+    void remove_ship();
+    void turn_ship(int who, const char* which, int angle);
+
+    app& owner_;
+    studio_session& on_;
+    SDL_Renderer* renderer_;
+
+    std::optional<held_game> game_;
+    std::string trouble_;
+    std::vector<entry> all_;
+    std::size_t at_ = 0;
+    json own_, craft_, compared_, peoples_; ///< as the commands tell them (null: refused)
+    std::map<std::string, json> fleets_;    ///< by the people's name, as `fleet.show` tells them
+    std::vector<form_field> fields_;        ///< of the ship shown
+    int reads_ = 0;                         ///< how often the pack was read
+    /// Counts the times the pack was read for another reason than a change made here. The fields
+    /// are named by it, so that none goes on being typed in or dragged after an undo.
+    int opened_ = 0;
+    std::optional<tab> show_next_;
+    bool first_ = true;  ///< not drawn yet
+    std::string listed_; ///< the ship the list last brought into sight
+    std::map<std::pair<std::string, bool>, ImVec2> rows_;
+    std::map<std::string, ImVec2> field_places_;
+    json told_; ///< what the last change did
+    bool show_changes_ = false;
+    /// A change that waits for a yes, as saved games would no longer load.
+    struct question {
+        std::string command;
+        json args;
+        std::string lacks;
+    };
+    std::optional<question> question_;
+
+    // the model
+    std::unique_ptr<resource_viewer> viewer_;
+    SDL_Texture* picture_ = nullptr;
+    int picture_width_ = 0, picture_height_ = 0;
+    std::string picture_of_, picture_trouble_;
+    double yaw_ = 215, down_ = 22, away_ = 1;
+
+    // the fleets
+    std::unique_ptr<layout_view> layout_;
+    std::string models_; ///< which models the kinds of ship had when the layout was loaded
+    std::string fleet_people_;
+    std::size_t fleet_ = 0;
+    int in_fleet_ = -1;
+    std::string new_kind_;
+    bool fleet_seen_ = false;
+    /// The ship chosen on its way to another place by the arrow keys, as it is flown.
+    std::optional<std::array<int, 3>> moved_;
+
+    // a fight to try
+    bool try_encounter_ = false;
+    std::string try_people_, try_name_;
+    int try_size_ = 1;
+    std::vector<std::string> encounters_;
+};
+
+} // namespace starspeed::studio

@@ -2,11 +2,11 @@
 
 #include "studio/core/json_edit.h"
 #include "studio/core/run_program.h"
+#include "studio/core/scratch.h"
 
 #include <charconv>
 #include <chrono>
 #include <fstream>
-#include <random>
 #include <system_error>
 #include <thread>
 
@@ -25,32 +25,6 @@ std::string utf8(const fs::path& path) {
     const auto text = path.u8string();
     return {text.begin(), text.end()};
 }
-
-/// A folder of its own for one command, taken away with all in it.
-class scratch {
-public:
-    scratch() {
-        std::random_device random;
-        std::error_code error;
-        for (int tries = 0; tries < 64 && dir_.empty(); ++tries) {
-            const fs::path at =
-                fs::temp_directory_path(error) / ("starspeed-studio-" + std::to_string(random()));
-            if (fs::create_directory(at, error))
-                dir_ = at;
-        }
-    }
-    ~scratch() {
-        std::error_code ignored;
-        if (!dir_.empty())
-            fs::remove_all(dir_, ignored);
-    }
-    scratch(const scratch&) = delete;
-    scratch& operator=(const scratch&) = delete;
-    const fs::path& dir() const { return dir_; }
-
-private:
-    fs::path dir_;
-};
 
 /// What every run of the game here is given: the pack (a copy with the changes held, where there
 /// are any), settings, saves and mods of its own so that the user's are not read, and one seed so

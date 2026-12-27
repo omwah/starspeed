@@ -56,6 +56,7 @@ constexpr std::string_view usage =
     "       starspeed-studio [options] <pack dir> window room=NAME [select=ID]\n"
     "       starspeed-studio [options] <pack dir> window encounter=NAME [select=player|ship:N]\n"
     "       starspeed-studio [options] <pack dir> window system=NAME\n"
+    "       starspeed-studio [options] <pack dir> window ship=player|CRAFT|PEOPLE/KIND\n"
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
     "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
     "height=N, lights=off, medium, high or no-card, and around=yes, which looks at the body\n"
@@ -168,6 +169,8 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.encounter = value;
         else if (key == "system")
             options.system = value;
+        else if (key == "ship")
+            options.ship = value;
         else if (key == "tick")
             options.tick = number;
         else if (key == "talk")
@@ -257,6 +260,7 @@ int main(int argc, char** argv) {
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
         if (on.author == "command line")
             on.author = "window";
+        on.stays = true;
         return window(on, args, at + 2);
 #else
         std::fputs("starspeed-studio: this copy was built without its window\n", stderr);

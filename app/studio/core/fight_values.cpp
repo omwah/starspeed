@@ -105,16 +105,23 @@ std::optional<int> number_in_game(const held_game& game, const named_value& valu
 
 } // namespace
 
-json value_shown(const held_game& game, const named_value& value) {
-    json out;
+std::optional<data_field> field_of(const held_game& game, const named_value& value) {
     const auto text = game.texts->find(value.file);
     const json doc =
         text == game.texts->end() ? json::object() : json::parse(text->second, nullptr, false);
-    const auto field = data_field_at(value.file, doc, value.at);
-    if (field) {
-        // (Left out of the file, it is what the game takes it for.)
-        const auto held = field->there ? std::nullopt : number_in_game(game, value);
-        out["value"] = field->there ? field->value : (held ? json(*held) : field->usual);
+    auto field = data_field_at(value.file, doc, value.at);
+    // (Left out of the file, it is what the game takes it for.)
+    if (field && !field->there) {
+        const auto held = number_in_game(game, value);
+        field->value = held ? json(*held) : field->usual;
+    }
+    return field;
+}
+
+json value_shown(const held_game& game, const named_value& value) {
+    json out;
+    if (const auto field = field_of(game, value)) {
+        out["value"] = field->value;
         out["there"] = field->there;
         if (!field->meaning.empty())
             out["meaning"] = field->meaning;

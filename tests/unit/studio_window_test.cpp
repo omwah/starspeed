@@ -18,6 +18,7 @@
 #include "studio/window/resource_panel.h"
 #include "studio/window/resource_picture.h"
 #include "studio/window/room_view.h"
+#include "studio/window/ship_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
 #include "studio/window/system_view.h"
@@ -233,13 +234,22 @@ TEST(StudioTimeline, TheCallsOfALogBecomeTracks) {
     EXPECT_EQ(read.tracks[4].items[0].end, 70); // the fade
 }
 
+/// A session on a fresh copy of a pack of the repository, which starts `game`.
+studio::studio_session on_pack(const fs::path& work, const std::string& pack,
+                               const fs::path& game) {
+    fs::copy(source / pack, work / "pack", fs::copy_options::recursive);
+    auto made = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    return {std::move(*made), game, "test"};
+}
+
 TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     const std::regex key(
         "\"(?!clip\\.(?:add|move_cut)\")((app|menu|workspace|button|transport|check|browser|"
         "preview|inspector|"
         "playlist|track|"
         "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets|"
-        "particles|systems|goods)\\.[a-z_]+"
+        "particles|systems|goods|ships)\\.[a-z_]+"
         "(?:\\.[a-z_]+)*)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
@@ -260,13 +270,37 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
           "playlist",       "talks",          "graph",           "words",
           "call",           "line",           "things",          "room",
           "room_inspector", "systems",        "chart",           "goods",
-          "system_bodies",  "system_changes", "system_mentions", "system_inspector"})
+          "system_bodies",  "system_changes", "system_mentions", "system_inspector",
+          "ships",          "ship_model",     "ship_compare",    "fleets",
+          "ship_changes",   "try_fight",      "ship_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
     for (const char* strength : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"})
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
     EXPECT_TRUE(studio::has_words("clip.particles"));
     for (const char* fact : {"surveyed", "visited", "taken"})
         EXPECT_TRUE(studio::has_words(std::string("systems.begins.") + fact)) << fact;
+    for (const char* column :
+         {"ship", "whose", "takes", "radius", "mass", "speed", "seconds", "turns", "weapons"})
+        EXPECT_TRUE(studio::has_words(std::string("ships.column.") + column)) << column;
+    for (const char* group : {"weapon", "flight", "turning", "weight", "looks", "launch"})
+        EXPECT_TRUE(studio::has_words(std::string("ships.group.") + group)) << group;
+    for (const char* pack : {"games/long_ebb", "packs/examples/small-flight"}) {
+        auto on = on_pack(fresh("studio_words_ship"), pack, STARSPEED_LAUNCHER);
+        const auto ship = studio::run_command(on, "ship.show", json::object());
+        ASSERT_TRUE(ship) << ship.error().message;
+        for (const auto& [group, values] : (*ship)["values"].items()) {
+            auto key = "ships.group." + group;
+            std::ranges::replace(key, ' ', '_');
+            EXPECT_TRUE(studio::has_words(key)) << key;
+        }
+    }
+    for (const char* sum : {"power", "shield_front", "shield_back", "radar_percent",
+                            "drive_parts_working", "fuel_for_a_whole_leg"})
+        EXPECT_TRUE(studio::has_words(std::string("ships.comes_to.") + sum)) << sum;
+    for (const char* unit :
+         {"units", "speed", "speed_a_frame", "fine", "frames", "ticks", "percent", "thousandths",
+          "mass_thousandths", "angle", "turn_rate", "points"})
+        EXPECT_TRUE(studio::has_words(std::string("ships.unit.") + unit)) << unit;
 }
 
 TEST(StudioWords, AKeyALanguageHasNotIsShownInEnglish) {
@@ -1459,17 +1493,18 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
                 settle(window);
                 EXPECT_EQ(cut_off(), "") << "systems, tab " << static_cast<int>(tab);
             }
+            for (const char* const ship : {"player", "gnat", "orrow/hammer"}) {
+                window.panels->open_ships(ship);
+                for (const auto tab :
+                     {studio::ship_view::tab::model, studio::ship_view::tab::compare,
+                      studio::ship_view::tab::fleets}) {
+                    window.panels->ships()->show(tab);
+                    settle(window);
+                    EXPECT_EQ(cut_off(), "") << ship << ", tab " << static_cast<int>(tab);
+                }
+            }
         }
     }
-}
-
-/// A session on a fresh copy of a pack of the repository, which starts `game`.
-studio::studio_session on_pack(const fs::path& work, const std::string& pack,
-                               const fs::path& game) {
-    fs::copy(source / pack, work / "pack", fs::copy_options::recursive);
-    auto made = studio::project::open(work / "pack", work / "state");
-    EXPECT_TRUE(made) << made.error().message;
-    return {std::move(*made), game, "test"};
 }
 
 std::vector<std::string> talks_of(studio::studio_session& on) {
@@ -3126,4 +3161,415 @@ TEST(StudioSystemsWindow, IsPicturedForApproval) {
     shown.layout().lock(false);
     shown.layout().set_mode(studio::layout_view::mode::both);
     window.save(out / "9_sun_and_worlds.png");
+}
+
+// ---- the Ships workspace ------------------------------------------------------------------------
+
+using ship_tab = studio::ship_view::tab;
+
+json value_of(studio::studio_session& on, const std::string& people, const std::string& kind,
+              const std::string& value) {
+    return answer(on, "fleet.show", {{"people", people}})["ships"][kind][value];
+}
+
+json small_fleet(studio::studio_session& on, const std::string& people) {
+    return answer(on, "fleet.show", {{"people", people}})["fleets"][0]["ships"];
+}
+
+/// How many changes are held that can be undone.
+int steps_back(studio::studio_session& on) {
+    int count = 0;
+    while (studio::run_command(on, "undo", json::object()))
+        ++count;
+    return count;
+}
+
+/// Opens a people's small fleet on the flat maps, with the panel in front.
+studio::ship_view& at_the_fleet(panels_alone& window, const std::string& ship) {
+    window.panels->open_ships(ship);
+    auto& shown = *window.panels->ships();
+    shown.show(ship_tab::fleets);
+    shown.layout().set_mode(studio::layout_view::mode::maps);
+    settle(window);
+    EXPECT_TRUE(shown.showing_fleet());
+    return shown;
+}
+
+ImVec2 ship_at(panels_alone& window, grip what, int who) {
+    settle(window);
+    const auto at = window.panels->ships()->layout().handle(what, who, true);
+    EXPECT_TRUE(at) << "no handle for ship " << who;
+    return at.value_or(ImVec2(0, 0));
+}
+
+TEST(StudioShipsWindow, AShipIsChosenInTheListWithTheArrowKeysAndInTheTable) {
+    auto on = laid_out("studio_ships_choose");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_ships("player");
+    auto& shown = *window.panels->ships();
+    settle(window);
+    const auto row = shown.row_place("craft/gnat");
+    ASSERT_TRUE(row);
+    window.rest();
+    window.click(row->x, row->y);
+    EXPECT_EQ(shown.ship(), "craft/gnat");
+    type_key(window, ImGuiKey_UpArrow);
+    EXPECT_EQ(shown.ship(), "craft/maul");
+    type_key(window, ImGuiKey_DownArrow);
+    type_key(window, ImGuiKey_DownArrow);
+    EXPECT_EQ(shown.ship(), "craft/hornet");
+
+    shown.show(ship_tab::compare);
+    settle(window);
+    const auto compared = shown.row_place("orrow/spark", true);
+    ASSERT_TRUE(compared);
+    window.rest();
+    window.click(compared->x, compared->y);
+    EXPECT_EQ(shown.ship(), "orrow/spark");
+    type_key(window, ImGuiKey_UpArrow);
+    EXPECT_EQ(shown.ship(), "orrow/hammer");
+
+    // A people without ships of its own is in the list, and has a reason in place of a form.
+    window.panels->open_ships("player");
+    settle(window);
+    EXPECT_FALSE(shown.field_place("hull"));
+    EXPECT_EQ(steps_back(on), 4); // (the encounter made for the test, and nothing else)
+}
+
+TEST(StudioShipsWindow, AValueDraggedInItsFieldIsOneChangeOfThatShipAlone) {
+    auto on = laid_out("studio_ships_field");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_ships("orrow/hammer");
+    auto& shown = *window.panels->ships();
+    settle(window);
+    const json was = value_of(on, "orrow", "hammer", "hull");
+    const json other = value_of(on, "orrow", "spark", "hull");
+    const auto at = shown.field_place("hull");
+    ASSERT_TRUE(at);
+    window.rest();
+    window.drag(*at, ImVec2(at->x + 40, at->y));
+    settle(window);
+    const json now = value_of(on, "orrow", "hammer", "hull");
+    EXPECT_GT(now, was);
+    EXPECT_EQ(value_of(on, "orrow", "spark", "hull"), other);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(value_of(on, "orrow", "hammer", "hull"), was);
+    EXPECT_EQ(shown.ship(), "orrow/hammer");
+}
+
+TEST(StudioShipsWindow, WhatIsBeingTypedNeverLandsOnAnotherShip) {
+    for (const std::string way : {"click", "open", "undo"}) {
+        SCOPED_TRACE(way);
+        auto on = laid_out("studio_ships_typed_" + way);
+        answer(on, "fleet.set",
+               {{"people", "orrow"}, {"kind", "hammer"}, {"values", {{"mass", 3000}}}});
+        panels_alone window(on, 1600, 900);
+        window.panels->open_ships("orrow/hammer");
+        auto& shown = *window.panels->ships();
+        settle(window);
+        const json hammer = value_of(on, "orrow", "hammer", "hull");
+        const json spark = value_of(on, "orrow", "spark", "hull");
+        const auto at = shown.field_place("hull");
+        ASSERT_TRUE(at);
+        // Ctrl and a click: the number is typed.
+        window.rest();
+        ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, true);
+        window.click(at->x, at->y);
+        ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, false);
+        window.frame();
+        ASSERT_TRUE(ImGui::GetIO().WantTextInput);
+        press(window, ImGuiKey_A);
+        ImGui::GetIO().AddInputCharactersUTF8("1234");
+        window.frame();
+        window.frame();
+        if (way == "click") {
+            const auto row = shown.row_place("orrow/spark");
+            ASSERT_TRUE(row);
+            window.rest();
+            window.click(row->x, row->y);
+        } else if (way == "open") {
+            window.panels->open_ships("orrow/spark");
+        } else {
+            window.panels->undo();
+        }
+        settle(window);
+        EXPECT_EQ(value_of(on, "orrow", "spark", "hull"), spark);
+        if (way == "click") {
+            // (Left by a click elsewhere, what was typed is taken for its own ship.)
+            EXPECT_EQ(shown.ship(), "orrow/spark");
+            EXPECT_EQ(value_of(on, "orrow", "hammer", "hull"), 1234);
+        } else {
+            EXPECT_EQ(value_of(on, "orrow", "hammer", "hull"), hammer);
+        }
+    }
+}
+
+TEST(StudioShipsWindow, AShipOfAFleetIsDraggedTurnedAddedAndTakenOut) {
+    auto on = laid_out("studio_ships_fleet");
+    panels_alone window(on, 1600, 900);
+    auto& shown = at_the_fleet(window, "orrow/spark");
+    const json was = small_fleet(on, "orrow");
+    ASSERT_EQ(was.size(), 2u);
+    auto at = ship_at(window, grip::move, 1);
+    window.rest();
+    window.drag(at, ImVec2(at.x + 30, at.y + 12));
+    json now = small_fleet(on, "orrow");
+    EXPECT_GT(now[0]["place"][0], was[0]["place"][0]);
+    EXPECT_LT(now[0]["place"][1], was[0]["place"][1]);
+    EXPECT_EQ(now[0]["place"][2], was[0]["place"][2]);
+    EXPECT_EQ(now[1], was[1]);
+    EXPECT_EQ(shown.in_fleet(), 1);
+    // (It is put where the pointer let go of it: the places shown are those flown.)
+    const auto there = ship_at(window, grip::move, 1);
+    EXPECT_NEAR(there.x, at.x + 30, 3);
+    EXPECT_NEAR(there.y, at.y + 12, 3);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(small_fleet(on, "orrow"), was);
+
+    // The player's ship is what places are measured from, and takes no hold.
+    shown.layout().fit();
+    settle(window);
+    EXPECT_FALSE(shown.layout().handle(grip::move, 0, true));
+
+    // Turned by the end of its line, and one more by a double click on an empty place.
+    at = ship_at(window, grip::move, 1);
+    window.rest();
+    window.click(at.x, at.y);
+    const auto knob = ship_at(window, grip::heading, 1);
+    window.drag(knob, ImVec2(at.x + 60, at.y));
+    now = small_fleet(on, "orrow");
+    EXPECT_NEAR(now[0]["heading"].get<int>(), 16384, 400) << "to starboard";
+    EXPECT_EQ(now[0]["place"], was[0]["place"]);
+    window.panels->undo();
+    settle(window);
+    const auto first = ship_at(window, grip::move, 1);
+    window.rest();
+    window.click(first.x + 40, first.y + 60);
+    window.click(first.x + 40, first.y + 60);
+    settle(window);
+    now = small_fleet(on, "orrow");
+    ASSERT_EQ(now.size(), 3u);
+    EXPECT_EQ(now[2]["kind"], "spark") << "it is one like the ship shown";
+    EXPECT_EQ(shown.in_fleet(), 3);
+    const auto added = ship_at(window, grip::move, 3);
+    EXPECT_NEAR(added.x, first.x + 40, 3);
+    EXPECT_NEAR(added.y, first.y + 60, 3);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(small_fleet(on, "orrow"), was);
+
+    // Taken out by a key, down to the last.
+    shown.choose_in_fleet(2);
+    window.rest();
+    at = ship_at(window, grip::move, 2);
+    window.click(at.x, at.y);
+    type_key(window, ImGuiKey_Delete);
+    settle(window);
+    EXPECT_EQ(small_fleet(on, "orrow").size(), 1u);
+    at = ship_at(window, grip::move, 1);
+    window.rest();
+    window.click(at.x, at.y);
+    type_key(window, ImGuiKey_Delete);
+    settle(window);
+    EXPECT_EQ(small_fleet(on, "orrow").size(), 1u);
+    EXPECT_NE(window.panels->hint().find("at least one ship"), std::string::npos);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(small_fleet(on, "orrow"), was);
+}
+
+TEST(StudioShipsWindow, ArrowKeysMoveAShipAsOneChangePutBeforeThePointerTakesAnother) {
+    auto on = laid_out("studio_ships_keys");
+    panels_alone window(on, 1600, 900);
+    auto& shown = at_the_fleet(window, "orrow/spark");
+    const json was = small_fleet(on, "orrow");
+    const auto first = ship_at(window, grip::move, 1);
+    window.rest();
+    window.click(first.x, first.y);
+    EXPECT_EQ(shown.in_fleet(), 1);
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddKeyEvent(ImGuiMod_Shift, true);
+    type_key(window, ImGuiKey_RightArrow);
+    type_key(window, ImGuiKey_RightArrow);
+    EXPECT_EQ(small_fleet(on, "orrow"), was) << "it moved before Shift was let go";
+    const auto second = shown.layout().handle(grip::move, 2, true);
+    ASSERT_TRUE(second);
+    window.click(second->x, second->y);
+    io.AddKeyEvent(ImGuiMod_Shift, false);
+    settle(window);
+    json now = small_fleet(on, "orrow");
+    EXPECT_EQ(now[0]["place_as_flown"][0].get<int>(), was[0]["place_as_flown"][0].get<int>() + 200);
+    EXPECT_EQ(now[1], was[1]);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(small_fleet(on, "orrow"), was);
+
+    // Escape gives a move up, and so does an undo in its midst.
+    const auto back = ship_at(window, grip::move, 1);
+    window.rest();
+    window.click(back.x, back.y);
+    io.AddKeyEvent(ImGuiMod_Shift, true);
+    type_key(window, ImGuiKey_PageUp);
+    type_key(window, ImGuiKey_Escape);
+    io.AddKeyEvent(ImGuiMod_Shift, false);
+    settle(window);
+    EXPECT_EQ(small_fleet(on, "orrow"), was);
+
+    // Another people chosen in the list ends the move for the ship it was of.
+    const json kites = small_fleet(on, "vellid");
+    io.AddKeyEvent(ImGuiMod_Shift, true);
+    type_key(window, ImGuiKey_RightArrow);
+    const auto row = shown.row_place("vellid/kite");
+    ASSERT_TRUE(row);
+    window.click(row->x, row->y);
+    io.AddKeyEvent(ImGuiMod_Shift, false);
+    settle(window);
+    EXPECT_EQ(shown.ship(), "vellid/kite");
+    EXPECT_EQ(small_fleet(on, "vellid"), kites);
+    now = small_fleet(on, "orrow");
+    EXPECT_EQ(now[0]["place_as_flown"][0].get<int>(), was[0]["place_as_flown"][0].get<int>() + 100);
+}
+
+TEST(StudioShipsWindow, AChangeThatBreaksSavedGamesIsAskedAboutFirst) {
+    auto on = laid_out("studio_ships_saves");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_ships("player");
+    auto& shown = *window.panels->ships();
+    settle(window);
+    EXPECT_TRUE(shown.set("player_mass", 600));
+    EXPECT_FALSE(shown.asking());
+    EXPECT_FALSE(shown.set("player_mass", 600)) << "the same value is no change";
+    settle(window);
+    EXPECT_FALSE(shown.set("player_mass", -5));
+    EXPECT_FALSE(shown.asking()) << "a value the game does not take is refused, not asked about";
+    EXPECT_FALSE(window.panels->hint().empty());
+
+    // (No value of the form does so in this pack, so another of the ship's file is given.)
+    const json args{{"file", "rules/ship.json"}, {"at", "refit_saved_ships"}, {"value", false}};
+    const auto refits = [&] {
+        return json::parse(on.pack.read("rules/ship.json")->value())["refit_saved_ships"];
+    };
+    EXPECT_FALSE(shown.change("data.set", args));
+    settle(window);
+    EXPECT_TRUE(shown.asking());
+    EXPECT_EQ(refits(), true);
+    type_key(window, ImGuiKey_Escape);
+    settle(window);
+    EXPECT_FALSE(shown.asking());
+    EXPECT_EQ(refits(), true);
+    EXPECT_FALSE(shown.change("data.set", args));
+    settle(window);
+    shown.answer(true);
+    settle(window);
+    EXPECT_FALSE(shown.asking());
+    EXPECT_EQ(refits(), false);
+
+    // (An undo in its midst takes the question away.)
+    window.panels->undo();
+    EXPECT_FALSE(shown.change("data.set", args));
+    EXPECT_TRUE(shown.asking());
+    window.panels->undo();
+    settle(window);
+    EXPECT_FALSE(shown.asking());
+}
+
+#ifndef _WIN32
+TEST(StudioShipsWindow, TryAFightStartsTheGameOnACopyWithTheChangesHeld) {
+    // (In the game's place, a script that keeps the copy's file and what it is started with, and
+    // stays until it is told to go.)
+    const auto work = fresh("studio_ships_try");
+    const auto game = work / "game", told = work / "told", go = work / "go";
+    std::ofstream(game) << "#!/bin/sh\ncp \"$2/rules/fleet_ships.json\" '" << work.string()
+                        << "/seen.json'\nprintf '%s\\n' \"$@\" > '" << told.string()
+                        << ".part'\nmv '" << told.string() << ".part' '" << told.string()
+                        << "'\nwhile [ ! -e '" << go.string() << "' ]; do sleep 0.02; done\n";
+    fs::permissions(game, fs::perms::owner_all);
+    auto on = on_pack(work, "games/long_ebb", game);
+    on.stays = true; // (as the window's own session does)
+    panels_alone window(on, 1600, 900);
+    window.panels->open_ships("orrow/hammer");
+    auto& shown = *window.panels->ships();
+    settle(window);
+    ASSERT_TRUE(shown.set("hull", 1234)) << window.panels->hint();
+    settle(window);
+    EXPECT_EQ(window.panels->why_not_played(), "") << "changes held need not be saved";
+    shown.choose_fight("orrow", 2);
+    const auto& [from, to] = window.panels->play_button();
+    window.rest();
+    window.click((from.x + to.x) / 2, (from.y + to.y) / 2);
+    const auto until = [&](const auto& holds) {
+        for (int i = 0; i < 500 && !holds(); ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        return holds();
+    };
+    ASSERT_TRUE(until([&] { return fs::exists(told); })) << window.panels->hint();
+    std::vector<std::string> args;
+    std::ifstream in(told);
+    for (std::string line; std::getline(in, line);)
+        args.push_back(line);
+    ASSERT_GE(args.size(), 4u);
+    EXPECT_EQ(args[0], "--data");
+    EXPECT_NE(args[1], on.pack.dir().string());
+    EXPECT_EQ(args[2], "--fight");
+    EXPECT_TRUE(args[3].ends_with(":1")) << args[3];
+    EXPECT_EQ(
+        json::parse(bytes_of(work / "seen.json"))["peoples"]["orrow"]["ships"]["hammer"]["hull"],
+        1234);
+    // (The pack itself is as it was: nothing was saved.)
+    EXPECT_NE(bytes_of(on.pack.dir() / "rules/fleet_ships.json"), bytes_of(work / "seen.json"));
+
+    // One at a time, which the button says.
+    settle(window);
+    EXPECT_NE(window.panels->why_not_played().find("still open"), std::string::npos);
+    std::ofstream(go) << "go";
+    EXPECT_TRUE(until([&] { return window.panels->why_not_played().empty(); }));
+    EXPECT_FALSE(fs::exists(args[1])) << "the copy is left behind";
+}
+#endif
+
+/// Pictures of the Ships workspace, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioShipsWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_ships_stills");
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    window.panels->open_ships("player");
+    auto& shown = *window.panels->ships();
+    settle(window);
+    window.save(out / "1_your_ship.png");
+    shown.open("orrow/hammer");
+    settle(window);
+    window.save(out / "2_an_enemy_ship.png");
+    shown.set("top_speed", 150);
+    settle(window);
+    window.save(out / "3_what_a_change_says.png");
+    shown.show(ship_tab::compare);
+    settle(window);
+    window.save(out / "4_all_ships_compared.png");
+    shown.open("craft/gnat");
+    shown.show(ship_tab::model);
+    settle(window);
+    window.save(out / "5_a_craft.png");
+    shown.open("sesh/skiff");
+    shown.show(ship_tab::fleets);
+    settle(window);
+    shown.show_fleet(1);
+    shown.choose_in_fleet(1);
+    settle(window);
+    shown.layout().set_mode(studio::layout_view::mode::both);
+    settle(window);
+    window.save(out / "6_a_full_fleet.png");
+    shown.choose_fight("last_copies");
+    ImGui::SetWindowFocus(studio::panel("try_fight").c_str());
+    settle(window);
+    window.save(out / "7_try_a_fight.png");
+    shown.change("data.set",
+                 {{"file", "rules/ship.json"}, {"at", "refit_saved_ships"}, {"value", false}});
+    settle(window);
+    window.save(out / "8_saved_games_asked_about.png");
 }

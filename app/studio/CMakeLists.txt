@@ -10,6 +10,7 @@ add_library(starspeed_studio_core STATIC
     core/data_commands.cpp core/system_commands.cpp core/system_list_commands.cpp
     core/system_mentions.cpp core/price_commands.cpp core/people_commands.cpp
     core/fight_values.cpp core/ship_commands.cpp core/fleet_commands.cpp
+    core/ship_tool_commands.cpp core/trial.cpp
     core/looks.cpp core/looks_edit.cpp core/light_commands.cpp core/particles.cpp core/particle_commands.cpp
     core/resources.cpp core/resource_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
@@ -82,7 +83,8 @@ if(TARGET starspeed::platform)
               window/particle_view.cpp window/path_model.cpp
               window/video_panel.cpp window/resource_panel.cpp
               window/layout_view.cpp window/layout_panel.cpp window/body_panel.cpp
-              window/system_view.cpp window/system_chart.cpp window/system_goods.cpp)
+              window/system_view.cpp window/system_chart.cpp window/system_goods.cpp
+              window/ship_view.cpp window/ship_form.cpp window/ship_fleet.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats

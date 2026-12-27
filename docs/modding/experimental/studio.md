@@ -64,6 +64,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `people.show`, `people.set`, `journey.show`, `journey.set` | the [peoples and whom a journey meets](#peoples-and-journeys) |
 | `ship.show`, `ship.set`, `ship.fit`, `craft.show`, `craft.set` | the [player's ship and the craft it launches](#the-players-ship) |
 | `fleet.list`, `fleet.show`, `fleet.set`, `fleet.set_ships` | the [ships of other peoples and their fleets](#other-ships-and-their-fleets) |
+| `ship.compare`, `ship.try` | all ships [side by side, and a fight](#comparing-ships-and-trying-a-fight) tried in the game |
 | `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
 | `particle.list`, `emitter.list` and the others | [particles](#particles): the kinds there are, and what gives them off on models and in rooms |
 | `data.fields`, `data.get`, `data.set` | [any value](#any-value-of-a-data-file) of a data file |
@@ -370,6 +371,27 @@ that start inside each other. Journeys meet only the first two fleets, small and
 a fight that asks for a larger one, such as a practice fight, and the answer says so. A fleet with more of a kind than the
 pack's script can set up is refused, and so is a model that is not in the list it is drawn from. Games already begun take
 these changes too, at their next fight.
+
+## Comparing ships and trying a fight
+
+| Command | What it does |
+|---|---|
+| `ship.compare` | the player's ship, its craft and every people's ships in one list, as they fly in a fight: the damage each takes, its radius, mass, top speed, seconds from rest to top speed, turning and weapons |
+| `ship.try against=P size=N` | starts the game in a practice fight against a people; `size` is `small`, `full` or a number from 1 to 4 |
+| `ship.try encounter=E` | starts the game in an encounter of the pack |
+
+```
+starspeed-studio my-pack ship.compare
+starspeed-studio my-pack ship.try against=raiders size=small
+```
+
+Speeds are given in the game's own units and in metres a second. A metre is 24 units, a speed of 8 is one unit a frame,
+and a fight has 17.5 frames a second. Pushes such as a ram's or a world's pull are not counted. A ship without
+`seconds_to_top_speed` does not fly by thrust.
+
+`ship.try` plays a temporary copy of the pack with the changes held, so nothing has to be saved first. The fight has saved
+games of its own, and the copy is deleted when the game is closed. On the command line the command waits until then. In a
+studio that stays open it answers at once, one fight can be open at a time, and closing the studio ends the game.
 
 ## Any value of a data file
 
@@ -685,10 +707,11 @@ starspeed-studio [options] my-pack window talk=NAME [state=NAME]
 starspeed-studio [options] my-pack window room=NAME [select=ID]
 starspeed-studio [options] my-pack window encounter=NAME [select=player|ship:N]
 starspeed-studio [options] my-pack window system=NAME
+starspeed-studio [options] my-pack window ship=player|CRAFT|PEOPLE/KIND
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
-runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters and star systems, chosen at the top; each keeps its
+runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters, star systems and ships, chosen at the top; each keeps its
 own arrangement of panels.
 
 The **Browser**, at the left, is the same in every workspace: [everything the pack has](#everything-a-pack-has).
@@ -813,6 +836,26 @@ the old and the new value and says whether games already begun take it. The [sys
   its number, and has the button that takes it out of new games. The button waits until nothing names the system. Where only numbers are
   left, tick that you have read those lines. A system taken out stays in the list, with **Bring it back**.
 
+**Ships** (at the top) has [your ship](#the-players-ship), the craft it launches and the [ships of the other
+peoples](#other-ships-and-their-fleets). Choose one in the list at the left, in the table, or with the up and down arrow
+keys. Every change is one step of the undo, and **What changed**, below, tells what it does.
+
+- The inspector begins with what the ship comes to in a fight, in metres and seconds. Below are its values in groups, each
+  with its unit, what it may be and what it usually is. Point at one to read what it means and which file it lies in. Drag a
+  number, or Ctrl-click it to type. A value the studio cannot change is grey, with the reason.
+- Your ship also has a choice for each socket: what a new game's ship has fitted there.
+- A model is chosen by name, in the Browser, or by dragging it from there onto the field.
+- **Model** shows the ship. Drag it or use the arrow keys to turn it.
+- **Compare** has all ships in one table, as they fly.
+- **Fleets** has the layout views of the Encounter workspace for the ships of a small and a full fleet, with your ship
+  where it is in every fight. Drag a ship to place it, and double-click or **Place a ship** to add one. The arrow keys choose a
+  ship. With Shift they move it by 100, Page Up and Page Down raise and lower it, and it is one change once Shift is let
+  go. Delete takes a ship out. The views show places at the [pace of the fights](fight-world.md#the-pace-of-a-fight), and
+  the inspector has the numbers of the file.
+- **Try a fight**, below, starts the game in a practice fight or an encounter, as **Play in the game** does here. It plays
+  [a temporary copy](#comparing-ships-and-trying-a-fight), so changes need not be saved first.
+- A change after which saved games would no longer load is asked about before it is made.
+
 There is no free view of a scene's stage, and bodies are moved with the mouse only by the paths of their movements.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
 Mono ([their licences](../../../app/studio/fonts/README.md)).
@@ -837,7 +880,8 @@ A picture made with `window shot=` is at 100% unless `scale=` says otherwise.
 `window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID`,
 `select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `scale=N`, `language=CODE`), with
 `talk=NAME [state=NAME]` the Talk workspace, with `room=NAME [select=ID]` the Room workspace, with
-`encounter=NAME [select=ship:N]` the Encounter workspace, and with `system=NAME` the Systems workspace.
+`encounter=NAME [select=ship:N]` the Encounter workspace, with
+`system=NAME` the Systems workspace, and with `ship=player`, a craft or `PEOPLE/KIND` the Ships workspace.
 
 ### Words
 

@@ -1,0 +1,49 @@
+#pragma once
+// What the commands of ships tell, worked out from a game already read: for the commands, and for
+// a window that shows several of them after one reading.
+
+#include "studio/core/fight_values.h"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace starspeed::studio {
+
+/// A value of a ship with the group it belongs to.
+struct grouped_value {
+    std::string group;
+    named_value value;
+};
+
+// ---- ship_commands.cpp -------------------------------------------------------------------------
+
+/// The answer of `ship.show`; refused where the ship is the original games'.
+core::result<nlohmann::ordered_json> player_ship_shown(const held_game& game);
+/// The answer of `craft.show`; refused likewise.
+core::result<nlohmann::ordered_json> craft_shown(const held_game& game);
+/// Every value `ship.set` changes, in the order they are shown.
+std::vector<grouped_value> player_ship_values(const held_game& game);
+/// Every value `craft.set` changes of the craft `index`, counted from 0.
+std::vector<named_value> craft_values_of(const held_game& game, std::size_t index);
+
+// ---- fleet_commands.cpp ------------------------------------------------------------------------
+
+/// The peoples as `fleet.list` tells them.
+nlohmann::ordered_json fleets_listed(const held_game& game);
+/// The answer of `fleet.show`.
+core::result<nlohmann::ordered_json> fleet_shown(const held_game& game,
+                                                 const nlohmann::ordered_json& people);
+/// Every value `fleet.set` changes of one kind of ship of a people that `fleets_listed` calls
+/// editable.
+std::vector<named_value> fleet_ship_values(const held_game& game, const std::string& people,
+                                           const std::string& kind);
+/// The list of models (`fleet.orrow`) a people's ships are drawn from; empty: it has none.
+std::string fleet_model_set(const held_game& game, const std::string& people);
+
+// ---- ship_tool_commands.cpp --------------------------------------------------------------------
+
+/// The answer of `ship.compare`.
+nlohmann::ordered_json ships_compared(const held_game& game);
+
+} // namespace starspeed::studio

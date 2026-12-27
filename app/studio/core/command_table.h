@@ -67,6 +67,9 @@ void add_ship_commands(std::vector<command>& all);
 /// Adds the commands of the ships of other peoples and of their fleets (fleet_commands.cpp).
 void add_fleet_commands(std::vector<command>& all);
 
+/// Adds the commands that compare the ships and try a fight (ship_tool_commands.cpp).
+void add_ship_tool_commands(std::vector<command>& all);
+
 /// Adds the commands of the values of any data file (data_commands.cpp).
 void add_data_commands(std::vector<command>& all);
 

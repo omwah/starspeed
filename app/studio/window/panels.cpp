@@ -3,6 +3,7 @@
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/resource_panel.h"
+#include "studio/window/ship_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
@@ -147,6 +148,9 @@ void app::menu_and_transport() {
         if (ImGui::MenuItem(tr("workspace.system").c_str(), nullptr, space_ == workspace::system) &&
             space_ != workspace::system)
             open_system({});
+        if (ImGui::MenuItem(tr("workspace.ship").c_str(), nullptr, space_ == workspace::ship) &&
+            space_ != workspace::ship)
+            open_ships({});
         std::string where = pack_name_;
         if (space_ == workspace::talk && !talk_->chosen().empty())
             where += "   dialog/" + talk_->chosen();
@@ -154,6 +158,8 @@ void app::menu_and_transport() {
             where += "   rooms/" + room_->room();
         else if (space_ == workspace::system && !systems_->shown_name().empty())
             where += "   " + systems_->shown_name();
+        else if (space_ == workspace::ship)
+            where += "   " + ships_->shown_name();
         else if (space_ == workspace::encounter && !encounters_->encounter().empty())
             where += "   encounters/" + encounters_->encounter();
         else if (space_ == workspace::scene && !scene_.empty())
@@ -330,6 +336,8 @@ void app::menu_and_transport() {
             encounters_->try_it();
         else if (space_ == workspace::talk)
             talk_->play_in_game();
+        else if (space_ == workspace::ship)
+            ships_->try_it();
         else
             play_in_game();
     }
@@ -373,6 +381,9 @@ std::string app::why_not_played() const {
         break;
     case workspace::system:
         return tr("play.a_system");
+    case workspace::ship:
+        // (On a copy with the changes held: nothing needs to be saved.)
+        return ships_->why_not_tried();
     default:
         if (scene_.empty())
             return tr("play.no_scene");
@@ -390,6 +401,8 @@ void app::hint_bar() {
                   : space_ == workspace::encounter ? "encounter.hint"
                   : space_ == workspace::system
                       ? (systems_->showing_bodies() ? "layout.system_hint" : "systems.hint")
+                  : space_ == workspace::ship
+                      ? (ships_->showing_fleet() ? "ships.fleet_hint" : "ships.hint")
                       : "hint.start");
     std::string command = last_command_;
     if (command.size() > 90)
@@ -466,8 +479,8 @@ void app::arrange_scene(ImGuiID space, ImVec2 size) {
 namespace {
 
 /// The dockspaces' names, in the order of `workspace`.
-constexpr const char* dock_names[] = {"dock_scene_2", "dock_talk_2", "dock_room_2",
-                                      "dock_encounter_2", "dock_system_2"};
+constexpr const char* dock_names[] = {"dock_scene_2",     "dock_talk_2",   "dock_room_2",
+                                      "dock_encounter_2", "dock_system_2", "dock_ship_2"};
 
 void widen(ImGuiDockNode* node, float by) {
     for (ImGuiDockNode* const child : node->ChildNodes)
@@ -504,7 +517,7 @@ void app::dock() {
     // (In the order of `workspace`.)
     const ImGuiID spaces[] = {ImGui::GetID(dock_names[0]), ImGui::GetID(dock_names[1]),
                               ImGui::GetID(dock_names[2]), ImGui::GetID(dock_names[3]),
-                              ImGui::GetID(dock_names[4])};
+                              ImGui::GetID(dock_names[4]), ImGui::GetID(dock_names[5])};
     std::ranges::copy(spaces, dock_spaces_.begin());
     const ImGuiID space = spaces[static_cast<int>(space_)];
     // (The other workspaces' arrangements are kept while they are not shown. One not made yet is
@@ -526,6 +539,8 @@ void app::dock() {
             encounter_view::arrange(space, size);
         else if (space_ == workspace::system)
             system_view::arrange(space, size);
+        else if (space_ == workspace::ship)
+            ship_view::arrange(space, size);
         else
             arrange_scene(space, size);
         ImGui::DockBuilderFinish(space);

@@ -8,6 +8,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -64,6 +65,10 @@ private:
               nlohmann::ordered_json now);
     void say_who_gets_it(const held_game& before);
 };
+
+/// What would keep saved games from loading, where `message` is the refusal of a change because of
+/// that, which `breaks_saves` lets through (none: it is another refusal).
+std::optional<std::string> saves_lost_by(const std::string& message);
 
 /// The arguments every command that changes data takes besides its own.
 std::vector<argument> with_data_arguments(std::vector<argument> takes);

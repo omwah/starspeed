@@ -210,6 +210,23 @@ void data_edit::say_who_gets_it(const held_game& before) {
     }
 }
 
+namespace {
+
+/// What a refusal for the sake of saved games says before and after what they would lack.
+constexpr const char* saves_lost_start = "games saved before it will no longer load (";
+constexpr const char* saves_lost_end = ". To make it all the same, give breaks_saves=true.";
+
+} // namespace
+
+std::optional<std::string> saves_lost_by(const std::string& message) {
+    const auto start = message.find(saves_lost_start);
+    const auto end = message.rfind(std::string(")") + saves_lost_end);
+    if (start == std::string::npos || end == std::string::npos)
+        return std::nullopt;
+    const auto from = start + std::string_view(saves_lost_start).size();
+    return from <= end ? std::optional(message.substr(from, end - from)) : std::nullopt;
+}
+
 core::result<json> data_edit::finish(const std::string& command, const json& args,
                                      const held_game& before, const told& more) {
     // (A value put back to what it was is no change.)
@@ -251,10 +268,10 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
         std::string told_lacks;
         for (const auto& one : lacks)
             told_lacks += (told_lacks.empty() ? "" : "; ") + one;
-        const std::string why = "games saved before it will no longer load (" + told_lacks + ")";
+        const std::string why = saves_lost_start + told_lacks + ")";
         if (!args.value("breaks_saves", false))
-            return refuse(why +
-                          ". To make it all the same, give breaks_saves=true. An AI agent must "
+            return refuse(why + saves_lost_end +
+                          " An AI agent must "
                           "ask the person whose pack it is first.");
         say("Games saved before this change no longer load.");
     }

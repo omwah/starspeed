@@ -6,6 +6,7 @@
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/particle_view.h"
+#include "studio/window/ship_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
@@ -225,6 +226,8 @@ std::string resource_panel::shown_here() const {
         return "room:" + (app_.room_ ? app_.room_->room() : std::string());
     case workspace::system:
         return "system:" + (app_.systems_ ? app_.systems_->system() : std::string());
+    case workspace::ship: // (a ship is no resource: `in_tab` asks its view)
+        return {};
     case workspace::encounter:
         break;
     }
@@ -233,8 +236,8 @@ std::string resource_panel::shown_here() const {
 
 std::string resource_panel::window_name(workspace which) {
     // (A window is docked in one place: each workspace has the panel under an id of its own.)
-    constexpr const char* ids[] = {"Browser", "Browser talk", "Browser room", "Browser encounter",
-                                   "Browser system"};
+    constexpr const char* ids[] = {"Browser",           "Browser talk",   "Browser room",
+                                   "Browser encounter", "Browser system", "Browser ship"};
     return tr("panel.browser") + "###" + ids[static_cast<int>(which)];
 }
 
@@ -256,6 +259,8 @@ bool resource_panel::in_tab(const resource& one) {
     case tab::here:
         break;
     }
+    if (app_.space_ == workspace::ship)
+        return app_.ships_ && app_.ships_->has_model(one.id());
     const auto found = uses().find(one.id());
     return found != uses().end() && has(found->second, shown_here());
 }

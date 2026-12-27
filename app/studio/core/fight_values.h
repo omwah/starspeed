@@ -6,6 +6,7 @@
 #include "games/common/combat/fight_shape.h"
 #include "games/common/combat/fight_world.h"
 #include "studio/core/data_edit.h"
+#include "studio/core/data_fields.h"
 
 #include <optional>
 #include <string>
@@ -28,6 +29,10 @@ nlohmann::ordered_json pace_shown(const held_game& game);
 struct named_value {
     std::string name, file, at;
 };
+
+/// The value with what it means and may be, and what the game has for it where the file does not
+/// give it; none where the file can have no such value.
+std::optional<data_field> field_of(const held_game& game, const named_value& value);
 
 /// The value as an answer shows it: what it is, what it means, what it may be, its file and place.
 nlohmann::ordered_json value_shown(const held_game& game, const named_value& value);

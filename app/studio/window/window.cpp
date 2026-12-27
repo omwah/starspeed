@@ -157,6 +157,8 @@ int run_window(studio_session& on, const window_options& options) {
             panels.open_encounter(options.encounter, options.select);
         if (!options.system.empty())
             panels.open_system(options.system);
+        if (!options.ship.empty())
+            panels.open_ships(options.ship);
         if (!language_trouble.empty())
             panels.tell(language_trouble);
         if (!size_trouble.empty())

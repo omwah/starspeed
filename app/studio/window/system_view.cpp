@@ -5,6 +5,7 @@
 #include "studio/window/app.h"
 #include "studio/window/body_panel.h"
 #include "studio/window/fields.h"
+#include "studio/window/form_parts.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
@@ -23,74 +24,6 @@ using json = nlohmann::ordered_json;
 namespace {
 
 constexpr int farthest = 32767; ///< of a system's place on the chart
-
-/// Words over as many lines as they need in what is in sight. (By itself `ImGui::TextWrapped` keeps
-/// to the widest a panel that scrolls both ways has been.)
-void wrapped(const std::string& words) {
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() +
-                           std::max(ImGui::GetContentRegionAvail().x, px(60)));
-    ImGui::TextUnformatted(words.c_str());
-    ImGui::PopTextWrapPos();
-}
-
-void coloured(ImU32 ink, const std::string& words) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ink);
-    wrapped(words);
-    ImGui::PopStyleColor();
-}
-
-void dim(const std::string& words) {
-    coloured(colour::dim, words);
-}
-
-/// A heading over a part of a panel, no wider than what is in sight: a panel that scrolls both
-/// ways would keep the width it once had for `ImGui::SeparatorText`.
-void heading(const std::string& words) {
-    ImGui::Dummy(px(0, 6));
-    const ImVec2 at = ImGui::GetCursorScreenPos();
-    const float end = at.x + ImGui::GetContentRegionAvail().x,
-                y = at.y + ImGui::GetTextLineHeight() / 2,
-                from = at.x + ImGui::CalcTextSize(words.c_str()).x + px(8);
-    ImGui::TextUnformatted(words.c_str());
-    if (from < end)
-        ImGui::GetWindowDrawList()->AddLine(ImVec2(from, y), ImVec2(end, y), colour::line, px(2));
-    ImGui::Dummy(px(0, 1));
-}
-
-/// The size of a row as wide as what is in sight, for the same reason.
-ImVec2 row_size() {
-    return {std::max(ImGui::GetContentRegionAvail().x, 1.0f), 0};
-}
-
-/// A label with room for a field after it, as the fields of fields.h have theirs.
-void label(const std::string& words) {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s", words.c_str());
-    const float wide = ImGui::CalcTextSize(words.c_str()).x + ImGui::GetStyle().ItemSpacing.x;
-    ImGui::SameLine(std::max(wide, std::min(px(150), ImGui::GetContentRegionAvail().x * .5f)));
-    ImGui::SetNextItemWidth(-1);
-}
-
-/// A choice among `choices` (each a value and its words); true where `now` is another after it.
-bool choice(const std::string& words, json& now,
-            const std::vector<std::pair<json, std::string>>& choices) {
-    label(words);
-    const auto found =
-        std::ranges::find_if(choices, [&](const auto& one) { return one.first == now; });
-    bool changed = false;
-    if (ImGui::BeginCombo(("##" + words).c_str(),
-                          found == choices.end() ? "" : found->second.c_str())) {
-        for (std::size_t i = 0; i < choices.size(); ++i)
-            if (ImGui::Selectable((choices[i].second + "##" + std::to_string(i)).c_str(),
-                                  choices[i].first == now) &&
-                choices[i].first != now) {
-                now = choices[i].first;
-                changed = true;
-            }
-        ImGui::EndCombo();
-    }
-    return changed;
-}
 
 /// The words for an empty, home or colony system, as the commands name them.
 const char* kind_of(const content::star_system& system) {
@@ -748,30 +681,7 @@ void system_view::changes_panel() {
         ImGui::End();
         return;
     }
-    for (const auto& one : told_.value("says", json::array()))
-        wrapped(one.get<std::string>());
-    const json still = told_.value("still_say", json::array());
-    if (!still.empty())
-        heading(tr("systems.still_say"));
-    for (const auto& one : still)
-        dim(tr("systems.mention", {one["file"].get<std::string>(), one["line"].dump(),
-                                   one["text"].get<std::string>()}));
-    if (const json tools = told_.value("run_again", json::array()); !tools.empty()) {
-        heading(tr("systems.run_again"));
-        for (const auto& one : tools)
-            dim(one.get<std::string>());
-    }
-    const json changes = told_.value("changes", json::array());
-    if (!changes.empty())
-        heading(tr("systems.changed_values"));
-    const auto words = [](const json& value) {
-        return value.is_null()     ? tr("systems.no_value")
-               : value.is_string() ? value.get<std::string>()
-                                   : one_line(value);
-    };
-    for (const auto& one : changes)
-        dim(tr("systems.changed", {one["file"].get<std::string>(), one["at"].get<std::string>(),
-                                   words(one["was"]), words(one["now"])}));
+    tell_changes(told_);
     ImGui::End();
 }
 

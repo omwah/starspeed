@@ -326,10 +326,12 @@ void layout_view::bar() {
     same_line_if_fits(button_width(tr("encounter.fit").c_str()), px(14));
     if (ImGui::Button(tr("encounter.fit").c_str()))
         fit();
-    same_line_if_fits(check_width(tr("layout.lock").c_str()));
-    ImGui::Checkbox(tr("layout.lock").c_str(), &locked_);
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", tr("layout.lock_tip").c_str());
+    if (!player_fixed_) {
+        same_line_if_fits(check_width(tr("layout.lock").c_str()));
+        ImGui::Checkbox(tr("layout.lock").c_str(), &locked_);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", tr("layout.lock_tip").c_str());
+    }
     if (now_ != mode::maps) {
         bool first = true;
         const auto button = [&](const char* key, view_from from) {
@@ -523,7 +525,7 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
                                             std::max(one.size * 1.6, 400.0)))
             d->AddLine(c, *tip, ink, px(2));
         // (A ship that stays where it is takes no hold from a world behind it.)
-        if (!ships_fixed_)
+        if (!ships_fixed_ && !(player_fixed_ && who == 0))
             // (`handle_at` takes a usual size's reach.)
             handle_at(grip::move, who, c, std::min(r, px(40)) / std::max(ui_scale(), 1.0f));
     }
@@ -727,8 +729,11 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
         }
         ImGui::EndCombo();
     }
-    same_line_if_fits(button_width(tr("layout.everything").c_str()));
-    const bool everything = ImGui::Button(tr("layout.everything").c_str());
+    bool everything = false;
+    if (!player_fixed_) {
+        same_line_if_fits(button_width(tr("layout.everything").c_str()));
+        everything = ImGui::Button(tr("layout.everything").c_str());
+    }
     if (m.free) {
         float t = static_cast<float>(m.plane.turn), l = static_cast<float>(m.plane.tilt);
         const float wide = std::max(px(60), (size.x - px(90)) / 2);
@@ -880,12 +885,12 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
         d->AddCircleFilled(tip, px(who == chosen && turns ? 5.0f : 2.5f), ink);
         words(d, ImVec2(c.x + r + px(4), c.y + px(2)), picked ? colour::cream : colour::dim,
               one.label);
-        if (number == 0) {
+        if (number == 0 && !(player_fixed_ && who == 0)) {
             marks_.push_back({grip::move, who, true, c});
             if (who == chosen && turns)
                 marks_.push_back({grip::heading, who, true, tip});
         }
-        if (ships_fixed_)
+        if (ships_fixed_ || (player_fixed_ && who == 0))
             continue;
         if (near_to(mouse, c, std::max(r, hit(9))))
             under = who, on_tip = false;
@@ -961,7 +966,7 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
     }
     if (let_go && mine) {
         if (grip_ == grip::box) {
-            for (std::size_t i = 0; i < shown.size(); ++i) {
+            for (std::size_t i = player_fixed_ ? 1 : 0; i < shown.size(); ++i) {
                 const ImVec2 c = screen(at_of(shown[i]));
                 if (c.x >= std::min(from_screen_.x, mouse.x) &&
                     c.x <= std::max(from_screen_.x, mouse.x) &&

@@ -1,0 +1,44 @@
+#pragma once
+// A fight tried in the game: played by a person, on a copy of the pack with the changes held, so
+// that nothing needs to be saved for it and nothing of it is kept.
+
+#include "studio/core/project.h"
+
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+
+namespace starspeed::studio {
+
+/// What to fight: an encounter of the pack, or a people in a practice fight.
+struct trial_of {
+    std::string encounter; ///< its file's name (empty: a practice fight)
+    int people = 0;        ///< the people's number
+    int size = 1;          ///< the fleet's size, from 1
+};
+
+class trials {
+public:
+    trials();
+    /// Ends the game that is still played.
+    ~trials();
+    trials(const trials&) = delete;
+    trials& operator=(const trials&) = delete;
+
+    /// Copies the pack as it is now and starts `game` on the copy, with saved games of its own
+    /// and the player's settings. Refused while the game of the last trial is still open.
+    core::result<void> start(const project& pack, const std::filesystem::path& game,
+                             const trial_of& what);
+    /// Waits until the game has ended.
+    core::result<void> wait();
+    bool playing() const;
+    /// Why the last game ended with an error; told once (none: it did not).
+    std::optional<std::string> take_trouble();
+
+private:
+    struct one;
+    std::unique_ptr<one> last_;
+};
+
+} // namespace starspeed::studio

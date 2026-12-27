@@ -72,6 +72,8 @@ public:
     void lock(bool locked) { locked_ = locked; }
     /// Keeps the ships where they are: only the sun and worlds are laid out.
     void fix_ships(bool fixed) { ships_fixed_ = fixed; }
+    /// Only ships are laid out, round the player's, which stays where it is.
+    void fix_player(bool fixed) { player_fixed_ = fixed; }
     /// Where the picture has the sun and worlds, where that is not where the pack's files put
     /// them; the game is loaded again where this has changed.
     void place_bodies(const games::supply::body_places& places);
@@ -129,7 +131,8 @@ private:
     std::optional<mode> mode_; ///< none: both where there is room, else the 3D view
     mode now_ = mode::space;
     layout::orbit orbit_;
-    bool seat_ = false, fit_space_ = true, locked_ = true, ships_fixed_ = false;
+    bool seat_ = false, fit_space_ = true, locked_ = true, ships_fixed_ = false,
+         player_fixed_ = false;
     games::supply::body_places places_;
     std::array<flat, 2> maps_;
 

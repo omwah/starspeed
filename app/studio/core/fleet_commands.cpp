@@ -9,6 +9,7 @@
 #include "studio/core/data_edit.h"
 #include "studio/core/fight_values.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/ship_facts.h"
 #include "studio/core/system_file.h"
 
 #include <algorithm>
@@ -160,19 +161,16 @@ json counted(const std::vector<fleet_start>& fleet) {
     return out;
 }
 
-result list_fleets(studio_session& on, const std::string&, const json&) {
-    const auto game = read_game(on.pack);
-    if (!game)
-        return std::unexpected(game.error());
+json fleets_told(const held_game& game) {
     json all = json::array();
-    for (const auto& traits : game->data().species_list) {
-        json one{{"people", traits.name}, {"called", people_words(*game, traits.number)}};
-        const auto found = game->data().fleet_ships.peoples.find(traits.name);
-        if (found == game->data().fleet_ships.peoples.end()) {
+    for (const auto& traits : game.data().species_list) {
+        json one{{"people", traits.name}, {"called", people_words(game, traits.number)}};
+        const auto found = game.data().fleet_ships.peoples.find(traits.name);
+        if (found == game.data().fleet_ships.peoples.end()) {
             one["editable"] = false;
-            one["why"] = traits.fight.empty() ? "The " + people_words(*game, traits.number) +
+            one["why"] = traits.fight.empty() ? "The " + people_words(game, traits.number) +
                                                     " have no ships that fight."
-                                              : not_in_file(*game, traits.number);
+                                              : not_in_file(game, traits.number);
         } else {
             one["editable"] = true;
             json kinds = json::array(), fleets = json::array();
@@ -185,28 +183,25 @@ result list_fleets(studio_session& on, const std::string&, const json&) {
         }
         all.push_back(std::move(one));
     }
-    return json{{"file", ships_file}, {"pace", pace_shown(*game)}, {"peoples", std::move(all)}};
+    return json{{"file", ships_file}, {"pace", pace_shown(game)}, {"peoples", std::move(all)}};
 }
 
-result show_fleet(studio_session& on, const std::string&, const json& args) {
-    const auto game = read_game(on.pack);
-    if (!game)
-        return std::unexpected(game.error());
-    const auto people = asked_for(*game, args["people"]);
+result fleet_told(const held_game& game, const json& name) {
+    const auto people = asked_for(game, name);
     if (!people)
         return std::unexpected(people.error());
     json ships = json::object(), fleets = json::array(), most = json::object();
     for (const auto& [kind, ship] : people->ships->ships)
-        ships[kind] = shown_ship(*game, *people->ships, ship);
+        ships[kind] = shown_ship(game, *people->ships, ship);
     for (std::size_t i = 0; i < people->ships->fleets.size(); ++i)
-        fleets.push_back(shown_fleet(*game, *people->ships, i));
-    for (const auto& kind : kinds_of_script(*game, people->number))
+        fleets.push_back(shown_fleet(game, *people->ships, i));
+    for (const auto& kind : kinds_of_script(game, people->number))
         if (kind.most > 0)
             most[kind.name] = kind.most;
     json out{{"people", people->name},
-             {"called", people_words(*game, people->number)},
+             {"called", people_words(game, people->number)},
              {"file", ships_file},
-             {"pace", pace_shown(*game)},
+             {"pace", pace_shown(game)},
              {"paced", people->ships->paced},
              {"ships", std::move(ships)},
              {"fleets", std::move(fleets)}};
@@ -222,6 +217,16 @@ result show_fleet(studio_session& on, const std::string&, const json& args) {
     if (people->ships->fleets.size() > journey_fleets)
         out["says"].push_back(journeys_words);
     return out;
+}
+
+result list_fleets(studio_session& on, const std::string&, const json&) {
+    const auto game = read_game(on.pack);
+    return game ? result(fleets_told(*game)) : result(std::unexpected(game.error()));
+}
+
+result show_fleet(studio_session& on, const std::string&, const json& args) {
+    const auto game = read_game(on.pack);
+    return game ? fleet_told(*game, args["people"]) : result(std::unexpected(game.error()));
 }
 
 /// The values of a ship and of its weapons that the file gives or may give, by plain name: `hull`,
@@ -530,6 +535,30 @@ result set_fleet_ships(studio_session& on, const std::string& command, const jso
 }
 
 } // namespace
+
+json fleets_listed(const held_game& game) {
+    return fleets_told(game);
+}
+result fleet_shown(const held_game& game, const json& people) {
+    return fleet_told(game, people);
+}
+std::vector<named_value> fleet_ship_values(const held_game& game, const std::string& people,
+                                           const std::string& kind) {
+    const auto asked = asked_for(game, people);
+    return asked && asked->ships->ships.contains(kind) ? values_of(*asked, kind)
+                                                       : std::vector<named_value>();
+}
+std::string fleet_model_set(const held_game& game, const std::string& people) {
+    for (const auto& one : game.data().species_list) {
+        if (one.name != people)
+            continue;
+        const auto& shown = one.presentation;
+        if (!shown.models_file.empty())
+            return "fleet." + shown.models_file;
+        return shown.fleet_files.empty() ? std::string() : "fleet." + shown.fleet_files.front();
+    }
+    return {};
+}
 
 void add_fleet_commands(std::vector<command>& all) {
     static const argument people{"people", type::text, true, "the people's name"};

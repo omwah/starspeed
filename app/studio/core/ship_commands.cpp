@@ -10,6 +10,7 @@
 #include "studio/core/data_fields.h"
 #include "studio/core/fight_values.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/ship_facts.h"
 
 #include <algorithm>
 #include <optional>
@@ -89,22 +90,17 @@ const std::vector<value_group>& groups() {
     return all;
 }
 
-/// The names of the values of rules/ship.json, whose places are deeper.
-struct ship_value {
-    named_value value;
-    const char* group;
-};
-
-std::vector<ship_value> ship_values(const held_game& game) {
-    std::vector<ship_value> out;
+/// The values of rules/ship.json, whose places are deeper.
+std::vector<grouped_value> ship_values(const held_game& game) {
+    std::vector<grouped_value> out;
     const auto& shape = game.data().ship;
     // (What the game's own rules read, by the names the file has.)
     for (const auto& [name, number] : shape.numbers)
-        out.push_back({{name, ship_file, "numbers/" + place_part(name)}, "parts"});
+        out.push_back({"parts", {name, ship_file, "numbers/" + place_part(name)}});
     if (shape.hull)
         for (const char* const name : {"points_per_percent", "low", "plating_percent"})
             out.push_back(
-                {{std::string("hull_") + name, ship_file, std::string("hull/") + name}, "hull"});
+                {"hull", {std::string("hull_") + name, ship_file, std::string("hull/") + name}});
     const auto& above = shape.above;
     for (const auto& [name, extra] :
          {std::pair{"gun_rate", &above.gun_rate}, std::pair{"drive", &above.drive},
@@ -112,21 +108,21 @@ std::vector<ship_value> ship_values(const held_game& game) {
           std::pair{"shield_back", &above.shield_back}})
         if (!extra->part.empty())
             for (const char* const part : {"above", "percent"})
-                out.push_back({{std::string("extra_") + name + "_" + part, ship_file,
-                                std::string("above_count/") + name + "/" + part},
-                               "extra parts"});
+                out.push_back({"extra parts",
+                               {std::string("extra_") + name + "_" + part, ship_file,
+                                std::string("above_count/") + name + "/" + part}});
     return out;
 }
 
-/// Every value of the player's ship by its plain name.
-std::vector<named_value> all_values(const held_game& game) {
-    std::vector<named_value> out;
-    for (const auto& one : ship_values(game))
-        out.push_back(one.value);
+/// Every value of the player's ship by its plain name, with its group.
+std::vector<grouped_value> all_values(const held_game& game) {
+    std::vector<grouped_value> out = ship_values(game);
+    const auto taken = out.size();
     for (const auto& group : groups())
         for (const char* const name : group.values)
-            if (std::ranges::find(out, name, &named_value::name) == out.end())
-                out.push_back({name, group.file, name});
+            if (std::ranges::none_of(out.begin(), out.begin() + static_cast<std::ptrdiff_t>(taken),
+                                     [&](const auto& one) { return one.value.name == name; }))
+                out.push_back({group.name, {name, group.file, name}});
     return out;
 }
 
@@ -238,34 +234,21 @@ const char* const no_ship_of_its_own =
     "The game has no rules/ship.json, so its ship is the original games', which the program holds "
     "and the studio does not change.";
 
-result show_ship(studio_session& on, const std::string&, const json&) {
-    const auto game = read_game(on.pack);
-    if (!game)
-        return std::unexpected(game.error());
-    if (!game->data().ship_layout)
+result ship_told(const held_game& game) {
+    if (!game.data().ship_layout)
         return refuse(no_ship_of_its_own);
     json values = json::object();
-    const auto add = [&](const std::string& group, const named_value& value) {
-        values[group][value.name] = value_shown(*game, value);
-    };
-    std::vector<std::string> taken;
-    for (const auto& one : ship_values(*game)) {
-        add(one.group, one.value);
-        taken.push_back(one.value.name);
-    }
-    for (const auto& group : groups())
-        for (const char* const name : group.values)
-            if (std::ranges::find(taken, name) == taken.end())
-                add(group.name, {name, group.file, name});
-    const auto& layout = *game->data().ship_layout;
+    for (const auto& one : all_values(game))
+        values[one.group][one.value.name] = value_shown(game, one.value);
+    const auto& layout = *game.data().ship_layout;
     json spares = json::object();
     for (std::size_t item = 0; item < layout.new_spares.size(); ++item)
         if (layout.new_spares[item] > 0)
             spares[layout.item_ids[item]] = layout.new_spares[item];
     json out{{"file", ship_file},
-             {"pace", pace_shown(*game)},
-             {"comes_to", comes_to(*game)},
-             {"bays", shown_bays(*game)},
+             {"pace", pace_shown(game)},
+             {"comes_to", comes_to(game)},
+             {"bays", shown_bays(game)},
              {"new_ship_spares", std::move(spares)},
              {"new_ship_plating", layout.plating}};
     if (!layout.hit_table.empty()) {
@@ -286,13 +269,20 @@ result show_ship(studio_session& on, const std::string&, const json&) {
     return out;
 }
 
+result show_ship(studio_session& on, const std::string&, const json&) {
+    const auto game = read_game(on.pack);
+    return game ? ship_told(*game) : result(std::unexpected(game.error()));
+}
+
 result set_ship(studio_session& on, const std::string& command, const json& args) {
     const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
     if (!game->data().ship_layout)
         return refuse(no_ship_of_its_own);
-    const auto values = all_values(*game);
+    std::vector<named_value> values;
+    for (auto& one : all_values(*game))
+        values.push_back(std::move(one.value));
     if (args["values"].empty())
         return refuse("Give at least one value, for example values={\"player_mass\": 600}. The "
                       "values are: " +
@@ -391,31 +381,40 @@ const char* const no_craft_of_its_own =
     "The game has no launch_types in rules/fight_shape.json, so its launched craft are the "
     "original games', which the studio does not change.";
 
-result show_craft(studio_session& on, const std::string&, const json&) {
-    const auto game = read_game(on.pack);
-    if (!game)
-        return std::unexpected(game.error());
-    if (game->data().fight_shape.launch_types.empty())
+/// The values of the craft `index`, by plain name.
+std::vector<named_value> values_of_craft(std::size_t index) {
+    std::vector<named_value> out;
+    for (const char* const name : craft_values())
+        out.push_back({name, craft_file, "launch_types/" + std::to_string(index) + "/" + name});
+    return out;
+}
+
+result craft_told(const held_game& game) {
+    if (game.data().fight_shape.launch_types.empty())
         return refuse(no_craft_of_its_own);
-    const auto fight = flown(*game);
+    const auto fight = flown(game);
     json all = json::array();
     for (std::size_t i = 0; i < fight.shape.launch_types.size(); ++i) {
         const auto& craft = fight.shape.launch_types[i];
         json values = json::object();
-        for (const char* const name : craft_values())
-            values[name] = value_shown(
-                *game, {name, craft_file, "launch_types/" + std::to_string(i) + "/" + name});
+        for (const auto& one : values_of_craft(i))
+            values[one.name] = value_shown(game, one);
         json as_flown{{"speed", craft.speed}};
         if (craft.top_speed > 0) {
             as_flown["top_speed"] = craft.top_speed;
             as_flown["accel"] = craft.accel;
         }
-        all.push_back({{"craft", craft_name(*game, i)},
+        all.push_back({{"craft", craft_name(game, i)},
                        {"number", i + 1},
                        {"as_flown", std::move(as_flown)},
                        {"values", std::move(values)}});
     }
-    return json{{"file", craft_file}, {"pace", pace_shown(*game)}, {"craft", std::move(all)}};
+    return json{{"file", craft_file}, {"pace", pace_shown(game)}, {"craft", std::move(all)}};
+}
+
+result show_craft(studio_session& on, const std::string&, const json&) {
+    const auto game = read_game(on.pack);
+    return game ? craft_told(*game) : result(std::unexpected(game.error()));
 }
 
 result set_craft(studio_session& on, const std::string& command, const json& args) {
@@ -437,9 +436,7 @@ result set_craft(studio_session& on, const std::string& command, const json& arg
         return core::fail(core::errc::not_found,
                           "The ship launches no craft called " + one_line(args["craft"]) +
                               ". Its craft are: " + listed(known) + ", or their numbers from 1.");
-    std::vector<named_value> values;
-    for (const char* const name : craft_values())
-        values.push_back({name, craft_file, "launch_types/" + std::to_string(*index) + "/" + name});
+    const auto values = values_of_craft(*index);
     if (args["values"].empty())
         return refuse("Give at least one value, for example values={\"damage\": 300}. The values "
                       "are: " +
@@ -469,6 +466,20 @@ result set_craft(studio_session& on, const std::string& command, const json& arg
 }
 
 } // namespace
+
+result player_ship_shown(const held_game& game) {
+    return ship_told(game);
+}
+result craft_shown(const held_game& game) {
+    return craft_told(game);
+}
+std::vector<grouped_value> player_ship_values(const held_game& game) {
+    return all_values(game);
+}
+std::vector<named_value> craft_values_of(const held_game& game, std::size_t index) {
+    return index < game.data().fight_shape.launch_types.size() ? values_of_craft(index)
+                                                               : std::vector<named_value>();
+}
 
 void add_ship_commands(std::vector<command>& all) {
     all.push_back({"ship.show",
