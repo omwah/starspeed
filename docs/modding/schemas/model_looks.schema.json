@@ -1,11 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "content/model_looks.json",
-  "description": "What a pack adds to its models without changing them: lamps. They are drawn in 3D scenes of a pack with content/lighting.json.",
+  "description": "What a pack adds to its models without changing them: lamps, and parts that shine. They are drawn in 3D scenes of a pack with content/lighting.json.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["lamps"],
+  "minProperties": 1,
   "properties": {
+    "parts": {
+      "description": "How parts of models look. By a model's name (as for lamps), then by a part's: the name of one of the model's materials.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shine"],
+          "properties": {
+            "shine": {"description": "How much the part catches the light of the sun and of lamps, in hard glints: 0 (dull, as without the key) to 100. The more it shines, the brighter and the smaller the glint.", "type": "integer", "minimum": 0, "maximum": 100}
+          }
+        }
+      }
+    },
     "lamps": {
       "description": "By a model's name: a mesh's name (tug), or <set>:<mesh> (ships:tug).",
       "type": "object",
@@ -28,7 +44,7 @@
                 "colour": {"description": "Red, green, blue.", "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 255}, "minItems": 3, "maxItems": 3},
                 "reach": {"description": "Nothing farther than this from the light is lit.", "type": "number", "minimum": 1, "maximum": 1000000},
                 "strength": {"description": "Per cent of the usual strength (100).", "type": "number", "minimum": 0, "maximum": 200},
-                "cone": {"description": "Degrees to each side of 'facing' that it shines. Without it the light shines all round.", "type": "number", "minimum": 1, "maximum": 90},
+                "cone": {"description": "Degrees to each side of 'facing' that it shines. Without it the light shines all round. The two strongest cones of up to 60 throw shadows at High.", "type": "number", "minimum": 1, "maximum": 90},
                 "facing": {"description": "The way the cone points: right, ahead, up.", "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                 "halo": {"description": "The radius of the glowing bead drawn at the light (0: none).", "type": "number", "minimum": 0, "maximum": 1000}
               }

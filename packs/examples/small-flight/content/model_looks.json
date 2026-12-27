@@ -1,0 +1,7 @@
+{"lamps": {"courier": {"lights": [
+  {"id": "deck", "at": [0, -60, 84], "colour": [255, 214, 160], "reach": 420, "strength": 70, "cone": 58, "facing": [0, -0.3, -1], "halo": 3}
+]}},
+ "parts": {
+  "courier": {"hull": {"shine": 50}, "dark": {"shine": 25}},
+  "buoy": {"trim": {"shine": 60}}
+}}

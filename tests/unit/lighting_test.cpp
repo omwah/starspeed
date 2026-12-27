@@ -93,8 +93,8 @@ TEST(lighting, a_models_lamps_are_read_and_what_is_wrong_is_refused) {
             "halo": 9}]}}})",
         "content/model_looks.json");
     ASSERT_TRUE(read) << read.error().message;
-    ASSERT_EQ(read->at("tug").size(), 1u);
-    const auto& work = read->at("tug").front();
+    ASSERT_EQ(read->lamps.at("tug").size(), 1u);
+    const auto& work = read->lamps.at("tug").front();
     EXPECT_EQ(work.id, "work");
     EXPECT_EQ(work.at, (std::array<float, 3>{0, 548, 60}));
     EXPECT_EQ(work.strength, 100);
@@ -113,4 +113,34 @@ TEST(lighting, a_models_lamps_are_read_and_what_is_wrong_is_refused) {
     EXPECT_NE(failure("{" + whole + R"(, "strength": 300})").find("from 0 to 200"),
               std::string::npos);
     EXPECT_NE(failure("{" + whole + "}, {" + whole + "}").find("this 'id'"), std::string::npos);
+}
+
+TEST(lighting, the_shine_of_a_models_parts_is_read_and_what_is_wrong_is_refused) {
+    const auto read = supply::read_model_looks_json(
+        R"({"parts": {"ships:tug": {"glass": {"shine": 70}}, "tug": {"tank": {"shine": 0}}}})",
+        "content/model_looks.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_TRUE(read->lamps.empty());
+    // (`<set>:<mesh>` before the mesh's name alone.)
+    ASSERT_NE(supply::look_of(read->parts, "ships:tug"), nullptr);
+    EXPECT_EQ(supply::look_of(read->parts, "ships:tug")->at("glass").shine, 70);
+    ASSERT_NE(supply::look_of(read->parts, "bodies:tug"), nullptr);
+    EXPECT_EQ(supply::look_of(read->parts, "bodies:tug")->count("tank"), 1u);
+    EXPECT_EQ(supply::look_of(read->parts, "ships:ark"), nullptr);
+    const auto failure = [](const std::string& text) {
+        const auto result = supply::read_model_looks_json(text, "content/model_looks.json");
+        return result ? std::string() : result.error().message;
+    };
+    for (const char* refused : {"101", "-1", "40.5", "\"much\""}) {
+        const auto told =
+            failure(std::string(R"({"parts": {"tug": {"glass": {"shine": )") + refused + "}}}}");
+        EXPECT_NE(told.find("from 0 (dull) to 100"), std::string::npos) << refused << ": " << told;
+        EXPECT_NE(told.find(refused), std::string::npos) << told;
+    }
+    EXPECT_NE(failure(R"({"parts": {"tug": {"glass": {}}}})").find("one key, 'shine'"),
+              std::string::npos);
+    EXPECT_NE(failure(R"({"parts": {"tug": {}}})").find("a key for each part"), std::string::npos);
+    EXPECT_NE(failure(R"({"parts": []})").find("'parts' must hold"), std::string::npos);
+    EXPECT_NE(failure(R"({"looks": {}})").find("'looks' is not known"), std::string::npos);
+    EXPECT_NE(failure("{}").find("'lamps', 'parts' or both"), std::string::npos);
 }

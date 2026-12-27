@@ -17,6 +17,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -490,6 +491,135 @@ TEST_F(gpu, a_lamp_lights_the_side_turned_to_it_up_to_its_reach_without_a_sun) {
     rgba_canvas behind(320, 200, 1);
     draw(behind);
     EXPECT_EQ(behind.at(132, 100), unlit.at(132, 100));
+}
+
+TEST_F(gpu, a_part_that_shines_glints_where_it_mirrors_the_light_to_the_eye) {
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    const auto plate = [](float shine) {
+        auto model = test::square(90, {0.4f, 0.4f, 0.4f, 1});
+        model.box = {{-90, -90, -1}, {90, 90, 1}};
+        for (auto& point : model.parts[0].points)
+            point.nz = 1;
+        model.parts[0].shine = shine;
+        return model;
+    };
+    const auto draw = [&](const present::mesh_model& model) {
+        rgba_canvas canvas(320, 200, 1);
+        const present::mesh_model* shown = &model;
+        auto painter = present::make_gpu_painter(always(shown), device);
+        painter->begin(view, canvas.target());
+        auto object = test::object_at(0, 260, 0, test::identity_q15());
+        object.sunlit = true;
+        painter->draw(object);
+        painter->end();
+        return canvas;
+    };
+    const auto dull = plate(0), bright = plate(0.8f);
+    auto lamp_part = bright;
+    lamp_part.parts[0].lamp = true;
+    // The sun behind the eye: the plate's middle mirrors it to the eye, its sides do not.
+    render::sun_light sun;
+    sun.toward = {0, 0, 1};
+    view.sun = sun;
+    const auto without = draw(bright);
+    EXPECT_EQ(without.rgba, draw(dull).rgba) << "a view with no shine";
+    view.shine = 1;
+    const auto lit = draw(bright);
+    EXPECT_NEAR(lit.at(160, 100)[0], 0.4 * 255 + 0.8 * 0.6 * 255, 4) << "the glint";
+    EXPECT_EQ(draw(dull).rgba, without.rgba) << "a dull part";
+    EXPECT_EQ(draw(lamp_part).at(160, 100)[0], 102) << "a lamp has no glint";
+    // The sun to one side: the middle mirrors it past the eye.
+    view.sun->toward = {0.7071, 0.0, 0.7071};
+    EXPECT_EQ(draw(bright).at(160, 100), draw(dull).at(160, 100));
+    // A lamp without a sun, beside the eye: its glint is on the plate half way to it.
+    view.sun.reset();
+    render::lamp lamp;
+    lamp.reach = 900;
+    lamp.colour = {1, 0, 0};
+    view.lamps = {lamp};
+    const auto by_lamp = draw(bright), by_lamp_dull = draw(dull);
+    EXPECT_GT(by_lamp.at(160, 100)[0], by_lamp_dull.at(160, 100)[0] + 30);
+    EXPECT_EQ(by_lamp.at(160, 100)[1], by_lamp_dull.at(160, 100)[1]) << "in the lamp's colour";
+    // On a colour run the glint is the run's last colour.
+    view.lamps.clear();
+    view.sun = sun;
+    view.sun->turned = 0.5f;
+    auto stepped = plate(1);
+    stepped.parts[0].run = {{10, 0, 0}, {20, 0, 0}, {30, 0, 0}, {40, 0, 0}, {50, 60, 70}};
+    view.shine = 2;
+    const auto run = draw(stepped).at(160, 100);
+    EXPECT_NEAR(run[0], 50, 1);
+    EXPECT_NEAR(run[1], 60, 1);
+    EXPECT_NEAR(run[2], 70, 1);
+}
+
+TEST_F(gpu, the_strongest_cones_throw_shadows_where_the_view_asks_for_them) {
+    // A small plate half way between a cone lamp at the eye's left and a large plate behind.
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    const auto plate = [](float half) {
+        auto model = test::square(half, {0.4f, 0.4f, 0.4f, 1});
+        model.box = {{-half, -half, -1}, {half, half, 1}};
+        for (auto& point : model.parts[0].points)
+            point.nz = 1;
+        return model;
+    };
+    const auto small = plate(10), large = plate(120);
+    const auto draw = [&] {
+        rgba_canvas canvas(320, 200, 1);
+        const present::mesh_model* shown = &small;
+        auto painter = present::make_gpu_painter(always(shown), device);
+        painter->begin(view, canvas.target());
+        for (const auto& [model, x, away] :
+             {std::tuple{&small, -40, 130}, std::tuple{&large, 0, 260}}) {
+            shown = model;
+            auto object = test::object_at(static_cast<std::int16_t>(x),
+                                          static_cast<std::int16_t>(away), 0, test::identity_q15());
+            object.sunlit = true;
+            painter->draw(object);
+        }
+        painter->end();
+        return canvas;
+    };
+    render::lamp cone;
+    cone.at = {-80, 0, 0};
+    cone.reach = 900;
+    cone.facing = {0.2941f, 0, -0.9558f}; // (at the small plate's middle)
+    cone.cone_cos = 0.8f;
+    view.lamps = {cone};
+    const auto open = draw();
+    view.lamp_shadows = 2;
+    const auto before = device->shadows_drawn();
+    const auto shaded = draw();
+    EXPECT_EQ(device->shadows_drawn().maps - before.maps, 1u) << "one lamp, and no sun";
+    // The shadow falls on the large plate at its middle, where the eye sees past the small one.
+    ASSERT_GT(open.at(160, 100)[0], 80);
+    EXPECT_NEAR(shaded.at(160, 100)[0], 0.4 * 255, 40);
+    EXPECT_LT(shaded.at(160, 100)[0] + 15, open.at(160, 100)[0]) << "in the shadow";
+    EXPECT_NEAR(shaded.at(160, 60)[0], open.at(160, 60)[0], 1) << "beside it";
+    // What is nearer to the lamp than its housing throws none.
+    view.lamps[0].clear = 200;
+    EXPECT_NEAR(draw().at(160, 100)[0], open.at(160, 100)[0], 1);
+    view.lamps[0].clear = 0;
+    // A lamp all round throws none, and no map is drawn for it.
+    view.lamps[0].cone_cos = -2;
+    const auto all_round = device->shadows_drawn();
+    draw();
+    EXPECT_EQ(device->shadows_drawn().maps, all_round.maps);
+    // Three cones as strong: two maps, and the shadows of neither whole.
+    view.lamps[0].cone_cos = 0.8f;
+    view.lamps = {view.lamps[0], view.lamps[0], view.lamps[0]};
+    const auto three = device->shadows_drawn();
+    draw();
+    EXPECT_EQ(device->shadows_drawn().maps - three.maps, 2u);
+    // Without room for the maps the lamps light on.
+    view.lamps = {cone};
+    device->refuse_shadow_maps(1);
+    EXPECT_NEAR(draw().at(160, 100)[0], open.at(160, 100)[0], 1);
+    EXPECT_FALSE(device->lost());
 }
 
 TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_copied) {

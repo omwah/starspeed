@@ -1,6 +1,6 @@
 #pragma once
 // Reads a pack's `content/lighting.json`, by which it asks for lighting, and its
-// `content/model_looks.json`, which puts lamps on its models.
+// `content/model_looks.json`, which puts lamps on its models and has parts of them shine.
 
 #include "core/error.h"
 #include "games/common/supply/lighting.h"
@@ -25,8 +25,8 @@ inline constexpr std::string_view looks_path = "content/model_looks.json";
 /// The most lamps one model may carry.
 inline constexpr std::size_t most_model_lights = 32;
 
-/// Reads the lamps of models from `text` (the JSON of `file`, which errors name). Refused: what is
-/// not of the file's form, with what is accepted.
-core::result<model_lights> read_model_looks_json(std::string_view text, const std::string& file);
+/// Reads the lamps of models and how their parts look from `text` (the JSON of `file`, which errors
+/// name). Refused: what is not of the file's form, with what is accepted.
+core::result<model_looks> read_model_looks_json(std::string_view text, const std::string& file);
 
 } // namespace starspeed::games::supply

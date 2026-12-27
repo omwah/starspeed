@@ -3,4 +3,8 @@
   {"id": "port", "at": [-240, 120, 30], "colour": [255, 50, 40], "reach": 460, "strength": 60, "halo": 12},
   {"id": "starboard", "at": [240, 120, 30], "colour": [40, 255, 110], "reach": 460, "strength": 60, "halo": 12},
   {"id": "stern", "at": [0, -532, 110], "colour": [255, 244, 225], "reach": 460, "strength": 80, "halo": 12}
-]}}}
+]}},
+ "parts": {
+  "tug": {"tug_cabin": {"shine": 70}, "tug_tank": {"shine": 45}, "tug_steel": {"shine": 25}},
+  "tug_beside_ark": {"tug_cabin": {"shine": 70}, "tug_tank": {"shine": 45}, "tug_steel": {"shine": 25}}
+}}

@@ -71,8 +71,14 @@ struct sunlit_paint_block {
     float lamp_at[render::lamps_a_body][4];
     float lamp_colour[render::lamps_a_body][4];
     float lamp_facing[render::lamps_a_body][4];
+    float eye[4];
+    float light_way[4];
+    float glints[4];
+    float thrown[4];
+    float lamp_texel[4];
+    float to_lamp_map[render::lamp_maps][16];
 };
-static_assert(sizeof(sunlit_paint_block) == 592);
+static_assert(sizeof(sunlit_paint_block) == 800);
 
 } // namespace
 
@@ -128,9 +134,14 @@ void sdl_gpu_surface::make_sunlit() const {
         make_shader(device_, shaders::shadow_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
     pipe.target_info.depth_stencil_format = shadow_format_;
     shadow_ = made(vertex, fragment);
+    // (What is nearer to a lamp than its map begins is cut off, and not pressed onto the map.)
+    pipe.rasterizer_state.enable_depth_clip = true;
+    lamp_shadow_ = made(vertex, fragment);
+    pipe.rasterizer_state.enable_depth_clip = false;
     release(vertex, fragment);
     vertex = make_shader(device_, shaders::sunlit_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
-    fragment = make_shader(device_, shaders::sunlit_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1 + render::sun_maps, 1);
+    fragment = make_shader(device_, shaders::sunlit_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT,
+                           1 + render::sun_maps + render::lamp_maps, 1);
     pipe.target_info.depth_stencil_format = depth_format_;
     pipe.target_info.color_target_descriptions = &target;
     pipe.target_info.num_color_targets = 1;
@@ -148,7 +159,7 @@ void sdl_gpu_surface::make_sunlit() const {
     sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     sampler.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     shadow_sampler_ = SDL_CreateGPUSampler(device_, &sampler);
-    if (!shadow_ || !sunlit_ || !sunlit_kept_ || !sunlit_mirrored_ || !shadow_sampler_) {
+    if (!shadow_ || !lamp_shadow_ || !sunlit_ || !sunlit_kept_ || !sunlit_mirrored_ || !shadow_sampler_) {
         std::fprintf(stderr, "graphics: the gpu cannot draw shadows (%s); the sun lights without "
                              "them\n",
                      SDL_GetError());
@@ -157,7 +168,7 @@ void sdl_gpu_surface::make_sunlit() const {
 }
 
 void sdl_gpu_surface::release_sunlit() const {
-    for (auto** pipeline : {&sunlit_, &sunlit_kept_, &sunlit_mirrored_, &shadow_}) {
+    for (auto** pipeline : {&sunlit_, &sunlit_kept_, &sunlit_mirrored_, &shadow_, &lamp_shadow_}) {
         if (*pipeline)
             SDL_ReleaseGPUGraphicsPipeline(device_, *pipeline);
         *pipeline = nullptr;
@@ -165,11 +176,8 @@ void sdl_gpu_surface::release_sunlit() const {
     if (shadow_sampler_)
         SDL_ReleaseGPUSampler(device_, shadow_sampler_);
     shadow_sampler_ = nullptr;
-    for (auto*& map : shadow_maps_) {
-        if (map)
-            SDL_ReleaseGPUTexture(device_, map);
-        map = nullptr;
-    }
+    drop_shadow_maps(shadow_maps_);
+    drop_shadow_maps(lamp_maps_);
     shadow_size_ = 0;
     shadows_of_ = 0;
     shadows_in_ = nullptr;
@@ -177,13 +185,44 @@ void sdl_gpu_surface::release_sunlit() const {
 
 void sdl_gpu_surface::refuse_shadow_maps(int size) {
     shadow_size_refused_ = size;
-    for (auto*& map : shadow_maps_) {
+    lamp_maps_refused_ = render::lamp_map_size >= size;
+    drop_shadow_maps(shadow_maps_);
+    if (lamp_maps_refused_)
+        drop_shadow_maps(lamp_maps_);
+    shadow_size_ = 0;
+    shadows_of_ = 0;
+}
+
+void sdl_gpu_surface::drop_shadow_maps(std::span<SDL_GPUTexture*> maps) const {
+    for (auto*& map : maps) {
         if (map)
             SDL_ReleaseGPUTexture(device_, map);
         map = nullptr;
     }
-    shadow_size_ = 0;
-    shadows_of_ = 0;
+}
+
+bool sdl_gpu_surface::make_shadow_maps(std::span<SDL_GPUTexture*> maps, int size) const {
+    drop_shadow_maps(maps);
+    for (auto*& map : maps)
+        map = make_texture(device_, shadow_format_,
+                           SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
+                               SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                           size, size);
+    if (std::ranges::all_of(maps, [](auto* m) { return m != nullptr; }))
+        return true;
+    std::fprintf(stderr,
+                 "graphics: the gpu cannot make shadow maps of %d by %d pixels (%s); ships are "
+                 "lit without %s\n",
+                 size, size, SDL_GetError(),
+                 maps.data() == lamp_maps_ ? "the shadows of lamps" : "shadows");
+    drop_shadow_maps(maps);
+    return false;
+}
+
+bool sdl_gpu_surface::have_lamp_maps() const {
+    if (!lamp_maps_refused_ && !lamp_maps_[0])
+        lamp_maps_refused_ = !make_shadow_maps(lamp_maps_, render::lamp_map_size);
+    return !lamp_maps_refused_;
 }
 
 bool sdl_gpu_surface::size_shadow_maps(int size) const {
@@ -191,28 +230,11 @@ bool sdl_gpu_surface::size_shadow_maps(int size) const {
         return false;
     if (shadow_size_ == size)
         return true;
-    for (auto*& map : shadow_maps_) {
-        if (map)
-            SDL_ReleaseGPUTexture(device_, map);
-        map = make_texture(device_, shadow_format_,
-                           SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
-                               SDL_GPU_TEXTUREUSAGE_SAMPLER,
-                           size, size);
-    }
-    if (std::ranges::all_of(shadow_maps_, [](auto* m) { return m != nullptr; })) {
+    shadow_size_ = 0;
+    if (make_shadow_maps(shadow_maps_, size)) {
         shadow_size_ = size;
         return true;
     }
-    std::fprintf(stderr,
-                 "graphics: the gpu cannot make shadow maps of %d by %d pixels (%s); ships are "
-                 "lit without shadows\n",
-                 size, size, SDL_GetError());
-    for (auto*& map : shadow_maps_) {
-        if (map)
-            SDL_ReleaseGPUTexture(device_, map);
-        map = nullptr;
-    }
-    shadow_size_ = 0;
     shadow_size_refused_ = size;
     return false;
 }
@@ -232,12 +254,17 @@ void sdl_gpu_surface::record_shadows(SDL_GPUCommandBuffer* cmd,
     if (shadows_of_ == sun.number && (!shadows_in_ || shadows_in_ == cmd))
         return;
     shadows_of_ = 0;
-    shadows_none_ = sun.casters.empty() || !size_shadow_maps(sun.map_size);
-    for (int n = 0; n < render::sun_maps && !shadows_none_; ++n) {
-        if (sun.map_of[static_cast<std::size_t>(n)] != n)
+    shadows_none_ =
+        sun.casters.empty() || !sun.sun_shadows || !size_shadow_maps(sun.map_size);
+    lamp_shadows_none_ = sun.casters.empty() || sun.lamp_shadows <= 0 || !have_lamp_maps();
+    // (The sun's maps, then the lamps'.)
+    for (int n = 0; n < render::sun_maps + render::lamp_maps; ++n) {
+        const int of_lamp = n - render::sun_maps;
+        if (of_lamp < 0 ? shadows_none_ || sun.map_of[static_cast<std::size_t>(n)] != n
+                        : lamp_shadows_none_ || of_lamp >= sun.lamp_shadows)
             continue;
         SDL_GPUDepthStencilTargetInfo depth{};
-        depth.texture = shadow_maps_[n];
+        depth.texture = of_lamp < 0 ? shadow_maps_[n] : lamp_maps_[of_lamp];
         depth.clear_depth = 0.0f;
         depth.load_op = SDL_GPU_LOADOP_CLEAR;
         depth.store_op = SDL_GPU_STOREOP_STORE;
@@ -247,12 +274,14 @@ void sdl_gpu_surface::record_shadows(SDL_GPUCommandBuffer* cmd,
         if (!pass)
             return;
         ++shadow_work_.maps;
-        SDL_BindGPUGraphicsPipeline(pass, shadow_);
+        SDL_BindGPUGraphicsPipeline(pass, of_lamp < 0 ? shadow_ : lamp_shadow_);
         for (const auto& caster : sun.casters) {
             const auto mesh = meshes_.find(caster.mesh);
             if (mesh == meshes_.end() || !(caster.maps >> n & 1u))
                 continue;
-            const auto& to_map = caster.in_map[static_cast<std::size_t>(n)];
+            const auto& to_map = of_lamp < 0
+                                     ? caster.in_map[static_cast<std::size_t>(n)]
+                                     : caster.in_lamp_map[static_cast<std::size_t>(of_lamp)];
             SDL_PushGPUVertexUniformData(cmd, 0, to_map.data(), sizeof to_map);
             SDL_GPUBufferBinding points{mesh->second.points, 0};
             SDL_BindGPUVertexBuffers(pass, 0, &points, 1);
@@ -696,12 +725,15 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             std::memcpy(block.in_map, d.in_map.data(), sizeof block.in_map);
             std::memcpy(block.offset, d.sun_offset.data(), sizeof d.sun_offset);
             SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
-            SDL_GPUTextureSamplerBinding maps[render::sun_maps];
+            SDL_GPUTextureSamplerBinding maps[render::sun_maps + render::lamp_maps];
             for (int n = 0; n < render::sun_maps; ++n)
                 maps[n] = {shadows_none_ ? black_
                                          : shadow_maps_[d.sun->map_of[static_cast<std::size_t>(n)]],
                            shadow_sampler_};
-            SDL_BindGPUFragmentSamplers(pass, 1, maps, render::sun_maps);
+            for (int n = 0; n < render::lamp_maps; ++n)
+                maps[render::sun_maps + n] = {lamp_shadows_none_ ? black_ : lamp_maps_[n],
+                                              shadow_sampler_};
+            SDL_BindGPUFragmentSamplers(pass, 1, maps, render::sun_maps + render::lamp_maps);
             sunlit_paint_block paint{};
             std::memcpy(paint.colour, d.colour.data(), sizeof paint.colour);
             std::memcpy(paint.run, d.run.data(), sizeof paint.run);
@@ -713,6 +745,21 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             std::memcpy(paint.bias, d.sun->bias.data(), sizeof d.sun->bias);
             paint.soft = d.sun->soft;
             paint.fill = d.sun->fill;
+            std::memcpy(paint.eye, d.eye.data(), 3 * sizeof(float));
+            paint.eye[3] = std::clamp(d.shine, 0.0f, 1.0f);
+            std::memcpy(paint.light_way, d.light.data(), 3 * sizeof(float));
+            paint.glints[0] = d.sun->sun_glint;
+            paint.glints[1] = d.sun->lamp_glint;
+            for (std::size_t n = 0; n < render::lamp_maps; ++n) {
+                const bool thrown = d.lamps && !lamp_shadows_none_ &&
+                                    static_cast<int>(n) < d.sun->lamp_shadows;
+                paint.thrown[n] = thrown ? static_cast<float>(d.lamps->thrown[n]) : -1.0f;
+                paint.thrown[2 + n] = d.sun->lamp_dark[n];
+                paint.lamp_texel[n] = d.sun->lamp_texel[n];
+                if (thrown)
+                    std::memcpy(paint.to_lamp_map[n], d.lamps->to_map[n].data(),
+                                sizeof paint.to_lamp_map[n]);
+            }
             if (d.lamps) {
                 paint.lamps = std::clamp(d.lamps->count, 0, render::lamps_a_body);
                 std::memcpy(paint.lamp_at, d.lamps->at_reach.data(), sizeof paint.lamp_at);

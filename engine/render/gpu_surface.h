@@ -35,7 +35,7 @@ struct gpu_draw {
     /// far, the greater kept).
     std::array<float, 16> clip{};
     /// How much nearer its faces turned to `eye` (in model space) are tested, in the depth kept
-    /// (0: none is).
+    /// (0: none is). `eye` is given where `raise` or `shine` is above 0.
     float raise = 0;
     std::array<float, 3> eye{};
     /// Which faces are left out. 0: none. Else those turned away, taking a face whose corners
@@ -65,6 +65,7 @@ struct gpu_draw {
     std::array<float, sun_maps> sun_offset{};
     /// The lamps that light the face (null: none; only a draw with `sun` is lit by them).
     std::shared_ptr<const lamp_set> lamps;
+    float shine = 0;     ///< how much it catches their light, 0 to 1 (only a draw with `sun`)
     float sun_share = 1; ///< how much of the sun reaches the whole body (a world may hide it)
 };
 

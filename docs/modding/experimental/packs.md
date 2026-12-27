@@ -672,7 +672,7 @@ two to a cell, with no cell for the plating.
 | `rules/fight_shape.json` | the places of the table of objects and the launched craft: see [fight shape](#fight-shape) | [fight shape](../schemas/fight_shape.schema.json) |
 | `rules/fight_world.json` | that the fights are flown in the wide world (`"world": "wide"`: a pack without it flies none; the original games' world is refused) and its numbers: see [the wide world](fight-world.md) | [fight world](../schemas/fight_world.schema.json) |
 | `content/lighting.json` | asks for [lighting](lighting.md) and says how strong it is (format 8) | [lighting](../schemas/lighting.schema.json) |
-| `content/model_looks.json` | [lamps](lighting.md#lamps) on models (format 8) | [model looks](../schemas/model_looks.schema.json) |
+| `content/model_looks.json` | [lamps](lighting.md#lamps) on models, and which of their parts [shine](lighting.md#shine) (format 8) | [model looks](../schemas/model_looks.schema.json) |
 | `rules/ports.json` | the docking ports of the bodies of the systems: the terms of docking at each; wide-world games only ([docking ports](ports.md)) | [ports](../schemas/ports.schema.json) |
 | `rules/saving.json` | where the game may be saved: its checkpoints, the pages inside them and where a save made elsewhere resumes; see [the saved game](saves.md) | [saving](../schemas/saving.schema.json) |
 | `rules/ship.json` | the player's ship: bays, sockets and what they take, a new ship's fitting and stores, the table of hits: see [the ship](#the-ship) | [ship](../schemas/ship.schema.json) |

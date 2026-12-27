@@ -81,7 +81,7 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
     return out;
 }
 
-core::result<model_lights> read_model_looks_json(std::string_view text, const std::string& file) {
+core::result<model_looks> read_model_looks_json(std::string_view text, const std::string& file) {
     using nlohmann::json;
     const auto bad = [&](const std::string& why) {
         return std::unexpected(core::error{core::errc::invalid, file + ": " + why});
@@ -91,8 +91,20 @@ core::result<model_lights> read_model_looks_json(std::string_view text, const st
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
         return bad("The file is not JSON" + core::json_fault_note(text));
-    if (!in.is_object() || in.size() != 1 || !in.contains("lamps") || !in["lamps"].is_object())
-        return bad("The file must hold an object with one key, 'lamps', " + form + ".");
+    const std::string shine_form =
+        "for example {\"parts\": {\"tug\": {\"tug_tank\": {\"shine\": 40}}}}";
+    if (!in.is_object() || in.empty())
+        return bad("The file must hold an object with 'lamps', 'parts' or both, " + form +
+                   ", or " + shine_form + ".");
+    for (const auto& [key, value] : in.items()) {
+        if (key != "lamps" && key != "parts")
+            return bad("The key '" + key +
+                       "' is not known here. The file may give 'lamps' and 'parts', " + form +
+                       ", or " + shine_form + ".");
+        if (!value.is_object())
+            return bad("'" + key + "' must hold an object with a key for each model, " +
+                       (key == "lamps" ? form : shine_form) + ".");
+    }
     // Three numbers, each from `low` to `high`.
     const auto three = [](const json& v, double low, double high, std::array<float, 3>& out) {
         if (!v.is_array() || v.size() != 3)
@@ -104,8 +116,32 @@ core::result<model_lights> read_model_looks_json(std::string_view text, const st
         }
         return true;
     };
-    model_lights out;
-    for (const auto& [model, look] : in["lamps"].items()) {
+    model_looks out;
+    // (Of a key that is not there: nothing.)
+    const auto models_in = [&in](const char* key) {
+        return in.contains(key) ? in[key] : json::object();
+    };
+    const auto parts_in = models_in("parts"), lamps_in = models_in("lamps");
+    for (const auto& [model, parts] : parts_in.items()) {
+        const auto where = "parts: '" + model + "': ";
+        if (!parts.is_object() || parts.empty())
+            return bad(where + "A model is given an object with a key for each part, the name of "
+                               "a material of the model, " +
+                       shine_form + ".");
+        for (const auto& [part, look] : parts.items()) {
+            const auto of = where + "the part '" + part + "': ";
+            if (!look.is_object() || look.size() != 1 || !look.contains("shine"))
+                return bad(of + "A part is given an object with one key, 'shine', " + shine_form +
+                           ".");
+            const auto& shine = look["shine"];
+            if (!shine.is_number_unsigned() || shine.get<unsigned long long>() > 100)
+                return bad(of + "'shine': The value " + shine.dump() +
+                           " is not accepted. Give a whole number from 0 (dull) to 100, for "
+                           "example 40.");
+            out.parts[model][part].shine = shine.get<int>();
+        }
+    }
+    for (const auto& [model, look] : lamps_in.items()) {
         const auto where = "lamps: '" + model + "': ";
         if (!look.is_object() || look.size() != 1 || !look.contains("lights") ||
             !look["lights"].is_array())
@@ -116,7 +152,7 @@ core::result<model_lights> read_model_looks_json(std::string_view text, const st
                        " lights. A model may have " + std::to_string(most_model_lights) +
                        " at most.");
         std::set<std::string> ids;
-        auto& lights = out[model];
+        auto& lights = out.lamps[model];
         for (const auto& entry : look["lights"]) {
             if (!entry.is_object() || !entry.contains("id") || !entry["id"].is_string() ||
                 entry["id"].get<std::string>().empty())

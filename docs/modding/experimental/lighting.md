@@ -45,20 +45,41 @@ their mesh's name (`tug`), or `<set>:<mesh>` (`ships:tug`):
 ```
 
 `at` and `facing` are in the model's own axes: right, ahead, up, in its units. A lamp lights the sides of hulls turned
-to it, up to `reach`, fading smoothly to nothing there (a cone also fades from its middle to its edge), and throws no
-shadow. On a colour run the sun takes the run's steps and a lamp's light blends between them, with no edge. `halo` draws a glowing bead of that radius at the lamp. A script turns a
+to it, up to `reach`, fading smoothly to nothing there (a cone also fades from its middle to its edge). At High the two
+strongest cones in the picture throw shadows, where they shine 60 degrees or less to each side; other lamps throw none.
+What is nearer to a lamp than one and a half times its `halo` throws no shadow in its light, so a lamp may sit in a
+housing: keep the `halo` as large as the housing, or put the lamp just in front of it. On a colour run the sun takes the run's steps and a lamp's light blends between them, with no edge. `halo` draws a glowing bead of that radius at the lamp. A script turns a
 lamp down or up with `b:light(id, level)` (see [3D scenes](scenes-3d.md)).
 
 In a lit 3D scene these also shine by themselves: a drive's flame, shots in flight, the flash of a blow and a blast.
 One body is lit by 6 lamps at most at Medium and 8 at High, the strongest first, out of 32 in a picture. Worlds and
-suns are lit by none. Without a graphics card no lamp lights a surface; the beads and their glow are drawn where the
+suns are lit by none. Without a graphics card no lamp lights a surface and nothing glints; the beads and their glow are drawn where the
 player chose Medium or High.
+
+## Shine
+
+`parts` in `content/model_looks.json` says which parts of a model catch the light. A part is what one material of the
+model covers, and is named by the material's name in the glTF file; its `shine` is a whole number from 0 (dull, as every
+part is without it) to 100:
+
+```json
+{"parts": {"tug": {"tug_cabin": {"shine": 70}, "tug_tank": {"shine": 45}}}}
+```
+
+The sun and the lamps make hard glints of two steps on it, at Medium and High, where the face would mirror the light to
+the eye. The more a part shines, the brighter and the smaller its glint. No glint falls in a shadow. Good for glass
+(60 to 80) and bare metal (20 to 50); paint and rust are best left dull. A part with a [colour run](ship-content.md)
+glints in the run's last colour, so no colour comes in that the model has not. A lamp gives light itself and cannot
+shine: `starspeed-pack check` says so, and lists the parts of the model that can. A model painted as a ball and one named in
+`own_light` have no glints. The coarser forms of a model shine where their materials have the same names.
+
+`shine` in `content/lighting.json` turns all of it up or down, 0 to 200 per cent.
 
 ## The player's choice
 
 Settings, Display, **Lights and particles**: Off, Medium or High (`[video] lights`, or `--lights`). A player who never
 chose has Medium with a graphics card. Off is the picture without lighting. Shadows have sharp edges at Medium; High has
-finer shadow maps with slightly soft edges (`shadow_edge` says how soft). Shots and blasts are light themselves: they
+finer shadow maps with slightly soft edges (`shadow_edge` says how soft), and the shadows of two lamps. Shots and blasts are light themselves: they
 throw no shadow and none falls on them.
 
 Nothing of the lighting is read back into the game, so a recording plays the same at every setting. A picture made
@@ -67,7 +88,7 @@ the graphics card.
 
 ## Trying it
 
-`packs/examples/small-flight` asks for lighting:
+`packs/examples/small-flight` asks for lighting. Its courier has a deck light and a hull that shines:
 
 ```
 starspeed --data packs/examples/small-flight --scene3d ashgate_hail --args '{"system": 2}' --video lit.png --shot-tick 100

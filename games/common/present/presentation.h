@@ -61,6 +61,10 @@ struct view3d {
     /// many of them light one body at most. Only a painter on a GPU draws by them.
     std::vector<render::lamp> lamps;
     int lamps_a_body = 6;
+    /// How many of the lamps, the strongest cones, throw shadows (0 to `render::lamp_maps`), and
+    /// how strongly the sun and the lamps glint on what shines (`render::surface::shine`; 0: not).
+    int lamp_shadows = 0;
+    float shine = 0;
 };
 
 /// Where a painter draws. The original models go on the indexed picture (`pixels`, `pitch` bytes

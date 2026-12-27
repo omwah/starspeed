@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "6d362edb0cf2b0a3fc136f73f57a9d8156d2dcd7d86657a9eb53b62a83c7f714"
+sha256 = "03fff47fcdeeb698d99cf02d4de82e5dcb05f377d9bcd8ea1b04b6a94083897b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -58,6 +58,12 @@ licence = "CC0-1.0"
 path = "content/lighting.json"
 generator = "hand-written"
 sha256 = "496c1047fd63118bf1b7c58d9b8739dd177d9a01dd3cd60c00546d93758ff503"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/model_looks.json"
+generator = "hand-written"
+sha256 = "137e7d5f2f2eb4ee1bc4332ae090641ea90b5e3d9557cbcc675dd8094290c22d"
 licence = "CC0-1.0"
 
 [[file]]

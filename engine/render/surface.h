@@ -39,7 +39,8 @@ struct surface {
     bool lamp = false;
     /// It gives light itself (a sun), so that nothing shades it. No painter reads it yet.
     bool gives_light = false;
-    /// How much it catches the light, 0 (dull) to 1. No painter reads it yet.
+    /// How much it catches the light, 0 (dull) to 1: hard glints of the sun and of lamps, drawn by the
+    /// GPU painter alone and only where the view is lit by them (`view3d::shine`).
     float shine = 0;
     /// The model's name for the material (empty: none), by which a pack can say which part of a
     /// model it means.

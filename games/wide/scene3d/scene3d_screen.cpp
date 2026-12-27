@@ -1432,6 +1432,8 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
                 for (std::size_t k = 0; length > 0 && k < 3; ++k)
                     made->facing[k] = static_cast<float>(turned[k] / length);
                 made->cone_cos = static_cast<float>(std::cos(l.cone * std::numbers::pi / 180.0));
+                // (Its own bead, and what holds it, throw no shadow in its light.)
+                made->clear = 1.5f * l.halo;
             }
         // The drive's flame: one lamp behind the glows, as bright as they burn, in the colour of
         // the first.
@@ -1800,7 +1802,10 @@ void screen::draw(ui::screen_context& ctx) {
             view3d.sun = sun_of(from, seen.seen);
         if (lit_at != settings::lights_choice::off) {
             view3d.lamps = lamps_of_scene(from, r.palette());
-            view3d.lamps_a_body = lit_at == settings::lights_choice::high ? 8 : 6;
+            const bool high = lit_at == settings::lights_choice::high;
+            view3d.lamps_a_body = high ? 8 : 6;
+            view3d.lamp_shadows = high ? render::lamp_maps : 0;
+            view3d.shine = static_cast<float>(assets_.lighting->shine) / 100.0f;
         }
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {

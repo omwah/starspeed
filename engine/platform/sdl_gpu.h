@@ -102,6 +102,11 @@ private:
     /// Has the shadow maps at `size` pixels a side. False where they cannot be had, which is said
     /// once and remembered: that size is not asked for again.
     bool size_shadow_maps(int size) const;
+    /// The same of the lamps' shadow maps, of `render::lamp_map_size` pixels a side.
+    bool have_lamp_maps() const;
+    /// Makes each of `maps` anew, `size` pixels a side; false, and none kept, where one cannot be.
+    bool make_shadow_maps(std::span<SDL_GPUTexture*> maps, int size) const;
+    void drop_shadow_maps(std::span<SDL_GPUTexture*> maps) const;
     /// What was recorded of the shadow maps was submitted: the maps hold it for later command
     /// buffers too. Or it was not: they hold nothing.
     void shadows_submitted() const { shadows_in_ = nullptr; }
@@ -113,6 +118,7 @@ private:
     mutable SDL_GPUGraphicsPipeline* sunlit_kept_ = nullptr;
     mutable SDL_GPUGraphicsPipeline* sunlit_mirrored_ = nullptr;
     mutable SDL_GPUGraphicsPipeline* shadow_ = nullptr; ///< a mesh drawn into a shadow map
+    mutable SDL_GPUGraphicsPipeline* lamp_shadow_ = nullptr; ///< and into a lamp's
     mutable SDL_GPUSampler* shadow_sampler_ = nullptr;
     mutable SDL_GPUTextureFormat shadow_format_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     /// The shadow maps, of `shadow_size_` pixels each way, made when first drawn; the sun's pass
@@ -123,6 +129,10 @@ private:
     mutable int shadow_size_refused_ = 1 << 30;
     mutable std::uint64_t shadows_of_ = 0;
     mutable bool shadows_none_ = false;
+    /// The lamps' shadow maps, made when first drawn, and whether that pass has any.
+    mutable SDL_GPUTexture* lamp_maps_[render::lamp_maps] = {};
+    mutable bool lamp_maps_refused_ = false;
+    mutable bool lamp_shadows_none_ = true;
     mutable SDL_GPUCommandBuffer* shadows_in_ = nullptr;
     mutable render::shadow_work shadow_work_;
     SDL_GPUTexture* black_ = nullptr; ///< bound for a map where there is none: nothing is shaded

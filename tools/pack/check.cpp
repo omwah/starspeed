@@ -52,6 +52,7 @@
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/encounter_base.h"
 #include "games/wide/supply/lighting_json.h"
+#include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/ports_json.h"
 #include "games/wide/supply/sprite_ase.h"
@@ -1054,7 +1055,8 @@ private:
         }
     }
 
-    /// The models `content/model_looks.json` puts lamps on are models of the game's.
+    /// The models `content/model_looks.json` names are models of the game's, and the parts it has
+    /// shine are parts of theirs that are lit.
     void check_model_looks() {
         const std::string file(games::supply::looks_path);
         if (!files_.exists(file))
@@ -1073,20 +1075,69 @@ private:
         for (const auto& entry : fs::directory_iterator(dir_ / "models", missing))
             if (entry.path().extension() == ".json")
                 sets.push_back(entry.path().stem().string());
-        for (const auto& [name, lights] : *looks) {
+        // The sets that have the model `name`, each with the mesh's name.
+        const auto having = [&](const std::string& name) {
+            std::vector<std::pair<std::string, std::string>> out;
             const auto colon = name.find(':');
-            bool found = false;
-            for (const auto& set : sets) {
-                if (colon != std::string::npos && set != name.substr(0, colon))
-                    continue;
-                for (const auto& [mesh, radius] : c.mesh_names(set))
-                    found = found || mesh == name.substr(colon == std::string::npos ? 0 : colon + 1);
+            const auto mesh = name.substr(colon == std::string::npos ? 0 : colon + 1);
+            for (const auto& set : sets)
+                if (colon == std::string::npos || set == name.substr(0, colon))
+                    for (const auto& [entry, radius] : c.mesh_names(set))
+                        if (entry == mesh)
+                            out.emplace_back(set, mesh);
+            return out;
+        };
+        const auto unknown = [&](const char* key, const std::string& name) {
+            add(file, key,
+                "'" + name +
+                    "' is not the name of a model the game has. Name a mesh of one of its "
+                    "sets, for example tug or ships:tug.");
+        };
+        for (const auto& [name, lights] : looks->lamps)
+            if (having(name).empty())
+                unknown("lamps", name);
+        for (const auto& [name, parts] : looks->parts) {
+            const auto found = having(name);
+            if (found.empty())
+                unknown("parts", name);
+            for (const auto& [set, mesh] : found)
+                check_shine(file, name, parts, set, mesh);
+        }
+    }
+
+    /// The parts of `parts` are materials of the mesh `mesh` of `set`, none of them a lamp.
+    void check_shine(const std::string& file, const std::string& name,
+                     const std::map<std::string, games::supply::part_look>& parts,
+                     const std::string& set, const std::string& mesh) {
+        const auto meshes = game_content().meshes(set);
+        // (A set that cannot be read is told of where the models are.)
+        if (!meshes || !*meshes)
+            return;
+        for (const auto& model : (*meshes)->models) {
+            if (model.name != mesh)
+                continue;
+            std::map<std::string, bool> lamps; // (by material: whether it is a lamp)
+            for (const auto& part : model.model.meshes)
+                if (!part.material.empty())
+                    lamps[part.material] = std::ranges::any_of(
+                        part.emissive, [](float channel) { return channel > 0; });
+            std::string names;
+            for (const auto& [material, lamp] : lamps)
+                if (!lamp)
+                    names += (names.empty() ? "" : ", ") + material;
+            const std::string accepted =
+                names.empty() ? " None of the model's parts can shine."
+                              : " The parts of the model that can shine are: " + names + ".";
+            for (const auto& [part, look] : parts) {
+                const auto at = lamps.find(part);
+                if (at == lamps.end())
+                    add(file, "parts",
+                        "'" + name + "': the model has no part '" + part + "'." + accepted);
+                else if (at->second && look.shine > 0)
+                    add(file, "parts",
+                        "'" + name + "': the part '" + part +
+                            "' is a lamp, which gives light itself and cannot shine." + accepted);
             }
-            if (!found)
-                add(file, "lamps",
-                    "'" + name +
-                        "' is not the name of a model the game has. Name a mesh of one of its "
-                        "sets, for example tug or ships:tug.");
         }
     }
 

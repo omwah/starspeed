@@ -211,7 +211,7 @@ const written_kind written[] = {
      "sun:integer shade:integer lamps:integer shine:integer particles:integer "
      "shadow_edge:integer own_light:array sun_from:array"},
     {"model looks", "what a pack adds to its models", "model_looks.schema.json",
-     "content/model_looks.json", false, "lamps", "", "lamps:object"},
+     "content/model_looks.json", false, "", "", "lamps:object parts:object"},
     {"fight words", "the fights' words", "fight_words.schema.json", "content/fight_words.json",
      false, "", "",
      "from_the_hail from_the_warning demand surrender fleet_gone fleet_destroyed pod_needs_home "

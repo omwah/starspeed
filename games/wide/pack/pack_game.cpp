@@ -10,6 +10,7 @@
 #include "games/wide/pack/pack_module.h"
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/supply/cinematic_layout_json.h"
+#include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/ports_json.h"
 #include "wide/formats/gltf_read.h"
@@ -254,9 +255,39 @@ private:
                 made.levels.push_back(
                     {finished(*read, entry, list->lamp_glow), static_cast<float>(level.under)});
             }
+            if (const auto* const parts =
+                    supply::look_of(looks(), std::string(name) + ":" + entry.name)) {
+                shine(made, *parts);
+                for (auto& level : made.levels)
+                    shine(level.model, *parts);
+            }
             models.push_back(std::move(made));
         }
         return models;
+    }
+
+    /// Gives the parts of `made` the shine `parts` has for their materials. (Only lighting draws
+    /// by it.)
+    static void shine(present::mesh_model& made,
+                      const std::map<std::string, supply::part_look>& parts) {
+        for (auto& part : made.parts)
+            if (const auto at = parts.find(part.material); at != parts.end() && !part.lamp)
+                part.shine = static_cast<float>(at->second.shine) / 100.0f;
+    }
+
+    /// The looks of the models' parts (`content/model_looks.json`), read the first time they are
+    /// asked for: none where the pack gives none. (A bad file is refused as the pack is opened.)
+    const supply::model_parts& looks() const {
+        if (!looks_) {
+            looks_.emplace();
+            const std::string path(supply::looks_path);
+            if (files_->exists(path))
+                if (const auto text = files_->read(path))
+                    if (auto read = supply::read_model_looks_json(
+                            std::string(text->begin(), text->end()), path))
+                        looks_ = std::move(read->parts);
+        }
+        return *looks_;
     }
 
     /// The mesh decoded as `model` made ready as the list's entry and its lamps' glows say.
@@ -303,6 +334,7 @@ private:
 
     const vfs::vfs* files_;
     std::map<std::string, std::vector<present::mesh_model>, std::less<>> sets_;
+    mutable std::optional<supply::model_parts> looks_;
 };
 
 } // namespace

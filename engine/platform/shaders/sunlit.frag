@@ -3,7 +3,10 @@
 // taking the sun only where no shadow map holds something nearer it. A face of a colour run takes
 // its first entry, its night colour, in shadow. The first (sharpest) map the point lies in is
 // read. Lamps add their light to the sun's, on the side of a face turned to them and up to their
-// reach, with a faint tint of their colour.
+// reach, with a faint tint of their colour; the strongest cones throw shadows of their own. Last, a
+// face that shines catches the sun and the lamps in hard glints of two steps: towards the light's
+// colour, or, on a colour run, towards the run's last entry, so that no colour comes in that the
+// model has not.
 
 layout(location = 0) in vec2 uv;
 layout(location = 1) in float towards;
@@ -19,6 +22,8 @@ layout(set = 2, binding = 0) uniform sampler2D picture;
 layout(set = 2, binding = 1) uniform sampler2D map0;
 layout(set = 2, binding = 2) uniform sampler2D map1;
 layout(set = 2, binding = 3) uniform sampler2D map2;
+layout(set = 2, binding = 4) uniform sampler2D lamp_map0;
+layout(set = 2, binding = 5) uniform sampler2D lamp_map1;
 layout(set = 3, binding = 0) uniform paint {
     vec4 colour; // the base colour
     vec4 run[8]; // the colour run
@@ -34,6 +39,13 @@ layout(set = 3, binding = 0) uniform paint {
     vec4 lamp_at[8];     // xyz: in model space; w: the reach
     vec4 lamp_colour[8]; // rgb; w: the strength
     vec4 lamp_facing[8]; // xyz: the way a cone points; w: the cosine of its half angle, -2: none
+    vec4 eye;     // xyz: the eye in model space; w: how much the face shines (0: dull)
+    vec4 light_way; // xyz: the way to the sun in model space
+    vec4 glints;  // x: how strong the sun's glints are, y: the lamps'
+    vec4 thrown;  // x, y: which lamp of the body throws the shadows of each lamp map (-1: none);
+                  // z, w: how dark they are (1: whole)
+    vec4 lamp_texel;        // x, y: a texel of each lamp map, for each unit away from the lamp
+    mat4 to_lamp_map[2];    // model to each lamp map's clip space (depth: near over the distance)
 };
 
 // Whether the sun reaches `depth` at `at` (in texels), taken between the four texels about it.
@@ -61,11 +73,33 @@ float sunshine(sampler2D map, vec3 p, float bias) {
     return sum / 9.0;
 }
 
-// What the lamps add here: the colour of their light in `glow`, and its amount.
-float lamplight(out vec3 glow) {
+// How much of a lamp `away` from the point reaches it past what its map holds nearer the lamp.
+float unshaded(sampler2D map, mat4 to_map, float texel, float away, vec3 n) {
+    vec4 p = to_map * vec4(at_point + n * (1.5 * texel * away), 1.0);
+    // (Behind the lamp, or beside its cone, it holds nothing.)
+    if (p.w <= 0.0 || max(abs(p.x), abs(p.y)) >= p.w)
+        return 1.0;
+    vec3 at = p.xyz / p.w;
+    return sunshine(map, at, at.z * texel);
+}
+
+// How brightly the face's shine shows light from `way` (of length 1), seen from `to_eye`: nothing,
+// a third or whole. The more it shines the smaller the glint.
+float glint(vec3 n, vec3 way, vec3 to_eye) {
+    vec3 between = way + to_eye;
+    float size = length(between);
+    if (size <= 0.0 || dot(n, way) <= 0.0)
+        return 0.0;
+    float s = pow(max(dot(n, between) / size, 0.0), mix(24.0, 160.0, eye.w));
+    return smoothstep(0.12, 0.18, s) / 3.0 + smoothstep(0.45, 0.55, s) * 2.0 / 3.0;
+}
+
+// What the lamps add here: the colour of their light in `glow`, and its amount; and their glints
+// in `caught`.
+float lamplight(vec3 n, vec3 to_eye, out vec3 glow, out vec3 caught) {
     glow = vec3(0.0);
+    caught = vec3(0.0);
     float amount = 0.0;
-    vec3 n = normalize(at_normal);
     for (int i = 0; i < lamps; ++i) {
         vec3 way = lamp_at[i].xyz - at_point;
         float away = length(way);
@@ -77,8 +111,18 @@ float lamplight(out vec3 glow) {
         if (lamp_facing[i].w > -1.0)
             // (A cone fades all the way from its middle to its edge.)
             a *= smoothstep(lamp_facing[i].w, 1.0, dot(-way, lamp_facing[i].xyz));
+        if (a <= 0.0)
+            continue;
+        if (i == int(thrown.x))
+            a *= mix(1.0, unshaded(lamp_map0, to_lamp_map[0], lamp_texel.x, away, n), thrown.z);
+        else if (i == int(thrown.y))
+            a *= mix(1.0, unshaded(lamp_map1, to_lamp_map[1], lamp_texel.y, away, n), thrown.w);
         glow += lamp_colour[i].rgb * a;
         amount += a;
+        // (As bright as the light there is, whichever way the face is turned to it.)
+        if (eye.w > 0.0)
+            caught += lamp_colour[i].rgb *
+                      (glint(n, way, to_eye) * min(a / max(dot(n, way), 0.05), 1.0));
     }
     return amount;
 }
@@ -94,8 +138,16 @@ void main() {
             lit = sunshine(map2, in_map2, bias.z);
     }
     float sun = max(towards, 0.0) * lit * share;
-    vec3 glow;
-    float lamp = lamplight(glow);
+    vec3 n = normalize(at_normal);
+    vec3 to_eye = eye.w > 0.0 ? normalize(eye.xyz - at_point) : vec3(0.0);
+    vec3 glow, caught;
+    float lamp = lamplight(n, to_eye, glow, caught);
+    if (eye.w > 0.0) {
+        caught *= glints.y;
+        if (sun > 0.0)
+            caught += vec3(glint(n, light_way.xyz, to_eye) * lit * share * glints.x);
+        caught = min(caught * eye.w, vec3(1.0));
+    }
     if (steps > 0) {
         int at = 0;
         float t = max(sun * turned, fill);
@@ -109,11 +161,12 @@ void main() {
         vec3 c = mix(run[low].rgb, run[min(low + 1, steps - 1)].rgb, along - float(low));
         if (lamp > 0.0)
             c = mix(c, glow / lamp, min(lamp * 0.2, 0.2));
+        c = mix(c, run[steps - 1].rgb, max(caught.r, max(caught.g, caught.b)));
         colour_out = vec4(c, 1.0);
         return;
     }
     vec4 c = texture(picture, uv) * colour;
-    colour_out = vec4(min(c.rgb * (vec3(min(ambient + diffuse * sun, 1.0)) + glow) + glow * 0.06,
-                          vec3(1.0)),
-                      c.a);
+    vec3 shown = min(c.rgb * (vec3(min(ambient + diffuse * sun, 1.0)) + glow) + glow * 0.06,
+                     vec3(1.0));
+    colour_out = vec4(shown + caught * (vec3(1.0) - shown), c.a);
 }

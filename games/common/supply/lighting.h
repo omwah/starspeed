@@ -27,6 +27,32 @@ struct model_light {
 /// The lamps of models, by a model's name (a mesh's name, or `<set>:<mesh>`).
 using model_lights = std::map<std::string, std::vector<model_light>>;
 
+/// How a part of a model looks: the part of it that has one material.
+struct part_look {
+    int shine = 0; ///< how much it catches the light, 0 (dull) to 100
+    friend bool operator==(const part_look&, const part_look&) = default;
+};
+
+/// The looks of models' parts: by a model's name, as above, and a material's name in the model.
+using model_parts = std::map<std::string, std::map<std::string, part_look>>;
+
+/// What `content/model_looks.json` gives.
+struct model_looks {
+    model_lights lamps;
+    model_parts parts;
+};
+
+/// What `looks` holds for the model `<set>:<mesh>`: under that name, else under the mesh's name
+/// alone (null: nothing).
+template <class Look>
+const Look* look_of(const std::map<std::string, Look>& looks, const std::string& model) {
+    auto at = looks.find(model);
+    if (at == looks.end())
+        if (const auto colon = model.find(':'); colon != std::string::npos)
+            at = looks.find(model.substr(colon + 1));
+    return at == looks.end() ? nullptr : &at->second;
+}
+
 /// The strengths of a game's lighting, each in per cent from 0 to 200, where 100 is the usual look.
 struct pack_lighting {
     int sun = 100;         ///< the light of the sun

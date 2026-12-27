@@ -1573,9 +1573,130 @@ private:
                         : 1.0f;
     }
 
+    /// Where `l` is in the axes of `body` and its units, and how much of its reach is left at the
+    /// body's box: 1 inside it, 0 or less where it does not reach it.
+    static std::pair<std::array<double, 3>, double> reach_to(const render::lamp& l,
+                                                             const sunlit_body& body) {
+        const double size = body.size > 0 ? body.size : 1;
+        std::array<double, 3> at{};
+        double outside = 0;
+        for (std::size_t r = 0; r < 3; ++r) {
+            for (std::size_t c = 0; c < 3; ++c)
+                at[r] += body.turn[r][c] * (l.at[c] - body.from[c]) / (size * size);
+            const double past = std::max({body.lo[r] - at[r], at[r] - body.hi[r], 0.0});
+            outside += past * past;
+        }
+        return {at, 1 - std::sqrt(outside) * size / l.reach};
+    }
+
+    /// A lamp that throws shadows: its place among the picture's lamps, how dark they are, and the
+    /// axes of its map (across, up and the way it points), the tangent of half the map's angle and
+    /// how far from the lamp the map begins.
+    struct thrower {
+        std::size_t lamp = 0;
+        float dark = 1;
+        std::array<std::array<double, 3>, 3> axes{};
+        double half = 1, begins = 1;
+    };
+
+    /// Those of `lamps` that throw shadows: the strongest cones that reach a body, the view's
+    /// `lamp_shadows` of them. (The weakest one's shadows fade out before another takes its map.)
+    std::vector<thrower> throwers_of(const std::vector<render::lamp>& lamps) const {
+        const auto most =
+            static_cast<std::size_t>(std::clamp(view_.lamp_shadows, 0, render::lamp_maps));
+        std::vector<std::pair<double, std::size_t>> ranked;
+        for (std::size_t i = 0; most > 0 && i < lamps.size(); ++i) {
+            const auto& l = lamps[i];
+            if (l.cone_cos < render::widest_shadow_cone)
+                continue;
+            double near = 0;
+            for (const auto& body : sunlit_)
+                near = std::max(near, reach_to(l, body).second);
+            const double away = std::hypot(l.at[0], l.at[1], l.at[2]);
+            if (const double score = l.strength * l.reach / (away + l.reach) * near * near;
+                score > 0)
+                ranked.emplace_back(score, i);
+        }
+        std::ranges::stable_sort(ranked, std::greater<>{}, [](const auto& r) { return r.first; });
+        std::vector<thrower> out;
+        const double next = ranked.size() > most ? ranked[most].first : 0;
+        for (std::size_t k = 0; k < ranked.size() && k < most; ++k) {
+            const auto& l = lamps[ranked[k].second];
+            thrower t;
+            t.lamp = ranked[k].second;
+            t.dark = left_of(ranked[k].first, next);
+            const std::array<double, 3> ahead{l.facing[0], l.facing[1], l.facing[2]};
+            auto across = cross(
+                std::abs(ahead[1]) < 0.9 ? std::array<double, 3>{0, 1, 0}
+                                         : std::array<double, 3>{0, 0, 1},
+                ahead);
+            const double length = std::hypot(across[0], across[1], across[2]);
+            for (auto& part : across)
+                part /= length > 0 ? length : 1;
+            t.axes = {across, cross(ahead, across), ahead};
+            const double cosine = std::min(1.0, static_cast<double>(l.cone_cos));
+            // (A little wider than the cone, whose light is gone at its edge.)
+            t.half = std::max(0.01, std::sqrt(1 - cosine * cosine) / cosine * 1.02);
+            t.begins = std::max({l.clear, l.reach / 200, 0.01f});
+            out.push_back(t);
+        }
+        return out;
+    }
+
+    /// Model to the clip space of the map of `t`, the lamp `l`, for `body`.
+    static std::array<float, 16> to_lamp_map(const sunlit_body& body, const thrower& t,
+                                             const render::lamp& l) {
+        const auto along = [](const std::array<double, 3>& a, const std::array<double, 3>& b) {
+            return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        };
+        const std::array<double, 3> from{body.from[0] - l.at[0], body.from[1] - l.at[1],
+                                         body.from[2] - l.at[2]};
+        std::array<float, 16> out{};
+        for (std::size_t c = 0; c < 4; ++c) {
+            const auto& of = c < 3 ? body.turn[c] : from;
+            out[c * 4] = static_cast<float>(along(of, t.axes[0]) / t.half);
+            out[c * 4 + 1] = static_cast<float>(along(of, t.axes[1]) / t.half);
+            out[c * 4 + 3] = static_cast<float>(along(of, t.axes[2]));
+        }
+        out[14] = static_cast<float>(t.begins); // (the depth: where the map begins, over how far)
+        return out;
+    }
+
+    /// Gives `pass` the maps of `throwers` and the bodies that fall in them: each mesh once, with
+    /// the sun's maps it falls in, which are `in_sun` and `placed` by body (none: in no map).
+    void add_casters(render::sun_pass& pass, const std::vector<thrower>& throwers,
+                     const std::vector<render::lamp>& lamps, const std::vector<unsigned>& in_sun,
+                     const std::vector<std::array<std::array<float, 16>, render::sun_maps>>&
+                         placed) const {
+        pass.lamp_shadows = static_cast<int>(throwers.size());
+        for (std::size_t k = 0; k < throwers.size(); ++k) {
+            pass.lamp_texel[k] =
+                static_cast<float>(2 * throwers[k].half / render::lamp_map_size);
+            pass.lamp_dark[k] = throwers[k].dark;
+        }
+        for (std::size_t b = 0; b < sunlit_.size(); ++b) {
+            const auto& body = sunlit_[b];
+            render::sun_caster caster;
+            caster.maps = b < in_sun.size() ? in_sun[b] : 0u;
+            if (b < placed.size())
+                caster.in_map = placed[b];
+            for (std::size_t k = 0; k < throwers.size(); ++k)
+                if (const auto& l = lamps[throwers[k].lamp]; reach_to(l, body).second > 0) {
+                    caster.in_lamp_map[k] = to_lamp_map(body, throwers[k], l);
+                    caster.maps |= 1u << (render::sun_maps + static_cast<int>(k));
+                }
+            if (caster.maps)
+                for (const int mesh : body.meshes) {
+                    caster.mesh = mesh;
+                    pass.casters.push_back(caster);
+                }
+        }
+    }
+
     /// The lamps of `lamps` that reach `body`, the strongest of them, in its own axes.
     std::shared_ptr<const render::lamp_set>
-    lamps_of(const sunlit_body& body, const std::vector<render::lamp>& lamps) const {
+    lamps_of(const sunlit_body& body, const std::vector<render::lamp>& lamps,
+             const std::vector<thrower>& throwers) const {
         const double size = body.size > 0 ? body.size : 1;
         const std::size_t most = static_cast<std::size_t>(
             std::clamp(view_.lamps_a_body, 0, render::lamps_a_body));
@@ -1586,16 +1707,7 @@ private:
         };
         std::vector<reaching> found;
         for (const auto& l : lamps) {
-            std::array<double, 3> at{};
-            double outside = 0;
-            for (std::size_t r = 0; r < 3; ++r) {
-                for (std::size_t c = 0; c < 3; ++c)
-                    at[r] += body.turn[r][c] * (l.at[c] - body.from[c]) / (size * size);
-                const double past = std::max({body.lo[r] - at[r], at[r] - body.hi[r], 0.0});
-                outside += past * past;
-            }
-            const double near = 1 - std::sqrt(outside) * size / l.reach;
-            if (near > 0)
+            if (const auto [at, near] = reach_to(l, body); near > 0)
                 found.push_back({l.strength * near * near, at, &l});
         }
         if (found.empty() || most == 0)
@@ -1617,6 +1729,11 @@ private:
             out->at_reach[n][3] = static_cast<float>(l.reach / size);
             out->colour_strength[n][3] = l.strength * left_of(found[k].score, next);
             out->facing_cone[n][3] = l.cone_cos;
+            for (std::size_t t = 0; t < throwers.size(); ++t)
+                if (&lamps[throwers[t].lamp] == &l) {
+                    out->thrown[t] = static_cast<int>(n);
+                    out->to_map[t] = to_lamp_map(body, throwers[t], l);
+                }
         }
         return out;
     }
@@ -1625,13 +1742,12 @@ private:
     void light_by_sun() {
         if (sunlit_.empty())
             return;
-        if (!view_.lamps.empty()) {
-            const auto lamps = strongest_lamps();
-            for (auto& body : sunlit_)
-                body.lamps = lamps_of(body, lamps);
-        }
+        const auto lamps = strongest_lamps();
+        const auto throwers = throwers_of(lamps);
+        for (auto& body : sunlit_)
+            body.lamps = lamps_of(body, lamps, throwers);
         if (!view_.sun) {
-            light_by_lamps();
+            light_by_lamps(lamps, throwers);
             return;
         }
         const auto& sun = *view_.sun;
@@ -1736,6 +1852,9 @@ private:
         pass->turned = sun.turned;
         pass->soft = sun.soft;
         pass->fill = sun.fill;
+        // (The sun glints as strongly as it shines.)
+        pass->sun_glint = view_.shine * sun.turned;
+        pass->lamp_glint = view_.shine;
         for (std::size_t m = 1; m < maps.size(); ++m)
             if (maps[m].u == maps[m - 1].u && maps[m].v == maps[m - 1].v &&
                 maps[m].half == maps[m - 1].half)
@@ -1759,6 +1878,7 @@ private:
             return out;
         };
         std::vector<std::array<std::array<float, 16>, render::sun_maps>> placed;
+        std::vector<unsigned> in_sun;
         for (const auto& body : sunlit_) {
             auto& in = placed.emplace_back();
             for (std::size_t m = 0; m < maps.size(); ++m)
@@ -1768,10 +1888,9 @@ private:
             for (std::size_t m = 0; m < maps.size(); ++m)
                 if (pass->map_of[m] == static_cast<int>(m) && over_map(body, in[m]))
                     falls_in |= 1u << m;
-            for (const int mesh : body.meshes)
-                if (falls_in)
-                    pass->casters.push_back({mesh, in, falls_in});
+            in_sun.push_back(falls_in);
         }
+        add_casters(*pass, throwers, lamps, in_sun, placed);
         for (auto& sample : samples_)
             for (const auto& [draw, b] : sample.in_sun) {
                 const auto& body = sunlit_[b];
@@ -1808,11 +1927,16 @@ private:
     }
 
     /// Without a sun: the bodies a lamp reaches are lit as they are without lighting (the same way
-    /// and strengths, no shadows), and by the lamps.
-    void light_by_lamps() {
+    /// and strengths, no shadows of it), and by the lamps.
+    void light_by_lamps(const std::vector<render::lamp>& lamps,
+                        const std::vector<thrower>& throwers) {
         auto pass = std::make_shared<render::sun_pass>();
         pass->number = next_pass();
         pass->diffuse = diffuse;
+        pass->sun_shadows = false;
+        pass->lamp_glint = view_.shine;
+        if (!throwers.empty())
+            add_casters(*pass, throwers, lamps, {}, {});
         for (auto& sample : samples_)
             for (const auto& [draw, b] : sample.in_sun) {
                 const auto& body = sunlit_[b];
@@ -1896,8 +2020,14 @@ private:
                                 part.run[k][2] / 255.0f, 1.0f};
             }
             // (A lamp is never shaded.)
-            if (sun_body && !part.lamp)
+            if (sun_body && !part.lamp) {
                 sample.in_sun.emplace_back(sample.draws.size(), *sun_body);
+                if (part.shine > 0 && view_.shine > 0) {
+                    d.shine = std::min(part.shine, 1.0f);
+                    for (std::size_t c = 0; c < 3; ++c)
+                        d.eye[c] = static_cast<float>(place.eye[c]);
+                }
+            }
             sample.draws.push_back(d);
         }
         // (The lamps' glows of a model the GPU draws, for a GPU that draws the layer's pass.)

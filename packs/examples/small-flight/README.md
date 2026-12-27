@@ -31,7 +31,7 @@ It shows one of each part a pack can give:
 | The raiders' fight | `scripts/raiders.lua`, `rules/fight_world.json` |
 | A docking port, and a room behind it | `rules/ports.json`, `content/cockpit.json` (`scenery`), `scripts/depot.lua`, `rooms/berth.json` |
 | A 3D scene with a choice | `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json` |
-| [Lighting](../../../docs/modding/experimental/lighting.md): a sun and shadows in the scene at Ashgate, on a graphics card | `content/lighting.json` |
+| [Lighting](../../../docs/modding/experimental/lighting.md): a sun, shadows, deck lights and hulls that shine in the scene at Ashgate, on a graphics card | `content/lighting.json`, `content/model_looks.json` |
 | A talk's speaker that is a sprite, drawn in Aseprite files | `scenes/2d/warden.json`, `sprites/`, `tools/sprites.py`, `tools/aseio.py` |
 | Recordings that prove it | `recordings/` |
 

@@ -565,8 +565,9 @@ public:
         lighting_ = *read;
         return {};
     }
-    /// Reads the lamps of the models, `content/model_looks.json`, if the pack gives any (read and
-    /// judged also where the pack asks for no lighting, which alone draws by them).
+    /// Reads the models' looks, `content/model_looks.json`, if the pack gives any (read and judged
+    /// also where the pack asks for no lighting, which alone draws by them), and keeps the lamps.
+    /// (What shines is put on the models as they are loaded: pack_game.cpp.)
     core::result<void> read_model_looks() {
         const std::string path(supply::looks_path);
         auto text = text_at(path);
@@ -576,7 +577,7 @@ public:
         if (!read)
             return std::unexpected(read.error());
         if (lighting_)
-            lighting_->looks = std::move(*read);
+            lighting_->looks = std::move(read->lamps);
         return {};
     }
     /// Reads the docking ports' rules, `rules/ports.json`, if the pack gives them, and matches

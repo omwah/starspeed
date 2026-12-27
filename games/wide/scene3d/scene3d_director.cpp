@@ -670,13 +670,7 @@ int director::glow_of(int slot) const {
 const std::vector<supply::model_light>* director::lamps_of(int slot) const {
     if (setup_.looks.empty() || world_.id_of(slot).empty())
         return nullptr;
-    // (By `<set>:<mesh>`, else by the mesh's name alone.)
-    const auto& model = world_.model_of(slot);
-    auto at = setup_.looks.find(model);
-    if (at == setup_.looks.end())
-        if (const auto colon = model.find(':'); colon != std::string::npos)
-            at = setup_.looks.find(model.substr(colon + 1));
-    return at == setup_.looks.end() ? nullptr : &at->second;
+    return supply::look_of(setup_.looks, world_.model_of(slot));
 }
 
 void director::light(int slot, const std::string& id, int level) {
