@@ -549,7 +549,9 @@ core::result<void> project::stage(step change, const texts_before& made_from) {
                                   (from->second ? "changed" : "made") +
                                   " by something else while the command "
                                   "ran. Nothing was written. Run the command again.");
-        if (!*before && file.after)
+        // (Also where the file was read: a filesystem that takes large and small letters for one
+        // reads another spelling's file.)
+        if (file.after)
             if (auto ok = spelled_so(file.path); !ok)
                 return ok;
         file.before = std::move(*before);
