@@ -65,6 +65,7 @@ out and the launcher prints `mod left out: <id> <why>`. So is every mod that dep
 | `dialog/<name>.json` | a species' conversation graph (`dialog/species.json` lists Lightspeed's, `dialog/hs_species.json` Hyperspeed's; start from that game's `games/<game>/dialog/`); the form is in [a conversation's graph](experimental/dialogue-graph.md) (experimental; [schema](schemas/dialog.schema.json)) |
 | `rules/fight_world.json` | not a mod's to give: a pack's own file says whether its fights are flown in the original games' world or the [wide world](experimental/fight-world.md) (experimental); a mod over a game cannot change it |
 | `rules/fight_effects.json` | not a mod's to give: what a blow shows where it struck and on the cockpit's window, and what a destroyed body shows, in the [wide world](experimental/fight-world.md#what-a-blow-shows) (experimental; [schema](schemas/fight_effects.schema.json)) |
+| `rules/fleet_ships.json` | not a mod's to give: the ships and fleets of the peoples a pack's game fights, which [its script reads](experimental/packs.md#the-ships-of-other-peoples) (experimental; [schema](schemas/fleet_ships.schema.json)) |
 | any file the game reads by name (pictures, text, models) | the player's own copy of it |
 | `encounters.json`, `prices.json`, `game.json`, `species.json`, `clusters.json` | parts of the game's data: see [Game data](#game-data) (the last two are [experimental](experimental/README.md)). These are added to the game's rather than replacing it |
 

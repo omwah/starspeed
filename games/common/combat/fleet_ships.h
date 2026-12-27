@@ -1,0 +1,73 @@
+#pragma once
+// The ships of the peoples a pack's game fights, as the pack gives them (`rules/fleet_ships.json`):
+// the numbers of each kind of ship and of its weapons, and which ships a fleet has and where they
+// start. The program only reads and checks them; the pack's script asks for them
+// (`starspeed.fleet_ships`), sets the ships up and flies them.
+
+#include <array>
+#include <cstdint>
+#include <map>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::combat {
+
+struct fleet_kind;
+
+/// One weapon of a kind of ship.
+struct fleet_weapon {
+    std::int32_t damage = 0;
+    std::int32_t reach = 0;    ///< the gap to its mark under which it is fired
+    std::int32_t cooldown = 0; ///< frames from one shot to the next
+    std::int32_t speed = 0;    ///< the shot's; 0: the fight's `bolt_speed`
+    std::int32_t life = 0;     ///< frames
+    std::int32_t model = 0;    ///< of the player's side's list
+    friend bool operator==(const fleet_weapon&, const fleet_weapon&) = default;
+};
+
+/// One kind of ship.
+struct fleet_ship_kind {
+    std::int32_t hull = 0;
+    std::int32_t radius = 0;
+    std::int32_t top_speed = 0;
+    std::int32_t accel = 0; ///< 0: it does not fly by thrust
+    std::int32_t turn_rate = 0;
+    std::int32_t model = 0;     ///< 256: the first of its people's list
+    std::int32_t mass = 0;      ///< 0: its hull
+    std::int32_t hold_mass = 0; ///< 0: its mass
+    std::map<std::string, fleet_weapon, std::less<>> weapons;
+    friend bool operator==(const fleet_ship_kind&, const fleet_ship_kind&) = default;
+};
+
+/// One ship of a fleet and where it starts, from the player's ship: across, ahead and up.
+struct fleet_start {
+    std::string kind;
+    std::array<std::int32_t, 3> place{};
+    std::int32_t heading = 0x8000;
+    std::int32_t pitch = 0;
+    friend bool operator==(const fleet_start&, const fleet_start&) = default;
+};
+
+/// One people's ships and its fleets, the smallest fleet first.
+struct fleet_people {
+    std::map<std::string, fleet_ship_kind, std::less<>> ships;
+    std::vector<std::vector<fleet_start>> fleets;
+    /// Whether the script takes speeds, reaches and places at the pace of the fights.
+    bool paced = true;
+    friend bool operator==(const fleet_people&, const fleet_people&) = default;
+};
+
+/// The peoples a game gives ships, by the species' name; empty: the game has no such file.
+struct fleet_ships {
+    std::map<std::string, fleet_people, std::less<>> peoples;
+    friend bool operator==(const fleet_ships&, const fleet_ships&) = default;
+};
+
+/// What is wrong with the fleets of a people whose script can set up `kinds`, one sentence each: a
+/// kind it does not know, or more of one than it takes. Empty: nothing.
+std::vector<std::string> fleets_beyond(const fleet_people& people,
+                                       std::span<const fleet_kind> kinds);
+
+} // namespace starspeed::games::combat

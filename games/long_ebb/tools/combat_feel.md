@@ -60,7 +60,7 @@ Speeds and ranges were made two and a half times what they were (angles and turn
 second for six ticks and enemy bolts fly 1000 a second for 6000 units. The fleets start six to nine thousand units off:
 the hammer at 9000, the sparks at 9700, the first two skiffs at 8500 and the third skiff at 9800 (9300 off to the left and 3000 behind), the kites at 5400 to 6300 (they hold
 station). A ship comes in at its own speed (see "How the enemies fly"); nothing is rushed, because the wide world has no
-16-bit wrap to cross. The numbers are in `scripts/fights.lua`, `rules/fight.json` and `rules/fight_shape.json`; the
+16-bit wrap to cross. The numbers are in `rules/fleet_ships.json`, `rules/fight.json` and `rules/fight_shape.json`; the
 pacing table is in `fights.md`.
 
 ## A launched craft and the tug
@@ -85,7 +85,7 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
 - Places are 32-bit, so nothing wraps however far a ship goes, and the table holds 64 objects
   (`rules/fight_shape.json`).
 - Hulls are solid: the tug and the ships (ship against ship too, `ship_ship` 1) are bumped apart by their boxes with an
-  impulse (`restitution` 300, `friction` 100) that weighs each by its mass. `scripts/fights.lua` gives the masses: the tug
+  impulse (`restitution` 300, `friction` 100) that weighs each by its mass. `rules/fleet_ships.json` gives the ships' masses: the tug
   512 (`player_mass`), a kite 400, a spark 25, a skiff 40, a hammer 3200. A mass unit is read as a tonne.
 - A bump is that of two rigid bodies (`rigid_contacts` 1): the contact point's velocity with the spin, the effective mass
   with the rotational terms, the inertia of each ship's boxes about its centre of mass, and the impulse applied as a change
@@ -235,7 +235,7 @@ difficulty is tuned again, and that test is disabled. The numbers of this sectio
 ## How the enemies fly
 
 The owner's wish was that the enemies fly like ships and not like darts, and that the tug's true inertia is kept. The
-numbers are in `scripts/fights.lua`; the feel of them is not verified by anyone playing yet.
+numbers are in `rules/fleet_ships.json` and `scripts/fights.lua`; the feel of them is not verified by anyone playing yet.
 
 - A ship flies by thrust (`thrust_flight`, a field the script sets): its velocity is its own, as the tug's is, and each
   frame its engines move it by at most `accel` toward its nose times `want_speed` (held to the top speed), in whatever

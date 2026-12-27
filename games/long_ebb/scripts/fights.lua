@@ -8,13 +8,17 @@
 --                they reach it, and all run when the first of them is destroyed; their hits upset the tug's controls (the
 --                species' `hits`)
 --
--- A fleet is small (`level` 0) or full (`level` 1 and up). An encounter instead places its ships one by one (`placed`,
--- given each ship's kind, place, heading and pitch); `kinds` names what can be placed, the most of each a fleet can
--- have, and its size (for the check of overlaps). Places and sizes are the fight's own units; angles are 65536
--- to a turn. The ships' sizes are those of their models (`models/fleet.*.json`), and a model is named by its place in
--- its fleet's list: `0x100` is the first, `0x101` the second.
+-- THE NUMBERS. What each kind of ship is (hull, size, speed, engines, turning, model, mass), what its weapons do, and
+-- which ships a fleet has and where they start are in `rules/fleet_ships.json`; how the ships fly and fight is here.
 --
--- THE PACE. Every speed, acceleration and distance written here is for a fight at a pace of 100; `paced` takes it to the
+-- A fleet is small (`level` 0: the file's first list of `fleets`) or full (`level` 1 and up: the second). An encounter
+-- instead places its ships one by one (`placed`, given each ship's kind, place, heading and pitch); `kinds` names what
+-- can be placed, the most of each a fleet can have, and its size (for the check of overlaps). Places and sizes are the
+-- fight's own units; angles are 65536 to a turn. The ships' sizes are those of their models (`models/fleet.*.json`), and
+-- a model is named by its place in its fleet's list: 256 is the first, 257 the second.
+--
+-- THE PACE. Every speed, acceleration and distance written here and in that file is for a fight at a pace of 100 (but not
+-- those of a people whose `paced` is false there: the kites, which are there to be looked at); `paced` takes it to the
 -- pace the game's rules give (`pace_percent` in `rules/fight_world.json`), so that the one number there makes the whole
 -- fight faster and bigger by as much. Turns, times (frames), sizes, hit points and damage are not paced.
 -- THE SHIPS' SPEED. A ship's top speed and its `accel` are also taken at `ship_speed_percent` of the same file
@@ -35,7 +39,7 @@
 -- A ram costs by the speed the two meet at (`damage_ref_speed` 330 in `rules/fight_world.json`), and nothing below
 -- `damage_floor_speed` (220); neither is paced, so at a pace of 200 a hammer at its top speed (240) rams at a cost.
 -- Nothing here wraps: the hammers' and skiffs' fleets start seven to ten thousand units off (paced), and come in at their
--- own speeds. A bolt leaves with the velocity of the ship that fires it plus its own `BOLT_SPEED`
+-- own speeds. A bolt leaves with the velocity of the ship that fires it plus its weapon's `speed`
 -- (`shots_inherit_velocity`), and a ship drifts, so a ship does not put its nose on the tug to fire: it puts it where its
 -- bolt, with the ship's own way added, goes to the tug (`bolt_place`). It leads none of the tug's own way
 -- (`TARGET_LEAD`), so a tug that keeps moving gets out from under.
@@ -53,38 +57,50 @@ local FASTEST = 32767
 -- speed, a turn or a distance.
 local function sped(n) return (n * fight.ship_speed // 100) * fight.pace // 100 end
 
--- The ships' numbers: hull (a ship is gone when it has taken twice its hull; the tug's lance does 150 a hit with its
--- two lenses and a shot comes every 0.35 seconds, so a hammer takes some forty-three hits, a skiff seventeen and a spark
--- fifteen), size, top speed, what its engines change its velocity by in a frame (`accel`, in the units of speed), how fast
--- it turns (the most of a turn it makes in a frame is a fifteenth of this), and its mass
--- (what a bump, a shot and a blast weigh it at, read as tonnes: the tug is 512). The mass is kept apart from the hull:
--- a spark and a skiff are small light craft that take many hits to break. `hold_mass` is the mass a ship's attitude
--- hold is sized for (`hold_mass_ref` in `rules/fight_world.json`): the kite, spark and skiff give their earlier,
--- heavier weights, so that being light does not make them stop a spin any faster. The sizes are those of the models
--- (`models/fleet.*.json`). A ship asked to turn is steered by a small part of what it is asked each frame, so a ship
--- that must come round asks for one or two times the angle that is left (`urge`). A bolt of the tug's hits a ship's own
--- boxes (the fight is flown in the wide world), so a small, quick ship is not hit as often as a sphere round it would
--- be, and it takes more shots to break than its hull alone says (`tests/long_ebb_pacing_test.cpp` flies the fights).
-local ships = {
-  kite = { hull = 600, radius = 788, top_speed = 0, accel = 0, turn_rate = 0x0300, model = 0x100, mass = 400,
-    hold_mass = 900 },
-  hammer = { hull = 3200, radius = 1812, top_speed = 120, accel = 1, turn_rate = 0x0800, model = 0x100, mass = 3200 },
-  spark = { hull = 1100, radius = 338, top_speed = 225, accel = 4, turn_rate = 0x2000, model = 0x101, mass = 25,
-    hold_mass = 1100 },
-  skiff = { hull = 1250, radius = 410, top_speed = 575, accel = 14, turn_rate = 0x3000, model = 0x100, mass = 40,
-    hold_mass = 1700 },
-}
+-- The fleets by the number of their species, as `rules/fleet_ships.json` gives them: `ships`, the numbers of each kind;
+-- `starts`, the ships of a small fleet and of a full one; and `paced`, whether the numbers are taken at the fight's pace.
+--
+-- Of the ships' numbers: a ship is gone when it has taken twice its `hull` (the tug's lance does 150 a hit with its two
+-- lenses and a shot comes every 0.35 seconds, so a hammer takes some forty-three hits, a skiff seventeen and a spark
+-- fifteen). `accel` is what its engines change its velocity by in a frame, in the units of speed. The most of a turn it
+-- makes in a frame is a fifteenth of `turn_rate`. `mass` is what a bump, a shot and a blast weigh it at, read as tonnes:
+-- the tug is 512. It is kept apart from the hull: a spark and a skiff are small light craft that take many hits to
+-- break. `hold_mass` is the mass a ship's attitude hold is sized for (`hold_mass_ref` in `rules/fight_world.json`): the
+-- kite, spark and skiff give their earlier, heavier weights, so that being light does not make them stop a spin any
+-- faster. A ship asked to turn is steered by a small part of what it is asked each frame, so a ship that must come round
+-- asks for one or two times the angle that is left (`urge`). A bolt of the tug's hits a ship's own boxes (the fight is
+-- flown in the wide world), so a small, quick ship is not hit as often as a sphere round it would be, and it takes more
+-- shots to break than its hull alone says (`tests/long_ebb_pacing_test.cpp` flies the fights).
+--
+-- Of the weapons': the tug's ship rules turn each point of `damage` into a part for every 40, so a bolt of 40 breaks one
+-- part and a heavy bolt of 80 two. A bolt's `speed` of 1000 is 125 units a frame at a pace of 100.
+local fleets = {}
+for number, name in pairs({ [2] = "vellid", [3] = "orrow", [4] = "sesh" }) do
+  local ships, starts, is_paced = ss.fleet_ships(name)
+  for kind, ship in pairs(ships) do
+    ship.paced = is_paced
+    for called, weapon in pairs(ship.weapons) do
+      weapon.paced = is_paced
+      if weapon.speed == 0 then
+        error("rules/fleet_ships.json: the weapon " .. called .. " of the " .. kind .. " needs a speed of its own, "
+          .. "because the ships aim by it. Give it one, for example \"speed\": 1000.")
+      end
+    end
+  end
+  fleets[number] = { ships = ships, starts = starts, paced = is_paced }
+end
 
--- What the bolts do. The tug's ship rules turn each point into a part for every 40, so a bolt of 40 breaks one
--- part and a heavy bolt of 80 two.
-local bolts = {
-  heavy = { damage = 80, life = 60, model = 0x11, cooldown = 30 },
-  light = { damage = 40, life = 60, model = 3, cooldown = 40 },
-  dart = { damage = 40, life = 60, model = 3, cooldown = 6 },
-}
+-- The weapons the ships' thinking fires.
+local HEAVY = fleets[3].ships.hammer.weapons.heavy
+local LIGHT = fleets[3].ships.spark.weapons.light
+local DART = fleets[4].ships.skiff.weapons.dart
 
--- How fast a bolt flies (units a second: 125 a frame, at a pace of 100).
-local BOLT_SPEED = 1000
+-- A speed or a distance of a weapon or a fleet, at the fight's pace where its numbers are paced.
+local function pace_of(whose, n) return whose.paced and paced(n) or n end
+
+-- How fast a weapon's bolt flies, and the most of what a shot may be told of how far off its mark is.
+local function bolt_speed(weapon) return math.max(1, math.min(FASTEST, pace_of(weapon, weapon.speed))) end
+local FURTHEST_MARK = 0x7FFF
 
 -- The furthest from a ship that the place it aims its bolt at is taken (`bolt_place`), well inside the world.
 local AIM_REACH = 1000000
@@ -109,13 +125,13 @@ local QUARTER = 0x4000
 -- The mode of a ship that is drawing off after a ram, and how long it draws off for (frames).
 local DRAWING_OFF, DRAW_OFF_FRAMES = 9, 45
 
+-- A number held between two.
+local function between(n, low, high) return n < low and low or (n > high and high or n) end
+
 local function abs(n) return n < 0 and -n or n end
 
 -- An angle held in sixteen bits, as a signed number (a turn that goes round comes out as the short way).
 local function wrap(n) return ((n + 0x8000) & 0xFFFF) - 0x8000 end
-
--- A number held between two.
-local function between(n, low, high) return n < low and low or (n > high and high or n) end
 
 -- Sets up one ship of `kind` for `species` at a place, facing `heading` (and `pitch`, 0 where not given), and gives
 -- it its index, or nil when the fight's table is full. It is under way at its top speed, as a ship that has been
@@ -124,15 +140,16 @@ local function ship_at(kind, species, x, y, z, heading, pitch)
   local n = fight.allocate()
   if n < 0 then return nil end
   local s = fight.object(n)
-  local stats = ships[kind]
+  local stats = fleets[species].ships[kind]
   s.category, s.owner, s.model = 5, species, stats.model
-  local top, accel = sped(stats.top_speed), sped(stats.accel)
+  local top, accel = stats.top_speed, stats.accel
+  if stats.paced then top, accel = sped(top), sped(accel) end
   -- (A top speed cut at FASTEST takes the engines down with it, so the time to reach it is the one the percent says.)
   if top > FASTEST then top, accel = FASTEST, accel * FASTEST // top end
-  if stats.accel > 0 and accel < 1 then accel = 1 end
+  if stats.accel > 0 then accel = between(accel, 1, FASTEST) end
   s.hull, s.radius, s.top_speed, s.turn_rate = stats.hull, stats.radius, top, stats.turn_rate
   s.mass = stats.mass
-  s.hold_mass = stats.hold_mass or 0
+  s.hold_mass = stats.hold_mass
   s.accel = accel
   s.thrust_flight = stats.accel > 0 and 1 or 0
   s.bank_gain, s.bank_limit = BANK_GAIN, BANK_LIMIT
@@ -144,8 +161,15 @@ local function ship_at(kind, species, x, y, z, heading, pitch)
   return n
 end
 
--- A species' kind of ship, as `kinds` names it: its size, and the most of it a fleet can have.
-local function kind_of(kind, most) return { size = ships[kind].radius, most = most } end
+-- A species' kinds of ship, as `kinds` names them: the size of each, and the most of it a fleet can have, for those that
+-- `most` names.
+local function kinds_of(species, most)
+  local kinds = {}
+  for kind, ship in pairs(fleets[species].ships) do
+    kinds[kind] = { size = ship.radius, most = most and most[kind] }
+  end
+  return kinds
+end
 
 -- Sets up the ships of an encounter for `species`, in the order given; `each` is told of every one set up.
 local function place(list, species, each)
@@ -153,6 +177,18 @@ local function place(list, species, each)
     local n = ship_at(p.kind, species, p.x, p.y, p.z, p.heading, p.pitch)
     if n and each then each(n, p.kind) end
   end
+end
+
+-- The ships of a species' fleet of this `level`, as `place` takes them (a level past the last fleet is the last's).
+local function fleet_of(species, level)
+  local fleet = fleets[species]
+  local list = {}
+  for k, ship in ipairs(fleet.starts[math.min(level + 1, #fleet.starts)]) do
+    local at = ship.place
+    list[k] = { kind = ship.kind, x = pace_of(fleet, at[1]), y = pace_of(fleet, at[2]), z = pace_of(fleet, at[3]),
+      heading = ship.heading, pitch = ship.pitch }
+  end
+  return list
 end
 
 -- Whether the ship at `i` is a ship of the fight still (not gone, not an explosion).
@@ -209,9 +245,9 @@ local function head_for(i, x, y, z, gain, steep)
   return a
 end
 
--- The place the ship at `i` puts its nose on for its bolt to meet `at`: a bolt leaves with the ship's velocity and
--- BOLT_SPEED along its nose, so the ship points off against its own drift (and leads TARGET_LEAD of the other's way).
-local function bolt_place(i, at)
+-- The place the ship at `i` puts its nose on for a bolt of `weapon` to meet `at`: a bolt leaves with the ship's velocity
+-- and its own speed along its nose, so the ship points off against its own drift (and leads TARGET_LEAD of the other's way).
+local function bolt_place(i, at, weapon)
   local s, t = fight.object(i), fight.object(at)
   local mine, theirs = fight.velocity(i), fight.velocity(at)
   local vx = theirs.x * TARGET_LEAD // 100 - mine.x
@@ -219,11 +255,11 @@ local function bolt_place(i, at)
   local vz = theirs.z * TARGET_LEAD // 100 - mine.z
   local dx, dy, dz = t.x - s.x, t.y - s.y, t.z - s.z
   local x, y, z = dx, dy, dz
-  local bolt_speed = paced(BOLT_SPEED)
+  local speed = bolt_speed(weapon)
   -- (How far the bolt goes of itself gives how long the two velocities have to act; a few goes settle it.)
   for _ = 1, 3 do
     local far = length(x, y, z)
-    x, y, z = dx + vx * far // bolt_speed, dy + vy * far // bolt_speed, dz + vz * far // bolt_speed
+    x, y, z = dx + vx * far // speed, dy + vy * far // speed, dz + vz * far // speed
   end
   -- (A ship faster than its bolt has no place that the bolt meets: the guess grows with every go and could leave
   -- the world, which the engine refuses. Only the way matters, so what is past AIM_REACH is brought back along it.)
@@ -232,9 +268,9 @@ local function bolt_place(i, at)
   return s.x + x, s.y + y, s.z + z
 end
 
--- How the ship at `i` is lined up for a shot at `at`.
-local function shot_at(i, at)
-  return fight.aim_point(i, bolt_place(i, at))
+-- How the ship at `i` is lined up for a shot of `weapon` at `at`.
+local function shot_at(i, at, weapon)
+  return fight.aim_point(i, bolt_place(i, at, weapon))
 end
 
 -- The most speed a ship may have and still come down to `least` within `room` units, using half its engines: a speed
@@ -331,18 +367,17 @@ local function drawing_off(i, s)
   return true
 end
 
--- Fires one bolt of `kind` from the ship at `i` at what it faces, to cross its line of fire `range` ahead (the tug's
+-- Fires one bolt of `weapon` from the ship at `i` at what it faces, to cross its line of fire `range` ahead (the tug's
 -- distance, which is the gap between the two plus both sizes), and makes it the ship's side's.
-local function fire(i, kind, side, range)
+local function fire(i, weapon, side, range)
   local s = fight.object(i)
-  local bolt = bolts[kind]
-  local n = fight.fire_bolt(i, side, math.max(0, range or paced(1800)), bolt.damage, bolt.life)
+  local n = fight.fire_bolt(i, side, between(range, 0, FURTHEST_MARK), weapon.damage, weapon.life)
   if n >= 0 then
     local shot = fight.object(n)
-    shot.category, shot.owner, shot.model = 1, s.owner, bolt.model
-    shot.speed = paced(BOLT_SPEED)
+    shot.category, shot.owner, shot.model = 1, s.owner, weapon.model
+    shot.speed = bolt_speed(weapon)
   end
-  s.cooldown = bolt.cooldown
+  s.cooldown = weapon.cooldown
 end
 
 -- Counts a cooldown down.
@@ -353,15 +388,14 @@ end
 -- The Vellid's kites: two of them, a little way off and a little apart. (Their places are not paced: they are there to be
 -- looked at while talking, and have no engines.)
 ss.species_maker("ebb_kites", {
-  kinds = { kite = kind_of("kite") },
+  kinds = kinds_of(2),
   placed = function(list)
     struck = {}
     place(list, 2)
   end,
-  spawn = function(_, _)
+  spawn = function(_, level)
     struck = {}
-    ship_at("kite", 2, -2250, 5400, 600, 0x8000)
-    ship_at("kite", 2, 2250, 6300, -500, 0x8000)
+    place(fleet_of(2, level), 2)
   end,
   think = function(_, i, _)
     local s = fight.object(i)
@@ -376,9 +410,9 @@ ss.species_maker("ebb_kites", {
 -- every hammer, which is right only while a fight has a single leader, as the fleets here have.)
 local hammers = { leader = -1, passes = 0, x = 0, y = 0, z = 0 }
 
--- The gap at which the hammer stops charging and takes the line it will pass on, how near the tug must be to its nose for
--- that (it will pass it), and how near it may fire from.
-local HOLD_OFF_GAP, HOLD_OFF_AHEAD, HAMMER_RANGE = 1400, 0x2000, 4000
+-- The gap at which the hammer stops charging and takes the line it will pass on, and how near the tug must be to its nose for
+-- that (it will pass it).
+local HOLD_OFF_GAP, HOLD_OFF_AHEAD = 1400, 0x2000
 -- A pass is over when the tug is behind the line and this far off: the hammer then comes about, and as it turns it brakes
 -- what is left of its way, which takes it some nine hundred units further, so that the next charge has a run. A pass that
 -- has not got there in PASS_FRAMES (fifty seconds: a tug that follows it) is ended too.
@@ -401,7 +435,7 @@ local function take_line(s, x, y, z)
   s.mode, s.timer = 1, PASS_FRAMES
 end
 
--- The hammer's own thinking: it charges the tug at its top speed and fires its heavy bolts from HAMMER_RANGE in. At a gap
+-- The hammer's own thinking: it charges the tug at its top speed and fires its heavy bolts from their reach in. At a gap
 -- of HOLD_OFF_GAP it stops steering at the tug: it takes a line that passes it at a clear distance (not at its middle) and
 -- holds it, so that a tug that moves out of the line has dodged it. When the tug is well behind it, it comes about for
 -- another charge. A ram turns it away for a while, and it draws off before it comes about.
@@ -420,7 +454,7 @@ local function hammer_thinks(i, s)
     if (behind and a.gap >= paced(COME_ABOUT_GAP)) or s.timer <= 0 then s.mode = 0 end
     return
   end
-  local x, y, z = bolt_place(i, 0)
+  local x, y, z = bolt_place(i, 0, HEAVY)
   local sighted = head_for(i, x, y, z, 2)
   if abs(sighted.yaw_error) > CHARGE_ON then s.want_speed = s.top_speed // 4 end
   if a.gap <= paced(HOLD_OFF_GAP) and abs(a.yaw_error) < HOLD_OFF_AHEAD then
@@ -441,9 +475,9 @@ local function hammer_thinks(i, s)
     end
     return
   end
-  if fight.phase == 2 and s.cooldown == 0 and a.gap < paced(HAMMER_RANGE) and abs(sighted.yaw_error) < 0x0600
+  if fight.phase == 2 and s.cooldown == 0 and a.gap < pace_of(HEAVY, HEAVY.reach) and abs(sighted.yaw_error) < 0x0600
       and abs(sighted.pitch_error) < 0x0600 then
-    fire(i, "heavy", 0, a.gap + paced(2400))
+    fire(i, HEAVY, 0, a.gap + paced(2400))
   end
 end
 
@@ -459,7 +493,7 @@ local function spark_thinks(i, s)
   local chasing = s.target ~= 0
   local leader_there = hammers.leader >= 0 and alive(hammers.leader)
   if chasing or not leader_there then
-    local x, y, z = bolt_place(i, s.target)
+    local x, y, z = bolt_place(i, s.target, LIGHT)
     head_for(i, x, y, z, 2)
     -- (It closes on the tug but slows to a stand-off short of it, and holds its place there firing.)
     if s.target == 0 then
@@ -486,39 +520,35 @@ local function spark_thinks(i, s)
     if way >= sped(FOLLOW_PACE) then
       head_for(i, s.x + vx * 8, s.y + vy * 8, s.z + vz * 8, 2)
     else
-      local x, y, z = bolt_place(i, 0)
+      local x, y, z = bolt_place(i, 0, LIGHT)
       head_for(i, x, y, z, 2)
     end
     s.want_speed = math.min(way, s.top_speed)
   end
   if steer_clear(i, s.top_speed // 2, 40) then return end
   local at = fight.aim_at(i, s.target)
-  local line = shot_at(i, s.target)
-  if fight.phase == 2 and s.cooldown == 0 and at.gap < paced(3200) and abs(line.yaw_error) < 0x0600
+  local line = shot_at(i, s.target, LIGHT)
+  if fight.phase == 2 and s.cooldown == 0 and at.gap < pace_of(LIGHT, LIGHT.reach) and abs(line.yaw_error) < 0x0600
       and abs(line.pitch_error) < 0x0600 then
-    fire(i, "light", i & 3, at.gap + paced(1600))
+    fire(i, LIGHT, i & 3, at.gap + paced(1600))
   end
+end
+
+-- Sets up a list of the Orrow's ships, as `place` takes it, and notes the hammer.
+local function set_up_hammers(list)
+  hammers.leader, hammers.passes = -1, 0
+  struck = {}
+  place(list, 3, function(n, kind)
+    if kind == "hammer" then hammers.leader = n end
+  end)
 end
 
 ss.species_maker("ebb_hammers", {
   -- (One hammer at most: the sparks have one leader.)
-  kinds = { hammer = kind_of("hammer", 1), spark = kind_of("spark") },
-  placed = function(list)
-    hammers.leader, hammers.passes = -1, 0
-    struck = {}
-    place(list, 3, function(n, kind)
-      if kind == "hammer" then hammers.leader = n end
-    end)
-  end,
-  spawn = function(_, level)
-    hammers.leader, hammers.passes = -1, 0
-    struck = {}
-    if level >= 1 then hammers.leader = ship_at("hammer", 3, 0, paced(9000), 0, 0x8000) or -1 end
-    -- (Two sparks alone start nearer than the hammer's escort does, which falls in behind it.)
-    local y = paced(level >= 1 and 9400 or 7000)
-    ship_at("spark", 3, paced(-2600), y, paced(750), 0x8000)
-    ship_at("spark", 3, paced(2600), y, paced(-750), 0x8000)
-  end,
+  kinds = kinds_of(3, { hammer = 1 }),
+  placed = set_up_hammers,
+  -- (Two sparks alone start nearer than the hammer's escort does, which falls in behind it.)
+  spawn = function(_, level) set_up_hammers(fleet_of(3, level)) end,
   think = function(_, i, _)
     local s = fight.object(i)
     cool(s)
@@ -543,32 +573,19 @@ local BREAK_CLOSE, DART_LINED_UP = 900, 0x1000
 -- it reached it.
 local DART_PACE = 3
 
+-- Sets up a list of the Sesh's skiffs, as `place` takes it, and counts them.
+local function set_up_skiffs(list)
+  skiffs.size, skiffs.darter, skiffs.wait, skiffs.last = 0, -1, 60, -1
+  struck = {}
+  place(list, 4, function() skiffs.size = skiffs.size + 1 end)
+end
+
 ss.species_maker("ebb_skiffs", {
-  kinds = { skiff = kind_of("skiff") },
-  placed = function(list)
-    skiffs.size, skiffs.darter, skiffs.wait, skiffs.last = 0, -1, 60, -1
-    struck = {}
-    place(list, 4, function(n)
-      fight.object(n).mode = 0
-      skiffs.size = skiffs.size + 1
-    end)
-  end,
-  spawn = function(_, level)
-    skiffs.size, skiffs.darter, skiffs.wait, skiffs.last = 0, -1, 60, -1
-    struck = {}
-    local count = level >= 1 and 3 or 2
-    -- Two come in from either side, ahead; a third from off to the left and behind, so that it takes a few
-    -- seconds to come round to the tug.
-    local places = { { -5000, 8500, 0x8000 }, { 5000, 8500, 0x8000 }, { -9300, -3000, 0 } }
-    for k = 1, count do
-      local place = places[k]
-      local n = ship_at("skiff", 4, paced(place[1]), paced(place[2]), 0, place[3])
-      if n then
-        fight.object(n).mode = 0
-        skiffs.size = skiffs.size + 1
-      end
-    end
-  end,
+  kinds = kinds_of(4),
+  placed = set_up_skiffs,
+  -- Two come in from either side, ahead; the third of a full fleet from off to the left and behind, so that it takes a few
+  -- seconds to come round to the tug.
+  spawn = function(_, level) set_up_skiffs(fleet_of(4, level)) end,
   think = function(_, i, _)
     local s = fight.object(i)
     cool(s)
@@ -614,12 +631,12 @@ ss.species_maker("ebb_skiffs", {
     elseif s.mode == 1 then
       -- Darting: at the tug, firing as it comes; then away to one side at a gap of 1400.
       -- (At half speed until the tug is near the nose: a skiff that is still coming round does not fly past.)
-      local x, y, z = bolt_place(i, 0)
+      local x, y, z = bolt_place(i, 0, DART)
       local line = head_for(i, x, y, z, 2)
       s.want_speed = abs(line.yaw_error) < DART_LINED_UP and s.top_speed * DART_PACE // 4 or s.top_speed // 2
       s.timer = s.timer - 1
-      if fight.phase == 2 and s.cooldown == 0 and a.gap < paced(2400) and abs(line.yaw_error) < DART_ACROSS then
-        fire(i, "dart", 0, a.gap + paced(1600))
+      if fight.phase == 2 and s.cooldown == 0 and a.gap < pace_of(DART, DART.reach) and abs(line.yaw_error) < DART_ACROSS then
+        fire(i, DART, 0, a.gap + paced(1600))
         s.flag_36 = 1
       end
       if a.gap < paced(BREAK_CLOSE) or (a.gap < paced(BREAK_GAP) and s.flag_36 ~= 0) or s.timer <= 0 then

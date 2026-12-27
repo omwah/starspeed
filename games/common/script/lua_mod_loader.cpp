@@ -968,6 +968,69 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         lua_pushnil(l);
         return 1;
     });
+    // The ships the pack gives a people (`rules/fleet_ships.json`): the ships, the fleets and
+    // whether the numbers are for the pace of the fights, as new tables with every value in them.
+    mod.define("fleet_ships", [data = sources_.data, unsettled](lua_State* l) {
+        unsettled("fleet_ships");
+        if (lua_type(l, 1) != LUA_TSTRING)
+            return luaL_error(l, "ss.fleet_ships takes the name of a people, as species.json gives "
+                                 "it, for example ss.fleet_ships(\"raiders\").");
+        bool found = false;
+        {
+            const std::string name = lua_tostring(l, 1);
+            const combat::fleet_ships none;
+            const auto& peoples = (data ? data->fleet_ships : none).peoples;
+            const auto people = peoples.find(name);
+            if (peoples.empty()) {
+                lua_pushfstring(l,
+                                "ss.fleet_ships(\"%s\"): the game has no rules/fleet_ships.json, "
+                                "which gives the ships of its peoples.",
+                                name.c_str());
+            } else if (people == peoples.end()) {
+                std::string known;
+                for (const auto& [one, its] : peoples)
+                    known += (known.empty() ? "" : ", ") + one;
+                lua_pushfstring(l,
+                                "ss.fleet_ships(\"%s\"): rules/fleet_ships.json gives no ships to "
+                                "a people of that name. It has: %s.",
+                                name.c_str(), known.c_str());
+            } else {
+                found = true;
+                auto ships = nlohmann::json::object();
+                for (const auto& [kind, ship] : people->second.ships) {
+                    auto weapons = nlohmann::json::object();
+                    for (const auto& [called, w] : ship.weapons)
+                        weapons[called] = {{"damage", w.damage},     {"reach", w.reach},
+                                           {"cooldown", w.cooldown}, {"speed", w.speed},
+                                           {"life", w.life},         {"model", w.model}};
+                    ships[kind] = {{"hull", ship.hull},
+                                   {"radius", ship.radius},
+                                   {"top_speed", ship.top_speed},
+                                   {"accel", ship.accel},
+                                   {"turn_rate", ship.turn_rate},
+                                   {"model", ship.model},
+                                   {"mass", ship.mass},
+                                   {"hold_mass", ship.hold_mass},
+                                   {"weapons", std::move(weapons)}};
+                }
+                auto fleets = nlohmann::json::array();
+                for (const auto& fleet : people->second.fleets) {
+                    auto starts = nlohmann::json::array();
+                    for (const auto& one : fleet)
+                        starts.push_back({{"kind", one.kind},
+                                          {"place", one.place},
+                                          {"heading", one.heading},
+                                          {"pitch", one.pitch}});
+                    fleets.push_back(std::move(starts));
+                }
+                push_json(l, ships);
+                push_json(l, fleets);
+                lua_pushboolean(l, people->second.paced);
+            }
+        }
+        // (Raised out here, where nothing is left to take down.)
+        return found ? 3 : lua_error(l);
+    });
     mod.define("action", [this, &mod, registered](lua_State* l) {
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);

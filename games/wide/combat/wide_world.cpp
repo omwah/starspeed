@@ -2,6 +2,7 @@
 
 #include "core/fnv.h"
 #include "games/common/combat/fight_pace.h"
+#include "games/common/combat/ship_engines.h"
 #include "games/common/world/species_ids.h"
 #include "games/wide/combat/gyro.h"
 #include "games/wide/combat/wide_species.h"
@@ -927,24 +928,13 @@ contact_numbers wide_world::contact_numbers_of() const {
 }
 
 /// A reference the pack gives in the player ship's power (`thrust_power_ref`, `hold_power_ref`)
-/// as the top speed that power makes (`player_speed_percent`), which is what the body holds. The
-/// body's top speed is cut at 32767 (`combat_screen::apply_engines`), so what it would hold is cut
-/// where `powered_top` gives it back, or a reference above that would never be reached: the thrust
-/// and the torque would lose their share of the power at a very high speed percent.
+/// as the top speed that power makes (`player_speed_percent`), which is what the body holds.
 std::int64_t wide_world::as_top_speed(std::int32_t power) const {
-    const i64 most = player_drive_percent > 100
-                         ? (i64{32767} * 100 + player_drive_percent - 1) / player_drive_percent
-                         : i64{32767};
-    return std::clamp<i64>(i64{power} * numbers_.player_speed_percent / 100, 1, most);
+    return power_as_top_speed(power, numbers_.player_speed_percent, player_drive_percent);
 }
 
-/// The top speed was made as the powered one times the percent, rounded down, so that dividing
-/// rounded up gives the powered one back exactly (a percent of 100 or more).
 std::int64_t wide_world::powered_top() const {
-    const i64 top = count > 0 ? bodies[0].top_speed : 0;
-    if (player_drive_percent <= 100 || top <= 0)
-        return top;
-    return (top * 100 + player_drive_percent - 1) / player_drive_percent;
+    return powered_top_speed(count > 0 ? bodies[0].top_speed : 0, player_drive_percent);
 }
 
 void wide_world::set_player_turn_percent(std::int32_t percent) {
@@ -981,17 +971,8 @@ std::int32_t wide_world::hold_torque_of(int index) const {
 /// The most the engines change the player's velocity in a frame (fine units). The pack's number is
 /// scaled by the working power (read off the player's top speed) against `thrust_power_ref`.
 std::int32_t wide_world::thrust_of_player() const {
-    if (numbers_.thrust_accel <= 0 || count <= 0)
-        return 0;
-    i64 thrust = numbers_.thrust_accel;
-    if (numbers_.thrust_power_ref > 0) {
-        const i64 full = as_top_speed(numbers_.thrust_power_ref);
-        thrust =
-            thrust * std::clamp<i64>(powered_top(), 0, full) * player_drive_percent / (full * 100);
-    } else {
-        thrust = thrust * player_drive_percent / 100;
-    }
-    return narrow(thrust);
+    return count > 0 ? narrow(engines_thrust(numbers_, bodies[0].top_speed, player_drive_percent))
+                     : 0;
 }
 
 /// The change a thruster of `force` makes to the player's velocity in a frame: the force over the

@@ -11,7 +11,9 @@
 #include "games/builtin_modules.h"
 #include "games/common/benchmark/run.h"
 #include "games/common/benchmark/sequence_json.h"
+#include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/subsystem.h"
+#include "games/common/combat/fleet_ships.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/hooks/fight_rules.h"
@@ -157,6 +159,7 @@ public:
             check_clusters();
             check_game_files();
             check_encounters();
+            check_fleets();
             check_body_layouts();
             check_lighting_format();
             check_own_light();
@@ -934,6 +937,25 @@ private:
             }
         }
         check_improved_encounters(texts);
+    }
+
+    /// The fleets of `rules/fleet_ships.json`: each holds only kinds of ship the people's script
+    /// can set up, and no more of one than the script takes.
+    void check_fleets() {
+        if (!manifest_ || !fs::is_regular_file(dir_ / games::common::fleet_ships_file))
+            return;
+        auto* const game = loaded_game();
+        if (!game)
+            return;
+        note_species_ships(*game);
+        const std::string file(games::common::fleet_ships_file);
+        for (const auto& [name, people] : game->data().fleet_ships.peoples) {
+            const auto known = species_kinds_.find(name);
+            if (known == species_kinds_.end())
+                continue; // (its script does not say what it can set up)
+            for (const auto& wrong : games::combat::fleets_beyond(people, known->second))
+                add(file, "peoples." + name + ".fleets", wrong);
+        }
     }
 
     /// The improved versions among the encounters: each stands in for one that is there, no two

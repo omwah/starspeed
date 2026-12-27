@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "c98b5cda2d7711b8661c47519dba6f0f8b181dd8aa9832ca6875c452ba158fe9"
+sha256 = "f2d6d7ca592d7f29845082bb12ffe82723e0d56d6aa3be5d57b816a70b306126"
 licence = "CC0-1.0"
 
 [[file]]
@@ -405,6 +405,12 @@ sha256 = "9fc43a9c4d9a240b44e469f48d7ff8752917d8e0cf8be7ce2bfb6ec5136bd66e"
 licence = "CC0-1.0"
 
 [[file]]
+path = "rules/fleet_ships.json"
+generator = "hand-written"
+sha256 = "4bb7a1826247d5ae1191417969e5d11d69991a70583f64999bde7dfc47b8066b"
+licence = "CC0-1.0"
+
+[[file]]
 path = "rules/items.json"
 generator = "hand-written"
 sha256 = "15187791c3dc0a9e0e3d742e3f7a93a4582247c6a05ac8c11829320779f4feca"
@@ -455,7 +461,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/raiders.lua"
 generator = "hand-written"
-sha256 = "927000cb173d80070b8ca3af9a42f4d4267cd73555b040afde2f105f6cc571dc"
+sha256 = "8a41a9f434a7ddf02b579691bcca76e2b01d39bb30525e092787d59ad6ce960c"
 licence = "CC0-1.0"
 
 [[file]]

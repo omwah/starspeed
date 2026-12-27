@@ -1,6 +1,7 @@
 #include "core/frame_stages.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/combat/fight_shape.h"
+#include "games/common/combat/ship_engines.h"
 #include "games/common/controls/original_flight_controls.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
@@ -631,8 +632,7 @@ void combat_screen::apply_engines() {
     drive_percent_ = drive;
     drive_percent_set(drive);
     // (A game can give its ship a top speed above or below what its power is.)
-    const int engines_top = static_cast<int>(std::min<long long>(
-        static_cast<long long>(power) * speed_percent() * drive / 10000, 32767));
+    const int engines_top = combat::engines_top_speed(power, speed_percent(), drive);
     sim_->set_top_speed(0, engines_top);
     // A ship that flies by thrust keeps the velocity it has (it coasts, and the engines work it
     // toward the new top speed); only the throttle is brought down to what the engines can give.

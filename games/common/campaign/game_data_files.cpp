@@ -1,5 +1,6 @@
 #include "games/common/campaign/game_data_files.h"
 
+#include "games/common/combat/placed_ship.h"
 #include "games/common/json_whole.h"
 #include "games/common/world/world_fields.h"
 
@@ -885,6 +886,144 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
     world = made;
 }
 
+/// A name a script knows a ship or a weapon by: a small letter, then small letters, digits and `_`.
+void plain_name(const std::string& name, const std::string& what) {
+    const auto letter = [](char c) { return c >= 'a' && c <= 'z'; };
+    if (name.empty() || name.size() > 32 || !letter(name.front()) ||
+        !std::ranges::all_of(
+            name, [&](char c) { return letter(c) || (c >= '0' && c <= '9') || c == '_'; }))
+        throw std::runtime_error(what + " is named '" + name +
+                                 "', and a name is 1 to 32 characters of a to z, 0 to 9 and _, "
+                                 "the first of them a letter, for example \"hammer\"");
+}
+
+/// A whole number, told of as the `field` of something deep in the file ("the ship \"spark\" of
+/// ...").
+int whole_of(const json& value, const char* field, const std::string& of, int least, int greatest) {
+    if (!is_whole_in(value, least, greatest))
+        throw std::runtime_error("\"" + std::string(field) + "\" of " + of +
+                                 " must be a whole number from " + std::to_string(least) + " to " +
+                                 std::to_string(greatest));
+    return value.get<int>();
+}
+
+/// Reads the ships of the peoples the game fights (`rules/fleet_ships.json`): the file gives them
+/// all.
+void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
+    constexpr std::size_t most_ships = 16, most_weapons = 8, most_fleets = 4;
+    constexpr int most = 32767, farthest = 1000000;
+    fields_of(entry, "the file", {"peoples"});
+    const auto& peoples = entry.at("peoples");
+    if (!peoples.is_object() || peoples.empty())
+        throw std::runtime_error("\"peoples\" must be an object with at least one people, each "
+                                 "under its name in species.json");
+    combat::fleet_ships made;
+    for (const auto& [name, given] : peoples.items()) {
+        const std::string who = "\"" + name + "\"";
+        fields_of(given, who.c_str(), {"ships", "fleets"}, {"paced"});
+        combat::fleet_people people;
+        if (given.contains("paced")) {
+            if (!given.at("paced").is_boolean())
+                throw std::runtime_error("\"paced\" of " + who + " must be true or false");
+            people.paced = given.at("paced").get<bool>();
+        }
+        const auto& ships = given.at("ships");
+        if (!ships.is_object() || ships.empty() || ships.size() > most_ships)
+            throw std::runtime_error("\"ships\" of " + who + " must be an object of 1 to " +
+                                     std::to_string(most_ships) + " kinds of ship by name");
+        for (const auto& [kind, numbers] : ships.items()) {
+            plain_name(kind, "a ship of " + who);
+            const std::string ship_words = "the ship \"" + kind + "\" of " + who;
+            fields_of(numbers, ship_words.c_str(),
+                      {"hull", "radius", "top_speed", "turn_rate", "model"},
+                      {"accel", "mass", "hold_mass", "weapons"});
+            combat::fleet_ship_kind ship;
+            const auto number = [&](const char* field, int least, int greatest, std::int32_t& to) {
+                if (numbers.contains(field))
+                    to = whole_of(numbers.at(field), field, ship_words, least, greatest);
+            };
+            number("hull", 1, most, ship.hull);
+            number("radius", 1, most, ship.radius);
+            number("top_speed", 0, most, ship.top_speed);
+            number("accel", 0, 2000, ship.accel);
+            number("turn_rate", 0, most, ship.turn_rate);
+            number("model", 256, 511, ship.model);
+            number("mass", 0, 65535, ship.mass);
+            number("hold_mass", 0, 65535, ship.hold_mass);
+            if (numbers.contains("weapons")) {
+                const auto& weapons = numbers.at("weapons");
+                if (!weapons.is_object() || weapons.size() > most_weapons)
+                    throw std::runtime_error("\"weapons\" of " + ship_words +
+                                             " must be an object of at most " +
+                                             std::to_string(most_weapons) + " weapons by name");
+                for (const auto& [called, does] : weapons.items()) {
+                    plain_name(called, "a weapon of " + ship_words);
+                    const std::string weapon_words =
+                        "the weapon \"" + called + "\" of " + ship_words;
+                    fields_of(does, weapon_words.c_str(),
+                              {"damage", "reach", "cooldown", "life", "model"}, {"speed"});
+                    const auto part = [&](const char* field, int least, int greatest) {
+                        return whole_of(does.at(field), field, weapon_words, least, greatest);
+                    };
+                    ship.weapons[called] = {part("damage", 0, most),
+                                            part("reach", 0, most),
+                                            part("cooldown", 0, most),
+                                            does.contains("speed") ? part("speed", 0, most) : 0,
+                                            part("life", 1, most),
+                                            part("model", 0, 255)};
+                }
+            }
+            people.ships[kind] = std::move(ship);
+        }
+        const auto& fleets = given.at("fleets");
+        if (!fleets.is_array() || fleets.empty() || fleets.size() > most_fleets)
+            throw std::runtime_error("\"fleets\" of " + who + " must be a list of 1 to " +
+                                     std::to_string(most_fleets) +
+                                     " fleets, the smallest first, each a list of ships");
+        for (std::size_t f = 0; f < fleets.size(); ++f) {
+            const std::string fleet_words = "fleet " + std::to_string(f + 1) + " of " + who;
+            const auto& fleet = fleets.at(f);
+            if (!fleet.is_array() || fleet.empty() ||
+                fleet.size() > static_cast<std::size_t>(combat::most_placed_ships))
+                throw std::runtime_error(fleet_words + " must be a list of 1 to " +
+                                         std::to_string(combat::most_placed_ships) + " ships");
+            auto& starts = people.fleets.emplace_back();
+            for (std::size_t s = 0; s < fleet.size(); ++s) {
+                const auto& one = fleet.at(s);
+                const std::string start_words =
+                    "ship " + std::to_string(s + 1) + " of " + fleet_words;
+                fields_of(one, start_words.c_str(), {"kind", "place"}, {"heading", "pitch"});
+                combat::fleet_start start;
+                if (!one.at("kind").is_string() ||
+                    !people.ships.contains(one.at("kind").get<std::string>())) {
+                    std::string kinds;
+                    for (const auto& [kind, ship] : people.ships)
+                        kinds += (kinds.empty() ? "" : ", ") + kind;
+                    throw std::runtime_error("\"kind\" of " + start_words +
+                                             " must be one of that people's ships: " + kinds);
+                }
+                start.kind = one.at("kind").get<std::string>();
+                const auto& place = one.at("place");
+                if (!place.is_array() || place.size() != 3)
+                    throw std::runtime_error("\"place\" of " + start_words +
+                                             " must be three whole numbers (across, ahead and up), "
+                                             "for example [0, 9000, 0]");
+                for (std::size_t axis = 0; axis < 3; ++axis)
+                    start.place[axis] =
+                        whole_of(place.at(axis), "place", start_words, -farthest, farthest);
+                if (one.contains("heading"))
+                    start.heading =
+                        whole_of(one.at("heading"), "heading", start_words, -32768, 65535);
+                if (one.contains("pitch"))
+                    start.pitch = whole_of(one.at("pitch"), "pitch", start_words, -16384, 16384);
+                starts.push_back(std::move(start));
+            }
+        }
+        made.peoples[name] = std::move(people);
+    }
+    into = std::move(made);
+}
+
 /// Reads one effect (`rules/fight_effects.json`): a flash and the sparks it throws.
 combat::hit_look read_hit_look(const json& entry, const std::string& where) {
     fields_of(entry, where.c_str(), {"colours", "life"},
@@ -1635,7 +1774,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
         throw std::runtime_error("a mod cannot replace a game's sounds by name yet (sound.json and "
                                  "mt32.json change how the drivers play them)");
     if (file == numbers_file || file == fight_file || file == fight_shape_file ||
-        file == fight_world_file || file == fight_effects_file || file == ship_file)
+        file == fight_world_file || file == fight_effects_file || file == ship_file ||
+        file == fleet_ships_file)
         throw std::runtime_error("a mod cannot change the game's numbers");
     if (file == items_file)
         throw std::runtime_error("a mod cannot change the game's items");
@@ -1773,6 +1913,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             throw std::runtime_error("the file is too long to be a shape");
         if (file == fight_effects_file && json_text.size() > 32768)
             throw std::runtime_error("the file is too long to be a list of effects");
+        if (file == fleet_ships_file && json_text.size() > 262144)
+            throw std::runtime_error("the file is too long to be a list of ships");
         if (file == fight_world_file && json_text.size() > 4096)
             throw std::runtime_error("the file is too long to be a list of numbers");
         if (file == ship_file && json_text.size() > 65536)
@@ -1874,6 +2016,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             read_fight_world(parsed, changed.fight_world);
         } else if (file == fight_effects_file) {
             read_fight_effects(parsed, changed.fight_effects);
+        } else if (file == fleet_ships_file) {
+            read_fleet_ships(parsed, changed.fleet_ships);
         } else if (file == ship_file) {
             read_ship_shape(parsed, *changed.items, changed.ship, changed.ship_layout);
         } else if (file == fight_file) {
@@ -1991,6 +2135,11 @@ core::result<void> check_game_data(const hooks::game_data& data,
                                                            "' (its fight '" + s.fight +
                                                            "') has no rules for a wide fight");
         }
+    for (const auto& [name, people] : data.fleet_ships.peoples)
+        if (data.species_of(name) == hooks::no_species)
+            return core::fail(core::errc::invalid, std::string(fleet_ships_file) +
+                                                       ": \"peoples\" names '" + name +
+                                                       "', which is no species of this game");
     std::vector<std::string> fought = data.fights.development;
     fought.push_back(data.fights.cockpit);
     fought.push_back(data.fights.opening.species);

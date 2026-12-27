@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <string>
 
 namespace {
@@ -59,6 +60,30 @@ TEST(long_ebb_encounter_check, bodies_put_where_they_cannot_be_are_told) {
           "already, and the game takes only one", "no system of the pack is called 'Nowhere'",
           "this ship is inside sys.world"})
         EXPECT_NE(all.find(said), std::string::npos) << said << "\n" << all;
+}
+
+TEST(long_ebb_encounter_check, a_fleet_its_script_cannot_lead_is_refused) {
+    namespace fs = std::filesystem;
+    const fs::path pack = starspeed::test_files::temp_root() / "starspeed_long_ebb_fleet_check";
+    fs::remove_all(pack);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "games/long_ebb", pack, fs::copy_options::recursive);
+    const auto file = pack / "rules/fleet_ships.json";
+    std::string text;
+    {
+        std::ifstream in(file);
+        text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const std::string one = R"({"kind": "hammer", "place": [0, 9000, 0]},)";
+    const auto at = text.find(one);
+    ASSERT_NE(at, std::string::npos);
+    std::ofstream(file) << text.insert(at, one);
+    std::string all;
+    for (const auto& p : starspeed::tools::pack::check_pack(pack))
+        all += starspeed::tools::pack::format(p) + "\n";
+    EXPECT_NE(all.find("rules/fleet_ships.json: peoples.orrow.fleets: Fleet 2 has 2 ships of the "
+                       "kind hammer"),
+              std::string::npos)
+        << all;
 }
 
 } // namespace

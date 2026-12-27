@@ -8,6 +8,7 @@ What a fight of The Long Ebb is made of, and which tool writes which file.
 | `models/fleet.kites.json`, `models/fleet.hammers.json`, `models/fleet.skiffs.json` | each fleet's ships: a model's number is its place in the list (`0x100` is the first) | `tools/fight_tables.py` |
 | `content/hit_boxes.json` | the boxes shots are tested against, from each model's size: the tug's are its model's five (hull, two keels, stern, cabin), so a bolt hits the tug where a launched craft sees it | `tools/fight_tables.py` |
 | `rules/fight.json`, `rules/fight_shape.json` | the numbers of a fight and the kinds of craft the tug launches | by hand |
+| `rules/fleet_ships.json` | each fleet's ships: their hull, size, speed, engines, turning and mass, what their weapons do, and which ships a small and a full fleet have and where they start | by hand |
 | `scripts/fights.lua` | how each fleet is set up and how its ships think (`ebb_kites`, `ebb_hammers`, `ebb_skiffs`) | by hand |
 | `layouts/cockpit.json` | the cockpit: the view, the lance's meter, the crosses, the slider and fuel gauge, the radar, the displays, the lights, the bars and the hornet's panel | `tools/layouts.py` |
 | `content/cockpit.json` | the names of the cockpit's pictures, its stars, and the places of its panel lights | by hand, the lights by `tools/layouts.py` |
@@ -100,7 +101,7 @@ the ship's own velocity added, goes to the tug (`bolt_place` in the script). It 
 bolts; with the whole of it led, a tug that flies across the hammer's path would take some four times the damage.
 
 The numbers that set this are the ships' hulls, speeds and turns and the bolts' damage, life and cooldown in
-`scripts/fights.lua` (the fleets' starts and hold-off gaps too), and `gun_life_ticks` (how far the tug's gun carries) and `heavy_hit` (the least damage that hurts a
+`rules/fleet_ships.json` (the fleets' starts too), the hold-off gaps in `scripts/fights.lua`, and `gun_life_ticks` (how far the tug's gun carries) and `heavy_hit` (the least damage that hurts a
 big hull: the bare gun's 90 is enough) in `rules/fight.json`. The fights are flown in the wide world, where a bolt meets
 the boxes of the hull it is fired at (the tug's whole hull, and a ship's own boxes, not a sphere round it):
 `player_struck_radius` in `rules/fight.json` is the original world's number and is not read. That is why the skiffs' hull

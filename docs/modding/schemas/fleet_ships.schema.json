@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rules/fleet_ships.json",
+  "description": "The ships of the peoples a pack's game fights: the numbers of each kind of ship and of its weapons, and which ships a fleet has and where they start. The pack's script reads it with `starspeed.fleet_ships`, sets the ships up and flies them, so a number counts as far as the script reads it. Experimental. A key that is not here, or a value out of its range, is refused, naming the file and the place.",
+  "type": "object",
+  "required": ["peoples"],
+  "properties": {
+    "peoples": {
+      "description": "The peoples that have ships, each under its name in `species.json`.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/people"}
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "people": {
+      "description": "One people's ships and fleets.",
+      "type": "object",
+      "required": ["ships", "fleets"],
+      "properties": {
+        "paced": {"description": "Whether the script takes the speeds, the reach of the weapons and the places of the fleets at the pace of the fights (`pace_percent` of `rules/fight_world.json`), and the ships' own speeds also at `ship_speed_percent`. false: it takes them as they are written.", "type": "boolean", "default": true},
+        "ships": {
+          "description": "The kinds of ship, each under the name the script and the encounters know it by. One to 16.",
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 16,
+          "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+          "additionalProperties": {"$ref": "#/$defs/ship"}
+        },
+        "fleets": {
+          "description": "The fleets by size, the smallest first: one to four. A fight larger than the last one has the last one's ships.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "description": "The ships of one fleet, in the order they are set up. One to 16.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {"$ref": "#/$defs/start"}
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ship": {
+      "description": "One kind of ship.",
+      "type": "object",
+      "required": ["hull", "radius", "top_speed", "turn_rate", "model"],
+      "properties": {
+        "hull": {"description": "How much the ship takes: it is gone when it has taken this many points times `damage_per_hull` of `rules/fight.json`.", "type": "integer", "minimum": 1, "maximum": 32767},
+        "radius": {"description": "The ship's size: its radius in units. The gaps between ships are counted from it. The boxes a shot hits are those of its model (`content/hit_boxes.json`).", "type": "integer", "minimum": 1, "maximum": 32767},
+        "top_speed": {"description": "The most speed the ship has, in speed units (one is an eighth of a unit a frame). 0: it stays where it is.", "type": "integer", "minimum": 0, "maximum": 32767},
+        "accel": {"description": "The most the ship's engines change its velocity in a frame, in speed units. 0: it does not fly by thrust.", "type": "integer", "minimum": 0, "maximum": 2000, "default": 0},
+        "turn_rate": {"description": "How fast the ship turns: a frame turns it by at most a fifteenth of this, in angles of 65536 to the turn.", "type": "integer", "minimum": 0, "maximum": 32767},
+        "model": {"description": "The model it is drawn as: 256 is the first of its people's list (`models/fleet.<name>.json`), 257 the second.", "type": "integer", "minimum": 256, "maximum": 511},
+        "mass": {"description": "What a bump, a shot and a blast weigh the ship at. 0: its hull.", "type": "integer", "minimum": 0, "maximum": 65535, "default": 0},
+        "hold_mass": {"description": "The mass the ship's hold on its attitude is reckoned for, where that is not its mass: a larger one makes it slower to stop a spin. 0: its mass.", "type": "integer", "minimum": 0, "maximum": 65535, "default": 0},
+        "weapons": {
+          "description": "The ship's weapons, each under the name the script knows it by. At most 8.",
+          "type": "object",
+          "maxProperties": 8,
+          "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+          "additionalProperties": {"$ref": "#/$defs/weapon"}
+        }
+      },
+      "additionalProperties": false
+    },
+    "weapon": {
+      "description": "One weapon of a kind of ship.",
+      "type": "object",
+      "required": ["damage", "reach", "cooldown", "life", "model"],
+      "properties": {
+        "damage": {"description": "The points of damage a hit does.", "type": "integer", "minimum": 0, "maximum": 32767},
+        "reach": {"description": "The gap to its mark, in units, under which the ship fires it.", "type": "integer", "minimum": 0, "maximum": 32767},
+        "cooldown": {"description": "The frames from one shot to the next.", "type": "integer", "minimum": 0, "maximum": 32767},
+        "speed": {"description": "How fast the shot flies, in speed units. 0: `bolt_speed` of `rules/fight.json`.", "type": "integer", "minimum": 0, "maximum": 32767, "default": 0},
+        "life": {"description": "The frames the shot flies before it is gone.", "type": "integer", "minimum": 1, "maximum": 32767},
+        "model": {"description": "The model the shot is drawn as, from the player's side's list (`models/ships.json`).", "type": "integer", "minimum": 0, "maximum": 255}
+      },
+      "additionalProperties": false
+    },
+    "start": {
+      "description": "One ship of a fleet and where it starts.",
+      "type": "object",
+      "required": ["kind", "place"],
+      "properties": {
+        "kind": {"description": "One of the people's `ships`.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+        "place": {"description": "Where the ship starts, in units from the player's ship: across, ahead and up.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -1000000, "maximum": 1000000}},
+        "heading": {"description": "The way the ship faces, 65536 to the turn: 0 ahead, 32768 back toward the player's ship.", "type": "integer", "minimum": -32768, "maximum": 65535, "default": 32768},
+        "pitch": {"description": "How far its nose is up or down, 65536 to the turn.", "type": "integer", "minimum": -16384, "maximum": 16384, "default": 0}
+      },
+      "additionalProperties": false
+    }
+  }
+}

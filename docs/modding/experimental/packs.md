@@ -217,8 +217,9 @@ files, except that the talk and the trading page have a plain page of the game's
 every screen it can and says which it cannot.
 
 What files alone cannot do is fight. A game with `fights` in `subsystems` (the cockpit, the flown fight, the practice
-fights) needs, for each species that is fought, a Lua `species_maker` that sets up the enemy ships and thinks for them:
-the program has no data-defined enemy ships yet, so a pack with `fights` and no script has fights nothing can start.
+fights) needs, for each species that is fought, a Lua `species_maker` that sets up the enemy ships and thinks for them. The ships'
+numbers and fleets may be in a [data file](#the-ships-of-other-peoples), but it takes a script to fly them, so a pack with
+`fights` and no script has fights nothing can start.
 A game that must be made of files with no Lua is a game of the chart, travel, trade, talks, mining and an ending
 (copy [`packs/examples/small-trade`](../../../packs/examples/small-trade/README.md)). To make a game that flies, copy
 [`packs/examples/small-flight`](../../../packs/examples/small-flight/README.md) instead; for one of rooms the player
@@ -613,6 +614,70 @@ The file is refused, naming it and the key, for an unknown key, a value that is 
 file or more than three kinds. Only the pack's own file counts. A game with `own_rules = true` that gives it gives both parts;
 one that gives none is listed by `campaign::inherited_rules()` as still having the originals' (as `fight_shape`).
 
+## The ships of other peoples
+
+*Experimental.* `rules/fleet_ships.json` gives, for each people the game fights, the numbers of its ships and which of
+them come in a fleet. The pack's [script](#what-a-game-outside-the-program-can-and-cannot-do) reads the file, sets the ships up and flies
+them, so a number counts as far as the script reads it. With the numbers in this file they can be changed without
+touching the script, by hand or with [`starspeed-studio`](studio.md#other-ships-and-their-fleets). A pack without the file
+is as it was: its script has the numbers itself.
+
+```json
+{
+  "peoples": {
+    "raiders": {
+      "ships": {
+        "raider": {
+          "hull": 120, "radius": 160, "top_speed": 160, "turn_rate": 1400, "model": 256,
+          "weapons": {"bolt": {"damage": 20, "reach": 2400, "cooldown": 30, "life": 40, "model": 3}}
+        }
+      },
+      "fleets": [
+        [{"kind": "raider", "place": [-60, 2800, 20]}],
+        [{"kind": "raider", "place": [-60, 2800, 20]}, {"kind": "raider", "place": [70, 3200, -20], "heading": 32768}]
+      ]
+    }
+  }
+}
+```
+
+A people is named as in `species.json`. It has one to 16 kinds of ship, and one to four `fleets`, the smallest first, each
+a list of one to 16 ships in the order they are set up. A fight's level is 0 to 3: level 0 has the first fleet, and a level
+past the last fleet has the last one.
+
+| Of a ship | What it is | Range | Left out |
+|---|---|---|---|
+| `hull` | what the ship takes: it is gone after this many points of damage times `damage_per_hull` of `rules/fight.json` | 1 to 32767 | needed |
+| `radius` | its size, which the gaps between ships are counted from; what a shot hits are the boxes of its model (`content/hit_boxes.json`) | 1 to 32767 | needed |
+| `top_speed` | in speed units | 0 to 32767 | needed |
+| `accel` | the most its engines change its velocity in a frame, in speed units | 0 to 2000 | 0: it does not fly by thrust |
+| `turn_rate` | a frame turns it by at most a fifteenth of this, 65536 to the turn | 0 to 32767 | needed |
+| `model` | 256 is the first model of its people's list, 257 the second | 256 to 511 | needed |
+| `mass`, `hold_mass` | what a bump, a shot and a blast weigh it at, and what its hold on its attitude is reckoned for | 0 to 65535 | 0: its hull; its mass |
+| `weapons` | at most eight, by name: `damage`, `reach` (the gap under which it fires), `cooldown` and `life` (frames), `model` (from the player's side's list), `speed` (0 or left out: `bolt_speed` of `rules/fight.json`) | as the schema says | none |
+
+Of a ship in a fleet, `place` is where it starts from the player's ship (across, ahead and up), `heading` the way it faces
+(32768, back toward the player, where left out) and `pitch` how far its nose is up or down (0).
+
+`paced` of a people says whether its script takes speeds, reaches and starting places at the [pace of the
+fights](fight-world.md#the-pace-of-a-fight), and the ships' own speeds at `ship_speed_percent` too (true where left out). It
+does not make the script do so: it tells the script, and the studio, what the numbers mean.
+
+In the script:
+
+```lua
+local ships, fleets, paced = starspeed.fleet_ships("raiders")
+print(ships.raider.hull, ships.raider.weapons.bolt.damage, fleets[1][1].place[2])   -- 120  20  2800
+```
+
+`starspeed.fleet_ships(people)` may be called as the script loads. It gives new tables with every value in them, those left
+out as the table above says. It is an error where the game has no such file, or the file has no ships of that people.
+
+The file is refused, naming the place, for an unknown key, a value out of its range, a people that is not in `species.json`
+and a fleet with a ship that is not among the people's `ships`. Only the pack's own file counts, and a mod cannot change it.
+`starspeed-pack check` also refuses a fleet with a kind the script's `kinds` do not name, or with more of one than its
+`most`. The file is not kept in saved games: a change to it reaches games already begun, at their next fight.
+
 ## The ship
 
 *Experimental.* `rules/ship.json` describes the player's ship: its `bays` (one to 16, each with a plain `name` and one to 64
@@ -723,6 +788,7 @@ two to a cell, with no cell for the plating.
 | `rules/species_fields.json` | the game's own species and their fields, by name with a range each; see [species and their fields](#species-and-their-fields) | [species fields](../schemas/species_fields.schema.json) |
 | `rules/fight.json` | the numbers of a fight: see [fight numbers](#fight-numbers) | [fight numbers](../schemas/fight_numbers.schema.json) |
 | `rules/fight_shape.json` | the places of the table of objects and the launched craft: see [fight shape](#fight-shape) | [fight shape](../schemas/fight_shape.schema.json) |
+| `rules/fleet_ships.json` | the ships of the peoples the game fights, for its script: their numbers and weapons, and which ships a fleet has and where they start; see [the ships of other peoples](#the-ships-of-other-peoples) | [fleet ships](../schemas/fleet_ships.schema.json) |
 | `rules/fight_world.json` | that the fights are flown in the wide world (`"world": "wide"`: a pack without it flies none; the original games' world is refused) and its numbers: see [the wide world](fight-world.md) | [fight world](../schemas/fight_world.schema.json) |
 | `content/lighting.json` | asks for [lighting](lighting.md) and says how strong it is (format 8) | [lighting](../schemas/lighting.schema.json) |
 | `content/model_looks.json` | [lamps](lighting.md#lamps) on models, which of their parts [shine](lighting.md#shine), and where [particles](lighting.md#particles) leave them (format 8) | [model looks](../schemas/model_looks.schema.json) |

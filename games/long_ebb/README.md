@@ -238,8 +238,8 @@ here) but not yet shown: each is laid out and wired in as the engine's own scree
 ## Tuning the tug
 
 **The pace.** `pace_percent` in `rules/fight_world.json` (200) makes the fights as a whole faster: every speed,
-acceleration and distance of what flies is taken at that percent, in the files and in `scripts/fights.lua`, which are
-written for 100 ([what it takes and what it leaves](../../docs/modding/experimental/fight-world.md#the-pace-of-a-fight)).
+acceleration and distance of what flies is taken at that percent, in the files (the enemy ships' in
+`rules/fleet_ships.json`) and in `scripts/fights.lua`, which are written for 100 ([what it takes and what it leaves](../../docs/modding/experimental/fight-world.md#the-pace-of-a-fight)).
 Change that one number to try another (250 or 300). The speeds below are the files' own: at 200 the tug's top speed is
 180 with two cell stacks and 360 with four, a gnat's 1800 and a skiff's 1150; the times are the same at any pace. The
 cockpit follows: the speed slider's top stands for 414 (207 at 100), and the flight path marker is hidden under 8.
@@ -260,13 +260,13 @@ another file is named:
 `player_top_speed` in `rules/fight.json` does not set the tug's speed: the cockpit puts the power's speed in its place
 as soon as it opens. The 36 of a cell stack is `numbers.power_per_cell` of `rules/ship.json`. Cell stacks past two raise
 the top speed and add no thrust, so the faster tug takes as much longer to reach it, and to stop. Enemy ships'
-speeds are in `scripts/fights.lua`, and the launched craft's in `rules/fight_shape.json`. The enemy ships fly by thrust, as
+speeds are in `rules/fleet_ships.json`, and the launched craft's in `rules/fight_shape.json`. The enemy ships fly by thrust, as
 the tug does: turning leaves a ship's velocity where it was, and it takes its engines (`accel`) to change it.
 
 **The ships' speed.** `ship_speed_percent` in `rules/fight_world.json` (100 as the game ships: off; 1150 is
 the fast setting) takes every ship's top speed and the engines that bring it there and back to that percent: the
 tug's top speed, thrust and retro catch-up, each enemy ship's `top_speed` and `accel` in
-`scripts/fights.lua` (the script reads it as `fight.ship_speed`), the launched craft's speed, top
+`rules/fleet_ships.json` (the script reads the percent as `fight.ship_speed`), the launched craft's speed, top
 speed and acceleration in `rules/fight_shape.json`, and the speeds the recall and the Wingman fly
 them at. Each ship takes the same time to its top speed and to stop from it, over that many times
 the distance (the tug takes three seconds to its top and six to stop at any setting). The shots,
@@ -284,7 +284,7 @@ tug's way, so a faster fight rams harder and its crossing ships escape the bolts
 ## Masses
 
 A mass unit is a tonne. The tug weighs 512 (`player_mass`), a hammer 3200, a kite 400, a skiff 40 and a spark 25
-(`scripts/fights.lua`); the drones the tug sends out weigh 12 (the maul), 4 (the hornet) and 1 (the gnat), each its
+(`rules/fleet_ships.json`); the drones the tug sends out weigh 12 (the maul), 4 (the hornet) and 1 (the gnat), each its
 `missile_mass` in `rules/fight_shape.json`, in thousandths. A bolt of the lance, the turret or a fleet's guns weighs
 0.08 (`bolt_mass`), 80 kilograms, and a bolt of the fighter's blasters 0.02 (`blaster_bolt_mass`). Mass decides what a bump, a shot and a blast do to a body's motion and what a ram
 costs; it does not change a ship's hull, a weapon's damage or anyone's speed or turning. The kite, skiff and spark are

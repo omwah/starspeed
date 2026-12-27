@@ -1,0 +1,58 @@
+{
+  "peoples": {
+    "vellid": {
+      "paced": false,
+      "ships": {
+        "kite": {"hull": 600, "radius": 788, "top_speed": 0, "accel": 0, "turn_rate": 768, "model": 256, "mass": 400, "hold_mass": 900}
+      },
+      "fleets": [
+        [
+          {"kind": "kite", "place": [-2250, 5400, 600]},
+          {"kind": "kite", "place": [2250, 6300, -500]}
+        ]
+      ]
+    },
+    "orrow": {
+      "ships": {
+        "hammer": {
+          "hull": 3200, "radius": 1812, "top_speed": 120, "accel": 1, "turn_rate": 2048, "model": 256, "mass": 3200,
+          "weapons": {"heavy": {"damage": 80, "reach": 4000, "cooldown": 30, "speed": 1000, "life": 60, "model": 17}}
+        },
+        "spark": {
+          "hull": 1100, "radius": 338, "top_speed": 225, "accel": 4, "turn_rate": 8192, "model": 257, "mass": 25, "hold_mass": 1100,
+          "weapons": {"light": {"damage": 40, "reach": 3200, "cooldown": 40, "speed": 1000, "life": 60, "model": 3}}
+        }
+      },
+      "fleets": [
+        [
+          {"kind": "spark", "place": [-2600, 7000, 750]},
+          {"kind": "spark", "place": [2600, 7000, -750]}
+        ],
+        [
+          {"kind": "hammer", "place": [0, 9000, 0]},
+          {"kind": "spark", "place": [-2600, 9400, 750]},
+          {"kind": "spark", "place": [2600, 9400, -750]}
+        ]
+      ]
+    },
+    "sesh": {
+      "ships": {
+        "skiff": {
+          "hull": 1250, "radius": 410, "top_speed": 575, "accel": 14, "turn_rate": 12288, "model": 256, "mass": 40, "hold_mass": 1700,
+          "weapons": {"dart": {"damage": 40, "reach": 2400, "cooldown": 6, "speed": 1000, "life": 60, "model": 3}}
+        }
+      },
+      "fleets": [
+        [
+          {"kind": "skiff", "place": [-5000, 8500, 0]},
+          {"kind": "skiff", "place": [5000, 8500, 0]}
+        ],
+        [
+          {"kind": "skiff", "place": [-5000, 8500, 0]},
+          {"kind": "skiff", "place": [5000, 8500, 0]},
+          {"kind": "skiff", "place": [-9300, -3000, 0], "heading": 0}
+        ]
+      ]
+    }
+  }
+}

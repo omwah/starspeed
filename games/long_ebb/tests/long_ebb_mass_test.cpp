@@ -13,8 +13,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
@@ -103,7 +106,19 @@ struct quiet_fight {
     std::vector<int> ships;
 };
 
-constexpr int hammer_size = 1812, spark_size = 338, skiff_size = 410, kite_size = 788;
+/// A number of a kind of ship, as `rules/fleet_ships.json` gives it (0 where it is left out).
+int number_of(const char* people, const char* kind, const char* name) {
+    static const auto file = [] {
+        std::ifstream in(std::filesystem::path(STARSPEED_SOURCE_DIR) /
+                         "games/long_ebb/rules/fleet_ships.json");
+        return nlohmann::json::parse(in);
+    }();
+    return file.at("peoples").at(people).at("ships").at(kind).value(name, 0);
+}
+const int hammer_size = number_of("orrow", "hammer", "radius"),
+          spark_size = number_of("orrow", "spark", "radius"),
+          skiff_size = number_of("sesh", "skiff", "radius"),
+          kite_size = number_of("vellid", "kite", "radius");
 
 /// The body at `light` flies at the one at `heavy`, `aside` units off its middle, at `closing`
 /// speed units; the two are watched until well after they have met.
@@ -152,17 +167,19 @@ void meet(quiet_fight& fight, int light, int heavy, int closing, int aside) {
 
 TEST(long_ebb_mass, the_fleets_ships_and_the_drones_weigh_what_the_pack_says) {
     SKIP_WITHOUT_LARGE_FILES();
-    struct expected {
-        int species, radius, mass, hold;
+    struct ship {
+        int species;
+        const char *people, *kind;
     };
-    for (const auto& e : {expected{2, kite_size, 400, 900}, expected{3, hammer_size, 3200, 0},
-                          expected{3, spark_size, 25, 1100}, expected{4, skiff_size, 40, 1700}}) {
-        quiet_fight fight("starspeed_long_ebb_mass_ships" + std::to_string(e.radius));
+    for (const auto& e : {ship{2, "vellid", "kite"}, ship{3, "orrow", "hammer"},
+                          ship{3, "orrow", "spark"}, ship{4, "sesh", "skiff"}}) {
+        const int radius = number_of(e.people, e.kind, "radius");
+        quiet_fight fight("starspeed_long_ebb_mass_ships" + std::to_string(radius));
         ASSERT_TRUE(fight.begin(e.species));
-        const int i = fight.ship_of(e.radius);
+        const int i = fight.ship_of(radius);
         ASSERT_GE(i, 0);
-        EXPECT_EQ(fight.world().mass_of(i), e.mass);
-        EXPECT_EQ(fight.body(i).hold_mass, e.hold);
+        EXPECT_EQ(fight.world().mass_of(i), number_of(e.people, e.kind, "mass"));
+        EXPECT_EQ(fight.body(i).hold_mass, number_of(e.people, e.kind, "hold_mass"));
         EXPECT_EQ(fight.world().mass_of(0), 512);
         // The maul, the gnat and the hornet.
         const int weighs[3] = {12, 1, 4};

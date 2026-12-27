@@ -3893,14 +3893,14 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
     EXPECT_FALSE(experimental.contains("leg_flown"));
     EXPECT_EQ(
         guide::table(unsettled, "## Functions"),
-        (std::set<std::string>{"menu_line",    "page",      "species_traits",  "emit",
-                               "screen.open",  "talk.open", "flow.raise",      "sound",
-                               "music",        "scene3d",   "play_scene3d",    "room",
-                               "room_add",     "room_open", "system_name",     "system_visited",
-                               "ship_system",  "has_model", "has_sound",       "vars.set_any",
-                               "vars.add_any", "dock_ship", "offer_call",      "offered_call",
-                               "cancel_call",  "notice",    "control_schemes", "system",
-                               "docked_port"}));
+        (std::set<std::string>{"menu_line",    "page",       "species_traits",  "emit",
+                               "screen.open",  "talk.open",  "flow.raise",      "sound",
+                               "music",        "scene3d",    "play_scene3d",    "room",
+                               "room_add",     "room_open",  "system_name",     "system_visited",
+                               "ship_system",  "has_model",  "has_sound",       "vars.set_any",
+                               "vars.add_any", "dock_ship",  "offer_call",      "offered_call",
+                               "cancel_call",  "notice",     "control_schemes", "docked_port",
+                               "system",       "fleet_ships"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);
@@ -4552,4 +4552,42 @@ TEST_F(lua_rules, say_what_a_species_will_not_give_while_the_table_holds_somethi
     EXPECT_EQ(answer[0], standard[0]);
     EXPECT_EQ(answer[1].item, 0);
     EXPECT_EQ(trade.refusals(4, {0}, {}, standard), standard);
+}
+
+TEST_F(lua_mods, a_script_reads_the_ships_the_pack_gives_a_people) {
+    const auto added = starspeed::games::common::add_game_data(data_, "rules/fleet_ships.json",
+                                                               R"({"peoples": {"orrow": {"ships": {
+              "hammer": {"hull": 3200, "radius": 1812, "top_speed": 120, "turn_rate": 2048, "model": 256,
+                         "weapons": {"heavy": {"damage": 80, "reach": 4000, "cooldown": 30, "life": 60,
+                                               "model": 17}}}},
+              "fleets": [[{"kind": "hammer", "place": [0, 9000, -5]}]], "paced": false}}})");
+    ASSERT_TRUE(added) << added.error().message;
+    const auto loaded = load_experimental(R"(
+        local ships, fleets, paced = starspeed.fleet_ships("orrow")
+        local gun, start = ships.hammer.weapons.heavy, fleets[1][1]
+        print(ships.hammer.hull, ships.hammer.accel, gun.reach, gun.speed, #fleets, start.kind, start.place[2],
+              start.place[3], start.heading, paced)
+        ships.hammer.hull = 1
+        print(starspeed.fleet_ships("orrow").hammer.hull)
+        print(select(2, pcall(starspeed.fleet_ships, "sesh")))
+        print(select(2, pcall(starspeed.fleet_ships, 3))))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    ASSERT_EQ(log_.size(), 4u);
+    EXPECT_EQ(log_[0], "m: 3200\t0\t4000\t0\t1\thammer\t9000\t-5\t32768\tfalse");
+    EXPECT_EQ(log_[1], "m: 3200") << "each call gives tables of its own";
+    EXPECT_NE(log_[2].find("gives no ships to a people of that name. It has: orrow."),
+              std::string::npos)
+        << log_[2];
+    EXPECT_NE(log_[3].find("takes the name of a people"), std::string::npos) << log_[3];
+}
+
+TEST_F(lua_mods, a_game_with_no_file_of_ships_says_so) {
+    const auto loaded = load_experimental("starspeed.fleet_ships('orrow')");
+    EXPECT_TRUE(!loaded || !modules_.skipped().empty());
+    std::string all = loaded ? "" : loaded.error().message;
+    for (const auto& line : log_)
+        all += line;
+    for (const auto& why : modules_.skipped())
+        all += why;
+    EXPECT_NE(all.find("the game has no rules/fleet_ships.json"), std::string::npos) << all;
 }

@@ -1,0 +1,24 @@
+{
+  "peoples": {
+    "raiders": {
+      "paced": false,
+      "ships": {
+        "raider": {
+          "hull": 120, "radius": 160, "top_speed": 160, "turn_rate": 1400, "model": 256,
+          "weapons": {"bolt": {"damage": 20, "reach": 2400, "cooldown": 30, "life": 40, "model": 3}}
+        }
+      },
+      "fleets": [
+        [
+          {"kind": "raider", "place": [-60, 2800, 20]},
+          {"kind": "raider", "place": [70, 3200, -20]}
+        ],
+        [
+          {"kind": "raider", "place": [-60, 2800, 20]},
+          {"kind": "raider", "place": [70, 3200, -20]},
+          {"kind": "raider", "place": [0, 3600, 0]}
+        ]
+      ]
+    }
+  }
+}

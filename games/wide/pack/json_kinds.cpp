@@ -114,6 +114,8 @@ const written_kind written[] = {
      "craft_thruster_surge craft_thruster_roll craft_thruster_top"},
     {"fight effects", "the fights' effects", "fight_effects.schema.json",
      "rules/fight_effects.json", false, "", "", "sheet dealt taken viewport destroyed"},
+    {"fleet ships", "the ships of the peoples it fights", "fleet_ships.schema.json",
+     "rules/fleet_ships.json", false, "peoples", "", "peoples:object"},
     {"saving", "where the game may be saved", "saving.schema.json", "rules/saving.json", false,
      "checkpoints", "", "checkpoints inside refusal"},
     {"docking ports", "the docking ports", "ports.schema.json", "rules/ports.json", false, "ports",

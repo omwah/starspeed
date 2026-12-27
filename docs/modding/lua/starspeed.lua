@@ -438,6 +438,42 @@ function starspeed.play_scene3d(name, args, opts) end
 ---@return integer?
 function starspeed.system(name) end
 
+---One weapon of a kind of ship, as `rules/fleet_ships.json` gives it (`speed` 0: the fight's `bolt_speed`).
+---@class starspeed.fleet_weapon
+---@field damage integer
+---@field reach integer
+---@field cooldown integer
+---@field speed integer
+---@field life integer
+---@field model integer
+
+---One kind of ship, as `rules/fleet_ships.json` gives it.
+---@class starspeed.fleet_ship
+---@field hull integer
+---@field radius integer
+---@field top_speed integer
+---@field accel integer
+---@field turn_rate integer
+---@field model integer
+---@field mass integer
+---@field hold_mass integer
+---@field weapons table<string, starspeed.fleet_weapon>
+
+---One ship of a fleet and where it starts (`place`: across, ahead and up from the player's ship).
+---@class starspeed.fleet_start
+---@field kind string
+---@field place integer[]
+---@field heading integer
+---@field pitch integer
+
+---The ships the pack's `rules/fleet_ships.json` gives a people, by its name in `species.json`: its kinds of ship by name,
+---its fleets (the smallest first), and whether the numbers are for the pace of the fights. An error where there are none.
+---@param people string
+---@return table<string, starspeed.fleet_ship> ships
+---@return starspeed.fleet_start[][] fleets
+---@return boolean paced
+function starspeed.fleet_ships(people) end
+
 ---The name of the system at `index` (from 0) of the cluster being played, or nil.
 ---@param index integer
 ---@return string?

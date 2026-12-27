@@ -7,6 +7,7 @@
 #include "games/common/combat/fight_options.h"
 #include "games/common/combat/fight_shape.h"
 #include "games/common/combat/fight_world.h"
+#include "games/common/combat/fleet_ships.h"
 #include "games/common/combat/ship_shape.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/hooks/save_points.h"
@@ -183,6 +184,8 @@ struct game_data {
     /// What a blow shows where it strikes, and on the window (`rules/fight_effects.json`;
     /// nothing without it).
     combat::fight_effects fight_effects;
+    /// The ships of the peoples the game fights, for its script (`rules/fleet_ships.json`).
+    combat::fleet_ships fleet_ships;
     combat::ship_shape ship; ///< the player's ship as the game gives it (`rules/ship.json`)
     /// Where the game may be saved (`rules/saving.json`); the originals' rule where it gives none.
     save_points saving;
