@@ -136,4 +136,36 @@ core::result<json> movement_list(const project& pack) {
     return out;
 }
 
+json first_values(const json& movement, const json& set, const std::string& body) {
+    std::int64_t at[3] = {0, 0, 0};
+    std::string other = body;
+    for (const auto& one : set.value("bodies", json::array())) {
+        const auto id = one.value("id", std::string());
+        if (id != body && other == body)
+            other = id;
+        if (id == body && one.contains("at") && one["at"].is_array() && one["at"].size() == 3)
+            for (std::size_t k = 0; k < 3; ++k)
+                at[k] = one["at"][k].get<std::int64_t>();
+    }
+    json out = json::object();
+    for (const auto& param : movement["params"]) {
+        if (param.contains("default") || param.value("optional", false))
+            continue;
+        const std::string name = param["name"], kind = param["type"];
+        if (kind == "body")
+            out[name] = other;
+        else if (kind == "flag")
+            out[name] = false;
+        else if (kind == "number")
+            out[name] = param.value("min", json(std::int64_t{0}));
+        else if (name == "offset")
+            out[name] = json::array({300, 0, 0});
+        else if (name == "past")
+            out[name] = json::array({at[0] + 400, at[1] + 1200, at[2]});
+        else
+            out[name] = json::array({at[0], at[1] + 2400, at[2]});
+    }
+    return out;
+}
+
 } // namespace starspeed::studio

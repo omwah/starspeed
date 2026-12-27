@@ -8,7 +8,8 @@ add_library(starspeed_studio_core STATIC
     core/encounter_commands.cpp core/body_commands.cpp
     core/held_game.cpp core/made_files.cpp core/data_edit.cpp core/data_fields.cpp
     core/data_commands.cpp core/system_commands.cpp core/price_commands.cpp core/people_commands.cpp
-    core/looks.cpp core/light_commands.cpp)
+    core/looks.cpp core/light_commands.cpp
+    core/resources.cpp core/resource_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json
@@ -62,13 +63,13 @@ if(TARGET starspeed::platform)
 
   add_library(starspeed_studio_stage STATIC window/stage.cpp window/strings.cpp window/talk_stage.cpp
               window/timeline.cpp
-              window/layout_scene.cpp)
+              window/layout_scene.cpp window/resource_picture.cpp)
   target_include_directories(starspeed_studio_stage PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
   add_library(starspeed::studio_stage ALIAS starspeed_studio_stage)
   target_include_directories(starspeed_studio_stage PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
-  target_link_libraries(starspeed_studio_stage PUBLIC starspeed::studio_core
+  target_link_libraries(starspeed_studio_stage PUBLIC starspeed::studio_core starspeed::audio
                         PRIVATE starspeed::game_host starspeed::game_modules starspeed::game_campaign
-                        starspeed::ext starspeed::settings starspeed::audio
+                        starspeed::ext starspeed::settings starspeed::formats starspeed::wide_formats
                         starspeed::game_wide_scenes)
 
   # The window itself: a library, so that its tests drive the panels too.

@@ -1,0 +1,59 @@
+#pragma once
+// Pictures of a pack's resources (core/resources.h), drawn by the game's own engine: a model on
+// its own, a star system, a moment of a scene or of a movement, a room, a conversation, an
+// encounter; a picture or a sprite from its file. And their sound, as the game would play it.
+
+#include "audio/mixer.h"
+#include "content/content.h"
+#include "core/error.h"
+#include "engine/render/gpu_surface.h"
+#include "studio/core/project.h"
+#include "studio/core/resources.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace starspeed::studio {
+
+/// Draws resources of one pack, as it was when the viewer was made. The game is loaded when a
+/// picture first needs it, and kept.
+class resource_viewer {
+public:
+    /// `gpu` draws the pictures (null: software).
+    resource_viewer(const project& pack, std::shared_ptr<render::gpu_surface> gpu);
+    ~resource_viewer();
+    resource_viewer(const resource_viewer&) = delete;
+    resource_viewer& operator=(const resource_viewer&) = delete;
+
+    /// The picture of `what`, at most `look.size` pixels wide and tall.
+    core::result<content::image> picture(const resource& what, const resource_look& look);
+    /// Whether the scene or movement drawn last had ended by its tick.
+    bool ended() const;
+
+private:
+    struct state;
+    std::unique_ptr<state> state_;
+};
+
+/// `from` made smaller, so that neither side is more than `size` (as it is, where neither is). With
+/// `square`, only the middle of it, as wide as it is tall.
+content::image smaller(const content::image& from, int size, bool square = false);
+
+/// The sound or tune `what`, whole and once through, as loud as the game plays it. (An error where
+/// it can only be heard through a device of the player's, as the MT-32.)
+core::result<audio::sample_clip> resource_sound(const project& pack, const resource& what);
+
+/// How loud each of `count` parts of `clip` is at its loudest, 0 to 1.
+std::vector<float> loudness(const audio::sample_clip& clip, std::size_t count);
+
+/// Draws `what` into the .png file `out`, in software (`studio_session::draw_resource`).
+core::result<void> draw_resource(const project& pack, const resource& what,
+                                 const resource_look& look, const std::filesystem::path& out);
+
+/// Writes `picture` as the .png file `out`.
+core::result<void> write_picture(const content::image& picture, const std::filesystem::path& out);
+
+} // namespace starspeed::studio

@@ -5,12 +5,15 @@
 #include "core/sha256.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/command_table.h"
+#include "studio/core/json_edit.h"
 #include "studio/core/looks.h"
 #include "studio/core/movements.h"
 #include "studio/core/ownership.h"
+#include "studio/core/resources.h"
 #include "studio/core/timeline_script.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -1255,6 +1258,232 @@ result change_clip(studio_session& on, const std::string& command, const json& a
     return done;
 }
 
+/// The resource as its kind is called in a sentence.
+std::string kind_words(const std::string& kind) {
+    if (kind == "scene")
+        return "a scene";
+    if (kind == "encounter")
+        return "an encounter";
+    return kind == "system" ? "a star system" : "a " + kind;
+}
+
+/// The name a body of the model `mesh` gets: the mesh's, made a name no body, camera or cockpit
+/// has.
+std::string body_id_for(const s3::set_record& set, const std::string& mesh) {
+    std::string stem;
+    for (const char c : mesh) {
+        const auto small = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const bool letter = small >= 'a' && small <= 'z', digit = small >= '0' && small <= '9';
+        if (letter || digit || small == '_')
+            stem += small;
+    }
+    if (stem.empty() || !(stem.front() >= 'a' && stem.front() <= 'z'))
+        stem = "ship" + stem;
+    stem.resize(std::min<std::size_t>(stem.size(), 20));
+    const auto taken = [&](const std::string& id) {
+        return std::ranges::any_of(set.bodies, [&](const auto& b) { return b.id == id; }) ||
+               std::ranges::any_of(set.cameras, [&](const auto& c) { return c.id == id; }) ||
+               std::ranges::any_of(set.cockpits, [&](const auto& c) { return c.id == id; });
+    };
+    std::string id = stem;
+    for (int n = 2; taken(id); ++n)
+        id = stem + "_" + std::to_string(n);
+    return id;
+}
+
+/// The pack's resource let go on the playlist at a time: the clip that plays it, and for a model
+/// the body it becomes. All of it is one step.
+result drop(studio_session& on, const std::string& command, const json& args) {
+    const std::string scene = text_arg(args, "scene"), pattern = text_arg(args, "pattern");
+    auto timeline = timeline_of(on.pack, scene);
+    if (!timeline)
+        return timeline;
+    const auto list = resources_of(on);
+    const auto what = resource_called(list, text_arg(args, "name"));
+    if (!what)
+        return std::unexpected(what.error());
+    auto clips = clips_of(*timeline, pattern);
+    if (!clips)
+        return std::unexpected(clips.error());
+    if (!args["at"].is_number() || args["at"].get<double>() < 0)
+        return refuse("'at' must be a time in beats from 0, such as 4 or 2.25.");
+    const double at = args["at"].get<double>();
+    const double length =
+        (pattern.empty() ? (*timeline)["beats"] : (*timeline)["patterns"][pattern]["beats"])
+            .get<double>();
+    if (at >= length)
+        return refuse("Beat " + beats_text(at) + " is after the " +
+                      (pattern.empty() ? "scene" : "pattern") + " ends, at beat " +
+                      beats_text(length) + ". Give an earlier time, or make it longer.");
+    const auto w = world_of(on.pack, scene);
+    if (!w)
+        return std::unexpected(w.error());
+    const auto id = next_id(*timeline);
+    const std::string body = text_arg(args, "body"), kind = what->kind;
+    if (!body.empty() && (kind != "movement" || what->moves == "camera"))
+        return refuse("Only a movement of a body goes on a body's row: leave 'body' out for " +
+                      what->id() + ".");
+    if (args.contains("row") && kind != "sound")
+        return refuse("Only a sound goes on a row of sounds: leave 'row' out for " + what->id() +
+                      ".");
+    json clip{{"id", id}, {"at", beats_value(at)}};
+    json answer = json::object();
+    std::vector<std::pair<std::string, std::string>> files;
+
+    if (kind == "sound" || kind == "music") {
+        if (std::ranges::none_of(w->cues, [&](const auto& cue) { return cue.first == what->name; }))
+            return refuse(what->name + " cannot be put on a timeline yet, because no cue in the "
+                                       "pack's cues.json names it. Give it a name there, for "
+                                       "example \"effect.door\", and put that on the timeline.");
+        clip["kind"] = kind;
+        clip["cue"] = what->name;
+        if (kind == "music") {
+            // (A tune plays until the next one starts, or to the end.)
+            double end = length;
+            for (const auto& other : **clips)
+                if (other.value("kind", std::string()) == "music" &&
+                    before(at, other.value("at", 0.0)))
+                    end = std::min(end, other.value("at", 0.0));
+            clip["beats"] = beats_value(end - at);
+        } else if (args.contains("row")) {
+            clip["row"] = args["row"];
+            if (auto ok = judge_types("The sound", clip); !ok)
+                return std::unexpected(ok.error());
+            // (Where that row is busy, the first that is free.)
+            json others = json::array();
+            for (const auto& other : **clips)
+                if (other.value("row", json(1)) == args["row"])
+                    others.push_back(other);
+            for (auto& other : others)
+                other["row"] = 1;
+            if (free_row(others, clip) != 1)
+                clip["row"] = free_row(**clips, clip);
+        } else {
+            clip["row"] = free_row(**clips, clip);
+        }
+    } else if (kind == "movement") {
+        const bool camera = what->moves == "camera";
+        const json* movement = nullptr; // (the newest version of it)
+        for (const auto& m : w->movements)
+            if (m["name"] == what->name && (!movement || (*movement)["version"] < m["version"]))
+                movement = &m;
+        if (!movement)
+            return refuse("There is no movement named '" + what->name +
+                          "'. The command movement.list lists the movements.");
+        if (!camera && body.empty())
+            return refuse("The movement " + what->name +
+                          " moves a body: say which as 'body', for example body=tug. The scene "
+                          "has " +
+                          ids_of_bodies(*w) + ".");
+        if (!camera && !has_body(*w, body))
+            return refuse("The scene has no body named '" + body + "' to move. It has " +
+                          ids_of_bodies(*w) + ".");
+        double room = std::min(4.0, length - at);
+        for (const auto& other : **clips)
+            if (other.value("kind", std::string()) == (camera ? "camera_move" : "move") &&
+                (camera || other.value("body", std::string()) == body) &&
+                before(at, other.value("at", 0.0)))
+                room = std::min(room, other.value("at", 0.0) - at);
+        const auto set_text = text_of(on.pack, s3::set_path(scene));
+        if (!set_text)
+            return std::unexpected(set_text.error());
+        clip["kind"] = camera ? "camera_move" : "move";
+        if (!camera)
+            clip["body"] = body;
+        clip["beats"] = beats_value(room);
+        clip["movement"] = what->name;
+        clip["version"] = (*movement)["version"];
+        clip["params"] =
+            first_values(*movement, json::parse(*set_text, nullptr, false, true), body);
+    } else if (kind == "model") {
+        const auto path = s3::set_path(scene);
+        const auto set_text = text_of(on.pack, path);
+        if (!set_text)
+            return std::unexpected(set_text.error());
+        const auto mesh = what->name.substr(what->name.find(':') + 1);
+        const auto name = body_id_for(w->set, mesh);
+        // (Beside what is there: level with the first body, to the right of the one farthest
+        // right.)
+        std::int64_t across = 0, right = 0, ahead = 0, up = 0;
+        const std::int64_t wide = std::max(what->radius, 50);
+        for (const auto& other : w->set.bodies) {
+            const auto* const model = list.find("model:" + other.set + ":" + other.entry);
+            const std::int64_t reach =
+                other.radius.value_or(model ? std::max(model->radius, 50) : 50);
+            right = std::max(right, other.at[0] + reach);
+        }
+        if (!w->set.bodies.empty()) {
+            across = std::min(right + wide + wide / 2, most_point);
+            ahead = w->set.bodies.front().at[1];
+            up = w->set.bodies.front().at[2];
+        }
+        const bool later = at > 0 || !pattern.empty();
+        json made{{"id", name}, {"model", what->name}, {"at", json::array({across, ahead, up})}};
+        // (Dropped later in the scene, it is first seen then.)
+        if (later)
+            made["shown"] = false;
+        auto text = json::parse(*set_text, nullptr, false, true).contains("bodies")
+                        ? core::result<std::string>(*set_text)
+                        : json_set(*set_text, "bodies", json::array());
+        if (text)
+            text = json_set(*text, "bodies/-", made);
+        if (!text)
+            return std::unexpected(text.error());
+        if (const auto read = s3::read_set(*text, path); !read)
+            return std::unexpected(read.error());
+        files.emplace_back(path, std::move(*text));
+        answer["body"] = name;
+        if (!later) {
+            // (It is there from the start, so the set alone says it.)
+            auto held = hold(on, command, std::move(files));
+            if (held)
+                (*held)["body"] = name;
+            return held;
+        }
+        clip["kind"] = "values";
+        clip["body"] = name;
+        clip["values"] = {{"shown", true}};
+    } else {
+        std::string example = "effect.door", why;
+        for (const auto& [cue, music] : w->cues)
+            if (!music) {
+                example = cue;
+                break;
+            }
+        if (kind == "scene")
+            why = " A scene is played by the game's scripts or an encounter, not inside another.";
+        else if (kind == "picture" || kind == "sprite")
+            why = " A 3D scene has no clip that shows a picture yet.";
+        return refuse("A timeline cannot play " + kind_words(kind) +
+                      ". What can be put on it is a sound, music, a movement or a model, for "
+                      "example name=sound:" +
+                      example + "." + why);
+    }
+
+    (*clips)->push_back(tidy(clip));
+    settle_times(*timeline);
+    world after = *w;
+    if (!files.empty()) {
+        auto set = s3::read_set(files.front().second, files.front().first);
+        if (!set)
+            return std::unexpected(set.error());
+        after.set = std::move(*set);
+    }
+    if (auto ok = judge_timeline(after, *timeline); !ok)
+        return std::unexpected(ok.error());
+    auto script = script_of(scene, *timeline);
+    if (!script)
+        return std::unexpected(script.error());
+    files.emplace_back(script_path(scene), std::move(*script));
+    auto held = hold(on, command, std::move(files));
+    if (held) {
+        (*held)["id"] = id;
+        for (const auto& [key, value] : answer.items())
+            (*held)[key] = value;
+    }
+    return held;
+}
+
 result change_pattern(studio_session& on, const std::string& command, const json& args) {
     const std::string scene = text_arg(args, "scene"), name = text_arg(args, "name");
     auto timeline = timeline_of(on.pack, scene);
@@ -1478,6 +1707,18 @@ void add_timeline_commands(std::vector<command>& all) {
                     {"id", type::whole, true, "the number of the shot that starts at the cut"},
                     {"at", type::any, true, "the beat the cut goes to"}},
                    move_cut});
+    all.push_back(
+        {"timeline.drop",
+         true,
+         "puts a sound, music, a movement or a model of the pack on the timeline at a time; a "
+         "model becomes a new body, first seen then",
+         {scene,
+          {"name", type::text, true, "the resource, as sound:effect.door or model:ships:tug"},
+          {"at", type::any, true, "the time, in beats"},
+          {"body", type::text, false, "the body a movement moves"},
+          {"row", type::whole, false, "the row of a sound, 1 to 32 (the first free one)"},
+          {"pattern", type::text, false, "the pattern to put it in (the scene itself)"}},
+         drop});
     all.push_back({"clip.remove", true, "takes a clip away", {scene, clip_id}, change_clip});
     all.push_back({"pattern.add",
                    true,

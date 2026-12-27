@@ -48,6 +48,8 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `movement.list`, `sound.list` | the movements and the values each takes; the pack's sounds and tunes |
 | `timeline.new`, `timeline.show`, `timeline.set` | a new [timeline scene](#timeline-scenes); its clips; its tempo and length |
 | `timeline.made` | marks a timeline as made by [a program](#scenes-made-by-a-program) |
+| `resource.list`, `resource.show`, `resource.preview`, `resource.star` | [everything the pack has](#everything-a-pack-has), what uses it, and pictures of it |
+| `timeline.drop` | puts a sound, music, a movement or a model [on a timeline](#everything-a-pack-has) at a time |
 | `clip.add`, `clip.set`, `clip.remove` | a clip of a timeline: a movement, a camera shot, a sound, music or a pattern's use |
 | `clip.move_cut` | moves the cut between two shots, both of them at once |
 | `pattern.add`, `pattern.set`, `pattern.copy`, `pattern.remove` | patterns: clips used in several places |
@@ -71,6 +73,35 @@ window, the random seed 1 and settings of its own, so the same scene gives the s
 takes `size=720p`, `1080p`, `1440p` or `4k` for a larger picture, drawn by the graphics card where there is one, and
 `lights=` for [how its lighting is drawn](#lighting); the answer's `drawn_by` says what drew it. A
 video is made with the player's own settings, so that it sounds as the game does for them.
+
+## Everything a pack has
+
+`resource.list` lists the pack's scenes, models, pictures, sprites, sounds, music, movements, rooms, conversations,
+encounters, star systems and scripts. Each is called by its kind and its name, as `model:ships:tug` or
+`sound:effect.door`; where only one thing has a name, the name alone does.
+
+```
+starspeed-studio my-pack resource.list kind=model find=tug
+starspeed-studio my-pack resource.show name=model:ships:tug
+starspeed-studio my-pack resource.list used_by=scene:fly_by
+starspeed-studio my-pack resource.preview name=model:ships:tug out=tug.png yaw=215 down=22
+starspeed-studio my-pack resource.star name=model:ships:tug
+starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
+```
+
+- `resource.show` tells a resource's files, what names it (`used_by`) and what it names (`uses`). It reads the pack's
+  data files and the words between quotes in its scripts. A name that a script puts together as it runs is not found, so
+  an empty `used_by` is a strong hint and no proof that a thing can be taken away.
+- `resource.preview` draws a picture into `out`, no more than `size` pixels (256) wide or tall. The game draws a model, a
+  star system, a room, a conversation, an encounter, and a scene or a movement at `tick`. `yaw` and `down` turn a model or
+  a star system. A sound is drawn as its shape. A script has no picture.
+- `resource.star` marks what you use often (`on=false` takes the star away). Stars are yours: they are kept beside the
+  undo histories, not in the pack, and `resource.list starred=true` lists them.
+- `timeline.drop` puts a resource on a [timeline](#timeline-scenes) as one step to undo. A sound goes on the row `row`,
+  or on the first free one; music plays until the next tune; a movement needs the `body` it moves, unless it moves the
+  camera, and lasts 4 beats, or less where the next one starts sooner. A model becomes a new body beside the others:
+  at beat 0 it is there from the start, and at a later beat it is first seen then, by a `values` clip. Nothing else can
+  be put on a timeline yet, and the answer says so.
 
 ## What it writes and what it leaves alone
 

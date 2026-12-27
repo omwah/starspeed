@@ -190,7 +190,8 @@ core::result<void> stage::state::load(const project& pack, std::shared_ptr<rende
         if (!(path.ends_with(".lua") || is_data_file(path) ||
               (path.ends_with(".json") &&
                (path.starts_with("scenes/3d/") || path.starts_with("rooms/") ||
-                path.starts_with("dialog/") || path.starts_with("words/")))))
+                path.starts_with("dialog/") || path.starts_with("words/") ||
+                path.starts_with("encounters/") || path.starts_with("bodies/")))))
             continue;
         const auto text = pack.read(path);
         if (!text)

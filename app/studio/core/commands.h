@@ -20,6 +20,8 @@ class encounter_checker;
 namespace starspeed::studio {
 
 class video_jobs;
+struct resource;
+struct resource_look;
 
 /// What the commands work on.
 struct studio_session {
@@ -30,6 +32,10 @@ struct studio_session {
     std::function<core::result<void>(const project&, const talk::picture_request&,
                                      const std::filesystem::path&)>
         draw_talk = {};
+    /// Draws a resource (resources.h) into a .png file; empty likewise.
+    std::function<core::result<void>(const project&, const resource&, const resource_look&,
+                                     const std::filesystem::path&)>
+        draw_resource = {};
     /// The pack checker's rules for encounters, made the first time they are asked for.
     std::shared_ptr<tools::pack::encounter_checker> encounters = {};
     /// Whether the studio goes on after a command (an agent's, a session's), so that a video

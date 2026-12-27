@@ -64,6 +64,9 @@ void add_data_commands(std::vector<command>& all);
 /// Adds the commands of lighting, lamps and shine (light_commands.cpp).
 void add_light_commands(std::vector<command>& all);
 
+/// Adds the commands of everything a pack has (resource_commands.cpp).
+void add_resource_commands(std::vector<command>& all);
+
 /// Adds the commands of rooms (room_commands.cpp).
 void add_room_commands(std::vector<command>& all);
 

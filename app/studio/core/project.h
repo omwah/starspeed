@@ -54,6 +54,8 @@ public:
                                       const std::filesystem::path& state_dir);
 
     const std::filesystem::path& dir() const { return dir_; }
+    /// The folder of the studio's own that its history is in (it may not be there yet).
+    const std::filesystem::path& state_dir() const { return state_; }
 
     /// The file's text with the changes held, or none if there is no such file.
     core::result<std::optional<std::string>> read(const std::string& path) const;

@@ -1,0 +1,736 @@
+#include "studio/window/resource_picture.h"
+
+#include "audio/cue_map.h"
+#include "audio/midi_render.h"
+#include "formats/modern/audio_read.h"
+#include "formats/modern/midi_read.h"
+#include "formats/modern/png.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/hooks/script_requests.h"
+#include "games/common/host/game_host.h"
+#include "games/common/ui/screen.h"
+#include "games/wide/scene3d/scene3d_script.h"
+#include "studio/core/json_edit.h"
+#include "studio/core/looks.h"
+#include "studio/core/movements.h"
+#include "studio/core/talk.h"
+#include "studio/core/timeline_script.h"
+#include "studio/window/layout_scene.h"
+#include "studio/window/stage.h"
+#include "studio/window/strings.h"
+#include "studio/window/talk_stage.h"
+#include "wide/formats/png_read.h"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <numbers>
+#include <random>
+#include <system_error>
+#include <utility>
+
+namespace starspeed::studio {
+
+namespace {
+
+namespace s3d = games::scene3d;
+using json = nlohmann::ordered_json;
+
+/// The ticks a room and an encounter are given to come up.
+constexpr std::int64_t room_ticks = 20, encounter_ticks = 140;
+/// The moment of a scene shown where none is asked for, and how far on it is looked for a picture
+/// that is not dark.
+constexpr std::int64_t scene_tick = 140, scene_step = 70;
+constexpr int scene_steps = 6;
+/// How far from the middle of the world a viewpoint may be, in units.
+constexpr double farthest = 4'000'000;
+/// An answer no choice has, so that a scene takes its defaults and waits for no key.
+constexpr int no_answer = 4096;
+
+std::filesystem::path path_in(const project& pack, const std::string& file) {
+    return pack.dir() / std::filesystem::path(std::u8string(file.begin(), file.end()));
+}
+
+core::result<std::vector<std::uint8_t>> bytes_of(const project& pack, const std::string& file) {
+    std::ifstream in(path_in(pack, file), std::ios::binary);
+    if (!in)
+        return core::fail(core::errc::io, tr("assets.error.not_read", {file}));
+    return std::vector<std::uint8_t>{std::istreambuf_iterator<char>(in),
+                                     std::istreambuf_iterator<char>()};
+}
+
+core::result<content::image> png_of(const project& pack, const std::string& file) {
+    const auto bytes = bytes_of(pack, file);
+    if (!bytes)
+        return std::unexpected(bytes.error());
+    auto read = formats::decode_png(*bytes);
+    if (!read)
+        return core::fail(core::errc::invalid,
+                          tr("assets.error.no_picture", {file, read.error().message}));
+    if (read->format == content::pixel_format::rgba8)
+        return std::move(*read);
+    // (Entry 0 of a palette is the game's clear colour; a picture with none is of greys.)
+    content::image out{read->width, read->height, content::pixel_format::rgba8, {}, {}};
+    out.pixels.reserve(read->pixels.size() * 4);
+    for (const auto entry : read->pixels) {
+        const auto colour =
+            read->pal ? read->pal->colors[entry] : content::rgb{entry, entry, entry};
+        out.pixels.insert(out.pixels.end(),
+                          {colour.r, colour.g, colour.b,
+                           static_cast<std::uint8_t>(read->pal && entry == 0 ? 0 : 255)});
+    }
+    return out;
+}
+
+/// Whether a picture shows next to nothing, as a scene that fades in does at its start.
+bool dark(const content::image& picture) {
+    std::size_t lit = 0, seen = 0;
+    for (std::size_t i = 0; i + 3 < picture.pixels.size(); i += 4 * 61, ++seen)
+        lit += picture.pixels[i] + picture.pixels[i + 1] + picture.pixels[i + 2] > 72 ? 1 : 0;
+    return lit * 50 < seen;
+}
+
+/// What a model is shown by, shared with the scene being played.
+struct shown_model {
+    std::string set, entry, trouble;
+    double radius = 0;
+};
+
+/// The studio's own scene of one model in empty space.
+class showing final : public s3d::scene_script {
+public:
+    explicit showing(std::shared_ptr<shown_model> on) : on_(std::move(on)) {
+        options_.skip = s3d::scene_options::skip_by::none;
+    }
+    const std::string& name() const override { return name_; }
+    const s3d::scene_options& options() const override { return options_; }
+    state resume(s3d::director& d) override {
+        if (!begun_) {
+            begun_ = true;
+            s3d::body_record body;
+            body.id = "studio.shown";
+            body.set = on_->set;
+            body.entry = on_->entry;
+            if (const auto made = d.bodies().add(body, d.setup().models, d.tick()); made)
+                on_->radius = d.bodies().radius(*made);
+            else
+                on_->trouble = made.error().message;
+            s3d::camera_record camera;
+            camera.id = "studio";
+            camera.view.at = {0, -4000, 0};
+            camera.view.avoid_hulls = false;
+            if (const auto made = d.add_camera(camera))
+                d.view(*made);
+            else
+                on_->trouble = made.error().message;
+        }
+        d.wait_ticks(1);
+        return state::waiting;
+    }
+    void skipped(s3d::director&) override {}
+    void ended(s3d::director&) override {}
+    void drop() override {}
+
+private:
+    std::shared_ptr<shown_model> on_;
+    std::string name_ = "studio_model";
+    s3d::scene_options options_;
+    bool begun_ = false;
+};
+
+/// The way from the middle of a thing to where it is seen from, 1 long.
+stage_point way_to(const resource_look& look) {
+    const double round = look.yaw * std::numbers::pi / 180, up = look.down * std::numbers::pi / 180;
+    return {-std::sin(round) * std::cos(up), -std::cos(round) * std::cos(up), std::sin(up)};
+}
+
+/// How many radii off a ball fills a picture 16 wide and 9 tall seen at `fov` degrees across.
+double radii_away(double fov) {
+    const double half = std::atan(std::tan(fov * std::numbers::pi / 360) * 9 / 16);
+    return 1.04 / std::sin(half);
+}
+
+/// The lowest number of the pack's clusters.
+int first_cluster(const project& pack) {
+    int out = 0;
+    for (const auto& path : pack.files())
+        if (path.starts_with("clusters/") && path.ends_with(".json"))
+            if (const int number = std::atoi(path.c_str() + 9);
+                number > 0 && (out == 0 || number < out))
+                out = number;
+    return std::max(out, 1);
+}
+
+/// The scenes of the studio's own that show one movement each: name of the movement -> scene.
+struct movement_scenes {
+    std::map<std::string, std::string> scenes;
+    std::map<std::string, std::string> files;
+};
+
+/// The models of the pack's set `ships` and their radii.
+std::map<std::string, std::int64_t> radii_of_ships(const project& pack) {
+    std::map<std::string, std::int64_t> out;
+    const auto text = pack.read("models/ships.json");
+    const auto doc = text && *text ? json_at(**text, "meshes") : core::result<json>(json());
+    if (doc && doc->is_array())
+        for (const auto& mesh : *doc)
+            if (mesh.is_object() && mesh.contains("name") && mesh["name"].is_string())
+                out["ships:" + mesh["name"].get<std::string>()] =
+                    mesh.contains("radius") && mesh["radius"].is_number()
+                        ? std::clamp<std::int64_t>(mesh["radius"].get<std::int64_t>(), 0, 100000)
+                        : 0;
+    return out;
+}
+
+movement_scenes scenes_of_movements(const project& pack) {
+    movement_scenes out;
+    const auto list = movement_list(pack);
+    if (!list)
+        return out;
+    // (The ship moved is the first one a scene of the pack has, else the largest of the ships' own
+    // set that is no world.)
+    std::string model;
+    std::int64_t radius = 0;
+    const auto sizes = radii_of_ships(pack);
+    for (const auto& scene : scenes_with_sets(pack))
+        for (const auto& [id, name] : bodies_of_scene(pack, scene))
+            if (model.empty() && sizes.contains(name)) {
+                model = name;
+                radius = sizes.at(name);
+            }
+    if (model.empty())
+        for (const auto& [name, size] : sizes)
+            if (model.empty() || (size > radius && size <= 600)) {
+                model = name;
+                radius = size;
+            }
+    if (model.empty())
+        return out;
+    const json other{{"id", "other"}, {"model", model}, {"at", json::array({900, 1800, 0})}};
+    const json ship{{"id", "ship"}, {"model", model}, {"at", json::array({0, 0, 0})}};
+    int number = 0;
+    for (const auto& movement : *list) {
+        const std::string name = movement.value("name", std::string());
+        const bool camera = movement.value("moves", std::string()) == "camera";
+        const std::string scene = "studio_shows_" + std::to_string(++number);
+        json bodies = json::array({ship});
+        if (!camera && std::ranges::any_of(movement["params"], [](const json& p) {
+                return p.value("type", std::string()) == "body";
+            }))
+            bodies.push_back(other);
+        const json set{
+            {"format", 1},
+            {"sky", {{"stars", true}, {"dust", true}}},
+            {"bodies", bodies},
+            {"cameras",
+             {{"side",
+               {{"at", json::array({-900 - 2 * radius, -800 - 2 * radius, 500 + radius})},
+                {"look", "ship"},
+                {"fov", 60}}}}}};
+        json clip{{"id", 2},
+                  {"at", 0},
+                  {"beats", 8},
+                  {"kind", camera ? "camera_move" : "move"},
+                  {"movement", name},
+                  {"version", movement["version"]},
+                  {"params", first_values(movement, set, camera ? "" : "ship")}};
+        if (!camera)
+            clip["body"] = "ship";
+        const json timeline{
+            {"tempo", 120},
+            {"beats", 8},
+            {"clips",
+             json::array({{{"id", 1}, {"at", 0}, {"kind", "camera"}, {"camera", "side"}}, clip})},
+            {"patterns", json::object()}};
+        out.files["scenes/3d/" + scene + ".json"] = set.dump();
+        out.files["scripts/studio/" + scene + ".lua"] = timeline_script(scene, timeline);
+        out.scenes[name] = scene; // (the newest version comes last)
+    }
+    return out;
+}
+
+/// Whether a picture can do without the file: what is heard, and what only tools read.
+bool left_behind(const std::string& path) {
+    for (const std::string_view ending : {".wav", ".ogg", ".flac", ".mp3", ".mid", ".sf2"})
+        if (path.ends_with(ending))
+            return true;
+    return path.starts_with("tools/") || path.starts_with("tests/");
+}
+
+/// Writes the pack, as it is with its changes held, into the new folder `to`, with the files `more`
+/// besides. (The game runs the scripts a pack has on the disk: scenes of the studio's own need a
+/// copy, as they are not for the pack itself.)
+core::result<void> copy_with(const project& pack, const std::map<std::string, std::string>& more,
+                             const std::filesystem::path& to) {
+    std::error_code error;
+    const auto put = [&](const std::string& path, const std::string& text) {
+        const auto file = to / std::filesystem::path(std::u8string(path.begin(), path.end()));
+        std::filesystem::create_directories(file.parent_path(), error);
+        std::ofstream out(file, std::ios::binary);
+        out << text;
+        out.close();
+        if (!out)
+            error = std::make_error_code(std::errc::io_error);
+    };
+    for (const auto& path : pack.files()) {
+        if (left_behind(path))
+            continue;
+        if (path.ends_with(".json") || path.ends_with(".lua")) {
+            const auto text = pack.read(path);
+            if (!text)
+                return std::unexpected(text.error());
+            if (*text)
+                put(path, **text);
+        } else {
+            const auto file = to / std::filesystem::path(std::u8string(path.begin(), path.end()));
+            std::filesystem::create_directories(file.parent_path(), error);
+            if (!error)
+                std::filesystem::copy_file(path_in(pack, path), file, error);
+        }
+        if (error)
+            break;
+    }
+    if (!error)
+        for (const auto& [path, text] : more)
+            put(path, text);
+    if (error)
+        return core::fail(core::errc::io, tr("error.no_temporary_folder"));
+    return {};
+}
+
+} // namespace
+
+struct resource_viewer::state {
+    const project& pack;
+    std::shared_ptr<render::gpu_surface> gpu;
+    // (A scene is played with what the game's scripts ask for heeded, a screen shown alone is not:
+    // each has a stage of its own.)
+    std::unique_ptr<stage> scenes, movements, screens;
+    movement_scenes shown;
+    std::string playing, model;
+    std::shared_ptr<shown_model> with;
+    std::unique_ptr<layout_scene> system;
+    std::string system_name;
+    std::filesystem::path copied; ///< the pack with `shown`'s scenes, taken away at the end
+    bool ended = false;
+
+    state(const project& of, std::shared_ptr<render::gpu_surface> with_gpu)
+        : pack(of), gpu(std::move(with_gpu)) {}
+    ~state() {
+        movements.reset();
+        std::error_code ignored;
+        if (!copied.empty())
+            std::filesystem::remove_all(copied, ignored);
+    }
+
+    /// The stage the movements are shown on.
+    core::result<stage*> movement_stage() {
+        if (movements)
+            return movements.get();
+        shown = scenes_of_movements(pack);
+        std::random_device random;
+        std::error_code error;
+        for (int tries = 0; tries < 64 && copied.empty(); ++tries) {
+            const auto at = std::filesystem::temp_directory_path(error) /
+                            ("starspeed-studio-movements-" + std::to_string(random()));
+            if (std::filesystem::create_directory(at, error))
+                copied = at;
+        }
+        if (copied.empty())
+            return core::fail(core::errc::io, tr("error.no_temporary_folder"));
+        if (const auto ok = copy_with(pack, shown.files, copied / "pack"); !ok)
+            return std::unexpected(ok.error());
+        const auto copy = project::open(copied / "pack", copied / "state");
+        if (!copy)
+            return std::unexpected(copy.error());
+        auto made = stage::open(*copy, gpu);
+        if (!made)
+            return std::unexpected(made.error());
+        movements = std::move(*made);
+        return movements.get();
+    }
+
+    core::result<stage*> opened(std::unique_ptr<stage>& which) {
+        if (!which) {
+            auto made = stage::open(pack, gpu);
+            if (!made)
+                return std::unexpected(made.error());
+            which = std::move(*made);
+        }
+        return which.get();
+    }
+
+    core::result<content::image> drawn(stage& on, int size) {
+        const auto* const picture = on.picture();
+        if (!picture)
+            return core::fail(core::errc::invalid, tr("assets.error.nothing_drawn"));
+        return smaller(*picture, size);
+    }
+
+    core::result<content::image> of_model(const resource& what, const resource_look& look);
+    core::result<content::image> of_system(const resource& what, const resource_look& look);
+    core::result<content::image> of_scene(const resource& what, const resource_look& look);
+    core::result<content::image> of_screen(const resource& what, const resource_look& look);
+};
+
+core::result<content::image> resource_viewer::state::of_model(const resource& what,
+                                                              const resource_look& look) {
+    const auto on = opened(screens);
+    if (!on)
+        return std::unexpected(on.error());
+    if (model != what.name) {
+        model.clear();
+        with = std::make_shared<shown_model>();
+        const auto colon = what.name.find(':');
+        with->set = what.name.substr(0, colon);
+        with->entry = colon == std::string::npos ? "0" : what.name.substr(colon + 1);
+        (*on)->look_from(std::nullopt);
+        const auto shown = (*on)->show([with = with](games::common::campaign& game)
+                                           -> core::result<std::unique_ptr<games::ui::screen>> {
+            std::string why;
+            auto screen = game.make_scene3d(std::make_shared<showing>(with), why);
+            if (!screen)
+                return core::fail(core::errc::invalid,
+                                  tr("assets.error.not_shown", {with->entry, why}));
+            return screen;
+        });
+        if (!shown)
+            return std::unexpected(shown.error());
+        if (const auto ran = (*on)->seek(1); !ran)
+            return std::unexpected(ran.error());
+        if (!with->trouble.empty())
+            return core::fail(core::errc::invalid,
+                              tr("assets.error.not_shown", {what.name, with->trouble}));
+        model = what.name;
+    }
+    constexpr int fov = 40;
+    const double off = std::min(std::max(with->radius, 10.0) * radii_away(fov) * .85 *
+                                    std::clamp(look.away, 0.2, 10.0),
+                                farthest);
+    const auto way = way_to(look);
+    (*on)->look_from(stage_viewpoint{{way[0] * off, way[1] * off, way[2] * off}, {0, 0, 0}, fov});
+    return drawn(**on, look.size);
+}
+
+core::result<content::image> resource_viewer::state::of_system(const resource& what,
+                                                               const resource_look& look) {
+    if (!system || system_name != what.name) {
+        system.reset();
+        auto made = layout_scene::open(pack, what.name, {}, gpu);
+        if (!made)
+            return std::unexpected(made.error());
+        system = std::move(*made);
+        system_name = what.name;
+    }
+    layout_shot shot;
+    shot.ships.push_back({});
+    shot.ships.front().shown = false;
+    // (Drawn once for where its bodies are, then from beside the world.)
+    if (system->bodies().empty())
+        static_cast<void>(system->picture(shot));
+    const layout_body* world = nullptr;
+    for (const auto& body : system->bodies())
+        if (body.radius > 0 && (!world || body.radius > world->radius) && body.id != "sys.sun")
+            world = &body;
+    const auto way = way_to(look);
+    if (world) {
+        const double off = std::min(
+            world->radius * radii_away(50) * 1.25 * std::clamp(look.away, 0.2, 10.0), farthest);
+        for (std::size_t k = 0; k < 3; ++k) {
+            shot.aim[k] = static_cast<int>(world->at[k]);
+            shot.eye[k] =
+                static_cast<int>(std::clamp(world->at[k] + way[k] * off, -farthest, farthest));
+        }
+    } else {
+        shot.aim = {static_cast<int>(-way[0] * 10000), static_cast<int>(-way[1] * 10000),
+                    static_cast<int>(-way[2] * 10000)};
+    }
+    const auto* const picture = system->picture(shot);
+    if (!picture)
+        return core::fail(core::errc::invalid,
+                          tr("assets.error.not_shown", {what.name, system->trouble()}));
+    return smaller(*picture, look.size);
+}
+
+core::result<content::image> resource_viewer::state::of_scene(const resource& what,
+                                                              const resource_look& look) {
+    const bool movement = what.kind == "movement";
+    const auto on = movement ? movement_stage() : opened(scenes);
+    if (!on)
+        return std::unexpected(on.error());
+    std::string name = what.name, args;
+    if (movement) {
+        const auto found = shown.scenes.find(name);
+        if (found == shown.scenes.end())
+            return core::fail(core::errc::invalid, tr("assets.error.no_ship"));
+        name = found->second;
+    } else if (const auto set = pack.read("scenes/3d/" + name + ".json"); set && *set) {
+        // (One set where its trigger was is played for the first system.)
+        if (const auto at = json_at(**set, "system/at"); at && *at == "trigger")
+            args = R"({"system": 0})";
+    }
+    if (playing != what.id() || (*on)->at() < 0) {
+        playing.clear();
+        if (const auto ok = (*on)->play(name, args, {no_answer}); !ok)
+            return std::unexpected(ok.error());
+        playing = what.id();
+    }
+    std::int64_t tick = look.tick >= 0 ? look.tick : scene_tick;
+    core::result<content::image> out = core::fail(core::errc::invalid, std::string());
+    for (int step = 0; step < scene_steps; ++step, tick += scene_step) {
+        if (const auto ok = (*on)->seek(tick); !ok)
+            return std::unexpected(ok.error());
+        auto now = drawn(**on, look.size);
+        ended = (*on)->ended();
+        if (now || !out)
+            out = std::move(now);
+        if (look.tick >= 0 || ended || (out && !dark(*out)))
+            break;
+    }
+    return out;
+}
+
+core::result<content::image> resource_viewer::state::of_screen(const resource& what,
+                                                               const resource_look& look) {
+    const auto on = opened(screens);
+    if (!on)
+        return std::unexpected(on.error());
+    model.clear();
+    (*on)->look_from(std::nullopt);
+    if (what.kind == "conversation") {
+        const auto talks = talk::list(pack);
+        if (!talks)
+            return std::unexpected(talks.error());
+        const auto found = std::ranges::find(*talks, what.name, &talk::entry::name);
+        if (found == talks->end())
+            return core::fail(core::errc::not_found, tr("assets.error.nothing_drawn"));
+        if (const auto ok = show_talk(**on, pack, {*found, {}, json::object(), 0}); !ok)
+            return std::unexpected(ok.error());
+        return drawn(**on, look.size);
+    }
+    const bool room = what.kind == "room";
+    auto* const host = &(*on)->host();
+    const auto shown = (*on)->show(
+        [room, host, name = what.name, cluster = first_cluster(pack)](
+            games::common::campaign& game) -> core::result<std::unique_ptr<games::ui::screen>> {
+            if (room)
+                static_cast<void>(game.start_new_game(cluster));
+            std::string why;
+            auto made = room ? game.make_room(name, std::string(), why, {std::string(), 0, nullptr})
+                             : game.try_encounter(name, why);
+            if (host->requests())
+                host->requests()->drop_openings();
+            if (!made)
+                return core::fail(core::errc::invalid, tr("assets.error.not_shown", {name, why}));
+            return made;
+        });
+    if (!shown)
+        return std::unexpected(shown.error());
+    if (const auto ran = (*on)->seek(room ? room_ticks : encounter_ticks); !ran)
+        return std::unexpected(ran.error());
+    return drawn(**on, look.size);
+}
+
+resource_viewer::resource_viewer(const project& pack, std::shared_ptr<render::gpu_surface> gpu)
+    : state_(std::make_unique<state>(pack, std::move(gpu))) {}
+resource_viewer::~resource_viewer() = default;
+
+bool resource_viewer::ended() const {
+    return state_->ended;
+}
+
+core::result<content::image> resource_viewer::picture(const resource& what,
+                                                      const resource_look& look) {
+    state& s = *state_;
+    if (what.kind == "model")
+        return s.of_model(what, look);
+    if (what.kind == "system")
+        return s.of_system(what, look);
+    if (what.kind == "scene" || what.kind == "movement")
+        return s.of_scene(what, look);
+    if (what.kind == "room" || what.kind == "conversation" || what.kind == "encounter")
+        return s.of_screen(what, look);
+    if (what.kind == "picture") {
+        const auto read = png_of(s.pack, what.name);
+        return read ? core::result<content::image>(smaller(*read, look.size)) : read;
+    }
+    if (what.kind == "sprite") {
+        const auto text = s.pack.read(what.files.front());
+        const auto doc = text && *text ? parse_json(**text) : core::result<json>(json());
+        if (!doc || what.files.size() < 2)
+            return core::fail(core::errc::invalid,
+                              tr("assets.error.not_read", {what.files.front()}));
+        const auto sheet = png_of(s.pack, what.files[1]);
+        const auto cut = json_at(**text, "frames/0/cut");
+        if (!sheet || !cut || !cut->is_array() || cut->size() != 4)
+            return sheet ? core::result<content::image>(smaller(*sheet, look.size)) : sheet;
+        const auto at = [&](std::size_t k, int most) {
+            return (*cut)[k].is_number() ? std::clamp((*cut)[k].get<int>(), 0, most) : 0;
+        };
+        const int left = at(0, sheet->width), top = at(1, sheet->height);
+        content::image frame{at(2, sheet->width - left),
+                             at(3, sheet->height - top),
+                             content::pixel_format::rgba8,
+                             {},
+                             {}};
+        for (int y = 0; y < frame.height; ++y) {
+            const auto from = sheet->pixels.begin() +
+                              (static_cast<std::ptrdiff_t>(top + y) * sheet->width + left) * 4;
+            frame.pixels.insert(frame.pixels.end(), from, from + frame.width * 4);
+        }
+        return smaller(frame, look.size);
+    }
+    if (what.kind == "sound" || what.kind == "music") {
+        const auto clip = resource_sound(s.pack, what);
+        if (!clip)
+            return std::unexpected(clip.error());
+        content::image out{
+            look.size, std::max(look.size / 4, 8), content::pixel_format::rgba8, {}, {}};
+        out.pixels.assign(static_cast<std::size_t>(out.width) * out.height * 4, 0);
+        const auto parts = loudness(*clip, static_cast<std::size_t>(out.width));
+        for (int x = 0; x < out.width; ++x) {
+            const int half =
+                std::max(1, static_cast<int>(parts[static_cast<std::size_t>(x)] * out.height / 2));
+            for (int y = out.height / 2 - half; y < std::min(out.height / 2 + half, out.height);
+                 ++y)
+                for (int k = 0; k < 4; ++k) {
+                    constexpr std::uint8_t ink[] = {0x7B, 0xC9, 0x8F, 0xFF};
+                    out.pixels[(static_cast<std::size_t>(y) * out.width + x) * 4 + k] = ink[k];
+                }
+        }
+        return out;
+    }
+    return core::fail(core::errc::invalid, tr("assets.error.nothing_drawn"));
+}
+
+content::image smaller(const content::image& from, int size, bool square) {
+    if (from.format != content::pixel_format::rgba8 || from.width <= 0 || from.height <= 0)
+        return from;
+    const int side = std::min(from.width, from.height);
+    const int wide = square ? side : from.width, tall = square ? side : from.height;
+    const int left = (from.width - wide) / 2, top = (from.height - tall) / 2;
+    const double scale = std::min(1.0, static_cast<double>(size) / std::max(wide, tall));
+    content::image out{std::max(1, static_cast<int>(std::lround(wide * scale))),
+                       std::max(1, static_cast<int>(std::lround(tall * scale))),
+                       content::pixel_format::rgba8,
+                       {},
+                       {}};
+    out.pixels.resize(static_cast<std::size_t>(out.width) * out.height * 4);
+    for (int y = 0; y < out.height; ++y) {
+        const int y0 = y * tall / out.height, y1 = std::max(y0 + 1, (y + 1) * tall / out.height);
+        for (int x = 0; x < out.width; ++x) {
+            const int x0 = x * wide / out.width, x1 = std::max(x0 + 1, (x + 1) * wide / out.width);
+            std::uint64_t sum[4]{};
+            for (int v = y0; v < y1; ++v)
+                for (int u = x0; u < x1; ++u) {
+                    const auto* const p =
+                        &from.pixels[(static_cast<std::size_t>(top + v) * from.width + left + u) *
+                                     4];
+                    for (int k = 0; k < 3; ++k)
+                        sum[k] += static_cast<std::uint64_t>(p[k]) * p[3];
+                    sum[3] += p[3];
+                }
+            const auto count = static_cast<std::uint64_t>(y1 - y0) * (x1 - x0);
+            auto* const to = &out.pixels[(static_cast<std::size_t>(y) * out.width + x) * 4];
+            for (int k = 0; k < 3; ++k)
+                to[k] = static_cast<std::uint8_t>(sum[3] ? sum[k] / sum[3] : 0);
+            to[3] = static_cast<std::uint8_t>(sum[3] / count);
+        }
+    }
+    return out;
+}
+
+core::result<audio::sample_clip> resource_sound(const project& pack, const resource& what) {
+    const auto decoded = [&](const std::string& file) -> core::result<audio::sample_clip> {
+        const auto bytes = bytes_of(pack, file);
+        if (!bytes)
+            return std::unexpected(bytes.error());
+        auto clip = formats::decode_audio(*bytes);
+        if (!clip)
+            return core::fail(core::errc::invalid,
+                              tr("assets.error.no_sound", {file, clip.error().message}));
+        return audio::sample_clip{clip->rate, clip->channels, std::move(clip->samples)};
+    };
+    if (!what.files.empty() && what.files.front() == what.name)
+        return decoded(what.name);
+    const auto text = pack.read("cues.json");
+    if (!text)
+        return std::unexpected(text.error());
+    const auto map = audio::cue_map::parse(*text ? **text : std::string("{\"cues\": {}}"));
+    if (!map)
+        return core::fail(core::errc::invalid,
+                          tr("assets.error.no_sound", {"cues.json", map.error().message}));
+    const auto* const cue = map->find(what.name);
+    std::string why;
+    for (const auto& source : cue ? cue->sources : std::vector<audio::cue_source>{}) {
+        core::result<audio::sample_clip> clip = core::fail(core::errc::unsupported, std::string());
+        if (const auto* const recording = std::get_if<audio::recording_source>(&source)) {
+            clip = decoded(recording->file);
+        } else if (const auto* const midi = std::get_if<audio::midi_source>(&source);
+                   midi && !map->soundfont().empty()) {
+            const auto song_bytes = bytes_of(pack, midi->file);
+            const auto bank = bytes_of(pack, map->soundfont());
+            if (!song_bytes || !bank) {
+                clip = std::unexpected((song_bytes ? bank : song_bytes).error());
+            } else if (const auto song = formats::decode_midi(*song_bytes); !song) {
+                clip = std::unexpected(song.error());
+            } else {
+                clip = audio::render_midi(*song, *bank, audio::midi_render_rate);
+            }
+        }
+        if (!clip) {
+            if (why.empty())
+                why = clip.error().message;
+            continue;
+        }
+        for (auto& sample : clip->samples)
+            sample = static_cast<std::int16_t>(std::lround(sample * cue->volume));
+        return clip;
+    }
+    return why.empty()
+               ? core::fail(core::errc::unsupported, tr("assets.error.needs_device", {what.name}))
+               : core::fail(core::errc::invalid, why);
+}
+
+std::vector<float> loudness(const audio::sample_clip& clip, std::size_t count) {
+    std::vector<float> out(count);
+    const auto frames = clip.frames();
+    const auto channels = static_cast<std::size_t>(std::max(clip.channels, 1));
+    for (std::size_t i = 0; i < count && frames > 0; ++i) {
+        const auto from = i * frames / count, to = std::max(from + 1, (i + 1) * frames / count);
+        int most = 0;
+        for (std::size_t s = from * channels; s < std::min(to * channels, clip.samples.size()); ++s)
+            most = std::max(most, std::abs(static_cast<int>(clip.samples[s])));
+        out[i] = static_cast<float>(most) / 32768;
+    }
+    return out;
+}
+
+core::result<void> write_picture(const content::image& picture, const std::filesystem::path& out) {
+    const auto png = formats::encode_png(picture);
+    if (!png)
+        return std::unexpected(png.error());
+    std::ofstream file(out, std::ios::binary);
+    file.write(reinterpret_cast<const char*>(png->data()),
+               static_cast<std::streamsize>(png->size()));
+    file.close();
+    if (!file) {
+        const auto name = out.u8string();
+        return core::fail(core::errc::io,
+                          tr("error.shot", {std::string(name.begin(), name.end())}));
+    }
+    return {};
+}
+
+core::result<void> draw_resource(const project& pack, const resource& what,
+                                 const resource_look& look, const std::filesystem::path& out) {
+    resource_viewer viewer(pack, nullptr);
+    const auto picture = viewer.picture(what, look);
+    if (!picture)
+        return std::unexpected(picture.error());
+    return write_picture(*picture, out);
+}
+
+} // namespace starspeed::studio

@@ -1,0 +1,241 @@
+// starspeed-studio's list of everything a pack has: what is on it, what names what, the stars kept
+// outside the pack, and what is let go on a timeline.
+#include "studio/core/commands.h"
+#include "studio/core/project.h"
+#include "studio/core/resources.h"
+#include "studio/core/timeline_script.h"
+#include "temp_root.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <nlohmann/json.hpp>
+#include <set>
+#include <string>
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace studio = starspeed::studio;
+using json = nlohmann::ordered_json;
+
+std::string slurp(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+studio::studio_session opened(const std::string& name,
+                              const std::string& pack = "packs/examples/small-flight") {
+    const fs::path work = starspeed::test_files::temp_root() / name;
+    fs::remove_all(work);
+    fs::create_directories(work);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / pack, work / "pack", fs::copy_options::recursive);
+    auto made = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    return {std::move(*made), STARSPEED_LAUNCHER, "test"};
+}
+
+json run(studio::studio_session& on, const std::string& command,
+         const json& args = json::object()) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_TRUE(done) << command << ": " << done.error().message;
+    return done ? *done : json();
+}
+
+void refused(studio::studio_session& on, const std::string& command, const json& args,
+             const std::string& words) {
+    const bool held = on.pack.unsaved();
+    const auto done = studio::run_command(on, command, args);
+    ASSERT_FALSE(done) << command << " was not refused: " << args.dump();
+    EXPECT_NE(done.error().message.find(words), std::string::npos) << done.error().message;
+    EXPECT_EQ(done.error().message.back(), '.');
+    EXPECT_EQ(on.pack.unsaved(), held);
+}
+
+std::set<std::string> names(const json& answer) {
+    std::set<std::string> out;
+    for (const auto& one : answer["resources"])
+        out.insert(one["name"].get<std::string>());
+    return out;
+}
+
+bool has(const json& list, const std::string& one) {
+    return std::ranges::find(list, json(one)) != list.end();
+}
+
+/// A recording of another pack's.
+constexpr const char* door = "audio/bay_doors.wav";
+
+/// The pack with a timeline scene `fly_by`, made and saved, with the ships of `ashgate_hail`, and a
+/// sound.
+studio::studio_session flying(const std::string& name) {
+    auto on = opened(name);
+    const auto dir = on.pack.dir();
+    fs::create_directories(dir / "audio");
+    fs::copy_file(fs::path(STARSPEED_SOURCE_DIR) / "games/long_ebb" / door, dir / door);
+    std::ofstream(dir / "cues.json")
+        << json{{"cues", {{"effect.door", {{"sources", {{{"recording", door}}}}}}}}}.dump();
+    run(on, "timeline.new", {{"scene", "fly_by"}, {"from", "ashgate_hail"}});
+    run(on, "save");
+    return on;
+}
+
+json clip_of(studio::studio_session& on, std::int64_t id) {
+    const json timeline = run(on, "timeline.show", {{"scene", "fly_by"}})["timeline"];
+    for (const auto& clip : timeline["clips"])
+        if (clip["id"] == id)
+            return clip;
+    ADD_FAILURE() << "no clip " << id;
+    return json::object();
+}
+
+} // namespace
+
+TEST(StudioResources, EveryKindOfThingAPackHasIsListed) {
+    auto on = opened("resources_long_ebb", "games/long_ebb");
+    const json all = run(on, "resource.list");
+    EXPECT_FALSE(all.contains("says")) << all["says"];
+    std::set<std::string> kinds;
+    for (const auto& one : all["resources"])
+        kinds.insert(one["kind"].get<std::string>());
+    for (const auto kind : studio::resource_kinds)
+        EXPECT_TRUE(kinds.contains(std::string(kind))) << kind;
+    const auto known = names(all);
+    EXPECT_EQ(known.size(), all["resources"].size()) << "two resources have one name";
+    for (const char* one : {"scene:first_sight", "model:ships:tug", "room:bridge", "system:Harbour",
+                            "conversation:warden", "music:music.title", "sprite:automaton_porter",
+                            "encounter:last_copies", "script:scripts/main.lua"})
+        EXPECT_TRUE(known.contains(one)) << one;
+}
+
+TEST(StudioResources, TheListIsNarrowedByKindAndByName) {
+    auto on = opened("resources_narrow");
+    const auto scenes = names(run(on, "resource.list", {{"kind", "scene"}}));
+    EXPECT_TRUE(scenes.contains("scene:ashgate_hail"));
+    EXPECT_TRUE(std::ranges::all_of(scenes, [](auto& n) { return n.starts_with("scene:"); }));
+    EXPECT_TRUE(
+        names(run(on, "resource.list", {{"find", "ASHGATE"}})).contains("scene:ashgate_hail"));
+    EXPECT_TRUE(names(run(on, "resource.list", {{"find", "no such thing"}})).empty());
+    refused(on, "resource.list", {{"kind", "cloud"}}, "The kinds are scene, model");
+    refused(on, "resource.show", {{"name", "nothing_here"}}, "resource.list lists them");
+}
+
+TEST(StudioResources, AResourceTellsWhatNamesIt) {
+    auto on = opened("resources_uses", "games/long_ebb");
+    const auto used_by = [&](const std::string& name) {
+        return run(on, "resource.show", {{"name", name}})["used_by"];
+    };
+    EXPECT_TRUE(has(used_by("model:ships:tug"), "scene:first_sight"));
+    EXPECT_TRUE(has(used_by("room:bridge"), "script:scripts/bridge.lua"));
+    EXPECT_TRUE(has(used_by("sprite:automaton_porter"), "room:ark_lock"));
+    EXPECT_TRUE(has(used_by("system:Margin"), "encounter:last_copies"));
+    const auto in_scene = names(run(on, "resource.list", {{"used_by", "scene:first_sight"}}));
+    EXPECT_TRUE(in_scene.contains("model:ships:tug"));
+    EXPECT_FALSE(in_scene.contains("scene:first_sight"));
+}
+
+TEST(StudioResources, APackWithABrokenFileIsStillListed) {
+    auto on = opened("resources_broken");
+    std::ofstream(on.pack.dir() / "cues.json", std::ios::trunc) << "{ not json";
+    const json all = run(on, "resource.list");
+    EXPECT_TRUE(names(all).contains("scene:ashgate_hail"));
+    ASSERT_TRUE(all.contains("says"));
+    EXPECT_NE(all["says"].dump().find("cues.json"), std::string::npos);
+}
+
+TEST(StudioResources, AStarIsKeptOutsideThePack) {
+    auto on = opened("resources_star");
+    run(on, "resource.star", {{"name", "scene:ashgate_hail"}});
+    EXPECT_FALSE(on.pack.unsaved());
+    EXPECT_FALSE(fs::exists(on.pack.dir() / "resources.json"));
+    auto again = studio::project::open(on.pack.dir(), on.pack.dir().parent_path() / "state");
+    ASSERT_TRUE(again);
+    studio::studio_session later{std::move(*again), STARSPEED_LAUNCHER, "test"};
+    EXPECT_EQ(names(run(later, "resource.list", {{"starred", true}})),
+              std::set<std::string>{"scene:ashgate_hail"});
+    run(later, "resource.star", {{"name", "ashgate_hail"}, {"on", false}});
+    EXPECT_TRUE(names(run(later, "resource.list", {{"starred", true}})).empty());
+}
+
+TEST(StudioDrop, ASoundIsPutAtTheTimeAndUndoneToTheByte) {
+    auto on = flying("drop_sound");
+    const auto script = on.pack.dir() / "scripts/studio/fly_by.lua";
+    const std::string before = slurp(script);
+    const auto sounds = run(on, "sound.list")["sounds"];
+    ASSERT_FALSE(sounds.empty());
+    const std::string cue = sounds[0];
+    const json first = run(on, "timeline.drop",
+                           {{"scene", "fly_by"}, {"name", "sound:" + cue}, {"at", 4}, {"row", 2}});
+    const json clip = clip_of(on, first["id"]);
+    EXPECT_EQ(clip["kind"], "sound");
+    EXPECT_EQ(clip["cue"], cue);
+    EXPECT_EQ(clip["at"], 4);
+    EXPECT_EQ(clip["row"], 2);
+    // (On a busy row it goes to the first that is free.)
+    const json second = run(on, "timeline.drop",
+                            {{"scene", "fly_by"}, {"name", "sound:" + cue}, {"at", 4}, {"row", 2}});
+    EXPECT_EQ(clip_of(on, second["id"])["row"], 1);
+    run(on, "undo");
+    run(on, "undo");
+    EXPECT_EQ(slurp(script), before);
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioDrop, AMovementNeedsABodyAndFitsBeforeTheNext) {
+    auto on = flying("drop_move");
+    refused(on, "timeline.drop",
+            {{"scene", "fly_by"}, {"name", "movement:starspeed.fly_to"}, {"at", 0}}, "body=");
+    const json later = run(on, "timeline.drop",
+                           {{"scene", "fly_by"},
+                            {"name", "movement:starspeed.fly_to"},
+                            {"at", 2},
+                            {"body", "courier"}});
+    EXPECT_EQ(clip_of(on, later["id"])["beats"], 4);
+    const json early = run(on, "timeline.drop",
+                           {{"scene", "fly_by"},
+                            {"name", "movement:starspeed.fly_to"},
+                            {"at", 0},
+                            {"body", "courier"}});
+    EXPECT_EQ(clip_of(on, early["id"])["beats"], 2);
+}
+
+TEST(StudioDrop, AModelBecomesABodyFirstSeenThenInOneStep) {
+    auto on = flying("drop_model");
+    const auto set = on.pack.dir() / "scenes/3d/fly_by.json";
+    const std::string before = slurp(set);
+    const auto models = run(on, "resource.list", {{"kind", "model"}})["resources"];
+    ASSERT_FALSE(models.empty());
+    const std::string model = models[0]["name"];
+    const json done = run(on, "timeline.drop", {{"scene", "fly_by"}, {"name", model}, {"at", 6}});
+    const std::string body = done["body"];
+    const json made =
+        run(on, "set.get", {{"file", "scenes/3d/fly_by.json"}, {"at", "bodies/" + body}});
+    EXPECT_NE(made.dump().find("\"shown\":false"), std::string::npos) << made;
+    const json clip = clip_of(on, done["id"]);
+    EXPECT_EQ(clip["body"], body);
+    EXPECT_EQ(clip["at"], 6);
+    EXPECT_EQ(clip["values"]["shown"], true);
+    // (At the start it is simply there.)
+    const json start = run(on, "timeline.drop", {{"scene", "fly_by"}, {"name", model}, {"at", 0}});
+    EXPECT_NE(start["body"], body);
+    EXPECT_FALSE(start.contains("id"));
+    run(on, "save");
+    EXPECT_TRUE(run(on, "check")["problems"].empty());
+    run(on, "undo");
+    run(on, "undo");
+    run(on, "save");
+    EXPECT_EQ(slurp(set), before);
+}
+
+TEST(StudioDrop, WhatATimelineCannotPlayIsRefusedInWords) {
+    auto on = flying("drop_refused");
+    refused(on, "timeline.drop", {{"scene", "fly_by"}, {"name", "scene:ashgate_hail"}, {"at", 0}},
+            "cannot play a scene");
+    const std::string cue = run(on, "sound.list")["sounds"][0];
+    refused(on, "timeline.drop", {{"scene", "fly_by"}, {"name", "sound:" + cue}, {"at", 900}},
+            "Give an earlier time");
+    refused(on, "timeline.drop", {{"scene", "ashgate_hail"}, {"name", "sound:" + cue}, {"at", 0}},
+            "no timeline");
+}

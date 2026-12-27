@@ -2,6 +2,7 @@
 // a clip, the question for a new scene, and the preview's sound. Every change is one of the
 // commands of studio/core/timeline_commands.cpp.
 
+#include "studio/core/movements.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/app.h"
 #include "studio/window/strings.h"
@@ -91,39 +92,6 @@ double shown_beats(const json& clips, const json& clip, const json& patterns, do
     if (kind == "light" && !clip.contains("beats"))
         return std::max(clip.value("fade_in", 0.0), 0.5);
     return clip.value("beats", 0.5);
-}
-
-/// The values a movement starts with when it is first put on a body.
-json first_values(const json& movement, const json& set, const std::string& body) {
-    std::int64_t at[3] = {0, 0, 0};
-    std::string other = body;
-    for (const auto& one : set.value("bodies", json::array())) {
-        const auto id = one.value("id", std::string());
-        if (id != body && other == body)
-            other = id;
-        if (id == body && one.contains("at") && one["at"].is_array() && one["at"].size() == 3)
-            for (std::size_t k = 0; k < 3; ++k)
-                at[k] = one["at"][k].get<std::int64_t>();
-    }
-    json out = json::object();
-    for (const auto& param : movement["params"]) {
-        if (param.contains("default") || param.value("optional", false))
-            continue;
-        const std::string name = param["name"], kind = param["type"];
-        if (kind == "body")
-            out[name] = other;
-        else if (kind == "flag")
-            out[name] = false;
-        else if (kind == "number")
-            out[name] = param.value("min", json(std::int64_t{0}));
-        else if (name == "offset")
-            out[name] = json::array({300, 0, 0});
-        else if (name == "past")
-            out[name] = json::array({at[0] + 400, at[1] + 1200, at[2]});
-        else
-            out[name] = json::array({at[0], at[1] + 2400, at[2]});
-    }
-    return out;
 }
 
 /// A field that keeps what is being typed or dragged until it is left: true when `value` is then

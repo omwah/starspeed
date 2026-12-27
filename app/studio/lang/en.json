@@ -638,5 +638,13 @@
   "layout.sun": "Sun",
   "layout.world": "World",
   "layout.second": "Second body",
-  "error.cannot_show_layout": "The 3D view cannot be shown, because the game could not make it: {0} The flat maps still work."
+  "error.cannot_show_layout": "The 3D view cannot be shown, because the game could not make it: {0} The flat maps still work.",
+
+  "assets.error.not_read": "The studio cannot read the file {0}. Check that it is there and that you may read it.",
+  "assets.error.no_picture": "The studio cannot read the picture {0}. It must be a PNG file. The reason is: {1}",
+  "assets.error.no_sound": "The studio cannot read the sound {0}. The reason is: {1}",
+  "assets.error.needs_device": "{0} has no recording, and no MIDI file with a SoundFont, so the studio cannot play it by itself.",
+  "assets.error.not_shown": "The game cannot show {0}. The reason is: {1}",
+  "assets.error.nothing_drawn": "The game drew nothing for it.",
+  "assets.error.no_ship": "The pack has no model to show the movement with."
 }

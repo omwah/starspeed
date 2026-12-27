@@ -1065,6 +1065,7 @@ const std::vector<command>& commands() {
         add_people_commands(made);
         add_data_commands(made);
         add_light_commands(made);
+        add_resource_commands(made);
         return made;
     }();
     return all;
