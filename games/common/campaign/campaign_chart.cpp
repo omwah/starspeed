@@ -690,7 +690,8 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                              "a palette picture)\n",
                              look->picture.c_str(),
                              supply::not_palette_words(*map.picture).c_str());
-            chart->set_turning(!preferences_ || preferences_->values().video.star_map_turns);
+            chart->follow_turning(
+                [this] { return !preferences_ || preferences_->values().video.star_map_turns; });
             chart->set_map(std::move(map));
             if (chart->is_map())
                 return chart;

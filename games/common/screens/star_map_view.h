@@ -83,7 +83,10 @@ struct extent {
 extent extent_of(std::span<const vec3> places);
 
 /// The least distance from which every place is inside the window with room about it, however the
-/// map is turned (`all_round`) or as `from` is turned.
+/// map is turned (`all_round`) or as `from` is turned. A middle so near an edge that this would be
+/// more than `most_farther` times what the same map with its middle in the window's needs gets that
+/// much: the cluster goes over the edge there, and is not a heap of dots in the corner.
+inline constexpr double most_farther = 4;
 double distance_to_fit(const window& in, camera from, std::span<const vec3> places, bool all_round);
 
 /// A system as the map shows it.
@@ -119,8 +122,12 @@ struct picture {
     double reach = 1; ///< how far the systems go from their middle: what is farther is fainter
 };
 
-/// The system under the point (x, y) of the window: of those whose dots the point is on, the
-/// nearest to the eye; else the one that falls nearest the point, within `reach` units.
+/// Whether the point (x, y), from the window's top left, is in the window.
+bool inside(const window& in, double x, double y);
+
+/// The system under the point (x, y) of the window (none under a point outside it, and none that
+/// falls outside it itself: what is not seen is not pointed at): of those whose dots the point is
+/// on, the nearest to the eye; else the one that falls nearest the point, within `reach` units.
 std::optional<std::size_t> under(const view& v, std::span<const system> systems, double x, double y,
                                  double reach);
 

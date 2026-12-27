@@ -86,9 +86,20 @@ extent extent_of(std::span<const vec3> places) {
     return out;
 }
 
-double distance_to_fit(const window& in, camera from, std::span<const vec3> places,
-                       bool all_round) {
-    const double side = in.width * .12, end = in.height * .16;
+namespace {
+
+/// The least distance, up to `most` (0: as far as it takes), that shows all the places.
+double fitting_distance(const window& in, camera from, std::span<const vec3> places, bool all_round,
+                        double most) {
+    // (The room left free at each edge: less at an edge the map's middle is near, where the whole
+    // of it would leave the cluster no room.)
+    const auto free_at = [](double size, double part, double room) {
+        return std::min(size * part, std::max(room, 0.0) * part * 2);
+    };
+    const double left = free_at(in.width, .12, in.centre_x),
+                 right = in.width - free_at(in.width, .12, in.width - in.centre_x),
+                 top = free_at(in.height, .16, in.centre_y),
+                 bottom = in.height - free_at(in.height, .16, in.height - in.centre_y);
     const auto fits = [&](double distance) {
         from.distance = distance;
         const double first = from.turn;
@@ -98,8 +109,7 @@ double distance_to_fit(const window& in, camera from, std::span<const vec3> plac
             const view v(in, turned);
             for (const auto& p : places) {
                 const auto s = v.at(p);
-                if (!s || s->x < side || s->x > in.width - side || s->y < end ||
-                    s->y > in.height - end)
+                if (!s || s->x < left || s->x > right || s->y < top || s->y > bottom)
                     return false;
             }
         }
@@ -111,6 +121,8 @@ double distance_to_fit(const window& in, camera from, std::span<const vec3> plac
     double low = reach * .5, high = reach * 2;
     for (int n = 0; n < 24 && !fits(high); ++n)
         low = high, high *= 1.5;
+    if (most > 0 && !fits(std::min(high, most)))
+        return most;
     for (int n = 0; n < 24; ++n) {
         const double middle = (low + high) / 2;
         (fits(middle) ? high : low) = middle;
@@ -118,13 +130,29 @@ double distance_to_fit(const window& in, camera from, std::span<const vec3> plac
     return high;
 }
 
+} // namespace
+
+double distance_to_fit(const window& in, camera from, std::span<const vec3> places,
+                       bool all_round) {
+    auto centred = in;
+    centred.centre_x = in.width / 2.0, centred.centre_y = in.height / 2.0;
+    const double least = fitting_distance(centred, from, places, all_round, 0);
+    return fitting_distance(in, from, places, all_round, least * most_farther);
+}
+
+bool inside(const window& in, double x, double y) {
+    return x >= 0 && y >= 0 && x < in.width && y < in.height;
+}
+
 std::optional<std::size_t> under(const view& v, std::span<const system> systems, double x, double y,
                                  double reach) {
+    if (!inside(v.in(), x, y))
+        return std::nullopt;
     std::optional<std::size_t> on, near;
     double depth = 0, least = reach;
     for (std::size_t i = 0; i < systems.size(); ++i) {
         const auto s = v.at(systems[i].at);
-        if (!s)
+        if (!s || !inside(v.in(), s->x, s->y))
             continue;
         const double off = std::hypot(s->x - x, s->y - y);
         if (off <= std::min(reach, systems[i].radius * s->size + 2 * v.in().scale()) &&
@@ -195,7 +223,7 @@ void draw(render::renderer& r, const content::font& font, const view& v, const p
     const int high = font.units(font.rows());
     for (const auto i : nearest) {
         const auto& s = *places[i];
-        if (s.x < 0 || s.y < 0 || s.x >= in.width || s.y >= in.height)
+        if (!inside(in, s.x, s.y))
             continue;
         const auto& system = p.systems[i];
         const int w = r.text_width(font, system.name);

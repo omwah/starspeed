@@ -70,6 +70,11 @@ screen_action starmap_screen::update_space(screen_context& ctx) {
     auto& motion = space_->motion;
     if (in.pressed("starmap.leave"))
         return leave_chart();
+    // (The setting may have been changed on a page over the map.)
+    if (turning_setting_ && turning_setting_() != turns_by_itself_) {
+        turns_by_itself_ = !turns_by_itself_;
+        motion.set_turning(turns_by_itself_);
+    }
     if (in.pressed("starmap.next"))
         step_system(1);
     if (in.pressed("starmap.previous"))
@@ -134,6 +139,8 @@ bool starmap_screen::point_in_space(const input::input_state& in) {
     const bool sliding = in.code_down("mouse:right");
     if (sliding && (dx != 0 || dy != 0))
         motion.slide(dx, dy);
+    if (sliding)
+        motion.wait(); // (the map stands while the button holds it, moved or not)
     const bool dragging = held && held->dragged;
     hover_.reset();
     if (!sliding && !dragging)

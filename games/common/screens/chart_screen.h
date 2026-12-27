@@ -91,6 +91,12 @@ public:
     /// Whether the star map in three dimensions turns by itself as it opens (the player's setting;
     /// said before `set_map`). The player may stop or start it, until the map is left.
     void set_turning(bool by_itself) { turns_by_itself_ = by_itself; }
+    /// As `set_turning`, with where the setting is kept: a change of it while the map is open is
+    /// taken at once, over what the player had stopped or started.
+    void follow_turning(std::function<bool()> setting) {
+        turns_by_itself_ = setting();
+        turning_setting_ = std::move(setting);
+    }
     /// How that map is seen now (none on any other chart).
     const star_map::motion* space_motion() const { return space_ ? &space_->motion : nullptr; }
     /// Where the small sign is that stops and starts its turning, in the chart's units.
@@ -297,6 +303,7 @@ private:
     };
     std::optional<space_state> space_;
     bool turns_by_itself_ = true;
+    std::function<bool()> turning_setting_;
     std::unique_ptr<cockpit_panel> panel_;
     content::palette colours_;
     std::function<void(entt::entity)> remember_;

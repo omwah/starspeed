@@ -46,7 +46,7 @@ struct sdl_platform::impl {
     std::atomic<float> volume{1.0f};
     std::map<SDL_JoystickID, SDL_Gamepad*> pads;
     int stick_x = 0, stick_y = 0;
-    axis_pushes pushes;
+    std::map<SDL_JoystickID, axis_pushes> pushes; ///< what each gamepad's sticks and triggers hold
     std::vector<std::int16_t> scratch;
     bool captured = false;
     float pointer_x = 0, pointer_y = 0; ///< where the pointer is, in pixels of the picture
@@ -928,7 +928,8 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
                 i.pads.erase(it);
                 // (What it held is let go.)
                 for (const int axis : {2, 3, 4, 5})
-                    axis_events(i.pushes, axis, 0, out);
+                    axis_events(i.pushes[e.gdevice.which], axis, 0, out);
+                i.pushes.erase(e.gdevice.which);
             }
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
@@ -945,7 +946,7 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
                 out.push_back({input_event::kind::stick, {}, false, i.stick_x, i.stick_y});
             } else {
                 // The right stick and the triggers count as buttons.
-                axis_events(i.pushes, e.gaxis.axis, e.gaxis.value, out);
+                axis_events(i.pushes[e.gaxis.which], e.gaxis.axis, e.gaxis.value, out);
             }
             break;
         default:

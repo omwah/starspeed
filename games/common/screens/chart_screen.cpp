@@ -970,12 +970,16 @@ void starmap_screen::draw_marks(screen_context& ctx, const chart_overlay& overla
     render::view v;
     v.origin_x = l.view.x, v.origin_y = l.view.y, v.max_x = l.view.width - 1,
     v.max_y = l.view.height - 1;
+    // (A star map moved about has systems outside its view: what is by them stays out of the page.)
+    v.clip_lines = is_space();
     const int line = ctx.font.units(ctx.font.rows()) + 2;
     for (const auto& mark : overlay.marks) {
         const auto shown = shown_at(mark.system);
         if (!shown || !shown->visible)
             continue;
         const auto& at = *shown;
+        if (is_space() && !star_map::inside(space_window(), at.x, at.y))
+            continue;
         const auto colour = static_cast<render::color_index>(mark.colour);
         if (mark.ring > 0) {
             const int h = mark.ring;
@@ -993,6 +997,13 @@ void starmap_screen::draw_marks(screen_context& ctx, const chart_overlay& overla
             render::text_style style;
             style.fg = colour;
             const int w = r.text_width(ctx.font, mark.text);
+            if (is_space()) {
+                // (Kept inside the view at its sides, as the names are, and cut at its lower edge.)
+                r.draw_text(v, ctx.font, style,
+                            std::clamp(where.x - w / 2, 0, std::max(0, l.view.width - w)),
+                            std::max(where.y, 0) + line, mark.text);
+                continue;
+            }
             r.draw_text({}, ctx.font, style, l.view.x + where.x - w / 2, l.view.y + where.y + line,
                         mark.text);
         }

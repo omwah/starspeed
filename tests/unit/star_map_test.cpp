@@ -54,10 +54,11 @@ struct space_run {
     screens::starmap_screen* chart = nullptr;
     int journeys = 0, emergencies = 0;
 
-    explicit space_run(bool turning = true, bool over_a_fight = false) {
+    explicit space_run(bool turning = true, bool over_a_fight = false,
+                       const chart_layout& layout = space_layout()) {
         // (The rig's far systems would leave the rest in a heap: the map is of the nearer ones.)
         std::erase(rig.systems, rig.systems[5]);
-        auto made = rig.chart(space_layout(), true);
+        auto made = rig.chart(layout, true);
         chart = made.get();
         chart->set_turning(turning);
         screens::starmap_screen::map_assets map;
@@ -153,6 +154,52 @@ TEST(star_map, of_two_systems_over_each_other_the_nearer_is_under_the_pointer) {
                                                 {{0, 0, 50}, "HIGH", 15, 4, 15}};
     EXPECT_EQ(star_map::under(v, systems, 320, 180, 40), std::optional<std::size_t>(1));
     EXPECT_EQ(star_map::under(v, systems, 320, 260, 40), std::nullopt) << "out of reach";
+}
+
+TEST(star_map, a_system_outside_the_view_is_not_pointed_at_nor_any_from_outside_it) {
+    const star_map::view v(page, {{0, 0, 0}, 0, 90, 400});
+    // (One a little over the right edge, one a little inside the left.)
+    const double across = 100 / (v.at({100, 0, 0})->x - 320); // (of the cluster to one of the page)
+    const std::vector<star_map::system> systems{{{325 * across, 0, 0}, "OUT", 15, 4, 15},
+                                                {{-315 * across, 0, 0}, "IN", 15, 4, 15}};
+    const auto out = v.at(systems[0].at), in = v.at(systems[1].at);
+    ASSERT_TRUE(out && in);
+    ASSERT_GT(out->x, 640);
+    ASSERT_LT(out->x, 660);
+    ASSERT_GT(in->x, 0);
+    EXPECT_EQ(star_map::under(v, systems, 639, 180, 60), std::nullopt);
+    EXPECT_EQ(star_map::under(v, systems, 1, 180, 60), std::optional<std::size_t>(1));
+    EXPECT_EQ(star_map::under(v, systems, -1, 180, 60), std::nullopt) << "the pointer is outside";
+    EXPECT_EQ(star_map::under(v, systems, 639, 361, 60), std::nullopt);
+}
+
+TEST(star_map, a_middle_near_an_edge_still_shows_a_cluster_and_not_one_dot) {
+    const auto places = cluster();
+    const auto spread = [&](double x, double y, bool all_in) {
+        auto in = page;
+        in.centre_x = x, in.centre_y = y;
+        const star_map::motion m(in, places, false);
+        const auto v = m.seen_now();
+        double left = 1e9, right = -1e9;
+        for (const auto& p : places) {
+            const auto s = v.at(p);
+            EXPECT_TRUE(s);
+            if (!s)
+                continue;
+            left = std::min(left, s->x), right = std::max(right, s->x);
+            if (all_in) {
+                EXPECT_TRUE(star_map::inside(in, s->x, s->y)) << x << "," << y;
+            }
+        }
+        return right - left;
+    };
+    const double middle = spread(320, 180, true);
+    // (The centre a layout has that gives none, in a view of 640 by 360.)
+    const auto usual = screens::original_chart_layout().centre;
+    EXPECT_GT(spread(usual.x, usual.y, true), middle / 4.5);
+    EXPECT_GT(spread(600, 180, false), middle / 4.5);
+    EXPECT_GT(spread(0, 0, false), middle / 4.5);
+    EXPECT_GT(spread(639, 359, false), middle / 4.5);
 }
 
 TEST(star_map, from_above_the_page_is_the_flat_charts_x_across_and_y_down) {
@@ -425,6 +472,93 @@ TEST(space_chart, the_right_button_slides_the_map_and_the_wheel_goes_nearer) {
     s.run->tap("mouse:wheel_down");
     EXPECT_NEAR(s.eye().distance, near, 1e-9);
     EXPECT_EQ(s.journeys, 0);
+}
+
+TEST(space_chart, a_system_moved_out_of_the_view_is_not_travelled_to) {
+    // (The view is the page's left part: what is moved out of it is still on the page.)
+    auto l = space_layout();
+    l.view.width = 400, l.centre = {200, 180};
+    space_run s(false, false, l);
+    s.point(200, 350);
+    std::size_t most = 0;
+    for (std::size_t i = 0; i < s.rig.systems.size(); ++i)
+        if (s.place(i).x > s.place(most).x)
+            most = i;
+    s.button("mouse:right", true);
+    for (int i = 0; i < 40 && s.place(most).x < 405; ++i)
+        s.point(200 + 5 * (i + 1), 350);
+    s.button("mouse:right", false);
+    s.run->tick();
+    const auto out = s.place(most);
+    ASSERT_GE(out.x, 400);
+    ASSERT_LT(out.x, 640);
+    const auto chosen = s.chart->selected();
+    s.point(out.x + 1, out.y);
+    s.point(out.x, out.y);
+    EXPECT_FALSE(s.chart->hovered());
+    s.run->tap("mouse:left");
+    s.run->tap("mouse:left");
+    EXPECT_EQ(s.journeys, 0);
+    EXPECT_EQ(s.chart->selected(), chosen);
+}
+
+TEST(space_chart, the_rules_marks_stay_inside_the_view) {
+    const auto marked = [](bool moved_out) {
+        auto l = space_layout();
+        l.view.width = 400, l.centre = {200, 180};
+        space_run s(false, false, l);
+        screens::chart_overlay put;
+        for (const auto system : s.rig.systems)
+            put.marks.push_back({system, "A LONG WORD", 0x74, 30, 0x75});
+        s.chart->set_overlay([put] { return put; });
+        s.point(200, 350);
+        if (moved_out) {
+            s.button("mouse:right", true);
+            for (int i = 0; i < 40; ++i)
+                s.point(200 + 10 * (i + 1), 350);
+        }
+        s.run->draw();
+        const auto& image = s.run->renderer().screen_image();
+        int in = 0, out = 0;
+        for (int y = 0; y < image.height; ++y)
+            for (int x = 0; x < image.width; ++x)
+                if (image.pixels[static_cast<std::size_t>(y * image.width + x)] == 0x74)
+                    ++(x < 400 ? in : out);
+        return std::pair(in, out);
+    };
+    EXPECT_GT(marked(false).first, 0);
+    EXPECT_EQ(marked(false).second, 0);
+    EXPECT_EQ(marked(true).second, 0);
+}
+
+TEST(space_chart, a_change_of_the_setting_is_taken_by_a_map_that_is_open) {
+    space_run s;
+    bool setting = true;
+    s.chart->follow_turning([&setting] { return setting; });
+    s.ticks(2);
+    EXPECT_TRUE(s.chart->space_motion()->turning());
+    setting = false;
+    s.ticks(1);
+    EXPECT_FALSE(s.chart->space_motion()->turning());
+    s.run->tap("key:space");
+    s.ticks(5);
+    EXPECT_TRUE(s.chart->space_motion()->turning()) << "Space still works after it";
+    setting = true;
+    s.ticks(1);
+    EXPECT_TRUE(s.chart->space_motion()->turning());
+}
+
+TEST(space_chart, the_right_button_holds_the_map_still_moved_or_not) {
+    space_run s;
+    s.point(300, 200);
+    s.button("mouse:right", true);
+    s.ticks(1);
+    const auto was = s.eye().turn;
+    s.ticks(300);
+    EXPECT_EQ(s.eye().turn, was);
+    s.button("mouse:right", false);
+    s.ticks(100);
+    EXPECT_NE(s.eye().turn, was);
 }
 
 TEST(space_chart, a_system_that_drifts_under_a_pointer_at_rest_is_not_chosen) {
