@@ -45,7 +45,8 @@ their mesh's name (`tug`), or `<set>:<mesh>` (`ships:tug`):
 ```
 
 `at` and `facing` are in the model's own axes: right, ahead, up, in its units. A lamp lights the sides of hulls turned
-to it, up to `reach`, and throws no shadow. `halo` draws a glowing bead of that radius at the lamp. A script turns a
+to it, up to `reach`, fading smoothly to nothing there (a cone also fades from its middle to its edge), and throws no
+shadow. On a colour run the sun takes the run's steps and a lamp's light blends between them, with no edge. `halo` draws a glowing bead of that radius at the lamp. A script turns a
 lamp down or up with `b:light(id, level)` (see [3D scenes](scenes-3d.md)).
 
 In a lit 3D scene these also shine by themselves: a drive's flame, shots in flight, the flash of a blow and a blast.

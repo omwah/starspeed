@@ -75,8 +75,8 @@ float lamplight(out vec3 glow) {
         way /= away;
         float a = near * near * max(dot(n, way), 0.0) * lamp_colour[i].w;
         if (lamp_facing[i].w > -1.0)
-            a *= smoothstep(lamp_facing[i].w, lamp_facing[i].w + 0.1,
-                            dot(-way, lamp_facing[i].xyz));
+            // (A cone fades all the way from its middle to its edge.)
+            a *= smoothstep(lamp_facing[i].w, 1.0, dot(-way, lamp_facing[i].xyz));
         glow += lamp_colour[i].rgb * a;
         amount += a;
     }
@@ -98,11 +98,15 @@ void main() {
     float lamp = lamplight(glow);
     if (steps > 0) {
         int at = 0;
-        float t = min(max(sun * turned, fill) + lamp, 1.0);
+        float t = max(sun * turned, fill);
         if (steps > 1 && t > 0.0)
             at = 1 + min(steps - 2, int(floor(t * float(steps - 1))));
+        // The sun takes the run's steps. A lamp moves evenly from that step towards the brighter
+        // ones, so its light fades out with no edge where a step would change.
+        float along = min(float(at) + lamp * float(steps - 1), float(max(steps - 1, 0)));
+        int low = int(along);
         // (The run's own colour, tinted a little by a lamp near by.)
-        vec3 c = run[at].rgb;
+        vec3 c = mix(run[low].rgb, run[min(low + 1, steps - 1)].rgb, along - float(low));
         if (lamp > 0.0)
             c = mix(c, glow / lamp, min(lamp * 0.2, 0.2));
         colour_out = vec4(c, 1.0);
