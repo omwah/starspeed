@@ -306,6 +306,9 @@ def seen(x, y, z):
             (766 * z - 643 * y) // 1000]
 
 
+BELLS = ("bell_above", "bell_below", "bell_left", "bell_right")
+
+
 def leaving_the_shoal():
     """The ark, her sails spread, goes from Harbour: `args.outcome` "fair_wind" with the Marrow beside her and, last,
     the world she was bound for under its own sun; "cast_off" alone. The ark and the tug are of the set `ships` at a
@@ -336,6 +339,7 @@ def leaving_the_shoal():
         "ticks": 1821,
         "walk_args": [{"outcome": "fair_wind"}, {"outcome": "cast_off"}],
         "set": {"seed": 5, "system": {"at": "Harbour", "hide": [ARK]}, "sky": {"stars": True, "dust": False},
+                "light": {"shade": 75},
                 "bodies": [
                     body("ark", "ships:ark_unfurled", [0, 0, 0], kind="ship", owner="none"),
                     body("tug", "ships:tug_beside_ark", [0, 1300, 0], kind="ship", owner="player", shown=False),
@@ -353,6 +357,8 @@ def leaving_the_shoal():
                             "arrive": on_rig("arrive_rig", 52)}},
         "clips": [
             cut(0, "opening", "Black"),
+            # (Her four bells, cold until now, light as she gets under way.)
+            *[one for bell in BELLS for one in (light(0, bell, 0, who="ark"), light(140, bell, 100, 210, "ark"))],
             fade(0, 70, "in"),
             move(0, 1, "sunward", "face", toward="sunward_sun"),
             move(1, 1, "ark", "face_place", toward={"of": "sunward", "at": [0, -4000000, 0]}),
