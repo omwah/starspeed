@@ -1100,44 +1100,56 @@ private:
             const auto found = having(name);
             if (found.empty())
                 unknown("parts", name);
+            // (A set whose mesh has an entry of its own takes nothing from the one by the mesh's
+            // name alone.)
+            std::vector<std::pair<std::string, std::string>> taking;
             for (const auto& [set, mesh] : found)
-                check_shine(file, name, parts, set, mesh);
+                if (name == set + ":" + mesh || !looks->parts.contains(set + ":" + mesh))
+                    taking.emplace_back(set, mesh);
+            check_shine(file, name, parts, taking);
         }
     }
 
-    /// The parts of `parts` are materials of the mesh `mesh` of `set`, none of them a lamp.
+    /// Each part of `parts` is a material of the model `name` in one of the sets `found` (each with
+    /// the mesh's name) at least, and not a lamp in all of those that have it.
     void check_shine(const std::string& file, const std::string& name,
                      const std::map<std::string, games::supply::part_look>& parts,
-                     const std::string& set, const std::string& mesh) {
-        const auto meshes = game_content().meshes(set);
-        // (A set that cannot be read is told of where the models are.)
-        if (!meshes || !*meshes)
-            return;
-        for (const auto& model : (*meshes)->models) {
-            if (model.name != mesh)
-                continue;
-            std::map<std::string, bool> lamps; // (by material: whether it is a lamp)
-            for (const auto& part : model.model.meshes)
-                if (!part.material.empty())
-                    lamps[part.material] = std::ranges::any_of(
+                     const std::vector<std::pair<std::string, std::string>>& found) {
+        std::set<std::string> lit, lamps; // (the materials of any of them)
+        std::string accepted;
+        for (const auto& [set, mesh] : found) {
+            const auto meshes = game_content().meshes(set);
+            // (A set that cannot be read is told of where the models are; what it has is not known.)
+            if (!meshes || !*meshes)
+                return;
+            std::set<std::string> here;
+            for (const auto& model : (*meshes)->models)
+                for (const auto& part : model.model.meshes) {
+                    if (model.name != mesh || part.material.empty())
+                        continue;
+                    const bool lamp = std::ranges::any_of(
                         part.emissive, [](float channel) { return channel > 0; });
+                    (lamp ? lamps : here).insert(part.material);
+                }
+            lit.insert(here.begin(), here.end());
             std::string names;
-            for (const auto& [material, lamp] : lamps)
-                if (!lamp)
-                    names += (names.empty() ? "" : ", ") + material;
-            const std::string accepted =
-                names.empty() ? " None of the model's parts can shine."
-                              : " The parts of the model that can shine are: " + names + ".";
-            for (const auto& [part, look] : parts) {
-                const auto at = lamps.find(part);
-                if (at == lamps.end())
-                    add(file, "parts",
-                        "'" + name + "': the model has no part '" + part + "'." + accepted);
-                else if (at->second && look.shine > 0)
-                    add(file, "parts",
-                        "'" + name + "': the part '" + part +
-                            "' is a lamp, which gives light itself and cannot shine." + accepted);
-            }
+            for (const auto& material : here)
+                names += (names.empty() ? "" : ", ") + material;
+            accepted += " The parts of " + set + ":" + mesh + " that can shine are: " +
+                        (names.empty() ? "none" : names) + ".";
+        }
+        if (found.empty())
+            return;
+        for (const auto& [part, look] : parts) {
+            if (lit.contains(part))
+                continue;
+            if (!lamps.contains(part))
+                add(file, "parts",
+                    "'" + name + "': the model has no part '" + part + "'." + accepted);
+            else if (look.shine > 0)
+                add(file, "parts",
+                    "'" + name + "': the part '" + part +
+                        "' is a lamp, which gives light itself and cannot shine." + accepted);
         }
     }
 

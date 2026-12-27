@@ -1898,8 +1898,10 @@ private:
                 d.sun = pass;
                 d.in_map = placed[b];
                 const double grown = body.size > 0 ? body.size : 1;
+                // (Farther out where the edges are softer than usual, which look farther aside.)
+                const double out_by = 1.5 * std::max(1.0, static_cast<double>(sun.soft));
                 for (std::size_t m = 0; m < maps.size(); ++m)
-                    d.sun_offset[m] = static_cast<float>(1.5 * texel[m] / grown);
+                    d.sun_offset[m] = static_cast<float>(out_by * texel[m] / grown);
                 d.sun_share = body.share;
                 d.lamps = body.lamps;
                 // (The way to the sun in the model's own axes.)
@@ -1934,6 +1936,7 @@ private:
         pass->number = next_pass();
         pass->diffuse = diffuse;
         pass->sun_shadows = false;
+        pass->soft = view_.lamp_soft;
         pass->lamp_glint = view_.shine;
         if (!throwers.empty())
             add_casters(*pass, throwers, lamps, {}, {});

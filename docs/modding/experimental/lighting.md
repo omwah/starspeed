@@ -47,9 +47,11 @@ their mesh's name (`tug`), or `<set>:<mesh>` (`ships:tug`):
 `at` and `facing` are in the model's own axes: right, ahead, up, in its units. A lamp lights the sides of hulls turned
 to it, up to `reach`, fading smoothly to nothing there (a cone also fades from its middle to its edge). At High the two
 strongest cones in the picture throw shadows, where they shine 60 degrees or less to each side; other lamps throw none.
-What is nearer to a lamp than one and a half times its `halo` throws no shadow in its light, so a lamp may sit in a
-housing: keep the `halo` as large as the housing, or put the lamp just in front of it. On a colour run the sun takes the run's steps and a lamp's light blends between them, with no edge. `halo` draws a glowing bead of that radius at the lamp. A script turns a
-lamp down or up with `b:light(id, level)` (see [3D scenes](scenes-3d.md)).
+What is nearer to a lamp than one and a half times its `halo`, or than a 200th of its `reach` where that is more (12
+units for a `reach` of 2400), throws no shadow in its light, so a lamp may sit in a housing: keep the `halo` as large as
+the housing, or put the lamp just in front of it. On a colour run the sun takes the run's steps and a lamp's light
+blends between them, with no edge. `halo` draws a glowing bead of that radius at the lamp. A script turns a lamp down or
+up with `b:light(id, level)` (see [3D scenes](scenes-3d.md)).
 
 In a lit 3D scene these also shine by themselves: a drive's flame, shots in flight, the flash of a blow and a blast.
 One body is lit by 6 lamps at most at Medium and 8 at High, the strongest first, out of 32 in a picture. Worlds and
@@ -67,11 +69,13 @@ part is without it) to 100:
 ```
 
 The sun and the lamps make hard glints of two steps on it, at Medium and High, where the face would mirror the light to
-the eye. The more a part shines, the brighter and the smaller its glint. No glint falls in a shadow. Good for glass
-(60 to 80) and bare metal (20 to 50); paint and rust are best left dull. A part with a [colour run](ship-content.md)
-glints in the run's last colour, so no colour comes in that the model has not. A lamp gives light itself and cannot
-shine: `starspeed-pack check` says so, and lists the parts of the model that can. A model painted as a ball and one named in
-`own_light` have no glints. The coarser forms of a model shine where their materials have the same names.
+the eye. The more a part shines, the brighter and the smaller its glint. No glint falls in a shadow. Good for glass (60
+to 80) and bare metal (20 to 50); paint and rust are best left dull. A part with a [colour run](ship-content.md) glints
+in the run's last colour, so no colour comes in that the model has not. A lamp gives light itself and cannot shine:
+`starspeed-pack check` says so, and lists the parts of the model that can. Where several sets have a mesh of the name,
+`tug` stands for all of them that have no entry of their own (`ships:tug`), and a part need be in one of them only. A
+model painted as a ball and one named in `own_light` have no glints. The coarser forms of a model shine where their
+materials have the same names.
 
 `shine` in `content/lighting.json` turns all of it up or down, 0 to 200 per cent.
 

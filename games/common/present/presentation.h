@@ -65,6 +65,9 @@ struct view3d {
     /// how strongly the sun and the lamps glint on what shines (`render::surface::shine`; 0: not).
     int lamp_shadows = 0;
     float shine = 0;
+    /// The texels the edges of the lamps' shadows are spread over where the view has no sun (0:
+    /// sharp); with one they are as soft as the sun's (`render::sun_light::soft`).
+    float lamp_soft = 0;
 };
 
 /// Where a painter draws. The original models go on the indexed picture (`pixels`, `pitch` bytes

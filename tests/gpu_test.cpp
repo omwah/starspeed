@@ -9,7 +9,9 @@
 #include "unit/mesh_scenes.h"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -620,6 +622,124 @@ TEST_F(gpu, the_strongest_cones_throw_shadows_where_the_view_asks_for_them) {
     device->refuse_shadow_maps(1);
     EXPECT_NEAR(draw().at(160, 100)[0], open.at(160, 100)[0], 1);
     EXPECT_FALSE(device->lost());
+}
+
+TEST_F(gpu, a_flat_plate_throws_no_shadow_on_itself_however_soft_the_edges_are) {
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    auto plate = test::square(400, {0.4f, 0.4f, 0.4f, 1});
+    plate.box = {{-400, -400, -1}, {400, 400, 1}};
+    for (auto& point : plate.parts[0].points)
+        point.nz = 1;
+    const present::mesh_model* shown = &plate;
+    const auto draw = [&] {
+        rgba_canvas canvas(320, 200, 1);
+        auto painter = present::make_gpu_painter(always(shown), device);
+        painter->begin(view, canvas.target());
+        auto object = test::object_at(0, 260, 0, test::identity_q15());
+        object.sunlit = true;
+        painter->draw(object);
+        painter->end();
+        return canvas;
+    };
+    constexpr double degree = 3.14159265358979 / 180;
+    for (const float soft : {0.0f, 1.0f, 2.0f}) {
+        // A cone lamp over the plate, upright and tilted; the sun is behind the plate.
+        render::sun_light sun;
+        sun.toward = {0, 0, -1};
+        sun.soft = soft;
+        view.sun = sun;
+        for (const double height : {200.0, 60.0, 20.0, 6.0})
+            for (const double tilt : {0.0, 45.0, 75.0})
+                for (const double cone : {58.0, 20.0}) {
+                    render::lamp lamp;
+                    lamp.at = {-100, 0, -260 + height};
+                    lamp.reach = 900;
+                    lamp.strength = 2;
+                    lamp.facing = {static_cast<float>(std::sin(tilt * degree)), 0,
+                                   static_cast<float>(-std::cos(tilt * degree))};
+                    lamp.cone_cos = static_cast<float>(std::cos(cone * degree));
+                    view.lamps = {lamp};
+                    view.lamp_shadows = 0;
+                    const auto open = draw();
+                    view.lamp_shadows = 2;
+                    const auto shaded = draw();
+                    int darker = 0;
+                    for (int y = 0; y < 200; ++y)
+                        for (int x = 0; x < 320; ++x)
+                            darker += open.at(x, y)[0] > shaded.at(x, y)[0] + 2;
+                    EXPECT_EQ(darker, 0) << "soft " << soft << ", height " << height << ", tilt "
+                                         << tilt << ", cone " << cone;
+                }
+        // The sun, from straight on to grazing.
+        view.lamps.clear();
+        view.lamp_shadows = 0;
+        view.sun->map_size = 2048;
+        for (const double off : {0.0, 30.0, 60.0, 75.0, 85.0}) {
+            view.sun->toward = {std::sin(off * degree), 0, std::cos(off * degree)};
+            const auto lit = draw();
+            int least = 255, most = 0;
+            for (int y = 0; y < 200; ++y)
+                for (int x = 0; x < 320; ++x) {
+                    least = std::min<int>(least, lit.at(x, y)[0]);
+                    most = std::max<int>(most, lit.at(x, y)[0]);
+                }
+            EXPECT_LE(most - least, 1) << "soft " << soft << ", the sun " << off << " degrees off";
+        }
+    }
+}
+
+TEST_F(gpu, the_lamps_shadows_are_as_soft_without_a_sun_as_with_one) {
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, -1000}; // (behind the plates, as the sun: the lamp alone lights them)
+    const auto plate = [](float half) {
+        auto model = test::square(half, {0.4f, 0.4f, 0.4f, 1});
+        model.box = {{-half, -half, -1}, {half, half, 1}};
+        for (auto& point : model.parts[0].points)
+            point.nz = 1;
+        return model;
+    };
+    const auto small = plate(10), large = plate(120);
+    render::lamp cone;
+    cone.at = {-80, 0, 0};
+    cone.reach = 900;
+    cone.facing = {0.2941f, 0, -0.9558f};
+    cone.cone_cos = 0.5f;
+    view.lamps = {cone};
+    view.lamp_shadows = 2;
+    // The pixels along the shadow's edge that are neither wholly in it nor out of it.
+    const auto edge = [&] {
+        rgba_canvas canvas(1280, 800, 4);
+        const present::mesh_model* shown = &small;
+        auto painter = present::make_gpu_painter(always(shown), device);
+        painter->begin(view, canvas.target());
+        for (const auto& [model, x, away] :
+             {std::tuple{&small, -40, 130}, std::tuple{&large, 0, 260}}) {
+            shown = model;
+            auto object = test::object_at(static_cast<std::int16_t>(x),
+                                          static_cast<std::int16_t>(away), 0, test::identity_q15());
+            object.sunlit = true;
+            painter->draw(object);
+        }
+        painter->end();
+        const int dark = canvas.at(640, 400)[0], light = canvas.at(740, 400)[0];
+        EXPECT_GT(light, dark + 20);
+        int between = 0;
+        for (int x = 640; x < 740; ++x)
+            between += canvas.at(x, 400)[0] > dark + 5 && canvas.at(x, 400)[0] < light - 5;
+        return between;
+    };
+    const int sharp = edge();
+    view.lamp_soft = 2;
+    const int soft = edge();
+    EXPECT_GT(soft, sharp + 1);
+    render::sun_light sun;
+    sun.toward = {0, 0, -1};
+    sun.soft = 2;
+    view.sun = sun;
+    EXPECT_NEAR(edge(), soft, 1);
 }
 
 TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_copied) {

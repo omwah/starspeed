@@ -53,8 +53,27 @@ TEST(lighting_check, a_part_that_shines_is_a_part_of_a_model_and_no_lamp) {
     found = told(R"({"parts": {"frigate": {"hull": {"shine": 50}}}})");
     EXPECT_TRUE(has(found, "'frigate' is not the name of a model the game has."));
     found = told(R"({"parts": {"ships:courier": {"chrome": {"shine": 50}}}})");
-    EXPECT_TRUE(has(found, "the model has no part 'chrome'. The parts of the model that can shine "
-                           "are: dark, hull, trim."));
+    EXPECT_TRUE(has(found, "the model has no part 'chrome'. The parts of ships:courier that can "
+                           "shine are: dark, hull, trim."));
     found = told(R"({"parts": {"courier": {"glass": {"shine": 50}}}})");
     EXPECT_TRUE(has(found, "the part 'glass' is a lamp, which gives light itself and cannot shine."));
+    // A mesh of the name in two sets: a part need be in one of them only.
+    fs::copy_file(pack / "models/buoy.glb", pack / "models/other.glb");
+    std::ofstream(pack / "models/others.json", std::ios::binary)
+        << R"({"meshes": [{"name": "courier", "file": "other.glb", "scale": 24, "radius": 18}]})";
+    found = told(R"({"parts": {"courier": {"hull": {"shine": 50}, "trim": {"shine": 50}}}})");
+    EXPECT_FALSE(has(found, "model_looks.json"));
+    found = told(R"({"parts": {"courier": {"chrome": {"shine": 50}}}})");
+    EXPECT_TRUE(has(found, "'courier': the model has no part 'chrome'. The parts of others:courier "
+                           "that can shine are: trim. The parts of ships:courier that can shine "
+                           "are: dark, hull, trim.") ||
+                has(found, "'courier': the model has no part 'chrome'. The parts of ships:courier "
+                           "that can shine are: dark, hull, trim. The parts of others:courier that "
+                           "can shine are: trim."));
+    // A set with an entry of its own takes nothing from the mesh's name alone.
+    found = told(R"({"parts": {"ships:courier": {"hull": {"shine": 50}},
+                               "courier": {"hull": {"shine": 50}}}})");
+    EXPECT_TRUE(has(found, "'courier': the model has no part 'hull'. The parts of others:courier "
+                           "that can shine are: trim."));
+    EXPECT_FALSE(has(found, "The parts of ships:courier"));
 }

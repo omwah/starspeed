@@ -75,7 +75,9 @@ float sunshine(sampler2D map, vec3 p, float bias) {
 
 // How much of a lamp `away` from the point reaches it past what its map holds nearer the lamp.
 float unshaded(sampler2D map, mat4 to_map, float texel, float away, vec3 n) {
-    vec4 p = to_map * vec4(at_point + n * (1.5 * texel * away), 1.0);
+    // (Looked up as much farther out along the normal as a soft edge looks farther to its sides, so
+    // that a face steep to the lamp does not shade itself.)
+    vec4 p = to_map * vec4(at_point + n * (1.5 * (1.0 + soft) * texel * away), 1.0);
     // (Behind the lamp, or beside its cone, it holds nothing.)
     if (p.w <= 0.0 || max(abs(p.x), abs(p.y)) >= p.w)
         return 1.0;

@@ -1504,6 +1504,16 @@ std::vector<const present::mesh_model*> screen::beads_of(int slot) {
     return out;
 }
 
+namespace {
+
+/// The texels the edges of shadows are spread over: sharp at Medium, which reads a map four texels
+/// a pixel; soft at High, nine times that.
+float shadow_softness(const supply::pack_lighting& lighting, bool high) {
+    return high ? static_cast<float>(lighting.shadow_edge) / 100.0f : 0.0f;
+}
+
+} // namespace
+
 std::optional<render::sun_light> screen::sun_of(int eye,
                                                 std::span<const screens::seen_wide> seen) {
     worlds_.clear();
@@ -1569,9 +1579,7 @@ std::optional<render::sun_light> screen::sun_of(int eye,
     sun.turned = lighting.sun / 100.0f;
     const bool high = level == settings::lights_choice::high;
     sun.map_size = high ? 2048 : 1024;
-    // (In texels. Sharp at Medium, which reads a map four texels a pixel; soft at High, nine
-    // times that.)
-    sun.soft = high ? lighting.shadow_edge / 100.0f : 0.0f;
+    sun.soft = shadow_softness(lighting, high);
     return sun;
 }
 
@@ -1805,6 +1813,7 @@ void screen::draw(ui::screen_context& ctx) {
             const bool high = lit_at == settings::lights_choice::high;
             view3d.lamps_a_body = high ? 8 : 6;
             view3d.lamp_shadows = high ? render::lamp_maps : 0;
+            view3d.lamp_soft = shadow_softness(*assets_.lighting, high);
             view3d.shine = static_cast<float>(assets_.lighting->shine) / 100.0f;
         }
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
