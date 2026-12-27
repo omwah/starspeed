@@ -265,7 +265,8 @@ def home_with_loan():
     return {
         "ticks": 770,
         "set": {"seed": 4, "system": {"at": "Harbour"}, "sky": {"stars": True, "dust": True},
-                "bodies": [tug({"dock": DOCK, "offset": [8000, -40000, 3000], "turn": "dock"})],
+                "bodies": [tug({"dock": DOCK, "offset": [8000, -40000, 3000], "turn": "dock"}), ark_lamps()],
+                "light": {"shade": 75},
                 "cameras": {"behind": {"of": "tug", "at": [0, -1920, 432], "look_at": [0, 720, 0], "fov": 60,
                                        "motion": {"kind": "chase", "place_lag": 120, "turn_lag": 60}},
                             "flank": {"of": ARK, "at": [28000, 0, -2500], "look_at": [0, 0, 0], "fov": 55},
@@ -279,6 +280,10 @@ def home_with_loan():
             move(0, 210, "tug", "move_to", "Slowing", to={"dock": DOCK, "offset": [5000, -22000, 1800], "turn": "dock"},
                  ease="out"),
             glow(70, 30),
+            # (She has seen it come: the airlock is lit, and the flood comes up to meet it.)
+            *sidelights(40),
+            light(0, "flood", 0, who="ark_lamps"),
+            light(420, "flood", 100, 140, "ark_lamps"),
             cut(210, "flank", "Past her flank"),
             move(210, 350, "tug", "move_to", "In past her",
                  to={"dock": DOCK, "offset": [0, -2500, 250], "turn": "dock"}, ease="in_out"),
