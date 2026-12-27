@@ -13,6 +13,7 @@
 #include "studio/core/ownership.h"
 #include "studio/core/room_model.h"
 #include "studio/core/talk.h"
+#include "vfs/vfs.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -517,8 +518,24 @@ core::result<void> judge_data(const project& pack, const step& change) {
 
 } // namespace
 
-core::result<void> project::stage(step change,
-                                  const std::map<std::string, std::string>& made_from) {
+core::result<void> project::spelled_so(const std::string& path) const {
+    const auto all = files();
+    const auto meant = vfs::normalise_path(path);
+    for (const auto& other : all)
+        if (other != path && vfs::normalise_path(other) == meant)
+            return core::fail(
+                core::errc::invalid,
+                std::ranges::find(all, path) != all.end()
+                    ? "The pack has both " + other + " and " + path +
+                          ", which the game takes for one file. Keep one of them, named " + path +
+                          ", and run the command again. Nothing was written."
+                    : "The pack's file " + other + " must be named " + path +
+                          ", with the same large and small letters, for the studio to use it. "
+                          "Rename it, and run the command again. Nothing was written.");
+    return {};
+}
+
+core::result<void> project::stage(step change, const texts_before& made_from) {
     for (auto& file : change.changes) {
         if (const auto at = place_of(file.path); !at)
             return std::unexpected(at.error());
@@ -528,9 +545,13 @@ core::result<void> project::stage(step change,
         if (const auto from = made_from.find(file.path);
             from != made_from.end() && *before != from->second)
             return core::fail(core::errc::invalid,
-                              "The studio did not change " + file.path +
-                                  ", because it was changed by something else while the command "
+                              "The studio did not change " + file.path + ", because it was " +
+                                  (from->second ? "changed" : "made") +
+                                  " by something else while the command "
                                   "ran. Nothing was written. Run the command again.");
+        if (!*before && file.after)
+            if (auto ok = spelled_so(file.path); !ok)
+                return ok;
         file.before = std::move(*before);
     }
     std::erase_if(change.changes, [](const file_change& f) { return f.before == f.after; });

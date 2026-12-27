@@ -247,7 +247,10 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
         out["notices"] = after->host->notices();
     if (preview)
         return out;
-    auto held = hold(on_, command, {texts_.begin(), texts_.end()}, read_);
+    project::texts_before made_from(read_.begin(), read_.end());
+    for (const auto& [file, now] : texts_)
+        made_from.try_emplace(file, std::nullopt); // (one the change makes was not there)
+    auto held = hold(on_, command, {texts_.begin(), texts_.end()}, made_from);
     if (!held)
         return std::unexpected(held.error());
     out["changed"] = held->at("changed");

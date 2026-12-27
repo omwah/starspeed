@@ -129,6 +129,7 @@ struct light_view {
     std::string way;            ///< how the preview draws it (empty: as the machine can)
     bool read = false;          ///< what follows is of the pack as it is
     json told = json::object(); ///< what `lighting.show` says of the scene
+    std::string trouble;        ///< why it could not say it (empty: it did)
     bool whole_pack = false;    ///< the strengths shown are the pack's, not the scene's own
     std::string of, last;       ///< the body the rest is of, and the one before the pack changed
     std::string model;          ///< its model (empty: none that takes lamps)
@@ -138,7 +139,7 @@ struct light_view {
     std::string light;   ///< the lamp chosen (empty: none)
     bool adding = false; ///< the next click on the hull puts one there
     bool around = false; ///< the preview looks at the body from outside
-    std::string fitted;  ///< the body that view was fitted to
+    std::string fitted;  ///< the scene, body and model that view was fitted to
     double yaw = 215, down = 25, distance = 2000;
     std::string held; ///< the lamp held by the pointer (empty: none)
     bool turning = false;
@@ -232,6 +233,8 @@ public:
     void look_around(bool on) { lights_.around = on; }
     /// The lamp chosen, and one put where the hull is next clicked.
     const std::string& light_chosen() const { return lights_.light; }
+    /// Why the lighting of the scene cannot be shown (empty: it can).
+    const std::string& lighting_trouble() const { return lights_.trouble; }
     void choose_light(const std::string& id) { lights_.light = id; }
     void add_light() { lights_.adding = true; }
     /// Where the line of the cut at the start of the shot `id` was last drawn on the playlist.

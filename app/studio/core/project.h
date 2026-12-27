@@ -61,10 +61,17 @@ public:
     /// Every file of the pack (and of the changes held), with `/`, sorted.
     std::vector<std::string> files() const;
 
+    /// Refused where the pack spells `path` in other letters, large for small (`content/Looks.json`
+    /// for `content/looks.json`): the game takes the two for one file, so a second one would hide
+    /// it.
+    core::result<void> spelled_so(const std::string& path) const;
+
     /// Holds a change: each file's `after` is what it is to hold, its `before` is filled in here.
     /// Refused as said above; then nothing of the change is held. `made_from` gives, for files of
-    /// it, the text the change was made from: where a file holds another by now, it is refused.
-    core::result<void> stage(step change, const std::map<std::string, std::string>& made_from = {});
+    /// it, the text the change was made from (none: there was no such file): where a file holds
+    /// another by now, it is refused.
+    using texts_before = std::map<std::string, std::optional<std::string>>;
+    core::result<void> stage(step change, const texts_before& made_from = {});
 
     bool unsaved() const { return !staged_.empty(); }
 

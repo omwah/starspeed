@@ -13,6 +13,7 @@
 #include "studio/core/preview.h"
 #include "studio/core/talk.h"
 #include "studio/core/talk_commands.h"
+#include "studio/core/timeline_script.h"
 #include "studio/core/video_jobs.h"
 
 #include <algorithm>
@@ -173,6 +174,35 @@ std::vector<std::string> names_of_set(const s3::set_record& set) {
     return out;
 }
 
+/// Refuses a change of a set that gives a body a model without a light the scene's timeline names:
+/// the scene would stop at that clip, or play it as nothing where the model has no lights.
+core::result<void> keeps_lights(const project& pack, const s3::set_record& was,
+                                const s3::set_record& is, const std::string& path,
+                                const std::string& script) {
+    const auto timeline = read_timeline_script(script);
+    const auto looks = looks_of(pack);
+    if (!timeline || !looks)
+        return {};
+    const auto has = [&](const std::string& model, const std::string& light) {
+        const auto* const lamps = games::supply::look_of(looks->lamps, model);
+        return lamps && std::ranges::any_of(*lamps, [&](const auto& l) { return l.id == light; });
+    };
+    const auto model_in = [](const s3::set_record& set, const std::string& id) {
+        const auto found =
+            std::ranges::find_if(set.bodies, [&](const auto& b) { return b.id == id; });
+        return found == set.bodies.end() ? std::string() : found->set + ":" + found->entry;
+    };
+    for (const auto& [body, light] : light_clips(*timeline)) {
+        const auto before = model_in(was, body), after = model_in(is, body);
+        if (before != after && !after.empty() && has(before, light) && !has(after, light))
+            return refuse("The body '" + body + "' was not given the model " + after +
+                          ", because " + path + " has a clip of the light '" + light +
+                          "', which that model has not. Take the clip out first with clip.remove, "
+                          "or put a light of that name on the model with light.add.");
+    }
+    return {};
+}
+
 /// Refused where the set file `file` loses a name that the script of its scene gives, as `change`
 /// leaves that script: it would then not run. (A file the reader does not take is judged when
 /// held.)
@@ -211,14 +241,14 @@ core::result<void> keeps_names(const project& pack, const file_change& file, con
             return refuse("'" + name + "' was not removed, because " + found->second.script +
                           " names it and would then not run. Take the name out of the script "
                           "first.");
-    return {};
+    return keeps_lights(pack, *was, *is, found->second.script, *script);
 }
 
 } // namespace
 
 result hold(studio_session& on, const std::string& command,
             std::vector<std::pair<std::string, std::string>> after,
-            const std::map<std::string, std::string>& made_from) {
+            const project::texts_before& made_from) {
     step change{command, on.author, {}};
     for (auto& [path, text] : after)
         change.changes.push_back({path, std::nullopt, std::move(text)});

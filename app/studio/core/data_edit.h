@@ -22,7 +22,8 @@ public:
     core::result<std::string> text(const std::string& file) const;
     /// Takes `text` as what the file held when the command read it.
     void made_from(const std::string& file, std::string text) { read_[file] = std::move(text); }
-    /// Has the change make the file, which the pack has not, starting from `text`.
+    /// Has the change make the file, which the pack has not, starting from `text`. Where something
+    /// else has made it by the end, the edit is refused.
     void make(const std::string& file, std::string text);
     /// The value at a place, or null where there is none.
     nlohmann::ordered_json value(const std::string& file, const std::string& at) const;

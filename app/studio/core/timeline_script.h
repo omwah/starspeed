@@ -9,6 +9,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace starspeed::studio {
 
@@ -21,6 +23,10 @@ std::string timeline_script(const std::string& scene, const nlohmann::ordered_js
 /// made by the studio's commands also has `made_by`, that program's name, and `made_print`, the
 /// fingerprint of what it made.
 std::optional<nlohmann::ordered_json> read_timeline_script(std::string_view script);
+
+/// The body and the light each `light` clip of the timeline names, those of its patterns too.
+std::vector<std::pair<std::string, std::string>>
+light_clips(const nlohmann::ordered_json& timeline);
 
 /// The tick of the game's clock (70 a second) the beat `beats` falls on at `tempo` beats a minute:
 /// the nearest, as `starspeed.timeline` counts it.

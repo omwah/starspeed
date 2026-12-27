@@ -3,6 +3,8 @@
 // lighting.
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/commands.h"
+#include "studio/core/data_edit.h"
+#include "studio/core/held_game.h"
 #include "studio/core/looks.h"
 #include "studio/core/project.h"
 #include "temp_root.h"
@@ -274,6 +276,103 @@ TEST(StudioLight, ALampsClipsGoFromWhatItWasAndBack) {
         run(on, "clip.remove", {{"scene", "lamps"}, {"id", id}});
     run(on, "light.remove", {{"model", "courier"}, {"id", "deck"}});
     EXPECT_TRUE(run(on, "check")["problems"].empty());
+}
+
+TEST(StudioLight, StrengthsTheGameWouldRefuseAreAnError) {
+    auto on = opened("starspeed_studio_light_wrong");
+    for (const char* text : {R"({"shade": "80"})", R"({"sun": null})", R"({"lamps": 900})", "[]"}) {
+        spill(on, lighting, text);
+        refused(on, "lighting.show", json::object(), "content/lighting.json");
+        refused(on, "lighting.show", {{"scene", "ashgate_hail"}}, "content/lighting.json");
+    }
+}
+
+TEST(StudioLight, ABodyKeepsTheLightsItsSceneNames) {
+    auto on = opened("starspeed_studio_light_body");
+    run(on, "timeline.new", {{"scene", "lamps"}, {"from", "ashgate_hail"}, {"beats", 20}});
+    run(on, "clip.add",
+        {{"scene", "lamps"},
+         {"clip",
+          {{"at", 0}, {"kind", "light"}, {"body", "courier"}, {"light", "deck"}, {"level", 40}}}});
+    const json to_buoy{
+        {"scene", "lamps"}, {"id", "courier"}, {"values", {{"model", "ships:buoy"}}}};
+    refused(on, "scene.set_body", to_buoy,
+            "scripts/studio/lamps.lua has a clip of the light 'deck'");
+    run(on, "light.add", {{"model", "buoy"}, {"light", {{"at", {0, 0, 40}}, {"id", "top"}}}});
+    refused(on, "scene.set_body", to_buoy, "which that model has not");
+    const auto set = json::parse(on.pack.read("scenes/3d/lamps.json").value().value());
+    ASSERT_EQ(set["bodies"][0]["id"], "courier") << set["bodies"].dump();
+    refused(on, "set.set",
+            {{"file", "scenes/3d/lamps.json"}, {"at", "bodies/0/model"}, {"value", "ships:buoy"}},
+            "The body 'courier' was not given the model ships:buoy");
+    // Moved, or given a model with the light, it is as it was asked for.
+    run(on, "scene.set_body",
+        {{"scene", "lamps"}, {"id", "courier"}, {"values", {{"at", {0, 10, 0}}}}});
+    run(on, "light.add", {{"model", "buoy"}, {"light", {{"at", {0, 0, 40}}, {"id", "deck"}}}});
+    run(on, "scene.set_body", to_buoy);
+}
+
+TEST(StudioLight, ScriptsThatMayMeanAnotherModelsLightAreSaid) {
+    auto on = opened("starspeed_studio_light_calls");
+    fs::create_directories(on.pack.dir() / "scripts");
+    spill(on, "scripts/by_hand.lua", "local function dim(b) b:light( 'deck', 20) end\n");
+    // The first light of a model: until now it took any name.
+    const json first =
+        run(on, "light.add", {{"model", "buoy"}, {"light", {{"at", {0, 0, 40}}, {"id", "top"}}}});
+    EXPECT_TRUE(says(first, "other lights than 'top' ('deck'): scripts/by_hand.lua"))
+        << first.dump();
+    const json second =
+        run(on, "light.add", {{"model", "buoy"}, {"light", {{"at", {0, 0, 40}}, {"id", "deck"}}}});
+    EXPECT_FALSE(says(second, "by_hand")) << second.dump();
+    // Two models have the light now, so the call may be on either.
+    const json gone = run(on, "light.remove", {{"model", "courier"}, {"id", "deck"}});
+    EXPECT_TRUE(says(gone, "These scripts name a light 'deck': scripts/by_hand.lua"))
+        << gone.dump();
+    refused(on, "light.remove", {{"model", "buoy"}, {"id", "deck"}}, "scripts/by_hand.lua");
+}
+
+TEST(StudioLight, AFileSpelledInOtherLettersIsNotHiddenByASecond) {
+    auto on = opened("starspeed_studio_light_spelled");
+    fs::rename(on.pack.dir() / looks, on.pack.dir() / "content/Model_Looks.json");
+    fs::rename(on.pack.dir() / lighting, on.pack.dir() / "content/Lighting.json");
+    const std::string rename_looks =
+        "The pack's file content/Model_Looks.json must be named content/model_looks.json";
+    const std::string rename_lighting =
+        "The pack's file content/Lighting.json must be named content/lighting.json";
+    const json light{{"model", "buoy"}, {"light", {{"at", {0, 0, 40}}}}};
+    refused(on, "light.add", light, rename_looks);
+    refused(on, "light.list", json::object(), rename_looks);
+    refused(on, "shine.set", {{"model", "buoy"}, {"part", "trim"}, {"shine", 30}}, rename_looks);
+    refused(on, "lighting.show", json::object(), rename_lighting);
+    refused(on, "lighting.set", {{"values", {{"shade", 140}}}}, rename_lighting);
+    // Any other new file is judged so too.
+    const auto held =
+        on.pack.stage({"test", "test", {{"Scenes/3d/ashgate_hail.json", std::nullopt, "{}"}}});
+    ASSERT_FALSE(held);
+    EXPECT_NE(held.error().message.find("scenes/3d/ashgate_hail.json"), std::string::npos);
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioLight, AFileSomethingElseMakesMeanwhileIsNotWrittenOver) {
+    auto on = opened("starspeed_studio_light_meanwhile");
+    const auto theirs = slurp(on.pack.dir() / looks);
+    fs::remove(on.pack.dir() / looks);
+    const auto game = studio::read_game(on.pack);
+    ASSERT_TRUE(game) << game.error().message;
+    studio::data_edit edit(on);
+    edit.make(looks, "{\"lamps\": {}}\n");
+    ASSERT_TRUE(edit.set(
+        looks, "lamps/buoy",
+        {{"lights",
+          {{{"id", "a"}, {"at", {0, 0, 40}}, {"colour", {255, 236, 200}}, {"reach", 100}}}}}));
+    spill(on, looks, theirs);
+    const auto done = edit.finish("light.add", json::object(), *game);
+    ASSERT_FALSE(done);
+    EXPECT_NE(done.error().message.find("it was made by something else while the command ran"),
+              std::string::npos)
+        << done.error().message;
+    EXPECT_FALSE(on.pack.unsaved());
+    EXPECT_EQ(slurp(on.pack.dir() / looks), theirs);
 }
 
 TEST(StudioLight, APictureSaysWhatDrewItAndHowTheLightingWasMissing) {

@@ -301,7 +301,7 @@ scene's set file.
 | `light.list` | the models with lights; with `model=M`, its lights and the scenes that have a body of it |
 | `light.add model=M light={...}` | puts a light on the model. Only `at` is needed; the light is then warm white, reaches as far as the model is large and is named by its number |
 | `light.set model=M id=I values={...}` | changes one; `null` takes a key away |
-| `light.remove model=M id=I` | takes one off; refused while a scene's script names it |
+| `light.remove model=M id=I` | takes one off; refused while a scene's script names it. Where another model has a light of that name too, the answer lists the hand-written scripts that may mean this one |
 | `shine.list model=M` | the model's parts and how much each shines |
 | `shine.set model=M part=P shine=N` | sets it, 0 (dull) to 100 |
 
@@ -316,6 +316,10 @@ A light belongs to the model, so it shows in every scene with a body of it, and 
 is named as `tug`, or as `ships:tug` where sets have different models of the name. The two files under `content/` are
 made by the first change that needs them, if the pack's `game.toml` says `format = 8`. Every change takes
 `preview=true`.
+
+A body whose light a timeline scene names keeps a model with that light: `scene.set_body` and `set.set` refuse another.
+The first light of a model has the answer list the scripts that name lights the model has not, because the game stops
+a script that asks a model with lights for one it has not.
 
 `lights=` of `render` and `scene.video` is `off`, `medium`, `high` or `no-card`, which is what a computer without a
 graphics card draws. The picture is 1080p unless `size` says otherwise. Without a graphics card there is no lighting to

@@ -140,10 +140,14 @@ void app::read_lights() {
     if (!lights_.read) {
         lights_.read = true;
         lights_.told = json::object();
+        lights_.trouble.clear();
         lights_.of.clear();
-        if (!scene_.empty() && set_.is_object())
+        if (!scene_.empty() && set_.is_object()) {
             if (auto told = run("lighting.show", {{"scene", scene_}}, false))
                 lights_.told = std::move(*told);
+            else
+                lights_.trouble = hint_;
+        }
     }
     if (body == lights_.of)
         return;
@@ -261,6 +265,12 @@ void app::lights_choice() {
 void app::strengths_inspector() {
     read_lights();
     heading(font, tr("lights.strengths"));
+    if (!lights_.trouble.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, colour::bad);
+        ImGui::TextWrapped("%s", lights_.trouble.c_str());
+        ImGui::PopStyleColor();
+        return;
+    }
     if (!lit()) {
         dim(tr("lights.not_asked"));
         if (ImGui::Button(tr("lights.ask").c_str()))
@@ -278,6 +288,8 @@ void app::strengths_inspector() {
         if (!strengths.contains(key))
             continue;
         const json& one = strengths[key];
+        if (!one["value"].is_number() || !one["of_pack"].is_number())
+            continue;
         const std::string label = tr(std::string("lights.") + key);
         ImGui::PushID(key);
         if (lights_.whole_pack) {
@@ -436,8 +448,9 @@ bool app::aim_at_lights() {
     if (!frame)
         return false;
     // Fitted once to a body, so that nothing shifts under the pointer as its lamps are changed.
-    if (lights_.fitted != chosen_.name) {
-        lights_.fitted = chosen_.name;
+    if (const auto now = scene_ + "\n" + chosen_.name + "\n" + lights_.model;
+        lights_.fitted != now) {
+        lights_.fitted = now;
         lights_.distance = std::max(lights_.shape.radius, 20) * 2.6;
     }
     const double yaw = lights_.yaw * std::numbers::pi / 180,

@@ -285,6 +285,20 @@ std::optional<json> read_timeline_script(std::string_view script) {
     return std::move(out);
 }
 
+std::vector<std::pair<std::string, std::string>> light_clips(const json& timeline) {
+    std::vector<std::pair<std::string, std::string>> out;
+    const auto look = [&](const json& clips) {
+        for (const auto& clip : clips)
+            if (clip.value("kind", std::string()) == "light")
+                out.emplace_back(clip.value("body", std::string()),
+                                 clip.value("light", std::string()));
+    };
+    look(timeline["clips"]);
+    for (const auto& [name, pattern] : timeline["patterns"].items())
+        look(pattern["clips"]);
+    return out;
+}
+
 std::int64_t tick_of_beat(double beats, double tempo) {
     return static_cast<std::int64_t>(std::floor(beats * 4200 / tempo + 0.5));
 }

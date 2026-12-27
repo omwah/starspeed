@@ -10,6 +10,8 @@
 namespace starspeed::studio {
 
 core::result<games::supply::model_looks> looks_of(const project& pack) {
+    if (const auto ok = pack.spelled_so(looks_file); !ok)
+        return std::unexpected(ok.error());
     const auto text = pack.read(looks_file);
     if (!text)
         return std::unexpected(text.error());

@@ -635,6 +635,63 @@ TEST(StudioLights, LookingAtThemChangesNothingAndClipsAreShown) {
     EXPECT_EQ(window.panels->lights_drawn(), "no-card");
 }
 
+TEST(StudioLights, AStrengthTheGameWouldRefuseIsToldAndTheChangesHeldAreKept) {
+    auto on = lit(fresh("studio_lights_wrong"));
+    panels_alone window(on);
+    window.panels->open_scene("ashgate_hail");
+    window.frame();
+    const auto file = on.pack.dir() / "content/lighting.json";
+    const auto shade = [&](int strength) {
+        const auto done = studio::run_command(
+            on, "lighting.set", {{"scene", "ashgate_hail"}, {"values", {{"shade", strength}}}});
+        ASSERT_TRUE(done) << done.error().message;
+    };
+    shade(50);
+    shade(60);
+    std::ofstream(file) << R"({"shade": "80"})";
+    window.panels->undo(); // (which has the lighting read again)
+    for (int i = 0; i < 3; ++i)
+        window.frame();
+    EXPECT_NE(window.panels->lighting_trouble().find("'shade': The value \"80\""),
+              std::string::npos)
+        << window.panels->lighting_trouble();
+    EXPECT_TRUE(on.pack.unsaved());
+    std::ofstream(file) << "{}";
+    window.panels->reload();
+    window.frame();
+    EXPECT_EQ(window.panels->lighting_trouble(), "");
+}
+
+TEST(StudioLights, LookingAroundABodyIsFittedToItsModel) {
+    auto on = lit(fresh("studio_lights_fitted"));
+    const auto lamp = studio::run_command(
+        on, "light.add",
+        {{"model", "bodies:depot"}, {"light", {{"at", {0, 90, 40}}, {"id", "deck"}}}});
+    ASSERT_TRUE(lamp) << lamp.error().message;
+    // Where the light is in the view around the body, given the models one after another.
+    const auto deck = [&](const std::vector<std::string>& models) {
+        panels_alone window(on, 1280, 1000);
+        window.panels->look_around(true);
+        window.panels->open_scene("ashgate_hail");
+        for (const auto& model : models) {
+            const auto done = studio::run_command(
+                on, "scene.set_body",
+                {{"scene", "ashgate_hail"}, {"id", "courier"}, {"values", {{"model", model}}}});
+            EXPECT_TRUE(done) << done.error().message;
+            window.panels->reload();
+            window.panels->seek(20);
+            window.panels->select_member("body:courier");
+            for (int i = 0; i < 4; ++i)
+                window.frame();
+        }
+        return window.panels->preview_handle("light:deck");
+    };
+    const auto alone = deck({"bodies:depot"}), after = deck({"ships:courier", "bodies:depot"});
+    ASSERT_TRUE(alone && after);
+    EXPECT_NEAR(after->x, alone->x, .5f);
+    EXPECT_NEAR(after->y, alone->y, .5f);
+}
+
 TEST(StudioLights, ALightHeldAndNotSavedIsInThePreview) {
     choose_drivers();
     auto gpu = starspeed::platform::open_gpu();
