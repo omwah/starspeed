@@ -53,7 +53,7 @@ std::string row_of(const json& clip) {
     const std::string kind = clip.value("kind", std::string());
     if (kind == "move")
         return "body:" + clip.value("body", std::string());
-    if (kind == "glow" || kind == "blow" || kind == "blast" ||
+    if (kind == "glow" || kind == "light" || kind == "blow" || kind == "blast" ||
         (kind == "values" && clip.contains("body")))
         return "fx:" + clip.value("body", std::string());
     if (kind == "values")
@@ -88,6 +88,8 @@ double shown_beats(const json& clips, const json& clip, const json& patterns, do
     }
     if (kind == "sound" || kind == "music")
         return clip.value("beats", 1.0);
+    if (kind == "light" && !clip.contains("beats"))
+        return std::max(clip.value("fade_in", 0.0), 0.5);
     return clip.value("beats", 0.5);
 }
 
@@ -431,6 +433,17 @@ void app::add_menu(const std::string& row, double beat) {
         const std::string body = row.substr(3);
         if (ImGui::MenuItem(tr("add.glow").c_str()))
             add({{"kind", "glow"}, {"body", body}, {"level", 100}});
+        if (const auto lights = lights_of_body(body);
+            !lights.empty() && ImGui::BeginMenu(tr("add.light").c_str())) {
+            for (const auto& id : lights)
+                if (ImGui::MenuItem(id.c_str()))
+                    add({{"kind", "light"},
+                         {"body", body},
+                         {"light", id},
+                         {"level", 0},
+                         {"beats", beats}});
+            ImGui::EndMenu();
+        }
         if (ImGui::MenuItem(tr("add.blow").c_str()))
             add({{"kind", "blow"}, {"body", body}});
         if (ImGui::MenuItem(tr("add.blast").c_str()))
@@ -755,7 +768,7 @@ void app::timeline_playlist() {
             label = tr(clip.value("fade", std::string("out")) == "in" ? "label.fade_in"
                                                                       : "label.fade_out");
         } else {
-            label = tr("label." + kind);
+            label = kind == "light" ? clip.value("light", std::string()) : tr("label." + kind);
             if (clip.contains("level"))
                 label += " " + clip["level"].dump();
         }
@@ -984,6 +997,15 @@ void app::clip_inspector() {
         if (ImGui::Checkbox(tr(kind == "words" ? "clip.has_end" : "clip.over_time").c_str(),
                             &over_time))
             values["beats"] = over_time ? json(1) : json();
+    }
+    if (kind == "light") {
+        bool goes_back = clip.contains("beats");
+        if (ImGui::Checkbox(tr("clip.goes_back").c_str(), &goes_back)) {
+            // (Long enough for its fade.)
+            values["beats"] = goes_back ? json(std::max(clip.value("fade_in", 0.0), 1.0)) : json();
+            if (!goes_back)
+                values["fade_out"] = json();
+        }
     }
     if (kind == "move") {
         movement_length_fields(clip, values);
@@ -1344,6 +1366,32 @@ void app::other_clip_fields(const json& clip, json& values) const {
     } else if (kind == "glow") {
         pick("body", "clip.body", ids("bodies"), "", false);
         whole("level", "clip.level", 100);
+    } else if (kind == "light") {
+        std::vector<std::pair<std::string, std::string>> bodies, lights;
+        for (const auto& [id, words] : ids("bodies"))
+            if (!lights_of_body(id).empty())
+                bodies.emplace_back(id, words);
+        std::string body = clip.value("body", std::string());
+        for (const auto& id : lights_of_body(body))
+            lights.emplace_back(id, id);
+        std::string light = clip.value("light", std::string());
+        if (choice_field(tr("clip.body").c_str(), body, bodies)) {
+            values["body"] = body;
+            // (Another body may have no light of the name: its first is taken.)
+            const auto there = lights_of_body(body);
+            if (std::ranges::find(there, light) == there.end())
+                values["light"] = there.front();
+        }
+        if (choice_field(tr("clip.light_name").c_str(), light, lights))
+            values["light"] = light;
+        whole("level", "clip.level", 100);
+        for (const char* key : {"fade_in", "fade_out"}) {
+            if (std::string_view(key) == "fade_out" && !clip.contains("beats"))
+                continue;
+            json fade = clip.value(key, 0.0);
+            if (beats_field(tr(std::string("clip.") + key).c_str(), fade))
+                values[key] = fade.get<double>() > 0 ? fade : json();
+        }
     } else if (kind == "drive") {
         whole("level", "clip.level", 100);
         pick("ease", "clip.ease", words_of({"linear", "in", "out", "in_out"}), "linear", false);

@@ -74,7 +74,7 @@ if(TARGET starspeed::platform)
   add_library(starspeed_studio_ui STATIC window/app.cpp window/panels.cpp window/playlist.cpp
               window/talk_graph.cpp window/talk_view.cpp window/room_view.cpp window/theme.cpp
               window/window.cpp window/editor.cpp window/encounter_view.cpp
-              window/camera_path.cpp window/camera_view.cpp window/path_model.cpp
+              window/camera_path.cpp window/camera_view.cpp window/light_view.cpp window/path_model.cpp
               window/video_panel.cpp
               window/layout_view.cpp window/layout_panel.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)

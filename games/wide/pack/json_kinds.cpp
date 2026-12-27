@@ -272,7 +272,8 @@ const written_kind written[] = {
     {"3d scene", "a 3D scene", "scene3d.schema.json", "scenes/3d/*.json", false, "format",
      "bodies cameras cockpits",
      "format:integer seed system:object sky:object space:array shape palette_species "
-     "bodies:objects cameras:object cockpits:object boxes:object paths:object"},
+     "bodies:objects cameras:object cockpits:object boxes:object paths:object "
+     "light:object"},
     {"room", "a room", "room.schema.json", "rooms/*.json", false, "format",
      "objects backdrop walkable actors entries",
      "format:integer made_by:string made_print:string improved_from:string base_print:string "

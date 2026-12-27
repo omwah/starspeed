@@ -5,6 +5,7 @@
 #include "content/content.h"
 #include "engine/render/gpu_surface.h"
 #include "studio/core/commands.h"
+#include "studio/core/looks.h"
 #include "studio/core/ship_plan.h"
 #include "studio/window/path_model.h"
 #include "studio/window/room_view.h"
@@ -23,6 +24,7 @@
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::studio {
@@ -122,6 +124,28 @@ struct ship_path {
     double start = 0;                                      ///< its starting heading, in degrees
 };
 
+/// The lighting of the scene shown and of the body chosen (light_view.cpp).
+struct light_view {
+    std::string way;            ///< how the preview draws it (empty: as the machine can)
+    bool read = false;          ///< what follows is of the pack as it is
+    json told = json::object(); ///< what `lighting.show` says of the scene
+    bool whole_pack = false;    ///< the strengths shown are the pack's, not the scene's own
+    std::string of, last;       ///< the body the rest is of, and the one before the pack changed
+    std::string model;          ///< its model (empty: none that takes lamps)
+    json lights = json::array(), parts = json::array();
+    std::size_t scenes = 0; ///< how many scenes have the model
+    model_shape shape;
+    std::string light;   ///< the lamp chosen (empty: none)
+    bool adding = false; ///< the next click on the hull puts one there
+    bool around = false; ///< the preview looks at the body from outside
+    std::string fitted;  ///< the body that view was fitted to
+    double yaw = 215, down = 25, distance = 2000;
+    std::string held; ///< the lamp held by the pointer (empty: none)
+    bool turning = false;
+    double tip_depth = 0;
+    json moved = json::object(); ///< what it is then to have
+};
+
 /// A picture as the window draws it.
 struct texture {
     SDL_Texture* held = nullptr;
@@ -201,6 +225,15 @@ public:
     /// Where the circle `handle` of a camera's path was last drawn, seen from above or from the
     /// side (none: not drawn yet).
     std::optional<ImVec2> path_handle(const std::string& handle, bool side) const;
+    /// How the preview draws the lighting: off, medium, high or no-card.
+    std::string lights_drawn() const;
+    void draw_lights(const std::string& way);
+    /// Whether the preview looks at the body chosen from outside, so that its lamps are in reach.
+    void look_around(bool on) { lights_.around = on; }
+    /// The lamp chosen, and one put where the hull is next clicked.
+    const std::string& light_chosen() const { return lights_.light; }
+    void choose_light(const std::string& id) { lights_.light = id; }
+    void add_light() { lights_.adding = true; }
     /// Where the line of the cut at the start of the shot `id` was last drawn on the playlist.
     std::optional<ImVec2> cut_line(std::int64_t id) const;
     /// Likewise for a circle drawn over the preview.
@@ -261,6 +294,21 @@ private:
     void aim_preview();
     /// The path over the preview's picture, at `at` of `size`, and what the pointer does there.
     void camera_over_preview(ImVec2 at, ImVec2 size);
+    // light_view.cpp
+    struct hull_place {
+        stage_point at{}, out{};
+    };
+    void read_lights();
+    bool lit() const;
+    bool edit_light(const std::string& command, const json& args);
+    std::vector<std::string> lights_of_body(const std::string& body) const;
+    void lights_choice();
+    void strengths_inspector();
+    void lights_inspector();
+    bool lights_shown() const;
+    bool aim_at_lights();
+    std::optional<hull_place> hull_under(const std::array<double, 2>& share);
+    void lights_over_preview(ImVec2 at, ImVec2 size);
     void new_scene_question();
     void add_menu(const std::string& row, double beat);
     void hear();
@@ -312,6 +360,7 @@ private:
     clip_drag drag_;
     path_drag path_drag_;
     path_view path_view_;
+    light_view lights_;
     ship_path ship_path_;
     std::map<std::int64_t, ImVec2> cut_lines_;
     std::map<std::string, ImVec2> preview_handles_;

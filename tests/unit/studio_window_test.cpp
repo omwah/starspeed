@@ -225,7 +225,7 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         "\"(?!clip\\.(?:add|move_cut)\")((app|menu|workspace|button|transport|check|browser|"
         "preview|inspector|"
         "playlist|track|"
-        "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing)\\.[a-z_]+)\"");
+        "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights)\\.[a-z_]+)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
         std::ifstream in(entry.path(), std::ios::binary);
@@ -509,6 +509,153 @@ TEST(StudioPanels, EveryKindOfClipIsShownInTheInspectorAndChangesNothingByItself
         window.frame();
     }
     EXPECT_FALSE(on.pack.unsaved());
+}
+
+namespace {
+
+/// A copy of the example pack that asks for lighting.
+studio::studio_session lit(const fs::path& work) {
+    fs::copy(source / "packs/examples/small-flight", work / "pack", fs::copy_options::recursive);
+    auto made = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    return {std::move(*made), STARSPEED_LAUNCHER, "test"};
+}
+
+/// The file of the models' looks as it is now, changes held included.
+nlohmann::json looks_now(studio::studio_session& on) {
+    return nlohmann::json::parse(on.pack.read("content/model_looks.json").value().value());
+}
+
+} // namespace
+
+TEST(StudioLights, ALightIsPutOnTheHullMovedAndTurnedByThePointer) {
+    auto on = lit(fresh("studio_lights_pointer"));
+    panels_alone window(on, 1280, 1000);
+    window.panels->open_scene("ashgate_hail");
+    window.panels->seek(20);
+    window.panels->look_around(true);
+    window.panels->select_member("body:courier");
+    for (int i = 0; i < 3; ++i)
+        window.frame();
+    const auto deck = window.panels->preview_handle("light:deck");
+    ASSERT_TRUE(deck) << window.panels->hint();
+    EXPECT_FALSE(window.panels->preview_handle("way:deck")) << "only the light chosen is turned";
+
+    // A click beside the hull puts none there.
+    window.panels->choose_light("deck");
+    window.frame();
+    window.frame();
+    const auto down = window.panels->preview_handle("way:deck");
+    ASSERT_TRUE(down);
+    window.panels->add_light();
+    window.frame();
+    window.click(deck->x - 150, deck->y);
+    EXPECT_EQ(looks_now(on)["lamps"]["courier"]["lights"].size(), 1u);
+    // Put on the hull, facing away from it. (The deck lamp points down at the hull.)
+    ImVec2 place = *deck;
+    for (float far = 1; looks_now(on)["lamps"]["courier"]["lights"].size() == 1 && far < 3;
+         far += .2f) {
+        place = ImVec2(deck->x + (down->x - deck->x) * far, deck->y + (down->y - deck->y) * far);
+        window.click(place.x, place.y);
+    }
+    window.rest();
+    auto lights = looks_now(on)["lamps"]["courier"]["lights"];
+    ASSERT_EQ(lights.size(), 2u) << window.panels->hint();
+    const auto id = lights[1]["id"].get<std::string>();
+    EXPECT_EQ(window.panels->light_chosen(), id);
+    double length = 0;
+    for (const auto& part : lights[1]["facing"])
+        length += part.get<double>() * part.get<double>();
+    EXPECT_NEAR(length, 1, .03);
+    // Its circle is where it was clicked, but for the little it stands off the hull.
+    const auto put = window.panels->preview_handle("light:" + id);
+    ASSERT_TRUE(put);
+    EXPECT_LT(std::hypot(put->x - place.x, put->y - place.y), 20);
+
+    // Moved along the hull: the place alone changes.
+    window.drag(*put, ImVec2(put->x - 25, put->y + 12));
+    const auto moved = looks_now(on)["lamps"]["courier"]["lights"][1];
+    EXPECT_NE(moved["at"], lights[1]["at"]);
+    EXPECT_EQ(moved["facing"], lights[1]["facing"]);
+    EXPECT_EQ(looks_now(on)["lamps"]["courier"]["lights"][0], lights[0]);
+
+    // Turned by the end of its line, and one undo turns it back.
+    const auto tip = window.panels->preview_handle("way:" + id);
+    ASSERT_TRUE(tip);
+    window.drag(*tip, ImVec2(tip->x + 40, tip->y - 30));
+    const auto turned = looks_now(on)["lamps"]["courier"]["lights"][1];
+    EXPECT_NE(turned["facing"], moved["facing"]);
+    EXPECT_EQ(turned["at"], moved["at"]);
+    window.panels->undo();
+    window.frame();
+    EXPECT_EQ(looks_now(on)["lamps"]["courier"]["lights"][1], moved);
+}
+
+TEST(StudioLights, LookingAtThemChangesNothingAndClipsAreShown) {
+    auto on = lit(fresh("studio_lights_clips"));
+    ASSERT_TRUE(studio::run_command(on, "timeline.new",
+                                    {{"scene", "lamps"}, {"from", "ashgate_hail"}, {"beats", 8}}));
+    for (const nlohmann::ordered_json& clip :
+         {nlohmann::ordered_json{
+              {"at", 0}, {"kind", "light"}, {"body", "courier"}, {"light", "deck"}, {"level", 40}},
+          nlohmann::ordered_json{{"at", 2},
+                                 {"beats", 2},
+                                 {"kind", "light"},
+                                 {"body", "courier"},
+                                 {"light", "deck"},
+                                 {"level", 0},
+                                 {"fade_out", 1}}}) {
+        const auto done = studio::run_command(on, "clip.add", {{"scene", "lamps"}, {"clip", clip}});
+        ASSERT_TRUE(done) << done.error().message;
+    }
+    ASSERT_TRUE(studio::run_command(on, "save", nlohmann::ordered_json::object()));
+    {
+        // (Opened at a light's clip, before anything else of the lighting is looked at.)
+        panels_alone first(on);
+        first.panels->open_scene("lamps");
+        first.panels->select_member("clip:2");
+        first.frame();
+        first.frame();
+    }
+    panels_alone window(on);
+    window.panels->open_scene("lamps");
+    for (const char* what :
+         {"clip:1", "clip:2", "clip:3", "body:courier", "body:buoy", "camera:both"}) {
+        window.panels->select_member(what);
+        window.frame();
+        window.frame();
+    }
+    window.panels->select_member("body:courier");
+    window.frame();
+    window.panels->choose_light("deck");
+    window.frame();
+    window.frame();
+    EXPECT_FALSE(on.pack.unsaved()) << window.panels->hint();
+    // (With no graphics card given, the preview is what a machine without one draws.)
+    EXPECT_EQ(window.panels->lights_drawn(), "no-card");
+}
+
+TEST(StudioLights, ALightHeldAndNotSavedIsInThePreview) {
+    choose_drivers();
+    auto gpu = starspeed::platform::open_gpu();
+    if (!gpu)
+        GTEST_SKIP() << gpu.error().message;
+    auto on = lit(fresh("studio_lights_preview"));
+    const auto drawn = [&](const std::string& way) {
+        auto made = studio::stage::open(on.pack, *gpu, way);
+        EXPECT_TRUE(made) << made.error().message;
+        EXPECT_TRUE((*made)->play("ashgate_hail", R"({"system": 2})"));
+        EXPECT_TRUE((*made)->seek(20));
+        return (*made)->picture()->pixels;
+    };
+    const auto off = drawn("off"), high = drawn("high");
+    EXPECT_NE(off, high) << "the lighting is drawn";
+    ASSERT_TRUE(studio::run_command(
+        on, "light.set",
+        {{"model", "courier"}, {"id", "deck"}, {"values", {{"strength", 200}, {"halo", 40}}}}));
+    EXPECT_TRUE(on.pack.unsaved());
+    EXPECT_NE(drawn("high"), high);
+    EXPECT_EQ(drawn("off"), off);
 }
 
 TEST(StudioTimeline, AClipsWaysArePlayedAsTheGameJudgesAndItsArgumentsAreKnown) {

@@ -3,6 +3,7 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "studio/core/held_game.h"
 
 #include <algorithm>
 

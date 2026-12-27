@@ -143,6 +143,9 @@ int run_window(studio_session& on, const window_options& options) {
         }
         if (!first.empty())
             panels.open_scene(first);
+        if (!options.lights.empty())
+            panels.draw_lights(options.lights);
+        panels.look_around(options.around);
         panels.seek(options.tick);
         panels.select_member(options.select);
         if (!options.talk.empty())

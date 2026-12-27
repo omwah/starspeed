@@ -15,6 +15,9 @@ struct window_options {
     std::int64_t tick = 0; ///< and the moment of it
     std::string select;    ///< what is selected: `camera:<id>` or `body:<id>`, or in a room a
                            ///< thing's id (empty: nothing)
+    std::string lights;    ///< how the preview draws lighting: off, medium, high or no-card
+                           ///< (empty: as the machine can)
+    bool around = false;   ///< the preview looks at the body selected from outside
     std::string talk;      ///< a conversation to open the Talk workspace at (empty: the scenes)
     std::string state;     ///< and a state of it
     std::string room;      ///< the Room workspace is shown, with this room (empty: it is not)

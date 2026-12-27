@@ -201,7 +201,8 @@ void app::read_pack() {
 void app::open_stage() {
     stage_.reset();
     stage_trouble_.clear();
-    auto made = stage::open(on_.pack, gpu_);
+    auto made = stage::open(on_.pack, lights_.way == "no-card" ? nullptr : gpu_,
+                            lights_.way == "no-card" ? std::string() : lights_.way);
     if (made)
         stage_ = std::move(*made);
     else
@@ -230,6 +231,7 @@ void app::read_scene() {
     set_trouble_.clear();
     timeline_ = {};
     timeline_trouble_.clear();
+    lights_.read = false;
     ship_path_ = {}; // (flown again: the pack, or what the scene is given, may be another)
     shown_ = -1;
     set_time_.reset();

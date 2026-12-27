@@ -56,7 +56,8 @@ constexpr std::string_view usage =
     "       starspeed-studio [options] <pack dir> window encounter=NAME [select=player|ship:N]\n"
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
     "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
-    "height=N).\n"
+    "height=N, lights=off, medium, high or no-card, and around=yes, which looks at the body\n"
+    "selected from outside).\n"
     "scale=75, 100, 125, 150, 175 or 200 shows the whole interface at that per cent of its usual\n"
     "size for this run. In the window, View > Interface size and Ctrl plus, Ctrl minus and Ctrl 0\n"
     "change it and keep the choice.\n"
@@ -170,6 +171,11 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.state = value;
         else if (key == "select")
             options.select = value;
+        else if (key == "lights" &&
+                 (value == "off" || value == "medium" || value == "high" || value == "no-card"))
+            options.lights = value;
+        else if (key == "around" && value == "yes")
+            options.around = true;
         else if (key == "language")
             options.language = value;
         else if (key == "shot")

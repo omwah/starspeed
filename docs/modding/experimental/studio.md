@@ -555,6 +555,18 @@ every workspace Ctrl+S saves, Ctrl+Z and Ctrl+Y undo and redo, and F5 reads the 
 conversation changed by something else is noticed and read again; a room is read again with F5. Panels can
 be dragged to dock elsewhere or float in the window, and are found as they were left.
 
+In a pack that asks for [lighting](#lighting), the scene's workspace has it too:
+
+- **Lighting**, above the picture, draws the preview at Off, Medium or High, or as a computer without a graphics card
+  draws it. It is for looking only: nothing in the pack changes.
+- With nothing chosen, the inspector has the scene's strengths. Tick one to give the scene its own, or choose **The
+  whole pack** to set the pack's. In a pack without lighting, **Ask for lighting** is there instead.
+- With a body chosen, the inspector has its model's lights and how much each of its parts shines. The lights are circles
+  over the picture: drag one along the hull, or the square at the end of its line to turn it. **Add a light**, then a
+  click on the hull, puts one there that shines away from it. **Look around it** looks at the body from outside:
+  right-drag to turn, wheel to come nearer.
+- In a timeline scene, right-click a body's effects to turn one of its lights up or down.
+
 **Room** (at the top) shows a room as the game draws it, with its floor (and holes), its things and what hides the
 pilot laid over it. Choose a thing to see its values and the steps a click takes; drag it, the place the pilot stands
 to use it, an entry, or a corner of the floor or of what hides. Add a thing draws a new one with a box; Show what a
@@ -592,7 +604,7 @@ you give it, under what the checker says. The wheelhouse picture is the game's o
 game) starts the game on the encounter, once it is saved. The [body commands](#where-a-systems-bodies-stand) do what
 the views do with the sun and worlds.
 
-There is no free view of a scene's stage and no moving of a scene's things with the mouse.
+There is no free view of a scene's stage, and bodies are moved with the mouse only by the paths of their movements.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
 Mono ([their licences](../../../app/studio/fonts/README.md)).
 

@@ -20,6 +20,7 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/scene3d/scene3d_track.h"
 #include "settings/settings.h"
+#include "studio/core/held_game.h"
 #include "studio/window/strings.h"
 #include "vfs/vfs.h"
 
@@ -88,7 +89,8 @@ struct stage::state {
             fs::remove_all(own, ignored);
     }
 
-    core::result<void> load(const project& pack, std::shared_ptr<render::gpu_surface> gpu);
+    core::result<void> load(const project& pack, std::shared_ptr<render::gpu_surface> gpu,
+                            const std::string& lights);
     core::result<void> start();
     void sound_a_tick();
 };
@@ -121,6 +123,36 @@ stage_point units_of(std::int64_t x, std::int64_t y, std::int64_t z) {
             static_cast<double>(z) / 256};
 }
 
+/// The eye of a viewpoint outside the scene's cameras.
+games::combat::wide::free_eye eye_of(const stage_viewpoint& from_point) {
+    namespace wide = games::combat::wide;
+    const auto from = fine_units(from_point.eye), to = fine_units(from_point.aim);
+    const auto way = games::scene3d::facing_toward(from, to);
+    wide::free_eye eye;
+    eye.viewer = 0;
+    eye.at = {static_cast<std::int32_t>(from.x), static_cast<std::int32_t>(from.y),
+              static_cast<std::int32_t>(from.z)};
+    if (way)
+        eye.facing = wide::from_angles((*way)[0], (*way)[1], 0);
+    return eye;
+}
+
+/// What stands at `at` and faces `facing`, in whole units.
+stage_frame frame_of(const games::scene3d::vec64& at, const games::combat::wide::mat& facing) {
+    stage_frame out;
+    out.origin = units_of(at.x, at.y, at.z);
+    constexpr std::int64_t reach = 4096 * 256;
+    const auto axis = [&](games::scene3d::vec64 offset) {
+        const auto to = games::scene3d::in_axes_of(at, facing, offset);
+        const stage_point p = units_of(to.x - at.x, to.y - at.y, to.z - at.z);
+        return stage_point{p[0] / 4096, p[1] / 4096, p[2] / 4096};
+    };
+    out.right = axis({reach, 0, 0});
+    out.ahead = axis({0, reach, 0});
+    out.up = axis({0, 0, reach});
+    return out;
+}
+
 } // namespace
 
 void stage::state::apply_viewpoint() {
@@ -131,21 +163,11 @@ void stage::state::apply_viewpoint() {
         scene->scene().look_from(std::nullopt, 0);
         return;
     }
-    namespace s3 = games::scene3d;
-    namespace wide = games::combat::wide;
-    const auto from = fine_units(outside->eye), to = fine_units(outside->aim);
-    const auto way = s3::facing_toward(from, to);
-    wide::free_eye eye;
-    eye.viewer = 0;
-    eye.at = {static_cast<std::int32_t>(from.x), static_cast<std::int32_t>(from.y),
-              static_cast<std::int32_t>(from.z)};
-    if (way)
-        eye.facing = wide::from_angles((*way)[0], (*way)[1], 0);
-    scene->scene().look_from(eye, outside->fov);
+    scene->scene().look_from(eye_of(*outside), outside->fov);
 }
 
-core::result<void> stage::state::load(const project& pack,
-                                      std::shared_ptr<render::gpu_surface> gpu) {
+core::result<void> stage::state::load(const project& pack, std::shared_ptr<render::gpu_surface> gpu,
+                                      const std::string& lights) {
     std::random_device random;
     std::error_code error;
     for (int tries = 0; tries < 64 && own.empty(); ++tries) {
@@ -161,11 +183,11 @@ core::result<void> stage::state::load(const project& pack,
     if (!source)
         return std::unexpected(source.error());
     files.mount("game", std::move(*source));
-    // (The set files and scripts as the project has them, over the pack's own: so changes not yet
-    // saved are seen. Nothing else is ever changed by the studio.)
+    // (The set files, scripts and data files as the project has them, over the pack's own: so
+    // changes not yet saved are seen. Nothing else is ever changed by the studio.)
     auto held = std::make_unique<vfs::memory_source>();
     for (const auto& path : pack.files()) {
-        if (!(path.ends_with(".lua") ||
+        if (!(path.ends_with(".lua") || is_data_file(path) ||
               (path.ends_with(".json") &&
                (path.starts_with("scenes/3d/") || path.starts_with("rooms/") ||
                 path.starts_with("dialog/") || path.starts_with("words/")))))
@@ -222,6 +244,10 @@ core::result<void> stage::state::load(const project& pack,
     settings::settings prefs;
     prefs.video.renderer =
         gpu ? settings::renderer_choice::gpu : settings::renderer_choice::software;
+    prefs.video.lights = lights == "off"      ? settings::lights_choice::off
+                         : lights == "medium" ? settings::lights_choice::medium
+                         : lights == "high"   ? settings::lights_choice::high
+                                              : settings::lights_choice::automatic;
     preferences = std::make_shared<games::preferences>(prefs, fs::path());
     engine->use_services(host->services());
     engine->use_events(host->events());
@@ -295,9 +321,10 @@ stage::stage(std::unique_ptr<state> held) : state_(std::move(held)) {}
 stage::~stage() = default;
 
 core::result<std::unique_ptr<stage>> stage::open(const project& pack,
-                                                 std::shared_ptr<render::gpu_surface> gpu) {
+                                                 std::shared_ptr<render::gpu_surface> gpu,
+                                                 const std::string& lights) {
     auto held = std::make_unique<state>();
-    if (auto ok = held->load(pack, std::move(gpu)); !ok)
+    if (auto ok = held->load(pack, std::move(gpu), lights); !ok)
         return std::unexpected(ok.error());
     return std::unique_ptr<stage>(new stage(std::move(held)));
 }
@@ -390,19 +417,7 @@ std::optional<stage_frame> stage::body(const std::string& id) {
     const int slot = bodies.slot_of(id);
     if (slot < 0)
         return std::nullopt;
-    const auto at = bodies.at(slot);
-    stage_frame out;
-    out.origin = units_of(at.x, at.y, at.z);
-    constexpr std::int64_t reach = 4096 * 256;
-    const auto axis = [&](games::scene3d::vec64 offset) {
-        const auto to = games::scene3d::in_axes_of(at, bodies.facing(slot), offset);
-        const stage_point p = units_of(to.x - at.x, to.y - at.y, to.z - at.z);
-        return stage_point{p[0] / 4096, p[1] / 4096, p[2] / 4096};
-    };
-    out.right = axis({reach, 0, 0});
-    out.ahead = axis({0, reach, 0});
-    out.up = axis({0, 0, reach});
-    return out;
+    return frame_of(bodies.at(slot), bodies.facing(slot));
 }
 
 std::optional<stage_point> stage::where(const std::string& place) {
@@ -424,6 +439,14 @@ std::optional<std::array<double, 2>> stage::on_picture(const stage_point& at) {
     if (!scene || state_->ended)
         return std::nullopt;
     return scene->on_picture(whole_units(at));
+}
+
+std::optional<stage_frame> stage::eye() {
+    auto* const scene = state_->shown_scene();
+    if (!scene || state_->ended)
+        return std::nullopt;
+    const auto from = state_->outside ? eye_of(*state_->outside) : scene->scene().own_eye();
+    return frame_of({from.at.x, from.at.y, from.at.z}, from.facing);
 }
 
 std::optional<stage_point> stage::own_eye() {

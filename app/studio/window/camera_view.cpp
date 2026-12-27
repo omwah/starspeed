@@ -69,6 +69,8 @@ const json* app::movement_of_clip(const json& clip) const {
 }
 
 void app::aim_preview() {
+    if (aim_at_lights())
+        return;
     const json* const clip = path_view_.on && !playing_ ? path_shown() : nullptr;
     const json* const movement = clip ? movement_of_clip(*clip) : nullptr;
     const auto model = movement ? movement_path(*clip, *movement) : std::nullopt;

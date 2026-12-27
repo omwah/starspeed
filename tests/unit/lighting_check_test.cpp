@@ -95,7 +95,9 @@ TEST(lighting_check, a_scenes_own_strengths_need_the_packs_lighting) {
         std::ofstream(set, std::ios::binary) << now;
         return check_pack(pack);
     };
-    EXPECT_FALSE(has(told(R"({"shade": 140, "sun_from": [0, -5, 9]})"), "ashgate_hail.json"));
+    // (Not a warning either.)
+    for (const auto& one : told(R"({"shade": 140, "sun_from": [0, -5, 9]})"))
+        EXPECT_EQ(format(one).find("ashgate_hail.json"), std::string::npos) << format(one);
     EXPECT_TRUE(has(told(R"({"shade": 201})"), "ashgate_hail.json"));
     EXPECT_TRUE(has(told(R"({"gloom": 1})"), "gloom"));
     EXPECT_TRUE(has(told(R"({"sun_from": [0, 0, 0]})"), "not all zero"));

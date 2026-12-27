@@ -54,9 +54,11 @@ struct stage_viewpoint {
 /// The game, loaded once for a pack as it is (changes held and not saved included).
 class stage {
 public:
-    /// `gpu` draws the pictures (null: software).
+    /// `gpu` draws the pictures (null: software), with the lighting at `lights`: off, medium or
+    /// high (empty: as the game chooses).
     static core::result<std::unique_ptr<stage>> open(const project& pack,
-                                                     std::shared_ptr<render::gpu_surface> gpu);
+                                                     std::shared_ptr<render::gpu_surface> gpu,
+                                                     const std::string& lights = {});
     ~stage();
     stage(const stage&) = delete;
     stage& operator=(const stage&) = delete;
@@ -103,6 +105,8 @@ public:
     /// Where a place falls in the last picture, as shares of its width and height (none: behind
     /// the eye, or no scene is shown).
     std::optional<std::array<double, 2>> on_picture(const stage_point& at);
+    /// Where the pictures are drawn from, and the way it looks (none: no scene is shown).
+    std::optional<stage_frame> eye();
     /// Where the scene's own camera is at the tick reached.
     std::optional<stage_point> own_eye();
 

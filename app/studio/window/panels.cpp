@@ -591,10 +591,13 @@ void app::preview() {
                                    : "preview.outside")
                                 .c_str(),
                             &path_view_.on);
+        } else if (lights_shown()) {
+            ImGui::Checkbox(tr("lights.around").c_str(), &lights_.around);
         } else {
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
                                tr("preview.own_cameras").c_str());
         }
+        lights_choice();
         // (The ways a timeline scene says it is played can be picked beside the field.)
         const json ways =
             model_.is_null() ? json::array() : model_.value("walk_args", json::array());
@@ -668,7 +671,9 @@ void app::preview() {
             ImVec2(cursor.x + (room.x - size.x) / 2, cursor.y + (room.y - size.y) / 2));
         const ImVec2 at = ImGui::GetCursorScreenPos();
         ImGui::Image(reinterpret_cast<ImTextureID>(picture_.held), size);
-        if (stage_ && stage_->looking_from())
+        if (stage_ && lights_shown())
+            lights_over_preview(at, size);
+        else if (stage_ && stage_->looking_from())
             camera_over_preview(at, size);
     }
     ImGui::End();
@@ -791,6 +796,8 @@ void app::inspector() {
                 field(field, key, value, at + "/" + key);
         ImGui::Dummy(px(0, 6));
         dim(tr("inspector.held"));
+        if (!camera && !wrote)
+            lights_inspector();
     } else if (chosen_.what == selection::kind::call && chosen_.track < timeline_.tracks.size() &&
                chosen_.item < timeline_.tracks[chosen_.track].items.size()) {
         const auto& track = timeline_.tracks[chosen_.track];
@@ -854,11 +861,13 @@ void app::inspector() {
         dim(file);
         if (set_.is_object()) {
             for (const auto& [key, value] : set_.items())
-                if (key != "bodies" && key != "cameras" && key != "format")
+                if (key != "bodies" && key != "cameras" && key != "format" && key != "light")
                     field(field, key, value, key);
         } else {
             dim(set_trouble_.empty() ? tr("inspector.no_set") : set_trouble_);
         }
+        if (set_.is_object() && !wrote)
+            strengths_inspector();
     }
     ImGui::End();
     if (wrote) {

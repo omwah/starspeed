@@ -4,15 +4,17 @@
 
 #include "engine/render/sun.h"
 #include "games/common/supply/lighting.h"
-#include "studio/core/held_game.h"
 #include "studio/core/project.h"
 
 #include <array>
 #include <cstddef>
+#include <map>
 #include <string>
 #include <vector>
 
 namespace starspeed::studio {
+
+struct held_game;
 
 inline constexpr const char* looks_file = "content/model_looks.json";
 inline constexpr const char* lighting_file = "content/lighting.json";
