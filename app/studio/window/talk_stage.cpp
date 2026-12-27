@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <fstream>
+#include <memory>
 #include <string>
 
 namespace starspeed::studio {
@@ -78,6 +79,26 @@ core::result<talk_shown> show_talk(stage& on, const project& pack,
     }
     out.caption = screen->caption_page();
     return out;
+}
+
+core::result<std::string> try_talk(stage& on, const std::string& name, const std::string& given) {
+    // (The stage keeps what makes its screen: nothing here is referred to.)
+    const auto state = std::make_shared<std::string>();
+    const auto shown = on.show([name, given, state](games::common::campaign& engine)
+                                   -> core::result<std::unique_ptr<games::ui::screen>> {
+        std::string why;
+        auto made = engine.try_talk(name, given, why);
+        if (!made)
+            return core::fail(core::errc::invalid, why);
+        if (const auto* const talk =
+                dynamic_cast<const games::screens::conversation_screen*>(made.get()))
+            if (const auto* const at = talk->runner().current())
+                *state = at->id;
+        return made;
+    });
+    if (!shown)
+        return std::unexpected(shown.error());
+    return *state;
 }
 
 core::result<void> draw_talk(const project& pack, const talk::picture_request& what,

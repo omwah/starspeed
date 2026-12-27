@@ -7,6 +7,7 @@
 #include "studio/core/commands.h"
 #include "studio/core/preview.h"
 #include "studio/core/resources.h"
+#include "studio/core/run_program.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
@@ -18,6 +19,7 @@
 #include "studio/window/room_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
+#include "studio/window/talk_view.h"
 #include "studio/window/theme.h"
 #include "studio/window/timeline.h"
 #include "temp_root.h"
@@ -38,6 +40,7 @@
 #include <regex>
 #include <set>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <vector>
 
@@ -1442,6 +1445,152 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
             settle(window);
             EXPECT_EQ(cut_off(), "") << "encounter";
         }
+    }
+}
+
+/// A session on a fresh copy of a pack of the repository, which starts `game`.
+studio::studio_session on_pack(const fs::path& work, const std::string& pack,
+                               const fs::path& game) {
+    fs::copy(source / pack, work / "pack", fs::copy_options::recursive);
+    auto made = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    return {std::move(*made), game, "test"};
+}
+
+std::vector<std::string> talks_of(studio::studio_session& on) {
+    std::vector<std::string> out;
+    const auto found = studio::run_command(on, "talk.list", json::object());
+    EXPECT_TRUE(found) << found.error().message;
+    if (found)
+        for (const auto& one : (*found)["talks"])
+            out.push_back(one["talk"].get<std::string>());
+    return out;
+}
+
+TEST(StudioTalkPlay, TheButtonIsThereForEveryShippedConversationAtEverySize) {
+    int number = 0;
+    for (const char* pack : {"games/long_ebb", "packs/examples/small-trade",
+                             "packs/examples/small-rooms", "packs/examples/small-flight"}) {
+        SCOPED_TRACE(pack);
+        auto on =
+            on_pack(fresh("studio_talk_play" + std::to_string(number++)), pack, STARSPEED_LAUNCHER);
+        const auto talks = talks_of(on);
+        EXPECT_FALSE(talks.empty());
+        for (const auto& [width, height] : {std::pair{1280, 720}, std::pair{1920, 1080}}) {
+            panels_alone window(on, width, height);
+            for (const auto& talk : talks) {
+                window.panels->show_talk(talk);
+                settle(window);
+                EXPECT_EQ(window.panels->why_not_played(), "") << talk;
+            }
+            for (const int size : {75, 100, 150, 200}) {
+                window.panels->choose_size(size);
+                settle(window);
+                const auto& [from, to] = window.panels->play_button();
+                EXPECT_GE(from.x, 0) << width << " at " << size;
+                EXPECT_LE(to.x, static_cast<float>(width)) << width << " at " << size;
+                EXPECT_LE(to.y, static_cast<float>(height) / 2) << width << " at " << size;
+                EXPECT_GT(to.x - from.x, 40) << width << " at " << size;
+            }
+        }
+    }
+}
+
+#ifndef _WIN32
+TEST(StudioTalkPlay, APressStartsTheGameInTheConversationAndAReasonIsShownWhereItCannot) {
+    // (In the game's place, a script that writes down what it is started with.)
+    const auto work = fresh("studio_talk_press");
+    const auto told = work / "told";
+    const auto game = work / "game";
+    std::ofstream(game) << "#!/bin/sh\nprintf '%s\\n' \"$@\" > '" << told.string() << ".part'\nmv '"
+                        << told.string() << ".part' '" << told.string() << "'\n";
+    fs::permissions(game, fs::perms::owner_all);
+    auto on = on_pack(work, "packs/examples/small-trade", game);
+    panels_alone window(on);
+    window.panels->show_talk("wickers");
+    settle(window);
+    const auto press_it = [&] {
+        const auto& [from, to] = window.panels->play_button();
+        window.click((from.x + to.x) / 2, (from.y + to.y) / 2);
+    };
+    press_it();
+    for (int i = 0; i < 500 && !fs::exists(told); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    EXPECT_EQ(bytes_of(told), "--data\n" + on.pack.dir().string() + "\n--talk\nwickers\n");
+    fs::remove(told);
+
+    // Changes held are saved first, and the button says so.
+    ASSERT_TRUE(window.panels->run("talk.set_words",
+                                   {{"talk", "wickers"}, {"state", "hub"}, {"text", "Well met."}}))
+        << window.panels->hint();
+    settle(window);
+    EXPECT_NE(window.panels->why_not_played().find("Save first"), std::string::npos);
+    press_it();
+    EXPECT_FALSE(fs::exists(told));
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(window.panels->why_not_played(), "");
+
+    // A conversation another takes the place of is not in the game, which its button says.
+    const auto index = work / "pack/dialog/conversations.json";
+    auto lines = json::parse(bytes_of(index));
+    auto second = lines[0];
+    second["graph"] = lines[1]["graph"];
+    second["species"] = lines[0]["species"];
+    const auto hidden = lines[0]["graph"].get<std::string>();
+    lines[1] = second;
+    std::ofstream(index) << lines.dump(1);
+    window.panels->reload();
+    window.panels->show_talk(hidden);
+    settle(window);
+    EXPECT_NE(window.panels->why_not_played().find("no conversation named '" + hidden + "'"),
+              std::string::npos)
+        << window.panels->why_not_played();
+}
+#endif
+
+TEST(StudioTalkPlay, TheGameHoldsAConversationByItsOption) {
+    const auto work = fresh("studio_talk_option");
+    const auto shot = work / "talk.png";
+    const auto pack = source / "packs/examples/small-trade";
+    const auto run = [&](std::vector<std::string> more) {
+        std::vector<std::string> args{"--data", pack.string(), "--save-dir", work.string(),
+                                      "--talk"};
+        args.insert(args.end(), more.begin(), more.end());
+        return studio::run_program(STARSPEED_LAUNCHER, args, work / "printed.txt",
+                                   std::chrono::seconds(120));
+    };
+    const auto good =
+        run({"wickers", "--args", R"({"species.3.met": 1})", "--shot", shot.string()});
+    ASSERT_TRUE(good) << good.error().message;
+    EXPECT_EQ(good->status, 0) << good->printed;
+    EXPECT_TRUE(fs::exists(shot));
+    const auto bad = run({"nobody", "--shot", shot.string()});
+    ASSERT_TRUE(bad) << bad.error().message;
+    EXPECT_NE(bad->status, 0);
+    EXPECT_NE(bad->printed.find("Its conversations are: "), std::string::npos) << bad->printed;
+}
+
+TEST(StudioTalkPlay, IsPicturedForApproval) {
+    const char* const folder = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!folder)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    auto on = on_pack(fresh("studio_talk_stills"), "games/long_ebb", STARSPEED_LAUNCHER);
+    for (const auto& [width, height] : {std::pair{1600, 900}, std::pair{1280, 720}}) {
+        panels_alone window(on, width, height);
+        window.paint();
+        window.panels->show_talk("orrow");
+        settle(window);
+        const std::string name = std::to_string(width);
+        window.save(fs::path(folder) / ("talk_" + name + ".png"));
+        ASSERT_TRUE(window.panels->run(
+            "talk.set_words", {{"talk", "orrow"}, {"state", "hall"}, {"text", "Well met."}}))
+            << window.panels->hint();
+        const auto& [from, to] = window.panels->play_button();
+        ImGui::GetIO().AddMousePosEvent((from.x + to.x) / 2, (from.y + to.y) / 2);
+        settle(window);
+        window.save(fs::path(folder) / ("talk_unsaved_" + name + ".png"));
+        window.panels->undo();
     }
 }
 

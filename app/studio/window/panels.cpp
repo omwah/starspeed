@@ -315,12 +315,8 @@ void app::menu_and_transport() {
         ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
     ImGui::SameLine(0, px(8));
-    const bool nothing = space_ == workspace::talk   ? true
-                         : space_ == workspace::room ? room_->room().empty()
-                         : space_ == workspace::encounter
-                             ? encounters_->encounter().empty() || !encounters_->system().empty()
-                             : scene_.empty();
-    ImGui::BeginDisabled(unsaved || nothing);
+    const std::string not_played = why_not_played();
+    ImGui::BeginDisabled(!not_played.empty());
     ImGui::PushStyleColor(ImGuiCol_Button, colour::cream);
     ImGui::PushStyleColor(ImGuiCol_Text, colour::back);
     if (ImGui::Button(tr("button.play_in_game").c_str(), ImVec2(0, h - px(2)))) {
@@ -328,11 +324,21 @@ void app::menu_and_transport() {
             room_->play_in_game();
         else if (space_ == workspace::encounter)
             encounters_->try_it();
+        else if (space_ == workspace::talk)
+            talk_->play_in_game();
         else
             play_in_game();
     }
     ImGui::PopStyleColor(2);
     ImGui::EndDisabled();
+    play_button_ = {ImGui::GetItemRectMin(), ImGui::GetItemRectMax()};
+    if (!not_played.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(px(360));
+        ImGui::TextUnformatted(not_played.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
     if (space_ == workspace::scene) {
         // (A video is of the scene as it is here, changes not yet saved included.)
         ImGui::SameLine(0, px(8));
@@ -345,6 +351,29 @@ void app::menu_and_transport() {
         std::max(px(top_height), ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y +
                                      ImGui::GetStyle().WindowPadding.y);
     ImGui::End();
+}
+
+std::string app::why_not_played() const {
+    switch (space_) {
+    case workspace::talk:
+        if (talk_->name().empty() || !talk_->why_not_played().empty())
+            return talk_->why_not_played();
+        break;
+    case workspace::room:
+        if (room_->room().empty())
+            return tr("play.no_room");
+        break;
+    case workspace::encounter:
+        if (!encounters_->system().empty())
+            return tr("play.a_system");
+        if (encounters_->encounter().empty())
+            return tr("play.no_encounter");
+        break;
+    default:
+        if (scene_.empty())
+            return tr("play.no_scene");
+    }
+    return on_.pack.unsaved() ? tr("play.save_first") : std::string();
 }
 
 void app::hint_bar() {

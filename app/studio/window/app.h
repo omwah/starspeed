@@ -235,6 +235,10 @@ public:
     void changed();
     void play_or_pause();
     void play_in_game();
+    /// Why Play in the game cannot be pressed now, in a sentence (empty: it can).
+    std::string why_not_played() const;
+    /// The corners of its button, as last drawn.
+    const std::array<ImVec2, 2>& play_button() const { return play_button_; }
     /// Opens the box that makes a video of the scene shown.
     void make_video();
     /// Shows the Talk workspace, at a conversation and a state of it if named.
@@ -429,6 +433,7 @@ private:
     bool open_ = true, asking_ = false, reset_layout_ = false, first_frame_ = true;
     int size_ = 100, wanted_size_ = 100, display_size_ = 100;
     std::filesystem::path size_kept_in_;
+    std::array<ImVec2, 2> play_button_{};    ///< the corners of Play in the game, once drawn
     float top_height_ = 0, hint_height_ = 0; ///< as they were last drawn (0: not drawn yet)
     std::array<ImGuiID, 4> dock_spaces_{};   ///< the workspaces' dockspaces, once drawn
 };

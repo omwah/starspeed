@@ -168,6 +168,7 @@ struct options {
     std::string room;                        // --room NAME: enter the room a script registered
     std::string room_entry;                  // --entry NAME: by this entry of its set file
     std::string encounter;                   // --encounter NAME: try the pack's encounter
+    std::string talk;                        // --talk NAME: try the conversation
     std::vector<std::pair<int, int>> clicks; // --clicks "x,y;...": clicks in the room's units
     // --benchmark and its own options (benchmark_command.h)
     launcher::benchmark_options benchmark;
@@ -258,6 +259,12 @@ int usage() {
         "[--keys ...]]\n"
         "                 (try the pack's encounter encounters/NAME.json in a new game, whatever "
         "its conditions, chance and count say; nothing of the game is saved)\n"
+        "       starspeed --data <game-dir> --talk NAME [--args JSON] [--shot FILE.png "
+        "[--shot-tick "
+        "N] [--keys ...]]\n"
+        "                 (hold the conversation whose graph is NAME in a new game, with the "
+        "variables of --args, for example --args '{\"species.2.met\": 1}'; nothing of the game is "
+        "saved)\n"
         "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
         "[--shot FILE.png]   (headless)\n"
         "       starspeed --data <game-dir> --replay FILE --film [--camera FILE]\n"
@@ -505,6 +512,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.room = v;
         else if (a == "--encounter" && (v = value()))
             o.encounter = v;
+        else if (a == "--talk" && (v = value()))
+            o.talk = v;
         else if (a == "--entry" && (v = value()))
             o.room_entry = v;
         else if (a == "--clicks" && (v = value())) {
@@ -640,10 +649,13 @@ bool parse_args(int argc, char** argv, options& o) {
         return false;
     }
     if (!alone &&
-        (!o.scene3d_args.empty() || (o.scene3d_ticks && !replay_video) ||
-         (o.shot_tick && o.encounter.empty() && !replay_video) || o.log || o.scene3d_answers))
+        ((!o.scene3d_args.empty() && o.talk.empty()) || (o.scene3d_ticks && !replay_video) ||
+         (o.shot_tick && o.encounter.empty() && o.talk.empty() && !replay_video) || o.log ||
+         o.scene3d_answers))
         return false;
-    if (!o.encounter.empty() &&
+    if (!o.encounter.empty() && !o.talk.empty())
+        return false;
+    if ((!o.encounter.empty() || !o.talk.empty()) &&
         (alone || o.walk || !o.replay.empty() || !o.record.empty() || o.ending ||
          !o.import_sav.empty() || o.fight_species != 0))
         return false;
@@ -766,9 +778,9 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
 }
 
 int run_headless(games::session& session, const options& o) {
-    // (An encounter is drawn once its cockpit has come out of the drive.)
-    if (!o.encounter.empty())
-        for (long long tick = 0; tick < o.shot_tick.value_or(140); ++tick)
+    // (An encounter is drawn once its cockpit has come out of the drive, a talk once it is up.)
+    if (!o.encounter.empty() || !o.talk.empty())
+        for (long long tick = 0; tick < o.shot_tick.value_or(o.talk.empty() ? 140 : 40); ++tick)
             if (!session.tick() || session.screens().empty())
                 break;
     for (const auto& key : o.keys)
@@ -1542,6 +1554,24 @@ int launch(int argc, char** argv) {
         }
         screens->clear();
         screens->push_back(std::move(met));
+    }
+    if (!o.talk.empty()) {
+        // A conversation of the pack, in a new game that is thrown away: the program ends as the
+        // talk does.
+        if (!engine) {
+            std::fprintf(stderr, "talk: this copy of the game cannot run a campaign: %s\n",
+                         (*host)->why_no_campaign().c_str());
+            return 1;
+        }
+        std::string why;
+        auto talk = engine->try_talk(o.talk, o.scene3d_args, why);
+        (*host)->requests()->drop_openings();
+        if (!talk) {
+            std::fprintf(stderr, "%s\n", why.c_str());
+            return 1;
+        }
+        screens->clear();
+        screens->push_back(std::move(talk));
     }
     if (o.ui_test) {
         // The page that shows the controls, alone: the program ends as it is left.

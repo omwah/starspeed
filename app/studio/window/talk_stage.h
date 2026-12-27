@@ -8,6 +8,7 @@
 #include "studio/window/stage.h"
 
 #include <filesystem>
+#include <string>
 
 namespace starspeed::studio {
 
@@ -20,6 +21,10 @@ struct talk_shown {
 /// Shows `what` on `on`, which was opened with the project that holds the conversation.
 core::result<talk_shown> show_talk(stage& on, const project& pack,
                                    const talk::picture_request& what);
+
+/// Opens the conversation `name` on `on` as Play in the game has it opened, with the variables
+/// `given` (a JSON object, or empty). The state it opens at, or why the game would not open it.
+core::result<std::string> try_talk(stage& on, const std::string& name, const std::string& given);
 
 /// Draws `what` into the .png file `out`, in software.
 core::result<void> draw_talk(const project& pack, const talk::picture_request& what,

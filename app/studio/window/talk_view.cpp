@@ -18,6 +18,10 @@ namespace fs = std::filesystem;
 
 namespace {
 
+std::string utf8(const fs::path& path) {
+    const auto text = path.u8string();
+    return {text.begin(), text.end()};
+}
 
 ImVec4 ink(ImU32 colour) {
     return ImGui::ColorConvertU32ToFloat4(colour);
@@ -131,6 +135,8 @@ void talk_view::reload() {
     boxes_.clear();
     stage_.reset();
     stage_trouble_.clear();
+    unplayable_.clear();
+    judged_.reset();
     picture_stale_ = true;
     graph_time_.reset();
     words_time_.reset();
@@ -448,10 +454,19 @@ void talk_view::refresh_picture() {
     if (!stage_) {
         auto made = stage::open(app_.on_.pack, app_.gpu_);
         if (!made) {
-            stage_trouble_ = made.error().message;
+            stage_trouble_ = unplayable_ = made.error().message;
             return;
         }
         stage_ = std::move(*made);
+    }
+    // (Whether the game would open the talk is asked of the game itself, as Play in the game has
+    // it opened, once for the values set.)
+    if (const auto set = given(); judged_ != set) {
+        judged_ = set;
+        unplayable_.clear();
+        const auto opened = try_talk(*stage_, name_, set);
+        if (!opened)
+            unplayable_ = opened.error().message;
     }
     const auto done = show_talk(*stage_, app_.on_.pack, {talk_->at, state_, values(), caption_});
     if (!done) {
@@ -461,6 +476,35 @@ void talk_view::refresh_picture() {
     showing_ = *done;
     if (const auto* const picture = stage_->picture())
         app_.upload(picture_, *picture);
+}
+
+std::string talk_view::given() const {
+    const json set = values();
+    return set.empty() ? std::string() : set.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
+const std::string& talk_view::why_not_played() const {
+    if (!talk_)
+        return talks_.empty() ? tr("talk.none") : trouble_;
+    return unplayable_;
+}
+
+void talk_view::play_in_game() {
+    if (!why_not_played().empty())
+        return;
+    const auto data = utf8(app_.on_.pack.dir());
+    const auto game = utf8(app_.on_.game);
+    const auto set = given();
+    std::vector<const char*> args{game.c_str(), "--data", data.c_str(), "--talk", name_.c_str()};
+    if (!set.empty())
+        args.insert(args.end(), {"--args", set.c_str()});
+    args.push_back(nullptr);
+    if (SDL_Process* const run_it = SDL_CreateProcess(args.data(), false)) {
+        SDL_DestroyProcess(run_it); // (it goes on by itself)
+        app_.say(tr("talk.game_started", {talk_->speaker}));
+    } else {
+        app_.tell(tr("hint.game_not_started", {SDL_GetError()}));
+    }
 }
 
 void talk_view::preview() {

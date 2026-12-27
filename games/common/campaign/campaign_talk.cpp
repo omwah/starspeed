@@ -256,13 +256,21 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         ships().player_model()->panels_broken();
     // Hyperspeed's talks read and change what the ship carries (its tank, hold, spares and pods) as variables.
     auto mirror = std::make_shared<ship_mirror>();
-    const auto exchange = [this, mirror, player](bool after) {
+    const auto exchange = [this, mirror, player, tried = tried_talk_](bool after) {
         if (after) {
             apply_system_changes(world_, world_.get<variables>(player).values);
         } else {
-            // (What the game's own conversations read of the ship is made afresh.)
+            // (What the game's own conversations read of the ship is made afresh; in a talk that is
+            // tried, what was given for it stays as the talk has it.)
+            auto& values = world_.get<variables>(player).values;
+            std::map<std::string, std::int64_t> kept;
+            if (tried)
+                for (const auto& given : tried->values)
+                    kept[given.first] = values[given.first];
             auto seen = view();
-            talk_service().refresh(seen, world_.get<variables>(player).values);
+            talk_service().refresh(seen, values);
+            for (const auto& [name, value] : kept)
+                values[name] = value;
         }
         if (!data().program.talks_carry_ship_stores)
             return;
@@ -312,6 +320,17 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         if (after)
             tell_compared("talk");
     };
+    // (In a talk that is tried, what was given holds over what the game says, until it has opened.)
+    const auto give_tried = [this, player] {
+        if (!tried_talk_)
+            return;
+        auto& held = world_.get<variables>(player);
+        for (const auto& [name, value] : tried_talk_->values)
+            held.values[name] = value;
+        for (const auto& [name, value] : tried_talk_->texts)
+            held.texts[name] = value;
+    };
+    give_tried();
     sync(false);
     const auto name = screens::species_name(strings_, species);
     const auto at = world_.get<location>(player).system;
@@ -345,12 +364,13 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     talks_part().scenes_over.clear();
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values, name,
-        told([this, species, sync, between_ships](const std::string& action,
-                                                  std::map<std::string, std::int64_t>& vars) {
+        told([this, species, sync, between_ships,
+              give_tried](const std::string& action, std::map<std::string, std::int64_t>& vars) {
             // (A room its action enters is never saved in where the talk is between ships.)
             const bool before = std::exchange(talk_between_ships_, between_ships);
             auto made = talk_action(species, action, vars, sync);
             talk_between_ships_ = before;
+            give_tried();
             return made;
         }),
         &world_.get<variables>(player).texts);
@@ -525,6 +545,94 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         talk->set_translator(std::move(*translator), terrain);
     }
     return talk;
+}
+
+std::unique_ptr<ui::screen> campaign::try_talk(const std::string& name, const std::string& given,
+                                               std::string& why) {
+    if (!has_subsystem(subsystem_names::talks)) {
+        why = "This game has no conversations, so '" + name + "' cannot be tried.";
+        return nullptr;
+    }
+    auto tried = std::make_shared<variables>();
+    if (!given.empty()) {
+        const auto read = nlohmann::json::parse(given, nullptr, false);
+        bool good = read.is_object();
+        if (good)
+            for (const auto& [key, value] : read.items()) {
+                if (value.is_number_integer())
+                    tried->values[key] = value.get<std::int64_t>();
+                else if (value.is_string())
+                    tried->texts[key] = value.get<std::string>();
+                else
+                    good = false;
+            }
+        if (!good) {
+            why = "The values to try the conversation '" + name +
+                  "' with are not read. Give a JSON object of variables, each a whole number or a "
+                  "text, for example {\"species.2.met\": 1}.";
+            return nullptr;
+        }
+    }
+    const auto& graphs = talks_part().talk_graph;
+    const auto found =
+        std::ranges::find_if(graphs, [&](const auto& one) { return one.second == name; });
+    if (found == graphs.end()) {
+        std::string known;
+        for (const auto& one : graphs)
+            known += (known.empty() ? "" : ", ") + one.second;
+        why = "This game has no conversation named '" + name + "'. " +
+              (known.empty() ? "It has no conversations."
+                             : "Its conversations are: " + known +
+                                   ". One is left out where its words file is missing, or where a "
+                                   "later line of the list is for the same people in the same "
+                                   "cluster.");
+        return nullptr;
+    }
+    const int cluster = found->first / 100, species = found->first % 100;
+    if (!content_->has_cluster(cluster)) {
+        why = "The conversation '" + name + "' is for cluster " + std::to_string(cluster) +
+              ", which this game does not have. Give it a cluster of the game in the list of "
+              "conversations, for example \"cluster\": 1.";
+        return nullptr;
+    }
+    static_cast<void>(start_new_game(cluster));
+    throwaway_ = true;
+    // At the people's home, else at another system of theirs, else where a new game starts.
+    entt::entity there = entt::null;
+    int kind = 1;
+    for (const auto [e, info] : world_.view<const star_system_info>().each()) {
+        if (info.species != species)
+            continue;
+        const bool home = info.kind == 2;
+        if (there == entt::null || (home && kind != 2)) {
+            there = e;
+            kind = home ? 2 : 1;
+        }
+    }
+    const auto player = ensure_player(world_);
+    if (auto* const at = world_.try_get<location>(player); at && there != entt::null) {
+        at->system = there;
+        travelling().ship_adrift() = false;
+        const auto& info = world_.get<star_system_info>(there);
+        travelling().space_position() = {info.x, info.y, info.z};
+    }
+    tried_talk_ = std::move(tried);
+    auto made = make_conversation(species, kind, false);
+    tried_talk_.reset();
+    const auto* const talk = dynamic_cast<const screens::conversation_screen*>(made.get());
+    if (!talk) {
+        why = "The conversation '" + name +
+              "' could not be opened by the game. The command "
+              "starspeed-pack check says what is missing.";
+        return nullptr;
+    }
+    if (talk->runner().finished()) {
+        why = "With these values the conversation '" + name +
+              "' ends before anything is said, so there is nothing to play. Give other values, or "
+              "add a start rule with no condition.";
+        return nullptr;
+    }
+    return made;
 }
 
 std::function<std::string(int)>

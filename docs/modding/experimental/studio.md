@@ -156,6 +156,11 @@ talk screen as the game draws it with the answers offered under it, and an inspe
 clicked under the picture goes on to where it leads. It shows a talk as a call only, not as a room shows it, and it
 cannot make a new conversation or edit a call's settings.
 
+**Play in the game** starts the game in the conversation shown, from its opening, in a new game of which nothing is saved
+and which ends as the talk does. The values you have set hold; one left empty is as a new game has it. While the button
+is grey, point at it to read why: there are changes to save first, or the game would not open this conversation. It is
+`starspeed --data <pack> --talk NAME [--args '{"species.2.met": 1}']`.
+
 ## Encounters
 
 [Encounters](encounters.md) are files of their own, and these commands look at and change them:
@@ -666,7 +671,8 @@ The scene's other panels:
   and the Inspector holds its values. It can show the scene or one pattern. New timeline scene (under In this scene) makes
   one; it is saved at once. For any other scene the playlist shows what the scene does, taken from `scene.log`, and
   is read only.
-- **Transport:** play, pause, loop, undo, redo, what the checker says, and Play in the game (with the pack as saved).
+- **Transport:** play, pause, loop, undo, redo, what the checker says, and Play in the game (with the pack as saved; while it is
+  grey, point at it to read why).
 
 In the scene's workspace Space plays, Home goes to the start and the arrows step a tick, a second with Shift. In
 every workspace Ctrl+S saves, Ctrl+Z and Ctrl+Y undo and redo, and F5 reads the pack again. A scene's set file or a

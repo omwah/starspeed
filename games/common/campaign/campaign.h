@@ -503,7 +503,10 @@ public:
     /// The encounter that ended at peace, while the ship stays: its cockpit keeps the same ships.
     std::optional<encounter_on> encounter_ships_stay_;
     std::string tried_encounter_; ///< the encounter `try_encounter` asks for (else empty)
-    bool throwaway_ = false;      ///< a game made to try an encounter: nothing of it is saved
+    /// The variables `try_talk` was given, while it makes the talk (else null).
+    std::shared_ptr<const variables> tried_talk_;
+    /// A game made to try an encounter or a conversation: nothing of it is saved.
+    bool throwaway_ = false;
     bool encounter_put_back_ = false; ///< the last end changed the ship: the cockpit takes it
     bool call_cut_ = false; ///< a live call is being cut short: its talk's end leads to nothing
     entt::entity encounter_back_to_ = entt::null; ///< where an escape pod that never left is
@@ -539,6 +542,13 @@ public:
     /// chance and count say. Nothing of such a game is saved. Null with `why` where it cannot be
     /// made.
     std::unique_ptr<ui::screen> try_encounter(const std::string& name, std::string& why);
+    /// A try of the conversation `name` (its graph's name in the game's list): a new game that is
+    /// thrown away, the ship at a system of the people spoken to, and the talk opened there as the
+    /// game opens it. `given` is a JSON object of variables, name to whole number or text (empty:
+    /// none), which hold as the talk opens whatever the game itself would say of them, and until
+    /// the talk changes them. Null with `why` where it cannot be made.
+    std::unique_ptr<ui::screen> try_talk(const std::string& name, const std::string& given,
+                                         std::string& why);
 
     /// Saves to / loads from the quick-save file in the save directory.
     core::result<void> save_game();

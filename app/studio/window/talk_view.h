@@ -34,6 +34,11 @@ public:
     /// Puts them in the space `space` of size `size`, where no arrangement is kept.
     static void arrange(ImGuiID space, ImVec2 size);
     const std::string& chosen() const { return name_; }
+    /// Why the game cannot play the conversation shown as it is saved, with the values set (empty:
+    /// it can).
+    const std::string& why_not_played() const;
+    /// Starts the game in the conversation shown, from its opening, with the values set.
+    void play_in_game();
 
 private:
     void browser();
@@ -76,6 +81,8 @@ private:
     // the preview
     std::unique_ptr<stage> stage_;
     std::string stage_trouble_;
+    std::optional<std::string> judged_; ///< the values `unplayable_` was found with
+    std::string unplayable_; ///< why the game would not open the talk with the values set
     texture picture_;
     bool picture_stale_ = true;
     int caption_ = -1;
@@ -85,6 +92,7 @@ private:
     std::optional<std::filesystem::file_time_type> graph_time_, words_time_;
 
     json values() const;
+    std::string given() const; ///< the values set, as the game is given them (empty: none)
     void play();
 };
 

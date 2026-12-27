@@ -5,6 +5,7 @@
 #include "studio/core/talk.h"
 #include "temp_root.h"
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
+#include "studio/window/stage.h"
 #include "studio/window/talk_stage.h"
 #endif
 
@@ -231,6 +232,42 @@ TEST(StudioTalk, TheGameDrawsATalkAtAState) {
         ASSERT_TRUE(drawn) << drawn.error().message;
         EXPECT_GT(fs::file_size(out), 10000u) << name;
     }
+}
+
+/// The state the game's own try of a talk opens at, or why it opens none.
+std::string opens_at(studio::stage& on, const std::string& name, const std::string& given) {
+    const auto state = studio::try_talk(on, name, given);
+    return state ? *state : "refused: " + state.error().message;
+}
+
+TEST(StudioTalk, TheGameHoldsEveryShippedConversationByItself) {
+    for (const auto& pack : packs) {
+        SCOPED_TRACE(pack);
+        auto on = opened("try", pack);
+        const auto stage = studio::stage::open(on.pack, nullptr);
+        ASSERT_TRUE(stage) << stage.error().message;
+        const auto all = studio::talk::list(on.pack);
+        ASSERT_TRUE(all);
+        EXPECT_FALSE(all->empty());
+        for (const auto& one : *all) {
+            const auto state = opens_at(**stage, one.name, {});
+            EXPECT_FALSE(state.empty() || state.starts_with("refused"))
+                << one.name << ": " << state;
+        }
+    }
+}
+
+TEST(StudioTalk, AConversationIsTriedWithTheValuesGivenOverTheGamesOwn) {
+    auto on = opened("try_values", "games/long_ebb");
+    const auto stage = studio::stage::open(on.pack, nullptr);
+    ASSERT_TRUE(stage) << stage.error().message;
+    EXPECT_EQ(opens_at(**stage, "orrow", {}), "challenge");
+    EXPECT_EQ(opens_at(**stage, "orrow", R"({"species.3.met": 1})"), "hall");
+    // (The opening's own action works these out from the place, and what was given holds.)
+    EXPECT_EQ(opens_at(**stage, "vellid", R"({"ebb.drowned": 1})"), "closed");
+    // (Refused in sentences that say what would be taken.)
+    EXPECT_NE(opens_at(**stage, "orrow", "[1]").find("for example"), std::string::npos);
+    EXPECT_NE(opens_at(**stage, "nobody", {}).find("Its conversations are: "), std::string::npos);
 }
 #endif
 
