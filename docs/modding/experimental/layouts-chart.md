@@ -32,13 +32,14 @@ are palette entries (0 to 255). The words the chart shows are the game's own; on
 | `steps` | `key_turn` (65536 to a turn) and `key_zoom`, what a key turns or moves the view by each time round the chart's loop; `pointer_turn`, what the pointer's movement turns it by, in steering units (the pointer's movement scaled to a space 320 units wide, whatever the layout's space); `body_motion`, how far the pointer must move sideways to step to the next body on the information page, in the same steering units; `spin`, how far the view turns by itself each time round the loop (300 in the original games, 0 for a view that keeps still) |
 | `eye` | where the eye starts (see below) |
 | `map` | the chart drawn as a map (see below) |
-| `mode` | which chart draws: `"plain"`, `"map"` or `"cockpit"` (see below); left out, the first the game allows |
+| `mode` | which chart draws: `"plain"`, `"map"`, `"space"` or `"cockpit"` (see below); left out, the first the game allows |
 
-**Which chart draws.** There are three charts: the *list* (the systems listed, placed by `plain`), the *map* (a picture
-of the game, placed by `map`) and the *cockpit's chart* (drawn in the cockpit's window, placed by `cockpit`, `view` and
-the rest). `"mode": "plain"`, `"map"` or `"cockpit"` says which one draws, whatever else the game has. The mode `map`
-needs a `map` in the layout (the file is refused without one); `cockpit` needs a cockpit and four words in `chart.labels`
-(below). A mode that cannot draw is not refused: the list draws, and the error output says why once (for `map` with a
+**Which chart draws.** There are four charts: the *list* (the systems listed, placed by `plain`), the *map* (a picture
+of the game, placed by `map`), the *star map in three dimensions* (over the same picture, turning slowly) and the
+*cockpit's chart* (drawn in the cockpit's window, placed by `cockpit`, `view` and the rest). `"mode": "plain"`, `"map"`,
+`"space"` or `"cockpit"` says which one draws, whatever else the game has. The modes `map` and `space`
+need a `map` in the layout (the file is refused without one); `cockpit` needs a cockpit and four words in `chart.labels`
+(below). A mode that cannot draw is not refused: the list draws, and the error output says why once (for `map` and `space` with a
 picture that is not there, `the chart has no picture pictures/<name>.png`). `starspeed-pack check` says so too, and also
 when the mode is left out and the chart that draws is not the one the layout suggests.
 
@@ -70,6 +71,30 @@ past the list is drawn as `other_planet`. `light` is where the light falls from 
 `shadow_colour` lying `shadow` (`x`, `y`, -16 to 16) from them. `picture` is the top left of the star's or planet's
 picture. On the star: `star_kind` (a `label` and a `value`, each `x` and `y`) and `base`; on a planet: `planet_kind`,
 `temperature`, `atmosphere` and `deposit`.
+
+**The star map in three dimensions** (`"mode": "space"`, pack format 10) shows the cluster as it lies in space, over
+the picture `map` names. It stands on its plane, x across and y down as seen from straight above, with each system as
+high as its `z`; the nearer a system is to the eye, the larger and brighter it is. It turns once in 40 seconds.
+
+    "mode": "space",
+    "view": {"x": 0, "y": 0, "width": 640, "height": 360},
+    "centre": {"x": 320, "y": 180},
+    "map": {"picture": "chart_table", "names": {"dy": -28, "colour": 229, "chosen_colour": 232},
+            "dots": {"colour": 224, "radius": 4}, "pointer": {"colour": 224, "reach": 60, "size": 8}}
+
+- It is drawn in `view`, its middle at `centre`, and finds its own distance, so that every system is in the view
+  however the map is turned. `eye`, `steps` and the map's `dim` are not read, and `starspeed-pack check` says so.
+- `map.dots`, `map.names` and `map.pointer` are as on the flat map. The systems are always drawn as dots and the
+  pointer always roams; the keys give their colours and sizes. A name that would lie over another is left out until
+  there is room; the chosen system's is always there. The course, the way come and the boxes have the colours of `marks`.
+- The page round it is the flat map's: the title and help words, the fuel lines, the chosen system's name and
+  distance in `bar`, and the rules' marks, tide and dial.
+- In the view's top right corner is a sign that stops and starts the turning: two bars while the map turns, an
+  arrowhead while it stands. Keep the corner free (26 units of a view 640 wide).
+- Its keys are its own, [listed with the others](../../controls.md#the-star-map-in-three-dimensions): the arrows
+  choose and the letters turn the map, so S does not set out here.
+- A cluster whose systems all have nearly the same `z` looks like a plate. Give them heights over a range about as
+  large as half the cluster's width for a map with some depth. A journey's length, and so its fuel, counts the height.
 
 **The plain chart** (the list: drawn by `"mode": "plain"`, or, with no mode, when the game has no map that can be drawn and either no cockpit or fewer than four `chart.labels`) has a `title` and a `help`
 line (`x`, `y` and `words`; a refusal takes the help line's place), and the systems listed from `list` (`x`, `y`) down to

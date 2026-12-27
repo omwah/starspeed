@@ -1,0 +1,473 @@
+// The star map in three dimensions: its sums (places found again under the pointer, all of the
+// cluster in the window however it is turned), how it moves, and the chart that shows it: what the
+// keys, the pointer and a gamepad do, and that a drag never sends the ship anywhere.
+#include "games/common/screens/star_map_view.h"
+#include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
+#include "unit/chart_rig.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <gtest/gtest.h>
+#include <memory>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using screens::chart_layout;
+namespace star_map = screens::star_map;
+using star_map::vec3;
+
+namespace {
+
+const star_map::window page{0, 0, 640, 360, 320, 180, 1};
+
+std::vector<vec3> cluster() {
+    return {star_map::place_of(60, 120, 20), star_map::place_of(150, 50, 10),
+            star_map::place_of(250, 130, 90), star_map::place_of(200, 70, 60)};
+}
+
+chart_layout space_layout() {
+    chart_layout l;
+    l.space = {640, 360, core::layout_space::pixel_shape::square};
+    l.view = {0, 0, 640, 360};
+    l.centre = {320, 180};
+    l.bar = {120, 304}, l.bar_width = 400;
+    l.course_colour = 0x41, l.track_colour = 0x42, l.ship_box = 0x43, l.start_box = 0x44,
+    l.chosen_box = 0x45, l.box_half = 6;
+    auto& m = l.map.emplace();
+    m.picture = "map";
+    m.names = chart_layout::map_look::name_marks{{0, -24}, 0x50, 0x51};
+    m.dots = chart_layout::map_look::system_dots{0x60, 4};
+    l.mode = chart_layout::mode_kind::space;
+    return l;
+}
+
+/// A chart in three dimensions on a session of its own, driven by input.
+struct space_run {
+    test::chart_rig rig;
+    std::unique_ptr<session> run;
+    screens::starmap_screen* chart = nullptr;
+    int journeys = 0, emergencies = 0;
+
+    explicit space_run(bool turning = true, bool over_a_fight = false) {
+        // (The rig's far systems would leave the rest in a heap: the map is of the nearer ones.)
+        std::erase(rig.systems, rig.systems[5]);
+        auto made = rig.chart(space_layout(), true);
+        chart = made.get();
+        chart->set_turning(turning);
+        screens::starmap_screen::map_assets map;
+        auto picture = std::make_shared<content::image>();
+        picture->width = 640, picture->height = 360;
+        picture->pixels.assign(640 * 360, 0x10);
+        map.picture = picture;
+        chart->set_map(std::move(map));
+        chart->set_travel([this](entt::entity, std::string& refusal) {
+            ++journeys;
+            refusal = "TOO FAR";
+            return std::unique_ptr<ui::screen>();
+        });
+        if (over_a_fight)
+            chart->set_emergency([this](entt::entity, std::string& refusal) {
+                ++emergencies;
+                refusal = "NOT NOW";
+                return std::unique_ptr<ui::screen>();
+            });
+        run = std::make_unique<session>(test::chart_font(), ui::default_bindings());
+        run->screens().push(std::move(made));
+        run->tick();
+    }
+    void button(const std::string& code, bool down) {
+        run->feed({input::input_event::kind::button, code, down, 0, 0});
+    }
+    void point(int x, int y) {
+        test::point(*run, x, y);
+        run->tick();
+    }
+    void ticks(int n) {
+        for (int i = 0; i < n; ++i)
+            run->tick();
+    }
+    const star_map::camera& eye() const { return chart->space_motion()->eye(); }
+    chart_layout::point place(std::size_t i) const {
+        const auto at = chart->shown_at(rig.systems[i]);
+        return {at->x, at->y};
+    }
+    /// A system with no other near it in the picture, that is not the chosen one.
+    std::size_t lone() const {
+        for (std::size_t i = 0; i < rig.systems.size(); ++i) {
+            if (rig.systems[i] == chart->selected())
+                continue;
+            const auto at = place(i);
+            bool alone = true;
+            for (std::size_t j = 0; j < rig.systems.size(); ++j)
+                alone = alone && (j == i || std::hypot(place(j).x - at.x, place(j).y - at.y) > 30);
+            if (alone)
+                return i;
+        }
+        ADD_FAILURE() << "every system has another by it";
+        return 0;
+    }
+};
+
+} // namespace
+
+// ------------------------------------------------------------------ the sums
+
+TEST(star_map,
+     every_system_is_in_the_window_however_the_map_is_turned_and_is_found_under_its_place) {
+    const auto places = cluster();
+    std::vector<star_map::system> systems;
+    for (const auto& p : places)
+        systems.push_back({p, "A", 15, 4, 15});
+    star_map::motion m(page, places, true);
+    for (int turn = 0; turn < 360; turn += 5) {
+        auto eye = m.eye();
+        eye.turn = turn;
+        const star_map::view v(page, eye);
+        for (std::size_t i = 0; i < places.size(); ++i) {
+            const auto s = v.at(places[i]);
+            ASSERT_TRUE(s);
+            EXPECT_GE(s->x, 40) << turn;
+            EXPECT_LE(s->x, 600) << turn;
+            EXPECT_GE(s->y, 30) << turn;
+            EXPECT_LE(s->y, 330) << turn;
+            // The system found there is it, or one nearer the eye that covers the point.
+            const auto found = star_map::under(v, systems, s->x, s->y, 20);
+            ASSERT_TRUE(found);
+            if (*found != i) {
+                EXPECT_LT(v.at(places[*found])->depth, s->depth);
+            }
+        }
+    }
+}
+
+TEST(star_map, of_two_systems_over_each_other_the_nearer_is_under_the_pointer) {
+    const star_map::camera above{{0, 0, 0}, 0, 90, 400};
+    const star_map::view v(page, above);
+    const std::vector<star_map::system> systems{{{0, 0, -50}, "LOW", 15, 4, 15},
+                                                {{0, 0, 50}, "HIGH", 15, 4, 15}};
+    EXPECT_EQ(star_map::under(v, systems, 320, 180, 40), std::optional<std::size_t>(1));
+    EXPECT_EQ(star_map::under(v, systems, 320, 260, 40), std::nullopt) << "out of reach";
+}
+
+TEST(star_map, from_above_the_page_is_the_flat_charts_x_across_and_y_down) {
+    star_map::motion m(page, cluster(), true);
+    m.go_above();
+    for (int i = 0; i < 60; ++i)
+        m.tick();
+    EXPECT_TRUE(m.above());
+    const auto v = m.seen_now();
+    const auto a = v.at(star_map::place_of(100, 80, 40)), b = v.at(star_map::place_of(130, 80, 40)),
+               c = v.at(star_map::place_of(100, 110, 40));
+    ASSERT_TRUE(a && b && c);
+    EXPECT_GT(b->x, a->x + 10);
+    EXPECT_NEAR(b->y, a->y, 1e-6);
+    EXPECT_GT(c->y, a->y + 10);
+    EXPECT_NEAR(c->x, a->x, 1e-6);
+}
+
+TEST(star_map, a_line_that_goes_behind_the_eye_is_cut_and_one_wholly_behind_is_not_drawn) {
+    const star_map::view v(page, {{0, 0, 0}, 0, 4, 100});
+    const auto eye_side = star_map::vec3{0, -500, 0};
+    const auto cut = v.line({0, 50, 0}, eye_side);
+    ASSERT_TRUE(cut);
+    EXPECT_TRUE(std::isfinite(cut->second.x) && std::isfinite(cut->second.y));
+    EXPECT_FALSE(v.line(eye_side, {10, -600, 0}));
+}
+
+// ------------------------------------------------------------------ how it moves
+
+TEST(star_map, it_goes_round_by_itself_in_forty_seconds_unless_it_is_stopped) {
+    star_map::motion m(page, cluster(), true);
+    const double from = m.eye().turn;
+    for (int i = 0; i < 700; ++i)
+        m.tick();
+    EXPECT_NEAR(m.eye().turn, from + 90, .01);
+    m.set_turning(false);
+    const double stood = m.eye().turn;
+    for (int i = 0; i < 700; ++i)
+        m.tick();
+    EXPECT_EQ(m.eye().turn, stood);
+}
+
+TEST(star_map, a_push_holds_the_turning_a_moment_and_from_above_it_stands) {
+    star_map::motion m(page, cluster(), true);
+    m.push(10, 5);
+    const auto pushed = m.eye();
+    EXPECT_NEAR(pushed.turn, 35, 1e-9);
+    EXPECT_NEAR(pushed.tilt, 35, 1e-9);
+    for (int i = 0; i < 60; ++i)
+        m.tick();
+    EXPECT_EQ(m.eye().turn, pushed.turn);
+    for (int i = 0; i < 60; ++i)
+        m.tick();
+    EXPECT_GT(m.eye().turn, pushed.turn);
+    const auto before = m.eye();
+    m.go_above();
+    for (int i = 0; i < 200; ++i)
+        m.tick();
+    EXPECT_EQ(m.eye().tilt, 90);
+    EXPECT_EQ(m.eye().turn, 0);
+    m.go_above(); // (and back to where it was seen from)
+    for (int i = 0; i < 28; ++i)
+        m.tick();
+    EXPECT_NEAR(m.eye().tilt, before.tilt, 1e-9);
+    EXPECT_NEAR(m.eye().turn, before.turn, 1e-9);
+    EXPECT_NEAR(m.eye().distance, before.distance, 1e-9);
+}
+
+TEST(star_map, the_tilt_the_distance_and_the_slide_have_their_ends) {
+    star_map::motion m(page, cluster(), false);
+    const auto start = m.eye();
+    m.push(0, 500);
+    EXPECT_EQ(m.eye().tilt, star_map::motion::most_tilt);
+    m.push(0, -500);
+    EXPECT_EQ(m.eye().tilt, star_map::motion::least_tilt);
+    for (int i = 0; i < 1000; ++i)
+        m.zoom(.9), m.slide(50, 30);
+    EXPECT_GT(m.eye().distance, start.distance * .1);
+    EXPECT_LE(orbit_view::length(m.eye().target - start.target), m.reach() * 1.001);
+    for (int i = 0; i < 1000; ++i)
+        m.zoom(1.1);
+    EXPECT_LT(m.eye().distance, start.distance * 5);
+}
+
+// ------------------------------------------------------------------ the drawing
+
+TEST(star_map, no_name_lies_over_another_and_the_chosen_systems_is_always_there) {
+    const auto font = test::chart_font();
+    render::indexed_renderer r;
+    r.begin_frame({640, 360, core::layout_space::pixel_shape::square});
+    const star_map::view v(page, {{0, 0, 0}, 0, 90, 400});
+    star_map::picture p;
+    p.systems = {{{0, 0, 40}, "NEAREST", 3, 1, 31},
+                 {{4, 0, 0}, "CHOSEN", 3, 1, 32},
+                 {{150, 0, 0}, "APART", 3, 1, 33}};
+    p.chosen = 1;
+    star_map::draw(r, font, v, p);
+    const auto& shown = r.screen_image().pixels;
+    EXPECT_EQ(std::ranges::count(shown, std::uint8_t{31}), 0) << "it would lie over the chosen's";
+    EXPECT_GT(std::ranges::count(shown, std::uint8_t{32}), 0);
+    EXPECT_GT(std::ranges::count(shown, std::uint8_t{33}), 0);
+}
+
+TEST(smooth_line,
+     a_slanted_line_has_soft_edges_in_true_colour_and_is_a_plain_line_in_palette_entries) {
+    const core::layout_space space{64, 40, core::layout_space::pixel_shape::square};
+    render::two_plane_renderer fine(3, space);
+    const std::vector<content::rgb> colours{{0, 0, 0}, {255, 255, 255}};
+    fine.set_palette(0, colours);
+    fine.clear(0, 0);
+    fine.smooth_line({}, 1, 5, 5, 50, 20, 1);
+    std::vector<int> greys;
+    const auto& image = fine.screen_image();
+    for (std::size_t i = 0; i < image.pixels.size(); i += 4)
+        if (image.pixels[i] > 0 && image.pixels[i] < 255)
+            greys.push_back(image.pixels[i]);
+    EXPECT_GT(greys.size(), 100u);
+    // As much ink as a line of that length and width has, in pixels.
+    double ink = 0;
+    for (std::size_t i = 0; i < image.pixels.size(); i += 4)
+        ink += image.pixels[i] / 255.0;
+    EXPECT_NEAR(ink, std::hypot(45, 15) * 3 * 3, 20);
+
+    render::indexed_renderer plain, line;
+    plain.begin_frame(space), line.begin_frame(space);
+    plain.smooth_line({}, 1, 5.2, 4.9, 50, 20.3, 1);
+    line.line({}, {1, render::color_op::replace}, 5, 5, 50, 20);
+    EXPECT_EQ(plain.screen_image().pixels, line.screen_image().pixels);
+}
+
+TEST(smooth_line, it_is_cut_to_the_view_and_a_place_that_is_no_number_draws_nothing) {
+    const core::layout_space space{40, 40, core::layout_space::pixel_shape::square};
+    render::two_plane_renderer r(2, space);
+    const std::vector<content::rgb> colours{{0, 0, 0}, {255, 255, 255}};
+    r.set_palette(0, colours);
+    r.clear(0, 0);
+    render::view v;
+    v.origin_x = 10, v.origin_y = 10, v.max_x = 9, v.max_y = 9;
+    r.smooth_line(v, 1, -1e7, 5, 1e7, 5, 2);
+    r.smooth_dot(v, 1, 9, 9, 30);
+    r.smooth_line(v, 1, std::nan(""), 0, 5, 5, 1);
+    const auto& image = r.screen_image();
+    for (int y = 0; y < 80; ++y)
+        for (int x = 0; x < 80; ++x)
+            if (x < 20 || x >= 40 || y < 20 || y >= 40) {
+                ASSERT_EQ(image.pixels[static_cast<std::size_t>(y * 80 + x) * 4], 0)
+                    << x << "," << y;
+            }
+}
+
+// ------------------------------------------------------------------ the chart
+
+TEST(space_chart, the_arrows_the_comma_and_the_dpad_choose_and_the_letters_turn_the_map) {
+    space_run s;
+    EXPECT_TRUE(s.chart->is_space());
+    const auto first = s.chart->selected();
+    s.run->tap("key:down");
+    const auto second = s.chart->selected();
+    EXPECT_NE(second, first);
+    s.run->tap("key:left");
+    EXPECT_EQ(s.chart->selected(), first);
+    s.run->tap("key:.");
+    EXPECT_EQ(s.chart->selected(), second);
+    s.run->tap("pad:dpad_up");
+    EXPECT_EQ(s.chart->selected(), first);
+    const auto was = s.eye();
+    test::hold(*s.run, "key:d", 10);
+    EXPECT_NEAR(s.eye().turn, was.turn + 12, .2);
+    test::hold(*s.run, "key:s", 10);
+    EXPECT_NEAR(s.eye().tilt, was.tilt + 8, 1e-6);
+    test::hold(*s.run, "pad:right_stick_up", 10);
+    EXPECT_NEAR(s.eye().tilt, was.tilt, 1e-6);
+    EXPECT_EQ(s.journeys, 0) << "S tips the map here";
+    test::hold(*s.run, "key:z", 10);
+    EXPECT_LT(s.eye().distance, was.distance);
+    s.button("key:left_shift", true);
+    const auto turn = s.eye().turn;
+    test::hold(*s.run, "key:a", 10);
+    EXPECT_EQ(s.eye().turn, turn);
+    EXPECT_GT(orbit_view::length(s.eye().target - was.target), 1);
+    s.button("key:left_shift", false);
+    s.run->tap("key:return");
+    EXPECT_EQ(s.journeys, 1);
+    s.run->tap("pad:south");
+    EXPECT_EQ(s.journeys, 2);
+}
+
+TEST(space_chart, space_and_the_sign_stop_and_start_the_turning_which_the_setting_starts) {
+    space_run s;
+    const auto turns = [&] {
+        const double was = s.eye().turn;
+        s.ticks(80);
+        return s.eye().turn != was;
+    };
+    EXPECT_TRUE(turns());
+    s.run->tap("key:space");
+    EXPECT_FALSE(turns());
+    s.run->tap("pad:north");
+    EXPECT_TRUE(turns());
+    const auto sign = s.chart->turning_sign();
+    s.point(sign.x + sign.w / 2, sign.y + sign.h / 2);
+    s.run->tap("mouse:left");
+    EXPECT_FALSE(turns());
+    s.run->tap("mouse:left");
+    EXPECT_TRUE(turns());
+    EXPECT_EQ(s.journeys, 0);
+    space_run still(false);
+    EXPECT_FALSE(still.chart->space_motion()->turning());
+    still.run->tap("key:space");
+    EXPECT_TRUE(still.chart->space_motion()->turning());
+}
+
+TEST(space_chart, pointing_chooses_a_click_let_go_goes_and_a_drag_never_does) {
+    space_run s(false);
+    s.point(1, 1);
+    const auto i = s.lone();
+    const auto at = s.place(i);
+    s.point(at.x, at.y);
+    EXPECT_EQ(s.chart->selected(), s.rig.systems[i]) << "pointing at it chooses it";
+    // A drag that begins on the chosen system turns the map and goes nowhere.
+    s.button("mouse:left", true);
+    s.run->tick();
+    EXPECT_EQ(s.journeys, 0) << "a press alone does not go";
+    const auto was = s.eye();
+    for (int step = 1; step <= 10; ++step)
+        s.point(at.x + 8 * step, at.y);
+    EXPECT_GT(s.eye().turn, was.turn + 20);
+    s.point(at.x, at.y); // (and back to where it began: still a drag)
+    s.button("mouse:left", false);
+    s.run->tick();
+    EXPECT_EQ(s.journeys, 0);
+    EXPECT_EQ(s.chart->selected(), s.rig.systems[i]) << "nothing is chosen on the way";
+    // A click goes as it is let go, though the pointer trembles.
+    s.button("mouse:left", true);
+    s.run->tick();
+    s.point(at.x + 2, at.y + 1);
+    EXPECT_EQ(s.journeys, 0);
+    s.button("mouse:left", false);
+    s.run->tick();
+    EXPECT_EQ(s.journeys, 1);
+    // A click on a system after a key chose another only chooses it.
+    s.run->tap("key:down");
+    ASSERT_NE(s.chart->selected(), s.rig.systems[i]);
+    s.button("mouse:left", true);
+    s.run->tick();
+    s.button("mouse:left", false);
+    s.run->tick();
+    EXPECT_EQ(s.chart->selected(), s.rig.systems[i]);
+    EXPECT_EQ(s.journeys, 1);
+    // And one on nothing does nothing.
+    s.point(3, 350);
+    ASSERT_FALSE(s.chart->hovered());
+    s.run->tap("mouse:left");
+    EXPECT_EQ(s.journeys, 1);
+}
+
+TEST(space_chart, the_right_button_slides_the_map_and_the_wheel_goes_nearer) {
+    space_run s(false);
+    s.point(300, 200);
+    const auto was = s.eye();
+    s.button("mouse:right", true);
+    s.point(340, 200);
+    s.button("mouse:right", false);
+    s.run->tick();
+    EXPECT_EQ(s.eye().turn, was.turn);
+    EXPECT_GT(orbit_view::length(s.eye().target - was.target), 1);
+    const auto near = s.eye().distance;
+    s.run->tap("mouse:wheel_up");
+    EXPECT_LT(s.eye().distance, near);
+    s.run->tap("mouse:wheel_down");
+    EXPECT_NEAR(s.eye().distance, near, 1e-9);
+    EXPECT_EQ(s.journeys, 0);
+}
+
+TEST(space_chart, a_system_that_drifts_under_a_pointer_at_rest_is_not_chosen) {
+    space_run s;
+    s.point(1, 1);
+    s.point(320, 178);
+    const auto chosen = s.chart->selected();
+    bool passed = false;
+    for (int i = 0; i < 2800; ++i) {
+        s.run->tick();
+        passed = passed ||
+                 (s.chart->hovered() && s.rig.systems[*s.chart->hovered()] != s.chart->selected());
+        ASSERT_EQ(s.chart->selected(), chosen);
+    }
+    EXPECT_TRUE(passed) << "no system came under it in a whole turn";
+}
+
+TEST(space_chart, over_a_fight_alt_with_s_or_return_asks_for_the_emergency_spindrive) {
+    space_run s(true, true);
+    const auto tilt = s.eye().tilt;
+    s.button("key:left_alt", true);
+    s.run->tap("key:s");
+    EXPECT_EQ(s.emergencies, 1);
+    EXPECT_EQ(s.eye().tilt, tilt) << "with Alt the letters do not move the map";
+    s.run->tap("key:return");
+    EXPECT_EQ(s.emergencies, 2);
+    s.button("key:left_alt", false);
+    s.run->tap("key:return");
+    EXPECT_EQ(s.emergencies, 2);
+    EXPECT_EQ(s.journeys, 1);
+}
+
+TEST(space_chart, the_same_input_gives_the_same_map_and_choice) {
+    const auto play = [] {
+        space_run s;
+        for (int i = 0; i < 40; ++i)
+            s.point(100 + 11 * i, 90 + 5 * i);
+        s.button("mouse:left", true);
+        for (int i = 0; i < 20; ++i)
+            s.point(540 - 9 * i, 285 - 4 * i);
+        s.button("mouse:left", false);
+        s.ticks(200);
+        return std::tuple(s.eye().turn, s.eye().tilt, s.chart->selected(), s.journeys);
+    };
+    EXPECT_EQ(play(), play());
+}

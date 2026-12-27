@@ -1282,6 +1282,69 @@ TEST(room_exits, the_display_page_offers_the_lights_of_a_game_that_asks_for_them
     }
 }
 
+TEST(room_exits, settings_have_the_star_maps_line_and_keys_only_in_a_game_whose_chart_is_one) {
+    for (const char* page : {"Display", "Keys"}) {
+        const auto saves = test_files::temp_root() / "room_exits_star_map";
+        fs::remove_all(saves);
+        long_ebb_tests::long_ebb_run run(
+            saves, (fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight").string());
+        run.request.intro = 0;
+        ASSERT_TRUE(run.start());
+        run.preferences->set_renderer_started(settings::renderer_choice::automatic);
+        headless_run walk(*run.session);
+        ASSERT_TRUE(walk.run_ticks(3));
+        const auto top = [&] {
+            return dynamic_cast<const screens::cockpit_menu_screen*>(run.session->screens().top());
+        };
+        const auto open = [&](const std::string& name) {
+            const auto* const menu = top();
+            ASSERT_NE(menu, nullptr);
+            std::size_t at = 0;
+            while (at < menu->items().size() && !menu->items()[at].label.starts_with(name))
+                ++at;
+            ASSERT_LT(at, menu->items().size()) << name;
+            for (std::size_t i = 0; i < at; ++i)
+                ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+            ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+            ASSERT_TRUE(walk.run_ticks(3));
+        };
+        // (small-flight's first page is one it draws itself: the choosing starts below New game.)
+        for (const char* key : {"key:down", "key:return"})
+            ASSERT_TRUE(long_ebb_tests::press(walk, key));
+        ASSERT_TRUE(walk.run_ticks(3));
+        ASSERT_EQ(walk.screen_name(), "settings");
+        open(page);
+        const auto shown = [&](const std::string& label) {
+            const auto* const menu = top();
+            if (!menu)
+                return false;
+            for (const auto& item : menu->items())
+                if (item.label == label)
+                    return true;
+            return false;
+        };
+        if (std::string(page) == "Display") {
+            EXPECT_TRUE(shown("Star map turns by itself: On"));
+            continue;
+        }
+        open("Chart");
+        const auto* const keys = top();
+        ASSERT_NE(keys, nullptr);
+        const auto names = [&](const std::string& start) {
+            return std::ranges::any_of(
+                keys->items(), [&](const auto& item) { return item.label.starts_with(start); });
+        };
+        EXPECT_TRUE(names("Turn left"));
+        EXPECT_TRUE(names("Stop or start"));
+        EXPECT_FALSE(names("Spindrive")) << "the other charts' keys";
+    }
+    const auto saves = test_files::temp_root() / "room_exits_no_star_map";
+    fs::remove_all(saves);
+    long_ebb_tests::long_ebb_run other(saves);
+    ASSERT_TRUE(other.start());
+    EXPECT_FALSE(other.game->star_map_offered());
+}
+
 TEST(room_exits, a_window_whose_glass_is_no_picture_is_refused_in_full_sentences) {
     const auto pack = copy_of("glass");
     replace_in(pack / "rooms/store_room.json", R"("format": 3,)",

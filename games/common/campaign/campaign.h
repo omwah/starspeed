@@ -1395,6 +1395,9 @@ private:
     /// Whether the game has cinematic views (cameras outside the ship): the keys page offers F2 and
     /// the Settings' Display page offers the two choices of them.
     bool cinematic_views_offered() const;
+    /// Whether the game's chart is the star map in three dimensions (its layout's mode `space`):
+    /// Settings then have its line, and the Keys page its keys in place of the chart's.
+    bool star_map_offered() const;
     /// The sheet of each dial of the cockpit's layout, in their order (a missing picture: null).
     std::vector<std::shared_ptr<const content::image>> dial_sheets_in_use() const;
     /// The sprites of a blow the pack's effects name (null: it names none, or they are not there:

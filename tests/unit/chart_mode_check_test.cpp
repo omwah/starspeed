@@ -28,8 +28,9 @@ std::string read_text(const std::string& path) {
 
 namespace {
 
-/// The problems that `starspeed-pack check` finds in a copy of the flying example whose chart layout has been
-/// changed by `edit` and whose chart labels are cut to `labels` (0: as they are), as the lines it prints.
+/// The problems that `starspeed-pack check` finds in a copy of the flying example whose chart
+/// layout has been changed by `edit` (its `mode` left out first) and whose chart labels are cut to
+/// `labels` (0: as they are), as the lines it prints.
 std::vector<std::string> chart_problems(const std::function<void(nlohmann::json&)>& edit,
                                         std::size_t labels = 0) {
     namespace fs = std::filesystem;
@@ -37,6 +38,7 @@ std::vector<std::string> chart_problems(const std::function<void(nlohmann::json&
     fs::remove_all(to);
     fs::copy(source_dir + "/packs/examples/small-flight", to, fs::copy_options::recursive);
     auto layout = nlohmann::json::parse(read_text((to / "layouts/chart.json").string()));
+    layout.erase("mode");
     edit(layout);
     std::ofstream(to / "layouts/chart.json") << layout.dump(1);
     if (labels != 0) {
@@ -67,7 +69,7 @@ std::string joined(const std::vector<std::string>& lines) {
 } // namespace
 
 TEST(chart_mode_check, the_example_and_each_mode_that_can_draw_have_nothing_said) {
-    for (const char* mode : {"", "map", "plain", "cockpit"}) {
+    for (const char* mode : {"", "map", "space", "plain", "cockpit"}) {
         const auto lines = chart_problems([&](nlohmann::json& layout) {
             if (*mode)
                 layout["mode"] = mode;
@@ -90,6 +92,18 @@ TEST(chart_mode_check, a_map_mode_whose_picture_is_missing_can_never_draw) {
     });
     EXPECT_TRUE(says(lines, "mode: \"map\" can never draw: there is no picture 'nowhere'"))
         << joined(lines);
+}
+
+TEST(chart_mode_check, the_star_map_needs_its_picture_and_does_not_read_the_flat_maps_view) {
+    const auto lines = chart_problems([](nlohmann::json& layout) {
+        layout["mode"] = "space";
+        layout["map"]["picture"] = "nowhere";
+        layout["steps"] = {{"spin", 0}};
+    });
+    EXPECT_TRUE(says(lines, "mode: \"space\" can never draw: there is no picture 'nowhere'"))
+        << joined(lines);
+    EXPECT_TRUE(says(lines, "steps: ")) << joined(lines);
+    EXPECT_TRUE(says(lines, "does not read this key")) << joined(lines);
 }
 
 TEST(chart_mode_check, a_plain_mode_for_a_big_space_without_a_plain_key_is_said_to_take_the_originals_places) {

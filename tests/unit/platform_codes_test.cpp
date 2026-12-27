@@ -160,3 +160,27 @@ TEST(window_size, the_largest_percent_is_what_the_room_holds_in_the_shape_of_the
     EXPECT_EQ(platform::largest_percent(320, 200, 9999, 9999), 400);
     EXPECT_EQ(platform::largest_percent(0, 0, 100, 100), 1);
 }
+
+TEST(axis_events,
+     the_right_stick_and_the_triggers_are_buttons_pushed_half_way_and_let_go_at_a_third) {
+    platform::axis_pushes held;
+    const auto push = [&](int axis, int value) {
+        std::vector<input::input_event> out;
+        platform::axis_events(held, axis, value, out);
+        std::string said;
+        for (const auto& e : out)
+            said += (e.down ? "+" : "-") + e.code + " ";
+        return said;
+    };
+    EXPECT_EQ(push(2, -9000), "");
+    EXPECT_EQ(push(2, -20000), "+pad:right_stick_left ");
+    EXPECT_EQ(push(2, -30000), "") << "held once";
+    EXPECT_EQ(push(2, -12000), "") << "a stick that trembles about half way is held";
+    EXPECT_EQ(push(2, 32767), "-pad:right_stick_left +pad:right_stick_right ");
+    EXPECT_EQ(push(2, 0), "-pad:right_stick_right ");
+    EXPECT_EQ(push(3, -32768), "+pad:right_stick_up ");
+    EXPECT_EQ(push(3, 32767), "-pad:right_stick_up +pad:right_stick_down ");
+    EXPECT_EQ(push(4, 32767), "+pad:left_trigger ");
+    EXPECT_EQ(push(5, 32767), "+pad:right_trigger ");
+    EXPECT_EQ(push(0, 32767), "") << "the left stick is a stick";
+}

@@ -5713,6 +5713,28 @@ private:
         }
     }
 
+    /// The star map in three dimensions: the format that brought it, and the keys of the flat map
+    /// that it does not read.
+    void check_star_map(const std::string& file, const json& in) {
+        if (manifest_->format < gp::star_map_format)
+            add(std::string(gp::manifest_file), "format",
+                "This pack's " + file + " has \"mode\": \"space\", which needs pack format " +
+                    std::to_string(gp::star_map_format) +
+                    ", but game.toml asks for an earlier format or for none. Set format = " +
+                    std::to_string(gp::star_map_format) +
+                    ", so that an earlier starspeed says that it needs a newer one.");
+        for (const char* key : {"eye", "steps"})
+            if (in.contains(key))
+                add_warning(file, key,
+                            "The star map in three dimensions (\"mode\": \"space\") does not read "
+                            "this key: it finds its own distance and turns by itself. Leave the "
+                            "key out, or use \"mode\": \"map\" for a flat map.");
+        if (in.contains("map") && in.at("map").is_object() && in.at("map").contains("dim"))
+            add_warning(file, "map.dim",
+                        "The star map in three dimensions (\"mode\": \"space\") does not draw this "
+                        "picture. Leave the key out, or use \"mode\": \"map\" for a flat map.");
+    }
+
     /// Which chart draws: the layout's `mode`, or without one the first the game allows (a map whose
     /// picture is there, the cockpit's chart, the list). Said when the mode asked for can never draw, and
     /// when the chart that draws is not the one the layout's keys suggest.
@@ -5765,8 +5787,11 @@ private:
                                content().chart_layout().space.height);
         if (in.contains("mode") && in.at("mode").is_string()) {
             const auto mode = in.at("mode").get<std::string>();
-            if (mode == "map" && !no_map.empty())
-                add(file, "mode", "\"map\" can never draw: " + no_map + "; the list is drawn");
+            if (mode == "space")
+                check_star_map(file, in);
+            if ((mode == "map" || mode == "space") && !no_map.empty())
+                add(file, "mode",
+                    "\"" + mode + "\" can never draw: " + no_map + "; the list is drawn");
             else if (mode == "cockpit" && !no_cockpit.empty())
                 add(file, "mode",
                     "\"cockpit\" can never draw: " + no_cockpit + "; the list is drawn");

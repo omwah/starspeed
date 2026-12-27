@@ -421,7 +421,11 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
     }));
     top.push_back(page("Keys", [this, named] {
         std::vector<settings_line> groups;
-        for (const auto& [name, group] : {std::pair{"Menus", "ui."}, {"Chart", "chart."}, {"Trading", "trade."},
+        // (The star map in three dimensions has keys of its own.)
+        const char* const chart_group = star_map_offered() ? "starmap." : "chart.";
+        for (const auto& [name, group] : {std::pair{"Menus", "ui."},
+                                          {"Chart", chart_group},
+                                          {"Trading", "trade."},
                                           {"Fight", "flight."}})
             groups.push_back({named(name), {}, [this, name = std::string(name), group = std::string(group)] {
                                   return make_keys_page(name + " keys", group);
@@ -714,6 +718,21 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  toggle_of("Talks as menus",
                            [](const settings::settings& s) { return s.video.talks_as_menus; }),
                  [](settings::settings& s, int value) { s.video.talks_as_menus = value != 0; }});
+        // (Only a game whose chart is the star map in three dimensions has the switch for its
+        // turning.)
+        if (star_map_offered())
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return "Star map turns by itself: " + on_off(s.video.star_map_turns);
+                 },
+                 [](settings::settings& s, int) {
+                     s.video.star_map_turns = !s.video.star_map_turns;
+                 },
+                 {},
+                 1,
+                 toggle_of("Star map turns by itself",
+                           [](const settings::settings& s) { return s.video.star_map_turns; }),
+                 [](settings::settings& s, int value) { s.video.star_map_turns = value != 0; }});
         // (Only a run with a window has pictures to pace. It is the last line, so that the others
         // are where they are with a window and without: a recording made in one plays the same in
         // a run with none.)

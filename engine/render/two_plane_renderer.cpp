@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -322,6 +323,63 @@ void two_plane_renderer::line(const view& v, const pen& p, int x0, int y0, int x
                      if (!v.cuts(x - v.origin_x, y - v.origin_y))
                          put_unit(pg, x, y, p);
                  });
+}
+
+void two_plane_renderer::cover_pixel(page_data& pg, int x, int y, color_index color, double cover) {
+    const int alpha = static_cast<int>(std::lround(std::clamp(cover, 0.0, 1.0) * 255));
+    if (alpha <= 0)
+        return;
+    if (alpha >= 255) {
+        put_pixel(pg, x, y, {color, color_op::replace});
+        return;
+    }
+    const auto shade = palette_.colors[color];
+    const std::uint8_t rgba[4] = {shade.r, shade.g, shade.b, static_cast<std::uint8_t>(alpha)};
+    blend_pixel(pg, x, y, rgba);
+}
+
+void two_plane_renderer::smooth_line(const view& given, color_index color, double x0, double y0,
+                                     double x1, double y1, double width, double strength) {
+    if (!std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(x1) || !std::isfinite(y1))
+        return;
+    const view v = fine(sized(given));
+    auto& pg = page(given.page);
+    // (Told in pixels, a whole number being the middle of one.)
+    const auto pixel = [this](double unit, int origin) { return (unit + .5) * k_ - .5 + origin; };
+    const double ax = pixel(x0, v.origin_x), ay = pixel(y0, v.origin_y);
+    const double dx = pixel(x1, v.origin_x) - ax, dy = pixel(y1, v.origin_y) - ay;
+    const double along = dx * dx + dy * dy, long_ = std::sqrt(along);
+    // A pixel is covered as far as it lies within the half width, over the one pixel of the edge.
+    const double half = std::max(width * k_, 1.0) / 2, reach = half + .5;
+    const int left = std::max(0, v.origin_x), top = std::max(0, v.origin_y);
+    const int right = std::min(pg.width - 1, v.origin_x + v.max_x),
+              bottom = std::min(pg.height - 1, v.origin_y + v.max_y);
+    const double low_y = std::max<double>(top, std::ceil(std::min(ay, ay + dy) - reach)),
+                 high_y = std::min<double>(bottom, std::floor(std::max(ay, ay + dy) + reach));
+    for (double row = low_y; row <= high_y; ++row) {
+        double from = std::min(ax, ax + dx) - reach, to = std::max(ax, ax + dx) + reach;
+        if (std::abs(dy) > 1e-9) {
+            // (The part of the row within reach of the line, were it endless.)
+            const double middle = ax + (row - ay) * dx / dy, spread = reach * long_ / std::abs(dy);
+            from = std::max(from, middle - spread), to = std::min(to, middle + spread);
+        }
+        from = std::max<double>(left, std::ceil(from)),
+        to = std::min<double>(right, std::floor(to));
+        for (double col = from; col <= to; ++col) {
+            const double px = col - ax, py = row - ay;
+            const double t = along > 0 ? std::clamp((px * dx + py * dy) / along, 0.0, 1.0) : 0.0;
+            const double off = std::hypot(px - t * dx, py - t * dy);
+            if (off < reach)
+                cover_pixel(pg, static_cast<int>(col), static_cast<int>(row), color,
+                            std::min(1.0, reach - off) * strength);
+        }
+    }
+}
+
+void two_plane_renderer::smooth_dot(const view& v, color_index color, double x, double y,
+                                    double radius, double strength) {
+    // (A line of no length with round ends.)
+    smooth_line(v, color, x, y, x, y, radius * 2, strength);
 }
 
 void two_plane_renderer::fill_spans(const view& v, color_index color, int y0, int y1,

@@ -209,11 +209,13 @@ struct chart_layout {
     };
     std::optional<map_look> map;
 
-    /// Which chart draws. The names are the layout's own keys: `plain` (the systems listed), `map` (the
-    /// game's picture; needs `map`) and `cockpit` (in the cockpit's window; needs the cockpit and
-    /// four `chart.labels`). None: the one the game's parts allow, as ever (a map if it gives `map` and
-    /// the picture is there, else the cockpit's if it has one and the four labels, else the list).
-    enum class mode_kind { plain, map, cockpit };
+    /// Which chart draws. The names are the layout's own keys: `plain` (the systems listed), `map`
+    /// (the game's picture; needs `map`), `space` (the cluster in three dimensions over that
+    /// picture, turning slowly, star_map_view.h; needs `map`; `eye` and `steps` are not read) and
+    /// `cockpit` (in the cockpit's window; needs the cockpit and four `chart.labels`). None: the
+    /// one the game's parts allow, as ever (a map if it gives `map` and the picture is there, else
+    /// the cockpit's if it has one and the four labels, else the list).
+    enum class mode_kind { plain, map, space, cockpit };
     std::optional<mode_kind> mode;
 
     friend bool operator==(const chart_layout&, const chart_layout&) = default;

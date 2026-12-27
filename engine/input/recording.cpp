@@ -94,6 +94,14 @@ core::result<recording> parse_recording(std::string_view text, const std::string
             out.new_menus = n == 1;
             continue;
         }
+        if (w[0] == "map_turns") {
+            long long n = 0;
+            if (w.size() != 2 || !whole_number(w[1], n) || (n != 0 && n != 1))
+                return bad("`map_turns` is 0 or 1, for example `map_turns 0` for a star map that "
+                           "does not turn by itself");
+            out.map_turns = n == 1;
+            continue;
+        }
         if (w[0] == "seed" || w[0] == "intro") {
             long long n = 0;
             if (w.size() != 2 || !whole_number(w[1], n))
@@ -192,6 +200,8 @@ std::string recording_text(const recording& r) {
         out += std::string("intro ") + (r.intro ? "1" : "0") + "\n";
     if (r.new_menus)
         out += "menus 1\n";
+    if (!r.map_turns)
+        out += "map_turns 0\n";
     for (const auto& s : r.steps) {
         out += std::to_string(s.tick) + ' ';
         if (s.type == recorded_step::kind::mark) {

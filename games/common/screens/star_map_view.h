@@ -1,0 +1,179 @@
+#pragma once
+// The star map of a pack, seen in three dimensions: where each system falls in the picture, which
+// one is under a point, the drawing, and how the view turns and is moved. It knows nothing of the
+// game's session nor of the studio's window: it is given the systems as places, names and colours,
+// and a camera, so that whoever shows a cluster shows the same picture. (The original games' chart
+// has sums of its own, chart_view.h.)
+
+#include "content/content.h"
+#include "core/layout.h"
+#include "games/common/space3d/orbit_camera.h"
+#include "render/renderer.h"
+
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::screens::star_map {
+
+using orbit_view::vec3;
+
+/// A place of the cluster as the map has it: x across and, from straight above, y down the page (as
+/// a pack's flat chart shows a cluster), the third number the height.
+constexpr vec3 place_of(double x, double y, double z) {
+    return {x, -y, z};
+}
+
+/// The part of the page the map is drawn in, in the page's units.
+struct window {
+    int x = 0, y = 0, width = 640, height = 360;
+    double centre_x = 320, centre_y = 180; ///< the middle of the view, from the window's top left
+    double squash = 1; ///< units down to a unit across (a page of tall units: 5/6)
+
+    /// The size what is drawn is made for, for a window 640 units across.
+    double scale() const { return width / 640.0; }
+};
+/// How many units down are as long as one across, for a page of such units.
+constexpr double squash_of(core::layout_space::pixel_shape shape) {
+    return shape == core::layout_space::pixel_shape::tall ? 5.0 / 6 : 1;
+}
+
+/// Where the map is looked at from: turned `turn` degrees about the upright, `tilt` degrees above
+/// the level (90: from straight above), `distance` from the place looked at.
+struct camera {
+    vec3 target;
+    double turn = 25, tilt = 30, distance = 400;
+};
+
+/// Where a place falls in the picture, from the window's top left.
+struct seen {
+    double x = 0, y = 0;
+    double depth = 0; ///< how far ahead of the eye it is
+    double size = 1;  ///< how large what is there is drawn (1: as at the place looked at)
+};
+
+/// The sums of one picture: a window, and the camera it is seen from.
+class view {
+public:
+    view(const window& in, const camera& from);
+    /// Where a place falls in the picture (none: behind the eye, or as good as at it).
+    std::optional<seen> at(const vec3& place) const;
+    /// The ends of a line between two places, cut where it goes behind the eye (none: all of it
+    /// is).
+    std::optional<std::pair<seen, seen>> line(const vec3& a, const vec3& b) const;
+    const window& in() const { return window_; }
+    const camera& from() const { return camera_; }
+
+private:
+    window window_;
+    camera camera_;
+    orbit_view::lens lens_;
+    double nearest_;
+};
+
+/// The middle of the box that holds the places, and how far the farthest is from it (at least 25,
+/// so that a cluster of one system is not looked at from beside it).
+struct extent {
+    vec3 middle;
+    double reach = 25;
+};
+extent extent_of(std::span<const vec3> places);
+
+/// The least distance from which every place is inside the window with room about it, however the
+/// map is turned (`all_round`) or as `from` is turned.
+double distance_to_fit(const window& in, camera from, std::span<const vec3> places, bool all_round);
+
+/// A system as the map shows it.
+struct system {
+    vec3 at;
+    std::string_view name;
+    render::color_index colour = 15;      ///< its dot's
+    double radius = 4;                    ///< its dot's, at the place looked at
+    render::color_index name_colour = 15; ///< its name's
+};
+/// A line between two places, `width` units wide.
+struct link {
+    vec3 from, to;
+    render::color_index colour = 15;
+    double width = 1;
+};
+/// A box round a place, at least `half` units each way from it.
+struct box {
+    vec3 at;
+    render::color_index colour = 15;
+    double half = 6;
+    bool cross = false; ///< a cross twice as wide in place of the box
+};
+/// All that is drawn of a cluster.
+struct picture {
+    std::vector<system> systems;
+    std::vector<link> links;
+    std::vector<box> boxes;
+    std::optional<std::size_t> chosen; ///< its name is shown whatever other name it lies over
+    /// Where a name goes: centred `name_x` across from its system, its top `name_y` down.
+    int name_x = 0, name_y = -20;
+    bool names = true;
+    double reach = 1; ///< how far the systems go from their middle: what is farther is fainter
+};
+
+/// The system under the point (x, y) of the window: of those whose dots the point is on, the
+/// nearest to the eye; else the one that falls nearest the point, within `reach` units.
+std::optional<std::size_t> under(const view& v, std::span<const system> systems, double x, double y,
+                                 double reach);
+
+/// Draws the lines, the systems (the far ones first, smaller and fainter), the boxes and the names.
+/// No name is drawn over another: the chosen system's is, and then the nearest's.
+void draw(render::renderer& r, const content::font& font, const view& v, const picture& p);
+
+/// How the map moves: slowly round by itself, and as the player pushes it.
+class motion {
+public:
+    static constexpr double seconds_round = 40; ///< a full turn by itself
+    static constexpr double first_turn = 25, first_tilt = 30;
+    static constexpr double least_tilt = 4, most_tilt = 90;
+
+    motion(const window& in, std::vector<vec3> places, bool turning);
+    const camera& eye() const { return eye_; }
+    view seen_now() const { return {window_, eye_}; }
+    double reach() const { return extent_.reach; }
+
+    /// One tick of the game goes by.
+    void tick();
+    /// The near side of the map is pushed to the right and down by degrees (a turn by itself waits
+    /// a moment after it).
+    void push(double right, double down);
+    /// The map is pushed by units of the window: `slide` moves it along, `drag` turns and tips it
+    /// as a pointer that holds its near side does.
+    void slide(double right, double down);
+    void drag(double right, double down);
+    /// The eye goes nearer (`by` below 1) or farther.
+    void zoom(double by);
+    /// To the view from straight above, or from there back to where the map was looked at from.
+    void go_above();
+    bool above() const { return before_.has_value(); }
+    /// The turn by itself waits (a pointer holds the map).
+    void wait();
+
+    /// Whether the map turns by itself (it waits while it is held, and seen from above).
+    bool turning() const { return turning_; }
+    void set_turning(bool on) { turning_ = on; }
+
+private:
+    void leave_above();
+
+    window window_;
+    std::vector<vec3> places_;
+    extent extent_;
+    camera eye_;
+    double fitted_ = 1; ///< the distance the map starts from
+    bool turning_ = true;
+    int waits_ = 0;                ///< ticks before it turns by itself again
+    std::optional<camera> before_; ///< where the view from above goes back to
+    std::optional<camera> goal_;   ///< where the eye is on its way to
+    int steps_ = 0;                ///< in how many ticks it is there
+};
+
+} // namespace starspeed::games::screens::star_map

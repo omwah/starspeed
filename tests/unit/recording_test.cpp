@@ -450,3 +450,16 @@ TEST(recording, says_when_the_menus_new_pages_were_on) {
     EXPECT_NE(starspeed::input::recording_text(*asked).find("menus 1\n"), std::string::npos);
     EXPECT_FALSE(starspeed::input::parse_recording("starspeed-input 1\nmenus 2\n", "bad"));
 }
+
+TEST(recording, it_says_when_the_star_map_did_not_turn_by_itself) {
+    using starspeed::input::parse_recording;
+    const auto plain = parse_recording("starspeed-input 1\n", "plain");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_TRUE(plain->map_turns);
+    EXPECT_EQ(starspeed::input::recording_text(*plain).find("map_turns"), std::string::npos);
+    const auto still = parse_recording("starspeed-input 1\nmap_turns 0\n", "still");
+    ASSERT_TRUE(still) << still.error().message;
+    EXPECT_FALSE(still->map_turns);
+    EXPECT_NE(starspeed::input::recording_text(*still).find("map_turns 0\n"), std::string::npos);
+    EXPECT_FALSE(parse_recording("starspeed-input 1\nmap_turns no\n", "bad"));
+}

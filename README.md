@@ -192,6 +192,8 @@ written by hand:
     interpolation = true   # smooth motion: pictures drawn between the ticks in a window (a pack game's
                            # fight, about a frame late); false: each at its last tick; only written when
                            # false (Settings, Display, Smooth motion)
+    star_map_turns = true  # the star map in three dimensions turns slowly by itself (a pack game that has one);
+                           # only written when false (Settings, Display, Star map turns by itself)
     gpu_models = false     # an original game's models drawn by the GPU, sharper; STARSPEED_GPU_MODELS overrides
                            # it; only written when true
     lights = "auto"        # the lighting of a pack game that asks for it: "auto", "off", "medium" or "high";

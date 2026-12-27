@@ -125,9 +125,20 @@ starmap_screen::starmap_screen(environment env, std::vector<entt::entity> system
 
 void starmap_screen::set_map(map_assets map) {
     // (Only a layout with a map asks for one, and the picture must be one of palette entries.)
-    if (layout_.map && map.picture && map.math &&
-        map.picture->format == content::pixel_format::indexed8)
-        map_ = std::move(map);
+    const bool space = layout_.mode == chart_layout::mode_kind::space;
+    if (!layout_.map || !map.picture || (!map.math && !space) ||
+        map.picture->format != content::pixel_format::indexed8)
+        return;
+    map_ = std::move(map);
+    if (space) {
+        std::vector<star_map::vec3> places;
+        for (const auto system : systems_) {
+            const auto& s = env_.world.get<star_system_info>(system);
+            places.push_back(star_map::place_of(s.x, s.y, s.z));
+        }
+        space_.emplace(space_state{
+            star_map::motion(space_window(), std::move(places), turns_by_itself_), std::nullopt});
+    }
 }
 
 void starmap_screen::set_assets(assets a) {
@@ -195,6 +206,14 @@ bool starmap_screen::select(entt::entity system) {
         }
     }
     return false;
+}
+
+void starmap_screen::choose_system(std::size_t index) {
+    for (std::size_t p = 0; p < order_.size(); ++p)
+        if (order_[p] == index) {
+            choose(p);
+            return;
+        }
 }
 
 void starmap_screen::choose(std::size_t position) {
@@ -342,6 +361,8 @@ screen_action starmap_screen::update(screen_context& ctx) {
     }
     if (status_ticks_ > 0 && --status_ticks_ == 0)
         status_.clear();
+    if (is_space())
+        return update_space(ctx);
     const auto& in = ctx.input;
     motion_x_ += in.steer_dx();
     motion_y_ += in.steer_dy();
@@ -355,12 +376,8 @@ screen_action starmap_screen::update(screen_context& ctx) {
     bool clicked_off_list = false;
     if (by_menu ? in.pressed("ui.back")
                 : in.pressed("chart.leave") || (a_list && in.pressed("ui.back"))) {
-        if (!informing_) {
-            if (leave_)
-                if (auto next = leave_())
-                    return screen_action::replace(std::move(next));
-            return screen_action::pop();
-        }
+        if (!informing_)
+            return leave_chart();
         informing_ = false;
         body_ = 0;
         flash_ = false;
@@ -472,6 +489,13 @@ screen_action starmap_screen::update(screen_context& ctx) {
     return action;
 }
 
+screen_action starmap_screen::leave_chart() {
+    if (leave_)
+        if (auto next = leave_())
+            return screen_action::replace(std::move(next));
+    return screen_action::pop();
+}
+
 std::optional<screen_action> starmap_screen::drive(bool emergency) {
     const auto& asked = emergency ? emergency_ : travel_;
     if (asked) {
@@ -516,11 +540,7 @@ bool starmap_screen::roam(const input::input_state& in) {
         return false;
     const bool clicked = in.code_pressed("mouse:left");
     if (*hover_ != selected_ && (moved || clicked)) {
-        for (std::size_t p = 0; p < order_.size(); ++p)
-            if (order_[p] == *hover_) {
-                choose(p);
-                break;
-            }
+        choose_system(*hover_);
         // (A click that only chose a system, after a key chose another, does not go.)
         return clicked && moved;
     }
@@ -541,7 +561,7 @@ void starmap_screen::draw_pointer(screen_context& ctx) {
     if (pointer_x_ == 0 && pointer_y_ == 0)
         return; // (the pointer has not been seen yet: no cross in the corner)
     auto& r = ctx.renderer;
-    const auto& free = *layout_.map->pointer;
+    const auto free = layout_.map->pointer.value_or(chart_layout::map_look::free_pointer{});
     const render::color_index colour =
         free.colour ? static_cast<render::color_index>(*free.colour) : ctx.colors.highlight;
     if (hover_) {
@@ -696,6 +716,16 @@ chart::point starmap_screen::place_in_view(const flight::flight_math& math, int 
 }
 
 std::optional<chart::point> starmap_screen::shown_at(entt::entity system) const {
+    if (is_space()) {
+        if (!env_.world.valid(system) || !env_.world.all_of<star_system_info>(system))
+            return std::nullopt;
+        const auto& s = env_.world.get<star_system_info>(system);
+        const auto at = space_->motion.seen_now().at(star_map::place_of(s.x, s.y, s.z));
+        if (!at)
+            return chart::point{};
+        return chart::point{static_cast<int>(std::lround(at->x)),
+                            static_cast<int>(std::lround(at->y)), true};
+    }
     const flight::flight_math* const math = assets_ ? assets_->math.get()
                                             : map_  ? map_->math.get()
                                                     : nullptr;
@@ -934,8 +964,7 @@ void starmap_screen::draw_dial(screen_context& ctx, int day) {
                              -(n / look->columns) * look->frame_h, *map_->dial_sheet);
 }
 
-void starmap_screen::draw_marks(screen_context& ctx, const flight::flight_math& math,
-                                const chart_overlay& overlay) {
+void starmap_screen::draw_marks(screen_context& ctx, const chart_overlay& overlay) {
     auto& r = ctx.renderer;
     const auto& l = layout_;
     render::view v;
@@ -943,12 +972,10 @@ void starmap_screen::draw_marks(screen_context& ctx, const flight::flight_math& 
     v.max_y = l.view.height - 1;
     const int line = ctx.font.units(ctx.font.rows()) + 2;
     for (const auto& mark : overlay.marks) {
-        if (!env_.world.valid(mark.system) || !env_.world.all_of<star_system_info>(mark.system))
+        const auto shown = shown_at(mark.system);
+        if (!shown || !shown->visible)
             continue;
-        const auto& s = env_.world.get<star_system_info>(mark.system);
-        const auto at = place_in_view(math, s.x, s.y, s.z);
-        if (!at.visible)
-            continue;
+        const auto& at = *shown;
         const auto colour = static_cast<render::color_index>(mark.colour);
         if (mark.ring > 0) {
             const int h = mark.ring;
@@ -993,11 +1020,14 @@ void starmap_screen::draw_map(screen_context& ctx) {
     if (!plain.title_words.empty())
         text(plain.title.x, plain.title.y, plain.title_words,
              look.title_colour ? entry(*look.title_colour) : ctx.colors.highlight);
-    draw_dim(ctx, *m.math, overlay);
+    if (!is_space())
+        draw_dim(ctx, *m.math, overlay);
     // The tide goes over them, under the marks and the names.
     draw_tide(ctx, overlay.tide);
     // The systems as dots where the layout asks for them, under the marks.
-    if (look.dots) {
+    if (is_space())
+        draw_space(ctx, overlay);
+    else if (look.dots) {
         render::view v;
         v.origin_x = l.view.x, v.origin_y = l.view.y, v.max_x = l.view.width - 1,
         v.max_y = l.view.height - 1;
@@ -1016,9 +1046,10 @@ void starmap_screen::draw_map(screen_context& ctx) {
         }
     }
     // The marks, and each system's name by its place (the chosen one's in its own colour).
-    draw_view(ctx, *m.math, false);
-    draw_marks(ctx, *m.math, overlay);
-    if (look.names)
+    if (!is_space())
+        draw_view(ctx, *m.math, false);
+    draw_marks(ctx, overlay);
+    if (look.names && !is_space())
         for (std::size_t i = 0; i < systems_.size(); ++i) {
             const auto& s = env_.world.get<star_system_info>(systems_[i]);
             const auto at = place_in_view(*m.math, s.x, s.y, s.z);
@@ -1045,7 +1076,7 @@ void starmap_screen::draw_map(screen_context& ctx) {
     if (!plain.help_words.empty())
         text(plain.help.x, plain.help.y, plain.help_words,
              look.help_colour ? entry(*look.help_colour) : ctx.colors.dim);
-    if (look.pointer)
+    if (roams())
         draw_pointer(ctx);
 }
 

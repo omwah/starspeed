@@ -70,6 +70,8 @@ namespace starspeed::settings {
 ///     talks_as_menus = false # a talk a game's room shows is on the talk's own page, not said
 ///                            # over the room's people with its choices in a strip (written only
 ///                            # when true; only a game with rooms offers it)
+///     star_map_turns = true  # the star map in three dimensions turns slowly by itself (written only
+///                            # when false; only a game with such a map offers it)
 ///
 ///     [audio]
 ///     volume = 0.8           # 0.0 .. 1.0
@@ -194,6 +196,8 @@ struct settings {
         bool free_camera = true;
         /// A talk a room shows is on the talk's own page (a game that has rooms).
         bool talks_as_menus = false;
+        /// The star map in three dimensions turns by itself (a game that has one).
+        bool star_map_turns = true;
         /// The graphics path asked for, from the next start (a game that draws on the GPU).
         renderer_choice renderer = renderer_choice::automatic;
         /// How the picture is scaled to the window.

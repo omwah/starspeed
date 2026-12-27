@@ -110,6 +110,17 @@ public:
     virtual color_index get_pixel(page_id page, int x, int y) const = 0;
     virtual void plot(const view& v, const pen& p, int x, int y) = 0;
     virtual void line(const view& v, const pen& p, int x0, int y0, int x1, int y1) = 0;
+    /// A line `width` units wide between two places told in parts of a unit (a whole number is the
+    /// middle of that unit), cut to the view, in `color` laid over what is there by `strength`
+    /// (0 to 1). A renderer that draws in more than palette entries smooths its edges and draws it
+    /// at the picture's own pixels, so that a line that moves slowly moves evenly. The default:
+    /// `line` between the nearest units, whatever the strength.
+    virtual void smooth_line(const view& v, color_index color, double x0, double y0, double x1,
+                             double y1, double width, double strength = 1);
+    /// A filled dot of `radius` units about a place told in the same way, smoothed likewise. The
+    /// default: the units within the radius of the nearest one.
+    virtual void smooth_dot(const view& v, color_index color, double x, double y, double radius,
+                            double strength = 1);
     /// Fills horizontal spans for rows y0..y1 (`left[y]..right[y]` inclusive)
     /// with the pen colour (always replacing).
     virtual void fill_spans(const view& v, color_index color, int y0, int y1,

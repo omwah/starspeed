@@ -30,6 +30,11 @@ bool is_modifier(const input_code& code) {
                                         code.ends_with("_ctrl") || code.ends_with("_gui"));
 }
 
+bool is_push(const input_code& code) {
+    return code.starts_with("pad:") &&
+           (code.ends_with("_trigger") || code.starts_with("pad:right_stick_"));
+}
+
 bool input_state::any_held(const std::string& action) const {
     return std::ranges::any_of(bindings_->codes(action),
                                [&](const input_code& c) { return code_down(c); });
@@ -66,7 +71,7 @@ void input_state::handle(const input_event& e) {
     }
     if (e.pressed && ignored_.contains(e.code))
         return; // (still the press from before the screen changed)
-    if (e.pressed && !e.code.starts_with("mouse:") && !is_modifier(e.code))
+    if (e.pressed && !e.code.starts_with("mouse:") && !is_modifier(e.code) && !is_push(e.code))
         any_pressed_ = true;
     if (e.pressed && (e.code.starts_with("pad:") || e.code.starts_with("key:")))
         pad_last_ = e.code.starts_with("pad:");

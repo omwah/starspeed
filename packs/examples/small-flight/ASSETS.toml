@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "f2d6d7ca592d7f29845082bb12ffe82723e0d56d6aa3be5d57b816a70b306126"
+sha256 = "13afa78db388dbfbc0b518ffc036cb6840710eef915bc51c915b1c6a3f169893"
 licence = "CC0-1.0"
 
 [[file]]
@@ -138,13 +138,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "217e717e7cf5726fa0068f658d084f6b7b70a339639e09d77837312ec069dd16"
+sha256 = "9d2ca181c532b59d5886897de84cf7a0ed2bfcb682ab30ee36bdaaba6a92445e"
 licence = "CC0-1.0"
 
 [[file]]
 path = "layouts/chart.json"
 generator = "hand-written"
-sha256 = "ff7f165d2b8e2246b9b97776885644302885695124ca72d445e3d2b3df855482"
+sha256 = "636d168fc6e2728fa73586bf8e1d948263992e2052dd58e6780ad956b2a78a86"
 licence = "CC0-1.0"
 
 [[file]]

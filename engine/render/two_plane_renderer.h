@@ -105,6 +105,10 @@ public:
     color_index get_pixel(page_id page, int x, int y) const override;
     void plot(const view& v, const pen& p, int x, int y) override;
     void line(const view& v, const pen& p, int x0, int y0, int x1, int y1) override;
+    void smooth_line(const view& v, color_index color, double x0, double y0, double x1, double y1,
+                     double width, double strength = 1) override;
+    void smooth_dot(const view& v, color_index color, double x, double y, double radius,
+                    double strength = 1) override;
     void fill_spans(const view& v, color_index color, int y0, int y1,
                     std::span<const std::uint16_t> left,
                     std::span<const std::uint16_t> right) override;
@@ -199,6 +203,9 @@ private:
     /// Lays colour `c` (r, g, b, a) over pixel (x, y) of `pg`: a clear one leaves it, an opaque
     /// one replaces it, one between blends with what the pixel shows now.
     void blend_pixel(page_data& pg, int x, int y, const std::uint8_t* c);
+    /// Lays `color` over pixel (x, y) of `pg` as far as `cover` (0 to 1) says: by its index where
+    /// it covers the pixel, else as a partly clear colour.
+    void cover_pixel(page_data& pg, int x, int y, color_index color, double cover);
     /// The same for pixel `i` (row-major) of row `y`, inside the page; `c` not clear.
     void blend_at(page_data& pg, std::size_t i, int y, const std::uint8_t* c);
     /// Notes on over planes that pixel `i` of row `y` took its index and mark, or all of itself.

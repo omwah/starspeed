@@ -534,12 +534,18 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             l.mode = chart_layout::mode_kind::plain;
         else if (name == "map")
             l.mode = chart_layout::mode_kind::map;
+        else if (name == "space")
+            l.mode = chart_layout::mode_kind::space;
         else if (name == "cockpit")
             l.mode = chart_layout::mode_kind::cockpit;
         else
-            return refuse("mode", "must be \"plain\", \"map\" or \"cockpit\"");
+            return refuse("mode", "must be \"plain\", \"map\", \"space\" or \"cockpit\"");
         if (*l.mode == chart_layout::mode_kind::map && !l.map)
             return refuse("mode", "is \"map\" and the layout has no 'map' to draw");
+        if (*l.mode == chart_layout::mode_kind::space && !l.map)
+            return refuse("mode", "is \"space\" and the layout has no 'map'. The star map in three "
+                                  "dimensions is drawn over the picture 'map' names, for example "
+                                  "\"map\": {\"picture\": \"chart_table\"}");
     }
     if (!check_places(l, r))
         return failed();

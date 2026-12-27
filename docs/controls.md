@@ -235,7 +235,8 @@ Codes are:
   pressed and let go at once, and no action is bound to them by default);
 - `pad:<button>` for a gamepad: `south`, `east`, `west` and `north` (the four face buttons, by where they are),
   `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `left_shoulder`, `right_shoulder`, `left_stick`, `right_stick`,
-  `back`, `start` and `guide`.
+  `back`, `start` and `guide`; and the right stick and the triggers, pushed half way or more: `right_stick_left`,
+  `right_stick_right`, `right_stick_up`, `right_stick_down`, `left_trigger` and `right_trigger`.
 
 Alt-Q (leave the program) and Alt-V (all sound off and on) are not actions and cannot be bound to other keys.
 
@@ -296,6 +297,28 @@ and on the status page. The menus (the Pause menu among them) and the save and l
 pointer chooses the line it is over, and a click takes it. Where Escape has no other use (a cockpit that is taking
 no orders, as while the ship comes out of the drive), it lets the mouse go, and a click in the window takes it
 back.
+
+### The star map in three dimensions
+
+A pack may show its star chart in three dimensions (the example Small Flight does; see [the chart's
+layout](modding/experimental/layouts-chart.md)). The map turns slowly by itself.
+
+- **Mouse:** pointing at a system chooses it, and a click on the chosen system goes there, as the button is let go. The
+  left button held and dragged turns and tips the map, the right one moves it along, and the wheel goes nearer or
+  farther. A drag never sends the ship anywhere. A system the turning brings under a pointer at rest is not chosen.
+- **Keys:** the arrows, comma and period choose, H chooses the home base, and Return goes. A and D turn the map, W
+  and S tip it; with Shift they move it along. Z goes nearer and X farther away. Home shows the map from straight
+  above, and pressed again goes back.
+- **Gamepad:** the direction pad chooses, South goes and East leaves. The right stick turns and tips the map, and the
+  triggers go nearer and farther away.
+- **Stopping it:** Space, the gamepad's North button or a click on the sign in the corner stops the turning, or starts
+  it, until the map is left. "Star map turns by itself" (Settings, Display; `[video] star_map_turns = false`) says
+  whether it turns when it opens. A drag or a turning key holds it for a moment.
+- S does not set out here, as it does on the other charts: it tips the map. Over a fight Alt with S or Return is
+  still the emergency spindrive.
+
+These are the `starmap.` actions, and the Keys page's Chart line opens them in such a game. A mod's own chart key may
+be one of these letters: both then happen.
 
 A cockpit with a hoist (The Long Ebb's; `hoist` of [the cockpit layout](modding/experimental/layouts-cockpit.md#the-hoist))
 frees the pointer to click it, at the ship's own controls with no fleet near: all the while a docking port holds the
@@ -543,6 +566,20 @@ settings still override them as ever.
 | `chart.drive` | `key:s`, `key:return`, `pad:south` | Chart: spindrive to the chosen system |
 | `chart.leave` | `key:escape`, `pad:east` | Chart: leave |
 | `chart.alt` | `key:left_alt`, `key:right_alt` | Chart over a fight: hold with the drive key for the emergency spindrive |
+| `starmap.turn_left` | `key:a`, `pad:right_stick_left` | Star map in three dimensions: turn the map, its near side to the left |
+| `starmap.turn_right` | `key:d`, `pad:right_stick_right` | Star map: turn the map, its near side to the right |
+| `starmap.tip_up` | `key:w`, `pad:right_stick_up` | Star map: tip the map's near side up, to see it more from the side |
+| `starmap.tip_down` | `key:s`, `pad:right_stick_down` | Star map: tip the map's near side down, to see it more from above |
+| `starmap.slide` | `key:left_shift`, `key:right_shift` | Star map: hold with the turning keys to move the map along instead |
+| `starmap.zoom_in` | `key:z`, `pad:right_trigger` | Star map: go nearer |
+| `starmap.zoom_out` | `key:x`, `pad:left_trigger` | Star map: go farther away |
+| `starmap.next` | `key:right`, `key:down`, `key:.`, `pad:dpad_right`, `pad:dpad_down` | Star map: choose the next system out from the ship |
+| `starmap.previous` | `key:left`, `key:up`, `key:,`, `pad:dpad_left`, `pad:dpad_up` | Star map: choose the previous system |
+| `starmap.home_base` | `key:h` | Star map: choose the home base |
+| `starmap.go` | `key:return`, `pad:south` | Star map: go to the chosen system (over a fight, with Alt held: the emergency spindrive) |
+| `starmap.turning` | `key:space`, `pad:north` | Star map: stop the map turning by itself, or start it, until the map is left |
+| `starmap.above` | `key:home` | Star map: see the map from straight above, and back |
+| `starmap.leave` | `key:escape`, `pad:east` | Star map: leave |
 | `trade.accept` | `key:a`, `pad:north` | Trading: settle the deal |
 | `trade.cancel` | `key:c`, `pad:west` | Trading: clear the table |
 | `trade.choose` | `key:return`, `pad:south` | Trading: choose the marked entry or button with the keys |

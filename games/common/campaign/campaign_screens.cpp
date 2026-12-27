@@ -53,6 +53,11 @@ bool campaign::cinematic_views_offered() const {
     return views && !views->views.empty();
 }
 
+bool campaign::star_map_offered() const {
+    return has_subsystem(subsystem_names::chart) &&
+           content_->chart_layout().mode == screens::chart_layout::mode_kind::space;
+}
+
 bool campaign::view_label_offered() const {
     return common::view_label_offered(data(), cockpit_layout_in_use());
 }

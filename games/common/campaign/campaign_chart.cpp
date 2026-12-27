@@ -2,6 +2,7 @@
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/campaign/species_ratings.h"
 #include "games/common/combat/fight_shape.h"
+#include "games/common/preferences.h"
 #include "games/common/screens/pilot_screen.h"
 #include "games/common/supply/picture_words.h"
 
@@ -650,7 +651,8 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     const auto mode = content_->chart_layout().mode;
     // A chart whose layout has a map is shown on the map's picture, not in the cockpit.
     if (const auto& look = content_->chart_layout().map;
-        look && fights_part().flight_math && (!mode || *mode == chart_mode::map)) {
+        look && (mode == chart_mode::space ||
+                 (fights_part().flight_math && (!mode || *mode == chart_mode::map)))) {
         if (auto picture = content_->picture(look->picture)) {
             screens::starmap_screen::map_assets map;
             map.picture = std::move(picture);
@@ -688,6 +690,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                              "a palette picture)\n",
                              look->picture.c_str(),
                              supply::not_palette_words(*map.picture).c_str());
+            chart->set_turning(!preferences_ || preferences_->values().video.star_map_turns);
             chart->set_map(std::move(map));
             if (chart->is_map())
                 return chart;

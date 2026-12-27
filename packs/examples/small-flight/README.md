@@ -45,7 +45,7 @@ From the top of the source tree:
 
 New game opens the star chart at Haven. Down chooses the next system, Return sets out. Once the raiders have dropped you
 out of warp: arrow keys turn (one tap, a little), Return fires the lance, Plus is full throttle, E opens the engine
-room, N the chart (S there sets out again). A practice fight with no journey: `--fight 2:1`.
+room, N the chart (Return there sets out again). A practice fight with no journey: `--fight 2:1`.
 
 Check the pack, and its ledger of files:
 

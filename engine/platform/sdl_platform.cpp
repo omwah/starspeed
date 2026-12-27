@@ -31,6 +31,9 @@ using core::fail;
 // (`pad_button_name` counts the buttons as SDL does.)
 static_assert(SDL_GAMEPAD_BUTTON_SOUTH == 0 && SDL_GAMEPAD_BUTTON_LEFT_SHOULDER == 9 && SDL_GAMEPAD_BUTTON_DPAD_UP == 11 &&
               SDL_GAMEPAD_BUTTON_TOUCHPAD == 20);
+// (And `axis_events` its axes.)
+static_assert(SDL_GAMEPAD_AXIS_RIGHTX == 2 && SDL_GAMEPAD_AXIS_RIGHTY == 3 &&
+              SDL_GAMEPAD_AXIS_LEFT_TRIGGER == 4 && SDL_GAMEPAD_AXIS_RIGHT_TRIGGER == 5);
 
 struct sdl_platform::impl {
     SDL_Window* window = nullptr;
@@ -43,6 +46,7 @@ struct sdl_platform::impl {
     std::atomic<float> volume{1.0f};
     std::map<SDL_JoystickID, SDL_Gamepad*> pads;
     int stick_x = 0, stick_y = 0;
+    axis_pushes pushes;
     std::vector<std::int16_t> scratch;
     bool captured = false;
     float pointer_x = 0, pointer_y = 0; ///< where the pointer is, in pixels of the picture
@@ -922,6 +926,9 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
             if (auto it = i.pads.find(e.gdevice.which); it != i.pads.end()) {
                 SDL_CloseGamepad(it->second);
                 i.pads.erase(it);
+                // (What it held is let go.)
+                for (const int axis : {2, 3, 4, 5})
+                    axis_events(i.pushes, axis, 0, out);
             }
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
@@ -936,6 +943,9 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
                 // The left stick as a signed byte each way (what the original's joystick routine gives).
                 (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX ? i.stick_x : i.stick_y) = e.gaxis.value / 256;
                 out.push_back({input_event::kind::stick, {}, false, i.stick_x, i.stick_y});
+            } else {
+                // The right stick and the triggers count as buttons.
+                axis_events(i.pushes, e.gaxis.axis, e.gaxis.value, out);
             }
             break;
         default:

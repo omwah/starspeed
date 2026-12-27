@@ -26,6 +26,36 @@ std::string_view pad_button_name(int n) {
     return n >= 0 && static_cast<std::size_t>(n) < names.size() ? names[static_cast<std::size_t>(n)] : std::string_view();
 }
 
+void axis_events(axis_pushes& held, int axis, int value, std::vector<input::input_event>& out) {
+    constexpr int pushed = 16384, back = 11000;
+    const auto button = [&](bool& down, int by, const char* code) {
+        const bool now = by >= (down ? back : pushed);
+        if (now == down)
+            return;
+        down = now;
+        out.push_back({input::input_event::kind::button, code, now, 0, 0});
+    };
+    // (The axes as SDL counts them: the left stick's two, the right one's, the two triggers.)
+    switch (axis) {
+    case 2:
+        button(held.left, -value, "pad:right_stick_left");
+        button(held.right, value, "pad:right_stick_right");
+        break;
+    case 3:
+        button(held.up, -value, "pad:right_stick_up");
+        button(held.down, value, "pad:right_stick_down");
+        break;
+    case 4:
+        button(held.left_trigger, value, "pad:left_trigger");
+        break;
+    case 5:
+        button(held.right_trigger, value, "pad:right_trigger");
+        break;
+    default:
+        break;
+    }
+}
+
 void wheel_events(float& rest, float steps, std::vector<input::input_event>& out) {
     if ((rest > 0 && steps < 0) || (rest < 0 && steps > 0))
         rest = 0;

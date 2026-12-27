@@ -1837,12 +1837,13 @@ namespace {
 struct chart_seen {
     bool loaded = false;
     bool is_map = false;
+    bool is_space = false; ///< and that in three dimensions
     long sprites = 0;
     std::string errors;
 };
 
-/// The chart of the example with the layout's keys changed by `edit`, and the chart labels cut to `labels` of them
-/// (0: left as they are).
+/// The chart of the example with the layout's `mode` left out and its keys changed by `edit`, and
+/// the chart labels cut to `labels` of them (0: left as they are).
 chart_seen chart_with(const std::function<void(nlohmann::json&)>& edit, std::size_t labels = 0) {
     chart_seen seen;
     const auto dir = starspeed::test_files::temp_root() / "starspeed_chart_mode_test";
@@ -1854,6 +1855,7 @@ chart_seen chart_with(const std::function<void(nlohmann::json&)>& edit, std::siz
     std::filesystem::copy(source_dir + "/packs/examples/small-flight", copy,
                           std::filesystem::copy_options::recursive);
     auto layout = nlohmann::json::parse(read_text((copy / "layouts/chart.json").string()));
+    layout.erase("mode");
     edit(layout);
     std::ofstream(copy / "layouts/chart.json") << layout.dump();
     if (labels != 0) {
@@ -1878,6 +1880,7 @@ chart_seen chart_with(const std::function<void(nlohmann::json&)>& edit, std::siz
     if (map) {
         seen.loaded = true;
         seen.is_map = map->is_map();
+        seen.is_space = map->is_space();
         const auto calls = record(*map, test::chart_font());
         seen.sprites =
             std::ranges::count_if(calls, [](const call& c) { return c.kind == "sprite"; });
@@ -1914,6 +1917,24 @@ TEST(chart_mode, map_draws_the_map) {
     ASSERT_TRUE(seen.loaded) << seen.errors;
     EXPECT_TRUE(seen.is_map);
     EXPECT_EQ(seen.sprites, 1);
+}
+
+TEST(chart_mode, space_draws_the_map_in_three_dimensions_and_says_so_when_its_picture_is_missing) {
+    const auto seen = chart_with([](nlohmann::json& layout) { layout["mode"] = "space"; });
+    ASSERT_TRUE(seen.loaded) << seen.errors;
+    EXPECT_TRUE(seen.is_space);
+    EXPECT_EQ(seen.sprites, 1);
+    EXPECT_EQ(seen.errors, "");
+    EXPECT_FALSE(chart_with([](nlohmann::json& layout) { layout["mode"] = "map"; }).is_space);
+    const auto none = chart_with([](nlohmann::json& layout) {
+        layout["mode"] = "space";
+        layout["map"]["picture"] = "nowhere";
+    });
+    ASSERT_TRUE(none.loaded) << none.errors;
+    EXPECT_FALSE(none.is_map);
+    EXPECT_EQ(none.sprites, 0) << "the list";
+    EXPECT_NE(none.errors.find("the chart has no picture pictures/nowhere.png"), std::string::npos)
+        << none.errors;
 }
 
 TEST(chart_mode, plain_draws_the_list_though_the_game_has_a_map_and_a_cockpit) {
@@ -1957,9 +1978,10 @@ TEST(chart_mode, map_whose_picture_is_missing_draws_the_list_and_not_the_cockpit
     EXPECT_GE(implicit.sprites, 1);
 }
 
-TEST(chart_mode, the_reader_takes_the_three_names_and_refuses_the_rest_by_name) {
+TEST(chart_mode, the_reader_takes_the_four_names_and_refuses_the_rest_by_name) {
     for (const auto& [name, kind] : {std::pair{"plain", chart_layout::mode_kind::plain},
                                      std::pair{"map", chart_layout::mode_kind::map},
+                                     std::pair{"space", chart_layout::mode_kind::space},
                                      std::pair{"cockpit", chart_layout::mode_kind::cockpit}}) {
         const auto read = supply::read_chart_layout(
             std::string(R"({"map": {"picture": "m"}, "mode": ")") + name + R"("})", "a.json");
@@ -1970,8 +1992,11 @@ TEST(chart_mode, the_reader_takes_the_three_names_and_refuses_the_rest_by_name) 
     ASSERT_TRUE(none);
     EXPECT_FALSE(none->mode) << "no mode is the original games' choosing";
     for (const auto& [text, place] : std::vector<std::pair<std::string, std::string>>{
-             {R"({"mode": "list"})", "a.json: mode: must be \"plain\", \"map\" or \"cockpit\""},
-             {R"({"mode": 3})", "a.json: mode: must be \"plain\", \"map\" or \"cockpit\""},
+             {R"({"mode": "list"})",
+              "a.json: mode: must be \"plain\", \"map\", \"space\" or \"cockpit\""},
+             {R"({"mode": 3})",
+              "a.json: mode: must be \"plain\", \"map\", \"space\" or \"cockpit\""},
+             {R"({"mode": "space"})", "a.json: mode: is \"space\" and the layout has no 'map'"},
              {R"({"mode": "map"})", "a.json: mode: is \"map\" and the layout has no 'map'"}}) {
         const auto bad = supply::read_chart_layout(text, "a.json");
         ASSERT_FALSE(bad) << text;
@@ -1979,9 +2004,9 @@ TEST(chart_mode, the_reader_takes_the_three_names_and_refuses_the_rest_by_name) 
     }
 }
 
-TEST(chart_mode, the_schema_names_the_mode_and_its_three_values) {
+TEST(chart_mode, the_schema_names_the_mode_and_its_four_values) {
     const auto schema = nlohmann::json::parse(
         read_text(source_dir + "/docs/modding/schemas/chart_layout.schema.json"));
     const auto& mode = schema.at("properties").at("mode");
-    EXPECT_EQ(mode.at("enum"), nlohmann::json::parse(R"(["plain", "map", "cockpit"])"));
+    EXPECT_EQ(mode.at("enum"), nlohmann::json::parse(R"(["plain", "map", "space", "cockpit"])"));
 }

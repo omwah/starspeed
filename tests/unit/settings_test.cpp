@@ -632,6 +632,21 @@ TEST(settings_file, turning_the_hit_effects_off_is_written_into_the_file_and_bac
     EXPECT_TRUE(parse_settings(*again)->video.hit_effects);
 }
 
+TEST(settings, the_star_maps_turning_is_on_read_checked_and_written_only_when_off) {
+    settings::settings s;
+    EXPECT_TRUE(s.video.star_map_turns);
+    EXPECT_EQ(to_toml(s).find("star_map_turns"), std::string::npos);
+    s.video.star_map_turns = false;
+    const auto text = to_toml(s);
+    EXPECT_NE(text.find("star_map_turns = false"), std::string::npos) << text;
+    const auto back = settings::parse(text, "s.toml");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_FALSE(back->video.star_map_turns);
+    const auto bad = settings::parse("[video]\nstar_map_turns = 3\n", "s.toml");
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("star_map_turns"), std::string::npos) << bad.error().message;
+}
+
 TEST(settings, talks_as_menus_is_off_read_checked_and_written_only_when_on) {
     const settings s;
     EXPECT_FALSE(s.video.talks_as_menus);

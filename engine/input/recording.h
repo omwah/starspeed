@@ -18,6 +18,7 @@ namespace starspeed::input {
 ///     seed 7                  (the random stream's start; optional)
 ///     intro 0                 (whether the logos were shown at the start; optional)
 ///     menus 1                 (the menus' new pages were on; optional)
+///     map_turns 0             (the star map in three dimensions did not turn by itself; optional)
 ///     3 down key:return       (a key, pad button or mouse button goes down)
 ///     4 up key:return
 ///     9 repeat key:down       (a held key's automatic repeat)
@@ -46,6 +47,10 @@ struct recording {
     bool intro = false;
     bool has_intro = false;
     bool new_menus = false; ///< recorded with the menus' new pages (`menus 1`)
+    /// The player's setting for the star map in three dimensions: it turned by itself. (The pointer
+    /// chooses a system by where it is on the page, so a replay needs it.) `map_turns 0`: it did
+    /// not.
+    bool map_turns = true;
     std::uint64_t end = 0; ///< the tick the run lasts until (at least the last step's)
 };
 
@@ -82,6 +87,7 @@ public:
         rec_.has_seed = true;
     }
     void set_new_menus(bool on) { rec_.new_menus = on; }
+    void set_map_turns(bool on) { rec_.map_turns = on; }
     void set_intro(bool intro) {
         rec_.intro = intro;
         rec_.has_intro = true;

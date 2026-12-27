@@ -1125,6 +1125,9 @@ int launch(int argc, char** argv) {
     // the command line's word is over both.)
     if (replaying)
         prefs.menus.new_pages = replaying->new_menus;
+    // (And with the star map turning by itself or not, as it did.)
+    if (replaying)
+        prefs.video.star_map_turns = replaying->map_turns;
     if (o.new_menus)
         prefs.menus.new_pages = *o.new_menus;
     // (A benchmark measures the program's defaults with its own settings, whatever the player's.)
@@ -1922,6 +1925,7 @@ int launch(int argc, char** argv) {
     recorder.set_intro(request.intro);
     // (Only a pack game has the menus of controls: an original game's recording does not name them.)
     recorder.set_new_menus(!policy->pack_id().empty() && preferences->values().menus.new_pages);
+    recorder.set_map_turns(policy->pack_id().empty() || preferences->values().video.star_map_turns);
     std::uint64_t ticks_done = 0;
     std::uint64_t checked_at = 0;
     const auto check_recorded = [&] {

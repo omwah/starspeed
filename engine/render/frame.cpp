@@ -6,6 +6,7 @@
 #include "render/raster.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <span>
 #include <utility>
@@ -558,6 +559,33 @@ std::optional<rect> renderer::draw_sprite_remapped(const view& v, int x, int y, 
         if (p != 0)
             p = remap[p];
     return draw_sprite_scaled(v, x, y, w, h, copy);
+}
+
+void renderer::smooth_line(const view& v, color_index color, double x0, double y0, double x1,
+                           double y1, double, double) {
+    if (!std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(x1) || !std::isfinite(y1))
+        return;
+    // (No line is asked for that reaches far off the screen: `line` walks each of its units.)
+    const auto unit = [](double at) {
+        return static_cast<int>(std::lround(std::clamp(at, -16384.0, 16384.0)));
+    };
+    view cut = v;
+    cut.clip_lines = true;
+    line(cut, {color, color_op::replace}, unit(x0), unit(y0), unit(x1), unit(y1));
+}
+
+void renderer::smooth_dot(const view& v, color_index color, double x, double y, double radius,
+                          double) {
+    if (!std::isfinite(x) || !std::isfinite(y) || std::abs(x) > 16384 || std::abs(y) > 16384)
+        return;
+    const int cx = static_cast<int>(std::lround(x)), cy = static_cast<int>(std::lround(y));
+    const int r = static_cast<int>(std::lround(std::clamp(radius, 0.0, 4096.0)));
+    view cut = v;
+    cut.clip_lines = true;
+    for (int dy = -r; dy <= r; ++dy) {
+        const int half = static_cast<int>(std::sqrt(r * r - dy * dy) + .5);
+        line(cut, {color, color_op::replace}, cx - half, cy + dy, cx + half, cy + dy);
+    }
 }
 
 void renderer::shift_screen(int width, int height, int dx, int dy) {

@@ -63,6 +63,10 @@ struct pointer_space {
     friend constexpr bool operator==(const pointer_space&, const pointer_space&) = default;
 };
 
+/// Whether `code` is a stick or a trigger of a gamepad pushed far enough to count as a button
+/// ("pad:right_stick_left", "pad:left_trigger").
+bool is_push(const input_code& code);
+
 /// Whether `code` is a key that only changes what another does: Alt, Shift, Ctrl or the GUI key.
 bool is_modifier(const input_code& code);
 
@@ -97,7 +101,8 @@ public:
     /// modifier).
     bool shares_code(const std::string& a, const std::string& b) const;
     /// Whether any key or pad button went down since the last `end_tick` (whatever it is
-    /// bound to). The mouse's buttons do not count, and nor does a modifier key by itself.
+    /// bound to). The mouse's buttons do not count, and nor does a modifier key by itself, or a
+    /// stick or a trigger pushed.
     bool any_pressed() const { return any_pressed_; }
     /// Whether the last key or pad input was the pad's (a button pressed, or a stick pushed
     /// out of its dead zone), so that a line of the game may name the pad's control.

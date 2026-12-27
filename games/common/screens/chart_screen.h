@@ -6,6 +6,7 @@
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/star_map_view.h"
 #include "games/common/ui/scroll_bar.h"
 
 #include <array>
@@ -85,6 +86,15 @@ public:
     void set_map(map_assets map);
     /// Whether the chart is drawn as a map.
     bool is_map() const { return !assets_ && map_.has_value(); }
+    /// Whether that map is the star map in three dimensions (the layout's mode `space`).
+    bool is_space() const { return is_map() && space_.has_value(); }
+    /// Whether the star map in three dimensions turns by itself as it opens (the player's setting;
+    /// said before `set_map`). The player may stop or start it, until the map is left.
+    void set_turning(bool by_itself) { turns_by_itself_ = by_itself; }
+    /// How that map is seen now (none on any other chart).
+    const star_map::motion* space_motion() const { return space_ ? &space_->motion : nullptr; }
+    /// Where the small sign is that stops and starts its turning, in the chart's units.
+    render::rect turning_sign() const;
     /// Where a system is in the view now, from the view's top left (none without the angle
     /// arithmetic, or for a system that is not on the chart).
     std::optional<chart::point> shown_at(entt::entity system) const;
@@ -117,7 +127,9 @@ public:
     /// The pointer steers the view, except on a map with a roaming pointer: there it is free.
     bool captures_mouse() const override { return !roams(); }
     /// Whether the chart is a map whose pointer roams the whole of it.
-    bool roams() const { return is_map() && layout_.map && layout_.map->pointer.has_value(); }
+    bool roams() const {
+        return is_map() && layout_.map && (space_ || layout_.map->pointer.has_value());
+    }
     /// The system the roaming pointer is over (its index among the chart's systems), if any is in
     /// reach.
     std::optional<std::size_t> hovered() const { return hover_; }
@@ -197,6 +209,20 @@ private:
     /// The view's marks and lines, and the systems as points if `points`.
     void draw_view(screen_context& ctx, const flight::flight_math& math, bool points);
     void draw_map(screen_context& ctx);
+    /// The star map in three dimensions (chart_space.cpp): a tick of it, and its drawing over the
+    /// page's picture.
+    screen_action update_space(screen_context& ctx);
+    /// The pointer on it: chooses, pushes the map, and says whether it asks to go.
+    bool point_in_space(const input::input_state& in);
+    /// The systems with their places, colours and names, as they are drawn and pointed at.
+    std::vector<star_map::system> space_systems(const screen_context* ctx,
+                                                const chart_overlay& overlay) const;
+    void draw_space(screen_context& ctx, const chart_overlay& overlay);
+    star_map::window space_window() const;
+    /// Chooses the system of that index.
+    void choose_system(std::size_t index);
+    /// The chart is left: closed, or what its `leave` makes takes its place.
+    screen_action leave_chart();
     /// The tide, `percent` of the view's height from its lower edge, where the layout has one.
     void draw_dim(screen_context& ctx, const flight::flight_math& math,
                   const chart_overlay& overlay);
@@ -204,8 +230,7 @@ private:
     /// The needle frame of the layout's `map.dial` for the `day` of the run, over the picture.
     void draw_dial(screen_context& ctx, int day);
     /// The marks of the overlay: a ring round the system's place and words under its name.
-    void draw_marks(screen_context& ctx, const flight::flight_math& math,
-                    const chart_overlay& overlay);
+    void draw_marks(screen_context& ctx, const chart_overlay& overlay);
     /// Where the point (x, y, z) of the cluster is in the view, from the view's top left.
     chart::point place_in_view(const flight::flight_math& math, int x, int y, int z) const;
     void draw_below(screen_context& ctx);
@@ -256,6 +281,22 @@ private:
     std::function<std::string(entt::entity)> journey_note_;
     std::optional<assets> assets_;
     std::optional<map_assets> map_;
+    /// What the star map in three dimensions keeps: how it is seen, and what the pointer holds.
+    struct space_state {
+        star_map::motion motion;
+        /// A press of the pointer's left button that has not been let go: where it began, how far
+        /// it has gone from there at the most, and what was under it.
+        struct press {
+            int x = 0, y = 0;
+            bool dragged = false;
+            bool on_sign = false;
+            bool goes = false; ///< it is on the system that was chosen already
+            std::optional<std::size_t> system;
+        };
+        std::optional<press> held;
+    };
+    std::optional<space_state> space_;
+    bool turns_by_itself_ = true;
     std::unique_ptr<cockpit_panel> panel_;
     content::palette colours_;
     std::function<void(entt::entity)> remember_;

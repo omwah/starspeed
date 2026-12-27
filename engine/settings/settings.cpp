@@ -236,6 +236,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
     }
     if (!(r = read(t, "video", "talks_as_menus", s.video.talks_as_menus)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "video", "star_map_turns", s.video.star_map_turns)))
+        return std::unexpected(r.error());
     {
         // (The graphics path: one of three words, in any case.)
         std::string word = "auto";
@@ -391,6 +393,9 @@ std::string to_toml(const settings& s) {
     // it was.)
     if (s.video.talks_as_menus)
         video.insert("talks_as_menus", s.video.talks_as_menus);
+    // (And the star map's turning, only where the player switched it off.)
+    if (!s.video.star_map_turns)
+        video.insert("star_map_turns", s.video.star_map_turns);
     // (And the graphics path, written only where it is not "auto": the usual file is as it was.)
     if (s.video.renderer != renderer_choice::automatic)
         video.insert("renderer", renderer_word(s.video.renderer));
