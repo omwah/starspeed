@@ -33,6 +33,7 @@
 ///   `"chart"`;
 /// - `ss.game`: `module`, `api`, `clusters` (their numbers) and `species_list` (`number` and `name`
 /// of each);
+/// - `ss.system(name)`: the number of the system the game's files call `name` (experimental);
 /// - `ss.system_name(index)`: the name of the system at that place (from 0) of the cluster being
 ///   played, as the events give a system, or nil (experimental);
 /// - `ss.system_visited(index)`, `ss.ship_system()`: whether the ship has been to that system, and
@@ -102,6 +103,9 @@ struct lua_sources {
     /// The name of the system at a place in the cluster being played (`ss.system_name`; with no
     /// game begun, the cluster a game would begin in): nothing where there is none.
     std::function<std::optional<std::string>(int index)> system_name;
+    /// The number of the system the game's files call `name` (`ss.system`): nothing where only a
+    /// cluster not being played has it, an error where none has.
+    std::function<core::result<std::optional<int>>(std::string_view name)> system_called;
     /// Whether the ship has been to the system at a place (`ss.system_visited`): nothing where
     /// there is none or no game is being played.
     std::function<std::optional<bool>(int index)> system_visited;

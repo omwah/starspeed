@@ -20,9 +20,19 @@
         ],
         "properties": {
           "name": {
-            "description": "The system's name, which other files find it by.",
+            "description": "The system's name, which is shown. Other files find the system by it too, unless it has an id.",
             "type": "string",
             "minLength": 1
+          },
+          "id": {
+            "description": "What other files and scripts find the system by, where that is not its name. It stays when the name is changed. Left out, it is the name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "retired": {
+            "description": "Whether the system is left out of new games. The other systems keep their numbers, and games already begun keep the system. The first system, where a game begins, cannot be retired.",
+            "type": "boolean",
+            "default": false
           },
           "position": {
             "description": "Its place on the chart: across, down and up, in units.",

@@ -55,7 +55,7 @@ wide_campaign_scenes::system_for_scene(campaign& game, const scene3d::system_rec
     std::string name;
     const auto named_at = [self](entt::entity e) -> std::string {
         return e != entt::null && self->world_.valid(e) && self->world_.all_of<star_system_info>(e)
-                   ? self->world_.get<star_system_info>(e).name
+                   ? self->world_.get<star_system_info>(e).key()
                    : std::string();
     };
     switch (system.at) {
@@ -65,8 +65,8 @@ wide_campaign_scenes::system_for_scene(campaign& game, const scene3d::system_rec
             if (!found || !*found)
                 continue;
             for (const auto& one : (**found).systems)
-                if (name.empty() && lower(one.name) == lower(system.name))
-                    name = one.name;
+                if (name.empty() && lower(one.key()) == lower(system.name))
+                    name = one.key();
         }
         if (name.empty())
             return core::fail(core::errc::not_found,
@@ -83,12 +83,12 @@ wide_campaign_scenes::system_for_scene(campaign& game, const scene3d::system_rec
                                   std::to_string((**found).systems.size()) +
                                   " systems, and none at the place " +
                                   std::to_string(system.index) + " (from 0)");
-        name = (**found).systems[static_cast<std::size_t>(system.index)].name;
+        name = (**found).systems[static_cast<std::size_t>(system.index)].key();
         break;
     }
     case at_kind::here:
         if (self->scene3d_stand_in_) {
-            name = self->system_name_of(*self->scene3d_stand_in_).value_or(std::string());
+            name = self->system_key_of(*self->scene3d_stand_in_).value_or(std::string());
             if (!name.empty())
                 break;
         }
@@ -101,7 +101,7 @@ wide_campaign_scenes::system_for_scene(campaign& game, const scene3d::system_rec
         break;
     case at_kind::bound:
         if (self->scene3d_stand_in_) {
-            name = self->system_name_of(*self->scene3d_stand_in_).value_or(std::string());
+            name = self->system_key_of(*self->scene3d_stand_in_).value_or(std::string());
             if (!name.empty())
                 break;
         }
@@ -118,7 +118,7 @@ wide_campaign_scenes::system_for_scene(campaign& game, const scene3d::system_rec
                               "'trigger' is the system the scene was played for, its arguments' "
                               "'system', and it was played with none");
         const auto found = *trigger >= 0 && *trigger <= 2147483647
-                               ? self->system_name_of(static_cast<int>(*trigger))
+                               ? self->system_key_of(static_cast<int>(*trigger))
                                : std::nullopt;
         if (!found)
             return core::fail(core::errc::not_found,

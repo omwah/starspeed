@@ -278,6 +278,11 @@ public:
     /// file, from 0; with no game begun, the cluster the game would begin in): none where there is
     /// none (`starspeed.system_name`).
     std::optional<std::string> system_name_of(int index);
+    /// What the game's files call that system (`star_system_info::key`).
+    std::optional<std::string> system_key_of(int index);
+    /// The number of the system of the game being played that the files call `key` (capital letters
+    /// do not count): none where the game has none.
+    std::optional<int> system_number_called(std::string_view key);
     /// Whether the ship has been to the system at `index` of the game being played (as
     /// `system_name_of` numbers them): none where there is no such system or no game
     /// (`starspeed.system_visited`).
@@ -1387,6 +1392,10 @@ private:
     std::shared_ptr<const screens::blow_art> blow_art_for(const combat::fight_effects& effects);
     /// The system chosen on the chart as the next stop (or null: none, or the one the ship is at).
     entt::entity chosen_destination();
+    /// The system the chart's cursor was left on (null: none).
+    entt::entity system_kept_chosen();
+    /// Gives the systems of a game just loaded the ids their cluster's file has since given them.
+    void take_system_ids();
     /// The direction in the world a far-off body of the system called `name` (in lower case) is
     /// drawn in, one of the pack's by a sum of the name's letters; none when the pack gives none.
     std::optional<std::array<int, 3>> scenery_direction(std::string name) const;

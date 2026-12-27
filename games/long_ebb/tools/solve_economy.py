@@ -97,10 +97,11 @@ class game:
         # (Which species an offer is the row of: the name before its first underscore.)
         self.offer_of = {n: n.split("_")[0] for n in offers}
         self.offers = {n: o for n, o in self.offers.items() if not n.endswith("_second")}
-        self.systems = read_json(root, "clusters/1.json")["systems"]
+        # (A system taken out of new games is no part of them.)
+        self.systems = [s for s in read_json(root, "clusters/1.json")["systems"] if not s.get("retired")]
         # The row each system's people trade at there (None: nobody trades there).
         changes = {n.lower(): c for n, c in prices.get("systems", {}).items()}
-        self.rows_at = [self._row_at(s, changes.get(s["name"].lower(), {})) for s in self.systems]
+        self.rows_at = [self._row_at(s, changes.get(s.get("id", s["name"]).lower(), {})) for s in self.systems]
         self.loans = ["tide_chart", "keel_weld", "wake_line"]
 
     def _row(self, row):

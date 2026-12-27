@@ -14,10 +14,11 @@ ss.on("leg_flown", function(_)
   ss.vars.add("day", numbers.days_a_leg)
 end)
 
--- Every deposit mined at the Orrow's guarded system is counted (in the game's own variable
+-- The system whose ice the Orrow guard: every deposit mined there is counted (in the game's own variable
 -- `mod.long-ebb.slag_mined`), so that what the Orrow make of it can be read from one place.
+local GUARDED = ss.system("slag")
 ss.on("deposit_mined", function(e)
-  if e.system == numbers.guarded_system then
+  if e.system == GUARDED then
     ss.vars.add("slag_mined", 1)
   end
 end)

@@ -11,6 +11,12 @@ namespace starspeed::content {
 /// One star system of a cluster.
 struct star_system {
     std::string name;
+    /// The name other files find the system by where that is not the name shown (a pack's `id`;
+    /// empty: they find it by its name). See `key`.
+    std::string id;
+    /// Taken out of new games, its number and its look kept for the games already begun (a pack's
+    /// `retired`).
+    bool retired = false;
     /// Position in the cluster, in the original's units (x and y across the chart, z depth).
     std::int16_t x = 0, y = 0, z = 0;
     /// The species that owns the system (the game's species numbers; 0 = none, 1 = the player's base).
@@ -33,6 +39,9 @@ struct star_system {
 
     /// The last byte of the trailer classifies the system: 2 a home, 1 a colony, 0xFF empty.
     std::uint8_t kind() const { return trailer[5]; }
+
+    /// What other files and scripts call the system.
+    const std::string& key() const { return id.empty() ? name : id; }
 };
 
 struct cluster {

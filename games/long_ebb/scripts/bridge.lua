@@ -66,8 +66,9 @@ ss.on("game_started", function()
   ss.room_open("bridge", nil, { entry = "walked", here = true })
 end)
 
--- (Harbour is system 0. No docking is needed: the line is there while the tug is at Harbour.)
-ss.menu_line("system_view", { label = "Go aboard", room = "bridge", entry = "hatch", system = 0 })
+-- (No docking is needed: the line is there while the tug is at Harbour.)
+ss.menu_line("system_view", { label = "Go aboard", room = "bridge", entry = "hatch",
+                              system = ss.system("harbour") })
 
 ss.room("bridge", { music = "music.talk.warden", music_after = "stop",
                     talks = { warden = { by = "warden", species = WARDEN } } }, function(r)

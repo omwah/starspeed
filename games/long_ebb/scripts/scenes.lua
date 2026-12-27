@@ -24,7 +24,7 @@
 -- '{"outcome": "cast_off"}' for Cast off).
 local ss = starspeed
 
-local harbour = 0
+local harbour = ss.system("harbour")
 -- The loans the ark needs, by the item that is each.
 local loans = { "tide_chart", "keel_weld", "wake_line" }
 
@@ -97,13 +97,12 @@ ss.on("game_loaded", function()
   ss.vars.set("scenes_marked", 1)
   ss.vars.set_any("scene3d.ark_at_harbour.seen", 1)
   local away = ss.vars.get("mod.long-ebb.day") > 0
-  local index = 1
-  while ss.system_name(index) do
-    if ss.system_visited(index) then
+  -- (A cluster has at most 256 systems, and may lack a number.)
+  for index = 0, 255 do
+    if index ~= harbour and ss.system_visited(index) then
       ss.vars.set("sighted_" .. index, 1)
       away = true
     end
-    index = index + 1
   end
   if away then ss.vars.set_any("scene3d.first_departure.seen", 1) end
   if ss.ship_system() == harbour then

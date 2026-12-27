@@ -10,7 +10,7 @@
 local ss = starspeed
 local words = require("log_words")
 
-local HARBOUR = 0
+local HARBOUR = ss.system("harbour")
 local WARDEN = 5 -- the Warden's number among the species
 local MOST_HAILS = 3
 local loans = { "tide_chart", "keel_weld", "wake_line" }

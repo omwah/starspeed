@@ -235,7 +235,7 @@ void walk_scenes(walker& walk, campaign& engine, const scene_runner& runner,
             if (each_system && given.is_object() && (!trigger || !given.contains("system"))) {
                 places.clear();
                 for (std::size_t i = 0; i < systems.size(); ++i)
-                    places.emplace_back(i);
+                    places.emplace_back(static_cast<std::size_t>(systems[i].first));
             }
             for (const auto& place : places) {
                 if (!wrong.empty() || ceiling)
@@ -243,12 +243,14 @@ void walk_scenes(walker& walk, campaign& engine, const scene_runner& runner,
                 auto args = given.is_object() ? given : nlohmann::json::object();
                 std::string where = "with the arguments " + args.dump();
                 // (`here` and `bound` are the system played at; with none, the first.)
-                engine.set_scene3d_stand_in(static_cast<int>(place.value_or(0)));
+                engine.set_scene3d_stand_in(place             ? static_cast<int>(*place)
+                                            : systems.empty() ? 0
+                                                              : systems.front().first);
                 if (place && trigger)
                     args["system"] = *place;
                 if (place) {
-                    const auto& info = engine.world().get<star_system_info>(systems[*place].second);
-                    where += " at the system " + std::to_string(*place) + " (" + info.name + ")";
+                    where += " at the system " + std::to_string(*place) + " (" +
+                             engine.system_name_of(static_cast<int>(*place)).value_or("") + ")";
                 }
                 // (The default path first, then each other answer shown at each choice it meets,
                 // the defaults after it, and so on down each branch.)

@@ -582,16 +582,12 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         chart->move_eye(400);
     {
         // The cursor stays where it was left.
-        const auto in_file_order = systems_in_file_order(world_);
-        auto& vars = world_.get<variables>(ensure_player(world_)).values;
-        if (const auto kept = vars.find(world_var::chart_selected);
-            kept != vars.end() && kept->second > 0 && static_cast<std::size_t>(kept->second) <= in_file_order.size())
-            chart->select(in_file_order[static_cast<std::size_t>(kept->second) - 1]);
-        chart->set_remember([this, in_file_order](entt::entity system) {
-            for (std::size_t i = 0; i < in_file_order.size(); ++i)
-                if (in_file_order[i] == system)
-                    world_.get<variables>(ensure_player(world_)).values[world_var::chart_selected] =
-                        static_cast<std::int64_t>(i) + 1;
+        if (const auto kept = system_kept_chosen(); kept != entt::null)
+            chart->select(kept);
+        chart->set_remember([this](entt::entity system) {
+            if (const int number = number_of_system(world_, system); number >= 0)
+                world_.get<variables>(ensure_player(world_)).values[world_var::chart_selected] =
+                    number + 1;
         });
     }
     // The chart is told opened as it comes on display, and closed as it goes or as a journey is
@@ -1134,8 +1130,8 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     if (content_) {
         if (plain) {
             // (The page has a picture area where the pack has this system's picture, as
-            // pictures/systems/<name>.png, the name in lower case or its plain form.)
-            const auto& named = world_.get<star_system_info>(system).name;
+            // pictures/systems/<name>.png, its key in lower case or its plain form.)
+            const auto& named = world_.get<star_system_info>(system).key();
             std::shared_ptr<const content::image> found = system_picture("systems", named);
             page->set_layout(screens::default_system_view_layout(
                 *default_page_metrics(), !content_->screens().system_page.descriptions.empty(),
@@ -1174,7 +1170,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             // (The system's name in lower case where the pack has that picture, else its plain
             // file name; a missing picture is told by the last.)
             std::string name;
-            auto picture = system_picture(area->folder, info.name, &name);
+            auto picture = system_picture(area->folder, info.key(), &name);
             // (The page draws only a palette picture and leaves out any other, which it does not
             // say, so it is said here, once for each picture.)
             if (picture && picture->format != content::pixel_format::indexed8 &&
@@ -1368,11 +1364,13 @@ void campaign::begin_journey(entt::entity to) {
 // Why the emergency spindrive will not do (in the order the original asks): no working navigator,
 // nowhere chosen to go, or no fuel.
 void campaign::aim_at_chosen_system() {
-    const auto systems = systems_in_file_order(world_);
-    const auto& vars = world_.get<variables>(ensure_player(world_)).values;
-    if (const auto kept = vars.find(world_var::chart_selected);
-        kept != vars.end() && kept->second > 0 && static_cast<std::size_t>(kept->second) <= systems.size())
-        travelling().journey().to = systems[static_cast<std::size_t>(kept->second) - 1];
+    if (const auto kept = system_kept_chosen(); kept != entt::null)
+        travelling().journey().to = kept;
+}
+
+entt::entity campaign::system_kept_chosen() {
+    const auto kept = world_.get<variables>(ensure_player(world_)).get(world_var::chart_selected);
+    return kept > 0 ? system_numbered(world_, kept - 1) : entt::null;
 }
 
 std::string campaign::rules_refuse_journey(entt::entity to) {

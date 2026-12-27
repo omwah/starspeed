@@ -765,6 +765,59 @@ ss.room("berth", {}, function(r) print("aboard at " .. tostring(ss.docked_port()
     EXPECT_NE(said.find(", screen room.berth,"), std::string::npos) << said;
 }
 
+TEST(example_flight_pack,
+     a_system_renamed_with_an_id_and_one_retired_leave_the_others_as_they_were) {
+    // Haven is shown as Anchorage and Gaunt is taken out: the depot, its script and the scene at
+    // Ashgate still find their systems, and the numbers of the others are what they were.
+    const auto pack = copy_of(flight, "renamed_and_retired");
+    auto cluster = nlohmann::json::parse(text_of(pack / "clusters/1.json"));
+    auto& systems = cluster["systems"];
+    systems[0]["name"] = "Anchorage";
+    systems[0]["id"] = "Haven";
+    systems[1]["retired"] = true;
+    write(pack / "clusters/1.json", cluster.dump(1));
+    write(pack / "scripts/depot.lua", text_of(pack / "scripts/depot.lua") + R"(
+local function numbers(when)
+  local out = {}
+  for _, name in ipairs({ "haven", "HAVEN", "gaunt", "ashgate", "skerry" }) do
+    out[#out + 1] = tostring(ss.system(name))
+  end
+  for i = 0, 4 do out[#out + 1] = tostring(ss.system_name(i)) end
+  print(when .. ": " .. table.concat(out, " "))
+end
+numbers("before")
+print(select(2, pcall(ss.system, "anchorage")))
+print(select(2, pcall(ss.system, 2)))
+ss.on("arrived", function(e) numbers("at " .. e.system) end)
+)");
+    const auto replayed_there = [&](const std::string& text, const std::string& name) {
+        const auto file = starspeed::test_files::temp_root() / "example_pack" / (name + ".input");
+        write(file, text);
+        std::string said;
+        EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+        return said;
+    };
+    const auto docked = replayed_there(text_of(flight / "recordings/dock.input"), "renamed_dock");
+    EXPECT_NE(docked.find("before: 0 0 1 2 3 Anchorage nil Ashgate Skerry nil"), std::string::npos)
+        << docked;
+    EXPECT_NE(docked.find("at 0: 0 0 1 2 3 Anchorage nil Ashgate Skerry nil"), std::string::npos)
+        << docked;
+    EXPECT_NE(docked.find("The game has no system called 'anchorage'"), std::string::npos)
+        << docked;
+    EXPECT_NE(docked.find("The systems are: Haven, Gaunt, Ashgate, Skerry."), std::string::npos)
+        << docked;
+    EXPECT_NE(docked.find("ss.system takes a system's name"), std::string::npos) << docked;
+    EXPECT_NE(docked.find("docked at the depot"), std::string::npos) << docked;
+    // (The chart has one system fewer: two steps down are Ashgate, where three were.)
+    auto to_ashgate = text_of(flight / "recordings/ashgate.input");
+    const std::string step = "60 down key:down\n61 up key:down\n";
+    ASSERT_NE(to_ashgate.find(step), std::string::npos);
+    to_ashgate.erase(to_ashgate.find(step), step.size());
+    const auto there = replayed_there(to_ashgate, "renamed_ashgate");
+    EXPECT_NE(there.find("at 2: "), std::string::npos) << there;
+    EXPECT_NE(there.find(", screen talk,"), std::string::npos) << there;
+}
+
 TEST(example_flight_pack, a_practice_fight_is_made_against_the_raiders) {
     const auto file = starspeed::test_files::temp_root() / "example_pack" / "practice.input";
     write(file, "starspeed-input 1\nseed 3\nintro 0\n300 end\n");

@@ -41,7 +41,7 @@ const supply::place_encounter* campaign::choose_encounter(entt::entity to) {
     note_encounter_game();
     auto& at = world_.get<variables>(ensure_player(world_));
     const auto arrival = ++at.values[std::string(supply::encounter_arrivals_variable)];
-    const auto& system = world_.get<star_system_info>(to).name;
+    const auto& system = world_.get<star_system_info>(to).key();
     std::vector<const supply::place_encounter*> here;
     for (const auto& one : all)
         if (std::ranges::find(one.at, system) != one.at.end())
@@ -156,9 +156,9 @@ std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std
         if (!read || !*read)
             continue;
         for (const auto& one : (*read)->systems)
-            if (std::ranges::find(found->at, one.name) != found->at.end()) {
+            if (!one.retired && std::ranges::find(found->at, one.key()) != found->at.end()) {
                 cluster = n;
-                system = one.name;
+                system = one.key();
                 break;
             }
     }
@@ -172,7 +172,7 @@ std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std
     throwaway_ = true;
     entt::entity to = entt::null;
     for (const auto [e, info] : world_.view<const star_system_info>().each())
-        if (info.name == system)
+        if (info.key() == system)
             to = e;
     const auto player = ensure_player(world_);
     if (to == entt::null || !world_.try_get<location>(player)) {

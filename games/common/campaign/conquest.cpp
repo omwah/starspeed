@@ -14,7 +14,7 @@ void mark_taken(star_system_info& info, system_state* state, std::string_view fo
     std::string old = info.name;
     if (!neu.empty() && old.starts_with(neu))
         old.erase(0, neu.size());
-    info.name = (std::string(former) + old).substr(0, 29);
+    info.call((std::string(former) + old).substr(0, 29));
 }
 
 } // namespace starspeed::games::common

@@ -11,7 +11,7 @@
 --   starspeed --data packs/examples/small-flight --scene3d ashgate_hail --args '{"system": 2}'
 local ss = starspeed
 
-local ASHGATE = 2 -- Ashgate's place in clusters/1.json, from 0, as the events give a system
+local ASHGATE = ss.system("ashgate") -- its number, as the events give a system
 
 -- Keeps the answer taken in the game's variables, where a game is being played (a scene played alone has none).
 local function keep(answer)

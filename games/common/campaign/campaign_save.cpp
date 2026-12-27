@@ -130,14 +130,31 @@ std::string campaign::docked_port_name() {
     }
     if (port.empty())
         return {};
-    return port_system_name(world_.get<star_system_info>(here).name) + "." + port;
+    return port_system_name(world_.get<star_system_info>(here).key()) + "." + port;
+}
+
+// A game saved before a system had an `id` in its cluster's file has none for it: while the system
+// goes by the name the file gives it, it is found by the file's id from here on.
+void campaign::take_system_ids() {
+    const auto cluster = content_->cluster(current_cluster_);
+    if (!cluster || !*cluster)
+        return;
+    const auto& systems = (*cluster)->systems;
+    if (std::ranges::all_of(systems, [](const auto& one) { return one.id.empty(); }))
+        return;
+    for (const auto e : systems_in_file_order(world_)) {
+        auto& info = world_.get<star_system_info>(e);
+        const auto number = static_cast<std::size_t>(number_of_system(world_, e));
+        if (info.id.empty() && number < systems.size() && systems[number].name == info.name)
+            info.id = systems[number].id;
+    }
 }
 
 std::optional<campaign::held_at> campaign::holding_port(std::string_view port_name) {
     const auto here = ship_system();
     if (here == entt::null || !world_.valid(here) || !world_.all_of<star_system_info>(here))
         return std::nullopt;
-    const auto& name = world_.get<star_system_info>(here).name;
+    const auto& name = world_.get<star_system_info>(here).key();
     const auto start = port_system_name(name) + ".";
     if (port_name.starts_with(start))
         for (const auto& body : system_look_of(name, {}).bodies.items)
@@ -333,12 +350,8 @@ nlohmann::json campaign::save_document() {
             at["numbers"][name] = value;
         for (const auto& [name, value] : pending_resume_->args.texts)
             at["texts"][name] = value;
-        if (pending_resume_->args.system != entt::null) {
-            const auto in_file_order = systems_in_file_order(world_);
-            for (std::size_t i = 0; i < in_file_order.size(); ++i)
-                if (in_file_order[i] == pending_resume_->args.system)
-                    at["system"] = i;
-        }
+        if (const int system = number_of_system(world_, pending_resume_->args.system); system >= 0)
+            at["system"] = system;
         if (pending_resume_->room)
             at["room"] = *pending_resume_->room;
         doc["resume"] = std::move(at);
@@ -365,11 +378,7 @@ nlohmann::json campaign::save_document() {
     }
     // The ship: its fittings and damage, where it is between systems, and the system it left.
     {
-        const auto in_file_order = systems_in_file_order(world_);
-        int from = -1;
-        for (std::size_t i = 0; i < in_file_order.size(); ++i)
-            if (in_file_order[i] == travel_part().journey_from)
-                from = static_cast<int>(i);
+        const int from = number_of_system(world_, travel_part().journey_from);
         nlohmann::json ship = nlohmann::json::object();
         if (!has_subsystem(subsystem_names::ship)) {
             // (A game without a ship has none to save.)
@@ -692,6 +701,7 @@ campaign::load_saved_game(const std::filesystem::path& file) {
     forget_game();
     world_ = std::move(loaded);
     current_cluster_ = doc->value("cluster", 1);
+    take_system_ids();
     ticks_ = header->tick;
     travelling().ship_adrift() = false;
     if (const auto it = doc->find("ship"); it != doc->end() && it->is_object()) {
@@ -720,10 +730,9 @@ campaign::load_saved_game(const std::filesystem::path& file) {
         if (has_subsystem(subsystem_names::travel)) {
             fill("space", travelling().space_position());
             travelling().ship_adrift() = it->value("adrift", false);
-            const int from = it->value("from", -1);
-            const auto in_file_order = systems_in_file_order(world_);
-            if (from >= 0 && static_cast<std::size_t>(from) < in_file_order.size())
-                travel_part().journey_from = in_file_order[static_cast<std::size_t>(from)];
+            if (const auto from = system_numbered(world_, it->value("from", -1));
+                from != entt::null)
+                travel_part().journey_from = from;
         }
     }
     // (A save without them has the program's prices, which `forget_game` has put back.)
@@ -779,10 +788,9 @@ campaign::load_saved_game(const std::filesystem::path& file) {
     }
     if (resume) { // (the checkpoint the game was saved at, or inside)
         if (const auto at = doc->at("resume").find("system"); at != doc->at("resume").end()) {
-            const auto in_file_order = systems_in_file_order(world_);
-            const auto place = at->get<std::size_t>();
-            if (place < in_file_order.size())
-                resume->args.system = in_file_order[place];
+            if (const auto system = system_numbered(world_, at->get<std::int64_t>());
+                system != entt::null)
+                resume->args.system = system;
         }
         // (Docked as it was saved: taken from what the screens are made with.)
         if (const auto docked = resume->args.texts.find("docked");

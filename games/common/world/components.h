@@ -8,6 +8,7 @@
 #include <entt/entt.hpp>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games {
@@ -15,6 +16,8 @@ namespace starspeed::games {
 /// A star system (an entity with this component, plus `system_deposits` and `system_state`).
 struct star_system_info {
     std::string name;
+    /// The name the game's files find it by where that is not the name shown (see `key`).
+    std::string id;
     std::int16_t x = 0, y = 0, z = 0;
     std::uint8_t species = 0;    ///< owning species (0 none, 1 the player's base)
     std::uint8_t kind = 0xFF; ///< 2 home, 1 colony, 0xFF empty
@@ -24,6 +27,15 @@ struct star_system_info {
     std::array<std::uint8_t, 6> trailer{};
     /// Where the system is in the cluster file (entity ids are recycled, so they do not keep that order).
     std::uint16_t index = 0xFFFF;
+
+    /// What the game's files and scripts call the system.
+    const std::string& key() const { return id.empty() ? name : id; }
+    /// Gives the system another name as the game goes on (a colony founded, a world taken). It
+    /// goes by that name from then on, whatever it was called before.
+    void call(std::string now) {
+        name = std::move(now);
+        id.clear();
+    }
 };
 
 /// The system's resource deposits: 0xFF none, low nibble the kind (0-4 in the original games, whose
@@ -65,11 +77,19 @@ struct variables {
 /// Marks the player's entity.
 struct player_tag {};
 
-/// Builds the entities of a cluster in `registry`, one per system, in file order.
+/// Builds the entities of a cluster in `registry`, one per system, in file order. A system marked
+/// retired is left out, and the others keep their numbers.
 std::vector<entt::entity> spawn_cluster(entt::registry& registry, const content::cluster& cluster);
 
 /// The cluster's systems in the order of the cluster file.
 std::vector<entt::entity> systems_in_file_order(entt::registry& registry);
+
+/// A system's number: its place in the cluster file, from 0, which a retired system before it does
+/// not change (-1: no system).
+int number_of_system(entt::registry& registry, entt::entity system);
+
+/// The system of that number (null: the game has none).
+entt::entity system_numbered(entt::registry& registry, std::int64_t number);
 
 /// The player entity, created on first use, standing at `start` (or nowhere).
 entt::entity ensure_player(entt::registry& registry, entt::entity start = entt::null);

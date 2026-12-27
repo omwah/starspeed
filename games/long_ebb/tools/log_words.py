@@ -54,7 +54,7 @@ def build():
     species = {s["number"]: s["name"] for s in load("species.json")["species"]}
     drowning = sorted(
         ({"name": s["name"], "day": s["fields"]["drowns_on"]} for s in cluster["systems"]
-         if s.get("fields", {}).get("drowns_on", 0) > 0),
+         if s.get("fields", {}).get("drowns_on", 0) > 0 and not s.get("retired")),
         key=lambda d: d["day"])
     data = {
         "log": screens["log"],

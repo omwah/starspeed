@@ -18,8 +18,10 @@
 #include "vfs/vfs.h"
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -107,6 +109,19 @@ private:
         : files_(files), game_module_(std::move(game_module)), kind_(kind) {}
     /// Whether each system `prices.json` gives prices of its own is one of the game's clusters'.
     core::result<void> check_price_systems() const;
+    /// A system as the pack's files number it.
+    struct numbered_system {
+        int cluster = 0, number = 0;
+        std::string key;    ///< what other files call it, in small letters (`trade::system_key`)
+        std::string called; ///< the same as its file spells it
+    };
+    /// The systems of the pack's clusters (`clusters/<n>.json`), cluster by cluster; none where a
+    /// file cannot be read, which is told as it is read for the game.
+    std::optional<std::vector<numbered_system>> systems_in_files() const;
+    /// The number of the system the files call `name`, for a script (`ss.system`): in the cluster
+    /// being played, or with no game the first cluster that has it. None where only another
+    /// cluster has it; an error where none has.
+    core::result<std::optional<int>> system_called(std::string_view name);
     core::result<void> add_data_of(const ext::found_mod& mod);
     /// Whether every trade table that a conversation (`dialog/*.json`) opens by name
     /// (`trade_special:<name>`) is one the game gives in `talk_prices.json`.
@@ -130,6 +145,8 @@ private:
     core::result<void> data_read_;
     core::shared_rng random_;
     std::string no_campaign_;
+    /// `systems_in_files` as the scripts ask for it, read once.
+    std::optional<std::vector<numbered_system>> systems_read_;
     std::shared_ptr<common::campaign> campaign_; ///< last: it may use everything above
 };
 

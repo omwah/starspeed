@@ -548,6 +548,28 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         lua_setfield(l, -2, "hit");
         return 1;
     });
+    mod.define("system", [this, unsettled](lua_State* l) {
+        unsettled("system");
+        std::size_t size = 0;
+        // (A number would pass for a text: `ss.system(4)` is a mistake.)
+        if (lua_type(l, 1) != LUA_TSTRING)
+            return luaL_error(l, "ss.system takes a system's name, for example "
+                                 "ss.system(\"harbour\"), and answers its number.");
+        const char* const name = lua_tolstring(l, 1, &size);
+        const auto found =
+            sources_.system_called
+                ? sources_.system_called({name, size})
+                : core::result<std::optional<int>>(core::fail(
+                      core::errc::invalid, "The number of a system cannot be asked for here, "
+                                           "because no game's systems are at hand."));
+        if (!found)
+            return luaL_error(l, "ss.system: %s", found.error().message.c_str());
+        if (*found)
+            lua_pushinteger(l, **found);
+        else
+            lua_pushnil(l);
+        return 1;
+    });
     mod.define("system_name", [this, unsettled](lua_State* l) {
         unsettled("system_name");
         const lua_Integer index = luaL_checkinteger(l, 1);

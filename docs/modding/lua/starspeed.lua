@@ -432,6 +432,12 @@ function starspeed.scene3d(name, opts, fn) end
 ---@return boolean
 function starspeed.play_scene3d(name, args, opts) end
 
+---The number of the system the pack's files call `name` (its `id`, or its name where it has none; capital letters do
+---not count), as the events give a system. Nil where only a cluster not being played has it; an error where none has.
+---@param name string
+---@return integer?
+function starspeed.system(name) end
+
 ---The name of the system at `index` (from 0) of the cluster being played, or nil.
 ---@param index integer
 ---@return string?

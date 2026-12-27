@@ -572,3 +572,72 @@ TEST(system_layout, a_whole_number_past_what_a_signed_number_holds_is_too_large_
         data, common::species_fields_file,
         R"({"aliens": 3, "fields": {"debt": {"min": 18446744073709551615, "max": 200}}})"));
 }
+
+TEST(system_layout, a_system_may_have_an_id_and_be_taken_out_of_new_games) {
+    const auto dir = fresh_dir("starspeed_system_ids");
+    const auto cluster = [&](const std::string& systems) {
+        std::ofstream(dir / "clusters/1.json") << "{\"systems\": [" << systems << "]}";
+        return pack_at(dir).cluster();
+    };
+    const std::string at = "\"position\": [1, 2, 3]";
+    const auto read = cluster(R"({"name": "Far Reach", "id": "Harbour", )" + at + "}, " +
+                              R"({"name": "Margin", "retired": true, )" + at + "}, " +
+                              R"({"name": "Slag", )" + at + "}");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->systems[0].key(), "Harbour");
+    EXPECT_EQ(read->systems[1].key(), "Margin");
+
+    // A new game leaves the retired one out, and the others keep their numbers.
+    entt::registry world;
+    games::spawn_cluster(world, *read);
+    ASSERT_EQ(games::systems_in_file_order(world).size(), 2u);
+    const auto slag = games::system_numbered(world, 2);
+    ASSERT_TRUE(slag != entt::null);
+    EXPECT_EQ(world.get<games::star_system_info>(slag).name, "Slag");
+    EXPECT_EQ(games::number_of_system(world, slag), 2);
+    EXPECT_TRUE(games::system_numbered(world, 1) == entt::null);
+    EXPECT_TRUE(games::system_numbered(world, -1) == entt::null);
+    EXPECT_EQ(games::number_of_system(world, entt::null), -1);
+
+    // The id is saved where there is one, and only there.
+    const auto layout = system_layout::original();
+    const auto serializers =
+        games::world_serializers([&]() -> const system_layout& { return layout; });
+    auto doc = save::write_save(world, serializers, {});
+    int with_id = 0;
+    for (const auto& entity : doc["entities"])
+        with_id += entity.dump().find("\"id\":\"Harbour\"") != std::string::npos ? 1 : 0;
+    EXPECT_EQ(with_id, 1);
+    EXPECT_EQ(doc.dump().find("\"id\":\"\""), std::string::npos);
+    entt::registry loaded;
+    ASSERT_TRUE(save::read_save(doc, serializers, loaded));
+    const auto first = games::system_numbered(loaded, 0);
+    ASSERT_TRUE(first != entt::null);
+    auto& info = loaded.get<games::star_system_info>(first);
+    EXPECT_EQ(info.name, "Far Reach");
+    EXPECT_EQ(info.key(), "Harbour");
+    // What the game itself calls it goes for its files too.
+    info.call("New Hope");
+    EXPECT_EQ(info.key(), "New Hope");
+    // A save from before the numbers were kept has them by the order.
+    for (const auto e : games::systems_in_file_order(loaded))
+        loaded.get<games::star_system_info>(e).index = 0xFFFF;
+    const auto all = games::systems_in_file_order(loaded);
+    EXPECT_TRUE(games::system_numbered(loaded, 1) == all[1]);
+    EXPECT_EQ(games::number_of_system(loaded, all[1]), 1);
+
+    for (const auto& [text, why] : std::vector<std::pair<std::string, std::string>>{
+             {R"({"name": "A", "id": "", )" + at + "}", "'id' must be the name"},
+             {R"({"name": "A", "id": 3, )" + at + "}", "'id' must be the name"},
+             {R"({"name": "A", )" + at + R"(}, {"name": "B", "retired": 1, )" + at + "}",
+              "'retired' must be true or false"},
+             {R"({"name": "A", "retired": true, )" + at + "}",
+              "where a game in this cluster begins"},
+             {R"({"name": "A", )" + at + R"(}, {"name": "B", "id": "a", )" + at + "}",
+              "by that name too"}}) {
+        const auto bad = cluster(text);
+        ASSERT_FALSE(bad) << text;
+        EXPECT_NE(bad.error().message.find(why), std::string::npos) << bad.error().message;
+    }
+    std::filesystem::remove_all(dir);
+}

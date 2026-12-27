@@ -112,7 +112,7 @@ std::optional<content::image> wide_campaign_scenes::outside_of(campaign& game,
     std::string here;
     if (const auto at = self->ship_system();
         at != entt::null && self->world().valid(at) && self->world().all_of<star_system_info>(at))
-        here = self->world().get<star_system_info>(at).name;
+        here = self->world().get<star_system_info>(at).key();
     const bool elsewhere = !window.system.empty() && lower(window.system) != lower(here);
     // The flight that waits under the room, as it stands.
     if (!elsewhere)

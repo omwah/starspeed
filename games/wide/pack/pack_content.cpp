@@ -7,6 +7,7 @@
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/supply/words_json.h"
+#include "games/common/trade/trade.h"
 #include "games/wide/pack/font_atlas.h"
 #include "games/wide/pack/json_kinds.h"
 #include "games/wide/pack/pilot_json.h"
@@ -102,8 +103,9 @@ namespace {
 /// A system of a cluster from its JSON.
 core::result<content::star_system> read_system(const json& in, const std::string& where,
                                                const system_layout& layout) {
-    static const char* const known[] = {"name",    "position", "species",  "kind",  "surveyed",
-                                        "visited", "taken",    "deposits", "fields"};
+    static const char* const known[] = {"name",     "position", "species", "kind",
+                                        "surveyed", "visited",  "taken",   "deposits",
+                                        "fields",   "id",       "retired"};
     if (!in.is_object())
         return std::unexpected(bad(where, "a system must be an object"));
     for (const auto& [key, value] : in.items()) {
@@ -116,6 +118,19 @@ core::result<content::star_system> read_system(const json& in, const std::string
         in.at("name").get<std::string>().empty())
         return std::unexpected(bad(where, "a system needs a 'name'"));
     system.name = in.at("name").get<std::string>();
+    // (What other files find it by, where that is not the name.)
+    if (in.contains("id")) {
+        if (!in.at("id").is_string() || in.at("id").get<std::string>().empty())
+            return std::unexpected(
+                bad(where, "'id' must be the name other files find the system by, for example "
+                           "\"harbour\", or be left out"));
+        system.id = in.at("id").get<std::string>();
+    }
+    if (in.contains("retired")) {
+        if (!in.at("retired").is_boolean())
+            return std::unexpected(bad(where, "'retired' must be true or false"));
+        system.retired = in.at("retired").get<bool>();
+    }
     if (!in.contains("position") || !in.at("position").is_array() || in.at("position").size() != 3)
         return std::unexpected(bad(where, "'position' must be three numbers"));
     std::array<std::int16_t*, 3> into{&system.x, &system.y, &system.z};
@@ -218,6 +233,23 @@ core::result<content::star_system> read_system(const json& in, const std::string
         }
     }
     return system;
+}
+
+/// Whether each `id` of a cluster is one system's alone. (Two systems of one name and no ids are
+/// told apart by nothing, as ever.)
+core::result<void> check_ids(const content::cluster& cluster, const std::string& path) {
+    const auto& all = cluster.systems;
+    for (std::size_t i = 0; i < all.size(); ++i)
+        for (std::size_t j = 0; j < all.size() && !all[i].id.empty(); ++j)
+            if (i != j && trade::system_key(all[i].id) == trade::system_key(all[j].key()))
+                return std::unexpected(
+                    bad(path,
+                        "system " + std::to_string(i) + " ('" + all[i].name + "') has the 'id' \"" +
+                            all[i].id + "\", and other files find system " + std::to_string(j) +
+                            " ('" + all[j].name +
+                            "') by that name too (large and small letters count the same). Give "
+                            "one of them another id"));
+    return {};
 }
 
 /// A content source that answers from the files of a pack.
@@ -972,6 +1004,13 @@ public:
                 return core::result<content::cluster>(std::unexpected(system.error()));
             made.systems.push_back(std::move(*system));
         }
+        if (!made.systems.empty() && made.systems.front().retired)
+            return core::result<content::cluster>(std::unexpected(
+                bad(path, "system 0 ('" + made.systems.front().name +
+                              "') is where a game in this cluster begins, so it cannot be "
+                              "\"retired\": true. Take 'retired' out of it")));
+        if (auto one = check_ids(made, path); !one)
+            return core::result<content::cluster>(std::unexpected(one.error()));
         return core::result<content::cluster>(std::move(made));
     }
     bool has_cluster(int number) const override {

@@ -101,12 +101,10 @@ std::vector<std::shared_ptr<const content::image>> campaign::dial_sheets_in_use(
 
 entt::entity campaign::chosen_destination() {
     entt::entity chosen = entt::null;
-    const auto systems = systems_in_file_order(world_);
-    for (const auto e : world_.view<variables>()) {
-        const int kept = world_.get<variables>(e).get(world_var::chart_selected);
-        if (kept > 0 && static_cast<std::size_t>(kept) <= systems.size())
-            chosen = systems[static_cast<std::size_t>(kept) - 1];
-    }
+    for (const auto e : world_.view<variables>())
+        if (const auto kept = world_.get<variables>(e).get(world_var::chart_selected); kept > 0)
+            if (const auto system = system_numbered(world_, kept - 1); system != entt::null)
+                chosen = system;
     if (chosen == entt::null)
         chosen = travelling().journey().to;
     if (chosen == entt::null || !world_.valid(chosen) || !world_.all_of<star_system_info>(chosen))
@@ -570,7 +568,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // space or sky.)
     if (system != entt::null && world_.valid(system) && world_.all_of<star_system_info>(system)) {
         // (An encounter may move bodies for as long as it lasts.)
-        auto shown = system_look_of(world_.get<star_system_info>(system).name, {},
+        auto shown = system_look_of(world_.get<star_system_info>(system).key(), {},
                                     in_encounter ? encounter_->def.numbers.body_place
                                                  : supply::body_places{});
         a.scenery_bodies = std::move(shown.bodies);
@@ -585,7 +583,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         if (to == entt::null)
             return std::nullopt;
         const auto& name = world_.get<star_system_info>(to).name;
-        std::string lower = name;
+        std::string lower = world_.get<star_system_info>(to).key();
         std::ranges::transform(lower, lower.begin(), [](unsigned char ch) {
             return static_cast<char>(std::tolower(ch));
         });

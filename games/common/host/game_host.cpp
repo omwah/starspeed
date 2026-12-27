@@ -8,6 +8,8 @@
 #include "games/common/script/lua_mod_loader.h"
 #endif
 
+#include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -182,23 +184,14 @@ core::result<void> game_host::check_price_systems() const {
                           file + ": \"systems\" (the prices of a single system) is only for a game "
                                  "made of files, and this is one of the original games. Take it "
                                  "out of the file.");
+    const auto systems = systems_in_files();
+    if (!systems)
+        return {}; // (what is wrong with the cluster is told as it is read)
     std::set<std::string> known;
     std::string named;
-    for (const auto& path : files_.list()) {
-        if (!path.starts_with("clusters/") || !path.ends_with(".json"))
-            continue;
-        const auto text = files_.read(path);
-        const auto in = text ? nlohmann::json::parse(text->begin(), text->end(), nullptr, false)
-                             : nlohmann::json();
-        if (!in.is_object() || !in.contains("systems") || !in.at("systems").is_array())
-            return {}; // (what is wrong with the cluster is told as it is read)
-        for (const auto& system : in.at("systems"))
-            if (system.is_object() && system.contains("name") && system.at("name").is_string()) {
-                const auto name = system.at("name").get<std::string>();
-                if (known.insert(trade::system_key(name)).second)
-                    named += (named.empty() ? "" : ", ") + name;
-            }
-    }
+    for (const auto& system : *systems)
+        if (known.insert(system.key).second)
+            named += (named.empty() ? "" : ", ") + system.called;
     for (const auto& [system, prices] : data_.system_prices)
         if (!known.contains(system))
             return core::fail(core::errc::invalid,
@@ -207,6 +200,64 @@ core::result<void> game_host::check_price_systems() const {
                                   "are: " +
                                   named + ".");
     return {};
+}
+
+std::optional<std::vector<game_host::numbered_system>> game_host::systems_in_files() const {
+    std::vector<numbered_system> out;
+    for (const auto& path : files_.list()) {
+        constexpr std::string_view folder = "clusters/", ending = ".json";
+        if (!path.starts_with(folder) || !path.ends_with(ending))
+            continue;
+        const auto text = files_.read(path);
+        const auto in = text ? nlohmann::json::parse(text->begin(), text->end(), nullptr, false)
+                             : nlohmann::json();
+        if (!in.is_object() || !in.contains("systems") || !in.at("systems").is_array())
+            return std::nullopt;
+        const int cluster = std::atoi(path.c_str() + folder.size());
+        int number = 0;
+        for (const auto& system : in.at("systems")) {
+            const auto text_at = [&](const char* key) {
+                return system.is_object() && system.contains(key) && system.at(key).is_string()
+                           ? system.at(key).get<std::string>()
+                           : std::string();
+            };
+            const auto id = text_at("id"), called = id.empty() ? text_at("name") : id;
+            if (!called.empty())
+                out.push_back({cluster, number, trade::system_key(called), called});
+            ++number;
+        }
+    }
+    std::ranges::stable_sort(out, {}, &numbered_system::cluster);
+    return out;
+}
+
+core::result<std::optional<int>> game_host::system_called(std::string_view name) {
+    if (!systems_read_)
+        systems_read_ = systems_in_files().value_or(std::vector<numbered_system>{});
+    const auto key = trade::system_key(name);
+    const bool playing = campaign_ && campaign_->mod_variables();
+    bool elsewhere = false;
+    std::string named;
+    for (const auto& system : *systems_read_) {
+        if (system.key == key) {
+            if (!playing || system.cluster == campaign_->current_cluster())
+                return system.number;
+            elsewhere = true;
+        }
+        named += (named.empty() ? "" : ", ") + system.called;
+    }
+    // (One that only the game being played has: an original game's, or one gone from the file.)
+    if (playing)
+        if (const auto number = campaign_->system_number_called(name))
+            return number;
+    if (elsewhere)
+        return std::nullopt;
+    return core::fail(core::errc::not_found,
+                      "The game has no system called '" + std::string(name) + "'. " +
+                          (named.empty() ? "It has no clusters/<n>.json with systems in it."
+                                         : "Give the name of a system as clusters/<n>.json has "
+                                           "it, or its id where it has one. The systems are: " +
+                                               named + "."));
 }
 
 core::result<void> game_host::load_modules(std::span<const builtin_module> table, const ext::player_mods& mods) {
@@ -245,6 +296,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.system_name = [this](int index) -> std::optional<std::string> {
         return campaign_ ? campaign_->system_name_of(index) : std::nullopt;
     };
+    sources.system_called = [this](std::string_view name) { return system_called(name); };
     sources.system_visited = [this](int index) -> std::optional<bool> {
         return campaign_ ? campaign_->system_visited_of(index) : std::nullopt;
     };

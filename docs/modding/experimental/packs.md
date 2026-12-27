@@ -347,6 +347,26 @@ change it; a file that is not an object, has a key that is not in the table, a b
 `max` is refused, naming the file and the place. With `own_rules = true` the launcher also refuses a game that gives
 no such file.
 
+### A system's id, and systems taken out
+
+*Experimental.* Other files find a system by its name: its look in `content/cockpit.json`, its docking ports, its own
+prices, its encounters, its picture. A system of `clusters/<n>.json` may have two more keys:
+
+    {"name": "Far Reach", "id": "Harbour", "position": [10, 20, 0]}
+    {"name": "Margin", "position": [95, 70, 10], "retired": true}
+
+| Key | What it does |
+|---|---|
+| `id` | what other files and `starspeed.system` find the system by, in place of its name. The `name` is then only what is shown, and can be changed freely. Large and small letters count the same, except in an encounter's `at`, which is spelled as here. No other system of the cluster may be found by the same name. A saved game keeps it |
+| `retired` | `true`: new games do not have the system. Games already begun keep it, so what other files say of it stays in the pack |
+
+A system's number is its place in the list, from 0, and saved games, events and scripts go by it. So a system is not
+deleted from the list, which would change the number of each one after it: it is `retired`, and the others keep theirs.
+A new one goes to the end. The first system, where a game begins, cannot be retired.
+
+A system that a game renames as it goes on (a colony founded, a world taken) is found by its new name from then on.
+A starspeed from before these two keys refuses a cluster file that has them.
+
 ## Fight numbers
 
 *Experimental.* `rules/fight.json` gives the numbers a fight is made of that the program used to fix: how the player's ship and the craft it
@@ -688,7 +708,7 @@ two to a cell, with no cell for the plating.
 | Path | What it is | Schema |
 |---|---|---|
 | `content/fight_words.json`, `content/world_names.json`, `content/screen_words.json` | the game's words, in the forms [mods change them](README.md#changing-a-games-words) | [schemas](../schemas) |
-| `clusters/<n>.json` | the systems of cluster `n`: name, position, species, kind (`home`, `colony`, `empty`), `surveyed`, `visited`, `taken`, and 11 `deposits` (null or a `type` from 0 to 4 and `mined`); a game with [its own systems](#systems-and-their-deposits) gives its deposits as a list and its `fields` | [cluster](../schemas/cluster.schema.json) |
+| `clusters/<n>.json` | the systems of cluster `n`: name, position, species, kind (`home`, `colony`, `empty`), `surveyed`, `visited`, `taken`, and 11 `deposits` (null or a `type` from 0 to 4 and `mined`); optionally [`id` and `retired`](#a-systems-id-and-systems-taken-out); a game with [its own systems](#systems-and-their-deposits) gives its deposits as a list and its `fields` | [cluster](../schemas/cluster.schema.json) |
 | `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`, and `detail` for a font [finer than a unit](drawing.md#fonts). A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0; with `"soft": 1` it is instead how much ink, 0 to 16 (a colour picture's alpha scaled to that), which a truecolour game blends at the edges of the letters ([fonts](drawing.md#fonts)) (so draw the glyphs on a clear
   background in a colour picture) | [fonts](../schemas/fonts.schema.json) |
 | `pictures/<name>.png` | a picture | |

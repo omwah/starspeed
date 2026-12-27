@@ -56,8 +56,9 @@ std::vector<problem> check_pack(const std::filesystem::path& dir, const check_op
 /// What the encounters of a pack can be made of.
 struct encounter_facts {
     struct place {
-        std::string system;
+        std::string system; ///< what files call it (its id, else its name)
         int cluster = 0;
+        std::string name; ///< what the game shows
     };
     struct kind {
         std::string name;

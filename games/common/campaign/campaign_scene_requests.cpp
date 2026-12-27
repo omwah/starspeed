@@ -17,35 +17,48 @@ std::optional<std::string> campaign::system_name_of(int index) {
     if (index < 0)
         return std::nullopt;
     // (The game's own systems, or, with none begun, those of the cluster it would begin in.)
-    const auto systems = systems_in_file_order(world_);
-    if (!systems.empty()) {
-        if (static_cast<std::size_t>(index) >= systems.size())
+    if (!world_.view<star_system_info>().empty()) {
+        const auto system = system_numbered(world_, index);
+        if (system == entt::null)
             return std::nullopt;
-        return world_.get<star_system_info>(systems[static_cast<std::size_t>(index)]).name;
+        return world_.get<star_system_info>(system).name;
     }
     const auto found = content_->cluster(current_cluster_);
-    if (!found || !*found || static_cast<std::size_t>(index) >= (**found).systems.size())
+    if (!found || !*found || static_cast<std::size_t>(index) >= (**found).systems.size() ||
+        (**found).systems[static_cast<std::size_t>(index)].retired)
         return std::nullopt;
     return (**found).systems[static_cast<std::size_t>(index)].name;
 }
 
+std::optional<std::string> campaign::system_key_of(int index) {
+    if (const auto system = system_numbered(world_, index); system != entt::null)
+        return world_.get<star_system_info>(system).key();
+    if (index < 0 || !world_.view<star_system_info>().empty())
+        return std::nullopt;
+    const auto found = content_->cluster(current_cluster_);
+    if (!found || !*found || static_cast<std::size_t>(index) >= (**found).systems.size())
+        return std::nullopt;
+    return (**found).systems[static_cast<std::size_t>(index)].key();
+}
+
+std::optional<int> campaign::system_number_called(std::string_view key) {
+    for (const auto e : systems_in_file_order(world_))
+        if (trade::system_key(world_.get<star_system_info>(e).key()) == trade::system_key(key))
+            return number_of_system(world_, e);
+    return std::nullopt;
+}
+
 std::optional<bool> campaign::system_visited_of(int index) {
-    const auto systems = systems_in_file_order(world_);
-    if (index < 0 || static_cast<std::size_t>(index) >= systems.size())
+    const auto system = system_numbered(world_, index);
+    if (system == entt::null)
         return std::nullopt;
     // (The byte the conversations' `system.<n>.visited` reads and writes.)
-    return world_.get<star_system_info>(systems[static_cast<std::size_t>(index)]).trailer[1] != 0;
+    return world_.get<star_system_info>(system).trailer[1] != 0;
 }
 
 std::optional<int> campaign::ship_system_index() {
-    const auto systems = systems_in_file_order(world_);
-    for (const auto p : world_.view<player_tag, location>()) {
-        const auto at = world_.get<location>(p).system;
-        for (std::size_t i = 0; i < systems.size(); ++i)
-            if (systems[i] == at)
-                return static_cast<int>(i);
-        return -1;
-    }
+    for (const auto p : world_.view<player_tag, location>())
+        return number_of_system(world_, world_.get<location>(p).system);
     return std::nullopt;
 }
 

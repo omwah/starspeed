@@ -115,8 +115,8 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
             continue;
         }
         if (name.starts_with("system.is_named:") || name == "system.visit_mark") {
-            // Whether the system talked at bears the name given, and the mark in its header that a
-            // conversation reads (the conversation may move it on).
+            // Whether the system talked at bears the name given (its key), and the mark in its
+            // header that a conversation reads (the conversation may move it on).
             vars[name] = 0;
             for (const auto p : world_.view<player_tag, location>()) {
                 const auto at = world_.get<location>(p).system;
@@ -126,7 +126,7 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
                 if (name == "system.visit_mark") {
                     vars[name] = info.trailer[4];
                 } else {
-                    std::string text = info.name;
+                    std::string text = info.key();
                     for (auto& ch : text)
                         ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
                     vars[name] = text == name.substr(16);
@@ -886,7 +886,7 @@ trade::price_row campaign::prices_here(int row) {
         if (!world_.valid(at) || !world_.all_of<star_system_info>(at))
             continue;
         const auto found =
-            data().system_prices.find(trade::system_key(world_.get<star_system_info>(at).name));
+            data().system_prices.find(trade::system_key(world_.get<star_system_info>(at).key()));
         if (found != data().system_prices.end())
             return trade::at_system(prices, found->second);
     }

@@ -727,7 +727,7 @@ private:
             if (!cluster || !*cluster)
                 continue;
             for (const auto& system : (*cluster)->systems) {
-                const auto found = known.system_prices.find(trade::system_key(system.name));
+                const auto found = known.system_prices.find(trade::system_key(system.key()));
                 const auto* const people = known.traits(static_cast<int>(system.species));
                 if (found == known.system_prices.end() || !people)
                     continue;
@@ -918,7 +918,7 @@ private:
                 continue;
             if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
                 for (const auto& system : (*cluster)->systems)
-                    systems.insert(system.name);
+                    systems.insert(system.key());
         }
         const auto files = in_folder("encounters", ".json");
         // (The species as the game loads them: a pack on a module of the program has the module's.)
@@ -1753,7 +1753,7 @@ private:
                 continue;
             if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
                 for (const auto& one : (*cluster)->systems)
-                    systems.insert(one.name);
+                    systems.insert(one.key());
         }
         std::map<std::string, std::string> named;
         for (const auto& path : files) {
@@ -1792,8 +1792,9 @@ public:
                 continue;
             if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
                 for (const auto& system : (*cluster)->systems) {
-                    facts.systems.push_back({system.name, n});
-                    encounter_systems_.insert(system.name);
+                    if (!system.retired)
+                        facts.systems.push_back({system.key(), n, system.name});
+                    encounter_systems_.insert(system.key());
                 }
         }
         if (auto* const game = loaded_game()) {
@@ -2933,7 +2934,8 @@ private:
                     "system " + std::to_string(i) + " ('" + system_name + "')";
                 // (The page reads the first of the names the pack has, and only at a plain path:
                 // a file named with a space or an apostrophe is as no file.)
-                const auto names = games::screens::system_picture_names(system_name);
+                const auto names =
+                    games::screens::system_picture_names((*cluster)->systems[i].key());
                 std::optional<std::string> found, not_plain;
                 for (const auto& name : names) {
                     const std::string path = "pictures/" + area->folder + "/" + name + ".png";
@@ -4134,7 +4136,7 @@ private:
                 for (const int n : numbers)
                     if (const auto cluster = c.cluster(n); cluster && *cluster)
                         for (const auto& one : (*cluster)->systems)
-                            found = found || lower(one.name) == lower(sys.name);
+                            found = found || lower(one.key()) == lower(sys.name);
                 if (!found)
                     add(file, "system",
                         "'at' names \"" + sys.name +
@@ -5230,8 +5232,8 @@ private:
             if (!lfs_.contains(vfs::normalise_path("clusters/" + std::to_string(n) + ".json")))
                 if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
                     for (const auto& one : (*cluster)->systems) {
-                        systems.insert(small_letters(one.name));
-                        spelled.push_back(one.name);
+                        systems.insert(small_letters(one.key()));
+                        spelled.push_back(one.key());
                     }
         // Whether any system of the pack has a body of this name.
         const auto somewhere = [&](const std::string& body) {

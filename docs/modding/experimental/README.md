@@ -31,7 +31,8 @@ does not is told in the terminal.
 | `room_add(name, fn)` | adds to a [room](rooms.md#registering-a-room) another of the mod's scripts registers; in the main chunk only |
 | `room_open(name, args, opts)` | asks for a room to be entered (a [request](#what-a-handler-may-ask-for)), by `opts.entry` where given |
 | `control_schemes()` | the ready-made [colour schemes](controls.md#colour-schemes) of a form, in order, each `{name, label}` |
-| `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in |
+| `system(name)` | the number of the system the pack's files call `name` (its `id`, or its name where it has none; capital letters do not count), as the events give a system (`e.system`): `starspeed.system("harbour")`. In the cluster being played, or with no game begun the first cluster that has it; nil where only another cluster has it, and an error that lists the systems where none has. Better than writing the number: it stays right whatever the file's order |
+| `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in. A number [taken out of new games](packs.md#a-systems-id-and-systems-taken-out) gives nil, though later ones may have a name |
 | `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
 | `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
 | `dock_ship(port)` | puts the ship in a [docking port](ports.md#docking-by-a-script) that holds it, `"<system>.<port id>"`, at the system it is at; true, or false and why not |

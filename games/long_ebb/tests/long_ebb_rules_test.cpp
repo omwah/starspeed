@@ -1570,10 +1570,15 @@ TEST(long_ebb_rules, each_deposit_mined_at_the_guarded_system_is_counted_and_non
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_guarded");
     ASSERT_TRUE(game.begin());
-    const auto numbers = script_numbers();
+    // (The script finds it by its name.)
     const auto cluster = nlohmann::json::parse(text_of("clusters/1.json"));
-    const int guarded = numbers.at("guarded_system");
-    EXPECT_EQ(cluster.at("systems").at(static_cast<std::size_t>(guarded)).at("name"), "Slag");
+    const auto& systems = cluster.at("systems");
+    const int guarded =
+        static_cast<int>(std::ranges::find(systems, "Slag",
+                                           [](const auto& system) {
+                                               return system.at("name").template get<std::string>();
+                                           }) -
+                         systems.begin());
     auto view = game.view();
     set_pods(game, 20);
     auto* const lowwater = page_at(game, 6);

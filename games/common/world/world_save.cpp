@@ -133,11 +133,14 @@ save::component_serializers world_serializers(layout_source layout) {
                 out["taken"] = v.trailer[3] != 0;
             }
             out["index"] = v.index;
+            if (!v.id.empty())
+                out["id"] = v.id;
             return out;
         },
         [](const json& j, const entity_index&) {
             star_system_info v;
             v.name = j.at("name").get<std::string>();
+            v.id = j.value("id", std::string());
             v.x = j.at("x").get<std::int16_t>(), v.y = j.at("y").get<std::int16_t>(),
             v.z = j.at("z").get<std::int16_t>();
             v.species = j.at("species").get<std::uint8_t>(), v.kind = j.at("kind").get<std::uint8_t>();

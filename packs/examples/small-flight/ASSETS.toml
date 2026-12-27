@@ -443,13 +443,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/ashgate.lua"
 generator = "hand-written"
-sha256 = "ffb5f36e76d45f7717ae8c9cdbc3b8c6ca167a4da72a45fc738e5885e551e808"
+sha256 = "2b5a2689a3ddf4bc0e87511ca43eb3dcde1d87b35a8536477f71825295ca66d6"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scripts/depot.lua"
 generator = "hand-written"
-sha256 = "daab646fb1fa6fd894990aa8de78c86997af7edb026b289340600289c36cc3fb"
+sha256 = "3a4ea06a66313686a4bbd6dbc8def5d8d9501c52975272177fc6933a21f21963"
 licence = "CC0-1.0"
 
 [[file]]

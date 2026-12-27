@@ -4,8 +4,8 @@
 -- one has the courier berthed the first time it comes home, counts the dockings and runs the room.
 local ss = starspeed
 
-local HAVEN = 0                -- Haven's place in clusters/1.json, from 0, as the events give a system
-local PORT = "haven.arm"       -- "<system>.<port id>", as rules/ports.json names it
+local HAVEN = ss.system("haven") -- its number, as the events give a system
+local PORT = "haven.arm"         -- "<system>.<port id>", as rules/ports.json names it
 
 -- The first time the courier comes to Haven it is berthed: its crew tows it in while the page of the system is up, and
 -- it is found held at the arm in the next cockpit there ("Fly" on the page). No `docked` is told for this. It is
