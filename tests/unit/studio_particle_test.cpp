@@ -301,6 +301,7 @@ TEST(StudioParticles, TheFirstOfAPackMakesItsFiles) {
         auto on = opened("starspeed_studio_particle_new");
         fs::remove(on.pack.dir() / kinds);
         fs::remove(on.pack.dir() / looks);
+        fs::remove_all(on.pack.dir() / "textures"); // (no model is left to wear them)
         auto room = json::parse(slurp(on.pack.dir() / berth));
         room.erase("emitters");
         room["format"] = 1;
@@ -316,10 +317,10 @@ TEST(StudioParticles, TheFirstOfAPackMakesItsFiles) {
         EXPECT_TRUE(run(on, "check")["problems"].empty()) << run(on, "check").dump(1);
     }
     auto on = opened("starspeed_studio_particle_old");
-    for (const char* file : {"content/lighting.json", kinds, looks})
+    for (const char* file : {"content/lighting.json", "textures/textures.json", kinds, looks})
         fs::remove(on.pack.dir() / file);
     auto manifest = slurp(on.pack.dir() / "game.toml");
-    manifest.replace(manifest.find("\nformat = 8"), 11, "\nformat = 7");
+    manifest.replace(manifest.find("\nformat = 9"), 11, "\nformat = 7");
     spill(on, "game.toml", manifest);
     refused(on, "particle.set", {{"name", "steam"}, {"values", json::object()}},
             "Write format = 8 in game.toml");
