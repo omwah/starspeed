@@ -339,7 +339,7 @@ TEST(save_description, systems_of_a_described_layout_keep_no_unnamed_bytes) {
         games::world_serializers([&]() -> const games::system_layout& { return own; });
     entt::registry world;
     const auto made = world.create();
-    world.emplace<games::star_system_info>(made, games::star_system_info{"A", 1, 2, 3});
+    world.emplace<games::star_system_info>(made, games::star_system_info{"A", {}, 1, 2, 3});
     world.emplace<games::system_deposits>(
         made, games::system_deposits{{0, 0x11, 0xFF}}); // (ice, mined dust, none)
     world.emplace<games::system_state>(made);

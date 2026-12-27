@@ -798,8 +798,8 @@ ss.on("arrived", function(e) numbers("at " .. e.system) end)
         return said;
     };
     const auto docked = replayed_there(text_of(flight / "recordings/dock.input"), "renamed_dock");
-    EXPECT_NE(docked.find("before: 0 0 1 2 3 Anchorage nil Ashgate Skerry nil"), std::string::npos)
-        << docked;
+    // (The numbers are known as the scripts are read, the names shown once a game can be begun.)
+    EXPECT_NE(docked.find("before: 0 0 1 2 3 nil nil nil nil nil"), std::string::npos) << docked;
     EXPECT_NE(docked.find("at 0: 0 0 1 2 3 Anchorage nil Ashgate Skerry nil"), std::string::npos)
         << docked;
     EXPECT_NE(docked.find("The game has no system called 'anchorage'"), std::string::npos)
