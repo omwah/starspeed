@@ -6,7 +6,9 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/supply/body_layout_json.h"
 #include "games/wide/supply/place_encounter_json.h"
+#include "studio/core/held_game.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/made_files.h"
 #include "studio/core/ownership.h"
 #include "studio/core/room_model.h"
 #include "studio/core/talk.h"
@@ -165,6 +167,30 @@ core::result<void> judge(const file_change& change) {
             return refuse("the game would not read it (" + why->message + ")");
         return {};
     }
+    if (is_data_file(path)) {
+        // (Whether the game reads it is judged with the rest of the change.)
+        if (!change.before)
+            return refuse("the studio makes no new data file");
+        for (const auto& text : {*change.before, *change.after})
+            if (const auto read = parse_json(text); !read)
+                return refuse("it cannot be read (" + read.error().message + ")");
+        return {};
+    }
+    if (change.before && is_system_words_file(path, *change.before)) {
+        // (The second copy of the systems' lines: only the list of them is changed.)
+        auto was = parse_json(*change.before), is = parse_json(*change.after);
+        if (!was || !is || !is->is_object() || !is->contains("systems"))
+            return refuse("it cannot be read");
+        const auto& lines = is->at("systems");
+        if (!lines.is_array() || lines.size() != was->at("systems").size() ||
+            !std::ranges::all_of(lines, [](const auto& line) { return line.is_string(); }))
+            return refuse("its list of the systems' lines must keep as many texts as it has");
+        was->erase("systems");
+        is->erase("systems");
+        if (*was != *is)
+            return refuse("the studio changes only the systems' lines in it");
+        return {};
+    }
     if (talk::is_talk_file(path)) {
         if (!change.before)
             return refuse("the studio makes no new conversation file");
@@ -212,7 +238,8 @@ core::result<void> judge(const file_change& change) {
         return refuse("it was written or changed by hand, so the studio only reads it");
     }
     return refuse("the studio writes set files (scenes/3d/, rooms/), conversations (dialog/, "
-                  "words/), encounters (encounters/), system layouts (bodies/) and "
+                  "words/), encounters (encounters/), system layouts (bodies/), "
+                  "data files (such as prices.json, clusters/1.json, rules/ and content/) and "
                   "scripts only");
 }
 
@@ -459,6 +486,35 @@ std::vector<std::string> project::files() const {
     return {found.begin(), found.end()};
 }
 
+namespace {
+
+/// Whether the change of a pack's data files leaves a game the program reads: the game's own
+/// readers judge the pack as a whole, since the files name what is in each other.
+core::result<void> judge_data(const project& pack, const step& change) {
+    std::map<std::string, std::string> after;
+    std::string named;
+    for (const auto& file : change.changes)
+        if (is_data_file(file.path) && file.after) {
+            after.emplace(file.path, *file.after);
+            named += (named.empty() ? "" : ", ") + file.path;
+        }
+    if (after.empty())
+        return {};
+    const auto refuse = [&](const std::string& why) {
+        return core::fail(core::errc::invalid, "The studio did not change " + named + ", because " +
+                                                   why + ". Nothing was written.");
+    };
+    if (const auto read = read_held_game(pack, after); !read) {
+        if (const auto before = read_held_game(pack); !before)
+            return refuse("the game cannot read the pack as it is (" + before.error().message +
+                          ")");
+        return refuse("the game would not read it (" + read.error().message + ")");
+    }
+    return {};
+}
+
+} // namespace
+
 core::result<void> project::stage(step change) {
     for (auto& file : change.changes) {
         if (const auto at = place_of(file.path); !at)
@@ -471,9 +527,17 @@ core::result<void> project::stage(step change) {
     std::erase_if(change.changes, [](const file_change& f) { return f.before == f.after; });
     if (change.changes.empty())
         return {};
+    const auto makers = makers_of(*this);
+    if (!makers)
+        return std::unexpected(makers.error());
     for (const auto& file : change.changes) {
         if (auto ok = judge(file); !ok)
             return ok;
+        if (const auto why = written_by_a_tool(*makers, file.path, file.before.value_or(""),
+                                               file.after.value_or("")))
+            return core::fail(core::errc::invalid, "The studio did not change " + file.path +
+                                                       ", because " + *why +
+                                                       ". Nothing was written.");
         // (A room's set file that something else makes would be made again over the change.)
         if (file.before && file.path.starts_with("rooms/") && file.path.ends_with(".json"))
             if (const auto by = room_made_by(*this, file.path, *file.before);
@@ -486,6 +550,8 @@ core::result<void> project::stage(step change) {
                                       "room.take_over, or copy the room with room.copy. Nothing "
                                       "was written.");
     }
+    if (auto ok = judge_data(*this, change); !ok)
+        return ok;
     staged_.push_back(std::move(change));
     taken_back_.clear();
     saved_undone_ = 0;

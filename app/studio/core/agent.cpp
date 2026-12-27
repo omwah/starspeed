@@ -155,7 +155,8 @@ std::optional<std::string> agent_reply(studio_session& on, std::string_view line
                   {"instructions",
                    "The tools look at and change one Starspeed pack. Every change is saved at once "
                    "and undo takes it back. Look before you change: pack_list, then scene_show, "
-                   "encounter_options or talk_show. After a change, read its problems, run check, "
+                   "encounter_options, talk_show, system_list, price_show, people_show, "
+                   "journey_show or data_fields. After a change, read its problems, run check, "
                    "and use render to see a moment as the game draws it. Give render's `out` as a "
                    "full path outside the pack."}};
     } else if (method == "ping") {

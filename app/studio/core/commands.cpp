@@ -6,6 +6,7 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "pack/pack_tool.h"
 #include "studio/core/command_table.h"
+#include "studio/core/held_game.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/preview.h"
@@ -728,6 +729,13 @@ result edit_set(studio_session& on, const std::string& name, const json& args, c
         return core::fail(core::errc::invalid,
                           file + " is part of a conversation, which this command does not write. "
                                  "Use the talk. commands, such as talk.set_words.");
+    // (A data file's own commands say what a change does to saved games.)
+    if (is_data_file(file))
+        return core::fail(core::errc::invalid,
+                          file +
+                              " is a data file, which this command does not write. Use data.set, "
+                              "for example data.set file=rules/fight.json at=player_hull "
+                              "value=900.");
     const auto text = text_of(on.pack, file);
     if (!text)
         return std::unexpected(text.error());
@@ -974,6 +982,10 @@ const std::vector<command>& commands() {
         add_room_commands(made);
         add_encounter_commands(made);
         add_body_commands(made);
+        add_system_commands(made);
+        add_price_commands(made);
+        add_people_commands(made);
+        add_data_commands(made);
         return made;
     }();
     return all;

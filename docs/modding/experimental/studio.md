@@ -57,6 +57,10 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `talk.list`, `talk.show` and the others | the [conversations](#conversations) |
 | `encounter.list`, `encounter.show` and the others | the [encounters](#encounters) |
 | `body.list`, `body.move`, `body.reset` | where a system's [bodies](#where-a-systems-bodies-stand) stand |
+| `system.list`, `system.show` and the others | the [star systems](#star-systems) |
+| `price.show`, `price.set`, `price.adjust` | the [prices](#prices) |
+| `people.show`, `people.set`, `journey.show`, `journey.set` | the [peoples and whom a journey meets](#peoples-and-journeys) |
+| `data.fields`, `data.get`, `data.set` | [any value](#any-value-of-a-data-file) of a data file |
 | `scene.video` | a [video](scenes-3d.md#making-a-video-of-a-scene) of a 3D scene with its sound: `scene=`, `out=`, `size=`, `fps=`, `args=`, `answers=` (needs FFmpeg) |
 | `scene.video_start`, `scene.video_status`, `scene.video_stop` | the same video started and left to be made, in a studio that stays open (`agent`, `session`): `start` takes what `scene.video` takes and answers with a `job` number; `status job=` says `making`, `done`, `failed` or `stopped`; `stop job=` gives it up. The videos end with the studio |
 | `history`, `undo`, `redo`, `save`, `discard` | the changes made |
@@ -68,12 +72,16 @@ video is made with the player's own settings, so that it sounds as the game does
 
 ## What it writes and what it leaves alone
 
-- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`) and scripts. A change to a set file keeps the rest of the
+- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`), [data files](#any-value-of-a-data-file) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - A set file the game's own reader does not take is left alone, and so is any change that would make one.
 - A script a person wrote is only read: the studio never changes it. The set file of its scene is changed as any
   other.
 - A script the studio wrote says so in its first line, with a checksum. Changed by hand, it is only read from then on.
+- A data file is changed by one value at a time, and the whole game is read with the change first. What the game would
+  not read is not written.
+- A change after which saved games would no longer load is refused, unless it is given `breaks_saves=true`.
+- A file that a tool of the pack writes is only read ([the list of such files](#files-that-a-tool-writes)).
 - A file something else changed since it was read is not written over.
 - The undo history is kept outside the pack: in `starspeed-studio` in the user's state folder
   (`XDG_STATE_HOME`, `~/.local/state`, `%LOCALAPPDATA%`), or `STARSPEED_STUDIO_STATE`, or `--history`.
@@ -172,6 +180,102 @@ starspeed-studio my-pack body.list system=Harbour
 starspeed-studio my-pack body.move system=Harbour body=sys.world place=[-9000,30000,-2000]
 starspeed-studio my-pack body.move encounter=ambush body=sys.world place=[0,14000,0]
 ```
+
+## Star systems
+
+A system's values stand in several files: its place, kind, holder, deposits and the fields of `rules/systems.json` in
+`clusters/<n>.json`, its words in `content/screen_words.json` (and, where the pack has them there too,
+`words/screens.json`). These commands find them by the system's name, in large or small letters.
+
+```
+starspeed-studio my-pack system.show system=Margin
+starspeed-studio my-pack system.set system=Margin values='{"position": [80, 70, 10], "drowns_on": 28}' preview=true
+starspeed-studio my-pack system.set_deposits system=Harbour deposits='["ice", "ice"]'
+```
+
+| Command | What it does |
+|---|---|
+| `system.list` | the systems, each with its place, its holder and its kind |
+| `system.show system=S` | all of one system: each value with its file, what it may be and the command that changes it; the lengths and the legs of the journeys from it |
+| `system.set system=S values={...}` | `position`, `kind`, `holder` and the pack's own fields |
+| `system.set_deposits system=S deposits=[...]` | what the scoop finds there, five places at most |
+| `system.set_words system=S text=T` | what the system's page says of it |
+
+The answer to a change tells the journeys whose legs it changes, and a number the words still have. What a new game
+copies from a system (its place, kind, holder, deposits and fields) reaches new games only; a game already begun keeps
+the system as it was. A system is not renamed here, because other files find it by its name.
+
+With `preview=true` each of the commands of this section and the next three says all of this and writes nothing.
+
+## Prices
+
+`sells` is what the player is charged and `buys` what the player is paid, from 1 to 127; `null` is not traded.
+
+```
+starspeed-studio my-pack price.show people=vellid
+starspeed-studio my-pack price.set people=vellid item=ballast_ice buys=6
+starspeed-studio my-pack price.adjust system=Margin item=ballast_ice buys=+1
+starspeed-studio my-pack price.show system=Margin
+```
+
+| Command | What it does |
+|---|---|
+| `price.show` | all the peoples' prices; `people=P` one people's; `system=S` those at a system, each with the people's price, what the system changes and what comes out; `table=T` a table of `talk_prices.json` |
+| `price.set people=P item=I sells=N buys=N` | the people's price, which holds at all its systems; `table=T` in place of `people` for a conversation's table |
+| `price.adjust system=S item=I sells=N buys=N` | what is [added at one system](packs.md#prices-of-a-single-system), in place of what was added there before; `outright=true` gives the price itself; `null` takes it away |
+
+The answer tells the systems a price holds at, and an item that can now be bought at one system and sold at another
+for more than before. Prices take effect in games already begun too, except where a conversation has changed the
+prices of that people.
+
+## Peoples and journeys
+
+```
+starspeed-studio my-pack people.set people=orrow values='{"standing": 12}'
+starspeed-studio my-pack people.set people=orrow values='{"attacks": {"what": "chance", "chance": {"percent": 30}}}'
+starspeed-studio my-pack journey.set values='{"meet_one_in": 4, "leg_length": 60}'
+```
+
+| Command | What it does |
+|---|---|
+| `people.show` | each people: when it attacks, what a new game begins with, the systems it holds; `people=P` for one |
+| `people.set people=P values={...}` | `attacks` (`"always"`, `"never"` or a rule of `species.json`; `cluster=N` for one cluster), the fields of `rules/species_fields.json`, `hailable`, `warrior`, `never_met_on_journeys`, `takes_no_system` |
+| `journey.show` | how often and whom a journey meets, and the legs of every journey |
+| `journey.set values={...}` | `meet_one_in` or `meet_percent`, `leg_length`, `meeting_seconds`, `pick_modulus`, `near_from`, `near_radius`, `ranges` (each with `low`, `high` and `people`); `cluster=N` for a cluster other than the first |
+
+A script of the pack may have a rule of its own for who is met (`travel.roll_encounter`). The studio does not change
+it, and says so.
+
+## Any value of a data file
+
+The data files are `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json`, `game.json`,
+`clusters/<n>.json` and the files of `rules/` and `content/` that have a [schema](../schemas).
+
+| Command | What it does |
+|---|---|
+| `data.fields` | the data files, and which the studio only reads and why; with `file=F`, the file's values, each with what it means, what it may be and what it is where it is left out; `at=PLACE` for a part of them |
+| `data.get file=F at=PLACE` | one of them |
+| `data.set file=F at=PLACE value=V` | sets one; `null` takes it out of the file |
+
+```
+starspeed-studio my-pack data.fields file=rules/fight_world.json
+starspeed-studio my-pack data.set file=rules/fight.json at=gun_speed value=900
+```
+
+### Files that a tool writes
+
+A pack whose own tools write some of its files says so in `tools/made_files.json`:
+
+```json
+{"tools": [
+  {"run": "python3 tools/layouts.py", "writes": ["layouts/*.json", "content/cockpit.json#lights"],
+   "reads": ["rules/items.json"]}
+]}
+```
+
+`writes` are the files the tool writes, which the studio only reads (`*` stands for any part of a name, and
+`#lights` is only that key of the file). `reads` are the files it makes them from: after a change to one of them the
+answer names the tool to run again. The file is not needed, and the game does not read it.
 
 ## A scene of the studio's own
 

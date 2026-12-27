@@ -1,0 +1,247 @@
+#include "studio/core/data_edit.h"
+
+#include "studio/core/json_edit.h"
+#include "studio/core/made_files.h"
+
+#include <algorithm>
+#include <cctype>
+
+namespace starspeed::studio {
+
+using json = nlohmann::ordered_json;
+
+namespace {
+
+std::vector<std::string> split(std::string_view at) {
+    std::vector<std::string> out;
+    while (!at.empty()) {
+        const auto slash = at.find('/');
+        if (slash != 0)
+            out.emplace_back(at.substr(0, slash));
+        if (slash == std::string_view::npos)
+            break;
+        at.remove_prefix(slash + 1);
+    }
+    return out;
+}
+
+std::string joined(const std::vector<std::string>& parts, std::size_t count) {
+    std::string out;
+    for (std::size_t i = 0; i < count; ++i)
+        out += (i ? "/" : "") + parts[i];
+    return out;
+}
+
+} // namespace
+
+std::string in_small_letters(std::string_view text) {
+    std::string out(text);
+    for (auto& c : out)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
+
+std::string listed(const std::vector<std::string>& names) {
+    std::string out;
+    for (const auto& one : names)
+        out += (out.empty() ? "" : ", ") + one;
+    return out;
+}
+
+std::string people_words(const held_game& game, int number) {
+    const auto& names = game.content->screens().species_names;
+    const auto at = static_cast<std::size_t>(number - 2);
+    if (number >= 2 && at < names.size() && !names[at].empty())
+        return names[at];
+    return game.species_name(number);
+}
+
+std::vector<argument> with_data_arguments(std::vector<argument> takes) {
+    takes.push_back(
+        {"preview", type::flag, false, "true: only tell what would change, and change nothing"});
+    takes.push_back({"breaks_saves", type::flag, false,
+                     "true: make the change even if saved games then no longer load. Ask the "
+                     "person whose pack it is before giving it"});
+    return takes;
+}
+
+core::result<std::string> data_edit::text(const std::string& file) const {
+    if (const auto found = texts_.find(file); found != texts_.end())
+        return found->second;
+    return text_of(on_.pack, file);
+}
+
+json data_edit::value(const std::string& file, const std::string& at) const {
+    const auto now = text(file);
+    if (!now)
+        return nullptr;
+    const auto found = json_at(*now, at);
+    return found ? *found : json(nullptr);
+}
+
+void data_edit::note(const std::string& file, const std::string& at, json was, json now) {
+    for (auto& one : changes_)
+        if (one.file == file && one.at == at) {
+            one.now = std::move(now);
+            return;
+        }
+    changes_.push_back({file, at, std::move(was), std::move(now)});
+}
+
+core::result<void> data_edit::set(const std::string& file, const std::string& at,
+                                  const json& value) {
+    auto now = text(file);
+    if (!now)
+        return std::unexpected(now.error());
+    const auto old = json_at(*now, at);
+    if (old && *old == value)
+        return {};
+    const auto parts = split(at);
+    for (std::size_t count = 1; count < parts.size(); ++count)
+        if (const auto parent = joined(parts, count); !json_at(*now, parent)) {
+            auto made = json_set(*now, parent, json::object());
+            if (!made)
+                return core::fail(made.error().code, file + ": " + made.error().message + ".");
+            now = std::move(*made);
+        }
+    auto made = json_set(*now, at, value);
+    if (!made)
+        return core::fail(made.error().code, file + ": " + made.error().message + ".");
+    texts_[file] = std::move(*made);
+    note(file, at, old ? *old : json(nullptr), value);
+    return {};
+}
+
+core::result<void> data_edit::remove(const std::string& file, const std::string& at, bool emptied) {
+    auto now = text(file);
+    if (!now)
+        return std::unexpected(now.error());
+    const auto old = json_at(*now, at);
+    if (!old)
+        return {};
+    auto parts = split(at);
+    auto made = json_remove(*now, at);
+    while (made && emptied && parts.size() > 1) {
+        parts.pop_back();
+        const auto parent = joined(parts, parts.size());
+        const auto left = json_at(*made, parent);
+        if (!left || !left->is_object() || !left->empty())
+            break;
+        made = json_remove(*made, parent);
+    }
+    if (!made)
+        return core::fail(made.error().code, file + ": " + made.error().message + ".");
+    texts_[file] = std::move(*made);
+    note(file, at, *old, nullptr);
+    return {};
+}
+
+void data_edit::say(const std::string& sentence) {
+    if (std::ranges::find(says_, sentence) == says_.end())
+        says_.push_back(sentence);
+}
+
+void data_edit::say_who_gets_it(const held_game& before) {
+    for (const auto& one : changes_) {
+        const auto parts = split(one.at);
+        const auto starts = [&](std::string_view with) { return one.at.starts_with(with); };
+        if (one.file.starts_with("clusters/") && parts.size() > 1) {
+            const auto name = value(one.file, parts[0] + "/" + parts[1] + "/name");
+            say("Games already begun keep " +
+                (name.is_string() ? name.get<std::string>() : std::string("the system")) +
+                " as it was. The change reaches new games only.");
+        } else if (one.at.find("/starting_record") != std::string::npos ||
+                   one.file == "content/starting_goods.json" ||
+                   (one.file == "rules/ship.json" && starts("new_ship"))) {
+            say("The change reaches new games only. Games already begun keep what they have.");
+        } else if (one.file == "prices.json" && starts("species/") && parts.size() > 1) {
+            say("Games already begun take the new prices too, except a game in which a "
+                "conversation has changed the prices of the " +
+                people_words(before, before.data().species_of(parts[1])) +
+                ". That game keeps its own prices for them.");
+        } else if (one.file == "prices.json" || one.file == "talk_prices.json" ||
+                   one.file == "encounters.json" || one.file == "species.json" ||
+                   one.file.starts_with("rules/fight") || one.file == "content/screen_words.json") {
+            say("Games already begun take the change too.");
+        }
+    }
+}
+
+core::result<json> data_edit::finish(const std::string& command, const json& args,
+                                     const held_game& before, const told& more) {
+    // (A value put back to what it was is no change.)
+    std::erase_if(changes_, [](const change& one) { return one.was == one.now; });
+    const bool preview = args.value("preview", false);
+    json out{{"changed", json::array()}, {"changes", json::array()}};
+    if (preview)
+        out["preview"] = true;
+    if (changes_.empty()) {
+        say("Nothing changed, because the pack has these values already.");
+        out["says"] = says_;
+        return out;
+    }
+    const auto refuse = [](const std::string& why) {
+        return core::fail(core::errc::invalid, "The studio did not make the change, because " +
+                                                   why + " Nothing was written.");
+    };
+    const auto makers = makers_of(on_.pack);
+    if (!makers)
+        return std::unexpected(makers.error());
+    for (const auto& [file, now] : texts_) {
+        const auto was = text_of(on_.pack, file);
+        if (!was)
+            return std::unexpected(was.error());
+        if (const auto why = written_by_a_tool(*makers, file, *was, now))
+            return refuse("of " + file + ": " + *why + ".");
+    }
+    const auto after = read_held_game(on_.pack, texts_);
+    if (!after)
+        return refuse("the game would not read it (" + after.error().message + ").");
+    for (const auto& [file, now] : texts_)
+        if (is_data_file(file) && !after->asked.contains(vfs::normalise_path(file)))
+            return refuse("the game does not read " + file + ", so the change would do nothing.");
+    if (const auto lacks = what_saves_lack(before, *after); !lacks.empty()) {
+        const std::string why = "games saved before it will no longer load (" + listed(lacks) + ")";
+        if (!args.value("breaks_saves", false))
+            return refuse(why +
+                          ". To make it all the same, give breaks_saves=true. An AI agent must "
+                          "ask the person whose pack it is first.");
+        say("Games saved before this change no longer load.");
+    }
+    say_who_gets_it(before);
+    if (more)
+        more(*this, *after);
+    for (const auto& one : changes_)
+        out["changes"].push_back(
+            {{"file", one.file}, {"at", one.at}, {"was", one.was}, {"now", one.now}});
+    std::vector<std::string> run;
+    for (const auto& [file, now] : texts_) {
+        out["changed"].push_back(file);
+        for (const auto& tool : tools_to_run(*makers, file))
+            if (std::ranges::find(run, tool) == run.end())
+                run.push_back(tool);
+    }
+    if (!run.empty()) {
+        out["run_again"] = run;
+        say("Files made from what changed are now out of date. Run the tools listed under "
+            "run_again in the pack's folder.");
+    }
+    // (A pack may keep a list of its files with a checksum of each.)
+    if (const auto ledger = on_.pack.read("ASSETS.toml"); ledger && *ledger)
+        for (const auto& [file, now] : texts_)
+            if ((*ledger)->find("\"" + file + "\"") != std::string::npos)
+                say("ASSETS.toml keeps a checksum of " + file +
+                    ", which must be brought up to date.");
+    out["says"] = says_;
+    if (preview)
+        return out;
+    auto held = hold(on_, command, {texts_.begin(), texts_.end()});
+    if (!held)
+        return std::unexpected(held.error());
+    out["changed"] = held->at("changed");
+    // (What the encounters' rules know of the game is read again.)
+    on_.encounters.reset();
+    return out;
+}
+
+} // namespace starspeed::studio

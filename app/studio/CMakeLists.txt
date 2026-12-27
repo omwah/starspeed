@@ -5,12 +5,32 @@ add_library(starspeed_studio_core STATIC
     core/camera_plan.cpp
     core/ship_plan.cpp
     core/talk.cpp core/talk_commands.cpp core/room_commands.cpp core/room_model.cpp
-    core/encounter_commands.cpp core/body_commands.cpp)
+    core/encounter_commands.cpp core/body_commands.cpp
+    core/held_game.cpp core/made_files.cpp core/data_edit.cpp core/data_fields.cpp
+    core/data_commands.cpp core/system_commands.cpp core/price_commands.cpp core/people_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json
                       PRIVATE starspeed::pack_tool starspeed::game_modules starspeed::game_wide_pack starspeed::game_wide_scenes
                               starspeed::game_script starspeed::script starspeed::lua starspeed::formats)
+# What the values of a pack's data files mean and may be: their schemas, built in byte by byte
+# (Microsoft's compiler refuses a string literal as long as some of them).
+set(STUDIO_SCHEMAS "")
+set(STUDIO_SCHEMA_LIST "")
+foreach(name species clusters encounters prices talk_prices game_data cluster rule_numbers items trade_refusals systems
+             species_fields fight_numbers fight_shape fight_world fight_effects saving ports ship cockpit_content
+             lighting model_looks fight_words screen_words world_names hit_boxes viewer stand_ins starting_goods)
+  set(schema ${PROJECT_SOURCE_DIR}/docs/modding/schemas/${name}.schema.json)
+  file(READ ${schema} schema_hex HEX)
+  string(LENGTH "${schema_hex}" schema_size)
+  math(EXPR schema_size "${schema_size} / 2")
+  string(REGEX REPLACE "([0-9a-f][0-9a-f])" "'\\\\x\\1'," schema_bytes "${schema_hex}")
+  string(APPEND STUDIO_SCHEMAS "inline constexpr char schema_${name}[] = {${schema_bytes}};\n")
+  string(APPEND STUDIO_SCHEMA_LIST "    {\"${name}.schema.json\", schema_${name}, ${schema_size}},\n")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${schema})
+endforeach()
+configure_file(core/data_schemas.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/data_schemas.h @ONLY)
+target_include_directories(starspeed_studio_core PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 add_executable(starspeed-studio main.cpp)
 target_link_libraries(starspeed-studio PRIVATE starspeed::studio_core)

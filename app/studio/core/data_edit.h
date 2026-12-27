@@ -1,0 +1,69 @@
+#pragma once
+// A change of single values in a pack's data files, as the commands of systems, prices, peoples,
+// journeys and data make it: the rest of each file stays as it is, the game's own readers judge
+// the whole before it is held, and the answer tells each value as it was and as it is.
+
+#include "studio/core/command_table.h"
+#include "studio/core/held_game.h"
+
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace starspeed::studio {
+
+class data_edit {
+public:
+    explicit data_edit(studio_session& on) : on_(on) {}
+
+    /// The text of the pack's file with the changes made so far; an error where it has none.
+    core::result<std::string> text(const std::string& file) const;
+    /// The value at a place, or null where there is none.
+    nlohmann::ordered_json value(const std::string& file, const std::string& at) const;
+
+    /// Sets the value at `at`, making the objects it lies in where they are not there.
+    core::result<void> set(const std::string& file, const std::string& at,
+                           const nlohmann::ordered_json& value);
+    /// Takes away what is at `at`, and with `emptied` the objects that hold nothing more by it.
+    core::result<void> remove(const std::string& file, const std::string& at, bool emptied = false);
+
+    /// Adds a sentence to the answer (once).
+    void say(const std::string& sentence);
+
+    /// What is still to say, once the game as changed is known.
+    using told = std::function<void(data_edit&, const held_game& after)>;
+    /// Has the changes judged and holds them as one step of `command`; with `preview` in `args`
+    /// they are told and not held. A change that would keep saved games from loading is refused
+    /// until `args` say `breaks_saves`.
+    core::result<nlohmann::ordered_json> finish(const std::string& command,
+                                                const nlohmann::ordered_json& args,
+                                                const held_game& before, const told& more = {});
+
+private:
+    struct change {
+        std::string file, at;
+        nlohmann::ordered_json was, now;
+    };
+    studio_session& on_;
+    std::map<std::string, std::string> texts_; ///< the files changed, as they are to be
+    std::vector<change> changes_;
+    std::vector<std::string> says_;
+
+    void note(const std::string& file, const std::string& at, nlohmann::ordered_json was,
+              nlohmann::ordered_json now);
+    void say_who_gets_it(const held_game& before);
+};
+
+/// The arguments every command that changes data takes besides its own.
+std::vector<argument> with_data_arguments(std::vector<argument> takes);
+
+/// What a person calls a people: its name in the game's words, else in its files.
+std::string people_words(const held_game& game, int number);
+
+/// The names, with commas between.
+std::string listed(const std::vector<std::string>& names);
+
+std::string in_small_letters(std::string_view text);
+
+} // namespace starspeed::studio

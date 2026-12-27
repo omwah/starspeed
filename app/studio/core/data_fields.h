@@ -1,0 +1,40 @@
+#pragma once
+// The values of a pack's data files with what each means, what it may be and what it is where the
+// file does not give it: from the schemas of docs/modding/schemas, which are built into the studio
+// and which tests hold to the game's readers.
+
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::studio {
+
+/// One value of a data file, or one that the file may give.
+struct data_field {
+    std::string at; ///< its place, as json_edit.h names places
+    std::string meaning;
+    std::string kind; ///< "whole number", "number", "true or false", "text", "list" or "null"
+    std::optional<double> least, most;
+    std::vector<nlohmann::ordered_json> one_of; ///< the values it may have, where they are few
+    nlohmann::ordered_json usual;               ///< what it is where it is left out; null: not told
+    nlohmann::ordered_json value;               ///< null where the file does not give it
+    bool there = false;
+    bool needed = false; ///< the file must give it
+};
+
+/// The schema of the data file `path`, or null where there is none.
+const nlohmann::ordered_json* data_schema(std::string_view path);
+
+/// The values of the file `path`, whose text is `doc`, that lie at `under` or below it: those it
+/// gives and those it may give.
+std::vector<data_field> data_fields(std::string_view path, const nlohmann::ordered_json& doc,
+                                    std::string_view under = {});
+
+/// The value at `at` of the file, whether the file gives it or not; none where the file can have no
+/// single value there.
+std::optional<data_field> data_field_at(std::string_view path, const nlohmann::ordered_json& doc,
+                                        std::string_view at);
+
+} // namespace starspeed::studio

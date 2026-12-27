@@ -1,0 +1,38 @@
+{
+  "tools": [
+    {
+      "run": "python3 tools/layouts.py",
+      "writes": [
+        "layouts/chart.json", "layouts/cockpit.json", "layouts/ending.json", "layouts/engine_room.json",
+        "layouts/system_view.json", "layouts/talk.json", "layouts/trade.json", "content/cockpit.json#lights"
+      ],
+      "reads": ["rules/items.json", "rules/ship.json"]
+    },
+    {
+      "run": "python3 tools/fight_tables.py",
+      "writes": ["models/ships.json", "models/fleet.*.json", "content/hit_boxes.json"],
+      "reads": ["content/ships.json"]
+    },
+    {"run": "python3 tools/cues_merge.py", "writes": ["cues.json"], "reads": ["tools/cues.fragment.json"]},
+    {
+      "run": "python3 tools/log_words.py",
+      "writes": ["log_words.lua"],
+      "reads": ["words/screens.json", "clusters/1.json", "species.json"]
+    },
+    {
+      "run": "python3 tools/ending_words.py",
+      "writes": ["content/screen_words.json#ending"],
+      "reads": ["words/screens.json"]
+    },
+    {
+      "run": "blender --background --factory-startup --python tools/ships.py (see tools/models.md)",
+      "writes": ["content/ships.json"],
+      "reads": []
+    },
+    {
+      "run": "python3 tools/pictures.py tools/build . (the star chart's picture; tools/pictures.md says what goes before it)",
+      "writes": ["pictures/chart_table.png"],
+      "reads": ["clusters/1.json", "content/screen_words.json"]
+    }
+  ]
+}

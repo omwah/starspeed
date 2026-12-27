@@ -47,6 +47,18 @@ void add_encounter_commands(std::vector<command>& all);
 /// Adds the commands of where a system's bodies stand (body_commands.cpp).
 void add_body_commands(std::vector<command>& all);
 
+/// Adds the commands of star systems (system_commands.cpp).
+void add_system_commands(std::vector<command>& all);
+
+/// Adds the commands of prices (price_commands.cpp).
+void add_price_commands(std::vector<command>& all);
+
+/// Adds the commands of peoples and of whom a journey meets (people_commands.cpp).
+void add_people_commands(std::vector<command>& all);
+
+/// Adds the commands of the values of any data file (data_commands.cpp).
+void add_data_commands(std::vector<command>& all);
+
 /// Adds the commands of rooms (room_commands.cpp).
 void add_room_commands(std::vector<command>& all);
 

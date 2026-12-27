@@ -1,0 +1,509 @@
+// starspeed-studio's commands for star systems, prices, peoples, journeys and single values of a
+// pack's data files: only the value changes in a hand-written file, an undo gives the file back
+// byte for byte, the game's readers judge each change, and what it does to saved games is said.
+#include "games/common/campaign/game_data_files.h"
+#include "studio/core/commands.h"
+#include "studio/core/data_fields.h"
+#include "studio/core/held_game.h"
+#include "studio/core/project.h"
+#include "temp_root.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <map>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace studio = starspeed::studio;
+using json = nlohmann::ordered_json;
+
+std::string slurp(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void spill(const fs::path& path, const std::string& text) {
+    fs::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary) << text;
+}
+
+studio::studio_session opened(const std::string& name, const std::string& pack = "games/long_ebb") {
+    const fs::path work = starspeed::test_files::temp_root() / name;
+    fs::remove_all(work);
+    fs::create_directories(work);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / pack, work / "pack", fs::copy_options::recursive);
+    auto made = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(made) << made.error().message;
+    return {std::move(*made), STARSPEED_LAUNCHER, "test"};
+}
+
+constexpr const char* small_flight = "packs/examples/small-flight";
+
+json run(studio::studio_session& on, const std::string& command,
+         const json& args = json::object()) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_TRUE(done) << command << ": " << done.error().message;
+    return done ? *done : json();
+}
+
+std::string refused(studio::studio_session& on, const std::string& command, const json& args) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_FALSE(done) << command << " was not refused";
+    return done ? std::string() : done.error().message;
+}
+
+bool has(const std::string& text, const std::string& words) {
+    return text.find(words) != std::string::npos;
+}
+
+/// Whether the answer says a sentence with these words.
+testing::AssertionResult says(const json& answer, const std::string& words) {
+    if (answer.contains("says"))
+        for (const auto& one : answer["says"])
+            if (has(one.get<std::string>(), words))
+                return testing::AssertionSuccess();
+    return testing::AssertionFailure() << "not said: " << words << "\n" << answer.dump(1);
+}
+
+/// The lines of `now` that `was` does not have at the same place, counted.
+int lines_changed(const std::string& was, const std::string& now) {
+    const auto lines = [](const std::string& text) {
+        std::vector<std::string> out(1);
+        for (const char c : text)
+            if (c == '\n')
+                out.emplace_back();
+            else
+                out.back() += c;
+        return out;
+    };
+    const auto a = lines(was), b = lines(now);
+    int count = static_cast<int>(a.size() > b.size() ? a.size() - b.size() : b.size() - a.size());
+    for (std::size_t i = 0; i < std::min(a.size(), b.size()); ++i)
+        count += a[i] != b[i] ? 1 : 0;
+    return count;
+}
+
+/// Runs a change, saves it, says how many lines of `files` it changed in all, undoes it and expects
+/// every byte of the files back.
+int there_and_back(studio::studio_session& on, const std::string& command, const json& args,
+                   const std::vector<std::string>& files) {
+    std::map<std::string, std::string> before;
+    for (const auto& file : files)
+        before[file] = slurp(on.pack.dir() / file);
+    const json answer = run(on, command, args);
+    EXPECT_EQ(answer["changed"].size(), files.size()) << answer.dump();
+    run(on, "save");
+    int changed = 0;
+    for (const auto& [file, text] : before) {
+        const auto now = slurp(on.pack.dir() / file);
+        EXPECT_NE(now, text) << file;
+        changed += lines_changed(text, now);
+    }
+    run(on, "undo");
+    for (const auto& [file, text] : before)
+        EXPECT_EQ(slurp(on.pack.dir() / file), text) << file << " after the undo";
+    return changed;
+}
+
+json entry_of(const json& list, const char* key, const std::string& name) {
+    for (const auto& one : list)
+        if (one.at(key) == name)
+            return one;
+    ADD_FAILURE() << "no " << name << " in " << list.dump();
+    return {};
+}
+
+} // namespace
+
+TEST(StudioData, AChangeSavedAndUndoneGivesEveryByteBack) {
+    auto on = opened("starspeed_studio_data_bytes");
+    const std::string cluster = "clusters/1.json";
+    EXPECT_EQ(there_and_back(on, "system.set",
+                             {{"system", "Margin"}, {"values", {{"position", {90, 70, 10}}}}},
+                             {cluster}),
+              1);
+    EXPECT_EQ(there_and_back(on, "system.set",
+                             {{"system", "margin"},
+                              {"values",
+                               {{"holder", "sesh"},
+                                {"kind", "home"},
+                                {"drowns_on", 28},
+                                {"surveyed", true},
+                                {"taken", true}}}},
+                             {cluster}),
+              1);
+    EXPECT_EQ(there_and_back(on, "system.set_deposits",
+                             {{"system", "Harbour"}, {"deposits", {"ice", "ice"}}}, {cluster}),
+              1);
+    EXPECT_EQ(there_and_back(on, "system.set_words",
+                             {{"system", "Slag"}, {"text", "Orrow ore ground."}},
+                             {"content/screen_words.json", "words/screens.json"}),
+              2);
+    EXPECT_EQ(there_and_back(on, "price.set",
+                             {{"people", "vellid"}, {"item", "fuel"}, {"sells", 2}},
+                             {"prices.json"}),
+              1);
+    there_and_back(on, "price.set",
+                   {{"people", "orrow"}, {"item", "fuel"}, {"sells", nullptr}, {"buys", 1}},
+                   {"prices.json"});
+    there_and_back(on, "price.set", {{"table", "orrow_weld"}, {"item", "keel_weld"}, {"sells", 8}},
+                   {"talk_prices.json"});
+    there_and_back(on, "price.adjust",
+                   {{"system", "margin"}, {"item", "ballast_ice"}, {"buys", 1}, {"sells", nullptr}},
+                   {"prices.json"});
+    EXPECT_EQ(there_and_back(on, "people.set",
+                             {{"people", "orrow"}, {"values", {{"standing", 12}}}},
+                             {"species.json"}),
+              1);
+    there_and_back(on, "people.set", {{"people", "sesh"}, {"values", {{"attacks", "always"}}}},
+                   {"species.json"});
+    EXPECT_EQ(
+        there_and_back(on, "journey.set", {{"values", {{"meet_one_in", 5}}}}, {"encounters.json"}),
+        1);
+    EXPECT_EQ(there_and_back(on, "data.set",
+                             {{"file", "rules/fight.json"}, {"at", "gun_speed"}, {"value", 900}},
+                             {"rules/fight.json"}),
+              1);
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioData, AnExamplePackOfTheOldFormIsChangedTheSameWay) {
+    auto on = opened("starspeed_studio_data_small", small_flight);
+    const json list = run(on, "system.list")["systems"];
+    ASSERT_EQ(list.size(), 4u);
+    EXPECT_EQ(list[2]["system"], "Ashgate");
+    EXPECT_EQ(there_and_back(on, "system.set",
+                             {{"system", "Gaunt"}, {"values", {{"position", {150, 60, 10}}}}},
+                             {"clusters/1.json"}),
+              1);
+    there_and_back(on, "system.set_deposits", {{"system", "Skerry"}, {"deposits", {0, nullptr, 3}}},
+                   {"clusters/1.json"});
+    there_and_back(on, "system.set_words", {{"system", "Gaunt"}, {"text", "Cold and empty."}},
+                   {"content/screen_words.json"});
+    there_and_back(on, "price.set", {{"people", "raiders"}, {"item", "scrap"}, {"buys", 2}},
+                   {"prices.json"});
+    there_and_back(on, "price.adjust", {{"system", "Ashgate"}, {"item", "scrap"}, {"buys", "+2"}},
+                   {"prices.json"});
+    there_and_back(on, "people.set", {{"people", "raiders"}, {"values", {{"attacks", "never"}}}},
+                   {"species.json"});
+    there_and_back(on, "journey.set", {{"values", {{"meet_percent", 50}}}}, {"encounters.json"});
+    EXPECT_TRUE(
+        says(run(on, "price.set",
+                 {{"people", "wardens"}, {"item", "fuel"}, {"sells", 3}, {"preview", true}}),
+             "ASSETS.toml keeps a checksum of prices.json"));
+    const auto why =
+        refused(on, "system.set_deposits", {{"system", "Skerry"}, {"deposits", {"ice"}}});
+    EXPECT_TRUE(has(why, "a kind is a number from 0 to 4")) << why;
+}
+
+TEST(StudioData, ASystemIsShownWholeAndItsJourneysAreTold) {
+    auto on = opened("starspeed_studio_data_show");
+    const json shown = run(on, "system.show", {{"system", "MARGIN"}});
+    EXPECT_EQ(shown["system"], "Margin");
+    const auto& values = shown["values"];
+    EXPECT_EQ(values["position"]["value"], json({95, 70, 10}));
+    EXPECT_EQ(values["position"]["file"], "clusters/1.json");
+    EXPECT_EQ(values["position"]["change_with"], "system.set");
+    EXPECT_EQ(values["holder"]["value"], "vellid");
+    EXPECT_EQ(values["drowns_on"]["value"], 30);
+    EXPECT_EQ(values["drowns_on"]["most"], 60);
+    EXPECT_EQ(values["deposits"]["kinds"], json({"ice"}));
+    EXPECT_EQ(values["words"]["also_in"], "words/screens.json");
+    EXPECT_TRUE(values["name"]["change_with"].is_null());
+    EXPECT_EQ(entry_of(shown["journeys"], "to", "Harbour")["legs"], 1);
+    EXPECT_EQ(entry_of(shown["journeys"], "to", "Shepherd")["legs"], 3);
+    // (Moved away from Harbour, the way there is longer, and a preview changes nothing.)
+    const json far{
+        {"system", "Margin"}, {"values", {{"position", {60, 70, 10}}}}, {"preview", true}};
+    const json told = run(on, "system.set", far);
+    EXPECT_TRUE(says(told, "Harbour to Margin: 1 leg, now 2."));
+    EXPECT_TRUE(says(told, "Games already begun keep Margin as it was."));
+    ASSERT_EQ(told["changes"].size(), 1u);
+    EXPECT_EQ(told["changes"][0]["was"], 95);
+    EXPECT_EQ(told["changes"][0]["now"], 60);
+    EXPECT_FALSE(on.pack.unsaved());
+    // The tools that read the file are named, and a number the words still have.
+    const json day = run(on, "system.set", {{"system", "Margin"}, {"values", {{"drowns_on", 28}}}});
+    EXPECT_TRUE(says(day, "still has the number 30"));
+    const auto& again = day["run_again"];
+    EXPECT_NE(std::ranges::find(again, json("python3 tools/log_words.py")), again.end())
+        << again.dump();
+}
+
+TEST(StudioData, WhatASystemCannotHaveIsRefusedInPlainWords) {
+    auto on = opened("starspeed_studio_data_refused");
+    const auto set = [&](const json& values) {
+        return refused(on, "system.set", {{"system", "Margin"}, {"values", values}});
+    };
+    EXPECT_TRUE(
+        has(refused(on, "system.show", {{"system", "Nowhere"}}), "Its systems are: Harbour"));
+    EXPECT_TRUE(has(set({{"position", {1, 2}}}), "three whole numbers"));
+    EXPECT_TRUE(has(set({{"holder", "gulls"}}), "Its peoples are: vellid"));
+    EXPECT_TRUE(has(set({{"kind", "city"}}), "home, colony or empty"));
+    EXPECT_TRUE(has(set({{"drowns_on", 61}}), "from 0 to 60"));
+    EXPECT_TRUE(has(set({{"name", "Rim"}}), "does not rename a system"));
+    EXPECT_TRUE(has(set({{"mood", 1}}), "no value named mood"));
+    EXPECT_TRUE(
+        has(refused(on, "system.set_deposits", {{"system", "Margin"}, {"deposits", {"gold"}}}),
+            "This pack's kinds are: ice"));
+    EXPECT_TRUE(has(
+        refused(on, "system.set_deposits",
+                {{"system", "Margin"}, {"deposits", {"ice", "ice", "ice", "ice", "ice", "ice"}}}),
+        "at most 5 deposits"));
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioData, PricesOfAPeopleAndOfASystem) {
+    auto on = opened("starspeed_studio_data_prices");
+    const json set =
+        run(on, "price.set", {{"people", "Vellid"}, {"item", "ballast_ice"}, {"buys", 6}});
+    EXPECT_TRUE(says(set, "These prices hold at every system of the Vellid: Margin, Lectern."));
+    EXPECT_TRUE(says(set, "except a game in which a conversation has changed the prices of the "
+                          "Vellid"));
+    const json adjusted =
+        run(on, "price.adjust", {{"system", "margin"}, {"item", "ballast_ice"}, {"buys", 1}});
+    EXPECT_TRUE(says(adjusted, "At Margin the Vellid now pay 7 for ballast_ice. Elsewhere they pay "
+                               "6."));
+    const json here = run(on, "price.show", {{"system", "Margin"}});
+    const json ice = entry_of(here["prices"], "item", "ballast_ice")["buys"];
+    EXPECT_EQ(ice["people"], 6);
+    EXPECT_EQ(ice["change"], 1);
+    EXPECT_EQ(ice["here"], 7);
+    const json there = run(on, "price.show", {{"system", "Lectern"}});
+    EXPECT_EQ(entry_of(there["prices"], "item", "ballast_ice")["buys"]["here"], 6);
+    // A price of the system's own takes the place of the change.
+    run(on, "price.adjust",
+        {{"system", "Margin"}, {"item", "ballast_ice"}, {"buys", 0}, {"outright", true}});
+    const json none = run(on, "price.show", {{"system", "Margin"}});
+    EXPECT_TRUE(entry_of(none["prices"], "item", "ballast_ice")["buys"]["here"].is_null());
+    // A change that does nothing, one that is held to a price, and a gain by trade are told.
+    EXPECT_TRUE(
+        says(run(on, "price.adjust", {{"system", "Margin"}, {"item", "maul"}, {"sells", 1}}),
+             "The change does nothing, because the Vellid do not sell maul."));
+    EXPECT_TRUE(
+        says(run(on, "price.adjust", {{"system", "Margin"}, {"item", "fuel"}, {"sells", -5}}),
+             "The price is held to 1"));
+    EXPECT_TRUE(
+        says(run(on, "price.set", {{"people", "sesh"}, {"item", "keel_weld"}, {"buys", 20}}),
+             "One keel_weld bought at Anvil for 16 now sells at Shepherd for 20, a gain of "
+             "4."));
+    EXPECT_TRUE(has(refused(on, "price.set", {{"people", "sesh"}, {"item", "gold"}, {"buys", 2}}),
+                    "Its items are: "));
+    EXPECT_TRUE(has(refused(on, "price.set", {{"people", "sesh"}, {"item", "fuel"}, {"buys", 128}}),
+                    "from 0 to 127"));
+    // Taken away, nothing of the changes stays in the file.
+    for (const char* item : {"ballast_ice", "maul", "fuel"})
+        run(on, "price.adjust",
+            {{"system", "Margin"}, {"item", item}, {"buys", nullptr}, {"sells", nullptr}});
+    run(on, "price.adjust",
+        {{"system", "Margin"}, {"item", "ballast_ice"}, {"buys", nullptr}, {"outright", true}});
+    EXPECT_FALSE(json::parse(*on.pack.read("prices.json")->operator->()).contains("systems"));
+}
+
+TEST(StudioData, APeoplesPriceIsWhatTheGameReads) {
+    auto on = opened("starspeed_studio_data_game");
+    run(on, "price.set", {{"people", "vellid"}, {"item", "fuel"}, {"sells", 9}});
+    run(on, "save");
+    const auto game = studio::read_held_game(on.pack);
+    ASSERT_TRUE(game) << game.error().message;
+    const auto fuel = static_cast<std::size_t>(game->data().items->find("fuel"));
+    EXPECT_EQ(game->data().prices.at("vellid").sells.at(fuel), 9);
+}
+
+TEST(StudioData, PeoplesAndJourneys) {
+    auto on = opened("starspeed_studio_data_people");
+    const json orrow = run(on, "people.show", {{"people", "orrow"}});
+    EXPECT_EQ(orrow["attacks"]["1"], "where standing is at least 14");
+    EXPECT_EQ(orrow["starting"]["standing"]["value"], 16);
+    EXPECT_EQ(orrow["holds"], json({"Anvil", "Slag"}));
+    EXPECT_EQ(run(on, "people.show", {{"people", "sesh"}})["attacks"]["1"],
+              "where standing is at least 6, 1 times in 2");
+    EXPECT_TRUE(says(run(on, "people.set", {{"people", "orrow"}, {"values", {{"standing", 10}}}}),
+                     "The change reaches new games only."));
+    EXPECT_TRUE(
+        says(run(on, "people.set",
+                 {{"people", "orrow"},
+                  {"values", {{"attacks", {{"what", "chance"}, {"chance", {{"percent", 30}}}}}}}}),
+             "The Orrow attack 30 times in a hundred."));
+    EXPECT_TRUE(
+        has(refused(on, "people.set", {{"people", "orrow"}, {"values", {{"standing", 25}}}}),
+            "from 0 to 24"));
+    EXPECT_TRUE(has(refused(on, "people.set",
+                            {{"people", "orrow"}, {"values", {{"attacks", {{"what", "maybe"}}}}}}),
+                    "the game would not read it"));
+    const json journeys = run(on, "journey.show")["clusters"][0];
+    EXPECT_EQ(journeys["meet_one_in"], 3);
+    EXPECT_EQ(journeys["met_in_picks"]["sesh"], 4);
+    EXPECT_EQ(journeys["journeys"].size(), 21u);
+    const json longer = run(on, "journey.set", {{"values", {{"leg_length", 90}}}});
+    EXPECT_TRUE(says(longer, "The longest journey was 3 legs and is now 2"));
+    const json met = run(on, "journey.set", {{"values", {{"meet_percent", 20}}}});
+    EXPECT_TRUE(says(met, "scripts/main.lua"));
+    EXPECT_FALSE(
+        json::parse(*on.pack.read("encounters.json")->operator->())["clusters"]["1"].contains(
+            "meet_one_in"));
+}
+
+TEST(StudioData, AnyValueIsFoundWithItsMeaningAndRange) {
+    auto on = opened("starspeed_studio_data_fields");
+    const json files = run(on, "data.fields")["files"];
+    EXPECT_TRUE(entry_of(files, "file", "rules/fight_world.json")["editable"].get<bool>());
+    EXPECT_FALSE(entry_of(files, "file", "content/hit_boxes.json")["editable"].get<bool>());
+    const json fight = run(on, "data.fields", {{"file", "rules/fight_world.json"}})["fields"];
+    EXPECT_GT(fight.size(), 100u);
+    for (const auto& one : fight)
+        EXPECT_FALSE(one.value("meaning", "").empty()) << one.dump();
+    const json day =
+        run(on, "data.get", {{"file", "clusters/1.json"}, {"at", "systems/1/fields/drowns_on"}});
+    EXPECT_EQ(day["value"], 30);
+    EXPECT_EQ(day["most"], 60);
+    // One that the file leaves out is told with what it is then, and can be given.
+    const json rule =
+        run(on, "data.get", {{"file", "game.json"}, {"at", "rules/one_probe_at_a_time"}});
+    EXPECT_FALSE(rule["there"].get<bool>());
+    EXPECT_EQ(rule["usual"], false);
+    run(on, "data.set",
+        {{"file", "game.json"}, {"at", "rules/one_probe_at_a_time"}, {"value", true}});
+    run(on, "data.set",
+        {{"file", "game.json"}, {"at", "rules/one_probe_at_a_time"}, {"value", nullptr}});
+    const auto set = [&](const char* file, const char* at, const json& value) {
+        return refused(on, "data.set", {{"file", file}, {"at", at}, {"value", value}});
+    };
+    EXPECT_TRUE(has(set("rules/fight.json", "gun_speed", -1), "a whole number from 0 to 32767"));
+    EXPECT_TRUE(has(set("rules/fight.json", "gun_sped", 1), "no single value"));
+    EXPECT_TRUE(has(set("clusters/1.json", "systems/0/name", "Rim"), "does not rename a system"));
+    EXPECT_TRUE(has(set("content/hit_boxes.json", "player/0", 1), "content/hit_boxes.json"));
+    EXPECT_TRUE(has(set("cues.json", "numbers", 1), "is not a data file the studio knows"));
+    EXPECT_TRUE(
+        has(refused(on, "set.set",
+                    {{"file", "prices.json"}, {"at", "species/sesh/sells/fuel"}, {"value", 3}}),
+            "Use data.set"));
+}
+
+TEST(StudioData, AChangeThatStopsSavedGamesIsRefusedUntilItIsAskedFor) {
+    auto on = opened("starspeed_studio_data_saves");
+    const json change{
+        {"file", "rules/systems.json"}, {"at", "fields/drowns_on/max"}, {"value", 70}};
+    const auto why = refused(on, "data.set", change);
+    EXPECT_TRUE(has(why, "games saved before it will no longer load")) << why;
+    EXPECT_TRUE(has(why, "breaks_saves=true")) << why;
+    EXPECT_FALSE(on.pack.unsaved());
+    json asked = change;
+    asked["breaks_saves"] = true;
+    EXPECT_TRUE(says(run(on, "data.set", asked), "Games saved before this change no longer load."));
+}
+
+TEST(StudioData, AFileAToolWritesIsOnlyRead) {
+    auto on = opened("starspeed_studio_data_tools");
+    const auto lights =
+        run(on, "data.fields", {{"file", "content/cockpit.json"}, {"at", "lights"}});
+    ASSERT_FALSE(lights["fields"].empty());
+    const auto& first = lights["fields"][0];
+    const auto why = refused(on, "data.set",
+                             {{"file", "content/cockpit.json"},
+                              {"at", first["at"]},
+                              {"value", first["kind"] == "list" ? json({1, 2, 3, 4}) : json(1)}});
+    EXPECT_TRUE(has(why, "tools/layouts.py")) << why;
+    // A list that cannot be read stops the changes and says how it is written.
+    spill(on.pack.dir() / "tools/made_files.json", R"({"tools": [{"run": 1}]})");
+    const auto wrong =
+        refused(on, "price.set", {{"people", "vellid"}, {"item", "fuel"}, {"sells", 2}});
+    EXPECT_TRUE(has(wrong, "tools/made_files.json")) << wrong;
+    EXPECT_TRUE(has(wrong, "It is written as")) << wrong;
+}
+
+// The Long Ebb's own list of what its tools write names tools and files that are there.
+TEST(StudioData, TheListOfWrittenFilesNamesWhatIsThere) {
+    const fs::path pack = fs::path(STARSPEED_SOURCE_DIR) / "games/long_ebb";
+    const json list = json::parse(slurp(pack / "tools/made_files.json"));
+    for (const auto& tool : list["tools"]) {
+        const auto run = tool["run"].get<std::string>();
+        const auto from = run.find("tools/");
+        ASSERT_NE(from, std::string::npos) << run;
+        EXPECT_TRUE(fs::exists(pack / run.substr(from, run.find(".py", from) + 3 - from))) << run;
+        for (const char* const key : {"writes", "reads"})
+            for (const auto& one : tool[key]) {
+                const auto name = one.get<std::string>();
+                const auto star = name.find('*');
+                if (star == std::string::npos) {
+                    EXPECT_TRUE(fs::exists(pack / name.substr(0, name.find('#')))) << name;
+                    continue;
+                }
+                int found = 0;
+                for (const auto& at : fs::directory_iterator((pack / name).parent_path()))
+                    found += ("models/" + at.path().filename().string())
+                                 .starts_with(name.substr(0, star));
+                EXPECT_GT(found, 0) << name;
+            }
+    }
+}
+
+TEST(StudioData, EveryDataFileOfTheGameAndTheExampleHasItsValuesTold) {
+    // (Files of the pack's own tools, which the game does not read.)
+    const std::vector<std::string> not_read{"content/ships.json", "content/stations.json"};
+    for (const char* const pack : {"games/long_ebb", small_flight}) {
+        const fs::path dir = fs::path(STARSPEED_SOURCE_DIR) / pack;
+        for (const auto& at : fs::recursive_directory_iterator(dir)) {
+            const auto file = fs::relative(at.path(), dir).generic_string();
+            if (!at.is_regular_file() || !studio::is_data_file(file) ||
+                std::ranges::find(not_read, file) != not_read.end())
+                continue;
+            EXPECT_NE(studio::data_schema(file), nullptr) << pack << " " << file;
+            EXPECT_FALSE(studio::data_fields(file, json::parse(slurp(at.path()))).empty())
+                << pack << " " << file;
+        }
+    }
+}
+
+TEST(StudioData, AFileTheGameCannotReadIsLeftAlone) {
+    auto on = opened("starspeed_studio_data_bad");
+    spill(on.pack.dir() / "encounters.json", R"({"clusters": {"1": {"meet": 1}}})");
+    const auto why =
+        refused(on, "price.set", {{"people", "vellid"}, {"item", "fuel"}, {"sells", 2}});
+    EXPECT_TRUE(has(why, "The game cannot read the pack as it is")) << why;
+    EXPECT_TRUE(has(why, "encounters.json")) << why;
+}
+
+// The ranges and the kinds the studio tells are those of the game's own readers: for each value of
+// these files, the least and the most are taken and one past each is refused.
+TEST(StudioData, TheRangesToldAreThoseOfTheReaders) {
+    using starspeed::games::hooks::game_data;
+    const fs::path source = STARSPEED_SOURCE_DIR;
+    int tried = 0;
+    for (const char* const file : {"rules/fight.json", "rules/fight_world.json", "game.json",
+                                   "encounters.json", "rules/numbers.json"}) {
+        const json doc = json::parse(slurp(source / "games/long_ebb" / file));
+        const auto reads = [&](const json& changed) {
+            game_data data;
+            // (The species' own layout, whose numbers the encounters name.)
+            return starspeed::games::common::add_game_data(data, file, changed.dump()).has_value();
+        };
+        ASSERT_TRUE(reads(doc)) << file;
+        for (const auto& field : studio::data_fields(file, doc)) {
+            const json::json_pointer at("/" + field.at);
+            json changed = doc;
+            if (field.kind == "true or false") {
+                changed[at] = !field.value.is_boolean() || !field.value.get<bool>();
+                EXPECT_TRUE(reads(changed)) << file << " " << field.at;
+                changed[at] = 2;
+                EXPECT_FALSE(reads(changed)) << file << " " << field.at;
+                ++tried;
+            } else if (field.kind == "whole number" && field.least && field.most) {
+                for (const auto& [value, past] :
+                     {std::pair{*field.least, -1.0}, {*field.most, 1.0}}) {
+                    changed[at] = static_cast<long long>(value + past);
+                    EXPECT_FALSE(reads(changed)) << file << " " << field.at << " " << value + past;
+                }
+                ++tried;
+            }
+        }
+    }
+    EXPECT_GT(tried, 200);
+}
