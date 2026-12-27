@@ -3,6 +3,7 @@
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/encounter_view.h"
+#include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 #include "studio/window/talk_view.h"
@@ -98,6 +99,7 @@ app::app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
          std::shared_ptr<render::gpu_surface> gpu)
     : on_(on), window_(window), renderer_(renderer), gpu_(std::move(gpu)) {
     talk_ = std::make_unique<talk_view>(*this);
+    particles_ = std::make_unique<particle_view>(*this, on_, renderer_);
     resources_ = std::make_unique<resource_panel>(*this, on_, renderer_, gpu_, window_ != nullptr);
     read_pack();
     open_stage();
@@ -166,6 +168,14 @@ void app::room_changed() {
     say(tr("hint.changed"));
 }
 
+void app::particles_changed() {
+    const auto typed = last_command_;
+    changed();
+    last_command_ = typed;
+    can_undo_ = true;
+    say(tr("hint.changed"));
+}
+
 void app::read_pack() {
     if (const auto info = run("pack.info", json::object(), false))
         pack_name_ = info->value("name", std::string());
@@ -181,6 +191,7 @@ void app::read_pack() {
             problems_.push_back(one.get<std::string>());
     }
     resources_->read();
+    particles_->read();
     const auto history = run("history", json::object(), false);
     can_undo_ = on_.pack.unsaved() || (history && !history->value("steps", json::array()).empty());
 }

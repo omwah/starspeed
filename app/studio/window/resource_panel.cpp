@@ -5,6 +5,7 @@
 #include "studio/core/timeline_script.h"
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
+#include "studio/window/particle_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/talk_view.h"
 #include "studio/window/theme.h"
@@ -81,7 +82,7 @@ bool takes_the_game(const std::string& kind) {
 
 /// Whether a kind has a picture (the others have a drawn sign).
 bool pictured(const std::string& kind) {
-    return takes_the_game(kind) || kind == "picture" || kind == "sprite";
+    return takes_the_game(kind) || kind == "picture" || kind == "sprite" || kind == "particle";
 }
 
 std::string length_said(double seconds) {
@@ -118,6 +119,7 @@ ImU32 resource_colour(const std::string& kind) {
            : kind == "picture" || kind == "sprite" ? colour::effect
            : kind == "sound" || kind == "music"    ? colour::sound
            : kind == "movement"                    ? colour::craft
+           : kind == "particle"                    ? colour::amber
            : kind == "room"                        ? colour::words
            : kind == "conversation"                ? hex(0xEE7E9B)
            : kind == "encounter"                   ? colour::bad
@@ -532,7 +534,8 @@ std::string resource_panel::key_of(const resource& one) const {
     if (!one.backdrop.empty())
         files.push_back(one.backdrop);
     if (takes_the_game(one.kind))
-        for (const char* more : {"content/lighting.json", "content/model_looks.json"})
+        for (const char* more :
+             {"content/lighting.json", "content/model_looks.json", "content/particles.json"})
             files.emplace_back(more);
     // (And of the models its files name, as those of a scene's bodies.)
     if (takes_the_game(one.kind) && one.kind != "model") {
@@ -919,6 +922,14 @@ void resource_panel::preview(const resource& one) {
         ticks_ += passed * ticks_a_second;
     if (one.kind == "sound" || one.kind == "music") {
         sound_preview(one);
+        return;
+    }
+    if (one.kind == "particle") {
+        // (Its own sliders; a copy just made is shown next.)
+        if (const auto copy = app_.particles().editor(one.name))
+            choose_next_ = "particle:" + *copy;
+        else
+            dim(tr("particles.change_note"));
         return;
     }
     if (one.kind == "script") {

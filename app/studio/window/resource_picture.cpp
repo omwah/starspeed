@@ -14,9 +14,11 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/looks.h"
 #include "studio/core/movements.h"
+#include "studio/core/particles.h"
 #include "studio/core/talk.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/layout_scene.h"
+#include "studio/window/particle_picture.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
 #include "studio/window/talk_stage.h"
@@ -641,6 +643,16 @@ core::result<content::image> resource_viewer::picture(const resource& what,
         return s.of_scene(what, look);
     if (what.kind == "room" || what.kind == "conversation" || what.kind == "encounter")
         return s.of_screen(what, look);
+    if (what.kind == "particle") {
+        const auto kinds = particles_of(s.pack);
+        if (!kinds)
+            return std::unexpected(kinds.error());
+        const auto found = kinds->find(what.name);
+        if (found == kinds->end())
+            return core::fail(core::errc::not_found, tr("assets.error.nothing_drawn"));
+        return particle_show(found->second)
+            .picture(look.tick, look.size, std::max(look.size * 9 / 16, 1));
+    }
     if (what.kind == "picture") {
         const auto read = png_of(s.pack, what.name);
         return read ? core::result<content::image>(smaller(*read, look.size)) : read;

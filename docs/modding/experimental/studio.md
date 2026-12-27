@@ -63,6 +63,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `price.show`, `price.set`, `price.adjust` | the [prices](#prices) |
 | `people.show`, `people.set`, `journey.show`, `journey.set` | the [peoples and whom a journey meets](#peoples-and-journeys) |
 | `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
+| `particle.list`, `emitter.list` and the others | [particles](#particles): the kinds there are, and what gives them off on models and in rooms |
 | `data.fields`, `data.get`, `data.set` | [any value](#any-value-of-a-data-file) of a data file |
 | `scene.video` | a [video](scenes-3d.md#making-a-video-of-a-scene) of a 3D scene with its sound: `scene=`, `out=`, `size=`, `fps=`, `args=`, `answers=` (needs FFmpeg) |
 | `scene.video_start`, `scene.video_status`, `scene.video_stop` | the same video started and left to be made, in a studio that stays open (`agent`, `session`): `start` takes what `scene.video` takes and answers with a `job` number; `status job=` says `making`, `done`, `failed` or `stopped`; `stop job=` gives it up. The videos end with the studio |
@@ -76,7 +77,7 @@ video is made with the player's own settings, so that it sounds as the game does
 
 ## Everything a pack has
 
-`resource.list` lists the pack's scenes, models, pictures, sprites, sounds, music, movements, rooms, conversations,
+`resource.list` lists the pack's scenes, models, particles, pictures, sprites, sounds, music, movements, rooms, conversations,
 encounters, star systems and scripts. Each is called by its kind and its name, as `model:ships:tug` or
 `sound:effect.door`; where only one thing has a name, the name alone does.
 
@@ -94,7 +95,7 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
   an empty `used_by` is a strong hint and no proof that a thing can be taken away.
 - `resource.preview` draws a picture into `out`, no more than `size` pixels (256) wide or tall. The game draws a model, a
   star system, a room, a conversation, an encounter, and a scene or a movement at `tick`. `yaw` and `down` turn a model or
-  a star system. A sound is drawn as its shape. A script has no picture.
+  a star system. Particles are drawn as they leave one place. A sound is drawn as its shape. A script has no picture.
 - `resource.star` marks what you use often (`on=false` takes the star away). Stars are yours: they are kept beside the
   undo histories, not in the pack, and `resource.list starred=true` lists them.
 - `timeline.drop` puts a resource on a [timeline](#timeline-scenes) as one step to undo. A sound goes on the row `row`,
@@ -102,7 +103,8 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
   new one begins, and the answer says so (`says`, and its clip in `shortened`). A movement needs the `body` it moves,
   unless it moves the camera, and lasts 4 beats, or less where the next one starts sooner. A model becomes a new body
   beside the others: at beat 0 it is there from the start, and at a later beat it is first seen then, by a `values`
-  clip. Nothing else can be put on a timeline yet, and the answer says so.
+  clip. Particles need the `body` that gives them off: its model's emitter of that kind runs from then on. Nothing else
+  can be put on a timeline yet, and the answer says so.
 
 ## What it writes and what it leaves alone
 
@@ -357,6 +359,33 @@ a script that asks a model with lights for one it has not.
 graphics card draws. The picture is 1080p unless `size` says otherwise. Without a graphics card there is no lighting to
 draw, and the answer says so.
 
+## Particles
+
+The [particles](lighting.md#particles) of a pack: the kinds in `content/particles.json`, and the emitters that give them
+off, on a model (`content/model_looks.json`) or [in a room](rooms.md#particles) (its set file).
+
+| Command | What it does |
+|---|---|
+| `particle.list` | the kinds, and which models, rooms and scripts give each off |
+| `particle.show name=P` | one kind, with its values |
+| `particle.set name=P values={...}` | changes a kind, or makes a new one: a little pale steam, or with `like=Q` a copy of another; `null` takes a value away |
+| `particle.remove name=P` | takes a kind away; refused while anything gives it off |
+| `emitter.list` | the models and rooms with emitters; with `model=M` or `room=R`, the emitters of that one |
+| `emitter.add model=M emitter={...}` | has the model give particles off somewhere. Only `at` is needed: they are then the pack's first steady kind, and leave away from the model's middle. With `room=R` in place of `model`, the room |
+| `emitter.set model=M id=I values={...}` | changes one (or `room=R`); `null` takes a key away |
+| `emitter.remove model=M id=I` | takes one off (or `room=R`); a model's is refused while a scene's script names it |
+
+```
+starspeed-studio my-pack particle.set name=steam values={}
+starspeed-studio my-pack emitter.add model=tug emitter='{"id": "valve", "at": [-90, -200, 80], "effect": "steam", "from_damage": 40}'
+starspeed-studio my-pack emitter.add room=berth emitter='{"at": [420, 57], "effect": "steam", "facing": [0, 1]}'
+```
+
+An emitter gives its particles off steadily, so its kind needs a `rate`. A kind with only a `burst` is for a scene's
+script (`s.burst`). A model's emitter shows in every scene with a body of it, as its lights do, and a timeline scene
+runs it with a clip of the kind `particles`. Particles are drawn only in a pack with `content/lighting.json`
+(`lighting.set values={}` makes it).
+
 ## A scene of the studio's own
 
 `scene.copy scene=ashgate_hail to=quiet_hail` copies the set file and writes `scripts/studio/quiet_hail.lua`,
@@ -398,6 +427,7 @@ The kinds of clip, each with `at` (its beat) and what follows:
 | `values` | `cockpit` and `values` (the readings of `s.readings`), or `body` and `values` (`lights`, and `shown`: false hides the body, true shows it); with `beats` the numbers go to their new values over that time |
 | `glow` | `body`, `level`, `beats` (to go to it over a time) |
 | `light` | `body`, `light` (one of its model's lights), `level` (0 to 100), `fade_in`, `beats`, `fade_out`: goes to the level over `fade_in`; with `beats` it goes back to what it was, over `fade_out`, by the clip's end, and without it stays |
+| `particles` | `body`, `emitter` (one of its model's emitters), `level` (0 to 100), `beats`: gives off so much from then on, 0 being none; with `beats` it goes to the level over that time |
 | `drive` | `level`, `beats`, `ease`, `along` |
 | `blow` | `body`, `weapon`, `result`, `from`, `damage` |
 | `blast` | `body` |
@@ -583,8 +613,12 @@ The **Browser**, at the left, is the same in every workspace: [everything the pa
   another panel, brings back what the Inspector had.
 - A double click opens it where it is edited: a scene in Scene, a conversation in Talk, a room in Room, an encounter or
   a star system in Encounter. The other kinds have no such screen yet.
-- Drag a sound, a tune, a movement or a model onto the Playlist of a timeline scene. The rows that can take it light up
-  and a line shows the beat. A movement goes on the row of the ship it moves.
+- Drag a sound, a tune, a movement, a model or particles onto the Playlist of a timeline scene. The rows that can take it light up
+  and a line shows the beat. A movement goes on the row of the ship it moves, and
+  particles on the row of a body with an emitter of them. Let go on the hull of the body chosen, or on the picture of a
+  room, particles make a new emitter there.
+- Particles move in the Inspector as the game draws them, over sliders for all their values. The picture follows a
+  slider while it is held, and the change is made when it is let go. **Make a copy to change** leaves the first as it is.
 - A body's **model** and a sound clip's **Cue** can be chosen in the Browser: the button beside the field shows only what
   fits, with the present one marked. The choice is dropped when another scene, clip or body is shown. They also take what is dragged onto that button or field.
 - Right-click for the star, the folder and the rest.
@@ -621,12 +655,18 @@ In a pack that asks for [lighting](#lighting), the scene's workspace has it too:
   over the picture: drag one along the hull, or the square at the end of its line to turn it. **Add a light**, then a
   click on the hull, puts one there that shines away from it. **Look around it** looks at the body from outside:
   right-drag to turn, wheel to come nearer.
-- In a timeline scene, right-click a body's effects to turn one of its lights up or down.
+- Below the lights are the model's emitters of particles, with **Add an emitter**. They are the diamonds over the
+  picture, moved and turned as the lights are. Choose one to say what it gives off, with a small moving picture of each
+  kind, and when it runs: all the time, with the drive, or once the hull is damaged.
+- In a timeline scene, right-click a body's effects to turn one of its lights or emitters up or down.
 
 **Room** (at the top) shows a room as the game draws it, with its floor (and holes), its things and what hides the
 pilot laid over it. Choose a thing to see its values and the steps a click takes; drag it, the place the pilot stands
 to use it, an entry, or a corner of the floor or of what hides. Add a thing draws a new one with a box; Show what a
-click does draws the room after the click. With no thing chosen, the inspector has the room's outline setting, what
+click does draws the room after the click. The room's emitters of particles are listed below its things and are the diamonds
+over the picture: drag one, or the end of its line to turn it. **Add an emitter**, then a click on the picture, puts one
+there. The particles move over the picture; untick **Moving particles** to see the game's own picture, with them standing
+still behind and before the things they belong among. With no thing chosen, the inspector has the room's outline setting, what
 happens by itself and Copy. What the studio may not change is greyed, with the reason.
 
 **Encounter** (at the top) shows where your ship and each enemy ship stand, in a **3D view** and on **flat maps**, one

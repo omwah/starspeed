@@ -355,7 +355,7 @@ void app::drop_resource(const std::string& id, const std::string& row, double be
     json args{{"name", id}, {"at", std::clamp(snapped(beat), 0.0, std::max(length - 0.25, 0.0))}};
     if (inside)
         args["pattern"] = pattern_;
-    if (one->kind == "movement" && one->moves != "camera") {
+    if ((one->kind == "movement" && one->moves != "camera") || one->kind == "particle") {
         if (row.starts_with("body:"))
             args["body"] = row.substr(5);
         else if (row.starts_with("fx:"))
@@ -400,11 +400,13 @@ void app::drop_on_playlist(const std::vector<std::pair<std::string, std::string>
                                 ? rows[static_cast<std::size_t>(under)].first
                                 : std::string();
     const bool moves_body = one->kind == "movement" && one->moves != "camera";
+    const bool given_off = one->kind == "particle";
     const auto takes = [&](const std::string& key) {
         return one->kind == "sound"      ? key.starts_with("sound:")
                : one->kind == "music"    ? key == "music"
                : moves_body              ? key.starts_with("body:")
                : one->kind == "movement" ? key == "camera"
+               : given_off               ? key.starts_with("fx:")
                                          : false;
     };
     const ImVec2 corner = ImGui::GetWindowPos();
@@ -424,14 +426,15 @@ void app::drop_on_playlist(const std::vector<std::pair<std::string, std::string>
         return;
     const bool on_body = row.starts_with("body:") || row.starts_with("fx:");
     const bool listed = one->kind == "sound" || one->kind == "music" || one->kind == "movement" ||
-                        one->kind == "model";
+                        one->kind == "model" || given_off;
     const double beat = std::clamp(snapped(static_cast<double>((mouse.x - at.x) / scale)), 0.0,
                                    std::max(length - 0.25, 0.0));
     const std::string words = !listed ? tr("assets.drop.never", {tr("assets.one." + one->kind)})
                               : moves_body && !on_body ? tr("assets.drop.on_body")
+                              : given_off && !on_body  ? tr("assets.drop.on_emitter")
                               : one->kind == "model"   ? tr("assets.drop.model", {beats_said(beat)})
                                                        : tr("assets.drop.at", {beats_said(beat)});
-    const bool good = listed && (!moves_body || on_body);
+    const bool good = listed && ((!moves_body && !given_off) || on_body);
     if (good) {
         const float x = at.x + static_cast<float>(beat) * scale;
         d->AddLine(ImVec2(x, corner.y), ImVec2(x, end.y), colour::teal, px(2));
@@ -523,6 +526,13 @@ void app::add_menu(const std::string& row, double beat) {
                          {"light", id},
                          {"level", 0},
                          {"beats", beats}});
+            ImGui::EndMenu();
+        }
+        if (const auto emitters = emitters_of_body(body);
+            !emitters.empty() && ImGui::BeginMenu(tr("add.particles").c_str())) {
+            for (const auto& id : emitters)
+                if (ImGui::MenuItem(id.c_str()))
+                    add({{"kind", "particles"}, {"body", body}, {"emitter", id}, {"level", 100}});
             ImGui::EndMenu();
         }
         if (ImGui::MenuItem(tr("add.blow").c_str()))
@@ -1479,33 +1489,39 @@ void app::other_clip_fields(const json& clip, json& values) const {
     } else if (kind == "glow") {
         pick("body", "clip.body", ids("bodies"), "", false);
         whole("level", "clip.level", 100);
-    } else if (kind == "particles") {
-        whole("level", "clip.level", 100);
-    } else if (kind == "light") {
-        std::vector<std::pair<std::string, std::string>> bodies, lights;
+    } else if (kind == "light" || kind == "particles") {
+        // A lamp or an emitter of a body, and how strongly it is to run.
+        const bool lamp = kind == "light";
+        const char* const key = lamp ? "light" : "emitter";
+        const auto of_body = [&](const std::string& body) {
+            return lamp ? lights_of_body(body) : emitters_of_body(body);
+        };
+        std::vector<std::pair<std::string, std::string>> bodies, pieces;
         for (const auto& [id, words] : ids("bodies"))
-            if (!lights_of_body(id).empty())
+            if (!of_body(id).empty())
                 bodies.emplace_back(id, words);
         std::string body = clip.value("body", std::string());
-        for (const auto& id : lights_of_body(body))
-            lights.emplace_back(id, id);
-        std::string light = clip.value("light", std::string());
+        for (const auto& id : of_body(body))
+            pieces.emplace_back(id, id);
+        std::string piece = clip.value(key, std::string());
         if (choice_field(tr("clip.body").c_str(), body, bodies)) {
             values["body"] = body;
-            // (Another body may have no light of the name: its first is taken.)
-            const auto there = lights_of_body(body);
-            if (std::ranges::find(there, light) == there.end())
-                values["light"] = there.front();
+            // (Another body may have none of the name: its first is taken.)
+            const auto there = of_body(body);
+            if (std::ranges::find(there, piece) == there.end())
+                values[key] = there.front();
         }
-        if (choice_field(tr("clip.light_name").c_str(), light, lights))
-            values["light"] = light;
+        if (choice_field(tr(lamp ? "clip.light_name" : "clip.emitter").c_str(), piece, pieces))
+            values[key] = piece;
         whole("level", "clip.level", 100);
-        for (const char* key : {"fade_in", "fade_out"}) {
-            if (std::string_view(key) == "fade_out" && !clip.contains("beats"))
+        if (!lamp)
+            return;
+        for (const char* end : {"fade_in", "fade_out"}) {
+            if (std::string_view(end) == "fade_out" && !clip.contains("beats"))
                 continue;
-            json fade = clip.value(key, 0.0);
-            if (beats_field(tr(std::string("clip.") + key).c_str(), fade))
-                values[key] = fade.get<double>() > 0 ? fade : json();
+            json fade = clip.value(end, 0.0);
+            if (beats_field(tr(std::string("clip.") + end).c_str(), fade))
+                values[end] = fade.get<double>() > 0 ? fade : json();
         }
     } else if (kind == "drive") {
         whole("level", "clip.level", 100);

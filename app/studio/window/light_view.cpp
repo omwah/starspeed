@@ -1,10 +1,14 @@
 // Lighting in the scene's workspace: how the preview draws it, the strengths of the scene or the
-// pack, a body's lamps and its parts' shine in the inspector, and the lamps over the preview,
-// where one is put on the hull with a click and moved along it.
+// pack, a body's lamps, its parts' shine and its emitters of particles in the inspector, and the
+// lamps and emitters over the preview, where one is put on the hull with a click and moved along
+// it.
 
 #include "studio/core/held_game.h"
 #include "studio/core/looks.h"
 #include "studio/window/app.h"
+#include "studio/window/fields.h"
+#include "studio/window/particle_view.h"
+#include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 
 #include <algorithm>
@@ -75,62 +79,6 @@ void heading(const fonts& font, const std::string& words) {
     ImGui::Separator();
 }
 
-/// A field that keeps what is being dragged or typed until it is left: true when `value` is then
-/// another than it was.
-template <typename Draw> bool held_value(const char* label, json& value, Draw&& draw) {
-    static json editing;
-    static ImGuiID editing_id = 0;
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s", label);
-    const float words = ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x;
-    ImGui::SameLine(std::max(words, std::min(px(150), ImGui::GetContentRegionAvail().x * .5f)));
-    ImGui::SetNextItemWidth(-1);
-    ImGui::PushID(label);
-    const ImGuiID id = ImGui::GetID("v");
-    json now = editing_id == id ? editing : value;
-    const bool touched = draw(now);
-    bool changed = false;
-    if (touched || ImGui::IsItemActivated()) {
-        editing = now;
-        editing_id = id;
-    }
-    if (ImGui::IsItemDeactivatedAfterEdit() && editing_id == id) {
-        changed = editing != value;
-        value = editing;
-        editing_id = 0;
-    } else if (ImGui::IsItemDeactivated() && editing_id == id) {
-        editing_id = 0;
-    }
-    ImGui::PopID();
-    return changed;
-}
-
-/// A slider of whole numbers. One typed (Ctrl and a click) is held to the ends too.
-bool slider(const char* label, json& value, int low, int high, bool finer_low = false) {
-    return held_value(label, value, [&](json& v) {
-        int number = static_cast<int>(std::lround(v.get<double>()));
-        if (!ImGui::SliderInt("##v", &number, low, high, "%d",
-                              ImGuiSliderFlags_AlwaysClamp |
-                                  (finer_low ? ImGuiSliderFlags_Logarithmic : 0)))
-            return false;
-        v = number;
-        return true;
-    });
-}
-
-bool three_numbers(const char* label, json& value, float step, const char* form) {
-    return held_value(label, value, [&](json& v) {
-        double three[3] = {v[0].get<double>(), v[1].get<double>(), v[2].get<double>()};
-        if (!ImGui::DragScalarN("##v", ImGuiDataType_Double, three, 3, step, nullptr, nullptr,
-                                form))
-            return false;
-        v = json::array();
-        for (const double one : three)
-            v.push_back(one == std::floor(one) ? json(static_cast<std::int64_t>(one)) : json(one));
-        return true;
-    });
-}
-
 } // namespace
 
 // ---- what is known of it ---------------------------------------------------------------------
@@ -154,12 +102,14 @@ void app::read_lights() {
     if (body != lights_.last) {
         lights_.last = body;
         lights_.light.clear();
-        lights_.adding = false;
+        lights_.emitter.clear();
+        lights_.adding = lights_.adding_emitter = false;
     }
     lights_.of = body;
     lights_.model.clear();
     lights_.lights = json::array();
     lights_.parts = json::array();
+    lights_.emitters = json::array();
     lights_.scenes = 0;
     lights_.shape = {};
     lights_.held.clear();
@@ -184,6 +134,8 @@ void app::read_lights() {
     }
     if (const auto told = run("shine.list", {{"model", lights_.model}}, false))
         lights_.parts = told->value("parts", json::array());
+    if (const auto told = run("emitter.list", {{"model", lights_.model}}, false))
+        lights_.emitters = told->value("emitters", json::array());
 }
 
 bool app::lit() const {
@@ -195,9 +147,10 @@ bool app::edit_light(const std::string& command, const json& args) {
     if (!run(command, args))
         return false;
     const auto typed = last_command_;
-    const auto light = lights_.light;
+    const auto light = lights_.light, emitter = lights_.emitter;
     changed();
     lights_.light = light;
+    lights_.emitter = emitter;
     last_command_ = typed;
     can_undo_ = true;
     say(tr("hint.changed"));
@@ -205,11 +158,18 @@ bool app::edit_light(const std::string& command, const json& args) {
 }
 
 std::vector<std::string> app::lights_of_body(const std::string& body) const {
+    return pieces_of_body(body, "lights");
+}
+std::vector<std::string> app::emitters_of_body(const std::string& body) const {
+    return pieces_of_body(body, "emitters");
+}
+
+std::vector<std::string> app::pieces_of_body(const std::string& body, const char* list) const {
     std::vector<std::string> out;
     for (const auto& one : lights_.told.value("bodies", json::array()))
         if (one.value("body", std::string()) == body)
-            for (const auto& light : one["lights"])
-                out.push_back(light.get<std::string>());
+            for (const auto& piece : one[list])
+                out.push_back(piece.get<std::string>());
     return out;
 }
 
@@ -333,7 +293,8 @@ void app::lights_inspector() {
         const ImVec2 at = ImGui::GetCursorScreenPos();
         if (ImGui::Selectable(("      " + id + "##light").c_str(), lights_.light == id)) {
             lights_.light = lights_.light == id ? std::string() : id;
-            lights_.adding = false;
+            lights_.emitter.clear();
+            lights_.adding = lights_.adding_emitter = false;
         }
         const json& ink = light["colour"];
         ImGui::GetWindowDrawList()->AddCircleFilled(
@@ -344,6 +305,7 @@ void app::lights_inspector() {
         dim(tr("lights.none"));
     if (ImGui::Button(tr(lights_.adding ? "lights.stop_adding" : "lights.add").c_str())) {
         lights_.adding = !lights_.adding;
+        lights_.adding_emitter = false;
         lights_.light.clear();
     }
     if (lights_.adding)
@@ -434,6 +396,106 @@ void app::lights_inspector() {
     }
 }
 
+/// The emitters of the body chosen: what each gives off, where and when.
+void app::emitters_inspector() {
+    if (!lit() || lights_.model.empty())
+        return;
+    heading(font, tr("particles.emitters"));
+    for (const auto& emitter : lights_.emitters) {
+        const std::string id = emitter.value("id", std::string());
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        if (ImGui::Selectable(("      " + id + "##emitter").c_str(), lights_.emitter == id)) {
+            lights_.emitter = lights_.emitter == id ? std::string() : id;
+            lights_.light.clear();
+            lights_.adding = lights_.adding_emitter = false;
+        }
+        ImGui::GetWindowDrawList()->AddNgonFilled(
+            ImVec2(at.x + px(10), at.y + ImGui::GetTextLineHeight() / 2), px(6),
+            particles_->ink(emitter.value("effect", std::string())), 4);
+    }
+    if (lights_.emitters.empty())
+        dim(tr("particles.no_emitters"));
+    if (!particles_->any_steady()) {
+        particles_->first_kind();
+        return;
+    }
+    if (ImGui::Button(
+            tr(lights_.adding_emitter ? "particles.stop_adding" : "particles.add").c_str())) {
+        lights_.adding_emitter = !lights_.adding_emitter;
+        lights_.adding = false;
+        lights_.emitter.clear();
+    }
+    if (lights_.adding_emitter)
+        dim(tr("particles.add_how"));
+    if (const auto way = lights_drawn(); way == "off" || way == "no-card")
+        dim(tr("particles.not_drawn"));
+
+    json values = json::object();
+    bool remove = false;
+    for (const auto& emitter : lights_.emitters) {
+        if (emitter.value("id", std::string()) != lights_.emitter)
+            continue;
+        ImGui::PushID(lights_.emitter.c_str());
+        ImGui::Dummy(px(0, 4));
+        std::string effect = emitter.value("effect", std::string());
+        const float room = ImGui::GetContentRegionAvail().x;
+        particles_->moving(effect, ImVec2(room, std::floor(room * .4f)));
+        if (particles_->choice(tr("particles.effect").c_str(), effect))
+            values["effect"] = effect;
+        if (ImGui::Button(tr("particles.change").c_str()))
+            resources_->ask_for("particle:" + emitter.value("effect", std::string()));
+
+        // When it runs: always, with the drive, or once the hull is damaged.
+        const std::string runs = emitter.value("drive", false)     ? "drive"
+                                 : emitter.contains("from_damage") ? "damage"
+                                                                   : "always";
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                           tr("particles.runs").c_str());
+        ImGui::SameLine(std::min(px(150), room * .5f));
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::BeginCombo("##runs", tr("particles.runs." + runs).c_str())) {
+            for (const char* way : {"always", "drive", "damage"})
+                if (ImGui::Selectable(tr(std::string("particles.runs.") + way).c_str(),
+                                      runs == way) &&
+                    runs != way) {
+                    for (const char* key : {"drive", "from_damage"})
+                        if (emitter.contains(key))
+                            values[key] = nullptr;
+                    if (std::string_view(way) == "drive")
+                        values["drive"] = true;
+                    else if (std::string_view(way) == "damage")
+                        values["from_damage"] = 40;
+                }
+            ImGui::EndCombo();
+        }
+        if (emitter.contains("from_damage")) {
+            json from = emitter["from_damage"];
+            if (slider(tr("particles.from_damage").c_str(), from, 1, 100))
+                values["from_damage"] = from;
+            dim(tr("particles.damage_note"));
+        }
+        json facing = emitter["facing"];
+        if (three_numbers(tr("particles.facing").c_str(), facing, 0.01f, "%.2f"))
+            values["facing"] = facing;
+        json at = emitter["at"];
+        if (three_numbers(tr("particles.at").c_str(), at, 1, "%.0f"))
+            values["at"] = at;
+        remove = ImGui::Button(tr("particles.remove").c_str());
+        ImGui::PopID();
+    }
+    ImGui::Dummy(px(0, 4));
+    dim(tr("particles.of_model", {lights_.model, std::to_string(lights_.scenes)}));
+    if (remove) {
+        const std::string id = lights_.emitter;
+        if (edit_light("emitter.remove", {{"model", lights_.model}, {"id", id}}))
+            lights_.emitter.clear();
+    } else if (!values.empty()) {
+        edit_light("emitter.set",
+                   {{"model", lights_.model}, {"id", lights_.emitter}, {"values", values}});
+    }
+}
+
 // ---- over the preview ------------------------------------------------------------------------
 
 bool app::lights_shown() const {
@@ -517,6 +579,40 @@ std::optional<app::hull_place> app::hull_under(const std::array<double, 2>& shar
     return best;
 }
 
+/// Puts a lamp there, or an emitter of the kind `effect` (empty: the first there is).
+void app::put_on_hull(const hull_place& place, const std::string& effect) {
+    const bool emitter = lights_.adding_emitter || !effect.empty();
+    lights_.adding = lights_.adding_emitter = false;
+    json args{{"model", lights_.model}};
+    if (emitter) {
+        // (Just off the hull, which would hide what is inside it.)
+        json made{{"at", whole_place(plus(place.at, place.out, 1))},
+                  {"facing", short_way(place.out)}};
+        if (!effect.empty())
+            made["effect"] = effect;
+        args["emitter"] = made;
+    } else {
+        // (A lamp stands a little off the hull, so that the hull throws no shadow on all of it.)
+        const double off = std::clamp(lights_.shape.radius / 60.0, 1.0, 12.0);
+        args["light"] = {{"at", whole_place(plus(place.at, place.out, off))},
+                         {"reach", std::max(lights_.shape.radius * 2, 100)},
+                         {"cone", 40},
+                         {"facing", short_way(place.out)},
+                         {"halo", static_cast<int>(std::ceil(off))}};
+    }
+    const auto done = run(emitter ? "emitter.add" : "light.add", args);
+    if (!done)
+        return;
+    const auto typed = last_command_;
+    changed();
+    last_command_ = typed;
+    can_undo_ = true;
+    say(tr("hint.changed"));
+    const auto id = done->value("id", std::string());
+    lights_.light = emitter ? std::string() : id;
+    lights_.emitter = emitter ? id : std::string();
+}
+
 void app::lights_over_preview(ImVec2 at, ImVec2 size) {
     preview_handles_.clear();
     const auto frame = stage_->body(chosen_.name);
@@ -528,6 +624,11 @@ void app::lights_over_preview(ImVec2 at, ImVec2 size) {
     ImGui::InvisibleButton("##lamps", size,
                            ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
     const bool hovered = ImGui::IsItemHovered(), active = ImGui::IsItemActive();
+    // (Particles held over the hull are let go on it as an emitter of theirs.)
+    const auto* const dragged = resources_->dragged();
+    const bool bringing = dragged && dragged->kind == "particle" &&
+                          ImGui::IsMouseHoveringRect(at, ImVec2(at.x + size.x, at.y + size.y));
+    const auto let_go = resources_->dropped_here("particle");
     const ImVec2 mouse = io.MousePos;
     const std::array<double, 2> pointed{static_cast<double>((mouse.x - at.x) / size.x),
                                         static_cast<double>((mouse.y - at.y) / size.y)};
@@ -554,18 +655,20 @@ void app::lights_over_preview(ImVec2 at, ImVec2 size) {
                    : lights_.shape.radius * .2;
     };
     bool over_handle = false;
-    for (const auto& light : lights_.lights) {
-        const std::string id = light.value("id", std::string());
-        const bool held = lights_.held == id;
+    const auto mark = [&](const json& light, bool emitter) {
+        const std::string id = light.value("id", std::string()),
+                          key = (emitter ? "emitter:" : "light:") + id;
+        const bool held = lights_.held == key;
         const stage_point place =
             point_of(held && lights_.moved.contains("at") ? lights_.moved["at"] : light["at"]);
         const auto c = seen(place);
         if (!c)
-            continue;
-        const bool chosen = lights_.light == id;
-        const json& colours = light["colour"];
-        const ImU32 ink =
-            IM_COL32(colours[0].get<int>(), colours[1].get<int>(), colours[2].get<int>(), 255);
+            return;
+        const bool chosen = (emitter ? lights_.emitter : lights_.light) == id;
+        const json colours = light.value("colour", json());
+        const ImU32 ink = emitter ? particles_->ink(light.value("effect", std::string()))
+                                  : IM_COL32(colours[0].get<int>(), colours[1].get<int>(),
+                                             colours[2].get<int>(), 255);
         if (light.contains("facing")) {
             const auto way = of_length_one(point_of(held && lights_.moved.contains("facing")
                                                         ? lights_.moved["facing"]
@@ -575,7 +678,7 @@ void app::lights_over_preview(ImVec2 at, ImVec2 size) {
             if (const auto e = seen(tip)) {
                 d->AddLine(*c, *e, chosen ? colour::cream : faded(ink, .7f), px(chosen ? 2 : 1));
                 if (chosen) {
-                    preview_handles_["way:" + id] = *e;
+                    preview_handles_[(emitter ? "emitter_way:" : "way:") + id] = *e;
                     const bool under =
                         hovered && lights_.held.empty() &&
                         std::hypot(mouse.x - e->x, mouse.y - e->y) <= hit(usual_handle_size + 3);
@@ -586,7 +689,7 @@ void app::lights_over_preview(ImVec2 at, ImVec2 size) {
                                ImVec2(e->x + px(5), e->y + px(5)), colour::back);
                     over_handle = over_handle || under;
                     if (under && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-                        lights_.held = id;
+                        lights_.held = key;
                         lights_.turning = true;
                         lights_.tip_depth =
                             dot(minus(in_world(*frame, tip), eye->origin), eye->ahead);
@@ -595,56 +698,54 @@ void app::lights_over_preview(ImVec2 at, ImVec2 size) {
                 }
             }
         }
-        preview_handles_["light:" + id] = *c;
+        preview_handles_[key] = *c;
         const bool under = hovered && lights_.held.empty() && !over_handle &&
                            std::hypot(mouse.x - c->x, mouse.y - c->y) <= hit(usual_handle_size + 3);
         over_handle = over_handle || under;
-        d->AddCircleFilled(*c, handle, ink);
-        d->AddCircle(*c, handle, chosen || under ? colour::cream : colour::back, 0,
-                     px(chosen ? 2.5f : 1.5f));
+        // (A lamp is round, an emitter stands on its corner.)
+        const int sides = emitter ? 4 : 24;
+        const float reach = emitter ? handle * 1.2f : handle;
+        d->AddNgonFilled(*c, reach, ink, sides);
+        d->AddNgon(*c, reach, chosen || under ? colour::cream : colour::back, sides,
+                   px(chosen ? 2.5f : 1.5f));
         d->AddText(ImVec2(c->x + handle + px(3), c->y - px(8)), colour::text, id.c_str());
-        if (under && !lights_.adding && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-            lights_.light = id;
-            lights_.held = id;
+        if (under && !lights_.adding && !lights_.adding_emitter &&
+            ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            lights_.light = emitter ? std::string() : id;
+            lights_.emitter = emitter ? id : std::string();
+            lights_.held = key;
             lights_.turning = false;
             lights_.moved = json::object();
         }
-    }
+    };
+    for (const auto& light : lights_.lights)
+        mark(light, false);
+    for (const auto& emitter : lights_.emitters)
+        mark(emitter, true);
 
     // Putting a new one on the hull.
-    if (lights_.adding && hovered) {
+    if (bringing || (hovered && (lights_.adding || lights_.adding_emitter))) {
         const auto place = hull_under(pointed);
         ImGui::SetMouseCursor(place ? ImGuiMouseCursor_Hand : ImGuiMouseCursor_NotAllowed);
+        if (let_go && !place)
+            tell(tr("particles.add_how"));
         if (place) {
             const auto from = seen(place->at),
                        to = seen(plus(place->at, place->out, length_at(place->at)));
             if (from && to)
                 d->AddLine(*from, *to, colour::cream, px(2));
             d->AddCircle(mouse, handle, colour::cream, 0, px(2));
-            if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            if (let_go || (!bringing && ImGui::IsMouseClicked(ImGuiMouseButton_Left))) {
                 d->PopClipRect();
-                lights_.adding = false;
-                const auto command = json{{"model", lights_.model},
-                                          {"light",
-                                           {{"at", whole_place(plus(place->at, place->out, off))},
-                                            {"reach", std::max(lights_.shape.radius * 2, 100)},
-                                            {"cone", 40},
-                                            {"facing", short_way(place->out)},
-                                            {"halo", static_cast<int>(std::ceil(off))}}}};
-                const auto done = run("light.add", command);
-                if (!done)
-                    return;
-                const auto typed = last_command_;
-                changed();
-                last_command_ = typed;
-                can_undo_ = true;
-                say(tr("hint.changed"));
-                lights_.light = done->value("id", std::string());
+                put_on_hull(*place, let_go ? let_go->name : std::string());
                 return;
             }
         }
     }
-    const std::string hint = tr(lights_.adding ? "lights.add_how" : "lights.over");
+    const std::string hint = tr(lights_.adding             ? "lights.add_how"
+                                : lights_.adding_emitter   ? "particles.add_how"
+                                : lights_.emitters.empty() ? "lights.over"
+                                                           : "particles.over");
     d->AddText(nullptr, 0, ImVec2(at.x + px(8), at.y + px(6)), colour::dim, hint.c_str(), nullptr,
                size.x - px(16));
     d->PopClipRect();
@@ -664,10 +765,13 @@ void app::lights_over_preview(ImVec2 at, ImVec2 size) {
 
     if (lights_.held.empty())
         return;
+    const bool of_emitter = lights_.held.starts_with("emitter:");
+    const std::string held_id = lights_.held.substr(lights_.held.find(':') + 1);
     if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, 2)) {
         if (!lights_.turning) {
             if (const auto place = hull_under(pointed))
-                lights_.moved["at"] = whole_place(plus(place->at, place->out, off));
+                lights_.moved["at"] =
+                    whole_place(plus(place->at, place->out, of_emitter ? 1 : off));
         } else {
             // The place under the pointer as deep in the picture as the line's end was.
             const auto middle = plus(eye->origin, eye->ahead, lights_.tip_depth);
@@ -681,9 +785,9 @@ void app::lights_over_preview(ImVec2 at, ImVec2 size) {
                     plus(plus(middle, eye->right,
                               (pointed[0] - (*here)[0]) / ((*beside)[0] - (*here)[0]) * step),
                          eye->up, (pointed[1] - (*here)[1]) / ((*above)[1] - (*here)[1]) * step);
-                for (const auto& light : lights_.lights)
-                    if (light.value("id", std::string()) == lights_.held) {
-                        const auto way = minus(in_body(*frame, end), point_of(light["at"]));
+                for (const auto& piece : of_emitter ? lights_.emitters : lights_.lights)
+                    if (piece.value("id", std::string()) == held_id) {
+                        const auto way = minus(in_body(*frame, end), point_of(piece["at"]));
                         if (dot(way, way) > 1)
                             lights_.moved["facing"] = short_way(way);
                     }
@@ -691,12 +795,12 @@ void app::lights_over_preview(ImVec2 at, ImVec2 size) {
         }
     }
     if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-        const std::string id = lights_.held;
         const json moved = lights_.moved;
         lights_.held.clear();
         lights_.moved = json::object();
         if (!moved.empty())
-            edit_light("light.set", {{"model", lights_.model}, {"id", id}, {"values", moved}});
+            edit_light(of_emitter ? "emitter.set" : "light.set",
+                       {{"model", lights_.model}, {"id", held_id}, {"values", moved}});
     }
 }
 

@@ -37,6 +37,7 @@ inline constexpr double ticks_a_second = 70.0;
 class talk_view;
 class encounter_view;
 class resource_panel;
+class particle_view;
 
 /// The kind of work the window shows.
 enum class workspace { scene, talk, room, encounter };
@@ -125,7 +126,7 @@ struct ship_path {
     double start = 0;                                      ///< its starting heading, in degrees
 };
 
-/// The lighting of the scene shown and of the body chosen (light_view.cpp).
+/// The lighting of the scene shown, and the lamps and emitters of the body chosen (light_view.cpp).
 struct light_view {
     std::string way;            ///< how the preview draws it (empty: as the machine can)
     bool read = false;          ///< what follows is of the pack as it is
@@ -135,14 +136,17 @@ struct light_view {
     std::string of, last;       ///< the body the rest is of, and the one before the pack changed
     std::string model;          ///< its model (empty: none that takes lamps)
     json lights = json::array(), parts = json::array();
-    std::size_t scenes = 0; ///< how many scenes have the model
+    json emitters = json::array(); ///< what gives particles off on it
+    std::size_t scenes = 0;        ///< how many scenes have the model
     model_shape shape;
-    std::string light;   ///< the lamp chosen (empty: none)
-    bool adding = false; ///< the next click on the hull puts one there
-    bool around = false; ///< the preview looks at the body from outside
-    std::string fitted;  ///< the scene, body and model that view was fitted to
+    std::string light;           ///< the lamp chosen (empty: none)
+    std::string emitter;         ///< the emitter chosen, where no lamp is (empty: none)
+    bool adding = false;         ///< the next click on the hull puts a lamp there
+    bool adding_emitter = false; ///< or an emitter
+    bool around = false;         ///< the preview looks at the body from outside
+    std::string fitted;          ///< the scene, body and model that view was fitted to
     double yaw = 215, down = 25, distance = 2000;
-    std::string held; ///< the lamp held by the pointer (empty: none)
+    std::string held; ///< `light:` or `emitter:` and the id of what the pointer holds (or empty)
     bool turning = false;
     double tip_depth = 0;
     json moved = json::object(); ///< what it is then to have
@@ -160,8 +164,14 @@ public:
     std::shared_ptr<render::gpu_surface> gpu() const { return gpu_; }
     /// The Encounter view (null: not opened yet).
     encounter_view* encounters() { return encounters_.get(); }
+    /// The Room view (null: not opened yet).
+    room_view* rooms() { return room_.get(); }
     /// The browser of everything the pack has.
     resource_panel& resources() { return *resources_; }
+    /// The kinds of particles, as the panels show and change them.
+    particle_view& particles() { return *particles_; }
+    /// After a change to a kind of particles: what is shown is drawn with it.
+    void particles_changed();
 
     app(studio_session& on, SDL_Window* window, SDL_Renderer* renderer,
         std::shared_ptr<render::gpu_surface> gpu);
@@ -247,6 +257,10 @@ public:
     const std::string& lighting_trouble() const { return lights_.trouble; }
     void choose_light(const std::string& id) { lights_.light = id; }
     void add_light() { lights_.adding = true; }
+    /// Likewise for the emitters of the body chosen.
+    const std::string& emitter_chosen() const { return lights_.emitter; }
+    void choose_emitter(const std::string& id) { lights_.emitter = id; }
+    void add_emitter() { lights_.adding_emitter = true; }
     /// Where the line of the cut at the start of the shot `id` was last drawn on the playlist.
     std::optional<ImVec2> cut_line(std::int64_t id) const;
     /// Likewise for a circle drawn over the preview.
@@ -318,9 +332,13 @@ private:
     bool lit() const;
     bool edit_light(const std::string& command, const json& args);
     std::vector<std::string> lights_of_body(const std::string& body) const;
+    std::vector<std::string> emitters_of_body(const std::string& body) const;
+    std::vector<std::string> pieces_of_body(const std::string& body, const char* list) const;
     void lights_choice();
     void strengths_inspector();
     void lights_inspector();
+    void emitters_inspector();
+    void put_on_hull(const hull_place& place, const std::string& effect);
     bool lights_shown() const;
     bool aim_at_lights();
     std::optional<hull_place> hull_under(const std::array<double, 2>& share);
@@ -368,6 +386,7 @@ private:
     std::unique_ptr<encounter_view> encounters_;
     texture picture_;
     std::unique_ptr<resource_panel> resources_;
+    std::unique_ptr<particle_view> particles_;
     selection chosen_;
     // a timeline scene
     json model_, movements_, sounds_;

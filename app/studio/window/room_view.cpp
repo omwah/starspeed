@@ -1,6 +1,13 @@
 #include "studio/window/room_view.h"
 
+#include "engine/render/particles.h"
+#include "games/wide/supply/lighting_json.h"
+#include "studio/core/json_edit.h"
+#include "studio/core/looks.h"
+#include "studio/core/room_model.h"
 #include "studio/window/app.h"
+#include "studio/window/fields.h"
+#include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 #include "wide/formats/png_read.h"
@@ -101,6 +108,7 @@ room_view::room_view(app& owner, studio_session& on, SDL_Renderer* renderer)
 
 room_view::~room_view() {
     SDL_DestroyTexture(picture_);
+    SDL_DestroyTexture(marks_);
 }
 
 void room_view::open(const std::string& name) {
@@ -119,7 +127,8 @@ void room_view::open(const std::string& name) {
     if (wanted != room_) {
         room_ = wanted;
         chosen_.clear();
-        chosen_entry_ = false;
+        chosen_emitter_.clear();
+        chosen_entry_ = adding_ = adding_emitter_ = false;
         SDL_DestroyTexture(picture_);
         picture_ = nullptr;
     }
@@ -129,6 +138,11 @@ void room_view::open(const std::string& name) {
 void room_view::select(const std::string& id) {
     chosen_ = id;
     chosen_entry_ = !thing(id) && entry(id);
+    chosen_emitter_.clear();
+    if (!thing(id) && !chosen_entry_ && emitter(id)) {
+        chosen_.clear();
+        chosen_emitter_ = id;
+    }
     steps_ = info_.is_object() ? info_["clicks"].value(id, json::array()) : json::array();
 }
 
@@ -156,6 +170,18 @@ void room_view::read() {
         space_ = ImVec2(static_cast<float>(picture_w_), static_cast<float>(picture_h_));
     if (set.contains("space"))
         space_ = point_of(set["space"]);
+    if (!emitter(chosen_emitter_))
+        chosen_emitter_.clear();
+    particles_said_ = 0;
+    if (const auto text = on_.pack.read(lighting_file); text && *text)
+        if (const auto light = games::supply::read_lighting_json(**text, lighting_file))
+            particles_said_ = light->particles;
+    grouped_.clear();
+}
+
+bool room_view::gives_off() const {
+    return particles_said_ > 0 && info_.is_object() && info_["set"].contains("emitters") &&
+           !info_["set"]["emitters"].empty();
 }
 
 bool room_view::load_picture(const std::string& path) {
@@ -189,11 +215,30 @@ void room_view::refresh_picture() {
     json args{{"room", room_}, {"out", utf8(out)}};
     if (clicked_picture_)
         args["id"] = chosen_;
-    const auto made = owner_.run("room.try", args, false);
+    // (The particles that move over the picture are left out of it, or they would be there twice.)
+    std::optional<studio_session> without;
+    if (show_particles_ && gives_off()) {
+        const auto path = info_["file"].get<std::string>();
+        json set = info_["set"];
+        set.erase("emitters");
+        without = on_;
+        step change{"room.try", on_.author, {{path, std::nullopt, set.dump(2)}}};
+        if (!without->pack.stage(std::move(change)))
+            without.reset();
+    }
+    bool made = false;
+    if (without) {
+        const auto done = run_command(*without, "room.try", args);
+        made = done.has_value();
+        if (!done)
+            trouble_ = done.error().message;
+    } else {
+        made = owner_.run("room.try", args, false).has_value();
+        if (!made)
+            trouble_ = owner_.hint();
+    }
     if (made)
         load_picture(utf8(out));
-    else
-        trouble_ = owner_.hint();
     fs::remove(out, error);
 }
 
@@ -221,6 +266,20 @@ const nlohmann::ordered_json* room_view::entry(const std::string& id) const {
             if (one.value("id", std::string()) == id)
                 return &one;
     return nullptr;
+}
+
+const nlohmann::ordered_json* room_view::emitter(const std::string& id) const {
+    if (!id.empty() && info_.is_object() && info_["set"].contains("emitters"))
+        for (const auto& one : info_["set"]["emitters"])
+            if (one.value("id", std::string()) == id)
+                return &one;
+    return nullptr;
+}
+
+std::optional<ImVec2> room_view::emitter_place(const std::string& id, bool way) const {
+    const auto& places = way ? emitter_ways_ : emitter_places_;
+    const auto found = places.find(id);
+    return found == places.end() ? std::nullopt : std::optional(found->second);
 }
 
 bool room_view::movable(const json& one) const {
@@ -307,17 +366,138 @@ void room_view::things_panel() {
             if (ImGui::Selectable((id + "##entry").c_str(), chosen_entry_ && chosen_ == id)) {
                 chosen_ = id;
                 chosen_entry_ = true;
+                chosen_emitter_.clear();
             }
         }
+        emitters_list();
         ImGui::Dummy(px(0, 8));
-        if (ImGui::Button(tr("rooms.add_thing").c_str(), ImVec2(-1, 0)))
+        if (ImGui::Button(tr("rooms.add_thing").c_str(), ImVec2(-1, 0))) {
             adding_ = true;
+            adding_emitter_ = false;
+        }
         if (ImGui::Button(tr("rooms.the_room").c_str(), ImVec2(-1, 0))) {
             chosen_.clear();
+            chosen_emitter_.clear();
             chosen_entry_ = false;
         }
     }
     ImGui::End();
+}
+
+/// What gives particles off in the room, below its things.
+void room_view::emitters_list() {
+    heading(tr("particles.emitters"));
+    const json emitters = info_["set"].value("emitters", json::array());
+    for (const auto& one : emitters) {
+        const auto id = one.value("id", std::string());
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        if (ImGui::Selectable(("      " + id + "##emitter").c_str(), chosen_emitter_ == id))
+            chosen_.clear(), chosen_entry_ = false, chosen_emitter_ = id;
+        ImGui::GetWindowDrawList()->AddNgonFilled(
+            ImVec2(at.x + px(10), at.y + ImGui::GetTextLineHeight() / 2), px(6),
+            owner_.particles().ink(one.value("effect", std::string())), 4);
+    }
+    if (emitters.empty())
+        dim(tr("particles.no_emitters_room"));
+    if (!info_["made_by"].is_null())
+        return;
+    if (!owner_.particles().any_steady()) {
+        owner_.particles().first_kind();
+        return;
+    }
+    if (ImGui::Button(tr(adding_emitter_ ? "particles.stop_adding" : "particles.add").c_str(),
+                      ImVec2(-1, 0))) {
+        adding_emitter_ = !adding_emitter_;
+        adding_ = false;
+    }
+    if (particles_said_ == 0)
+        dim(tr("particles.room_not_lit"));
+}
+
+void room_view::put_emitter(ImVec2 at, const std::string& effect) {
+    adding_emitter_ = false;
+    json made{{"at", json::array({whole(at.x), whole(at.y)})}};
+    if (!effect.empty())
+        made["effect"] = effect;
+    const auto done = owner_.run("emitter.add", {{"room", room_}, {"emitter", made}});
+    if (!done)
+        return;
+    owner_.room_changed();
+    read();
+    select(done->value("id", std::string()));
+}
+
+void room_view::draw_particles(ImVec2 origin, float scale) {
+    // The emitters as they are, the one being dragged where it is now.
+    json now = info_["set"]["emitters"];
+    if (drag_ == drag::emitter || drag_ == drag::way || drag_ == drag::reach)
+        for (auto& one : now)
+            if (one.value("id", std::string()) == chosen_emitter_)
+                one = dragged_;
+    const core::layout_space space{whole(space_.x), whole(space_.y)};
+    const auto& kinds = owner_.particles().kinds();
+    if (const auto text = now.dump(); text != grouped_ || groups_.empty()) {
+        grouped_ = text;
+        json set = info_["set"];
+        set["emitters"] = now;
+        const auto read = games::room::read_set(set.dump(), info_["file"].get<std::string>());
+        groups_ = read ? games::room::groups_of(read->emitters, kinds, space)
+                       : std::vector<games::room::emitter_group>{};
+        density_ =
+            games::room::density_held(groups_, kinds, space, {particles_said_ / 100.0, 1000, 1});
+        marks_at_ = -1;
+    }
+    if (groups_.empty())
+        return;
+    if (!marks_ || marks_w_ != space.width || marks_h_ != space.height) {
+        SDL_DestroyTexture(marks_);
+        marks_w_ = space.width;
+        marks_h_ = space.height;
+        marks_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                   marks_w_, marks_h_);
+        if (!marks_)
+            return;
+        SDL_SetTextureBlendMode(marks_, SDL_BLENDMODE_BLEND);
+        marks_at_ = -1;
+    }
+    // (Worked out 35 times a second, and only the part of the room they are on.)
+    const auto tick = static_cast<std::int64_t>(ImGui::GetTime() * ticks_a_second) / 2 * 2;
+    if (tick != marks_at_) {
+        marks_at_ = tick;
+        std::vector<render::gpu_particle> marks;
+        for (const auto& group : groups_)
+            for (auto mark : games::room::marks_of(group, kinds, tick,
+                                                   static_cast<int>(ticks_a_second), density_, 1)) {
+                for (auto* const end : {&mark.from, &mark.to}) {
+                    (*end)[0] += static_cast<float>(group.reach.x);
+                    (*end)[1] += static_cast<float>(group.reach.y);
+                }
+                marks.push_back(mark);
+            }
+        marks_on_ = games::room::trimmed({0, 0, space.width, space.height}, 1, marks);
+        if (marks_on_.w > 0 && marks_on_.h > 0) {
+            std::vector<std::uint8_t> painted(static_cast<std::size_t>(marks_on_.w) *
+                                              static_cast<std::size_t>(marks_on_.h) * 4);
+            render::paint_particles(marks, {0, 0, marks_on_.w, marks_on_.h}, {}, painted.data(),
+                                    marks_on_.w, marks_on_.h);
+            // (Its colours are times their opacity, which SDL does not draw without a card.)
+            for (std::size_t i = 0; i < painted.size(); i += 4)
+                for (std::size_t k = 0; painted[i + 3] > 0 && k < 3; ++k)
+                    painted[i + k] = static_cast<std::uint8_t>(
+                        std::min(255, painted[i + k] * 255 / painted[i + 3]));
+            const SDL_Rect part{marks_on_.x, marks_on_.y, marks_on_.w, marks_on_.h};
+            SDL_UpdateTexture(marks_, &part, painted.data(), marks_on_.w * 4);
+        }
+    }
+    if (marks_on_.w <= 0 || marks_on_.h <= 0)
+        return;
+    const auto x = static_cast<float>(marks_on_.x), y = static_cast<float>(marks_on_.y),
+               right = x + static_cast<float>(marks_on_.w),
+               bottom = y + static_cast<float>(marks_on_.h);
+    ImGui::GetWindowDrawList()->AddImage(
+        reinterpret_cast<ImTextureID>(marks_), ImVec2(origin.x + x * scale, origin.y + y * scale),
+        ImVec2(origin.x + right * scale, origin.y + bottom * scale),
+        ImVec2(x / space_.x, y / space_.y), ImVec2(right / space_.x, bottom / space_.y));
 }
 
 void room_view::picture_panel() {
@@ -332,6 +512,13 @@ void room_view::picture_panel() {
     ImGui::Checkbox(tr("rooms.show_things").c_str(), &show_things_);
     same_line_if_fits(check_width(tr("rooms.show_hides").c_str()));
     ImGui::Checkbox(tr("rooms.show_hides").c_str(), &show_hides_);
+    if (gives_off()) {
+        same_line_if_fits(check_width(tr("particles.show").c_str()));
+        if (ImGui::Checkbox(tr("particles.show").c_str(), &show_particles_))
+            stale_ = true;
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", tr("particles.show_note").c_str());
+    }
     same_line_if_fits(button_width(tr("rooms.show_click").c_str()), px(20));
     ImGui::BeginDisabled(chosen_.empty() || chosen_entry_);
     if (ImGui::Button(tr("rooms.show_click").c_str())) {
@@ -348,6 +535,8 @@ void room_view::picture_panel() {
     }
     if (adding_)
         warn(tr("rooms.draw_box"));
+    if (adding_emitter_)
+        warn(tr("particles.add_how_room"));
     if (!trouble_.empty())
         warn(trouble_);
     refresh_picture();
@@ -367,9 +556,12 @@ void room_view::picture_panel() {
     if (picture_)
         d->AddImage(reinterpret_cast<ImTextureID>(picture_), origin,
                     ImVec2(origin.x + shown.x, origin.y + shown.y));
+    if (show_particles_ && gives_off())
+        draw_particles(origin, scale);
     ImGui::SetCursorScreenPos(origin);
     ImGui::InvisibleButton("##picture", ImVec2(std::max(shown.x, 1.f), std::max(shown.y, 1.f)));
     const bool pressed = ImGui::IsItemClicked();
+    const auto let_go = owner_.resources().dropped_here("particle");
     const json set = info_["set"];
     const bool editable = info_["made_by"].is_null();
     // (A floor drawn in Tiled, or made by a generator, is changed there.)
@@ -516,6 +708,91 @@ void room_view::picture_panel() {
         }
     }
 
+    // ---- what gives particles off ------------------------------------------------------------
+    std::string under_emitter;
+    emitter_places_.clear();
+    emitter_ways_.clear();
+    if (show_things_)
+        for (const auto& one : set.value("emitters", json::array())) {
+            const auto id = one.value("id", std::string());
+            const bool picked = chosen_emitter_ == id;
+            const bool held =
+                picked && (drag_ == drag::emitter || drag_ == drag::way || drag_ == drag::reach);
+            const json now = held ? dragged_ : one;
+            const ImVec2 at = point_of(now["at"]), s = to_screen(at);
+            const ImU32 ink = owner_.particles().ink(now.value("effect", std::string()));
+            emitter_places_[id] = s;
+            ImVec2 corner = at;
+            const bool box = now.contains("area") && now["area"].contains("box");
+            if (box) {
+                const auto& b = now["area"]["box"];
+                const ImVec2 low(at.x + b[0].get<float>(), at.y + b[1].get<float>());
+                corner = ImVec2(low.x + b[2].get<float>(), low.y + b[3].get<float>());
+                d->AddRect(to_screen(low), to_screen(corner), picked ? colour::cream : ink, 0, 0,
+                           px(picked ? 2.0f : 1.0f));
+            } else if (now.contains("area")) {
+                std::vector<ImVec2> points;
+                for (const auto& p : now["area"]["poly"])
+                    points.push_back(
+                        to_screen({at.x + p[0].get<float>(), at.y + p[1].get<float>()}));
+                d->AddPolyline(points.data(), static_cast<int>(points.size()),
+                               picked ? colour::cream : ink, px(picked ? 2.0f : 1.0f),
+                               ImDrawFlags_Closed);
+            }
+            if (now.contains("baseline") && picked) {
+                const float line = now["baseline"].get<float>();
+                d->AddLine(to_screen({at.x - space_.x / 12, line}),
+                           to_screen({at.x + space_.x / 12, line}), colour::effect, px(1));
+            }
+            const ImVec2 way = now.contains("facing") ? point_of(now["facing"]) : ImVec2(0, -1);
+            const float long_as = std::max(std::hypot(way.x, way.y), .001f);
+            ImVec2 end(s.x + way.x / long_as * px(46), s.y + way.y / long_as * px(46));
+            if (held && drag_ == drag::way)
+                end = mouse;
+            d->AddLine(s, end, picked ? colour::cream : faded(ink, .7f), px(picked ? 2.0f : 1.0f));
+            const auto square = [&](ImVec2 p) {
+                d->AddRectFilled(ImVec2(p.x - px(5), p.y - px(5)), ImVec2(p.x + px(5), p.y + px(5)),
+                                 colour::cream);
+            };
+            const auto near_screen = [&](ImVec2 p) {
+                return std::abs(p.x - mouse.x) <= hit(7) && std::abs(p.y - mouse.y) <= hit(7);
+            };
+            if (picked && editable) {
+                emitter_ways_[id] = end;
+                square(end);
+                if (box)
+                    square(to_screen(corner));
+            }
+            d->AddNgonFilled(s, px(8), ink, 4);
+            d->AddNgon(s, px(8), picked ? colour::cream : colour::back, 4,
+                       px(picked ? 2.5f : 1.5f));
+            if (near_screen(s))
+                under_emitter = id;
+            if (picked || under_emitter == id)
+                label(ImVec2(s.x + px(12), s.y - px(8)), id, colour::text);
+            if (!pressed || !editable || adding_ || adding_emitter_ || drag_ != drag::none)
+                continue;
+            if (picked && near_screen(end))
+                drag_ = drag::way;
+            else if (picked && box && near_screen(to_screen(corner)))
+                drag_ = drag::reach;
+            else if (under_emitter == id)
+                drag_ = drag::emitter;
+            if (drag_ != drag::none) {
+                chosen_.clear();
+                chosen_entry_ = false;
+                chosen_emitter_ = id;
+                dragged_ = one;
+                drag_from_ = here;
+            }
+        }
+    if (let_go || (pressed && adding_emitter_)) {
+        drag_ = drag::none;
+        put_emitter(here, let_go ? let_go->name : std::string());
+        ImGui::End();
+        return;
+    }
+
     // ---- the pointer ---------------------------------------------------------------------------
     if (pressed && drag_ == drag::none && editable && !adding_) {
         const auto grab = [&](const json& corners, drag what, std::size_t which) {
@@ -550,6 +827,9 @@ void room_view::picture_panel() {
     } else if (pressed && drag_ == drag::none) {
         chosen_ = under;
         chosen_entry_ = under_entry;
+        chosen_emitter_ = under_emitter;
+        if (!under_emitter.empty())
+            chosen_.clear();
         steps_ = info_["clicks"].value(chosen_, json::array());
     }
 
@@ -560,11 +840,20 @@ void room_view::picture_panel() {
             return json::array({point[0].get<int>() + dx, point[1].get<int>() + dy});
         };
         const auto placed = json::array({whole(here.x), whole(here.y)});
+        const json* const given_off = emitter(chosen_emitter_);
         const json* was = chosen_entry_ ? entry(chosen_) : thing(chosen_);
-        const json record = !was ? json() : chosen_entry_ ? *was : (*was)["record"];
-        if (drag_ == drag::stand)
+        const json record = given_off       ? *given_off
+                            : !was          ? json()
+                            : chosen_entry_ ? *was
+                                            : (*was)["record"];
+        if (drag_ == drag::way) {
+            const ImVec2 from = point_of(record["at"]);
+            const json way = json::array({whole(here.x - from.x), whole(here.y - from.y)});
+            if (way != json::array({0, 0}))
+                dragged_["facing"] = way;
+        } else if (drag_ == drag::stand)
             dragged_["walk_to"] = placed;
-        else if (drag_ == drag::place || drag_ == drag::entry)
+        else if (drag_ == drag::place || drag_ == drag::entry || drag_ == drag::emitter)
             dragged_["at"] = moved(record.value("at", json::array({0, 0})));
         else if (drag_ == drag::area) {
             if (record["area"].contains("box")) {
@@ -576,7 +865,7 @@ void room_view::picture_panel() {
                 for (std::size_t i = 0; i < dragged_["area"]["poly"].size(); ++i)
                     dragged_["area"]["poly"][i] = moved(record["area"]["poly"][i]);
             }
-        } else if (drag_ == drag::size) {
+        } else if (drag_ == drag::size || drag_ == drag::reach) {
             auto box = record["area"]["box"];
             box[2] = std::max(1, box[2].get<int>() + dx);
             box[3] = std::max(1, box[3].get<int>() + dy);
@@ -619,6 +908,14 @@ void room_view::picture_panel() {
                 change("room.set", {{"room", room_}, {"values", {{"walkable", result}}}});
             } else if (moved_at_all && done == drag::hides) {
                 change("room.set", {{"room", room_}, {"values", {{"walk_behinds", result}}}});
+            } else if (moved_at_all && given_off) {
+                const char* const key = done == drag::way     ? "facing"
+                                        : done == drag::reach ? "area"
+                                                              : "at";
+                if (result.contains(key))
+                    change("emitter.set", {{"room", room_},
+                                           {"id", chosen_emitter_},
+                                           {"values", {{key, result[key]}}}});
             } else if (moved_at_all) {
                 const char* key = done == drag::stand                        ? "walk_to"
                                   : done == drag::area || done == drag::size ? "area"
@@ -889,6 +1186,66 @@ void room_view::entry_inspector(const json& one) {
     ImGui::EndDisabled();
 }
 
+void room_view::emitter_inspector(const json& one) {
+    const auto id = one.value("id", std::string());
+    ImGui::PushFont(owner_.font.bold, 17);
+    ImGui::TextUnformatted(id.c_str());
+    ImGui::PopFont();
+    dim(tr("particles.emitter_of", {id, room_}));
+    json values = json::object();
+    std::string effect = one.value("effect", std::string());
+    const float room = ImGui::GetContentRegionAvail().x;
+    owner_.particles().moving(effect, ImVec2(room, std::floor(room * .45f)));
+    const bool can = info_["made_by"].is_null();
+    ImGui::BeginDisabled(!can);
+    if (owner_.particles().choice(tr("particles.effect").c_str(), effect))
+        values["effect"] = effect;
+    ImGui::EndDisabled();
+    if (ImGui::Button(tr("particles.change").c_str()))
+        owner_.resources().ask_for("particle:" + one.value("effect", std::string()));
+    ImGui::BeginDisabled(!can);
+    json at = one["at"];
+    if (whole_numbers(tr("particles.at").c_str(), at, 2))
+        values["at"] = at;
+    json facing = one.value("facing", json::array({0, -1}));
+    if (whole_numbers(tr("particles.facing").c_str(), facing, 2))
+        values["facing"] = facing;
+    const json area = one.value("area", json());
+    if (area.is_object() && area.contains("poly")) {
+        dim(tr("particles.area_poly", {std::to_string(area["poly"].size())}));
+    } else {
+        bool wide = area.is_object();
+        if (ImGui::Checkbox(tr("particles.from_area").c_str(), &wide)) {
+            const int side = std::max(8, whole(space_.x / 16));
+            values["area"] =
+                wide ? json{{"box", json::array({-side / 2, -side / 4, side, side / 2})}} : json();
+        }
+        if (area.is_object()) {
+            json box = area["box"];
+            if (whole_numbers(tr("particles.area").c_str(), box, 4))
+                values["area"] = {{"box", box}};
+        }
+    }
+    bool among = one.contains("baseline");
+    if (ImGui::Checkbox(tr("particles.among").c_str(), &among))
+        values["baseline"] = among ? one["at"][1] : json();
+    if (one.contains("baseline")) {
+        json line = one["baseline"];
+        if (whole_numbers(tr("particles.baseline").c_str(), line, 1))
+            values["baseline"] = line;
+    }
+    dim(tr("particles.baseline_note"));
+    ImGui::Dummy(px(0, 6));
+    const bool remove = ImGui::Button(tr("particles.remove").c_str());
+    ImGui::EndDisabled();
+    if (!can)
+        dim(tr("particles.made_elsewhere", {info_["made_by"].get<std::string>()}));
+    if (remove)
+        change("emitter.remove", {{"room", room_}, {"id", id}});
+    else if (!values.empty())
+        change("emitter.set", {{"room", room_}, {"id", id}, {"values", values}});
+}
+
 void room_view::room_inspector() {
     const json set = info_["set"];
     ImGui::PushFont(owner_.font.bold, 17);
@@ -1020,7 +1377,12 @@ void room_view::inspector_panel() {
     if (info_.is_object()) {
         item_width_beside(110);
         // (Copies: a change reads the room again while the panel is drawn.)
-        if (const json* one = chosen_entry_ ? entry(chosen_) : thing(chosen_)) {
+        if (const json* const gives = emitter(chosen_emitter_)) {
+            const json held = *gives;
+            ImGui::PushID("emitter");
+            emitter_inspector(held);
+            ImGui::PopID();
+        } else if (const json* one = chosen_entry_ ? entry(chosen_) : thing(chosen_)) {
             const json held = *one;
             ImGui::PushID(chosen_.c_str());
             if (chosen_entry_)

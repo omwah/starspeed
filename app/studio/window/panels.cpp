@@ -818,8 +818,10 @@ void app::inspector() {
                 field(field, key, value, at + "/" + key);
         ImGui::Dummy(px(0, 6));
         dim(tr("inspector.held"));
-        if (!camera && !wrote)
+        if (!camera && !wrote) {
             lights_inspector();
+            emitters_inspector();
+        }
     } else if (chosen_.what == selection::kind::call && chosen_.track < timeline_.tracks.size() &&
                chosen_.item < timeline_.tracks[chosen_.track].items.size()) {
         const auto& track = timeline_.tracks[chosen_.track];

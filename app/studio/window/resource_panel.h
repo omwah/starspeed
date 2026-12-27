@@ -63,6 +63,8 @@ public:
     /// Shows a resource (one click), or opens it where it is edited (two).
     void choose(const std::string& id);
     void open(const std::string& id);
+    /// Shows it when the next frame begins (for a button of a panel being drawn).
+    void ask_for(const std::string& id) { choose_next_ = id; }
     /// Shows none.
     void forget();
     /// At the start of a frame: does what a click of the last one asked for.

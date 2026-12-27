@@ -3,9 +3,14 @@
 // hides the pilot laid over it, the list of things and the inspector. Every look and every change
 // is one of the `room.` commands.
 
+#include "games/wide/room/room_particles.h"
+
 #include <SDL3/SDL.h>
+#include <cstdint>
 #include <imgui.h>
+#include <map>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -32,17 +37,43 @@ public:
     static void arrange(ImGuiID space, ImVec2 size);
     void play_in_game();
     const std::string& room() const { return room_; }
+    /// The emitter chosen (empty: none), and one put where the picture is next clicked.
+    const std::string& emitter_chosen() const { return chosen_emitter_; }
+    void add_emitter() { adding_emitter_ = true; }
+    /// Where an emitter's mark was last drawn, or (`way`) the end of its line (none: it was not).
+    std::optional<ImVec2> emitter_place(const std::string& id, bool way = false) const;
 
 private:
     using json = nlohmann::ordered_json;
-    enum class drag { none, area, size, stand, place, entry, floor, hides, new_box };
+    enum class drag {
+        none,
+        area,
+        size,
+        stand,
+        place,
+        entry,
+        floor,
+        hides,
+        new_box,
+        emitter,
+        way,
+        reach
+    };
 
     void things_panel();
     void picture_panel();
     void inspector_panel();
     void thing_inspector(const json& thing);
     void entry_inspector(const json& entry);
+    void emitter_inspector(const json& emitter);
     void room_inspector();
+    void emitters_list();
+    /// Whether the game draws particles in the room, and it has something that gives them off.
+    bool gives_off() const;
+    /// The particles where they are at this moment, over the picture.
+    void draw_particles(ImVec2 origin, float scale);
+    /// An emitter of the kind `effect` (empty: the first there is) at a place of the room.
+    void put_emitter(ImVec2 at, const std::string& effect);
     /// Edits `steps` in place; true where they are to be written.
     bool steps_editor(json& steps, const std::string& clicked);
     void refresh_picture();
@@ -51,6 +82,7 @@ private:
     bool change(const std::string& command, const json& args);
     const json* thing(const std::string& id) const;
     const json* entry(const std::string& id) const;
+    const json* emitter(const std::string& id) const;
     /// Whether the thing's record may be changed (its place is the set's or the script's).
     bool movable(const json& thing) const;
     std::vector<std::string> ids() const;
@@ -64,6 +96,7 @@ private:
     json info_;
     std::string chosen_;
     bool chosen_entry_ = false;
+    std::string chosen_emitter_; ///< where it is an emitter that is chosen
 
     SDL_Texture* picture_ = nullptr;
     int picture_w_ = 0, picture_h_ = 0;
@@ -79,6 +112,18 @@ private:
     json steps_;    ///< the steps being edited of the thing chosen
     json triggers_; ///< and the room's triggers
     std::string copy_name_;
+
+    // its particles
+    bool adding_emitter_ = false, show_particles_ = true;
+    int particles_said_ = 0; ///< how many the pack's lighting has, in per cent (0: none are drawn)
+    std::string grouped_;    ///< the emitters the groups are of, as text
+    std::vector<games::room::emitter_group> groups_;
+    double density_ = 1;
+    SDL_Texture* marks_ = nullptr; ///< of the room's size
+    int marks_w_ = 0, marks_h_ = 0;
+    std::int64_t marks_at_ = -1; ///< the tick they were drawn at
+    render::rect marks_on_{};
+    std::map<std::string, ImVec2> emitter_places_, emitter_ways_;
 };
 
 } // namespace starspeed::studio

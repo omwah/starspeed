@@ -11,8 +11,11 @@
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/layout_view.h"
+#include "studio/window/particle_picture.h"
+#include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/resource_picture.h"
+#include "studio/window/room_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
 #include "studio/window/theme.h"
@@ -99,7 +102,8 @@ std::string bytes_of(const fs::path& file) {
 /// The window's panels with no window: drawn into nothing, the pointer fed by the test.
 class panels_alone {
 public:
-    explicit panels_alone(studio::studio_session& on, int width = 1280, int height = 800) {
+    explicit panels_alone(studio::studio_session& on, int width = 1280, int height = 800,
+                          std::shared_ptr<starspeed::render::gpu_surface> gpu = nullptr) {
         surface_ = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
         renderer_ = SDL_CreateSoftwareRenderer(surface_);
         ImGui::CreateContext();
@@ -109,7 +113,7 @@ public:
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures; // (nothing is drawn)
         io.DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
         const auto fonts = studio::set_theme(source / "app/studio/fonts");
-        panels = std::make_unique<studio::app>(on, nullptr, renderer_, nullptr);
+        panels = std::make_unique<studio::app>(on, nullptr, renderer_, std::move(gpu));
         panels->font = fonts;
     }
     ~panels_alone() {
@@ -229,7 +233,8 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         "\"(?!clip\\.(?:add|move_cut)\")((app|menu|workspace|button|transport|check|browser|"
         "preview|inspector|"
         "playlist|track|"
-        "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets)\\.[a-z_]+"
+        "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets|"
+        "particles)\\.[a-z_]+"
         "(?:\\.[a-z_]+)*)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
@@ -1502,6 +1507,266 @@ TEST(StudioBrowser, ASoundDraggedToThePlaylistIsPutAtTheTimeAndOneUndoTakesItAwa
     EXPECT_EQ(window.panels->timeline_model()["clips"].size(), clips);
 }
 
+/// Presses the button `label` of the window `name`, within what is told apart by `inside`.
+void press_button(panels_alone& window, const std::string& name, const char* label,
+                  const char* inside = nullptr) {
+    auto* const at = ImGui::FindWindowByName(name.c_str());
+    ASSERT_NE(at, nullptr);
+    const ImGuiID seed = inside ? at->GetID(inside) : at->ID;
+    ImGui::ActivateItemByID(ImHashStr(label, 0, seed));
+    window.frame();
+    window.frame();
+}
+
+/// A copy of the example pack, with a timeline scene `fly_by` and two more with sounds.
+studio::studio_session small_flying(const std::string& name) {
+    const auto work = fresh(name);
+    fs::copy(source / "packs/examples/small-flight", work / "pack", fs::copy_options::recursive);
+    fs::create_directories(work / "pack/audio");
+    fs::copy_file(source / "games/long_ebb/audio/bay_doors.wav", work / "pack/audio/door.wav");
+    std::ofstream(work / "pack/audio/broken.wav") << "no sound";
+    std::ofstream(work / "pack/cues.json") << R"({"cues": {
+        "effect.door": {"sources": [{"recording": "audio/door.wav"}]},
+        "effect.other": {"sources": [{"recording": "audio/door.wav"}]},
+        "effect.broken": {"sources": [{"recording": "audio/broken.wav"}]}}})";
+    auto pack = studio::project::open(work / "pack", work / "state");
+    EXPECT_TRUE(pack) << pack.error().message;
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    for (const char* scene : {"fly_by", "fly_on"}) {
+        for (const auto& [command, args] :
+             {std::pair<const char*, json>{"timeline.new",
+                                           {{"scene", scene}, {"from", "ashgate_hail"}}},
+              {"clip.add",
+               {{"scene", scene},
+                {"clip", {{"kind", "sound"}, {"at", 1}, {"cue", "effect.door"}}}}},
+              {"save", json::object()}}) {
+            const auto done = studio::run_command(on, command, args);
+            EXPECT_TRUE(done) << command << ": " << done.error().message;
+        }
+    }
+    return on;
+}
+
+/// The emitters of the courier as they are now, changes held included.
+nlohmann::json courier_emitters(studio::studio_session& on) {
+    return looks_now(on)["emitters"]["courier"];
+}
+
+TEST(StudioParticleWindow, AnEmitterIsPutOnTheHullMovedTurnedAndBroughtFromTheBrowser) {
+    auto on = lit(fresh("studio_emitters_pointer"));
+    panels_alone window(on, 1280, 1000);
+    window.panels->open_scene("ashgate_hail");
+    window.panels->seek(20);
+    window.panels->look_around(true);
+    window.panels->select_member("body:courier");
+    settle(window);
+    const auto valve = window.panels->preview_handle("emitter:valve");
+    ASSERT_TRUE(valve) << window.panels->hint();
+    EXPECT_FALSE(window.panels->preview_handle("emitter_way:valve"));
+    const auto light = looks_now(on)["lamps"];
+
+    // The valve is on the hull: a new one goes a little toward the hull's middle from it.
+    const auto deck = window.panels->preview_handle("light:deck");
+    ASSERT_TRUE(deck);
+    ImVec2 place = *valve;
+    for (float far = .3f; courier_emitters(on).size() == 2 && far < 1.4f; far += .1f) {
+        window.panels->add_emitter();
+        place =
+            ImVec2(valve->x + (deck->x - valve->x) * far, valve->y + (deck->y - valve->y) * far);
+        window.click(place.x, place.y);
+    }
+    window.rest();
+    const auto put = courier_emitters(on);
+    ASSERT_EQ(put.size(), 3u) << window.panels->hint();
+    const auto id = put[2]["id"].get<std::string>();
+    EXPECT_EQ(window.panels->emitter_chosen(), id);
+    EXPECT_EQ(window.panels->light_chosen(), "");
+    const auto handle = window.panels->preview_handle("emitter:" + id);
+    ASSERT_TRUE(handle);
+    EXPECT_LT(std::hypot(handle->x - place.x, handle->y - place.y), 20);
+
+    // Turned by the end of its line: the way alone changes, and one undo turns it back.
+    const auto tip = window.panels->preview_handle("emitter_way:" + id);
+    ASSERT_TRUE(tip);
+    window.drag(*tip, ImVec2(tip->x + 40, tip->y - 30));
+    EXPECT_NE(courier_emitters(on)[2]["facing"], put[2]["facing"]);
+    EXPECT_EQ(courier_emitters(on)[2]["at"], put[2]["at"]);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(courier_emitters(on), put);
+
+    // Particles let go on the hull are given off there; a kind of bursts alone is refused.
+    look_for(window, "vapour");
+    window.drag(row_of(window, "particle:vapour"), place);
+    const auto brought = courier_emitters(on);
+    ASSERT_EQ(brought.size(), 4u) << window.panels->hint();
+    EXPECT_EQ(brought[3]["effect"], "vapour");
+    EXPECT_EQ(looks_now(on)["lamps"], light);
+}
+
+TEST(StudioParticleWindow, ParticlesLetGoOnABodysRowMakeAClipAndOthersSayWhereTheyGo) {
+    auto on = small_flying("studio_particles_drop");
+    panels_alone window(on, 1600, 1000);
+    window.panels->open_scene("fly_by");
+    settle(window);
+    const auto clips = window.panels->timeline_model()["clips"].size();
+    look_for(window, "vapour");
+    const auto from = row_of(window, "particle:vapour");
+    auto to = window.panels->playlist_place("camera", 3);
+    ASSERT_TRUE(to);
+    window.drag(from, ImVec2(to->x + 2, to->y));
+    EXPECT_EQ(window.panels->timeline_model()["clips"].size(), clips);
+    EXPECT_EQ(window.panels->hint(), studio::tr("assets.drop.on_emitter"));
+    to = window.panels->playlist_place("body:courier", 3);
+    ASSERT_TRUE(to);
+    window.drag(from, ImVec2(to->x + 2, to->y));
+    settle(window);
+    const json now = window.panels->timeline_model()["clips"];
+    ASSERT_EQ(now.size(), clips + 1) << window.panels->hint();
+    EXPECT_EQ(now.back()["kind"], "particles");
+    EXPECT_EQ(now.back()["emitter"], "valve");
+    EXPECT_EQ(now.back()["at"], 3);
+    // (Shown in the Inspector, it changes nothing by itself.)
+    settle(window);
+    EXPECT_EQ(window.panels->timeline_model()["clips"], now);
+}
+
+TEST(StudioParticleWindow, AnEmitterOfARoomIsMovedTurnedAndPutThere) {
+    auto on = lit(fresh("studio_emitters_room"));
+    panels_alone window(on, 1400, 900);
+    window.panels->open_room("berth", "seal");
+    settle(window);
+    auto* const room = window.panels->rooms();
+    ASSERT_NE(room, nullptr);
+    EXPECT_EQ(room->emitter_chosen(), "seal");
+    const auto emitters = [&] {
+        return nlohmann::json::parse(on.pack.read("rooms/berth.json").value().value())["emitters"];
+    };
+    const auto before = emitters();
+    EXPECT_FALSE(on.pack.unsaved()) << "looking changes nothing";
+    const auto at = room->emitter_place("seal"), way = room->emitter_place("seal", true);
+    ASSERT_TRUE(at && way);
+    window.drag(*at, ImVec2(at->x + 40, at->y - 30));
+    EXPECT_NE(emitters()[0]["at"], before[0]["at"]);
+    EXPECT_EQ(emitters()[0]["facing"], before[0]["facing"]);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(emitters(), before);
+    window.drag(*way, ImVec2(way->x + 60, way->y + 60));
+    EXPECT_NE(emitters()[0]["facing"], before[0]["facing"]);
+    EXPECT_EQ(emitters()[0]["at"], before[0]["at"]);
+
+    // One put by a click, and one brought from the Browser.
+    room->add_emitter();
+    window.click(at->x + 120, at->y - 60);
+    settle(window);
+    ASSERT_EQ(emitters().size(), 3u) << window.panels->hint();
+    EXPECT_EQ(room->emitter_chosen(), emitters()[2]["id"].get<std::string>());
+    look_for(window, "drip");
+    window.drag(row_of(window, "particle:drip"), ImVec2(at->x + 60, at->y - 90));
+    ASSERT_EQ(emitters().size(), 4u) << window.panels->hint();
+    EXPECT_EQ(emitters()[3]["effect"], "drip");
+}
+
+TEST(StudioParticleWindow, AKindIsShownWithItsSlidersAndACopyIsMadeOfIt) {
+    auto on = lit(fresh("studio_particles_kind"));
+    panels_alone window(on, 1280, 1000);
+    window.panels->open_scene("ashgate_hail");
+    settle(window);
+    for (const char* kind : {"wake", "vapour", "sparks", "wisp", "drip"}) {
+        window.panels->resources().choose("particle:" + std::string(kind));
+        settle(window);
+        EXPECT_EQ(window.panels->resources().chosen(), "particle:" + std::string(kind));
+        EXPECT_FALSE(on.pack.unsaved()) << kind << ": " << window.panels->hint();
+        EXPECT_EQ(cut_off(), "") << kind;
+        EXPECT_EQ(ImGui::FindWindowByName(studio::panel("inspector").c_str())->ScrollMax.x, 0)
+            << kind << " needs scrolling sideways";
+    }
+    press_button(window, studio::panel("inspector"), studio::tr("particles.copy").c_str(), "drip");
+    settle(window);
+    EXPECT_EQ(window.panels->resources().chosen(), "particle:drip_2") << window.panels->hint();
+    EXPECT_TRUE(window.panels->particles().kinds().contains("drip_2"));
+    window.panels->undo();
+    settle(window);
+    EXPECT_FALSE(window.panels->particles().kinds().contains("drip_2"));
+    EXPECT_FALSE(window.panels->resources().inspecting());
+}
+
+TEST(StudioParticleWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    // (With the machine's own card: the software one is not sure to draw every particle.)
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
+    auto gpu = starspeed::platform::open_gpu();
+    if (!gpu)
+        GTEST_SKIP() << gpu.error().message;
+    auto on = small_flying("studio_particles_stills");
+    ASSERT_TRUE(studio::run_command(on, "clip.add",
+                                    {{"scene", "fly_by"},
+                                     {"clip",
+                                      {{"at", 0},
+                                       {"kind", "particles"},
+                                       {"body", "courier"},
+                                       {"emitter", "valve"},
+                                       {"level", 100}}}}));
+    panels_alone window(on, 1600, 950, *gpu);
+    window.paint();
+    window.panels->resources().draw_at_once();
+    window.panels->open_scene("fly_by");
+    window.panels->seek(140);
+    window.panels->look_around(true);
+    window.panels->select_member("body:courier");
+    settle(window);
+    window.panels->choose_emitter("valve");
+    // (Its emitters are farther down the Inspector than is in sight.)
+    settle(window);
+    ImGui::SetScrollY(ImGui::FindWindowByName(studio::panel("inspector").c_str()), 1e6f);
+    window.save(out / "1_emitter_on_a_hull.png");
+    window.panels->select_member("clip:" +
+                                 window.panels->timeline_model()["clips"].back()["id"].dump());
+    window.save(out / "2_clip_on_the_playlist.png");
+    look_for(window, "particle:");
+    window.panels->resources().choose("particle:vapour");
+    window.save(out / "3_a_kind_and_its_sliders.png");
+    window.panels->resources().choose("particle:sparks");
+    window.rest(); // (a burst comes and goes: a moment with one in sight)
+    window.save(out / "4_a_kind_that_bursts.png");
+    window.panels->open_room("berth", "seal");
+    window.save(out / "5_emitter_in_a_room.png");
+}
+
+TEST(StudioParticleWindow, EveryKindIsDrawnMoving) {
+    auto on = lit(fresh("studio_particles_moving"));
+    const auto kinds = studio::particles_of(on.pack);
+    ASSERT_TRUE(kinds);
+    for (const auto& [name, kind] : *kinds) {
+        SCOPED_TRACE(name);
+        const studio::particle_show show(kind);
+        const auto lit_pixels = [](const starspeed::content::image& image) {
+            int count = 0;
+            for (std::size_t i = 0; i < image.pixels.size(); i += 4)
+                count += image.pixels[i] > 40 || image.pixels[i + 2] > 60;
+            return count;
+        };
+        const auto still = show.picture(-1, 128, 72);
+        EXPECT_GT(lit_pixels(still), 3);
+        EXPECT_EQ(still.width, 128);
+        EXPECT_EQ(still.height, 72);
+        EXPECT_EQ(still.pixels, show.picture(-1, 128, 72).pixels);
+        int most = 0;
+        std::set<std::vector<std::uint8_t>> pictures;
+        for (int tick = 1000; tick < 1800; tick += 10) {
+            const auto now = show.picture(tick, 128, 72);
+            most = std::max(most, lit_pixels(now));
+            pictures.insert(now.pixels);
+        }
+        EXPECT_GT(most, 3);
+        EXPECT_GT(pictures.size(), 5u);
+    }
+}
+
 TEST(StudioBrowser, WhatIsShownIsLeftByAClickInAnotherPanelAndDeleteTakesNothingUnseen) {
     auto on = flying(fresh("studio_browser_leave"));
     panels_alone window(on);
@@ -1537,7 +1802,10 @@ TEST(StudioBrowser, TheInspectorShowsEveryKindWithNothingCutOff) {
         const auto one = kind == "model"
                              ? std::ranges::find(list.all, "ships:tug", &studio::resource::name)
                              : std::ranges::find(list.all, kind, &studio::resource::kind);
-        ASSERT_NE(one, list.all.end()) << kind;
+        if (one == list.all.end()) {
+            EXPECT_EQ(kind, "particle") << "(this pack has none; see StudioParticleWindow)";
+            continue;
+        }
         window.panels->resources().choose(one->id());
         settle(window);
         EXPECT_EQ(window.panels->resources().chosen(), one->id());
@@ -1549,52 +1817,12 @@ TEST(StudioBrowser, TheInspectorShowsEveryKindWithNothingCutOff) {
     EXPECT_FALSE(on.pack.unsaved());
 }
 
-/// Presses the button `label` of the window `name`, within what is told apart by `inside`.
-void press_button(panels_alone& window, const std::string& name, const char* label,
-                  const char* inside = nullptr) {
-    auto* const at = ImGui::FindWindowByName(name.c_str());
-    ASSERT_NE(at, nullptr);
-    const ImGuiID seed = inside ? at->GetID(inside) : at->ID;
-    ImGui::ActivateItemByID(ImHashStr(label, 0, seed));
-    window.frame();
-    window.frame();
-}
-
 /// Frames until `done`, for no longer than a minute.
 template <typename Done> bool wait_for(panels_alone& window, Done&& done) {
     const auto until = std::chrono::steady_clock::now() + std::chrono::minutes(1);
     while (!done() && std::chrono::steady_clock::now() < until)
         window.frame();
     return done();
-}
-
-/// A copy of the example pack, with a timeline scene `fly_by` and two more with sounds.
-studio::studio_session small_flying(const std::string& name) {
-    const auto work = fresh(name);
-    fs::copy(source / "packs/examples/small-flight", work / "pack", fs::copy_options::recursive);
-    fs::create_directories(work / "pack/audio");
-    fs::copy_file(source / "games/long_ebb/audio/bay_doors.wav", work / "pack/audio/door.wav");
-    std::ofstream(work / "pack/audio/broken.wav") << "no sound";
-    std::ofstream(work / "pack/cues.json") << R"({"cues": {
-        "effect.door": {"sources": [{"recording": "audio/door.wav"}]},
-        "effect.other": {"sources": [{"recording": "audio/door.wav"}]},
-        "effect.broken": {"sources": [{"recording": "audio/broken.wav"}]}}})";
-    auto pack = studio::project::open(work / "pack", work / "state");
-    EXPECT_TRUE(pack) << pack.error().message;
-    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
-    for (const char* scene : {"fly_by", "fly_on"}) {
-        for (const auto& [command, args] :
-             {std::pair<const char*, json>{"timeline.new",
-                                           {{"scene", scene}, {"from", "ashgate_hail"}}},
-              {"clip.add",
-               {{"scene", scene},
-                {"clip", {{"kind", "sound"}, {"at", 1}, {"cue", "effect.door"}}}}},
-              {"save", json::object()}}) {
-            const auto done = studio::run_command(on, command, args);
-            EXPECT_TRUE(done) << command << ": " << done.error().message;
-        }
-    }
-    return on;
 }
 
 std::int64_t sound_clip(const json& timeline) {
@@ -2069,7 +2297,8 @@ TEST(StudioLayout, TheSunAndWorldsStayWhereTheyAreUntilUnlocked) {
     struct recorder final : studio::layout_bodies {
         std::vector<std::string>& moved;
         explicit recorder(std::vector<std::string>& into) : moved(into) {}
-        std::vector<studio::layout_body> get(const std::vector<studio::layout_body>&) const override {
+        std::vector<studio::layout_body>
+        get(const std::vector<studio::layout_body>&) const override {
             return {{"sys.world", {4000, 3000, 0}, 500}};
         }
         bool move(const std::string& encounter, const std::string& id,
