@@ -115,6 +115,12 @@ one; with the software painter the samples are shared among the processor's core
 [lighting](modding/experimental/lighting.md). As "auto", which a player who never chose has, it is Medium with a
 graphics card and Off without one. It is taken at the next picture.
 
+**Surface detail** (Settings, Display, Surface detail: On, Off; `[video] surface_detail = "auto"`, `"on"` or `"off"`;
+`--surface-detail`, over the settings). Offered in a pack game whose models have
+[textures](modding/experimental/textures.md): the patterns on their surfaces and the markings painted on them. As
+"auto", which a player who never chose has, it is On with a graphics card and Off without one. It is taken at the next
+picture.
+
 **The original games' cockpit at 60 Hz.** Their fight world moves 15 times a second: a frame every 4 ticks of the game's
 clock, which skips one tick in 7, so frames come 4, 5 and 5 ticks apart (57, 71 and 71 ms). Shown as they came, each
 frame stayed 3, 4 or 5 refreshes of a 60 Hz display, or 4, 4, 4, by the phase of the refreshes against the ticks alone,

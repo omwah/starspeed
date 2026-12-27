@@ -6,6 +6,11 @@
   {"id": "valve", "effect": "vapour", "at": [40, -60, 0], "facing": [1, -0.2, 0.3], "from_damage": 40}
 ]},
  "parts": {
-  "courier": {"hull": {"shine": 50}, "dark": {"shine": 25}},
+  "courier": {"hull": {"shine": 50, "texture": "plate"}, "dark": {"shine": 25, "texture": "plate"}},
+  "depot": {"all": {"texture": "plate", "size": 8}},
   "buoy": {"trim": {"shine": 60}}
-}}
+},
+ "marks": {"courier": [
+  {"texture": "chevron", "at": [1.6, 3.9, 0], "facing": "right", "size": [1.6, 1.6], "parts": ["hull"]},
+  {"texture": "chevron", "at": [-1.6, 3.9, 0], "facing": "left", "size": [1.6, 1.6], "turn": 180, "parts": ["hull"]}
+]}}

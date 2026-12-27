@@ -149,6 +149,7 @@ viewer, Settings and Quit game.
 | `--interpolation on\|off` | smooth motion: pictures in a window are drawn between the game's ticks, a pack game's fight moving evenly at the display's rate, about a frame late (`on`, the default), or each at its last tick (`off`); also `STARSPEED_INTERPOLATION`; overrides the settings |
 | `--antialias off\|4\|8` | the 3D scenes of a pack game drawn with their models' edges smoothed, by 4 or 8 samples a pixel, or not (`off`, the default); also `STARSPEED_ANTIALIAS`; overrides the settings; the flying views and the original games are never smoothed |
 | `--lights auto\|off\|medium\|high` | the lighting of a pack game that asks for it (`auto`, the default: `medium` with a graphics card, `off` without); overrides the settings |
+| `--surface-detail auto\|on\|off` | the patterns and markings on the models of a pack game that has them (`auto`, the default: `on` with a graphics card, `off` without; a picture made without a window has them unless told `off`); overrides the settings |
 | `--no-intro` | leave out the logos and the opening |
 | `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
 | `--approach` | with `--fight`: start before anyone has fired |
@@ -195,6 +196,8 @@ written by hand:
                            # it; only written when true
     lights = "auto"        # the lighting of a pack game that asks for it: "auto", "off", "medium" or "high";
                            # --lights overrides it; only written when not "auto"
+    surface_detail = "auto" # the patterns and markings on a pack game's models: "auto", "on" or "off";
+                           # --surface-detail overrides it; only written when not "auto"
     antialias = 0          # the 3D scenes of a pack game with their models' edges smoothed: 0 (off), 4 or 8
                            # samples a pixel; --antialias and STARSPEED_ANTIALIAS override it; only written
                            # when not 0 (Settings, Display, Scene anti-aliasing: in a window, of a game that

@@ -3,6 +3,7 @@
 #include "audio/cue_map.h"
 #include "audio/mt32_music.h"
 #include "content/content.h"
+#include "content/convert.h"
 #include "core/json_fault.h"
 #include "ext/mod_discovery.h"
 #include "ext/mod_manifest.h"
@@ -37,6 +38,8 @@
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_module.h"
 #include "games/wide/pack/withheld_screens.h"
+#include "games/wide/present/mesh_painter.h"
+#include "games/wide/present/surface_looks.h"
 #include "games/wide/room/room_base.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_particles.h"
@@ -58,10 +61,12 @@
 #include "games/wide/supply/ports_json.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
+#include "games/wide/supply/textures_json.h"
 #include "games/wide/supply/trade_refusals_json.h"
 #include "input/recording.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
+#include "render/pattern.h"
 #include "render/raster.h"
 #include "vfs/vfs.h"
 #include "wide/formats/png_read.h"
@@ -104,6 +109,8 @@ constexpr std::string_view lfs_first_line = "version https://git-lfs.github.com/
 
 /// The most any one file of a pack is read as text by the checks.
 constexpr std::uintmax_t largest_text = 64u * 1024u * 1024u;
+
+using texture_look_of = games::supply::texture_look;
 
 /// The text of `path`, none if it cannot be read.
 std::optional<std::string> read_text(const fs::path& path) {
@@ -154,6 +161,7 @@ public:
             check_lighting_format();
             check_own_light();
             check_model_looks();
+            check_textures();
             check_cues();
             check_front_end();
             check_save_dialog();
@@ -1105,6 +1113,408 @@ private:
         }
     }
 
+    /// The sets that have the model `name` (as `content/model_looks.json` names models), each with
+    /// the mesh's name.
+    std::vector<std::pair<std::string, std::string>> models_named(const std::string& name) {
+        std::vector<std::string> sets;
+        std::error_code missing;
+        for (const auto& entry : fs::directory_iterator(dir_ / "models", missing))
+            if (entry.path().extension() == ".json")
+                sets.push_back(entry.path().stem().string());
+        std::vector<std::pair<std::string, std::string>> out;
+        const auto colon = name.find(':');
+        const auto mesh = name.substr(colon == std::string::npos ? 0 : colon + 1);
+        for (const auto& set : sets)
+            if (colon == std::string::npos || set == name.substr(0, colon))
+                for (const auto& [entry, radius] : game_content().mesh_names(set))
+                    if (entry == mesh)
+                        out.emplace_back(set, mesh);
+        return out;
+    }
+
+    /// The textures of `textures/textures.json` are pictures that can be laid on models, and what
+    /// `content/model_looks.json` has models wear can be worn.
+    void check_textures() {
+        const std::string file(games::supply::textures_path);
+        games::supply::texture_list list;
+        const bool listed = files_.exists(file);
+        if (listed) {
+            const auto bytes = files_.read(file);
+            // (Of a wrong form: told where the pack's content is read.)
+            const auto read = bytes ? games::supply::read_textures_json(
+                                          std::string(bytes->begin(), bytes->end()), file)
+                                    : std::unexpected(bytes.error());
+            if (!read)
+                return;
+            list = *read;
+            need_textures_format(file);
+        }
+        std::map<std::string, std::shared_ptr<const render::pattern>> patterns;
+        std::size_t total = 0;
+        for (const auto& [name, entry] : list)
+            if (auto made = read_texture(file, name, entry)) {
+                for (const auto& level : made->levels)
+                    total += level.pixels.size();
+                patterns.emplace(name,
+                                 std::make_shared<const render::pattern>(std::move(*made)));
+            }
+        if (total > games::supply::most_texture_bytes)
+            add(file, "textures",
+                "The textures take " + std::to_string(total >> 20) +
+                    " MiB together with their smaller copies. A pack's may take 64 MiB. Make some "
+                    "of them smaller, for example 256 x 256 pixels in place of 512 x 512, which "
+                    "takes a quarter.");
+        for (const auto& path : in_folder("textures", ".png"))
+            if (const auto stem = fs::path(path).stem().string(); !list.contains(stem))
+                add_warning(path, "(file)",
+                            "The picture is not in " + file +
+                                ", so no model can wear it. List it there as '" + stem +
+                                "', or leave the file out of the pack.");
+        const std::string looks_file(games::supply::looks_path);
+        const auto bytes = files_.exists(looks_file)
+                               ? files_.read(looks_file)
+                               : core::result<core::byte_vector>(core::fail(
+                                     core::errc::not_found, "there are no looks"));
+        const auto looks = bytes ? games::supply::read_model_looks_json(
+                                       std::string(bytes->begin(), bytes->end()), looks_file)
+                                 : std::unexpected(bytes.error());
+        if (!looks)
+            return;
+        std::set<std::string> models, worn;
+        for (const auto& [name, parts] : looks->parts)
+            for (const auto& [part, look] : parts)
+                if (look.texture) {
+                    models.insert(name);
+                    worn.insert(look.texture->texture);
+                }
+        for (const auto& [name, areas] : looks->areas) {
+            models.insert(name);
+            for (const auto& area : areas)
+                worn.insert(area.look.texture);
+        }
+        for (const auto& [name, marks] : looks->marks) {
+            models.insert(name);
+            for (const auto& mark : marks)
+                worn.insert(mark.texture);
+        }
+        if (!models.empty() && !listed)
+            need_textures_format(looks_file + " with textures");
+        for (const auto& name : models)
+            check_dress(looks_file, name, *looks, list, patterns);
+        for (const auto& [name, entry] : list)
+            if (!worn.contains(name))
+                add_warning(file, "'" + name + "'",
+                            "No model wears this texture. Name it in " + looks_file +
+                                ", or leave it out of the pack.");
+    }
+
+    /// A pack that has textures says the format that brought them.
+    void need_textures_format(const std::string& what) {
+        if (manifest_ && manifest_->format < gp::textures_format)
+            add(std::string(gp::manifest_file), "format",
+                "This pack has " + what + ", which needs pack format " +
+                    std::to_string(gp::textures_format) +
+                    ", but game.toml asks for an earlier format or for none. Set format = " +
+                    std::to_string(gp::textures_format) +
+                    ", so that an earlier starspeed says that it needs a newer one.");
+    }
+
+    /// The texture `name` of the list `file`, if its picture can be used; what is wrong with it,
+    /// and what will not look right, is told.
+    std::optional<render::pattern> read_texture(const std::string& file, const std::string& name,
+                                                const games::supply::texture_entry& entry) {
+        const auto path = games::supply::texture_picture(name);
+        if (lfs_.contains(vfs::normalise_path(path)))
+            return std::nullopt;
+        if (!files_.exists(path)) {
+            add(file, "'" + name + "'",
+                "The texture's picture " + path + " is not in the pack. Add the file, or take '" +
+                    name + "' out of the list.");
+            return std::nullopt;
+        }
+        const auto bytes = files_.read(path);
+        const auto image = bytes ? formats::decode_png(*bytes) : std::unexpected(bytes.error());
+        const auto rgba = image ? games::supply::texture_pixels(*image) : std::unexpected(image.error());
+        if (!rgba) {
+            add(path, "(file)", rgba.error().message);
+            return std::nullopt;
+        }
+        auto made = render::make_pattern(*rgba, entry.kind);
+        if (!made) {
+            add(path, "(file)", "The texture cannot be used: " + made.error().message + ".");
+            return std::nullopt;
+        }
+        if (entry.kind == render::pattern::kind::detail) {
+            if (render::has_colour(*rgba))
+                add(path, "(file)",
+                    "The texture is of the kind \"detail\", which is made of greys, and the "
+                    "picture has colours. Make it grey (red, green and blue the same in each "
+                    "pixel), or give it the kind \"colour\".");
+            if (const double off = render::grey_balance(*rgba);
+                std::abs(off) > render::grey_balance_most)
+                add(path, "(file)",
+                    "The greys of the picture are " + std::to_string(std::lround(off + 128)) +
+                        " on the whole. A texture of the kind \"detail\" changes nothing where it "
+                        "is 128, so its mean must be near that, from 104 to 152. Make the "
+                        "picture " +
+                        (off > 0 ? "darker." : "lighter."));
+        }
+        if (entry.kind != render::pattern::kind::mark && !made->round && !joins(*rgba))
+            add_warning(path, "(file)",
+                        "The picture's opposite edges do not join, so a line will show at each "
+                        "repeat. Draw it so that it goes on from its right edge to its left one, "
+                        "and from its bottom to its top.");
+        return std::move(*made);
+    }
+
+    /// Whether a picture's opposite edges differ no more than its neighbouring rows and columns
+    /// do (by some room).
+    static bool joins(const content::image& rgba) {
+        const auto differ = [&](int x0, int y0, int x1, int y1) {
+            const auto at = [&](int x, int y) {
+                return rgba.pixels.data() + (static_cast<std::size_t>(y) *
+                                                 static_cast<std::size_t>(rgba.width) +
+                                             static_cast<std::size_t>(x)) *
+                                                4;
+            };
+            double sum = 0;
+            for (int ch = 0; ch < 3; ++ch)
+                sum += std::abs(int{at(x0, y0)[ch]} - int{at(x1, y1)[ch]});
+            return sum / 3;
+        };
+        const int w = rgba.width, h = rgba.height;
+        // (The greatest mean step from any column to the next, and from any row to the next.)
+        double columns = 0, rows = 0, side = 0, ends = 0;
+        for (int x = 0; x < w; ++x) {
+            double sum = 0;
+            for (int y = 0; y < h; ++y)
+                sum += differ(x, y, (x + 1) % w, y);
+            (x + 1 < w ? columns : side) = x + 1 < w ? std::max(columns, sum / h) : sum / h;
+        }
+        for (int y = 0; y < h; ++y) {
+            double sum = 0;
+            for (int x = 0; x < w; ++x)
+                sum += differ(x, y, x, (y + 1) % h);
+            (y + 1 < h ? rows : ends) = y + 1 < h ? std::max(rows, sum / w) : sum / w;
+        }
+        return side <= columns * 1.5 + 4 && ends <= rows * 1.5 + 4;
+    }
+
+    /// What `looks` has the model `name` wear can be worn by it.
+    void check_dress(const std::string& file, const std::string& name,
+                     const games::supply::model_looks& looks,
+                     const games::supply::texture_list& list,
+                     const std::map<std::string, std::shared_ptr<const render::pattern>>& patterns) {
+        using games::supply::texture_look;
+        using kind = render::pattern::kind;
+        games::present::model_dress dress;
+        if (const auto at = looks.parts.find(name); at != looks.parts.end())
+            for (const auto& [part, look] : at->second)
+                if (look.texture)
+                    dress.parts.emplace(part, *look.texture);
+        if (const auto at = looks.areas.find(name); at != looks.areas.end())
+            dress.areas = at->second;
+        if (const auto at = looks.marks.find(name); at != looks.marks.end())
+            dress.marks = at->second;
+        const auto has_texture = [&](const std::string& key, const std::string& whose,
+                                     const std::string& texture) {
+            if (list.contains(texture))
+                return true;
+            std::string names;
+            for (const auto& [known, entry] : list)
+                names += (names.empty() ? "" : ", ") + known;
+            add(file, key,
+                whose + "there is no texture '" + texture + "' in " +
+                    std::string(games::supply::textures_path) + ". It has: " +
+                    (names.empty() ? "none" : names) + ".");
+            return false;
+        };
+        const auto laid = [&](const std::string& key, const std::string& whose,
+                              const texture_look& look) {
+            if (look.texture.empty() || !has_texture(key, whose, look.texture))
+                return;
+            if (list.at(look.texture).kind == kind::mark) {
+                add(file, key,
+                    whose + "the texture '" + look.texture +
+                        "' is of the kind \"mark\", which is laid once at a place. Put it in "
+                        "'marks', or name one of the kind \"detail\" or \"colour\" here.");
+                return;
+            }
+            const auto at = patterns.find(look.texture);
+            if (at == patterns.end() || !look.lay)
+                return;
+            const bool round = *look.lay == texture_look::way::round ||
+                               *look.lay == texture_look::way::sun;
+            if (round != at->second->round)
+                add(file, key,
+                    whose + "the texture '" + look.texture + "' " +
+                        (round ? "is one square picture, and the 'lay' \"round\" or \"sun\" "
+                                 "needs six squares one under another, for example 256 x 1536 "
+                                 "pixels."
+                               : "is six squares one under another, for a round body. Give it "
+                                 "the 'lay' \"round\" or \"sun\", or leave 'lay' out."));
+        };
+        const std::string whose = "'" + name + "': ";
+        for (const auto& [part, look] : dress.parts)
+            laid("parts", whose + "the part '" + part + "': ", look);
+        for (std::size_t n = 0; n < dress.areas.size(); ++n)
+            laid("areas", whose + "entry " + std::to_string(n + 1) + ": ", dress.areas[n].look);
+        for (std::size_t n = 0; n < dress.marks.size(); ++n) {
+            const auto of = whose + "entry " + std::to_string(n + 1) + ": ";
+            const auto& texture = dress.marks[n].texture;
+            if (has_texture("marks", of, texture) && list.at(texture).kind != kind::mark)
+                add(file, "marks",
+                    of + "the texture '" + texture +
+                        "' is not of the kind \"mark\". Name one that is, or give it that kind in " +
+                        std::string(games::supply::textures_path) + ".");
+        }
+        const auto found = models_named(name);
+        if (found.empty()) {
+            add(file, "textures",
+                "'" + name +
+                    "' is not the name of a model the game has. Name a mesh of one of its sets, "
+                    "for example tug or ships:tug.");
+            return;
+        }
+        for (const auto& [set, mesh] : found)
+            check_worn(file, name, set, mesh, dress, list, patterns);
+    }
+
+    /// The same on the mesh `mesh` of the set `set`: each part and area is one of its own, each
+    /// marking falls on something, and no pattern repeats so often that it is only noise.
+    void check_worn(const std::string& file, const std::string& name, const std::string& set,
+                    const std::string& mesh, const games::present::model_dress& dress,
+                    const games::supply::texture_list& list,
+                    const std::map<std::string, std::shared_ptr<const render::pattern>>& patterns) {
+        const auto meshes = game_content().meshes(set);
+        if (!meshes || !*meshes)
+            return;
+        const auto at = std::ranges::find((*meshes)->models, mesh,
+                                          &games::supply::mesh_model_entry::name);
+        if (at == (*meshes)->models.end())
+            return;
+        const std::string whose = "'" + name + "': ";
+        const bool ball = is_ball(set, mesh);
+        if (ball) {
+            if (!dress.marks.empty() || !dress.areas.empty())
+                add(file, dress.marks.empty() ? "areas" : "marks",
+                    whose + set + ":" + mesh +
+                        " is drawn as a smooth ball, which can wear no markings or areas, only one "
+                        "round texture on the part 'all'.");
+            for (const auto& [part, look] : dress.parts) {
+                const auto pattern = patterns.find(look.texture);
+                if (part != games::supply::all_parts ||
+                    (pattern != patterns.end() && !pattern->second->round))
+                    add(file, "parts",
+                        whose + set + ":" + mesh +
+                            " is drawn as a smooth ball. Give it a texture of six squares on the "
+                            "part 'all', for example {\"all\": {\"texture\": \"cloud_round\"}}.");
+            }
+            return;
+        }
+        std::set<std::string> lit, lamps;
+        std::array<float, 3> lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+        for (const auto& part : at->model.meshes) {
+            const bool lamp = std::ranges::any_of(part.emissive, [](float c) { return c > 0; });
+            (lamp ? lamps : lit).insert(part.material);
+            for (const auto& p : part.positions)
+                for (std::size_t k = 0; k < 3; ++k)
+                    lo[k] = std::min(lo[k], p[k]), hi[k] = std::max(hi[k], p[k]);
+        }
+        std::string names;
+        for (const auto& material : lit)
+            names += (names.empty() ? "" : ", ") + material;
+        const auto part_known = [&](const std::string& key, const std::string& of,
+                                    const std::string& part) {
+            if (part == games::supply::all_parts || lit.contains(part))
+                return;
+            add(file, key,
+                of + (lamps.contains(part)
+                          ? "the part '" + part + "' is a lamp, which wears no texture."
+                          : "the model has no part '" + part + "'.") +
+                    " The parts of " + set + ":" + mesh + " that can wear one are: " +
+                    (names.empty() ? "none" : names) + ".");
+        };
+        const float length = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
+        const auto big_enough = [&](const std::string& key, const std::string& of,
+                                    const texture_look_of& look) {
+            const auto entry = list.find(look.texture);
+            const auto pattern = patterns.find(look.texture);
+            if (entry == list.end() || pattern == patterns.end() || pattern->second->round ||
+                look.lay == texture_look_of::way::file)
+                return;
+            const float size = look.size.value_or(entry->second.size);
+            if (size * 200 < length)
+                add_warning(file, key,
+                            of + "one repeat of '" + look.texture + "' covers " + short_of(size) +
+                                " units of a model " + short_of(length) +
+                                " units long, so it is repeated so often that it will look like "
+                                "noise or not show. Give a greater 'size', for example " +
+                                short_of(length / 16) + ".");
+        };
+        for (const auto& [part, look] : dress.parts) {
+            const auto of = whose + "the part '" + part + "': ";
+            if (!look.texture.empty() || !lamps.contains(part))
+                part_known("parts", of, part);
+            big_enough("parts", of, look);
+        }
+        for (std::size_t n = 0; n < dress.areas.size(); ++n) {
+            const auto of = whose + "entry " + std::to_string(n + 1) + ": ";
+            part_known("areas", of, dress.areas[n].part);
+            big_enough("areas", of, dress.areas[n].look);
+        }
+        for (std::size_t n = 0; n < dress.marks.size(); ++n)
+            for (const auto& part : dress.marks[n].parts)
+                part_known("marks", whose + "entry " + std::to_string(n + 1) + ": ", part);
+        // (Dressed as the game dresses it, in the units of its file.)
+        auto model = games::present::make_mesh_model(at->model, 1.0f);
+        const auto done = games::present::dress_model(
+            model, dress, 1.0f, [&](const std::string& texture) {
+                const auto one = patterns.find(texture);
+                return one == patterns.end()
+                           ? games::present::found_texture{}
+                           : games::present::found_texture{one->second, list.at(texture).size};
+            });
+        for (std::size_t n = 0; n < done.marked.size(); ++n)
+            if (!done.marked[n] && patterns.contains(dress.marks[n].texture) &&
+                list.at(dress.marks[n].texture).kind == render::pattern::kind::mark)
+                add(file, "marks",
+                    whose + "entry " + std::to_string(n + 1) + ": the marking '" +
+                        dress.marks[n].texture + "' falls on no face of " + set + ":" + mesh +
+                        ". Its 'at' must be on the surface, or nearer to it than the marking's "
+                        "longer side, and 'facing' the way that surface looks. The model reaches "
+                        "from [" +
+                        short_of(-hi[0]) + ", " + short_of(lo[2]) + ", " + short_of(lo[1]) +
+                        "] to [" + short_of(-lo[0]) + ", " + short_of(hi[2]) + ", " +
+                        short_of(hi[1]) + "] (right, ahead, up).");
+        for (std::size_t n = 0; n < done.areas.size(); ++n)
+            if (!done.areas[n])
+                add_warning(file, "areas",
+                            whose + "entry " + std::to_string(n + 1) +
+                                ": no face of the part has its middle in this box, so the area "
+                                "changes nothing. Move or widen the box from 'min' to 'max'.");
+    }
+
+    /// Whether the mesh `mesh` of `models/<set>.json` is painted from a picture as a ball.
+    bool is_ball(const std::string& set, const std::string& mesh) {
+        const std::string path = "models/" + set + ".json";
+        const auto text = files_.read(path);
+        if (!text)
+            return false;
+        const auto list = games::supply::read_mesh_list_json(
+            std::string(text->begin(), text->end()), path);
+        return list && std::ranges::any_of(list->entries, [&](const auto& entry) {
+                   return entry.name == mesh && !entry.ball.empty();
+               });
+    }
+
+    /// A number in few words: two places, no more than are needed.
+    static std::string short_of(float v) {
+        std::ostringstream out;
+        out << std::round(v * 100) / 100;
+        return out.str();
+    }
+
     /// The models `content/model_looks.json` names are models of the game's, and the parts it has
     /// shine are parts of theirs that are lit.
     void check_model_looks() {
@@ -1119,24 +1529,7 @@ private:
             std::string(bytes->begin(), bytes->end()), file);
         if (!looks)
             return;
-        const auto& c = game_content();
-        std::vector<std::string> sets;
-        std::error_code missing;
-        for (const auto& entry : fs::directory_iterator(dir_ / "models", missing))
-            if (entry.path().extension() == ".json")
-                sets.push_back(entry.path().stem().string());
-        // The sets that have the model `name`, each with the mesh's name.
-        const auto having = [&](const std::string& name) {
-            std::vector<std::pair<std::string, std::string>> out;
-            const auto colon = name.find(':');
-            const auto mesh = name.substr(colon == std::string::npos ? 0 : colon + 1);
-            for (const auto& set : sets)
-                if (colon == std::string::npos || set == name.substr(0, colon))
-                    for (const auto& [entry, radius] : c.mesh_names(set))
-                        if (entry == mesh)
-                            out.emplace_back(set, mesh);
-            return out;
-        };
+        const auto having = [this](const std::string& name) { return models_named(name); };
         const auto unknown = [&](const char* key, const std::string& name) {
             add(file, key,
                 "'" + name +
@@ -1214,7 +1607,8 @@ private:
         if (found.empty())
             return;
         for (const auto& [part, look] : parts) {
-            if (lit.contains(part))
+            // (What it says of a texture is judged by `check_textures`.)
+            if (lit.contains(part) || (look.texture && look.shine == 0))
                 continue;
             if (!lamps.contains(part))
                 add(file, "parts",

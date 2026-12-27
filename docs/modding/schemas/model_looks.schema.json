@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "content/model_looks.json",
-  "description": "What a pack adds to its models without changing them: lamps, parts that shine, and emitters of particles. They are drawn in 3D scenes of a pack with content/lighting.json.",
+  "description": "What a pack adds to its models without changing them: lamps, parts that shine, emitters of particles, textures and markings. The first three are drawn in 3D scenes of a pack with content/lighting.json; textures and markings (which need format = 9 in game.toml) wherever the models are.",
   "type": "object",
   "additionalProperties": false,
   "minProperties": 1,
   "properties": {
     "parts": {
-      "description": "How parts of models look. By a model's name (as for lamps), then by a part's: the name of one of the model's materials.",
+      "description": "How parts of models look. By a model's name (as for lamps), then by a part's: the name of one of the model's materials, or, for a texture, all: every part that is not named itself and is not a lamp.",
       "type": "object",
       "additionalProperties": {
         "type": "object",
@@ -15,12 +15,69 @@
         "additionalProperties": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["shine"],
+          "anyOf": [{"required": ["shine"]}, {"required": ["texture"]}],
+          "dependentRequired": {"size": ["texture"], "strength": ["texture"], "turn": ["texture"], "shift": ["texture"], "lay": ["texture"]},
           "properties": {
+            "texture": {"description": "The name of a texture in textures/textures.json, of the kind detail or colour; null leaves the part bare.", "type": ["string", "null"], "pattern": "^[a-z0-9_-]{1,64}$"},
+            "size": {"description": "How much of the model one repeat covers, in the units of the model's file (the texture's own size if absent).", "type": "number", "minimum": 0.0001, "maximum": 1000000},
+            "strength": {"description": "How far a detail texture may change the colour, per cent: of the brightness of a plain colour (15 if absent), or of the way to the next colour of a colour run (50 if absent).", "type": "integer", "minimum": 0, "maximum": 100},
+            "turn": {"description": "Degrees the texture is turned on the face.", "type": "number", "minimum": -360, "maximum": 360},
+            "shift": {"description": "Repeats the texture is moved along and across the face.", "type": "array", "items": {"type": "number", "minimum": -1000, "maximum": 1000}, "minItems": 2, "maxItems": 2},
+            "lay": {"description": "faces: on each flat face (the usual way); round: by the direction from the middle, for a world (a texture of six squares); sun: the same for a body that gives light; file: where the model's file says.", "enum": ["faces", "round", "sun", "file"]},
             "shine": {"description": "How much the part catches the light of the sun and of lamps, in hard glints: 0 (dull, as without the key) to 100. The more it shines, the brighter and the smaller the glint.", "type": "integer", "minimum": 0, "maximum": 100}
           }
         }
       }
+    },
+    "marks": {
+      "description": "Markings painted on models, each laid once. By a model's name (as for lamps), then a list. Where two lie over each other the first is drawn.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["texture", "at", "facing", "size"],
+          "properties": {
+            "texture": {"description": "The name of a texture of the kind mark.", "type": "string", "pattern": "^[a-z0-9_-]{1,64}$"},
+            "at": {"description": "The middle of the marking on the model, in the units of its file: right, ahead, up.", "type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 3, "maxItems": 3},
+            "facing": {"description": "The way the marking looks: a name, or right, ahead, up (not all zero). It falls on the faces turned to within 60 degrees of that way, near its place.", "oneOf": [{"enum": ["left", "right", "up", "down", "ahead", "astern"]}, {"type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 3, "maxItems": 3}]},
+            "size": {"description": "Its width and height, in the units of the model's file.", "type": "array", "items": {"type": "number", "minimum": 0.0001, "maximum": 1000000}, "minItems": 2, "maxItems": 2},
+            "turn": {"description": "Degrees it is turned, clockwise as it is looked at.", "type": "number", "minimum": -360, "maximum": 360},
+            "parts": {"description": "The parts it may fall on, by the names of the model's materials (every part but lamps, if absent).", "type": "array", "items": {"type": "string"}, "minItems": 1}
+          }
+        }
+      }
+    },
+    "areas": {
+      "description": "Pieces of parts that look otherwise than the rest of their part: the faces whose middles are in a box. By a model's name (as for lamps), then a list; the first box a face is in counts.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["part", "min", "max", "texture"],
+          "properties": {
+            "part": {"description": "The name of the part's material, or all.", "type": "string", "minLength": 1},
+            "min": {"description": "The box's least corner, in the units of the model's file: right, ahead, up.", "type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 3, "maxItems": 3},
+            "max": {"description": "Its greatest corner.", "type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 3, "maxItems": 3},
+            "texture": {"description": "The name of a texture in textures/textures.json, of the kind detail or colour; null leaves the part bare.", "type": ["string", "null"], "pattern": "^[a-z0-9_-]{1,64}$"},
+            "size": {"description": "How much of the model one repeat covers, in the units of the model's file (the texture's own size if absent).", "type": "number", "minimum": 0.0001, "maximum": 1000000},
+            "strength": {"description": "How far a detail texture may change the colour, per cent: of the brightness of a plain colour (15 if absent), or of the way to the next colour of a colour run (50 if absent).", "type": "integer", "minimum": 0, "maximum": 100},
+            "turn": {"description": "Degrees the texture is turned on the face.", "type": "number", "minimum": -360, "maximum": 360},
+            "shift": {"description": "Repeats the texture is moved along and across the face.", "type": "array", "items": {"type": "number", "minimum": -1000, "maximum": 1000}, "minItems": 2, "maxItems": 2},
+            "lay": {"description": "faces: on each flat face (the usual way); round: by the direction from the middle, for a world (a texture of six squares); sun: the same for a body that gives light; file: where the model's file says.", "enum": ["faces", "round", "sun", "file"]}
+          }
+        }
+      }
+    },
+    "same_as": {
+      "description": "Models that wear the textures, markings and areas of another: the model's name, then the other's. What a model has of its own in this file stays.",
+      "type": "object",
+      "additionalProperties": {"type": "string", "minLength": 1}
     },
     "emitters": {
       "description": "Where on models particles leave from. By a model's name (as for lamps), then a list.",

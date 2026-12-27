@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "e1c312c5568b636ad48d21c0106309d51bbdc5e3395164141b45a725e04138ec"
+sha256 = "c98b5cda2d7711b8661c47519dba6f0f8b181dd8aa9832ca6875c452ba158fe9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -63,7 +63,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/model_looks.json"
 generator = "hand-written"
-sha256 = "587991f3aee4a9689c699d74796aa330987f5e3865ffcd35916bafd0fc464057"
+sha256 = "7651ff790e786a52b043d4b8d432b0cf5309c34ab29a35d7655758962d74eb00"
 licence = "CC0-1.0"
 
 [[file]]
@@ -138,7 +138,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "9ac1496b71ea13a3d3d7a17054980efc489d0441aac4cdcfe6b6f4b969ea1a60"
+sha256 = "217e717e7cf5726fa0068f658d084f6b7b70a339639e09d77837312ec069dd16"
 licence = "CC0-1.0"
 
 [[file]]
@@ -503,6 +503,26 @@ sha256 = "2cb8c3df6483edbf64f6354a015a6a2784ee9e78642ceb56428b59b70646f408"
 licence = "CC0-1.0"
 
 [[file]]
+path = "textures/chevron.png"
+generator = "tools/textures.py"
+command = "python3 tools/textures.py"
+sha256 = "20085d46d812b510d767dc329fbebb1f6429715fe95850643ee40e5f17bd893b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/plate.png"
+generator = "tools/textures.py"
+command = "python3 tools/textures.py"
+sha256 = "5094896df0f2694ec77219573c988ccba80b0291c1ddd84594805cd98631a2ef"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/textures.json"
+generator = "hand-written"
+sha256 = "3cea817810b6544f4826f152d30dad732f509a3c67438fa6bd93d37e9b196e42"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/aseio.py"
 generator = "hand-written"
 sha256 = "8e3df51d40b0ac6b8a7520e188131b8a1cd6fce1c4d725b940931d832a78dd1d"
@@ -529,7 +549,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "2cc71721a0fc678abce44161c2bc63be7055a90745d3fcd34b1dc27c73b3da56"
+sha256 = "01d3e41dd9f10526189babff2dfdcade84380a3718a8c8716ac99117d2368d93"
 licence = "CC0-1.0"
 
 [[file]]
@@ -580,6 +600,12 @@ licence = "CC0-1.0"
 path = "tools/sprites.py"
 generator = "hand-written"
 sha256 = "7625ac5ffa1cad3e2bdf9db6589432bd18952e3a8a65d6ae438c99461c44d017"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/textures.py"
+generator = "hand-written"
+sha256 = "016c7b52428fac8d80bf7eef6e74936d2ef7bb826e0d7becc6afba7792502381"
 licence = "CC0-1.0"
 
 [[file]]

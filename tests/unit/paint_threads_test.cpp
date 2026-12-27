@@ -2,6 +2,8 @@
 /// byte for byte, however many there are. And the sharing itself (`core::share_work`).
 
 #include "core/work_pool.h"
+#include "games/wide/present/surface_looks.h"
+#include "render/pattern.h"
 #include "unit/mesh_scenes.h"
 
 #include <array>
@@ -9,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <memory>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -109,7 +112,8 @@ std::vector<std::uint8_t> painted(const scene& s, int samples, bool shaded) {
     view.shaded = shaded;
     std::size_t at = 0;
     auto painter = present::make_software_painter(
-        [&](const present::model_ref&) { return &s.models[at]; });
+        [&](const present::model_ref&) { return &s.models[at]; },
+        std::make_shared<const present::surface_detail>(present::surface_detail::on));
     rgba_canvas canvas(320, 200, 2);
     auto target = canvas.target();
     render::mesh_layer layer;
@@ -155,6 +159,58 @@ TEST(paint_threads, any_number_of_threads_paints_the_picture_one_thread_paints) 
                         << n << " threads, " << samples << " samples, shaded " << shaded;
             }
         }
+}
+
+/// The scene with a pattern on every model but the lamps, and a marking on the last.
+scene dressed(scene s) {
+    std::mt19937 random(5);
+    const auto pattern = [&](int faces, render::pattern::kind what) {
+        content::image rgba;
+        rgba.width = 32, rgba.height = 32 * faces;
+        rgba.format = content::pixel_format::rgba8;
+        for (int i = 0; i < rgba.width * rgba.height; ++i) {
+            const auto v = static_cast<std::uint8_t>(random() % 200 + 28);
+            const auto alpha = static_cast<std::uint8_t>(random() % 256);
+            rgba.pixels.insert(rgba.pixels.end(), {v, v, v, alpha});
+        }
+        return std::make_shared<const render::pattern>(*render::make_pattern(rgba, what));
+    };
+    using kind = render::pattern::kind;
+    const auto flat = pattern(1, kind::detail), round = pattern(6, kind::detail),
+               mark = pattern(1, kind::mark);
+    present::model_dress dress;
+    games::supply::texture_look look;
+    look.texture = "pattern", look.strength = 60;
+    dress.parts.emplace(games::supply::all_parts, look);
+    for (std::size_t n = 0; n < s.models.size(); ++n) {
+        const bool ball = s.models[n].ball.has_value();
+        dress.marks.clear();
+        if (n + 1 == s.models.size())
+            dress.marks.push_back({"mark", {0, 0, 0}, {0, -1, 0}, {2, 2}, 20, {}});
+        present::dress_model(s.models[n], dress, 1, [&](const std::string& name) {
+            return present::found_texture{name == "mark" ? mark : ball ? round : flat, 40};
+        });
+    }
+    return s;
+}
+
+TEST(paint_threads, patterns_and_markings_are_the_same_on_any_number_of_threads) {
+    const auto plain = crowded();
+    const auto s = dressed(plain);
+    for (const int samples : {0, 4}) {
+        std::vector<std::uint8_t> one;
+        {
+            const thread_count threads(1);
+            one = painted(s, samples, true);
+            EXPECT_GT(differing(one, painted(plain, samples, true)), one.size() / 20)
+                << "the patterns are drawn";
+        }
+        for (const int n : {2, 5, 16, 33}) {
+            const thread_count threads(n);
+            EXPECT_EQ(differing(one, painted(s, samples, true)), 0u)
+                << n << " threads, " << samples << " samples";
+        }
+    }
 }
 
 TEST(paint_threads, a_small_picture_is_the_same_with_threads_too) {

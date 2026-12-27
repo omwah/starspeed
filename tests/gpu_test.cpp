@@ -6,6 +6,8 @@
 // `windows` driver (it has no headless surface).
 #include "platform/gpu.h"
 #include "platform/sdl_platform.h"
+#include "games/wide/present/surface_looks.h"
+#include "render/pattern.h"
 #include "unit/mesh_scenes.h"
 
 #include <SDL3/SDL.h>
@@ -1087,4 +1089,161 @@ TEST_F(gpu, a_far_body_and_a_far_sides_lamp_are_hidden_as_in_software) {
     EXPECT_GT((of[{0, 255, 0, 255}]), 50);
     EXPECT_GT((of[{0, 0, 255, 255}]), 50);
     EXPECT_EQ((of[{255, 255, 0, 255}]), 0);
+}
+
+namespace {
+
+/// A pattern of 64 pixels a side, `faces` squares, of soft waves; or, as a marking, a red square
+/// with a clear border.
+std::shared_ptr<const render::pattern> waves(render::pattern::kind what, int faces = 1) {
+    content::image rgba;
+    rgba.width = 64, rgba.height = 64 * faces;
+    rgba.format = content::pixel_format::rgba8;
+    for (int y = 0; y < rgba.height; ++y)
+        for (int x = 0; x < rgba.width; ++x) {
+            if (what == render::pattern::kind::mark) {
+                const bool in = x >= 8 && x < 56 && y >= 8 && y < 56;
+                rgba.pixels.insert(rgba.pixels.end(), {255, 0, 0, std::uint8_t(in ? 255 : 0)});
+                continue;
+            }
+            const double wave = std::sin(x * 6.2831853 / 32) * std::cos(y * 6.2831853 / 32);
+            const auto v = static_cast<std::uint8_t>(128 + 100 * wave);
+            rgba.pixels.insert(rgba.pixels.end(), {v, v, v, 255});
+        }
+    auto made = render::make_pattern(rgba, what);
+    EXPECT_TRUE(made) << made.error().message;
+    return std::make_shared<const render::pattern>(std::move(*made));
+}
+
+/// `model` with the pattern all over it, `size` units a repeat, and a marking on its near side.
+present::mesh_model dressed(present::mesh_model model, float size, int strength, bool marked) {
+    const bool ball = model.ball.has_value();
+    present::model_dress dress;
+    games::supply::texture_look look;
+    look.texture = "waves", look.strength = strength;
+    dress.parts.emplace(games::supply::all_parts, look);
+    if (marked)
+        dress.marks.push_back({"mark", {0, 0, 0}, {0, -1, 0}, {40, 40}, 0, {}});
+    using kind = render::pattern::kind;
+    const auto pattern = waves(kind::detail, ball ? 6 : 1), mark = waves(kind::mark);
+    present::dress_model(model, dress, 1, [&](const std::string& name) {
+        return present::found_texture{name == "mark" ? mark : pattern, size};
+    });
+    return model;
+}
+
+/// How far two pictures lie apart: the mean and the most of a channel over what is drawn in both.
+std::pair<double, int> apart(const rgba_canvas& a, const rgba_canvas& b) {
+    double sum = 0;
+    int most = 0, n = 0;
+    for (int y = 0; y < a.height; ++y)
+        for (int x = 0; x < a.width; ++x)
+            if (a.drawn(x, y) && b.drawn(x, y))
+                for (std::size_t ch = 0; ch < 3; ++ch) {
+                    const int d = std::abs(int{a.at(x, y)[ch]} - int{b.at(x, y)[ch]});
+                    sum += d, most = std::max(most, d), ++n;
+                }
+    return {n ? sum / n : 0, most};
+}
+
+} // namespace
+
+TEST_F(gpu, draws_patterns_and_markings_as_the_software_painter_does) {
+    auto view = test::straight_view(160, 100);
+    view.shaded = true;
+    view.light = {300, 200, 1000};
+    auto plain = test::square(60, {0.5f, 0.6f, 0.4f, 1});
+    for (auto& p : plain.parts[0].points)
+        p.nz = 1;
+    auto stepped = plain;
+    stepped.parts[0].run = {{10, 10, 30}, {60, 40, 30}, {120, 90, 70}, {200, 180, 160}};
+    const auto ball = present::make_ball_model(test::face_picture(64), 60);
+    ASSERT_TRUE(ball) << ball.error().message;
+    const std::vector<const present::mesh_model*> models{&plain, &stepped, &*ball};
+    for (const auto* model : models) {
+        SCOPED_TRACE(model == &plain ? "plain" : model == &stepped ? "run" : "ball");
+        const auto worn = dressed(*model, 40, 60, !model->ball);
+        const auto choice =
+            std::make_shared<const present::surface_detail>(present::surface_detail::on);
+        const auto draw = [&](const present::mesh_model& m, bool software) {
+            const present::mesh_model* shown = &m;
+            auto painter = software ? present::make_software_painter(always(shown), choice)
+                                    : present::make_gpu_painter(always(shown), device);
+            rgba_canvas canvas(160, 100, 3);
+            painter->begin(view, canvas.target());
+            painter->draw(test::object_at(0, 260, 0, test::identity_q15()));
+            painter->end();
+            return canvas;
+        };
+        const auto hard = draw(worn, false), soft = draw(worn, true), bare = draw(*model, false);
+        EXPECT_GT(apart(hard, bare).first, model->ball ? 1 : 4) << "it is drawn";
+        EXPECT_LT(apart(hard, soft).first, apart(hard, bare).first / 4)
+            << "and as the processor draws it";
+    }
+    EXPECT_FALSE(device->lost());
+}
+
+TEST_F(gpu, a_body_in_the_sun_keeps_its_pattern) {
+    auto view = test::straight_view(160, 100);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    render::sun_light sun;
+    sun.toward = {0.0, 0.3, 0.95};
+    view.sun = sun;
+    auto plain = test::square(60, {0.5f, 0.6f, 0.4f, 1});
+    for (auto& p : plain.parts[0].points)
+        p.nz = 1;
+    present::bound_mesh(plain);
+    const auto worn = dressed(plain, 40, 60, true);
+    const auto draw = [&](const present::mesh_model& m, present::surface_detail shown_detail) {
+        const present::mesh_model* shown = &m;
+        auto painter = present::make_gpu_painter(
+            always(shown), device, std::make_shared<const present::surface_detail>(shown_detail));
+        rgba_canvas canvas(160, 100, 3);
+        painter->begin(view, canvas.target());
+        auto object = test::object_at(0, 130, 0, test::identity_q15());
+        object.sunlit = true;
+        painter->draw(object);
+        painter->end();
+        return canvas;
+    };
+    using present::surface_detail;
+    const auto bare = draw(plain, surface_detail::on);
+    const auto with = draw(worn, surface_detail::automatic);
+    EXPECT_GT(apart(with, bare).first, 4);
+    const auto middle = with.at(240, 150);
+    EXPECT_GT(middle[0], 120) << "the marking, lit";
+    EXPECT_LT(middle[1], 20);
+    EXPECT_EQ(draw(worn, surface_detail::off).rgba, bare.rgba) << "off, it is as it was";
+    EXPECT_FALSE(device->lost());
+}
+
+TEST_F(gpu, a_turning_ship_far_off_flickers_no_more_for_its_pattern) {
+    const auto view = test::straight_view(160, 100);
+    const auto plain = test::cube(45, {0.5f, 0.5f, 0.5f, 1});
+    // (Many small repeats: what would shimmer without the smaller copies.)
+    const auto worn = dressed(plain, 3, 40, false);
+    const auto changes = [&](const present::mesh_model& m) {
+        const present::mesh_model* shown = &m;
+        auto painter = present::make_gpu_painter(always(shown), device);
+        std::vector<std::uint8_t> before;
+        double sum = 0;
+        for (int step = 0; step < 12; ++step) {
+            const double turn = 0.4 + step * 0.004;
+            rgba_canvas canvas(160, 100, 3);
+            auto object = test::object_at(0, 400, 0, test::identity_q15());
+            object.real_orientation =
+                games::space3d::real_mat3{{{std::cos(turn), 0, std::sin(turn)},
+                                           {0, 1, 0},
+                                           {-std::sin(turn), 0, std::cos(turn)}}};
+            painter->begin(view, canvas.target());
+            painter->draw(object);
+            painter->end();
+            for (std::size_t i = 0; i < before.size(); ++i)
+                sum += std::abs(int{canvas.rgba[i]} - int{before[i]});
+            before = canvas.rgba;
+        }
+        return sum / static_cast<double>(before.size());
+    };
+    EXPECT_LT(changes(worn), changes(plain) + 0.25);
 }

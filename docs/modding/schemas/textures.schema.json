@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "textures/textures.json",
+  "description": "The textures a pack's models may wear, by name. The picture of the texture NAME is textures/NAME.png. content/model_looks.json says which models wear them. Needs format = 9 in game.toml. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["textures"],
+  "properties": {
+    "textures": {
+      "type": "object",
+      "maxProperties": 128,
+      "propertyNames": {"pattern": "^[a-z0-9_-]{1,64}$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "kind": {"description": "detail: greys that make a surface's own colour a little lighter or darker (128 changes nothing); colour: a picture in place of the colour; mark: a marking with clear parts, laid once at a place.", "enum": ["detail", "colour", "mark"]},
+          "title": {"description": "The texture's name for people.", "type": "string"},
+          "size": {"description": "How much of a model one repeat covers, in the units of the model's file (1 if absent). Not used by a round texture or a marking.", "type": "number", "minimum": 0.0001, "maximum": 1000000},
+          "tags": {"description": "Words to find the texture by.", "type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

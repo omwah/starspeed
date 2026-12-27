@@ -1,0 +1,4 @@
+{"textures": {
+  "plate": {"kind": "detail", "title": "Hull plates", "size": 4, "tags": ["metal", "plates"]},
+  "chevron": {"kind": "mark", "title": "Two strokes to the bow", "tags": ["stripe"]}
+}}

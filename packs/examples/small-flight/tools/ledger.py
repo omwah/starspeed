@@ -43,6 +43,7 @@ RULES = [
     ("sprites/warden.json", IMPORT, IMPORT_COMMAND, ["sprites/warden.ase"], "CC0-1.0"),
     ("sprites/warden.png", IMPORT, IMPORT_COMMAND, ["sprites/warden.ase"], "CC0-1.0"),
     ("models/*", "tools/models.py", "python3 tools/models.py", [], "CC0-1.0"),
+    ("textures/*.png", "tools/textures.py", "python3 tools/textures.py", [], "CC0-1.0"),
     ("content/hit_boxes.json", "tools/models.py", "python3 tools/models.py", [], "CC0-1.0"),
     ("fonts/LICENSE-DejaVu.txt", "hand-written", None, [], "Bitstream-Vera"),
     ("fonts/*.png", "tools/fonts.py", "python3 tools/fonts.py", [], "Bitstream-Vera"),

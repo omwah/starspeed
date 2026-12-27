@@ -346,6 +346,34 @@ TEST(settings, the_scenes_are_not_smoothed_unless_asked_for_and_written_only_the
     EXPECT_EQ(parse_settings(*again)->video.antialias, 0);
 }
 
+TEST(settings, the_surface_detail_is_automatic_unless_chosen_and_written_only_then) {
+    using starspeed::settings::detail_choice;
+    using starspeed::settings::detail_drawn;
+    EXPECT_EQ(parse_settings("")->video.surface_detail, detail_choice::automatic);
+    EXPECT_EQ(parse_settings("[video]\nsurface_detail = \"On\"")->video.surface_detail,
+              detail_choice::on);
+    const auto refused = parse_settings("[video]\nsurface_detail = \"much\"");
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("surface_detail = \"on\""), std::string::npos);
+    EXPECT_TRUE(detail_drawn(detail_choice::automatic, true));
+    EXPECT_FALSE(detail_drawn(detail_choice::automatic, false));
+    EXPECT_TRUE(detail_drawn(detail_choice::on, false));
+    EXPECT_FALSE(detail_drawn(detail_choice::off, true));
+    settings s;
+    EXPECT_EQ(to_toml(s).find("surface_detail"), std::string::npos);
+    s.video.surface_detail = detail_choice::off;
+    const auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->video.surface_detail, detail_choice::off);
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    auto on = *before;
+    on.video.surface_detail = detail_choice::on;
+    const auto made = edit_settings(text, *before, on);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(parse_settings(*made)->video.surface_detail, detail_choice::on);
+}
+
 TEST(settings, the_lighting_is_automatic_unless_chosen_and_written_only_then) {
     using starspeed::settings::lights_choice;
     using starspeed::settings::lights_drawn;

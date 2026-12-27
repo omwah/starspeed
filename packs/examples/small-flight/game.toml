@@ -3,8 +3,8 @@
 id = "small-flight"
 name = "Small Flight"
 api = 1
-# (A pack with content/lighting.json says format 8.)
-format = 8
+# (A pack with textures says format 9.)
+format = 9
 # The parts of the campaign the game has. `ship` and `fights` bring the cockpit, the ship and the fights.
 subsystems = ["chart", "travel", "ship", "fights", "trade", "talks"]
 # The script: how the raiders' ships are set up and how they fly (scripts/raiders.lua), the 3D scene at

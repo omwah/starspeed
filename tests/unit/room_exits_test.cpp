@@ -1278,6 +1278,7 @@ TEST(room_exits, the_display_page_offers_the_lights_of_a_game_that_asks_for_them
             return false;
         };
         EXPECT_TRUE(shown(card ? "Lights and particles: Medium" : "Lights and particles: Off"));
+        EXPECT_TRUE(shown(card ? "Surface detail: On" : "Surface detail: Off"));
     }
 }
 

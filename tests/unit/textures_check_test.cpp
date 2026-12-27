@@ -1,0 +1,156 @@
+// `starspeed-pack check` on a pack whose models wear textures.
+#include "formats/modern/png.h"
+#include "pack/pack_tool.h"
+#include "temp_root.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <gtest/gtest.h>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace fs = std::filesystem;
+using namespace starspeed;
+using namespace starspeed::tools::pack;
+
+namespace {
+
+bool told(const std::vector<problem>& found, std::string_view what, bool warning = false) {
+    return std::ranges::any_of(found, [&](const problem& p) {
+        return p.warning == warning && format(p).find(what) != std::string::npos;
+    });
+}
+
+/// Small-flight copied, with files put in.
+struct pack_copy {
+    fs::path dir;
+    explicit pack_copy(const std::string& name)
+        : dir(test_files::temp_root() / "textures_check" / name) {
+        fs::remove_all(dir);
+        fs::create_directories(dir.parent_path());
+        fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", dir,
+                 fs::copy_options::recursive);
+        fs::remove_all(dir / "textures");
+        fs::create_directories(dir / "textures");
+    }
+    void write(const std::string& file, const std::string& text) const {
+        std::ofstream(dir / file, std::ios::binary) << text;
+    }
+    /// The picture of a texture, its pixels as `at` has them.
+    void draw(const std::string& name, int w, int h,
+              const std::function<std::array<std::uint8_t, 4>(int, int)>& at) const {
+        content::image rgba;
+        rgba.width = w, rgba.height = h;
+        rgba.format = content::pixel_format::rgba8;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                for (const auto byte : at(x, y))
+                    rgba.pixels.push_back(byte);
+        const auto bytes = formats::encode_png(rgba);
+        ASSERT_TRUE(bytes);
+        std::ofstream(dir / "textures" / (name + ".png"), std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes->data()),
+                   static_cast<std::streamsize>(bytes->size()));
+    }
+    std::vector<problem> looks(const std::string& text) const {
+        write("content/model_looks.json", text);
+        return check_pack(dir);
+    }
+};
+
+std::array<std::uint8_t, 4> grey(int v) {
+    const auto b = static_cast<std::uint8_t>(v);
+    return {b, b, b, 255};
+}
+
+} // namespace
+
+TEST(textures_check, what_models_wear_is_judged_by_name_and_kind) {
+    const pack_copy pack("wear");
+    pack.draw("plate", 32, 32, [](int x, int y) { return grey((x / 4 + y / 4) % 2 ? 118 : 138); });
+    pack.draw("seven", 32, 32, [](int, int) { return grey(255); });
+    pack.draw("round", 16, 96, [](int, int) { return grey(128); });
+    pack.write("textures/textures.json",
+               R"({"textures": {"plate": {"kind": "detail", "size": 20},
+                                "seven": {"kind": "mark"}, "round": {"kind": "detail"}}})");
+    auto found = pack.looks(
+        R"({"parts": {"courier": {"all": {"texture": "plate"}, "trim": {"texture": null}}}})");
+    EXPECT_FALSE(told(found, "model_looks.json")) << (found.empty() ? "" : format(found.front()));
+    EXPECT_FALSE(told(found, "textures"));
+    EXPECT_TRUE(told(found, "No model wears this texture", true)) << "the two others";
+    const auto one = [&](const std::string& part, const std::string& look) {
+        return pack.looks(R"({"parts": {"courier": {")" + part + R"(": )" + look + "}}}");
+    };
+    EXPECT_TRUE(told(one("hull", R"({"texture": "plaid"})"),
+                     "there is no texture 'plaid' in textures/textures.json. It has: plate, "
+                     "round, seven."));
+    EXPECT_TRUE(told(one("chrome", R"({"texture": "plate"})"), "the model has no part 'chrome'"));
+    EXPECT_TRUE(told(one("glass", R"({"texture": "plate"})"),
+                     "the part 'glass' is a lamp, which wears no texture"));
+    EXPECT_TRUE(told(one("hull", R"({"texture": "seven"})"), "Put it in 'marks'"));
+    EXPECT_TRUE(told(one("hull", R"({"texture": "plate", "lay": "round"})"), "needs six squares"));
+    EXPECT_TRUE(told(one("hull", R"({"texture": "round", "lay": "faces"})"),
+                     "is six squares one under another"));
+    EXPECT_TRUE(told(one("hull", R"({"texture": "plate", "size": 0.01})"), "look like noise", true));
+    EXPECT_TRUE(told(pack.looks(R"({"parts": {"frigate": {"all": {"texture": "plate"}}}})"),
+                     "'frigate' is not the name of a model"));
+}
+
+TEST(textures_check, a_marking_that_falls_on_nothing_is_told_with_where_the_model_is) {
+    const pack_copy pack("mark");
+    pack.draw("seven", 32, 32, [](int, int) { return grey(255); });
+    pack.write("textures/textures.json", R"({"textures": {"seven": {"kind": "mark"}}})");
+    const auto mark = [&](const std::string& at, const std::string& facing) {
+        return pack.looks(R"({"marks": {"courier": [{"texture": "seven", "at": )" + at +
+                          R"(, "facing": ")" + facing + R"(", "size": [4, 4]}]}})");
+    };
+    const auto found = mark("[90000, 0, 0]", "right");
+    EXPECT_TRUE(told(found, "the marking 'seven' falls on no face of ships:courier"));
+    EXPECT_TRUE(told(found, "The model reaches from ["));
+    EXPECT_TRUE(told(pack.looks(R"({"areas": {"courier": [{"part": "hull", "min": [9000, 0, 0],
+                                    "max": [9001, 1, 1], "texture": null}]}})"),
+                     "no face of the part has its middle in this box", true));
+}
+
+TEST(textures_check, a_picture_that_will_not_do_is_told_of) {
+    const pack_copy pack("picture");
+    pack.write("content/model_looks.json",
+               R"({"parts": {"courier": {"all": {"texture": "plate"}}}})");
+    pack.write("textures/textures.json", R"({"textures": {"plate": {"kind": "detail"}}})");
+    EXPECT_TRUE(told(check_pack(pack.dir), "textures/plate.png is not in the pack"));
+    pack.draw("plate", 40, 40, [](int, int) { return grey(128); });
+    EXPECT_TRUE(told(check_pack(pack.dir), "Each side must be 16, 32"));
+    pack.draw("plate", 32, 32, [](int x, int) {
+        return std::array<std::uint8_t, 4>{128, static_cast<std::uint8_t>(110 + x), 128, 255};
+    });
+    EXPECT_TRUE(told(check_pack(pack.dir), "the picture has colours"));
+    pack.draw("plate", 32, 32, [](int, int) { return grey(200); });
+    EXPECT_TRUE(told(check_pack(pack.dir), "are 200 on the whole"));
+    pack.draw("plate", 32, 32, [](int x, int) { return grey(66 + 4 * x); });
+    EXPECT_TRUE(told(check_pack(pack.dir), "opposite edges do not join", true));
+    pack.draw("plate", 32, 32, [](int x, int) { return grey(x % 8 < 4 ? 118 : 138); });
+    EXPECT_FALSE(told(check_pack(pack.dir), "textures"));
+    // A grey file with no palette is as good.
+    content::image plain;
+    plain.width = plain.height = 32;
+    plain.format = content::pixel_format::indexed8;
+    plain.pixels.assign(32 * 32, 128);
+    const auto bytes = formats::encode_png(plain);
+    ASSERT_TRUE(bytes);
+    pack.write("textures/plate.png", std::string(bytes->begin(), bytes->end()));
+    EXPECT_FALSE(told(check_pack(pack.dir), "textures"));
+    pack.draw("other", 32, 32, [](int, int) { return grey(128); });
+    EXPECT_TRUE(told(check_pack(pack.dir), "The picture is not in textures/textures.json", true));
+}
+
+TEST(textures_check, a_pack_with_textures_says_the_format_that_brought_them) {
+    const pack_copy pack("format");
+    pack.write("textures/textures.json", R"({"textures": {}})");
+    pack.write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 8\n");
+    EXPECT_TRUE(told(check_pack(pack.dir), "needs pack format 9"));
+    pack.write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 9\n");
+    EXPECT_FALSE(told(check_pack(pack.dir), "needs pack format 9"));
+}
